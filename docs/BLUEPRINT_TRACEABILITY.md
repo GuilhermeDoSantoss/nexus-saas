@@ -294,7 +294,7 @@ O blueprint não trata destes pontos. Eles vieram do briefing de iniciação ou 
 | Códigos HTTP além dos listados pelo blueprint (`202`, `204`, `422`) e valores de `code` como `QUOTA_EXCEEDED` | [backend](../.junie/guidelines_backend.md), [PRD](product/PRD.md) seção 4.11 | Primeiro contrato REST (`API-01`) |
 | Nomes das roles de banco, incluindo a role de lookup | [ADR-002](adr/ADR-002-shared-database-row-level-security.md) | `GOV-11` |
 | Lacunas de produto do discovery simulado: prazo por tarefa, papel financeiro, auditor somente leitura | [rastreabilidade de requisitos](fde/REQUIREMENTS_TRACEABILITY.md) | `GOV-13` |
-| Pacote base `io.github.guilhermedosantoss.nexus` (o blueprint deixa o prefixo em aberto) | [`CLAUDE.md`](../CLAUDE.md) seção 6 | `GOV-03` |
+| Pacote base `com.guilhermedosantoss.nexus` (o blueprint deixa o prefixo em aberto) | [`CLAUDE.md`](../CLAUDE.md) seção 6 | `GOV-03` (decidido) |
 | Identificadores de capacidade, de homologação e de UAT usados na organização do trabalho | [checklist](PROJECT_CHECKLIST.md), [homologação](fde/HOMOLOGATION_PLAN.md), [UAT](fde/UAT_PLAN.md) | Não exige decisão: são nomes de organização do trabalho |
 
 ### 3.4 Decisões abertas
