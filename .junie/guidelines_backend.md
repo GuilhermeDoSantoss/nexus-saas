@@ -55,8 +55,11 @@ Módulos: `organizations`, `access`, `projects`, `entitlements`, `payments`, `au
    e consulta membership por use case de `organizations`. Nenhum módulo de negócio importa
    `access`: a autorização é pedida pelo contrato em `shared` (`ARCHITECTURE.md`, seção 3.4).
 7. Pacotes de adapter: `adapter.inbound.api`, `adapter.inbound.controller`,
-   `adapter.outbound.persistence`, `adapter.outbound.gateway`, `adapter.config`. `in` é palavra
-   reservada do Java e não pode ser nome de pacote.
+   `adapter.outbound.persistence`, `adapter.outbound.gateway`, `adapter.config`. Os nomes
+   `inbound` e `outbound` dizem a direção do adapter em relação à aplicação (quem chama a
+   aplicação e quem é chamado por ela) e não se confundem com `in`/`out` usados como nomes de
+   variável ou de parâmetro. A escolha é de legibilidade: `in` **não** é palavra reservada do
+   Java (JLS 21, seção 3.9) e seria um nome de pacote válido.
 
 ## 4. Portas
 
@@ -168,9 +171,31 @@ sem problema concreto, decisão arquitetural por popularidade.
 Design Pattern só entra quando resolve um problema nomeável no PR (ex.: Strategy para adapters
 de `PaymentGateway`, State para a máquina de estados de pagamento).
 
-## 9. Checklist rápido
+## 9. Documentação no código
+
+A regra completa (o que o comentário responde, onde Javadoc é obrigatório, o que é proibido e
+como manter) está em `guidelines_java.md`, seção 8. Por camada, o mínimo é:
+
+| Componente | O Javadoc precisa dizer |
+|---|---|
+| Use case (interface e `Default*`) | O que a operação garante, quem pode chamá-la, pré-condições, erros de negócio, fronteira transacional e efeitos colaterais (auditoria, eventos) |
+| Porta de saída | O contrato esperado do adapter: atomicidade, idempotência, comportamento quando o recurso não existe, o que nunca pode devolver |
+| Aggregate, value object, domain service | Invariantes, transições válidas e o motivo de cada restrição de construção |
+| Controller e interface `*API` | O contrato HTTP: autenticação exigida, cabeçalhos (`If-Match`, `Idempotency-Key`), erros possíveis. Nenhuma regra de negócio é descrita aqui porque nenhuma mora aqui |
+| Adapter de persistência | Por que a consulta tem aquela forma, de qual índice e policy depende, qual lock adquire e em que ordem |
+| Gateway de sistema externo | Timeout, política de retry, chave de idempotência, o que é registrado em log e o que é mascarado |
+| Configuração Spring em `adapter.config` e `bootstrap` | O que a configuração garante e o que deixaria de valer se um bean fosse removido ou reordenado |
+| Tratamento de exceções | Qual categoria de erro é traduzida, o que é exposto ao cliente e o que fica somente no log |
+
+Scripts de infraestrutura (`scripts/`, `infra/`), `Dockerfile`, `compose.yaml`, workflows e
+arquivos de configuração (`application*.yaml`) seguem a mesma regra: cada valor que protege uma
+garantia (limite de memória, timeout, usuário sem privilégio, variável obrigatória sem default)
+tem, na linha acima, o motivo e o risco de alterá-lo.
+
+## 10. Checklist rápido
 
 - [ ] A classe tem uma razão para mudar?
+- [ ] Contratos públicos e componentes críticos documentados conforme a seção 9?
 - [ ] `domain` e `application` compilam sem Spring?
 - [ ] O use case autoriza antes de tocar no banco?
 - [ ] Toda consulta tenant-scoped roda dentro de `TenantTransactionRunner`?

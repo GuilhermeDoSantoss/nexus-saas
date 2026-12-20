@@ -90,8 +90,10 @@ capacidade.
     └── config/               @Configuration do módulo
 ```
 
-Os diretórios se chamam `inbound`/`outbound` porque `in` é palavra reservada do Java e não pode
-ser nome de pacote.
+Os diretórios se chamam `inbound`/`outbound` porque o nome completo deixa explícita a direção do
+adapter em relação à aplicação: `inbound` recebe chamadas de fora e aciona use cases; `outbound`
+implementa portas de saída. É uma escolha de legibilidade, não uma restrição da linguagem: `in`
+não é palavra reservada do Java (JLS 21, seção 3.9) e seria um nome de pacote válido.
 
 Criar apenas os diretórios que o módulo efetivamente usa.
 
