@@ -111,10 +111,11 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
-| API-01 | Problem Details (RFC 9457) e correlation id | `type`, `title`, `status`, `detail`, `instance`, `code`, `correlationId`; nenhum stack trace ou SQL na resposta | FND-02 | `Entregue para revisão` | [Catálogo de erros](api/ERROR_CATALOG.md). Um handler global (`bootstrap.error`) responde `application/problem+json` também para falhas anteriores aos controllers (cadeias de segurança e dispatch de erro do container); vocabulário sem HTTP em `shared.domain.error`. Provado por 91 testes novos (unitários, integração e contrato), entre eles: mensagem de exceção e SQL nunca chegam à resposta (teste confirmado por mutação), provedor de identidade fora do ar responde `503` e não `401`, catálogo publicado igual ao código. Smoke test na imagem empacotada: 16 de 16. Limites: `429` fica com `SEC-02`; `400` do próprio container não segue o contrato; `details` de Bean Validation testado só no handler, porque a dependência entra com o primeiro contrato REST |
+| API-01 | Problem Details (RFC 9457) e correlation id | `type`, `title`, `status`, `detail`, `instance`, `code`, `correlationId`; nenhum stack trace ou SQL na resposta | FND-02 | `Entregue para revisão` | [Catálogo de erros](api/ERROR_CATALOG.md). Um handler global (`bootstrap.error`) responde `application/problem+json` também para falhas anteriores aos controllers (cadeias de segurança e dispatch de erro do container); vocabulário sem HTTP em `shared.domain.error`. Provado por 128 testes novos (unitários, integração e contrato), entre eles: mensagem de exceção e SQL nunca chegam à resposta (teste confirmado por mutação), provedor de identidade fora do ar responde `503` e não `401`, catálogo publicado igual ao código. Uma revisão independente apontou 13 achados (1 alto, 6 médios, 6 baixos); 12 corrigidos com teste e 1 registrado como `API-06` (ver registro de testes). Smoke test na imagem empacotada: 18 de 18. Limites: `429` fica com `SEC-02`; `400` do próprio container não segue o contrato; `details` de Bean Validation testado só no handler, porque a dependência entra com o primeiro contrato REST |
 | API-02 | Paginação por cursor | Ordenação determinística, limite padrão e máximo, cursor opaco e validado, sem vazamento entre tenants | API-01 | `Pendente` | — |
 | API-03 | OpenAPI 3.1 e verificação de deriva | Contrato versionado em `openapi/`; gate que compara o gerado com o versionado | PRJ, TSK, AUD | `Pendente` | — |
 | API-04 | `ETag`/`If-Match` e `Idempotency-Key` | Suporte compartilhado; `412` em versão divergente; comportamento de chave repetida conforme ADR-006 | API-01 | `Pendente` | — |
+| API-06 | Resposta já iniciada e desconexão do cliente | Falha depois que a resposta começou a ser enviada não gera segundo corpo; desconexão do cliente não é registrada como `500` nem conta na taxa de erro de servidor; teste que provoca a desconexão | Primeiro endpoint de resposta longa ou em partes | `Pendente` | Achado baixo da revisão de `API-01`. Hoje não há endpoint que transmita em partes; o filtro de tradução já devolve ao container a exceção de resposta iniciada e a `IOException` ([catálogo de erros](api/ERROR_CATALOG.md), limites conhecidos) |
 | API-05 | Auditoria de consistência dos contratos | Códigos HTTP, erros e paginação coerentes entre BFF e API de integração | Jornadas completas | `Pendente` | — |
 
 ### Identity and Access Management (`IAM`) — P0
@@ -239,7 +240,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | SEC-02 | Headers, limites de corpo e rate limiting | Verificados por teste | WEB-10 | `Pendente` | — |
 | SEC-03 | Campanha adversarial | Findings classificados e corrigidos | WEB-12 | `Pendente` | — |
 | SEC-04 | Triagem de scanners | Sem achado alto ou crítico aberto sem justificativa | FND-09 | `Em andamento` | Primeira triagem registrada em [STACK](architecture/STACK.md) 7.6: Guava no classpath de build (corrigido) e pacotes de sistema da imagem base (corrigido trocando a base e aplicando patches). Em acompanhamento: `commons-lang3` 3.16.0 MEDIUM no classpath de build |
-| SEC-05 | Metadados de recurso protegido (RFC 9728) | O desafio `WWW-Authenticate` da API de integração anuncia `resource_metadata` em `/.well-known/oauth-protected-resource`, que hoje responde `401`. Decidir: publicar o documento ou suprimir o parâmetro; teste que fixa a escolha | IAM-03 | `Pendente` | Observado em runtime em 2026-12-20 ([catálogo de erros](api/ERROR_CATALOG.md), limites conhecidos) |
+| SEC-05 | Metadados de recurso protegido (RFC 9728) | Decidir se a API de integração publica `/.well-known/oauth-protected-resource`. Se publicar: URL vinda de configuração, nunca do cabeçalho `Host`; desafio passa a anunciar `resource_metadata`; teste que fixa a escolha | IAM-03 | `Pendente` | Estado atual, decidido na revisão de `API-01`: o desafio é fixo e **não** anuncia `resource_metadata`; o endereço cai na negação padrão (`401`). O desafio padrão do framework anunciava uma URL montada a partir do `Host` da requisição para um documento inexistente (observado em runtime em 2026-12-20) |
 | VAL-01 | Homologação E2E | Os 24 cenários e os negativos do [plano de homologação](fde/HOMOLOGATION_PLAN.md) | WEB-12, SEC-03, PAY-11 | `Pendente` | — |
 | VAL-02 | Performance (k6) | Medição documentada; metas tratadas como hipótese | VAL-01 | `Pendente` | — |
 | VAL-03 | Backup e restore | Restore em ambiente isolado; RLS validado; RTO e RPO medidos | VAL-01 | `Pendente` | — |
@@ -342,18 +343,39 @@ Executado em 2026-12-20, no branch `feat/http-problem-details`.
 
 | Verificação | Comando | Resultado |
 |---|---|---|
-| Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`; **184 testes, 0 falhas, 0 erros, 0 ignorados**. Em relação à fundação (93): 91 adicionados, 0 removidos |
-| Testes adicionados | relatórios JUnit | `ErrorCodeTest` 20, `NexusExceptionTest` 2, `CorrelationIdFilterTest` 20, `ProblemCatalogTest` 11, `GlobalProblemHandlerValidationTest` 2, `ProblemDetailsIntegrationTest` 30, `IdentityProviderOutageIntegrationTest` 3, `ContainerLevelRejectionIntegrationTest` 3 |
+| Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`; **221 testes, 0 falhas, 0 erros, 0 ignorados**. Em relação à fundação (93): 128 adicionados, 0 removidos |
+| Testes adicionados | relatórios JUnit | `ErrorCodeTest` 20, `NexusExceptionTest` 2, `CorrelationIdFilterTest` 20, `ProblemCatalogTest` 11, `GlobalProblemHandlerValidationTest` 5, `ProblemDetailFactoryTest` 10, `ProblemTranslationFilterTest` 8, `ContainerErrorControllerTest` 4, `ProblemSecurityBridgesTest` 7, `ProblemDetailsIntegrationTest` 34, `IdentityProviderOutageIntegrationTest` 4, `ContainerLevelRejectionIntegrationTest` 3 |
 | Testes alterados | `HttpSecurityIntegrationTest` (28, mesma quantidade) | As asserções de corpo vazio em `401` e `404` foram **substituídas por asserções mais fortes**: documento de problema completo, `code` esperado e correlation id igual no header e no corpo |
-| Verificação por mutação | Handler de `500` alterado para publicar a mensagem da exceção; limpeza do MDC removida | 3 testes de integração e 3 testes do filtro falharam, como esperado; código restaurado e suíte verde de novo |
+| Verificação por mutação | Handler de `500` alterado para publicar a mensagem da exceção; limpeza do MDC removida; filtro de tradução desativado | 3 testes de integração e 3 testes do filtro de correlação falharam nos dois primeiros casos; 3 testes de integração falharam no terceiro. Código restaurado e suíte verde de novo |
 | Imagem e ambiente | `docker build` + `docker compose up --detach --no-build --wait` | Três containers `healthy` |
-| Smoke test | `scripts/smoke-test.sh` | 16 de 16: probes, negação padrão, contrato de erro (`401`, `404`, token adulterado), correlation id preservado quando bem formado e substituído quando malformado, fluxo de token com o Keycloak real |
+| Smoke test | `scripts/smoke-test.sh` | 18 de 18: probes, negação padrão, contrato de erro (`401`, `404`, token adulterado), correlation id preservado quando bem formado e substituído quando malformado, desafio `WWW-Authenticate` literal sem e com token recusado, fluxo de token com o Keycloak real |
 | Nomenclatura | `scripts/check-naming.sh` | sem rótulo cronológico numerado |
 
 Observado em runtime e registrado como limite: requisição que o container rejeita antes da
 aplicação (linha de requisição malformada) recebe `400` com página HTML genérica, sem versão do
-servidor; o parâmetro `resource_metadata` do desafio aponta para um endereço não publicado
-(`SEC-05`).
+servidor.
+
+#### Revisão independente do contrato de erros
+
+Feita depois da primeira versão verde (184 testes), por um revisor sem acesso às conclusões do
+autor. Cada achado foi reproduzido antes da correção, em runtime ou por leitura do bytecode do
+framework, e tem teste que falha sem ela.
+
+| # | Severidade | Achado | Como foi confirmado | Correção |
+|---|---|---|---|---|
+| 1 | Alta | `details[].message` copiava a mensagem de falha de conversão do framework, que cita o valor enviado e tipos Java | Leitura do código e teste com a mensagem real | Texto fixo `has an invalid format` para falha de conversão |
+| 2 | Média | Exceções que o framework classifica como `500` (variável de caminho ausente, valor de retorno reprovado) eram respondidas como `400` | Teste que entra pelo dispatch do framework | Catálogo de erros do cliente só é consultado para status `4xx` |
+| 3 | Média | `4xx` fora do catálogo saía sem `type`; sem `title` quando o código não tem frase registrada | Bytecode do `ProblemDetail` (campo `type` nulo por padrão) | `about:blank` e `title` escritos explicitamente |
+| 4 | Média | Exceção lançada em filtro era registrada duas vezes, uma delas pelo container, com stack trace e sem correlation id; ocorria em toda requisição autenticada durante indisponibilidade do provedor de identidade | Teste de controle que captura o log do container | `ProblemTranslationFilter`: tradução antes do container, um único log correlacionado |
+| 5 | Média | Query string com percent-encoding inválido (`?limit=%zz`) respondia `500` com log de erro em rota que lê parâmetros | Reproduzido por socket: `500 platform.internal_error` | Tratada como `400 request.invalid_parameter` |
+| 6 | Média | `WWW-Authenticate` explicava o motivo da recusa (`error_description`) e refletia o cabeçalho `Host` em `resource_metadata` | `curl` na imagem em execução | Desafios fixos (`BearerChallenge`) |
+| 7 | Média | `instance` ecoava parâmetros de caminho (`;jsessionid=...`) | `curl` na imagem em execução | Parâmetros de caminho e barras iniciais repetidas removidos |
+| 8 | Baixa | Pontes de segurança e ramos de falha fechada sem teste | Leitura dos testes existentes | `ProblemSecurityBridgesTest` |
+| 9 | Baixa | Sem tratamento para resposta já iniciada ou cliente desconectado | Leitura do código; sem reprodução determinística | Filtro devolve esses casos ao container; classificação da desconexão registrada como `API-06` |
+| 10 | Baixa | `server.error.*` não é mais lida pelo Spring Boot 4 | Metadados de configuração do Boot 4.1.3 | `spring.web.error.*` |
+| 11 | Baixa | Javadoc de `NexusException` prometia que a causa ia para o log em qualquer caso | Leitura do `ProblemLogger` | Javadoc corrigido |
+| 12 | Baixa | Catálogo afirmava que todo o documento era verificado por teste | Leitura do `ProblemCatalogTest` | Texto restrito às seções 2 e 3, com tabela regra → teste |
+| 13 | Baixa | Smoke test: captura do `code` podia pegar o de `details`; verificação fraca do id substituído | Leitura do script | Primeira ocorrência de `code`; formato UUID exigido |
 
 ### Pipeline no GitHub Actions
 

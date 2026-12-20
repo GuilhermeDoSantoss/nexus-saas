@@ -10,8 +10,9 @@ Contrato de erro HTTP do Nexus SaaS, conforme a
 
 **Estado: implementado** na fundação da aplicação (microtarefa `API-01`). Ainda não existe endpoint
 de negócio; os códigos de negócio (`<módulo>.<motivo>`) entram neste catálogo junto com cada
-capacidade. Este documento é verificado por teste (`ProblemCatalogTest`): uma divergência entre as
-tabelas abaixo e o código quebra o build.
+capacidade. As tabelas das seções 2 e 3 são verificadas por teste (`ProblemCatalogTest`): tipo,
+título, status ou código divergente do código-fonte quebra o build. O restante do documento é
+prosa mantida em revisão; cada regra descrita tem o teste que a prova citado na seção 8.
 
 ## 1. Formato
 
@@ -37,7 +38,7 @@ X-Correlation-Id: 0f8fad5b-d9cb-469f-a165-70867728950e
 | `title` | RFC 9457 | Fixo por `type`; não muda entre ocorrências |
 | `status` | RFC 9457 | Igual ao status HTTP da resposta |
 | `detail` | RFC 9457 | Explicação legível. Pode ser reescrita entre versões; **não** usar para decisão em código |
-| `instance` | RFC 9457 | Caminho da requisição que falhou, sem query string |
+| `instance` | RFC 9457 | Caminho da requisição que falhou, sem query string, sem parâmetros de caminho (`;nome=valor`) e com as barras iniciais repetidas reduzidas a uma |
 | `code` | Extensão | Identificador estável da situação, `contexto.motivo` em minúsculas. É o campo para decisão em código |
 | `correlationId` | Extensão | Mesmo valor do cabeçalho `X-Correlation-Id`. Liga a resposta às entradas de log |
 | `details` | Extensão | Presente apenas quando há campos ou parâmetros a apontar (seção 5) |
@@ -75,7 +76,13 @@ o campo de decisão é `code`.
 
 Status `4xx` sem linha própria, informado pelo container ou pelo framework (por exemplo `413` e
 `431`), mantém o status original e usa o tipo padrão da RFC: `about:blank`, com `title` igual à
-frase do status e `code` `request.rejected`.
+frase do status (`Client error` quando o código não tem frase registrada) e `code`
+`request.rejected`. `type` e `title` são escritos explicitamente: o documento tem os mesmos membros
+em todo erro.
+
+Um status `5xx` informado pelo framework nunca é rebaixado para erro do cliente, mesmo quando a
+classe da exceção costuma significar `400`: variável de caminho ausente e valor de retorno reprovado
+são defeitos da aplicação e respondem `500`.
 
 **`429 Too Many Requests` está reservado e ainda não é produzido.** Entra neste catálogo com a
 microtarefa de limitação de taxa (`SEC-02`), que definirá também `Retry-After`. Nenhuma exceção foi
@@ -89,7 +96,7 @@ aplicação; mensagens do framework nunca são repassadas.
 | `code` | `type` | `status` | Origem | Situação |
 |---|---|---|---|---|
 | `request.malformed_body` | `/problems/bad-request` | `400` | Transporte | Corpo ausente ou que não pode ser lido como o JSON esperado |
-| `request.invalid_parameter` | `/problems/bad-request` | `400` | Transporte | Parâmetro ou cabeçalho obrigatório ausente, ou com tipo inválido; `details` nomeia o parâmetro |
+| `request.invalid_parameter` | `/problems/bad-request` | `400` | Transporte | Parâmetro ou cabeçalho obrigatório ausente, ou com tipo inválido; `details` nomeia o parâmetro. Também a query string que não pode ser decodificada (percent-encoding inválido), sem `details` |
 | `request.rejected` | `/problems/bad-request` | `400` | Transporte | Requisição recusada antes de chegar à aplicação (firewall HTTP, container) |
 | `request.validation_failed` | `/problems/validation-failed` | `400` | Validação | Um ou mais campos inválidos; ver `details` |
 | `auth.authentication_required` | `/problems/unauthenticated` | `401` | Autenticação | Requisição sem credencial em rota protegida |
@@ -105,14 +112,28 @@ aplicação; mensagens do framework nunca são repassadas.
 Regras de segurança que este conjunto materializa:
 
 - **Token recusado não é explicado.** Assinatura inválida, emissor errado, audiência errada e
-  expiração produzem o mesmo corpo (`auth.invalid_token`). O desafio `WWW-Authenticate` da
-  RFC 6750 é mantido como o Spring Security o gera.
+  expiração produzem o mesmo corpo (`auth.invalid_token`) e o mesmo desafio. Os desafios
+  `WWW-Authenticate` da API de integração são valores fixos (tabela abaixo): o desafio padrão do
+  Spring Security copiava a mensagem do decodificador para `error_description` e montava uma URL a
+  partir do cabeçalho `Host` da requisição, e por isso não é usado.
 - **Token que não pôde ser verificado não é token inválido.** Se as chaves do provedor de
   identidade não puderem ser obtidas, a resposta é `503`, não `401`: um `401` faria clientes
   corretos descartarem uma credencial válida.
 - **Defeito não vira indisponibilidade.** Violação de constraint ou erro de SQL que chegue à borda
   é `500`. Responder `503` convidaria o cliente a repetir algo que nunca vai funcionar.
 - **Recurso de outro tenant responde `404`, nunca `403`,** para não confirmar a existência.
+- **Entrada do cliente não vira erro de servidor.** Query string que o container não consegue
+  decodificar responde `400`. Sem esse tratamento, qualquer chamador elevaria a taxa de `5xx` e os
+  alertas que a observam.
+
+Desafios `WWW-Authenticate` da API de integração (`/api/v1/**`, RFC 6750 seção 3):
+
+| Situação | Status | `code` | `WWW-Authenticate` |
+|---|---|---|---|
+| Requisição sem credencial | `401` | `auth.authentication_required` | `Bearer` |
+| Token recusado, por qualquer motivo | `401` | `auth.invalid_token` | `Bearer error="invalid_token"` |
+| Token válido sem permissão na borda HTTP | `403` | `auth.access_denied` | `Bearer error="insufficient_scope"` |
+| Token que não pôde ser verificado | `503` | `platform.dependency_unavailable` | ausente: o cliente deve repetir, não reautenticar |
 
 ## 4. Erros de negócio
 
@@ -156,6 +177,13 @@ Lista de campos ou parâmetros rejeitados:
 O **valor rejeitado nunca é devolvido**: repeti-lo copiaria para a resposta, e para todo sistema
 que a armazena, o que o chamador enviou, inclusive uma senha ou um número de cartão.
 
+Há duas origens de `message`, tratadas de forma diferente:
+
+| Origem | `code` | `message` |
+|---|---|---|
+| Restrição de validação reprovada | Nome da restrição (`NotBlank`, `Size`) | Texto escrito por quem declarou a restrição; publicado como está |
+| Falha de conversão (o texto enviado não cabe no tipo do campo ou do parâmetro) | `typeMismatch` | Sempre `has an invalid format`. A mensagem do framework cita o valor enviado e os tipos Java, e nunca é publicada |
+
 A tradução das exceções de Bean Validation está implementada e coberta por teste
 (`GlobalProblemHandlerValidationTest`), mas ainda não há endpoint que valide entrada: o starter de
 validação entra como dependência junto com o primeiro DTO validado.
@@ -186,11 +214,14 @@ identidade**: não é garantidamente único e não prova quem enviou a requisiç
   endpoints operacionais não oferecem esquema de autenticação e respondem `401` sem desafio. A
   RFC 9110 pede um desafio em todo `401`; o desvio será tratado quando a superfície de navegador
   (login OIDC) existir.
-- **`resource_metadata` anunciado e não servido.** O desafio `WWW-Authenticate` da API de
-  integração inclui o parâmetro `resource_metadata` (RFC 9728), apontando para
-  `/.well-known/oauth-protected-resource`. Esse endereço não é uma rota publicada: cai na negação
-  padrão e responde `401`. Publicar o documento de metadados ou suprimir o parâmetro é decisão
-  registrada no checklist (`SEC-05`).
+- **Metadados de recurso protegido (RFC 9728) não publicados.** O desafio não anuncia
+  `resource_metadata` e `/.well-known/oauth-protected-resource` cai na negação padrão (`401`).
+  Publicar o documento, com URL de configuração e nunca derivada do cabeçalho `Host`, é item do
+  checklist (`SEC-05`).
+- **Resposta já iniciada.** Se a falha ocorrer depois que a resposta começou a ser enviada, não há
+  como substituí-la pelo documento de erro; a exceção segue para o container. Nenhum endpoint
+  atual transmite resposta em partes. A classificação de desconexão do cliente (que hoje seria
+  registrada como `500`) entra com o primeiro endpoint de resposta longa (`API-06`).
 - **Sem `Retry-After` no `503`.** Não há base medida para sugerir um intervalo.
 - **Documento ainda não servido em `/problems/<slug>`.** A publicação acompanha o contrato OpenAPI
   (`API-03`).
@@ -200,6 +231,28 @@ identidade**: não é garantidamente único e não prova quem enviou a requisiç
 | Responsabilidade | Local |
 |---|---|
 | Vocabulário sem HTTP (`ErrorCode`, `ErrorCategory`, `NexusException`) | `shared/domain/error` |
-| Catálogo, fábrica do documento, handler global, erros do container | `bootstrap/error` |
+| Catálogo (`ProblemType`, `PlatformError`) e fábrica do documento (`ProblemDetailFactory`) | `bootstrap/error` |
+| Classificação de toda exceção (`GlobalProblemHandler`) | `bootstrap/error` |
+| Exceções lançadas por filtros, antes dos controllers (`ProblemTranslationFilter`) | `bootstrap/error` |
+| Erros informados pelo container por `sendError` (`ContainerErrorController`) | `bootstrap/error` |
 | Correlation ID (regras e filtro) | `bootstrap/observability` |
-| Ponte entre o Spring Security e o handler global | `bootstrap/security` |
+| Ponte entre o Spring Security e o handler global, e desafios fixos (`BearerChallenge`) | `bootstrap/security` |
+
+Ordem dos filtros que sustenta o contrato: `CorrelationIdFilter` (primeiro) → filtro de observação
+HTTP do Spring Boot → `ProblemTranslationFilter` → cadeia do Spring Security → demais filtros. O
+filtro de tradução fica depois do de correlação para que a entrada de log tenha o identificador, e
+antes da segurança para que uma falha dela (chaves do provedor de identidade inacessíveis) seja
+respondida e registrada uma única vez, pela aplicação, e não pelo container.
+
+Testes que provam cada regra:
+
+| Regra | Teste |
+|---|---|
+| Tabelas das seções 2 e 3 iguais ao código | `ProblemCatalogTest` |
+| Contrato completo em toda origem de erro, sobre HTTP real | `ProblemDetailsIntegrationTest` |
+| `instance` reduzido; `about:blank` com `type` e `title` | `ProblemDetailFactoryTest` |
+| `details`, falha de conversão e status `5xx` do framework preservado | `GlobalProblemHandlerValidationTest` |
+| Desafios fixos e recusa mantida quando nada é renderizado | `ProblemSecurityBridgesTest` |
+| O que o filtro de tradução assume e o que deixa para o container | `ProblemTranslationFilterTest`, `ContainerErrorControllerTest` |
+| Provedor de identidade fora do ar: `503`, sem desafio, um único log | `IdentityProviderOutageIntegrationTest` |
+| Requisição que o container recusa sozinho não revela o servidor | `ContainerLevelRejectionIntegrationTest` |

@@ -111,10 +111,20 @@ List<Project> page =
   - Ele **substitui** o handler que o Boot registraria com `spring.mvc.problemdetails.enabled`;
     a propriedade não é usada. Os textos do framework nunca entram na resposta: `title`, `detail`
     e `code` vêm do catálogo fixo (`PlatformError`).
-  - Falhas anteriores aos controllers seguem o mesmo contrato: o entry point e o access denied
-    handler do Spring Security delegam ao `handlerExceptionResolver`, e o dispatch de erro do
-    container é respondido por `ContainerErrorController`. Uma cadeia de segurança nova precisa
-    configurar os dois, ou volta a responder corpo vazio.
+  - Falhas anteriores aos controllers seguem o mesmo contrato, por três pontes para o handler
+    global: o entry point e o access denied handler do Spring Security
+    (`ProblemAuthenticationEntryPoint`, `ProblemAccessDeniedHandler`), o
+    `ProblemTranslationFilter` para exceção lançada por qualquer filtro, e o
+    `ContainerErrorController` para o que o container informa por `sendError`. Uma cadeia de
+    segurança nova precisa configurar as duas primeiras, ou volta a responder corpo vazio.
+  - Não usar `BearerTokenAuthenticationEntryPoint` nem `BearerTokenAccessDeniedHandler`: o desafio
+    deles explica por que o token foi recusado e reflete o cabeçalho `Host`. Os desafios são os
+    valores fixos de `BearerChallenge`.
+  - Filtro novo que possa falhar fica **depois** do `ProblemTranslationFilter`
+    (`HIGHEST_PRECEDENCE + 2`); antes dele, a exceção vai para o log do container sem correlation
+    id.
+  - Status `5xx` atribuído pelo framework não é rebaixado para `4xx`. Exceção do container para
+    entrada indecodificável (`InvalidParameterException`) é `400`, nunca `500`.
   - Dependência indisponível (banco, chaves do provedor de identidade) é `503`, não `401` nem
     `500`: o cliente deve tentar de novo, e não descartar um token válido.
 

@@ -163,13 +163,18 @@ A documentação oficial foi lida em 2026-12-20 e o resultado, com 31 referênci
 chamada à API foi feita: não há credencial de sandbox configurada e nenhuma dependência de
 pagamento no build. A integração **não está homologada** (`PAY-00` no checklist).
 
-### 4.7 Spring Security 7.1 anuncia metadados de recurso protegido
+### 4.7 Desafio padrão do Spring Security 7.1 não é usado
 
-Sem token, o resource server responde `WWW-Authenticate: Bearer
-resource_metadata="…/.well-known/oauth-protected-resource"` (RFC 9728). Esse caminho não é
-publicado pela aplicação e cai no deny-by-default (401). Não é falha de segurança, mas é um
-contrato anunciado e não cumprido: decidir em `IAM-03` entre publicar o documento ou remover a
-dica do cabeçalho.
+O entry point padrão do resource server responde `WWW-Authenticate: Bearer
+resource_metadata="…/.well-known/oauth-protected-resource"` (RFC 9728), com a URL montada a partir
+do cabeçalho `Host` da requisição, e, para token recusado, copia a mensagem do decodificador para
+`error_description` ("Signed JWT rejected: Invalid signature"). Observado em runtime em
+2026-12-20. O primeiro anuncia um documento que a aplicação não publica e reflete entrada do
+chamador; o segundo diz ao atacante qual verificação falhou.
+
+A aplicação emite desafios fixos (`BearerChallenge`; tabela no
+[catálogo de erros](../api/ERROR_CATALOG.md), seção 3). Publicar os metadados da RFC 9728, com URL
+de configuração, é decisão aberta (`SEC-05`).
 
 ### 4.8 Filtro de CSRF cria sessão mesmo com política stateless
 

@@ -38,9 +38,11 @@ Não misturar: nem todo evento técnico é evento de auditoria, e auditoria não
   removido em `finally` ao fim da requisição, inclusive no dispatch de erro
   (`CorrelationIdFilter`). O valor aceito do cliente é só um rótulo de diagnóstico: nunca é
   usado para autorizar, identificar tenant ou deduplicar.
-- Cada resposta de erro gera uma linha `HTTP problem status=… code=… method=… route=…`, com o
-  padrão da rota e nunca o caminho bruto: `5xx` em `ERROR` com stack trace, `403` em `WARN`,
-  `401` em `DEBUG`, demais `4xx` em `INFO`.
+- Cada resposta de erro gera **uma** linha `HTTP problem status=… code=… method=… route=…`, com
+  o padrão da rota e nunca o caminho bruto: `5xx` em `ERROR` com stack trace, `403` em `WARN`,
+  `401` em `DEBUG`, demais `4xx` em `INFO`. Entrada de erro vinda do logger do container
+  (`org.apache.catalina`) indica falha que escapou da aplicação e deve ser investigada: ela não
+  tem correlation id.
 - Níveis: `ERROR` = falha que exige ação; `WARN` = anomalia tolerada (negação de acesso
   suspeita, retry, webhook rejeitado); `INFO` = evento de negócio relevante; `DEBUG` =
   diagnóstico, desligado por padrão.
