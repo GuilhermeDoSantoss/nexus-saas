@@ -1,12 +1,17 @@
 # Máquinas de estado
 
-> **Summary (EN):** Proposed state machines for Task, Payment, Organization, Invitation and
-> Membership. Every transition not drawn here is invalid and must be rejected by the domain.
-> All machines are proposals pending approval; payment states are internal and their mapping to
-> the provider's official statuses is still to be validated.
+> **Summary (EN):** State machines for Task, Payment, Organization, Invitation, Membership and
+> Subscription. Every transition not drawn here is invalid and must be rejected by the domain.
+> The machines are proposals pending approval, except what the project owner decided on
+> 2026-12-20: the effect of a suspended organization and the meaning of the subscription
+> statuses (`GOV-15`), and the role scopes used by the membership rules (`GOV-16`). Payment
+> states are internal; their mapping to the provider's official statuses is in ADR-007, validated
+> against the official documentation and not yet proven in the sandbox.
 
-Status: Proposta inicial — sem código implementado. **Todas as máquinas abaixo são propostas
-pendentes de aprovação.**
+Status: sem código implementado. As máquinas abaixo são **propostas pendentes de aprovação**,
+exceto o que foi **decidido em 2026-12-20**: o efeito da organização suspensa e o significado
+dos status da assinatura (`GOV-15`, seções 3, 6 e 7) e o alcance dos papéis nas regras de
+membership (`GOV-16`, seção 5).
 
 Regra comum: transição não desenhada é inválida. O domínio rejeita a transição com erro de
 domínio, a API responde com Problem Details e nenhum estado é alterado. Toda transição relevante
@@ -97,8 +102,10 @@ Regras adicionais:
 Limitações:
 
 - Os nomes acima são **estados internos do Nexus**. A correspondência com os estados oficiais
-  do PagBank não foi validada (documentação oficial inacessível nesta sessão) e deve ser
-  definida no ADR-007 antes da implementação. Nenhum estado do provedor é afirmado aqui.
+  do PagBank está na
+  [seção 4 do ADR-007](../../adr/ADR-007-payment-integration-strategy.md), validada na
+  documentação oficial em 2026-12-20 e ainda não provada em sandbox. Nenhum estado do provedor é
+  afirmado aqui.
 - Estorno e chargeback acontecem **depois** de `CONFIRMED` e não estão modelados nesta
   proposta. O tratamento precisa ser definido antes de considerar o sistema financeiramente
   pronto para produção.
@@ -115,11 +122,25 @@ stateDiagram-v2
 | Estado | Efeito |
 |---|---|
 | `ACTIVE` | Operação normal |
-| `SUSPENDED` | Dados preservados; requisições de negócio no contexto da organização são negadas na resolução do contexto de tenant |
+| `SUSPENDED` | Dados preservados. Toda operação de negócio no contexto da organização é negada na resolução do contexto de tenant, com `403` e `code` estável e específico |
+
+Política da organização suspensa (decisão `GOV-15`, 2026-12-20):
+
+- **Negado**, para qualquer papel e para service principals: leituras e mutações de projetos,
+  tarefas, membros e convites (inclusive o aceite), contratação de plano e pagamentos, e
+  consultas de auditoria.
+- **Continua disponível** apenas o que não opera sobre os dados de negócio do tenant:
+  autenticação e a lista de organizações da própria identidade, que mostra a organização com o
+  status `SUSPENDED`.
+- **Nada é excluído, arquivado ou alterado**, e a assinatura não muda: o status da organização
+  e o status da assinatura são máquinas independentes (seção 7).
+- A resposta é `403`, e não `404`, porque quem recebe é membro ativo e já vê a organização na
+  própria lista; sem membership ativa a resposta continua `404`. O valor do `code` é fixado no
+  primeiro contrato REST.
 
 Não há estado de exclusão nesta proposta: organização não é removida no escopo atual. Quem pode
-suspender e reativar (operação da plataforma) ainda não tem ator definido — ver pontos a
-confirmar.
+suspender e reativar ainda não tem ator nem contrato definidos: o blueprint diz que o operador
+da plataforma não tem acesso implícito — ver pontos a confirmar.
 
 ## 4. Invitation
 
@@ -156,13 +177,85 @@ Regras adicionais:
 
 - **Último `OWNER`:** revogar ou rebaixar a membership que deixaria a organização sem `OWNER`
   ativo é rejeitado. A verificação e a alteração ocorrem na mesma transação, sob lock.
-- **Sem escalada:** ninguém concede papel superior ao próprio; `ADMIN` não altera `OWNER`.
+- **Sem escalada:** ninguém concede papel superior ao próprio nem eleva o próprio papel.
+  `ADMIN` atua sobre qualquer membro que não seja `OWNER` — inclusive outro `ADMIN` — e concede
+  `ADMIN`, `MANAGER`, `MEMBER` ou `VIEWER`; nunca atua sobre um `OWNER` nem concede `OWNER`
+  (decisão `GOV-16`, 2026-12-20).
 - **Efeito imediato:** a autorização consulta a membership ativa a cada operação relevante;
   uma membership `REVOKED` perde acesso na requisição seguinte.
 - `REVOKED` encerra o acesso. Como a chave da membership é `(tenant_id, identity_id)` (definida
   pelo blueprint; ver [modelo relacional](relational-model.md)), reconvidar a mesma identidade
   reativa a mesma linha: a transição `REVOKED → ACTIVE` por aceite de **novo** convite faz parte
   do desenho, é auditada e nunca ocorre sem convite válido.
+
+## 6. Subscription
+
+Decisão `GOV-15` (2026-12-20). Há duas coisas diferentes, e só a primeira é gravada.
+
+**Status armazenado** (`subscriptions.status`): os dois valores do blueprint. Não existe
+`EXPIRED`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> ACTIVE : assinatura registrada
+    ACTIVE --> SUSPENDED : estorno ou chargeback confirmado
+    note right of ACTIVE
+        O vencimento do período não é transição.
+        A linha continua ACTIVE depois de ends_at.
+    end note
+```
+
+| Status armazenado | Significado | Quem grava |
+|---|---|---|
+| `ACTIVE` | Assinatura válida. FREE no provisionamento; PRO na confirmação de um pagamento. Uma assinatura PRO vale como PRO somente enquanto `starts_at <= agora < ends_at` | Provisionamento e ativação por pagamento `CONFIRMED` |
+| `SUSPENDED` | Benefício PRO bloqueado por decisão operacional ou financeira: estorno ou chargeback confirmado. Vale o limite FREE. Suspender a organização **não** leva a este status | Tratamento de estorno e chargeback, posterior ao P0 (até lá, manual por runbook) |
+
+**Plano efetivo** — **DERIVADO**: não é coluna nem status; é calculado no PostgreSQL a cada
+decisão de quota, sob o lock de `usage`.
+
+```mermaid
+stateDiagram-v2
+    state "Plano efetivo - DERIVADO, calculado a cada decisão" as Efetivo {
+        [*] --> FREE : organização provisionada
+        FREE --> PRO : assinatura PRO com status ACTIVE entra em vigência
+        PRO --> FREE : período vencido, agora maior ou igual a ends_at
+        PRO --> FREE : assinatura passa a SUSPENDED
+    }
+```
+
+| Plano efetivo | Condição | Limite de projetos ativos |
+|---|---|---|
+| PRO | Existe assinatura PRO com status `ACTIVE` e `starts_at <= agora < ends_at` | 50 |
+| FREE | Qualquer outro caso: sem PRO, PRO vencido ou assinatura `SUSPENDED` | 5 |
+
+Regras adicionais:
+
+- **O vencimento não depende de rotina.** A rotina periódica apenas registra o vencimento na
+  auditoria; a decisão de quota usa o relógio do banco.
+- **Acima do limite FREE depois do vencimento:** nada é excluído nem arquivado; projetos e
+  tarefas existentes continuam legíveis e editáveis; criar um projeto (ou reativar um
+  arquivado, se essa operação existir) fica bloqueado enquanto os projetos ativos forem 5 ou
+  mais, até a organização arquivar projetos ou contratar o PRO novamente.
+- **Pagamento pendente, recusado, expirado ou cancelado nunca muda a assinatura.** Só a
+  transição do pagamento para `CONFIRMED` cria um período PRO (seção 2).
+- A representação do FREE e dos períodos em `subscriptions` é decidida em `ENT-01`
+  ([modelo relacional](relational-model.md)).
+
+## 7. Estados que não se confundem
+
+Cinco situações parecidas no nome e diferentes no efeito (decisão `GOV-15`, 2026-12-20).
+
+| Conceito | Onde vive | Gatilho | Efeito no acesso | Efeito no plano e na quota | Efeito nos dados | Como se sai |
+|---|---|---|---|---|---|---|
+| **Organização suspensa** | Aggregate `Organization`; `tenants.status = 'SUSPENDED'`; **armazenado**; módulo `organizations` | Ação de suspender. Ator e contrato em aberto | Toda operação de negócio da organização negada com `403` e `code` específico. Restam a autenticação e a lista de organizações da identidade | Nenhum: a assinatura não muda e o período segue o calendário (ponto a confirmar 6) | Preservados; nada é excluído ou arquivado | Reativação: `SUSPENDED → ACTIVE` |
+| **Assinatura suspensa** | Aggregate `Subscription`; `subscriptions.status = 'SUSPENDED'`; **armazenado**; módulo `entitlements` | Estorno ou chargeback confirmado por consulta autenticada ao provedor (posterior ao P0) | Nenhum bloqueio: a organização continua `ACTIVE` | Plano efetivo FREE (5). Criação de projeto bloqueada enquanto os ativos forem 5 ou mais | Preservados; projetos e tarefas continuam legíveis e editáveis | Não definido se a mesma assinatura volta a `ACTIVE`; pela regra atual, uma nova contratação confirmada cria outro período (ponto a confirmar 7) |
+| **Assinatura expirada** | **Derivado, não armazenado**: a linha continua `ACTIVE` com `ends_at` no passado; calculado por `entitlements` | Passagem do tempo: `agora >= ends_at`. Sem rotina | Nenhum bloqueio | Plano efetivo FREE (5). Criação de projeto bloqueada enquanto os ativos forem 5 ou mais | Preservados; nada é excluído ou arquivado; o vencimento é registrado na auditoria | Nova contratação confirmada: o período começa na confirmação. Arquivar projetos libera a criação dentro do FREE |
+| **Pagamento pendente** | Aggregate `Payment`; `payments.status` em `CREATED`, `AWAITING_PAYMENT` ou `PROCESSING`; **armazenado**; módulo `payments` | Cobrança criada e ainda sem resultado final | Nenhum | Plano vigente preservado; o PRO não é ativado. Uma cobrança em aberto por organização (ADR-007) | Nenhum | Confirmação verificada no provedor, recusa, expiração ou cancelamento |
+| **Pagamento recusado** | Aggregate `Payment`; `payments.status = 'DECLINED'`; **armazenado**, terminal; módulo `payments` | Recusa do provedor ou do emissor, verificada | Nenhum | Plano vigente preservado; nenhuma assinatura é criada ou alterada | Nenhum; o evento é auditado | Terminal. Uma nova cobrança pode ser criada, com outra chave de idempotência e, se o OWNER quiser, outro meio |
+
+"Pagamento expirado" (`payments.status = 'EXPIRED'`, o prazo da cobrança venceu) também não é
+"assinatura expirada": é um estado terminal do pagamento e preserva o plano vigente, como o
+recusado.
 
 ## Pontos a confirmar com o responsável pelo projeto
 
@@ -171,10 +264,26 @@ Regras adicionais:
 2. Se `CANCELED` de `Task` deve permanecer terminal.
 3. Transições diretas de `Payment` (em especial `PROCESSING → AWAITING_PAYMENT` e
    `CREATED → CANCELED`).
-4. Ator e contrato da suspensão de organização.
-5. Estados armazenados da assinatura: o blueprint define `ACTIVE`/`SUSPENDED`; o significado de
-   `SUSPENDED` e a relação com o vencimento do período estão em aberto (`GOV-15`,
-   [ADR-012](../../adr/ADR-012-subscription-expiration-and-reversals.md)).
+4. **Ator e contrato da suspensão e da reativação de organização.** O efeito da suspensão foi
+   decidido (`GOV-15`); quem executa a ação, por qual contrato e com qual auditoria, não. O
+   blueprint diz que o operador da plataforma não tem acesso implícito.
+5. **Acesso somente leitura durante a suspensão.** Foi considerado e não adotado: a decisão
+   fala em bloquear as operações de negócio, e a política única adotada nega leituras e
+   mutações. É a alternativa a aplicar se o responsável preferir que os membros continuem
+   consultando os dados enquanto a organização está suspensa.
+6. **Período do PRO durante a suspensão da organização.** Não decidido. Padrão documentado: o
+   período é de calendário e não é pausado; compensação comercial fica fora do P0
+   ([ADR-012](../../adr/ADR-012-subscription-expiration-and-reversals.md)).
+7. **Saída de uma assinatura `SUSPENDED`.** Não decidido se a mesma assinatura pode voltar a
+   `ACTIVE` (por exemplo, disputa revertida) nem se uma nova contratação deve ser bloqueada
+   depois de um chargeback.
+8. **Fluxos de sistema durante a suspensão da organização** (confirmação de um pagamento
+   iniciado antes da suspensão, registro de vencimento). Não decidido. Continua valendo a regra
+   do ADR-007 de nunca descartar em silêncio um pagamento recebido.
+
+Decidido em 2026-12-20 e retirado desta lista: os status armazenados da assinatura
+(`ACTIVE`/`SUSPENDED`), o significado de `SUSPENDED` e a relação com o vencimento do período
+(`GOV-15`, seções 6 e 7).
 
 ## ADRs relacionados
 

@@ -76,7 +76,7 @@ sequenceDiagram
 | `aud` incorreta | `401` |
 | Scope insuficiente | `403` |
 | Service principal sem vínculo com o tenant da rota | `404` |
-| Organização `SUSPENDED` | Negado na resolução do contexto |
+| Organização `SUSPENDED` | `403` com `code` específico, na resolução do contexto, em leituras e mutações (`GOV-15`) |
 | JWKS indisponível e chave fora do cache | `401`, com erro registrado para operação; nunca aceitar token sem validar |
 
 ## Pontos a confirmar

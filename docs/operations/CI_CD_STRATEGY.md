@@ -2,11 +2,13 @@
 
 > **Summary (EN):** Progressive GitHub Actions pipelines. Pull requests run every gate that
 > applies to the components that already exist; the main branch re-runs the gates, builds the
-> image tagged by commit SHA and runs smoke, E2E and migration-upgrade checks. No pipeline exists
-> yet.
+> image tagged by commit SHA and runs smoke, E2E and migration-upgrade checks. The `CI` and
+> `CodeQL` workflows exist and run on every pull request and on `main`; branch protection is not
+> configured yet (section 6).
 
-Status: **estratégia definida; nenhum workflow criado.** Os workflows nascem na microtarefa
-`FND-08` e crescem junto com o código.
+Status: **workflows `CI` e `CodeQL` em execução** (`FND-08`, `FND-09`) em todo Pull Request e em
+`main`; crescem junto com o código. **Proteção de branch ainda não configurada** (seção 6,
+`EXT-06`). Execuções reais: [checklist](../PROJECT_CHECKLIST.md#pipeline-no-github-actions).
 Convenções de branch, commit e PR: [`.junie/guidelines_git.md`](../../.junie/guidelines_git.md).
 
 ## 1. Princípios
@@ -74,10 +76,67 @@ flowchart LR
     F --> G["Imagem por SHA, smoke, migration upgrade"]
 ```
 
-## 6. Proteção da branch principal
+## 6. Configuração do repositório
 
-Proposta, a configurar pelo responsável pelo repositório: PR obrigatório, gates obrigatórios,
-histórico linear, sem push direto, sem force-push. O merge é sempre uma decisão humana.
+Estado conferido pela API do GitHub em 2026-12-20: `main` existe e recebe Pull Requests; o
+branch padrão ainda é `claude/quirky-gauss-50f6dz`; `main` **não está protegida**. Os workflows
+rodam em todo PR, mas nenhum check é obrigatório, então nada impede integrar um PR vermelho, sem
+revisão ou fora de ordem (`R-10`). A configuração abaixo é administrativa e fica com o
+responsável pelo repositório (`EXT-06`); a automação não a altera. O merge é sempre uma decisão
+humana.
+
+### 6.1 Tornar `main` o branch padrão
+
+1. Repositório → **Settings** → **General** → seção **Default branch**.
+2. Botão de troca (⇄) → escolher `main` → **Update**.
+3. Confirmar em **I understand, update the default branch**.
+
+Efeito: novos PRs passam a propor `main` como base, clones e sessões novas partem de `main`, e o
+PR que propõe `main` → `claude/quirky-gauss-50f6dz` perde o sentido e pode ser fechado sem merge.
+
+### 6.2 Proteger `main` com um ruleset
+
+1. **Settings** → **Rules** → **Rulesets** → **New ruleset** → **New branch ruleset**.
+2. **Ruleset name:** `main-protection`. **Enforcement status:** `Active`.
+3. **Target branches** → **Add target** → **Include default branch** (depois do passo 6.1) ou
+   **Include by pattern** com `main`.
+4. Marcar as regras:
+
+| Regra | Valor | Por quê |
+|---|---|---|
+| Restrict deletions | Ligada | `main` não pode ser apagada |
+| Block force pushes | Ligada | Histórico publicado não é reescrito |
+| Require a pull request before merging | Ligada; **Required approvals: 0**; **Require conversation resolution before merging** ligada | Sem push direto. Com um único mantenedor, exigir 1 aprovação impediria qualquer merge: o GitHub não aceita a aprovação do próprio autor. Subir para 1 quando houver um segundo revisor |
+| Require status checks to pass | Ligada; **Require branches to be up to date before merging** ligada | O gate vale para o resultado da integração, não só para o branch isolado. Custo: reexecução do pipeline quando `main` avança |
+| Require linear history | **Desligada** | A integração usa merge commit, que preserva os SHAs citados na documentação e os PRs empilhados. Ligá-la forçaria squash ou rebase |
+
+5. Em **Require status checks to pass** → **Add checks**, adicionar exatamente estes nomes (são
+   os nomes dos jobs, como aparecem na aba Checks de um PR):
+
+| Check obrigatório | Workflow | O que barra |
+|---|---|---|
+| `Naming gate` | `CI` | Rótulo cronológico numerado em qualquer arquivo |
+| `Backend build and tests` | `CI` | Formatação, unitários, ArchUnit, integração com PostgreSQL real, lockfiles, SBOM |
+| `Secret scan (Gitleaks)` | `CI` | Segredo versionado |
+| `Dependency and configuration scan (Trivy)` | `CI` | Vulnerabilidade alta ou crítica em dependência; configuração insegura |
+| `Container image, vulnerability scan and smoke test` | `CI` | Imagem que não constrói, com vulnerabilidade alta ou crítica, ou que não sobe e não responde |
+| `Analyze (java-kotlin)` | `CodeQL` | Análise estática que não conclui |
+
+6. **Não** adicionar ninguém em **Bypass list**. Salvar em **Create**.
+
+O check `CodeQL` (resultado publicado pelo code scanning, diferente do job `Analyze`) só deve
+virar obrigatório **depois** da triagem `EXT-07`: enquanto os três alertas de CSRF estiverem
+abertos, qualquer PR que altere aquelas linhas fica vermelho nesse check.
+
+### 6.3 Relato privado de vulnerabilidades
+
+**Settings** → **Advanced Security** → **Private vulnerability reporting** → **Enable**.
+
+### 6.4 Como provar que a proteção funciona
+
+Workflow verde em um PR **não** prova que a regra de proteção existe. A prova é um PR com um
+check obrigatório vermelho e o botão de merge bloqueado. Ainda **não executada**: depende dos
+passos acima e fica registrada no checklist quando for feita.
 
 ## 7. Riscos
 

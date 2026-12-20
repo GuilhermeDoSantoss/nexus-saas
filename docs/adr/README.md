@@ -43,8 +43,14 @@
 
 Os demais ADRs (003, 004, 007, 010, 011, 012) registram decisões que o blueprint já fixa ou
 detalham pontos que ele deixa em aberto; nenhum troca stack, topologia, persistência, contrato
-ou segurança definidos por ele. Divergências abertas: `GOV-15` (ADR-012) e `GOV-16` (ADR-005),
-em [`PROJECT_CHECKLIST.md`](../PROJECT_CHECKLIST.md#decisões-abertas).
+ou segurança definidos por ele. As divergências `GOV-15` (estado da organização e da assinatura,
+[ADR-012](ADR-012-subscription-expiration-and-reversals.md)) e `GOV-16` (escopo dos papéis,
+[ADR-005](ADR-005-contextual-rbac.md)) foram **decididas pelo responsável pelo projeto em
+2026-12-20** e estão registradas nesses ADRs. Na mesma data foram decididas `GOV-19` (dados do
+pagador, [ADR-007](ADR-007-payment-integration-strategy.md), seção 10) e `GOV-20` (política de
+conteúdo do checkout, [ADR-010](ADR-010-framework-free-frontend.md) e ADR-007, seção 11). O
+status dos ADRs não mudou: o aceite continua em `GOV-11`, em
+[`PROJECT_CHECKLIST.md`](../PROJECT_CHECKLIST.md#decisões-abertas).
 
 ## ADRs previstos (ainda não escritos)
 

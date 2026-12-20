@@ -3,10 +3,14 @@
 > **Summary (EN):** Proposed domain rules: the task state machine, the internal payment state
 > machine, and the plan, subscription and quota rules (including PRO expiry and the documented but
 > not implemented behaviour for refunds and chargebacks). The mapping between internal payment
-> states and PagBank's official statuses has not been verified yet. **All rules here are proposals
-> pending approval.**
+> states and PagBank's official statuses was validated against the official documentation
+> (ADR-007) and is not yet proven in the sandbox. **The rules here are proposals
+> pending approval, except the ones decided by the project owner on 2026-12-20: subscription and
+> organization states (`GOV-15`) and payer data minimization (`GOV-19`).**
 
-Status: **propostas pendentes de aprovação.** Nada aqui está implementado.
+Status: **propostas pendentes de aprovação**, exceto o que foi **decidido em 2026-12-20**:
+estados da assinatura e da organização (`GOV-15`, seções 3.2, 3.5 e 3.7) e minimização dos dados
+do pagador (`GOV-19`, seção 4, regra 8). Nada aqui está implementado.
 
 Relacionados: [PRD](PRD.md) · [Matriz de acesso](ACCESS_CONTROL_MATRIX.md) ·
 [Casos de uso](USE_CASES.md) · [ADR-006](../adr/ADR-006-transactions-and-quota-enforcement.md) ·
@@ -90,19 +94,22 @@ Contagens do dashboard (proposta): "concluídas" = `DONE`; "pendentes" = `TODO` 
   valores é aceito a partir do browser ou de parâmetros de requisição.
 - Valores monetários são representados em centavos inteiros; nunca em ponto flutuante.
 
-### 3.2 Estados da assinatura (proposta)
+### 3.2 Estados da assinatura
+
+Decidido em 2026-12-20 (`GOV-15`).
 
 | Estado | Significado | Limite efetivo |
 |---|---|---|
 | `ACTIVE` (FREE) | Estado inicial e de retorno | 5 |
 | `ACTIVE` (PRO), período em vigor | Período contratado em vigor (`period_end` no futuro) | 50 |
 | `ACTIVE` (PRO), período vencido | Período encerrado sem nova contratação. O vencimento é derivado da data, não é um status gravado | 5 |
-| `SUSPENDED` | Definido pelo Blueprint v3.1 sem gatilho explícito. **Proposta:** benefício PRO bloqueado por decisão operacional (estorno, chargeback, organização suspensa) — decisão `GOV-15` | 5 |
+| `SUSPENDED` | Benefício PRO bloqueado por decisão operacional ou financeira: estorno ou chargeback confirmado. A suspensão da organização **não** leva a este estado | 5 |
 
-Os status gravados da assinatura são os do blueprint: `ACTIVE` e `SUSPENDED`. O limite efetivo é
-sempre calculado a partir do PostgreSQL no momento da operação: uma assinatura PRO cujo período
-terminou vale como FREE no instante seguinte ao fim, sem depender de rotina. O vencimento é
-registrado na auditoria para exibição e rastreabilidade, não para a decisão de quota.
+Os status gravados da assinatura são os do blueprint: `ACTIVE` e `SUSPENDED`; não existe status
+de vencimento. O limite efetivo é sempre calculado a partir do PostgreSQL no momento da operação:
+uma assinatura PRO cujo período terminou vale como FREE no instante seguinte ao fim, sem depender
+de rotina. O vencimento é registrado na auditoria para exibição e rastreabilidade, não para a
+decisão de quota.
 
 ### 3.3 Regra de quota
 
@@ -131,7 +138,7 @@ registrado na auditoria para exibição e rastreabilidade, não para a decisão 
 | Dados existentes | Preservados integralmente. Nenhum projeto é excluído ou arquivado automaticamente |
 | Limite efetivo | Volta a 5 |
 | Projetos ativos ≤ 4 | Criação continua permitida até o limite |
-| Projetos ativos ≥ 5 | Criação bloqueada; leitura e edição dos projetos existentes continuam |
+| Projetos ativos ≥ 5 | Criação bloqueada (e também a reativação de projeto arquivado, se essa operação vier a existir — seção 1, regra 5); leitura e edição dos projetos e das tarefas existentes continuam |
 | Como liberar criação | Arquivar projetos até ficar abaixo do limite, ou contratar o PRO novamente |
 | Auditoria | A expiração é registrada como evento do sistema |
 
@@ -142,12 +149,30 @@ registrado na auditoria para exibição e rastreabilidade, não para a decisão 
 | Evento | Comportamento proposto |
 |---|---|
 | Cancelamento antes da confirmação | Cobrança vai a `CANCELED`; plano inalterado |
-| Estorno após confirmação | Após verificação autenticada junto ao provedor: assinatura PRO encerrada, limite efetivo volta ao FREE (regras da seção 3.5), evento auditado |
+| Estorno após confirmação | Após verificação autenticada junto ao provedor: assinatura PRO passa a `SUSPENDED`, limite efetivo volta ao FREE (regras da seção 3.5), evento auditado |
 | Chargeback | Mesmo tratamento do estorno, com registro distinto na auditoria |
 | Dados do cliente | Preservados em todos os casos |
 
 Enquanto não implementado, o tratamento é manual, descrito em runbook, e o sistema **não deve ser
 considerado financeiramente pronto para produção**.
+
+### 3.7 Estados que não se confundem
+
+Decidido em 2026-12-20 (`GOV-15`). O estado da **organização** e o estado da **assinatura** são
+independentes; nenhum altera o outro.
+
+| Situação | O que é | Efeito |
+|---|---|---|
+| Organização suspensa | Estado gravado da organização (`SUSPENDED`) | Toda operação de negócio da organização — leitura ou mutação — é negada com `403` e código de erro específico. Dados preservados. A assinatura não muda. Restam o login e a lista de organizações do usuário, que mostra a organização como suspensa |
+| Assinatura suspensa | Estado gravado da assinatura (`SUSPENDED`), por estorno ou chargeback confirmado | A organização continua operando, com o limite FREE |
+| Assinatura expirada | **Não é estado gravado**: é o período do PRO encerrado | A organização continua operando, com o limite FREE (seção 3.5) |
+| Pagamento pendente | Cobrança em `CREATED`, `AWAITING_PAYMENT` ou `PROCESSING` | Plano vigente preservado; o PRO não é ativado |
+| Pagamento recusado | Cobrança em `DECLINED` | Plano vigente preservado; outro meio pode ser escolhido |
+
+Detalhe por estado (onde vive, gatilho, como se sai) em
+[máquinas de estado](../architecture/data/state-machines.md#7-estados-que-não-se-confundem).
+Ainda sem decisão: quem pode suspender e reativar uma organização, e se o período do PRO corre
+durante a suspensão (padrão documentado: corre; o período é de calendário).
 
 ## 4. Máquina de estados de pagamentos
 
@@ -201,6 +226,14 @@ Regras:
 6. Somente o OWNER cria cobrança; cada cobrança guarda tenant, OWNER solicitante, plano, período,
    valor, moeda (BRL), método, identificador do provedor, chave de idempotência, status e datas.
 7. Nenhuma transação de banco permanece aberta durante chamada ao provedor.
+8. **Dados do pagador — minimização (decidido em 2026-12-20, `GOV-19`).** O checkout coleta
+   somente os campos que o contrato oficial do provedor exige para o meio de pagamento escolhido
+   (hoje: CPF ou CNPJ em todo pedido; nome do portador nos cartões; no débito, também nome,
+   e-mail, telefone celular e endereço de cobrança, que a autenticação 3DS exige).
+   Esses dados são repassados ao provedor e **não são persistidos** pelo Nexus; ficam fora de
+   logs e de auditoria. O que a cobrança guarda é o que a regra 6 lista. Campos, finalidade,
+   retenção e proteção por meio de pagamento estão no
+   [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 10.
 
 ### 4.1 Correspondência com os estados do PagBank
 

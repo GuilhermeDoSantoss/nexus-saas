@@ -93,6 +93,9 @@ O retorno do navegador ou a exibição do QR Code não ativam o plano; somente a
 verificada no servidor. Os nomes de endpoints, cabeçalhos e estados do provedor seguem a
 documentação oficial do PagBank, **a validar**.
 
+Dados do pagador (decisão `GOV-19`): no Pix, o checkout pede apenas o CPF ou CNPJ do pagador,
+que é repassado ao provedor e não fica guardado no Nexus.
+
 ### 2.5 Migração de dados
 
 | Origem | Destino | Como |
@@ -132,7 +135,10 @@ um a dois dias.
 Regras operacionais da organização:
 
 1. Alteração de papel é feita somente por Paulo (ADMIN) ou Roberto (OWNER), a partir da planilha
-   de papéis aprovada.
+   de papéis aprovada. É um combinado da organização, não um bloqueio do sistema: pela decisão
+   `GOV-16`, qualquer ADMIN altera papéis e remove membros não-owner, inclusive outro ADMIN
+   (Sônia e Paulo podem atuar um sobre o outro; nenhum dos dois atua sobre Roberto nem concede
+   OWNER). O controle é a auditoria, que registra cada alteração.
 2. Recomenda-se um segundo OWNER para continuidade; a escolha é de Roberto (ver
    [onboarding](ONBOARDING_PLAN.md#41-checklist-de-go-live--vértice)).
 3. Desligamento: revogar a membership no mesmo dia; item obrigatório do checklist de RH.
@@ -211,6 +217,7 @@ O conector nunca registra o token nem o segredo em log.
 | Método principal | Cartão de crédito, à vista |
 | Método alternativo | Débito, com autenticação 3DS |
 | Dados de cartão | Capturados e protegidos pelo mecanismo oficial do provedor no navegador; número completo e CVV não trafegam nem são armazenados em claro pelo Nexus — mecanismo exato conforme documentação oficial do PagBank, **a validar** |
+| Dados do pagador | CPF ou CNPJ do pagador e nome do portador do cartão; no débito, também nome, e-mail, telefone celular e endereço de cobrança, exigidos pela autenticação 3DS. Pedidos só para o meio escolhido, repassados ao provedor e não guardados pelo Nexus (decisão `GOV-19`, [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 10). Roberto precisa ter esses dados à mão na contratação |
 | Evidência para a controller | Histórico de pagamentos e eventos de auditoria; não há documento fiscal |
 | Limitações | Disponibilidade de 3DS em sandbox e comportamento de emissores de teste **a verificar**; a limitação real será registrada |
 
@@ -243,7 +250,7 @@ pela engenharia de pagamentos.
 
 | # | Premissa | Se for diferente |
 |---|---|---|
-| 1 | MANAGER gerencia apenas projetos em que está atribuído | Muda a regra de cobertura entre gerentes e coordenadores |
+| 1 | MANAGER gerencia apenas projetos em que está atribuído — **decidido em 2026-12-20 (`GOV-16`)** | Deixou de ser premissa: a cobertura entre gerentes e coordenadores se faz atribuindo o substituto ao projeto |
 | 2 | Papel é por organização, não por projeto | Com papel por projeto, a tabela 3.2 seria simplificada |
 | 3 | Escopos M2M com granularidade por recurso e operação | Com escopo único, o privilégio mínimo do SGC não é possível |
 | 4 | PRO sem renovação automática | Com renovação, a rotina de recontratação desaparece |

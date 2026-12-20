@@ -134,7 +134,8 @@ Regras:
 - Exceção de `Secure`/HTTPS em desenvolvimento local: somente por profile `dev`, explícita e
   documentada. Nunca por valor default.
 - Headers: CSP, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`,
-  HSTS em HTTPS.
+  HSTS em HTTPS. A CSP é estrita em todas as rotas; a exceção do checkout é uma política
+  separada, aplicada só àquela rota, sem curinga nem `unsafe-*` (`GOV-20`).
 - CORS desabilitado (frontend same-origin). Habilitar exige ADR.
 - Autorização de negócio **não** fica em `@PreAuthorize` espalhado: fica no use case, usando a
   matriz RBAC central do módulo `access`. Anotações de segurança de método só para regras

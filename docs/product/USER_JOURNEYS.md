@@ -102,7 +102,7 @@ sequenceDiagram
 
 | Situação | Comportamento esperado |
 |---|---|
-| ADMIN tenta convidar como ADMIN ou OWNER | `403` |
+| ADMIN tenta convidar como OWNER | `403` (convidar como ADMIN, MANAGER, MEMBER ou VIEWER é permitido; `GOV-16`) |
 | Convite expirado | Aceite recusado; orientação para pedir novo convite |
 | Convite revogado | Aceite recusado |
 | Convite já usado | Aceite recusado; nenhuma membership adicional |
@@ -178,7 +178,7 @@ Empresariais.
 | Altera manualmente o identificador da organização na URL para uma em que não é membro | `404`; nenhum dado exibido |
 | Envia header ou parâmetro com outro tenant | Ignorado; vale a rota validada contra a membership |
 | Mantém aba aberta de A e age após trocar para B em outra aba | Cada requisição carrega o tenant da própria rota; não há mistura |
-| Organização suspensa | Mutações negadas; estado informado |
+| Organização suspensa | Continua no seletor, com o estado `SUSPENDED`. Qualquer operação de negócio nela, leitura ou mutação, recebe `403` com código específico; os dados ficam preservados (`GOV-15`) |
 | Membership revogada em uma das organizações | Ela desaparece do seletor na próxima carga |
 
 ---
@@ -212,6 +212,7 @@ flowchart TD
 | Várias criações simultâneas disputando as últimas vagas | Sucessos nunca excedem as vagas restantes |
 | Interface desatualizada mostra vaga disponível | O backend decide; a interface atualiza o consumo após a rejeição |
 | Não-OWNER procura o botão de contratar | Não é exibido; chamada direta recebe `403` |
+| O PRO venceu e a organização tem mais projetos ativos do que o limite FREE (ex.: 12 de 5) | Nada é excluído nem arquivado; projetos e tarefas existentes continuam legíveis e editáveis; novas criações ficam bloqueadas até a organização arquivar projetos abaixo do limite ou renovar o PRO (`GOV-15`) |
 
 **Métricas:** utilização de quota, quota rejeitada, conversão FREE → PRO.
 
@@ -245,6 +246,12 @@ flowchart TD
     I --> E
 ```
 
+Dados do pagador (`GOV-19`): o checkout pede somente o que o contrato do provedor exige para o
+meio escolhido — CPF ou CNPJ do pagador em todos os meios; nome do portador nos cartões; nome,
+e-mail, telefone celular e endereço de cobrança apenas no débito, para a autenticação 3DS. Esses
+dados são repassados ao provedor e não ficam guardados no Nexus
+([ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 10).
+
 ### Variante Pix
 
 | Passo | Ação | Resposta esperada |
@@ -277,6 +284,7 @@ flowchart TD
 | Situação | Comportamento esperado |
 |---|---|
 | Usuário sem papel OWNER | `403`; nenhuma cobrança |
+| Organização suspensa | `403` com código específico, antes de qualquer cobrança (`GOV-15`) |
 | Clique duplo em confirmar | Uma única cobrança |
 | Valor adulterado na requisição | Ignorado; vale o catálogo |
 | Página de retorno indica sucesso, mas o provedor não confirma | PRO **não** é ativado |
@@ -314,7 +322,7 @@ sequenceDiagram
 | Membro removido tem aba aberta | A próxima ação falha com `404`; a interface leva ao seletor de organização |
 | Membro removido pertence a outra organização | Continua acessando a outra normalmente |
 | Tentativa de remover o último OWNER | Recusada com `409` |
-| ADMIN tenta remover OWNER ou outro ADMIN | `403` |
+| ADMIN tenta remover OWNER | `403` (ADMIN remove membros não-owner, inclusive outro ADMIN; `GOV-16`) |
 | Tarefas do membro removido | Proposta: ficam sem responsável e o fato é auditado (decisão Q6 da [matriz](ACCESS_CONTROL_MATRIX.md)) |
 | Remoções simultâneas dos dois últimos OWNERs | No máximo uma tem sucesso |
 

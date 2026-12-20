@@ -94,7 +94,9 @@ frontend/
 - URLs construídas com `URL`/`URLSearchParams`; parâmetro vindo do usuário nunca define o
   destino de um redirecionamento.
 - **CSP** definida pelo backend: sem script inline, sem `unsafe-eval`. O código precisa
-  funcionar sob essa política (por isso, sem estilos/handlers inline gerados em runtime).
+  funcionar sob essa política (por isso, sem estilos/handlers inline gerados em runtime). A
+  página de checkout recebe uma política própria e mínima, com as origens do provedor listadas
+  uma a uma (`GOV-20`); nenhuma outra página carrega script ou frame de terceiros.
 - **Autorização**: esconder botão por role é só UX. Toda ação precisa funcionar corretamente
   quando o backend responde `403`/`404`.
 - O `tenantId` exibido e usado nas rotas vem da lista de organizações devolvida pelo backend;

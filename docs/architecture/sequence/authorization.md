@@ -84,6 +84,12 @@ sequenceDiagram
   consulta; a API não distingue "não existe" de "é de outro tenant".
 - **`403` dentro do próprio tenant**, quando a pessoa pertence à organização mas a role não
   permite a ação.
+- **Organização suspensa bloqueia as operações de negócio** (decisão `GOV-15`, 2026-12-20):
+  membership ativa em organização `SUSPENDED` recebe `403` com `code` específico, em leituras e
+  em mutações, antes de o use case executar. Os dados ficam preservados e a assinatura não muda.
+  Continua disponível só o que não opera sobre dados do tenant: a autenticação e a lista de
+  organizações da própria identidade, que mostra o status
+  ([máquinas de estado](../data/state-machines.md), seção 3).
 - **A autorização é sempre no backend.** Ocultar botões no frontend é apenas usabilidade.
 
 ## Mapa de respostas
@@ -94,7 +100,7 @@ sequenceDiagram
 | Mutação pelo BFF sem token CSRF | `403` |
 | Sem membership ativa no tenant da rota | `404` |
 | Membership revogada | `404` |
-| Organização suspensa | `403` com `code` específico |
+| Organização suspensa, em leitura ou mutação de negócio | `403` com `code` específico |
 | Role sem permissão para a ação | `403` |
 | Recurso de outro tenant (IDOR/BOLA) | `404` |
 | Recurso do tenant fora do alcance do usuário (ex.: projeto não atribuído a um `MEMBER`) | `404` proposto, para não revelar a existência |
@@ -109,13 +115,16 @@ sequenceDiagram
 
 ## Pontos a confirmar
 
-- **Código para organização suspensa** (`403` com `code` ou `404`).
+- **Código para organização suspensa:** decidido em 2026-12-20 (`GOV-15`) — `403` com `code`
+  específico e estável; `404` foi descartado porque a membership existe. Falta fixar o valor do
+  `code`, no primeiro contrato REST.
 - **Código para recurso do próprio tenant fora do alcance** (`404` proposto; `403` é a
   alternativa mais informativa para o usuário).
 - **Posição da verificação da matriz:** desenhada dentro do use case (camada de aplicação),
   conforme `ARCHITECTURE.md`; os controllers apenas resolvem o contexto.
-- **Escopo de `MANAGER`:** "projetos autorizados" interpretado como projetos criados por ele
-  ou aos quais foi atribuído — a confirmar no ADR-005.
+- **Escopo de `MANAGER`:** decidido em 2026-12-20 (`GOV-16`) — cria projetos e administra os
+  projetos que gerencia (aqueles a que está atribuído; quem cria é atribuído automaticamente) e
+  as tarefas deles. Registrado no ADR-005.
 
 ## ADRs relacionados
 

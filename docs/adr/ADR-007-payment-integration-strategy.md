@@ -18,7 +18,9 @@ navegador e armazenar dados de cartão.
 > está na seção "Validação documental do contrato PagBank". **Nenhuma chamada às APIs do
 > PagBank foi feita e nenhuma credencial foi configurada**: a integração não está homologada.
 > As decisões 1 a 9 continuam independentes de provedor; os ajustes que a documentação impôs
-> estão marcados como "Ajuste após a validação documental".
+> estão marcados como "Ajuste após a validação documental". As seções 10 e 11 registram duas
+> decisões do responsável pelo projeto, de 2026-12-20 (`GOV-19` e `GOV-20`), aplicadas ao
+> contrato do PagBank; a implementação de ambas fica na capacidade de checkout.
 
 ## Decisão
 
@@ -194,9 +196,144 @@ o próprio artefato. Não se alega certificação PCI DSS.
   pendente e depende de avaliação especializada.
 - O SDK é um script de terceiro carregado na página de checkout. A documentação orienta **não
   restringir domínios** durante o desafio 3DS, porque os endereços variam conforme o emissor.
-  Consequência: a página de checkout precisa de uma política de conteúdo própria, mais
-  permissiva em `frame-src`, isolada do restante da aplicação (decisão a detalhar junto com o
-  ADR-010 e a estratégia de segurança).
+  Essa orientação **não é adotada como está**: a política de conteúdo do checkout foi decidida
+  em 2026-12-20 (`GOV-20`) e está na seção 11, com o que a documentação confirma e o que ela
+  deixa sem resposta.
+
+### 10. Dados do pagador — minimização (decidido em 2026-12-20, `GOV-19`)
+
+O Nexus coleta do pagador **somente** os campos que o contrato oficial do provedor exige para o
+meio de pagamento escolhido, e não persiste dado pessoal sem finalidade definida. O que a
+conciliação precisa, e só isso, é guardado: identificadores do provedor (pedido e cobrança),
+referência interna, valor, moeda, meio de pagamento, estado e datas. Nenhuma coluna de
+`payments` ou de `payment_events` recebe dado do pagador
+([modelo relacional](../architecture/data/relational-model.md)); quem solicitou a contratação é
+identificado pelo usuário interno (`requested_by`), não por dado digitado no checkout.
+
+Regras que valem para todas as linhas das tabelas abaixo:
+
+- **Finalidade:** única — criar a cobrança ou autenticar o pagador no provedor. Nenhum uso
+  secundário (perfil, marketing, análise).
+- **Retenção:** "não retido" significa que o dado existe apenas em memória, durante a
+  requisição que o repassa ao provedor. Não vai para tabela, cache, fila, evento, sessão,
+  arquivo nem armazenamento do navegador.
+- **Proteção:** trafega somente por HTTPS e somente no corpo da requisição (nunca em URL ou
+  query string); é campo marcado como sensível no DTO de transporte, fora de `toString`, de
+  mensagens de validação e de Problem Details.
+- **Log e auditoria:** nunca registrado em log, auditoria, métrica, trace ou mensagem de erro. A
+  auditoria da contratação registra quem solicitou, quando, o meio, o valor, o resultado e o
+  identificador interno do pagamento. Se uma tela precisar reapresentar o dado, somente em forma
+  mascarada; o P0 não prevê reapresentação, porque o dado não é guardado.
+- **Payload do provedor:** respostas e notificações do provedor devolvem os dados do cliente
+  (`customer`, com documento completo) e, no Pix pago, os do pagador (`pix.holder`, com nome e
+  documento mascarado) ([R8], [R9]). O adapter extrai apenas os campos de conciliação; o payload
+  bruto não é persistido nem registrado.
+
+"Exigido?" usa a convenção desta ADR: **Fato** quando a referência marca o campo como
+obrigatório; quando não marca, o texto é "não estabelecido nas referências consultadas;
+confirmar em sandbox", e o campo **não é coletado** até a prova.
+
+**Todos os meios (criação do pedido, `POST /orders`, feita pelo backend)**
+
+| Campo | Exigido pelo contrato do provedor? | Coletado pelo Nexus? | Persistido? | Finalidade | Retenção | Proteção | Log e auditoria |
+|---|---|---|---|---|---|---|---|
+| `customer.tax_id` (CPF ou CNPJ do pagador) | Fato: obrigatório ([R7], [R8]) | Sim, no formulário do checkout; trafega pelo backend | Não | Criar o pedido | Não retido | Regras comuns | Nunca; mascarado se reapresentado |
+| `customer.name`, `customer.email` | Não estabelecido nas referências consultadas; confirmar em sandbox ([R7] não os marca como obrigatórios; os exemplos os enviam) | Não, até a prova em sandbox | Não | Criar o pedido, se exigido | Não retido | Regras comuns | Nunca |
+| `customer.phones`, `shipping` | Não estabelecido nas referências consultadas; confirmar em sandbox ([R7] não os marca como obrigatórios no pedido; os exemplos enviam telefone) | Não, até a prova em sandbox | Não | — | — | — | — |
+
+**Pix**
+
+| Campo | Exigido pelo contrato do provedor? | Coletado pelo Nexus? | Persistido? | Finalidade | Retenção | Proteção | Log e auditoria |
+|---|---|---|---|---|---|---|---|
+| Dados do pagador além de `customer.tax_id` | Nenhum campo adicional marcado como obrigatório ([R7], [R9]) | Não | Não | — | — | — | — |
+| `pix.holder` (nome e documento mascarado de quem pagou), devolvido pelo provedor | Não é entrada: vem na consulta e na notificação da cobrança paga ([R8], [R9]) | Recebido, não solicitado | Não | Nenhuma no P0 | Não retido | Descartado pelo adapter | Nunca |
+
+**Cartão de crédito**
+
+| Campo | Exigido pelo contrato do provedor? | Coletado pelo Nexus? | Persistido? | Finalidade | Retenção | Proteção | Log e auditoria |
+|---|---|---|---|---|---|---|---|
+| Número, validade e código de segurança | Fato: entradas de `PagSeguro.encryptCard` ([R10]) | Digitados na página de checkout e entregues ao SDK; **nunca enviados ao backend** | Não | Cifrar o cartão no navegador | Não retido (memória da página) | Seção 9; o backend rejeita esses campos | Nunca |
+| Nome do portador (`holder` / `card.holder.name`) | Fato: entrada de `encryptCard` ([R10]) e obrigatório no pedido com cartão cifrado ([R7]) | Sim; trafega pelo backend na criação do pedido | Não | Cifrar o cartão e criar a cobrança | Não retido | Regras comuns | Nunca |
+| `card.encrypted` (cartão cifrado) | Fato ([R7], [R10]) | Gerado pelo SDK; trafega pelo backend | Não | Criar a cobrança | Não retido | Seção 9 | Nunca |
+| `card.holder.tax_id` (documento do portador) | Não estabelecido nas referências consultadas; confirmar em sandbox ([R7] não o marca como obrigatório) | Não, até a prova em sandbox | Não | — | — | — | — |
+
+**Cartão de débito com 3DS** (além das linhas do cartão de crédito)
+
+| Campo | Exigido pelo contrato do provedor? | Coletado pelo Nexus? | Persistido? | Finalidade | Retenção | Proteção | Log e auditoria |
+|---|---|---|---|---|---|---|---|
+| Nome e e-mail do comprador | Fato: obrigatórios em `PagSeguro.authenticate3DS` ([R11]) | Sim, na página de checkout; entregues ao SDK | Não | Autenticação 3DS pelo emissor | Não retido | Regras comuns | Nunca |
+| Telefone do comprador (ao menos um `MOBILE`: DDI, DDD, número) | Fato: obrigatório em `authenticate3DS` ([R11]) | Sim, na página de checkout; entregue ao SDK | Não | Autenticação 3DS | Não retido | Regras comuns | Nunca |
+| Endereço de cobrança (rua, número, cidade, estado, país, CEP; complemento opcional) | Fato: `billingAddress` ou `shippingAddress`, ao menos um ([R11]) | Sim, somente o de cobrança; entregue ao SDK | Não | Autenticação 3DS | Não retido | Regras comuns | Nunca |
+| Endereço de entrega | Alternativa ao de cobrança ([R11]); o Nexus não entrega produto físico | Não | Não | — | — | — | — |
+| Identificador da autenticação (`authentication_method.id`) | Fato: `authentication_method` é obrigatório no débito ([R7], [R11]) | Devolvido pelo SDK; trafega pelo backend | Não | Criar a cobrança | Não retido | Regras comuns | Não é dado pessoal; ainda assim não registrado |
+
+Inferências de desenho e pontos em aberto:
+
+- Os dados exigidos só pelo 3DS (nome, e-mail, telefone e endereço) são consumidos pelo SDK no
+  navegador. **Inferência:** eles não precisam trafegar pelo backend do Nexus. Só o sandbox
+  mostra se a criação do pedido de débito exige repetir algum deles em `customer`.
+- O hash de payload usado na idempotência (`payload_hash`) não pode ser calculado sobre dado do
+  pagador em claro: um CPF tem entropia baixa e um hash simples dele é reversível por força
+  bruta. O hash cobre plano e meio de pagamento, ou é calculado com chave (inferência de
+  desenho, a fixar na implementação).
+- O **prazo de retenção do registro de pagamento** (identificadores, valor, estado e datas, sem
+  dado do pagador) ainda não foi definido; é decisão a tomar antes da implementação. O provedor
+  mantém a cópia dele sob as regras dele ([R28] cita consulta por até 36 meses).
+- Esta seção registra minimização de dados. Não é afirmação de conformidade com nenhuma norma
+  ou lei.
+
+### 11. Política de conteúdo do checkout (decidido em 2026-12-20, `GOV-20`)
+
+A política de conteúdo restritiva do [ADR-010](ADR-010-framework-free-frontend.md) é
+preservada:
+
+1. **Somente a rota de checkout** recebe uma política dedicada e mínima. Todas as outras rotas
+   mantêm a política estrita (`default-src 'self'`).
+2. Nenhuma fonte curinga (`*`, nem esquema isolado como `https:`, que equivale a curinga),
+   nenhum `'unsafe-inline'` e nenhum `'unsafe-eval'` como solução genérica para integrar o
+   checkout.
+3. Cada origem do provedor é listada **explicitamente, por diretiva**: `script-src` para o SDK,
+   `connect-src` para as chamadas que o SDK faz, `frame-src` para os quadros do desafio 3DS e
+   `form-action` se o fluxo 3DS enviar formulários.
+4. A lista de origens usa **somente o que a documentação oficial afirma**. O que ela não afirma
+   é observado em sandbox com a política em modo somente-relatório
+   (`Content-Security-Policy-Report-Only`) antes de ser imposto.
+5. A política **não está implementada**. A lista final é validada em sandbox na capacidade de
+   checkout, junto com a implementação financeira.
+
+O que a documentação oficial confirma e o que ela não diz (consulta de 2026-12-20; além das
+páginas referenciadas, busca textual por `Content-Security-Policy`, `CSP`, `script-src`,
+`frame-src` e `connect-src` nas 288 páginas listadas no índice do portal, sem nenhuma
+ocorrência):
+
+| Diretiva | Para quê | Origem confirmada pela documentação | O que a documentação não diz |
+|---|---|---|---|
+| `script-src` | Carregar o SDK | `https://assets.pagseguro.com.br` — script `https://assets.pagseguro.com.br/checkout-sdk-js/rc/dist/browser/pagseguro.min.js` ([R10], [R11]) | Versão fixa ou hash de integridade do script (o caminho contém `rc`); se o SDK carrega outros scripts. A página do 3DS afirma que o desafio exige "execução de js" de endereços que variam conforme a instituição financeira ([R11]), sem listá-los |
+| `connect-src` | Chamadas feitas pelo SDK a partir do navegador | Nenhuma. A cifragem do cartão é local, sem chamada a servidor ([R10]) | Os hosts que `PagSeguro.setUp` e `PagSeguro.authenticate3DS` chamam. A página só indica que há chamadas a APIs do PagBank (o erro devolve `detail.httpStatus`, "retornado pelas APIs do PagBank") ([R11]) |
+| `frame-src` | Quadros do desafio 3DS | Nenhuma | A página afirma que o desafio abre iframe para "diferentes endereços, cujos domínios variam conforme a instituição financeira" ([R11]). Não há lista publicada |
+| `form-action` | Envio de formulário pelo fluxo 3DS, se houver | Nenhuma | Se o fluxo envia formulários e para onde |
+
+Hosts que aparecem na documentação e **não entram** na política do navegador, porque são
+chamados pelo backend: `sandbox.sdk.pagseguro.com` (criação da sessão 3DS; a página só lista o
+servidor de sandbox, sem o de produção) ([R12]) e `sandbox.api.pagseguro.com` /
+`api.pagseguro.com` (API de Pedidos) ([R1]).
+
+**Conflito registrado, sem solução por suposição.** A orientação do provedor é: "não restrinja
+o acesso a domínios específicos, pois durante a realização do desafio será necessário execução
+de js e abertura de iframe para diferentes endereços, cujos domínios variam conforme a
+instituição financeira" ([R11]). Ela colide com os itens 2 e 3 acima. A decisão do responsável
+prevalece: o Nexus não libera curinga para acomodar o 3DS. Consequências:
+
+- O crédito e o Pix não dependem do desafio 3DS; a política deles cabe no que está confirmado
+  (`script-src` com a origem do SDK), a validar em sandbox.
+- O **débito** depende do desafio. Se a observação em sandbox mostrar que as origens dos
+  emissores não são enumeráveis, o débito não cabe na política decidida, e a saída (por exemplo,
+  isolar o desafio em um documento separado com política própria, usar o checkout hospedado
+  pelo provedor como contingência ou rever a política só para esse passo) é **nova decisão do
+  responsável**, com as evidências do sandbox. Nenhuma delas está escolhida.
+- No sandbox, os casos de 3DS são definidos por pares de número de cartão e valor ([R11]), não
+  por emissores reais. **Inferência:** as origens observadas nele podem não representar as de
+  produção; essa limitação acompanha qualquer lista que saia da homologação.
 
 ## Alternativas consideradas
 
@@ -235,6 +372,9 @@ o próprio artefato. Não se alega certificação PCI DSS.
 | Registrar corpo de requisição de cartão em log | Exposição de dados de cartão | Teste de redação de logs; revisão |
 | Aceitar número de cartão ou CVV em claro no backend | O Nexus passa a tratar dados de cartão, fora do escopo assumido | Contrato da API sem esses campos; teste que rejeita requisição que os contenha |
 | Validar a notificação depois de fazer parse ou reserializar o corpo | Assinatura deixa de conferir ou passa a ser contornável | Teste de autenticidade sobre o corpo bruto, com corpo alterado e com assinatura ausente |
+| Persistir ou registrar dado do pagador (documento, telefone, endereço, e-mail) ou o payload bruto do provedor | Dado pessoal guardado sem finalidade; exposição em log, auditoria ou backup (`GOV-19`) | Teste de redação de logs com os campos do pagador; teste que verifica que `payments` e `payment_events` não têm coluna nem valor de dado do pagador; revisão |
+| Coletar campo do pagador que o contrato do provedor não exige para o meio escolhido | Coleta além do necessário (`GOV-19`) | Contrato da API de checkout por meio de pagamento; teste que rejeita campo não previsto |
+| Ampliar a política de conteúdo do checkout com `*`, esquema isolado, `'unsafe-inline'` ou `'unsafe-eval'`, ou aplicá-la a outras rotas | Script de terceiro ou injetado ganha alcance sobre a página que recebe dados de cartão; a exceção vaza para o resto da aplicação (`GOV-20`) | Teste que lê o header da rota de checkout e das demais rotas e falha com fonte curinga, `unsafe-*` ou origem fora da lista aprovada |
 
 ## Validação documental do contrato PagBank
 
@@ -293,17 +433,18 @@ desenho do Nexus. **Não localizado** = procurado nas páginas indicadas e ausen
 
 ### Requisitos novos revelados pela documentação
 
-Não são decisões tomadas; são entradas para o PRD, a estratégia de segurança e o plano de
-entrega, a decidir pelo responsável pelo projeto. Os itens 1 e 2 estão registrados como `GOV-19`
-e o item 3 como `GOV-20` no [checklist](../PROJECT_CHECKLIST.md):
+São entradas para o PRD, a estratégia de segurança e o plano de entrega. Os itens 1 e 2
+(`GOV-19`) e o item 3 (`GOV-20`) foram **decididos pelo responsável pelo projeto em
+2026-12-20**; os itens 4 a 6 continuam a decidir:
 
-1. **Documento do pagador:** CPF ou CNPJ é obrigatório em todo pedido. O checkout precisa
-   coletá-lo, e a política de dados pessoais precisa dizer se ele é persistido ou apenas
-   repassado.
-2. **Dados adicionais no débito:** telefone celular e endereço de cobrança, exigidos pela
-   autenticação 3DS.
+1. **Documento do pagador:** CPF ou CNPJ é obrigatório em todo pedido. **Decidido (`GOV-19`):**
+   o checkout o coleta, repassa ao provedor e não o persiste (seção 10).
+2. **Dados adicionais no débito:** nome, e-mail, telefone celular e endereço de cobrança,
+   exigidos pela autenticação 3DS. **Decidido (`GOV-19`):** coletados somente no débito,
+   entregues ao SDK e não persistidos (seção 10).
 3. **Política de conteúdo do checkout:** origem do SDK, host de sessão e domínios variáveis dos
-   emissores no desafio 3DS.
+   emissores no desafio 3DS. **Decidido (`GOV-20`):** política dedicada e mínima só na rota de
+   checkout, sem curinga nem `unsafe-*`; lista de origens validada em sandbox (seção 11).
 4. **Valores de teste por cenário** na homologação em sandbox, sem tocar no preço do catálogo
    usado fora desse perfil.
 5. **Liberação de rede** para os hosts de sandbox apenas no momento da homologação.
@@ -320,6 +461,10 @@ homologação em sandbox:
 - prova do header de idempotência e do comportamento de repetição em `POST /orders`;
 - prova do mecanismo de autenticidade que acompanha as notificações e da política de reenvio;
 - prova do pedido de débito com cartão cifrado e 3DS interno;
+- prova de quais campos de `customer` a criação do pedido realmente exige, por meio de
+  pagamento (seção 10);
+- observação, com a política de conteúdo em modo somente-relatório, das origens que o SDK e o
+  desafio 3DS usam em `script-src`, `connect-src`, `frame-src` e `form-action` (seção 11);
 - execução dos três meios de pagamento e dos cenários de pendência, recusa e expiração que o
   sandbox permitir, com evidências sem dados sensíveis;
 - URL pública temporária para receber notificações, ou registro de que a confirmação foi

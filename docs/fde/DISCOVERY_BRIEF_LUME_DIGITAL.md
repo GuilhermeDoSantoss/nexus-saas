@@ -156,7 +156,7 @@ Todos os valores são **metas a medir**, não resultados obtidos.
 | Q2 | Prazo por tarefa entra no escopo? | É a dor nº 1 declarada; hoje fica fora do modelo de tarefas | Responsável pelo produto |
 | Q3 | Como o convite chega ao freelancer no ambiente de demonstração? | Sem envio de e-mail real, o onboarding depende de repasse manual do link | Engenharia (ACC) |
 | Q4 | Aceita-se recontratar o PRO manualmente a cada 30 dias? | Esquecimento devolve a organização ao limite FREE com 8+ projetos ativos | Responsável pelo produto |
-| Q5 | O MANAGER enxerga projetos de outros gerentes em que não está atribuído? | Define se Bianca e Tiago cobrem férias um do outro sem intervenção do ADMIN | Responsável pelo produto |
+| Q5 | O MANAGER enxerga projetos de outros gerentes em que não está atribuído? **Respondida em 2026-12-20 (`GOV-16`): não** | Define se Bianca e Tiago cobrem férias um do outro sem intervenção do ADMIN. Com a decisão, o substituto precisa ser atribuído ao projeto (por OWNER, ADMIN ou pelo gerente do projeto) | Responsável pelo produto |
 
 ## 10. Referências
 
