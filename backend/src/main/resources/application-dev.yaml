@@ -15,4 +15,5 @@ spring:
 logging:
   structured:
     format:
+      # Empty value turns structured logging off: a developer reads the console, not a log pipeline.
       console: ""

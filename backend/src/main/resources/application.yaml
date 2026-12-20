@@ -17,6 +17,8 @@ spring:
       pool-name: nexus-runtime
       # Small and explicit: the reference machine has 4 GB and PostgreSQL connections are not free.
       maximum-pool-size: ${NEXUS_DB_POOL_MAX_SIZE:8}
+      # Two warm connections: the first requests after an idle period do not pay for connection
+      # setup, and the pool still shrinks far below its maximum when there is no traffic.
       minimum-idle: 2
       # Fail fast under saturation instead of queueing requests behind an exhausted pool.
       connection-timeout: 3000
@@ -47,9 +49,12 @@ spring:
 
 server:
   port: ${NEXUS_HTTP_PORT:8080}
+  # In-flight requests finish before the JVM stops, so a restart does not cut a transaction that
+  # was about to commit.
   shutdown: graceful
   error:
     whitelabel:
+      # No HTML error page: it would reveal the framework and is useless to an API client.
       enabled: false
 
 management:
@@ -60,6 +65,8 @@ management:
         include: health
   endpoint:
     health:
+      # The probes are anonymous. Component names and details describe the internal topology, so
+      # callers only ever see the aggregate status.
       show-details: never
       probes:
         enabled: true
