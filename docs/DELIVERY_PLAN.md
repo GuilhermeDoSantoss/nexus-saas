@@ -1,0 +1,234 @@
+# Plano incremental de entrega
+
+> **Summary (EN):** Capability-by-capability delivery plan with microtasks, dependencies and the
+> proposed pull-request sequence. Dates are indicative targets, not commitments; quality gates
+> take precedence.
+
+Status e evidências de cada microtarefa ficam em [`PROJECT_CHECKLIST.md`](PROJECT_CHECKLIST.md).
+Este documento define **ordem, dependências e recorte de PRs**.
+
+## 1. Capacidades e códigos
+
+| Código | Capacidade | Prioridade |
+|---|---|---|
+| `GOV` | Governance & Discovery | P0 |
+| `FND` | Engineering Foundation | P0 |
+| `API` | REST Standards & Contracts | P0 |
+| `IAM` | Identity and Access Management | P0 |
+| `ISO` | Tenant Isolation | P0 |
+| `ORG` | Organizations & Tenant Provisioning | P0 |
+| `ACC` | Memberships, Roles & Invitations | P0 |
+| `ENT` | Plans, Subscriptions & Quotas | P0 |
+| `PRJ` | Project Management | P0 |
+| `TSK` | Task Management | P0 |
+| `AUD` | Audit Trail | P0 |
+| `WEB` | Web Frontend | P0 |
+| `PAY` | Payment Processing | P0 |
+| `OBS` | Observability & Operations | P0 (essencial) / P1 (ampliada) |
+| `SEC` | Security & Threat Modeling | P0 |
+| `VAL` | Homologation, Performance & Recovery | P0 |
+| `CCH` | Read Optimization with Redis | P1 |
+| `MSG` | Transactional Outbox & Messaging | P1 |
+| `IMP` | CSV Import | P1 |
+| `WHK` | Integration Webhooks | P1 |
+| `FLG` | Feature Flags | P1 |
+| `ENX` | Enterprise Evolutions | P2 |
+| `DOC` | Product & Customer Delivery Documentation | P0 |
+| `REL` | Release & Portfolio | P0 |
+
+## 2. Grafo de dependências entre capacidades
+
+```mermaid
+flowchart TD
+    GOV --> FND
+    FND --> API
+    FND --> IAM
+    FND --> ISO
+    API --> ORG
+    IAM --> ISO
+    ISO --> ORG
+    ISO --> AUD
+    ORG --> ACC
+    AUD --> ORG
+    ORG --> ENT
+    ACC --> PRJ
+    ENT --> PRJ
+    PRJ --> TSK
+    ENT --> PAY
+    ACC --> PAY
+    FND --> WEB
+    IAM --> WEB
+    TSK --> WEB
+    PAY --> WEB
+    FND --> OBS
+    WEB --> VAL
+    PAY --> VAL
+    OBS --> VAL
+    SEC --> VAL
+    VAL --> REL
+    VAL --> MSG
+    MSG --> IMP
+    MSG --> WHK
+    VAL --> CCH
+    VAL --> FLG
+    REL --> ENX
+```
+
+`SEC` e `DOC` acompanham todas as capacidades; aparecem no grafo apenas onde são gate.
+
+## 3. Sequência proposta de pull requests
+
+Cada linha é uma PR pequena, de escopo único, entregue no formato de
+[`.junie/guidelines_code_review.md`](../.junie/guidelines_code_review.md). O título segue
+Conventional Commits.
+
+### 3.1 Governance & Discovery
+
+| # | Título proposto | Microtarefas | Depende de |
+|---|---|---|---|
+| 1 | `docs: establish product discovery, governance and architecture baseline` | GOV-06 a GOV-10 | — |
+
+Antes da PR 2: decisões `GOV-01` a `GOV-05` (ver checklist).
+
+### 3.2 Engineering Foundation
+
+| # | Título proposto | Microtarefas | Depende de |
+|---|---|---|---|
+| 2 | `build: bootstrap gradle wrapper, version catalog and dependency locking` | FND-01, FND-07 | 1, GOV-02, GOV-03 |
+| 3 | `feat(bootstrap): add minimal spring boot application with health endpoints` | FND-02, OBS-01 | 2 |
+| 4 | `test(architecture): enforce module and layer boundaries with archunit` | FND-03 | 3 |
+| 5 | `feat(database): provision postgres roles and liquibase baseline` | FND-04 | 3 |
+| 6 | `build(docker): add multi-stage image and core compose profile` | FND-06 | 5 |
+| 7 | `ci: add pull request pipeline with build, tests and security scanners` | FND-08, FND-09 | 4, 5 |
+
+### 3.3 REST Standards, Identity e Tenant Isolation
+
+| # | Título proposto | Microtarefas | Depende de |
+|---|---|---|---|
+| 8 | `feat(api): standardize problem details and correlation id` | API-01 | 3 |
+| 9 | `feat(security): add reproducible keycloak development realm` | IAM-01 | 6 |
+| 10 | `feat(security): authenticate browser sessions through the bff` | IAM-02 | 8, 9 |
+| 11 | `feat(security): validate bearer tokens for the integration api` | IAM-03 | 8, 9 |
+| 12 | `test(security): cover session, csrf and jwt negative scenarios` | IAM-06 | 10, 11 |
+| 13 | `feat(security): bind tenant context to database transactions` | ISO-01 | 5 |
+| 14 | `feat(security): enforce tenant isolation with postgresql rls` | ISO-02, ISO-03, ISO-04 | 13 |
+| 15 | `feat(access): register identities and resolve authorized tenants` | IAM-04, ISO-06 | 10, 14 |
+
+### 3.4 Organizations, Access, Audit e Entitlements
+
+| # | Título proposto | Microtarefas | Depende de |
+|---|---|---|---|
+| 16 | `feat(audit): add append-only audit trail` | AUD-01 | 14 |
+| 17 | `feat(entitlements): add plan catalog, subscriptions and usage` | ENT-01 | 14 |
+| 18 | `feat(organizations): implement atomic tenant provisioning` | ORG-01, ORG-02, ORG-05 | 15, 16, 17 |
+| 19 | `test(security): add adversarial tenant isolation suite` | ISO-05 | 18 |
+| 20 | `feat(access): centralize permission matrix` | ACC-01 | 15 |
+| 21 | `feat(access): manage memberships and protect the last owner` | ACC-02 | 18, 20 |
+| 22 | `feat(access): issue and revoke invitations` | ACC-03 | 21 |
+| 23 | `feat(access): accept invitations with single-use tokens` | ACC-04 | 22 |
+| 24 | `test(security): cover privilege escalation and object-level authorization` | ACC-05 | 23 |
+| 25 | `feat(organizations): expose organization queries, settings and suspension` | ORG-03, ORG-04 | 21 |
+
+### 3.5 Projects, Tasks e Quotas
+
+| # | Título proposto | Microtarefas | Depende de |
+|---|---|---|---|
+| 26 | `feat(api): add cursor pagination and conditional request support` | API-02, API-04 | 8 |
+| 27 | `feat(projects): enforce project quota atomically` | ENT-02, PRJ-01, ENT-03 | 17, 21, 26 |
+| 28 | `feat(projects): list, read and update projects with optimistic concurrency` | PRJ-02, PRJ-03 | 27 |
+| 29 | `feat(projects): archive projects and release quota` | PRJ-04 | 28 |
+| 30 | `feat(projects): assign members and scope project access` | PRJ-05 | 28 |
+| 31 | `feat(projects): add tasks with a validated state machine` | TSK-01, TSK-02 | 30 |
+| 32 | `feat(projects): update and assign tasks with optimistic concurrency` | TSK-03, TSK-04 | 31 |
+| 33 | `feat(entitlements): resolve effective plan and handle expiration` | ENT-04, ENT-05 | 27 |
+| 34 | `feat(audit): expose paginated audit queries` | AUD-03, AUD-04 | 26, 16 |
+| 35 | `docs(api): publish openapi contract and add drift check` | API-03 | 32, 34 |
+
+### 3.6 Web Frontend
+
+| # | Título proposto | Microtarefas | Depende de |
+|---|---|---|---|
+| 36 | `build(frontend): bootstrap vite project with lint and test tooling` | WEB-01 | 2 |
+| 37 | `feat(frontend): add shared api client and component library` | WEB-02 | 36, 10 |
+| 38 | `feat(frontend): add landing and product pages` | WEB-03 | 36 |
+| 39 | `feat(frontend): add sign-in, onboarding and organization switcher` | WEB-04 | 37, 25 |
+| 40 | `feat(frontend): add members and invitations management` | WEB-06 | 39, 23 |
+| 41 | `feat(frontend): add projects and tasks management` | WEB-07 | 39, 32 |
+| 42 | `feat(frontend): add dashboard with live organization data` | WEB-05 | 41, 33 |
+| 43 | `feat(frontend): add plans, usage, audit and settings pages` | WEB-08, WEB-10 | 39, 33, 34 |
+| 44 | `feat(security): apply content security policy and security headers` | WEB-11, SEC-02 | 43 |
+
+### 3.7 Payment Processing
+
+| # | Título proposto | Microtarefas | Depende de |
+|---|---|---|---|
+| 45 | `docs(payments): record verified provider contract and sandbox constraints` | PAY-00 | acesso à documentação e conta de sandbox |
+| 46 | `feat(payments): model payment aggregate and state machine` | PAY-01 | 17 |
+| 47 | `feat(payments): persist payments with idempotency and tenant isolation` | PAY-02 | 46, 14 |
+| 48 | `feat(payments): create charges through a simulated gateway` | PAY-03 | 47 |
+| 49 | `feat(payments): confirm payments and activate pro atomically` | PAY-04 | 48, 33 |
+| 50 | `feat(payments): receive provider notifications and reconcile pending charges` | PAY-05, PAY-06 | 49, 45 |
+| 51 | `feat(payments): integrate pix checkout with pagbank` | PAY-07 | 50, 45 |
+| 52 | `feat(payments): integrate credit card checkout with pagbank` | PAY-08 | 51 |
+| 53 | `feat(payments): integrate debit card checkout with 3ds` | PAY-09 | 52 |
+| 54 | `feat(payments): expose authorized payment history` | PAY-10 | 49 |
+| 55 | `feat(frontend): add checkout, payment tracking and payment history` | WEB-09 | 43, 54 |
+| 56 | `test(e2e): cover core journeys on desktop and mobile` | WEB-12 | 55 |
+
+### 3.8 Observability, Security, Homologation e Release
+
+| # | Título proposto | Microtarefas | Depende de |
+|---|---|---|---|
+| 57 | `feat(observability): expose technical and business metrics` | OBS-02 | 49 |
+| 58 | `feat(observability): add telemetry pipeline and dashboards` | OBS-03, OBS-04 | 57 |
+| 59 | `docs(operations): add operational runbooks` | OBS-05 | 58 |
+| 60 | `test(security): run adversarial campaign and triage scanner findings` | SEC-03, SEC-04 | 56 |
+| 61 | `test(e2e): homologate two independent organizations end to end` | VAL-01, VAL-04 | 56, 60 |
+| 62 | `test(performance): measure read and write scenarios with k6` | VAL-02 | 61 |
+| 63 | `test(operations): rehearse backup and restore` | VAL-03 | 61 |
+| 64 | `docs: consolidate product, customer delivery and portfolio documentation` | DOC-01, DOC-02, REL-01 a REL-03 | 61 |
+| 65 | `chore(release): prepare core release` | REL-04 | 62, 63, 64 |
+
+A homologação em sandbox dos três meios de pagamento (`PAY-11`) é uma atividade manual,
+autorizada, que precede a PR 61.
+
+### 3.9 Evoluções P1 e P2
+
+Iniciam somente após a aprovação do P0 e, no caso de P2, após ADR específico. Recorte de PRs
+definido quando cada capacidade iniciar: `MSG` → `WHK` e `IMP`; `CCH` com medição antes e depois;
+`FLG`; `ENX` como experimentos isolados.
+
+## 4. Caminho crítico e riscos de prazo
+
+Janelas indicativas informadas pelo responsável pelo projeto (metas, não compromissos):
+
+| Janela | Escopo pretendido |
+|---|---|
+| 21–24 dez 2026 | Discovery, governança e arquitetura |
+| 25–29 dez 2026 | Isolamento e autorização |
+| 30 dez 2026 – 4 jan 2027 | Projetos e tarefas |
+| 5–8 jan 2027 | Homologação do núcleo P0 |
+| 9–10 jan 2027 | Release do núcleo aprovado |
+
+Avaliação honesta:
+
+1. **O volume não cabe nas janelas com a qualidade exigida.** São cerca de 65 PRs até o release
+   do P0; as janelas somam aproximadamente 20 dias. A regra do projeto é qualidade acima de
+   velocidade, portanto as datas devem ceder, não os gates.
+2. **Pagamentos são o caminho crítico e dependem de terceiros**: conta e token de sandbox,
+   acesso à documentação oficial, URL pública para notificações e comportamento do sandbox para
+   débito com 3DS. `PAY-00` deve começar imediatamente, em paralelo à fundação.
+3. **A base de testes usa majors recentes** (JUnit 6, Testcontainers 2). Um problema de
+   compatibilidade no bootstrap atrasa tudo o que vem depois.
+4. **Recorte recomendado** caso o prazo seja fixo: declarar como "núcleo homologável" as PRs 1 a
+   35 mais um frontend mínimo e o checkout com o gateway simulado; tratar a integração real com
+   o provedor como marco seguinte. Essa alternativa **não atende** ao critério de conclusão do P0
+   e precisa de decisão explícita.
+
+## 5. Regras de execução
+
+- Uma microtarefa só começa com suas dependências concluídas e com critérios de aceite definidos.
+- Nenhuma PR mistura capacidades.
+- Migration aplicada não é editada; correção é uma nova migration.
+- Cada PR atualiza o checklist na mesma entrega.
+- Commit, push, abertura de PR e merge seguem as autorizações dadas na conversa.

@@ -1,0 +1,188 @@
+# Diretrizes de Spring Boot
+
+Como usar Spring Boot 4.1.x neste projeto sem deixar o framework invadir domínio e aplicação.
+
+## Quando consultar
+
+Antes de criar configuração Spring, beans, controllers, filtros, segurança HTTP, propriedades
+ou qualquer coisa em `adapter/` e `bootstrap/`.
+
+## 1. Baseline verificada
+
+Spring Boot 4.1.x gerencia (verificado em 2026-12-20 no BOM publicado): Spring Framework 7.0.x,
+Spring Security 7.1.x, Tomcat 11.0.x, Jackson 3.1.x (o BOM do Jackson 2.21 também é
+gerenciado), HikariCP 7.0.2, Liquibase 5.0.x, PostgreSQL JDBC 42.7.x, JUnit Jupiter 6.0.3,
+Mockito 5.23.0, AssertJ 3.27.7, Testcontainers 2.0.5.
+
+- Versões vêm do BOM do Spring Boot; só declarar versão própria no `libs.versions.toml` para o
+  que o BOM não gerencia (springdoc, ArchUnit, plugins).
+- **Majors novos mudam nomes de pacotes, starters e propriedades.** Não escrever de memória
+  nomes de starter, anotação de teste, propriedade ou pacote do Jackson: confirmar na
+  documentação da versão em uso antes de afirmar, e registrar o que foi confirmado em
+  `docs/architecture/STACK.md`.
+- Servidor embutido: Tomcat. Undertow é proibido. Stack web: Spring MVC (servlet), sem WebFlux.
+
+## 2. Onde o Spring pode aparecer
+
+| Local | Spring permitido? |
+|---|---|
+| `domain/**` | Não |
+| `application/**` | Não (nem `@Service`, `@Transactional`, `@Component`, `@Autowired`) |
+| `adapter/**` | Sim |
+| `bootstrap/**` | Sim |
+| `shared/application` (portas) | Não — a implementação Spring fica em adapter/bootstrap |
+
+Composição:
+
+```java
+@Configuration
+class ProjectsUseCaseConfiguration {
+  @Bean
+  CreateProjectUseCase createProjectUseCase(
+      TenantTransactionRunner transactions,
+      ProjectRepository projects,
+      ReserveProjectSlotUseCase reserveProjectSlot,
+      RecordAuditEventUseCase recordAuditEvent,
+      Clock clock) {
+    return new DefaultCreateProjectUseCase(
+        transactions, projects, reserveProjectSlot, recordAuditEvent, clock);
+  }
+}
+```
+
+- Injeção **sempre por construtor**; sem injeção em campo.
+- Sem component scan cruzando módulos para "achar" beans de outro módulo: dependência entre
+  módulos é declarada por tipo de use case no construtor.
+- Um `Clock` bean único (`Clock.systemUTC()`), substituível em teste.
+
+## 3. Transações
+
+- `@Transactional` **não é usado** em `application`. A fronteira transacional é a porta
+  `TenantTransactionRunner` (`shared.application`), implementada com `TransactionTemplate`.
+- A implementação executa `select set_config('app.tenant_id', ?, true)` como **primeiro
+  comando** da transação, na mesma conexão. Ver `guidelines_database.md`.
+- Não usar `@Transactional` em controller. Em adapter de persistência, apenas quando o adapter
+  for a própria implementação da porta de transação.
+- Nenhuma chamada HTTP externa dentro de callback transacional.
+- Open-in-view não se aplica (sem JPA); não introduzir nada equivalente.
+
+## 4. Persistência com `JdbcClient`
+
+```java
+List<Project> page =
+    jdbcClient
+        .sql(
+            """
+            select id, name, status, version, created_at
+              from projects
+             where (created_at, id) < (:createdAt, :id)
+             order by created_at desc, id desc
+             limit :limit
+            """)
+        .param("createdAt", cursor.createdAt())
+        .param("id", cursor.id())
+        .param("limit", limit)
+        .query(PROJECT_ROW_MAPPER)
+        .list();
+```
+
+- Sempre parâmetros nomeados. Concatenar valor em SQL é BLOCKER. Identificadores dinâmicos
+  (coluna de ordenação) só por allowlist fechada em código.
+- SQL em text block, colunas explícitas (sem `select *`).
+- `RowMapper` explícito e privado do adapter; não mapear por reflexão.
+- Não filtrar `tenant_id` "só na aplicação": o RLS é a barreira; a query pode incluir o filtro
+  para usar índice, mas nunca **depende** dele para isolar.
+- Sem Spring Data JPA, sem Hibernate ORM, sem `EntityManager`.
+
+## 5. Controllers e validação
+
+- Interface `*API` com anotações OpenAPI + mapeamentos; `*Controller` implementa. Ver
+  `guidelines_backend.md` para o roteiro de cinco passos.
+- Bean Validation nos records `*Request` (`@NotBlank`, `@Size`, `@Pattern`). Validação de
+  formato fica no transporte; invariante de negócio fica no domínio — não duplicar.
+- Não expor aggregate como corpo HTTP. Sempre `*Response`.
+- Serialização: configurar um único `ObjectMapper`/JSON mapper da aplicação (datas ISO-8601 em
+  UTC, propriedades desconhecidas rejeitadas em entrada de escrita). API exata do Jackson 3:
+  confirmar na documentação da versão em uso.
+- Erros: um `@RestControllerAdvice` em `bootstrap`, produzindo `ProblemDetail` (RFC 9457) com
+  `code`, `correlationId`, `details`. Tratar explicitamente validação, JSON malformado, método
+  não suportado, `If-Match` ausente/divergente, acesso negado e exceção inesperada (esta sem
+  detalhe interno).
+
+## 6. Segurança HTTP
+
+Três `SecurityFilterChain` separadas, ordenadas e com `securityMatcher` explícito:
+
+| Cadeia | Matcher | Mecanismo |
+|---|---|---|
+| Integração M2M | `/api/v1/**` | OAuth2 Resource Server (JWT), stateless, sem sessão, sem CSRF |
+| Notificações financeiras | `/webhooks/payments/**` | Sem sessão, sem CSRF; autenticidade validada pelo mecanismo oficial do provedor |
+| BFF + estáticos | demais rotas | OAuth2 Login (Authorization Code + PKCE), sessão, CSRF |
+
+Regras:
+
+- Deny-by-default: `anyRequest().authenticated()` (ou `denyAll()` na cadeia de webhooks para
+  rotas não listadas). Liberar rota pública exige justificativa no PR.
+- BFF: cookie de sessão `HttpOnly`, `SameSite=Lax`, `Secure` em HTTPS; troca do ID de sessão no
+  login (proteção contra session fixation); logout que invalida a sessão e encerra a sessão no
+  Keycloak (RP-initiated logout); timeout de sessão configurado.
+- CSRF habilitado em todas as mutações do BFF, com token legível pelo JavaScript **somente**
+  para devolvê-lo em header. Nenhum token OAuth chega ao browser.
+- Resource Server: validar assinatura, `exp`, `iss`, `aud` (validador explícito de audience —
+  não é padrão) e scopes por rota. O service principal precisa de vínculo autorizado com o
+  tenant da rota.
+- Exceção de `Secure`/HTTPS em desenvolvimento local: somente por profile `dev`, explícita e
+  documentada. Nunca por valor default.
+- Headers: CSP, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`,
+  HSTS em HTTPS.
+- CORS desabilitado (frontend same-origin). Habilitar exige ADR.
+- Autorização de negócio **não** fica em `@PreAuthorize` espalhado: fica no use case, usando a
+  matriz RBAC central do módulo `access`. Anotações de segurança de método só para regras
+  puramente técnicas (ex.: scope da rota M2M).
+
+## 7. Configuração e propriedades
+
+- `application.yaml` com defaults seguros; variações por profile (`dev`, `test`, `worker`).
+- `@ConfigurationProperties` tipado, validado (`@Validated`) e imutável (record) para cada
+  grupo de configuração; proibido `@Value` espalhado.
+- Secrets **somente** por variável de ambiente; `.env.example` sem valores reais. Nenhum secret
+  em YAML versionado, log, mensagem de erro ou Actuator.
+- Dois `DataSource` distintos por credencial: runtime (role sem `BYPASSRLS`, sem propriedade de
+  tabela) e migrations (Liquibase). A aplicação em runtime nunca usa a credencial de migrations.
+- HikariCP: pool pequeno e explícito (a máquina de referência tem 4 GB), `connectionTimeout`
+  curto, `maxLifetime` menor que o timeout do banco. Não configurar `connectionInitSql` para
+  contexto de tenant.
+- Preço e período do PRO vêm de configuração/catálogo do backend, nunca do request.
+
+## 8. Actuator e observabilidade
+
+- Expor publicamente apenas `health` (sem detalhes) e `info`. Demais endpoints em porta de
+  gestão separada ou restritos por rede.
+- Liveness e readiness separados; readiness inclui banco.
+- `env`, `heapdump`, `beans`, `configprops` não são expostos.
+- Ver `guidelines_observability.md` para métricas, logs e tracing.
+
+## 9. Clientes HTTP externos
+
+- Um cliente por provedor, encapsulado no adapter `*Gateway`, com timeouts de conexão e
+  leitura explícitos, sem retry automático em operação não idempotente.
+- Erro e timeout viram resultado tipado da porta (ex.: "desconhecido"), não exceção genérica
+  propagada ao controller.
+- Nunca logar corpo de request/response de provedor de pagamento.
+
+## 10. Testes Spring
+
+- Contexto Spring só em teste que precisa dele. Use case e domínio são testados sem Spring.
+- Anotações compostas e o que cada uma sobe: `guidelines_testing.md`.
+- Nomes de anotações de slice e de substituição de beans mudaram entre majors: confirmar na
+  documentação da versão em uso.
+
+## 11. Checklist rápido
+
+- [ ] Nenhuma anotação Spring em `domain`/`application`?
+- [ ] Beans de use case criados em `adapter/config` por construtor?
+- [ ] SQL parametrizado, colunas explícitas?
+- [ ] Rota nova coberta pela cadeia de segurança correta e negada por padrão?
+- [ ] CSRF ativo na mutação do BFF? Audience validada no M2M?
+- [ ] Propriedade nova tipada, validada e sem secret versionado?
+- [ ] Nenhum endpoint sensível do Actuator exposto?

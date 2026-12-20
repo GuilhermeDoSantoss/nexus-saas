@@ -1,0 +1,320 @@
+# Modelo relacional
+
+> **Summary (EN):** Proposed PostgreSQL 17 schema. Every tenant-scoped table carries
+> `tenant_id`, has `ENABLE` + `FORCE ROW LEVEL SECURITY` with `USING` and `WITH CHECK`
+> policies, and references other tenant-scoped tables through composite foreign keys that
+> include `tenant_id`. Three tables are global (`identities`, `plans`,
+> `provisioning_requests`) and are protected by minimal grants and narrow access paths.
+
+Status: Proposta inicial — sem código implementado.
+
+Tudo neste documento é **proposta**. Nomes, tipos, constraints e índices serão finalizados nos
+changesets Liquibase e revisados nas microtarefas de Tenant Isolation. Depois disso, as
+migrations são a fonte de verdade.
+
+## 1. Diagrama
+
+```mermaid
+erDiagram
+    identities {
+        uuid id PK
+        text issuer "UK com subject"
+        text subject "UK com issuer"
+        text email
+        text display_name
+        timestamptz created_at
+    }
+    organizations {
+        uuid id PK "tenant id, UUID v4"
+        text slug UK
+        text name
+        text status "ACTIVE ou SUSPENDED"
+        timestamptz created_at
+        bigint version
+    }
+    provisioning_requests {
+        uuid identity_id PK, FK
+        text idempotency_key PK
+        text payload_hash
+        uuid organization_id FK
+        timestamptz created_at
+    }
+    memberships {
+        uuid tenant_id PK, FK
+        uuid id PK
+        uuid identity_id FK "UK com tenant_id"
+        text role
+        text status "ACTIVE ou REVOKED"
+        timestamptz created_at
+        timestamptz revoked_at
+    }
+    invitations {
+        uuid tenant_id PK, FK
+        uuid id PK
+        text email
+        text role
+        text token_hash UK
+        text status "PENDING, ACCEPTED, REVOKED, EXPIRED"
+        timestamptz expires_at
+        uuid invited_by FK "membership"
+        uuid accepted_by FK "identity"
+        timestamptz created_at
+    }
+    plans {
+        text code PK "FREE ou PRO"
+        int project_limit
+        bigint price_cents
+        text currency
+        int period_days
+    }
+    subscriptions {
+        uuid tenant_id PK, FK
+        uuid id PK
+        text plan_code FK
+        text status
+        timestamptz starts_at
+        timestamptz ends_at
+        uuid payment_id FK "nullable"
+    }
+    usage {
+        uuid tenant_id PK, FK
+        int active_projects
+        timestamptz updated_at
+    }
+    projects {
+        uuid tenant_id PK, FK
+        uuid id PK
+        text name
+        text description
+        text status "ACTIVE ou ARCHIVED"
+        uuid created_by FK "membership"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz archived_at
+        bigint version
+    }
+    project_members {
+        uuid tenant_id PK, FK
+        uuid project_id PK, FK
+        uuid membership_id PK, FK
+        timestamptz assigned_at
+    }
+    tasks {
+        uuid tenant_id PK, FK
+        uuid id PK
+        uuid project_id FK
+        text title
+        text description
+        text status
+        uuid assignee_membership_id FK "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+        bigint version
+    }
+    payments {
+        uuid tenant_id PK, FK
+        uuid id PK
+        uuid requested_by FK "membership OWNER"
+        text plan_code FK
+        int period_days
+        bigint amount_cents
+        text currency
+        text method "PIX, DEBIT_CARD, CREDIT_CARD"
+        text status
+        text provider
+        text provider_reference
+        text idempotency_key "UK com tenant_id"
+        text payload_hash
+        timestamptz created_at
+        timestamptz confirmed_at
+        timestamptz expires_at
+    }
+    payment_events {
+        uuid tenant_id PK, FK
+        uuid id PK
+        uuid payment_id FK
+        text provider "UK com provider_event_id"
+        text provider_event_id
+        text type
+        timestamptz received_at
+    }
+    audit_events {
+        uuid tenant_id PK, FK
+        uuid id PK
+        uuid actor_identity_id
+        text action
+        text resource_type
+        text resource_id
+        timestamptz occurred_at
+        text correlation_id
+        jsonb metadata
+    }
+
+    identities ||--o{ memberships : "participa"
+    identities ||--o{ provisioning_requests : "solicita"
+    organizations ||--o{ provisioning_requests : "resulta em"
+    organizations ||--|{ memberships : "possui"
+    organizations ||--o{ invitations : "emite"
+    memberships ||--o{ invitations : "convida"
+    identities |o--o{ invitations : "aceita"
+    organizations ||--|{ subscriptions : "contrata"
+    plans ||--o{ subscriptions : "define"
+    organizations ||--|| usage : "consome"
+    organizations ||--o{ projects : "possui"
+    memberships ||--o{ projects : "cria"
+    projects ||--o{ project_members : "atribui"
+    memberships ||--o{ project_members : "participa"
+    projects ||--o{ tasks : "contem"
+    memberships |o--o{ tasks : "responsavel"
+    organizations ||--o{ payments : "paga"
+    memberships ||--o{ payments : "solicita"
+    plans ||--o{ payments : "contratado"
+    payments |o--o| subscriptions : "ativa"
+    payments ||--o{ payment_events : "recebe"
+    organizations ||--o{ audit_events : "registra"
+```
+
+## 2. Regras gerais de isolamento
+
+Forma das policies em **todas** as tabelas tenant-scoped (a coluna é `id` em `organizations`
+e `tenant_id` nas demais):
+
+```sql
+ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE projects FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_isolation ON projects
+    USING      (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+    WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+```
+
+| Situação | Resultado |
+|---|---|
+| Contexto ausente (`NULL` ou string vazia após o fim de uma transação anterior) | `NULLIF` devolve `NULL`; a comparação não é verdadeira; nenhuma linha é visível e nenhum `INSERT`/`UPDATE` passa no `WITH CHECK` |
+| Contexto malformado (não é UUID) | Erro de cast; o comando falha e a transação é abortada |
+| Contexto de outro tenant | Somente as linhas daquele tenant; `WITH CHECK` rejeita escrita com `tenant_id` diferente |
+
+Roles (detalhes no ADR-002):
+
+- **Role de migrations:** dona das tabelas; usada apenas pelo Liquibase.
+- **Role de runtime:** sem `BYPASSRLS`, sem `SUPERUSER`, sem propriedade de tabelas; recebe
+  somente os `GRANT`s necessários por tabela.
+- **Role de lookup restrito:** `NOLOGIN`, sem `BYPASSRLS`; dona de funções `SECURITY DEFINER`
+  de escopo mínimo para os três lookups que precisam ocorrer antes de existir contexto de
+  tenant (memberships de uma identidade, convite por hash do token, cobrança por referência do
+  provedor). A role de runtime recebe apenas `EXECUTE` nessas funções.
+
+## 3. Detalhamento por relação
+
+### 3.1 Tabelas globais (sem `tenant_id`)
+
+| Tabela | Módulo | Por que é global | Constraints | Proteção |
+|---|---|---|---|---|
+| `identities` | `access` | Uma pessoa pode participar de várias organizações | PK `id`; `UNIQUE (issuer, subject)` | Dados pessoais mínimos. Runtime não lista a tabela livremente: leitura da própria identidade e de identidades com membership no tenant corrente (policy a detalhar na microtarefa); sem `DELETE` |
+| `plans` | `entitlements` | Catálogo único controlado pelo backend | PK `code`; `CHECK (project_limit > 0)`; `CHECK (price_cents >= 0)`; `CHECK (currency = 'BRL')` | Runtime com `SELECT` apenas. Alterações somente por migration |
+| `provisioning_requests` | `organizations` | A chave de idempotência existe antes de existir o tenant | PK `(identity_id, idempotency_key)`; FK `identity_id → identities(id)`; FK `organization_id → organizations(id)` | Runtime com `INSERT` e `SELECT`; acesso sempre filtrado por `identity_id` do principal autenticado; sem `UPDATE`/`DELETE` |
+
+### 3.2 Tabelas tenant-scoped
+
+Todas com `ENABLE` + `FORCE ROW LEVEL SECURITY`, policy `USING` + `WITH CHECK` na forma da
+seção 2 e FK `tenant_id → organizations(id)`.
+
+| Tabela | Módulo | Chave primária | Foreign keys compostas | Unicidade e checks |
+|---|---|---|---|---|
+| `organizations` | `organizations` | `id` | — | `UNIQUE (slug)` global; `CHECK (status IN ('ACTIVE','SUSPENDED'))`. Policy usa `id` |
+| `memberships` | `access` | `(tenant_id, id)` | `identity_id → identities(id)` | `UNIQUE (tenant_id, identity_id)`; `CHECK` de `role` e `status` |
+| `invitations` | `access` | `(tenant_id, id)` | `(tenant_id, invited_by) → memberships(tenant_id, id)`; `accepted_by → identities(id)` | `UNIQUE (token_hash)`; `CHECK` de `status`; índice único parcial `(tenant_id, lower(email)) WHERE status = 'PENDING'` |
+| `subscriptions` | `entitlements` | `(tenant_id, id)` | `plan_code → plans(code)`; `(tenant_id, payment_id) → payments(tenant_id, id)` | Índice único parcial `(tenant_id) WHERE status = 'ACTIVE'`; índice único parcial `(tenant_id, payment_id) WHERE payment_id IS NOT NULL`; `CHECK (ends_at IS NULL OR ends_at > starts_at)` |
+| `usage` | `entitlements` | `tenant_id` | — | `CHECK (active_projects >= 0)` |
+| `projects` | `projects` | `(tenant_id, id)` | `(tenant_id, created_by) → memberships(tenant_id, id)` | `CHECK (status IN ('ACTIVE','ARCHIVED'))`; `CHECK (version >= 0)` |
+| `project_members` | `projects` | `(tenant_id, project_id, membership_id)` | `(tenant_id, project_id) → projects(tenant_id, id)`; `(tenant_id, membership_id) → memberships(tenant_id, id)` | A própria PK impede atribuição duplicada |
+| `tasks` | `projects` | `(tenant_id, id)` | `(tenant_id, project_id) → projects(tenant_id, id)`; `(tenant_id, assignee_membership_id) → memberships(tenant_id, id)` | `CHECK` de `status`; `CHECK (version >= 0)` |
+| `payments` | `payments` | `(tenant_id, id)` | `(tenant_id, requested_by) → memberships(tenant_id, id)`; `plan_code → plans(code)` | `UNIQUE (tenant_id, idempotency_key)`; índice único parcial `(provider, provider_reference) WHERE provider_reference IS NOT NULL`; `CHECK (amount_cents > 0)`; `CHECK (currency = 'BRL')`; `CHECK` de `method` e `status` |
+| `payment_events` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | `UNIQUE (provider, provider_event_id)` |
+| `audit_events` | `audit` | `(tenant_id, id)` | — (ator referenciado por valor, para a trilha sobreviver a mudanças de membership) | Append-only: runtime com `INSERT` e `SELECT` apenas; sem `UPDATE`/`DELETE`; trigger de rejeição como defesa adicional |
+
+Por que as foreign keys são compostas: com `(tenant_id, project_id) → projects(tenant_id, id)`
+o próprio banco rejeita uma tarefa do tenant A apontando para um projeto do tenant B, mesmo que
+o código da aplicação esteja errado. Verificações de FK não passam pelo RLS, por isso a
+presença de `tenant_id` na chave é o que impede a referência cruzada.
+
+### 3.3 Índices propostos
+
+| Índice | Justificativa |
+|---|---|
+| `memberships (identity_id)` | Lookup restrito das organizações de uma identidade (bootstrap do contexto de tenant) |
+| `memberships (tenant_id, role) WHERE status = 'ACTIVE'` | Contagem de `OWNER`s ativos na proteção do último `OWNER`; listagem de membros |
+| `invitations (tenant_id, status, created_at, id)` | Listagem paginada de convites por estado |
+| `projects (tenant_id, created_at, id)` | Paginação por cursor com ordenação determinística |
+| `projects (tenant_id, status, created_at, id)` | Listagem de projetos ativos sem varrer arquivados |
+| `project_members (tenant_id, membership_id)` | "Projetos atribuídos a mim" para `MEMBER` e `VIEWER` |
+| `tasks (tenant_id, project_id, created_at, id)` | Listagem paginada de tarefas de um projeto |
+| `tasks (tenant_id, assignee_membership_id) WHERE assignee_membership_id IS NOT NULL` | Tarefas sob responsabilidade de um membro; verificação ao revogar membership |
+| `tasks (tenant_id, status)` | Indicadores do dashboard (concluídas e pendentes) |
+| `payments (tenant_id, created_at, id)` | Histórico de pagamentos paginado |
+| `payment_events (tenant_id, payment_id)` | Histórico de notificações de uma cobrança |
+| `audit_events (tenant_id, occurred_at, id)` | Consulta paginada da auditoria, mais recentes primeiro |
+
+Índices implícitos de PK e `UNIQUE` não foram repetidos. Cada índice deve ser confirmado com
+`EXPLAIN ANALYZE` sobre dados representativos antes de ser mantido; índice sem uso comprovado
+é removido.
+
+## Regras e invariantes representadas
+
+| Invariante | Mecanismo no banco |
+|---|---|
+| Nenhum acesso cruzado entre tenants | RLS `ENABLE` + `FORCE`, `USING` + `WITH CHECK`, role runtime sem `BYPASSRLS` |
+| Nenhuma referência cruzada entre tenants | Foreign keys compostas com `tenant_id` |
+| Uma membership por identidade em cada organização | `UNIQUE (tenant_id, identity_id)` |
+| Um convite de uso único | `UNIQUE (token_hash)` + transição de estado sob lock de linha |
+| Uma assinatura vigente por organização | Índice único parcial em `subscriptions` |
+| Um pagamento ativa o PRO uma única vez | Índice único parcial `(tenant_id, payment_id)` em `subscriptions` |
+| Idempotência de provisionamento e de pagamento | PK `(identity_id, idempotency_key)` e `UNIQUE (tenant_id, idempotency_key)` + `payload_hash` |
+| Notificação financeira duplicada não é reprocessada | `UNIQUE (provider, provider_event_id)` |
+| Consumo nunca negativo | `CHECK (active_projects >= 0)` |
+| Valor monetário exato | `bigint` em centavos; nunca `float`/`double` |
+| Auditoria imutável | Ausência de `UPDATE`/`DELETE` para a role de runtime + trigger |
+
+## Caminhos de falha relevantes
+
+| Tentativa | Resultado esperado |
+|---|---|
+| `INSERT` com `tenant_id` diferente do contexto | Rejeitado pelo `WITH CHECK` |
+| `UPDATE`/`DELETE` de linha de outro tenant | Zero linhas afetadas (invisíveis pelo `USING`) |
+| Tarefa apontando para projeto de outro tenant | Violação de foreign key |
+| Segunda requisição concorrente com a mesma chave de idempotência | Violação de unicidade; a aplicação relê e devolve o resultado original |
+| Duas confirmações concorrentes do mesmo pagamento | Lock de linha em `payments` serializa; o índice único parcial em `subscriptions` é a barreira final |
+
+## Pontos a confirmar com o responsável pelo projeto
+
+1. **`payment_events.provider`:** a coluna foi acrescentada à lista original porque a
+   unicidade `(provider, provider_event_id)` depende dela.
+2. **`invitations.accepted_by`:** referencia `identities(id)`, e não uma membership, porque
+   quem aceita ainda não tem membership no tenant no momento do aceite.
+3. **Reativação de membership:** com `UNIQUE (tenant_id, identity_id)`, reconvidar alguém
+   revogado **reativa a linha existente** em vez de criar outra. A alternativa é um índice
+   único parcial `WHERE status = 'ACTIVE'`, preservando o histórico em linhas separadas.
+4. **Responsável da tarefa:** a FK garante apenas que o responsável é membership do mesmo
+   tenant; a regra "é membro autorizado do projeto" fica na aplicação. A alternativa mais
+   rígida é a FK `(tenant_id, project_id, assignee_membership_id) → project_members`, que
+   obrigaria `OWNER`/`ADMIN` a serem atribuídos ao projeto antes de assumir tarefas.
+5. **Nome de projeto único por organização:** não proposto. Se for requisito, entra como
+   índice único parcial `(tenant_id, lower(name)) WHERE status = 'ACTIVE'`.
+6. **Uma cobrança em aberto por organização:** o
+   [ADR-007](../../adr/ADR-007-payment-integration-strategy.md) propõe um índice único parcial
+   sobre estados não terminais, tornando a regra inviolável. Consequência aceita: trocar de
+   método com um Pix pendente exige cancelar a cobrança anterior no mesmo fluxo. O índice entra
+   na tabela acima quando o ADR for aceito.
+7. **Representação de `subscriptions`:** o plano vigente é calculado pela vigência
+   ([ADR-012](../../adr/ADR-012-subscription-expiration-and-reversals.md)). Falta decidir como
+   representar o FREE (linha permanente ou ausência de PRO vigente) e a extensão de período; o
+   índice único parcial `WHERE status = 'ACTIVE'` proposto acima só é válido em uma dessas
+   representações. Decisão na microtarefa `ENT-01`.
+8. **Particionamento de `audit_events`:** não proposto para o volume de laboratório.
+
+## ADRs relacionados
+
+- [ADR-002 — Banco compartilhado com RLS](../../adr/ADR-002-shared-database-row-level-security.md)
+- [ADR-003 — Spring JDBC em vez de JPA](../../adr/ADR-003-spring-jdbc-over-jpa.md)
+- [ADR-006 — Transações e quota](../../adr/ADR-006-transactions-and-quota-enforcement.md)
+- [ADR-007 — Estratégia de integração de pagamentos](../../adr/ADR-007-payment-integration-strategy.md)

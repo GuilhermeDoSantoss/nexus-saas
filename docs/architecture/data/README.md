@@ -1,0 +1,39 @@
+# Modelo de dados
+
+> **Summary (EN):** Data views of Nexus SaaS — the conceptual model (entities, aggregates and
+> cardinalities), the proposed relational model with its tenant-isolation rules, and the state
+> machines of the stateful aggregates. Everything here is a proposal until the corresponding
+> Liquibase changesets are written and reviewed.
+
+Status: Proposta inicial — sem código implementado.
+
+| Arquivo | Conteúdo |
+|---|---|
+| [conceptual-model.md](conceptual-model.md) | Entidades, relacionamentos, cardinalidades e fronteiras de aggregates por módulo |
+| [relational-model.md](relational-model.md) | Tabelas propostas, RLS, foreign keys compostas, constraints e índices |
+| [state-machines.md](state-machines.md) | Máquinas de estado de Task, Payment, Organization, Invitation e Membership |
+
+## Princípios
+
+1. **Tenant = organização.** `organizations.id` é o tenant ID (UUID v4). Toda tabela
+   tenant-scoped carrega `tenant_id`.
+2. **Isolamento no banco.** Tabelas tenant-scoped têm `ENABLE` e `FORCE ROW LEVEL SECURITY`,
+   com policies `USING` e `WITH CHECK`.
+3. **Integridade entre tabelas inclui o tenant.** Foreign keys compostas impedem que uma linha
+   de um tenant referencie uma linha de outro.
+4. **Cada tabela tem um módulo dono.** Nenhum módulo executa SQL sobre tabelas de outro módulo.
+5. **Invariantes no banco sempre que possível.** Unicidade, valores permitidos e limites são
+   constraints; o código não é a única barreira.
+
+## Fonte de verdade
+
+Quando as migrations existirem, **elas** passam a ser a fonte de verdade e estes diagramas devem
+ser atualizados na mesma entrega. Divergência entre diagrama e migration é defeito de
+documentação.
+
+## Documentos relacionados
+
+- [`ARCHITECTURE.md`](../ARCHITECTURE.md) — módulos e tabelas por módulo
+- [Fluxo de isolamento de tenant](../sequence/tenant-isolation-flow.md)
+- [ADR-002 — Banco compartilhado com RLS](../../adr/ADR-002-shared-database-row-level-security.md)
+- [ADR-003 — Spring JDBC em vez de JPA](../../adr/ADR-003-spring-jdbc-over-jpa.md)

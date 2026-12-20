@@ -1,0 +1,239 @@
+# Diretrizes de banco de dados
+
+Regras de modelagem, migrations, Row-Level Security, transações e concorrência no PostgreSQL 17.
+
+## Quando consultar
+
+Antes de escrever migration, SQL, repositório, policy, índice, lock ou qualquer código que abra
+transação. Ler junto com `guidelines_security.md`.
+
+## 1. Princípios
+
+- PostgreSQL é a fonte de verdade de autorização, membership, quota e confirmação financeira.
+- Invariante que o banco consegue garantir é garantida no banco (constraint, FK, unique, check),
+  além da validação no domínio.
+- Um módulo só toca as próprias tabelas.
+- IDs: `uuid` v4 gerado pela aplicação. Timestamps: `timestamptz` em UTC.
+
+## 2. Roles
+
+| Role | Login | Uso | Privilégios |
+|---|---|---|---|
+| `nexus_migrator` | sim | Liquibase | Dona dos objetos; DDL |
+| `nexus_app` | sim | Runtime da aplicação | `SELECT/INSERT/UPDATE/DELETE` mínimos por tabela; `EXECUTE` nas funções de lookup; **sem** `BYPASSRLS`, **sem** `SUPERUSER`, **não** dona de tabela |
+| `nexus_lookup` | não | Dona das funções `SECURITY DEFINER` de lookup restrito | `SELECT` apenas nas colunas necessárias; sem `BYPASSRLS` |
+
+- Os nomes acima são a convenção proposta; o que importa é a separação.
+- `REVOKE ALL ... FROM PUBLIC` no schema e nas funções; conceder explicitamente.
+- `audit_events`: `nexus_app` recebe apenas `INSERT` e `SELECT` (append-only).
+- Teste obrigatório consulta `pg_roles` e falha se a role de runtime tiver `rolbypassrls` ou
+  `rolsuper`, ou se for dona de tabela protegida.
+
+## 3. Migrations (Liquibase)
+
+- Forward-only. **Changeset aplicado é imutável**: correção = novo changeset.
+- Um changeset = uma mudança lógica, com `id` descritivo e `author`; arquivo por capacidade
+  (`db/changelog/organizations/...`), incluído por um changelog mestre em ordem explícita.
+- SQL formatado (changelog SQL) para DDL com RLS, policies, funções e grants — o DDL revisado é
+  o DDL executado.
+- Toda tabela tenant-scoped nasce, **no mesmo changeset**, com `tenant_id`, RLS habilitado e
+  forçado, policies e grants. Não existe janela em que a tabela exista sem proteção.
+- Mudança incompatível em deploys separados (expandir → migrar → contrair); nunca renomear
+  ou remover coluna em uso no mesmo release.
+- Estratégia de recuperação documentada no PR: o que fazer se o changeset falhar no meio
+  (DDL transacional do PostgreSQL ajuda; `CREATE INDEX CONCURRENTLY` não é transacional e
+  precisa de changeset próprio com `runInTransaction:false`).
+- Liquibase roda com a credencial de migrations; a aplicação em runtime usa `nexus_app`.
+- Liquibase 5.x é distribuído sob Functional Source License: registrar em `STACK.md`; não
+  redistribuir o Liquibase como produto concorrente.
+
+## 4. Modelo tenant-scoped
+
+```sql
+create table projects (
+  tenant_id   uuid        not null,
+  id          uuid        not null,
+  name        text        not null check (char_length(name) between 1 and 120),
+  status      text        not null check (status in ('ACTIVE', 'ARCHIVED')),
+  version     bigint      not null default 0,
+  created_at  timestamptz not null,
+  updated_at  timestamptz not null,
+  primary key (tenant_id, id),
+  foreign key (tenant_id) references organizations (id)
+);
+
+create table tasks (
+  tenant_id   uuid not null,
+  id          uuid not null,
+  project_id  uuid not null,
+  -- ...
+  primary key (tenant_id, id),
+  -- Composite FK: a task can only reference a project of the SAME tenant.
+  foreign key (tenant_id, project_id) references projects (tenant_id, id)
+);
+```
+
+- Chave primária e **foreign keys compostas com `tenant_id`**: referência cruzada entre tenants
+  torna-se impossível por construção, mesmo com bug na aplicação.
+- Unicidade de negócio é tenant-scoped: `unique (tenant_id, <coluna>)`. Unicidade global só
+  onde o negócio exige (slug da organização, `(issuer, subject)` da identidade).
+- `check` para enums e limites; `not null` por padrão.
+
+## 5. Row-Level Security
+
+```sql
+alter table projects enable row level security;
+alter table projects force row level security;
+
+create policy projects_tenant_isolation on projects
+  for all
+  to nexus_app
+  using      (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+  with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+```
+
+- `ENABLE` **e** `FORCE` em toda tabela tenant-scoped.
+- `USING` (o que se lê/altera/remove) **e** `WITH CHECK` (o que se grava).
+- Forma obrigatória da expressão: `nullif(current_setting('app.tenant_id', true), '')::uuid`.
+  - sem contexto → `NULL` → nenhuma linha visível e nenhum `INSERT` aceito;
+  - depois de uma transação que usou `set_config(..., true)`, a sessão fica com string vazia,
+    não `NULL` — por isso o `nullif`;
+  - contexto malformado → erro de cast → a operação falha.
+  Nos três casos o resultado é negação (fail-closed).
+- Policy sempre com `TO <role>` explícito. Não criar policy permissiva adicional "temporária".
+- Tabelas globais (ex.: `plans`, `identities`) precisam de justificativa escrita e de grants
+  mínimos; dado pessoal em tabela global exige política de acesso própria.
+
+### Contexto de tenant
+
+```sql
+select set_config('app.tenant_id', $1, true);  -- third arg true = transaction-local
+```
+
+- Primeiro comando de toda transação tenant-scoped, **parametrizado**, na mesma conexão.
+- Nunca `SET app.tenant_id = '...'` por concatenação, nunca escopo de sessão
+  (`set_config(..., false)`), nunca `connectionInitSql` do pool.
+- A única implementação é a da porta `TenantTransactionRunner`. Repositórios tenant-scoped
+  recusam executar fora de transação com tenant vinculado.
+
+### Lookups antes do contexto
+
+Três consultas precisam ocorrer antes de existir tenant: memberships de uma identidade, convite
+pelo hash do token, cobrança pela referência do provedor. Para cada uma:
+
+```sql
+create function access_list_memberships(p_identity_id uuid)
+  returns table (tenant_id uuid, role text, status text)
+  language sql
+  stable
+  security definer
+  set search_path = pg_catalog, public
+as $$
+  select m.tenant_id, m.role, m.status
+    from memberships m
+   where m.identity_id = p_identity_id
+$$;
+
+alter function access_list_memberships(uuid) owner to nexus_lookup;
+revoke all on function access_list_memberships(uuid) from public;
+grant execute on function access_list_memberships(uuid) to nexus_app;
+```
+
+- Função de propósito único, com parâmetros de busca exatos, retornando apenas as colunas
+  necessárias. Sem SQL dinâmico.
+- Dona: `nexus_lookup` (sem `BYPASSRLS`), com policy `FOR SELECT TO nexus_lookup` restrita à
+  tabela consultada.
+- `search_path` fixado na função.
+- Proibido criar repositório, função ou view genérica com acesso cross-tenant.
+- O nome e a assinatura exata são definidos na implementação; o padrão acima é obrigatório.
+
+## 6. Transações
+
+- Curtas e com escopo de um use case. Nenhuma chamada HTTP, fila ou I/O lento dentro.
+- Isolamento padrão `READ COMMITTED`; elevar só com justificativa e teste.
+- Fluxo com provedor externo: `TX1` (persistir intenção) → HTTP → `TX2` (persistir resultado).
+  O estado entre `TX1` e `TX2` precisa ser recuperável por reconciliação.
+- Erro dentro da transação = rollback completo; teste prova que nada parcial persiste.
+
+## 7. Concorrência
+
+### Quota de projetos (lock pessimista)
+
+```sql
+select active_projects, project_limit
+  from usage
+ where tenant_id = :tenantId
+   for update;
+```
+
+1. Lock na linha de `usage` do tenant.
+2. Verificar plano vigente e quota.
+3. Inserir o projeto.
+4. Atualizar o consumo.
+5. Registrar auditoria.
+6. Commit.
+
+**Ordem global de locks (ADR-006):**
+`usage` → `subscriptions` → `payments` → `projects` → `project_members` → `tasks` → `memberships`.
+Todo fluxo que precise de mais de um lock (criar, arquivar, importar, ativar assinatura) os
+adquire nessa ordem para não gerar deadlock. Um lock novo exige atualizar esta linha e o ADR.
+
+### Lost update (lock otimista)
+
+```sql
+update projects
+   set name = :name, version = version + 1, updated_at = :now
+ where id = :id
+   and version = :expectedVersion;
+```
+
+Zero linhas afetadas → recarregar: inexistente → `404`; versão diferente → `412`.
+
+### Unicidade e idempotência
+
+- Corrida de "criar se não existe" é resolvida por constraint única +
+  `insert ... on conflict do nothing` + releitura; nunca por `select` seguido de `insert`.
+- Tabela de idempotência: chave + escopo únicos, hash do payload, estado e resultado.
+  Mesma chave e payload → resultado original; payload diferente → `409`.
+- Convite de uso único: `update ... set status = 'ACCEPTED' where token_hash = :h and
+  status = 'PENDING' and expires_at > :now` e conferir linhas afetadas.
+- Fila em tabela (outbox, P1): `for update skip locked`.
+
+## 8. Consultas e índices
+
+- `JdbcClient` com parâmetros nomeados; colunas explícitas.
+- Sem N+1: carregar agregações com `join` ou segunda query em lote (`= any(:ids)`).
+- Paginação por cursor `(created_at, id)` com comparação de tupla e índice compatível
+  (`(tenant_id, created_at desc, id desc)`). Offset apenas com justificativa.
+- Todo índice tem justificativa no changeset (qual consulta atende). Índices começam por
+  `tenant_id` nas tabelas tenant-scoped. FK sem índice na coluna filha é finding.
+- `EXPLAIN (ANALYZE, BUFFERS)` para consulta de listagem, relatório ou qualquer query apontada
+  como lenta; anexar o plano como evidência quando houver alegação de performance.
+- Sem `select *`, sem função aplicada sobre coluna indexada no `where`.
+
+## 9. Auditoria e dados sensíveis
+
+- `audit_events` é append-only: sem `UPDATE`/`DELETE` para `nexus_app`; RLS como nas demais.
+- Nunca persistir senha, token em claro, cookie, secret, CVV ou número completo de cartão.
+  Token de convite: armazenar apenas o hash.
+- Minimizar dado pessoal; metadados de auditoria contêm apenas o necessário.
+
+## 10. Testes de banco
+
+- Sempre PostgreSQL real (Testcontainers, mesma versão major de produção). **H2 não é evidência
+  para nada.**
+- Testes conectam com a role de runtime, não com a dona das tabelas — senão o RLS não é
+  exercitado.
+- Lista adversarial obrigatória de RLS: `guidelines_testing.md`.
+
+## 11. Checklist rápido
+
+- [ ] Tabela nova tem `tenant_id`, PK/FK compostas, RLS `ENABLE`+`FORCE`, policy com `USING` e
+      `WITH CHECK`, grants mínimos — tudo no mesmo changeset?
+- [ ] Nenhum changeset já aplicado foi editado?
+- [ ] Toda query parametrizada?
+- [ ] Ordem de locks respeitada (`usage` antes de `projects`)?
+- [ ] Update com verificação de versão e contagem de linhas?
+- [ ] Nenhuma chamada externa dentro da transação?
+- [ ] Índice justificado; FK indexada?
+- [ ] Teste roda como `nexus_app` em PostgreSQL real?

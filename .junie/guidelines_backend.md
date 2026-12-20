@@ -1,0 +1,171 @@
+# Diretrizes de backend
+
+Regras de estrutura, camadas, módulos, use cases e contratos REST do monólito modular.
+
+## Quando consultar
+
+Antes de criar ou alterar qualquer classe em `backend/`. Complementa
+`docs/architecture/ARCHITECTURE.md`; em caso de divergência, o ADR aceito prevalece e este
+arquivo é corrigido na mesma entrega.
+
+## 1. Ordem de avaliação
+
+Código que apenas funciona não é suficiente. Avalie cada alteração nesta ordem:
+
+```
+Responsabilidade → Coesão → Acoplamento → Testabilidade → Extensibilidade → Resiliência →
+Observabilidade → Segurança → Manutenção → Performance → Correção funcional
+```
+
+## 2. Camadas
+
+| Camada | Contém | Proibido |
+|---|---|---|
+| `domain` | Aggregates, entidades, value objects, domain services, eventos, erros, validadores | Spring, JDBC, Jakarta, Jackson, HTTP, logging de framework, qualquer adapter |
+| `application` | Use cases, `Input`/`Output`, portas de saída, autorização, orquestração | `@Service`, `@Transactional`, `@Autowired`, servlet, `JdbcClient`, DTO de transporte |
+| `adapter` | `*API`, `*Controller`, Request/Response, mappers, persistência, gateways, `@Configuration` | Regra de negócio, acesso a adapter de outro módulo |
+
+- Dependências apontam para dentro: `adapter → application → domain`.
+- Use cases são instanciados em `adapter/config` por classes `@Configuration` (injeção por
+  construtor, sem anotações de framework na aplicação).
+- Regra que decide algo sobre o negócio pertence ao `domain`; regra que decide **quem pode** e
+  **em que ordem** pertence à `application`; regra que decide **como falar com o mundo**
+  pertence ao `adapter`.
+
+## 3. Módulos
+
+Módulos: `organizations`, `access`, `projects`, `entitlements`, `payments`, `audit`,
+`integrations`, `shared`, `bootstrap`.
+
+1. O grafo de dependências é acíclico (ver `ARCHITECTURE.md`, seção 3.2). `audit` e `shared` não
+   dependem de módulo de negócio.
+2. Um módulo consome outro **somente** por `application.usecase` e `application.dto` do módulo
+   dono. `domain` e `adapter` são privados do módulo.
+3. Nenhum módulo executa SQL em tabela de outro módulo. Integridade entre módulos = foreign key
+   no banco + chamada de use case na mesma transação.
+4. Quando o módulo de baixo precisa de dado do módulo de cima, o de baixo declara a porta de
+   saída e o de cima implementa (inversão de dependência). Não inverta o grafo.
+5. `shared` é um Shared Kernel mínimo: abstrações de use case, `TenantId`, `IdentityId`,
+   `TenantTransactionRunner`, erros base, paginação por cursor. Cada adição exige justificativa
+   no PR: "dois ou mais módulos precisam e o conceito é o mesmo".
+
+## 4. Portas
+
+- **Entrada**: a interface do use case em `application/usecase`.
+- **Saída**: interfaces em `application/port`, nomeadas pelo papel — `*Repository`
+  (persistência do aggregate do próprio módulo), `*Gateway` (sistema externo),
+  `*Provider`/`*Publisher` quando o papel for outro.
+- O domínio não declara portas. Domain service recebe os dados por parâmetro.
+- Porta devolve tipos de domínio ou records de aplicação. Nunca `ResultSet`, `Map<String,Object>`
+  de linha, DTO HTTP ou tipo do SDK de um provedor.
+
+## 5. Use cases
+
+```java
+public interface UseCase<IN, OUT> { OUT execute(IN input); }
+public interface UnitUseCase<IN> { void execute(IN input); }
+public interface NullaryUseCase<OUT> { OUT execute(); }
+```
+
+- Um use case = uma responsabilidade = uma intenção do usuário
+  (`CreateProjectUseCase`, `ArchiveProjectUseCase`, `AcceptInvitationUseCase`).
+- Interface + implementação `Default*` (`DefaultCreateProjectUseCase`).
+- `Input` e `Output` são records imutáveis em `application/dto`, próximos do use case.
+  O `Input` carrega o `TenantContext` já resolvido; o use case não lê contexto de thread.
+- Sequência padrão dentro do use case:
+  1. autorizar (matriz RBAC + regra por recurso);
+  2. abrir a transação pela porta `TenantTransactionRunner`;
+  3. carregar aggregates, aplicar regra de domínio;
+  4. persistir, registrar auditoria (mesma transação);
+  5. devolver `Output`.
+- Use case não chama outro use case **do mesmo módulo** para reaproveitar código: extraia um
+  domain service ou colaborador de aplicação. Chamar use case de **outro módulo** é a forma
+  correta de comunicação.
+- Fluxos com chamada externa (pagamentos) são divididos em transações separadas, com a chamada
+  HTTP **entre** elas — nunca dentro.
+
+## 6. REST
+
+| Superfície | Prefixo | Controllers |
+|---|---|---|
+| BFF (browser, sessão + CSRF) | `/app/api/v1` | próprios do BFF |
+| Integração M2M (JWT Bearer) | `/api/v1` | próprios da integração |
+| Notificações financeiras | `/webhooks/payments/pagbank` | isolado em `payments` |
+
+As duas primeiras superfícies delegam **aos mesmos use cases**. Nenhuma regra é duplicada.
+
+O contrato vive em uma interface `*API` (anotações OpenAPI); o `*Controller` implementa.
+O controller faz exatamente cinco coisas:
+
+1. recebe e valida a requisição (Bean Validation no DTO de transporte);
+2. converte o DTO em `Input` de aplicação;
+3. delega ao use case;
+4. converte o `Output` em `Response`;
+5. devolve o status HTTP adequado.
+
+Qualquer `if` de negócio em controller é finding de revisão.
+
+### Status HTTP
+
+| Situação | Status |
+|---|---|
+| Leitura / atualização com corpo | `200` |
+| Criação | `201` + `Location` |
+| Aceito para processamento assíncrono | `202` |
+| Sem corpo | `204` |
+| Sintaxe/validação de entrada | `400` |
+| Não autenticado | `401` |
+| Autenticado, sem permissão no próprio tenant | `403` |
+| Inexistente **ou de outro tenant** | `404` |
+| Conflito de estado, duplicidade, idempotência com payload diferente | `409` |
+| `If-Match` divergente | `412` |
+| Regra de negócio violada (quando documentado no contrato) | `422` |
+| Rate limit | `429` |
+| Erro inesperado | `500` |
+| Dependência indisponível | `503` |
+
+### Erros — RFC 9457
+
+`application/problem+json` com `type`, `title`, `status`, `detail`, `instance` e extensões
+`code`, `correlationId`, `details`. Um único `@RestControllerAdvice` em `bootstrap` traduz
+exceções; módulos não criam handlers próprios. Nunca expor stack trace, SQL, nome de tabela,
+dado de outro tenant ou secret.
+
+### Paginação, concorrência e idempotência
+
+- Listagem de projetos: cursor opaco sobre ordenação determinística `(created_at, id)`, limite
+  padrão seguro, limite máximo, cursor validado e sempre reavaliado sob o tenant atual.
+  Offset só com justificativa registrada.
+- Projetos e tarefas: `ETag` na leitura, `If-Match` obrigatório em `PATCH`/`DELETE`; ausência
+  do header → `428` ou `400` conforme o contrato definido; divergência → `412`.
+- `Idempotency-Key` em criação de organização e de pagamento: mesma chave + mesmo payload
+  devolve o resultado original; mesma chave + payload diferente → `409`.
+
+## 7. Tratamento de erros
+
+- Exceções de domínio são específicas e sem dependência de HTTP (`QuotaExceededException`,
+  `LastOwnerRemovalException`). O mapeamento para status fica no advice.
+- Proibido `catch (Exception e) {}` e engolir exceção. Capturar somente quando houver decisão a
+  tomar; caso contrário, propagar.
+- Mensagem de erro ao cliente é estável e não vaza detalhe interno; o detalhe vai para o log com
+  `correlationId`.
+
+## 8. Não aceitar
+
+Regras de negócio espalhadas, classes gigantes, God Objects, controller com lógica,
+dependência circular, abstração prematura, duplicação, código morto, exceção ignorada, pattern
+sem problema concreto, decisão arquitetural por popularidade.
+
+Design Pattern só entra quando resolve um problema nomeável no PR (ex.: Strategy para adapters
+de `PaymentGateway`, State para a máquina de estados de pagamento).
+
+## 9. Checklist rápido
+
+- [ ] A classe tem uma razão para mudar?
+- [ ] `domain` e `application` compilam sem Spring?
+- [ ] O use case autoriza antes de tocar no banco?
+- [ ] Toda consulta tenant-scoped roda dentro de `TenantTransactionRunner`?
+- [ ] O módulo acessa apenas as próprias tabelas?
+- [ ] O controller só valida, converte, delega e responde?
+- [ ] Erros saem como Problem Details com `code` e `correlationId`?
+- [ ] ArchUnit continua verde?

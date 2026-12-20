@@ -1,0 +1,263 @@
+# Diretrizes de pagamentos
+
+Regras para checkout, cobranças, integração com o provedor, notificações financeiras e
+ativação do plano PRO.
+
+## Quando consultar
+
+Antes de qualquer trabalho no módulo `payments`, no checkout do frontend, no endpoint
+`/webhooks/payments/pagbank`, na ativação de assinatura ou em testes que envolvam cobrança.
+Ler junto com `guidelines_security.md` e `guidelines_database.md`.
+
+## 0. Estado da verificação do provedor
+
+**Os detalhes específicos do PagBank ainda não foram verificados**: a documentação oficial
+não estava acessível quando estas diretrizes foram escritas. Todo item marcado com **[validar]**
+significa "a validar na documentação oficial antes de implementar". É proibido implementar,
+escrever stub ou documentar como fato qualquer item **[validar]** a partir de memória ou de
+fontes não oficiais.
+
+Itens **[validar]**: URLs base de sandbox e produção; endpoints de criação, pagamento e
+consulta de pedido/cobrança; forma de autenticação das requisições; campos de requisição e
+resposta de Pix (QR Code, copia e cola, expiração); mecanismo de proteção dos dados de cartão
+(SDK, criptografia/tokenização); fluxo e chamadas do SDK de autenticação 3DS no débito; nomes e
+significados oficiais dos status; mecanismo de autenticidade das notificações; header de
+idempotência do provedor; política de reenvio de notificações; cartões e cenários de teste;
+simulação de Pix pago no sandbox; limitações do sandbox; endpoints de cancelamento/estorno;
+notificação de chargeback; requisitos de homologação para produção.
+
+O resultado da validação é registrado em `docs/api/` (contrato do provedor) com a URL de cada
+fonte e a data da consulta.
+
+## 1. Regras inegociáveis
+
+1. **Nenhuma cobrança real e nenhuma operação em produção sem autorização explícita.**
+   Somente sandbox.
+2. O plano PRO só é ativado após **confirmação financeira obtida por consulta autenticada ao
+   provedor**. Retorno do navegador, QR Code exibido, mensagem de sucesso do JavaScript ou
+   notificação recebida **não** ativam nada por si só.
+3. Valor, moeda, plano e período são definidos pelo backend (catálogo/configuração). Nada de
+   preço vindo do browser.
+4. Dados completos de cartão e CVV nunca são persistidos, logados nem trafegam em claro pelo
+   backend do Nexus.
+5. O projeto não possui e não alega certificação PCI DSS.
+6. Suítes normais de teste nunca chamam o provedor.
+7. Somente `OWNER` inicia a contratação e consulta pagamentos da organização.
+
+## 2. Dinheiro
+
+- `Money` = valor em **centavos inteiros (`long`)** + moeda (`BRL`). **Nunca `float` ou
+  `double`.** `BigDecimal` apenas com escala e arredondamento explícitos, se algum contrato
+  exigir.
+- No banco: `bigint` em centavos + `char(3)` de moeda, com `check (amount_cents > 0)`.
+- Conversão para o formato do provedor acontece só no adapter **[validar]**.
+
+## 3. Modelo de domínio
+
+`Payment` (aggregate), `PaymentId`, `PaymentMethod` (`PIX`, `DEBIT_CARD`, `CREDIT_CARD`),
+`PaymentStatus`, `Money`, `ProviderReference`, `PaymentPeriod`.
+
+Cada cobrança é vinculada a: ID interno, tenant, OWNER solicitante, plano, período, valor,
+moeda `BRL`, método, identificador do provedor, `Idempotency-Key`, status, data de criação e
+data de confirmação (quando houver). Tabela com RLS e constraints.
+
+### Máquina de estados interna
+
+```mermaid
+stateDiagram-v2
+    [*] --> CREATED
+    CREATED --> AWAITING_PAYMENT: provider accepted, waiting for payer
+    CREATED --> PROCESSING: provider outcome pending or unknown
+    CREATED --> DECLINED
+    AWAITING_PAYMENT --> PROCESSING
+    AWAITING_PAYMENT --> CONFIRMED
+    AWAITING_PAYMENT --> DECLINED
+    AWAITING_PAYMENT --> EXPIRED
+    AWAITING_PAYMENT --> CANCELED
+    PROCESSING --> AWAITING_PAYMENT
+    PROCESSING --> CONFIRMED
+    PROCESSING --> DECLINED
+    PROCESSING --> EXPIRED
+    PROCESSING --> CANCELED
+    CREATED --> CANCELED
+    CONFIRMED --> [*]
+    DECLINED --> [*]
+    EXPIRED --> [*]
+    CANCELED --> [*]
+```
+
+- `CONFIRMED`, `DECLINED`, `EXPIRED` e `CANCELED` são **terminais** no P0.
+- Transição é método de intenção do aggregate; transição inválida lança exceção de domínio.
+- Reaplicar a mesma transição terminal é **no-op idempotente** (não erro), para tolerar
+  notificação repetida e confirmação concorrente.
+- Notificação fora de ordem nunca regride estado: terminal não volta para não terminal.
+- Estornos e chargebacks: **documentados, não implementados no P0**. O comportamento-alvo
+  (estados adicionais e efeito na assinatura) fica em ADR antes de considerar o sistema
+  financeiramente pronto para produção.
+
+### Mapeamento com o provedor
+
+- Uma tabela explícita "status do provedor → status interno", no adapter, construída **somente**
+  com os status oficiais **[validar]**.
+- Status desconhecido do provedor → manter `PROCESSING`, logar `WARN` e alertar. Nunca
+  assumir aprovação.
+- Não inventar status e apresentá-lo como oficial.
+
+## 4. Arquitetura
+
+```
+PaymentAPI/Controller ─► Create/Get/ConfirmPaymentUseCase ─► PaymentRepository (JdbcClient)
+                                   │
+                                   └─► PaymentGateway (porta)
+                                         ├─ PagBankPaymentGateway   (sandbox)
+                                         └─ SimulatedPaymentGateway (dev/test)
+```
+
+- `PaymentGateway` é porta de saída em `payments/application/port`, com vocabulário do
+  domínio (criar cobrança, consultar cobrança). Devolve tipos próprios; nenhum tipo, nome de
+  campo ou status do provedor atravessa a porta.
+- Resultado da criação é um tipo selado: aceito (com dados para o pagador), recusado,
+  **desconhecido** (timeout/erro de comunicação).
+- Um provedor por vez. A Cielo é alternativa arquitetural (outro adapter da mesma porta); não
+  implementar dois provedores sem necessidade de negócio.
+- O adapter simulado é determinístico e cobre aprovado, pendente, recusado, expirado, timeout
+  e resposta perdida.
+- A ativação do PRO é feita chamando o use case do módulo `entitlements`; `payments` não
+  escreve em `subscriptions`.
+
+## 5. Fluxo de criação (sem transação aberta durante HTTP)
+
+```
+TX1: validar OWNER + idempotência → inserir Payment(CREATED) com Idempotency-Key e hash do
+     payload → commit
+HTTP: chamar o provedor (timeout explícito, chave de idempotência do provedor [validar])
+TX2: gravar ProviderReference + novo status → auditoria → commit
+```
+
+- **Nunca** manter transação de banco aberta durante a chamada ao provedor.
+- Falha entre `TX1` e `TX2` (crash, timeout, resposta perdida) deixa a cobrança em `CREATED`
+  ou `PROCESSING` com referência interna conhecida. Recuperação: **reconciliar por consulta
+  autenticada ao provedor** usando a referência interna **[validar: campo de referência]**.
+- **Resultado desconhecido nunca é seguido de nova criação cega.** Antes de qualquer nova
+  tentativa que possa gerar outra cobrança: consultar/reconciliar a anterior.
+- Nova cobrança para o mesmo tenant considera as existentes (tabela completa no ADR-007):
+  `CONFIRMED` com PRO vigente → rejeitar; em aberto com o mesmo método → devolver a existente
+  (permite retomar após recarregar a página); `AWAITING_PAYMENT` com método diferente →
+  cancelar a existente e criar a nova; `PROCESSING` → rejeitar até reconciliar.
+- Dinheiro recebido pelo provedor para cobrança local `EXPIRED` ou `CANCELED` **nunca é
+  descartado em silêncio**: o estado não regride e o plano não é ativado automaticamente, mas a
+  divergência é registrada, auditada e alertada para tratamento por runbook.
+
+## 6. Idempotência
+
+Persistida no banco, protegida por constraint única `(tenant_id, idempotency_key)`:
+
+| Situação | Comportamento |
+|---|---|
+| Mesma chave, mesmo payload | Devolve a cobrança original (mesmo status HTTP semântico) |
+| Mesma chave, payload diferente | `409` |
+| Duas requisições simultâneas com a mesma chave | Uma insere; a outra lê a existente (`on conflict do nothing` + releitura) |
+| Clique duplo / retry HTTP | Coberto pelas linhas acima; o frontend também bloqueia o botão |
+| Notificação duplicada | Deduplicada por identificador do evento/cobrança; processamento idempotente |
+| Confirmação concorrente | Lock na linha do pagamento; a segunda encontra `CONFIRMED` e vira no-op |
+
+## 7. Notificações financeiras (webhook de entrada)
+
+Endpoint isolado: `POST /webhooks/payments/pagbank` — sem sessão, sem CSRF, corpo limitado,
+rate limit, resposta rápida.
+
+1. Validar a autenticidade pelo **mecanismo oficial do provedor** **[validar]**, sobre o corpo
+   bruto. **É proibido inventar esquema HMAC ou qualquer assinatura não documentada pelo
+   provedor.** Notificação não autêntica → rejeitar e registrar log de segurança (sem payload).
+2. Extrair apenas o identificador da cobrança no provedor.
+3. Localizar a cobrança interna por **lookup restrito** (função `SECURITY DEFINER` de
+   propósito único: referência do provedor → `tenant_id` + `payment_id`). **O tenant vem dessa
+   associação interna**, nunca de campo do payload.
+4. **Consultar o provedor de forma autenticada** e validar, contra a cobrança original:
+   referência, identificador do pagamento, **valor**, **moeda**, **status**, conta do recebedor
+   quando aplicável e associação com a contratação.
+5. Aplicar a transição e, se confirmado, ativar o PRO (seção 8).
+6. Responder sucesso apenas quando o evento foi processado ou persistido de forma durável para
+   processamento; caso contrário, erro, para o provedor reenviar **[validar: política de
+   reenvio]**.
+
+- Divergência de valor ou moeda → **não confirmar**, registrar log de segurança e alertar.
+- Cobrança desconhecida → responder sem revelar detalhes; log de segurança.
+- Ambiente sem URL pública (desenvolvimento local): o mesmo passo 4 é acionado pela consulta de
+  status da cobrança (polling controlado) e por reconciliação periódica. O webhook acelera; a
+  consulta autenticada é a autoridade.
+
+## 8. Ativação do PRO (uma unidade transacional)
+
+1. Localizar a cobrança e bloquear a linha (`for update`).
+2. Validar o estado (não terminal divergente).
+3. Marcar `CONFIRMED` idempotentemente.
+4. Registrar a assinatura PRO e o período (use case de `entitlements`).
+5. Atualizar entitlements/limite.
+6. Registrar auditoria.
+7. Commit.
+
+Falha em qualquer passo → rollback completo; a cobrança permanece confirmável e a
+reconciliação tenta novamente. A consulta ao provedor (seção 7, passo 4) acontece **antes** de
+abrir essa transação.
+
+Garantia a provar em teste: N confirmações concorrentes ou repetidas resultam em **exatamente
+uma** ativação e um evento de auditoria.
+
+## 9. Meios de pagamento
+
+| Meio | Regras do produto | Provedor |
+|---|---|---|
+| Pix | QR Code, copia e cola com botão de copiar, valor, validade, status com atualização controlada (intervalo crescente, limite de tentativas, para ao sair da tela); recuperar a cobrança após recarregar | Campos e simulação **[validar]** |
+| Débito | Captura protegida, autenticação 3DS, tratamento do desafio, recusa tratada, opção de trocar de método. Não presumir aceitação por todo cartão/emissor | SDK, sessão e chamadas 3DS **[validar]** |
+| Crédito | Total exibido, à vista no escopo inicial, aprovação e recusa tratadas, consulta de status após falha/timeout | Proteção do cartão e campos **[validar]** |
+
+- Restrição real de conta, sandbox ou emissor em qualquer meio é documentada com o impacto —
+  não contornada com simulação apresentada como homologação.
+- Origens de script/frame do SDK do provedor entram na CSP apenas nas páginas de checkout e
+  ficam documentadas.
+
+## 10. Segurança e dados
+
+- Não persistir nem logar: PAN completo, CVV, validade, dado criptografado do cartão, payload
+  de requisição/resposta do provedor, credenciais.
+- Persistir no máximo o que o provedor devolver para exibição e o negócio exigir (ex.: bandeira
+  e últimos dígitos **[validar]**).
+- Credenciais do provedor só em variável de ambiente do backend; nunca no bundle do frontend.
+- Auditoria registra: cobrança criada, confirmada, recusada, expirada, PRO ativado — com
+  `payment_id`, método, valor e status; sem dado de cartão.
+- Escopo de segurança de dados de cartão e limitações: `docs/security/`.
+
+## 11. Testes
+
+Cenários obrigatórios (suíte local, com adapter simulado e stubs de contrato):
+
+Pix confirmado, pendente e expirado · débito aprovado com 3DS e recusado · crédito aprovado e
+recusado · timeout · falha de comunicação · webhook inválido, repetido e fora de ordem · valor
+divergente · moeda divergente · cobrança de tenant diferente · usuário sem role `OWNER` ·
+clique duplo · idempotência concorrente · confirmação concorrente · ativação única do PRO ·
+retomada após recarregar a página · falha durante a atualização da assinatura (rollback) ·
+recuperação após resposta perdida.
+
+Regras:
+
+- **Local**: adapter simulado + stubs HTTP versionados. Stubs só com campos confirmados
+  **[validar]**.
+- **Homologação sandbox**: tarefa/tag separada, opt-in, com credencial de sandbox fornecida
+  por ambiente; evidências (requisições sem dados sensíveis, IDs, status, horário) em
+  `evidence/`. Sem credencial → teste ignorado com motivo, nunca aprovado.
+- Nenhum teste da suíte normal resolve o host do provedor.
+
+## 12. Checklist rápido
+
+- [ ] Todo detalhe do provedor usado está validado na documentação oficial e registrado com a
+      fonte?
+- [ ] Valor em centavos inteiros; nenhum `double`/`float`?
+- [ ] Nenhuma transação aberta durante chamada HTTP?
+- [ ] Idempotência persistida, com teste concorrente?
+- [ ] Resultado desconhecido leva a reconciliação, não a nova cobrança?
+- [ ] Webhook: autenticidade oficial + consulta autenticada + tenant por associação interna?
+- [ ] Valor, moeda, referência e status conferidos antes de ativar?
+- [ ] Ativação única provada sob concorrência?
+- [ ] Nada de cartão em banco, log, auditoria ou trace?
+- [ ] Suíte normal sem chamadas ao provedor; sandbox separado e autorizado?

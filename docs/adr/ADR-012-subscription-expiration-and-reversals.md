@@ -1,0 +1,91 @@
+# ADR-012 — Expiração de assinatura, estornos e chargebacks
+
+- **Status:** Proposto (regras de negócio pendentes de aprovação de produto)
+- **Data:** 2026-12-20
+- **Capacidades afetadas:** Plans, Subscriptions & Quotas; Payment Processing; Project Management
+- **Prioridade:** P0 (expiração) · posterior ao P0 (reversões financeiras)
+
+## Contexto
+
+O PRO é contratado por período, com pagamento único e sem renovação automática. Ao fim do
+período a organização pode ter até 50 projetos ativos, acima do limite FREE de 5. É preciso
+definir o que acontece sem destruir dados do cliente. Também é preciso definir o tratamento de
+reversões financeiras antes de considerar o sistema pronto para produção.
+
+## Decisão proposta
+
+### Expiração do PRO
+
+1. **O plano vigente é calculado, não agendado.** Plano efetivo = PRO se existir assinatura PRO
+   com `starts_at <= agora < ends_at`; caso contrário, FREE. A verificação ocorre sob o lock de
+   quota (ADR-006), portanto a expiração vale no instante exato, sem depender de job.
+2. **Nenhum dado é excluído ou arquivado automaticamente.** Projetos e tarefas existentes
+   continuam legíveis e editáveis.
+3. **Criação de projeto bloqueada enquanto `active_projects >= 5`.** Arquivar projetos libera
+   quota; quando o total fica abaixo do limite, a criação volta a funcionar.
+4. Reativar um projeto arquivado conta como criação para fins de quota.
+5. Uma rotina periódica marca a assinatura como `EXPIRED` e registra auditoria. Ela existe para
+   rastreabilidade e comunicação; a regra de acesso não depende dela.
+6. A interface informa o estado "acima do limite do plano" e o caminho para regularizar
+   (arquivar ou contratar novamente).
+
+### Nova contratação
+
+- Contratar com PRO vigente: **recusado no P0** — nenhuma cobrança é gerada enquanto houver
+  período vigente. É a regra mais simples e a mais segura contra cobrança duplicada.
+- Contratar com PRO expirado: o período começa na confirmação do pagamento.
+
+Limitação de produto assumida: sem renovação automática e sem renovação antecipada, toda
+organização PRO passa por um intervalo no limite FREE entre o vencimento e a nova contratação.
+Para um cliente com mais de 5 projetos ativos, isso significa criação de projetos bloqueada
+nesse intervalo. A primeira evolução recomendada após o P0 é a **renovação antecipada**
+(contratar nos últimos dias do período, com o novo período iniciando ao fim do atual), que exige
+representar um período futuro em `subscriptions`. Aviso de vencimento próximo na interface faz
+parte do P0.
+
+### Cancelamento, estorno e chargeback
+
+| Evento | Comportamento definido | Implementação |
+|---|---|---|
+| Cancelamento de cobrança ainda não paga | Pagamento → `CANCELED`; nenhum efeito no plano | P0 |
+| Cancelamento voluntário do PRO pelo cliente | Sem reembolso; o acesso vale até `ends_at` | P0 (apenas política documentada; não há ação de cancelar no produto) |
+| Estorno após confirmação | Verificação por consulta autenticada → pagamento marcado como estornado → assinatura encerrada na data do estorno → auditoria. Dados preservados; vale a regra de "acima do limite" | Posterior ao P0 |
+| Chargeback / disputa | Mesmo tratamento do estorno, com registro distinto e alerta operacional | Posterior ao P0 |
+
+Enquanto as duas últimas linhas não forem implementadas, o tratamento é **manual**, por runbook,
+e o sistema **não deve ser considerado financeiramente pronto para produção**. Isso entra como
+risco residual explícito no checklist e no release.
+
+## Alternativas consideradas
+
+| Alternativa | Vantagens | Desvantagens | Motivo do descarte |
+|---|---|---|---|
+| Arquivar automaticamente os projetos excedentes | Volta ao limite sem ação do cliente | Decisão destrutiva tomada pelo sistema; qual projeto arquivar? | Proibido pelos requisitos |
+| Bloquear toda a organização (somente leitura) | Forte incentivo à renovação | Punitivo; impede até a regularização por arquivamento | Hostil ao cliente |
+| Período de carência após o vencimento | Experiência mais suave | Regra adicional sem evidência de necessidade | Candidata a experimento de produto |
+| Expiração apenas por job agendado | Simples de entender | Janela entre o vencimento e a execução do job | A regra calculada elimina a janela |
+
+## Consequências
+
+- Positivas: comportamento determinístico e não destrutivo; nenhuma dependência de agendador
+  para a regra de acesso.
+- Negativas: uma organização pode operar indefinidamente com mais de 5 projetos, sem criar
+  novos. É uma perda de receita potencial aceita em troca de não destruir dados.
+
+## Invariantes e impacto de mudança
+
+| Mudança | Consequência | Proteção |
+|---|---|---|
+| Basear o plano vigente em um campo de status atualizado por job | PRO continua valendo entre o vencimento e o job | Teste com relógio controlado: criação negada no instante seguinte a `ends_at` |
+| Excluir ou arquivar dados na expiração | Perda de dados do cliente | Teste de expiração verificando contagem e estado dos projetos |
+| Decrementar quota sem lock ao arquivar | Contador inconsistente | Verificação de consistência do contador (ADR-006) |
+
+O uso de relógio injetável (`java.time.Clock`) nos use cases é requisito para esses testes.
+
+## Itens não verificados
+
+- Como o provedor notifica estornos e disputas (ADR-007, item 10).
+- Aprovação de produto das regras de nova contratação e de reativação de projeto arquivado
+  (`GOV-14`). A documentação de produto trata o desarquivamento como fora do escopo do P0; se
+  essa posição for confirmada, o item 4 da seção de expiração deixa de se aplicar.
+- Representação do FREE e dos períodos em `subscriptions` (decisão em `ENT-01`).

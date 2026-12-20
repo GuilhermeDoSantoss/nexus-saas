@@ -1,0 +1,93 @@
+# Modelo de ameaças
+
+> **Summary (EN):** Initial STRIDE-based threat model. It lists assets, trust boundaries, threats
+> and planned controls. No control is implemented yet; the "Status" column tracks that honestly
+> and must be updated as capabilities are delivered.
+
+Status: **versão inicial, anterior ao código.** Revisar a cada capacidade entregue e sempre que
+uma fronteira de confiança mudar.
+
+## 1. Ativos
+
+| Ativo | Por que importa |
+|---|---|
+| Dados de negócio de cada tenant | Confidencialidade e integridade entre empresas |
+| Memberships e papéis | Determinam todo o acesso |
+| Assinaturas e pagamentos | Receita e direito de uso |
+| Sessões e tokens | Personificação |
+| Trilha de auditoria | Rastreabilidade e não repúdio |
+| Segredos de integração | Acesso ao banco, ao Keycloak e ao provedor de pagamento |
+| Disponibilidade da plataforma | Compartilhada por todos os tenants |
+
+## 2. Fronteiras de confiança
+
+```mermaid
+flowchart LR
+    subgraph Internet
+        B["Browser"]
+        I["Sistema integrador"]
+        P["Provedor de pagamento"]
+    end
+    subgraph "Nexus (confiável)"
+        APP["Aplicação"]
+        DB[("PostgreSQL + RLS")]
+    end
+    KC["Keycloak"]
+    B -- "sessão + CSRF" --> APP
+    I -- "JWT Bearer" --> APP
+    P -- "notificação" --> APP
+    APP -- "consulta autenticada" --> P
+    APP -- "role de runtime" --> DB
+    B -- "login" --> KC
+    APP -- "OIDC / JWKS" --> KC
+```
+
+Tudo o que cruza a borda da aplicação é não confiável: rota, headers, corpo, claims, payload de
+notificação e qualquer valor vindo do JavaScript. A aplicação também não é plenamente confiável
+para o banco: por isso existe RLS.
+
+## 3. Ameaças (STRIDE)
+
+| ID | Ameaça | STRIDE | Vetor | Controle planejado | Decisão | Status |
+|---|---|---|---|---|---|---|
+| T-01 | Vazamento cross-tenant por consulta sem filtro | I | Bug de aplicação | RLS forçado; contexto transacional; testes adversariais | ADR-002 | Planejado |
+| T-02 | Contexto de tenant herdado de outra requisição | I, E | Conexão reutilizada do pool | `set_config(..., true)`; teste de reutilização de conexão | ADR-002 | Planejado |
+| T-03 | BOLA/IDOR entre tenants | I, T | Troca de identificador na rota | Tenant validado por membership; `404`; foreign keys compostas | ADR-005 | Planejado |
+| T-04 | IDOR dentro do tenant | I, T | Membro acessa projeto não atribuído | Política de escopo por recurso | ADR-005 | Planejado |
+| T-05 | Escalada de privilégios | E | ADMIN concede ADMIN/OWNER; alteração do próprio papel | Regras de concessão; testes por papel | ADR-005 | Planejado |
+| T-06 | Organização sem OWNER | T, D | Remoções concorrentes | Lock nas memberships OWNER | ADR-005 | Planejado |
+| T-07 | Falha de autenticação | S | Sessão fixada; token forjado | Rotação de sessão; validação de assinatura, `iss`, `aud`, `exp` | ADR-004 | Planejado |
+| T-08 | CSRF | T | Site malicioso dispara mutação | Token CSRF; `SameSite=Lax` | ADR-004 | Planejado |
+| T-09 | XSS | I, E | Nome de projeto ou tarefa com script | DOM seguro; CSP; nenhum token no navegador | ADR-010 | Planejado |
+| T-10 | SQL injection | T, I, E | Entrada concatenada em SQL | `JdbcClient` parametrizado; allowlist de ordenação; CodeQL | ADR-003 | Planejado |
+| T-11 | Abuso das funções de lookup | I | SQL injection + chamada direta | Escopo mínimo; grants restritos; T-10 | ADR-002 | Planejado |
+| T-12 | Replay de token ou de sessão | S | Token ou cookie capturado | TLS; expiração curta; cookie `HttpOnly`/`Secure`; logout | ADR-004 | Planejado |
+| T-13 | Notificação financeira forjada | S, T | POST direto ao endpoint | Autenticidade oficial + consulta autenticada ao provedor | ADR-007 | Planejado; mecanismo não verificado |
+| T-14 | Manipulação de valor | T | Preço enviado pelo cliente | Catálogo no backend; comparação de valor e moeda | ADR-007 | Planejado |
+| T-15 | Cobrança ou ativação duplicada | T | Clique duplo; retry; notificação repetida | Idempotência; cobrança única em aberto; estados terminais | ADR-006, ADR-007 | Planejado |
+| T-16 | Abuso de quota por concorrência | T | Requisições simultâneas | Lock de quota | ADR-006 | Planejado |
+| T-17 | Noisy neighbor | D | Tenant com carga excessiva | Timeouts, paginação limitada, rate limiting | ADR-006, ADR-011 | Planejado; rate limiting por tenant a detalhar |
+| T-18 | Negação de serviço | D | Corpos grandes; listagens sem limite | Limites de corpo e de página; timeouts | ADR-011 | Planejado |
+| T-19 | Aceite indevido de convite | S, E | Token vazado; destinatário errado | Hash do token; expiração; uso único; verificação do destinatário | ADR-005 | Planejado |
+| T-20 | Adulteração da auditoria | T, R | `UPDATE`/`DELETE` nos registros | Sem grants de alteração; RLS | ADR-002 | Planejado |
+| T-21 | Exposição de segredos | I | Commit, log, mensagem de erro | Gitleaks; redação; Problem Details sem detalhes internos | Estratégia de segurança | Planejado |
+| T-22 | Dependência vulnerável | T, E | Biblioteca ou imagem comprometida | Locking; Trivy; SBOM; digests | ADR-000 | Planejado |
+| T-23 | Segregação de roles do banco quebrada | E | Runtime com `BYPASSRLS` ou dona de tabela | Testes de catálogo | ADR-002 | Planejado |
+| T-24 | SSRF em webhooks de saída (P1) | I, E | URL de destino interna ou com redirect | Allowlist; bloqueio de destinos internos; sem seguir redirect | ADR futuro | Não iniciado |
+| T-25 | Evento assíncrono forjado ou duplicado (P1) | S, T | Mensagem na fila | Validação de envelope; deduplicação; revalidação do tenant | ADR-008 | Não iniciado |
+| T-26 | Vazamento por cache (P1) | I | Chave sem tenant | Construtor único de chaves; Redis nunca autoridade | ADR-009 | Não iniciado |
+| T-27 | Formula injection em relatórios CSV (P1) | T | Célula iniciada por `=`, `+`, `-`, `@` | Neutralização na exportação | ADR futuro | Não iniciado |
+
+## 4. Hipóteses do modelo
+
+- O Keycloak e o PostgreSQL são operados em rede não exposta publicamente.
+- TLS é terminado em um proxy à frente da aplicação fora do desenvolvimento local.
+- O provedor de pagamento é confiável quando consultado com a credencial do Nexus; qualquer
+  mensagem recebida dele sem essa consulta não é.
+- Operadores com acesso de superusuário ao banco estão fora do escopo do RLS.
+
+## 5. Manutenção
+
+A cada capacidade entregue: atualizar a coluna "Status" com o teste que comprova o controle,
+acrescentar ameaças novas e registrar riscos residuais em
+[`SECURITY_STRATEGY.md`](../SECURITY_STRATEGY.md#8-riscos-residuais-conhecidos-nesta-data).

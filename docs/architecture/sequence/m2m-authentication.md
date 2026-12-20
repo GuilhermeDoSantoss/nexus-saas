@@ -1,0 +1,94 @@
+# Sequência — Autenticação M2M (Client Credentials + JWT)
+
+> **Summary (EN):** Enterprise integrators obtain a JWT from Keycloak with the Client
+> Credentials grant and call `/api/v1`. The application validates signature, expiry, issuer,
+> audience and scopes, then checks that the service principal is bound to the tenant in the
+> route before delegating to the same use cases used by the BFF.
+
+Status: Proposta inicial — sem código implementado.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant I as Integrador empresarial
+    participant K as Keycloak
+    participant A as Nexus App - /api/v1
+    participant R as TenantAccessResolver
+    participant UC as Use Case
+    participant DB as PostgreSQL
+
+    I->>K: POST token endpoint<br/>grant client_credentials, client id, secret, scope
+    K-->>I: Access token JWT de curta duração
+
+    I->>A: Requisição em /api/v1/organizations/{tenantId}/...<br/>Authorization Bearer
+    A->>A: Obtém a chave pública pelo JWKS em cache
+    A->>A: Valida assinatura e algoritmo
+    A->>A: Valida exp e nbf
+    A->>A: Valida iss contra o issuer configurado
+    A->>A: Valida aud contra a audience da API
+
+    alt Token ausente, malformado ou inválido
+        A-->>I: 401 Problem Details com WWW-Authenticate
+    else Token válido
+        A->>A: Verifica o scope exigido pela operação
+        alt Scope insuficiente
+            A-->>I: 403 Problem Details
+        else Scope suficiente
+            A->>R: Service principal + tenantId da rota
+            R->>DB: Lookup restrito dos vínculos do principal
+            DB-->>R: Vínculos autorizados
+            alt Principal sem vínculo ativo com o tenant
+                R-->>A: Negado
+                A-->>I: 404 Problem Details
+            else Vínculo ativo
+                R-->>A: TenantContext
+                A->>UC: execute com TenantContext
+                UC->>DB: Transação tenant-scoped
+                DB-->>UC: Resultado
+                UC-->>A: Output
+                A-->>I: 2xx
+            end
+        end
+    end
+```
+
+## Regras e invariantes representadas
+
+- **Validação completa do JWT:** assinatura, expiração, `iss`, `aud` e scopes. Um token
+  emitido para outro client ou outra audience é rejeitado mesmo com assinatura válida.
+- **O tenant não vem do token.** O `tenantId` vem da rota e é confrontado com o vínculo
+  persistido do service principal. Uma claim de tenant, se existir, nunca é a única fonte.
+- **Scope não substitui vínculo.** O scope diz "o que" o client pode fazer; o vínculo diz "em
+  qual organização".
+- **Mesmos use cases do BFF.** A superfície M2M tem controllers próprios (autenticação e
+  contrato distintos), mas não duplica regras.
+- **Stateless:** sem sessão e sem cookie; por isso não há CSRF nesta superfície.
+- **`404` para tenant sem vínculo**, para não confirmar a existência da organização.
+
+## Caminhos de falha
+
+| Situação | Resposta |
+|---|---|
+| Sem header `Authorization` | `401` |
+| Assinatura inválida ou algoritmo inesperado | `401` |
+| Token expirado | `401` |
+| `iss` incorreto | `401` |
+| `aud` incorreta | `401` |
+| Scope insuficiente | `403` |
+| Service principal sem vínculo com o tenant da rota | `404` |
+| Organização `SUSPENDED` | Negado na resolução do contexto |
+| JWKS indisponível e chave fora do cache | `401`, com erro registrado para operação; nunca aceitar token sem validar |
+
+## Pontos a confirmar
+
+- **Modelagem do vínculo do service principal com o tenant.** Proposta: o service principal é
+  uma identidade (`issuer` + `subject` da service account) com vínculo persistido e revogável
+  no tenant, administrado pelo `OWNER`. A alternativa é uma tabela dedicada de clients de
+  integração. A decisão pertence ao ADR-004/ADR-005.
+- **Catálogo de scopes** (por exemplo leitura e escrita por recurso) e a audience da API.
+- **Rate limit por client** (`429`) como proteção contra noisy neighbor.
+
+## ADRs relacionados
+
+- [ADR-004 — OIDC, BFF e Resource Server](../../adr/ADR-004-oidc-bff-and-resource-server.md)
+- [ADR-005 — RBAC contextual](../../adr/ADR-005-contextual-rbac.md)

@@ -1,0 +1,90 @@
+# Riscos de produto e de negócio — Nexus SaaS
+
+> **Summary (EN):** Register of product and business risks with probability, impact, mitigation,
+> owner and status. The most severe are cross-tenant data exposure, PRO activation without real
+> payment confirmation, unverified PagBank contract details, an aggressive indicative schedule and
+> the absence of any validation with real customers. Probability and impact are qualitative
+> judgements, not measurements.
+
+Status: **registro inicial.** Probabilidade e impacto são avaliações qualitativas (Baixa, Média,
+Alta), não medições. Riscos técnicos detalhados e modelo de ameaças ficam em `docs/security/`; este
+documento cobre o ângulo de produto e de negócio.
+
+Relacionados: [PRD](PRD.md) · [Hipóteses e métricas](HYPOTHESES_AND_METRICS.md) ·
+[Backlog](PRODUCT_BACKLOG.md) · [Regras de domínio](DOMAIN_RULES.md)
+
+**Donos (papéis do projeto):** Produto (visão de Product Manager), Engenharia (Tech Lead),
+Implantação (Forward Deployed Engineer), Responsável pelo projeto (decisor final).
+
+**Estados:** Aberto · Mitigação planejada · Mitigado · Aceito · Encerrado.
+
+## 1. Resumo por severidade
+
+| Severidade | Riscos |
+|---|---|
+| Crítica | R-01, R-05, R-06, R-12, R-13 |
+| Alta | R-02, R-03, R-04, R-14, R-16, R-17, R-21 |
+| Média | R-07, R-08, R-09, R-15, R-18, R-22, R-23 |
+| Baixa | R-10, R-11, R-19, R-20, R-24 |
+
+Critério: crítica = impacto alto com probabilidade média/alta, ou impacto alto sobre isolamento ou
+dinheiro mesmo com probabilidade baixa; alta = demais riscos de impacto alto; média = impacto
+médio; baixa = impacto baixo no contexto de laboratório.
+
+## 2. Riscos de produto
+
+| ID | Risco | Prob. | Impacto | Mitigação | Dono | Status |
+|---|---|---|---|---|---|---|
+| R-01 | Requisitos divergem do Blueprint v3.1, que não estava disponível quando este PRD foi escrito | Média | Alto | Marcar tudo como pendente de conciliação; conciliar assim que o blueprint for disponibilizado; não iniciar capacidades cujo requisito seja ambíguo | Responsável pelo projeto | Aberto |
+| R-02 | Proposta de valor e personas não validadas com clientes reais | Alta | Alto | Tratar como proto-personas; não alegar validação; planejar entrevistas antes de qualquer decisão comercial | Produto | Aceito (contexto de laboratório) |
+| R-03 | Matriz de permissões proposta não reflete a necessidade real (ex.: MANAGER vê só projetos atribuídos) | Média | Alto | Aprovar a matriz antes de implementar; UAT com as duas organizações fictícias; matriz centralizada facilita ajuste | Produto | Mitigação planejada |
+| R-04 | Escopo do P0 muito amplo para as janelas indicativas (autenticação, isolamento, RBAC, projetos, quotas, auditoria, frontend completo e três meios de pagamento) | Alta | Alto | Qualidade tem prioridade sobre data; entregar por capacidade com critérios de aceite; replanejar datas em vez de reduzir testes; explicitar o que não coube | Responsável pelo projeto | Aberto |
+| R-05 | Vazamento de dados entre organizações | Baixa | Alto | Isolamento em camadas (validação de membership + RLS forçada + roles segregadas); suíte adversarial em PostgreSQL real como gate; runbook de suspeita de vazamento | Engenharia | Mitigação planejada |
+| R-06 | PRO ativado sem pagamento real confirmado, ou cobrança duplicada | Baixa | Alto | Ativação somente após consulta autenticada ao provedor; idempotência persistida; ativação transacional única; testes de duplicidade, concorrência e divergência de valor | Engenharia | Mitigação planejada |
+| R-07 | Limite de 5 projetos no FREE mal calibrado (generoso demais ou restritivo demais) | Média | Médio | Limite no catálogo, ajustável sem código; acompanhar utilização de quota quando houver uso | Produto | Aceito (valor de demonstração) |
+| R-08 | Convites sem envio de e-mail geram atrito e baixa taxa de aceite | Média | Médio | Tornar explícito na interface que o link deve ser entregue por quem convida; reavaliar serviço de e-mail após o P0 | Produto | Aberto |
+| R-09 | Contratação por período sem renovação automática causa expiração por esquecimento | Média | Médio | Exibir validade em destaque; expiração preserva dados; avaliar aviso prévio na interface | Produto | Aberto |
+| R-10 | Mensagem de limite atingido frustra quem não é OWNER e não pode resolver | Média | Baixo | Mensagem indica quem pode contratar e a alternativa de arquivar | Produto | Mitigação planejada |
+| R-11 | Dashboard com poucos dados parece "vazio" em organizações novas | Média | Baixo | Estados vazios com orientação do próximo passo; nunca preencher com números fictícios | Produto | Mitigação planejada |
+
+## 3. Riscos de pagamentos e financeiros
+
+| ID | Risco | Prob. | Impacto | Mitigação | Dono | Status |
+|---|---|---|---|---|---|---|
+| R-12 | Detalhes do contrato do PagBank (estados, autenticidade das notificações, idempotência, 3DS, limites do sandbox) ainda **não verificados** na documentação oficial | Alta | Alto | Não tratar suposições como fatos; ler a documentação oficial antes da implementação; registrar no ADR de pagamentos; ajustar a máquina de estados se necessário | Engenharia | Aberto |
+| R-13 | Sandbox ou conta não permite homologar os três meios (em especial débito com 3DS) | Média | Alto | Verificar habilitação da conta logo no início; documentar a limitação real e seu impacto; adapter simulado para testes locais não substitui a homologação | Implantação | Aberto |
+| R-14 | Estorno, cancelamento e chargeback não implementados no P0 | Alta (se houver uso real) | Alto | Comportamento documentado; tratamento manual por runbook; declarar que o sistema não está financeiramente pronto para produção | Produto | Aceito para laboratório; bloqueia produção |
+| R-15 | Notificações do provedor não alcançam o ambiente local | Alta | Médio | Confirmação por consulta autenticada e reconciliação independem da notificação | Engenharia | Mitigação planejada |
+| R-16 | Interpretação equivocada do escopo de segurança de dados de cartão | Média | Alto | Usar o mecanismo oficial de proteção no browser; não persistir nem registrar dados de cartão; documentar o escopo; não alegar certificação PCI DSS | Engenharia | Mitigação planejada |
+| R-17 | Preço fictício tratado como preço real, ou cobrança real executada por engano | Baixa | Alto | Somente sandbox; credenciais de produção inexistentes no projeto; nenhuma cobrança real sem autorização explícita; preço rotulado como fictício | Responsável pelo projeto | Mitigação planejada |
+
+## 4. Riscos de negócio e de adoção
+
+| ID | Risco | Prob. | Impacto | Mitigação | Dono | Status |
+|---|---|---|---|---|---|---|
+| R-18 | Projeções de MRR, ARR ou margem interpretadas como resultados | Média | Médio | Rotular todo número como hipotético; separar cenário de medição; nenhuma receita real é alegada | Produto | Mitigação planejada |
+| R-19 | Dependência de um único provedor de pagamento | Média | Baixo (laboratório) | Porta `PaymentGateway` desacopla o domínio; Cielo documentada como alternativa arquitetural, sem implementação paralela | Engenharia | Aceito |
+| R-20 | Diferenciação insuficiente frente a ferramentas de gestão de projetos estabelecidas | Média | Baixo (laboratório) / Alto (produto real) | Posicionar em isolamento, controle de acesso e auditoria; análise competitiva ainda não realizada | Produto | Aberto |
+| R-21 | Simulações com organizações fictícias apresentadas como experiência com clientes reais | Baixa | Alto (credibilidade) | Rotular sempre como fictício e sintético em toda a documentação e demonstração | Implantação | Mitigação planejada |
+| R-22 | Ambiente de referência com 4 GB de RAM limita a execução local e induz redução de testes | Alta | Médio | Profiles de execução com limites; suítes pesadas em CI; informar o que rodou localmente e remotamente; nunca reduzir testes em silêncio | Engenharia | Mitigação planejada |
+| R-23 | Onboarding de um integrador depende de processo ainda indefinido (cadastro de service principal e scopes) | Média | Médio | Definir o processo e os scopes antes da primeira integração; documentar no guia de onboarding | Implantação | Aberto |
+| R-24 | Remoção de membro deixa tarefas sem responsável sem que ninguém perceba | Média | Baixo | Auditar o fato; destacar tarefas sem responsável na interface; decisão Q6 da matriz | Produto | Aberto |
+
+## 5. Riscos que bloqueiam "pronto para produção"
+
+O projeto permanece em laboratório. Antes de qualquer uso real, no mínimo:
+
+| Bloqueio | Risco relacionado |
+|---|---|
+| Conciliação com o Blueprint v3.1 | R-01 |
+| Contrato do PagBank verificado e homologação dos três meios concluída | R-12, R-13 |
+| Tratamento implementado de estorno, cancelamento e chargeback | R-14 |
+| Validação de personas, proposta de valor e preço com clientes reais | R-02, R-07, R-20 |
+| Revisão do escopo de segurança de dados de cartão | R-16 |
+| Definição de termos de uso, privacidade e tratamento de dados pessoais (LGPD) — **não abordado neste projeto** | — |
+
+## 6. Manutenção do registro
+
+- Revisar a cada capacidade concluída e a cada decisão pendente resolvida.
+- Risco materializado vira item do backlog ou incidente com runbook.
+- Mudança de status exige evidência (teste executado, decisão registrada, documento atualizado).

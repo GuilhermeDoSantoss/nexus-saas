@@ -1,0 +1,119 @@
+# ADR-006 — Transações, concorrência e quota atômica
+
+- **Status:** Proposto
+- **Data:** 2026-12-20
+- **Capacidades afetadas:** Tenant Provisioning; Plans, Subscriptions & Quotas; Project e Task
+  Management; Payment Processing
+- **Prioridade:** P0
+
+## Contexto
+
+O produto tem invariantes que não toleram condição de corrida: a organização não pode ser
+criada pela metade; o número de projetos ativos não pode ultrapassar o limite do plano mesmo com
+requisições simultâneas; uma atualização não pode sobrescrever outra em silêncio; uma mesma
+requisição repetida não pode produzir dois efeitos. Ao mesmo tempo, a camada de aplicação não
+pode depender de Spring.
+
+## Decisão
+
+### 1. Fronteira transacional explícita por porta
+
+Use cases recebem a porta `TenantTransactionRunner` (`shared.application`) e delimitam a
+transação de forma explícita. A implementação (adapter) usa `TransactionTemplate`, define o
+contexto do tenant como primeiro comando (ADR-002) e aplica `lock_timeout` e
+`statement_timeout`. Não se usa `@Transactional` na aplicação nem no domínio.
+
+Isolamento padrão `READ COMMITTED`, com locks de linha explícitos onde há invariante.
+
+### 2. Quota de projetos com lock pessimista
+
+A linha de `usage` do tenant funciona como **mutex de quota**. Criação de projeto:
+
+1. Autorizar (ADR-005).
+2. `SELECT ... FROM usage WHERE tenant_id = ? FOR UPDATE`.
+3. Determinar o plano vigente e o limite efetivo (assinatura válida no instante atual).
+4. Rejeitar se `active_projects >= limite`.
+5. Inserir o projeto.
+6. Incrementar `active_projects`.
+7. Registrar auditoria.
+8. Confirmar.
+
+Arquivar um projeto percorre o mesmo caminho e decrementa o contador. Ativar ou expirar uma
+assinatura também adquire o lock de `usage` antes de alterar `subscriptions`.
+
+Constraint de apoio: `CHECK (active_projects >= 0)`. O limite não é uma constraint estática
+porque depende do plano vigente no tempo.
+
+### 3. Ordem global de aquisição de locks
+
+```
+usage → subscriptions → payments → projects → project_members → tasks → memberships
+```
+
+Todo use case que precise de mais de um lock os adquire nessa ordem. A tabela é mantida em
+`.junie/guidelines_database.md` e revisada a cada lock novo.
+
+### 4. Concorrência otimista em projetos e tarefas
+
+Coluna `version` inteira; resposta com `ETag`; mutação exige `If-Match`. A persistência executa
+`UPDATE ... WHERE tenant_id = ? AND id = ? AND version = ?`. Zero linhas afetadas com o recurso
+existente → `412 Precondition Failed`. `If-Match` ausente em mutação → `428 Precondition
+Required` (proposta; alternativa: `400`).
+
+### 5. Idempotência persistida
+
+Tabela com unicidade `(escopo, idempotency_key)` e hash canônico do payload:
+
+| Situação | Resposta |
+|---|---|
+| Chave nova | Executa e grava o resultado na mesma transação do efeito |
+| Mesma chave, mesmo hash | Devolve o resultado original |
+| Mesma chave, hash diferente | `409 Conflict` |
+| Duas requisições simultâneas com a mesma chave | A constraint única serializa: uma executa, a outra aguarda e devolve o resultado original |
+
+Escopo: identidade (provisionamento de organização) ou tenant (pagamentos).
+
+### 6. Chamadas externas fora de transação
+
+Nenhuma transação de banco permanece aberta durante chamada HTTP. Fluxos com provedor externo
+são divididos em transações separadas, com estado intermediário persistido (ADR-007).
+
+## Alternativas consideradas
+
+| Alternativa | Vantagens | Desvantagens | Motivo do descarte |
+|---|---|---|---|
+| `@Transactional` nos use cases | Menos código | Acopla a aplicação ao Spring; esconde a fronteira em fluxos de várias transações | Viola a independência da camada |
+| Decorator transacional aplicado na configuração | Use case sem conhecer transação | Não expressa fluxos com mais de uma transação (pagamentos); dois mecanismos conviveriam | Preferido um mecanismo único e explícito |
+| `UPDATE usage SET active_projects = active_projects + 1 WHERE active_projects < :limite` (condicional, sem `SELECT FOR UPDATE`) | Uma instrução; atômica | O limite depende da assinatura vigente, lida fora do lock; corrida com ativação ou expiração | Lock explícito torna a leitura do plano consistente |
+| Isolamento `SERIALIZABLE` com retry | Sem locks manuais | Retries em toda a aplicação; falhas de serialização difíceis de testar | Complexidade desproporcional |
+| `pg_advisory_xact_lock` por tenant | Não exige linha | Lock invisível no schema; colisão de hash; fácil de esquecer | A linha de `usage` já existe e é auto-documentada |
+| Contar projetos com `COUNT(*)` a cada criação | Sem contador para divergir | Não serializa por si só; custo cresce com o volume | Contador sob lock + verificação de consistência |
+| Verificar quota em cache | Rápido | Cache não é autoridade | Proibido pelos requisitos |
+
+## Consequências
+
+- Positivas: invariantes verificáveis por teste de concorrência determinístico; fronteira
+  transacional visível no código do use case.
+- Negativas: criações de projeto do mesmo tenant são serializadas (aceitável: a contenção é por
+  tenant e a transação é curta); o contador pode divergir da contagem real se algum caminho de
+  escrita ignorar o lock.
+- Mitigações: verificação de consistência `usage.active_projects = COUNT(projects ACTIVE)` nos
+  testes de integração e como consulta de runbook; `lock_timeout` para que um tenant com
+  contenção não prenda conexões do pool.
+
+## Invariantes e impacto de mudança
+
+| Mudança | Consequência | Proteção |
+|---|---|---|
+| Remover o `FOR UPDATE` de `usage` | Requisições simultâneas ultrapassam o limite | Teste: 5 vagas, 20 criações simultâneas, exatamente 5 sucessos e 15 rejeições, contador final consistente |
+| Adquirir lock em `projects` antes de `usage` | Deadlock entre criação e arquivamento | Teste de concorrência cruzando criação e arquivamento; revisão da ordem de locks |
+| Trocar `WHERE version = ?` por leitura seguida de escrita | Lost update | Teste com duas atualizações concorrentes e ETag desatualizado |
+| Gravar o registro de idempotência em transação separada do efeito | Efeito duplicado após falha entre as duas | Teste de falha injetada entre as duas gravações |
+| Abrir chamada HTTP dentro da transação | Conexões presas durante timeout do provedor; esgotamento do pool | Regra de review; teste arquitetural que impede gateways HTTP de serem invocados por repositórios |
+
+O teste de concorrência de quota é um **critério de aceite**, não um resultado obtido.
+
+## Itens não verificados
+
+- Valores de `lock_timeout` e `statement_timeout`: a definir com medição.
+- Uso de `428` para `If-Match` ausente: decisão de contrato a confirmar na padronização REST.
