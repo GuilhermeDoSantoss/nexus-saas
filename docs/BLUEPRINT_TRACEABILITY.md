@@ -122,7 +122,7 @@
 | BP-API-04 | Projetos: listagem por cursor, criação com quota, `If-Match` na atualização, arquivar em vez de excluir | [PRD](product/PRD.md) seção 4.5, [sequência de criação com quota](architecture/sequence/project-creation-with-quota.md) | Coberto | Não implementado |
 | BP-API-05 | Tarefas: autorização do projeto, responsável membro e status válido | [PRD](product/PRD.md) seção 4.6, [regras de domínio](product/DOMAIN_RULES.md) | Coberto | Não implementado |
 | BP-API-06 | `GET /organizations/{t}/usage`, `/audit` e `/subscription`: quota, trilha paginada e plano atual | [PRD](product/PRD.md) seções 4.7 e 4.8, [casos de uso](product/USE_CASES.md) | Coberto com ajuste nesta revisão | Não implementado |
-| BP-API-07 | Erros 400, 401, 403, 404 (recurso alheio), 409 (quota ou estado), 412 (ETag), 429 (limite); RFC 9457 com `code` e `correlationId`, sem vazar tenant | [backend](../.junie/guidelines_backend.md), [PRD](product/PRD.md) seção 4.11, [sequência de criação com quota](architecture/sequence/project-creation-with-quota.md) | Coberto com ajuste nesta revisão | Não implementado (`API-01`) |
+| BP-API-07 | Erros 400, 401, 403, 404 (recurso alheio), 409 (quota ou estado), 412 (ETag), 429 (limite); RFC 9457 com `code` e `correlationId`, sem vazar tenant | [backend](../.junie/guidelines_backend.md), [PRD](product/PRD.md) seção 4.11, [sequência de criação com quota](architecture/sequence/project-creation-with-quota.md) | Coberto com ajuste nesta revisão; contrato publicado no [catálogo de erros](api/ERROR_CATALOG.md) | Implementado em `API-01` para 400, 401, 403, 404, 405, 406, 415, 500 e 503 e para as categorias de negócio (409, 412, 422), com testes de contrato; nenhum módulo de negócio emite erro ainda. `429` fica com `SEC-02` |
 | BP-API-08 | UI: provisionar A e B, convidar, trocar contexto, criar projetos e tarefas, ver uso e auditoria, contratar PRO | [PRD](product/PRD.md) seção 4.9, [jornadas](product/USER_JOURNEYS.md) | Coberto | Não implementado |
 
 ### 2.7 Segurança, invariantes e testes
@@ -293,7 +293,7 @@ O blueprint não trata destes pontos. Eles vieram do briefing de iniciação ou 
 | Preço e período fictícios do PRO | [regras de domínio](product/DOMAIN_RULES.md) | `GOV-04` |
 | Permissões de listar membros e de ler plano e consumo, por papel | [matriz de acesso](product/ACCESS_CONTROL_MATRIX.md) | `GOV-05` |
 | Regras de nova contratação com PRO vigente, pagamento tardio, estorno e reativação de projeto arquivado | [ADR-012](adr/ADR-012-subscription-expiration-and-reversals.md) | `GOV-14` |
-| Códigos HTTP além dos listados pelo blueprint (`202`, `204`, `422`) e valores de `code` como `QUOTA_EXCEEDED` | [backend](../.junie/guidelines_backend.md), [PRD](product/PRD.md) seção 4.11 | Primeiro contrato REST (`API-01`) |
+| Códigos HTTP além dos listados pelo blueprint (`202`, `204`, `422`) e valores de `code` no formato `<módulo>.<motivo>`, como `entitlements.quota_exceeded` | [backend](../.junie/guidelines_backend.md), [PRD](product/PRD.md) seção 4.11 | Primeiro contrato REST (`API-01`) |
 | Nomes das roles de banco, incluindo a role de lookup | [ADR-002](adr/ADR-002-shared-database-row-level-security.md) | `GOV-11` |
 | Lacunas de produto do discovery simulado: prazo por tarefa, papel financeiro, auditor somente leitura | [rastreabilidade de requisitos](fde/REQUIREMENTS_TRACEABILITY.md) | `GOV-13` |
 | Pacote base `com.guilhermedosantoss.nexus` (o blueprint deixa o prefixo em aberto) | [`CLAUDE.md`](../CLAUDE.md) seção 6 | `GOV-03` (decidido) |

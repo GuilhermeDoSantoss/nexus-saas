@@ -111,7 +111,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
-| API-01 | Problem Details (RFC 9457) e correlation id | `type`, `title`, `status`, `detail`, `instance`, `code`, `correlationId`; nenhum stack trace ou SQL na resposta | FND-02 | `Pendente` | — |
+| API-01 | Problem Details (RFC 9457) e correlation id | `type`, `title`, `status`, `detail`, `instance`, `code`, `correlationId`; nenhum stack trace ou SQL na resposta | FND-02 | `Entregue para revisão` | [Catálogo de erros](api/ERROR_CATALOG.md). Um handler global (`bootstrap.error`) responde `application/problem+json` também para falhas anteriores aos controllers (cadeias de segurança e dispatch de erro do container); vocabulário sem HTTP em `shared.domain.error`. Provado por 91 testes novos (unitários, integração e contrato), entre eles: mensagem de exceção e SQL nunca chegam à resposta (teste confirmado por mutação), provedor de identidade fora do ar responde `503` e não `401`, catálogo publicado igual ao código. Smoke test na imagem empacotada: 16 de 16. Limites: `429` fica com `SEC-02`; `400` do próprio container não segue o contrato; `details` de Bean Validation testado só no handler, porque a dependência entra com o primeiro contrato REST |
 | API-02 | Paginação por cursor | Ordenação determinística, limite padrão e máximo, cursor opaco e validado, sem vazamento entre tenants | API-01 | `Pendente` | — |
 | API-03 | OpenAPI 3.1 e verificação de deriva | Contrato versionado em `openapi/`; gate que compara o gerado com o versionado | PRJ, TSK, AUD | `Pendente` | — |
 | API-04 | `ETag`/`If-Match` e `Idempotency-Key` | Suporte compartilhado; `412` em versão divergente; comportamento de chave repetida conforme ADR-006 | API-01 | `Pendente` | — |
@@ -230,7 +230,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
-| OBS-01 | Actuator, logs estruturados, correlation id | Health com liveness/readiness; logs JSON com redação | FND-02 | `Em andamento` | Actuator só com `health`; probes de liveness e readiness (readiness inclui o banco; provado derrubando o PostgreSQL: liveness 200, readiness 503, recuperação em ~4 s); logs JSON no formato ECS. Faltam correlation id e redação de dados sensíveis |
+| OBS-01 | Actuator, logs estruturados, correlation id | Health com liveness/readiness; logs JSON com redação | FND-02 | `Em andamento` | Actuator só com `health`; probes de liveness e readiness (readiness inclui o banco; provado derrubando o PostgreSQL: liveness 200, readiness 503, recuperação em ~4 s); logs JSON no formato ECS. **Correlation id entregue em `API-01`**: header `X-Correlation-Id` validado na entrada, devolvido na resposta e no corpo de erro, presente no MDC e removido ao fim da requisição (20 testes de filtro). Falta a redação de dados sensíveis nos logs |
 | OBS-02 | Métricas técnicas e de negócio | RED, pool, quota, pagamentos; sem labels de alta cardinalidade | PAY-04 | `Pendente` | — |
 | OBS-03 | Pipeline de telemetria | Collector, Prometheus, Tempo e Loki no profile `observability` | OBS-02 | `Pendente` | — |
 | OBS-04 | Dashboards Grafana | Versionados no repositório | OBS-03 | `Pendente` | — |
@@ -239,6 +239,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | SEC-02 | Headers, limites de corpo e rate limiting | Verificados por teste | WEB-10 | `Pendente` | — |
 | SEC-03 | Campanha adversarial | Findings classificados e corrigidos | WEB-12 | `Pendente` | — |
 | SEC-04 | Triagem de scanners | Sem achado alto ou crítico aberto sem justificativa | FND-09 | `Em andamento` | Primeira triagem registrada em [STACK](architecture/STACK.md) 7.6: Guava no classpath de build (corrigido) e pacotes de sistema da imagem base (corrigido trocando a base e aplicando patches). Em acompanhamento: `commons-lang3` 3.16.0 MEDIUM no classpath de build |
+| SEC-05 | Metadados de recurso protegido (RFC 9728) | O desafio `WWW-Authenticate` da API de integração anuncia `resource_metadata` em `/.well-known/oauth-protected-resource`, que hoje responde `401`. Decidir: publicar o documento ou suprimir o parâmetro; teste que fixa a escolha | IAM-03 | `Pendente` | Observado em runtime em 2026-12-20 ([catálogo de erros](api/ERROR_CATALOG.md), limites conhecidos) |
 | VAL-01 | Homologação E2E | Os 24 cenários e os negativos do [plano de homologação](fde/HOMOLOGATION_PLAN.md) | WEB-12, SEC-03, PAY-11 | `Pendente` | — |
 | VAL-02 | Performance (k6) | Medição documentada; metas tratadas como hipótese | VAL-01 | `Pendente` | — |
 | VAL-03 | Backup e restore | Restore em ambiente isolado; RLS validado; RTO e RPO medidos | VAL-01 | `Pendente` | — |
@@ -334,6 +335,25 @@ OpenJDK 21.0.13.1, Docker 29.9.3, Compose 5.7.1. **Nada foi executado no noteboo
 | 2026-12-20 | Segredos | Gitleaks 8.30.1 na árvore de trabalho e no histórico | Nenhum vazamento |
 | 2026-12-20 | Dependências e Dockerfile | Trivy 0.77.0 `filesystem --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed` | 1 HIGH na primeira execução (Guava, classpath de build); 0 após a correção |
 | 2026-12-20 | Imagem | Trivy 0.77.0 `image --severity HIGH,CRITICAL --ignore-unfixed` | 19 HIGH na base Alpine; 2 HIGH na base Ubuntu sem patch; **0 na imagem final**; 67 jars sem achados |
+
+### Contrato de erros HTTP e correlation id (`API-01`)
+
+Executado em 2026-12-20, no branch `feat/http-problem-details`.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`; **184 testes, 0 falhas, 0 erros, 0 ignorados**. Em relação à fundação (93): 91 adicionados, 0 removidos |
+| Testes adicionados | relatórios JUnit | `ErrorCodeTest` 20, `NexusExceptionTest` 2, `CorrelationIdFilterTest` 20, `ProblemCatalogTest` 11, `GlobalProblemHandlerValidationTest` 2, `ProblemDetailsIntegrationTest` 30, `IdentityProviderOutageIntegrationTest` 3, `ContainerLevelRejectionIntegrationTest` 3 |
+| Testes alterados | `HttpSecurityIntegrationTest` (28, mesma quantidade) | As asserções de corpo vazio em `401` e `404` foram **substituídas por asserções mais fortes**: documento de problema completo, `code` esperado e correlation id igual no header e no corpo |
+| Verificação por mutação | Handler de `500` alterado para publicar a mensagem da exceção; limpeza do MDC removida | 3 testes de integração e 3 testes do filtro falharam, como esperado; código restaurado e suíte verde de novo |
+| Imagem e ambiente | `docker build` + `docker compose up --detach --no-build --wait` | Três containers `healthy` |
+| Smoke test | `scripts/smoke-test.sh` | 16 de 16: probes, negação padrão, contrato de erro (`401`, `404`, token adulterado), correlation id preservado quando bem formado e substituído quando malformado, fluxo de token com o Keycloak real |
+| Nomenclatura | `scripts/check-naming.sh` | sem rótulo cronológico numerado |
+
+Observado em runtime e registrado como limite: requisição que o container rejeita antes da
+aplicação (linha de requisição malformada) recebe `400` com página HTML genérica, sem versão do
+servidor; o parâmetro `resource_metadata` do desafio aponta para um endereço não publicado
+(`SEC-05`).
 
 ### Pipeline no GitHub Actions
 

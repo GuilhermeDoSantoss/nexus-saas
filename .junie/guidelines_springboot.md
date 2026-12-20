@@ -104,10 +104,19 @@ List<Project> page =
 - Serialização: configurar um único `ObjectMapper`/JSON mapper da aplicação (datas ISO-8601 em
   UTC, propriedades desconhecidas rejeitadas em entrada de escrita). API exata do Jackson 3:
   confirmar na documentação da versão em uso.
-- Erros: um `@RestControllerAdvice` em `bootstrap`, produzindo `ProblemDetail` (RFC 9457) com
-  `code`, `correlationId`, `details`. Tratar explicitamente validação, JSON malformado, método
-  não suportado, `If-Match` ausente/divergente, acesso negado e exceção inesperada (esta sem
-  detalhe interno).
+- Erros: um `@RestControllerAdvice` em `bootstrap` (`GlobalProblemHandler`), produzindo
+  `ProblemDetail` (RFC 9457) com `code`, `correlationId`, `details`. Tratar explicitamente
+  validação, JSON malformado, método não suportado, `If-Match` ausente/divergente, acesso negado
+  e exceção inesperada (esta sem detalhe interno).
+  - Ele **substitui** o handler que o Boot registraria com `spring.mvc.problemdetails.enabled`;
+    a propriedade não é usada. Os textos do framework nunca entram na resposta: `title`, `detail`
+    e `code` vêm do catálogo fixo (`PlatformError`).
+  - Falhas anteriores aos controllers seguem o mesmo contrato: o entry point e o access denied
+    handler do Spring Security delegam ao `handlerExceptionResolver`, e o dispatch de erro do
+    container é respondido por `ContainerErrorController`. Uma cadeia de segurança nova precisa
+    configurar os dois, ou volta a responder corpo vazio.
+  - Dependência indisponível (banco, chaves do provedor de identidade) é `503`, não `401` nem
+    `500`: o cliente deve tentar de novo, e não descartar um token válido.
 
 ## 6. Segurança HTTP
 

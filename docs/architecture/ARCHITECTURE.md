@@ -168,6 +168,10 @@ BFF e API de integração usam controllers distintos (autenticação e contrato 
 
 Erros seguem RFC 9457 (`application/problem+json`) com extensões `code`, `correlationId` e
 `details`. Recurso de outro tenant responde `404`, nunca `403`, para não confirmar existência.
+O vocabulário de erros (`ErrorCode`, `ErrorCategory`, `NexusException`) vive em
+`shared.domain.error`, sem HTTP; a tradução para status e documento acontece somente em
+`bootstrap.error`, inclusive para falhas anteriores aos controllers (cadeia de segurança e
+dispatch de erro do container). Contrato publicado: [catálogo de erros](../api/ERROR_CATALOG.md).
 
 ## 5. Contexto de tenant e transações
 

@@ -40,7 +40,7 @@ sequenceDiagram
             Q-->>UC: Quota excedida
             T->>DB: ROLLBACK
             UC-->>C: Quota excedida
-            C-->>B: 409 Problem Details com code QUOTA_EXCEEDED
+            C-->>B: 409 Problem Details com code entitlements.quota_exceeded
         else Há vaga
             Q->>DB: UPDATE usage incrementa active_projects
             Q-->>UC: Vaga reservada
@@ -84,17 +84,18 @@ concorrência, não um resultado já obtido.
 
 | Situação | Resultado |
 |---|---|
-| Quota esgotada | `409` com `code` `QUOTA_EXCEEDED`; nada é criado; a rejeição alimenta a métrica de quota rejeitada |
+| Quota esgotada | `409` com `code` `entitlements.quota_exceeded`; nada é criado; a rejeição alimenta a métrica de quota rejeitada |
 | Falha no `INSERT` do projeto ou da auditoria | `ROLLBACK`; o incremento de `usage` é desfeito junto |
 | Linha de `usage` ausente | Erro interno tratado como falha fechada; nunca criar projeto sem contador |
 | Espera longa pelo lock | Timeout de lock configurado; a requisição falha e pode ser repetida |
-| Assinatura `PRO` expirada ou `SUSPENDED`, com projetos ativos acima do limite `FREE` | Novas criações rejeitadas com `409` e `code` `QUOTA_EXCEEDED` até o consumo ficar abaixo do limite (arquivando projetos) ou o PRO ser renovado; nenhum projeto ou tarefa é excluído ou arquivado, e os existentes continuam legíveis e editáveis (`GOV-15`) |
+| Assinatura `PRO` expirada ou `SUSPENDED`, com projetos ativos acima do limite `FREE` | Novas criações rejeitadas com `409` e `code` `entitlements.quota_exceeded` até o consumo ficar abaixo do limite (arquivando projetos) ou o PRO ser renovado; nenhum projeto ou tarefa é excluído ou arquivado, e os existentes continuam legíveis e editáveis (`GOV-15`) |
 | Organização `SUSPENDED` | `403` com `code` específico na resolução do contexto, antes da transação; nada é criado (`GOV-15`) |
 
 ## Pontos a confirmar
 
 - **Código HTTP da quota excedida:** `409`, definido pelo Blueprint v3.1 ("409 (quota/estado)").
-  O `code` `QUOTA_EXCEEDED` é proposta desta documentação e será fixado no OpenAPI.
+  O `code` `entitlements.quota_exceeded` segue o formato do
+  [catálogo de erros](../../api/ERROR_CATALOG.md) e entra nele quando `ENT-02` for implementado.
 - **Idempotência da criação de projeto:** não desenhada. Um `Idempotency-Key` opcional
   evitaria duplicidade em retry do cliente.
 - **Atribuição automática do criador** como membro do projeto, na mesma transação.
