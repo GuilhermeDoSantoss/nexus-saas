@@ -139,9 +139,27 @@ Qualquer `if` de negócio em controller é finding de revisão.
 ### Erros — RFC 9457
 
 `application/problem+json` com `type`, `title`, `status`, `detail`, `instance` e extensões
-`code`, `correlationId`, `details`. Um único `@RestControllerAdvice` em `bootstrap` traduz
-exceções; módulos não criam handlers próprios. Nunca expor stack trace, SQL, nome de tabela,
-dado de outro tenant ou secret.
+`code`, `correlationId`, `details`. Um único `@RestControllerAdvice` em `bootstrap`
+(`GlobalProblemHandler`) traduz exceções; módulos não criam handlers próprios. Nunca expor stack
+trace, SQL, nome de tabela, dado de outro tenant ou secret. O contrato publicado, com todos os
+códigos, é o [catálogo de erros](../docs/api/ERROR_CATALOG.md); um teste falha o build quando o
+catálogo e o código divergem.
+
+Como um módulo reporta uma falha:
+
+- Lança uma subclasse de `NexusException` (`shared.domain.error`), com um `ErrorCode` estável no
+  formato `<módulo>.<motivo>` em minúsculas (ex.: `entitlements.quota_exceeded`), uma
+  `ErrorCategory` e um `detail`. **O `detail` é público por contrato**: é o único texto de
+  exceção que chega ao cliente, então nunca contém identificador de outro tenant, SQL, nome de
+  tabela ou valor recebido sem validação.
+- Escolhe a categoria pelo significado, não pelo status: `INVALID_INPUT` (400), `ACCESS_DENIED`
+  (403), `NOT_FOUND` (404), `CONFLICT` (409), `PRECONDITION_FAILED` (412), `RULE_VIOLATION`
+  (422), `DEPENDENCY_UNAVAILABLE` (503). O mapeamento para HTTP existe só em `bootstrap.error`;
+  `domain` e `application` não conhecem status.
+- Um código novo entra no catálogo no mesmo commit. Código publicado não muda de significado
+  nem é renomeado: integradores decidem por ele.
+- Exceção que não é `NexusException` nunca tem a mensagem copiada para a resposta: vira `500`
+  com texto fixo, e o detalhe vai para o log com o `correlationId`.
 
 ### Paginação, concorrência e idempotência
 
@@ -155,8 +173,9 @@ dado de outro tenant ou secret.
 
 ## 7. Tratamento de erros
 
-- Exceções de domínio são específicas e sem dependência de HTTP (`QuotaExceededException`,
-  `LastOwnerRemovalException`). O mapeamento para status fica no advice.
+- Exceções de domínio são específicas, estendem `NexusException` e não dependem de HTTP
+  (`QuotaExceededException`, `LastOwnerRemovalException`). O mapeamento para status fica no
+  advice, pela `ErrorCategory`.
 - Proibido `catch (Exception e) {}` e engolir exceção. Capturar somente quando houver decisão a
   tomar; caso contrário, propagar.
 - Mensagem de erro ao cliente é estável e não vaza detalhe interno; o detalhe vai para o log com

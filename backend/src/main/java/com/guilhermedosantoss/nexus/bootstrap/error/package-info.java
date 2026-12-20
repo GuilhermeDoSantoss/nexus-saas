@@ -1,0 +1,9 @@
+/**
+ * The single place where failures become HTTP responses, following RFC 9457 (Problem Details).
+ *
+ * <p>Modules throw transport-agnostic exceptions; this package owns the catalogue of problem types,
+ * the mapping to status codes and the rule that nothing internal (stack trace, SQL, exception
+ * message, data of another tenant) reaches the caller. No module declares its own exception
+ * handler.
+ */
+package com.guilhermedosantoss.nexus.bootstrap.error;

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
 import java.net.http.HttpResponse;
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,7 @@ class HttpSecurityIntegrationTest {
     HttpResponse<String> response = http.get(path);
 
     assertThat(response.statusCode()).isEqualTo(401);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.authentication_required");
     assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
   }
 
@@ -75,6 +77,7 @@ class HttpSecurityIntegrationTest {
     HttpResponse<String> response = http.get(path);
 
     assertThat(response.statusCode()).isEqualTo(401);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.authentication_required");
   }
 
   /**
@@ -88,6 +91,7 @@ class HttpSecurityIntegrationTest {
     HttpResponse<String> response = http.post(path, "{}");
 
     assertThat(response.statusCode()).isEqualTo(401);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.authentication_required");
     // A session created for an anonymous request would let anyone exhaust server memory.
     assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
   }
@@ -97,6 +101,7 @@ class HttpSecurityIntegrationTest {
     HttpResponse<String> response = http.get(INTEGRATION_API_ROUTE);
 
     assertThat(response.statusCode()).isEqualTo(401);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.authentication_required");
     assertThat(response.headers().firstValue("WWW-Authenticate"))
         .hasValueSatisfying(challenge -> assertThat(challenge).startsWith("Bearer"));
     assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
@@ -107,6 +112,7 @@ class HttpSecurityIntegrationTest {
     HttpResponse<String> response = http.post(INTEGRATION_API_ROUTE, "{}");
 
     assertThat(response.statusCode()).isEqualTo(401);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.authentication_required");
     assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
   }
 
@@ -120,9 +126,7 @@ class HttpSecurityIntegrationTest {
         http.getWithBearerToken(INTEGRATION_API_ROUTE, identityProvider.validToken());
 
     assertThat(response.statusCode()).isEqualTo(404);
-    assertThat(response.headers().firstValue("Content-Type"))
-        .hasValueSatisfying(
-            contentType -> assertThat(contentType).startsWith("application/problem+json"));
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("request.route_not_found");
     assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
   }
 
@@ -166,13 +170,20 @@ class HttpSecurityIntegrationTest {
         .hasValueSatisfying(cacheControl -> assertThat(cacheControl).contains("no-store"));
   }
 
+  /**
+   * A refused token gets the standard bearer challenge and one fixed error document. The body is
+   * the same for every reason of refusal, so it cannot be used to learn which check failed.
+   */
   private void assertRejected(String token) {
     HttpResponse<String> response = http.getWithBearerToken(INTEGRATION_API_ROUTE, token);
 
     assertThat(response.statusCode()).isEqualTo(401);
     assertThat(response.headers().firstValue("WWW-Authenticate"))
         .hasValueSatisfying(challenge -> assertThat(challenge).startsWith("Bearer"));
-    // The response must not explain internals beyond the standard challenge.
-    assertThat(response.body()).isEmpty();
+    ProblemDocument problem = ProblemDocument.of(response);
+    assertThat(problem.code()).isEqualTo("auth.invalid_token");
+    assertThat(problem.detail())
+        .isEqualTo("The access token is malformed, expired or not valid for this API.");
+    assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
   }
 }
