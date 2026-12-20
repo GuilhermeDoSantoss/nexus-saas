@@ -22,7 +22,7 @@ contratação de planos.
 | Funcionalidades de negócio | Não iniciadas (organizações, convites, papéis, projetos, tarefas, planos) |
 | Frontend | Não iniciado |
 | Pagamentos | Contrato do PagBank validado apenas em documentação; nenhuma integração, nenhuma chamada ao provedor |
-| Pipeline de CI | Workflows escritos; resultado das execuções em [`docs/PROJECT_CHECKLIST.md`](docs/PROJECT_CHECKLIST.md) |
+| Pipeline de CI | `CI` e `CodeQL` executados com sucesso por disparo manual; ainda não atuam como gate de Pull Request (não há branch `main`). Detalhes em [`docs/PROJECT_CHECKLIST.md`](docs/PROJECT_CHECKLIST.md) |
 | Ambiente de produção | Não existe; projeto de laboratório |
 
 O estado detalhado, as decisões abertas, os comandos executados e seus resultados reais estão em

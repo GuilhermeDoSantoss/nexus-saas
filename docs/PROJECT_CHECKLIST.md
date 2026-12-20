@@ -92,8 +92,8 @@ escrito" não é evidência; "teste executado, com resultado" é.
 | FND-04 | PostgreSQL, roles, Liquibase, HikariCP e anotações de teste | Roles `nexus_migrator`, `nexus_app`, `nexus_lookup`; migrations com a role correta; runtime conecta como `nexus_app`; teste com PostgreSQL real | FND-02 | `Entregue para revisão` | Roles provisionadas por `infra/postgres/init/` (fora do Liquibase); `DatabaseFoundationIntegrationTest` (15 testes, PostgreSQL 17.12 real): runtime = `nexus_app`, sem `SUPERUSER`/`BYPASSRLS`/DDL, não lê o histórico de migrations, não conecta nos bancos de manutenção e não recebe `EXECUTE` em funções novas por padrão; changeset de base `EXECUTED`; anotação `@IntegrationTest`. **RLS e tabelas de negócio não fazem parte desta entrega** |
 | FND-06 | Dockerfile multi-stage e conjunto core do Compose | Imagem não-root; healthchecks; limites de memória; digests fixados; `.env.example` sem segredos; containers inicializam | FND-04 | `Entregue para revisão` | `docker compose up --wait` → 3 containers `healthy`; app como `10001:10001`, filesystem somente leitura, sem capabilities; limites 512/384/768 MiB; imagens por tag e digest (teste de build); `scripts/smoke-test.sh` 12/12. Não executado no notebook de 4 GB nem em arm64 |
 | FND-07 | Higiene do repositório | `.gitignore`, `SECURITY.md`, `.editorconfig`, README inicial | — | `Entregue para revisão` | `.gitignore`, [`SECURITY.md`](../SECURITY.md), `.editorconfig`, `.dockerignore` e README com quickstart |
-| FND-08 | Pipeline de PR | Build, testes, ArchUnit, formatação e nomenclatura como gates; execução real conferida | FND-03, FND-04 | `Em andamento` | `.github/workflows/ci.yml` escrito (5 jobs; ações por SHA; permissões mínimas). Cada passo foi executado localmente com o mesmo comando. **Execução no GitHub: ver registro de testes** — sem `main` (`GOV-18`) o gatilho de PR nunca dispara |
-| FND-09 | Scanners e SBOM | CodeQL, Gitleaks, Trivy e CycloneDX executando; achados triados | FND-08 | `Em andamento` | Gitleaks (árvore e histórico) sem achados; Trivy `filesystem` e `image` com 0 HIGH/CRITICAL após triagem de 2 achados ([STACK](architecture/STACK.md) 7.6); SBOM CycloneDX gerado e embutido no jar. **CodeQL não executado** (só roda no GitHub) |
+| FND-08 | Pipeline de PR | Build, testes, ArchUnit, formatação e nomenclatura como gates; execução real conferida | FND-03, FND-04 | `Entregue para revisão` | Workflow `CI` executado no GitHub em 2026-12-20 sobre o commit `b5664d8` ([execução 1](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50590342931), disparo manual): 5 jobs, todos `success` — nomenclatura, build e testes, Gitleaks, Trivy e imagem com smoke test. **Ainda não exercitado como gate de PR**: sem `main` (`GOV-18`) o gatilho `pull_request` nunca disparou e não há proteção de branch |
+| FND-09 | Scanners e SBOM | CodeQL, Gitleaks, Trivy e CycloneDX executando; achados triados | FND-08 | `Entregue para revisão` | No GitHub: Gitleaks, Trivy (`filesystem` e `image`) e CodeQL `java-kotlin` ([execução 1](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50590345156)) concluíram com `success`; SBOM publicado como artefato `backend-sbom-cyclonedx`. Triagem local em [STACK](architecture/STACK.md) 7.6. **Os alertas do CodeQL não puderam ser lidos pela integração desta sessão (HTTP 403)**: conferir a aba Security do repositório |
 | FND-10 | Validação na máquina de referência (4 GB) | `./gradlew :backend:test`, `docker compose up --wait` e `scripts/smoke-test.sh` executados no notebook; consumo de memória registrado; ajuste de limites se necessário | FND-06 | `Pendente` | Depende do responsável pelo projeto: a sessão de trabalho não tem acesso à máquina |
 
 ### REST Standards & Contracts (`API`) — P0
@@ -324,12 +324,22 @@ OpenJDK 21.0.13.1, Docker 29.9.3, Compose 5.7.1. **Nada foi executado no noteboo
 | 2026-12-20 | Dependências e Dockerfile | Trivy 0.77.0 `filesystem --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed` | 1 HIGH na primeira execução (Guava, classpath de build); 0 após a correção |
 | 2026-12-20 | Imagem | Trivy 0.77.0 `image --severity HIGH,CRITICAL --ignore-unfixed` | 19 HIGH na base Alpine; 2 HIGH na base Ubuntu sem patch; **0 na imagem final**; 67 jars sem achados |
 
+### Pipeline no GitHub Actions
+
+| Data | Workflow | Commit | Gatilho | Resultado |
+|---|---|---|---|---|
+| 2026-12-20 | `CI` — [execução 1](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50590342931) | `b5664d8` | `workflow_dispatch` | `success`. Naming gate 3 s; Backend build and tests 1 min 39 s; Secret scan (Gitleaks) 7 s; Dependency and configuration scan (Trivy) 24 s; Container image, vulnerability scan and smoke test 2 min 34 s (inclui `docker compose build` sem proxy, scan da imagem, subida dos três containers e smoke test). Artefatos: `backend-test-reports`, `backend-sbom-cyclonedx` |
+| 2026-12-20 | `CodeQL` — [execução 1](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50590345156) | `b5664d8` | `workflow_dispatch` | `success` (Analyze java-kotlin, 3 min 27 s). Quantidade de alertas não conferida (ver abaixo) |
+
+O commit que registra esta tabela é posterior a `b5664d8` e altera apenas documentação; os
+workflows não foram reexecutados sobre ele.
+
 ### Não executado
 
 | Escopo | Motivo | Onde será fechado |
 |---|---|---|
-| Pipeline no GitHub Actions (CI e CodeQL) | Depende de push e de disparo; resultado registrado abaixo quando houver | `FND-08`, `FND-09` |
-| `docker compose build` sem proxy | A rede da sessão exige proxy; a imagem foi construída com `docker build` e os mesmos arquivos | CI |
+| Pipeline como gate de Pull Request | Não existe branch `main`; os workflows só rodaram por disparo manual | `GOV-18` |
+| Leitura dos alertas do CodeQL | A integração da sessão não tem acesso à API de code scanning (HTTP 403) | Responsável pelo repositório (aba Security) |
 | Qualquer comando no notebook de 4 GB | Ambiente não disponível nesta sessão | `FND-10` |
 | Execução em arm64 | Só `linux/amd64` disponível | A definir |
 | Chamadas ao sandbox do PagBank | Sem credencial e sem autorização | `PAY-00`, `PAY-11` |
