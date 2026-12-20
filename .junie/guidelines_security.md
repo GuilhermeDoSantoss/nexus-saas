@@ -52,7 +52,8 @@ endpoints, frontend, pagamentos, webhooks, logs, secrets, dependências ou CI. N
 
 - O `tenantId` vem **da rota** e é validado contra a **membership ativa** do principal
   autenticado (ou o vínculo do service principal). O componente responsável é o
-  `TenantAccessResolver` do módulo `access`.
+  `TenantAccessResolver`: contrato em `shared`, implementação em `access`, que consulta a
+  membership por use case de `organizations` (dono da tabela).
 - Nunca confiar apenas em: header `X-Tenant-ID`, slug, claim do token, query parameter, corpo
   da requisição ou qualquer dado vindo do JavaScript.
 - Membership é consultada no banco **a cada operação relevante** — não cacheada em sessão como
@@ -82,6 +83,8 @@ Regras completas em `guidelines_database.md`. Resumo inegociável:
 - Matriz **única** `Role → Permission` no domínio do módulo `access`. Use cases perguntam
   "esta role tem esta permissão?"; não comparam role com `if` espalhado.
 - Roles: `OWNER`, `ADMIN`, `MANAGER`, `MEMBER`, `VIEWER`.
+- **Operador sem acesso implícito**: não existe papel de plataforma com visão sobre dados de
+  tenants. Quem opera só acessa uma organização por membership, como qualquer identidade.
 - Além da permissão da role, checagem **por recurso** quando aplicável (membro atribuído ao
   projeto, responsável pela tarefa).
 - Invariantes obrigatórias:

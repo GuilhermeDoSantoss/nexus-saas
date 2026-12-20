@@ -88,24 +88,24 @@ Status de todos os cenários: **Não executado**.
 
 | ID | Cenário | Resultado esperado |
 |---|---|---|
-| HML-N01 | Requisição sem autenticação ao BFF e à API de integração | `401` |
-| HML-N02 | Mutação no BFF sem token CSRF | Rejeitada |
-| HML-N03 | Token da integração expirado, com emissor ou audiência incorretos, ou sem escopo | `401` ou `403`, conforme o caso |
-| HML-N04 | Service principal do SGC tenta operar no tenant A | Negado, sem revelar existência |
-| HML-N05 | Convite expirado, revogado ou aceito duas vezes em paralelo | Rejeitado; no máximo uma membership criada |
-| HML-N06 | Usuário sem papel OWNER tenta iniciar a contratação | `403` |
-| HML-N07 | Clique duplo e reenvio da mesma requisição de pagamento | Uma única cobrança; mesma resposta |
-| HML-N08 | Mesma chave de idempotência com conteúdo diferente | `409` |
-| HML-N09 | Timeout ou falha de comunicação com o provedor | Cobrança fica em estado a reconciliar; nenhuma nova cobrança é criada antes da consulta |
-| HML-N10 | Notificação financeira não autêntica | Rejeitada; plano inalterado |
-| HML-N11 | Notificação fora de ordem (confirmação antes de estado intermediário) | Estado final consistente |
-| HML-N12 | Valor ou moeda divergentes entre cobrança interna e provedor | PRO não é ativado; divergência registrada |
-| HML-N13 | Pix expirado | Cobrança marcada como expirada; nova cobrança pode ser gerada |
-| HML-N14 | Recarregar ou fechar a página durante o Pix | Cobrança existente é recuperada, sem gerar outra |
-| HML-N15 | Vinte criações simultâneas de projeto com cinco vagas de quota | Exatamente cinco criadas e quinze rejeitadas (critério de aceite esperado, a medir) |
-| HML-N16 | Organização suspensa | Operações negadas conforme a regra de ciclo de vida |
+| HML-NEG-01 | Requisição sem autenticação ao BFF e à API de integração | `401` |
+| HML-NEG-02 | Mutação no BFF sem token CSRF | Rejeitada |
+| HML-NEG-03 | Token da integração expirado, com emissor ou audiência incorretos, ou sem escopo | `401` ou `403`, conforme o caso |
+| HML-NEG-04 | Service principal do SGC tenta operar no tenant A | Negado, sem revelar existência |
+| HML-NEG-05 | Convite expirado, revogado ou aceito duas vezes em paralelo | Rejeitado; no máximo uma membership criada |
+| HML-NEG-06 | Usuário sem papel OWNER tenta iniciar a contratação | `403` |
+| HML-NEG-07 | Clique duplo e reenvio da mesma requisição de pagamento | Uma única cobrança; mesma resposta |
+| HML-NEG-08 | Mesma chave de idempotência com conteúdo diferente | `409` |
+| HML-NEG-09 | Timeout ou falha de comunicação com o provedor | Cobrança fica em estado a reconciliar; nenhuma nova cobrança é criada antes da consulta |
+| HML-NEG-10 | Notificação financeira não autêntica | Rejeitada; plano inalterado |
+| HML-NEG-11 | Notificação fora de ordem (confirmação antes de estado intermediário) | Estado final consistente |
+| HML-NEG-12 | Valor ou moeda divergentes entre cobrança interna e provedor | PRO não é ativado; divergência registrada |
+| HML-NEG-13 | Pix expirado | Cobrança marcada como expirada; nova cobrança pode ser gerada |
+| HML-NEG-14 | Recarregar ou fechar a página durante o Pix | Cobrança existente é recuperada, sem gerar outra |
+| HML-NEG-15 | Vinte criações simultâneas de projeto com cinco vagas de quota | Exatamente cinco criadas e quinze rejeitadas (critério de aceite esperado, a medir) |
+| HML-NEG-16 | Organização suspensa | Operações negadas conforme a regra de ciclo de vida |
 
-A simulação de respostas do provedor nos cenários HML-N09 a HML-N13 segue os recursos de sandbox
+A simulação de respostas do provedor nos cenários HML-NEG-09 a HML-NEG-13 segue os recursos de sandbox
 descritos na documentação oficial do PagBank, **a validar**; o que o sandbox não permitir
 simular é coberto por testes automatizados com respostas controladas e registrado como limitação.
 

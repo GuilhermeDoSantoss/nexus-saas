@@ -1,6 +1,7 @@
 # ADR-007 — Estratégia de integração de pagamentos
 
-- **Status:** Proposto — **com detalhes do provedor não verificados** (ver seção final)
+- **Status:** Proposto — contrato do provedor **validado documentalmente em 2026-12-20**;
+  **homologação em sandbox pendente** (ver "Validação documental do contrato PagBank")
 - **Data:** 2026-12-20
 - **Capacidades afetadas:** Payment Processing; Plans, Subscriptions & Quotas; Web Frontend
 - **Prioridade:** P0
@@ -12,10 +13,12 @@ cartão de crédito, usando a API de Pedidos do PagBank em sandbox. Os riscos ce
 o plano sem pagamento, cobrar duas vezes, aceitar notificação forjada, manipular o valor pelo
 navegador e armazenar dados de cartão.
 
-> A documentação oficial do PagBank (`developer.pagbank.com.br`) **não pôde ser consultada**
-> nesta sessão. Tudo o que é específico do provedor neste ADR é hipótese a validar antes de
-> qualquer implementação (microtarefa `PAY-00`). As decisões abaixo são independentes de
-> provedor.
+> A documentação oficial do PagBank (`developer.pagbank.com.br`) foi consultada em 2026-12-20
+> (microtarefa `PAY-00`). O que ela estabelece, o que é inferência e o que continua sem prova
+> está na seção "Validação documental do contrato PagBank". **Nenhuma chamada às APIs do
+> PagBank foi feita e nenhuma credencial foi configurada**: a integração não está homologada.
+> As decisões 1 a 9 continuam independentes de provedor; os ajustes que a documentação impôs
+> estão marcados como "Ajuste após a validação documental".
 
 ## Decisão
 
@@ -46,8 +49,31 @@ navegador informa apenas plano e método. O valor é persistido em centavos inte
 3. **Transação 2** — persistir a referência do provedor e o novo estado.
 
 Resultado desconhecido (timeout, falha de rede, resposta perdida): o pagamento fica em
-`PROCESSING` e é **reconciliado por consulta autenticada** antes de qualquer nova tentativa que
-possa gerar outra cobrança.
+`PROCESSING` e é **reconciliado** antes de qualquer nova tentativa que possa gerar outra
+cobrança.
+
+**Ajuste após a validação documental.** A premissa original ("reconciliar por consulta
+autenticada usando a referência interna") não se sustenta sozinha: as consultas documentadas
+exigem o identificador gerado pelo PagBank (`GET /orders/{order_id}`,
+`GET /orders?charge_id=...`, `GET /charges/{charge_id}`) e **não foi localizada consulta por
+`reference_id`**. Se a resposta da criação se perde, o Nexus ainda não tem esse identificador.
+A recuperação passa a ser, nesta ordem:
+
+1. Antes da chamada, persistir o `reference_id` enviado (o identificador interno do pagamento,
+   até 64 caracteres) e a chave de idempotência enviada ao provedor.
+2. Repetir **a mesma requisição com a mesma chave de idempotência**, com número limitado de
+   tentativas. Resposta de sucesso devolve os identificadores e o fluxo segue normalmente.
+3. Resposta `409` com erro `40005 idempotency_key_in_use` indica que o provedor conhece a
+   chave, mas não devolve o pedido: aguardar a notificação, cujo payload traz `id`,
+   `reference_id` e `charges[].id`.
+4. Sem identificador depois de esgotadas as tentativas e de um prazo de espera configurável
+   pela notificação: o pagamento permanece em `PROCESSING`, novas cobranças do tenant continuam
+   bloqueadas e um alerta operacional aciona o runbook (verificação manual no painel do
+   provedor). Nunca criar outra cobrança às cegas.
+
+O comportamento real da idempotência em `POST /orders` (header aceito, resposta repetida ou
+`409`, janela de retenção) **precisa ser provado em sandbox**: a página de referência do endpoint
+não declara o header. Esta é a principal incerteza técnica remanescente do desenho.
 
 ### 4. Máquina de estados interna
 
@@ -56,6 +82,23 @@ possa gerar outra cobrança.
 Transições inválidas são rejeitadas pelo domínio. Estados terminais não regridem: uma
 notificação fora de ordem ou repetida é absorvida sem efeito. A correspondência com os estados
 oficiais do provedor fica isolada no adapter.
+
+Correspondência com os estados oficiais de `charges[].status` (lista da página "Objeto Order"):
+
+| Estado PagBank | Significado documentado | Estado interno |
+|---|---|---|
+| `WAITING` | Cobrança aguardando pagamento | `AWAITING_PAYMENT` |
+| `IN_ANALYSIS` | Cartão de crédito em análise de risco pelo PagBank | `PROCESSING` |
+| `AUTHORIZED` | Cobrança pré-autorizada (não capturada) | `PROCESSING` — não esperado com `capture: true`; nunca ativa o plano |
+| `PAID` | Cobrança paga (capturada) | `CONFIRMED`, somente após conferir referência, valor, moeda e `amount.summary.paid` |
+| `DECLINED` | Negada pelo PagBank ou pelo emissor | `DECLINED` |
+| `CANCELED` | Cobrança cancelada | Antes de paga: `EXPIRED` se a validade local venceu sem pedido de cancelamento do Nexus; `CANCELED` nos demais casos. Depois de `CONFIRMED`: reversão (ADR-012), fora do P0 |
+| Qualquer outro valor | — | Mantém `PROCESSING`, registra alerta; nunca presume aprovação |
+
+O PagBank **não tem estado de expiração**: o Pix não pago até a validade é cancelado
+automaticamente (`CANCELED`) e gera notificação de cancelamento. `EXPIRED` é, portanto, um
+estado derivado pelo Nexus (inferência de desenho, não estado oficial). `CREATED` também não tem
+correspondente no provedor.
 
 **Exceção que nunca é descartada em silêncio:** se a consulta autenticada mostrar que o provedor
 recebeu o dinheiro de uma cobrança que localmente está `EXPIRED` ou `CANCELED` (por exemplo, um
@@ -71,7 +114,7 @@ e alerta operacional, para tratamento por runbook (ativação manual ou devoluç
 |---|---|
 | `CONFIRMED` com PRO vigente | Recusado (regra de nova contratação no ADR-012) |
 | Em aberto, mesmo método | Devolve a cobrança existente (retomada após recarregar a página) |
-| Em `AWAITING_PAYMENT`, método diferente | A existente é cancelada — também no provedor, se o contrato permitir — e a nova é criada |
+| Em `AWAITING_PAYMENT`, método diferente | A existente é cancelada localmente e a nova é criada. O cancelamento no provedor de um Pix ainda não pago **não está documentado** (o endpoint de cancelamento é descrito como devolução ou desfazimento de pré-autorização); a mitigação é validade curta do QR Code e a regra de divergência financeira da seção 4 |
 | Em `PROCESSING` (resultado desconhecido) | Recusado até a reconciliação concluir |
 | Terminal não confirmada (`DECLINED`, `EXPIRED`, `CANCELED`) | Nova cobrança permitida |
 
@@ -79,14 +122,38 @@ e alerta operacional, para tratamento por runbook (ativação manual ou devoluç
 
 O endpoint `/webhooks/payments/pagbank` é isolado (sem sessão, sem CSRF, corpo limitado):
 
-1. Verifica a autenticidade pelo **mecanismo oficial do provedor**. Nenhum algoritmo de
-   assinatura será inventado.
-2. Localiza o pagamento por referência do provedor, por lookup restrito (ADR-002). O tenant vem
-   dessa associação interna, nunca do payload.
+1. Verifica a autenticidade pelo **mecanismo oficial do provedor**, sobre o corpo bruto da
+   requisição, antes de qualquer parse. Nenhum algoritmo de assinatura será inventado.
+2. Localiza o pagamento por lookup restrito (ADR-002), pelo identificador do provedor ou, quando
+   ele ainda é desconhecido, pelo `reference_id` (identificador interno enviado na criação). O
+   tenant vem dessa associação interna, nunca do payload.
 3. **Consulta a cobrança no provedor, com credencial do Nexus.**
 4. Só então compara: referência, identificador, valor, moeda e status.
 
 Retorno do navegador, exibição do QR Code ou mensagem do JavaScript não ativam nada.
+
+**Ajuste após a validação documental.** A documentação descreve **dois** mecanismos oficiais de
+autenticidade, e nenhum deles é HMAC:
+
+- **Modelo referenciado pela página de webhooks da API de Pedidos:** header
+  `x-authenticity-token` com o hexadecimal de `SHA-256("{token}-{payload}")`, em que `token` é o
+  token da conta e `payload` é o corpo exatamente como recebido. É um hash simples com segredo
+  compartilhado.
+- **Modelo novo (API de Notificação):** header `x-payload-signature` com uma ou mais assinaturas
+  `SHA256withECDSA` em Base64 sobre o corpo bruto, verificadas com a chave pública de tipo
+  `webhook` obtida no endpoint de chaves públicas. A própria página chama o primeiro de "modelo
+  anterior" e orienta a não usar o token da conta no cálculo.
+
+O adapter implementará o mecanismo que a conta de sandbox efetivamente entregar, com preferência
+pelo modelo de chave pública, e rejeitará notificações sem assinatura válida. Qual dos dois
+acompanha as notificações configuradas por `notification_urls` **só pode ser confirmado em
+sandbox**. A fragilidade do modelo anterior (quem conhece o token forja a assinatura) é mais uma
+razão para manter a regra desta seção: a notificação dispara a consulta, não ativa o plano.
+
+Eventos posteriores ao pagamento (saldo disponível, devolução, cancelamento, retenção por
+disputa) chegam **na mesma URL em outro formato** (`notificationCode` e `notificationType`, sem
+JSON). O endpoint precisa aceitar esse corpo sem falhar; no P0 ele é registrado e respondido,
+sem efeito no plano (ADR-012).
 
 ### 7. Ativação em uma transação
 
@@ -96,7 +163,10 @@ segunda confirmação encontra o pagamento em `CONFIRMED` e não produz efeito.
 
 ### 8. Reconciliação sem depender de webhook
 
-Como notificações do sandbox exigem URL pública, o sistema não pode depender delas. A mesma
+A URL de notificação é informada em `notification_urls` na criação do pedido (uma única URL;
+HTTPS recomendado) e precisa ser alcançável pelo provedor, o que um ambiente de desenvolvimento
+local não oferece (inferência; a documentação não trata do assunto). A política de reenvio
+também não foi localizada. Por isso o sistema não pode depender de notificações. A mesma
 rotina de confirmação é acionada por: notificação; consulta de status feita pelo cliente
 (com limitação de frequência); varredura periódica de pagamentos não terminais.
 
@@ -104,8 +174,29 @@ rotina de confirmação é acionada por: notificação; consulta de status feita
 
 Captura e proteção pelo mecanismo oficial do provedor no navegador. O backend recebe apenas o
 artefato protegido, repassa ao provedor e **não persiste nem registra** número de cartão, CVV ou
-o próprio artefato. Não se alega certificação PCI DSS. O enquadramento de escopo PCI será
-documentado quando o mecanismo do provedor for verificado.
+o próprio artefato. Não se alega certificação PCI DSS.
+
+**Detalhamento após a validação documental.**
+
+- O SDK JavaScript do PagBank (`PagSeguro.encryptCard`) cifra os dados do cartão no navegador
+  com a chave pública da conta (RSA, sem chamada a servidor) e devolve `encryptedCard`, enviado
+  em `charges[].payment_method.card.encrypted`. Cada cartão cifrado serve para **uma única
+  tentativa** e vale 48 horas.
+- No débito, o mesmo SDK executa a autenticação 3DS no navegador (`PagSeguro.setUp` com uma
+  sessão criada pelo backend, depois `PagSeguro.authenticate3DS`) e devolve um identificador
+  enviado em `authentication_method` (`type: THREEDS`). O backend só cria a sessão e repassa o
+  identificador.
+- O backend do Nexus **não aceita** os campos de cartão em claro que a API também oferece
+  (`card.number`, `security_code`): esse caminho é o de integradores com certificação própria e
+  está fora do escopo.
+- A documentação afirma que a cifragem no navegador reduz o escopo PCI do integrador. O Nexus
+  não faz nenhuma afirmação de conformidade a partir disso; o enquadramento formal continua
+  pendente e depende de avaliação especializada.
+- O SDK é um script de terceiro carregado na página de checkout. A documentação orienta **não
+  restringir domínios** durante o desafio 3DS, porque os endereços variam conforme o emissor.
+  Consequência: a página de checkout precisa de uma política de conteúdo própria, mais
+  permissiva em `frame-src`, isolada do restante da aplicação (decisão a detalhar junto com o
+  ADR-010 e a estratégia de segurança).
 
 ## Alternativas consideradas
 
@@ -124,6 +215,10 @@ documentado quando o mecanismo do provedor for verificado.
   recuperáveis; o domínio não conhece o provedor.
 - Negativas: uma consulta extra ao provedor por confirmação; latência entre o pagamento e a
   ativação quando não há notificação; necessidade de rotina de reconciliação e de sua operação.
+- Negativa revelada pela validação documental: sem consulta por referência própria no
+  provedor, um resultado desconhecido na criação pode terminar em intervenção manual, e o
+  tenant fica impedido de abrir nova cobrança até a resolução. O risco é aceito no P0 porque a
+  alternativa (criar outra cobrança) pode cobrar duas vezes.
 - Não coberto no P0: estorno e chargeback (comportamento definido no ADR-012, implementação
   posterior).
 
@@ -138,30 +233,150 @@ documentado quando o mecanismo do provedor for verificado.
 | Permitir regressão de estado terminal | Notificação antiga desfaz uma confirmação | Teste de notificação fora de ordem |
 | Ignorar pagamento recebido para cobrança `EXPIRED`/`CANCELED` | Cliente paga e não recebe nem plano nem devolução | Teste de confirmação tardia que verifica o registro da divergência |
 | Registrar corpo de requisição de cartão em log | Exposição de dados de cartão | Teste de redação de logs; revisão |
+| Aceitar número de cartão ou CVV em claro no backend | O Nexus passa a tratar dados de cartão, fora do escopo assumido | Contrato da API sem esses campos; teste que rejeita requisição que os contenha |
+| Validar a notificação depois de fazer parse ou reserializar o corpo | Assinatura deixa de conferir ou passa a ser contornável | Teste de autenticidade sobre o corpo bruto, com corpo alterado e com assinatura ausente |
 
-## Itens não verificados (bloqueiam a implementação do adapter PagBank)
+## Validação documental do contrato PagBank
 
-Nenhum destes pontos foi confirmado na documentação oficial:
+- **Data da consulta:** 2026-12-20.
+- **Método:** leitura das páginas oficiais em `https://developer.pagbank.com.br`, a partir do
+  índice publicado pelo próprio portal (`/llms.txt`). As 182 páginas dos guias de API e da
+  referência foram baixadas em Markdown para busca textual; as 31 páginas listadas em
+  "Referências" foram lidas (integralmente as curtas; por seção e por busca dirigida as longas,
+  como "Objeto Order" e "Criar um pedido"). As referências apontam para a página pública
+  correspondente.
+- **Único host consultado:** `developer.pagbank.com.br`. Hosts citados pela documentação e
+  **não acessados**: `sandbox.api.pagseguro.com` e `api.pagseguro.com` (APIs),
+  `sandbox.sdk.pagseguro.com` (sessão 3DS), `assets.pagseguro.com.br` (SDK JavaScript),
+  `portaldev.pagbank.com.br` (conta e token de sandbox), `ws.pagseguro.uol.com.br` (API legada
+  de notificações).
+- **O que não foi feito:** nenhuma conta ou credencial criada ou configurada; nenhuma chamada a
+  API do PagBank; nenhum pedido, cobrança ou pagamento; nenhum script do provedor executado.
+- **Alcance da evidência:** documentação descreve o contrato; não prova o comportamento do
+  sandbox. Itens marcados como "provar em sandbox" permanecem abertos até a microtarefa de
+  homologação, que depende de credenciais fornecidas pelo responsável pelo projeto.
 
-1. URLs base de sandbox e produção; endpoints de criação e consulta de pedido e de cobrança.
-2. Forma de autenticação das requisições.
-3. Contrato do Pix (campos, validade, onde vêm QR Code e "copia e cola").
-4. Mecanismo de proteção de dados de cartão no navegador.
-5. Fluxo de 3DS para débito: obrigatoriedade, chamadas do SDK, tratamento do desafio.
-6. Lista oficial de estados de cobrança e seu significado → mapeamento para os estados internos.
-7. Mecanismo oficial de autenticidade das notificações e política de reenvio.
-8. Existência de idempotência nativa na API.
-9. Cartões de teste, simulação de Pix pago e limitações do sandbox.
-10. Endpoints de cancelamento e estorno; notificação de disputas.
-11. Requisitos de homologação para produção.
+Convenção: **Fato** = afirmado pela documentação, com referência. **Inferência** = conclusão de
+desenho do Nexus. **Não localizado** = procurado nas páginas indicadas e ausente.
 
-Pré-requisitos externos: conta e token de sandbox do PagBank fornecidos pelo responsável pelo
-projeto por variável de ambiente (nunca no repositório); liberação de rede para os hosts de
-documentação e de sandbox; URL pública temporária para testar notificações.
+| Tema | O que a documentação oficial estabelece | Referência | Impacto no desenho | Limitação remanescente |
+|---|---|---|---|---|
+| API de Pedidos | Fato: `POST /orders` cria o pedido e, com `charges`, cria e paga na mesma chamada; `POST /orders/{order_id}/pay` paga um pedido já criado. Autenticação por header `Authorization: Bearer <token>`. Base de sandbox `https://sandbox.api.pagseguro.com`, produção `https://api.pagseguro.com`. `customer.tax_id` (CPF ou CNPJ) é obrigatório; valores em centavos inteiros; moeda somente `BRL`. Identificadores `ORDE_...` e `CHAR_...`; `reference_id` próprio de até 64 caracteres no pedido e na cobrança | [R1], [R2], [R5], [R7], [R8] | Fluxo de criar e pagar em uma chamada atende os três meios. `Money` em centavos confirmado. O checkout precisa coletar CPF ou CNPJ do pagador | Obrigatoriedade real de `name`, `email` e `items` não está marcada no esquema: provar em sandbox |
+| Pix: QR Code e Copia e Cola | Fato: cobrança com `payment_method.type = PIX` e validade em `payment_method.pix.expiration_date`. A resposta traz `charges[].qr_code.id` e `charges[].qr_code.text` (Copia e Cola) e, em `charges[].links`, `QRCODE.PNG` (imagem) e `QRCODE.BASE64`. Estado inicial `WAITING` ou `DECLINED`; todo QR Code passa por análise de risco; uso único; um QR Code por pedido; a conta precisa de ao menos uma chave Pix ativa. Não pago até a validade: cancelado automaticamente, com notificação de cancelamento | [R6], [R9] | Validade definida pelo backend e exibida ao usuário. `EXPIRED` é derivado localmente. "Nova cobrança após expiração confirmada" exige consultar a cobrança e vê-la `CANCELED` | Validade padrão só está descrita para o formato anterior (`qr_codes`, até 23h59 do dia seguinte); o exemplo de payload na página de webhooks ainda usa esse formato. Cancelar no provedor um Pix não pago: não localizado |
+| Cartão de crédito | Fato: `payment_method.type = CREDIT_CARD`, `installments` obrigatório, `capture: true` para cobrança em uma única operação, `card.encrypted` com o cartão cifrado, `holder.name` obrigatório com cifragem. Resultado em `charges[].status` e `charges[].payment_response` (`code` `20000` = sucesso; tabela de motivos de recusa) | [R7], [R10], [R23] | À vista: `installments = 1` e `capture = true`. Recusa tratada pelo código de resposta, sem expor a mensagem do emissor em log | Como provocar `IN_ANALYSIS` no sandbox: não localizado |
+| Cartão de débito | Fato: "Cartão de Débito (Obrigatório 3DS)"; `payment_method.type = DEBIT_CARD` com `authentication_method` obrigatório | [R5], [R7], [R11] | Débito sempre passa pelo 3DS do provedor antes da criação do pedido | Não há exemplo oficial de pedido de débito com `card.encrypted` combinado ao 3DS interno (o exemplo usa crédito com número em claro). A combinação é inferência a partir do esquema: provar em sandbox. Habilitação de débito por conta: não localizado |
+| Autenticação 3DS | Fato: o backend cria uma sessão (`POST https://sandbox.sdk.pagseguro.com/checkout-sdk/sessions`, `Bearer`, validade de 30 minutos). No navegador: `PagSeguro.setUp({session, env})` e `PagSeguro.authenticate3DS(request)`, com dados do comprador (nome, e-mail, telefone `MOBILE`), cartão (`id`, `encrypted` ou dados em claro), valor mínimo de 100 centavos em `BRL` e endereço de cobrança ou de entrega. Resultado: `AUTH_FLOW_COMPLETED` (com `AUTHENTICATED` ou `NOT_AUTHENTICATED` e um `id`), `AUTH_NOT_SUPPORTED` (no débito, encerrar), `CHANGE_PAYMENT_METHOD` (oferecer outro meio), `REQUIRE_CHALLENGE` (intermediário). A decisão de autenticar é do emissor | [R11], [R12] | O débito exige coletar telefone e endereço de cobrança. `AUTH_NOT_SUPPORTED` e `CHANGE_PAYMENT_METHOD` levam à troca de meio de pagamento, sem criar cobrança. Sessão expirada: criar outra e repetir | Casos de teste são definidos por número de cartão e valor específicos; não há cenário documentado para `AUTH_NOT_SUPPORTED` nem `CHANGE_PAYMENT_METHOD` |
+| SDK de proteção dos dados do cartão | Fato: script `pagseguro.min.js` servido de `assets.pagseguro.com.br`; `PagSeguro.encryptCard({publicKey, holder, number, expMonth, expYear, securityCode})` devolve `encryptedCard`, `hasErrors` e `errors`; cifragem RSA local. Chave pública criada por `POST /public-keys` com `type: card`; no sandbox a chave é a mesma para todas as contas; troca só após 7 dias, com a anterior válida por mais 7. Cartão cifrado: uso único, 48 horas, somente na conta dona da chave | [R3], [R4], [R6], [R10], [R30] | O backend entrega a chave pública ao frontend por endpoint próprio; nada de cartão trafega em claro pelo Nexus. Nova tentativa exige cifrar de novo | Versão fixa ou verificação de integridade do script: não localizado (o caminho publicado contém `rc`). Risco de cadeia de suprimentos a tratar na estratégia de segurança |
+| Idempotência | Fato: o guia geral afirma que a chave de idempotência vai em um header e que repetir a requisição com a mesma chave devolve a mesma resposta. O header `x-idempotency-key` (até 200 caracteres alfanuméricos, eficácia garantida por 48 horas) está declarado nas referências de Pagamentos Recorrentes. A lista de erros da API de Pedidos inclui `40005 idempotency_key_in_use` (`409`) | [R3], [R21], [R22], [R31] | A chave do provedor é gerada e persistida antes da chamada; o tratamento de `409` faz parte da recuperação | **Parcial:** a referência de `POST /orders` não declara o header, e as descrições divergem (mesma resposta versus `409` ou requisição não processada). Provar em sandbox |
+| Webhooks | Fato: `notification_urls` no pedido (aceita uma URL; HTTPS recomendado); o PagBank envia `POST` a cada mudança de estado, com o mesmo payload da resposta síncrona; headers `x-product-origin` (`ORDER` ou `CHECKOUT`) e `x-product-id`. Eventos pós-transacionais chegam na mesma URL em formato de formulário (`notificationCode`, `notificationType`) e exigem consulta a uma API legada em XML. A API de Notificação (preferências) oferece os eventos `ORDER.CHARGE`, `CHARGEBACK`, `CANCELLATION` e `ENROLLMENT` | [R17], [R20] | O payload identifica pedido, `reference_id` e cobrança, o que basta para disparar a consulta. O endpoint tolera corpo não JSON | Política de reenvio, código de resposta esperado e prazo: não localizados. A API legada recebe o token na query string: não usar no P0 |
+| Autenticidade das notificações | Fato: dois mecanismos. Anterior: header `x-authenticity-token` = hexadecimal de `SHA-256("{token}-{payload}")`, com o corpo sem reformatação. Novo: header `x-payload-signature` com uma ou mais assinaturas `SHA256withECDSA` em Base64 sobre o corpo bruto, validadas com a chave pública `type=webhook`; basta uma válida; rotação possível após 7 dias | [R17], [R18], [R19] | Validação sobre o corpo bruto, comparação em tempo constante, rejeição sem assinatura válida. Nenhum HMAC | Qual mecanismo acompanha notificações de `notification_urls` no sandbox: provar em sandbox. A página do modelo novo contém nota editorial pedindo confirmação da URL de produção do endpoint de chaves, e o caminho difere entre páginas (`/public-keys?type=webhook` e `/public-keys/{type}`) |
+| Consulta de cobranças | Fato: `GET /orders/{order_id}`, `GET /orders?charge_id={charge_id}` e `GET /charges/{charge_id}`, com `Bearer`. Recursos consultáveis por até 36 meses; depois, `404` | [R13], [R14], [R15], [R28] | A confirmação consulta o pedido ou a cobrança pelo identificador do provedor, persistido na segunda transação | Consulta por `reference_id`: não localizada |
+| Estados financeiros | Fato: `charges[].status` assume `AUTHORIZED`, `PAID`, `IN_ANALYSIS`, `DECLINED`, `CANCELED` e `WAITING`. A página do objeto não descreve estado no nível do pedido. Devolução parcial não altera o estado; a devolução total leva a `CANCELED` | [R6], [R8], [R17] | Tabela de correspondência na seção 4 | Não há estado de expiração nem de estorno; ambos são derivados (expiração: seção 4; estorno: ADR-012) |
+| Limitações do sandbox | Fato: todas as contas novas nascem no sandbox; token obtido no Portal do Desenvolvedor. Simulador de Pix decide o cenário **pelo valor**: até R$ 100,00 pago na hora; de R$ 100,01 a R$ 200,00 pago após 5 minutos; de R$ 200,01 a R$ 300,00 aguardando; de R$ 300,01 a R$ 400,00 recusado; acima de R$ 400,00 aguardando. Dez cartões de teste (um aprovado e um negado para cada uma de cinco bandeiras, entre elas Visa, Mastercard, Elo e Hiper) valem em `/orders` e no pagamento de pedido; não há cartão de teste específico de débito nessa página. Casos de 3DS dependem de pares cartão e valor. Produção exige homologação obrigatória, com envio de requisições e respostas e prazo de até 4 dias úteis | [R24], [R25], [R26], [R27], [R29], [R11] | Com o preço proposto do PRO (R$ 49,90) o Pix de sandbox é sempre pago na hora. Cobrir pendente, recusado e os casos de 3DS exige **valores de teste diferentes do preço do catálogo**, por configuração explícita restrita ao perfil de homologação e registrada na evidência | Expiração de Pix e pagamento tardio: sem simulação documentada. Reenvio de notificações é citado, mas sem descrição do procedimento. Limites de requisições (`429`) dependem do perfil da conta e não são publicados |
+| Recuperação após timeout | Fato: o guia recomenda reenviar a requisição com a mesma chave de idempotência quando não houver resposta conclusiva | [R3] | Fluxo de recuperação descrito na seção 3 | Sem consulta por `reference_id` e sem prova do header em `/orders`, um resultado desconhecido pode exigir intervenção manual. Provar em sandbox |
+
+### Situação dos itens antes não verificados
+
+| # | Item | Situação | Referência |
+|---|---|---|---|
+| 1 | URLs base de sandbox e produção; endpoints de criação e consulta de pedido e de cobrança | Verificado | [R1], [R7], [R13], [R14], [R15] |
+| 2 | Forma de autenticação das requisições | Verificado (`Authorization: Bearer <token>`) | [R2], [R7] |
+| 3 | Contrato do Pix (campos, validade, QR Code e Copia e Cola) | Verificado; validade padrão do formato atual não localizada | [R9] |
+| 4 | Mecanismo de proteção de dados de cartão no navegador | Verificado | [R10], [R4] |
+| 5 | Fluxo de 3DS para débito | Parcialmente verificado: obrigatoriedade e chamadas do SDK confirmadas; combinação de cartão cifrado com 3DS interno no débito é inferência | [R5], [R11], [R12] |
+| 6 | Estados oficiais de cobrança e correspondência com os internos | Verificado | [R8], [R17] |
+| 7 | Autenticidade das notificações e política de reenvio | Parcialmente verificado: dois mecanismos documentados; mecanismo efetivo no sandbox e política de reenvio em aberto | [R17], [R18], [R19] |
+| 8 | Idempotência nativa na API | Parcialmente verificado: existe e tem código de erro na API de Pedidos; header não declarado em `POST /orders` | [R3], [R22], [R31] |
+| 9 | Cartões de teste, simulação de Pix pago e limitações do sandbox | Verificado quanto ao que está publicado; cenários de expiração e análise sem simulação documentada | [R25], [R26] |
+| 10 | Cancelamento, estorno e notificação de disputas | Parcialmente verificado: `POST /charges/{charge_id}/cancel` devolve valor total ou parcial (prazos: crédito e débito 350 dias, débito Mastercard 180, Pix 90); disputas chegam por evento pós-transacional ou pela API de Notificação. Fora do P0 (ADR-012) | [R6], [R16], [R17], [R20] |
+| 11 | Requisitos de homologação para produção | Verificado; fora do escopo deste projeto (nenhuma operação em produção) | [R27], [R29] |
+
+### Requisitos novos revelados pela documentação
+
+Não são decisões tomadas; são entradas para o PRD, a estratégia de segurança e o plano de
+entrega, a decidir pelo responsável pelo projeto. Os itens 1 e 2 estão registrados como `GOV-19`
+e o item 3 como `GOV-20` no [checklist](../PROJECT_CHECKLIST.md):
+
+1. **Documento do pagador:** CPF ou CNPJ é obrigatório em todo pedido. O checkout precisa
+   coletá-lo, e a política de dados pessoais precisa dizer se ele é persistido ou apenas
+   repassado.
+2. **Dados adicionais no débito:** telefone celular e endereço de cobrança, exigidos pela
+   autenticação 3DS.
+3. **Política de conteúdo do checkout:** origem do SDK, host de sessão e domínios variáveis dos
+   emissores no desafio 3DS.
+4. **Valores de teste por cenário** na homologação em sandbox, sem tocar no preço do catálogo
+   usado fora desse perfil.
+5. **Liberação de rede** para os hosts de sandbox apenas no momento da homologação.
+6. **Prazo de homologação do provedor** (até 4 dias úteis) caso produção venha a ser
+   considerada; hoje está fora do escopo.
+
+### Condições para considerar a integração homologada
+
+A validação documental **não** homologa a integração. Continuam pendentes, na microtarefa de
+homologação em sandbox:
+
+- conta e token de sandbox fornecidos pelo responsável pelo projeto, por variável de ambiente
+  (nunca no repositório), e chave Pix cadastrada na conta;
+- prova do header de idempotência e do comportamento de repetição em `POST /orders`;
+- prova do mecanismo de autenticidade que acompanha as notificações e da política de reenvio;
+- prova do pedido de débito com cartão cifrado e 3DS interno;
+- execução dos três meios de pagamento e dos cenários de pendência, recusa e expiração que o
+  sandbox permitir, com evidências sem dados sensíveis;
+- URL pública temporária para receber notificações, ou registro de que a confirmação foi
+  exercida apenas por consulta.
+
+Enquanto isso, o adapter `SimulatedPaymentGateway` sustenta o desenvolvimento e os testes
+locais, e seus stubs só podem usar campos listados como Fato nesta seção.
 
 ## Referências
 
-- PagBank — Pedidos e pagamentos: https://developer.pagbank.com.br/docs/pedidos-e-pagamentos-order
-  (não consultada)
-- Cielo — API E-commerce:
-  https://docs.cielo.com.br/atendimento/docs/o-que-%C3%A9-a-api-e-commerce-cielo (não consultada)
+Todas consultadas em 2026-12-20, no host `developer.pagbank.com.br`.
+
+- [R1] Ambientes disponíveis: https://developer.pagbank.com.br/docs/ambientes-disponiveis
+- [R2] Token de autenticação: https://developer.pagbank.com.br/docs/token-de-autenticacao
+- [R3] Chaves públicas e de idempotência:
+  https://developer.pagbank.com.br/docs/chaves-publicas-e-de-idempotencia
+- [R4] Chaves públicas: https://developer.pagbank.com.br/docs/chaves-publicas
+- [R5] Pedidos e pagamentos (Order):
+  https://developer.pagbank.com.br/docs/pedidos-e-pagamentos-order
+- [R6] Serviços de pedidos e pagamentos:
+  https://developer.pagbank.com.br/docs/servicos-de-pedidos-e-pagamentos
+- [R7] Criar um pedido: https://developer.pagbank.com.br/reference/criar-pedido
+- [R8] Objeto Order: https://developer.pagbank.com.br/reference/objeto-order
+- [R9] Criar pedido com QR Code PIX:
+  https://developer.pagbank.com.br/reference/criar-pedido-com-qr-code-pix-v2
+- [R10] Criar e pagar um pedido com cartão:
+  https://developer.pagbank.com.br/reference/criar-pagar-pedido-com-cartao
+- [R11] Criar e pagar com autenticação 3DS do PagBank:
+  https://developer.pagbank.com.br/reference/criar-pagar-pedido-com-3ds-validacao-pagbank
+- [R12] Criar sessão de autenticação 3DS:
+  https://developer.pagbank.com.br/reference/criar-sessao-autenticacao-3ds
+- [R13] Consultar pedido: https://developer.pagbank.com.br/reference/consultar-pedido
+- [R14] Consultar pedido através de parâmetros:
+  https://developer.pagbank.com.br/reference/consultar-pedido-parametros
+- [R15] Consultar pagamento: https://developer.pagbank.com.br/reference/consultar-pagamento
+- [R16] Cancelar pagamento: https://developer.pagbank.com.br/reference/cancelar-pagamento
+- [R17] Webhooks: https://developer.pagbank.com.br/reference/webhooks
+- [R18] Confirmar autenticidade da notificação (modelo anterior):
+  https://developer.pagbank.com.br/reference/confirmar-autenticidade-da-notificacao
+- [R19] Validação de autenticidade (modelo novo):
+  https://developer.pagbank.com.br/reference/validacao-de-autenticidade
+- [R20] Criar Preferência de Notificação:
+  https://developer.pagbank.com.br/reference/criar-preferencia
+- [R21] Códigos de status: https://developer.pagbank.com.br/docs/codigos-de-status
+- [R22] Códigos de erro da API de Pedidos:
+  https://developer.pagbank.com.br/reference/codigos-de-erro-order
+- [R23] Motivos de compra negada:
+  https://developer.pagbank.com.br/reference/motivos-de-compra-negada
+- [R24] Testar integração: https://developer.pagbank.com.br/docs/testar-integracao
+- [R25] Cartões de teste: https://developer.pagbank.com.br/docs/cartoes-de-teste
+- [R26] Simulador: https://developer.pagbank.com.br/docs/simulador
+- [R27] Solicitar homologação: https://developer.pagbank.com.br/docs/solicitar-homologacao
+- [R28] Primeiros passos: https://developer.pagbank.com.br/docs/primeiros-passos
+- [R29] Crie sua conta PagBank: https://developer.pagbank.com.br/docs/crie-sua-conta-pagbank
+- [R30] Criar chave pública: https://developer.pagbank.com.br/reference/criar-chave-publica
+- [R31] Retentativa de cobrança manual (descrição de `x-idempotency-key`):
+  https://developer.pagbank.com.br/reference/retentativa-de-cobranca-manual
+- Índice das páginas: https://developer.pagbank.com.br/llms.txt
+- Cielo — API E-commerce (alternativa arquitetural, **não consultada**):
+  https://docs.cielo.com.br/atendimento/docs/o-que-%C3%A9-a-api-e-commerce-cielo

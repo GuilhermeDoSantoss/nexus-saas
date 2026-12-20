@@ -35,8 +35,8 @@ Regras operacionais (anotações, proibições, checklist): [`.junie/guidelines_
 | Frontend (módulos) | Cliente HTTP, utilitários, componentes | Vitest | Local e CI |
 | E2E | Jornadas completas pelo navegador | App + PostgreSQL + Keycloak + Playwright | CI; subconjunto local |
 | Homologação de sandbox | Três meios de pagamento no provedor | Sandbox externo | Manual, com autorização |
-| Performance | Cenários de leitura e escrita | k6 | Ambiente autorizado |
-| Recuperação | Backup e restore | PostgreSQL isolado | Ambiente autorizado |
+| Performance | Cenários de leitura e escrita. Meta de laboratório do Blueprint v3.1: 50 req/s por 10 min com p95 de leitura de 200 ms — **hipótese a medir, não resultado**; registrar hardware, dataset, versão, warm-up, duração, concorrência, taxa de erros, p50/p95/p99 e throughput | k6 | Ambiente autorizado |
+| Recuperação | Banco indisponível (a aplicação falha fechada, a readiness reporta e o serviço se recupera sem intervenção quando o banco volta); backup e restore em ambiente isolado, com RTO e RPO medidos | PostgreSQL isolado | Ambiente autorizado |
 
 ## 3. Profundidade por criticidade
 
@@ -64,6 +64,12 @@ Regras operacionais (anotações, proibições, checklist): [`.junie/guidelines_
 
 Os cenários de Redis, mensageria, importação CSV, webhooks de saída e feature flags (P1) estão
 listados em `.junie/guidelines_testing.md` e serão detalhados quando essas capacidades iniciarem.
+O blueprint exige, para o P1, o teste de entrega duplicada em cache e fila (contexto de tenant
+preservado, efeito único).
+
+A correspondência entre os testes de aceite do Blueprint v3.1 e estas suítes está em
+[`BLUEPRINT_TRACEABILITY.md`](../BLUEPRINT_TRACEABILITY.md), seção "Segurança, invariantes e
+testes".
 
 ## 5. Estratégia para a máquina de 4 GB
 

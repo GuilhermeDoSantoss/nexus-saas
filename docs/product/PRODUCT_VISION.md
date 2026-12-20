@@ -7,8 +7,9 @@
 > proposition, positioning, non-goals and product principles. Everything here is a product
 > proposal built on assumptions; nothing has been validated with real customers.
 
-Status: **proposta inicial**. Derivada do briefing de iniciação do projeto; pendente de conciliação
-com o Nexus SaaS Blueprint v3.1, que não está disponível no repositório (pendência `GOV-01`).
+Status: **proposta**. Derivada do briefing de iniciação do projeto e conciliada com o Nexus SaaS
+Blueprint v3.1 em 2026-12-20 ([rastreabilidade](../BLUEPRINT_TRACEABILITY.md)). O que excede o
+blueprint é extensão proposta, pendente de aprovação.
 
 Documentos relacionados: [PRD](PRD.md) · [Personas](PERSONAS.md) · [Jornadas](USER_JOURNEYS.md) ·
 [Hipóteses e métricas](HYPOTHESES_AND_METRICS.md) · [Backlog](PRODUCT_BACKLOG.md) ·

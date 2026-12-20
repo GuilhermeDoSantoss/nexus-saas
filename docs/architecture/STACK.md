@@ -1,11 +1,13 @@
 # Stack e compatibilidade
 
-> **Summary (EN):** Version baseline and compatibility evidence for Nexus SaaS. Everything below
-> was checked against public registries on 2026-12-20. Nothing has been built yet: compatibility
-> "by documentation and metadata" still has to be confirmed by a real build in the Engineering
-> Foundation microtasks.
+> **Summary (EN):** Version baseline and compatibility evidence for Nexus SaaS. Sections 1–6
+> record what was checked against public registries on 2026-12-20; section 7 records what was
+> actually built, tested and run on the same date (backend foundation only — there is no
+> frontend, no business module and no payment integration yet).
 
-Status: **verificação documental concluída; confirmação por build pendente** (`FND-01`).
+Status: **baseline do backend confirmada por build, testes e execução em containers em
+2026-12-20** (seção 7). Frontend, Redis, RabbitMQ e observabilidade continuam em verificação
+apenas documental. O pipeline de CI ainda não teve execução conferida (ver seção 7.7).
 
 ## 1. Método e limites da verificação
 
@@ -22,23 +24,24 @@ Status: **verificação documental concluída; confirmação por build pendente*
 
 Limites, declarados para não superestimar a evidência:
 
-- `docs.spring.io`, `spring.io`, `keycloak.org`, `quay.io` e `developer.pagbank.com.br` **não são
-  alcançáveis** pela rede desta sessão. Os requisitos do Spring Boot foram lidos do código-fonte
-  da documentação na tag da release, não do site.
-- **Digests de imagens não foram coletados.** Serão fixados quando as imagens forem baixadas no
-  bootstrap (`FND-06`).
-- **CVEs não foram analisados.** A análise depende do build e dos scanners (Trivy, CodeQL) em
-  `FND-09`.
-- Nenhum comando de build foi executado: o repositório ainda não tem código.
+- `docs.spring.io`, `spring.io`, `keycloak.org`, `quay.io`, `downloads.gradle.org` e
+  `dl-cdn.alpinelinux.org` **não são alcançáveis** pela rede desta sessão. Os requisitos do
+  Spring Boot foram lidos do código-fonte da documentação na tag da release, não do site.
+  `developer.pagbank.com.br` foi liberado depois, em ambiente dedicado, e a validação documental
+  do contrato está no [ADR-007](../adr/ADR-007-payment-integration-strategy.md).
+- Digests só foram coletados para as imagens efetivamente usadas (seção 7.3). As imagens P1 e de
+  observabilidade da seção 2.4 continuam apenas com a tag verificada.
+- CVEs: analisados com Trivy apenas para o que existe (lockfiles do Gradle, Dockerfile e imagem do
+  backend — seção 7.6). CodeQL só roda no GitHub e ainda não tem execução conferida.
 
 ## 2. Baseline verificada
 
 ### 2.1 Backend e build
 
-| Componente | Baseline do prompt | Verificado em 2026-12-20 | Situação |
+| Componente | Baseline do blueprint | Verificado em 2026-12-20 | Situação |
 |---|---|---|---|
 | Java | 21 LTS (Temurin) | Spring Boot 4.1.3 exige Java 17+ e é compatível até Java 27 | Compatível |
-| Spring Boot | 4.1.3 | 4.1.3 publicado em 2026-11-19; **4.1.4 publicado em 2026-12-17**; linha 4.2 em 4.2.1 | Compatível; ver [ADR-000](../adr/ADR-000-version-baseline.md) |
+| Spring Boot | 4.1.3 | 4.1.3 publicado em 2026-11-19; **4.1.4 publicado em 2026-12-17**; linha 4.2 em 4.2.1 | **Build usa 4.1.3** (valor literal do blueprint); 4.1.4 também passou em todos os gates (seção 7.2); decisão em `GOV-02` / [ADR-000](../adr/ADR-000-version-baseline.md) |
 | Gradle Wrapper | 8.14.x | Boot 4.1.3 suporta "Gradle 8.x (8.14 or later) and 9.x"; último 8.14.x é **8.14.9** (2026-12-10); linha corrente 9.9.4 | Compatível |
 | Servlet container | Tomcat 11 | Boot 4.1.3 → Tomcat 11.0.27; 4.1.4 → 11.0.30 | Compatível |
 | Spring Framework | — | 7.0.11 (4.1.3) / 7.0.12 (4.1.4) | Gerenciado pelo BOM |
@@ -47,12 +50,12 @@ Limites, declarados para não superestimar a evidência:
 | Liquibase | — | 5.0.4 / 5.0.5 | Gerenciado pelo BOM; ver nota de licença (4.1) |
 | Driver PostgreSQL | — | 42.7.14 / 42.7.15 | Gerenciado pelo BOM |
 | Jackson | — | 3.1.8 / 3.1.9 (BOM do Jackson 2.21.x também gerenciado) | Atenção: Jackson 3 é o padrão do Boot 4 |
-| Springdoc OpenAPI | 3.x | 3.2.0 é a última versão construída sobre Boot 4.1.x (parent 4.1.2); 3.2.1 e 3.3.0 usam parent 4.2.0 | Usar **3.2.0** com Boot 4.1.x; confirmar no build |
-| Spotless (plugin Gradle) | — | 8.12.0 (2026-11-21) | A fixar no catálogo |
-| google-java-format | — | 2.0.0 (2026-10-30) é o padrão do Spotless desde 8.11.0; 1.37.0 é a última 1.x | Decidir no bootstrap; ver 4.3 |
+| Springdoc OpenAPI | 3.x | 3.2.0 é a última versão construída sobre Boot 4.1.x (parent 4.1.2); 3.2.1 e 3.3.0 usam parent 4.2.0 | Usar **3.2.0** com Boot 4.1.x. **Ainda não é dependência**: entra com o primeiro contrato REST (`API-03`), para não haver dependência sem uso |
+| Spotless (plugin Gradle) | — | 8.12.0 (2026-11-21) | Fixado no catálogo; confirmado no build |
+| google-java-format | — | 2.0.0 (2026-10-30) é o padrão do Spotless desde 8.11.0; 1.37.0 é a última 1.x | **2.0.0 fixado explicitamente**; confirmado no build (ver 4.3) |
 | Plugin Spring Boot | — | Mesma versão do Spring Boot | — |
-| `io.spring.dependency-management` | — | 1.1.7 | Avaliar se é necessário ou se `platform(...)` basta |
-| CycloneDX (plugin Gradle) | — | `org.cyclonedx.bom` 3.6.1 | A fixar no catálogo |
+| `io.spring.dependency-management` | — | 1.1.7 | **Não usado**: o BOM é importado com `platform(...)` nativo do Gradle (seção 7.1) |
+| CycloneDX (plugin Gradle) | — | `org.cyclonedx.bom` 3.6.1 | Fixado no catálogo; SBOM gerado no build e embutido no jar |
 
 ### 2.2 Testes
 
@@ -61,8 +64,8 @@ Limites, declarados para não superestimar a evidência:
 | JUnit Jupiter | 6.0.3 (BOM) | Major novo em relação ao JUnit 5 |
 | Mockito | 5.23.0 (BOM) | — |
 | AssertJ | 3.27.7 (BOM) | — |
-| Testcontainers | 2.0.5 (BOM) | Major 2: coordenadas e pacotes de módulos mudaram; confirmar na migração |
-| ArchUnit | 1.5.1 (2026-09-25) | Não gerenciado pelo BOM; confirmar suporte ao JUnit 6 no build |
+| Testcontainers | 2.0.5 (BOM) | Major 2 confirmado no build (`testcontainers-postgresql`, `org.testcontainers.postgresql.PostgreSQLContainer`) |
+| ArchUnit | 1.5.1 (2026-09-25) | Não gerenciado pelo BOM. Usado como biblioteca (`archunit`), sem o engine JUnit 5 próprio; confirmado com JUnit 6 |
 | Playwright | 1.66.1 | Node ≥ 20 |
 | k6 | imagem `grafana/k6` 1.8.3 | — |
 
@@ -78,16 +81,18 @@ Limites, declarados para não superestimar a evidência:
 | html-validate | — | 11.29.0; `engines`: `^22.22.0 \|\| >=24.8.0` | — |
 | Vitest | — | 5.1.2; `engines`: `^22.12.0 \|\| ^24 \|\| >=26` | Compatibilidade com Vite 7 a confirmar |
 
-**Node mínimo efetivo: 22.22.2** (imposto pelo Stylelint 18). A máquina de desenvolvimento e o CI
-devem usar Node 22 ≥ 22.22.2; fixar em `.nvmrc` e no campo `engines`.
+O blueprint fixa **Node 22 LTS (≥ 22.12)**. As ferramentas de lint propostas elevam o piso
+prático para **22.22.2** (Stylelint 18), ainda dentro da linha 22: a máquina de desenvolvimento e
+o CI devem usar Node 22 ≥ 22.22.2, fixado em `.nvmrc` e no campo `engines` quando o frontend for
+criado. Nada desta seção foi instalado ou executado.
 
-### 2.4 Infraestrutura (tags existentes; digests pendentes)
+### 2.4 Infraestrutura (tags verificadas; digests das imagens em uso na seção 7.3)
 
 | Componente | Baseline | Tag verificada | Observação |
 |---|---|---|---|
-| PostgreSQL | 17.x | `postgres:17.12-alpine` | Linha 18 já existe (18.7); 17 mantido conforme baseline |
-| Keycloak | 26.x | `keycloak/keycloak:26.8.3` (Docker Hub) | Registro oficial é `quay.io`, inacessível nesta sessão |
-| Eclipse Temurin | 21 | `eclipse-temurin:21.0.13_9-jre-alpine` / `-jre-noble` | Escolha alpine × noble no Dockerfile |
+| PostgreSQL | 17.x | `postgres:17.12-alpine` | Em uso. Linha 18 já existe (18.7); 17 mantido conforme baseline |
+| Keycloak | 26.x | `keycloak/keycloak:26.8.3` (Docker Hub) | Em uso. O registro primário do projeto Keycloak é `quay.io`, inacessível nesta sessão; a imagem vem da organização `keycloak` no Docker Hub |
+| Eclipse Temurin | 21 | `eclipse-temurin:21.0.13.1_2-jre-noble` | Em uso no runtime. A variante Alpine foi descartada por achados de segurança (seção 7.6) |
 | Redis (P1) | 8.x | `redis:8.12.2-alpine` | — |
 | RabbitMQ (P1) | 4.x | `rabbitmq:4.4.2-management-alpine` | — |
 | OTel Collector | — | `otel/opentelemetry-collector-contrib:0.167.0` | — |
@@ -104,10 +109,12 @@ devem usar Node 22 ≥ 22.22.2; fixar em `.nvmrc` e no campo `engines`.
 | Sistema | Linux 6.18 (container efêmero de sessão remota), 4 vCPU, 16 GB RAM |
 | Java | OpenJDK 21.0.13.1 |
 | Node / npm | 22.23.5 / 10.9.9 |
-| Docker | Cliente 29.9.3 instalado; daemon **não iniciado** nesta verificação |
+| Docker / Compose | Engine 29.9.3 e Compose 5.7.1 (daemon iniciado manualmente para a seção 7) |
 
-Este ambiente **não representa** a máquina de desenvolvimento de 4 GB. Medidas de consumo de
-memória do ambiente `core` precisam ser feitas na máquina alvo ou com limites equivalentes.
+Este ambiente **não representa** a máquina de desenvolvimento de 4 GB. O conjunto core do Compose
+foi executado aqui com os mesmos limites de memória por container que valem no notebook (seção
+7.5), mas o consumo total com sistema operacional, IDE e navegador abertos só pode ser medido na
+máquina alvo (`FND-10`).
 
 ## 4. Pontos de atenção encontrados
 
@@ -143,20 +150,48 @@ auditoria deve ser testada explicitamente.
 ### 4.5 Testcontainers 2 e JUnit 6
 
 Dois majors recentes na base de testes. Risco: exemplos e bibliotecas auxiliares (incluindo
-ArchUnit JUnit 5 engine) escritos para as versões anteriores. Validar no primeiro build, antes de
-escrever testes de negócio.
+ArchUnit JUnit 5 engine) escritos para as versões anteriores. **Validado no build**: 93 testes
+executam com JUnit 6.0.3, Testcontainers 2.0.5 e ArchUnit 1.5.1 (este usado como biblioteca, com
+`ClassFileImporter`, sem o engine `archunit-junit5`).
 
-### 4.6 Documentação do PagBank inacessível
+### 4.6 Contrato do PagBank: validado em documentação, não em sandbox
 
-Nenhum detalhe da API de Pedidos (endpoints, autenticação, estados, mecanismo de autenticidade de
-notificações, 3DS, cartões de teste, idempotência) foi verificado. Ver
-[ADR-007](../adr/ADR-007-payment-integration-strategy.md) e a pendência `PAY-00` no checklist.
+A documentação oficial foi lida em 2026-12-20 e o resultado, com 31 referências e a lista do que
+é evidência parcial, está no [ADR-007](../adr/ADR-007-payment-integration-strategy.md). Nenhuma
+chamada à API foi feita: não há credencial de sandbox configurada e nenhuma dependência de
+pagamento no build. A integração **não está homologada** (`PAY-00` no checklist).
+
+### 4.7 Spring Security 7.1 anuncia metadados de recurso protegido
+
+Sem token, o resource server responde `WWW-Authenticate: Bearer
+resource_metadata="…/.well-known/oauth-protected-resource"` (RFC 9728). Esse caminho não é
+publicado pela aplicação e cai no deny-by-default (401). Não é falha de segurança, mas é um
+contrato anunciado e não cumprido: decidir em `IAM-03` entre publicar o documento ou remover a
+dica do cabeçalho.
+
+### 4.8 Filtro de CSRF cria sessão mesmo com política stateless
+
+Observado em teste de integração: com CSRF habilitado, um `POST` anônimo recebia `Set-Cookie:
+JSESSIONID`, apesar de `SessionCreationPolicy.STATELESS`. Como nenhuma cadeia usa cookie hoje, o
+CSRF está desabilitado nas três cadeias e um teste impede a criação de sessão. **A proteção CSRF
+volta a ser obrigatória na cadeia do BFF** (`IAM-02`), que é a primeira a autenticar por cookie.
 
 ## 5. `versions.lock`
 
-O arquivo `versions.lock` (baseline selecionada, legível por humanos) será criado em `FND-01`,
-depois da decisão do ADR-000, sem substituir os lockfiles nativos do Gradle
-(`gradle.lockfile`) e do npm (`package-lock.json`).
+O arquivo [`versions.lock`](../../versions.lock), na raiz, lista em formato legível a baseline
+selecionada: plataforma, plugins, imagens com digest e ações do GitHub com SHA. Ele **não
+substitui** os lockfiles nativos, que são a fonte que o build realmente impõe:
+
+| Arquivo | O que trava | Como é imposto |
+|---|---|---|
+| `backend/gradle.lockfile` | 131 coordenadas de todas as configurações do módulo | `LockMode.STRICT`: resolução diferente falha o build |
+| `backend/buildscript-gradle.lockfile` | Classpath dos plugins | Idem |
+| `settings-gradle.lockfile` | Classpath do `settings` | Idem |
+| `gradle/wrapper/gradle-wrapper.properties` | Distribuição do Gradle e seu SHA-256 | O wrapper recusa um download com checksum diferente |
+| `Dockerfile`, `compose.yaml`, `.github/workflows/*.yml` | Imagens por tag e digest; ações por SHA | `InfrastructureImagePinningTest` (falha de build) |
+
+Um teste (`InfrastructureImagePinningTest`) falha se o `versions.lock` e os arquivos acima
+divergirem nas imagens. O `package-lock.json` entra quando o frontend for criado.
 
 ## 6. Comandos executados nesta verificação
 
@@ -171,3 +206,130 @@ curl -s https://raw.githubusercontent.com/spring-projects/spring-boot/v4.1.3/doc
 curl -s https://services.gradle.org/versions/all
 curl -s https://registry.npmjs.org/vite
 ```
+
+## 7. Fundação executável do backend: o que foi construído e executado
+
+Tudo nesta seção foi executado em 2026-12-20 no ambiente da seção 3. Comandos e saídas completas
+estão no registro de testes do [checklist](../PROJECT_CHECKLIST.md).
+
+### 7.1 Decisões de build
+
+| Decisão | Alternativa descartada | Motivo |
+|---|---|---|
+| Raiz Gradle na raiz do repositório, com um único projeto `backend` | Build dentro de `backend/` | O wrapper, o catálogo e os lockfiles ficam onde o CI e o Dockerfile os procuram; um segundo projeto (worker P1) entra sem mover arquivos |
+| BOM do Spring Boot importado com `platform(...)` | Plugin `io.spring.dependency-management` | Mecanismo nativo do Gradle, compatível com dependency locking em modo estrito e um plugin a menos no classpath |
+| Dependency locking `STRICT` em todas as configurações, incluindo o classpath dos plugins | Lock só de `runtimeClasspath` | Um plugin de build também executa código; deriva silenciosa nele é risco de supply chain |
+| `test` (unitário + arquitetura, sem Docker) separado de `integrationTest` (tag `integration`, Testcontainers); `check` executa os dois | Uma única task | O ciclo rápido roda no notebook de 4 GB sem subir containers; o gate completo é o mesmo comando do CI |
+| SBOM CycloneDX gerado pelo build e embutido no jar | Gerar só no CI | O artefato carrega a própria lista de componentes; o CI publica o mesmo arquivo |
+| Springdoc, Bean Validation e OAuth2 Client **fora** do build por enquanto | Declarar toda a stack do blueprint já | "Nenhuma dependência sem uso concreto": entram com o primeiro contrato REST (`API-01`/`API-03`) e com o BFF (`IAM-02`) |
+
+### 7.2 Versões resolvidas (de `backend/gradle.lockfile`)
+
+| Componente | Versão no build | Com Boot 4.1.4 (comparação) |
+|---|---|---|
+| Spring Boot | 4.1.3 | 4.1.4 |
+| Spring Framework | 7.0.11 | 7.0.12 |
+| Spring Security | 7.1.3 | 7.1.4 |
+| Tomcat (embed) | 11.0.27 | 11.0.30 |
+| HikariCP | 7.0.2 | — |
+| Liquibase | 5.0.4 | 5.0.5 |
+| Driver PostgreSQL | 42.7.14 | 42.7.15 |
+| Jackson (databind) | 3.1.8 | 3.1.9 |
+| Micrometer | 1.17.3 | — |
+| Nimbus JOSE + JWT | 10.9.1 | — |
+| JUnit Jupiter / Mockito / AssertJ | 6.0.3 / 5.23.0 / 3.27.7 | — |
+| Testcontainers | 2.0.5 | — |
+| ArchUnit | 1.5.1 | — |
+| Gradle | 8.14.9 | — |
+| Spotless / google-java-format | 8.12.0 / 2.0.0 | — |
+| CycloneDX (plugin) | 3.6.1 | — |
+
+**Comparação com 4.1.4:** com o catálogo alterado temporariamente para 4.1.4 e os lockfiles
+regenerados, `./gradlew clean check --no-build-cache` terminou com `BUILD SUCCESSFUL` e os 80
+testes que a suíte tinha naquele momento, 0 falhas (hoje são 93; os acrescentados depois cobrem pinagem de
+imagens e ações, duas regras de arquitetura e privilégios de banco). O catálogo e os lockfiles foram restaurados para 4.1.3 e conferidos por
+SHA-256. A imagem e o Compose **não** foram executados com 4.1.4. Isso é evidência para a decisão
+`GOV-02`, não a decisão.
+
+**JDK:** o build local usou o OpenJDK 21.0.13.1 da distribuição Ubuntu. Temurin é imposto no CI
+(`actions/setup-java`, `distribution: temurin`) e nas imagens (`eclipse-temurin`,
+`gradle:…-jdk21`). O artefato executado em container foi compilado e executado com Temurin.
+
+**Distribuição do Gradle:** `downloads.gradle.org` não é alcançável daqui. O SHA-256 do
+`gradle-8.14.9-bin.zip` (`a74b0d61…c74cb8ff`) foi calculado a partir do espelho oficial
+`gradle/gradle-distributions` no GitHub e gravado em `distributionSha256Sum`; depois o próprio
+wrapper baixou a distribuição de `services.gradle.org` e a aceitou com esse checksum. Conferir
+contra a página oficial de checksums continua recomendado em uma rede sem restrição.
+
+### 7.3 Imagens em uso (tag + digest do índice multi-arquitetura)
+
+| Uso | Referência |
+|---|---|
+| Banco (Compose e Testcontainers) | `postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325` |
+| Identity provider | `keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222` |
+| Runtime da aplicação | `eclipse-temurin:21.0.13.1_2-jre-noble@sha256:db4cf61361c5cea7f09b6bbfecfc909f5be488e00f8fb03a17c4426df1e05a25` |
+| Etapa de build da imagem | `gradle:8.14.9-jdk21-alpine@sha256:86055155d352a434da0de8dd7705536fc7c56a27929a11ffbf70f257f1a3af61` |
+| Scanner de segredos (CI) | `zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f` |
+| Scanner de vulnerabilidades (CI) | `aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36` |
+
+O Testcontainers baixa ainda `testcontainers/ryuk:0.14.0`, escolhido pela biblioteca e não fixado
+por digest pelo projeto (limitação aceita: imagem auxiliar de teste, nunca implantada).
+
+### 7.4 Ações do GitHub (fixadas por SHA de commit)
+
+| Ação | Versão | SHA |
+|---|---|---|
+| `actions/checkout` | v7.0.1 | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
+| `actions/setup-java` | v6.3.0 | `d1374f8ac74474200d16ef8ecee22c7ae7a51880` |
+| `gradle/actions/setup-gradle` | v6.5.0 | `e8fca55a592a1b6a1217db26eec54c8faaf5aceb` |
+| `actions/upload-artifact` | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
+| `github/codeql-action` | v4.39.7 | `536ab0cf61cdc964bbc218ac93b5274e7c297b2c` |
+
+### 7.5 Execução em containers (conjunto core do Compose)
+
+| Container | Limite | Uso medido em repouso | Observação |
+|---|---|---|---|
+| `app` | 512 MiB | 197–205 MiB (38–40%) | Usuário `10001:10001`, filesystem somente leitura, sem capabilities |
+| `postgres` | 384 MiB | 32 MiB (8%) | Roles criadas pelo script de `infra/postgres/init/` |
+| `keycloak` | 768 MiB | 563–629 MiB (73–82%) | `start-dev` com banco em memória; **margem pequena** — ver riscos no checklist |
+
+Soma dos limites: 1.664 MiB. Imagem do backend: 492 MB (base Ubuntu 403 MB). Medições em repouso,
+logo após a subida, sem carga; não são benchmark.
+
+### 7.6 Análise de dependências, imagem e segredos
+
+| Verificação | Resultado |
+|---|---|
+| Gitleaks 8.30.1 — árvore de trabalho e histórico | Nenhum vazamento |
+| Trivy 0.77.0 `filesystem` (lockfiles e Dockerfile; HIGH/CRITICAL com correção) | 0 achados após correção |
+| Trivy 0.77.0 `image` (HIGH/CRITICAL com correção) | 0 achados após correção; 67 jars sem achados |
+
+Achados tratados:
+
+1. **Guava 33.7.1-jre no classpath de build** (CVE-2026-102554, HIGH), trazido pelo plugin
+   CycloneDX. Corrigido com uma constraint no `buildscript` para 33.7.2-jre. É a única versão
+   declarada fora do catálogo, e existe só por segurança; remover quando o plugin atualizar.
+2. **Imagem base Alpine do Temurin**: 19 achados HIGH com correção disponível em pacotes do
+   sistema (`sqlite-libs`, `busybox`/`ssl_client` e outros), nenhum no jar. A tag ainda não foi
+   reconstruída pelo publicador e o repositório de pacotes do Alpine não é alcançável daqui, de
+   modo que um `apk upgrade` não poderia ser provado. **Decisão:** runtime na variante Ubuntu
+   (`jre-noble`), que tinha 2 achados HIGH (`login`/`passwd`, CVE-2026-150246), removidos por um
+   passo `apt-get upgrade` na imagem. Custo: imagem ~110 MB maior e uma camada não reprodutível
+   bit a bit. O passo falha o build se o espelho de pacotes estiver inacessível (provado com
+   `--network none`), para nunca publicar a base sem patch em silêncio.
+3. **commons-lang3 3.16.0** (CVE-2025-48924, MEDIUM) apenas no classpath de build; o runtime usa
+   3.20.0. Abaixo do limiar do gate; registrado para acompanhamento.
+
+Limitações: o Trivy não reconheceu o `compose.yaml` como arquivo de configuração (nenhuma
+verificação de misconfiguration sobre ele); `check.trivy.dev` não é alcançável daqui, então as
+verificações embutidas foram as usadas; CodeQL não roda localmente.
+
+### 7.7 O que ainda não foi comprovado
+
+- **Pipeline de CI:** os workflows existem, mas só contam como evidência depois de uma execução
+  real conferida no GitHub (registrada no checklist quando ocorrer).
+- **Máquina de 4 GB:** nenhum comando foi executado no notebook alvo.
+- **Arquitetura arm64:** as imagens são multi-arquitetura, mas só `linux/amd64` foi executado.
+- **Backup e restore**, observabilidade (métricas, traces, dashboards) e frontend: fora desta
+  entrega.
+

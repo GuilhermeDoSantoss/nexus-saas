@@ -95,12 +95,14 @@ Contagens do dashboard (proposta): "concluídas" = `DONE`; "pendentes" = `TODO` 
 | Estado | Significado | Limite efetivo |
 |---|---|---|
 | `ACTIVE` (FREE) | Estado inicial e de retorno | 5 |
-| `ACTIVE` (PRO) | Período contratado em vigor (`period_end` no futuro) | 50 |
-| `EXPIRED` (PRO) | Período encerrado sem nova contratação | 5 |
+| `ACTIVE` (PRO), período em vigor | Período contratado em vigor (`period_end` no futuro) | 50 |
+| `ACTIVE` (PRO), período vencido | Período encerrado sem nova contratação. O vencimento é derivado da data, não é um status gravado | 5 |
+| `SUSPENDED` | Definido pelo Blueprint v3.1 sem gatilho explícito. **Proposta:** benefício PRO bloqueado por decisão operacional (estorno, chargeback, organização suspensa) — decisão `GOV-15` | 5 |
 
-O limite efetivo é sempre calculado a partir do PostgreSQL no momento da operação: uma assinatura
-PRO cujo período terminou vale como FREE **mesmo que o registro ainda não tenha sido marcado como
-expirado**. A marcação de `EXPIRED` serve para auditoria e exibição, não para a decisão de quota.
+Os status gravados da assinatura são os do blueprint: `ACTIVE` e `SUSPENDED`. O limite efetivo é
+sempre calculado a partir do PostgreSQL no momento da operação: uma assinatura PRO cujo período
+terminou vale como FREE no instante seguinte ao fim, sem depender de rotina. O vencimento é
+registrado na auditoria para exibição e rastreabilidade, não para a decisão de quota.
 
 ### 3.3 Regra de quota
 

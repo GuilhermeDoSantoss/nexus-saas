@@ -6,8 +6,10 @@
 > enforced by ArchUnit. Browsers use a session-based BFF (`/app/api/v1`); integrations use JWT
 > Bearer (`/api/v1`). Both delegate to the same use cases.
 
-Status: **proposta inicial**, sem código implementado. As decisões estão registradas em
-[`docs/adr/`](../adr/README.md); este documento descreve a estrutura resultante.
+Status: **proposta**, conciliada com o Blueprint v3.1 em 2026-12-20
+([rastreabilidade](../BLUEPRINT_TRACEABILITY.md)). As decisões estão registradas em
+[`docs/adr/`](../adr/README.md); este documento descreve a estrutura resultante. O estado de
+implementação de cada parte está em [`PROJECT_CHECKLIST.md`](../PROJECT_CHECKLIST.md).
 Diagramas: [`C4/`](C4/) e [`sequence/`](sequence/).
 
 ## 1. Estilo arquitetural
@@ -24,7 +26,7 @@ Diagramas: [`C4/`](C4/) e [`sequence/`](sequence/).
 | Mensageria (P1) | Transactional Outbox + RabbitMQ, at-least-once | [ADR-008](../adr/ADR-008-transactional-outbox-and-rabbitmq.md) |
 | Cache (P1) | Redis tenant-scoped, nunca autoridade | [ADR-009](../adr/ADR-009-tenant-scoped-redis-cache.md) |
 | Frontend | HTML/CSS/JS + Vite, mesmo origin | [ADR-010](../adr/ADR-010-framework-free-frontend.md) |
-| Operação | Docker Compose por profile, OpenTelemetry | [ADR-011](../adr/ADR-011-deployment-and-observability.md) |
+| Operação | Docker Compose (conjunto core + profiles opcionais), OpenTelemetry | [ADR-011](../adr/ADR-011-deployment-and-observability.md) |
 | Assinaturas | Plano vigente calculado; expiração não destrutiva | [ADR-012](../adr/ADR-012-subscription-expiration-and-reversals.md) |
 | Versões | Baseline fixada e política de atualização | [ADR-000](../adr/ADR-000-version-baseline.md) |
 
@@ -46,19 +48,23 @@ Consequência prática: use cases são instanciados por classes `@Configuration`
 
 ## 3. Módulos
 
-Pacote base: `<base>.nexus` (o valor de `<base>` é definido no bootstrap — ver decisão aberta
-`GOV-03` no checklist).
+Pacote base: `io.github.guilhermedosantoss.nexus`, adotado no bootstrap por ser a opção
+recomendada; a confirmação do responsável continua aberta em `GOV-03` (renomear agora é barato).
+
+A divisão de responsabilidades segue a tabela de módulos do Blueprint v3.1. As tabelas físicas
+são previsão: passam a existir, e a valer como fonte de verdade, nas migrations de cada
+capacidade.
 
 | Módulo | Responsabilidade | Tabelas próprias (previstas) | Prioridade |
 |---|---|---|---|
-| `shared` | Shared Kernel mínimo: abstrações de use case, `TenantId`, `IdentityId`, porta de transação, erros base, paginação por cursor | — | P0 |
-| `access` | Identidades globais, memberships, convites, matriz RBAC, resolução do contexto de tenant | `identities`, `memberships`, `invitations` | P0 |
-| `organizations` | Ciclo de vida da organização, provisionamento atômico, idempotência de provisionamento | `organizations`, `provisioning_requests` | P0 |
-| `entitlements` | Catálogo de planos, assinaturas, consumo e quota | `plans`, `subscriptions`, `usage` | P0 |
-| `projects` | Projetos, atribuição de membros, tarefas e máquina de estados | `projects`, `project_members`, `tasks` | P0 |
-| `payments` | Cobranças, máquina de estados, gateway, notificações financeiras, ativação | `payments`, `payment_events` | P0 |
-| `audit` | Trilha append-only de ações de negócio | `audit_events` | P0 |
-| `integrations` | Outbox, relay, consumers, importação CSV, webhooks de saída, feature flags | `outbox_events`, `processed_events`, ... | P1 |
+| `shared` | Shared Kernel mínimo: abstrações de use case, `TenantId`, `IdentityId`, `TenantContext`, porta de transação, contrato de autorização (seção 3.4), erros base, paginação por cursor | — | P0 |
+| `organizations` | Tenant (organização) e seu ciclo de vida, identidade global, membership, convite, provisionamento atômico e os dados que sustentam a autorização de contexto | `tenants`, `identities`, `memberships`, `invitations`, `provisioning_requests` | P0 |
+| `access` | Principal autenticado (issuer + subject), matriz de permissões, tenant resolver; consulta membership por porta, sem tabelas próprias | — | P0 |
+| `entitlements` | Planos FREE/PRO, assinaturas, consumo e limites atômicos; ativa o PRO após a confirmação de `payments`; feature flags por organização (P1) | `plans`, `subscriptions`, `usage` | P0 |
+| `projects` | Projetos, atribuição de membros, tarefas, status, responsável e versão; depende de `entitlements` para a quota | `projects`, `project_members`, `tasks` | P0 |
+| `payments` | Checkout, cobranças, confirmação, deduplicação, porta `PaymentGateway`, notificações financeiras | `payments`, `payment_events` | P0 |
+| `audit` | Trilha append-only de ações de negócio; não decide permissão | `audit_events` | P0 |
+| `integrations` | Outbox, relay, jobs, consumers, importação CSV, webhooks de saída; não decide permissão | `outbox_events`, `processed_events`, ... | P1 |
 | `bootstrap` | `main`, composição da aplicação, configuração transversal (segurança HTTP, erros, observabilidade) | — | P0 |
 
 ### 3.1 Estrutura interna de um módulo
@@ -75,12 +81,15 @@ Pacote base: `<base>.nexus` (o valor de `<base>` é definido no bootstrap — ve
 │   ├── port/         portas de saída (*Repository, *Gateway)
 │   └── dto/          records de Input/Output
 └── adapter/
-    ├── in/api/         interfaces *API com anotações OpenAPI
-    ├── in/controller/  *Controller, Request/Response, mappers
-    ├── out/persistence/ implementações JdbcClient
-    ├── out/gateway/    integrações externas
-    └── config/         @Configuration do módulo
+    ├── inbound/api/          interfaces *API com anotações OpenAPI
+    ├── inbound/controller/   *Controller, Request/Response, mappers
+    ├── outbound/persistence/ implementações JdbcClient
+    ├── outbound/gateway/     integrações externas
+    └── config/               @Configuration do módulo
 ```
+
+Os diretórios se chamam `inbound`/`outbound` porque `in` é palavra reservada do Java e não pode
+ser nome de pacote.
 
 Criar apenas os diretórios que o módulo efetivamente usa.
 
@@ -89,12 +98,12 @@ Criar apenas os diretórios que o módulo efetivamente usa.
 ```mermaid
 flowchart TD
     bootstrap --> organizations & access & projects & entitlements & payments & audit & integrations
-    organizations --> access & entitlements & audit
-    projects --> access & entitlements & audit
-    payments --> access & entitlements & audit
-    entitlements --> access & audit
-    access --> audit
-    integrations --> access & audit
+    access --> organizations
+    organizations --> entitlements & audit
+    projects --> organizations & entitlements & audit
+    payments --> entitlements & audit
+    entitlements --> audit
+    integrations --> audit
     organizations & access & projects & entitlements & payments & audit & integrations --> shared
 ```
 
@@ -103,10 +112,12 @@ Regras:
 1. O grafo é **acíclico**; `audit` e `shared` não dependem de nenhum módulo de negócio.
 2. Um módulo consome outro **somente** por `application.usecase` e `application.dto` do módulo
    dono. `domain` e `adapter` de um módulo são privados.
-3. Quando o módulo "de baixo" precisa de informação do módulo "de cima" (ex.: `access` precisa
-   do status da organização), o módulo de baixo declara uma porta de saída e o de cima a
-   implementa (inversão de dependência), preservando o grafo.
-4. Nenhum módulo executa SQL sobre tabelas de outro módulo. Integridade entre módulos é garantida
+3. Quando um módulo precisa de algo de um módulo que já depende dele (ex.: `organizations`
+   precisa de uma decisão de autorização, e `access` depende de `organizations`), a dependência é
+   invertida por um contrato em `shared` (seção 3.4) ou por uma porta de saída declarada por quem
+   consome e implementada por quem fornece. O grafo não ganha a seta contrária.
+4. Nenhum módulo de negócio depende de `access`: só o `bootstrap`, que faz a composição.
+5. Nenhum módulo executa SQL sobre tabelas de outro módulo. Integridade entre módulos é garantida
    por foreign keys no banco e por chamadas de use case na mesma transação.
 
 ### 3.3 Convenção de portas
@@ -120,6 +131,24 @@ Regras:
   parâmetro do use case.
 - Abstrações base em `shared.application`: `UseCase<IN, OUT>`, `UnitUseCase<IN>`,
   `NullaryUseCase<OUT>`.
+
+### 3.4 Autorização entre módulos sem ciclo
+
+O blueprint coloca membership em `organizations` e a decisão de permissão em `access`, cujas
+"portas consultam membership". Como `organizations` também precisa de autorização (convidar,
+alterar papel), uma dependência direta nos dois sentidos fecharia um ciclo. O desenho adotado:
+
+| Elemento | Onde fica | Papel |
+|---|---|---|
+| Contrato de autorização (`TenantAccessResolver`, guarda de permissão, `TenantContext` e o vocabulário de permissões necessário para formular a pergunta) | `shared.application` | O que controllers e use cases de qualquer módulo conhecem |
+| Implementação do contrato, principal (issuer + subject) e matriz `Role → Permission` | `access` | Única autoridade de decisão; deny-by-default |
+| Porta de saída "membership ativa da identidade no tenant" | `access.application.port` | Declarada por `access`; o adapter delega ao use case de `organizations` |
+| Use case de consulta de membership e lookup restrito (`SECURITY DEFINER`) | `organizations` | Dono da tabela `memberships` |
+| Ligação entre contrato e implementação | `bootstrap` | Composição por `@Configuration`; nenhum módulo de negócio importa `access` |
+
+Este mecanismo é **derivado da tabela de módulos do blueprint** e ainda não está implementado: a
+colocação exata dos tipos é fechada nas microtarefas `ISO-06` e `ACC-01` e passa a ser provada
+por regras ArchUnit (ausência de ciclo e de dependência de módulo de negócio para `access`).
 
 ## 4. Superfícies HTTP
 
@@ -141,12 +170,12 @@ Erros seguem RFC 9457 (`application/problem+json`) com extensões `code`, `corre
 ```mermaid
 sequenceDiagram
     participant C as Controller
-    participant A as TenantAccessResolver (access)
+    participant A as TenantAccessResolver (contrato em shared, implementação em access)
     participant U as Use Case
     participant T as TenantTransactionRunner (porta)
     participant DB as PostgreSQL
     C->>A: principal + tenantId da rota
-    A->>DB: lookup restrito de memberships da identidade
+    A->>DB: lookup restrito de memberships da identidade (use case de organizations)
     A-->>C: TenantContext(tenantId, identityId, role) ou 404
     C->>U: execute(input com TenantContext)
     U->>T: inTenantTransaction(tenantId, trabalho)
@@ -171,6 +200,9 @@ sequenceDiagram
   (ver ADR-002). Não existe repositório genérico cross-tenant.
 - Tabelas globais (`identities`, `plans`, `provisioning_requests`) não têm `tenant_id`; são
   protegidas por grants mínimos e, no caso de `identities`, por policy própria (ADR-002).
+- Nomenclatura: **organização** é o termo de produto e o recurso da API (`/organizations`);
+  **tenant** é o termo de dados e de isolamento (tabela `tenants`, coluna `tenant_id`,
+  `app.tenant_id`). São a mesma entidade.
 
 ## 6. Consistência
 
@@ -185,12 +217,18 @@ sequenceDiagram
 
 ## 7. Topologia de execução
 
+Um único `compose.yaml` na raiz do repositório.
+
 | Ambiente | Componentes | Uso |
 |---|---|---|
-| `core` (padrão) | app, PostgreSQL, Keycloak, frontend (Vite dev ou assets servidos pela app) | Desenvolvimento diário em máquina de 4 GB |
-| `observability` | + OTel Collector, Prometheus, Grafana, Tempo, Loki | Sob demanda ou em CI |
-| `messaging` (P1) | + RabbitMQ, Redis | Sob demanda ou em CI |
+| Conjunto core (padrão, sem profile) | app, PostgreSQL, Keycloak; frontend compilado e servido pela app no mesmo origin (Vite dev fora de container durante o desenvolvimento) | Desenvolvimento diário em máquina de 4 GB, com limites de memória |
+| Profile `observability` | + OTel Collector, Prometheus, Grafana, Tempo, Loki | Sob demanda ou em CI |
+| Profile `integration` (P1) | + Redis, RabbitMQ e o worker (mesmo artefato, outro profile do Spring) | Sob demanda ou em CI |
 | CI (GitHub Actions) | Todos os gates, Testcontainers, Playwright, scanners | Fonte de evidência das suítes pesadas |
+
+Profiles do Compose (`integration`, `observability`) selecionam **serviços**. Profiles do Spring
+selecionam **configuração da aplicação**: `dev` para execução local e `integration` para os
+testes de integração. Os dois conceitos são independentes, apesar do nome em comum.
 
 Em produção de referência (não provisionada): app stateless atrás de um proxy TLS, PostgreSQL
 gerenciado, Keycloak dedicado. O worker P1 é o mesmo artefato executado com outro profile.

@@ -24,10 +24,23 @@ reversões financeiras antes de considerar o sistema pronto para produção.
 3. **Criação de projeto bloqueada enquanto `active_projects >= 5`.** Arquivar projetos libera
    quota; quando o total fica abaixo do limite, a criação volta a funcionar.
 4. Reativar um projeto arquivado conta como criação para fins de quota.
-5. Uma rotina periódica marca a assinatura como `EXPIRED` e registra auditoria. Ela existe para
-   rastreabilidade e comunicação; a regra de acesso não depende dela.
+5. **Vencimento não é um status armazenado.** O Blueprint v3.1 define o status da assinatura
+   como `ACTIVE`/`SUSPENDED`; não há `EXPIRED`. O vencimento deriva de `ends_at`. Uma rotina
+   periódica apenas registra a auditoria do vencimento, para rastreabilidade e comunicação; a
+   regra de acesso não depende dela.
 6. A interface informa o estado "acima do limite do plano" e o caminho para regularizar
    (arquivar ou contratar novamente).
+
+### Status armazenado da assinatura
+
+| Status | Origem | Significado |
+|---|---|---|
+| `ACTIVE` | Blueprint | Assinatura válida; vale como PRO enquanto `starts_at <= agora < ends_at` |
+| `SUSPENDED` | Blueprint (sem definir o gatilho) | **Proposta:** benefício PRO bloqueado por decisão operacional — estorno ou chargeback confirmado, ou organização suspensa. Vale o limite FREE; nenhum dado é alterado |
+
+O blueprint nomeia `SUSPENDED` mas não diz quando a assinatura entra nesse estado. A leitura
+acima é proposta e depende de decisão (`GOV-15`); a alternativa é usar `SUSPENDED` como o estado
+gravado no vencimento do período, o que reintroduz a dependência de um job (ver "Invariantes").
 
 ### Nova contratação
 
@@ -49,7 +62,7 @@ parte do P0.
 |---|---|---|
 | Cancelamento de cobrança ainda não paga | Pagamento → `CANCELED`; nenhum efeito no plano | P0 |
 | Cancelamento voluntário do PRO pelo cliente | Sem reembolso; o acesso vale até `ends_at` | P0 (apenas política documentada; não há ação de cancelar no produto) |
-| Estorno após confirmação | Verificação por consulta autenticada → pagamento marcado como estornado → assinatura encerrada na data do estorno → auditoria. Dados preservados; vale a regra de "acima do limite" | Posterior ao P0 |
+| Estorno após confirmação | Verificação por consulta autenticada → pagamento marcado como estornado → assinatura passa a `SUSPENDED` na data do estorno → auditoria. Dados preservados; vale a regra de "acima do limite" | Posterior ao P0 |
 | Chargeback / disputa | Mesmo tratamento do estorno, com registro distinto e alerta operacional | Posterior ao P0 |
 
 Enquanto as duas últimas linhas não forem implementadas, o tratamento é **manual**, por runbook,
@@ -84,8 +97,10 @@ O uso de relógio injetável (`java.time.Clock`) nos use cases é requisito para
 
 ## Itens não verificados
 
-- Como o provedor notifica estornos e disputas (ADR-007, item 10).
+- Como o provedor notifica estornos e disputas (ADR-007, seção de itens não verificados:
+  cancelamento, estorno e disputas).
 - Aprovação de produto das regras de nova contratação e de reativação de projeto arquivado
   (`GOV-14`). A documentação de produto trata o desarquivamento como fora do escopo do P0; se
   essa posição for confirmada, o item 4 da seção de expiração deixa de se aplicar.
 - Representação do FREE e dos períodos em `subscriptions` (decisão em `ENT-01`).
+- Gatilho de `SUSPENDED` para a assinatura: o blueprint não o define (`GOV-15`).

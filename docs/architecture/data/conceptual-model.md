@@ -4,7 +4,7 @@
 > `Membership`s. Each organization owns its invitations, subscription, usage counter, projects,
 > tasks, payments and audit events. Aggregates are small and each belongs to exactly one module.
 
-Status: Proposta inicial — sem código implementado.
+Status: Proposta — conciliada com o Blueprint v3.1 em 2026-12-20; sem código de domínio.
 
 ## 1. Entidades e relacionamentos
 
@@ -29,7 +29,8 @@ classDiagram
     }
     class Membership {
         <<Aggregate Root>>
-        MembershipId id
+        TenantId tenantId
+        IdentityId identityId
         Role role
         MembershipStatus status
     }
@@ -121,13 +122,14 @@ classDiagram
 
 ```mermaid
 flowchart TB
-    subgraph access["access"]
+    subgraph organizations["organizations"]
+        organization["Organization<br/>id = tenant id"]
         identity["Identity<br/>global, sem tenant"]
         membership["Membership"]
         invitation["Invitation"]
     end
-    subgraph organizations["organizations"]
-        organization["Organization<br/>id = tenant id"]
+    subgraph access["access — sem aggregates persistidos"]
+        matrix["Principal e matriz Role → Permission"]
     end
     subgraph entitlements["entitlements"]
         plan["Plan<br/>catálogo global"]
@@ -151,13 +153,14 @@ flowchart TB
     subscription -. "por código" .-> plan
     subscription -. "por tenant id" .-> organization
     usage -. "por tenant id" .-> organization
-    project -. "por id" .-> membership
+    project -. "por identidade" .-> membership
     task -. "por id" .-> project
-    task -. "por id" .-> membership
-    payment -. "por id" .-> membership
+    task -. "por identidade" .-> membership
+    payment -. "por identidade" .-> membership
     payment -. "por código" .-> plan
     subscription -. "por id" .-> payment
     auditEvent -. "por id" .-> identity
+    matrix -. "consulta por porta" .-> membership
 ```
 
 As referências entre aggregates são **por identificador** (linhas tracejadas), nunca por objeto.
@@ -167,12 +170,13 @@ Um aggregate é carregado, alterado e persistido como unidade por seu próprio r
 
 | Conceito | Definição | Módulo dono |
 |---|---|---|
-| Identity | Pessoa ou service principal autenticado, identificado globalmente por `issuer` + `subject` do provedor de identidade. Não pertence a um tenant. | `access` |
-| Organization | A empresa cliente. Seu identificador é o tenant ID. Estados `ACTIVE` e `SUSPENDED`. | `organizations` |
-| Membership | Vínculo entre uma identidade e uma organização, com exatamente um papel (`OWNER`, `ADMIN`, `MANAGER`, `MEMBER`, `VIEWER`). | `access` |
-| Invitation | Convite de uso único para um destinatário pretendido, com expiração e papel de entrada. Só o hash do token é armazenado. | `access` |
+| Identity | Pessoa ou service principal autenticado, identificado globalmente por `issuer` + `subject` do provedor de identidade. Não pertence a um tenant. | `organizations` |
+| Organization | A empresa cliente; nos dados, o **tenant** (tabela `tenants`). Seu identificador é o tenant ID. Estados `ACTIVE` e `SUSPENDED`. | `organizations` |
+| Membership | Vínculo entre uma identidade e uma organização, com exatamente um papel (`OWNER`, `ADMIN`, `MANAGER`, `MEMBER`, `VIEWER`). Identificada pelo par tenant + identidade. | `organizations` |
+| Invitation | Convite de uso único para um destinatário pretendido, com expiração e papel de entrada. Só o hash do token é armazenado. | `organizations` |
 | Plan | Item do catálogo controlado pelo backend (`FREE`, `PRO`): limite de projetos ativos, preço e período. | `entitlements` |
-| Subscription | Plano vigente de uma organização em um período. | `entitlements` |
+| Subscription | Plano de uma organização em um período. Status armazenado `ACTIVE` ou `SUSPENDED`; o vencimento é derivado da data de fim. | `entitlements` |
+| Principal e matriz de permissões | Identidade autenticada na requisição (issuer + subject) e a tabela estática `Role → Permission` que decide autorização. Não são persistidos. | `access` |
 | Usage | Contador de consumo da organização (projetos ativos), protegido por lock na criação de projetos. | `entitlements` |
 | Project | Unidade de trabalho da organização; `ACTIVE` ou `ARCHIVED`. Inclui a lista de membros atribuídos. | `projects` |
 | Task | Item de trabalho de um projeto, com responsável opcional e máquina de estados. | `projects` |

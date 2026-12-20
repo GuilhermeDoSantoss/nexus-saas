@@ -2,13 +2,17 @@
 
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
-> in every delivery. As of the last update there is no application code in the repository.
+> in every delivery. As of the last update the repository holds the documentation baseline and the
+> executable backend foundation; no business capability is implemented.
 
-**Última atualização:** 2026-12-20 · **Estado do repositório:** somente documentação e governança;
-nenhum código de aplicação, build ou pipeline.
+**Última atualização:** 2026-12-20 · **Estado do repositório:** documentação conciliada com o
+Blueprint v3.1 e fundação executável do backend (build, segurança HTTP básica, roles e migration
+de base, imagem, Compose e workflows de CI). Nenhuma regra de negócio, frontend ou integração de
+pagamento.
 
 Ordem e recorte de PRs: [`DELIVERY_PLAN.md`](DELIVERY_PLAN.md) · Requisitos:
-[`product/PRD.md`](product/PRD.md) · Decisões: [`adr/README.md`](adr/README.md).
+[`product/PRD.md`](product/PRD.md) · Decisões: [`adr/README.md`](adr/README.md) · Requisitos do
+Blueprint v3.1 e onde cada um é coberto: [`BLUEPRINT_TRACEABILITY.md`](BLUEPRINT_TRACEABILITY.md).
 
 ## Legenda de status
 
@@ -28,26 +32,31 @@ escrito" não é evidência; "teste executado, com resultado" é.
 
 | ID | Decisão | Recomendação | Impacto se não decidir | Status |
 |---|---|---|---|---|
-| GOV-01 | Disponibilizar o **Blueprint v3.1** no repositório (ex.: `docs/blueprint/`) e conciliá-lo com esta documentação | Versionar o arquivo; revisar ADRs, PRD e checklist contra ele | Requisitos e decisões podem divergir da referência normativa | `Bloqueado` — arquivo não recebido |
-| GOV-02 | Patch do Spring Boot: 4.1.3 ou 4.1.4 | 4.1.4 ([ADR-000](adr/ADR-000-version-baseline.md)) | Bloqueia `FND-01` | `Aguardando decisão` |
-| GOV-03 | Pacote base Java (`<base>.nexus`) | `io.github.<usuário-github>.nexus`, por não depender de domínio registrado | Bloqueia `FND-02` | `Aguardando decisão` |
+| GOV-01 | **Blueprint v3.1** (17/12/2026): recebido e lido integralmente em 2026-12-20; conciliado em [`BLUEPRINT_TRACEABILITY.md`](BLUEPRINT_TRACEABILITY.md). O arquivo fica fora do repositório (SHA-256 `7608a5ec5bb11ff19e022b625805210fe03a0964e6025a3fb5524ed031c4df11`) porque contém rótulos internos de planejamento que o próprio blueprint proíbe publicar. **Resta decidir:** versionar ou não uma cópia sanitizada | Não versionar o original; se a consulta pelo repositório for desejada, versionar uma cópia sem os rótulos internos em `docs/blueprint/` | Quem não tem o arquivo depende apenas da matriz de rastreabilidade | Conciliação `Entregue para revisão`; cópia sanitizada `Aguardando decisão` |
+| GOV-02 | Patch do Spring Boot: 4.1.3 ou 4.1.4 | 4.1.4 ([ADR-000](adr/ADR-000-version-baseline.md)). O bootstrap usa **4.1.3**, a baseline literal do blueprint, até haver aprovação. Evidência nova: com 4.1.4 o `clean check` também passa (mesma suíte, 0 falhas); imagem e Compose não foram executados com 4.1.4 | Permanece no patch anterior ao mais recente da linha 4.1 | `Aguardando decisão` (não bloqueia: o build segue a baseline do blueprint) |
+| GOV-03 | Pacote base Java | `io.github.guilhermedosantoss.nexus`, por não depender de domínio registrado. **Adotado no bootstrap** como opção recomendada | Renomear depois custa mais a cada módulo implementado | `Aguardando decisão` (confirmação) |
 | GOV-04 | Preço e período fictícios do PRO | R$ 49,90 por 30 dias, pagamento único, sem renovação automática | Bloqueia `ENT-01` e `PAY-01` | `Aguardando decisão` |
 | GOV-05 | Matriz RBAC, máquina de estados de tarefas e de pagamentos | Propostas em [`product/ACCESS_CONTROL_MATRIX.md`](product/ACCESS_CONTROL_MATRIX.md), [`product/DOMAIN_RULES.md`](product/DOMAIN_RULES.md) e [ADR-005](adr/ADR-005-contextual-rbac.md) | Bloqueia `ACC-01`, `TSK-01`, `PAY-01` | `Aguardando decisão` |
 | GOV-11 | Aceite dos ADRs 001 a 012 | Aceitar ou devolver com ajustes, um a um | Implementação sem decisão registrada | `Aguardando decisão` |
 | GOV-12 | Prazo × escopo do P0 | Manter o escopo e tratar as datas como metas ([plano](DELIVERY_PLAN.md#4-caminho-crítico-e-riscos-de-prazo)) | Pressão de prazo sobre os gates de qualidade | `Aguardando decisão` |
 | GOV-13 | Lacunas de produto encontradas no discovery simulado: prazo por tarefa (`due_date`), papel financeiro, auditor somente leitura | Avaliar no backlog; prazo por tarefa é candidato a P0 | Jornada da agência fictícia fica com contorno manual | `Aguardando decisão` |
 | GOV-14 | Regras de nova contratação com PRO vigente e de reativação de projeto arquivado | Propostas no [ADR-012](adr/ADR-012-subscription-expiration-and-reversals.md) | Bloqueia `ENT-04` | `Aguardando decisão` |
+| GOV-15 | Significado de `SUSPENDED` para a assinatura. O Blueprint v3.1 define os status `ACTIVE`/`SUSPENDED` e não diz o gatilho; também exige teste de "expiração". Opções: **(a)** `SUSPENDED` = bloqueio operacional do PRO (estorno, chargeback, organização suspensa), com o vencimento derivado de `ends_at`; **(b)** `SUSPENDED` = estado gravado quando o período vence | **(a)** ([ADR-012](adr/ADR-012-subscription-expiration-and-reversals.md)): mantém a expiração exata, sem depender de job, e dá uso ao estado nas reversões financeiras | Bloqueia `ENT-01` e `ENT-04` | `Aguardando decisão` |
+| GOV-16 | Alcance de MANAGER e de ADMIN. Blueprint v3.1: "MANAGER: cria/gerencia projetos e tarefas" e "ADMIN: convites, membros não-owner". Proposta atual (do briefing de iniciação): MANAGER gerencia apenas projetos atribuídos; ADMIN não atua sobre outro ADMIN. Opções: **(a)** manter a leitura restritiva; **(b)** adotar a leitura literal do blueprint (MANAGER em todos os projetos; ADMIN gerencia ADMIN) | **(a)** como padrão de menor privilégio: ampliar depois é compatível, restringir depois quebra uso existente. Exige aceite explícito, por ser mais restritiva que o blueprint ([ADR-005](adr/ADR-005-contextual-rbac.md)) | Bloqueia `ACC-01`, `PRJ-05` | `Aguardando decisão` |
+| GOV-18 | Branch principal. O repositório tem um único branch, que é o padrão e contém todo o histórico; **não existe `main`**. Sem um branch base, nenhum Pull Request pode ser aberto, e os gates de PR nunca disparam | Criar `main` a partir de um commit inicial vazio, torná-lo o padrão e protegê-lo; abrir as entregas como PRs contra ele, sem reescrever histórico | Nenhuma entrega passa por revisão ou por CI de PR; o histórico cresce direto no branch padrão | `Aguardando decisão` (exige autorização: cria um branch e altera configuração do repositório) |
+| GOV-19 | Dados do pagador no checkout. O contrato do PagBank exige CPF ou CNPJ do pagador (e, para débito com 3DS, telefone e endereço de cobrança) — dados pessoais que o produto não coletava | Coletar no checkout apenas o que o meio de pagamento exige, enviar ao provedor e **não persistir** além do necessário para conciliação; registrar base legal no PRD ([ADR-007](adr/ADR-007-payment-integration-strategy.md)) | Bloqueia `PAY-07` a `PAY-09` e `WEB-09` | `Aguardando decisão` |
+| GOV-20 | CSP da página de checkout. O SDK do PagBank é carregado de domínio do provedor e a autenticação 3DS abre frames de emissores, o que conflita com a CSP restritiva das demais páginas | CSP própria e mínima só para a rota de checkout, com os domínios do provedor listados; demais rotas mantêm a política estrita ([ADR-010](adr/ADR-010-framework-free-frontend.md)) | Bloqueia `WEB-09` e `WEB-11` | `Aguardando decisão` |
 
 ## Pendências e bloqueios externos
 
 | ID | Pendência | Necessário para | Dono |
 |---|---|---|---|
-| EXT-01 | Blueprint v3.1 não anexado | Conciliação normativa (`GOV-01`) | Responsável pelo projeto |
-| EXT-02 | Documentação oficial do PagBank inacessível pela rede da sessão de trabalho | `PAY-00` | Liberação de rede ou envio do material |
-| EXT-03 | Conta e token de sandbox do PagBank | `PAY-07` a `PAY-11` | Responsável pelo projeto (por variável de ambiente, nunca no repositório) |
+| EXT-01 | ~~Blueprint v3.1 não anexado~~ — **resolvido em 2026-12-20**: arquivo recebido e lido integralmente | Conciliação normativa (`GOV-01`) | Encerrado |
+| EXT-02 | ~~Documentação oficial do PagBank inacessível~~ — **resolvido em 2026-12-20**: `developer.pagbank.com.br` liberado em ambiente dedicado; contrato validado em documentação ([ADR-007](adr/ADR-007-payment-integration-strategy.md)) | `PAY-00` (parte documental) | Encerrado |
+| EXT-03 | Conta e token de sandbox do PagBank; liberação de rede para `sandbox.api.pagseguro.com`, `sandbox.sdk.pagseguro.com` e `assets.pagseguro.com.br` | `PAY-00` (provas em sandbox), `PAY-07` a `PAY-11` | Responsável pelo projeto (token por variável de ambiente, nunca no repositório) |
 | EXT-04 | URL pública temporária para receber notificações do sandbox | `PAY-05`, `PAY-11` | A definir |
-| EXT-05 | `docs.spring.io`, `spring.io`, `keycloak.org` e `quay.io` inacessíveis pela rede da sessão | Leitura de release notes e documentação de referência | Liberação de rede |
-| EXT-06 | Proteção da branch principal e segredos do GitHub Actions | `FND-08`, `FND-09` | Responsável pelo repositório |
+| EXT-05 | `docs.spring.io`, `spring.io`, `keycloak.org`, `quay.io`, `downloads.gradle.org` e `dl-cdn.alpinelinux.org` inacessíveis pela rede da sessão | Leitura de release notes; conferência do checksum do Gradle na página oficial; imagem do Keycloak pelo registro primário | Liberação de rede |
+| EXT-06 | Proteção da branch principal (depende de `GOV-18`), relato privado de vulnerabilidades e code scanning habilitados no GitHub | `FND-08`, `FND-09` | Responsável pelo repositório |
 
 ## Restrições permanentes
 
@@ -71,19 +80,21 @@ escrito" não é evidência; "teste executado, com resultado" é.
 | GOV-08 | Discovery de cliente (simulado) | Duas organizações fictícias: briefs, stakeholders, requisitos, onboarding, homologação, UAT | — | `Entregue para revisão` | [`docs/fde/`](fde/README.md) |
 | GOV-09 | Arquitetura inicial e ADRs | Visão de arquitetura, C4, sequências, modelos de dados, ADR-000 a ADR-012 | — | `Entregue para revisão` | [`docs/architecture/`](architecture/ARCHITECTURE.md), [`docs/adr/`](adr/README.md); diagramas Mermaid validados por parser |
 | GOV-10 | Estratégias e plano | Testes, segurança, modelo de ameaças, CI/CD, plano de PRs | — | `Entregue para revisão` | [`testing/`](testing/TEST_STRATEGY.md), [`security/`](security/SECURITY_STRATEGY.md), [`operations/`](operations/CI_CD_STRATEGY.md), [`DELIVERY_PLAN.md`](DELIVERY_PLAN.md) |
+| GOV-17 | Conciliação com o Blueprint v3.1 | Matriz requisito × documento; divergências resolvidas ou registradas como decisão aberta; referências entre ADRs verificadas | GOV-01 | `Entregue para revisão` | [`BLUEPRINT_TRACEABILITY.md`](BLUEPRINT_TRACEABILITY.md); verificações de nomenclatura, links e diagramas reexecutadas (ver registro de testes) |
 
 ### Engineering Foundation (`FND`) — P0
 
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
-| FND-01 | Build: Gradle Wrapper, Kotlin DSL, Version Catalog, Dependency Locking, toolchain Java 21, Spotless, `versions.lock` | `./gradlew clean check` executa; lockfiles gerados; formatação verificada; `STACK.md` atualizado com o build real | GOV-02, GOV-03 | `Pendente` | — |
-| FND-02 | Aplicação mínima e esqueleto dos módulos | Contexto Spring sobe; health responde; pacotes dos módulos criados | FND-01 | `Pendente` | — |
-| FND-03 | Regras ArchUnit | Domínio puro, direção de camadas, fronteiras de módulos, ausência de ciclos, dependências proibidas; uma violação proposital falha o build | FND-02 | `Pendente` | — |
-| FND-04 | PostgreSQL, roles, Liquibase, HikariCP e anotações de teste | Roles `nexus_migrator`, `nexus_app`, `nexus_lookup`; migrations com a role correta; runtime conecta como `nexus_app`; teste com PostgreSQL real | FND-02 | `Pendente` | — |
-| FND-06 | Dockerfile multi-stage e Compose `core` | Imagem não-root; healthchecks; limites de memória; digests fixados; `.env.example` sem segredos; containers inicializam | FND-04 | `Pendente` | — |
-| FND-07 | Higiene do repositório | `.gitignore`, `SECURITY.md`, `.editorconfig`, README inicial | — | `Em andamento` | `.gitignore` e README inicial criados; `SECURITY.md` pendente |
-| FND-08 | Pipeline de PR | Build, testes, ArchUnit, formatação e nomenclatura como gates; execução real conferida | FND-03, FND-04 | `Pendente` | — |
-| FND-09 | Scanners e SBOM | CodeQL, Gitleaks, Trivy e CycloneDX executando; achados triados | FND-08 | `Pendente` | — |
+| FND-01 | Build: Gradle Wrapper, Kotlin DSL, Version Catalog, Dependency Locking, toolchain Java 21, Spotless, `versions.lock` | `./gradlew clean check` executa; lockfiles gerados; formatação verificada; `STACK.md` atualizado com o build real | GOV-02, GOV-03 | `Entregue para revisão` | `./gradlew clean build --no-build-cache` → `BUILD SUCCESSFUL`, 13 tasks, 93 testes, 0 falhas; Gradle 8.14.9 com checksum; 3 lockfiles em modo estrito; `spotlessCheck` no `check`; [`versions.lock`](../versions.lock) protegido por teste; [STACK](architecture/STACK.md) seção 7 |
+| FND-02 | Aplicação mínima e esqueleto dos módulos | Contexto Spring sobe; health responde; pacotes dos módulos criados | FND-01 | `Entregue para revisão` | `ApplicationHealthIntegrationTest` (3 testes); 9 módulos com `domain`/`application`/`adapter` documentados em `package-info`; contratos `UseCase`, `UnitUseCase`, `NullaryUseCase` em `shared`; aplicação inicia em ~2,5 s no container |
+| FND-03 | Regras ArchUnit | Domínio puro, direção de camadas, fronteiras de módulos, ausência de ciclos, dependências proibidas; uma violação proposital falha o build | FND-02 | `Entregue para revisão` | 13 regras aplicadas ao código (`ModularMonolithArchitectureTest`, 14 testes), 12 delas **provadas contra violações propositais** em fixtures (`ArchitectureRulesDetectionTest`, 25 testes); a proibição de JPA/Hibernate não tem fixture porque exigiria a dependência proibida no classpath. Regras de tipo monetário e de logging ficam para quando houver código que as exercite |
+| FND-04 | PostgreSQL, roles, Liquibase, HikariCP e anotações de teste | Roles `nexus_migrator`, `nexus_app`, `nexus_lookup`; migrations com a role correta; runtime conecta como `nexus_app`; teste com PostgreSQL real | FND-02 | `Entregue para revisão` | Roles provisionadas por `infra/postgres/init/` (fora do Liquibase); `DatabaseFoundationIntegrationTest` (15 testes, PostgreSQL 17.12 real): runtime = `nexus_app`, sem `SUPERUSER`/`BYPASSRLS`/DDL, não lê o histórico de migrations, não conecta nos bancos de manutenção e não recebe `EXECUTE` em funções novas por padrão; changeset de base `EXECUTED`; anotação `@IntegrationTest`. **RLS e tabelas de negócio não fazem parte desta entrega** |
+| FND-06 | Dockerfile multi-stage e conjunto core do Compose | Imagem não-root; healthchecks; limites de memória; digests fixados; `.env.example` sem segredos; containers inicializam | FND-04 | `Entregue para revisão` | `docker compose up --wait` → 3 containers `healthy`; app como `10001:10001`, filesystem somente leitura, sem capabilities; limites 512/384/768 MiB; imagens por tag e digest (teste de build); `scripts/smoke-test.sh` 12/12. Não executado no notebook de 4 GB nem em arm64 |
+| FND-07 | Higiene do repositório | `.gitignore`, `SECURITY.md`, `.editorconfig`, README inicial | — | `Entregue para revisão` | `.gitignore`, [`SECURITY.md`](../SECURITY.md), `.editorconfig`, `.dockerignore` e README com quickstart |
+| FND-08 | Pipeline de PR | Build, testes, ArchUnit, formatação e nomenclatura como gates; execução real conferida | FND-03, FND-04 | `Em andamento` | `.github/workflows/ci.yml` escrito (5 jobs; ações por SHA; permissões mínimas). Cada passo foi executado localmente com o mesmo comando. **Execução no GitHub: ver registro de testes** — sem `main` (`GOV-18`) o gatilho de PR nunca dispara |
+| FND-09 | Scanners e SBOM | CodeQL, Gitleaks, Trivy e CycloneDX executando; achados triados | FND-08 | `Em andamento` | Gitleaks (árvore e histórico) sem achados; Trivy `filesystem` e `image` com 0 HIGH/CRITICAL após triagem de 2 achados ([STACK](architecture/STACK.md) 7.6); SBOM CycloneDX gerado e embutido no jar. **CodeQL não executado** (só roda no GitHub) |
+| FND-10 | Validação na máquina de referência (4 GB) | `./gradlew :backend:test`, `docker compose up --wait` e `scripts/smoke-test.sh` executados no notebook; consumo de memória registrado; ajuste de limites se necessário | FND-06 | `Pendente` | Depende do responsável pelo projeto: a sessão de trabalho não tem acesso à máquina |
 
 ### REST Standards & Contracts (`API`) — P0
 
@@ -99,9 +110,9 @@ escrito" não é evidência; "teste executado, com resultado" é.
 
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
-| IAM-01 | Realm de desenvolvimento reproduzível | Clients BFF e M2M, issuer, audience, scopes, redirect URIs, logout, usuários sintéticos; sem segredos reais no repositório | FND-06 | `Pendente` | — |
+| IAM-01 | Realm de desenvolvimento reproduzível | Clients BFF e M2M, issuer, audience, scopes, redirect URIs, logout, usuários sintéticos; sem segredos reais no repositório | FND-06 | `Em andamento` | Realm `nexus` importado no Keycloak 26.8.3 com clients `nexus-bff` (PKCE S256) e `nexus-integration-sample` (audience `nexus-api`); segredos vêm do `.env`; issuer fixo. Faltam scopes, usuários sintéticos e logout (chegam com `IAM-02`) |
 | IAM-02 | BFF com sessão | Authorization Code + PKCE; cookie `HttpOnly`/`SameSite=Lax`; CSRF em mutações; rotação de sessão; logout; nenhum token acessível ao JavaScript | API-01, IAM-01 | `Pendente` | — |
-| IAM-03 | Resource Server | Assinatura, expiração, issuer, audience e scopes validados | API-01, IAM-01 | `Pendente` | — |
+| IAM-03 | Resource Server | Assinatura, expiração, issuer, audience e scopes validados | API-01, IAM-01 | `Em andamento` | Base entregue: `/api/v1/**` valida assinatura, expiração, emissor e audiência (`HttpSecurityIntegrationTest`, 28 testes, e token real do Keycloak no smoke test). Faltam scopes, o vínculo com tenant e a decisão sobre o cabeçalho `resource_metadata` ([STACK](architecture/STACK.md) 4.7) |
 | IAM-04 | Registro de identidade (`iss` + `sub`) | Identidade criada no primeiro acesso; endpoint de sessão atual | IAM-02, ISO-02 | `Pendente` | — |
 | IAM-05 | Vínculo service principal ↔ tenant | Token sem vínculo registrado é negado, mesmo com claim de tenant | IAM-03, ACC-01 | `Pendente` | — |
 | IAM-06 | Suíte de segurança de autenticação | Todos os cenários de sessão, CSRF e JWT da estratégia de testes | IAM-02, IAM-03 | `Pendente` | — |
@@ -191,7 +202,7 @@ escrito" não é evidência; "teste executado, com resultado" é.
 
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
-| PAY-00 | Verificação do contrato oficial do provedor | Os 11 itens não verificados do ADR-007 respondidos com fonte; limitações de sandbox registradas | EXT-02, EXT-03 | `Bloqueado` | — |
+| PAY-00 | Verificação do contrato oficial do provedor | Os 13 tópicos do contrato respondidos com fonte; limitações de sandbox registradas; provas em sandbox executadas | EXT-03, EXT-04 | `Em andamento` | **Validação documental concluída em 2026-12-20** (31 referências no [ADR-007](adr/ADR-007-payment-integration-strategy.md)). **Homologação em sandbox pendente**: cinco provas listadas no ADR dependem de token e de rede (`EXT-03`, `EXT-04`). A integração não está homologada |
 | PAY-01 | Domínio de pagamentos | `Payment`, `Money`, estados e transições testados | GOV-04, GOV-05 | `Pendente` | — |
 | PAY-02 | Persistência | RLS, constraints, idempotência, cobrança única em aberto | PAY-01, ISO-02 | `Pendente` | — |
 | PAY-03 | Criação de cobrança (gateway simulado) | Três passos sem transação aberta em HTTP; somente OWNER | PAY-02 | `Pendente` | — |
@@ -208,7 +219,7 @@ escrito" não é evidência; "teste executado, com resultado" é.
 
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
-| OBS-01 | Actuator, logs estruturados, correlation id | Health com liveness/readiness; logs JSON com redação | FND-02 | `Pendente` | — |
+| OBS-01 | Actuator, logs estruturados, correlation id | Health com liveness/readiness; logs JSON com redação | FND-02 | `Em andamento` | Actuator só com `health`; probes de liveness e readiness (readiness inclui o banco; provado derrubando o PostgreSQL: liveness 200, readiness 503, recuperação em ~4 s); logs JSON no formato ECS. Faltam correlation id e redação de dados sensíveis |
 | OBS-02 | Métricas técnicas e de negócio | RED, pool, quota, pagamentos; sem labels de alta cardinalidade | PAY-04 | `Pendente` | — |
 | OBS-03 | Pipeline de telemetria | Collector, Prometheus, Tempo e Loki no profile `observability` | OBS-02 | `Pendente` | — |
 | OBS-04 | Dashboards Grafana | Versionados no repositório | OBS-03 | `Pendente` | — |
@@ -216,7 +227,7 @@ escrito" não é evidência; "teste executado, com resultado" é.
 | SEC-01 | Modelo de ameaças mantido | Atualizado a cada capacidade | — | `Em andamento` | Versão inicial em [`security/threat-model/`](security/threat-model/README.md) |
 | SEC-02 | Headers, limites de corpo e rate limiting | Verificados por teste | WEB-10 | `Pendente` | — |
 | SEC-03 | Campanha adversarial | Findings classificados e corrigidos | WEB-12 | `Pendente` | — |
-| SEC-04 | Triagem de scanners | Sem achado alto ou crítico aberto sem justificativa | FND-09 | `Pendente` | — |
+| SEC-04 | Triagem de scanners | Sem achado alto ou crítico aberto sem justificativa | FND-09 | `Em andamento` | Primeira triagem registrada em [STACK](architecture/STACK.md) 7.6: Guava no classpath de build (corrigido) e pacotes de sistema da imagem base (corrigido trocando a base e aplicando patches). Em acompanhamento: `commons-lang3` 3.16.0 MEDIUM no classpath de build |
 | VAL-01 | Homologação E2E | Os 24 cenários e os negativos do [plano de homologação](fde/HOMOLOGATION_PLAN.md) | WEB-12, SEC-03, PAY-11 | `Pendente` | — |
 | VAL-02 | Performance (k6) | Medição documentada; metas tratadas como hipótese | VAL-01 | `Pendente` | — |
 | VAL-03 | Backup e restore | Restore em ambiente isolado; RLS validado; RTO e RPO medidos | VAL-01 | `Pendente` | — |
@@ -226,12 +237,13 @@ escrito" não é evidência; "teste executado, com resultado" é.
 
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
-| DOC-01 | Consolidação de produto | Métricas com dados medidos; modelo de custos; plano de adoção | VAL-01 | `Pendente` | — |
-| DOC-02 | Entregáveis de cliente | Troubleshooting, handoff operacional, plano de piloto, retrospectiva | VAL-04 | `Pendente` | — |
+| DOC-01 | Consolidação de produto | Métricas com dados medidos (tempo de onboarding, sucesso de convite, tarefas concluídas, adoção, consumo); modelo de custos com custo por tenant e por plano; MRR, ARR e churn apenas com dataset hipotético declarado; plano de adoção | VAL-01 | `Pendente` | — |
+| DOC-02 | Entregáveis de cliente | Troubleshooting, handoff operacional, plano e relato do piloto, feedback registrado, retrospectiva; nada apresentado como experiência com cliente real | VAL-04 | `Pendente` | — |
 | REL-01 | README de portfólio | PT-BR com resumo em inglês; evidências reais; limitações | VAL-01 | `Pendente` | — |
 | REL-02 | Estudo de caso técnico | Decisões, trade-offs, resultados reais | REL-01 | `Pendente` | — |
-| REL-03 | Roteiro de demonstração e de entrevista | Aproximadamente quatro minutos; 12 pontos da narrativa | REL-01 | `Pendente` | — |
-| REL-04 | Release | Revisões, smoke, E2E, tag mediante autorização, riscos residuais | VAL-02, VAL-03 | `Pendente` | — |
+| REL-03 | Roteiro e vídeo de demonstração | Vídeo de aproximadamente quatro minutos na ordem problema → decisão → demo → evidência → limites; roteiro de entrevista com os 12 pontos da narrativa | REL-01 | `Pendente` | — |
+| REL-04 | Release | Revisões, smoke, E2E, tag mediante autorização e sem prometer produção, riscos residuais | VAL-02, VAL-03 | `Pendente` | — |
+| REL-05 | Publicação no LinkedIn | Texto revisado pelo responsável; só resultados medidos; nenhuma alegação de cliente real, produção ou certificação; publicação feita pelo responsável | REL-02, REL-03 | `Pendente` | — |
 
 ### Evoluções P1
 
@@ -258,31 +270,75 @@ escrito" não é evidência; "teste executado, com resultado" é.
 
 | ID | Risco | Probabilidade | Impacto | Mitigação | Status |
 |---|---|---|---|---|---|
-| R-01 | Divergência entre esta documentação e o Blueprint v3.1 | Média | Alto | `GOV-01` antes da fundação | Aberto |
+| R-01 | Divergência entre esta documentação e o Blueprint v3.1 | Baixa (era média) | Alto | Conciliação feita (`GOV-17`); residual nas decisões `GOV-15` e `GOV-16` | Mitigado |
 | R-02 | Integração com o provedor de pagamento diferente do previsto; limitação de sandbox para débito com 3DS | Alta | Alto | `PAY-00` imediato; gateway simulado; contingência de checkout hospedado | Aberto |
 | R-03 | Prazo incompatível com o escopo e os gates | Alta | Alto | `GOV-12`; datas como metas | Aberto |
-| R-04 | Majors recentes na base (Boot 4.1, JUnit 6, Testcontainers 2, Jackson 3, google-java-format 2) | Média | Médio | Validar no primeiro build | Aberto |
-| R-05 | Ambiente `core` não caber em 4 GB | Média | Médio | Limites de memória; app e Vite fora de container; CI para suítes pesadas | Aberto |
+| R-04 | Majors recentes na base (Boot 4.1, JUnit 6, Testcontainers 2, Jackson 3, google-java-format 2) | Baixa (era média) | Médio | Validado no build: 93 testes com essas versões. Residual: springdoc e serialização de DTOs ainda sem uso | Mitigado |
+| R-05 | Conjunto core do Compose não caber em 4 GB | Média | Médio | Limites somam 1.664 MiB; medido em repouso: app 197 MiB, PostgreSQL 32 MiB, **Keycloak 563–629 MiB de 768 (até 82%)**. Não medido no notebook alvo (`FND-10`). Se o Keycloak for encerrado por memória, subir o limite ou usar perfil de build otimizado | Aberto |
 | R-06 | Erro em função `SECURITY DEFINER` expor vínculos | Baixa | Alto | Escopo mínimo; revisão dedicada; testes | Aberto |
 | R-07 | Frontend sem framework acumular duplicação | Média | Médio | Componentes compartilhados; lint; revisão | Aberto |
 | R-08 | Estorno e chargeback sem automação | Certa (no P0) | Médio | Runbook manual; risco declarado no release | Aceito para o P0 |
 | R-09 | Licença FSL do Liquibase 5 | Baixa | Baixo | Registrado em `STACK.md` | Aceito |
+| R-10 | Sem branch `main`, sem PR e sem proteção: mudanças entram direto no branch padrão e os gates de PR não disparam | Certa (hoje) | Alto | `GOV-18`; até lá, os gates rodam localmente e por disparo manual do workflow | Aberto |
+| R-11 | Imagem base fixada por digest envelhece: correções de segurança do sistema só chegam pelo passo de patch ou por troca de digest | Média | Médio | Passo `apt-get upgrade` que falha fechado; scan de imagem como gate no CI; atualização periódica do digest | Aberto |
+| R-12 | Proteção CSRF desabilitada nas cadeias atuais (nenhuma usa cookie). Esquecer de habilitá-la na cadeia do BFF abriria falha real | Baixa | Alto | Registrado no Javadoc da configuração, em [STACK](architecture/STACK.md) 4.8 e como critério de `IAM-02`; `IAM-06` testa CSRF | Aberto |
+| R-13 | Padrão de função de lookup (`SECURITY DEFINER` com dono `nexus_lookup`) não funciona como estava descrito: trocar o dono exige que `nexus_lookup` tenha `CREATE` no schema da função (reproduzido em PostgreSQL 17.12: `permission denied for schema public`) | Certa, ao implementar `ISO-03` | Médio | Decidir em `ISO-03` antes da primeira função: schema dedicado de propriedade de `nexus_lookup` (recomendado) ou concessão transitória de `CREATE`. Guideline de banco já anotada | Aberto |
 
 ## Registro de testes e verificações executados
 
-| Data | Escopo | O que foi executado | Resultado | Ambiente |
-|---|---|---|---|---|
-| 2026-12-20 | Compatibilidade de versões | Consultas somente leitura a Maven Central, Gradle, npm e Docker Hub | Baseline compatível por metadados; ver [`STACK.md`](architecture/STACK.md) | Sessão remota, Linux, Java 21.0.13, Node 22.23.5 |
-| 2026-12-20 | Diagramas | `mermaid.parse` e `mermaid.render` em Chromium headless sobre todos os blocos Mermaid do repositório | 57 blocos, 57 aprovados com Mermaid 13.0.0, após a correção de 2 blocos que falharam na primeira execução. A versão usada pelo GitHub não foi verificada | Sessão remota |
-| 2026-12-20 | Nomenclatura | Busca pela expressão regular de `.junie/guidelines_git.md` em todo o repositório | Nenhuma ocorrência | Sessão remota |
-| 2026-12-20 | Links internos | Script que resolve links relativos e âncoras de todos os arquivos Markdown | 360 links verificados, nenhum quebrado | Sessão remota |
-| 2026-12-20 | Segredos e dados reais | Busca por padrões de credenciais e por domínios de e-mail | Nenhuma credencial; apenas endereços no domínio reservado `example.com` | Sessão remota |
+Ambiente de todas as linhas, salvo indicação: sessão remota efêmera, Linux 6.18, 4 vCPU, 16 GB,
+OpenJDK 21.0.13.1, Docker 29.9.3, Compose 5.7.1. **Nada foi executado no notebook de 4 GB.**
 
-Nenhum build, teste automatizado, container ou pipeline foi executado: ainda não existe código.
+### Documentação
+
+| Data | Escopo | O que foi executado | Resultado |
+|---|---|---|---|
+| 2026-12-20 | Compatibilidade de versões | Consultas somente leitura a Maven Central, Gradle, npm e Docker Hub | Baseline compatível por metadados; ver [`STACK.md`](architecture/STACK.md) |
+| 2026-12-20 | Conciliação com o blueprint | Leitura integral do Blueprint v3.1 e comparação requisito a requisito | 128 requisitos rastreados em [`BLUEPRINT_TRACEABILITY.md`](BLUEPRINT_TRACEABILITY.md) |
+| 2026-12-20 | Referências entre ADRs | Script que confere título, numeração e destino de cada link para ADR | ADR-000 a ADR-012 presentes; 13 títulos iguais ao índice; 182 links, 0 divergências |
+| 2026-12-20 | Diagramas | `mermaid.parse` e `mermaid.render` (Mermaid 13.0.0, Chromium headless) sobre os blocos de `docs/` | 56 blocos, 56 aprovados. A versão usada pelo GitHub não foi verificada |
+| 2026-12-20 | Nomenclatura | `scripts/check-naming.sh` | `no numbered chronological label found` |
+| 2026-12-20 | Links internos | Script que resolve links relativos e âncoras de todos os arquivos Markdown | 750 links verificados, nenhum quebrado |
+| 2026-12-20 | Contrato PagBank | Leitura da documentação oficial em `developer.pagbank.com.br` | 13 tópicos respondidos com 31 referências; nenhuma chamada à API |
+
+### Fundação executável
+
+| Data | Escopo | Comando | Resultado |
+|---|---|---|---|
+| 2026-12-20 | Build completo | `./gradlew clean build --no-build-cache` | `BUILD SUCCESSFUL`, 13 tasks executadas; `nexus-backend.jar` (36 MB) com SBOM em `META-INF/sbom/application.cdx.json` |
+| 2026-12-20 | Gate do CI | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`, 11 tasks; **93 testes, 0 falhas, 0 erros, 0 ignorados** |
+| 2026-12-20 | Unitários e arquitetura | `./gradlew :backend:test` | 47 testes: `ArchitectureRulesDetectionTest` 25, `ModularMonolithArchitectureTest` 14, `InfrastructureImagePinningTest` 8 |
+| 2026-12-20 | Integração (PostgreSQL 17.12 real, Testcontainers) | `./gradlew :backend:integrationTest` | 46 testes: `HttpSecurityIntegrationTest` 28, `DatabaseFoundationIntegrationTest` 15, `ApplicationHealthIntegrationTest` 3 |
+| 2026-12-20 | Migrations | Liquibase na inicialização, com a role `nexus_migrator` | Primeira subida: 1 changeset executado; reinício: 0 executados, 1 já aplicado |
+| 2026-12-20 | Formatação | `spotlessCheck` (parte do `check`) | Aprovado |
+| 2026-12-20 | Revisão independente do código | Segunda leitura de todos os arquivos da fundação por um revisor sem acesso às conclusões do autor | Nenhum bloqueador; 2 achados importantes e 8 menores. Corrigidos e retestados: fim de linha em checkout Windows (`.gitattributes`), `EXECUTE` de funções novas aberto a `PUBLIC`, conexão do runtime aos bancos de manutenção, audiência do token removível por variável vazia, duas regras de arquitetura ausentes, portas fixas no profile `dev`, comentários imprecisos. Registrado para `ISO-03`: onde ficam as funções de lookup |
+| 2026-12-20 | Detecção de deriva | Alteração proposital de `versions.lock` seguida de `:backend:test` | Build falhou como esperado; restaurado e aprovado |
+| 2026-12-20 | Comparação com Boot 4.1.4 | Catálogo e lockfiles alterados temporariamente; `clean check --no-build-cache` | `BUILD SUCCESSFUL`, 80 testes (suíte da data), 0 falhas; arquivos restaurados e conferidos por SHA-256 |
+| 2026-12-20 | Imagem | `docker build` do `Dockerfile` (com proxy e CA da sessão) | Sucesso; 492 MB; usuário `10001:10001` |
+| 2026-12-20 | Patch da imagem falha fechado | `docker build --network none` | Build falhou no passo de atualização, como esperado |
+| 2026-12-20 | Containers | `docker compose up --detach --no-build --wait` | `postgres`, `keycloak` e `app` em estado `healthy` |
+| 2026-12-20 | Smoke test HTTP | `scripts/smoke-test.sh` | 12 de 12 verificações aprovadas (probes 200; rotas desconhecidas, actuator sensível, API sem token e `POST` anônimo → 401; token real do Keycloak aceito; token adulterado → 401) |
+| 2026-12-20 | Falha de dependência | `docker compose stop postgres` e `stop keycloak`, lendo as probes | Sem banco: liveness 200, readiness 503, recuperação em ~4 s. Sem Keycloak: readiness permanece 200 |
+| 2026-12-20 | Profile `dev` | `SPRING_PROFILES_ACTIVE=dev ./gradlew :backend:bootRun` contra a infraestrutura do Compose | Readiness 200; logs legíveis; `/` → 401 |
+| 2026-12-20 | Segredos | Gitleaks 8.30.1 na árvore de trabalho e no histórico | Nenhum vazamento |
+| 2026-12-20 | Dependências e Dockerfile | Trivy 0.77.0 `filesystem --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed` | 1 HIGH na primeira execução (Guava, classpath de build); 0 após a correção |
+| 2026-12-20 | Imagem | Trivy 0.77.0 `image --severity HIGH,CRITICAL --ignore-unfixed` | 19 HIGH na base Alpine; 2 HIGH na base Ubuntu sem patch; **0 na imagem final**; 67 jars sem achados |
+
+### Não executado
+
+| Escopo | Motivo | Onde será fechado |
+|---|---|---|
+| Pipeline no GitHub Actions (CI e CodeQL) | Depende de push e de disparo; resultado registrado abaixo quando houver | `FND-08`, `FND-09` |
+| `docker compose build` sem proxy | A rede da sessão exige proxy; a imagem foi construída com `docker build` e os mesmos arquivos | CI |
+| Qualquer comando no notebook de 4 GB | Ambiente não disponível nesta sessão | `FND-10` |
+| Execução em arm64 | Só `linux/amd64` disponível | A definir |
+| Chamadas ao sandbox do PagBank | Sem credencial e sem autorização | `PAY-00`, `PAY-11` |
+| Backup e restore, carga, E2E de navegador | Não há funcionalidade para exercitar | `VAL-01` a `VAL-03` |
 
 ## Referências
 
-- [`CLAUDE.md`](../CLAUDE.md) · [`.junie/`](../.junie/)
+- [`CLAUDE.md`](../CLAUDE.md) · [`.junie/`](../.junie/) · [`SECURITY.md`](../SECURITY.md) · [`versions.lock`](../versions.lock)
+- [`BLUEPRINT_TRACEABILITY.md`](BLUEPRINT_TRACEABILITY.md)
 - [`architecture/ARCHITECTURE.md`](architecture/ARCHITECTURE.md) · [`architecture/STACK.md`](architecture/STACK.md)
 - [`adr/README.md`](adr/README.md)
 - [`product/PRD.md`](product/PRD.md) · [`fde/README.md`](fde/README.md)

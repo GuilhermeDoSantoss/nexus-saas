@@ -9,8 +9,9 @@ Antes de criar ou alterar qualquer arquivo em `frontend/` ou teste Playwright.
 ## 1. Stack
 
 - HTML5, CSS3, JavaScript com ES Modules, Fetch API, Bootstrap 5.3, Vite 7, Node 22 LTS.
-- Node **≥ 22.22.2**: mínimo exigido pelos majors atuais de Stylelint e html-validate (Vite 7
-  exige ≥ 22.12). Fixar em `.nvmrc` e em `engines`.
+- Node 22 LTS. O Blueprint v3.1 exige ≥ 22.12 (mínimo do Vite 7). O piso **22.22.2** é uma
+  restrição das ferramentas de lint escolhidas (Stylelint e html-validate), não do blueprint:
+  cai se essas ferramentas mudarem. Fixar em `.nvmrc` e em `engines`.
 - `package-lock.json` versionado; instalar com `npm ci`. Versões exatas, sem ranges.
 - **Proibido**: React, Angular, Vue, TypeScript, React Router, TanStack Query e equivalentes.
   Dependência nova de runtime exige justificativa de uso concreto no PR.

@@ -53,7 +53,7 @@ caminho restrito e dedicado, sem `BYPASSRLS`, limitado à tabela de outbox.
 - Positivas: nenhum evento perdido em falha do broker; efeitos assíncronos desacoplados da
   latência da requisição; replay controlado.
 - Negativas: latência de entrega igual ao intervalo de polling; tabela de outbox exige limpeza;
-  todo consumidor precisa ser idempotente; mais dois serviços no ambiente (`messaging`).
+  todo consumidor precisa ser idempotente; mais dois serviços no ambiente (profile `integration` do Compose).
 - Ordenação global não é garantida. Consumidores que dependam de ordem devem tratá-la por
   agregado (versão) ou tolerar reordenação.
 

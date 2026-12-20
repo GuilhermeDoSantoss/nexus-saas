@@ -84,7 +84,9 @@ para o banco: por isso existe RLS.
 - TLS é terminado em um proxy à frente da aplicação fora do desenvolvimento local.
 - O provedor de pagamento é confiável quando consultado com a credencial do Nexus; qualquer
   mensagem recebida dele sem essa consulta não é.
-- Operadores com acesso de superusuário ao banco estão fora do escopo do RLS.
+- Operadores com acesso de superusuário ao banco estão fora do escopo do RLS. Na aplicação, o
+  operador da plataforma **não tem acesso implícito** a dados de tenant (Blueprint v3.1): não
+  existe papel de plataforma, e o acesso a uma organização exige membership (ADR-005).
 
 ## 5. Manutenção
 

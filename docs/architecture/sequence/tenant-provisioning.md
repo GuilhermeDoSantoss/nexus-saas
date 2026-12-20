@@ -30,7 +30,7 @@ sequenceDiagram
         UC->>DB: Upsert de identities por issuer + subject
         UC->>DB: INSERT provisioning_requests<br/>ON CONFLICT DO NOTHING
         alt Linha inserida - primeira execução
-            UC->>DB: INSERT organizations
+            UC->>DB: INSERT tenants
             alt Slug já utilizado
                 DB-->>UC: Violação de unicidade
                 T->>DB: ROLLBACK
@@ -49,9 +49,9 @@ sequenceDiagram
             UC->>DB: SELECT provisioning_requests da identidade e chave
             T->>DB: ROLLBACK da tentativa
             alt payload_hash igual
-                UC->>T: Transação com o organization_id registrado
+                UC->>T: Transação com o tenant_id registrado
                 T->>DB: BEGIN e set_config app.tenant_id
-                UC->>DB: SELECT organizations
+                UC->>DB: SELECT tenants
                 T->>DB: COMMIT
                 UC-->>C: Resultado original
                 C-->>B: Mesma resposta da operação original

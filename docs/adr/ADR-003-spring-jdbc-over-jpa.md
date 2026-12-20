@@ -16,7 +16,7 @@ infraestrutura.
 
 Persistência com **Spring JDBC**, usando `JdbcClient`, SQL explícito e sempre parametrizado.
 
-- Cada módulo implementa suas portas `*Repository` em `adapter/out/persistence`.
+- Cada módulo implementa suas portas `*Repository` em `adapter/outbound/persistence`.
 - Mapeamento manual entre linhas e aggregates (row mappers pequenos e testados); o domínio não
   conhece o banco.
 - Controle de versão otimista implementado no SQL:

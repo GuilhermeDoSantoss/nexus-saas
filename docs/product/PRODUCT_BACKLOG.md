@@ -56,7 +56,7 @@ Consequências práticas:
 | Item | Descrição | Valor | Risco | Esforço | Depende de |
 |---|---|---|---|---|---|
 | FND-A | Build reproduzível, estrutura modular, verificação arquitetural, formatação | Alto (habilitador) | Médio | M | Decisão sobre a baseline de versões |
-| FND-B | Ambiente `core` (aplicação, PostgreSQL, Keycloak) executável em 4 GB | Alto | Médio | M | FND-A |
+| FND-B | Conjunto core do Compose (aplicação, PostgreSQL, Keycloak) executável em 4 GB | Alto | Médio | M | FND-A |
 | FND-C | Pipeline com gates e scanners | Alto | Baixo | M | FND-A |
 | FND-D | Health checks, métricas e logs estruturados básicos (FR-OBS-01, 02, 04) | Médio | Baixo | S | FND-A |
 
@@ -187,6 +187,7 @@ Aplicada desde o primeiro endpoint; a consistência é revalidada ao integrar as
 |---|---|---|---|---|---|
 | OBS-A | Métricas de negócio (FR-OBS-03) | Médio | Baixo | S | Capacidades correspondentes |
 | OBS-B | Runbooks P0 (FR-OBS-05) | Médio | Médio | M | ISO, PAY |
+| OBS-C | Pipeline de telemetria, dashboards do P0 e tracing (FR-OBS-06) | Médio | Baixo | M | OBS-A |
 
 ### 3.14 Homologação do núcleo P0
 
@@ -209,7 +210,7 @@ Não iniciar antes da aprovação dos requisitos críticos do P0.
 | IMP-A | Importação CSV com dry-run, quota e relatório seguro (FR-IMP-01..04) | Médio | Médio | L | PRJ, TSK, ENT; MSG-A se assíncrona |
 | WHK-A | Webhooks de integração assinados, com proteção SSRF, retry e DLQ (FR-WHK-01..03) | Médio | Alto | L | MSG-B |
 | FLG-A | Feature flags por organização, auditadas (FR-FLG-01, 02) | Baixo | Médio | M | AUD |
-| OBS-C | Dashboards e tracing ampliados (FR-OBS-06) | Médio | Baixo | M | OBS básico |
+| OBS-D | Painéis de Redis, RabbitMQ, backlog e DLQ (FR-OBS-07) | Médio | Baixo | S | OBS-C, MSG-A |
 | ENT-E | Tratamento implementado de estorno, cancelamento e chargeback | Alto | Alto | M | PAY aprovado — **bloqueia prontidão para produção** |
 
 Ordem recomendada: MSG-A → MSG-B → WHK-A / IMP-A → FLG-A; CCH-A somente se a medição do P0
@@ -252,21 +253,21 @@ completo" representa o fechamento das telas e dos testes de interface.
 
 ## 7. Janelas indicativas
 
-Datas informadas pelo responsável pelo projeto como **metas indicativas, não compromissos**. A
-qualidade tem prioridade sobre a data.
+Janelas do Blueprint v3.1, que as define como "metas condicionadas a gates": **metas
+indicativas, não compromissos**. A qualidade tem prioridade sobre a data.
 
 | Janela indicativa | Conteúdo |
 |---|---|
-| 21–24 dez 2026 | Discovery, governança e arquitetura |
-| 25–29 dez 2026 | Isolamento e autorização |
-| 30 dez 2026–4 jan 2027 | Gestão de projetos e tarefas |
-| 5–8 jan 2027 | Homologação do núcleo P0 |
-| 9–10 jan 2027 | Release do núcleo aprovado |
+| 21–24 dez 2026 | Discovery, PRD, ADRs, bootstrap, schema e Keycloak |
+| 25–29 dez 2026 | Tenant resolver, RLS, RBAC, convites e testes adversariais |
+| 30 dez 2026–4 jan 2027 | Projetos e tarefas, quotas, auditoria, interface e checkout PRO |
+| 5–8 jan 2027 | E2E, performance (k6), restore, piloto e runbooks |
+| 9–10 jan 2027 | Release, estudo de caso, vídeo e publicação no LinkedIn |
 
-**Avaliação crítica:** as janelas não nomeiam explicitamente fundação técnica, identidade,
-quotas, auditoria, frontend completo nem pagamentos com três meios. O escopo P0 completo é
-grande para o intervalo e a capacidade de pagamentos carrega incerteza externa (contrato e
-sandbox do provedor). Recomendação: manter a ordem de dependências, medir o progresso por
+**Avaliação crítica:** a terceira janela concentra projetos, tarefas, quotas, auditoria, toda a
+interface e o checkout com três meios em seis dias. O escopo P0 completo é grande para o
+intervalo e a capacidade de pagamentos carrega incerteza externa (contrato e sandbox do
+provedor). Recomendação: manter a ordem de dependências, medir o progresso por
 capacidade aprovada e replanejar datas em vez de reduzir testes (risco R-04 em
 [Riscos](PRODUCT_RISKS.md)).
 
@@ -274,7 +275,7 @@ capacidade aprovada e replanejar datas em vez de reduzir testes (risco R-04 em
 
 | Decisão | Destrava | Documento |
 |---|---|---|
-| Conciliação com o Blueprint v3.1 | Todo o backlog | [PRD](PRD.md), seção 1 |
+| Divergências restantes com o Blueprint v3.1 (`GOV-15`, `GOV-16`) | ENT-A, ACC-A | [Rastreabilidade](../BLUEPRINT_TRACEABILITY.md) |
 | Baseline de versões da stack | FND-A | ADR de baseline |
 | Aprovação da matriz de permissões | ACC-A e tudo que depende de autorização | [Matriz](ACCESS_CONTROL_MATRIX.md) |
 | Aprovação das máquinas de estado | TSK-B, PAY-A | [Regras de domínio](DOMAIN_RULES.md) |
