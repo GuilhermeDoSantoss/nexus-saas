@@ -91,8 +91,8 @@ concorrência, não um resultado já obtido.
 
 ## Pontos a confirmar
 
-- **Código HTTP da quota excedida:** `409` proposto; `422` é a alternativa. O contrato será
-  fixado no OpenAPI.
+- **Código HTTP da quota excedida:** `409`, definido pelo Blueprint v3.1 ("409 (quota/estado)").
+  O `code` `QUOTA_EXCEEDED` é proposta desta documentação e será fixado no OpenAPI.
 - **Idempotência da criação de projeto:** não desenhada. Um `Idempotency-Key` opcional
   evitaria duplicidade em retry do cliente.
 - **Atribuição automática do criador** como membro do projeto, na mesma transação.

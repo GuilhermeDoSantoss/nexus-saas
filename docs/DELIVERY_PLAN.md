@@ -88,9 +88,24 @@ Conventional Commits.
 |---|---|---|---|
 | 1 | `docs: establish product discovery, governance and architecture baseline` | GOV-06 a GOV-10 | — |
 
-Antes da PR 2: decisões `GOV-01` a `GOV-05` (ver checklist).
+`GOV-01` (conciliação com o Blueprint v3.1) foi concluída em 2026-12-20
+([rastreabilidade](BLUEPRINT_TRACEABILITY.md)). Decisões que ainda condicionam as PRs seguintes:
+`GOV-02` e `GOV-03` (o bootstrap adotou os valores recomendados, sujeitos a confirmação),
+`GOV-04`, `GOV-05`, `GOV-15` e `GOV-16` (ver checklist).
 
 ### 3.2 Engineering Foundation
+
+O Blueprint v3.1 define o primeiro PR de código como um **bootstrap auditável**: wrapper,
+catálogo, lockfiles, Compose, teste de contexto e integração real mínima, com a matriz de
+compatibilidade e o ADR-000 publicados e o build executando antes de existir domínio. Para
+atendê-lo, as linhas 2 a 7 formam um único bloco de fundação, entregue em conjunto e sem código
+de domínio entre elas; o recorte efetivo em PRs e a evidência de execução ficam registrados no
+checklist. A PR 1 (documentação) permanece separada por instrução do responsável pelo projeto.
+
+Layout do build: raiz do Gradle na raiz do repositório (`settings.gradle.kts`, `gradlew`,
+`gradle/libs.versions.toml`), com um único projeto `backend`. As fronteiras entre módulos são
+pacotes verificados por ArchUnit (ADR-001). O BOM do Spring Boot é consumido com `platform(...)`
+nativo do Gradle, sem o plugin `io.spring.dependency-management`.
 
 | # | Título proposto | Microtarefas | Depende de |
 |---|---|---|---|
@@ -98,8 +113,17 @@ Antes da PR 2: decisões `GOV-01` a `GOV-05` (ver checklist).
 | 3 | `feat(bootstrap): add minimal spring boot application with health endpoints` | FND-02, OBS-01 | 2 |
 | 4 | `test(architecture): enforce module and layer boundaries with archunit` | FND-03 | 3 |
 | 5 | `feat(database): provision postgres roles and liquibase baseline` | FND-04 | 3 |
-| 6 | `build(docker): add multi-stage image and core compose profile` | FND-06 | 5 |
+| 6 | `build(docker): add multi-stage image and core compose services` | FND-06 | 5 |
 | 7 | `ci: add pull request pipeline with build, tests and security scanners` | FND-08, FND-09 | 4, 5 |
+
+**Estado em 2026-12-20.** As linhas 2 a 7 foram implementadas como um bloco único, em commits
+separáveis por assunto (build, aplicação e testes, containers, CI), sem código de domínio. Para
+cumprir a exigência de demonstrar Keycloak e Spring Security em execução, o bloco adiantou o
+mínimo de duas linhas da seção 3.3: o realm de desenvolvimento com dois clients (parte de
+`IAM-01`, linha 9) e a validação de assinatura, expiração, emissor e audiência em `/api/v1/**`
+(parte de `IAM-03`, linha 11). Scopes, usuários sintéticos, sessão de navegador e vínculo com
+tenant continuam nas linhas originais. O pipeline (linha 7) só conta como entregue depois de uma
+execução real conferida, e os gates de PR dependem da existência do branch `main` (`GOV-18`).
 
 ### 3.3 REST Standards, Identity e Tenant Isolation
 
@@ -112,7 +136,7 @@ Antes da PR 2: decisões `GOV-01` a `GOV-05` (ver checklist).
 | 12 | `test(security): cover session, csrf and jwt negative scenarios` | IAM-06 | 10, 11 |
 | 13 | `feat(security): bind tenant context to database transactions` | ISO-01 | 5 |
 | 14 | `feat(security): enforce tenant isolation with postgresql rls` | ISO-02, ISO-03, ISO-04 | 13 |
-| 15 | `feat(access): register identities and resolve authorized tenants` | IAM-04, ISO-06 | 10, 14 |
+| 15 | `feat(security): register identities and resolve authorized tenants` | IAM-04, ISO-06 | 10, 14 |
 
 ### 3.4 Organizations, Access, Audit e Entitlements
 
@@ -123,11 +147,16 @@ Antes da PR 2: decisões `GOV-01` a `GOV-05` (ver checklist).
 | 18 | `feat(organizations): implement atomic tenant provisioning` | ORG-01, ORG-02, ORG-05 | 15, 16, 17 |
 | 19 | `test(security): add adversarial tenant isolation suite` | ISO-05 | 18 |
 | 20 | `feat(access): centralize permission matrix` | ACC-01 | 15 |
-| 21 | `feat(access): manage memberships and protect the last owner` | ACC-02 | 18, 20 |
-| 22 | `feat(access): issue and revoke invitations` | ACC-03 | 21 |
-| 23 | `feat(access): accept invitations with single-use tokens` | ACC-04 | 22 |
+| 21 | `feat(organizations): manage memberships and protect the last owner` | ACC-02 | 18, 20 |
+| 22 | `feat(organizations): issue and revoke invitations` | ACC-03 | 21 |
+| 23 | `feat(organizations): accept invitations with single-use tokens` | ACC-04 | 22 |
 | 24 | `test(security): cover privilege escalation and object-level authorization` | ACC-05 | 23 |
 | 25 | `feat(organizations): expose organization queries, settings and suspension` | ORG-03, ORG-04 | 21 |
+
+Os códigos `ACC-NN` identificam a capacidade, não o módulo. Pelo Blueprint v3.1, identidades,
+memberships e convites pertencem ao módulo `organizations` (PRs 15, 21 a 23); a matriz de
+permissões e o tenant resolver pertencem ao módulo `access` (PRs 15 e 20). A PR 15 toca os dois
+módulos porque o registro de identidade e a resolução de tenant só fazem sentido juntos.
 
 ### 3.5 Projects, Tasks e Quotas
 
@@ -186,7 +215,7 @@ Antes da PR 2: decisões `GOV-01` a `GOV-05` (ver checklist).
 | 61 | `test(e2e): homologate two independent organizations end to end` | VAL-01, VAL-04 | 56, 60 |
 | 62 | `test(performance): measure read and write scenarios with k6` | VAL-02 | 61 |
 | 63 | `test(operations): rehearse backup and restore` | VAL-03 | 61 |
-| 64 | `docs: consolidate product, customer delivery and portfolio documentation` | DOC-01, DOC-02, REL-01 a REL-03 | 61 |
+| 64 | `docs: consolidate product, customer delivery and portfolio documentation` | DOC-01, DOC-02, REL-01 a REL-03, REL-05 | 61 |
 | 65 | `chore(release): prepare core release` | REL-04 | 62, 63, 64 |
 
 A homologação em sandbox dos três meios de pagamento (`PAY-11`) é uma atividade manual,
@@ -200,15 +229,17 @@ definido quando cada capacidade iniciar: `MSG` → `WHK` e `IMP`; `CCH` com medi
 
 ## 4. Caminho crítico e riscos de prazo
 
-Janelas indicativas informadas pelo responsável pelo projeto (metas, não compromissos):
+Janelas do Blueprint v3.1 (janela proposta de 21/12/2026 a 10/01/2027). O próprio blueprint as
+define como "metas condicionadas a gates", com P0 completo antes de P1 e sem sacrificar segurança
+ou testes para cumprir prazo:
 
-| Janela | Escopo pretendido |
-|---|---|
-| 21–24 dez 2026 | Discovery, governança e arquitetura |
-| 25–29 dez 2026 | Isolamento e autorização |
-| 30 dez 2026 – 4 jan 2027 | Projetos e tarefas |
-| 5–8 jan 2027 | Homologação do núcleo P0 |
-| 9–10 jan 2027 | Release do núcleo aprovado |
+| Janela | Escopo pretendido | Gate |
+|---|---|---|
+| 21–24 dez 2026 | Discovery, PRD, ADRs, bootstrap, schema e Keycloak | CI verde e provisionamento de duas organizações |
+| 25–29 dez 2026 | Tenant resolver, RLS, RBAC, convites, testes adversariais | Isolamento comprovado |
+| 30 dez 2026 – 4 jan 2027 | Projetos e tarefas, quotas, auditoria, interface e checkout PRO | Fluxos, concorrência e pagamentos validados em sandbox |
+| 5–8 jan 2027 | E2E, k6, restore, piloto, runbooks | P1 só começa com o P0 verde |
+| 9–10 jan 2027 | Release, estudo de caso, vídeo, publicação no LinkedIn | — |
 
 Avaliação honesta:
 

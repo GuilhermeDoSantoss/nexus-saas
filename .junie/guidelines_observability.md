@@ -11,7 +11,8 @@ sempre que um fluxo novo precisar ser diagnosticável em operação.
 
 Spring Boot Actuator · Micrometer · OpenTelemetry (SDK/Collector) · Prometheus · Grafana ·
 Tempo · Loki. A stack de observabilidade roda no profile `observability` do Docker Compose, com
-limites de memória; não faz parte do ambiente `core` (máquina de referência com 4 GB).
+limites de memória; não faz parte do conjunto core, que sobe por padrão (máquina de referência
+com 4 GB).
 
 Observabilidade é incremental: cada capacidade entrega suas métricas, logs e spans junto com o
 código. Dashboards e runbooks são consolidados depois, mas a instrumentação não é adiada.
@@ -102,7 +103,8 @@ expirados por método · ativações do PRO.
 
 ## 7. Dashboards (Grafana, versionados em `infra/`)
 
-Saúde da aplicação · RED por rota · PostgreSQL · pool de conexões · pagamentos · quotas ·
+Saúde da aplicação · RED por rota · rejeições de autenticação e autorização (contagem por
+motivo, sem tenant ID bruto como label) · PostgreSQL · pool de conexões · pagamentos · quotas ·
 Redis (P1) · RabbitMQ, backlog e DLQ (P1).
 
 - Dashboards como código (JSON provisionado), sem edição manual não versionada.

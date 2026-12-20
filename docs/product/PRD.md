@@ -3,8 +3,8 @@
 > **Summary (EN):** This PRD defines the scope of Nexus SaaS by priority (P0/P1/P2), the
 > functional requirements (`FR-<CAP>-NN`) and non-functional requirements (`NFR-<AREA>-NN`), each
 > with priority, persona and Given/When/Then acceptance criteria, plus assumptions, out-of-scope
-> items and dependencies. Requirements were derived from the project's initiating brief and are
-> pending reconciliation with the Nexus SaaS Blueprint v3.1, which was not available.
+> items and dependencies. Requirements were derived from the project's initiating brief and
+> reconciled with the Nexus SaaS Blueprint v3.1 on 2026-12-20 (see `docs/BLUEPRINT_TRACEABILITY.md`).
 
 ## 1. Status e origem
 
@@ -12,7 +12,7 @@
 |---|---|
 | Status do documento | **Proposta inicial, pendente de aprovação** |
 | Origem dos requisitos | Briefing de iniciação do projeto |
-| Blueprint v3.1 | **Não estava anexado nem disponível no repositório.** Todos os requisitos abaixo estão **pendentes de conciliação com o blueprint** (pendência `GOV-01`) |
+| Blueprint v3.1 | Recebido e lido integralmente em 2026-12-20. A conciliação requisito a requisito está em [`BLUEPRINT_TRACEABILITY.md`](../BLUEPRINT_TRACEABILITY.md). Requisitos que o blueprint não define e este PRD acrescenta são **extensões propostas, pendentes de aprovação**; divergências abertas: `GOV-15` e `GOV-16` |
 | Implementação | Nenhuma. Não há código no repositório |
 | Validação com clientes | Nenhuma. Personas e dores são suposições ([Personas](PERSONAS.md)) |
 
@@ -80,7 +80,7 @@ sandbox.
 | FR-IAM-07 | API de integração `/api/v1` aceita somente JWT Bearer válido (assinatura, expiração, issuer, audience) | Integrador | **Dado** um token com assinatura inválida, expirado, de outro issuer ou com audience incorreta, **quando** chama `/api/v1`, **então** recebe `401` |
 | FR-IAM-08 | Autorização M2M por scopes | Integrador | **Dado** um token válido sem o scope exigido pela operação, **quando** chama o endpoint, **então** recebe `403` |
 | FR-IAM-09 | Service principal atua somente em tenants aos quais foi vinculado | Integrador | **Dado** um service principal vinculado à organização A, **quando** chama um recurso da organização B, **então** recebe `404` e nenhum dado de B |
-| FR-IAM-10 | Realm de desenvolvimento reproduzível, com usuários sintéticos e sem segredos versionados | Operação | **Dado** um ambiente limpo, **quando** o ambiente `core` é iniciado, **então** o realm, os clients e os usuários sintéticos existem sem passo manual e nenhuma credencial real está no repositório |
+| FR-IAM-10 | Realm de desenvolvimento reproduzível, com usuários sintéticos e sem segredos versionados | Operação | **Dado** um ambiente limpo, **quando** o conjunto core do Compose é iniciado, **então** o realm, os clients e os usuários sintéticos existem sem passo manual e nenhuma credencial real está no repositório |
 
 ### 4.2 ORG — Organizations & Tenant Provisioning
 
@@ -158,7 +158,7 @@ sandbox.
 | FR-ENT-02 | Organização nova recebe FREE no provisionamento | OWNER | **Dado** uma organização recém-criada, **quando** o plano é consultado, **então** é FREE com consumo zero |
 | FR-ENT-03 | Quota aplicada de forma atômica na criação de projeto | OWNER, ADMIN, MANAGER | **Dado** 5 vagas restantes e 20 requisições simultâneas de criação, **quando** todas são processadas, **então** exatamente 5 têm sucesso, 15 são rejeitadas por quota e o consumo final é consistente |
 | FR-ENT-04 | Rejeição por quota é explícita e orientada | OWNER, ADMIN, MANAGER | **Dado** a quota esgotada, **quando** se tenta criar um projeto, **então** a resposta tem código de erro específico de quota, sem criar o projeto |
-| FR-ENT-05 | Consulta de plano vigente, limite, consumo e validade | Todas | **Dado** qualquer membro, **quando** consulta o plano, **então** vê plano, limite, consumo e data de fim do período (se PRO), com valores reais do backend |
+| FR-ENT-05 | Consulta de plano vigente, limite, consumo e validade: `GET /organizations/{tenantId}/usage` (quota e consumo) e `GET /organizations/{tenantId}/subscription` (plano atual e validade) | Todas | **Dado** qualquer membro, **quando** consulta o plano, **então** vê plano, limite, consumo e data de fim do período (se PRO), com valores reais do backend |
 | FR-ENT-06 | PRO é ativado exclusivamente por pagamento confirmado | OWNER | **Dado** uma organização FREE, **quando** não existe pagamento confirmado, **então** nenhum caminho da API eleva o plano a PRO |
 | FR-ENT-07 | Expiração do PRO preserva dados e retorna ao limite FREE | OWNER | **Dado** um PRO expirado com 12 projetos ativos, **quando** se tenta criar outro, **então** a criação é bloqueada, nenhum projeto é excluído e arquivar projetos libera quota até ficar abaixo do limite |
 | FR-ENT-08 | Mudanças de assinatura são auditadas | OWNER, ADMIN | **Dado** uma ativação ou expiração, **quando** a auditoria é consultada, **então** o evento aparece com data e ator (usuário ou sistema) |
@@ -199,7 +199,7 @@ implementação ([ADR-007](../adr/ADR-007-payment-integration-strategy.md)).
 |---|---|---|---|
 | FR-PAY-01 | Somente OWNER inicia a contratação do PRO | OWNER | **Dado** um ADMIN, MANAGER, MEMBER ou VIEWER, **quando** chama `POST /app/api/v1/organizations/{tenantId}/payments`, **então** recebe `403` e nenhuma cobrança é criada |
 | FR-PAY-02 | Valor, moeda (BRL), plano e período vêm do catálogo do backend | OWNER | **Dado** uma requisição com valor adulterado, **quando** a cobrança é criada, **então** o valor cobrado é o do catálogo |
-| FR-PAY-03 | Resumo da contratação antes da confirmação | OWNER | **Dado** o OWNER na área de planos, **quando** escolhe contratar, **então** vê plano, limite, período e total antes de escolher o meio de pagamento |
+| FR-PAY-03 | Resumo da contratação antes da confirmação | OWNER | **Dado** o OWNER na área de planos, **quando** escolhe contratar, **então** vê organização, plano, limite, período de acesso, total em reais e as três opções de pagamento antes de escolher o meio; **e dado** que desiste, **quando** volta ao painel, **então** nenhuma configuração da organização é perdida e nenhuma cobrança foi criada |
 | FR-PAY-04 | Pagamento via Pix: QR Code, copia e cola, botão de copiar, valor, validade e status | OWNER | **Dado** uma cobrança Pix criada, **quando** a tela é exibida, **então** todos os elementos estão presentes e o status é atualizado de forma controlada |
 | FR-PAY-05 | Pagamento via cartão de débito com autenticação 3DS | OWNER | **Dado** um cartão de teste que exige desafio, **quando** o OWNER conclui a autenticação, **então** o pagamento segue para processamento; **dado** recusa, **então** o plano permanece inalterado e outro meio pode ser escolhido |
 | FR-PAY-06 | Pagamento via cartão de crédito à vista | OWNER | **Dado** um cartão de teste aprovado, **quando** o pagamento é confirmado pelo provedor, **então** o PRO é ativado; **dado** recusa, **então** o plano permanece inalterado |
@@ -235,7 +235,8 @@ implementação ([ADR-007](../adr/ADR-007-payment-integration-strategy.md)).
 | FR-OBS-02 | Métricas técnicas: taxa de requisições, erros, duração (p50, p95, p99), pool de conexões | Operação | **Dado** tráfego na aplicação, **quando** o endpoint de métricas é consultado, **então** as séries existem sem labels de alta cardinalidade (nenhum tenant ID bruto) |
 | FR-OBS-03 | Métricas de negócio: organizações provisionadas, convites aceitos, projetos criados, quota rejeitada, tarefas concluídas, pagamentos iniciados/confirmados/recusados | Operação, Produto | **Dado** cada evento de negócio, **quando** ocorre, **então** o contador correspondente é incrementado |
 | FR-OBS-04 | Logs estruturados com correlation ID e trace ID, com dados sensíveis redigidos | Operação | **Dado** uma requisição, **quando** seus logs são inspecionados, **então** compartilham o mesmo correlation ID e não contêm tokens, cookies ou dados de cartão |
-| FR-OBS-05 | Runbooks para os incidentes previstos (suspeita de vazamento cross-tenant, pagamento não confirmado, falha de banco, falha de migration, backup e restore) | Operação | **Dado** um runbook, **quando** é seguido em ambiente de laboratório, **então** os passos são executáveis e produzem o resultado descrito |
+| FR-OBS-05 | Runbooks para os incidentes previstos (suspeita de vazamento cross-tenant — conter e preservar evidências —, noisy neighbor, falha de quota, pagamento não confirmado, falha de banco, falha de migration, backup e restore) | Operação | **Dado** um runbook, **quando** é seguido em ambiente de laboratório, **então** os passos são executáveis e produzem o resultado descrito |
+| FR-OBS-06 | Dashboards Grafana do P0 (saúde, RED por rota, rejeições de autorização, PostgreSQL, pool, pagamentos, quotas) e tracing distribuído, no profile de observabilidade | Operação | **Dado** o profile de observabilidade ativo, **quando** há tráfego, **então** cada dashboard exibe dados reais |
 
 ## 5. Requisitos funcionais — P1
 
@@ -243,7 +244,7 @@ Iniciados somente após a aprovação dos requisitos críticos do P0.
 
 | ID | Requisito | Persona | Critério de aceite |
 |---|---|---|---|
-| FR-OBS-06 | Dashboards Grafana (saúde, RED por rota, PostgreSQL, pool, pagamentos, quotas, backlog e DLQ) e tracing distribuído | Operação | **Dado** o profile de observabilidade ativo, **quando** há tráfego, **então** cada dashboard exibe dados reais |
+| FR-OBS-07 | Painéis de Redis, RabbitMQ, backlog do outbox e DLQ | Operação | **Dado** mensageria e cache ativos, **quando** há backlog ou mensagem em DLQ, **então** o painel exibe o valor real |
 | FR-CCH-01 | Cache de leitura com chaves tenant-scoped, TTL e invalidação | Todas | **Dado** dados de A em cache, **quando** B consulta o mesmo recurso lógico, **então** nunca recebe a entrada de A |
 | FR-CCH-02 | Indisponibilidade do Redis não derruba a aplicação | Todas | **Dado** o Redis fora do ar, **quando** uma leitura é feita, **então** o dado vem do PostgreSQL |
 | FR-CCH-03 | Redis nunca decide autorização, membership, confirmação financeira ou quota | Todas | **Dado** um membro revogado com entradas ainda em cache, **quando** acessa, **então** é negado com base no PostgreSQL |
@@ -294,7 +295,7 @@ Implementados somente mediante ADR específico, critério de aceite e experiment
 | NFR-REL-03 | Reinício da aplicação preserva os dados | P0 | Todas | **Dado** dados criados, **quando** a aplicação reinicia, **então** permanecem íntegros |
 | NFR-REL-04 | Backup e restore reais do PostgreSQL, com RTO e RPO medidos no cenário | P0 | Operação | **Dado** um backup, **quando** restaurado em ambiente isolado, **então** dados, organizações e RLS são validados e os tempos são registrados |
 | NFR-REL-05 | Entrega assíncrona at-least-once, sem prometer exactly-once | P1 | Sistema | **Dado** falhas no relay ou no consumer, **quando** recuperados, **então** nenhum evento é perdido e duplicatas são toleradas |
-| NFR-OPS-01 | Ambiente `core` (aplicação, PostgreSQL, Keycloak, frontend) executável em máquina com 4 GB de RAM | P0 | Operação | **Dado** os limites de memória definidos, **quando** o ambiente sobe, **então** todos os serviços ficam saudáveis; suítes pesadas rodam em CI e isso é informado |
+| NFR-OPS-01 | Conjunto core do Compose (aplicação, PostgreSQL, Keycloak, frontend) executável em máquina com 4 GB de RAM | P0 | Operação | **Dado** os limites de memória definidos, **quando** o ambiente sobe, **então** todos os serviços ficam saudáveis; suítes pesadas rodam em CI e isso é informado |
 | NFR-OPS-02 | Pipeline com gates bloqueantes (build, testes, arquitetura, formatação, scanners, frontend) | P0 | Operação | **Dado** um gate vermelho, **quando** o pull request é avaliado, **então** o merge é bloqueado |
 | NFR-OPS-03 | Versões e imagens fixadas; sem `latest`, `SNAPSHOT` ou versões dinâmicas | P0 | Operação | **Dado** os arquivos de build e compose, **quando** verificados, **então** todas as versões são exatas |
 | NFR-OPS-04 | Migrations versionadas e forward-only | P0 | Operação | **Dado** um banco na versão anterior, **quando** a nova versão sobe, **então** as migrations aplicam sem alterar changesets já aplicados |
@@ -311,7 +312,7 @@ Implementados somente mediante ADR específico, critério de aceite e experiment
 
 | # | Premissa | Risco se falsa |
 |---|---|---|
-| A1 | Os requisitos do briefing refletem o Blueprint v3.1 | Retrabalho após a conciliação |
+| A1 | Os requisitos do briefing refletem o Blueprint v3.1 — **verificada em 2026-12-20**: conciliação feita, com duas divergências abertas (`GOV-15`, `GOV-16`) | Retrabalho limitado aos pontos em aberto |
 | A2 | Conta sandbox do PagBank disponível com Pix, débito e crédito habilitados | Homologação dos três meios fica parcial |
 | A3 | O sandbox permite simular aprovação, recusa, desafio 3DS e pagamento Pix | Cenários de teste precisam de alternativa documentada |
 | A4 | Preço fictício do PRO: R$ 49,90 (4990 centavos, BRL) por 30 dias, pagamento único, sem renovação automática — **proposta pendente de aprovação** | Ajuste de catálogo e documentação |

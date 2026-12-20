@@ -35,7 +35,7 @@ médio; baixa = impacto baixo no contexto de laboratório.
 
 | ID | Risco | Prob. | Impacto | Mitigação | Dono | Status |
 |---|---|---|---|---|---|---|
-| R-01 | Requisitos divergem do Blueprint v3.1, que não estava disponível quando este PRD foi escrito | Média | Alto | Marcar tudo como pendente de conciliação; conciliar assim que o blueprint for disponibilizado; não iniciar capacidades cujo requisito seja ambíguo | Responsável pelo projeto | Aberto |
+| R-01 | Requisitos divergem do Blueprint v3.1 | Baixa (era média) | Alto | Conciliação feita em 2026-12-20 ([rastreabilidade](../BLUEPRINT_TRACEABILITY.md)); restam as divergências `GOV-15` (estado `SUSPENDED` da assinatura) e `GOV-16` (alcance de MANAGER e ADMIN); não iniciar `ENT-01` nem `ACC-01` sem essas decisões | Responsável pelo projeto | Mitigado; residual nas duas decisões |
 | R-02 | Proposta de valor e personas não validadas com clientes reais | Alta | Alto | Tratar como proto-personas; não alegar validação; planejar entrevistas antes de qualquer decisão comercial | Produto | Aceito (contexto de laboratório) |
 | R-03 | Matriz de permissões proposta não reflete a necessidade real (ex.: MANAGER vê só projetos atribuídos) | Média | Alto | Aprovar a matriz antes de implementar; UAT com as duas organizações fictícias; matriz centralizada facilita ajuste | Produto | Mitigação planejada |
 | R-04 | Escopo do P0 muito amplo para as janelas indicativas (autenticação, isolamento, RBAC, projetos, quotas, auditoria, frontend completo e três meios de pagamento) | Alta | Alto | Qualidade tem prioridade sobre data; entregar por capacidade com critérios de aceite; replanejar datas em vez de reduzir testes; explicitar o que não coube | Responsável pelo projeto | Aberto |
@@ -76,7 +76,7 @@ O projeto permanece em laboratório. Antes de qualquer uso real, no mínimo:
 
 | Bloqueio | Risco relacionado |
 |---|---|
-| Conciliação com o Blueprint v3.1 | R-01 |
+| Decisões `GOV-15` e `GOV-16` (divergências restantes com o Blueprint v3.1) | R-01 |
 | Contrato do PagBank verificado e homologação dos três meios concluída | R-12, R-13 |
 | Tratamento implementado de estorno, cancelamento e chargeback | R-14 |
 | Validação de personas, proposta de valor e preço com clientes reais | R-02, R-07, R-20 |

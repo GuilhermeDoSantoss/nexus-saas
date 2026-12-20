@@ -17,8 +17,9 @@ acesso horizontal (BOLA/IDOR).
 
 Autorização em **três verificações sucessivas**, todas no backend, na camada de aplicação:
 
-1. **Contexto de tenant** — `TenantAccessResolver` (módulo `access`) confirma que o principal tem
-   membership `ACTIVE` na organização da rota e que a organização está `ACTIVE`. Falha → `404`.
+1. **Contexto de tenant** — o `TenantAccessResolver` (implementado em `access`) confirma que o
+   principal tem membership `ACTIVE` na organização da rota e que a organização está `ACTIVE`.
+   Falha → `404`.
 2. **Permissão do papel** — matriz estática `Role → Set<Permission>` no domínio de `access`.
    Permissão ausente → `403`. O que não está na matriz é negado.
 3. **Escopo do recurso** — política do módulo dono do recurso (ex.: `ProjectAccessPolicy` em
@@ -27,6 +28,27 @@ Autorização em **três verificações sucessivas**, todas no backend, na camad
 
 Controllers não decidem autorização. Anotações de segurança por método não são usadas como
 mecanismo principal, para que as duas superfícies HTTP compartilhem exatamente a mesma decisão.
+
+### Fronteira entre `access` e `organizations`
+
+O Blueprint v3.1 atribui a `organizations` o tenant, a identidade global, a membership e o
+convite, e a `access` o principal (issuer + subject), a matriz de permissões e o tenant
+resolver, com "portas [que] consultam membership". Para cumprir essa divisão sem ciclo entre
+módulos:
+
+- `access` declara uma porta de saída para "membership ativa desta identidade neste tenant"; o
+  adapter dessa porta chama um use case de `organizations`, dono da tabela e do lookup restrito
+  (ADR-002). `access` não tem tabelas.
+- O contrato que os outros módulos enxergam (`TenantAccessResolver`, guarda de permissão,
+  `TenantContext` e o vocabulário de permissões) fica em `shared.application`; `access` o
+  implementa e o `bootstrap` faz a ligação. Nenhum módulo de negócio importa `access`,
+  inclusive `organizations`, que precisa de autorização para convidar e alterar papéis.
+- A decisão continua única: só `access` responde "este papel tem esta permissão?".
+
+Este mecanismo é derivado da tabela de módulos do blueprint e ainda não foi implementado. Passa
+a ser provado por regras ArchUnit (grafo acíclico; nenhum módulo de negócio depende de `access`)
+quando `ISO-06` e `ACC-01` forem entregues. Detalhe em
+[`ARCHITECTURE.md`, seção 3.4](../architecture/ARCHITECTURE.md#34-autorização-entre-módulos-sem-ciclo).
 
 ### Matriz proposta
 
@@ -52,7 +74,32 @@ nem outro `ADMIN`.
 ² Nunca deixando a organização sem `OWNER`.
 ³ `MEMBER` altera status e campos de progresso; não reatribui nem move a tarefa de projeto.
 
+### Conciliação com a matriz P0 do Blueprint v3.1
+
+Texto do blueprint: "OWNER: plano, gestão de membros e todos os projetos; ADMIN: convites,
+membros não-owner, projetos e auditoria; MANAGER: cria/gerencia projetos e tarefas; MEMBER: lê
+projetos atribuídos e atualiza tarefas atribuídas; VIEWER: leitura dos projetos permitidos.
+Impedir remover o último OWNER; ações não listadas são negadas."
+
+| Ponto | Blueprint | Matriz proposta acima | Situação |
+|---|---|---|---|
+| OWNER, MEMBER, VIEWER, último OWNER, deny-by-default | Conforme texto | Igual | Coberto |
+| ADMIN sobre membros | "membros não-owner" (inclui outros ADMIN) | Só `MANAGER`, `MEMBER` e `VIEWER`; não altera nem concede `ADMIN` | **Mais restritiva que o blueprint** — `GOV-16` |
+| MANAGER sobre projetos e tarefas | "cria/gerencia projetos e tarefas", sem qualificador | Cria; gerencia apenas os projetos a que está atribuído | **Mais restritiva que o blueprint** — `GOV-16` |
+| Listar membros (`MANAGER`, `MEMBER`), ler plano e consumo (todos os papéis) | Não listado | Permitido | Extensão proposta, pendente de aprovação (`GOV-05`); necessária para escolher responsável de tarefa e exibir o uso |
+| Operador da plataforma | "operador sem acesso implícito" | Não existe papel de operador; ver regra abaixo | Coberto com ajuste nesta revisão |
+
+Enquanto `GOV-16` não for decidida, vale a leitura mais restritiva (falha fechada): ampliar um
+acesso depois é compatível; reduzi-lo depois quebra quem já o usa. A implementação de `ACC-01`
+depende dessa decisão.
+
 Regras complementares propostas:
+
+- **Operador sem acesso implícito** (blueprint): não existe papel de plataforma que enxergue ou
+  altere dados de um tenant. Quem opera a plataforma só acessa uma organização se tiver uma
+  membership nela, como qualquer identidade; suspender uma organização é ação operacional fora
+  da API de negócio, registrada em runbook. Acesso direto ao banco com privilégio administrativo
+  fica fora do alcance do RLS e é tratado como risco operacional (modelo de ameaças).
 
 - Quem cria um projeto como `MANAGER` é atribuído a ele automaticamente.
 - Ninguém concede papel superior ao próprio; ninguém altera o próprio papel.
@@ -64,7 +111,8 @@ Regras complementares propostas:
 
 - Último `OWNER`: a remoção ou o rebaixamento ocorre com lock nas memberships `OWNER` do tenant,
   para que duas operações concorrentes não removam os dois últimos.
-- Unicidade `(tenant_id, identity_id)` em `memberships`.
+- Uma membership por identidade em cada tenant: `PRIMARY KEY (tenant_id, identity_id)` em
+  `memberships`, como define o blueprint.
 
 ## Alternativas consideradas
 
@@ -97,5 +145,6 @@ Regras complementares propostas:
 ## Itens não verificados
 
 - As interpretações de "projetos autorizados" (MANAGER) e de "conforme matriz aprovada" (ADMIN)
-  são proposta desta decisão. Precisam de aprovação antes da implementação (`GOV-05`).
-- Conciliação da matriz com o Blueprint v3.1, que não estava disponível.
+  vieram do briefing de iniciação e são mais restritivas que o texto do Blueprint v3.1. Precisam
+  de decisão antes da implementação (`GOV-05`, `GOV-16`).
+- A fronteira `access` × `organizations` descrita acima ainda não foi exercitada em código.

@@ -142,7 +142,9 @@ Regras:
 
 ## 7. Configuração e propriedades
 
-- `application.yaml` com defaults seguros; variações por profile (`dev`, `test`, `worker`).
+- `application.yaml` com defaults seguros; variações por profile: `dev` (execução local) e
+  `integration` (testes de integração) existem hoje; `worker` (P1) entra com o processamento
+  assíncrono.
 - `@ConfigurationProperties` tipado, validado (`@Validated`) e imutável (record) para cada
   grupo de configuração; proibido `@Value` espalhado.
 - Secrets **somente** por variável de ambiente; `.env.example` sem valores reais. Nenhum secret

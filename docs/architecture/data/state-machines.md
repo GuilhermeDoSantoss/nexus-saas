@@ -159,9 +159,10 @@ Regras adicionais:
 - **Sem escalada:** ninguém concede papel superior ao próprio; `ADMIN` não altera `OWNER`.
 - **Efeito imediato:** a autorização consulta a membership ativa a cada operação relevante;
   uma membership `REVOKED` perde acesso na requisição seguinte.
-- `REVOKED` é desenhado como terminal. Se a decisão de modelagem for reativar a mesma linha ao
-  reconvidar alguém (ver [modelo relacional](relational-model.md)), será necessária a
-  transição `REVOKED → ACTIVE` por aceite de novo convite.
+- `REVOKED` encerra o acesso. Como a chave da membership é `(tenant_id, identity_id)` (definida
+  pelo blueprint; ver [modelo relacional](relational-model.md)), reconvidar a mesma identidade
+  reativa a mesma linha: a transição `REVOKED → ACTIVE` por aceite de **novo** convite faz parte
+  do desenho, é auditada e nunca ocorre sem convite válido.
 
 ## Pontos a confirmar com o responsável pelo projeto
 
@@ -171,7 +172,9 @@ Regras adicionais:
 3. Transições diretas de `Payment` (em especial `PROCESSING → AWAITING_PAYMENT` e
    `CREATED → CANCELED`).
 4. Ator e contrato da suspensão de organização.
-5. Reativação de membership: nova linha ou transição `REVOKED → ACTIVE`.
+5. Estados armazenados da assinatura: o blueprint define `ACTIVE`/`SUSPENDED`; o significado de
+   `SUSPENDED` e a relação com o vencimento do período estão em aberto (`GOV-15`,
+   [ADR-012](../../adr/ADR-012-subscription-expiration-and-reversals.md)).
 
 ## ADRs relacionados
 

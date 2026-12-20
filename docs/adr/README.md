@@ -31,6 +31,21 @@
 | [ADR-011](ADR-011-deployment-and-observability.md) | Deployment por profiles e observabilidade | Proposto | P0 |
 | [ADR-012](ADR-012-subscription-expiration-and-reversals.md) | Expiração de assinatura, estornos e chargebacks | Proposto | P0 |
 
+## ADRs exigidos pelo Blueprint v3.1
+
+| Tema exigido pelo blueprint | ADR |
+|---|---|
+| Baseline de versões e matriz de compatibilidade ("publicar matriz de compatibilidade e ADR-000") | [ADR-000](ADR-000-version-baseline.md) |
+| Monólito vs. microsserviços | [ADR-001](ADR-001-modular-monolith.md) |
+| Shared schema/RLS vs. schema ou banco dedicado | [ADR-002](ADR-002-shared-database-row-level-security.md) |
+| Autorização RBAC/contextual | [ADR-005](ADR-005-contextual-rbac.md) |
+| Quotas, cache e processamento assíncrono | [ADR-006](ADR-006-transactions-and-quota-enforcement.md) (quotas), [ADR-009](ADR-009-tenant-scoped-redis-cache.md) (cache), [ADR-008](ADR-008-transactional-outbox-and-rabbitmq.md) (assíncrono) |
+
+Os demais ADRs (003, 004, 007, 010, 011, 012) registram decisões que o blueprint já fixa ou
+detalham pontos que ele deixa em aberto; nenhum troca stack, topologia, persistência, contrato
+ou segurança definidos por ele. Divergências abertas: `GOV-15` (ADR-012) e `GOV-16` (ADR-005),
+em [`PROJECT_CHECKLIST.md`](../PROJECT_CHECKLIST.md#decisões-abertas).
+
 ## ADRs previstos (ainda não escritos)
 
 Serão criados quando a capacidade correspondente for iniciada, antes de qualquer implementação:

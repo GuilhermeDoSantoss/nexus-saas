@@ -5,7 +5,7 @@
 > `integrations`, plus `shared` and `bootstrap`). Module dependencies form an acyclic graph and
 > every module follows the same `adapter → application → domain` layering, enforced by ArchUnit.
 
-Status: Proposta inicial — sem código implementado.
+Status: Proposta — conciliada com a tabela de módulos do Blueprint v3.1 em 2026-12-20.
 
 ## 1. Módulos e dependências permitidas
 
@@ -15,11 +15,11 @@ Uma seta `A --> B` significa "A pode consumir a API pública de aplicação de B
 ```mermaid
 flowchart TD
     bootstrap["bootstrap<br/>main, composição, configuração transversal"]
-    organizations["organizations<br/>ciclo de vida e provisionamento"]
+    organizations["organizations<br/>tenant, identidade, membership, convite, provisionamento"]
     projects["projects<br/>projetos, membros do projeto, tarefas"]
     payments["payments<br/>cobranças, gateway, ativação"]
     entitlements["entitlements<br/>planos, assinaturas, quota"]
-    access["access<br/>identidades, memberships, convites, RBAC"]
+    access["access<br/>principal, matriz de permissões, tenant resolver"]
     integrations["integrations — P1<br/>outbox, consumers, CSV, webhooks, flags"]
     audit["audit<br/>trilha append-only"]
     shared["shared<br/>Shared Kernel mínimo"]
@@ -32,24 +32,20 @@ flowchart TD
     bootstrap --> audit
     bootstrap --> integrations
 
-    organizations --> access
+    access --> organizations
+
     organizations --> entitlements
     organizations --> audit
 
-    projects --> access
+    projects --> organizations
     projects --> entitlements
     projects --> audit
 
-    payments --> access
     payments --> entitlements
     payments --> audit
 
-    entitlements --> access
     entitlements --> audit
 
-    access --> audit
-
-    integrations --> access
     integrations --> audit
 
     organizations --> shared
@@ -65,14 +61,14 @@ flowchart TD
 
 | Módulo | Responsabilidade | Tabelas próprias previstas | Prioridade |
 |---|---|---|---|
-| `shared` | Abstrações de use case, `TenantId`, `IdentityId`, porta `TenantTransactionRunner`, erros base, paginação por cursor | — | P0 |
-| `access` | Identidades globais, memberships, convites, matriz RBAC, `TenantAccessResolver` | `identities`, `memberships`, `invitations` | P0 |
-| `organizations` | Organização, provisionamento atômico, idempotência de provisionamento | `organizations`, `provisioning_requests` | P0 |
-| `entitlements` | Catálogo de planos, assinaturas, consumo e quota | `plans`, `subscriptions`, `usage` | P0 |
+| `shared` | Abstrações de use case, `TenantId`, `IdentityId`, `TenantContext`, porta `TenantTransactionRunner`, contrato de autorização, erros base, paginação por cursor | — | P0 |
+| `organizations` | Tenant (organização), identidade global, membership, convite, provisionamento atômico, idempotência de provisionamento | `tenants`, `identities`, `memberships`, `invitations`, `provisioning_requests` | P0 |
+| `access` | Principal (issuer + subject), matriz de permissões, implementação do `TenantAccessResolver`; consulta membership por porta | — | P0 |
+| `entitlements` | Catálogo de planos, assinaturas, consumo e quota; ativa o PRO após confirmação de `payments`; feature flags por organização (P1) | `plans`, `subscriptions`, `usage` | P0 |
 | `projects` | Projetos, atribuição de membros, tarefas e máquina de estados | `projects`, `project_members`, `tasks` | P0 |
 | `payments` | Cobranças, máquina de estados, `PaymentGateway`, notificações, ativação | `payments`, `payment_events` | P0 |
 | `audit` | Trilha append-only de ações de negócio | `audit_events` | P0 |
-| `integrations` | Outbox, relay, consumers, importação CSV, webhooks de saída, feature flags | `outbox_events`, `processed_events` e outras | P1 |
+| `integrations` | Outbox, relay, consumers, importação CSV, webhooks de saída | `outbox_events`, `processed_events` e outras | P1 |
 | `bootstrap` | `main`, composição, segurança HTTP, tratamento de erros, observabilidade | — | P0 |
 
 ## 2. Anatomia de um módulo (exemplo: `projects`)
@@ -82,7 +78,7 @@ flowchart LR
     client["Browser via BFF<br/>ou integrador via /api/v1"]
 
     subgraph projects["Módulo projects"]
-        subgraph ain["adapter/in"]
+        subgraph ain["adapter/inbound"]
             apiI["ProjectAPI<br/>interface com contrato OpenAPI"]
             ctrl["ProjectController<br/>valida, converte, delega"]
             dto["Request / Response DTOs<br/>e mappers"]
@@ -101,7 +97,7 @@ flowchart LR
             err["Erros de domínio"]
         end
 
-        subgraph aout["adapter/out"]
+        subgraph aout["adapter/outbound"]
             repo["JdbcProjectRepository<br/>JdbcClient parametrizado"]
         end
 
@@ -109,12 +105,13 @@ flowchart LR
     end
 
     subgraph others["API pública de outros módulos"]
-        accessApi["access<br/>TenantAccessResolver, autorização"]
+        orgApi["organizations<br/>consulta de membership"]
         entApi["entitlements<br/>reserva de quota"]
         auditApi["audit<br/>registro de evento"]
     end
 
     tx["shared<br/>TenantTransactionRunner — porta"]
+    authz["shared<br/>contrato de autorização<br/>implementado por access"]
     db[("PostgreSQL<br/>tabelas projects, project_members, tasks")]
 
     client --> apiI
@@ -130,7 +127,8 @@ flowchart LR
     port -. "implementada por" .-> repo
     repo --> db
     duc --> tx
-    duc --> accessApi
+    duc --> authz
+    duc --> orgApi
     duc --> entApi
     duc --> auditApi
     cfg -. "compõe" .-> duc
@@ -138,7 +136,7 @@ flowchart LR
 ```
 
 Os nomes de classes acima ilustram a convenção; a lista definitiva nasce nas microtarefas de
-implementação. Módulos com integração externa (por exemplo `payments`) têm, em `adapter/out`,
+implementação. Módulos com integração externa (por exemplo `payments`) têm, em `adapter/outbound`,
 um `gateway/` ao lado de `persistence/`.
 
 ## Regras e invariantes representadas
@@ -146,9 +144,11 @@ um `gateway/` ao lado de `persistence/`.
 1. **Grafo acíclico.** `audit` e `shared` não dependem de nenhum módulo de negócio.
 2. **API pública de módulo.** Um módulo consome outro somente por `application.usecase` e
    `application.dto` do módulo dono. `domain` e `adapter` são privados.
-3. **Inversão quando necessário.** Se o módulo "de baixo" precisa de dado do módulo "de cima"
-   (ex.: `access` precisa do status da organização), ele declara uma porta de saída e o módulo
-   de cima a implementa. O grafo não muda.
+3. **Inversão quando necessário.** `access` depende de `organizations` para consultar
+   membership; `organizations` e os demais módulos obtêm a decisão de autorização por um contrato
+   em `shared`, implementado por `access` e ligado pelo `bootstrap`
+   ([`ARCHITECTURE.md`, seção 3.4](../ARCHITECTURE.md#34-autorização-entre-módulos-sem-ciclo)).
+   Nenhum módulo de negócio depende de `access`; o grafo continua acíclico.
 4. **Sem SQL cruzado.** Nenhum módulo lê ou escreve tabelas de outro. A integridade entre
    módulos vem de foreign keys e de chamadas de use case na mesma transação.
 5. **Camadas.** `domain` é Java puro; `application` não conhece Spring, JDBC nem HTTP; os use

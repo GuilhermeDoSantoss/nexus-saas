@@ -1,13 +1,14 @@
 # C4 — Deployment
 
-> **Summary (EN):** Three execution environments: local Docker Compose with profiles sized for
-> a 4 GB RAM laptop (`core`, plus optional `observability` and `messaging`), GitHub Actions for
+> **Summary (EN):** Three execution environments: local Docker Compose sized for a 4 GB RAM
+> laptop (default core services, plus optional `observability` and `integration` profiles in a
+> single `compose.yaml`), GitHub Actions for
 > the heavy suites, and a reference production topology that is documented but **not
 > provisioned**. Memory limits are initial proposals to be tuned with real measurements.
 
 Status: Proposta inicial — sem código implementado.
 
-## 1. Desenvolvimento local — Docker Compose por profile
+## 1. Desenvolvimento local — Docker Compose (conjunto core e profiles opcionais)
 
 ```mermaid
 flowchart TB
@@ -19,7 +20,7 @@ flowchart TB
             vite["Vite dev server<br/>opcional, proxy para a app"]
         end
 
-        subgraph core["Profile core — padrão"]
+        subgraph core["Conjunto core — padrão, sem profile"]
             app["nexus-app<br/>Spring Boot, Java 21<br/>limite proposto 512 MB"]
             pg[("postgres 17<br/>limite proposto 256 MB<br/>volume nomeado")]
             kc["keycloak 26<br/>realm importado<br/>limite proposto 768 MB"]
@@ -33,7 +34,7 @@ flowchart TB
             graf["grafana<br/>256 MB"]
         end
 
-        subgraph msg["Profile messaging — P1, sob demanda"]
+        subgraph msg["Profile integration — P1, sob demanda"]
             rabbit[["rabbitmq 4<br/>384 MB"]]
             redis[("redis 8<br/>128 MB, maxmemory definido")]
         end
@@ -59,15 +60,19 @@ flowchart TB
     app -.-> redis
 ```
 
-| Profile | Serviços | Soma dos limites propostos | Quando usar |
+| Conjunto / profile do Compose | Serviços | Soma dos limites propostos | Quando usar |
 |---|---|---|---|
-| `core` | app, PostgreSQL, Keycloak | ~1,5 GB | Desenvolvimento diário |
+| Core (padrão, sem profile) | app, PostgreSQL, Keycloak | ~1,5 GB | Desenvolvimento diário |
 | `observability` | + OTel Collector, Prometheus, Tempo, Loki, Grafana | + ~1,15 GB | Sob demanda, de preferência sem o Gradle em execução |
-| `messaging` (P1) | + RabbitMQ, Redis | + ~0,5 GB | Sob demanda |
+| `integration` (P1) | + RabbitMQ, Redis, worker | + ~0,5 GB (sem o worker) | Sob demanda |
+
+Tudo em um único `compose.yaml` na raiz. O profile `integration` do Compose não é o profile
+`integration` do Spring (usado pelos testes de integração).
 
 Os valores de memória são **propostas iniciais não medidas**. Devem ser ajustados com medições
-reais na microtarefa de bootstrap e registrados em [`STACK.md`](../STACK.md). Subir os três
-profiles simultaneamente junto com o build não cabe em 4 GB; nesse caso a evidência vem do CI.
+reais na microtarefa de bootstrap e registrados em [`STACK.md`](../STACK.md). Subir o conjunto
+core e os dois profiles simultaneamente junto com o build não cabe em 4 GB; nesse caso a evidência
+vem do CI.
 
 ## 2. Integração contínua — GitHub Actions
 

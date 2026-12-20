@@ -5,7 +5,7 @@
 > machines of the stateful aggregates. Everything here is a proposal until the corresponding
 > Liquibase changesets are written and reviewed.
 
-Status: Proposta inicial — sem código implementado.
+Status: Proposta — conciliada com o Blueprint v3.1 em 2026-12-20; nenhuma tabela existe ainda.
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -15,8 +15,9 @@ Status: Proposta inicial — sem código implementado.
 
 ## Princípios
 
-1. **Tenant = organização.** `organizations.id` é o tenant ID (UUID v4). Toda tabela
-   tenant-scoped carrega `tenant_id`.
+1. **Tenant = organização.** `tenants.id` é o tenant ID (UUID v4). Toda tabela tenant-scoped
+   carrega `tenant_id`. "Organização" é o termo de produto e da API (`/organizations`); "tenant"
+   é o termo de dados e de isolamento.
 2. **Isolamento no banco.** Tabelas tenant-scoped têm `ENABLE` e `FORCE ROW LEVEL SECURITY`,
    com policies `USING` e `WITH CHECK`.
 3. **Integridade entre tabelas inclui o tenant.** Foreign keys compostas impedem que uma linha

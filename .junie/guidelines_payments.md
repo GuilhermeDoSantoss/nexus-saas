@@ -11,23 +11,24 @@ Ler junto com `guidelines_security.md` e `guidelines_database.md`.
 
 ## 0. Estado da verificação do provedor
 
-**Os detalhes específicos do PagBank ainda não foram verificados**: a documentação oficial
-não estava acessível quando estas diretrizes foram escritas. Todo item marcado com **[validar]**
-significa "a validar na documentação oficial antes de implementar". É proibido implementar,
-escrever stub ou documentar como fato qualquer item **[validar]** a partir de memória ou de
-fontes não oficiais.
+A documentação oficial do PagBank foi consultada em 2026-12-20. O resultado, com a URL de cada
+fonte, está em `docs/adr/ADR-007-payment-integration-strategy.md`, seção "Validação documental
+do contrato PagBank", que separa **fato documentado**, **inferência** e **não localizado**.
+Nenhuma chamada às APIs do provedor foi feita: **a integração não está homologada**.
 
-Itens **[validar]**: URLs base de sandbox e produção; endpoints de criação, pagamento e
-consulta de pedido/cobrança; forma de autenticação das requisições; campos de requisição e
-resposta de Pix (QR Code, copia e cola, expiração); mecanismo de proteção dos dados de cartão
-(SDK, criptografia/tokenização); fluxo e chamadas do SDK de autenticação 3DS no débito; nomes e
-significados oficiais dos status; mecanismo de autenticidade das notificações; header de
-idempotência do provedor; política de reenvio de notificações; cartões e cenários de teste;
-simulação de Pix pago no sandbox; limitações do sandbox; endpoints de cancelamento/estorno;
-notificação de chargeback; requisitos de homologação para produção.
+A partir dessa validação, **[validar]** nestas diretrizes significa "conferir no ADR-007 e, se
+lá constar como inferência, parcial ou não localizado, provar em sandbox antes de implementar".
+Continua proibido implementar, escrever stub ou documentar como fato qualquer detalhe do
+provedor a partir de memória ou de fontes não oficiais.
 
-O resultado da validação é registrado em `docs/api/` (contrato do provedor) com a URL de cada
-fonte e a data da consulta.
+Seguem **sem prova** (dependem de sandbox): header e comportamento de idempotência em
+`POST /orders`; mecanismo de autenticidade que acompanha as notificações de `notification_urls`
+e política de reenvio; pedido de débito com cartão cifrado e 3DS interno; cancelamento no
+provedor de Pix não pago; simulação de expiração de Pix e de cartão em análise; habilitação dos
+três meios na conta.
+
+O contrato detalhado do adapter (campos efetivamente usados, exemplos sem dados sensíveis) será
+registrado em `docs/api/` quando o adapter for implementado.
 
 ## 1. Regras inegociáveis
 
@@ -136,8 +137,12 @@ TX2: gravar ProviderReference + novo status → auditoria → commit
 
 - **Nunca** manter transação de banco aberta durante a chamada ao provedor.
 - Falha entre `TX1` e `TX2` (crash, timeout, resposta perdida) deixa a cobrança em `CREATED`
-  ou `PROCESSING` com referência interna conhecida. Recuperação: **reconciliar por consulta
-  autenticada ao provedor** usando a referência interna **[validar: campo de referência]**.
+  ou `PROCESSING` com referência interna conhecida. A documentação do provedor **não oferece
+  consulta pela referência interna** (`reference_id`); as consultas exigem o identificador
+  gerado pelo provedor. Recuperação, conforme o ADR-007: repetir a mesma requisição com a mesma
+  chave de idempotência do provedor **[validar em sandbox]**, usar a notificação (que traz a
+  referência interna) para obter o identificador e, sem identificador, manter `PROCESSING` com
+  alerta operacional.
 - **Resultado desconhecido nunca é seguido de nova criação cega.** Antes de qualquer nova
   tentativa que possa gerar outra cobrança: consultar/reconciliar a anterior.
 - Nova cobrança para o mesmo tenant considera as existentes (tabela completa no ADR-007):

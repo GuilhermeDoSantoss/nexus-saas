@@ -27,7 +27,7 @@ Convenções de branch, commit e PR: [`.junie/guidelines_git.md`](../../.junie/g
 | Job | Conteúdo | Existe a partir de |
 |---|---|---|
 | `naming` | Verificação da regra de nomenclatura (regex de `.junie/guidelines_git.md`) | `FND-08` |
-| `backend` | `./gradlew clean check`: formatação (Spotless), unitários, ArchUnit, integração com Testcontainers, verificação de lockfiles | `FND-08` |
+| `backend` | `./gradlew clean check` na raiz do repositório: formatação (Spotless), `test` (unitários e ArchUnit, sem Docker), `integrationTest` (Testcontainers, PostgreSQL real), verificação de lockfiles | `FND-08` |
 | `contract` | OpenAPI gerado × arquivo versionado em `openapi/` | `API-03` |
 | `frontend` | `npm ci`, lint (JS, CSS, HTML), testes de módulos, build de produção | `WEB-01` |
 | `e2e` | Aplicação + PostgreSQL + Keycloak + Playwright (desktop e mobile) | `WEB-12` |
@@ -60,7 +60,7 @@ autorização explícita** e não fazem parte dos workflows automáticos iniciai
 | Performance (k6) | Manual | Ambiente e parâmetros registrados com o resultado |
 | Backup e restore | Manual | Ambiente isolado |
 | Homologação de sandbox de pagamentos | Manual, com aprovação | Usa segredos de sandbox; nunca em PR |
-| Observabilidade e mensageria completas | Manual ou agendado | Profiles `observability` e `messaging` |
+| Observabilidade e integrações P1 completas | Manual ou agendado | Profiles `observability` e `integration` do Compose |
 
 ## 5. Ordem de introdução
 

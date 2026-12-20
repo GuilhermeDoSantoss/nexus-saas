@@ -1,0 +1,76 @@
+# Secure defaults for every environment. Values that differ per environment come from environment
+# variables; a missing mandatory variable (no default below) makes startup fail instead of running
+# with a guessed value. Secrets never have defaults and are never written in this file.
+spring:
+  application:
+    name: nexus-backend
+  mvc:
+    problemdetails:
+      # RFC 9457 bodies for framework-level errors (unknown route, unsupported method, ...).
+      enabled: true
+  datasource:
+    # Runtime pool: connects as the least-privileged role (no BYPASSRLS, owns no table).
+    url: ${NEXUS_DB_URL}
+    username: ${NEXUS_DB_APP_USERNAME:nexus_app}
+    password: ${NEXUS_DB_APP_PASSWORD}
+    hikari:
+      pool-name: nexus-runtime
+      # Small and explicit: the reference machine has 4 GB and PostgreSQL connections are not free.
+      maximum-pool-size: ${NEXUS_DB_POOL_MAX_SIZE:8}
+      minimum-idle: 2
+      # Fail fast under saturation instead of queueing requests behind an exhausted pool.
+      connection-timeout: 3000
+      validation-timeout: 2000
+      # Must stay below any idle/lifetime limit enforced by the database or the network.
+      max-lifetime: 1500000
+      data-source-properties:
+        ApplicationName: nexus-backend
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    # Migrations use their own credential (object owner). The runtime pool above never uses it.
+    url: ${NEXUS_DB_URL}
+    user: ${NEXUS_DB_MIGRATOR_USERNAME:nexus_migrator}
+    password: ${NEXUS_DB_MIGRATOR_PASSWORD}
+    # Liquibase would otherwise send usage analytics to its vendor on startup.
+    analytics-enabled: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # `iss` every token must carry. Keys are fetched lazily from jwk-set-uri, so an
+          # unavailable identity provider degrades authentication without blocking startup.
+          issuer-uri: ${NEXUS_OIDC_ISSUER_URI}
+          jwk-set-uri: ${NEXUS_OIDC_JWK_SET_URI}
+          # Fixed on purpose. The audience is part of the API contract, not environment
+          # configuration: an empty value would silently remove the audience check.
+          audiences: nexus-api
+
+server:
+  port: ${NEXUS_HTTP_PORT:8080}
+  shutdown: graceful
+  error:
+    whitelabel:
+      enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Anything beyond health must be exposed deliberately, together with its security rule.
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          # Ready means "can serve tenant traffic": the database is part of it. The identity
+          # provider is not, so its outage degrades login instead of removing the instance.
+          include: readinessState,db
+
+logging:
+  structured:
+    format:
+      # Structured JSON on stdout by default; the dev profile switches to human-readable output.
+      console: ecs

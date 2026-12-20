@@ -16,11 +16,17 @@ observabilidade precisa existir desde o início sem ser pré-requisito para roda
 
 ### Ambientes por profile do Docker Compose
 
-| Profile | Serviços | Onde roda |
+Um único `compose.yaml` na raiz do repositório, como define o Blueprint v3.1 ("compose core com
+recursos limitados; profiles integration e observability").
+
+| Conjunto / profile | Serviços | Onde roda |
 |---|---|---|
-| `core` (padrão) | PostgreSQL, Keycloak, aplicação | Máquina de 4 GB |
+| Core (padrão, sem profile) | PostgreSQL, Keycloak, aplicação | Máquina de 4 GB |
 | `observability` | OTel Collector, Prometheus, Grafana, Tempo, Loki | Sob demanda; CI |
-| `messaging` | RabbitMQ, Redis | Sob demanda; CI (P1) |
+| `integration` | Redis, RabbitMQ, worker | Sob demanda; CI (P1) |
+
+- Profiles do Compose escolhem serviços. Profiles do Spring escolhem configuração: `dev` para
+  execução local e `integration` para os testes de integração. O nome em comum não os liga.
 
 - Todo serviço tem limite de memória e healthcheck. Os limites iniciais são proposta e serão
   ajustados com medição na máquina alvo.
@@ -90,7 +96,7 @@ Toda entrega declara o que rodou em cada lugar e o que ficou pendente.
 
 ## Itens não verificados
 
-- Consumo real de memória do profile `core` na máquina de 4 GB: a medir.
+- Consumo real de memória do conjunto core na máquina de 4 GB: a medir.
 - Propriedades e starters de OpenTelemetry no Spring Boot 4.1: confirmar na documentação da
   versão em uso.
 - Digests das imagens: coletar no bootstrap.

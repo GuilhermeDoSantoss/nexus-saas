@@ -18,10 +18,16 @@ Ordem de precedência quando houver divergência:
 5. `docs/PROJECT_CHECKLIST.md` (estado e evidências).
 6. `docs/product/` e `docs/fde/`.
 
-O **Nexus SaaS Blueprint v3.1** é referência normativa, mas **não está versionado neste
-repositório** (ver pendência `GOV-01` no checklist). Enquanto não for conciliado, toda decisão
-derivada apenas do prompt de iniciação deve permanecer marcada como "pendente de conciliação com
-o blueprint". Nunca cite conteúdo do blueprint que não tenha sido lido de fato.
+O **Nexus SaaS Blueprint v3.1** (17/12/2026) é a referência normativa do projeto: prevalece sobre
+os itens 3 a 6 e sobre qualquer proposta anterior, e só é alterado por ADR com alternativas,
+impactos e aprovação explícita do responsável (item 1). Código que divergir dele é defeito a
+corrigir ou a registrar em ADR. O arquivo foi recebido e lido integralmente em 2026-12-20; é
+mantido **fora do repositório** (contém rótulos internos de planejamento que ele próprio proíbe
+publicar) e é identificado pelo SHA-256
+`7608a5ec5bb11ff19e022b625805210fe03a0964e6025a3fb5524ed031c4df11`. A conciliação requisito a
+requisito está em `docs/BLUEPRINT_TRACEABILITY.md`; o que o blueprint não define e a documentação
+acrescenta fica marcado como "extensão proposta, pendente de aprovação". Nunca cite conteúdo do
+blueprint que não tenha sido lido de fato.
 
 ## 2. Retomada de sessão
 
@@ -34,7 +40,8 @@ git log --oneline -20
 
 Depois leia, nesta ordem: `docs/PROJECT_CHECKLIST.md` (status, pendências, últimos testes),
 `docs/adr/README.md` (índice e status dos ADRs), `docs/DELIVERY_PLAN.md` (próxima microtarefa e
-dependências) e as guidelines aplicáveis ao trabalho (seção 5).
+dependências), `docs/BLUEPRINT_TRACEABILITY.md` (requisito do blueprint, documento que o cobre e
+divergências abertas) quando o trabalho tocar requisitos, e as guidelines aplicáveis (seção 5).
 
 ## 3. Regra inegociável de verificação
 
@@ -98,7 +105,12 @@ prevalece e a guideline deve ser corrigida na mesma entrega.
   - `adapter`: REST (interface `*API` + `*Controller`), DTOs de transporte, persistência com
     `JdbcClient`, gateways, configuração Spring.
 - **Módulos** em `backend/src/main/java/<base>/nexus/`: `organizations`, `access`, `projects`,
-  `entitlements`, `payments`, `audit`, `integrations`, `shared`, `bootstrap`.
+  `entitlements`, `payments`, `audit`, `integrations`, `shared`, `bootstrap`. `<base>` =
+  `io.github.guilhermedosantoss` (adotado no bootstrap; confirmação pendente em `GOV-03`).
+- **Donos dos dados de acesso** (blueprint): `organizations` possui tenant, identidade global,
+  membership e convite; `access` possui o principal (issuer + subject), a matriz de permissões e
+  o tenant resolver, e consulta membership por use case de `organizations`. Os demais módulos
+  pedem autorização por um contrato em `shared`, implementado por `access`.
 - **Convenção de portas**: portas de entrada são as interfaces de use case em
   `application/usecase`; portas de saída ficam em `application/port`. O domínio não declara
   portas.
@@ -159,12 +171,47 @@ evidências, alternativas, impactos e recomendação, e aguarda decisão.
 
 ## 11. Limitações de ambiente
 
-A máquina de desenvolvimento de referência tem 4 GB de RAM. Usar profiles do Docker Compose
-(`core`, `observability`, `messaging`) com limites de memória; suítes pesadas rodam em CI. Nunca
+A máquina de desenvolvimento de referência tem 4 GB de RAM. O `compose.yaml` da raiz sobe por
+padrão apenas o conjunto core (PostgreSQL, Keycloak, aplicação), com limites de memória; os
+profiles opcionais do Compose são `integration` (Redis, RabbitMQ e worker — P1) e
+`observability`. Não confundir com os profiles do Spring: `dev` (execução local) e `integration`
+(testes de integração). Suítes pesadas rodam em CI. Nunca
 reduzir silenciosamente a qualidade dos testes: informar o que rodou localmente, o que rodou
 remotamente e o que ficou pendente.
 
 ## 12. Comandos
 
-Ainda não há build no repositório. Os comandos de build, teste, lint e execução serão registrados
-aqui pela microtarefa `FND-01` (Engineering Foundation), junto com a evidência de execução.
+Todos executados e conferidos em 2026-12-20 (resultados em `docs/PROJECT_CHECKLIST.md`, seção de
+registro de testes). Rodar a partir da raiz do repositório.
+
+| Objetivo | Comando | Precisa de Docker |
+|---|---|---|
+| Gate completo (o mesmo do CI): formatação, unitários, arquitetura, integração, SBOM | `./gradlew clean check` | Sim |
+| Ciclo rápido: unitários e testes de arquitetura | `./gradlew :backend:test` | Não |
+| Integração com PostgreSQL real (Testcontainers) | `./gradlew :backend:integrationTest` | Sim |
+| Aplicar a formatação (google-java-format) | `./gradlew :backend:spotlessApply` | Não |
+| Regenerar lockfiles depois de alterar o catálogo | `./gradlew :backend:dependencies --write-locks` | Não |
+| Gate de nomenclatura | `scripts/check-naming.sh` | Não |
+| Criar `.env` local com valores aleatórios (uma vez) | `scripts/generate-local-env.sh` | Não |
+| Subir PostgreSQL, Keycloak e a aplicação | `docker compose up --detach --build --wait` | Sim |
+| Smoke test HTTP do ambiente em execução | `scripts/smoke-test.sh` | Sim |
+| Derrubar o ambiente e apagar o volume | `docker compose down --volumes` | Sim |
+
+Aplicação no host, com a infraestrutura do Compose (`docker compose up --detach --wait postgres
+keycloak`):
+
+```bash
+set -a; . ./.env; set +a
+SPRING_PROFILES_ACTIVE=dev ./gradlew :backend:bootRun
+```
+
+Regras de uso:
+
+- Alterar `gradle/libs.versions.toml` exige regenerar os lockfiles na mesma mudança; o modo
+  estrito falha o build caso contrário. Alterar imagem, versão do Gradle ou do Spring Boot exige
+  atualizar `versions.lock` (o teste `InfrastructureImagePinningTest` cobra).
+- No notebook de 4 GB, o ciclo normal é `:backend:test`. Os limites de memória do conjunto core
+  somam 1.664 MiB, mas o consumo real na máquina alvo ainda não foi medido (`FND-10`); suítes
+  pesadas ficam para o CI.
+- O `.env` nunca é versionado. Se ele for recriado, o volume do PostgreSQL precisa ser apagado
+  junto, porque guarda as senhas com que foi inicializado.

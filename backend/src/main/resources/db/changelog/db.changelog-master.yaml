@@ -1,0 +1,5 @@
+# Master changelog. Changesets are forward-only and immutable once applied: a correction is a NEW
+# changeset. Files are grouped by capability and included here in explicit order.
+databaseChangeLog:
+  - include:
+      file: db/changelog/platform/schema-privileges-baseline.sql

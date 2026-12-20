@@ -34,7 +34,7 @@ de anotações de teste do Spring Boot 4: confirmar na documentação da versão
 | `@GatewayTest` | Anotação composta | Fatia de persistência **ou** gateway: `DataSource` + `JdbcClient` + Liquibase contra PostgreSQL Testcontainer, **ou** cliente HTTP contra stub local | Camada web, segurança HTTP, Keycloak | Local e CI |
 | `@IntegrationTest` | Anotação composta | Contexto Spring da aplicação + PostgreSQL Testcontainer + Liquibase, conectando como **role de runtime** | Keycloak real, provedores externos (substituídos por stubs/dublês de porta) | Local (quando couber em 4 GB) e CI |
 | `@E2ETest` | Anotação composta | Aplicação completa em porta aleatória + PostgreSQL + Keycloak em containers | Provedores externos reais | **CI** (pesado para a máquina de 4 GB) |
-| E2E de navegador | Playwright | Stack `core` em execução + browser | — | CI; local sob demanda |
+| E2E de navegador | Playwright | Conjunto core do Compose em execução + browser | — | CI; local sob demanda |
 | Homologação sandbox | Tag/tarefa dedicada, opt-in | Chamadas reais ao sandbox do provedor | — | Manual/autorizada; **nunca** na suíte normal |
 
 Regras das anotações compostas:
@@ -46,6 +46,12 @@ Regras das anotações compostas:
 - Liquibase roda com a credencial de migrations; **os testes conectam como a role de runtime**.
   Teste que conecta como dona das tabelas não exercita RLS e não vale como evidência.
 - Tags JUnit (`unit`, `integration`, `e2e`, `sandbox`) permitem tarefas Gradle separadas.
+  Hoje: `./gradlew test` executa unitários e arquiteturais (sem Docker); `./gradlew
+  integrationTest` executa os testes com a tag `integration` (Testcontainers, PostgreSQL real);
+  `./gradlew check` executa os dois. Os comandos rodam na raiz do repositório.
+- Anotação composta já implementada: `@IntegrationTest`. `@GatewayTest` e `@E2ETest` são
+  criadas junto com o primeiro código que precisar delas; até lá, as linhas correspondentes da
+  tabela descrevem a intenção, não um artefato existente.
 
 ## 4. Unitários
 
@@ -69,7 +75,7 @@ Regras mínimas, todas como falha de build:
 - sem ciclos entre módulos nem entre pacotes;
 - um módulo só acessa `application.usecase` e `application.dto` de outro módulo;
 - adapters de um módulo não acessam adapters de outro;
-- `JdbcClient`/`DataSource` só em `adapter.out.persistence` (e na implementação da porta de
+- `JdbcClient`/`DataSource` só em `adapter.outbound.persistence` (e na implementação da porta de
   transação);
 - controllers não acessam portas de saída diretamente;
 - proibições: `java.util.Date` no domínio, `float`/`double` em tipos de dinheiro, uso de
@@ -160,8 +166,12 @@ modifica dado não autorizado.
 
 ## 11. Performance e recuperação
 
-- k6 com cenário, dataset, hardware, commit, warm-up e configuração documentados. Metas
-  (50 req/s, 10 min, p95 de leitura ≤ 200 ms) são **hipóteses**; só publicar números medidos.
+- k6 com cenário, dataset, hardware, versão (commit), warm-up, duração, concorrência e
+  configuração documentados. Metas (50 req/s, 10 min, p95 de leitura ≤ 200 ms) são
+  **hipóteses de laboratório**; só publicar números medidos.
+- Cada medição registra p50, p95, p99, throughput e taxa de erros, é comparada com a baseline
+  anterior e tem os artefatos brutos anexados. Nenhum resultado é apresentado como SLA de
+  produção.
 - Backup e restore reais em ambiente isolado, com validação de integridade e de RLS após o
   restore.
 

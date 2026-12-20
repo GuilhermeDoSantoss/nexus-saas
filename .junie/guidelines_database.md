@@ -24,6 +24,10 @@ transação. Ler junto com `guidelines_security.md`.
 | `nexus_lookup` | não | Dona das funções `SECURITY DEFINER` de lookup restrito | `SELECT` apenas nas colunas necessárias; sem `BYPASSRLS` |
 
 - Os nomes acima são a convenção proposta; o que importa é a separação.
+- As roles são criadas pela **infraestrutura** (script de inicialização em
+  `infra/postgres/init/`), não pelo Liquibase: `nexus_migrator` não tem `CREATEROLE`. O primeiro
+  changeset apenas endurece os privilégios do schema e tem como precondição a existência das
+  roles; se faltarem, a migration falha em vez de improvisar.
 - `REVOKE ALL ... FROM PUBLIC` no schema e nas funções; conceder explicitamente.
 - `audit_events`: `nexus_app` recebe apenas `INSERT` e `SELECT` (append-only).
 - Teste obrigatório consulta `pg_roles` e falha se a role de runtime tiver `rolbypassrls` ou
@@ -59,7 +63,7 @@ create table projects (
   created_at  timestamptz not null,
   updated_at  timestamptz not null,
   primary key (tenant_id, id),
-  foreign key (tenant_id) references organizations (id)
+  foreign key (tenant_id) references tenants (id)
 );
 
 create table tasks (
@@ -77,6 +81,8 @@ create table tasks (
   torna-se impossível por construção, mesmo com bug na aplicação.
 - Unicidade de negócio é tenant-scoped: `unique (tenant_id, <coluna>)`. Unicidade global só
   onde o negócio exige (slug da organização, `(issuer, subject)` da identidade).
+- Nomes definidos pelo Blueprint v3.1: a tabela da organização é `tenants`; `memberships` tem
+  `primary key (tenant_id, identity_id)`, e quem referencia uma membership usa esse par.
 - `check` para enums e limites; `not null` por padrão.
 
 ## 5. Row-Level Security
@@ -139,6 +145,12 @@ revoke all on function access_list_memberships(uuid) from public;
 grant execute on function access_list_memberships(uuid) to nexus_app;
 ```
 
+- **Atenção ao dono da função:** `alter function ... owner to nexus_lookup` exige que
+  `nexus_lookup` tenha `CREATE` no schema da função, e o baseline só lhe concede `USAGE` em
+  `public` (falha reproduzida em PostgreSQL 17.12). O exemplo acima só funciona depois da decisão
+  registrada em `ISO-03`: schema dedicado de propriedade de `nexus_lookup` (recomendado) ou
+  concessão transitória de `CREATE` no changeset. O baseline já revoga de `PUBLIC` o `EXECUTE`
+  padrão de funções novas; o `grant execute` explícito continua obrigatório.
 - Função de propósito único, com parâmetros de busca exatos, retornando apenas as colunas
   necessárias. Sem SQL dinâmico.
 - Dona: `nexus_lookup` (sem `BYPASSRLS`), com policy `FOR SELECT TO nexus_lookup` restrita à

@@ -19,8 +19,8 @@ mutações, e a autorização segue a [Matriz de acesso](ACCESS_CONTROL_MATRIX.m
 
 | Módulo | Casos de uso |
 |---|---|
-| `organizations` | [CreateOrganization](#uc-org-01--createorganizationusecase) · [ListMyOrganizations](#uc-org-02--listmyorganizationsusecase) · [UpdateOrganizationSettings](#uc-org-03--updateorganizationsettingsusecase) |
-| `access` | [ResolveTenantAccess](#uc-acc-01--resolvetenantaccessusecase) · [ListMembers](#uc-acc-02--listmembersusecase) · [InviteMember](#uc-acc-03--invitememberusecase) · [AcceptInvitation](#uc-acc-04--acceptinvitationusecase) · [RevokeInvitation](#uc-acc-05--revokeinvitationusecase) · [ChangeMemberRole](#uc-acc-06--changememberroleusecase) · [RemoveMember](#uc-acc-07--removememberusecase) |
+| `organizations` | [CreateOrganization](#uc-org-01--createorganizationusecase) · [ListMyOrganizations](#uc-org-02--listmyorganizationsusecase) · [UpdateOrganizationSettings](#uc-org-03--updateorganizationsettingsusecase) · [ListMembers](#uc-acc-02--listmembersusecase) · [InviteMember](#uc-acc-03--invitememberusecase) · [AcceptInvitation](#uc-acc-04--acceptinvitationusecase) · [RevokeInvitation](#uc-acc-05--revokeinvitationusecase) · [ChangeMemberRole](#uc-acc-06--changememberroleusecase) · [RemoveMember](#uc-acc-07--removememberusecase) |
+| `access` | [ResolveTenantAccess](#uc-acc-01--resolvetenantaccessusecase) |
 | `projects` | [CreateProject](#uc-prj-01--createprojectusecase) · [ListProjects](#uc-prj-02--listprojectsusecase) · [GetProject](#uc-prj-03--getprojectusecase) · [UpdateProject](#uc-prj-04--updateprojectusecase) · [AssignProjectMember](#uc-prj-05--assignprojectmemberusecase) · [ArchiveProject](#uc-prj-06--archiveprojectusecase) · [CreateTask](#uc-tsk-01--createtaskusecase) · [ListTasks](#uc-tsk-02--listtasksusecase) · [AssignTask](#uc-tsk-03--assigntaskusecase) · [UpdateTask](#uc-tsk-04--updatetaskusecase) · [ChangeTaskStatus](#uc-tsk-05--changetaskstatususecase) |
 | `entitlements` | [GetEntitlementSummary](#uc-ent-01--getentitlementsummaryusecase) · [ReserveProjectSlot](#uc-ent-02--reserveprojectslotusecase) · [ReleaseProjectSlot](#uc-ent-03--releaseprojectslotusecase) · [ActivateSubscription](#uc-ent-04--activatesubscriptionusecase) · [ExpireSubscriptions](#uc-ent-05--expiresubscriptionsusecase) |
 | `payments` | [CreatePayment](#uc-pay-01--createpaymentusecase) · [GetPayment](#uc-pay-02--getpaymentusecase) · [ListPayments](#uc-pay-03--listpaymentsusecase) · [HandlePaymentNotification](#uc-pay-04--handlepaymentnotificationusecase) · [ConfirmPayment](#uc-pay-05--confirmpaymentusecase) · [ReconcilePayment](#uc-pay-06--reconcilepaymentusecase) |
@@ -69,6 +69,11 @@ mutações, e a autorização segue a [Matriz de acesso](ACCESS_CONTROL_MATRIX.m
 ---
 
 ## Access
+
+Os identificadores `UC-ACC-NN` seguem a **capacidade** (Memberships, Roles & Invitations), não o
+módulo. Conforme o Blueprint v3.1, `UC-ACC-01` pertence ao módulo `access` (tenant resolver e
+matriz de permissões) e `UC-ACC-02` a `UC-ACC-07` pertencem ao módulo `organizations`, dono de
+memberships e convites.
 
 ### UC-ACC-01 — ResolveTenantAccessUseCase
 
@@ -273,8 +278,8 @@ mutações, e a autorização segue a [Matriz de acesso](ACCESS_CONTROL_MATRIX.m
 |---|---|
 | Ator | Todos os papéis |
 | Requisitos | FR-ENT-01, FR-ENT-05 |
-| Fluxo principal | 1. Autorizar. 2. Calcular plano efetivo (PRO vigente ou FREE), limite, consumo e fim do período |
-| Regras de negócio | PRO com período encerrado é apresentado como FREE, mesmo antes da marcação de expiração |
+| Fluxo principal | 1. Autorizar. 2. Calcular plano efetivo (PRO vigente ou FREE), limite, consumo e fim do período. Atende às duas consultas do blueprint: `GET /organizations/{tenantId}/usage` e `GET /organizations/{tenantId}/subscription` |
+| Regras de negócio | PRO com período encerrado é apresentado como FREE; o vencimento é derivado da data de fim, não de um status gravado |
 
 ### UC-ENT-02 — ReserveProjectSlotUseCase
 
@@ -310,8 +315,8 @@ mutações, e a autorização segue a [Matriz de acesso](ACCESS_CONTROL_MATRIX.m
 |---|---|
 | Ator | Sistema (execução agendada) |
 | Requisitos | FR-ENT-07, FR-ENT-08 |
-| Fluxo principal | 1. Localizar assinaturas PRO com período encerrado. 2. Marcar como expiradas. 3. Auditar como evento do sistema |
-| Regras de negócio | Nenhum projeto é excluído ou arquivado; a decisão de quota não depende desta marcação |
+| Fluxo principal | 1. Localizar assinaturas PRO com período encerrado e vencimento ainda não auditado. 2. Registrar o vencimento na auditoria como evento do sistema (o status gravado permanece o do blueprint, `ACTIVE`/`SUSPENDED` — ver `GOV-15`) |
+| Regras de negócio | Nenhum projeto é excluído ou arquivado; a decisão de quota não depende deste registro |
 
 ---
 

@@ -43,11 +43,20 @@ Módulos: `organizations`, `access`, `projects`, `entitlements`, `payments`, `au
    dono. `domain` e `adapter` são privados do módulo.
 3. Nenhum módulo executa SQL em tabela de outro módulo. Integridade entre módulos = foreign key
    no banco + chamada de use case na mesma transação.
-4. Quando o módulo de baixo precisa de dado do módulo de cima, o de baixo declara a porta de
-   saída e o de cima implementa (inversão de dependência). Não inverta o grafo.
+4. Quando um módulo precisa de algo de um módulo que já depende dele, a dependência é invertida
+   por um contrato em `shared` ou por uma porta de saída declarada por quem consome. Não inverta
+   o grafo.
 5. `shared` é um Shared Kernel mínimo: abstrações de use case, `TenantId`, `IdentityId`,
-   `TenantTransactionRunner`, erros base, paginação por cursor. Cada adição exige justificativa
-   no PR: "dois ou mais módulos precisam e o conceito é o mesmo".
+   `TenantContext`, `TenantTransactionRunner`, contrato de autorização, erros base, paginação
+   por cursor. Cada adição exige justificativa no PR: "dois ou mais módulos precisam e o
+   conceito é o mesmo".
+6. Donos dos dados de acesso (Blueprint v3.1): `organizations` possui tenant, identidade global,
+   membership e convite; `access` possui o principal, a matriz de permissões e o tenant resolver
+   e consulta membership por use case de `organizations`. Nenhum módulo de negócio importa
+   `access`: a autorização é pedida pelo contrato em `shared` (`ARCHITECTURE.md`, seção 3.4).
+7. Pacotes de adapter: `adapter.inbound.api`, `adapter.inbound.controller`,
+   `adapter.outbound.persistence`, `adapter.outbound.gateway`, `adapter.config`. `in` é palavra
+   reservada do Java e não pode ser nome de pacote.
 
 ## 4. Portas
 

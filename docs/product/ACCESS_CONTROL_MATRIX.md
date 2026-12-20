@@ -12,6 +12,16 @@ aprovada, a matriz passa a ser a única fonte para a implementação centralizad
 
 Decisão arquitetural relacionada: [ADR-005](../adr/ADR-005-contextual-rbac.md).
 
+**Conciliação com o Blueprint v3.1 (2026-12-20).** A matriz P0 do blueprint é: OWNER — plano,
+gestão de membros e todos os projetos; ADMIN — convites, membros não-owner, projetos e
+auditoria; MANAGER — cria/gerencia projetos e tarefas; MEMBER — lê projetos atribuídos e atualiza
+tarefas atribuídas; VIEWER — leitura dos projetos permitidos; nunca remover o último OWNER;
+ações não listadas são negadas; operador sem acesso implícito. Esta proposta é **mais restritiva
+que o blueprint em dois pontos** — ADMIN não atua sobre outro ADMIN (N2) e MANAGER gerencia
+apenas projetos atribuídos (N4) — e acrescenta permissões de leitura que o blueprint não lista
+(listar membros, ler plano e consumo). Os dois primeiros dependem da decisão `GOV-16`; os demais
+são extensões pendentes de aprovação (`GOV-05`). Detalhe no ADR-005.
+
 ## 1. Princípios
 
 1. **Deny-by-default.** Ação não listada como permitida é negada.
@@ -128,18 +138,20 @@ da organização somente se restar outro OWNER.
 | I7 | Responsável por tarefa e membro de projeto têm membership ativa na mesma organização | Chaves estrangeiras compostas por tenant e validação no caso de uso | FR-PRJ-06, FR-TSK-03 |
 | I8 | Somente OWNER inicia contratação e vê pagamentos | Verificação central; teste por papel | FR-PAY-01, FR-PAY-11 |
 | I9 | Organização suspensa não aceita mutações | Status verificado na resolução do contexto de tenant | FR-ORG-05 |
+| I10 | Operador da plataforma não tem acesso implícito a dados de tenant | Não existe papel de plataforma; acesso só por membership; teste de que nenhuma rota ignora a resolução de contexto | FR-ISO-01 |
 
 ## 6. Pontos que exigem decisão
 
 | # | Questão | Proposta adotada neste documento | Alternativa |
 |---|---|---|---|
-| Q1 | MANAGER vê todos os projetos ou só os atribuídos? | Só os atribuídos | Ver todos, gerenciar só os atribuídos |
+| Q1 | MANAGER vê e gerencia todos os projetos ou só os atribuídos? (`GOV-16`) | Só os atribuídos (leitura do briefing; mais restritiva) | Todos os projetos e tarefas (leitura literal do Blueprint v3.1) |
 | Q2 | VIEWER pode listar membros da organização? | Não | Sim, somente leitura |
 | Q3 | MEMBER pode criar tarefas nos projetos em que está? | Não | Sim, atribuídas a si |
 | Q4 | Pode existir mais de um OWNER? | Sim; OWNER pode convidar/promover outro OWNER | OWNER único com transferência de propriedade |
 | Q5 | ADMIN pode ler o histórico de pagamentos? | Não | Somente leitura |
 | Q6 | Quando um membro é removido da organização, o que ocorre com suas atribuições? | Atribuições de projeto são removidas; tarefas ficam sem responsável e o fato é auditado | Bloquear a remoção enquanto houver tarefas abertas |
 | Q7 | Scopes da API de integração | Leitura/escrita de projetos e tarefas | Conjunto mais amplo, definido por caso de integração |
+| Q8 | ADMIN atua sobre outro ADMIN? (`GOV-16`) | Não (N2) | Sim: o Blueprint v3.1 diz "membros não-owner" |
 
 ## 7. Cobertura de testes exigida
 
