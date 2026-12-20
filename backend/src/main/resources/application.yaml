@@ -55,6 +55,25 @@ server:
   # was about to commit.
   shutdown: graceful
 
+nexus:
+  security:
+    # Bounds on fetching the identity provider's signing keys (SEC-06). The key id that selects a
+    # key comes from the token header, so these limits are what an anonymous client can make the
+    # application spend on the provider. See IdentityProviderKeySettings for the invariants.
+    identity-provider-keys:
+      # A healthy provider answers the key set in milliseconds; a request thread never waits more
+      # than connect + read for it.
+      connect-timeout: 2s
+      read-timeout: 3s
+      # A realm publishes a handful of keys (a few KiB); anything far larger is not a key set.
+      size-limit: 50KB
+      # Keys are re-read this often, so a key the provider withdraws stops being accepted soon.
+      time-to-live: 5m
+      # At most one request to the provider per interval, whatever triggers it.
+      minimum-refresh-interval: 30s
+      # While the provider is down, keys this old are still trusted; then tokens get 503.
+      maximum-staleness: 1h
+
 management:
   endpoints:
     web:
