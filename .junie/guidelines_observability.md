@@ -132,9 +132,24 @@ neighbor · falha de quota · pagamento não confirmado · webhook indisponível
 PostgreSQL · falha de migration · Redis indisponível · RabbitMQ indisponível · backlog elevado
 · DLQ · backup · restore · rollback e recuperação.
 
-Formato de cada runbook: sintoma → impacto → diagnóstico (comandos e consultas concretas) →
-mitigação → recuperação → verificação → pós-incidente. Runbook só é considerado validado
-depois de executado em ambiente de teste; até lá, marcar como "não exercitado".
+Formato de cada runbook, nesta ordem: Sintoma → Impacto → Diagnóstico (comandos e consultas
+concretas, com a saída observada) → Causas prováveis → Recuperação (começa pela mitigação
+imediata, quando existir) → Verificação → Prevenção (inclui o que revisar depois do incidente) →
+Validação em runtime → Não validado em runtime. Uma investigação de segurança, como a de suspeita
+de vazamento cross-tenant, pode seguir um roteiro próprio em que a contenção e a preservação de
+evidências vêm antes do diagnóstico.
+
+- **Só entra como procedimento o que foi executado** em ambiente de teste. A seção "Validação em
+  runtime" registra a data, a falha injetada, como foi injetada, o que foi observado e o tempo
+  de recuperação quando medido. Tempo medido é uma medição, não meta nem garantia.
+- **O que não foi exercitado fica na seção "Não validado em runtime"** e não deve ser seguido
+  como procedimento.
+- **Runbook de capacidade que ainda não existe não é escrito:** entra na mesma entrega da
+  capacidade, com a necessidade registrada no checklist.
+- Nenhum runbook contém senha, token, segredo ou valor do `.env`; variáveis são citadas pelo
+  nome. Saídas de comando são reais e recortadas.
+
+Índice e runbooks existentes: [`docs/operations/runbooks/`](../docs/operations/runbooks/README.md).
 
 ## 10. Evidências
 

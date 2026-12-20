@@ -178,7 +178,7 @@
 | BP-DLV-05 | `docs/fde/` com onboarding, UAT e handoff | [onboarding](fde/ONBOARDING_PLAN.md), [UAT](fde/UAT_PLAN.md); o handoff existe como seção do onboarding e do [desenho da solução](fde/SOLUTION_DESIGN.md) | Parcial — não há documento próprio de handoff (`DOC-02`) | Documental (parcial) |
 | BP-DLV-06 | `docs/security/threat-model` | [modelo de ameaças](security/threat-model/README.md) | Coberto | Documental |
 | BP-DLV-07 | `docs/testing` | [estratégia de testes](testing/TEST_STRATEGY.md) | Coberto | Documental |
-| BP-DLV-08 | `docs/operations/runbooks` | Lista e formato definidos em [observabilidade](../.junie/guidelines_observability.md) seção 9 | Ausente — nenhum runbook escrito (`OBS-05`) | Não implementado |
+| BP-DLV-08 | `docs/operations/runbooks` | Lista e formato definidos em [observabilidade](../.junie/guidelines_observability.md) seção 9 | Parcial — nove runbooks das capacidades existentes em [`operations/runbooks/`](operations/runbooks/README.md); os doze restantes da lista dependem de capacidades futuras (`OBS-06`) | Parcial: procedimentos executados contra o Compose local (`OBS-05`) |
 | BP-DLV-09 | `docs/PROJECT_CHECKLIST.md` | [checklist](PROJECT_CHECKLIST.md) | Coberto | Documental |
 | BP-DLV-10 | `SECURITY.md` | [`SECURITY.md`](../SECURITY.md) | Coberto | Entregue para revisão (`FND-07`) |
 | BP-DLV-11 | `compose.yaml`, `.github/workflows`, `scripts` e `openapi/` | [ADR-011](adr/ADR-011-deployment-and-observability.md), [CI/CD](operations/CI_CD_STRATEGY.md) | Parcial — `openapi/` depende de `API-03`; os demais chegam com o bootstrap (`FND-06`, `FND-08`) | Parcial: `compose.yaml`, `.github/workflows` e `scripts/` entregues; `openapi/` depende de `API-03` |
@@ -191,7 +191,7 @@
 |---|---|---|---|---|
 | BP-OPS-01 | Dashboard RED por rota, contagem de rejeições de autorização, pool do banco, quota e backlog | [observabilidade](../.junie/guidelines_observability.md) seção 7, [PRD](product/PRD.md) seção 4.12 | Coberto com ajuste nesta revisão | Não implementado (`OBS-*`) |
 | BP-OPS-02 | Não usar tenant ID bruto como label de alta cardinalidade | [ADR-011](adr/ADR-011-deployment-and-observability.md), [observabilidade](../.junie/guidelines_observability.md) | Coberto | Não implementado |
-| BP-OPS-03 | Runbooks: suspeita cross-tenant (conter e preservar evidências), noisy neighbor, quota, migração, restauração; medir RTO e RPO | [observabilidade](../.junie/guidelines_observability.md) seção 9, [PRD](product/PRD.md) seção 4.12, [estratégia de testes](testing/TEST_STRATEGY.md) seção 2 | Coberto com ajuste nesta revisão | Não implementado (`OBS-05`) |
+| BP-OPS-03 | Runbooks: suspeita cross-tenant (conter e preservar evidências), noisy neighbor, quota, migração, restauração; medir RTO e RPO | [observabilidade](../.junie/guidelines_observability.md) seção 9, [PRD](product/PRD.md) seção 4.12, [estratégia de testes](testing/TEST_STRATEGY.md) seção 2, [runbooks](operations/runbooks/README.md) | Coberto com ajuste nesta revisão | Parcial: suspeita cross-tenant e migração escritos e executados (`OBS-05`); noisy neighbor, quota e restauração dependem de `OBS-06`; RTO e RPO não medidos (`VAL-03`) |
 | BP-OPS-04 | P1: DLQ de webhook, replay, importação em dry-run e relatório de linhas | [ADR-008](adr/ADR-008-transactional-outbox-and-rabbitmq.md), [PRD](product/PRD.md) seção 5 | Coberto | Não implementado |
 
 ### 2.11 Definition of Done e plano de execução
