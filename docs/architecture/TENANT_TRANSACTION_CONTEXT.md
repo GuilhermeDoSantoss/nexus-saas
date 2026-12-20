@@ -20,7 +20,7 @@ tenant a partir da rota e da membership chega em `ISO-06`. Decisões de origem:
   <a href="diagrams/rendered/34-tenant-transaction-context.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="diagrams/rendered/34-tenant-transaction-context.dark.svg">
-      <img src="diagrams/rendered/34-tenant-transaction-context.light.svg" width="520" alt="Contexto de tenant por transação. Um use case, ainda planejado, chama a porta TenantTransactionRunner. Dentro do adapter JdbcTenantTransactionRunner, implementado, a sequência é: recusar contexto ausente ou troca de tenant, vincular o tenant com set_config local à transação, executar o trabalho e confirmar. Uma violação ou um commit recusado levam a rollback. As policies de RLS que leem o parâmetro aparecem como planejadas.">
+      <img src="diagrams/rendered/34-tenant-transaction-context.light.svg" width="680" alt="Contexto de tenant por transação. Um use case, ainda planejado, chama a porta TenantTransactionRunner. Dentro do adapter JdbcTenantTransactionRunner, implementado, a sequência é: recusar contexto ausente ou troca de tenant, vincular o tenant com set_config local à transação, executar o trabalho e confirmar. Uma violação ou um commit recusado levam a rollback. As policies de RLS que leem o parâmetro aparecem como planejadas.">
     </picture>
   </a>
 </p>

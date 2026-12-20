@@ -169,7 +169,9 @@ link para a imagem no tamanho natural. O GitHub escolhe a variante pelo tema do 
 ```
 
 - O texto alternativo descreve o conteúdo e o estado dos elementos; não repete o título.
-- `width` limita a altura das visões verticais; a coluna de leitura do GitHub tem cerca de 860 px.
+- `width` limita a altura das visões verticais, mas não reduza a imagem a menos de 85% da largura
+  natural: o texto dos nós tem 15 px e fica difícil de ler abaixo de 12 px. A coluna de leitura
+  do GitHub tem cerca de 940 px; visões mais largas que isso são reduzidas de qualquer forma.
 - Os PNG existem para uso fora do GitHub (apresentações, documentos); nas páginas do repositório
   use o SVG.
 - O [`README.md`](../../../README.md) da raiz traz só uma seleção; toda visão nova entra no índice
@@ -194,8 +196,10 @@ link para a imagem no tamanho natural. O GitHub escolhe a variante pelo tema do 
 - **Largura:** as visões têm de 707 a 1.167 px de largura natural. Onze ficam abaixo de 970 px;
   as duas mais largas são a 29 (1.167 px) e a 33 (1.155 px), que o GitHub reduz para caber na
   coluna de leitura. O link "ampliar" de cada imagem abre o SVG no tamanho natural.
-- **Exibição no GitHub:** verificada localmente em Chromium, carregando cada SVG por `<img>` em
-  página clara e escura; não foi verificada no próprio GitHub.
+- **Exibição no GitHub:** o HTML que o GitHub gera para o `README.md` da raiz (API de README
+  renderizado, no branch publicado) preserva `<picture>`, `<source>` e `<details>`. Esse HTML foi
+  aberto em Chromium nos esquemas claro e escuro, com as imagens do checkout: todas carregam e a
+  variante troca com o tema. A página do GitHub em um navegador de leitor não foi vista.
 - Os SVG não contêm `<script>`, `foreignObject`, fonte embutida, URL externa nem caminho local; o
   script recusa uma imagem que contenha qualquer um deles.
 - **Peso no repositório:** as 52 imagens somam cerca de 8 MB, dos quais 6,7 MB em PNG. Ao alterar

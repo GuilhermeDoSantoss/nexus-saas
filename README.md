@@ -102,7 +102,7 @@ oficial, sem nenhuma chamada ao provedor.
   <a href="docs/architecture/diagrams/rendered/01-product-overview.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/01-product-overview.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/01-product-overview.light.svg" width="640" alt="Visão geral do produto. Cinco papéis de pessoas e um integrador usam as capacidades de organizações, projetos e tarefas, planos e quotas, auditoria e checkout do plano PRO, todas marcadas como planejadas. Elas operam sempre sob duas garantias, isolamento entre organizações e controle de acesso, também planejadas. Abaixo, a fundação executável aparece como implementada: build, segurança HTTP, erros RFC 9457, contexto de tenant por transação, roles do banco e CI. O PagBank aparece como integração em validação.">
+      <img src="docs/architecture/diagrams/rendered/01-product-overview.light.svg" width="800" alt="Visão geral do produto. Cinco papéis de pessoas e um integrador usam as capacidades de organizações, projetos e tarefas, planos e quotas, auditoria e checkout do plano PRO, todas marcadas como planejadas. Elas operam sempre sob duas garantias, isolamento entre organizações e controle de acesso, também planejadas. Abaixo, a fundação executável aparece como implementada: build, segurança HTTP, erros RFC 9457, contexto de tenant por transação, roles do banco e CI. O PagBank aparece como integração em validação.">
     </picture>
   </a>
 </p>
@@ -122,7 +122,7 @@ Frontend, BFF e observabilidade estão planejados; worker, fila e cache são fut
   <a href="docs/architecture/diagrams/rendered/03-c4-container.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/03-c4-container.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/03-c4-container.light.svg" width="600" alt="Diagrama C4 de containers. Implementados: a aplicação Spring Boot, o PostgreSQL acessado por roles separadas de migrations e de runtime, e a validação de JWT contra o Keycloak. Planejados: frontend, BFF, Row-Level Security e observabilidade. Em validação: PagBank. Futuros: worker, RabbitMQ e Redis.">
+      <img src="docs/architecture/diagrams/rendered/03-c4-container.light.svg" width="700" alt="Diagrama C4 de containers. Implementados: a aplicação Spring Boot, o PostgreSQL acessado por roles separadas de migrations e de runtime, e a validação de JWT contra o Keycloak. Planejados: frontend, BFF, Row-Level Security e observabilidade. Em validação: PagBank. Futuros: worker, RabbitMQ e Redis.">
     </picture>
   </a>
 </p>
@@ -144,7 +144,7 @@ em `bootstrap` e `shared`; os módulos de negócio têm apenas a declaração do
   <a href="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/05-modular-monolith-modules.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg" width="560" alt="Módulos do monólito modular. Implementados: bootstrap, que compõe a aplicação e contém segurança HTTP, erros HTTP e correlation id, e shared, com contratos de use case, erros de domínio e contexto de tenant por transação. Planejados: access, projects, organizations, payments, entitlements e audit, com as dependências permitidas entre eles. Futuro: integrations. Um bloco lista as regras verificadas pelo ArchUnit.">
+      <img src="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg" width="660" alt="Módulos do monólito modular. Implementados: bootstrap, que compõe a aplicação e contém segurança HTTP, erros HTTP e correlation id, e shared, com contratos de use case, erros de domínio e contexto de tenant por transação. Planejados: access, projects, organizations, payments, entitlements e audit, com as dependências permitidas entre eles. Futuro: integrations. Um bloco lista as regras verificadas pelo ArchUnit.">
     </picture>
   </a>
 </p>
@@ -179,7 +179,7 @@ só delimita o que o banco deixará a transação enxergar quando as policies ex
   <a href="docs/architecture/diagrams/rendered/34-tenant-transaction-context.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/34-tenant-transaction-context.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/34-tenant-transaction-context.light.svg" width="520" alt="Contexto de tenant por transação. Um use case, ainda planejado, chama a porta TenantTransactionRunner. Dentro do adapter JdbcTenantTransactionRunner, implementado, a sequência é: recusar contexto ausente ou troca de tenant, vincular o tenant com set_config local à transação, executar o trabalho e confirmar. Uma violação ou um commit recusado levam a rollback. As policies de RLS que leem o parâmetro aparecem como planejadas.">
+      <img src="docs/architecture/diagrams/rendered/34-tenant-transaction-context.light.svg" width="680" alt="Contexto de tenant por transação. Um use case, ainda planejado, chama a porta TenantTransactionRunner. Dentro do adapter JdbcTenantTransactionRunner, implementado, a sequência é: recusar contexto ausente ou troca de tenant, vincular o tenant com set_config local à transação, executar o trabalho e confirmar. Uma violação ou um commit recusado levam a rollback. As policies de RLS que leem o parâmetro aparecem como planejadas.">
     </picture>
   </a>
 </p>
@@ -200,7 +200,9 @@ trace, SQL ou nome de classe.
 Resposta real do ambiente local a uma chamada com token inválido (corpo formatado para leitura):
 
 ```bash
-curl -i -H 'Authorization: Bearer not-a-jwt' -H 'X-Correlation-Id: demo-readme-0001' http://127.0.0.1:8080/api/v1/projects
+curl -i http://127.0.0.1:8080/api/v1/projects \
+  -H 'Authorization: Bearer not-a-jwt' \
+  -H 'X-Correlation-Id: demo-readme-0001'
 ```
 
 ```http
@@ -227,7 +229,7 @@ de chegar a qualquer rota, que é exatamente o caso que o exemplo ilustra.
   <a href="docs/architecture/diagrams/rendered/33-http-error-contract.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/33-http-error-contract.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/33-http-error-contract.light.svg" width="860" alt="Contrato de erros HTTP. Erros do Spring MVC, de filtros, da segurança e do container convergem: os três primeiros chegam ao GlobalProblemHandler, diretamente ou por pontes, e os do container ao ContainerErrorController. Ambos usam a ProblemDetailFactory e o ProblemLogger, que produzem a resposta application/problem+json e a linha de log com o mesmo correlation id. Os use cases de negócio que lançarão erros de domínio aparecem como planejados.">
+      <img src="docs/architecture/diagrams/rendered/33-http-error-contract.light.svg" width="940" alt="Contrato de erros HTTP. Erros do Spring MVC, de filtros, da segurança e do container convergem: os três primeiros chegam ao GlobalProblemHandler, diretamente ou por pontes, e os do container ao ContainerErrorController. Ambos usam a ProblemDetailFactory e o ProblemLogger, que produzem a resposta application/problem+json e a linha de log com o mesmo correlation id. Os use cases de negócio que lançarão erros de domínio aparecem como planejados.">
     </picture>
   </a>
 </p>
@@ -246,7 +248,7 @@ aprofundar: [catálogo de erros](docs/api/ERROR_CATALOG.md)
   <a href="docs/architecture/diagrams/rendered/27-ci-cd-pipeline.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/27-ci-cd-pipeline.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/27-ci-cd-pipeline.light.svg" width="680" alt="Pipeline de CI. Gatilhos: pull request, push na main e disparo manual para o workflow CI; agendamento semanal adicional para o CodeQL. Jobs implementados do CI: Naming gate, Backend build and tests, Secret scan com Gitleaks, Dependency and configuration scan com Trivy, e Container image, vulnerability scan and smoke test, que depende do build. O CodeQL tem o job Analyze. Jobs planejados: contract, frontend e e2e. Não há deploy.">
+      <img src="docs/architecture/diagrams/rendered/27-ci-cd-pipeline.light.svg" width="780" alt="Pipeline de CI. Gatilhos: pull request, push na main e disparo manual para o workflow CI; agendamento semanal adicional para o CodeQL. Jobs implementados do CI: Naming gate, Backend build and tests, Secret scan com Gitleaks, Dependency and configuration scan com Trivy, e Container image, vulnerability scan and smoke test, que depende do build. O CodeQL tem o job Analyze. Jobs planejados: contract, frontend e e2e. Não há deploy.">
     </picture>
   </a>
 </p>

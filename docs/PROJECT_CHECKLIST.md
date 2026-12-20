@@ -481,6 +481,8 @@ de produção foi alterado.
 | Higiene dos SVG | Busca por `<script`, `foreignObject`, `@font-face`, URL externa e caminho local | Nenhuma ocorrência; só os dois namespaces XML |
 | Banner | `xmllint --noout`; cada variante aberta sobre o fundo do tema | XML válido; legível em `#ffffff` e `#0d1117` |
 | Referências do README e dos documentos | Atributos `src`, `srcset`, `href` e âncoras conferidos por script; links Markdown pelo verificador de links | Nenhuma referência quebrada |
+| Exibição no GitHub | README do branch publicado obtido pela API de README renderizado do repositório; o HTML aberto em Chromium, nos esquemas claro e escuro, com as imagens do checkout | 7 blocos `<picture>` e o bloco `<details>` preservados; todas as imagens locais carregam; a variante troca com o tema; 19 links internos da página, todos com âncora existente. A página do GitHub em navegador de leitor não foi vista |
+| Legibilidade no README | Largura de cada imagem embutida comparada com a largura natural | Nenhuma abaixo de 81%: o texto dos nós fica com 12 px ou mais |
 | Exemplo de resposta de erro do README | Requisição real ao ambiente local, com token inválido e correlation id informado | `401`, `auth.invalid_token`, mesmo identificador no cabeçalho e no corpo |
 | Testes que leem a documentação | `./gradlew :backend:test`; depois, sem cache, `ProblemCatalogTest` (o catálogo de erros recebeu a imagem) e `InfrastructureImagePinningTest` | `BUILD SUCCESSFUL`; 19 testes nas duas classes, nenhuma falha |
 | Segredos | Gitleaks em modo diretório sobre `docs/`, `scripts/` e `README.md` | `no leaks found` |
