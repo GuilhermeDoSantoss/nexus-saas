@@ -68,7 +68,7 @@
 
 | ID | Requisito do Blueprint (paráfrase fiel) | Documentos que cobrem | Situação | Evidência de implementação |
 |---|---|---|---|---|
-| BP-STK-01 | Java 21 LTS (Temurin) e Spring Boot 4.1.3 como baseline inicial | [STACK](architecture/STACK.md), [ADR-000](adr/ADR-000-version-baseline.md) | Divergência aberta (`GOV-02`): o ADR-000 recomenda 4.1.4; o build usa 4.1.3 até a decisão | Build executado com Java 21 e Spring Boot 4.1.3; 4.1.4 também aprovado em comparação ([ADR-000](adr/ADR-000-version-baseline.md)) |
+| BP-STK-01 | Java 21 LTS (Temurin) e Spring Boot 4.1.3 como baseline inicial | [STACK](architecture/STACK.md), [ADR-000](adr/ADR-000-version-baseline.md) | Coberto com ajuste aprovado (`GOV-02`, 2026-12-20): mesma linha 4.1, patch 4.1.4 | Build, imagem, migrations e smoke executados com Java 21 e Spring Boot 4.1.4 no PR do upgrade ([ADR-000](adr/ADR-000-version-baseline.md)) |
 | BP-STK-02 | Gradle Wrapper 8.14.x, Kotlin DSL, version catalog e dependency locking | [STACK](architecture/STACK.md), [plano de entrega](DELIVERY_PLAN.md) seção 3.2 | Coberto | Demonstrado: Gradle 8.14.9 com checksum, Kotlin DSL, catálogo e 3 lockfiles (`FND-01`) |
 | BP-STK-03 | OpenAPI 3.1, springdoc 3.x quando aplicável, Bean Validation e RFC 9457 | [STACK](architecture/STACK.md), [Spring Boot](../.junie/guidelines_springboot.md), [PRD](product/PRD.md) seção 4.11 | Coberto — introdução adiada para o primeiro contrato REST (`API-01`, `API-03`), para não declarar dependência sem uso | Não implementado |
 | BP-STK-04 | JUnit Jupiter, Mockito, Testcontainers, ArchUnit, Spotless com google-java-format | [STACK](architecture/STACK.md), [testes](../.junie/guidelines_testing.md) | Coberto | Demonstrado para JUnit 6, Testcontainers 2, ArchUnit e Spotless/google-java-format 2.0.0 (93 testes). Mockito disponível, ainda sem uso |
@@ -267,7 +267,7 @@ decisão do responsável pelo projeto (D-05 e D-06, decididas em 2026-12-20).
 | D-17 | O dashboard não incluía a contagem de rejeições de autorização | Painel adicionado, sem tenant ID bruto como label | `guidelines_observability.md`, `PRD.md` (FR-OBS-06) |
 | D-18 | As regras de evidência de performance não exigiam duração, concorrência, taxa de erros, p50/p99, throughput, comparação com baseline e artefatos brutos | Regras completadas; nenhum resultado é apresentado como SLA de produção | `guidelines_testing.md`, `TEST_STRATEGY.md` |
 | D-19 | O índice de ADRs não mostrava quais ADRs respondem aos quatro temas exigidos | Seção de correspondência adicionada | `adr/README.md` |
-| D-20 | O ADR-000 recomenda Spring Boot 4.1.4; a baseline do blueprint é 4.1.3 | O build usa 4.1.3; a recomendação fica registrada e aguarda decisão (`GOV-02`) | `PROJECT_CHECKLIST.md` (`GOV-02`); o texto do ADR-000 e do STACK é atualizado pelo bootstrap |
+| D-20 | O ADR-000 recomenda Spring Boot 4.1.4; a baseline do blueprint é 4.1.3 | **Resolvida em 2026-12-20:** o responsável aprovou 4.1.4 (`GOV-02`); o build passa a 4.1.4 no PR do upgrade | `PROJECT_CHECKLIST.md` (`GOV-02`); o texto do ADR-000 e do STACK é atualizado pelo bootstrap |
 | D-21 | O PRD e o backlog classificavam os dashboards como P1; a Definition of Done do blueprint exige dashboard e runbook, e o checklist já os tratava como P0 | Dashboards operacionais e tracing passaram a P0 (FR-OBS-06); painéis de Redis, RabbitMQ, backlog e DLQ ficam no P1 (FR-OBS-07) | `PRD.md`, `PRODUCT_BACKLOG.md` |
 
 ### 3.2 Inconsistências internas encontradas (não são divergências com o blueprint)
@@ -311,7 +311,7 @@ O detalhe, as opções e a recomendação de cada uma estão no [checklist](PROJ
 | ID | Decisão | Origem |
 |---|---|---|
 | `GOV-01` | Publicar ou não uma cópia do blueprint sem os rótulos internos | Blueprint proíbe publicar os rótulos |
-| `GOV-02` | Patch do Spring Boot: 4.1.3 (blueprint) ou 4.1.4 (recomendação do ADR-000) | Divergência D-20 |
+| `GOV-02` | Patch do Spring Boot: **4.1.4 aprovado em 2026-12-20** | Divergência D-20 resolvida |
 | `GOV-03` | Confirmar o pacote base Java | Blueprint silencioso — **decidida em 2026-12-20**: `com.guilhermedosantoss.nexus` |
 | `GOV-04` | Preço e período fictícios do PRO | Blueprint silencioso |
 | `GOV-05` | Matriz RBAC detalhada e máquinas de estado de tarefas e pagamentos | Extensões da seção 3.3 |

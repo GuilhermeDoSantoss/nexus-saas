@@ -42,9 +42,9 @@ Limites, declarados para não superestimar a evidência:
 
 | Componente | Baseline do blueprint | Verificado em 2026-12-20 | Situação |
 |---|---|---|---|
-| Java | 21 LTS (Temurin) | Spring Boot 4.1.3 exige Java 17+ e é compatível até Java 27 | Compatível |
-| Spring Boot | 4.1.3 | 4.1.3 publicado em 2026-11-19; **4.1.4 publicado em 2026-12-17**; linha 4.2 em 4.2.1 | **Build usa 4.1.3** (valor literal do blueprint); 4.1.4 também passou em todos os gates (seção 7.2); decisão em `GOV-02` / [ADR-000](../adr/ADR-000-version-baseline.md) |
-| Gradle Wrapper | 8.14.x | Boot 4.1.3 suporta "Gradle 8.x (8.14 or later) and 9.x"; último 8.14.x é **8.14.9** (2026-12-10); linha corrente 9.9.4 | Compatível |
+| Java | 21 LTS (Temurin) | Spring Boot 4.1.4 exige Java 17+ e é compatível até Java 27 (lido na tag `v4.1.4`) | Compatível |
+| Spring Boot | 4.1.3 | 4.1.3 publicado em 2026-11-19; **4.1.4 publicado em 2026-12-17**; linha 4.2 em 4.2.1 | **Build usa 4.1.4**, patch aprovado em `GOV-02` ([ADR-000](../adr/ADR-000-version-baseline.md), seção "Atualização aplicada"); a linha 4.2 não foi adotada |
+| Gradle Wrapper | 8.14.x | Boot 4.1.3 e 4.1.4 suportam "Gradle 8.x (8.14 or later) and 9.x"; último 8.14.x é **8.14.9** (2026-12-10); linha corrente 9.9.4 | Compatível |
 | Servlet container | Tomcat 11 | Boot 4.1.3 → Tomcat 11.0.27; 4.1.4 → 11.0.30 | Compatível |
 | Spring Framework | — | 7.0.11 (4.1.3) / 7.0.12 (4.1.4) | Gerenciado pelo BOM |
 | Spring Security | — | 7.1.3 / 7.1.4 | Gerenciado pelo BOM |
@@ -270,17 +270,17 @@ estão no registro de testes do [checklist](../PROJECT_CHECKLIST.md).
 
 ### 7.2 Versões resolvidas (de `backend/gradle.lockfile`)
 
-| Componente | Versão no build | Com Boot 4.1.4 (comparação) |
+| Componente | Versão no build (Boot 4.1.4) | Antes (Boot 4.1.3) |
 |---|---|---|
-| Spring Boot | 4.1.3 | 4.1.4 |
-| Spring Framework | 7.0.11 | 7.0.12 |
-| Spring Security | 7.1.3 | 7.1.4 |
-| Tomcat (embed) | 11.0.27 | 11.0.30 |
-| HikariCP | 7.0.2 | — |
-| Liquibase | 5.0.4 | 5.0.5 |
-| Driver PostgreSQL | 42.7.14 | 42.7.15 |
-| Jackson (databind) | 3.1.8 | 3.1.9 |
-| Micrometer | 1.17.3 | — |
+| Spring Boot | 4.1.4 | 4.1.3 |
+| Spring Framework | 7.0.12 | 7.0.11 |
+| Spring Security | 7.1.4 | 7.1.3 |
+| Tomcat (embed) | 11.0.30 | 11.0.27 |
+| HikariCP | 7.0.2 | 7.0.2 |
+| Liquibase | 5.0.5 | 5.0.4 |
+| Driver PostgreSQL | 42.7.15 | 42.7.14 |
+| Jackson (databind) | 3.1.9 | 3.1.8 |
+| Micrometer | 1.17.4 | 1.17.3 |
 | Nimbus JOSE + JWT | 10.9.1 | — |
 | JUnit Jupiter / Mockito / AssertJ | 6.0.3 / 5.23.0 / 3.27.7 | — |
 | Testcontainers | 2.0.5 | — |
@@ -293,8 +293,9 @@ estão no registro de testes do [checklist](../PROJECT_CHECKLIST.md).
 regenerados, `./gradlew clean check --no-build-cache` terminou com `BUILD SUCCESSFUL` e os 80
 testes que a suíte tinha naquele momento, 0 falhas (hoje são 93; os acrescentados depois cobrem pinagem de
 imagens e ações, duas regras de arquitetura e privilégios de banco). O catálogo e os lockfiles foram restaurados para 4.1.3 e conferidos por
-SHA-256. A imagem e o Compose **não** foram executados com 4.1.4. Isso é evidência para a decisão
-`GOV-02`, não a decisão.
+SHA-256. Depois da aprovação de `GOV-02`, o build passou a 4.1.4 com imagem, Compose, migrations,
+smoke e scanners executados ([ADR-000](../adr/ADR-000-version-baseline.md), seção "Atualização
+aplicada").
 
 **JDK:** o build local usou o OpenJDK 21.0.13.1 da distribuição Ubuntu. Temurin é imposto no CI
 (`actions/setup-java`, `distribution: temurin`) e nas imagens (`eclipse-temurin`,
