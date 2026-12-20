@@ -133,7 +133,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
-| ISO-01 | `TenantTransactionRunner` | `set_config('app.tenant_id', ?, true)` como primeiro comando; repositório fora de transação com tenant falha | FND-04 | `Pendente` | — |
+| ISO-01 | `TenantTransactionRunner` | `set_config('app.tenant_id', ?, true)` como primeiro comando; repositório fora de transação com tenant falha | FND-04 | `Entregue para revisão` | [Desenho, alternativas e provas](architecture/TENANT_TRANSACTION_CONTEXT.md). `TenantId` e `IdentityId` (UUID v4) em `shared.domain.tenant`; `TenantContext` em `shared.application.dto`; portas `TenantTransactionRunner` (`execute`, `read`, `run`) e `TenantTransactionGuard` em `shared.application.port`; adapter `JdbcTenantTransactionRunner` com `TransactionTemplate`. O tenant é vinculado por `select set_config('app.tenant_id', ?, true)` parametrizado, como primeiro comando, e o valor devolvido é conferido. Chamada aninhada só participa com o mesmo tenant; troca de tenant, escrita em transação somente leitura, transação aberta por fora e persistência fora de transação lançam `TenantTransactionViolationException` e condenam a transação inteira. Antes do commit o adapter recusa uma transação que o PostgreSQL já abortou (o driver não sinaliza; [STACK](architecture/STACK.md) 4.9). Provas: 46 testes unitários e de arquitetura e 41 de integração com PostgreSQL 17.12 real, role `nexus_app`, tabela de teste com `ENABLE` e `FORCE` (pool de uma conexão, sequência A → B → A, 480 transações concorrentes de 3 tenants); 9 alterações propositais do adapter derrubam entre 1 e 28 testes cada. Três regras novas no build: só o adapter demarca transação, só `access` cria `TenantContext`, só o adapter contém `app.tenant_id`; a regra que confina JDBC à persistência passou a cobrir a API do driver. **Ainda não há tabela de negócio nem endpoint tenant-scoped:** nenhum código de produção cria um `TenantContext` (`ISO-06`) e o repositório que chama a guarda chega com `ISO-02` |
 | ISO-02 | Linha de base de RLS | `ENABLE` + `FORCE`, policy `USING`/`WITH CHECK`, grants mínimos; testes de catálogo | ISO-01 | `Pendente` | — |
 | ISO-03 | Lookups restritos | Funções `SECURITY DEFINER` de escopo mínimo; sem `BYPASSRLS`; sem acesso genérico | ISO-02 | `Pendente` | — |
 | ISO-04 | Proteção das tabelas globais | `identities`, `plans`, `provisioning_requests` com grants e policies definidos e testados | ISO-02 | `Pendente` | — |
@@ -165,7 +165,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
 | ENT-01 | Catálogo, assinaturas e consumo | `plans`, `subscriptions`, `usage`; FREE no provisionamento | GOV-04, ISO-02 | `Pendente` | — |
-| ENT-02 | Reserva e liberação de quota | Lock em `usage`, ordem de locks, arquivamento libera | ENT-01 | `Pendente` | — |
+| ENT-02 | Reserva e liberação de quota | Lock em `usage`, ordem de locks, arquivamento libera; `lock_timeout` e `statement_timeout` por transação (ADR-006), com valores medidos, aplicados pelo adapter de transação | ENT-01 | `Pendente` | `ISO-01` entregou o adapter sem timeouts de propósito: hoje não existe lock nem consulta de negócio para dimensioná-los |
 | ENT-03 | Teste de concorrência de quota | 5 vagas, 20 simultâneas → 5 sucessos, 15 rejeições, contador consistente | ENT-02, PRJ-01 | `Pendente` | — |
 | ENT-04 | Plano vigente e expiração | Cálculo por vigência com relógio injetável; dados preservados | GOV-14, ENT-02 | `Pendente` | — |
 | ENT-05 | Consulta de plano e consumo | Endpoints para a área de planos e limites | ENT-04 | `Pendente` | — |
@@ -376,6 +376,30 @@ framework, e tem teste que falha sem ela.
 | 11 | Baixa | Javadoc de `NexusException` prometia que a causa ia para o log em qualquer caso | Leitura do `ProblemLogger` | Javadoc corrigido |
 | 12 | Baixa | Catálogo afirmava que todo o documento era verificado por teste | Leitura do `ProblemCatalogTest` | Texto restrito às seções 2 e 3, com tabela regra → teste |
 | 13 | Baixa | Smoke test: captura do `code` podia pegar o de `details`; verificação fraca do id substituído | Leitura do script | Primeira ocorrência de `code`; formato UUID exigido |
+
+### Contexto de tenant por transação (`ISO-01`)
+
+Executado em 2026-12-20, no branch `feat/tenant-transaction-context`.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`, 11 tasks; **308 testes, 0 falhas, 0 erros, 0 ignorados** (180 unitários e de arquitetura, 128 de integração). Em relação a `API-01` (221): 87 adicionados, 0 removidos. Em relação à fundação (93): 215 adicionados, 0 removidos |
+| Testes unitários adicionados (36) | relatórios JUnit | `TenantIdTest` 24, `IdentityIdTest` 4, `TenantContextTest` 2, `TenantTransactionRunnerTest` 2, `JdbcTenantTransactionRunnerConstructionTest` 4 |
+| Testes de arquitetura adicionados (10) | relatórios JUnit | `ModularMonolithArchitectureTest` 14 → 16 (duas regras novas), `ArchitectureRulesDetectionTest` 25 → 31 (violações propositais das regras novas e da API do driver fora da persistência), `TenantSettingOwnershipTest` 2 |
+| Testes de integração adicionados (41) | relatórios JUnit; PostgreSQL 17.12 real, role `nexus_app` | `JdbcTenantTransactionRunnerIntegrationTest` 16, `TenantTransactionNestingIntegrationTest` 12, `TenantSettingPostgresBehaviourIntegrationTest` 8, `TenantTransactionWiringIntegrationTest` 3, `TenantTransactionConcurrencyIntegrationTest` 2 |
+| Testes alterados | — | Nenhum teste existente foi removido ou teve asserção enfraquecida. `ArchitectureRulesDetectionTest` e `ArchitectureRules` ganharam casos |
+| Verificação por mutação | Nove alterações do adapter, uma por vez, seguidas de `:backend:integrationTest --tests '*shared.adapter.outbound.persistence*'` | Testes que falharam, de 41: parâmetro com escopo de sessão 9; `set_config` não executado 22; participação em transação de outro tenant 2; marca em memória não removida 28; guarda ignorando o tenant 1; sem verificação antes do commit 4; conexão que não expõe o driver ignorada 1; violação sem condenar a transação 4; `read` sem modo somente leitura 2. Código restaurado e conferido byte a byte |
+| Comportamento do PostgreSQL | `psql` no banco do Compose e `TenantSettingPostgresBehaviourIntegrationTest` | Sessão nova: parâmetro `NULL`. Depois de transação que o definiu: string vazia. `set_config(..., true)` funciona em transação somente leitura. Em autocommit o valor não alcança o comando seguinte. Com `false`, sobrevive ao commit. Valor malformado: `22P02` na avaliação da policy |
+| Scripts de diagnóstico | `infra/postgres/diagnostics/*.sql` em PostgreSQL 17.12 descartável, provisionado pelo script do projeto | Estado saudável sem achados; sete defeitos provocados (entre eles `BYPASSRLS`, valor persistente na role, tabela sem `FORCE`) apontados cada um pelo bloco correspondente; estado saudável de novo depois de desfeitos |
+| Imagem e ambiente | `docker build` a partir deste branch + `docker compose up --detach --no-build --wait` | Três containers `healthy`; a aplicação sobe com o adapter de transação ligado ao pool de runtime |
+| Smoke test | `scripts/smoke-test.sh` | 18 de 18 verificações aprovadas, as mesmas de `API-01` (nenhum endpoint novo) |
+| Runbook de vazamento de contexto | Comandos dos passos 3.1, 3.2 e 4.3 de [`tenant-context-leak-investigation.md`](operations/runbooks/tenant-context-leak-investigation.md) no ambiente do Compose | Resultado saudável em todos os blocos |
+| Nomenclatura, links e diagramas | `scripts/check-naming.sh`; verificador de links; `mermaid.parse` e `mermaid.render` sobre `docs/` | Sem rótulo cronológico; nenhum link quebrado; 58 blocos Mermaid, 58 aprovados |
+
+Achado relevante durante a implementação, encontrado por teste que falhou: quando o trabalho
+engole a falha de um comando, o PostgreSQL responde ao `COMMIT` com rollback e o pgjdbc 42.7.14 não
+sinaliza. A chamada retornava com sucesso sem nada persistido. Corrigido no adapter, com três
+testes ([STACK](architecture/STACK.md) 4.9).
 
 ### Pipeline no GitHub Actions
 

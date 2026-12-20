@@ -155,7 +155,17 @@ O `detail` de uma exceção de negócio é devolvido como escrito. Por contrato,
 situação em termos que o chamador já conhece e nunca contém dado de outro tenant, SQL,
 identificador interno, credencial ou dado de pagamento. Contexto de diagnóstico vai para o log.
 
-Códigos de negócio publicados: **nenhum até o momento**.
+Códigos de negócio publicados:
+
+| `code` | Categoria | `status` | Lançado por | Situação |
+|---|---|---|---|---|
+| `tenant.invalid_identifier` | `INVALID_INPUT` | `400` | `TenantId` (`shared.domain.tenant`) | O identificador de organização recebido não é um UUID versão 4 na forma canônica. O `detail` é constante e não repete o valor recebido |
+
+`tenant.invalid_identifier` descreve apenas a **forma** do identificador. Um identificador bem
+formado de uma organização que não existe, ou à qual o chamador não pertence, responde `404`
+(regra da seção 3): a diferença entre "não existe" e "não é sua" nunca é revelada. Ainda não há
+rota que receba um identificador de organização; o código passa a ser observável em HTTP junto
+com o resolvedor de tenant (`ISO-06`).
 
 ## 5. Extensão `details`
 

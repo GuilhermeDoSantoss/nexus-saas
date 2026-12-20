@@ -31,7 +31,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 class ArchitectureRulesDetectionTest {
 
   private static final String FIXTURE_ROOT = "com.guilhermedosantoss.architecturefixture";
-  private static final Set<String> FIXTURE_MODULES = Set.of("billing", "catalog", "shared");
+  private static final Set<String> FIXTURE_MODULES =
+      Set.of("access", "billing", "catalog", "shared");
 
   private static final String VIOLATING_ROOT = FIXTURE_ROOT + ".violating";
   private static final String COMPLIANT_ROOT = FIXTURE_ROOT + ".compliant";
@@ -70,6 +71,11 @@ class ArchitectureRulesDetectionTest {
             "JdbcCoupledUseCase"),
         arguments(
             named(
+                "database driver API outside persistence adapters",
+                VIOLATING_RULES.relationalAccessStaysInPersistenceAdapters()),
+            "DriverCoupledUseCase"),
+        arguments(
+            named(
                 "controller calling an outbound port",
                 VIOLATING_RULES.inboundAdaptersDoNotBypassUseCases()),
             "PortBypassingController"),
@@ -94,7 +100,22 @@ class ArchitectureRulesDetectionTest {
             named(
                 "module depending on bootstrap",
                 VIOLATING_RULES.nothingDependsOnTheCompositionRoot()),
-            "CompositionRootDependentConfiguration"));
+            "CompositionRootDependentConfiguration"),
+        arguments(
+            named(
+                "business module opening its own transaction",
+                VIOLATING_RULES.transactionsAreDemarcatedOnlyByTheSharedPersistenceAdapter()),
+            "SelfDemarcatingRepository"),
+        arguments(
+            named(
+                "business module creating a tenant context",
+                VIOLATING_RULES.tenantContextIsCreatedOnlyByTheAccessModule()),
+            "TenantContextForgingUseCase"),
+        arguments(
+            named(
+                "business module creating a tenant context by constructor reference",
+                VIOLATING_RULES.tenantContextIsCreatedOnlyByTheAccessModule()),
+            "TenantContextReferencingUseCase"));
   }
 
   @ParameterizedTest(name = "{0}")

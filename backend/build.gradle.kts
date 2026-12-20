@@ -52,7 +52,9 @@ dependencies {
     implementation(libs.spring.boot.starter.liquibase)
     implementation(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.security.oauth2.resource.server)
-    runtimeOnly(libs.postgresql)
+    // Compile scope, not runtime only: the tenant transaction runner asks the driver for the state
+    // of the transaction (org.postgresql.core) to refuse committing one the server already aborted.
+    implementation(libs.postgresql)
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.testcontainers.postgresql)

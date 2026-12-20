@@ -65,8 +65,14 @@ endpoints, frontend, pagamentos, webhooks, logs, secrets, dependências ou CI. N
   bloqueia acesso, só devolve a organização ao limite FREE. Se a leitura permanece durante a
   suspensão é ponto aberto (`GOV-21`); até a decisão vale o bloqueio total.
 - Principal sem membership ativa no tenant da rota → `404`.
-- O `TenantContext` resolvido (tenant, identidade, role) viaja no `Input` do use case; não há
-  `ThreadLocal` de tenant.
+- O `TenantContext` resolvido viaja no `Input` do use case; não há `ThreadLocal` de tenant como
+  fonte de verdade. Hoje ele carrega tenant e identidade; o papel entra com a matriz de
+  permissões (`ACC-01`).
+- **Ter um `TenantContext` não é prova de autorização para a operação.** Ele prova apenas que o
+  resolvedor validou a membership ativa naquele tenant. A permissão para a ação é verificada pelo
+  use case, e o banco continua negando por RLS. Somente o módulo `access` pode criar um
+  `TenantContext` (regra ArchUnit); `TenantId.parse` valida a forma de um identificador e nada
+  mais.
 
 ## 4. Isolamento no banco
 
@@ -80,6 +86,8 @@ Regras completas em `guidelines_database.md`. Resumo inegociável:
 - Foreign keys compostas com `tenant_id`.
 - Lookups pré-contexto apenas por funções `SECURITY DEFINER` de propósito único, donas de uma
   role dedicada sem `BYPASSRLS`. **Nenhum repositório genérico cross-tenant.**
+- `app.tenant_id` e `set_config` só aparecem em `JdbcTenantTransactionRunner`; um teste varre o
+  bytecode e falha o build se outra classe de produção os contiver.
 - Qualquer alteração em policy, role, grant, função de lookup ou no `TenantTransactionRunner`
   exige reexecutar a suíte adversarial de RLS completa.
 

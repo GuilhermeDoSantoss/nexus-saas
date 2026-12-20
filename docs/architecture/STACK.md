@@ -183,6 +183,33 @@ JSESSIONID`, apesar de `SessionCreationPolicy.STATELESS`. Como nenhuma cadeia us
 CSRF está desabilitado nas três cadeias e um teste impede a criação de sessão. **A proteção CSRF
 volta a ser obrigatória na cadeia do BFF** (`IAM-02`), que é a primeira a autenticar por cookie.
 
+### 4.9 O pgjdbc não sinaliza o `COMMIT` de uma transação abortada
+
+Quando um comando falha dentro de uma transação, o PostgreSQL passa a recusar os comandos
+seguintes e responde ao `COMMIT` com um rollback. O pgjdbc 42.7.14 devolve o controle sem
+exceção nesse caso, e a versão não oferece propriedade de conexão para mudar o comportamento
+(conferido no jar resolvido: não existe `raiseExceptionOnSilentRollback`). Consequência
+reproduzida em teste: um `catch` que engole a falha de um comando fazia a chamada transacional
+retornar com sucesso sem nada persistido.
+
+O adapter de transação (`JdbcTenantTransactionRunner`) confere, antes de devolver o controle ao
+gerenciador de transações, o estado que o driver já mantém em memória
+(`BaseConnection.getTransactionState()`), sem ida ao banco, e lança `UnexpectedRollbackException`
+se a transação estiver abortada. Por isso o driver deixou de ser `runtimeOnly` e passou a
+`implementation`: é a única classe de produção que importa `org.postgresql`. Como o driver agora
+está no classpath de compilação, a regra de arquitetura que confina JDBC aos adapters de
+persistência passou a cobrir também `org.postgresql`, com violação deliberada nos fixtures.
+
+- **Custo aceito:** acoplamento a uma API interna do driver (`org.postgresql.core`). Uma troca
+  de driver ou de pool que não exponha a conexão do PostgreSQL faz o adapter falhar na primeira
+  transação com `IllegalStateException`, sem persistir nada, em vez de rodar sem a conferência
+  (`aConnectionThatHidesTheDriverFailsTheTransactionInsteadOfSkippingTheCheck`).
+- **Alternativas descartadas:** `select 1` antes de cada `COMMIT` (uma ida ao banco por
+  transação) e `autosave=always` no driver (um savepoint por comando, e esconderia a falha em vez
+  de reportá-la).
+- **Revisar em toda atualização do driver:** se uma versão futura passar a sinalizar o rollback
+  silencioso, a conferência vira redundância e pode ser removida com os testes verdes.
+
 ## 5. `versions.lock`
 
 O arquivo [`versions.lock`](../../versions.lock), na raiz, lista em formato legível a baseline

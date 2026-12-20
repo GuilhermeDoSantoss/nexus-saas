@@ -119,8 +119,17 @@ select set_config('app.tenant_id', $1, true);  -- third arg true = transaction-l
 - Primeiro comando de toda transação tenant-scoped, **parametrizado**, na mesma conexão.
 - Nunca `SET app.tenant_id = '...'` por concatenação, nunca escopo de sessão
   (`set_config(..., false)`), nunca `connectionInitSql` do pool.
-- A única implementação é a da porta `TenantTransactionRunner`. Repositórios tenant-scoped
-  recusam executar fora de transação com tenant vinculado.
+- A única implementação é a da porta `TenantTransactionRunner`
+  (`JdbcTenantTransactionRunner`). Repositórios tenant-scoped recebem o `TenantId` como
+  parâmetro, chamam `TenantTransactionGuard.requireActive(tenantId)` antes do SQL e ainda
+  filtram por `tenant_id` na consulta; o RLS é a terceira barreira, não a única.
+- O adapter confere o valor devolvido por `set_config` e, antes do `COMMIT`, o estado da
+  transação no driver: PostgreSQL responde `COMMIT` com rollback quando a transação foi abortada
+  por um comando que falhou, e o pgjdbc não sinaliza. Sem essa conferência, um `catch` que engole
+  a falha de um comando faria a chamada retornar com sucesso sem nada persistido.
+- Comportamento do PostgreSQL 17 verificado por teste: em sessão nova o parâmetro é `NULL`;
+  depois de qualquer transação que o definiu, é string vazia; fora de transação o valor não
+  alcança o comando seguinte.
 
 ### Lookups antes do contexto
 
