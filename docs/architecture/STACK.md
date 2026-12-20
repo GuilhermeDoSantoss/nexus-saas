@@ -210,6 +210,17 @@ persistência passou a cobrir também `org.postgresql`, com violação deliberad
 - **Revisar em toda atualização do driver:** se uma versão futura passar a sinalizar o rollback
   silencioso, a conferência vira redundância e pode ser removida com os testes verdes.
 
+### 4.10 O decoder JWT padrão não limita a busca de chaves
+
+O decoder que o Spring Boot 4.1.3 monta a partir de `jwk-set-uri` (Spring Security 7.1.3, Nimbus
+JOSE + JWT 10.9.1) cria a fonte de chaves com `rateLimited(false)` e `refreshAheadCache(false)` e
+usa um cliente HTTP de 30 s; nenhuma propriedade muda isso (conferido no bytecode das versões
+resolvidas). Cada `kid` desconhecido gerava uma busca, e o corpo de erro do provedor ia para o
+log. A aplicação define o próprio `JwtDecoder` (`IdentityProviderKeyConfiguration`), com
+`BoundedKeySetSource` e os limites de `nexus.security.identity-provider-keys` (`SEC-06`). Ao
+atualizar o Spring Security, confira se o decoder padrão passou a oferecer limites equivalentes
+antes de remover a substituição.
+
 ## 5. `versions.lock`
 
 O arquivo [`versions.lock`](../../versions.lock), na raiz, lista em formato legível a baseline

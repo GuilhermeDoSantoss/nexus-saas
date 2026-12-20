@@ -1,11 +1,14 @@
 # Runbook: Keycloak indisponível
 
 > **Summary (EN):** What happens when the identity provider is down, hung or restarted, and how to
-> recover. The backend stays ready (readiness does not include Keycloak). Tokens whose signing key
-> is already cached keep being accepted; a token that forces a key fetch is answered with `503`
-> `platform.dependency_unavailable`, without `WWW-Authenticate`, and one `ERROR` log entry carrying
-> the correlation id. In the local environment every Keycloak start generates new signing keys, so
-> tokens issued before a restart stop being accepted. Every step below was executed on 2026-12-20.
+> recover. The backend stays ready (readiness does not include Keycloak). Tokens signed with a key
+> the application already holds keep being accepted; a token with an unknown key id is refused with
+> `401` and never makes a request wait for Keycloak. Only when the application holds no usable key
+> (cold start during the outage) are tokens answered with `503` `platform.dependency_unavailable`.
+> The application contacts Keycloak at most once every 30 s, each attempt bounded to 5 s, and
+> recovers by itself within 30 s of Keycloak's return. In the local environment every Keycloak
+> start generates new signing keys, so tokens issued before a restart stop being accepted. Every
+> step below was executed on 2026-12-20.
 
 Contrato de erro citado aqui: [catálogo de erros](../../api/ERROR_CATALOG.md), seção 3.
 Para decidir entre `401`, `403` e `503` em uma requisição isolada, use
@@ -22,7 +25,9 @@ Para decidir entre `401`, `403` e `503` em uma requisição isolada, use
 
 ## Impacto
 
-Observado com o Keycloak parado (`docker compose stop keycloak`):
+Observado com o Keycloak parado (`docker compose stop keycloak`). As linhas marcadas com **SEC-06**
+mudaram com os limites na busca de chaves e foram observadas de novo com a imagem corrigida
+(seção Validação em runtime):
 
 | O que | Comportamento observado |
 |---|---|
@@ -30,8 +35,9 @@ Observado com o Keycloak parado (`docker compose stop keycloak`):
 | Requisição sem token em `/api/v1/**` | `401` `auth.authentication_required`, `WWW-Authenticate: Bearer` (não depende do Keycloak) |
 | Token que não é um JWT | `401` `auth.invalid_token` (recusado antes de qualquer consulta de chave) |
 | Token válido, chave de assinatura **já em cache** na aplicação | Aceito normalmente (`404 request.route_not_found`, porque ainda não há rota de negócio) |
-| Token cujo `kid` a aplicação não conhece | `503` `platform.dependency_unavailable`, sem `WWW-Authenticate` |
-| Qualquer JWT bem formado, aplicação **reiniciada durante a queda** (sem chave em cache) | `503` `platform.dependency_unavailable`, inclusive para um token válido |
+| Token cujo `kid` a aplicação não conhece (**SEC-06**) | `401` `auth.invalid_token` em poucos milissegundos. A aplicação não espera pelo Keycloak: tenta buscar as chaves no máximo uma vez a cada 30 s, e essa tentativa dura no máximo 5 s (2 s de conexão e 3 s de leitura) |
+| Qualquer JWT bem formado, aplicação **reiniciada durante a queda** (sem chave em cache) | `503` `platform.dependency_unavailable`, inclusive para um token válido. Uma única tentativa de busca a cada 30 s; as demais requisições recebem `503` em milissegundos (**SEC-06**) |
+| Queda mais longa que 1 h com chaves em cache (**SEC-06**, não observado em runtime) | As chaves deixam de ser usadas depois de 1 h sem confirmação do Keycloak (`maximum-staleness`); a partir daí todo token recebe `503` |
 | Emissão de token | Indisponível: `curl: (7) Failed to connect to localhost port 8081` |
 
 Consequência prática: durante a queda, quem já tem token continua operando até o token expirar
@@ -86,17 +92,21 @@ curl -sS -w ' HTTP %{http_code}\n' http://127.0.0.1:8080/actuator/health/readine
 docker compose logs --no-log-prefix --since 15m app | grep '"correlationId":"<correlation-id>"'
 ```
 
-Campos da entrada observada (a entrada completa tem um stack trace de 132 linhas):
+Campos da entrada observada com a imagem corrigida (a entrada completa tem um stack trace de 105
+linhas):
 
 ```text
 level:        ERROR
 logger:       com.guilhermedosantoss.nexus.bootstrap.error.ProblemLogger
 message:      HTTP problem status=503 code=platform.dependency_unavailable method=GET route=-
-correlationId: 54f2559d-d2c6-4bf3-8958-ee8a0f87a5a3
+correlationId: 3f39a7a7-f7d2-4954-a788-4cf20c335325
 error.type:   org.springframework.security.authentication.AuthenticationServiceException
-error.message: An error occurred while attempting to decode the Jwt: I/O error on GET request for
-              "http://keycloak:8080/realms/nexus/protocol/openid-connect/certs": keycloak
+error.message: An error occurred while attempting to decode the Jwt: Identity provider key set
+              unavailable: the previous attempt failed less than the minimum refresh interval ago
 ```
+
+A mensagem descreve só o tipo de falha. O texto que o Keycloak devolve (corpo de erro, página de
+proxy) nunca entra no log.
 
 5. A última linha `Caused by` do stack trace diz qual é a falha (requer `jq` no host):
 
@@ -105,11 +115,19 @@ docker compose logs --no-log-prefix --since 15m app | grep '"correlationId":"<co
   | jq -r 'select(.error.stack_trace != null) | .error.stack_trace' | grep -E '^Caused by'
 ```
 
-| Última causa observada | Falha injetada |
+Todas as causas têm a forma `Caused by: com.nimbusds.jose.RemoteKeySourceException: Identity
+provider key set unavailable: <motivo>`:
+
+| Motivo observado | Falha injetada |
 |---|---|
-| `java.net.UnknownHostException: keycloak` | Container do Keycloak parado: o nome do serviço deixa de resolver na rede do Compose |
-| `java.net.SocketTimeoutException: Read timed out` | Keycloak travado (container pausado). A requisição do cliente esperou **30 s** antes do `503` |
-| `HttpClientErrorException$NotFound: 404 Not Found on GET request for ".../realms/does-not-exist/..."` | Keycloak no ar, mas `NEXUS_OIDC_JWK_SET_URI` aponta para um caminho que não existe |
+| `could not resolve the identity provider host` | Container do Keycloak parado: o nome do serviço deixa de resolver na rede do Compose |
+| `the identity provider did not answer within the timeout` | Keycloak travado (container pausado). A requisição que fez a tentativa esperou 3,06 s; as seguintes, milissegundos |
+| `no key set at the configured location (HTTP 404 or 410)` | Keycloak no ar, mas `NEXUS_OIDC_JWK_SET_URI` aponta para um realm que não existe |
+| `the previous attempt failed less than the minimum refresh interval ago` | Qualquer uma das anteriores, nas requisições seguintes à tentativa falha: a aplicação não contatou o Keycloak. Procure a causa na primeira entrada da sequência |
+
+Com chaves em cache, uma tentativa falha não gera `503`: gera uma entrada `WARN` do logger
+`BoundedKeySetSource` (`Identity provider key set refresh failed; keeping keys fetched <n> s ago:
+...`), e os tokens continuam sendo verificados com as chaves em mãos.
 
 ## Causas prováveis
 
@@ -118,7 +136,7 @@ docker compose logs --no-log-prefix --since 15m app | grep '"correlationId":"<co
 | Container parado manualmente (`docker compose stop`) | `docker compose ps --all` mostra `exited`. A política `unless-stopped` **não** o religa |
 | Processo do Keycloak encerrado (falha, falta de memória) | `docker inspect nexus-saas-keycloak-1 --format '{{.RestartCount}}'` maior que zero. O Docker religa sozinho |
 | Processo travado | `STATE` `paused`, ou `running` com o `curl` do item 2 em timeout |
-| URL das chaves errada na aplicação | Causa `404 Not Found` no log; o Keycloak responde normalmente no host |
+| URL das chaves errada na aplicação | Motivo `no key set at the configured location` no log; o Keycloak responde normalmente no host |
 | Limite de memória do container (768 MiB) | Não observado nesta validação; risco `R-05` do [checklist](../../PROJECT_CHECKLIST.md) |
 
 ## Recuperação
@@ -139,13 +157,18 @@ Processo encerrado: nenhuma ação. O Docker reinicia o container; acompanhe com
 `docker compose ps --all` até `healthy`.
 
 Não reinicie a aplicação como parte da recuperação: não é necessário, e enquanto o Keycloak
-estiver fora isso elimina as chaves em cache (seção Impacto).
+estiver fora isso elimina as chaves em cache (seção Impacto). Depois que o Keycloak volta, a
+aplicação busca as chaves sozinha na primeira requisição após o intervalo mínimo de 30 s contado
+da última tentativa falha: observado `404` (token aceito) 21 s depois de o Keycloak ficar
+`healthy`, sem reiniciar a aplicação.
 
 Depois de qualquer reinício do Keycloak local, **todos os tokens emitidos antes deixam de valer**:
 o realm de desenvolvimento usa armazenamento em memória (`KC_DB: dev-mem` em
 [`compose.yaml`](../../../compose.yaml)) e gera chaves de assinatura novas a cada início. Os
 clientes precisam pedir um token novo. A aplicação busca o novo conjunto de chaves sozinha, na
-primeira requisição que trouxer um `kid` desconhecido.
+primeira requisição que trouxer um `kid` desconhecido, desde que a última busca tenha ocorrido há
+mais de 30 s; caso contrário, o token novo recebe `401` até completar esse intervalo. As chaves
+também são relidas a cada 5 minutos (`time-to-live`).
 
 ## Verificação
 
@@ -201,20 +224,39 @@ sandbox exige argumentos de proxy que o `compose.yaml` não carrega.
 | Keycloak travado | `docker compose pause keycloak` | Token com chave em cache: `404` em 8 ms. Token com `kid` desconhecido: `503` após **30,04 s**, causa `Read timed out`. Health `200` | `docker compose unpause keycloak`: descoberta respondeu `200` em 0,1 s. O container apareceu `unhealthy` logo após o `unpause` e voltou a `healthy` no healthcheck seguinte (cerca de 10 s) |
 | URL das chaves errada | Override temporário de `NEXUS_OIDC_JWK_SET_URI`, fora do repositório | `503`, causa `404 Not Found`; a mensagem do log inclui o corpo devolvido pelo Keycloak (`{"error":"Realm does not exist"}`) | `docker compose up --detach --no-build --wait` sem o override: 6,2 s |
 
-Comportamentos observados que merecem atenção (registrados como achados, não corrigidos):
+As linhas "Keycloak travado" e "URL das chaves errada" acima descrevem a imagem **anterior** a
+`SEC-06`; foram mantidas como registro do defeito. Comportamentos que essa validação encontrou,
+corrigidos em `SEC-06`:
 
 - **Uma consulta ao Keycloak por requisição com `kid` desconhecido.** Dez requisições seguidas
-  com um token assinado por uma chave desconhecida geraram dez `GET` ao endpoint de chaves
-  (contados no log com nível `DEBUG`). Não há limite de frequência visível. Com o Keycloak
-  travado, cada uma dessas requisições segura uma thread por 30 s.
-- **Durante a queda, qualquer chamador produz `503` e log `ERROR` com stack trace**: basta enviar
-  um JWT bem formado com `kid` desconhecido, sem credencial válida.
+  com um token assinado por uma chave desconhecida geraram dez `GET` ao endpoint de chaves. Com o
+  Keycloak travado, cada uma dessas requisições segurava uma thread por 30 s.
+- **Durante a queda, qualquer chamador produzia `503` e log `ERROR` com stack trace**: bastava
+  enviar um JWT bem formado com `kid` desconhecido, sem credencial válida.
+- **O corpo da resposta do Keycloak era copiado para o log.**
+
+### Revalidação com os limites na busca de chaves (`SEC-06`)
+
+Executado em 2026-12-20, entre 21:39 e 21:50 UTC, no mesmo ambiente, com a imagem construída a
+partir do branch de `SEC-06` (classes `BoundedKeySetSource` e `HttpKeySetFetcher` conferidas no
+jar). O primeiro cenário foi executado também com a imagem anterior, logo antes da troca.
+
+| Falha injetada | Como | Imagem anterior | Imagem corrigida |
+|---|---|---|---|
+| Keycloak travado, chaves em cache, `kid` forjado | `docker compose pause keycloak`; JWT com `kid` aleatório | 2 requisições: `503` em 30,05 s e 30,04 s (60,2 s no total) | 10 requisições: `401` `auth.invalid_token` entre 3,8 e 5,5 ms (0,31 s no total); token válido `404` em 9,7 ms |
+| O mesmo, depois do intervalo mínimo | 35 s de espera; 5 `kid` forjados | — | 1ª requisição: `401` em 3,01 s (a única tentativa, encerrada pelo timeout de leitura); as 4 seguintes em cerca de 3 ms. Log: um `WARN` `keeping keys fetched 49 s ago` |
+| Keycloak parado, aplicação reiniciada | `docker compose stop keycloak`; `docker compose restart app` | — | Token válido: `503` em 48 ms, depois em 6 a 7 ms. Motivo: `could not resolve the identity provider host`. Readiness `200` |
+| Keycloak travado antes da primeira busca | `docker compose restart app`; `docker compose pause keycloak` | — | Token válido: `503` em 3,06 s, depois em 7 a 10 ms. Motivo: `did not answer within the timeout` |
+| URL das chaves errada | Arquivo de override do Compose fora do repositório, apontando para um realm inexistente | `503`; o log continha o corpo `{"error":"Realm does not exist"}` (validação de 12:49 a 12:56 UTC, acima) | `503` em 64 ms; motivo `no key set at the configured location (HTTP 404 or 410)`; **0** linhas de log com o corpo do Keycloak |
+| Recuperação sem reiniciar a aplicação | Keycloak de volta (`up --wait`), token novo, uma requisição a cada 5 s | — | `503` até +15 s; `404` em +21 s |
+| Ambiente após a revalidação | `scripts/smoke-test.sh` | — | `smoke test passed` |
 
 ## Não validado em runtime
 
-- Por quanto tempo a aplicação mantém as chaves em cache sem nenhuma requisição com `kid`
-  desconhecido. Um token dura 300 s; não foi feita uma queda mais longa que isso.
-- Esgotamento de threads da aplicação com muitas requisições simultâneas presas nos 30 s.
+- Queda mais longa que 1 h (`maximum-staleness`): o fim do uso das chaves em cache foi provado
+  apenas por teste unitário (`BoundedKeySetSourceTest`), não em runtime.
+- Carga concorrente real contra o Keycloak travado. Os testes de integração provam uma única
+  tentativa para quatro chamadores simultâneos; não houve teste de carga.
 - Efeito sobre o login de navegador (BFF) e sobre sessões: a capacidade ainda não existe.
 - Keycloak com armazenamento persistente (chaves estáveis entre reinícios), Keycloak dedicado ou
   gerenciado, e qualquer ambiente que não seja o Compose local.

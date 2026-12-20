@@ -252,7 +252,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | SEC-03 | Campanha adversarial | Findings classificados e corrigidos | WEB-12 | `Pendente` | — |
 | SEC-04 | Triagem de scanners | Sem achado alto ou crítico aberto sem justificativa | FND-09 | `Em andamento` | Primeira triagem registrada em [STACK](architecture/STACK.md) 7.6: Guava no classpath de build (corrigido) e pacotes de sistema da imagem base (corrigido trocando a base e aplicando patches). Em acompanhamento: `commons-lang3` 3.16.0 MEDIUM no classpath de build |
 | SEC-05 | Metadados de recurso protegido (RFC 9728) | Decidir se a API de integração publica `/.well-known/oauth-protected-resource`. Se publicar: URL vinda de configuração, nunca do cabeçalho `Host`; desafio passa a anunciar `resource_metadata`; teste que fixa a escolha | IAM-03 | `Pendente` | Estado atual, decidido na revisão de `API-01`: o desafio é fixo e **não** anuncia `resource_metadata`; o endereço cai na negação padrão (`401`). O desafio padrão do framework anunciava uma URL montada a partir do `Host` da requisição para um documento inexistente (observado em runtime em 2026-12-20) |
-| SEC-06 | Busca de chaves do provedor de identidade com limites | Token com `kid` desconhecido não dispara uma busca de JWKS por requisição; timeouts de conexão e de leitura curtos e configurados; corpo da resposta do provedor fora da mensagem de log; provado por teste de integração com provedor lento e com provedor respondendo erro | IAM-03 | `Pendente` | Achado da validação dos runbooks: 10 requisições com `kid` desconhecido geraram 10 buscas; com o provedor travado, cada uma respondeu `503` depois de 30 s (`R-14`) |
+| SEC-06 | Busca de chaves do provedor de identidade com limites | Token com `kid` desconhecido não dispara uma busca de JWKS por requisição; timeouts de conexão e de leitura curtos e configurados; corpo da resposta do provedor fora da mensagem de log; provado por teste de integração com provedor lento e com provedor respondendo erro | IAM-03 | `Entregue para revisão` | Defeito reproduzido antes da correção, em teste (10 `kid` desconhecidos → 10 buscas; provedor travado → requisição acima de 10 s; corpo do provedor no log) e em runtime (Keycloak pausado: `503` em 30,05 s por `kid` forjado). Depois: no máximo uma tentativa a cada 30 s, limitada a 2 s + 3 s; `kid` forjado → `401` em cerca de 4 ms com o Keycloak pausado; corpo do provedor ausente do log. `BoundedKeySetSource`, `HttpKeySetFetcher`, `IdentityProviderKeyConfiguration`; 25 testes novos (21 unitários, 4 de integração). Ver [registro](#busca-de-chaves-do-provedor-de-identidade-sec-06) |
 | VAL-01 | Homologação E2E | Os 24 cenários e os negativos do [plano de homologação](fde/HOMOLOGATION_PLAN.md) | WEB-12, SEC-03, PAY-11 | `Pendente` | — |
 | VAL-02 | Performance (k6) | Medição documentada; metas tratadas como hipótese | VAL-01 | `Pendente` | — |
 | VAL-03 | Backup e restore | Restore em ambiente isolado; RLS validado; RTO e RPO medidos | VAL-01 | `Pendente` | — |
@@ -309,7 +309,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | R-11 | Imagem base fixada por digest envelhece: correções de segurança do sistema só chegam pelo passo de patch ou por troca de digest | Média | Médio | Passo `apt-get upgrade` que falha fechado; scan de imagem como gate no CI; atualização periódica do digest | Aberto |
 | R-12 | Proteção CSRF desabilitada nas cadeias atuais (nenhuma usa cookie). Esquecer de habilitá-la na cadeia do BFF abriria falha real | Baixa | Alto | Registrado no Javadoc da configuração, em [STACK](architecture/STACK.md) 4.8 e como critério de `IAM-02`; `IAM-06` testa CSRF | Aberto |
 | R-13 | Padrão de função de lookup (`SECURITY DEFINER` com dono `nexus_lookup`) não funciona como estava descrito: trocar o dono exige que `nexus_lookup` tenha `CREATE` no schema da função (reproduzido em PostgreSQL 17.12: `permission denied for schema public`). A investigação encontrou um segundo defeito: o `search_path = pg_catalog, public` do exemplo é sequestrável por tabela temporária | Certa, ao implementar `ISO-03` | Médio | Investigado em PostgreSQL real e decidido em proposta no [ADR-013](adr/ADR-013-lookup-function-ownership.md): schema dedicado de propriedade da role de migrations, com `CREATE` transitório para a transferência. A recomendação anterior (schema de propriedade de `nexus_lookup`) foi **descartada** pela investigação. Guideline de banco corrigida. Fecha com o aceite (`GOV-23`) e os testes de `ISO-03` | Aberto (decisão proposta) |
-| R-14 | Requisição não autenticada com `kid` desconhecido força uma busca de chaves no provedor de identidade. Com o provedor travado, cada requisição retém uma thread por 30 s: poucas requisições por segundo bastam para esgotar as threads do Tomcat e derrubar também quem tem token válido | Média | Alto (disponibilidade; não expõe dado) | Limite de taxa na busca, timeouts curtos e teste com provedor lento (`SEC-06`), antes de qualquer exposição fora do ambiente local | Aberto |
+| R-14 | Requisição não autenticada com `kid` desconhecido força uma busca de chaves no provedor de identidade. Com o provedor travado, cada requisição retém uma thread por 30 s: poucas requisições por segundo bastam para esgotar as threads do Tomcat e derrubar também quem tem token válido | Média | Alto (disponibilidade; não expõe dado) | Limite de taxa na busca, timeouts curtos e teste com provedor lento (`SEC-06`) | Mitigado em `SEC-06` (entregue para revisão): uma tentativa a cada 30 s, no máximo 5 s cada. Resta o custo de verificar cada token forjado localmente (CPU), coberto por `SEC-02` (limite de taxa) |
 
 ## Registro de testes e verificações executados
 
@@ -472,6 +472,37 @@ Achados da validação, nenhum corrigido nesta entrega:
 | Container em ciclo de reinício aparece como `running (health: starting)` | Baixa | `OBS-07` (e) |
 | Depois de uma falha de bind de porta, o container fica sem rede e o `up` seguinte falha com `UnknownHostException: postgres` | Baixa (comportamento do Docker) | Documentado no runbook de recuperação: `--force-recreate` |
 | Token aceito até 60 s depois de `exp` (tolerância padrão de relógio) | Informativa | Decidir em `IAM-06` |
+
+### Busca de chaves do provedor de identidade (`SEC-06`)
+
+Executado em 2026-12-20, no branch `fix/bounded-identity-provider-key-retrieval`.
+
+| Verificação | Como | Resultado |
+|---|---|---|
+| Defeito reproduzido em teste, antes da correção | 3 classes de integração novas, executadas sobre o código de produção sem alteração | 4 testes, 4 falhas pelos motivos esperados: 10 `kid` desconhecidos → **10** buscas; provedor travado com chaves em cache → `HttpTimeoutException` aos 10 s; provedor travado na partida → `HttpTimeoutException` aos 10 s; corpo do provedor (`provider-error-body-7f3c9a`) presente na cadeia de exceções gravada no log |
+| Defeito reproduzido em runtime, antes da correção | Imagem `d688e51b65ba`, Keycloak real pausado, JWT com `kid` aleatório | `503` em 30,05 s e 30,04 s |
+| Os mesmos testes, depois da correção | `./gradlew :backend:integrationTest --tests '*IdentityProvider*'` | 8 testes (4 novos + 4 de `IdentityProviderOutageIntegrationTest`), 0 falhas; provedor travado na partida: 4 chamadores respondidos em 3,04 s com **1** busca |
+| Regras da fonte de chaves | `BoundedKeySetSourceTest` (8), relógio explícito, sem espera | Intervalo mínimo, reaproveitamento das chaves, recarga por idade, tolerância até `maximum-staleness`, nenhuma espera para quem tem chaves, espera única para quem não tem |
+| Fronteira do texto do provedor | `HttpKeySetFetcherTest` (6), servidor HTTP local | Status `500`, `404`, documento inválido e corpo acima do limite: mensagem sem o marcador e sem causa encadeada |
+| Configuração inconsistente | `IdentityProviderKeySettingsTest` (4) | Tentativa maior que o intervalo, `time-to-live` acima de `maximum-staleness` e timeout zero recusados na partida |
+| Emissor e audiência obrigatórios | `IdentityProviderKeyConfigurationTest` (3) | Audiência vazia e emissor em branco recusados na partida; o decoder é montado sem contatar o provedor |
+| Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`, 11 tasks; **336 testes, 0 falhas, 0 erros, 0 ignorados** (204 unitários e de arquitetura, 132 de integração). Em relação aos 311 anteriores: 25 adicionados, 0 removidos |
+| Verificação por mutação | Regra do intervalo mínimo desativada de propósito | 4 de 8 testes de `BoundedKeySetSourceTest` falharam; arquivo restaurado byte a byte |
+| Runtime, depois da correção | Imagem com as classes novas conferidas no jar; Keycloak real | 10 `kid` forjados com o Keycloak pausado: `401` entre 3,8 e 5,5 ms; após o intervalo, uma tentativa de 3,01 s e as seguintes em cerca de 3 ms; partida com Keycloak parado, travado ou com URL errada: `503`, primeira resposta em até 3,06 s e as demais em milissegundos, motivo sem texto do provedor; recuperação sem reinício 21 s após o Keycloak voltar. Imagem reconstruída do código final (`b5cdc76df0a1`): `scripts/smoke-test.sh` 18 de 18 e sonda de `kid` forjado com o mesmo resultado. Detalhe no [runbook](operations/runbooks/keycloak-unavailable.md#revalidação-com-os-limites-na-busca-de-chaves-sec-06) |
+
+Decisões e limites:
+
+- **O decoder do Spring Boot foi substituído**, não configurado: a fonte de chaves que ele monta
+  tem o limite de taxa desligado no código e um cliente HTTP de 30 s, e nenhuma propriedade muda
+  isso. Algoritmos, validadores de tempo, emissor e audiência continuam os mesmos, lidos das mesmas
+  propriedades; emissor e audiência passaram a ser obrigatórios na partida.
+- **Um `kid` desconhecido dentro do intervalo recebe `401`**, mesmo que a chave tenha acabado de
+  ser publicada pelo provedor: o cliente com token novo espera no máximo 30 s. É o preço do limite.
+- **Tolerância a queda limitada a 1 h.** Antes as chaves ficavam em memória sem prazo; agora são
+  relidas a cada 5 min e, com o provedor fora, usadas até 1 h. Depois disso todo token recebe
+  `503`: uma chave retirada pelo provedor não continua aceita indefinidamente.
+- **Fora do escopo:** o custo de CPU de verificar assinaturas de tokens forjados (`SEC-02`) e o
+  `401` sem linha de log no nível padrão (`OBS-07`).
 
 ### Documentação visual (`DOC-03`)
 

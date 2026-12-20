@@ -230,7 +230,8 @@ Os runbooks das capacidades que já existem foram antecipados em uma PR própria
 (`docs(operations): add runtime-validated runbooks for the existing capabilities`); a PR 59 fecha
 a lista quando as capacidades restantes existirem (`OBS-06`). A validação desses runbooks gerou
 duas microtarefas: `SEC-06` (limites na busca de chaves do provedor de identidade), recomendada
-antes da PR 14 por ser um risco de disponibilidade alcançável sem autenticação (`R-14`), e
+antes da PR 14 por ser um risco de disponibilidade alcançável sem autenticação (`R-14`) e entregue
+para revisão em `fix(security): bound identity provider key retrieval`, e
 `OBS-07` (sinais de operação que faltam), que acompanha a PR 57.
 
 ### 3.9 Evoluções P1 e P2
