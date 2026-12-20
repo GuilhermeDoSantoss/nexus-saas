@@ -46,6 +46,11 @@ class DatabaseFoundationIntegrationTest {
     this.dataSource = dataSource;
   }
 
+  /**
+   * Both identities are checked: {@code current_user} can be changed by {@code SET ROLE}, while
+   * {@code session_user} is the login that authenticated. A pool connected as the migration role
+   * would own the tables, and an owner is not subject to Row-Level Security unless it is forced.
+   */
   @Test
   void runtimePoolConnectsAsTheRuntimeRole() {
     String currentUser = jdbcClient.sql("select current_user").query(String.class).single();
@@ -65,6 +70,11 @@ class DatabaseFoundationIntegrationTest {
     assertThat(hikari.getConnectionTimeout()).isEqualTo(3000);
   }
 
+  /**
+   * SUPERUSER or BYPASSRLS on any application role would turn Row-Level Security into a no-op for
+   * that role, and CREATEROLE would let it grant itself such an attribute. The migration role is
+   * included on purpose: owning the schema must not require any cluster-level power.
+   */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -93,6 +103,10 @@ class DatabaseFoundationIntegrationTest {
         .containsEntry("rolreplication", false);
   }
 
+  /**
+   * The lookup role is a container of privileges for lookups that run before a tenant is known, not
+   * an identity: nobody may open a session as it.
+   */
   @Test
   void lookupRoleCannotLogIn() {
     Boolean canLogin =
@@ -105,6 +119,10 @@ class DatabaseFoundationIntegrationTest {
     assertThat(canLogin).isFalse();
   }
 
+  /**
+   * An owner can alter or drop the policies of its own tables and is exempt from them unless {@code
+   * FORCE ROW LEVEL SECURITY} is set, so the runtime role must own nothing at all.
+   */
   @Test
   void runtimeRoleOwnsNoDatabaseObject() {
     Long ownedRelations =
@@ -123,6 +141,7 @@ class DatabaseFoundationIntegrationTest {
     assertThat(ownedRelations).isZero();
   }
 
+  /** A membership would let a runtime connection {@code SET ROLE} into a more privileged role. */
   @Test
   void runtimeRoleIsNotMemberOfAnyOtherRole() {
     Long memberships =
@@ -141,6 +160,10 @@ class DatabaseFoundationIntegrationTest {
     assertThat(memberships).isZero();
   }
 
+  /**
+   * Catalog view of the baseline changeset: nothing is reachable through PUBLIC, and the runtime
+   * role can resolve names in the schema but can create neither objects nor temporary tables.
+   */
   @Test
   void schemaPrivilegesAreDenyByDefault() {
     Map<String, Object> privileges =
@@ -168,6 +191,7 @@ class DatabaseFoundationIntegrationTest {
         .containsEntry("runtime_temporary", false);
   }
 
+  /** Behavioural counterpart of the catalog check above: the statement itself is refused. */
   @Test
   void runtimeRoleCannotCreateSchemaObjects() {
     Throwable failure =
@@ -178,6 +202,10 @@ class DatabaseFoundationIntegrationTest {
     assertThat(sqlStateOf(failure)).isEqualTo(INSUFFICIENT_PRIVILEGE);
   }
 
+  /**
+   * The history tables belong to the migration role and receive no grant. A runtime role able to
+   * write them could mark a changeset as applied, or make Liquibase run it again.
+   */
   @Test
   void runtimeRoleCannotReadTheMigrationHistory() {
     Throwable failure =
@@ -214,6 +242,11 @@ class DatabaseFoundationIntegrationTest {
     }
   }
 
+  /**
+   * The runtime credential is valid for the application database only: CONNECT on the maintenance
+   * databases is revoked from PUBLIC by the provisioning script, so a leaked credential cannot be
+   * used to explore the rest of the cluster.
+   */
   @ParameterizedTest
   @ValueSource(strings = {"postgres", "template1"})
   void runtimeRoleCannotConnectToMaintenanceDatabases(String database) {
@@ -231,6 +264,10 @@ class DatabaseFoundationIntegrationTest {
     assertThat(sqlStateOf(failure)).isEqualTo(INSUFFICIENT_PRIVILEGE);
   }
 
+  /**
+   * Ownership of the history table shows which credential ran the migrations: had Liquibase used
+   * the runtime pool, the runtime role would own it (and the creation would have failed first).
+   */
   @Test
   void liquibaseAppliedTheBaselineAsTheMigrationRole() throws SQLException {
     List<String> executedChangesets = new ArrayList<>();

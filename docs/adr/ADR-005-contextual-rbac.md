@@ -19,7 +19,9 @@ Autorização em **três verificações sucessivas**, todas no backend, na camad
 
 1. **Contexto de tenant** — o `TenantAccessResolver` (implementado em `access`) confirma que o
    principal tem membership `ACTIVE` na organização da rota e que a organização está `ACTIVE`.
-   Falha → `404`.
+   Sem membership ativa → `404`. Membership ativa em organização `SUSPENDED` → `403` com `code`
+   estável de organização suspensa, para leituras e mutações (decisão `GOV-15`, 2026-12-20;
+   ver [máquinas de estado](../architecture/data/state-machines.md)).
 2. **Permissão do papel** — matriz estática `Role → Set<Permission>` no domínio de `access`.
    Permissão ausente → `403`. O que não está na matriz é negado.
 3. **Escopo do recurso** — política do módulo dono do recurso (ex.: `ProjectAccessPolicy` em
@@ -69,8 +71,8 @@ quando `ISO-06` e `ACC-01` forem entregues. Detalhe em
 | Ler tarefas | conforme leitura do projeto | | | | |
 | Consultar auditoria | ✔ | ✔ | — | — | — |
 
-¹ ADMIN só concede e só gerencia os papéis `MANAGER`, `MEMBER` e `VIEWER`; não altera `OWNER`
-nem outro `ADMIN`.
+¹ ADMIN concede e gerencia qualquer papel que não seja `OWNER` (`ADMIN`, `MANAGER`, `MEMBER` e
+`VIEWER`), inclusive outro `ADMIN`; nunca atua sobre um `OWNER` nem concede `OWNER`.
 ² Nunca deixando a organização sem `OWNER`.
 ³ `MEMBER` altera status e campos de progresso; não reatribui nem move a tarefa de projeto.
 
@@ -84,25 +86,39 @@ Impedir remover o último OWNER; ações não listadas são negadas."
 | Ponto | Blueprint | Matriz proposta acima | Situação |
 |---|---|---|---|
 | OWNER, MEMBER, VIEWER, último OWNER, deny-by-default | Conforme texto | Igual | Coberto |
-| ADMIN sobre membros | "membros não-owner" (inclui outros ADMIN) | Só `MANAGER`, `MEMBER` e `VIEWER`; não altera nem concede `ADMIN` | **Mais restritiva que o blueprint** — `GOV-16` |
-| MANAGER sobre projetos e tarefas | "cria/gerencia projetos e tarefas", sem qualificador | Cria; gerencia apenas os projetos a que está atribuído | **Mais restritiva que o blueprint** — `GOV-16` |
+| OWNER: organização, pagamentos e auditoria | A linha de RBAC lista "plano, gestão de membros e todos os projetos"; não cita configurações da organização nem auditoria (o checkout do blueprint já exige `OWNER` para pagamentos) | Permitidos ao `OWNER` | **Decidido em 2026-12-20 (`GOV-16`):** o alcance do `OWNER` inclui gestão da organização, pagamentos e consulta de auditoria |
+| ADMIN sobre membros | "membros não-owner" (inclui outros ADMIN) | Qualquer membro cujo papel atual não seja `OWNER`, inclusive outro `ADMIN`; concede `ADMIN`, `MANAGER`, `MEMBER` e `VIEWER`; nunca `OWNER` | **Decidido em 2026-12-20 (`GOV-16`):** leitura literal do blueprint. A restrição anterior (ADMIN não atuava sobre ADMIN) foi retirada |
+| ADMIN sobre plano e pagamentos | Não listado para o ADMIN | Negado: não contrata plano nem executa operação financeira | **Decidido em 2026-12-20 (`GOV-16`)**; igual ao blueprint |
+| MANAGER sobre projetos e tarefas | "cria/gerencia projetos e tarefas", sem qualificador | Cria; gerencia apenas os projetos que gerencia (aqueles a que está atribuído; quem cria é atribuído automaticamente) e as tarefas desses projetos | **Decidido em 2026-12-20 (`GOV-16`):** leitura restritiva confirmada pelo responsável. É mais restritiva que o texto literal do blueprint |
 | Listar membros (`MANAGER`, `MEMBER`), ler plano e consumo (todos os papéis) | Não listado | Permitido | Extensão proposta, pendente de aprovação (`GOV-05`); necessária para escolher responsável de tarefa e exibir o uso |
 | Operador da plataforma | "operador sem acesso implícito" | Não existe papel de operador; ver regra abaixo | Coberto com ajuste nesta revisão |
 
-Enquanto `GOV-16` não for decidida, vale a leitura mais restritiva (falha fechada): ampliar um
-acesso depois é compatível; reduzi-lo depois quebra quem já o usa. A implementação de `ACC-01`
-depende dessa decisão.
+`GOV-16` foi decidida pelo responsável pelo projeto em 2026-12-20, sempre com deny-by-default:
+OWNER — gestão da organização, de membros e de projetos, assinatura, pagamentos e auditoria;
+ADMIN — convites, membros não-owner, projetos da organização e auditoria, sem contratação de
+plano, sem operações financeiras e sem promoção a OWNER; MANAGER — cria projetos e administra os
+projetos que gerencia e as tarefas deles, sem administração global e sem operações financeiras;
+MEMBER — lê projetos atribuídos e atualiza tarefas atribuídas; VIEWER — lê projetos autorizados,
+sem mutação de negócio. `ACC-01` implementa a matriz com esses alcances.
+
+A leitura restritiva do MANAGER é a única diferença para o texto literal do blueprint e segue o
+menor privilégio: ampliar um acesso depois é compatível; reduzi-lo depois quebra quem já o usa.
+Continuam pendentes de aprovação (`GOV-05`) as extensões que o blueprint não lista — listar
+membros, ler plano e consumo — e as questões Q2 a Q7 da
+[matriz de acesso](../product/ACCESS_CONTROL_MATRIX.md).
 
 Regras complementares propostas:
 
 - **Operador sem acesso implícito** (blueprint): não existe papel de plataforma que enxergue ou
   altere dados de um tenant. Quem opera a plataforma só acessa uma organização se tiver uma
   membership nela, como qualquer identidade; suspender uma organização é ação operacional fora
-  da API de negócio, registrada em runbook. Acesso direto ao banco com privilégio administrativo
-  fica fora do alcance do RLS e é tratado como risco operacional (modelo de ameaças).
+  da API de negócio, registrada em runbook (ator e contrato da suspensão seguem em aberto; o
+  efeito da suspensão foi decidido em `GOV-15`). Acesso direto ao banco com privilégio
+  administrativo fica fora do alcance do RLS e é tratado como risco operacional (modelo de
+  ameaças).
 
 - Quem cria um projeto como `MANAGER` é atribuído a ele automaticamente.
-- Ninguém concede papel superior ao próprio; ninguém altera o próprio papel.
+- Ninguém concede papel superior ao próprio; ninguém eleva o próprio papel.
 - O responsável por uma tarefa precisa ter membership `ACTIVE` e estar atribuído ao projeto.
 - Service principals (M2M) recebem o conjunto de permissões resultante da interseção entre os
   scopes do token e o vínculo registrado para o tenant.
@@ -138,13 +154,15 @@ Regras complementares propostas:
 |---|---|---|
 | Adicionar permissão a um papel | Ampliação silenciosa de acesso | Teste parametrizado que fixa a matriz completa (papel × permissão) |
 | Pular a verificação de escopo em um use case novo | IDOR dentro do tenant | Testes de acesso horizontal por recurso; item obrigatório de code review |
-| Permitir que `ADMIN` conceda `ADMIN` ou `OWNER` | Escalada de privilégios | Testes de concessão por papel de origem e destino |
+| Permitir que `ADMIN` conceda `OWNER` ou atue sobre um `OWNER` | Escalada de privilégios | Testes de concessão por papel de origem, papel atual do alvo e papel de destino |
 | Remover o lock do último `OWNER` | Organização órfã sob concorrência | Teste de concorrência com duas remoções simultâneas |
 | Cachear a membership como autoridade | Acesso após revogação | Teste de revogação seguida de requisição imediata |
 
 ## Itens não verificados
 
-- As interpretações de "projetos autorizados" (MANAGER) e de "conforme matriz aprovada" (ADMIN)
-  vieram do briefing de iniciação e são mais restritivas que o texto do Blueprint v3.1. Precisam
-  de decisão antes da implementação (`GOV-05`, `GOV-16`).
+- O alcance dos cinco papéis foi decidido em 2026-12-20 (`GOV-16`). As extensões que o blueprint
+  não lista (listar membros, ler plano e consumo, Q2 a Q7 da matriz) ainda precisam de decisão
+  antes da implementação (`GOV-05`).
+- Ator e contrato da suspensão e da reativação de uma organização: o blueprint diz que o
+  operador não tem acesso implícito, e nenhuma decisão define quem executa a ação.
 - A fronteira `access` × `organizations` descrita acima ainda não foi exercitada em código.

@@ -13,7 +13,9 @@ uso). A lista final pode ser ajustada durante a implementação, mantendo a rast
 
 Regra transversal a todos os casos tenant-scoped (não repetida em cada entrada): o tenant vem da
 rota, é validado contra a membership ativa do principal, a organização precisa estar `ACTIVE` para
-mutações, e a autorização segue a [Matriz de acesso](ACCESS_CONTROL_MATRIX.md).
+qualquer operação de negócio, leitura ou mutação (organização `SUSPENDED` → `403` com código de
+erro específico; decisão `GOV-15`), e a autorização segue a
+[Matriz de acesso](ACCESS_CONTROL_MATRIX.md).
 
 ## Índice
 
@@ -52,7 +54,7 @@ mutações, e a autorização segue a [Matriz de acesso](ACCESS_CONTROL_MATRIX.m
 | Fluxo principal | 1. Identificar a identidade pelo issuer + subject. 2. Consultar, por lookup restrito, as memberships ativas dessa identidade. 3. Retornar organizações com nome, slug, status e papel |
 | Alternativas | A1. Nenhuma membership → lista vazia (a interface leva ao onboarding) |
 | Pós-condições | Nenhuma alteração de estado |
-| Regras de negócio | O lookup retorna somente dados da própria identidade; não existe consulta genérica entre tenants |
+| Regras de negócio | O lookup retorna somente dados da própria identidade; não existe consulta genérica entre tenants. Uma organização `SUSPENDED` continua na lista, com o seu status: é o que resta disponível ao membro durante a suspensão (`GOV-15`) |
 
 ### UC-ORG-03 — UpdateOrganizationSettingsUseCase
 
@@ -83,7 +85,7 @@ memberships e convites.
 | Requisitos | FR-ISO-01, FR-ISO-08, FR-ORG-05, FR-IAM-09 |
 | Pré-condições | Principal autenticado (sessão ou JWT) |
 | Fluxo principal | 1. Ler o tenant da rota. 2. Consultar a membership ativa do principal nesse tenant (ou o vínculo do service principal). 3. Verificar o status da organização. 4. Produzir o contexto: tenant, identidade e papel |
-| Alternativas | A1. Sem membership ativa → recurso inexistente (`404`). A2. Organização `SUSPENDED` → mutações negadas. A3. Identificador de tenant malformado → requisição inválida |
+| Alternativas | A1. Sem membership ativa → recurso inexistente (`404`). A2. Organização `SUSPENDED` → toda operação de negócio negada, leitura ou mutação, com `403` e código específico (a membership existe, por isso não é `404`). A3. Identificador de tenant malformado → requisição inválida |
 | Pós-condições | Contexto de tenant disponível para o caso de uso; nenhuma alteração de estado |
 | Regras de negócio | Headers, claims, slug e parâmetros nunca definem o tenant sozinhos; a membership é consultada no PostgreSQL, nunca em cache |
 
@@ -106,7 +108,7 @@ memberships e convites.
 | Requisitos | FR-ACC-03, FR-ACC-04, FR-ACC-11, FR-ACC-12 |
 | Pré-condições | Autor com permissão para conceder o papel solicitado |
 | Fluxo principal | 1. Autorizar o papel solicitado conforme a matriz. 2. Gerar token criptograficamente seguro. 3. Persistir o hash do token, o destinatário pretendido, o papel, o tenant e a expiração. 4. Auditar (sem o token). 5. Retornar o token em claro uma única vez |
-| Alternativas | A1. ADMIN solicita ADMIN ou OWNER → negado. A2. Destinatário já é membro ativo → recusado. A3. Já existe convite pendente para o mesmo destinatário → proposta: recusar e orientar a revogar o anterior |
+| Alternativas | A1. ADMIN solicita OWNER → negado (ADMIN convida para ADMIN, MANAGER, MEMBER ou VIEWER; `GOV-16`). A2. Destinatário já é membro ativo → recusado. A3. Já existe convite pendente para o mesmo destinatário → proposta: recusar e orientar a revogar o anterior |
 | Pós-condições | Convite `PENDING` |
 | Regras de negócio | O token em claro nunca é persistido nem registrado; expiração proposta de 7 dias |
 
@@ -118,7 +120,7 @@ memberships e convites.
 | Requisitos | FR-ACC-05, FR-ACC-06 |
 | Pré-condições | Sessão válida; token do convite |
 | Fluxo principal | 1. Localizar o convite pelo hash do token (lookup restrito, anterior ao contexto de tenant). 2. Na transação do tenant do convite, com lock na linha do convite: verificar estado `PENDING`, validade e correspondência com o destinatário pretendido. 3. Registrar a identidade se necessário. 4. Criar a membership com o papel do convite. 5. Marcar o convite como `ACCEPTED`. 6. Auditar |
-| Alternativas | A1. Expirado, revogado ou já aceito → recusado. A2. Identidade diferente do destinatário → recusado. A3. Aceites concorrentes → exatamente um tem sucesso. A4. Já é membro ativo → recusado sem alterar o papel. A5. Organização suspensa → recusado |
+| Alternativas | A1. Expirado, revogado ou já aceito → recusado. A2. Identidade diferente do destinatário → recusado. A3. Aceites concorrentes → exatamente um tem sucesso. A4. Já é membro ativo → recusado sem alterar o papel. A5. Organização suspensa → recusado com `403` e o código de organização suspensa; nenhuma membership é criada (`GOV-15`) |
 | Pós-condições | Membership ativa no tenant do convite; convite consumido |
 | Regras de negócio | O tenant vem do convite, nunca da requisição; uso único garantido no banco |
 
@@ -139,7 +141,7 @@ memberships e convites.
 | Ator | OWNER, ADMIN |
 | Requisitos | FR-ACC-08, FR-ACC-10, FR-ACC-11 |
 | Fluxo principal | 1. Carregar o papel atual do alvo. 2. Autorizar considerando papel atual e papel desejado. 3. Com lock que serialize alterações de OWNERs da organização, verificar a invariante do último OWNER. 4. Persistir. 5. Auditar papel anterior e novo |
-| Alternativas | A1. ADMIN sobre OWNER/ADMIN, ou para ADMIN/OWNER → negado. A2. Rebaixar o último OWNER → conflito. A3. Papel igual ao atual → sem efeito |
+| Alternativas | A1. ADMIN sobre OWNER, ou concedendo OWNER → negado (ADMIN altera o papel de qualquer membro não-owner, inclusive outro ADMIN; `GOV-16`). A2. Rebaixar o último OWNER → conflito. A3. Papel igual ao atual → sem efeito |
 | Pós-condições | Papel atualizado; efeito na próxima requisição do alvo |
 | Regras de negócio | A organização mantém ao menos um OWNER; ninguém concede acima do próprio alcance |
 
@@ -150,7 +152,7 @@ memberships e convites.
 | Ator | OWNER, ADMIN |
 | Requisitos | FR-ACC-09, FR-ACC-10, FR-ISO-08 |
 | Fluxo principal | 1. Autorizar conforme o papel do alvo. 2. Verificar a invariante do último OWNER (com lock). 3. Encerrar a membership. 4. Tratar atribuições do membro (proposta: remover atribuições de projeto e deixar suas tarefas sem responsável). 5. Auditar |
-| Alternativas | A1. Remover o último OWNER → conflito. A2. ADMIN remove OWNER/ADMIN → negado. A3. Remoções concorrentes dos dois últimos OWNERs → no máximo uma tem sucesso |
+| Alternativas | A1. Remover o último OWNER → conflito. A2. ADMIN remove OWNER → negado (ADMIN remove qualquer membro não-owner, inclusive outro ADMIN; `GOV-16`). A3. Remoções concorrentes dos dois últimos OWNERs → no máximo uma tem sucesso |
 | Pós-condições | Membership inativa; acesso negado a partir da próxima requisição |
 
 ---
@@ -279,7 +281,7 @@ memberships e convites.
 | Ator | Todos os papéis |
 | Requisitos | FR-ENT-01, FR-ENT-05 |
 | Fluxo principal | 1. Autorizar. 2. Calcular plano efetivo (PRO vigente ou FREE), limite, consumo e fim do período. Atende às duas consultas do blueprint: `GET /organizations/{tenantId}/usage` e `GET /organizations/{tenantId}/subscription` |
-| Regras de negócio | PRO com período encerrado é apresentado como FREE; o vencimento é derivado da data de fim, não de um status gravado |
+| Regras de negócio | PRO com período encerrado, ou com a assinatura `SUSPENDED`, é apresentado como FREE; o vencimento é derivado da data de fim, não de um status gravado (`GOV-15`) |
 
 ### UC-ENT-02 — ReserveProjectSlotUseCase
 
@@ -288,7 +290,7 @@ memberships e convites.
 | Ator | Sistema (chamado por `CreateProjectUseCase` na mesma transação) |
 | Requisitos | FR-ENT-03, FR-ENT-04, FR-ENT-07 |
 | Fluxo principal | 1. Lock na linha de consumo do tenant. 2. Determinar o limite efetivo. 3. Se consumo < limite, incrementar; caso contrário, rejeitar por quota |
-| Regras de negócio | Sempre dentro da transação do chamador; nunca decidido por cache |
+| Regras de negócio | Sempre dentro da transação do chamador; nunca decidido por cache. Limite efetivo: PRO somente com assinatura `ACTIVE` dentro do período; nos demais casos, FREE. Com consumo igual ou acima do limite FREE depois do vencimento, a criação fica bloqueada até a organização arquivar projetos ou renovar o PRO; nenhum projeto ou tarefa é excluído, arquivado ou bloqueado para leitura e edição (`GOV-15`) |
 
 ### UC-ENT-03 — ReleaseProjectSlotUseCase
 
@@ -315,7 +317,7 @@ memberships e convites.
 |---|---|
 | Ator | Sistema (execução agendada) |
 | Requisitos | FR-ENT-07, FR-ENT-08 |
-| Fluxo principal | 1. Localizar assinaturas PRO com período encerrado e vencimento ainda não auditado. 2. Registrar o vencimento na auditoria como evento do sistema (o status gravado permanece o do blueprint, `ACTIVE`/`SUSPENDED` — ver `GOV-15`) |
+| Fluxo principal | 1. Localizar assinaturas PRO com período encerrado e vencimento ainda não auditado. 2. Registrar o vencimento na auditoria como evento do sistema (o vencimento não é status e não altera o status gravado, que continua sendo um dos dois do blueprint, `ACTIVE` ou `SUSPENDED`; decidido em `GOV-15`) |
 | Regras de negócio | Nenhum projeto é excluído ou arquivado; a decisão de quota não depende deste registro |
 
 ---
@@ -332,7 +334,7 @@ memberships e convites.
 | Fluxo principal | 1. Autorizar. 2. Obter plano, valor, moeda e período do catálogo. 3. **Transação 1:** verificar a chave de idempotência e a existência de cobrança em aberto ou já confirmada para o período; registrar a cobrança em `CREATED`. 4. **Fora de transação:** solicitar a cobrança ao provedor pela porta `PaymentGateway`. 5. **Transação 2:** registrar o identificador do provedor e o novo estado; auditar. 6. Retornar os dados para o acompanhamento (QR Code e copia e cola no Pix; dados para autenticação no débito) |
 | Alternativas | A1. Não-OWNER → negado. A2. Mesma chave e payload → resultado original. A3. Mesma chave, payload diferente → conflito. A4. Já existe pagamento confirmado para o período vigente → nenhuma cobrança nova. A5. Existe cobrança pendente → proposta: retornar a cobrança existente. A6. Timeout ou resposta perdida do provedor → `PROCESSING`; reconciliação obrigatória antes de nova tentativa. A7. Recusa imediata → `DECLINED` |
 | Pós-condições | Cobrança registrada e vinculada a tenant, OWNER, plano, período, valor, método e chave; plano inalterado |
-| Regras de negócio | Valor nunca vem do browser; nenhuma transação de banco aberta durante a chamada externa; dados de cartão nunca persistidos nem registrados |
+| Regras de negócio | Valor nunca vem do browser; nenhuma transação de banco aberta durante a chamada externa; dados de cartão nunca persistidos nem registrados. Dados do pagador: somente os que o contrato do provedor exige para o meio escolhido, repassados ao provedor e nunca persistidos nem registrados (`GOV-19`, [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 10) |
 
 ### UC-PAY-02 — GetPaymentUseCase
 
@@ -422,5 +424,5 @@ Serão detalhados quando as capacidades forem iniciadas. Nomes previstos: `Publi
 | 1 | Cadastro e vínculo de service principal a um tenant (caso de uso administrativo) | [Matriz de acesso](ACCESS_CONTROL_MATRIX.md), seção 3.5 |
 | 2 | Tratamento das tarefas de um membro removido | Matriz de acesso, Q6 |
 | 3 | Comportamento com cobrança pendente ao contratar novamente | [Regras de domínio](DOMAIN_RULES.md), D4 |
-| 4 | Suspensão de organização: quem executa e por qual caso de uso | Não definido; previsto como operação administrativa da plataforma |
+| 4 | Suspensão de organização: quem executa e por qual caso de uso | O **efeito** da suspensão foi decidido em 2026-12-20 (`GOV-15`, [máquinas de estado](../architecture/data/state-machines.md), seção 3). Ator e contrato seguem não definidos: o blueprint não dá acesso implícito ao operador da plataforma |
 | 5 | Detalhes dependentes do provedor em UC-PAY-01, 04, 05 e 06 | [ADR-007](../adr/ADR-007-payment-integration-strategy.md), após leitura da documentação oficial |

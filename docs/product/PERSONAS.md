@@ -61,10 +61,11 @@ entrada e saída de colaboradores.
 | Necessidades | Convidar, revogar convites, ajustar papéis de não-owners, remover membros; consultar auditoria; administrar projetos da organização |
 | Jobs-to-be-done | "Quando alguém entra, quero dar o acesso mínimo necessário." · "Quando me perguntam quem fez uma mudança, quero responder com evidência." |
 | Sucesso | Nenhum membro com acesso além do necessário; auditoria responde às perguntas sem recorrer ao suporte |
-| Limites do papel | Não altera plano nem vê pagamentos; não promove ninguém a ADMIN ou OWNER; não atua sobre OWNERs ou outros ADMINs |
+| Limites do papel | Não contrata plano nem faz operações financeiras; não promove ninguém a OWNER; não atua sobre OWNERs. Atua sobre os demais membros, inclusive outros ADMINs (decisão `GOV-16`, 2026-12-20) |
 
-**Implicações para o produto:** o limite do ADMIN (somente MANAGER, MEMBER e VIEWER) é a principal
-barreira contra escalada de privilégios e precisa ser testado em todas as combinações.
+**Implicações para o produto:** o limite do ADMIN (nunca conceder OWNER e nunca atuar sobre um
+OWNER) é a principal barreira contra escalada de privilégios e precisa ser testado em todas as
+combinações.
 
 ---
 

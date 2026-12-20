@@ -104,18 +104,59 @@ Os números são alertas, não metas: o critério é responsabilidade única.
 
 ## 8. Comentários e Javadoc
 
-Comentários em inglês técnico. Escreva comentário quando ele explica algo que o código não
-consegue dizer:
+Regra permanente: o código precisa ser compreensível para quem navega pelo repositório sem o
+contexto de quem o escreveu. Comentários em **inglês técnico**, posicionados **imediatamente
+acima** da classe, do método ou do bloco a que se referem.
 
-- a intenção ou o motivo de uma decisão relevante;
-- a invariante que um trecho protege;
-- o propósito de um lock e a ordem de aquisição;
-- a ordem obrigatória de operações críticas;
-- a condição de corrida tratada;
-- o comportamento em caso de falha;
-- uma restrição de segurança;
-- o motivo de uma estratégia de idempotência;
-- o risco de alterar aquele trecho.
+### 8.1 O que o comentário precisa responder
+
+Não é um formulário: responda às perguntas que se aplicam ao componente.
+
+| Pergunta | O que registrar |
+|---|---|
+| O que faz e qual é a responsabilidade | Uma frase de resumo, na terceira pessoa |
+| Por que existe e que problema resolve | O defeito ou o risco que apareceria sem o componente |
+| Quais invariantes protege | A regra que continua verdadeira depois de qualquer chamada |
+| Por que esta estratégia | A alternativa descartada e o motivo, em uma frase |
+| Qual é a ordem de execução obrigatória | O que precisa acontecer antes e depois, e na mesma conexão ou transação |
+| Qual é o risco de modificar | O que quebra, e se quebra com erro ou em silêncio |
+| Como se comporta em erro | Exceção lançada, rollback, estado deixado para trás |
+| Quais limites de segurança preserva | O que nunca pode ser relaxado e por quê |
+
+### 8.2 Onde Javadoc é obrigatório
+
+- Contratos públicos: use cases (interface e `Default*`), portas de saída, interfaces `*API`,
+  records de entrada e saída cujos campos tenham regra.
+- Modelo de domínio: aggregates, value objects, domain services, eventos e exceções de domínio
+  (invariantes, transições válidas, o que a exceção significa para quem chama).
+- Tudo que sustenta uma garantia transversal: configuração de segurança, estratégia de
+  autorização, contexto de tenant, controle transacional, locks, idempotência, tratamento de
+  exceções, integrações externas (timeout, retry, idempotência), processamento assíncrono e
+  pagamentos.
+- Adapters de persistência: o que a consulta garante, de qual índice e de qual policy de RLS
+  depende, e por que foi escrita daquela forma quando não for óbvio.
+- Cada pacote de módulo e de camada tem `package-info.java` com a responsabilidade e as
+  dependências permitidas.
+
+Forma:
+
+- A primeira frase é o resumo (Google Java Style, seção 7.2). Parágrafos seguintes com `<p>`.
+- `@param`, `@return` e `@throws` somente quando acrescentam informação que o nome e o tipo não
+  dão. `@throws` é obrigatório quando a exceção faz parte do contrato.
+- `{@link}` para tipos relacionados; referência a ADR em uma linha, pelo caminho do arquivo.
+- Comentário de implementação (`//`) acima do bloco quando a ordem, o lock, a condição de
+  corrida ou a restrição de segurança não são visíveis no código. Ele existe para impedir que
+  outro engenheiro remova ou reordene o trecho por engano.
+
+```java
+/**
+ * Establishes the tenant context for the current transaction.
+ *
+ * <p>The context must be initialized on the same database connection used by tenant-scoped
+ * queries. Transaction-local configuration prevents tenant state from leaking through pooled
+ * connections.
+ */
+```
 
 ```java
 // Lock the usage row BEFORE touching projects. Every writer follows usage -> projects, so two
@@ -124,11 +165,23 @@ consegue dizer:
 Usage usage = usageRepository.lockByTenant(tenantId);
 ```
 
-- Javadoc em contratos públicos (portas, use cases, `*API`) e em componentes cujo uso exige
-  esclarecimento: o que garante, pré-condições, erros lançados, efeitos transacionais.
-- Proibido comentário que traduz a linha (`// increments counter`), código comentado e `TODO`
-  sem item correspondente em `docs/PROJECT_CHECKLIST.md`.
-- Texto longo de arquitetura não vai em classe Java: vai em ADR, com um link curto no Javadoc.
+### 8.3 O que não é comentário aceitável
+
+- Tradução da linha (`// increments counter`), comentário em getter, atribuição trivial ou
+  import.
+- Diário de desenvolvimento: "changed", "fixed", "previously", datas, autores, histórico da
+  conversa. O histórico pertence ao Git.
+- Rótulo cronológico de trabalho (ver `guidelines_git.md`).
+- Código comentado e `TODO` sem item correspondente em `docs/PROJECT_CHECKLIST.md`.
+- Segredo, token, dado pessoal real ou dado de outro tenant em exemplo.
+- Texto longo de arquitetura: vai em ADR, com uma linha de referência no Javadoc.
+
+### 8.4 Manutenção
+
+- Alterou o comportamento, altera o comentário **no mesmo commit**.
+- Comentário que contradiz o código é defeito: na revisão é finding `HIGH` quando descreve
+  segurança, transação, lock, idempotência ou isolamento, e `MEDIUM` nos demais casos.
+- Componente novo das categorias da seção 8.2 sem Javadoc não passa na revisão.
 
 ## 9. Dependências e APIs
 
@@ -153,5 +206,6 @@ Usage usage = usageRepository.lockByTenant(tenantId);
 - [ ] `switch` exaustivo sem `default` sobre enum/sealed?
 - [ ] Nenhum `double`/`float` em valor monetário?
 - [ ] `Clock` injetado em vez de `now()` direto?
-- [ ] Comentários explicam o porquê, não o quê?
+- [ ] Contratos públicos e componentes críticos têm Javadoc (seção 8.2)?
+- [ ] Comentários explicam o porquê, a ordem e o risco de alterar, e continuam verdadeiros depois da mudança?
 - [ ] Nenhuma exceção engolida?

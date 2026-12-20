@@ -31,6 +31,12 @@ class HttpSecurityIntegrationTest {
     this.http = new HttpProbe(port);
   }
 
+  /**
+   * Deny-by-default proof. The list mixes routes that will exist later (browser API, payment
+   * notifications, API documentation) with the container error path. None has a filter chain of its
+   * own yet, so every one must end in the catch-all chain. A 404 here would mean the request
+   * reached the dispatcher, i.e. that routes can be probed without authentication.
+   */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -48,6 +54,11 @@ class HttpSecurityIntegrationTest {
     assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
   }
 
+  /**
+   * The management chain denies everything except the three probes, so the answer does not depend
+   * on which actuator endpoints happen to be exposed: {@code /actuator/health/db} belongs to the
+   * exposed health endpoint and is still refused.
+   */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -66,6 +77,11 @@ class HttpSecurityIntegrationTest {
     assertThat(response.statusCode()).isEqualTo(401);
   }
 
+  /**
+   * Guards the reason CSRF protection is off on the stateless chains (see {@code
+   * HttpSecurityConfiguration}): with the CSRF filter enabled, each anonymous state-changing
+   * request allocated an HTTP session. The request must be refused and leave no state behind.
+   */
   @ParameterizedTest
   @ValueSource(strings = {"/", "/app/api/v1/organizations", "/actuator/health", "/actuator/env"})
   void anonymousStateChangingRequestIsDeniedWithoutCreatingServerSideState(String path) {
@@ -94,6 +110,10 @@ class HttpSecurityIntegrationTest {
     assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
   }
 
+  /**
+   * Positive control of every rejection test below: the same route answers 404 once the token is
+   * accepted, so a 401 elsewhere is caused by token validation and not by the missing handler.
+   */
   @Test
   void integrationApiAcceptsTokenWithValidSignatureIssuerAudienceAndExpiry() {
     HttpResponse<String> response =

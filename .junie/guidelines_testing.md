@@ -193,11 +193,31 @@ modifica dado não autorizado.
 - Cobertura definida por criticidade: isolamento, autorização, quota, idempotência e pagamentos
   exigem cobertura de ramos completa; não perseguir percentual global como meta.
 
-## 14. Checklist rápido
+## 14. Documentação dos testes
+
+O nome do teste descreve o comportamento; o comentário explica o que o nome não consegue dizer
+(regra geral em `guidelines_java.md`, seção 8).
+
+- **Classe de teste**: Javadoc com a garantia que a suíte prova, o que ela sobe (contexto,
+  containers, stubs) e o que deliberadamente não sobe.
+- **Cenário crítico** (isolamento, autorização, concorrência, idempotência, privilégios de
+  banco, pagamentos): comentário acima do método dizendo qual invariante é provada, qual ataque
+  ou falha o cenário reproduz e **por que o teste falharia** se a proteção fosse removida.
+- **Arranjo não óbvio**: pool de uma conexão, barreira de concorrência, relógio fixo, conexão
+  com outra role, dado criado fora do Liquibase. O motivo fica acima do arranjo, porque é o
+  primeiro trecho que alguém simplificaria por engano.
+- **Assertion negativa**: quando o teste afirma ausência (nenhuma linha, nenhum cabeçalho,
+  nenhum campo), o comentário diz o que a presença significaria.
+- **Fixtures e classes de suporte**: Javadoc com o propósito e o limite de uso (por exemplo,
+  "never used by production code").
+- Teste trivial com nome suficiente não recebe comentário.
+
+## 15. Checklist rápido
 
 - [ ] Rodei os testes e li o resultado? Contagens reais no relatório?
 - [ ] O teste de banco conecta como role de runtime em PostgreSQL real?
 - [ ] Há cenário negativo e, se aplicável, concorrente?
+- [ ] Cenários críticos e arranjos não óbvios comentados conforme a seção 14?
 - [ ] Tabela nova entrou na suíte adversarial de RLS?
 - [ ] Nenhum sleep, nenhuma dependência de ordem, nenhuma chamada externa?
 - [ ] O que não rodou está listado como pendente?

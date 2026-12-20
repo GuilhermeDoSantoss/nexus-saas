@@ -238,11 +238,38 @@ Zero linhas afetadas → recarregar: inexistente → `404`; versão diferente �
   exercitado.
 - Lista adversarial obrigatória de RLS: `guidelines_testing.md`.
 
-## 11. Checklist rápido
+## 11. Documentação de migrations e SQL
+
+Uma migration é lida anos depois, por quem não participou da decisão, e não pode ser editada
+depois de aplicada. O comentário é escrito junto com o DDL, em inglês técnico (regra geral em
+`guidelines_java.md`, seção 8).
+
+- **Changeset**: a linha `--comment:` resume o propósito. Acima de cada instrução relevante, um
+  comentário `--` explica o motivo, a invariante protegida e o que acontece se a instrução for
+  removida de um changeset futuro equivalente.
+- **Policy de RLS**: o comentário diz qual predicado isola o tenant, por que existem `USING` e
+  `WITH CHECK`, e qual é o comportamento com contexto ausente (nenhuma linha, nunca erro que
+  revele existência).
+- **Função `SECURITY DEFINER`**: dono, `search_path` fixado, quem recebe `EXECUTE`, qual é o
+  conjunto máximo de linhas que a função pode revelar e por que ela não aceita um identificador
+  arbitrário de tenant.
+- **Constraint, FK composta e índice**: qual invariante de negócio a constraint materializa e
+  qual consulta o índice atende.
+- **Grants**: privilégio mínimo e o motivo de cada privilégio concedido.
+- **Consulta em adapter**: comentário acima do SQL quando houver lock (`FOR UPDATE`, ordem de
+  aquisição), janela de concorrência tratada, `ON CONFLICT`, CTE ou paginação por cursor.
+- **Controle transacional**: o adapter que abre a transação documenta a ordem obrigatória
+  (`set_config` antes de qualquer consulta de negócio), a propagação e o comportamento em
+  rollback.
+- `COMMENT ON` em tabelas e colunas é opcional; quando usado, não substitui o comentário do
+  changeset, porque o catálogo não explica a decisão.
+
+## 12. Checklist rápido
 
 - [ ] Tabela nova tem `tenant_id`, PK/FK compostas, RLS `ENABLE`+`FORCE`, policy com `USING` e
       `WITH CHECK`, grants mínimos — tudo no mesmo changeset?
 - [ ] Nenhum changeset já aplicado foi editado?
+- [ ] Changeset, policies, funções, grants e consultas com lock comentados conforme a seção 11?
 - [ ] Toda query parametrizada?
 - [ ] Ordem de locks respeitada (`usage` antes de `projects`)?
 - [ ] Update com verificação de versão e contagem de linhas?

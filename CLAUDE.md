@@ -75,6 +75,27 @@ executado permanece pendente no checklist.
 - Código, identificadores, commits e comentários em inglês técnico. Documentação pública em
   PT-BR, com resumo em inglês quando pertinente.
 
+### 4.1 Comentários e Javadoc (regra permanente)
+
+O projeto precisa ser compreensível para quem navega pelo código no GitHub sem o contexto de
+quem o escreveu. A regra completa está em `.junie/guidelines_java.md`, seção 8, e é detalhada
+por área nas guidelines de backend, banco, frontend, testes e Code Review.
+
+- Comentários em inglês técnico, **imediatamente acima** da classe, do método ou do bloco.
+- Explicam o que o componente faz, por que existe, quais invariantes protege, por que aquela
+  estratégia foi escolhida, a ordem de execução obrigatória, o risco de modificá-lo, o
+  comportamento em erro e os limites de segurança.
+- Javadoc obrigatório em contratos públicos e em tudo que sustenta uma garantia transversal:
+  use cases, portas e gateways, aggregates, value objects, domain services, configuração de
+  segurança, autorização, contexto de tenant, transações, locks, idempotência, RLS, consultas
+  complexas, migrations, tratamento de exceções, integrações externas, processamento
+  assíncrono, pagamentos, testes de cenários críticos, scripts de infraestrutura e componentes
+  de frontend.
+- Proibido: comentário redundante (getter, atribuição trivial, import), diário de
+  desenvolvimento, rótulo cronológico, código comentado e `TODO` sem item no checklist.
+- Mudou o comportamento, muda o comentário no mesmo commit. Comentário que contradiz o código
+  é defeito de revisão.
+
 ## 5. Guidelines obrigatórias por tipo de trabalho
 
 | Trabalho | Ler antes de começar |

@@ -49,6 +49,8 @@ permitida.
 | Exceções | Exceção engolida, `catch` genérico, erro interno exposto ao cliente |
 | Testes | Teste vazio, assertion irrelevante, mock escondendo o problema real, teste que não falharia se o código estivesse errado, inconsistência entre implementação e teste |
 | Documentação | README, ADR, OpenAPI, checklist ou guideline divergentes do código |
+| Comentários e Javadoc | Contrato público ou componente crítico sem Javadoc; comentário incorreto, desatualizado ou que contradiz o código; diário de desenvolvimento; comentário redundante (`guidelines_java.md`, seção 8) |
+| Diagramas | Diagrama divergente do código, ou capacidade planejada apresentada como implementada |
 | Chamadas externas | Suíte normal atingindo provedor; ausência de timeout |
 | Nomenclatura | Rótulo cronológico proibido (ver `guidelines_git.md`) |
 
@@ -58,9 +60,9 @@ permitida.
 |---|---|---|
 | `BLOCKER` | Vazamento entre tenants, falha de autenticação/autorização, perda ou corrupção de dados, cobrança indevida, secret exposto, build quebrado | Corrigir antes de qualquer entrega |
 | `CRITICAL` | Invariante de negócio desprotegida, condição de corrida real, idempotência falha, teste crítico ausente ou falso-verde | Corrigir antes da aprovação |
-| `HIGH` | Violação de arquitetura, tratamento de erro incorreto, risco relevante de performance, contrato divergente | Corrigir na entrega ou justificar com pendência datada |
-| `MEDIUM` | Manutenibilidade, duplicação, cobertura de cenário secundário, documentação incompleta | Corrigir ou registrar no checklist |
-| `LOW` | Clareza, nomes, comentários, pequenos ajustes | Corrigir quando barato; opcional registrar |
+| `HIGH` | Violação de arquitetura, tratamento de erro incorreto, risco relevante de performance, contrato divergente, comentário que contradiz o código em segurança, transação, lock, idempotência ou isolamento | Corrigir na entrega ou justificar com pendência datada |
+| `MEDIUM` | Manutenibilidade, duplicação, cobertura de cenário secundário, documentação incompleta, Javadoc obrigatório ausente, comentário incorreto fora dos temas críticos | Corrigir ou registrar no checklist |
+| `LOW` | Clareza, nomes, redação de comentários, pequenos ajustes | Corrigir quando barato; opcional registrar |
 
 `BLOCKER` e `CRITICAL` são corrigidos **antes** de apresentar o resultado. Após a correção:
 reler os arquivos, reexecutar os testes impactados e revisar de novo.
@@ -145,7 +147,9 @@ Uma microtarefa só está concluída quando os itens aplicáveis estão **demons
 - [ ] Code Review crítico concluído
 - [ ] Problemas críticos corrigidos
 - [ ] Revisão de produto concluída
+- [ ] Código documentado (Javadoc e comentários conforme `guidelines_java.md`, seção 8)
 - [ ] Documentação atualizada
+- [ ] Diagramas impactados regenerados e inspecionados visualmente
 - [ ] Checklist atualizado
 - [ ] Informações de commit preparadas
 - [ ] Evidências registradas
@@ -190,6 +194,7 @@ No Test Report, separar o que rodou localmente, o que rodou em CI/remoto e o que
 - [ ] Li o diff completo e reli os arquivos do disco?
 - [ ] Busquei as referências impactadas com comando real?
 - [ ] Procurei ativamente por falhas de isolamento, autorização, concorrência e idempotência?
+- [ ] Li os comentários alterados contra o código e confirmei que continuam verdadeiros?
 - [ ] Cada finding tem severidade, local, causa, impacto, correção e evidência?
 - [ ] `BLOCKER`/`CRITICAL` corrigidos e revalidados?
 - [ ] As 12 perguntas de produto foram respondidas com parecer?

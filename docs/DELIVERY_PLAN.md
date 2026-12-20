@@ -91,7 +91,10 @@ Conventional Commits.
 `GOV-01` (conciliação com o Blueprint v3.1) foi concluída em 2026-12-20
 ([rastreabilidade](BLUEPRINT_TRACEABILITY.md)). Decisões que ainda condicionam as PRs seguintes:
 `GOV-02` e `GOV-03` (o bootstrap adotou os valores recomendados, sujeitos a confirmação),
-`GOV-04`, `GOV-05`, `GOV-15` e `GOV-16` (ver checklist).
+`GOV-04` e `GOV-05` (ver checklist). `GOV-15` (estado da organização e da assinatura), `GOV-16`
+(escopo dos papéis), `GOV-19` (dados do pagador) e `GOV-20` (política de conteúdo do checkout)
+foram decididas em 2026-12-20 e deixaram de condicionar as PRs; o registro está em
+[rastreabilidade](BLUEPRINT_TRACEABILITY.md), seção 3.
 
 ### 3.2 Engineering Foundation
 
@@ -122,8 +125,10 @@ cumprir a exigência de demonstrar Keycloak e Spring Security em execução, o b
 mínimo de duas linhas da seção 3.3: o realm de desenvolvimento com dois clients (parte de
 `IAM-01`, linha 9) e a validação de assinatura, expiração, emissor e audiência em `/api/v1/**`
 (parte de `IAM-03`, linha 11). Scopes, usuários sintéticos, sessão de navegador e vínculo com
-tenant continuam nas linhas originais. O pipeline (linha 7) só conta como entregue depois de uma
-execução real conferida, e os gates de PR dependem da existência do branch `main` (`GOV-18`).
+tenant continuam nas linhas originais. O pipeline (linha 7) foi conferido em execuções reais,
+inclusive pelo gatilho de Pull Request contra `main`, criada a partir do commit documental
+(`GOV-18`). O que falta é tornar os gates obrigatórios: `main` ainda não tem proteção de branch
+(`EXT-06`).
 
 ### 3.3 REST Standards, Identity e Tenant Isolation
 

@@ -58,6 +58,9 @@ flowchart TB
   ao JavaScript do browser.
 - **Dados de cartão:** trafegam do browser para o provedor por meio do mecanismo oficial de
   proteção (linha tracejada). O Nexus não persiste nem registra número completo de cartão ou CVV.
+- **Dados do pagador:** o checkout coleta somente o que o contrato do provedor exige para o meio
+  de pagamento escolhido, repassa ao provedor e não persiste nem registra (decisão `GOV-19`,
+  2026-12-20; [ADR-007](../../adr/ADR-007-payment-integration-strategy.md), seção 10).
 - **Confirmação financeira:** a notificação do provedor é apenas um gatilho; o plano PRO só é
   ativado depois de uma consulta autenticada ao provedor.
 

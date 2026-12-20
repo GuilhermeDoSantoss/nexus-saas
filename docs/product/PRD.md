@@ -12,7 +12,7 @@
 |---|---|
 | Status do documento | **Proposta inicial, pendente de aprovação** |
 | Origem dos requisitos | Briefing de iniciação do projeto |
-| Blueprint v3.1 | Recebido e lido integralmente em 2026-12-20. A conciliação requisito a requisito está em [`BLUEPRINT_TRACEABILITY.md`](../BLUEPRINT_TRACEABILITY.md). Requisitos que o blueprint não define e este PRD acrescenta são **extensões propostas, pendentes de aprovação**; divergências abertas: `GOV-15` e `GOV-16` |
+| Blueprint v3.1 | Recebido e lido integralmente em 2026-12-20. A conciliação requisito a requisito está em [`BLUEPRINT_TRACEABILITY.md`](../BLUEPRINT_TRACEABILITY.md). Requisitos que o blueprint não define e este PRD acrescenta são **extensões propostas, pendentes de aprovação**. As divergências `GOV-15` (estado da organização e da assinatura) e `GOV-16` (escopo dos papéis) foram **decididas em 2026-12-20** e estão refletidas neste PRD |
 | Implementação | Nenhuma. Não há código no repositório |
 | Validação com clientes | Nenhuma. Personas e dores são suposições ([Personas](PERSONAS.md)) |
 
@@ -90,7 +90,7 @@ sandbox.
 | FR-ORG-02 | Idempotência do provisionamento por `Idempotency-Key` | OWNER | **Dado** a mesma chave e o mesmo payload, **quando** a requisição é repetida (inclusive concorrentemente), **então** uma única organização existe e a resposta equivale à original; **dado** a mesma chave com payload diferente, **então** a resposta é `409` |
 | FR-ORG-03 | Slug único em toda a plataforma | OWNER | **Dado** um slug já utilizado, **quando** outra organização é criada com ele, **então** a resposta é `409` e nada é criado |
 | FR-ORG-04 | Uma identidade participa de várias organizações e lista apenas as suas | Todas | **Dado** uma identidade com memberships ativas em A e B, **quando** lista suas organizações, **então** vê exatamente A e B com o respectivo papel |
-| FR-ORG-05 | Ciclo de vida `ACTIVE` / `SUSPENDED` | Operação | **Dado** uma organização `SUSPENDED`, **quando** um membro tenta qualquer mutação nela, **então** a operação é negada e os dados permanecem intactos |
+| FR-ORG-05 | Ciclo de vida `ACTIVE` / `SUSPENDED`. Organização suspensa tem as operações de negócio bloqueadas, com dados preservados; o estado da organização é independente do estado da assinatura (`GOV-15`) | Operação | **Dado** uma organização `SUSPENDED`, **quando** um membro tenta qualquer operação de negócio nela (leitura ou mutação de projetos, tarefas, membros, convites, plano, pagamentos ou auditoria), **então** recebe `403` com código de erro específico, os dados permanecem intactos e a assinatura não é alterada; **e quando** lista as suas organizações, **então** a organização aparece com o estado `SUSPENDED` |
 | FR-ORG-06 | Atualização das configurações permitidas da organização (nome de exibição) | OWNER | **Dado** um OWNER, **quando** altera o nome, **então** a mudança é persistida e auditada; **dado** qualquer outro papel, **então** `403` |
 | FR-ORG-07 | Identidade global identificada por issuer + subject | Todas | **Dado** dois logins do mesmo usuário, **quando** acessa a plataforma, **então** é reconhecido como a mesma identidade e não há registro duplicado |
 
@@ -114,11 +114,11 @@ sandbox.
 | FR-ACC-01 | Matriz de permissões centralizada, deny-by-default ([matriz](ACCESS_CONTROL_MATRIX.md)) | Todas | **Dado** qualquer combinação papel × ação, **quando** a ação não está explicitamente permitida, **então** a resposta é `403` e nada é alterado |
 | FR-ACC-02 | Listagem de membros da organização | OWNER, ADMIN, MANAGER, MEMBER | **Dado** um papel autorizado, **quando** lista membros, **então** vê apenas membros da própria organização; **dado** um VIEWER, **então** `403` |
 | FR-ACC-03 | Criação de convite com token criptograficamente seguro, armazenado apenas como hash, com expiração e destinatário pretendido | OWNER, ADMIN | **Dado** um OWNER ou ADMIN, **quando** cria um convite, **então** o token em claro é devolvido uma única vez, o banco guarda somente o hash e o convite tem data de expiração |
-| FR-ACC-04 | ADMIN convida somente para MANAGER, MEMBER ou VIEWER | ADMIN | **Dado** um ADMIN, **quando** tenta convidar como OWNER ou ADMIN, **então** recebe `403` |
+| FR-ACC-04 | ADMIN convida para qualquer papel, exceto OWNER (`GOV-16`) | ADMIN | **Dado** um ADMIN, **quando** tenta convidar como OWNER, **então** recebe `403`; **quando** convida como ADMIN, MANAGER, MEMBER ou VIEWER, **então** o convite é criado |
 | FR-ACC-05 | Aceite de convite: uso único, dentro da validade, pela identidade destinatária, no tenant correto | Convidado | **Dado** um convite válido, **quando** o destinatário autenticado aceita, **então** recebe a membership com o papel do convite; **dado** convite expirado, revogado, já usado ou aceito por outra identidade, **então** o aceite é recusado sem criar membership |
 | FR-ACC-06 | Aceite concorrente cria no máximo uma membership | Convidado | **Dado** duas requisições simultâneas de aceite do mesmo token, **quando** ambas são processadas, **então** exatamente uma tem sucesso |
 | FR-ACC-07 | Revogação de convite pendente | OWNER, ADMIN | **Dado** um convite pendente, **quando** é revogado, **então** não pode mais ser aceito |
-| FR-ACC-08 | Alteração de papel conforme a matriz | OWNER, ADMIN | **Dado** um ADMIN, **quando** tenta alterar o papel de um OWNER ou ADMIN, ou promover alguém a ADMIN/OWNER, **então** recebe `403` |
+| FR-ACC-08 | Alteração de papel conforme a matriz | OWNER, ADMIN | **Dado** um ADMIN, **quando** tenta alterar o papel de um OWNER ou promover alguém a OWNER, **então** recebe `403`; **quando** altera o papel de um membro não-owner (inclusive outro ADMIN) para ADMIN, MANAGER, MEMBER ou VIEWER, **então** a alteração é aplicada (`GOV-16`) |
 | FR-ACC-09 | Remoção de membro conforme a matriz | OWNER, ADMIN | **Dado** um membro removido, **quando** a operação conclui, **então** a membership deixa de ser ativa e o acesso cessa (FR-ISO-08) |
 | FR-ACC-10 | A organização nunca fica sem OWNER | OWNER | **Dado** uma organização com um único OWNER, **quando** se tenta removê-lo ou rebaixá-lo (inclusive em requisições concorrentes), **então** a operação é recusada com `409` |
 | FR-ACC-11 | Nenhuma escalada de privilégios | Todas | **Dado** qualquer papel, **quando** tenta conceder a si ou a terceiros um papel acima do que a matriz lhe permite conceder, **então** recebe `403` |
@@ -160,7 +160,7 @@ sandbox.
 | FR-ENT-04 | Rejeição por quota é explícita e orientada | OWNER, ADMIN, MANAGER | **Dado** a quota esgotada, **quando** se tenta criar um projeto, **então** a resposta tem código de erro específico de quota, sem criar o projeto |
 | FR-ENT-05 | Consulta de plano vigente, limite, consumo e validade: `GET /organizations/{tenantId}/usage` (quota e consumo) e `GET /organizations/{tenantId}/subscription` (plano atual e validade) | Todas | **Dado** qualquer membro, **quando** consulta o plano, **então** vê plano, limite, consumo e data de fim do período (se PRO), com valores reais do backend |
 | FR-ENT-06 | PRO é ativado exclusivamente por pagamento confirmado | OWNER | **Dado** uma organização FREE, **quando** não existe pagamento confirmado, **então** nenhum caminho da API eleva o plano a PRO |
-| FR-ENT-07 | Expiração do PRO preserva dados e retorna ao limite FREE | OWNER | **Dado** um PRO expirado com 12 projetos ativos, **quando** se tenta criar outro, **então** a criação é bloqueada, nenhum projeto é excluído e arquivar projetos libera quota até ficar abaixo do limite |
+| FR-ENT-07 | Expiração do PRO preserva dados e retorna às restrições do FREE; a expiração é derivada do período, não é um estado armazenado (`GOV-15`) | OWNER | **Dado** um PRO expirado com 12 projetos ativos, **quando** se tenta criar outro, **então** a criação é bloqueada; nenhum projeto, tarefa ou histórico é excluído ou arquivado automaticamente; os projetos e tarefas existentes continuam legíveis e editáveis; e a criação volta a ser permitida quando o consumo fica abaixo do limite FREE (arquivando projetos) ou quando o PRO é renovado |
 | FR-ENT-08 | Mudanças de assinatura são auditadas | OWNER, ADMIN | **Dado** uma ativação ou expiração, **quando** a auditoria é consultada, **então** o evento aparece com data e ator (usuário ou sistema) |
 
 ### 4.8 AUD — Audit Trail
@@ -190,10 +190,11 @@ sandbox.
 
 ### 4.10 PAY — Payment Processing
 
-O mapeamento entre os estados internos e os estados oficiais do PagBank **ainda não foi
-verificado** (documentação oficial inacessível a partir do ambiente em que este documento foi
-escrito). Detalhes específicos do provedor nos critérios abaixo devem ser confirmados antes da
-implementação ([ADR-007](../adr/ADR-007-payment-integration-strategy.md)).
+O mapeamento entre os estados internos e os estados oficiais do PagBank foi **validado na
+documentação oficial** em 2026-12-20
+([ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 4 e "Validação documental do
+contrato PagBank"). **Não foi provado em sandbox**: a integração só é considerada homologada
+depois das provas listadas no ADR (`PAY-00`).
 
 | ID | Requisito | Persona | Critério de aceite |
 |---|---|---|---|
@@ -215,6 +216,7 @@ implementação ([ADR-007](../adr/ADR-007-payment-integration-strategy.md)).
 | FR-PAY-16 | Resultado desconhecido (timeout, resposta perdida) é reconciliado por consulta antes de nova tentativa | Sistema | **Dado** um timeout na criação junto ao provedor, **quando** o OWNER tenta novamente, **então** o sistema consulta/reconcilia a cobrança original e não gera uma segunda cobrança enquanto o resultado for desconhecido |
 | FR-PAY-17 | Pix pendente ou expirado não ativa o PRO | OWNER | **Dado** uma cobrança Pix não paga até a validade, **quando** expira, **então** o status reflete a expiração e o plano permanece FREE |
 | FR-PAY-18 | Suítes automatizadas normais nunca chamam o provedor | Operação | **Dado** a execução padrão dos testes, **quando** conclui, **então** nenhuma requisição saiu para o PagBank; a homologação em sandbox é uma execução separada e explícita |
+| FR-PAY-19 | Minimização dos dados do pagador (`GOV-19`): o checkout coleta somente os campos que o contrato oficial do provedor exige para o meio de pagamento escolhido, repassa-os ao provedor e não os persiste nem registra ([ADR-007, seção 10](../adr/ADR-007-payment-integration-strategy.md)) | OWNER | **Dado** um pagamento concluído por qualquer meio, **quando** as tabelas de pagamento, os logs e a auditoria são inspecionados, **então** não contêm documento, telefone, endereço nem outro dado do pagador informado no checkout; **dado** um pagamento por Pix ou cartão de crédito, **quando** o checkout é exibido, **então** não pede telefone nem endereço |
 
 ### 4.11 API — REST Standards & Contracts
 
@@ -282,9 +284,9 @@ Implementados somente mediante ADR específico, critério de aceite e experiment
 | NFR-SEC-01 | Zero acesso cruzado entre tenants | P0 | Todas | **Dado** a suíte adversarial de isolamento em PostgreSQL real, **quando** executada, **então** nenhuma tentativa lê ou modifica dados não autorizados |
 | NFR-SEC-02 | Nenhum segredo no repositório | P0 | Operação | **Dado** o histórico Git, **quando** analisado por scanner de segredos, **então** não há achados |
 | NFR-SEC-03 | Nenhum JWT em `localStorage` ou `sessionStorage` | P0 | Todas | **Dado** o frontend em execução, **quando** os storages são inspecionados em teste automatizado, **então** não contêm tokens |
-| NFR-SEC-04 | Content Security Policy e cabeçalhos de segurança aplicados | P0 | Todas | **Dado** qualquer página, **quando** a resposta é inspecionada, **então** a CSP está presente e scripts inline não autorizados são bloqueados |
+| NFR-SEC-04 | Content Security Policy e cabeçalhos de segurança aplicados. A rota de checkout tem política dedicada e mínima, sem fonte curinga, `unsafe-inline` ou `unsafe-eval`, com as origens do provedor listadas por diretiva (`GOV-20`; lista validada em sandbox na capacidade de checkout, [ADR-010](../adr/ADR-010-framework-free-frontend.md)) | P0 | Todas | **Dado** qualquer página, **quando** a resposta é inspecionada, **então** a CSP está presente e scripts inline não autorizados são bloqueados; **dado** a rota de checkout, **então** a política contém somente as origens aprovadas do provedor; **dado** qualquer outra rota, **então** não contém origem externa |
 | NFR-SEC-05 | Dependências e imagens verificadas (CodeQL, Gitleaks, Trivy, SBOM CycloneDX) | P0 | Operação | **Dado** um pull request, **quando** os scanners rodam, **então** achados críticos bloqueiam o merge |
-| NFR-SEC-06 | Logs e auditoria sem dados sensíveis | P0 | Operação | **Dado** os logs de uma jornada completa, **quando** varridos por padrões de token, cookie e cartão, **então** não há ocorrências |
+| NFR-SEC-06 | Logs e auditoria sem dados sensíveis | P0 | Operação | **Dado** os logs de uma jornada completa, **quando** varridos por padrões de token, cookie, cartão e dados do pagador (documento, telefone, endereço), **então** não há ocorrências |
 | NFR-SEC-07 | Dados de cartão não trafegam em claro pelo backend nem são armazenados; nenhuma certificação PCI DSS é alegada | P0 | OWNER | **Dado** o fluxo de cartão, **quando** o tráfego para o backend é inspecionado, **então** contém apenas o artefato protegido pelo mecanismo do provedor |
 | NFR-SEC-08 | Consultas sempre parametrizadas | P0 | Operação | **Dado** entradas com metacaracteres SQL, **quando** enviadas, **então** são tratadas como dado |
 | NFR-PERF-01 | **Hipótese de laboratório:** 50 requisições por segundo durante 10 minutos, com p95 de leitura ≤ 200 ms | P0 | Todas | **Dado** o cenário k6 documentado (hardware, dataset, warm-up, commit), **quando** executado, **então** o resultado medido é registrado e comparado à hipótese; a meta não é resultado obtido |
@@ -312,12 +314,12 @@ Implementados somente mediante ADR específico, critério de aceite e experiment
 
 | # | Premissa | Risco se falsa |
 |---|---|---|
-| A1 | Os requisitos do briefing refletem o Blueprint v3.1 — **verificada em 2026-12-20**: conciliação feita, com duas divergências abertas (`GOV-15`, `GOV-16`) | Retrabalho limitado aos pontos em aberto |
+| A1 | Os requisitos do briefing refletem o Blueprint v3.1 — **verificada em 2026-12-20**: conciliação feita; as duas divergências (`GOV-15`, `GOV-16`) foram decididas em 2026-12-20 | Retrabalho limitado às extensões ainda pendentes (`GOV-04`, `GOV-05`) |
 | A2 | Conta sandbox do PagBank disponível com Pix, débito e crédito habilitados | Homologação dos três meios fica parcial |
 | A3 | O sandbox permite simular aprovação, recusa, desafio 3DS e pagamento Pix | Cenários de teste precisam de alternativa documentada |
 | A4 | Preço fictício do PRO: R$ 49,90 (4990 centavos, BRL) por 30 dias, pagamento único, sem renovação automática — **proposta pendente de aprovação** | Ajuste de catálogo e documentação |
 | A5 | Limites de 5 e 50 projetos ativos são valores de demonstração | Nenhum, se mantidos configuráveis no catálogo |
-| A6 | Matriz de permissões conforme [proposta](ACCESS_CONTROL_MATRIX.md) | Regras de autorização e testes mudam |
+| A6 | Matriz de permissões conforme a [matriz](ACCESS_CONTROL_MATRIX.md): escopo dos papéis decidido em 2026-12-20 (`GOV-16`); demais extensões seguem como proposta (`GOV-05`) | Regras de autorização e testes mudam nas células ainda pendentes |
 | A7 | Máquinas de estado conforme [proposta](DOMAIN_RULES.md) | Regras de transição e testes mudam |
 | A8 | Convites são entregues fora da plataforma no P0 (o link é exibido uma vez a quem convida); não há envio de e-mail | Necessidade de serviço de e-mail entra no escopo |
 | A9 | Uma única instância da aplicação no P0 | Sessões e agendamentos precisam de estratégia distribuída |

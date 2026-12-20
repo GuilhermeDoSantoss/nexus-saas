@@ -46,7 +46,8 @@ Consequências práticas:
 - O frontend acompanha as capacidades de backend, mas a aprovação de cada capacidade é dada pelos
   testes de backend; a interface nunca é a única barreira.
 - Payment Processing fica depois de Plans & Quotas e de Audit Trail porque depende de ambos e
-  concentra a maior incerteza externa (contrato do provedor ainda não verificado).
+  concentra a maior incerteza externa (contrato do provedor validado só em documentação; as
+  provas em sandbox continuam pendentes).
 - Capacidades P1 só começam após aprovação dos requisitos críticos do P0.
 
 ## 3. Backlog P0
@@ -275,7 +276,8 @@ capacidade aprovada e replanejar datas em vez de reduzir testes (risco R-04 em
 
 | Decisão | Destrava | Documento |
 |---|---|---|
-| Divergências restantes com o Blueprint v3.1 (`GOV-15`, `GOV-16`) | ENT-A, ACC-A | [Rastreabilidade](../BLUEPRINT_TRACEABILITY.md) |
+| Divergências com o Blueprint v3.1 (`GOV-15`, `GOV-16`) — **decididas em 2026-12-20** | ENT-A, ACC-A (que ainda dependem das aprovações abaixo) | [Rastreabilidade](../BLUEPRINT_TRACEABILITY.md) |
+| Dados do pagador (`GOV-19`) e política de conteúdo do checkout (`GOV-20`) — **decididas em 2026-12-20**; lista de origens do provedor a validar em sandbox | PAY-C, PAY-D, PAY-E, WEB-G | [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seções 10 e 11 |
 | Baseline de versões da stack | FND-A | ADR de baseline |
 | Aprovação da matriz de permissões | ACC-A e tudo que depende de autorização | [Matriz](ACCESS_CONTROL_MATRIX.md) |
 | Aprovação das máquinas de estado | TSK-B, PAY-A | [Regras de domínio](DOMAIN_RULES.md) |

@@ -110,7 +110,7 @@ sequenceDiagram
 | Convite revogado | `409` com `code` de revogação |
 | Convite já consumido (inclusive aceite concorrente perdedor) | `409` |
 | Identidade já é membro ativo da organização | `409`; `UNIQUE (tenant_id, identity_id)` é a barreira final |
-| Organização `SUSPENDED` | Aceite negado |
+| Organização `SUSPENDED` | `403` com o `code` de organização suspensa; nenhuma membership é criada e o convite não muda de estado (`GOV-15`) |
 | Quem convida não tem permissão | `403` |
 
 ## Pontos a confirmar

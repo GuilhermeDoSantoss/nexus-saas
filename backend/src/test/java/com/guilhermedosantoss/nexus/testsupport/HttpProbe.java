@@ -22,6 +22,8 @@ public final class HttpProbe {
   private final HttpClient client =
       HttpClient.newBuilder()
           .connectTimeout(TIMEOUT)
+          // Never follow redirects: a redirect to a login page must reach the assertion as a 3xx
+          // instead of being hidden behind the status of the page it leads to.
           .followRedirects(HttpClient.Redirect.NEVER)
           .build();
   private final String baseUri;

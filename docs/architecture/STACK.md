@@ -7,8 +7,8 @@
 
 Status: **baseline do backend confirmada por build, testes e execução em containers em
 2026-12-20** (seção 7). Frontend, Redis, RabbitMQ e observabilidade continuam em verificação
-apenas documental. O pipeline de CI e o CodeQL tiveram uma execução conferida no GitHub, por
-disparo manual (seção 7.7).
+apenas documental. O pipeline de CI e o CodeQL têm execuções conferidas no GitHub por disparo
+manual, por Pull Request e por push em `main` (seção 7.7 e checklist).
 
 ## 1. Método e limites da verificação
 
@@ -33,8 +33,8 @@ Limites, declarados para não superestimar a evidência:
 - Digests só foram coletados para as imagens efetivamente usadas (seção 7.3). As imagens P1 e de
   observabilidade da seção 2.4 continuam apenas com a tag verificada.
 - CVEs: analisados com Trivy apenas para o que existe (lockfiles do Gradle, Dockerfile e imagem do
-  backend — seção 7.6). CodeQL só roda no GitHub: a análise executou com sucesso, mas os alertas
-  não foram lidos (seção 7.7).
+  backend — seção 7.6). CodeQL só roda no GitHub: a análise executou com sucesso e publicou três
+  alertas altos, todos sobre CSRF desabilitado por desenho (seção 7.7).
 
 ## 2. Baseline verificada
 
@@ -328,11 +328,19 @@ verificações embutidas foram as usadas localmente; CodeQL só roda no GitHub (
 
 ### 7.7 O que ainda não foi comprovado
 
-- **Pipeline como gate de PR:** `CI` e `CodeQL` executaram com sucesso no GitHub sobre o commit
-  `b5664d8` (disparo manual; detalhes no checklist), o que também provou o `docker compose build`
-  sem proxy e o scan do Trivy com acesso completo à rede. O gatilho de Pull Request e a proteção
-  de branch nunca foram exercitados, porque não existe branch `main`. Os alertas do CodeQL não
-  foram lidos (a integração da sessão não tem acesso à API de code scanning).
+- **Proteção de branch:** `CI` e `CodeQL` executaram com sucesso no GitHub por disparo manual,
+  por Pull Request e por push em `main` (execuções no checklist), o que também provou o
+  `docker compose build` sem proxy e o scan do Trivy com acesso completo à rede. O que **não**
+  está comprovado é que um gate vermelho bloqueia o merge: `main` não tem proteção nem checks
+  obrigatórios (`EXT-06`).
+- **Alertas do CodeQL:** a API de code scanning responde 403 para a integração da sessão. Os
+  alertas foram lidos pelas anotações do check `CodeQL` e pelos comentários de revisão do bot:
+  três alertas altos, "Disabled Spring CSRF protection", um por cadeia de
+  `HttpSecurityConfiguration`. Triagem: comportamento intencional — nenhuma cadeia usa cookie ou
+  sessão, e habilitar CSRF criaria sessão para POST anônimo (seção 4.8, `R-12`). A consulta não
+  foi excluída nem o código contornado: a dispensa, com justificativa, cabe ao responsável pelo
+  repositório (`EXT-07`). Sem acesso à lista completa, não se afirma que não existem outros
+  alertas.
 - **Máquina de 4 GB:** nenhum comando foi executado no notebook alvo.
 - **Arquitetura arm64:** as imagens são multi-arquitetura, mas só `linux/amd64` foi executado.
 - **Backup e restore**, observabilidade (métricas, traces, dashboards) e frontend: fora desta

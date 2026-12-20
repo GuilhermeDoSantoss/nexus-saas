@@ -17,12 +17,15 @@ reversões financeiras antes de considerar o sistema pronto para produção.
 ### Expiração do PRO
 
 1. **O plano vigente é calculado, não agendado.** Plano efetivo = PRO se existir assinatura PRO
-   com `starts_at <= agora < ends_at`; caso contrário, FREE. A verificação ocorre sob o lock de
-   quota (ADR-006), portanto a expiração vale no instante exato, sem depender de job.
+   com status `ACTIVE` e `starts_at <= agora < ends_at`; caso contrário, FREE. A verificação
+   ocorre sob o lock de quota (ADR-006), portanto a expiração vale no instante exato, sem
+   depender de job.
 2. **Nenhum dado é excluído ou arquivado automaticamente.** Projetos e tarefas existentes
-   continuam legíveis e editáveis.
+   continuam legíveis e editáveis. A organização preserva seus dados e volta às restrições do
+   FREE.
 3. **Criação de projeto bloqueada enquanto `active_projects >= 5`.** Arquivar projetos libera
-   quota; quando o total fica abaixo do limite, a criação volta a funcionar.
+   quota; quando o total fica abaixo do limite, a criação volta a funcionar. Contratar o PRO
+   novamente também libera a criação.
 4. Reativar um projeto arquivado conta como criação para fins de quota.
 5. **Vencimento não é um status armazenado.** O Blueprint v3.1 define o status da assinatura
    como `ACTIVE`/`SUSPENDED`; não há `EXPIRED`. O vencimento deriva de `ends_at`. Uma rotina
@@ -36,11 +39,36 @@ reversões financeiras antes de considerar o sistema pronto para produção.
 | Status | Origem | Significado |
 |---|---|---|
 | `ACTIVE` | Blueprint | Assinatura válida; vale como PRO enquanto `starts_at <= agora < ends_at` |
-| `SUSPENDED` | Blueprint (sem definir o gatilho) | **Proposta:** benefício PRO bloqueado por decisão operacional — estorno ou chargeback confirmado, ou organização suspensa. Vale o limite FREE; nenhum dado é alterado |
+| `SUSPENDED` | Blueprint (sem definir o gatilho) | **Decidido em 2026-12-20 (`GOV-15`):** benefício PRO bloqueado por decisão operacional ou financeira — estorno ou chargeback confirmado. Vale o limite FREE; nenhum dado é alterado. A suspensão da **organização** não é gatilho deste status |
 
-O blueprint nomeia `SUSPENDED` mas não diz quando a assinatura entra nesse estado. A leitura
-acima é proposta e depende de decisão (`GOV-15`); a alternativa é usar `SUSPENDED` como o estado
-gravado no vencimento do período, o que reintroduz a dependência de um job (ver "Invariantes").
+O blueprint nomeia `SUSPENDED` mas não diz quando a assinatura entra nesse estado. O responsável
+pelo projeto decidiu em 2026-12-20 (`GOV-15`) pela leitura acima. A alternativa descartada era
+usar `SUSPENDED` como o estado gravado no vencimento do período, o que reintroduziria a
+dependência de um job (ver "Invariantes"). Não existe status `EXPIRED`: o vencimento continua
+derivado do período.
+
+### Estado da organização e estado da assinatura são independentes
+
+Decisão `GOV-15` (2026-12-20). São duas máquinas de estado, em aggregates e tabelas diferentes,
+e nenhuma altera a outra:
+
+- **Organização `SUSPENDED`** (`tenants.status`, módulo `organizations`): toda operação de
+  negócio no contexto da organização é negada na resolução do contexto de tenant, com `403` e
+  `code` específico; os dados são preservados. **A linha de `subscriptions` não muda.**
+- **Assinatura `SUSPENDED`** (`subscriptions.status`, módulo `entitlements`): o benefício PRO
+  fica bloqueado e vale o limite FREE. **A organização continua `ACTIVE`** e operando.
+- **Assinatura vencida**: não é status; é o resultado de `agora >= ends_at` em uma assinatura
+  `ACTIVE`.
+- **Pagamento pendente ou recusado** (`payments.status`): preserva o plano vigente; nunca cria
+  nem altera assinatura.
+
+A comparação lado a lado — onde cada estado vive, gatilho, efeito no acesso, na quota e nos
+dados, e como se sai dele — está em
+[máquinas de estado](../architecture/data/state-machines.md#7-estados-que-não-se-confundem).
+
+Detalhe **não decidido** pelo responsável: se o período do PRO continua correndo enquanto a
+organização está suspensa. Padrão documentado até haver decisão: o período é de calendário e
+**não é pausado**; qualquer compensação comercial fica fora do P0.
 
 ### Nova contratação
 
@@ -103,4 +131,10 @@ O uso de relógio injetável (`java.time.Clock`) nos use cases é requisito para
   (`GOV-14`). A documentação de produto trata o desarquivamento como fora do escopo do P0; se
   essa posição for confirmada, o item 4 da seção de expiração deixa de se aplicar.
 - Representação do FREE e dos períodos em `subscriptions` (decisão em `ENT-01`).
-- Gatilho de `SUSPENDED` para a assinatura: o blueprint não o define (`GOV-15`).
+- Gatilho de `SUSPENDED` para a assinatura: o blueprint não o define; foi decidido em
+  2026-12-20 (`GOV-15`) — estorno ou chargeback confirmado. Como o tratamento automatizado de
+  reversões é posterior ao P0, nenhum fluxo do P0 grava `SUSPENDED` em `subscriptions`.
+- Não decididos: se o período do PRO corre durante a suspensão da organização (padrão: corre);
+  se uma assinatura `SUSPENDED` pode voltar a `ACTIVE` (por exemplo, disputa revertida) ou se a
+  única saída é uma nova contratação; se a nova contratação deve ser bloqueada depois de um
+  chargeback.

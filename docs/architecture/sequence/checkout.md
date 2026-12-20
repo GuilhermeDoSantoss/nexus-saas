@@ -103,6 +103,17 @@ sequenceDiagram
   ativação ocorre apenas no fluxo de [confirmação financeira](payment-confirmation.md).
 - **Dados de cartão:** protegidos no browser pelo mecanismo oficial do provedor; número
   completo e CVV não são persistidos nem registrados em log ou auditoria.
+- **Dados do pagador minimizados** (decisão `GOV-19`, 2026-12-20): além de plano e método, a
+  requisição leva somente os campos que o contrato do provedor exige para o meio escolhido
+  (documento do pagador em todos os meios; nome do portador nos cartões). Os dados exigidos só
+  pela autenticação 3DS do débito são entregues ao SDK no browser. Nenhum deles é persistido
+  nem registrado: `payments` guarda apenas o necessário à conciliação
+  ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md), seção 10).
+- **Política de conteúdo do checkout** (decisão `GOV-20`, 2026-12-20): só a rota de checkout
+  recebe uma política dedicada e mínima, com as origens do provedor listadas por diretiva, sem
+  fonte curinga, `unsafe-inline` ou `unsafe-eval`. Ainda não implementada: a lista de origens é
+  validada em sandbox ([ADR-010](../../adr/ADR-010-framework-free-frontend.md); ADR-007,
+  seção 11).
 - **Retomada após recarregar a página:** o estado vem sempre do `GET` do pagamento; o QR Code
   e o Pix Copia e Cola de uma cobrança ainda válida podem ser reexibidos.
 
@@ -118,6 +129,8 @@ sequenceDiagram
 | Cartão recusado | `DECLINED`; plano vigente preservado; o `OWNER` pode escolher outro método com nova chave |
 | Pix não pago no prazo | `EXPIRED` (ver confirmação financeira) |
 | Já existe pagamento confirmado e PRO vigente | Nova contratação rejeitada pela regra de negócio, antes de acionar o provedor |
+| PRO vencido (período encerrado) | Contratação permitida: é uma nova cobrança, e o novo período começa na confirmação do pagamento ([ADR-012](../../adr/ADR-012-subscription-expiration-and-reversals.md)) |
+| Organização `SUSPENDED` | `403` com `code` específico na resolução do contexto, antes do use case; nenhuma cobrança é criada (`GOV-15`) |
 
 ## Limitações e pontos a confirmar
 
@@ -138,3 +151,5 @@ sequenceDiagram
 
 - [ADR-006 — Transações e quota](../../adr/ADR-006-transactions-and-quota-enforcement.md)
 - [ADR-007 — Estratégia de integração de pagamentos](../../adr/ADR-007-payment-integration-strategy.md)
+- [ADR-010 — Frontend sem framework](../../adr/ADR-010-framework-free-frontend.md)
+- [ADR-012 — Expiração de assinatura e reversões](../../adr/ADR-012-subscription-expiration-and-reversals.md)

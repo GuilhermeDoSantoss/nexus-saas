@@ -21,6 +21,7 @@ class ApplicationHealthIntegrationTest {
     this.http = new HttpProbe(port);
   }
 
+  /** The endpoint is anonymous: listing components would disclose the internal topology. */
   @Test
   void aggregateHealthIsPublicAndRevealsNoInternals() {
     HttpResponse<String> response = http.get("/actuator/health");
@@ -31,6 +32,11 @@ class ApplicationHealthIntegrationTest {
         .doesNotContain("components", "details", "db", "diskSpace");
   }
 
+  /**
+   * Liveness answers "should this process be restarted?". It keeps the Spring Boot default group
+   * (process state only): if the database were part of it, a database outage would make the
+   * orchestrator restart healthy instances in a loop. The dependency belongs to readiness, below.
+   */
   @Test
   void livenessProbeReportsUpWithoutDependingOnExternalSystems() {
     HttpResponse<String> response = http.get("/actuator/health/liveness");
@@ -39,6 +45,10 @@ class ApplicationHealthIntegrationTest {
     assertThat(response.body()).contains("\"status\":\"UP\"");
   }
 
+  /**
+   * Readiness answers "may this instance receive traffic?". The integration profile shows the
+   * components of this group only, so the test can prove which indicators gate it.
+   */
   @Test
   void readinessProbeIsGatedByTheDatabase() {
     HttpResponse<String> response = http.get("/actuator/health/readiness");
