@@ -4,7 +4,7 @@
 > Mermaid source in `source/` and four generated images in `rendered/` (light and dark, SVG and
 > 2x PNG), produced by `scripts/render-diagrams.sh` with a pinned Mermaid CLI. Delivery status is
 > encoded by border style, never by colour alone, and planned work is never drawn as implemented.
-> Thirteen views exist today; the index below lists all planned views and what will deliver each.
+> Fifteen views exist today; the index below lists all planned views and what will deliver each.
 
 Estes diagramas descrevem o que **existe no repositório** e deixam visível o que ainda é plano.
 A fonte de verdade continua sendo o código: quando um diagrama e o código divergem, o diagrama
@@ -180,7 +180,7 @@ link para a imagem no tamanho natural. O GitHub escolhe a variante pelo tema do 
 ## 5. Reprodutibilidade e limites conhecidos
 
 - **Mesma máquina:** duas renderizações completas consecutivas produziram SVG e PNG idênticos
-  byte a byte (52 imagens).
+  byte a byte (52 imagens, antes das visões 12 e 35).
 - **Máquinas diferentes:** não testado. O Mermaid mede o texto no navegador; fontes ou versões de
   navegador diferentes podem deslocar caixas em alguns pixels. Por isso o `--check` não compara
   bytes.
@@ -202,7 +202,7 @@ link para a imagem no tamanho natural. O GitHub escolhe a variante pelo tema do 
   variante troca com o tema. A página do GitHub em um navegador de leitor não foi vista.
 - Os SVG não contêm `<script>`, `foreignObject`, fonte embutida, URL externa nem caminho local; o
   script recusa uma imagem que contenha qualquer um deles.
-- **Peso no repositório:** as 52 imagens somam cerca de 8 MB, dos quais 6,7 MB em PNG. Ao alterar
+- **Peso no repositório:** as 60 imagens somam cerca de 9 MB, dos quais a maior parte em PNG. Ao alterar
   uma visão, renderize só ela (`scripts/render-diagrams.sh NN-nome`): em outra máquina uma
   renderização completa pode mudar os bytes de todas as imagens e acrescentar esse peso ao
   histórico sem nenhuma mudança visível.
@@ -227,7 +227,7 @@ mostra está implementado: cada elemento carrega o próprio status.
 | 09 | Autenticação M2M | `Previsto` | Identity and Access Management (`IAM`) |
 | 10 | Provisionamento de uma organização | `Previsto` | Organizations & Tenant Provisioning (`ORG`) |
 | 11 | Resolução do tenant | `Previsto` | Tenant Isolation (`ISO`); a parte já entregue, o contexto por transação, está na visão 34 |
-| 12 | Isolamento das organizações A e B com PostgreSQL RLS | `Previsto` | Tenant Isolation (`ISO`) |
+| 12 | Isolamento das organizações A e B com PostgreSQL RLS | `Disponível` | [fonte](source/12-tenant-isolation-row-level-security.mmd) · [claro](rendered/12-tenant-isolation-row-level-security.light.svg) · [escuro](rendered/12-tenant-isolation-row-level-security.dark.svg) |
 | 13 | RBAC e autorização contextual | `Previsto` | Memberships, Roles & Invitations (`ACC`) |
 | 14 | Convite e aceite de membros | `Previsto` | Memberships, Roles & Invitations (`ACC`) |
 | 15 | Gestão de projetos e tarefas | `Previsto` | Project Management (`PRJ`) e Task Management (`TSK`) |
@@ -255,6 +255,7 @@ Visões adicionais, fora da lista original, que documentam o que já está imple
 | 32 | Roles e privilégios do banco de dados | `Disponível` | [fonte](source/32-database-roles-and-privileges.mmd) · [claro](rendered/32-database-roles-and-privileges.light.svg) · [escuro](rendered/32-database-roles-and-privileges.dark.svg) |
 | 33 | Contrato de erros HTTP (RFC 9457) | `Disponível` | [fonte](source/33-http-error-contract.mmd) · [claro](rendered/33-http-error-contract.light.svg) · [escuro](rendered/33-http-error-contract.dark.svg) |
 | 34 | Contexto de tenant por transação | `Disponível` | [fonte](source/34-tenant-transaction-context.mmd) · [claro](rendered/34-tenant-transaction-context.light.svg) · [escuro](rendered/34-tenant-transaction-context.dark.svg) |
+| 35 | Duas empresas, uma plataforma, dados separados (visão simplificada do isolamento) | `Disponível` | [fonte](source/35-shared-platform-separate-data.mmd) · [claro](rendered/35-shared-platform-separate-data.light.svg) · [escuro](rendered/35-shared-platform-separate-data.dark.svg) |
 
 Cada visão disponível também tem PNG em escala 2x (`rendered/NN-nome.light.png` e `.dark.png`),
 para uso fora do GitHub.
@@ -269,10 +270,12 @@ para uso fora do GitHub.
 | 04 | `NexusApplication`, `bootstrap.security`, `bootstrap.error`, `bootstrap.observability`, configuração de runtime; em `shared`, contratos de use case, erros de domínio e contexto de tenant. | Métricas e tracing, contrato de autorização e os módulos de negócio (hoje só `package-info`); `integrations` futuro. |
 | 05 | `bootstrap`, `shared` e as regras verificadas pelo ArchUnit. | Os módulos de negócio e as dependências permitidas entre eles; `integrations` futuro. |
 | 06 | As regras do ArchUnit de cada camada. | Os subpacotes de `adapter`, `application` e `domain` dos módulos de negócio. Só o `shared` tem código nas três camadas, e a visão diz isso em nota. |
+| 12 | Requisição autenticada, `TenantTransactionRunner`, `set_config` local à transação, JdbcClient, pool `nexus-runtime` com a role `nexus_app`, policy canônica `USING`/`WITH CHECK` e a verificação de catálogo no build; os resultados de acesso próprio, cruzado e sem contexto, provados com tabelas de teste. | Tenant Resolver, autorização do use case e as tabelas de negócio com `tenant_id`. |
 | 27 | Os cinco jobs do workflow `CI` e o job do `CodeQL`, com seus gatilhos. | Jobs `contract`, `frontend` e `e2e`; não há deploy. |
 | 28 | Conjunto core do Compose: `app`, `postgres`, `keycloak` e o volume `postgres-data`. | Profile `observability`; profile `integration` e produção futuros (nenhum ambiente provisionado). |
 | 29 | Regras de arquitetura, guarda da infraestrutura, unitários, integração com PostgreSQL real, contexto de tenant e contrato de erros, smoke HTTP. | Unitários de domínio de negócio, isolamento adversarial, concorrência de quota e pagamento, contrato OpenAPI, E2E, carga; sandbox do PagBank em validação. |
 | 31 | As três `SecurityFilterChain` e a resposta de cada tipo de requisição, com o `code` do documento de erro. | Cadeia do BFF e cadeia das notificações financeiras. |
 | 32 | `nexus_migrator`, `nexus_app`, `nexus_lookup`, revogações de `PUBLIC`, quem conecta com qual role. | Tabelas por tenant com RLS. |
 | 33 | As pontes, o `GlobalProblemHandler`, o `ContainerErrorController`, a `ProblemDetailFactory` e o `ProblemLogger`. | Use cases de negócio que lançam `NexusException` (a tradução já existe). |
-| 34 | A porta `TenantTransactionRunner`, o adapter `JdbcTenantTransactionRunner` e as violações que condenam a transação. | O use case que cria o contexto e as policies de RLS que leem o parâmetro. |
+| 34 | A porta `TenantTransactionRunner`, o adapter `JdbcTenantTransactionRunner`, as violações que condenam a transação e a forma canônica das policies de RLS que leem o parâmetro. | O use case que cria o contexto. |
+| 35 | A regra no banco que limita cada pedido às linhas da própria empresa. | Os dados de negócio das empresas. |

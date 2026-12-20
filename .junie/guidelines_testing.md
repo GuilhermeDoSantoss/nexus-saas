@@ -143,7 +143,9 @@ Executada com PostgreSQL real, conectando como role de runtime:
 14. Manipulação do tenant pelo browser (path, header, corpo, query) → negado.
 
 Aplicar os itens 1–7 a **toda** tabela tenant-scoped (teste parametrizado pelo catálogo, para
-que tabela nova sem policy quebre o build). Critério de aceite: nenhuma tentativa cruzada lê ou
+que tabela nova sem policy quebre o build). A forma de cada tabela já é exigida por
+`TenantIsolationCatalogIntegrationTest`; os itens 1 a 12 estão provados sobre tabelas de teste em
+`TenantRowLevelSecurityIntegrationTest` e são repetidos sobre as tabelas reais em `ISO-05`. Critério de aceite: nenhuma tentativa cruzada lê ou
 modifica dado não autorizado.
 
 ## 8. Segurança

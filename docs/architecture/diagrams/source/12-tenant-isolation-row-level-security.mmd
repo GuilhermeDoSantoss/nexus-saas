@@ -1,0 +1,80 @@
+%% Nexus SaaS - isolation of organisations A and B with PostgreSQL Row-Level Security, end to end.
+%% Backed by: shared/adapter/outbound/persistence/JdbcTenantTransactionRunner.java,
+%% bootstrap/security/HttpSecurityConfiguration.java, infra/postgres/init/10-provision-roles.sh,
+%% docs/architecture/TENANT_ROW_LEVEL_SECURITY.md,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/testsupport/TenantIsolationCatalog.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/persistence/TenantIsolationCatalogIntegrationTest.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/shared/adapter/outbound/persistence/TenantRowLevelSecurityIntegrationTest.java.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Isolamento das organizações A e B com PostgreSQL Row-Level Security
+  accDescr {
+    Uma requisição de A ou de B chega com JWT validado. O tenant da rota é confrontado com
+    a membership ativa e a ação é autorizada pelo use case; essas duas etapas estão
+    planejadas. O TenantTransactionRunner abre uma transação, executa set_config de
+    app.tenant_id com escopo de transação como primeiro comando e só então executa o SQL,
+    na mesma conexão do pool nexus-runtime, como a role nexus_app, que não tem BYPASSRLS
+    nem é dona de tabela. No PostgreSQL, a policy canônica de cada tabela com tenant_id
+    compara cada linha com o parâmetro: USING decide o que se lê, altera e remove, WITH
+    CHECK decide o que se grava. Linhas de B não existem para A: leitura, update e delete
+    não alcançam nenhuma linha, e gravar uma linha para B falha. Sem contexto nada é
+    visível nem gravável. No commit ou no rollback o parâmetro some e a conexão volta ao
+    pool sem tenant. Uma verificação de catálogo no build reprova qualquer tabela fora da
+    forma canônica. O mecanismo está provado com tabelas de teste; as tabelas de negócio
+    estão planejadas.
+  }
+
+  subgraph orgs["Duas organizações, um banco"]
+    direction LR
+    orgA["`**Organização A**<br/>usuários e integrações de A`"]
+    orgB["`**Organização B**<br/>usuários e integrações de B`"]
+  end
+
+  request["`**Requisição autenticada**<br/>JWT validado: assinatura,<br/>emissor, audiência e validade`"]
+  resolver["`**Tenant Resolver**<br/>tenant da rota × membership ativa<br/>e organização ativa`"]
+  authorize["`**Autorização do use case**<br/>papel e recurso, deny-by-default`"]
+
+  subgraph app["Aplicação"]
+    runner["`**TenantTransactionRunner**<br/>uma transação, um tenant`"]
+    bind["`**Primeiro comando**<br/>set_config('app.tenant_id', ?, true)<br/>local à transação`"]
+    jdbc["`**Spring JDBC · JdbcClient**<br/>SQL parametrizado,<br/>sem filtro obrigatório de tenant`"]
+    hikari["`**HikariCP nexus-runtime**<br/>role nexus_app: sem BYPASSRLS,<br/>dona de nada, sem DDL`"]
+    runner --> bind --> jdbc --> hikari
+  end
+
+  subgraph database["PostgreSQL 17"]
+    policy["`**Policy canônica FOR ALL TO nexus_app**<br/>USING: o que se lê, altera e remove<br/>WITH CHECK: o que se grava<br/>ENABLE + FORCE em toda tabela com tenant_id`"]
+    tables["`**Tabelas de negócio com tenant_id**<br/>chave e FKs compostas (tenant_id, id)`"]
+    policy --> tables
+  end
+
+  own["`**A vê e grava só linhas de A**<br/>mesmo sem WHERE tenant_id`"]
+  cross["`**Linhas de B, vistas de A**<br/>select, update e delete: 0 linhas<br/>gravar para B: erro 42501`"]
+  noContext["`**Sem contexto**<br/>nada visível, nada gravável`"]
+  release["`**Commit ou rollback**<br/>o parâmetro some;<br/>a conexão volta ao pool sem tenant`"]
+  gate["`**Verificação de catálogo no build**<br/>tabela fora da forma canônica,<br/>TRUNCATE, grant a PUBLIC ou view<br/>sem security_invoker: build falha`"]
+
+  subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendOutcome["Resultado"]
+  end
+
+  orgA --> request
+  orgB --> request
+  request -.-> resolver
+  resolver -.-> authorize
+  authorize -.->|"contexto validado"| app
+  hikari -->|"mesma conexão"| policy
+  tables --> own
+  tables --> cross
+  tables --> noContext
+  own ~~~ release
+  hikari -->|"fim da transação"| release
+  gate -->|"verifica"| policy
+  release ~~~ legend
+
+  class request,runner,bind,jdbc,hikari,policy,gate,legendImplemented implemented
+  class resolver,authorize,tables,legendPlanned planned
+  class orgA,orgB,own,cross,noContext,release,legendOutcome neutral
+  class app,database,orgs boundary
+  class legend legendBox

@@ -16,8 +16,9 @@ flowchart TB
     confirmada. Em commit ou rollback o parâmetro some com a transação, então a conexão
     volta ao pool sem tenant. Troca de tenant, escrita em transação somente leitura,
     transação aberta por outro componente e repositório fora de transação lançam uma
-    violação que condena a transação. Os use cases e as policies de RLS que leem o
-    parâmetro estão planejados.
+    violação que condena a transação. As policies de RLS que leem o parâmetro têm forma
+    canônica exigida por verificação de catálogo e estão provadas com tabelas de teste
+    (visão 12); os use cases e as tabelas de negócio estão planejados.
   }
 
   caller["`**Use case**<br/>recebe o TenantContext já validado:<br/>tenant e identidade`"]
@@ -37,7 +38,7 @@ flowchart TB
 
   commit["`**Commit**<br/>o parâmetro some<br/>com a transação`"]
   rollback["`**Rollback**<br/>exceção, violação ou commit recusado:<br/>o parâmetro some do mesmo jeito`"]
-  policies["`**Policies de RLS**<br/>no PostgreSQL, comparam cada linha<br/>com current_setting('app.tenant_id')`"]
+  policies["`**Policies de RLS (forma canônica)**<br/>comparam cada linha<br/>com current_setting('app.tenant_id');<br/>exigidas por verificação de catálogo`"]
   noteScope["uma transação usa uma única conexão do pool nexus-runtime;<br/>ela volta ao pool sem tenant, em commit e em rollback"]
 
   subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
@@ -50,12 +51,12 @@ flowchart TB
   committable --> commit
   committable -->|"commit recusado"| rollback
   violation -->|"condena a transação"| rollback
-  policies -.->|"leem o parâmetro<br/>definido na transação"| adapter
+  policies -->|"leem o parâmetro<br/>definido na transação"| adapter
   rollback ~~~ noteScope
   noteScope ~~~ legend
 
-  class port,refuse,bind,work,committable,violation,legendImplemented implemented
-  class caller,policies,legendPlanned planned
+  class port,refuse,bind,work,committable,violation,policies,legendImplemented implemented
+  class caller,legendPlanned planned
   class commit,rollback,legendOutcome neutral
   class noteScope note
   class adapter boundary

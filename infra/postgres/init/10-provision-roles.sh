@@ -35,9 +35,10 @@ create role nexus_lookup nologin
 -- requires membership with SET. INHERIT FALSE: it may assume the role explicitly but does not
 -- carry its privileges implicitly. Membership alone is not sufficient: the new owner of a function
 -- also needs CREATE on the function's schema, and nexus_lookup has none. Where those functions
--- live and how ownership is transferred is the subject of ADR-013 (proposed): a dedicated schema
--- owned by nexus_migrator, which this script will create once that decision is accepted, because
--- nexus_migrator deliberately lacks CREATE on the database. No such schema exists yet.
+-- live and how ownership is transferred is the subject of ADR-013, accepted as the direction
+-- (GOV-23): a dedicated schema owned by nexus_migrator, which this script creates together with
+-- the first lookup function (ISO-03), because nexus_migrator deliberately lacks CREATE on the
+-- database. No such schema exists yet.
 grant nexus_lookup to nexus_migrator with inherit false, set true;
 
 -- Only the two login roles may connect; PUBLIC loses CONNECT and TEMPORARY on the application
