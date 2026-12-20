@@ -1,0 +1,20 @@
+# Integration test profile. Lives in the test source set, so it is never packaged with the
+# application. Connection settings are supplied by IntegrationTestEnvironment.
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 4
+
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          # Lets the tests prove WHICH indicators gate readiness. The public aggregate endpoint
+          # keeps the production default (no components, no details).
+          show-components: always
+
+logging:
+  structured:
+    format:
+      console: ""

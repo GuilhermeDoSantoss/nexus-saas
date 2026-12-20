@@ -1,0 +1,114 @@
+# Nexus SaaS local environment.
+#
+# Core services (always started): PostgreSQL, Keycloak and the backend. Memory limits are sized
+# for the 4 GB reference machine (about 1.7 GB in total). Optional services are added through
+# Compose profiles reserved for later capabilities: `integration` (Redis, RabbitMQ, worker) and
+# `observability` (collector, metrics, traces, logs). No service of those profiles exists yet.
+#
+# Lighter alternative on a constrained machine: start only the infrastructure and run the backend
+# on the host with the `dev` Spring profile:
+#   docker compose up --detach --wait postgres keycloak
+#   set -a; . ./.env; set +a
+#   SPRING_PROFILES_ACTIVE=dev ./gradlew :backend:bootRun
+#
+# Every value marked as required comes from `.env` (see `.env.example`; generate one with
+# `scripts/generate-local-env.sh`). Ports are published on 127.0.0.1 only.
+# Images are pinned by tag AND digest; InfrastructureImagePinningTest fails the build otherwise.
+
+name: nexus-saas
+
+services:
+  postgres:
+    image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      POSTGRES_DB: nexus
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set POSTGRES_SUPERUSER_PASSWORD in .env}
+      # Consumed only by infra/postgres/init to create the application roles.
+      NEXUS_DB_MIGRATOR_PASSWORD: ${NEXUS_DB_MIGRATOR_PASSWORD:?set NEXUS_DB_MIGRATOR_PASSWORD in .env}
+      NEXUS_DB_APP_PASSWORD: ${NEXUS_DB_APP_PASSWORD:?set NEXUS_DB_APP_PASSWORD in .env}
+    command: ["postgres", "-c", "shared_buffers=96MB", "-c", "max_connections=40"]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${NEXUS_DB_PORT:-5432}:5432"
+    healthcheck:
+      # TCP on purpose: during first initialisation the image runs a temporary server that only
+      # listens on the Unix socket, and that server must not be reported as healthy.
+      test: ["CMD-SHELL", "pg_isready --host 127.0.0.1 --username postgres --dbname nexus"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    mem_limit: 384m
+    restart: unless-stopped
+
+  keycloak:
+    image: keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
+    # Development mode with an in-memory store: the realm is rebuilt from the versioned import
+    # file on every start, which keeps the local identity provider reproducible and disposable.
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: dev-mem
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      # Fixed public URL: tokens always carry the same `iss`, whether they were requested from the
+      # host or from another container. Backchannel calls may still use the service name.
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8081}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
+      JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=65"
+      # Substituted into the realm import file; client secrets are never written in the repository.
+      NEXUS_BFF_CLIENT_SECRET: ${NEXUS_BFF_CLIENT_SECRET:?set NEXUS_BFF_CLIENT_SECRET in .env}
+      NEXUS_M2M_CLIENT_SECRET: ${NEXUS_M2M_CLIENT_SECRET:?set NEXUS_M2M_CLIENT_SECRET in .env}
+    volumes:
+      - ./infra/keycloak/realm:/opt/keycloak/data/import:ro
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"
+    healthcheck:
+      # The image ships neither curl nor wget; the readiness endpoint of the management port is
+      # read through bash's /dev/tcp.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+    mem_limit: 768m
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+    environment:
+      NEXUS_DB_URL: jdbc:postgresql://postgres:5432/nexus
+      NEXUS_DB_APP_PASSWORD: ${NEXUS_DB_APP_PASSWORD:?set NEXUS_DB_APP_PASSWORD in .env}
+      NEXUS_DB_MIGRATOR_PASSWORD: ${NEXUS_DB_MIGRATOR_PASSWORD:?set NEXUS_DB_MIGRATOR_PASSWORD in .env}
+      # `iss` expected in tokens (the public Keycloak URL) and where the signing keys are fetched
+      # from inside the Compose network.
+      NEXUS_OIDC_ISSUER_URI: http://localhost:${KEYCLOAK_PORT:-8081}/realms/nexus
+      NEXUS_OIDC_JWK_SET_URI: http://keycloak:8080/realms/nexus/protocol/openid-connect/certs
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${NEXUS_HTTP_PORT:-8080}:8080"
+    # Container hardening: immutable root filesystem, no capabilities, no privilege escalation.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    restart: unless-stopped
+
+volumes:
+  postgres-data:

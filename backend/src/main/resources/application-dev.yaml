@@ -1,0 +1,18 @@
+# Local development profile: non-secret defaults that match compose.yaml when the application runs
+# on the host (./gradlew :backend:bootRun). Passwords still come from the environment.
+spring:
+  datasource:
+    url: ${NEXUS_DB_URL:jdbc:postgresql://localhost:${NEXUS_DB_PORT:5432}/nexus}
+  liquibase:
+    url: ${NEXUS_DB_URL:jdbc:postgresql://localhost:${NEXUS_DB_PORT:5432}/nexus}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${NEXUS_OIDC_ISSUER_URI:http://localhost:${KEYCLOAK_PORT:8081}/realms/nexus}
+          jwk-set-uri: ${NEXUS_OIDC_JWK_SET_URI:http://localhost:${KEYCLOAK_PORT:8081}/realms/nexus/protocol/openid-connect/certs}
+
+logging:
+  structured:
+    format:
+      console: ""

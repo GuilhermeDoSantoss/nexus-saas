@@ -1,0 +1,10 @@
+# Keep the build context minimal and free of local state and secrets.
+*
+!settings.gradle.kts
+!gradle.properties
+!settings-gradle.lockfile
+!gradle/libs.versions.toml
+!backend/build.gradle.kts
+!backend/gradle.lockfile
+!backend/buildscript-gradle.lockfile
+!backend/src/main/**

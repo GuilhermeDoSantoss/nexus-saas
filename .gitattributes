@@ -1,0 +1,6 @@
+# Line endings are normalised to LF in the repository and in every checkout. Shell scripts are
+# mounted into Linux containers (infra/postgres/init, scripts/) and a CRLF shebang breaks them,
+# which is what a default Windows checkout would otherwise produce.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
