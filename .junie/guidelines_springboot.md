@@ -57,13 +57,25 @@ class ProjectsUseCaseConfiguration {
 
 ## 3. Transações
 
-- `@Transactional` **não é usado** em `application`. A fronteira transacional é a porta
-  `TenantTransactionRunner` (`shared.application`), implementada com `TransactionTemplate`.
+- `@Transactional` **não é usado**: nem em `application`, nem em controller, nem em repositório.
+  A fronteira transacional é a porta `TenantTransactionRunner` (`shared.application.port`),
+  implementada por `JdbcTenantTransactionRunner` com `TransactionTemplate`.
+- Operações da porta: `execute(context, work)` (leitura e escrita), `read(context, work)`
+  (somente leitura) e `run(context, work)` (sem retorno). O `work` roda inteiro dentro da
+  transação; o que ele devolve precisa estar materializado (lista, record), nunca um cursor.
 - A implementação executa `select set_config('app.tenant_id', ?, true)` como **primeiro
   comando** da transação, na mesma conexão. Ver `guidelines_database.md`.
-- Não usar `@Transactional` em controller. Em adapter de persistência, apenas quando o adapter
-  for a própria implementação da porta de transação.
-- Nenhuma chamada HTTP externa dentro de callback transacional.
+- **Uma única fábrica de conexões.** O adapter exige, na construção, que o gerenciador de
+  transações seja o do `DataSource` injetado; com outro gerenciador, a aplicação não sobe. Um
+  segundo `DataSource` para dados de tenant exige ADR.
+- **Só o adapter da porta demarca transação.** Nenhuma outra classe fora de `bootstrap` depende
+  de `org.springframework.transaction` ou de `jakarta.transaction` (regra ArchUnit). Sem
+  `REQUIRES_NEW`: trabalho que precisa sobreviver ao rollback do chamador é outra transação,
+  aberta depois que a primeira terminou.
+- Chamada aninhada: participa da transação aberta se o tenant for o mesmo; qualquer outra
+  combinação lança `TenantTransactionViolationException` e marca a transação inteira para
+  rollback (detalhes em `docs/architecture/TENANT_TRANSACTION_CONTEXT.md`).
+- Nenhuma chamada HTTP externa, publicação em fila ou I/O lento dentro do `work`.
 - Open-in-view não se aplica (sem JPA); não introduzir nada equivalente.
 
 ## 4. Persistência com `JdbcClient`

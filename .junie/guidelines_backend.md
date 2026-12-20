@@ -83,10 +83,12 @@ public interface NullaryUseCase<OUT> { OUT execute(); }
   (`CreateProjectUseCase`, `ArchiveProjectUseCase`, `AcceptInvitationUseCase`).
 - Interface + implementação `Default*` (`DefaultCreateProjectUseCase`).
 - `Input` e `Output` são records imutáveis em `application/dto`, próximos do use case.
-  O `Input` carrega o `TenantContext` já resolvido; o use case não lê contexto de thread.
+  O `Input` carrega o `TenantContext` já resolvido; o use case não lê contexto de thread e
+  **não cria** um `TenantContext` (somente o módulo `access` cria, regra ArchUnit).
 - Sequência padrão dentro do use case:
   1. autorizar (matriz RBAC + regra por recurso);
-  2. abrir a transação pela porta `TenantTransactionRunner`;
+  2. abrir a transação pela porta `TenantTransactionRunner` (`execute`, `read` ou `run`),
+     passando o `TenantContext` recebido;
   3. carregar aggregates, aplicar regra de domínio;
   4. persistir, registrar auditoria (mesma transação);
   5. devolver `Output`.

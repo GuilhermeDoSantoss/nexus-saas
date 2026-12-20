@@ -184,24 +184,42 @@ sequenceDiagram
     participant DB as PostgreSQL
     C->>A: principal + tenantId da rota
     A->>DB: lookup restrito de memberships da identidade (use case de organizations)
-    A-->>C: TenantContext(tenantId, identityId, role) ou 404
+    A-->>C: TenantContext(tenantId, identityId) ou 404
     C->>U: execute(input com TenantContext)
-    U->>T: inTenantTransaction(tenantId, trabalho)
+    U->>T: execute(context, trabalho)
     T->>DB: BEGIN
     T->>DB: select set_config('app.tenant_id', $1, true)
     T->>DB: SQL de negócio (filtrado por RLS)
     T->>DB: COMMIT (o contexto morre com a transação)
 ```
 
-- `TenantTransactionRunner` é uma porta em `shared.application`; a implementação usa
-  `TransactionTemplate` e define o contexto como **primeiro comando** da transação.
-- O contexto é `SET LOCAL` (terceiro argumento `true`): termina no `COMMIT`/`ROLLBACK` e não
+**Estado.** A porta, o adapter JDBC e os value objects estão **implementados** (`ISO-01`) e
+provados com PostgreSQL real. O `TenantAccessResolver`, o lookup de memberships e as tabelas
+tenant-scoped ainda **não existem** (`ISO-03`, `ISO-06`, `ACC-01`): até lá nenhum código de
+produção cria um `TenantContext`. Desenho completo, alternativas e provas:
+[contexto de tenant por transação](TENANT_TRANSACTION_CONTEXT.md).
+
+- `TenantTransactionRunner` é uma porta em `shared.application.port`, com as operações
+  `execute` (leitura e escrita), `read` (somente leitura) e `run` (sem retorno). A implementação,
+  `JdbcTenantTransactionRunner`, usa `TransactionTemplate` e define o contexto como **primeiro
+  comando** da transação, na mesma conexão em que o trabalho executa.
+- O `TenantContext(tenantId, identityId)` é o resultado de uma autorização, não um dado de
+  entrada: somente o módulo `access` pode criá-lo (regra ArchUnit). O papel do membro entra no
+  contexto junto com a matriz de permissões (`ACC-01`).
+- O contexto é local à transação (terceiro argumento `true`): termina no `COMMIT`/`ROLLBACK` e não
   sobrevive à devolução da conexão ao pool.
+- Uma chamada aninhada participa da transação aberta **somente** para o mesmo tenant. Tenant
+  diferente, escrita dentro de transação somente leitura e transação aberta por outro componente
+  são recusados com `TenantTransactionViolationException`, e a transação inteira é marcada para
+  rollback.
+- Nenhum outro componente demarca transação nem toca em `app.tenant_id`: as duas regras são
+  verificadas no build (ArchUnit e varredura do bytecode).
 - As policies comparam `tenant_id` com `NULLIF(current_setting('app.tenant_id', true), '')::uuid`.
   Contexto ausente resulta em `NULL` (nenhuma linha visível, nenhum `INSERT` aceito); contexto
   malformado falha no cast. Em ambos os casos o resultado é negação.
-- Repositórios tenant-scoped recusam executar fora de uma transação com tenant vinculado
-  (defesa em profundidade na aplicação; o banco nega de qualquer forma).
+- Repositórios tenant-scoped recebem o tenant como parâmetro e chamam
+  `TenantTransactionGuard.requireActive(tenantId)` antes de executar SQL (defesa em profundidade
+  na aplicação; o banco nega de qualquer forma).
 - Lookups que precisam ocorrer **antes** de existir contexto de tenant (memberships de uma
   identidade, convite por hash do token, cobrança por referência do provedor) usam funções
   `SECURITY DEFINER` de escopo mínimo, de propriedade de uma role dedicada sem `BYPASSRLS`

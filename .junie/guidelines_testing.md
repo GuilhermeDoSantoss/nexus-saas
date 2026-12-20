@@ -59,7 +59,9 @@ Regras das anotações compostas:
   (com dublês das portas), mappers, cálculos.
 - Preferir **fakes em memória** das portas a mocks com muitas expectativas; mock para verificar
   interação que é o próprio comportamento (ex.: auditoria registrada).
-- `TenantTransactionRunner` em teste unitário: fake que executa o trabalho diretamente.
+- `TenantTransactionRunner` em teste unitário: fake que executa o trabalho diretamente. O fake
+  não prova isolamento: quem prova é a suíte de integração do adapter, que usa PostgreSQL real,
+  conecta como `nexus_app` e força o reuso físico com pool de uma conexão.
 - `Clock` fixo. Nenhum `Thread.sleep`.
 - Máquinas de estado: teste parametrizado cobrindo **todas** as transições (válidas e
   inválidas), gerado a partir do enum, para que estado novo sem regra quebre o teste.
@@ -75,9 +77,15 @@ Regras mínimas, todas como falha de build:
 - sem ciclos entre módulos nem entre pacotes;
 - um módulo só acessa `application.usecase` e `application.dto` de outro módulo;
 - adapters de um módulo não acessam adapters de outro;
-- `JdbcClient`/`DataSource` só em `adapter.outbound.persistence` (e na implementação da porta de
-  transação);
+- `JdbcClient`, `DataSource` e a API do driver PostgreSQL (`org.postgresql`) só em
+  `adapter.outbound.persistence` (e na implementação da porta de transação);
 - controllers não acessam portas de saída diretamente;
+- transação só é demarcada pelo adapter da porta de transação: nenhuma classe fora de
+  `shared.adapter.outbound.persistence` e de `bootstrap` depende de
+  `org.springframework.transaction` ou `jakarta.transaction`;
+- `TenantContext` só é criado (construtor ou referência a construtor) dentro do módulo `access`;
+- `app.tenant_id` e `set_config` só existem no bytecode de `JdbcTenantTransactionRunner`
+  (`TenantSettingOwnershipTest`, varredura das classes compiladas);
 - proibições: `java.util.Date` no domínio, `float`/`double` em tipos de dinheiro, uso de
   `jakarta.persistence`/Hibernate ORM em qualquer lugar.
 
