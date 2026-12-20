@@ -74,6 +74,30 @@ public final class PostgresTestDatabase {
     return DriverManager.getConnection(jdbcUrl(), MIGRATION_ROLE, migrationPassword);
   }
 
+  /**
+   * Creates a schema for test fixtures, owned by the migration role and usable by the runtime role,
+   * exactly as the provisioning script prepares {@code public}.
+   *
+   * <p>Needs the container superuser on purpose: the migration role has no {@code CREATE} on the
+   * database, and granting it one only for tests would make the tests run under a weaker privilege
+   * model than production. Fixtures live outside {@code public} so that the catalog conformance
+   * test of the application schema never sees them, and so that deliberately broken fixtures can
+   * prove that the conformance checks detect what they claim to detect.
+   */
+  public void createFixtureSchema(String schema) throws SQLException {
+    if (!schema.matches("fixture_[a-z_]+")) {
+      throw new IllegalArgumentException("Fixture schemas are named fixture_<purpose>: " + schema);
+    }
+    try (Connection connection =
+            DriverManager.getConnection(
+                jdbcUrl(), container.getUsername(), container.getPassword());
+        java.sql.Statement statement = connection.createStatement()) {
+      statement.execute(
+          "create schema if not exists %s authorization %s".formatted(schema, MIGRATION_ROLE));
+      statement.execute("grant usage on schema %s to %s".formatted(schema, RUNTIME_ROLE));
+    }
+  }
+
   private static PostgresTestDatabase start() {
     // Credentials are generated per JVM: nothing reusable is ever written to the repository.
     String migrationPassword = randomSecret();
