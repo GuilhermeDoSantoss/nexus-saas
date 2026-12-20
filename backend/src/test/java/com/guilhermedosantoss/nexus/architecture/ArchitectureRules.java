@@ -5,6 +5,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.tngtech.archunit.core.domain.Dependency;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
@@ -13,6 +14,7 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Architecture rules of the modular monolith, expressed relative to a root package.
@@ -29,6 +31,9 @@ final class ArchitectureRules {
 
   private static final String COMPOSITION_ROOT = "bootstrap";
   private static final String SHARED_KERNEL = "shared";
+
+  /** Module that validates tenant access; the only one allowed to create a tenant context. */
+  private static final String ACCESS_MODULE = "access";
 
   /** Modules every business module may build on; they must never know a business module. */
   private static final Set<String> FOUNDATION_MODULES = Set.of(SHARED_KERNEL, "audit");
@@ -61,7 +66,9 @@ final class ArchitectureRules {
         packagesAreFreeOfCycles(),
         foundationModulesDoNotDependOnBusinessModules(),
         nothingDependsOnTheCompositionRoot(),
-        objectRelationalMappingIsNotUsed());
+        objectRelationalMappingIsNotUsed(),
+        transactionsAreDemarcatedOnlyByTheSharedPersistenceAdapter(),
+        tenantContextIsCreatedOnlyByTheAccessModule());
   }
 
   ArchRule classesLiveInKnownModulesAndLayers() {
@@ -146,8 +153,9 @@ final class ArchitectureRules {
         .resideOutsideOfPackages(root + ".*.adapter.outbound.persistence..", compositionRoot())
         .should()
         .dependOnClassesThat()
-        .resideInAnyPackage("org.springframework.jdbc..", "java.sql..", "javax.sql..")
-        .as("JDBC access must stay in adapter.outbound.persistence (or bootstrap wiring)")
+        .resideInAnyPackage(
+            "org.springframework.jdbc..", "java.sql..", "javax.sql..", "org.postgresql..")
+        .as("JDBC and driver API must stay in adapter.outbound.persistence (or bootstrap wiring)")
         .because("every tenant-scoped statement must run through the tenant transaction port")
         .allowEmptyShould(true);
   }
@@ -227,6 +235,41 @@ final class ArchitectureRules {
         .resideInAnyPackage("jakarta.persistence..", "javax.persistence..", "org.hibernate..")
         .as("JPA and Hibernate ORM must not be used")
         .because("persistence is explicit SQL through JdbcClient (ADR-003)")
+        .allowEmptyShould(true);
+  }
+
+  /**
+   * Bootstrap is exempt because it translates transaction failures into responses; it opens no
+   * transaction. Both the Spring and the Jakarta APIs are covered, so an annotation is caught too.
+   */
+  ArchRule transactionsAreDemarcatedOnlyByTheSharedPersistenceAdapter() {
+    return noClasses()
+        .that()
+        .resideInAPackage(root + "..")
+        .and()
+        .resideOutsideOfPackages(
+            root + "." + SHARED_KERNEL + ".adapter.outbound.persistence..", compositionRoot())
+        .should()
+        .dependOnClassesThat()
+        .resideInAnyPackage("org.springframework.transaction..", "jakarta.transaction..")
+        .as("transactions must be demarcated only by shared.adapter.outbound.persistence")
+        .because("a transaction opened elsewhere has no tenant bound for Row-Level Security")
+        .allowEmptyShould(true);
+  }
+
+  /**
+   * Covers direct calls and constructor references. It cannot see reflective construction (for
+   * example a framework deserializing a request body into the type), which stays a review item.
+   */
+  ArchRule tenantContextIsCreatedOnlyByTheAccessModule() {
+    return classes()
+        .that()
+        .resideInAPackage(root + "..")
+        .and()
+        .resideOutsideOfPackage(root + "." + ACCESS_MODULE + "..")
+        .should(notCreate(root + "." + SHARED_KERNEL + ".application.dto.TenantContext"))
+        .as("only the access module may create a TenantContext")
+        .because("a context must result from the membership check, never from a supplied value")
         .allowEmptyShould(true);
   }
 
@@ -313,6 +356,20 @@ final class ArchitectureRules {
             events.add(SimpleConditionEvent.violated(dependency, dependency.getDescription()));
           }
         }
+      }
+    };
+  }
+
+  private ArchCondition<JavaClass> notCreate(String className) {
+    return new ArchCondition<>("not create " + className) {
+      @Override
+      public void check(JavaClass origin, ConditionEvents events) {
+        Stream.<JavaAccess<?>>concat(
+                origin.getConstructorCallsFromSelf().stream(),
+                origin.getConstructorReferencesFromSelf().stream())
+            .filter(access -> access.getTargetOwner().getName().equals(className))
+            .forEach(access ->
+                events.add(SimpleConditionEvent.violated(access, access.getDescription())));
       }
     };
   }
