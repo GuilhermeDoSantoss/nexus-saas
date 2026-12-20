@@ -84,8 +84,11 @@ Regras completas em `guidelines_database.md`. Resumo inegociável:
 - Role de runtime sem `BYPASSRLS`, sem `SUPERUSER`, não dona das tabelas. Role de migrations
   separada.
 - Foreign keys compostas com `tenant_id`.
-- Lookups pré-contexto apenas por funções `SECURITY DEFINER` de propósito único, donas de uma
-  role dedicada sem `BYPASSRLS`. **Nenhum repositório genérico cross-tenant.**
+- Lookups pré-contexto apenas por funções `SECURITY DEFINER` de propósito único, de propriedade
+  de uma role dedicada sem `BYPASSRLS`, em schema dedicado, com `search_path = pg_catalog,
+  pg_temp` e nomes qualificados por schema (modelo proposto no
+  [ADR-013](../docs/adr/ADR-013-lookup-function-ownership.md); detalhe em
+  `guidelines_database.md`). **Nenhum repositório genérico cross-tenant.**
 - `app.tenant_id` e `set_config` só aparecem em `JdbcTenantTransactionRunner`; um teste varre o
   bytecode e falha o build se outra classe de produção os contiver.
 - Qualquer alteração em policy, role, grant, função de lookup ou no `TenantTransactionRunner`

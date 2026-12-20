@@ -1,0 +1,313 @@
+\ir shared/constants.inc.sql
+-- Fixed identifiers of the throwaway model (no real data).
+\set tenant_a 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+\set tenant_b 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+\set identity_1 '11111111-1111-4111-8111-111111111111'
+\set identity_2 '22222222-2222-4222-8222-222222222222'
+\set issuer 'https://idp.example.test/realms/nexus'
+\set subject_1 'subject-one'
+\set subject_2 'subject-two'
+\echo ==== E5 alternative D: no definer function; an extra permissive policy keyed on the authenticated principal
+==== E5 alternative D: no definer function; an extra permissive policy keyed on the authenticated principal
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+begin;
+BEGIN
+-- The runtime has to read identities itself now.
+grant select (id, issuer, subject) on public.identities to nexus_app;
+GRANT
+create policy identities_self_by_principal on public.identities
+  for select
+  to nexus_app
+  using (issuer = nullif(current_setting('app.principal_issuer', true), '')
+         and subject = nullif(current_setting('app.principal_subject', true), ''));
+CREATE POLICY
+create policy memberships_of_principal on public.memberships
+  for select
+  to nexus_app
+  using (identity_id in (select i.id
+                           from public.identities i
+                          where i.issuer = nullif(current_setting('app.principal_issuer', true), '')
+                            and i.subject = nullif(current_setting('app.principal_subject', true), '')));
+CREATE POLICY
+create policy tenants_of_principal on public.tenants
+  for select
+  to nexus_app
+  using (id in (select m.tenant_id
+                  from public.memberships m
+                  join public.identities i on i.id = m.identity_id
+                 where i.issuer = nullif(current_setting('app.principal_issuer', true), '')
+                   and i.subject = nullif(current_setting('app.principal_subject', true), '')));
+CREATE POLICY
+commit;
+COMMIT
+select tablename, policyname, permissive, roles, cmd from pg_policies where schemaname = 'public' and 'nexus_app' = any (roles) order by tablename, policyname;
+  tablename  |          policyname          | permissive |    roles    |  cmd   
+-------------+------------------------------+------------+-------------+--------
+ identities  | identities_self_by_principal | PERMISSIVE | {nexus_app} | SELECT
+ memberships | memberships_of_principal     | PERMISSIVE | {nexus_app} | SELECT
+ memberships | memberships_tenant_isolation | PERMISSIVE | {nexus_app} | ALL
+ tenants     | tenants_of_principal         | PERMISSIVE | {nexus_app} | SELECT
+ tenants     | tenants_tenant_isolation     | PERMISSIVE | {nexus_app} | ALL
+(5 rows)
+
+\echo ---- D without any setting: still fail-closed
+---- D without any setting: still fail-closed
+\c nexus nexus_app
+You are now connected to database "nexus" as user "nexus_app".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ nexus_app    | nexus_app
+(1 row)
+
+select (select count(*) from public.memberships) as memberships, (select count(*) from public.tenants) as tenants,
+       (select count(*) from public.identities) as identities;
+ memberships | tenants | identities 
+-------------+---------+------------
+           0 |       0 |          0
+(1 row)
+
+select count(*) = 0 as ok from public.memberships \gset
+\echo CHECK [:ok] D: no setting, no membership visible
+CHECK [t] D: no setting, no membership visible
+\echo ---- D as a bootstrap lookup: principal set, no tenant context
+---- D as a bootstrap lookup: principal set, no tenant context
+begin;
+BEGIN
+select set_config('app.principal_issuer', :'issuer', true), set_config('app.principal_subject', :'subject_1', true);
+              set_config               | set_config  
+---------------------------------------+-------------
+ https://idp.example.test/realms/nexus | subject-one
+(1 row)
+
+select m.tenant_id, m.role, m.status as membership_status, t.status as tenant_status
+  from public.memberships m join public.tenants t on t.id = m.tenant_id
+ order by m.tenant_id;
+              tenant_id               |  role  | membership_status | tenant_status 
+--------------------------------------+--------+-------------------+---------------
+ aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa | OWNER  | ACTIVE            | ACTIVE
+ bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb | MEMBER | SUSPENDED         | SUSPENDED
+(2 rows)
+
+select count(*) = 2 as ok from public.memberships \gset
+\echo CHECK [:ok] D: with the principal of identity 1 the two memberships of identity 1 are visible
+CHECK [t] D: with the principal of identity 1 the two memberships of identity 1 are visible
+commit;
+COMMIT
+\echo ---- D side effect: an ordinary tenant-scoped transaction (tenant A) that also carries the principal settings
+---- D side effect: an ordinary tenant-scoped transaction (tenant A) that also carries the principal settings
+begin;
+BEGIN
+select set_config('app.tenant_id', :'tenant_a', true);
+              set_config              
+--------------------------------------
+ aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+(1 row)
+
+select set_config('app.principal_issuer', :'issuer', true), set_config('app.principal_subject', :'subject_1', true);
+              set_config               | set_config  
+---------------------------------------+-------------
+ https://idp.example.test/realms/nexus | subject-one
+(1 row)
+
+-- "members of the current tenant": tenant A has exactly one membership
+select tenant_id, identity_id, role, status from public.memberships order by tenant_id, identity_id;
+              tenant_id               |             identity_id              |  role  |  status   
+--------------------------------------+--------------------------------------+--------+-----------
+ aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa | 11111111-1111-4111-8111-111111111111 | OWNER  | ACTIVE
+ bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb | 11111111-1111-4111-8111-111111111111 | MEMBER | SUSPENDED
+(2 rows)
+
+select count(*) as members_counted_for_tenant_a from public.memberships;
+ members_counted_for_tenant_a 
+------------------------------
+                            2
+(1 row)
+
+select count(*) filter (where tenant_id = :'tenant_b'::uuid) = 1 as ok from public.memberships \gset
+\echo CHECK [:ok] D: a row of tenant B is returned inside a transaction scoped to tenant A (permissive policies are OR-ed)
+CHECK [t] D: a row of tenant B is returned inside a transaction scoped to tenant A (permissive policies are OR-ed)
+select id, slug, status from public.tenants order by slug;
+                  id                  |   slug   |  status   
+--------------------------------------+----------+-----------
+ aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa | tenant-a | ACTIVE
+ bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb | tenant-b | SUSPENDED
+(2 rows)
+
+select count(*) = 2 as ok from public.tenants \gset
+\echo CHECK [:ok] D: the tenant-scoped transaction also sees the organization row of tenant B
+CHECK [t] D: the tenant-scoped transaction also sees the organization row of tenant B
+-- Writes stay confined: the extra policies are FOR SELECT, the tenant policy still governs UPDATE.
+update public.memberships set role = 'OWNER' where tenant_id = :'tenant_b'::uuid;
+UPDATE 0
+rollback;
+ROLLBACK
+\echo ---- D trust: the settings are plain session variables, the runtime (or an injected statement) can name any principal
+---- D trust: the settings are plain session variables, the runtime (or an injected statement) can name any principal
+begin;
+BEGIN
+select set_config('app.principal_issuer', :'issuer', true), set_config('app.principal_subject', :'subject_2', true);
+              set_config               | set_config  
+---------------------------------------+-------------
+ https://idp.example.test/realms/nexus | subject-two
+(1 row)
+
+select tenant_id, identity_id, role, status from public.memberships order by tenant_id, identity_id;
+              tenant_id               |             identity_id              | role  | status 
+--------------------------------------+--------------------------------------+-------+--------
+ bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb | 22222222-2222-4222-8222-222222222222 | ADMIN | ACTIVE
+(1 row)
+
+select id, issuer, subject from public.identities;
+                  id                  |                issuer                 |   subject   
+--------------------------------------+---------------------------------------+-------------
+ 22222222-2222-4222-8222-222222222222 | https://idp.example.test/realms/nexus | subject-two
+(1 row)
+
+commit;
+COMMIT
+begin;
+BEGIN
+select set_config('app.principal_issuer', '%', true), set_config('app.principal_subject', '%', true);
+ set_config | set_config 
+------------+------------
+ %          | %
+(1 row)
+
+select count(*) = 0 as ok from public.memberships \gset
+\echo CHECK [:ok] D: wildcard characters in the settings match nothing (plain equality)
+CHECK [t] D: wildcard characters in the settings match nothing (plain equality)
+commit;
+COMMIT
+\echo ---- D repaired: the principal branch is valid only while NO tenant is bound (branches made mutually exclusive)
+---- D repaired: the principal branch is valid only while NO tenant is bound (branches made mutually exclusive)
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+begin;
+BEGIN
+alter policy memberships_of_principal on public.memberships
+  using (nullif(current_setting('app.tenant_id', true), '') is null
+         and identity_id in (select i.id
+                               from public.identities i
+                              where i.issuer = nullif(current_setting('app.principal_issuer', true), '')
+                                and i.subject = nullif(current_setting('app.principal_subject', true), '')));
+ALTER POLICY
+alter policy tenants_of_principal on public.tenants
+  using (nullif(current_setting('app.tenant_id', true), '') is null
+         and id in (select m.tenant_id
+                      from public.memberships m
+                      join public.identities i on i.id = m.identity_id
+                     where i.issuer = nullif(current_setting('app.principal_issuer', true), '')
+                       and i.subject = nullif(current_setting('app.principal_subject', true), '')));
+ALTER POLICY
+commit;
+COMMIT
+\c nexus nexus_app
+You are now connected to database "nexus" as user "nexus_app".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ nexus_app    | nexus_app
+(1 row)
+
+begin;
+BEGIN
+select set_config('app.tenant_id', :'tenant_a', true);
+              set_config              
+--------------------------------------
+ aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+(1 row)
+
+select set_config('app.principal_issuer', :'issuer', true), set_config('app.principal_subject', :'subject_1', true);
+              set_config               | set_config  
+---------------------------------------+-------------
+ https://idp.example.test/realms/nexus | subject-one
+(1 row)
+
+select tenant_id, identity_id, role, status from public.memberships order by tenant_id, identity_id;
+              tenant_id               |             identity_id              | role  | status 
+--------------------------------------+--------------------------------------+-------+--------
+ aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa | 11111111-1111-4111-8111-111111111111 | OWNER | ACTIVE
+(1 row)
+
+select count(*) = 1 and bool_and(tenant_id = :'tenant_a'::uuid) as ok from public.memberships \gset
+\echo CHECK [:ok] D repaired: the tenant-scoped transaction sees tenant A only
+CHECK [t] D repaired: the tenant-scoped transaction sees tenant A only
+commit;
+COMMIT
+begin;
+BEGIN
+select set_config('app.principal_issuer', :'issuer', true), set_config('app.principal_subject', :'subject_1', true);
+              set_config               | set_config  
+---------------------------------------+-------------
+ https://idp.example.test/realms/nexus | subject-one
+(1 row)
+
+select count(*) = 2 as ok from public.memberships \gset
+\echo CHECK [:ok] D repaired: the bootstrap lookup still sees the two memberships of identity 1
+CHECK [t] D repaired: the bootstrap lookup still sees the two memberships of identity 1
+commit;
+COMMIT
+select tablename, policyname, cmd, qual from pg_policies where schemaname = 'public' and 'nexus_app' = any (roles) order by tablename, policyname;
+  tablename  |          policyname          |  cmd   |                                                                                           qual                                                                                           
+-------------+------------------------------+--------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ identities  | identities_self_by_principal | SELECT | ((issuer = NULLIF(current_setting('app.principal_issuer'::text, true), ''::text)) AND (subject = NULLIF(current_setting('app.principal_subject'::text, true), ''::text)))
+ memberships | memberships_of_principal     | SELECT | ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text) IS NULL) AND (identity_id IN ( SELECT i.id                                                                             +
+             |                              |        |    FROM identities i                                                                                                                                                                    +
+             |                              |        |   WHERE ((i.issuer = NULLIF(current_setting('app.principal_issuer'::text, true), ''::text)) AND (i.subject = NULLIF(current_setting('app.principal_subject'::text, true), ''::text))))))
+ memberships | memberships_tenant_isolation | ALL    | (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)
+ tenants     | tenants_of_principal         | SELECT | ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text) IS NULL) AND (id IN ( SELECT m.tenant_id                                                                               +
+             |                              |        |    FROM (memberships m                                                                                                                                                                  +
+             |                              |        |      JOIN identities i ON ((i.id = m.identity_id)))                                                                                                                                     +
+             |                              |        |   WHERE ((i.issuer = NULLIF(current_setting('app.principal_issuer'::text, true), ''::text)) AND (i.subject = NULLIF(current_setting('app.principal_subject'::text, true), ''::text))))))
+ tenants     | tenants_tenant_isolation     | ALL    | (id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)
+(5 rows)
+
+\echo ---- D cleanup
+---- D cleanup
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+drop policy memberships_of_principal on public.memberships;
+DROP POLICY
+drop policy tenants_of_principal on public.tenants;
+DROP POLICY
+drop policy identities_self_by_principal on public.identities;
+DROP POLICY
+revoke select (id, issuer, subject) on public.identities from nexus_app;
+REVOKE
+select tablename, policyname, roles, cmd from pg_policies where schemaname = 'public' order by tablename, policyname;
+  tablename  |          policyname          |     roles      |  cmd   
+-------------+------------------------------+----------------+--------
+ identities  | identities_lookup_read       | {nexus_lookup} | SELECT
+ memberships | memberships_lookup_read      | {nexus_lookup} | SELECT
+ memberships | memberships_tenant_isolation | {nexus_app}    | ALL
+ tenants     | tenants_lookup_read          | {nexus_lookup} | SELECT
+ tenants     | tenants_tenant_isolation     | {nexus_app}    | ALL
+(5 rows)
+
+select count(*) = 2 as ok from pg_policies where schemaname = 'public' and 'nexus_app' = any (roles) \gset
+\echo CHECK [:ok] only the two tenant-isolation policies remain for nexus_app
+CHECK [t] only the two tenant-isolation policies remain for nexus_app
+select (not has_table_privilege('nexus_app', 'public.identities', 'SELECT')
+        and not has_any_column_privilege('nexus_app', 'public.identities', 'SELECT')) as ok \gset
+\echo CHECK [:ok] nexus_app has no SELECT on identities again
+CHECK [t] nexus_app has no SELECT on identities again

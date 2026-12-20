@@ -30,6 +30,7 @@
 | [ADR-010](ADR-010-framework-free-frontend.md) | Frontend HTML/CSS/JavaScript sem framework | Proposto | P0 |
 | [ADR-011](ADR-011-deployment-and-observability.md) | Deployment por profiles e observabilidade | Proposto | P0 |
 | [ADR-012](ADR-012-subscription-expiration-and-reversals.md) | Expiração de assinatura, estornos e chargebacks | Proposto | P0 |
+| [ADR-013](ADR-013-lookup-function-ownership.md) | Propriedade e privilégios das funções de lookup anteriores ao contexto de tenant | Proposto | P0 |
 
 ## ADRs exigidos pelo Blueprint v3.1
 
@@ -41,7 +42,7 @@
 | Autorização RBAC/contextual | [ADR-005](ADR-005-contextual-rbac.md) |
 | Quotas, cache e processamento assíncrono | [ADR-006](ADR-006-transactions-and-quota-enforcement.md) (quotas), [ADR-009](ADR-009-tenant-scoped-redis-cache.md) (cache), [ADR-008](ADR-008-transactional-outbox-and-rabbitmq.md) (assíncrono) |
 
-Os demais ADRs (003, 004, 007, 010, 011, 012) registram decisões que o blueprint já fixa ou
+Os demais ADRs (003, 004, 007, 010, 011, 012, 013) registram decisões que o blueprint já fixa ou
 detalham pontos que ele deixa em aberto; nenhum troca stack, topologia, persistência, contrato
 ou segurança definidos por ele. As divergências `GOV-15` (estado da organização e da assinatura,
 [ADR-012](ADR-012-subscription-expiration-and-reversals.md)) e `GOV-16` (escopo dos papéis,
@@ -50,7 +51,9 @@ ou segurança definidos por ele. As divergências `GOV-15` (estado da organizaç
 pagador, [ADR-007](ADR-007-payment-integration-strategy.md), seção 10) e `GOV-20` (política de
 conteúdo do checkout, [ADR-010](ADR-010-framework-free-frontend.md) e ADR-007, seção 11). O
 status dos ADRs não mudou: o aceite continua em `GOV-11`, em
-[`PROJECT_CHECKLIST.md`](../PROJECT_CHECKLIST.md#decisões-abertas).
+[`PROJECT_CHECKLIST.md`](../PROJECT_CHECKLIST.md#decisões-abertas). O ADR-013 foi escrito depois
+dessa lista e tem decisão própria, `GOV-23`: ele corrige o padrão de função de lookup que o
+ADR-002 e a guideline de banco descreviam, com provas reproduzíveis em PostgreSQL real.
 
 ## ADRs previstos (ainda não escritos)
 

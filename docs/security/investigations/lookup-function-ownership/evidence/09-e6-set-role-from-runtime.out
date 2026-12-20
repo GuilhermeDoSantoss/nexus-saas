@@ -1,0 +1,188 @@
+\ir shared/constants.inc.sql
+-- Fixed identifiers of the throwaway model (no real data).
+\set tenant_a 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+\set tenant_b 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+\set identity_1 '11111111-1111-4111-8111-111111111111'
+\set identity_2 '22222222-2222-4222-8222-222222222222'
+\set issuer 'https://idp.example.test/realms/nexus'
+\set subject_1 'subject-one'
+\set subject_2 'subject-two'
+\echo ==== E6 alternative E: SET LOCAL ROLE nexus_lookup issued by the runtime role
+==== E6 alternative E: SET LOCAL ROLE nexus_lookup issued by the runtime role
+\c nexus nexus_app
+You are now connected to database "nexus" as user "nexus_app".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ nexus_app    | nexus_app
+(1 row)
+
+begin;
+BEGIN
+set local role nexus_lookup;
+psql:09-e6-set-role-from-runtime.sql:6: ERROR:  42501: permission denied to set role "nexus_lookup"
+LOCATION:  call_string_check_hook, guc.c:6938
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+rollback;
+ROLLBACK
+\echo ---- what it requires: nexus_app must be a member of nexus_lookup WITH SET TRUE (forbidden by ADR-002; granted here by the superuser and revoked below)
+---- what it requires: nexus_app must be a member of nexus_lookup WITH SET TRUE (forbidden by ADR-002; granted here by the superuser and revoked below)
+\c nexus postgres
+You are now connected to database "nexus" as user "postgres".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ postgres     | postgres
+(1 row)
+
+grant nexus_lookup to nexus_app with inherit false, set true;
+GRANT ROLE
+select r.rolname as role, m.rolname as member, a.admin_option, a.inherit_option, a.set_option
+  from pg_auth_members a join pg_roles r on r.oid = a.roleid join pg_roles m on m.oid = a.member
+ where m.rolname = 'nexus_app';
+     role     |  member   | admin_option | inherit_option | set_option 
+--------------+-----------+--------------+----------------+------------
+ nexus_lookup | nexus_app | f            | f              | t
+(1 row)
+
+\c nexus nexus_app
+You are now connected to database "nexus" as user "nexus_app".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ nexus_app    | nexus_app
+(1 row)
+
+-- INHERIT FALSE: nothing changes until the role is assumed.
+select count(*) as memberships_before_set_role from public.memberships;
+ memberships_before_set_role 
+-----------------------------
+                           0
+(1 row)
+
+begin;
+BEGIN
+set local role nexus_lookup;
+SET
+\echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
+CHECK-SQLSTATE expected=00000 observed=00000
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ nexus_lookup | nexus_app
+(1 row)
+
+-- Not the narrow lookup: ANY statement runs with the read access of nexus_lookup.
+select tenant_id, identity_id, role, status from public.memberships order by tenant_id, identity_id;
+              tenant_id               |             identity_id              |  role  |  status   
+--------------------------------------+--------------------------------------+--------+-----------
+ aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa | 11111111-1111-4111-8111-111111111111 | OWNER  | ACTIVE
+ bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb | 11111111-1111-4111-8111-111111111111 | MEMBER | SUSPENDED
+ bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb | 22222222-2222-4222-8222-222222222222 | ADMIN  | ACTIVE
+(3 rows)
+
+select id, issuer, subject from public.identities order by subject;
+                  id                  |                issuer                 |   subject   
+--------------------------------------+---------------------------------------+-------------
+ 11111111-1111-4111-8111-111111111111 | https://idp.example.test/realms/nexus | subject-one
+ 22222222-2222-4222-8222-222222222222 | https://idp.example.test/realms/nexus | subject-two
+(2 rows)
+
+select id, status from public.tenants order by id;
+                  id                  |  status   
+--------------------------------------+-----------
+ aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa | ACTIVE
+ bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb | SUSPENDED
+(2 rows)
+
+select count(*) = 3 as ok from public.memberships \gset
+\echo CHECK [:ok] E: after SET LOCAL ROLE the runtime session lists every membership of every tenant
+CHECK [t] E: after SET LOCAL ROLE the runtime session lists every membership of every tenant
+select count(*) = 2 as ok from public.identities \gset
+\echo CHECK [:ok] E: and every (issuer, subject) pair of the identity directory
+CHECK [t] E: and every (issuer, subject) pair of the identity directory
+commit;
+COMMIT
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ nexus_app    | nexus_app
+(1 row)
+
+\echo ---- variant: GRANT with its default options (INHERIT TRUE for a role with rolinherit) needs no SET ROLE at all
+---- variant: GRANT with its default options (INHERIT TRUE for a role with rolinherit) needs no SET ROLE at all
+\c nexus postgres
+You are now connected to database "nexus" as user "postgres".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ postgres     | postgres
+(1 row)
+
+revoke nexus_lookup from nexus_app;
+REVOKE ROLE
+grant nexus_lookup to nexus_app;
+GRANT ROLE
+select r.rolname as role, m.rolname as member, a.admin_option, a.inherit_option, a.set_option
+  from pg_auth_members a join pg_roles r on r.oid = a.roleid join pg_roles m on m.oid = a.member
+ where m.rolname = 'nexus_app';
+     role     |  member   | admin_option | inherit_option | set_option 
+--------------+-----------+--------------+----------------+------------
+ nexus_lookup | nexus_app | f            | t              | t
+(1 row)
+
+\c nexus nexus_app
+You are now connected to database "nexus" as user "nexus_app".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ nexus_app    | nexus_app
+(1 row)
+
+select tenant_id, identity_id, role, status from public.memberships order by tenant_id, identity_id;
+              tenant_id               |             identity_id              |  role  |  status   
+--------------------------------------+--------------------------------------+--------+-----------
+ aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa | 11111111-1111-4111-8111-111111111111 | OWNER  | ACTIVE
+ bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb | 11111111-1111-4111-8111-111111111111 | MEMBER | SUSPENDED
+ bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb | 22222222-2222-4222-8222-222222222222 | ADMIN  | ACTIVE
+(3 rows)
+
+select count(*) = 3 as ok from public.memberships \gset
+\echo CHECK [:ok] E with INHERIT: plain queries of nexus_app, with no tenant context and no SET ROLE, return every membership
+CHECK [t] E with INHERIT: plain queries of nexus_app, with no tenant context and no SET ROLE, return every membership
+\echo ---- E cleanup: membership removed
+---- E cleanup: membership removed
+\c nexus postgres
+You are now connected to database "nexus" as user "postgres".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ postgres     | postgres
+(1 row)
+
+revoke nexus_lookup from nexus_app;
+REVOKE ROLE
+\c nexus nexus_app
+You are now connected to database "nexus" as user "nexus_app".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ nexus_app    | nexus_app
+(1 row)
+
+select count(*) = 0 as ok from public.memberships \gset
+\echo CHECK [:ok] nexus_app sees no membership without tenant context again
+CHECK [t] nexus_app sees no membership without tenant context again
+set role nexus_lookup;
+psql:09-e6-set-role-from-runtime.sql:59: ERROR:  42501: permission denied to set role "nexus_lookup"
+LOCATION:  call_string_check_hook, guc.c:6938
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+\c nexus postgres
+You are now connected to database "nexus" as user "postgres".
+select count(*) = 0 as ok
+  from pg_auth_members a join pg_roles m on m.oid = a.member
+ where m.rolname = 'nexus_app' \gset
+\echo CHECK [:ok] nexus_app is not a member of any role
+CHECK [t] nexus_app is not a member of any role

@@ -223,7 +223,9 @@ produção cria um `TenantContext`. Desenho completo, alternativas e provas:
 - Lookups que precisam ocorrer **antes** de existir contexto de tenant (memberships de uma
   identidade, convite por hash do token, cobrança por referência do provedor) usam funções
   `SECURITY DEFINER` de escopo mínimo, de propriedade de uma role dedicada sem `BYPASSRLS`
-  (ver ADR-002). Não existe repositório genérico cross-tenant.
+  (ver ADR-002; o modelo de propriedade e de privilégios está proposto no
+  [ADR-013](../adr/ADR-013-lookup-function-ownership.md)). Não existe repositório genérico
+  cross-tenant.
 - Tabelas globais (`identities`, `plans`, `provisioning_requests`) não têm `tenant_id`; são
   protegidas por grants mínimos e, no caso de `identities`, por policy própria (ADR-002).
 - Nomenclatura: **organização** é o termo de produto e o recurso da API (`/organizations`);

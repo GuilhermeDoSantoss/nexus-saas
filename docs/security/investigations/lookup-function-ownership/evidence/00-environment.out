@@ -1,0 +1,42 @@
+==== environment
+image requested : postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+image id        : sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+repo digests    : postgres@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+published ports : '' (empty = none)
+server command  : postgres -c shared_buffers=96MB -c max_connections=40
+mounts          :
+  <repository>/infra/postgres/init -> /docker-entrypoint-initdb.d (rw=false)
+  <anonymous volume> -> /var/lib/postgresql/data (rw=true)
+sha256 provisioning script : f5bbe7b75323ff74911bd51a44e5b9fd8adef468e4a20960dd39ef095ccbbfdd
+sha256 baseline changeset  : 9f3655c1a877e8b40fd87fe5bfa4082896edf78aefdb6c93e750f7c032391606
+
+==== init log of the container (role provisioning by the project script)
+/usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/10-provision-roles.sh
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+GRANT ROLE
+REVOKE
+REVOKE
+REVOKE
+GRANT
+ALTER SCHEMA
+
+
+==== pg_hba.conf of the official image (non-comment lines)
+local   all             all                                     trust
+host    all             all             127.0.0.1/32            trust
+host    all             all             ::1/128                 trust
+local   replication     all                                     trust
+host    replication     all             127.0.0.1/32            trust
+host    replication     all             ::1/128                 trust
+host all all all scram-sha-256
+
+==== password authentication over TCP (scram-sha-256 rule), container address, not loopback
+nexus_migrator with the provisioned password: connected as nexus_migrator, tcp=true
+nexus_migrator with a wrong password: psql: error: connection to server at "172.17.0.2", port 5432 failed: FATAL:  password authentication failed for user "nexus_migrator"
+nexus_app with the provisioned password: connected as nexus_app, tcp=true
+nexus_app with a wrong password: psql: error: connection to server at "172.17.0.2", port 5432 failed: FATAL:  password authentication failed for user "nexus_app"
+
+==== nexus_lookup cannot open a session (NOLOGIN), even through the trusted local socket
+psql: error: connection to server on socket "/run/postgresql/.s.PGSQL.5432" failed: FATAL:  role "nexus_lookup" is not permitted to log in

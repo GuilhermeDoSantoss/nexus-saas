@@ -73,6 +73,11 @@ visibilidade de `nexus_lookup` é concedida por policies `FOR SELECT TO nexus_lo
 envolvidas. Não existe função genérica, não existe `BYPASSRLS` em nenhuma role e não existe
 repositório cross-tenant.
 
+Como a função passa a pertencer a `nexus_lookup`, em qual schema ela vive e qual é a forma segura
+do `search_path` são definidos no [ADR-013](ADR-013-lookup-function-ownership.md), que reproduziu
+em PostgreSQL real a falha da transferência de propriedade em `public` e comparou seis
+alternativas.
+
 ### Tabelas globais
 
 `identities`, `plans` e `provisioning_requests` não têm `tenant_id`. São protegidas por grants
@@ -121,7 +126,9 @@ membros de um tenant são vistos por meio de `memberships`, que é tenant-scoped
 - Custo de execução das policies sob carga (uso de índice com `current_setting`): hipótese de
   que é desprezível com índices iniciando por `tenant_id`; validar com `EXPLAIN ANALYZE` na
   microtarefa `ISO-05`.
-- Comportamento exato do Liquibase 5 ao criar objetos com dono diferente da role de conexão.
+- Comportamento exato do Liquibase 5 ao criar objetos com dono diferente da role de conexão. O
+  modelo de propriedade foi verificado com `psql` no [ADR-013](ADR-013-lookup-function-ownership.md);
+  a execução pela ferramenta de migrations será confirmada em `ISO-03`.
 
 ## Referências
 
