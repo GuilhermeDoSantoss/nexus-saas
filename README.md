@@ -68,8 +68,9 @@ distingue cores.
 | Imagem, Compose com limites de memória, healthchecks e smoke test HTTP | Implementado | [executar localmente](#executar-localmente) |
 | Pipeline: nomenclatura, build e testes, segredos, dependências, imagem, CodeQL | Implementado | [pipeline](#6-o-pipeline-de-ci) |
 | Runbooks das capacidades que já existem | Implementado | [`docs/operations/runbooks/`](docs/operations/runbooks/README.md) |
-| Policies de Row-Level Security nas tabelas por tenant | Planejado (P0) | [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md) |
-| Lookup de membership antes do contexto de tenant | Planejado (P0), decisão proposta | [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md) |
+| Linha de base de Row-Level Security: forma obrigatória exigida no build e isolamento entre organizações provado com tabelas de teste | Implementado | [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md) |
+| Tabelas de negócio por tenant (organizações, projetos, tarefas) sob essa linha de base | Planejado (P0) | [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md) |
+| Lookup de membership antes do contexto de tenant | Planejado (P0), direção aprovada | [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md) |
 | Organizações, membros, convites e papéis | Planejado (P0) | [PRD](docs/product/PRD.md), [matriz de acesso](docs/product/ACCESS_CONTROL_MATRIX.md) |
 | Projetos, tarefas e quotas por plano | Planejado (P0) | [ADR-006](docs/adr/ADR-006-transactions-and-quota-enforcement.md) |
 | Planos FREE e PRO, checkout e confirmação financeira | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
@@ -79,8 +80,8 @@ distingue cores.
 | Redis, RabbitMQ, worker e integrações | Futuro (P1/P2) | [ADR-008](docs/adr/ADR-008-transactional-outbox-and-rabbitmq.md), [ADR-009](docs/adr/ADR-009-tenant-scoped-redis-cache.md) |
 | Ambiente de produção | Não existe: projeto de laboratório | [`DELIVERY_PLAN.md`](docs/DELIVERY_PLAN.md) |
 
-Todas as decisões arquiteturais estão **propostas**, nenhuma aceita; o estado de cada uma está no
-[índice dos ADRs](docs/adr/README.md). Pendências, decisões abertas, comandos executados e seus
+As decisões arquiteturais estão **propostas**, exceto as aprovadas pelo responsável e marcadas
+como tal; o estado de cada uma está no [índice dos ADRs](docs/adr/README.md). Pendências, decisões abertas, comandos executados e seus
 resultados reais ficam em [`docs/PROJECT_CHECKLIST.md`](docs/PROJECT_CHECKLIST.md).
 
 ## O sistema em imagens
@@ -155,7 +156,31 @@ Ampliar: [claro](docs/architecture/diagrams/rendered/05-modular-monolith-modules
 aprofundar: [camadas dentro de um módulo](docs/architecture/diagrams/rendered/06-clean-architecture-layers.light.svg),
 [`ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md)
 
-### 4. O contexto de tenant por transação
+### 4. Isolamento entre organizações
+
+Duas empresas usam a mesma plataforma e o mesmo banco sem compartilhar dados. Quem decide quais
+linhas cada pedido alcança é o próprio PostgreSQL, por Row-Level Security: mesmo uma consulta
+sem filtro devolve só as linhas da empresa de quem pede.
+
+<p align="center">
+  <a href="docs/architecture/diagrams/rendered/35-shared-platform-separate-data.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/35-shared-platform-separate-data.dark.svg">
+      <img src="docs/architecture/diagrams/rendered/35-shared-platform-separate-data.light.svg" width="560" alt="Duas empresas, uma plataforma, dados separados. A Empresa A e a Empresa B usam o Nexus SaaS e um único banco de dados. A regra no próprio banco, implementada, faz cada pedido alcançar só as linhas da própria empresa; os dados de negócio das empresas aparecem como planejados.">
+    </picture>
+  </a>
+</p>
+
+Provado com PostgreSQL real, a role da aplicação e tabelas de teste: cada organização vê e grava
+só o que é seu; leitura, alteração e exclusão dirigidas à outra não alcançam nenhuma linha;
+gravar para a outra falha; sem contexto nada é visível. Toda tabela com `tenant_id` precisa ter a
+forma canônica, ou o build falha. As tabelas de negócio ainda não existem.
+
+Ver de ponta a ponta: [isolamento de A e B com RLS](docs/architecture/diagrams/rendered/12-tenant-isolation-row-level-security.light.svg)
+([escuro](docs/architecture/diagrams/rendered/12-tenant-isolation-row-level-security.dark.svg)) ·
+aprofundar: [forma obrigatória, provas e trade-offs](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md)
+
+#### O contexto de tenant por transação
 
 Toda transação que toca dados de uma organização passa por uma única porta,
 `TenantTransactionRunner`. O adapter abre a transação, executa
@@ -171,15 +196,14 @@ O que a implementação garante hoje, provado com PostgreSQL real:
 - **Sem vazamento pelo pool:** a sequência A → B → A em uma única conexão física e a execução
   concorrente entre tenants não deixam resíduo.
 
-O que ainda **não** existe: as policies de Row-Level Security que leem esse parâmetro e o use case
-que valida a membership antes de criar o contexto. Ter o contexto não é prova de autorização; ele
-só delimita o que o banco deixará a transação enxergar quando as policies existirem.
+O que ainda **não** existe: o use case que valida a membership antes de criar o contexto. Ter o
+contexto não é prova de autorização; ele só delimita o que o banco deixa a transação enxergar.
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/34-tenant-transaction-context.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/34-tenant-transaction-context.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/34-tenant-transaction-context.light.svg" width="680" alt="Contexto de tenant por transação. Um use case, ainda planejado, chama a porta TenantTransactionRunner. Dentro do adapter JdbcTenantTransactionRunner, implementado, a sequência é: recusar contexto ausente ou troca de tenant, vincular o tenant com set_config local à transação, executar o trabalho e confirmar. Uma violação ou um commit recusado levam a rollback. As policies de RLS que leem o parâmetro aparecem como planejadas.">
+      <img src="docs/architecture/diagrams/rendered/34-tenant-transaction-context.light.svg" width="680" alt="Contexto de tenant por transação. Um use case, ainda planejado, chama a porta TenantTransactionRunner. Dentro do adapter JdbcTenantTransactionRunner, implementado, a sequência é: recusar contexto ausente ou troca de tenant, vincular o tenant com set_config local à transação, executar o trabalho e confirmar. Uma violação ou um commit recusado levam a rollback. As policies de RLS que leem o parâmetro têm forma canônica exigida por verificação de catálogo.">
     </picture>
   </a>
 </p>
@@ -335,7 +359,7 @@ um check vermelho impeça a integração está na pendência `EXT-06` do
 | Como dois clientes fictícios seriam atendidos | [`docs/fde/`](docs/fde/README.md) |
 | A arquitetura | [`ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md), [diagramas](docs/architecture/diagrams/README.md), [C4](docs/architecture/C4/README.md), [fluxos de sequência](docs/architecture/sequence/README.md) |
 | As decisões e seus trade-offs | [índice dos ADRs](docs/adr/README.md) |
-| Como o isolamento entre organizações funciona | [contexto de tenant por transação](docs/architecture/TENANT_TRANSACTION_CONTEXT.md), [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md), [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md), [fluxo de isolamento](docs/architecture/sequence/tenant-isolation-flow.md) |
+| Como o isolamento entre organizações funciona | [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md), [contexto de tenant por transação](docs/architecture/TENANT_TRANSACTION_CONTEXT.md), [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md), [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md), [fluxo de isolamento](docs/architecture/sequence/tenant-isolation-flow.md) |
 | O contrato de erros da API | [catálogo de erros](docs/api/ERROR_CATALOG.md) |
 | Segurança | [`SECURITY.md`](SECURITY.md), [estratégia](docs/security/SECURITY_STRATEGY.md), [modelo de ameaças](docs/security/threat-model/README.md), [investigação das funções de lookup](docs/security/investigations/lookup-function-ownership/README.md) |
 | Como a qualidade é comprovada | [`TEST_STRATEGY.md`](docs/testing/TEST_STRATEGY.md), [`CI_CD_STRATEGY.md`](docs/operations/CI_CD_STRATEGY.md) |

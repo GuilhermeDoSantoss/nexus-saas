@@ -11,7 +11,9 @@
 > either committed or reported as failed, never silently rolled back.
 
 Status: **implementado em `ISO-01`** (porta, adapter, guarda, regras de arquitetura e testes com
-PostgreSQL real). As tabelas de negócio e as policies de RLS chegam em `ISO-02`; a resolução do
+PostgreSQL real). A forma obrigatória das policies de RLS e as provas de isolamento entre
+organizações estão em [`TENANT_ROW_LEVEL_SECURITY.md`](TENANT_ROW_LEVEL_SECURITY.md) (`ISO-02`); as
+tabelas de negócio chegam com seus módulos; a resolução do
 tenant a partir da rota e da membership chega em `ISO-06`. Decisões de origem:
 [ADR-002](../adr/ADR-002-shared-database-row-level-security.md) e
 [ADR-006](../adr/ADR-006-transactions-and-quota-enforcement.md).

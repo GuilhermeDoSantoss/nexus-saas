@@ -121,6 +121,10 @@ membros de um tenant são vistos por meio de `memberships`, que é tenant-scoped
 | Remover `NULLIF` | Conexão reutilizada falha com erro de cast em vez de negar silenciosamente; comportamento passa a depender do histórico da conexão | Teste de ausência de contexto em conexão já utilizada |
 | Criar tabela tenant-scoped sem policy | Dados visíveis a todos os tenants | Teste de catálogo: toda tabela com coluna `tenant_id` tem RLS habilitado, forçado e policy |
 
+A forma obrigatória de cada tabela, a verificação de catálogo que a exige e as provas de
+isolamento entre duas organizações estão em
+[`TENANT_ROW_LEVEL_SECURITY.md`](../architecture/TENANT_ROW_LEVEL_SECURITY.md) (`ISO-02`).
+
 ## Itens não verificados
 
 - Custo de execução das policies sob carga (uso de índice com `current_setting`): hipótese de

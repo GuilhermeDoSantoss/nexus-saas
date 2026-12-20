@@ -1,6 +1,8 @@
 # ADR-013 — Propriedade e privilégios das funções de lookup anteriores ao contexto de tenant
 
-- **Status:** Proposto (aguarda aprovação do responsável; nenhuma função de lookup existe ainda)
+- **Status:** Aceito como direção arquitetural em 2026-12-20 (`GOV-23`): alternativa A2. A
+  aprovação definitiva depende da implementação e da validação em PostgreSQL real no `ISO-03`;
+  nenhuma função de lookup existe ainda
 - **Data:** 2026-12-20
 - **Capacidades afetadas:** Tenant Isolation; Identity and Access Management; Team Membership &
   Invitations; Payment Processing

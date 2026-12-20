@@ -98,6 +98,9 @@ create policy projects_tenant_isolation on projects
   with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 ```
 
+- Forma completa, motivo de cada linha e provas: [`TENANT_ROW_LEVEL_SECURITY.md`](../docs/architecture/TENANT_ROW_LEVEL_SECURITY.md).
+  `TenantIsolationCatalogIntegrationTest` reprova no build qualquer tabela, view ou função do
+  schema da aplicação fora da forma canônica.
 - `ENABLE` **e** `FORCE` em toda tabela tenant-scoped.
 - `USING` (o que se lê/altera/remove) **e** `WITH CHECK` (o que se grava).
 - Forma obrigatória da expressão: `nullif(current_setting('app.tenant_id', true), '')::uuid`.
@@ -107,6 +110,12 @@ create policy projects_tenant_isolation on projects
   - contexto malformado → erro de cast → a operação falha.
   Nos três casos o resultado é negação (fail-closed).
 - Policy sempre com `TO <role>` explícito. Não criar policy permissiva adicional "temporária".
+- Runtime recebe só `select, insert, update, delete`. **`TRUNCATE` ignora o RLS** e apagaria todos
+  os tenants; `TRIGGER`, `REFERENCES` e `MAINTAIN` também não são concedidos.
+- View legível pela runtime exige `with (security_invoker = true)`: sem isso ela roda com os
+  privilégios da dona e ignora o RLS. Materialized view e foreign table não aceitam RLS e nunca
+  são legíveis pela runtime.
+- Foreign key entre tabelas por tenant pareia `tenant_id`: a verificação de FK ignora o RLS.
 - Tabelas globais (ex.: `plans`, `identities`) precisam de justificativa escrita e de grants
   mínimos; dado pessoal em tabela global exige política de acesso própria.
 
@@ -135,8 +144,8 @@ select set_config('app.tenant_id', $1, true);  -- third arg true = transaction-l
 
 Três consultas precisam ocorrer antes de existir tenant: memberships de uma identidade, convite
 pelo hash do token, cobrança pela referência do provedor. O modelo de propriedade e de privilégios
-é o do [ADR-013](../docs/adr/ADR-013-lookup-function-ownership.md) (**proposto**, aguardando
-aprovação em `GOV-23`); enquanto ele não for aceito, nenhuma função de lookup é criada. Para cada
+é o do [ADR-013](../docs/adr/ADR-013-lookup-function-ownership.md), **aceito como direção** em
+`GOV-23` (alternativa A2) e validado na implementação de `ISO-03`, onde as funções são criadas. Para cada
 consulta:
 
 ```sql

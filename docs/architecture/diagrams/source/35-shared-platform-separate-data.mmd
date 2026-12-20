@@ -1,0 +1,50 @@
+%% Nexus SaaS - simplified view: two companies on one platform without sharing data.
+%% Backed by: docs/architecture/TENANT_ROW_LEVEL_SECURITY.md,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/shared/adapter/outbound/persistence/TenantRowLevelSecurityIntegrationTest.java.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Duas empresas, uma plataforma, dados separados
+  accDescr {
+    A Empresa A e a Empresa B usam a mesma plataforma e o mesmo banco de dados. Cada
+    pedido chega marcado com a empresa de quem pede. Quem decide quais linhas voltam é o
+    próprio banco: ele entrega só as linhas daquela empresa e recusa gravar dados em nome
+    de outra, mesmo que uma consulta da aplicação esqueça de filtrar. A regra no banco está
+    implementada e provada com tabelas de teste; os dados de negócio das empresas estão
+    planejados.
+  }
+
+  subgraph companies["Duas empresas"]
+    direction LR
+    companyA["`**Empresa A**`"] ~~~ companyB["`**Empresa B**`"]
+  end
+
+  platform["`**Nexus SaaS**<br/>uma plataforma, uma versão para todos`"]
+
+  subgraph database["Um banco de dados compartilhado"]
+    rule["`**Regra no próprio banco**<br/>cada pedido só alcança<br/>as linhas da própria empresa`"]
+    subgraph rows[" "]
+      direction LR
+      dataA["`**Dados da Empresa A**`"] ~~~ dataB["`**Dados da Empresa B**`"]
+    end
+    rule --> rows
+  end
+
+  noteRule["Uma consulta sem filtro, um erro de programação ou um pedido em nome<br/>de outra empresa não atravessa a regra: o banco devolve zero linhas<br/>ou recusa a gravação."]
+
+  subgraph legend["Legenda"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendOutcome["Contexto"]
+  end
+
+  companies -->|"cada pedido marcado com a empresa"| platform
+  platform -->|"consulta"| database
+  database ~~~ noteRule
+  noteRule ~~~ legend
+
+  class rule,legendImplemented implemented
+  class dataA,dataB,legendPlanned planned
+  class companyA,companyB,platform,legendOutcome neutral
+  class noteRule note
+  class database,companies boundary
+  class rows boundary
+  class legend legendBox
