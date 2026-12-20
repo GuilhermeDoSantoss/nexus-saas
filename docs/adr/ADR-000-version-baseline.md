@@ -1,6 +1,6 @@
 # ADR-000 — Baseline de versões e política de atualização
 
-- **Status:** Proposto (aguarda decisão do responsável pelo projeto)
+- **Status:** Proposto. Item 1 (Spring Boot 4.1.4) **aprovado** pelo responsável em 2026-12-20 (`GOV-02`) e aplicado em PR dedicado
 - **Data:** 2026-12-20
 - **Capacidades afetadas:** Engineering Foundation e todas as demais
 - **Prioridade:** P0
@@ -20,9 +20,9 @@ mostrou três fatos que pedem decisão explícita em vez de substituição silen
 ## Decisão proposta
 
 1. **Manter a linha 4.1 do Spring Boot** (decisão do blueprint) e **adotar o patch mais recente
-   da linha, 4.1.4**, em vez de 4.1.3. **Enquanto esta proposta não for aprovada (`GOV-02`), o
-   build usa 4.1.3**, o valor literal do blueprint: trocar o patch é uma decisão do responsável,
-   não do bootstrap.
+   da linha, 4.1.4**, em vez de 4.1.3. Aprovado pelo responsável em 2026-12-20 (`GOV-02`); o
+   build passa a usar 4.1.4 (seção "Atualização aplicada"). Até a aprovação, o build usou 4.1.3,
+   o valor literal do blueprint.
 2. Fixar as demais versões nos valores verificados:
 
    | Componente | Versão proposta |
@@ -134,6 +134,26 @@ executados com 4.1.4.
 
 Recomendação mantida: **adotar 4.1.4 em PR dedicado**, pelo driver PostgreSQL. O risco medido de
 compatibilidade é baixo (346 de 346 testes). A decisão continua com o responsável (`GOV-02`).
+
+## Atualização aplicada (2026-12-20)
+
+Autorizada pelo responsável, em PR dedicado, sem misturar outra mudança.
+
+| Verificação | Fonte ou comando | Resultado |
+|---|---|---|
+| Release publicada | `maven-metadata.xml` do Maven Central | 4.1.4 publicada; a linha 4.2 (4.2.1) existe e **não** foi adotada: troca de minor exige nova decisão |
+| Requisitos | `system-requirements.adoc` na tag `v4.1.4` do código-fonte oficial | Java 17 a 27, Gradle 8.14+ ou 9.x, Tomcat 11.0.x: o projeto usa Java 21 e Gradle 8.14.9 |
+| Versões gerenciadas | POMs oficiais de `spring-boot-dependencies` | 29 propriedades mudam (seção anterior) |
+| Versões resolvidas e carregadas | `dependencyInsight` e jars da imagem | Boot 4.1.4, Framework 7.0.12, Security 7.1.4, Tomcat 11.0.30, Liquibase 5.0.5, pgjdbc 42.7.15, Jackson 3.1.9, Micrometer 1.17.4 |
+| Vulnerabilidades conhecidas | Trivy 0.77.0, modo `rootfs`, todas as severidades, base de 2026-12-20 19:07 UTC, sobre os jars antes e depois (controle: o mesmo comando detecta o CVE alto do Guava 33.7.1) | **0** avisos publicados para pgjdbc 42.7.14, Tomcat 11.0.27, Security 7.1.3, Spring MVC 7.0.11 e Liquibase 5.0.4; 0 para as versões novas. A afirmação de que o pgjdbc 42.7.15 corrige vulnerabilidades vem da página de release do driver e **não** tem identificador publicado nessa base |
+| Build, testes, arquitetura e formatação | `./gradlew clean check --no-build-cache` | 311 testes, 0 falhas (mesma suíte de `main`) |
+| Migrations | Liquibase 5.0.5 sobre banco existente e sobre volume novo | Existente: 0 executados, 1 já aplicado, checksum aceito. Novo: 1 executado |
+| Imagem e runtime | `docker build`; Compose; `scripts/smoke-test.sh` | 18 de 18 |
+| Scanners | Trivy `filesystem` e `image` (HIGH/CRITICAL), Gitleaks | Sem achados |
+| `SEC-06` sobre 4.1.4 | Integração simulada de `main` com os PRs de pipeline, `SEC-06`, CSRF e este | 346 testes, 0 falhas; em runtime, `kid` forjado com o Keycloak pausado → `401` em cerca de 4,5 ms e uma única tentativa de busca limitada a 3 s |
+
+Motivo da adoção, revisto: manutenção do patch da linha suportada, incluindo as correções do
+driver PostgreSQL descritas pelo fornecedor. Não há CVE confirmado como motivo.
 
 ## Itens não verificados
 
