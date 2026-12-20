@@ -378,3 +378,23 @@ verificações embutidas foram as usadas localmente; CodeQL só roda no GitHub (
 - **Backup e restore**, observabilidade (métricas, traces, dashboards) e frontend: fora desta
   entrega.
 
+## 8. Ferramentas de documentação
+
+Os diagramas de [`diagrams/`](diagrams/README.md) são gerados por
+[`scripts/render-diagrams.sh`](../../scripts/render-diagrams.sh). A ferramenta não entra no build
+da aplicação nem no `versions.lock`: a fonte de verdade das versões é o próprio script.
+
+| Ferramenta | Versão | Como é fixada |
+|---|---|---|
+| `@mermaid-js/mermaid-cli` | 12.2.0 | Constante no script |
+| `mermaid` | 12.4.1 | `overrides` do `package.json` temporário que o script cria |
+| `puppeteer` | 25.19.0 | Idem |
+| Navegador | Chrome for Testing 158.0.8127.88 (o usado nas imagens versionadas) | Não é fixado: o script usa o navegador da máquina |
+| Node.js | 22 | Requisito do script |
+
+Limites conhecidos, detalhados na seção 5 do [índice dos diagramas](diagrams/README.md):
+
+- As dependências transitivas do mermaid-cli não são travadas (não há lockfile no repositório).
+  A instalação usa `--ignore-scripts` e acontece fora do repositório, em diretório de cache.
+- A igualdade byte a byte das imagens só foi comprovada na mesma máquina.
+- A verificação `--check` é local; não há job de CI para ela (decisão em aberto, `DOC-03`).

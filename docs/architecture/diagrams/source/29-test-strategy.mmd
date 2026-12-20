@@ -1,0 +1,59 @@
+%% Nexus SaaS - test strategy: the layers that run today and the layers still planned.
+%% Backed by: docs/testing/TEST_STRATEGY.md (sections 2 to 4), backend/src/test/java/** (architecture/*,
+%% bootstrap/**IntegrationTest), scripts/smoke-test.sh, .github/workflows/ci.yml, docs/adr/ADR-007.
+%% Test counts are deliberately absent: they go stale. See docs/PROJECT_CHECKLIST.md.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Estratégia de testes do Nexus SaaS
+  accDescr {
+    Hoje rodam seis camadas: regras de arquitetura com ArchUnit, a guarda de versões
+    fixadas da infraestrutura, testes unitários dos value objects, do catálogo de erros
+    e dos filtros, a integração com PostgreSQL real por Testcontainers, os testes do
+    contexto de tenant e do contrato de erros sobre o mesmo PostgreSQL e o smoke HTTP
+    no ambiente composto. Estão planejados os unitários de domínio de negócio, o
+    isolamento adversarial entre organizações, a concorrência de quota e pagamento, o
+    contrato OpenAPI, os testes de navegador e os de carga e recuperação. A homologação
+    no sandbox do PagBank depende da validação com o provedor.
+  }
+
+  subgraph today["Em execução hoje"]
+    architecture["`**Regras de arquitetura**<br/>ArchUnit em :backend:test, sem Docker<br/>prova: camadas, módulos, ciclos, transações`"]
+    pinning["`**Guarda da infraestrutura**<br/>:backend:test, sem Docker<br/>prova: imagens e actions fixadas`"]
+    unitToday["`**Unitários**<br/>:backend:test, sem Docker<br/>prova: TenantId, catálogo de erros, filtros`"]
+    integration["`**Integração com PostgreSQL real**<br/>:backend:integrationTest, Testcontainers<br/>prova: segurança HTTP, roles, health`"]
+    tenantContext["`**Contexto de tenant e contrato de erros**<br/>:backend:integrationTest, Testcontainers<br/>prova: pool de uma conexão, concorrência,<br/>Problem Details em cada recusa`"]
+    smoke["`**Smoke HTTP no ambiente composto**<br/>scripts/smoke-test.sh, Docker Compose<br/>prova: probes, 401 e token do Keycloak`"]
+    architecture ~~~ integration
+    pinning ~~~ tenantContext
+    unitToday ~~~ smoke
+  end
+
+  subgraph planned["Planejadas"]
+    unit["`**Unitários de domínio**<br/>invariantes, estados,<br/>matriz de permissões`"]
+    isolation["`**Isolamento adversarial**<br/>organização A contra B,<br/>RLS, IDOR`"]
+    concurrency["`**Concorrência**<br/>quota, provisionamento,<br/>confirmação financeira`"]
+    contract["`**Contrato da API**<br/>OpenAPI × comportamento`"]
+    e2e["`**E2E no navegador**<br/>Playwright<br/>com Keycloak`"]
+    load["`**Carga e recuperação**<br/>k6, banco indisponível,<br/>backup e restore`"]
+    unit ~~~ contract
+    isolation ~~~ e2e
+    concurrency ~~~ load
+  end
+
+  sandbox["`**Homologação no sandbox do PagBank**<br/>manual, com autorização explícita`"]
+
+  subgraph legend["Legenda · seta tracejada: previsto"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendValidation["Em validação"]
+  end
+
+  today -.->|"entram com cada capacidade"| planned
+  planned ~~~ sandbox
+  sandbox ~~~ legend
+
+  class architecture,pinning,unitToday,integration,tenantContext,smoke,legendImplemented implemented
+  class unit,isolation,concurrency,contract,e2e,load,legendPlanned planned
+  class sandbox,legendValidation validation
+  class today boundary
+  class planned boundaryPlanned
+  class legend legendBox

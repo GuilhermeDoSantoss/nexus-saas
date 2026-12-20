@@ -1,0 +1,43 @@
+%% Nexus SaaS - C4 System Context.
+%% Backed by: docs/architecture/C4/01-context.md, HttpSecurityConfiguration.java,
+%% infra/keycloak/realm/nexus-realm.json, scripts/smoke-test.sh, docs/adr/ADR-007.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart LR
+  accTitle: C4 System Context do Nexus SaaS
+  accDescr {
+    Pessoas de uma organização e o integrador empresarial usam o Nexus SaaS.
+    O Nexus SaaS delega a identidade ao Keycloak e os pagamentos ao PagBank.
+    Hoje existem a validação de JWT na API de integração e a emissão de tokens
+    por Client Credentials. O acesso pelo browser, o login OIDC e toda a
+    integração com o PagBank estão previstos; o contrato do PagBank está em
+    validação com o provedor.
+  }
+
+  subgraph legend["Legenda<br/>seta contínua: existe hoje<br/>seta tracejada: previsto"]
+    direction TB
+    legendImplemented["Implementado"] ~~~ legendValidation["Em validação"] ~~~ legendPerson["Pessoa"] ~~~ legendExternal[["Sistema externo"]]
+  end
+
+  people["`**Pessoas**<br/>OWNER, ADMIN,<br/>MANAGER,<br/>MEMBER, VIEWER`"]
+  integrator[["`**Integrador**<br/>sistema do cliente<br/>(M2M)`"]]
+
+  nexus["`**Nexus SaaS**<br/>plataforma B2B<br/>multi-tenant<br/>hoje: fundação<br/>executável, sem<br/>regra de negócio`"]
+
+  keycloak[["`**Keycloak 26**<br/>identidade<br/>OIDC / OAuth2`"]]
+  pagbank[["`**PagBank**<br/>sandbox: Pix,<br/>débito e crédito`"]]
+
+  people -.->|"HTTPS<br/>browser"| nexus
+  integrator -->|"JWT Bearer<br/>em /api/v1"| nexus
+  integrator -->|"Client<br/>Credentials"| keycloak
+  people -.->|"login na tela<br/>do provedor"| keycloak
+  nexus -->|"valida JWT<br/>(JWKS)"| keycloak
+  nexus -.->|"login OIDC<br/>+ PKCE"| keycloak
+  nexus -.->|"cobrança<br/>e consulta"| pagbank
+  pagbank -.->|"notificação<br/>financeira"| nexus
+  people -.->|"cartão pelo SDK<br/>do provedor"| pagbank
+
+  class people,legendPerson person
+  class integrator,keycloak,legendExternal external
+  class nexus,legendImplemented implemented
+  class pagbank,legendValidation validation
+  class legend legendBox

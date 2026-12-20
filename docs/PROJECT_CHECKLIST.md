@@ -256,6 +256,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 |---|---|---|---|---|---|
 | DOC-01 | Consolidação de produto | Métricas com dados medidos (tempo de onboarding, sucesso de convite, tarefas concluídas, adoção, consumo); modelo de custos com custo por tenant e por plano; MRR, ARR e churn apenas com dataset hipotético declarado; plano de adoção | VAL-01 | `Pendente` | — |
 | DOC-02 | Entregáveis de cliente | Troubleshooting, handoff operacional, plano e relato do piloto, feedback registrado, retrospectiva; nada apresentado como experiência com cliente real | VAL-04 | `Pendente` | — |
+| DOC-03 | Documentação visual | Diagramas com fonte versionada e imagem renderizada (SVG e PNG, tema claro e escuro); estado de cada elemento marcado como implementado, planejado, em validação ou futuro; README com seleção, legenda e índice; cada visão prevista entra na mesma entrega da capacidade que a implementa; capturas de tela só reais | — | `Em andamento` | 13 das 34 visões do [índice](architecture/diagrams/README.md) disponíveis; [README](../README.md) visual; [política de capturas](assets/screenshots/README.md), sem nenhuma captura ainda (registro abaixo) |
 | REL-01 | README de portfólio | PT-BR com resumo em inglês; evidências reais; limitações | VAL-01 | `Pendente` | — |
 | REL-02 | Estudo de caso técnico | Decisões, trade-offs, resultados reais | REL-01 | `Pendente` | — |
 | REL-03 | Roteiro e vídeo de demonstração | Vídeo de aproximadamente quatro minutos na ordem problema → decisão → demo → evidência → limites; roteiro de entrevista com os 12 pontos da narrativa | REL-01 | `Pendente` | — |
@@ -464,6 +465,29 @@ Achados da validação, nenhum corrigido nesta entrega:
 | Depois de uma falha de bind de porta, o container fica sem rede e o `up` seguinte falha com `UnknownHostException: postgres` | Baixa (comportamento do Docker) | Documentado no runbook de recuperação: `--force-recreate` |
 | Token aceito até 60 s depois de `exp` (tolerância padrão de relógio) | Informativa | Decidir em `IAM-06` |
 
+### Documentação visual (`DOC-03`)
+
+Executado em 2026-12-20, no branch `docs/visual-readme-and-architecture-diagrams`. Nenhum código
+de produção foi alterado.
+
+| Verificação | Como | Resultado |
+|---|---|---|
+| Renderização | `scripts/render-diagrams.sh` (mermaid-cli 12.2.0, mermaid 12.4.1, Chrome for Testing 158) | 13 visões, 52 imagens (SVG e PNG, claro e escuro) |
+| Reprodutibilidade na mesma máquina | Duas renderizações completas, comparação de SHA-256 | 52 de 52 imagens idênticas |
+| Defasagem entre fonte e imagem | `scripts/render-diagrams.sh --check` | `Diagrams are complete and up to date.` |
+| Inspeção visual | As 13 visões abertas como PNG em pelo menos um tema; as visões 33 e 34 nos dois | Sem corte, sobreposição ou rótulo ilegível. As visões 33 e 34 foram refeitas até não haver seta sobre título e a largura ficar abaixo de 1.160 px |
+| Correspondência com o código | Identificadores das fontes comparados com as classes de produção; pacotes citados comparados com os pacotes existentes | 22 nomes de classe citados, todos existentes; 6 referências de pacote, todas existentes. Os demais identificadores são nomes de produtos, tipos do framework ou a porta `PaymentGateway`, marcada como planejada |
+| Estado das visões | Visões 01, 04, 05, 06, 29 e 31 atualizadas para o contrato de erros e o contexto de tenant; tabela "implementado × planejado" do índice revista | Nenhuma capacidade planejada aparece com borda de implementada |
+| Higiene dos SVG | Busca por `<script`, `foreignObject`, `@font-face`, URL externa e caminho local | Nenhuma ocorrência; só os dois namespaces XML |
+| Banner | `xmllint --noout`; cada variante aberta sobre o fundo do tema | XML válido; legível em `#ffffff` e `#0d1117` |
+| Referências do README e dos documentos | Atributos `src`, `srcset`, `href` e âncoras conferidos por script; links Markdown pelo verificador de links | Nenhuma referência quebrada |
+| Exibição no GitHub | README do branch publicado obtido pela API de README renderizado do repositório; o HTML aberto em Chromium, nos esquemas claro e escuro, com as imagens do checkout | 7 blocos `<picture>` e o bloco `<details>` preservados; todas as imagens locais carregam; a variante troca com o tema; 19 links internos da página, todos com âncora existente. A página do GitHub em navegador de leitor não foi vista |
+| Legibilidade no README | Largura de cada imagem embutida comparada com a largura natural | Nenhuma abaixo de 81%: o texto dos nós fica com 12 px ou mais |
+| Exemplo de resposta de erro do README | Requisição real ao ambiente local, com token inválido e correlation id informado | `401`, `auth.invalid_token`, mesmo identificador no cabeçalho e no corpo |
+| Testes que leem a documentação | `./gradlew :backend:test`; depois, sem cache, `ProblemCatalogTest` (o catálogo de erros recebeu a imagem) e `InfrastructureImagePinningTest` | `BUILD SUCCESSFUL`; 19 testes nas duas classes, nenhuma falha |
+| Segredos | Gitleaks em modo diretório sobre `docs/`, `scripts/` e `README.md` | `no leaks found` |
+| Nomenclatura | `scripts/check-naming.sh` | `naming gate: no numbered chronological label found.` |
+
 ### Pipeline no GitHub Actions
 
 | Data | Workflow | Commit | Gatilho | Resultado |
@@ -500,6 +524,9 @@ Leitura dos resultados:
 | Prova de que um gate vermelho bloqueia o merge | `main` não tem proteção nem checks obrigatórios; os workflows rodam em PR, mas não barram | `EXT-06` ([passo a passo](operations/CI_CD_STRATEGY.md#6-configuração-do-repositório)) |
 | Leitura dos alertas do CodeQL pela API | A API de code scanning continua respondendo HTTP 403 para a integração (reconferido em 2026-12-20). Os alertas foram lidos por outra via — anotações do check `CodeQL` e comentários de revisão do bot no PR 1: 3 alertas altos, todos "Disabled Spring CSRF protection". **Não é possível afirmar que não há outros alertas** no repositório | `EXT-07`; responsável pelo repositório (aba Security) |
 | Qualquer comando no notebook de 4 GB | Ambiente não disponível nesta sessão | `FND-10` |
+| Verificação dos diagramas no CI | `scripts/render-diagrams.sh --check` instala o mermaid-cli pelo npm sem lockfile e precisa de um navegador; colocar isso no pipeline é uma decisão de cadeia de suprimentos ainda não tomada. Hoje a verificação é local | `DOC-03` |
+| Renderização dos diagramas em outra máquina ou sistema operacional | Só a sessão remota (Linux) foi usada; fontes diferentes podem deslocar rótulos | `DOC-03`, junto com `FND-10` |
+| Capturas de tela | Não há tela, dashboard nem trace para capturar | `WEB-*`, `OBS-03`, `OBS-04` |
 | `docker compose up --build` durante a validação dos runbooks | O build pelo Compose na sessão remota exige argumentos de proxy que o `compose.yaml` não carrega; toda subida usou `--no-build` sobre imagem construída antes. O build pelo Compose roda no CI | Job `Container image, vulnerability scan and smoke test` |
 | Saturação real do pool, resposta `403`, recusa por `readinessState`, erro de SQL em changeset novo | Nenhuma rota de negócio segura conexão ou nega por permissão; os demais exigem reconstruir a imagem | Seção "Não validado em runtime" de cada [runbook](operations/runbooks/README.md) |
 | Execução em arm64 | Só `linux/amd64` disponível | A definir |

@@ -29,3 +29,5 @@ Status: Proposta inicial — sem código implementado.
 - Fluxos dinâmicos: [`../sequence/`](../sequence/README.md)
 - Modelo de dados e máquinas de estado: [`../data/`](../data/README.md)
 - Decisões: [`../../adr/`](../../adr/README.md)
+- Visões renderizadas como imagem, com o estado de cada elemento (implementado, planejado, em
+  validação, futuro): [`../diagrams/`](../diagrams/README.md), visões 02, 03, 04 e 28

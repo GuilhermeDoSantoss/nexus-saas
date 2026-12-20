@@ -1,0 +1,55 @@
+%% Nexus SaaS - C4 Container.
+%% Backed by: docs/architecture/C4/02-container.md, compose.yaml, Dockerfile,
+%% backend/src/main/resources/application.yaml, HttpSecurityConfiguration.java,
+%% docs/PROJECT_CHECKLIST.md (status of each capability).
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: C4 Container do Nexus SaaS
+  accDescr {
+    Uma única aplicação Spring Boot é o artefato implantável. Hoje ela expõe a API de
+    integração protegida por JWT e as probes de health, grava no PostgreSQL 17 e valida
+    tokens com as chaves do Keycloak. O frontend web, a observabilidade e a cobrança
+    pelo PagBank estão planejados; a integração com o PagBank está em validação.
+    Worker, RabbitMQ e Redis são evoluções futuras de prioridade P1.
+  }
+
+  people["`**Pessoas**<br/>no navegador`"]
+  integrator[["`**Integrador**<br/>sistema parceiro (M2M)`"]]
+
+  frontend["`**Frontend web**<br/>HTML, CSS, JavaScript, Vite<br/>servido pela aplicação`"]
+  app["`**Aplicação Spring Boot**<br/>Java 21, monólito modular<br/>hoje: /api/v1 (JWT) e probes`"]
+  db[("`**PostgreSQL 17**<br/>roles separadas<br/>RLS: planejado`")]
+  keycloak[["`**Keycloak 26**<br/>realm nexus`"]]
+  pagbank[["`**PagBank**<br/>sandbox`"]]
+  observability["`**Observabilidade**<br/>OTel Collector, Prometheus,<br/>Tempo, Loki, Grafana`"]
+
+  subgraph asynchronous["Evoluções P1"]
+    worker["`**Worker**<br/>mesmo artefato`"] ~~~ rabbit["`**RabbitMQ**<br/>eventos, DLQ`"] ~~~ redis["`**Redis**<br/>cache de leitura`"]
+  end
+
+  subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
+    legendPlanned["Planejado (P0)"] ~~~ legendPerson["Pessoa"]
+    legendValidation["Em validação"] ~~~ legendExternal[["Sistema externo"]]
+    legendImplemented["Implementado"] ~~~ legendFuture["Futuro (P1/P2)"]
+  end
+
+  people -.->|"HTTPS"| frontend
+  frontend -.->|"BFF /app/api/v1<br/>sessão + CSRF"| app
+  integrator -->|"JWT Bearer<br/>/api/v1"| app
+  app -->|"JDBC<br/>Liquibase ao iniciar"| db
+  app -->|"JWKS:<br/>valida JWT"| keycloak
+  app -.->|"cobrança<br/>e consulta"| pagbank
+  app -.->|"telemetria OTLP"| observability
+  app -.->|"outbox e cache"| asynchronous
+  db ~~~ observability
+  pagbank ~~~ asynchronous
+  observability ~~~ legend
+
+  class people,legendPerson person
+  class integrator,keycloak,legendExternal external
+  class app,db,legendImplemented implemented
+  class frontend,observability,legendPlanned planned
+  class pagbank,legendValidation validation
+  class worker,rabbit,redis,legendFuture future
+  class asynchronous boundaryFuture
+  class legend legendBox

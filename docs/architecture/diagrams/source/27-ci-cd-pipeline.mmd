@@ -1,0 +1,60 @@
+%% Nexus SaaS - CI/CD and DevSecOps pipeline as it exists in GitHub Actions.
+%% Backed by: .github/workflows/ci.yml, .github/workflows/codeql.yml,
+%% docs/operations/CI_CD_STRATEGY.md (planned jobs), scripts/check-naming.sh, scripts/smoke-test.sh.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Pipeline de CI/CD e DevSecOps do Nexus SaaS
+  accDescr {
+    Pull requests, pushes na branch main e execuções manuais disparam os workflows CI e
+    CodeQL; o CodeQL também roda por agendamento semanal. O workflow CI tem cinco jobs:
+    gate de nomenclatura, build e testes do backend, varredura de secrets, varredura de
+    dependências e configuração, e a imagem de container com varredura e smoke test,
+    que depende do job de backend. Os jobs de contrato OpenAPI, frontend e testes de
+    navegador estão planejados. Nenhuma imagem é publicada e não há deploy.
+  }
+
+  subgraph triggers["Gatilhos"]
+    direction LR
+    events["`**pull_request**<br/>**push em main**<br/>**workflow_dispatch**`"] ~~~ schedule["`**schedule**<br/>segundas, 04:23 UTC<br/>só o CodeQL`"]
+  end
+
+  subgraph ci["CI · ci.yml"]
+    naming["`**Naming gate**<br/>scripts/check-naming.sh`"]
+    backend["`**Backend build and tests**<br/>./gradlew clean check<br/>relatórios e SBOM`"]
+    secrets["`**Secret scan (Gitleaks)**<br/>histórico completo`"]
+    image["`**Container image, vulnerability**<br/>**scan and smoke test**<br/>build, Trivy, compose, smoke`"]
+    dependencies["`**Dependency and**<br/>**configuration scan (Trivy)**<br/>HIGH e CRITICAL`"]
+    backend -->|"needs"| image
+    naming ~~~ secrets
+    secrets ~~~ dependencies
+  end
+
+  subgraph codeql["CodeQL · codeql.yml"]
+    analyze["`**Analyze (java-kotlin)**<br/>security-extended`"]
+  end
+
+  subgraph plannedJobs["Jobs planejados do CI"]
+    direction LR
+    contract["`**contract**<br/>OpenAPI gerado<br/>× versionado`"] ~~~ frontendJob["`**frontend**<br/>lint, testes<br/>e build`"] ~~~ e2e["`**e2e**<br/>Playwright<br/>com Keycloak`"]
+  end
+
+  noteDelivery["Sem deploy: a imagem recebe a tag do commit e não é publicada.<br/>Não existe ambiente de produção."]
+
+  subgraph legend["Legenda · seta contínua: existe hoje<br/>seta tracejada: previsto"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"]
+  end
+
+  triggers --> ci
+  triggers --> codeql
+  ci -.-> plannedJobs
+  plannedJobs ~~~ noteDelivery
+  noteDelivery ~~~ legend
+
+  class naming,backend,secrets,dependencies,image,analyze,legendImplemented implemented
+  class contract,frontendJob,e2e,legendPlanned planned
+  class events,schedule neutral
+  class noteDelivery note
+  class triggers,ci,codeql boundary
+  class plannedJobs boundaryPlanned
+  class legend legendBox

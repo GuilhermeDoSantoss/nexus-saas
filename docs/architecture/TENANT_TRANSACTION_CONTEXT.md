@@ -16,6 +16,17 @@ tenant a partir da rota e da membership chega em `ISO-06`. Decisões de origem:
 [ADR-002](../adr/ADR-002-shared-database-row-level-security.md) e
 [ADR-006](../adr/ADR-006-transactions-and-quota-enforcement.md).
 
+<p align="center">
+  <a href="diagrams/rendered/34-tenant-transaction-context.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="diagrams/rendered/34-tenant-transaction-context.dark.svg">
+      <img src="diagrams/rendered/34-tenant-transaction-context.light.svg" width="680" alt="Contexto de tenant por transação. Um use case, ainda planejado, chama a porta TenantTransactionRunner. Dentro do adapter JdbcTenantTransactionRunner, implementado, a sequência é: recusar contexto ausente ou troca de tenant, vincular o tenant com set_config local à transação, executar o trabalho e confirmar. Uma violação ou um commit recusado levam a rollback. As policies de RLS que leem o parâmetro aparecem como planejadas.">
+    </picture>
+  </a>
+</p>
+
+Fonte e variantes da imagem: [índice dos diagramas](diagrams/README.md), visão 34.
+
 ## 1. O problema
 
 Todas as organizações dividem o mesmo banco e as mesmas tabelas. O que separa uma da outra é
