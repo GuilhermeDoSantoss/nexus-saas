@@ -1,0 +1,42 @@
+\echo ==== E3 concurrency, WRITER session: holds the transient grant open for 6 seconds
+==== E3 concurrency, WRITER session: holds the transient grant open for 6 seconds
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+begin;
+BEGIN
+create function public.transient_grant_probe() returns integer
+  language sql security definer set search_path = pg_catalog, pg_temp
+as $$ select 1 $$;
+CREATE FUNCTION
+grant create on schema public to nexus_lookup;
+GRANT
+alter function public.transient_grant_probe() owner to nexus_lookup;
+ALTER FUNCTION
+select has_schema_privilege('nexus_lookup', 'public', 'CREATE') as writer_sees_create_for_lookup;
+ writer_sees_create_for_lookup 
+-------------------------------
+ t
+(1 row)
+
+select pg_sleep(6);
+ pg_sleep 
+----------
+ 
+(1 row)
+
+revoke create on schema public from nexus_lookup;
+REVOKE
+commit;
+COMMIT
+select pg_get_userbyid(p.proowner) as owner_after_commit from pg_proc p where p.oid = 'public.transient_grant_probe()'::regprocedure;
+ owner_after_commit 
+--------------------
+ nexus_lookup
+(1 row)
+

@@ -1,0 +1,253 @@
+\ir shared/constants.inc.sql
+-- Fixed identifiers of the throwaway model (no real data).
+\set tenant_a 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+\set tenant_b 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+\set identity_1 '11111111-1111-4111-8111-111111111111'
+\set identity_2 '22222222-2222-4222-8222-222222222222'
+\set issuer 'https://idp.example.test/realms/nexus'
+\set subject_1 'subject-one'
+\set subject_2 'subject-two'
+\echo ==== E4 alternative C: SECURITY DEFINER function owned by nexus_migrator, the owner of the tables
+==== E4 alternative C: SECURITY DEFINER function owned by nexus_migrator, the owner of the tables
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+begin;
+BEGIN
+create function public.c_memberships_of_principal(p_issuer text, p_subject text)
+  returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
+  language sql
+  stable
+  strict
+  security definer
+  set search_path = pg_catalog, pg_temp
+as $$
+  select m.tenant_id, m.role, m.status, t.status
+    from public.identities i
+    join public.memberships m on m.identity_id = i.id
+    join public.tenants t on t.id = m.tenant_id
+   where i.issuer = p_issuer
+     and i.subject = p_subject
+$$;
+CREATE FUNCTION
+grant execute on function public.c_memberships_of_principal(text, text) to nexus_app;
+GRANT
+-- Reports the identity under which the body of a function owned by nexus_migrator runs.
+create function public.c_definer_identity() returns text
+  language sql stable security definer set search_path = pg_catalog, pg_temp
+as $$ select current_user::text $$;
+CREATE FUNCTION
+grant execute on function public.c_definer_identity() to nexus_app;
+GRANT
+commit;
+COMMIT
+select p.oid::regprocedure as function, pg_get_userbyid(p.proowner) as owner, p.prosecdef as security_definer, p.proacl as acl
+  from pg_proc p where p.proname like 'c\_%' and p.pronamespace = 'public'::regnamespace order by 1;
+               function                |     owner      | security_definer |                             acl                              
+---------------------------------------+----------------+------------------+--------------------------------------------------------------
+ c_memberships_of_principal(text,text) | nexus_migrator | t                | {nexus_migrator=X/nexus_migrator,nexus_app=X/nexus_migrator}
+ c_definer_identity()                  | nexus_migrator | t                | {nexus_migrator=X/nexus_migrator,nexus_app=X/nexus_migrator}
+(2 rows)
+
+\echo ---- C as written: FORCE ROW LEVEL SECURITY binds the owner too, and no policy names nexus_migrator
+---- C as written: FORCE ROW LEVEL SECURITY binds the owner too, and no policy names nexus_migrator
+\c nexus nexus_app
+You are now connected to database "nexus" as user "nexus_app".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ nexus_app    | nexus_app
+(1 row)
+
+select public.c_definer_identity() as body_runs_as;
+  body_runs_as  
+----------------
+ nexus_migrator
+(1 row)
+
+select * from public.c_memberships_of_principal(:'issuer', :'subject_1');
+ tenant_id | role | membership_status | tenant_status 
+-----------+------+-------------------+---------------
+(0 rows)
+
+select count(*) = 0 as ok from public.c_memberships_of_principal(:'issuer', :'subject_1') \gset
+\echo CHECK [:ok] C: without tenant context the function owned by the table owner returns nothing
+CHECK [t] C: without tenant context the function owned by the table owner returns nothing
+begin;
+BEGIN
+select set_config('app.tenant_id', :'tenant_a', true);
+              set_config              
+--------------------------------------
+ aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+(1 row)
+
+select * from public.c_memberships_of_principal(:'issuer', :'subject_1');
+ tenant_id | role | membership_status | tenant_status 
+-----------+------+-------------------+---------------
+(0 rows)
+
+select count(*) = 0 as ok from public.c_memberships_of_principal(:'issuer', :'subject_1') \gset
+\echo CHECK [:ok] C: even with app.tenant_id set it returns nothing (the tenant policy is TO nexus_app, the body runs as nexus_migrator)
+CHECK [t] C: even with app.tenant_id set it returns nothing (the tenant policy is TO nexus_app, the body runs as nexus_migrator)
+commit;
+COMMIT
+\echo ---- C.1 making it work with FOR SELECT policies for the owner
+---- C.1 making it work with FOR SELECT policies for the owner
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+create policy memberships_owner_read on public.memberships for select to nexus_migrator using (true);
+CREATE POLICY
+create policy tenants_owner_read     on public.tenants     for select to nexus_migrator using (true);
+CREATE POLICY
+create policy identities_owner_read  on public.identities  for select to nexus_migrator using (true);
+CREATE POLICY
+\c nexus nexus_app
+You are now connected to database "nexus" as user "nexus_app".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ nexus_app    | nexus_app
+(1 row)
+
+select * from public.c_memberships_of_principal(:'issuer', :'subject_1') order by tenant_id;
+              tenant_id               |  role  | membership_status | tenant_status 
+--------------------------------------+--------+-------------------+---------------
+ aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa | OWNER  | ACTIVE            | ACTIVE
+ bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb | MEMBER | SUSPENDED         | SUSPENDED
+(2 rows)
+
+select count(*) = 2 as ok from public.c_memberships_of_principal(:'issuer', :'subject_1') \gset
+\echo CHECK [:ok] C.1: with owner policies the function returns the two memberships of identity 1
+CHECK [t] C.1: with owner policies the function returns the two memberships of identity 1
+\echo ---- C.1 consequence: the LOGIN role that runs DDL now reads every tenant directly, with no tenant context
+---- C.1 consequence: the LOGIN role that runs DDL now reads every tenant directly, with no tenant context
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+select tenant_id, identity_id, role, status from public.memberships order by tenant_id, identity_id;
+              tenant_id               |             identity_id              |  role  |  status   
+--------------------------------------+--------------------------------------+--------+-----------
+ aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa | 11111111-1111-4111-8111-111111111111 | OWNER  | ACTIVE
+ bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb | 11111111-1111-4111-8111-111111111111 | MEMBER | SUSPENDED
+ bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb | 22222222-2222-4222-8222-222222222222 | ADMIN  | ACTIVE
+(3 rows)
+
+select count(*) = 3 as ok from public.memberships \gset
+\echo CHECK [:ok] C.1: nexus_migrator reads all three memberships of both tenants directly
+CHECK [t] C.1: nexus_migrator reads all three memberships of both tenants directly
+drop policy memberships_owner_read on public.memberships;
+DROP POLICY
+drop policy tenants_owner_read on public.tenants;
+DROP POLICY
+drop policy identities_owner_read on public.identities;
+DROP POLICY
+select count(*) = 0 as ok from public.memberships \gset
+\echo CHECK [:ok] owner policies removed: nexus_migrator sees nothing again
+CHECK [t] owner policies removed: nexus_migrator sees nothing again
+\echo ---- C.2 making it work by dropping FORCE (contradicts the normative ENABLE + FORCE requirement)
+---- C.2 making it work by dropping FORCE (contradicts the normative ENABLE + FORCE requirement)
+alter table public.memberships no force row level security;
+ALTER TABLE
+alter table public.tenants no force row level security;
+ALTER TABLE
+alter table public.identities no force row level security;
+ALTER TABLE
+\c nexus nexus_app
+You are now connected to database "nexus" as user "nexus_app".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ nexus_app    | nexus_app
+(1 row)
+
+select count(*) = 2 as ok from public.c_memberships_of_principal(:'issuer', :'subject_1') \gset
+\echo CHECK [:ok] C.2: without FORCE the owner bypasses RLS and the function returns the two memberships
+CHECK [t] C.2: without FORCE the owner bypasses RLS and the function returns the two memberships
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+select count(*) = 3 as ok from public.memberships \gset
+\echo CHECK [:ok] C.2: without FORCE nexus_migrator reads every membership directly
+CHECK [t] C.2: without FORCE nexus_migrator reads every membership directly
+alter table public.memberships force row level security;
+ALTER TABLE
+alter table public.tenants force row level security;
+ALTER TABLE
+alter table public.identities force row level security;
+ALTER TABLE
+select bool_and(c.relrowsecurity and c.relforcerowsecurity) as ok
+  from pg_class c
+ where c.relnamespace = 'public'::regnamespace and c.relname in ('tenants', 'identities', 'memberships') \gset
+\echo CHECK [:ok] ENABLE + FORCE restored on the three tables
+CHECK [t] ENABLE + FORCE restored on the three tables
+\echo ---- blast radius: what the identity of the definer (nexus_migrator) may do; a flaw in such a function inherits all of it
+---- blast radius: what the identity of the definer (nexus_migrator) may do; a flaw in such a function inherits all of it
+\echo ---- (the same statements run as nexus_lookup fail with 42501, see 03-lookup-role-read-access)
+---- (the same statements run as nexus_lookup fail with 42501, see 03-lookup-role-read-access)
+begin;
+BEGIN
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+alter table public.memberships no force row level security;
+ALTER TABLE
+\echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
+CHECK-SQLSTATE expected=00000 observed=00000
+alter table public.memberships disable row level security;
+ALTER TABLE
+\echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
+CHECK-SQLSTATE expected=00000 observed=00000
+drop policy tenants_tenant_isolation on public.tenants;
+DROP POLICY
+\echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
+CHECK-SQLSTATE expected=00000 observed=00000
+create policy everything_for_runtime on public.identities for all to nexus_app using (true) with check (true);
+CREATE POLICY
+\echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
+CHECK-SQLSTATE expected=00000 observed=00000
+grant all on public.identities to nexus_app;
+GRANT
+\echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
+CHECK-SQLSTATE expected=00000 observed=00000
+drop table public.memberships;
+DROP TABLE
+\echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
+CHECK-SQLSTATE expected=00000 observed=00000
+rollback;
+ROLLBACK
+\echo ---- C cleanup
+---- C cleanup
+drop function public.c_memberships_of_principal(text, text);
+DROP FUNCTION
+drop function public.c_definer_identity();
+DROP FUNCTION
+select count(*) = 0 as ok from pg_proc p where p.proname like 'c\_%' and p.pronamespace = 'public'::regnamespace \gset
+\echo CHECK [:ok] no function of alternative C is left
+CHECK [t] no function of alternative C is left
+select count(*) = 0 as ok from pg_policies where 'nexus_migrator' = any (roles) \gset
+\echo CHECK [:ok] no policy names nexus_migrator
+CHECK [t] no policy names nexus_migrator

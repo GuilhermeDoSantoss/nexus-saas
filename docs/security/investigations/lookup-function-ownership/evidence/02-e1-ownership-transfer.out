@@ -1,0 +1,342 @@
+\ir shared/constants.inc.sql
+-- Fixed identifiers of the throwaway model (no real data).
+\set tenant_a 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+\set tenant_b 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+\set identity_1 '11111111-1111-4111-8111-111111111111'
+\set identity_2 '22222222-2222-4222-8222-222222222222'
+\set issuer 'https://idp.example.test/realms/nexus'
+\set subject_1 'subject-one'
+\set subject_2 'subject-two'
+\echo ==== E1 transferring the ownership of a function to nexus_lookup
+==== E1 transferring the ownership of a function to nexus_lookup
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+create function public.e1_probe() returns integer
+  language sql security definer set search_path = pg_catalog, pg_temp
+as $$ select 1 $$;
+CREATE FUNCTION
+select p.oid::regprocedure as function, pg_get_userbyid(p.proowner) as owner, p.proacl as acl
+  from pg_proc p where p.oid = 'public.e1_probe()'::regprocedure;
+  function  |     owner      |                acl                
+------------+----------------+-----------------------------------
+ e1_probe() | nexus_migrator | {nexus_migrator=X/nexus_migrator}
+(1 row)
+
+\echo ---- E1.a nexus_migrator is NOT a member of nexus_lookup (membership revoked by the superuser for this step only)
+---- E1.a nexus_migrator is NOT a member of nexus_lookup (membership revoked by the superuser for this step only)
+\c nexus postgres
+You are now connected to database "nexus" as user "postgres".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ postgres     | postgres
+(1 row)
+
+revoke nexus_lookup from nexus_migrator;
+REVOKE ROLE
+select count(*) as memberships_of_migrator from pg_auth_members a join pg_roles m on m.oid = a.member where m.rolname = 'nexus_migrator';
+ memberships_of_migrator 
+-------------------------
+                       0
+(1 row)
+
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+alter function public.e1_probe() owner to nexus_lookup;
+psql:02-e1-ownership-transfer.sql:19: ERROR:  42501: must be able to SET ROLE "nexus_lookup"
+LOCATION:  check_can_set_role, acl.c:5211
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+set role nexus_lookup;
+psql:02-e1-ownership-transfer.sql:21: ERROR:  42501: permission denied to set role "nexus_lookup"
+LOCATION:  call_string_check_hook, guc.c:6938
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+\echo ---- E1.a2 membership WITH INHERIT TRUE, SET FALSE: holding the privileges of the role is not what is checked
+---- E1.a2 membership WITH INHERIT TRUE, SET FALSE: holding the privileges of the role is not what is checked
+\c nexus postgres
+You are now connected to database "nexus" as user "postgres".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ postgres     | postgres
+(1 row)
+
+grant nexus_lookup to nexus_migrator with inherit true, set false;
+GRANT ROLE
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+alter function public.e1_probe() owner to nexus_lookup;
+psql:02-e1-ownership-transfer.sql:30: ERROR:  42501: must be able to SET ROLE "nexus_lookup"
+LOCATION:  check_can_set_role, acl.c:5211
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+\echo ---- E1.b membership exactly as the provisioning script grants it: WITH INHERIT FALSE, SET TRUE
+---- E1.b membership exactly as the provisioning script grants it: WITH INHERIT FALSE, SET TRUE
+\c nexus postgres
+You are now connected to database "nexus" as user "postgres".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ postgres     | postgres
+(1 row)
+
+revoke nexus_lookup from nexus_migrator;
+REVOKE ROLE
+grant nexus_lookup to nexus_migrator with inherit false, set true;
+GRANT ROLE
+select r.rolname as role, m.rolname as member, a.admin_option, a.inherit_option, a.set_option
+  from pg_auth_members a join pg_roles r on r.oid = a.roleid join pg_roles m on m.oid = a.member
+ where m.rolname = 'nexus_migrator';
+     role     |     member     | admin_option | inherit_option | set_option 
+--------------+----------------+--------------+----------------+------------
+ nexus_lookup | nexus_migrator | f            | f              | t
+(1 row)
+
+select has_schema_privilege('nexus_lookup', 'public', 'USAGE') as lookup_usage_on_public,
+       has_schema_privilege('nexus_lookup', 'public', 'CREATE') as lookup_create_on_public;
+ lookup_usage_on_public | lookup_create_on_public 
+------------------------+-------------------------
+ t                      | f
+(1 row)
+
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+alter function public.e1_probe() owner to nexus_lookup;
+psql:02-e1-ownership-transfer.sql:45: ERROR:  42501: permission denied for schema public
+LOCATION:  aclcheck_error, aclchk.c:2843
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+-- Same root cause when the function is created directly under the identity of nexus_lookup.
+begin;
+BEGIN
+set local role nexus_lookup;
+SET
+select current_user, session_user;
+ current_user |  session_user  
+--------------+----------------
+ nexus_lookup | nexus_migrator
+(1 row)
+
+create function public.e1_created_as_lookup() returns integer language sql as $$ select 1 $$;
+psql:02-e1-ownership-transfer.sql:52: ERROR:  42501: permission denied for schema public
+LOCATION:  aclcheck_error, aclchk.c:2843
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+rollback;
+ROLLBACK
+\echo ---- E1.c what makes it succeed
+---- E1.c what makes it succeed
+\echo ---- E1.c1 CREATE on the schema for the NEW OWNER (granted by the schema owner), with SET membership
+---- E1.c1 CREATE on the schema for the NEW OWNER (granted by the schema owner), with SET membership
+begin;
+BEGIN
+grant create on schema public to nexus_lookup;
+GRANT
+alter function public.e1_probe() owner to nexus_lookup;
+ALTER FUNCTION
+\echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
+CHECK-SQLSTATE expected=00000 observed=00000
+select p.oid::regprocedure as function, pg_get_userbyid(p.proowner) as owner, p.proacl as acl
+  from pg_proc p where p.oid = 'public.e1_probe()'::regprocedure;
+  function  |    owner     |              acl              
+------------+--------------+-------------------------------
+ e1_probe() | nexus_lookup | {nexus_lookup=X/nexus_lookup}
+(1 row)
+
+rollback;
+ROLLBACK
+\echo ---- E1.c2 CREATE alone is enough: USAGE on the schema is not part of the check
+---- E1.c2 CREATE alone is enough: USAGE on the schema is not part of the check
+begin;
+BEGIN
+revoke usage on schema public from nexus_lookup;
+REVOKE
+grant create on schema public to nexus_lookup;
+GRANT
+select n.nspacl as acl_of_public from pg_namespace n where n.nspname = 'public';
+                                        acl_of_public                                        
+---------------------------------------------------------------------------------------------
+ {nexus_migrator=UC/nexus_migrator,nexus_app=U/nexus_migrator,nexus_lookup=C/nexus_migrator}
+(1 row)
+
+alter function public.e1_probe() owner to nexus_lookup;
+ALTER FUNCTION
+\echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
+CHECK-SQLSTATE expected=00000 observed=00000
+rollback;
+ROLLBACK
+\echo ---- E1.c3 CREATE on the schema without SET membership is not enough either
+---- E1.c3 CREATE on the schema without SET membership is not enough either
+\c nexus postgres
+You are now connected to database "nexus" as user "postgres".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ postgres     | postgres
+(1 row)
+
+revoke nexus_lookup from nexus_migrator;
+REVOKE ROLE
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+begin;
+BEGIN
+grant create on schema public to nexus_lookup;
+GRANT
+alter function public.e1_probe() owner to nexus_lookup;
+psql:02-e1-ownership-transfer.sql:83: ERROR:  42501: must be able to SET ROLE "nexus_lookup"
+LOCATION:  check_can_set_role, acl.c:5211
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+rollback;
+ROLLBACK
+\c nexus postgres
+You are now connected to database "nexus" as user "postgres".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ postgres     | postgres
+(1 row)
+
+grant nexus_lookup to nexus_migrator with inherit false, set true;
+GRANT ROLE
+\echo ---- E1.c4 a superuser is exempt from both conditions
+---- E1.c4 a superuser is exempt from both conditions
+begin;
+BEGIN
+select has_schema_privilege('nexus_lookup', 'public', 'CREATE') as lookup_create_on_public;
+ lookup_create_on_public 
+-------------------------
+ f
+(1 row)
+
+alter function public.e1_probe() owner to nexus_lookup;
+ALTER FUNCTION
+\echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
+CHECK-SQLSTATE expected=00000 observed=00000
+select p.oid::regprocedure as function, pg_get_userbyid(p.proowner) as owner, p.proacl as acl
+  from pg_proc p where p.oid = 'public.e1_probe()'::regprocedure;
+  function  |    owner     |              acl              
+------------+--------------+-------------------------------
+ e1_probe() | nexus_lookup | {nexus_lookup=X/nexus_lookup}
+(1 row)
+
+rollback;
+ROLLBACK
+\echo ---- E1.d the order of the statements matters: after the transfer the migration role can no longer manage the ACL
+---- E1.d the order of the statements matters: after the transfer the migration role can no longer manage the ACL
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+begin;
+BEGIN
+grant create on schema public to nexus_lookup;
+GRANT
+alter function public.e1_probe() owner to nexus_lookup;
+ALTER FUNCTION
+savepoint after_owner_change;
+SAVEPOINT
+revoke all on function public.e1_probe() from public;
+psql:02-e1-ownership-transfer.sql:106: ERROR:  42501: permission denied for function e1_probe
+LOCATION:  aclcheck_error, aclchk.c:2843
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+rollback to savepoint after_owner_change;
+ROLLBACK
+grant execute on function public.e1_probe() to nexus_app;
+psql:02-e1-ownership-transfer.sql:109: ERROR:  42501: permission denied for function e1_probe
+LOCATION:  aclcheck_error, aclchk.c:2843
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+rollback;
+ROLLBACK
+\echo ---- E1.d2 working order: grant first, transfer afterwards; the ACL entries are re-attributed to the new owner
+---- E1.d2 working order: grant first, transfer afterwards; the ACL entries are re-attributed to the new owner
+begin;
+BEGIN
+grant create on schema public to nexus_lookup;
+GRANT
+grant execute on function public.e1_probe() to nexus_app;
+GRANT
+select p.oid::regprocedure as function, pg_get_userbyid(p.proowner) as owner, p.proacl as acl
+  from pg_proc p where p.oid = 'public.e1_probe()'::regprocedure;
+  function  |     owner      |                             acl                              
+------------+----------------+--------------------------------------------------------------
+ e1_probe() | nexus_migrator | {nexus_migrator=X/nexus_migrator,nexus_app=X/nexus_migrator}
+(1 row)
+
+alter function public.e1_probe() owner to nexus_lookup;
+ALTER FUNCTION
+\echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
+CHECK-SQLSTATE expected=00000 observed=00000
+select p.oid::regprocedure as function, pg_get_userbyid(p.proowner) as owner, p.proacl as acl
+  from pg_proc p where p.oid = 'public.e1_probe()'::regprocedure;
+  function  |    owner     |                          acl                           
+------------+--------------+--------------------------------------------------------
+ e1_probe() | nexus_lookup | {nexus_lookup=X/nexus_lookup,nexus_app=X/nexus_lookup}
+(1 row)
+
+select (pg_get_userbyid(p.proowner) = 'nexus_lookup'
+        and p.proacl::text = '{nexus_lookup=X/nexus_lookup,nexus_app=X/nexus_lookup}') as ok
+  from pg_proc p where p.oid = 'public.e1_probe()'::regprocedure \gset
+\echo CHECK [:ok] after the transfer the ACL is exactly owner + nexus_app, both granted by nexus_lookup
+CHECK [t] after the transfer the ACL is exactly owner + nexus_app, both granted by nexus_lookup
+rollback;
+ROLLBACK
+\echo ---- E1 cleanup: probe removed, membership back to the provisioned state
+---- E1 cleanup: probe removed, membership back to the provisioned state
+drop function public.e1_probe();
+DROP FUNCTION
+select r.rolname as role, m.rolname as member, a.admin_option, a.inherit_option, a.set_option
+  from pg_auth_members a join pg_roles r on r.oid = a.roleid join pg_roles m on m.oid = a.member
+ where r.rolname like 'nexus%' or m.rolname like 'nexus%';
+     role     |     member     | admin_option | inherit_option | set_option 
+--------------+----------------+--------------+----------------+------------
+ nexus_lookup | nexus_migrator | f            | f              | t
+(1 row)
+
+select count(*) = 1 and bool_and(r.rolname = 'nexus_lookup' and m.rolname = 'nexus_migrator'
+                                 and not a.admin_option and not a.inherit_option and a.set_option) as ok
+  from pg_auth_members a join pg_roles r on r.oid = a.roleid join pg_roles m on m.oid = a.member
+ where r.rolname like 'nexus%' or m.rolname like 'nexus%' \gset
+\echo CHECK [:ok] role membership equals the provisioned state (nexus_migrator in nexus_lookup, INHERIT FALSE, SET TRUE)
+CHECK [t] role membership equals the provisioned state (nexus_migrator in nexus_lookup, INHERIT FALSE, SET TRUE)
+select (not has_schema_privilege('nexus_lookup', 'public', 'CREATE')) as ok \gset
+\echo CHECK [:ok] nexus_lookup has no CREATE on public after the experiment
+CHECK [t] nexus_lookup has no CREATE on public after the experiment

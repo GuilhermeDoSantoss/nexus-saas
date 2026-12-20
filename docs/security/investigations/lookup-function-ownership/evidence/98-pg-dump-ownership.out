@@ -1,0 +1,32 @@
+==== pg_dump --schema-only: statements that involve nexus_lookup
+23:-- Name: lookup_a1; Type: SCHEMA; Schema: -; Owner: nexus_lookup
+26:CREATE SCHEMA lookup_a1;
+29:ALTER SCHEMA lookup_a1 OWNER TO nexus_lookup;
+35:CREATE SCHEMA lookup_a2;
+38:ALTER SCHEMA lookup_a2 OWNER TO nexus_migrator;
+47:ALTER SCHEMA public OWNER TO nexus_migrator;
+50:-- Name: memberships_of_principal(text, text); Type: FUNCTION; Schema: lookup_a1; Owner: nexus_lookup
+66:ALTER FUNCTION lookup_a1.memberships_of_principal(p_issuer text, p_subject text) OWNER TO nexus_lookup;
+69:-- Name: memberships_of_principal(text, text); Type: FUNCTION; Schema: lookup_a2; Owner: nexus_lookup
+85:ALTER FUNCTION lookup_a2.memberships_of_principal(p_issuer text, p_subject text) OWNER TO nexus_lookup;
+88:-- Name: memberships_of_principal(text, text); Type: FUNCTION; Schema: public; Owner: nexus_lookup
+104:ALTER FUNCTION public.memberships_of_principal(p_issuer text, p_subject text) OWNER TO nexus_lookup;
+235:CREATE POLICY identities_lookup_read ON public.identities FOR SELECT TO nexus_lookup USING (true);
+248:CREATE POLICY memberships_lookup_read ON public.memberships FOR SELECT TO nexus_lookup USING (true);
+268:CREATE POLICY tenants_lookup_read ON public.tenants FOR SELECT TO nexus_lookup USING (true);
+279:-- Name: SCHEMA lookup_a1; Type: ACL; Schema: -; Owner: nexus_lookup
+298:GRANT USAGE ON SCHEMA public TO nexus_lookup;
+302:-- Name: FUNCTION memberships_of_principal(p_issuer text, p_subject text); Type: ACL; Schema: lookup_a1; Owner: nexus_lookup
+310:-- Name: FUNCTION memberships_of_principal(p_issuer text, p_subject text); Type: ACL; Schema: lookup_a2; Owner: nexus_lookup
+318:-- Name: FUNCTION memberships_of_principal(p_issuer text, p_subject text); Type: ACL; Schema: public; Owner: nexus_lookup
+329:GRANT SELECT(id) ON TABLE public.identities TO nexus_lookup;
+336:GRANT SELECT(issuer) ON TABLE public.identities TO nexus_lookup;
+343:GRANT SELECT(subject) ON TABLE public.identities TO nexus_lookup;
+357:GRANT SELECT(tenant_id) ON TABLE public.memberships TO nexus_lookup;
+364:GRANT SELECT(identity_id) ON TABLE public.memberships TO nexus_lookup;
+371:GRANT SELECT(role) ON TABLE public.memberships TO nexus_lookup;
+378:GRANT SELECT(status) ON TABLE public.memberships TO nexus_lookup;
+392:GRANT SELECT(id) ON TABLE public.tenants TO nexus_lookup;
+399:GRANT SELECT(status) ON TABLE public.tenants TO nexus_lookup;
+403:-- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: -; Owner: nexus_lookup
+406:ALTER DEFAULT PRIVILEGES FOR ROLE nexus_lookup REVOKE ALL ON FUNCTIONS FROM PUBLIC;

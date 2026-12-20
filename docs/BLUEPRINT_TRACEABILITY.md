@@ -130,7 +130,7 @@
 | ID | Requisito do Blueprint (paráfrase fiel) | Documentos que cobrem | Situação | Evidência de implementação |
 |---|---|---|---|---|
 | BP-SEC-01 | Tenant vem da rota e da membership ativa consultada no servidor; identidade por issuer e subject; nunca confiar em header, slug ou claim isolado | [`CLAUDE.md`](../CLAUDE.md) seção 8, [segurança](../.junie/guidelines_security.md), [sequência de autorização](architecture/sequence/authorization.md) | Coberto | Não implementado |
-| BP-SEC-02 | Descoberta de membership por lookup restrito à identidade autenticada, com role de acesso mínimo separada, sem superusuário | [ADR-002](adr/ADR-002-shared-database-row-level-security.md), [modelo relacional](architecture/data/relational-model.md) | Coberto | Não implementado |
+| BP-SEC-02 | Descoberta de membership por lookup restrito à identidade autenticada, com role de acesso mínimo separada, sem superusuário | [ADR-002](adr/ADR-002-shared-database-row-level-security.md), [ADR-013](adr/ADR-013-lookup-function-ownership.md) (modelo de propriedade e privilégios, proposto), [modelo relacional](architecture/data/relational-model.md) | Coberto | Não implementado; investigação com provas em PostgreSQL real concluída |
 | BP-SEC-03 | Toda transação tenant-scoped executa `set_config('app.tenant_id', ?, true)` parametrizado, na mesma conexão, antes de qualquer SQL | [ADR-002](adr/ADR-002-shared-database-row-level-security.md), [contexto de tenant por transação](architecture/TENANT_TRANSACTION_CONTEXT.md), [fluxo de isolamento](architecture/sequence/tenant-isolation-flow.md), [banco](../.junie/guidelines_database.md) | Coberto | Implementado na fronteira transacional (`ISO-01`): porta `TenantTransactionRunner` e adapter JDBC, provados com PostgreSQL real em pool de uma conexão. Ainda sem tabela de negócio que o use (`ISO-02`) |
 | BP-SEC-04 | RLS com `USING` e `WITH CHECK`, `FORCE ROW LEVEL SECURITY`, runtime sem propriedade nem `BYPASSRLS`, role de migrations separada, ausência de contexto nega, FKs compostas impedem cruzamento | [ADR-002](adr/ADR-002-shared-database-row-level-security.md), [banco](../.junie/guidelines_database.md) | Coberto com ajuste nesta revisão | Parcial: roles separadas e runtime sem propriedade, sem `BYPASSRLS` e sem DDL provados em PostgreSQL real (`FND-04`). RLS, `FORCE` e FKs compostas não implementados (`ISO-02`) |
 | BP-SEC-05 | BFF: Authorization Code + PKCE, sessão `HttpOnly`/`Secure`/`SameSite=Lax`, CSRF em mutações, cookies sem JWT | [ADR-004](adr/ADR-004-oidc-bff-and-resource-server.md), [sequência de autenticação](architecture/sequence/authentication.md) | Coberto | Não implementado (`IAM-02`) |
@@ -173,7 +173,7 @@
 |---|---|---|---|---|
 | BP-DLV-01 | `README.md` em PT-BR com resumo em inglês | [`README.md`](../README.md) | Coberto | Documental |
 | BP-DLV-02 | `docs/architecture/` com C4, sequências e STACK | [C4](architecture/C4/README.md), [sequências](architecture/sequence/README.md), [STACK](architecture/STACK.md) | Coberto | Documental |
-| BP-DLV-03 | `docs/adr/` | [índice de ADRs](adr/README.md) (ADR-000 a ADR-012) | Coberto | Documental |
+| BP-DLV-03 | `docs/adr/` | [índice de ADRs](adr/README.md) (ADR-000 a ADR-013) | Coberto | Documental |
 | BP-DLV-04 | `docs/product/` com PRD, discovery e métricas | [PRD](product/PRD.md), [hipóteses e métricas](product/HYPOTHESES_AND_METRICS.md); o discovery por organização fictícia está em [`docs/fde/`](fde/README.md) | Coberto | Documental |
 | BP-DLV-05 | `docs/fde/` com onboarding, UAT e handoff | [onboarding](fde/ONBOARDING_PLAN.md), [UAT](fde/UAT_PLAN.md); o handoff existe como seção do onboarding e do [desenho da solução](fde/SOLUTION_DESIGN.md) | Parcial — não há documento próprio de handoff (`DOC-02`) | Documental (parcial) |
 | BP-DLV-06 | `docs/security/threat-model` | [modelo de ameaças](security/threat-model/README.md) | Coberto | Documental |
@@ -295,6 +295,7 @@ O blueprint não trata destes pontos. Eles vieram do briefing de iniciação ou 
 | Regras de nova contratação com PRO vigente, pagamento tardio, estorno e reativação de projeto arquivado | [ADR-012](adr/ADR-012-subscription-expiration-and-reversals.md) | `GOV-14` |
 | Códigos HTTP além dos listados pelo blueprint (`202`, `204`, `422`) e valores de `code` no formato `<módulo>.<motivo>`, como `entitlements.quota_exceeded` | [backend](../.junie/guidelines_backend.md), [PRD](product/PRD.md) seção 4.11 | Primeiro contrato REST (`API-01`) |
 | Nomes das roles de banco, incluindo a role de lookup | [ADR-002](adr/ADR-002-shared-database-row-level-security.md) | `GOV-11` |
+| Schema dedicado para as funções de lookup e modelo de propriedade e de privilégios dessas funções (o blueprint exige o lookup restrito, sem fixar o mecanismo) | [ADR-013](adr/ADR-013-lookup-function-ownership.md) | `GOV-23` |
 | Lacunas de produto do discovery simulado: prazo por tarefa, papel financeiro, auditor somente leitura | [rastreabilidade de requisitos](fde/REQUIREMENTS_TRACEABILITY.md) | `GOV-13` |
 | Pacote base `com.guilhermedosantoss.nexus` (o blueprint deixa o prefixo em aberto) | [`CLAUDE.md`](../CLAUDE.md) seção 6 | `GOV-03` (decidido) |
 | Minimização dos dados do pagador no checkout: coletar só o que o contrato do provedor exige por meio de pagamento; não persistir nem registrar (o blueprint só trata de número de cartão e CVV) | [ADR-007](adr/ADR-007-payment-integration-strategy.md) seção 10, [PRD](product/PRD.md) (FR-PAY-19) | `GOV-19` (decidido em 2026-12-20) |
@@ -322,6 +323,7 @@ O detalhe, as opções e a recomendação de cada uma estão no [checklist](PROJ
 | `GOV-16` | Alcance de ADMIN e de MANAGER | Blueprint × proposta mais restritiva (D-06) — **decidida em 2026-12-20**: ADMIN conforme o blueprint; MANAGER limitado aos projetos que gerencia |
 | `GOV-21` | Organização suspensa: leitura durante a suspensão, quem suspende e reativa, e período do PRO | Pontos que a decisão `GOV-15` não fecha; o blueprint só diz que o operador não tem acesso implícito |
 | `GOV-22` | Débito com 3DS × política de conteúdo sem curinga | Decisão `GOV-20` × orientação do provedor de não restringir domínios no desafio 3DS |
+| `GOV-23` | Modelo de propriedade e de privilégios das funções de lookup | O blueprint exige lookup restrito e role mínima, sem fixar o mecanismo; o padrão documentado falhava em PostgreSQL real ([ADR-013](adr/ADR-013-lookup-function-ownership.md)) |
 
 ## 4. Verificação das referências entre ADRs
 
@@ -338,10 +340,10 @@ O detalhe, as opções e a recomendação de cada uma estão no [checklist](PROJ
 
 | Verificação | Resultado |
 |---|---|
-| Sequência | ADR-000 a ADR-012 presentes, sem lacuna e sem duplicidade |
-| Títulos × índice | 13 de 13 coincidem |
-| Status | Todos `Proposto`; nenhum aceito (aguardam `GOV-11`) |
-| Links com número divergente do destino | 0 em 182 links verificados em 2026-12-20, já incluindo este documento |
+| Sequência | ADR-000 a ADR-013 presentes, sem lacuna e sem duplicidade |
+| Títulos × índice | 14 de 14 coincidem |
+| Status | Todos `Proposto`; nenhum aceito (ADR-001 a ADR-012 aguardam `GOV-11`; ADR-013 aguarda `GOV-23`) |
+| Links com número divergente do destino | 0 em 237 links verificados em 2026-12-20, já incluindo este documento |
 | Números citados fora do intervalo existente | Nenhum |
 | Menções sem link com assunto errado | Nenhuma |
 | Referência frágil | Uma: ADR-012 citava um item numerado do ADR-007 (corrigida, I-03) |

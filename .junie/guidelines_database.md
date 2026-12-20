@@ -21,7 +21,7 @@ transação. Ler junto com `guidelines_security.md`.
 |---|---|---|---|
 | `nexus_migrator` | sim | Liquibase | Dona dos objetos; DDL |
 | `nexus_app` | sim | Runtime da aplicação | `SELECT/INSERT/UPDATE/DELETE` mínimos por tabela; `EXECUTE` nas funções de lookup; **sem** `BYPASSRLS`, **sem** `SUPERUSER`, **não** dona de tabela |
-| `nexus_lookup` | não | Dona das funções `SECURITY DEFINER` de lookup restrito | `SELECT` apenas nas colunas necessárias; sem `BYPASSRLS` |
+| `nexus_lookup` | não | Dona das funções `SECURITY DEFINER` de lookup restrito | `SELECT` por coluna, apenas nas colunas que cada função lê, mais policy `FOR SELECT`; sem `BYPASSRLS`; sem `CREATE` permanente em qualquer schema |
 
 - Os nomes acima são a convenção proposta; o que importa é a separação.
 - As roles são criadas pela **infraestrutura** (script de inicialização em
@@ -134,39 +134,60 @@ select set_config('app.tenant_id', $1, true);  -- third arg true = transaction-l
 ### Lookups antes do contexto
 
 Três consultas precisam ocorrer antes de existir tenant: memberships de uma identidade, convite
-pelo hash do token, cobrança pela referência do provedor. Para cada uma:
+pelo hash do token, cobrança pela referência do provedor. O modelo de propriedade e de privilégios
+é o do [ADR-013](../docs/adr/ADR-013-lookup-function-ownership.md) (**proposto**, aguardando
+aprovação em `GOV-23`); enquanto ele não for aceito, nenhuma função de lookup é criada. Para cada
+consulta:
 
 ```sql
-create function access_list_memberships(p_identity_id uuid)
-  returns table (tenant_id uuid, role text, status text)
+create function lookup.memberships_of_principal(p_issuer text, p_subject text)
+  returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
   language sql
   stable
+  strict
   security definer
-  set search_path = pg_catalog, public
+  set search_path = pg_catalog, pg_temp
 as $$
-  select m.tenant_id, m.role, m.status
-    from memberships m
-   where m.identity_id = p_identity_id
+  select m.tenant_id, m.role, m.status, t.status
+    from public.identities i
+    join public.memberships m on m.identity_id = i.id
+    join public.tenants t on t.id = m.tenant_id
+   where i.issuer = p_issuer
+     and i.subject = p_subject
 $$;
 
-alter function access_list_memberships(uuid) owner to nexus_lookup;
-revoke all on function access_list_memberships(uuid) from public;
-grant execute on function access_list_memberships(uuid) to nexus_app;
+revoke all on function lookup.memberships_of_principal(text, text) from public;
+grant execute on function lookup.memberships_of_principal(text, text) to nexus_app;
+grant create on schema lookup to nexus_lookup;
+alter function lookup.memberships_of_principal(text, text) owner to nexus_lookup;
+revoke create on schema lookup from nexus_lookup;
 ```
 
-- **Atenção ao dono da função:** `alter function ... owner to nexus_lookup` exige que
-  `nexus_lookup` tenha `CREATE` no schema da função, e o baseline só lhe concede `USAGE` em
-  `public` (falha reproduzida em PostgreSQL 17.12). O exemplo acima só funciona depois da decisão
-  registrada em `ISO-03`: schema dedicado de propriedade de `nexus_lookup` (recomendado) ou
-  concessão transitória de `CREATE` no changeset. O baseline já revoga de `PUBLIC` o `EXECUTE`
-  padrão de funções novas; o `grant execute` explícito continua obrigatório.
-- Função de propósito único, com parâmetros de busca exatos, retornando apenas as colunas
-  necessárias. Sem SQL dinâmico.
-- Dona: `nexus_lookup` (sem `BYPASSRLS`), com policy `FOR SELECT TO nexus_lookup` restrita à
-  tabela consultada.
-- `search_path` fixado na função.
-- Proibido criar repositório, função ou view genérica com acesso cross-tenant.
-- O nome e a assinatura exata são definidos na implementação; o padrão acima é obrigatório.
+- **Schema dedicado.** As funções ficam no schema `lookup`, de propriedade de `nexus_migrator` e
+  criado pelo script de provisionamento. `nexus_app` recebe apenas `USAGE` nesse schema e
+  `EXECUTE` em cada função.
+- **A ordem dos comandos é obrigatória.** `EXECUTE` é concedido **antes** da transferência: depois
+  dela, `nexus_migrator` deixa de poder alterar os privilégios da função. `alter function ... owner
+  to nexus_lookup` exige que `nexus_lookup` tenha `CREATE` no schema da função; por isso o
+  `CREATE` é concedido e revogado na mesma transação do changeset, só no schema `lookup`, nunca
+  em `public`.
+- **`search_path = pg_catalog, pg_temp` e nomes qualificados por schema.** A forma
+  `pg_catalog, public` é sequestrável: quando `pg_temp` não é listado, o PostgreSQL o consulta
+  primeiro para relações, e uma tabela temporária com o mesmo nome substitui a real.
+- **Leitura de `nexus_lookup`:** `SELECT` por coluna e policy `FOR SELECT TO nexus_lookup` em cada
+  tabela lida. Só o grant não basta: com `FORCE` e sem policy aplicável a role não enxerga linha
+  alguma.
+- **Alterar o corpo** é `DROP` + criar + conceder + transferir, no mesmo changeset. `CREATE OR
+  REPLACE` como `nexus_migrator` falha com `must be owner`, e esse é o comportamento desejado.
+- Função de propósito único, com parâmetros de busca exatos, `STRICT`, retornando apenas as
+  colunas necessárias. Sem SQL dinâmico, sem sobrecarga sem argumento, sem padrão de busca.
+- O banco não sabe quem chama: a restrição à identidade autenticada é da aplicação, que só passa
+  `issuer` e `subject` extraídos do token já validado.
+- Proibido criar repositório, função ou view genérica com acesso cross-tenant. Proibido conceder
+  `BYPASSRLS`, `SUPERUSER` ou `TEMPORARY` à role de runtime para contornar o modelo.
+- O nome do schema e a assinatura exata são definidos na implementação (`ISO-03`); o modelo acima
+  é obrigatório. As provas que o sustentam são reproduzíveis com
+  [`run-all.sh`](../docs/security/investigations/lookup-function-ownership/README.md).
 
 ## 6. Transações
 

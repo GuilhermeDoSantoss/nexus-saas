@@ -1,0 +1,7 @@
+run finished     : 2026-12-20T17:15:59Z
+server           : PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+value checks     : 65 total, 0 not true
+sqlstate checks  : 70 total, 0 mismatched
+error lines      : 47 observed, 47 announced by a CHECK-SQLSTATE
+aborted-transaction noise (25P02): 0
+RESULT           : PASS
