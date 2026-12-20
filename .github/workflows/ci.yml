@@ -16,9 +16,14 @@ on:
 permissions:
   contents: read
 
+# Pull request: a new push supersedes the run of the previous commit, which is cancelled.
+# Push to main: every merge commit gets its own group and keeps its run. With a group per branch,
+# merging several pull requests in a row cancelled the run of every intermediate commit (and the
+# platform keeps at most one pending run per group, so disabling cancellation alone would still
+# drop runs): those commits ended with no verdict at all.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36

@@ -2,17 +2,18 @@
 
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
-> in every delivery. As of the last update the repository holds the documentation baseline, the
+> in every delivery. As of the last update `main` holds the documentation baseline, the
 > executable backend foundation, the HTTP error contract and the per-transaction tenant context;
-> no business capability is implemented, and everything after the foundation is in open pull
-> requests, not yet in `main`.
+> no business capability is implemented. Pull requests 1 to 11 are merged; `main` is neither the
+> default branch nor protected.
 
 **Última atualização:** 2026-12-20 · **Estado do repositório:** documentação conciliada com o
 Blueprint v3.1 e fundação executável do backend (build, segurança HTTP básica, roles e migration
-de base, imagem, Compose e workflows de CI) em `main`. Em pull requests abertos, ainda não
-integrados: pacote base, governança, contrato de erros HTTP (`API-01`), contexto de tenant por
-transação (`ISO-01`), decisão sobre as funções de lookup, runbooks, documentação visual e a
-correção das entradas declaradas dos testes (`FND-11`). Nenhuma regra de negócio, frontend ou
+de base, imagem, Compose e workflows de CI), pacote base, governança, contrato de erros HTTP
+(`API-01`), contexto de tenant por transação (`ISO-01`), decisão proposta sobre as funções de
+lookup, runbooks, documentação visual e entradas declaradas dos testes (`FND-11`), todos em
+`main` desde 2026-12-20 (PRs 1 a 11 integrados pelo responsável; `main` em `5683e33`). `main`
+**não** é o branch padrão nem está protegida (`EXT-06`). Nenhuma regra de negócio, frontend ou
 integração de pagamento.
 
 Ordem e recorte de PRs: [`DELIVERY_PLAN.md`](DELIVERY_PLAN.md) · Requisitos:
@@ -38,7 +39,7 @@ escrito" não é evidência; "teste executado, com resultado" é.
 | ID | Decisão | Recomendação | Impacto se não decidir | Status |
 |---|---|---|---|---|
 | GOV-01 | **Blueprint v3.1** (17/12/2026): recebido e lido integralmente em 2026-12-20; conciliado em [`BLUEPRINT_TRACEABILITY.md`](BLUEPRINT_TRACEABILITY.md). O arquivo fica fora do repositório (SHA-256 `7608a5ec5bb11ff19e022b625805210fe03a0964e6025a3fb5524ed031c4df11`) porque contém rótulos internos de planejamento que o próprio blueprint proíbe publicar. **Resta decidir:** versionar ou não uma cópia sanitizada | Não versionar o original; se a consulta pelo repositório for desejada, versionar uma cópia sem os rótulos internos em `docs/blueprint/` | Quem não tem o arquivo depende apenas da matriz de rastreabilidade | Conciliação `Entregue para revisão`; cópia sanitizada `Aguardando decisão` |
-| GOV-02 | Patch do Spring Boot: 4.1.3 ou 4.1.4 | **Subir para 4.1.4 em PR dedicado, depois de aprovação.** A baseline continua **4.1.3** (instrução do responsável em 2026-12-20: manter até ver as diferenças concretas). Evidências, detalhadas no [ADR-000](adr/ADR-000-version-baseline.md): o 4.1.4 traz 29 correções de defeito, nenhuma de defeito observado neste projeto, e nenhum CVE do próprio Boot; atualiza o driver PostgreSQL de 42.7.14 para **42.7.15, que corrige vulnerabilidades presentes na versão em uso** (entre elas uma em que a conexão não é encerrada depois de uma exceção, relevante para pool e contexto de tenant); os avisos do Spring corrigidos na mesma linha atingem recursos que o Nexus não usa; os avisos do Tomcat 11.0.28 a 11.0.30 **não foram conferidos** (site inacessível). Com 4.1.4 o `clean check` passou na suíte da fundação; imagem e Compose não foram executados. Alternativa: manter 4.1.3 e fixar só o driver em 42.7.15 (mudança menor, mas fora da combinação testada pelo BOM) | O driver JDBC segue na versão anterior à correção de segurança | `Aguardando decisão` (não bloqueia o build; pesa mais a partir de `ISO-02`, quando o banco passa a guardar dados de tenant) |
+| GOV-02 | Patch do Spring Boot: 4.1.3 ou 4.1.4 | **Subir para 4.1.4 em PR dedicado, depois de aprovação.** A baseline continua **4.1.3** (instrução do responsável em 2026-12-20: manter até ver as diferenças concretas). Evidências, detalhadas no [ADR-000](adr/ADR-000-version-baseline.md): o 4.1.4 traz 29 correções de defeito, nenhuma de defeito observado neste projeto, e nenhum CVE do próprio Boot; atualiza o driver PostgreSQL de 42.7.14 para **42.7.15, que corrige vulnerabilidades presentes na versão em uso** (entre elas uma em que a conexão não é encerrada depois de uma exceção, relevante para pool e contexto de tenant); os avisos do Spring corrigidos na mesma linha atingem recursos que o Nexus não usa; os avisos do Tomcat 11.0.28 a 11.0.30 **não foram conferidos** (site inacessível). Com 4.1.4 o `clean check` passou na suíte da fundação; imagem e Compose não foram executados. Alternativa: manter 4.1.3 e fixar só o driver em 42.7.15 (mudança menor, mas fora da combinação testada pelo BOM) Reavaliado em 2026-12-20 com o código atual: 29 versões gerenciadas mudam (POMs oficiais); `clean check` com 4.1.4 passou com **346 testes, 0 falhas**; o decoder JWT padrão do Security 7.1.4 continua sem limite de taxa, então `SEC-06` segue necessário ([ADR-000](adr/ADR-000-version-baseline.md#reavaliação-com-o-código-atual-2026-12-20-depois-de-sec-06)). | O driver JDBC segue na versão anterior à correção de segurança | `Aguardando decisão` (não bloqueia o build; pesa mais a partir de `ISO-02`, quando o banco passa a guardar dados de tenant) |
 | GOV-04 | Preço e período fictícios do PRO | R$ 49,90 por 30 dias, pagamento único, sem renovação automática | Bloqueia `ENT-01` e `PAY-01` | `Aguardando decisão` |
 | GOV-05 | Matriz RBAC, máquina de estados de tarefas e de pagamentos | Propostas em [`product/ACCESS_CONTROL_MATRIX.md`](product/ACCESS_CONTROL_MATRIX.md), [`product/DOMAIN_RULES.md`](product/DOMAIN_RULES.md) e [ADR-005](adr/ADR-005-contextual-rbac.md) | Bloqueia `ACC-01`, `TSK-01`, `PAY-01` | `Aguardando decisão` |
 | GOV-11 | Aceite dos ADRs 001 a 012 | Aceitar ou devolver com ajustes, um a um | Implementação sem decisão registrada | `Aguardando decisão` |
@@ -113,6 +114,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | FND-09 | Scanners e SBOM | CodeQL, Gitleaks, Trivy e CycloneDX executando; achados triados | FND-08 | `Entregue para revisão` | No GitHub: Gitleaks, Trivy (`filesystem` e `image`) e CodeQL `java-kotlin` ([execução 1](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50590345156)) concluíram com `success`; SBOM publicado como artefato `backend-sbom-cyclonedx`. Triagem local em [STACK](architecture/STACK.md) 7.6. **Os alertas do CodeQL não puderam ser lidos pela integração desta sessão (HTTP 403)**: conferir a aba Security do repositório |
 | FND-10 | Validação na máquina de referência (4 GB) | `./gradlew :backend:test`, `docker compose up --wait` e `scripts/smoke-test.sh` executados no notebook; consumo de memória registrado; ajuste de limites se necessário | FND-06 | `Pendente` | Depende do responsável pelo projeto: a sessão de trabalho não tem acesso à máquina |
 | FND-11 | Entradas declaradas dos testes que leem arquivos do repositório | Todo arquivo fora de `backend/` lido por teste é entrada da tarefa Gradle; leitura não declarada falha o teste; alterar o arquivo reexecuta a tarefa; o gate do CI executa os testes sem reaproveitar resultado em cache | FND-01, FND-08 | `Entregue para revisão` | Defeito reproduzido antes da correção (catálogo de erros quebrado e `:backend:test` em `UP-TO-DATE`) e ausente depois (`ProblemCatalogTest` falha); `readsRepositoryFiles` em `backend/build.gradle.kts`; `RepositoryFilesTest` (3 testes); job `backend` com `--no-build-cache`. Ver [registro](#entradas-declaradas-das-tarefas-de-teste-fnd-11) |
+| FND-12 | Veredito do pipeline em cada commit de `main` | Todo commit integrado em `main` termina com execução própria de `CI` e `CodeQL` (sucesso ou falha), nunca `cancelled` por causa do merge seguinte; em PR, a execução superada continua sendo cancelada | FND-08 | `Entregue para revisão` | Defeito observado: sete dos oito merges de 2026-12-20 ficaram com `CI` e `CodeQL` cancelados. Grupo de concorrência por commit em `push`, cancelamento só em `pull_request`. Ver [auditoria](#auditoria-dos-pull-requests-e-de-main) |
 
 ### REST Standards & Contracts (`API`) — P0
 
@@ -528,6 +530,32 @@ Decisões e limites:
   passou a declarar o único arquivo que `PostgresTestDatabase` lê
   (`10-provision-roles.sh`), pelo mesmo mecanismo das demais entradas.
 
+### Auditoria dos Pull Requests e de `main`
+
+Executada em 2026-12-20 pela API do GitHub (`pulls`, `check-runs`, `actions/runs`, anotações),
+sobre o estado real do repositório, depois de o responsável integrar os PRs 3 a 11.
+
+| PR | Base ← origem | Head | Estado | Checks no head | O que aconteceu |
+|---|---|---|---|---|---|
+| [1](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/1) | `main` ← `feat/executable-backend-foundation` | `25c0e9b` | Integrado | 13 jobs `success`; **check `CodeQL`: `failure`** | Integrado com o check `CodeQL` vermelho: 3 alertas altos novos, "Disabled Spring CSRF protection" (`EXT-07`). É o único check reprovado em todos os PRs do repositório |
+| [2](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/2) | `feat/executable-backend-foundation` ← `refactor/base-package-standardization` | `8aadce4` | Integrado | Todos `success` | Integrado no branch da fundação 27 s depois de o PR 1 entrar em `main`: o conteúdo não chegou a `main` por ele |
+| [3](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/3) | `claude/quirky-gauss-50f6dz` ← `main` | `204d8a1` | Integrado | Todos `success` | Aberto e integrado pelo responsável: leva a fundação ao branch padrão atual |
+| [4](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/4) a [11](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/11) | `main` ← um branch por entrega | `8aadce4` a `695d8bf` | Integrados, em ordem, com merge commit | Todos `success` no head de cada PR | Integrados em 2026-12-20 entre 21:15:21 e 21:17:59 UTC |
+
+Achados:
+
+| # | Severidade | Achado | Tipo | Tratamento |
+|---|---|---|---|---|
+| 1 | Alta | Check `CodeQL` reprovado no PR 1 (`HttpSecurityConfiguration`, três chamadas `csrf(...disable)`) | Alerta de segurança | Revisão específica das cadeias e decisão documentada (`EXT-07`) |
+| 2 | Média | Sete dos oito commits de merge em `main` ficaram sem veredito: `CI` e `CodeQL` `cancelled` ([50680919137](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50680919137), [50680952591](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50680952591), [50680985914](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50680985914), [50681011852](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681011852), [50681063036](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681063036), [50681145816](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681145816), [50681172364](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681172364) e as execuções `CodeQL` correspondentes). Só `5683e33` foi verificado ([50681205440](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681205440), [50681205447](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681205447)) | Configuração de workflow (`concurrency` por branch com `cancel-in-progress: true`) | `FND-12` |
+| 3 | Média | `main` não é o branch padrão nem está protegida; o PR 1 entrou com check vermelho | Regra de proteção ausente | `EXT-06`, configuração do responsável |
+| 4 | Informativo | Status combinado legado (`/status`) responde `pending` com 0 contextos em todo commit | Nenhum: o repositório não usa status legados | Nenhum |
+
+Leitura: o conteúdo de `main` é idêntico ao do topo da pilha (`695d8bf`, diff vazio) e passou em
+`5683e33`. Os commits intermediários não têm execução própria, mas cada um corresponde ao head de
+um PR verificado como `pull_request`. O vermelho que aparece no histórico de `main` vem dos
+cancelamentos, não de falha de teste.
+
 ### Pipeline no GitHub Actions
 
 | Data | Workflow | Commit | Gatilho | Resultado |
@@ -552,6 +580,8 @@ Decisões e limites:
 | 2026-12-20 | `CI` — [50658178422](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50658178422) e `CodeQL` — [50658178523](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50658178523) | `2bceca5` (`docs/operational-runbooks`), [PR 9](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/9) → `main` | `pull_request` | `success` nos dois. `CI`: 5 jobs aprovados, 0 reprovados, 0 ignorados — Naming gate 8 s; Backend 52 s; Gitleaks 12 s; Trivy 23 s; imagem, scan e smoke 2 min 47 s. Artefatos: `backend-test-reports` (154.367 bytes), `backend-sbom-cyclonedx` (65.187 bytes). `CodeQL`: Analyze 2 min 1 s; check de resultado `CodeQL`: `success` |
 | 2026-12-20 | `CI` — [50658818687](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50658818687) e `CodeQL` — [50658818675](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50658818675) | `81dc725` (`docs/visual-readme-and-architecture-diagrams`), [PR 10](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/10) → `main` | `pull_request` | `success` nos dois. `CI`: 5 jobs aprovados, 0 reprovados, 0 ignorados — Naming gate 4 s; Backend 1 min 5 s; Gitleaks 6 s; Trivy 24 s; imagem, scan e smoke 2 min 57 s. Artefatos: `backend-test-reports` (154.549 bytes), `backend-sbom-cyclonedx` (65.186 bytes). `CodeQL`: Analyze 1 min 50 s; check de resultado `CodeQL`: `success` |
 | 2026-12-20 | `CI` — [50660038783](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50660038783) e `CodeQL` — [50660038777](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50660038777) | `83f3b5d` (`fix/test-task-repository-inputs`), [PR 11](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/11) → `main` | `pull_request` | `success` nos dois. `CI`: 5 jobs aprovados, 0 reprovados, 0 ignorados — Naming gate 4 s; Backend 1 min 5 s (primeira execução com `--no-build-cache`); Gitleaks 8 s; Trivy 23 s; imagem, scan e smoke 2 min 36 s. Artefatos: `backend-test-reports` (157.081 bytes), `backend-sbom-cyclonedx` (65.188 bytes). `CodeQL`: Analyze 2 min 12 s; check de resultado `CodeQL`: `success` |
+| 2026-12-20 | `CI` e `CodeQL` em `main`, sete commits de merge (`1ab0673` a `439e1e8`) | `1ab0673`, `19c77fc`, `0fce623`, `169fa7b`, `37edb28`, `69edcb9`, `439e1e8` | `push` | **`cancelled`** em todos, pelo merge seguinte (`FND-12`) |
+| 2026-12-20 | `CI` — [50681205440](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681205440) e `CodeQL` — [50681205447](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681205447) | `5683e33` (`main`, merge do PR 11) | `push` | `success`. 5 jobs aprovados, 0 reprovados, 0 ignorados: Naming gate 6 s; Backend 57 s; Gitleaks 12 s; Trivy 17 s; imagem, scan e smoke 3 min 10 s. Analyze 1 min 48 s |
 
 Leitura dos resultados:
 

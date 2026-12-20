@@ -115,6 +115,26 @@ catálogo; ela corrige o ponto relevante, mas tira o driver da combinação test
 uma exceção a ser desfeita no próximo upgrade. A baseline continua 4.1.3 até a aprovação
 (`GOV-02`).
 
+## Reavaliação com o código atual (2026-12-20, depois de `SEC-06`)
+
+Pedido do responsável: confirmar as diferenças em fonte oficial e as versões realmente
+carregadas, não apenas as declaradas.
+
+| Evidência | Fonte | Resultado |
+|---|---|---|
+| Versões gerenciadas que mudam | `spring-boot-dependencies` 4.1.3 e 4.1.4, POMs oficiais baixados do Maven Central | 29 de 195 propriedades mudam. No classpath do Nexus: pgjdbc 42.7.14 → 42.7.15, Spring Framework 7.0.11 → 7.0.12, Spring Security 7.1.3 → 7.1.4, Tomcat 11.0.27 → 11.0.30, Liquibase 5.0.4 → 5.0.5, Jackson 3.1.8 → 3.1.9, Micrometer 1.17.3 → 1.17.4 |
+| Versões resolvidas hoje | `./gradlew :backend:dependencyInsight` (motivo: travamento de dependências) e jars dentro da imagem em execução | Boot 4.1.3, pgjdbc 42.7.14, Framework 7.0.11, Security 7.1.3, Tomcat 11.0.27, Liquibase 5.0.4, Jackson 3.1.8: declarado = resolvido = carregado |
+| Compatibilidade com 4.1.4 | Worktree descartável com `main` e as correções de pipeline, `SEC-06` e CSRF combinadas; catálogo em 4.1.4, lockfiles regenerados, `versions.lock` alinhado; `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`, **346 testes, 0 falhas**, com as versões acima resolvidas para 4.1.4. Nada foi publicado |
+| Efeito em `SEC-06` | Bytecode de `spring-security-oauth2-jose` 7.1.4 | O decoder padrão continua montando a fonte de chaves com `rateLimited(false)`: a substituição feita em `SEC-06` segue necessária depois do upgrade |
+
+O que **não** foi reconferido nesta reavaliação: as páginas de release e os avisos de segurança
+(lidos na seção anterior), a severidade das vulnerabilidades corrigidas no pgjdbc 42.7.15 e os
+avisos do Tomcat, cujo site não é alcançável nesta sessão. Imagem e smoke test não foram
+executados com 4.1.4.
+
+Recomendação mantida: **adotar 4.1.4 em PR dedicado**, pelo driver PostgreSQL. O risco medido de
+compatibilidade é baixo (346 de 346 testes). A decisão continua com o responsável (`GOV-02`).
+
 ## Itens não verificados
 
 - Avisos de segurança do Tomcat 11.0.28 a 11.0.30: o site do Tomcat não é alcançável nesta

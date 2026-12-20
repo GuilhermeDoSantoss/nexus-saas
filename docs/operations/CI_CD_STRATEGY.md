@@ -46,6 +46,11 @@ Relatórios de teste e de scanners são publicados como artefatos do workflow.
 
 ## 3. Branch principal
 
+Cada commit que chega a `main` tem execução própria de `CI` e `CodeQL`: o grupo de concorrência
+dos workflows é o commit em `push` e o PR (`refs/pull/<n>/merge`) em `pull_request`, e só em `pull_request` uma
+execução superada é cancelada (`FND-12`). Com um grupo por branch, integrar vários PRs em
+sequência cancelava a execução de cada commit intermediário, que ficava sem veredito.
+
 Reexecuta todos os gates e acrescenta:
 
 | Job | Conteúdo |
