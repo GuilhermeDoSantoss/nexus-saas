@@ -307,7 +307,7 @@ Se algo não subir, comece pelo runbook de
 
 | Verificação | Comando | Precisa de Docker |
 |---|---|---|
-| Gate completo, o mesmo do CI: formatação, unitários, arquitetura, integração, SBOM | `./gradlew clean check` | Sim |
+| Gate completo, o mesmo do CI, sem reaproveitar resultado em cache: formatação, unitários, arquitetura, integração, SBOM | `./gradlew clean check --no-build-cache` | Sim |
 | Ciclo rápido: unitários e regras de arquitetura | `./gradlew :backend:test` | Não |
 | Integração com PostgreSQL real (Testcontainers) | `./gradlew :backend:integrationTest` | Sim |
 | Nomenclatura | `scripts/check-naming.sh` | Não |

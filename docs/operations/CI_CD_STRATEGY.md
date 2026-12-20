@@ -23,13 +23,17 @@ Convenções de branch, commit e PR: [`.junie/guidelines_git.md`](../../.junie/g
 5. **Menor privilégio.** `permissions` mínimas por job; nenhum segredo em PR de fork; nenhum
    segredo de sandbox em workflow de PR.
 6. **Nenhuma chamada ao provedor de pagamento** em pipelines automáticos.
+7. **O gate executa; não reaproveita.** O job `backend` roda com `--no-build-cache`: todo teste é
+   executado sobre o commit em revisão. O build cache do Gradle continua ligado no
+   desenvolvimento local, onde o ciclo rápido importa, e por isso todo arquivo do repositório
+   que um teste lê é entrada declarada da tarefa (`.junie/guidelines_testing.md`, seção 13).
 
 ## 2. Pull Request
 
 | Job | Conteúdo | Existe a partir de |
 |---|---|---|
 | `naming` | Verificação da regra de nomenclatura (regex de `.junie/guidelines_git.md`) | `FND-08` |
-| `backend` | `./gradlew clean check` na raiz do repositório: formatação (Spotless), `test` (unitários e ArchUnit, sem Docker), `integrationTest` (Testcontainers, PostgreSQL real), verificação de lockfiles | `FND-08` |
+| `backend` | `./gradlew clean check --no-build-cache` na raiz do repositório: formatação (Spotless), `test` (unitários e ArchUnit, sem Docker), `integrationTest` (Testcontainers, PostgreSQL real), verificação de lockfiles | `FND-08` |
 | `contract` | OpenAPI gerado × arquivo versionado em `openapi/` | `API-03` |
 | `frontend` | `npm ci`, lint (JS, CSS, HTML), testes de módulos, build de produção | `WEB-01` |
 | `e2e` | Aplicação + PostgreSQL + Keycloak + Playwright (desktop e mobile) | `WEB-12` |

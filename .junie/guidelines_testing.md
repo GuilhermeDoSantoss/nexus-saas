@@ -200,6 +200,15 @@ modifica dado não autorizado.
 - Todo cenário positivo tem os negativos correspondentes.
 - Cobertura definida por criticidade: isolamento, autorização, quota, idempotência e pagamentos
   exigem cobertura de ramos completa; não perseguir percentual global como meta.
+- **Arquivo do repositório lido por teste é entrada declarada da tarefa.** Teste que lê um
+  arquivo fora de `backend/` (Compose, Dockerfile, workflow, script de infraestrutura, documento
+  publicado) usa `RepositoryFiles`, e o arquivo entra na chamada `readsRepositoryFiles(...)` da
+  tarefa em `backend/build.gradle.kts`. O Gradle só reexecuta uma tarefa de teste quando uma
+  entrada declarada muda, e o build cache reaproveita o resultado pela mesma regra: arquivo lido
+  sem declaração pode mudar com a tarefa em `UP-TO-DATE` ou `FROM-CACHE`, e o teste que o lê
+  deixa de rodar sem falhar. `RepositoryFiles` recusa caminho não declarado
+  (`RepositoryFilesTest`). Ler esses arquivos direto com `java.nio.file` contorna a recusa e não
+  é aceito em revisão.
 
 ## 14. Documentação dos testes
 
@@ -228,4 +237,6 @@ O nome do teste descreve o comportamento; o comentário explica o que o nome nã
 - [ ] Cenários críticos e arranjos não óbvios comentados conforme a seção 14?
 - [ ] Tabela nova entrou na suíte adversarial de RLS?
 - [ ] Nenhum sleep, nenhuma dependência de ordem, nenhuma chamada externa?
+- [ ] Arquivo do repositório lido por teste passa por `RepositoryFiles` e está declarado na
+      tarefa?
 - [ ] O que não rodou está listado como pendente?

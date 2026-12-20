@@ -136,7 +136,7 @@ responsável, declarar o conflito em uma linha e dizer qual foi seguida.
 
 | Gate | Comando / ferramenta |
 |---|---|
-| Build, unitários, integração, ArchUnit, formatação | `./gradlew clean check` |
+| Build, unitários, integração, ArchUnit, formatação | `./gradlew clean check --no-build-cache` |
 | Análise estática | CodeQL |
 | Secrets | Gitleaks |
 | Vulnerabilidades | Trivy (filesystem e imagem) |
