@@ -34,7 +34,6 @@ escrito" não é evidência; "teste executado, com resultado" é.
 |---|---|---|---|---|
 | GOV-01 | **Blueprint v3.1** (17/12/2026): recebido e lido integralmente em 2026-12-20; conciliado em [`BLUEPRINT_TRACEABILITY.md`](BLUEPRINT_TRACEABILITY.md). O arquivo fica fora do repositório (SHA-256 `7608a5ec5bb11ff19e022b625805210fe03a0964e6025a3fb5524ed031c4df11`) porque contém rótulos internos de planejamento que o próprio blueprint proíbe publicar. **Resta decidir:** versionar ou não uma cópia sanitizada | Não versionar o original; se a consulta pelo repositório for desejada, versionar uma cópia sem os rótulos internos em `docs/blueprint/` | Quem não tem o arquivo depende apenas da matriz de rastreabilidade | Conciliação `Entregue para revisão`; cópia sanitizada `Aguardando decisão` |
 | GOV-02 | Patch do Spring Boot: 4.1.3 ou 4.1.4 | 4.1.4 ([ADR-000](adr/ADR-000-version-baseline.md)). O bootstrap usa **4.1.3**, a baseline literal do blueprint, até haver aprovação. Evidência nova: com 4.1.4 o `clean check` também passa (mesma suíte, 0 falhas); imagem e Compose não foram executados com 4.1.4 | Permanece no patch anterior ao mais recente da linha 4.1 | `Aguardando decisão` (não bloqueia: o build segue a baseline do blueprint) |
-| GOV-03 | Pacote base Java | `io.github.guilhermedosantoss.nexus`, por não depender de domínio registrado. **Adotado no bootstrap** como opção recomendada | Renomear depois custa mais a cada módulo implementado | `Aguardando decisão` (confirmação) |
 | GOV-04 | Preço e período fictícios do PRO | R$ 49,90 por 30 dias, pagamento único, sem renovação automática | Bloqueia `ENT-01` e `PAY-01` | `Aguardando decisão` |
 | GOV-05 | Matriz RBAC, máquina de estados de tarefas e de pagamentos | Propostas em [`product/ACCESS_CONTROL_MATRIX.md`](product/ACCESS_CONTROL_MATRIX.md), [`product/DOMAIN_RULES.md`](product/DOMAIN_RULES.md) e [ADR-005](adr/ADR-005-contextual-rbac.md) | Bloqueia `ACC-01`, `TSK-01`, `PAY-01` | `Aguardando decisão` |
 | GOV-11 | Aceite dos ADRs 001 a 012 | Aceitar ou devolver com ajustes, um a um | Implementação sem decisão registrada | `Aguardando decisão` |
@@ -46,6 +45,15 @@ escrito" não é evidência; "teste executado, com resultado" é.
 | GOV-18 | Branch principal. O repositório tem um único branch, que é o padrão e contém todo o histórico; **não existe `main`**. Sem um branch base, nenhum Pull Request pode ser aberto, e os gates de PR nunca disparam | Criar `main` a partir de um commit inicial vazio, torná-lo o padrão e protegê-lo; abrir as entregas como PRs contra ele, sem reescrever histórico | Nenhuma entrega passa por revisão ou por CI de PR; o histórico cresce direto no branch padrão | `Aguardando decisão` (exige autorização: cria um branch e altera configuração do repositório) |
 | GOV-19 | Dados do pagador no checkout. O contrato do PagBank exige CPF ou CNPJ do pagador (e, para débito com 3DS, telefone e endereço de cobrança) — dados pessoais que o produto não coletava | Coletar no checkout apenas o que o meio de pagamento exige, enviar ao provedor e **não persistir** além do necessário para conciliação; registrar base legal no PRD ([ADR-007](adr/ADR-007-payment-integration-strategy.md)) | Bloqueia `PAY-07` a `PAY-09` e `WEB-09` | `Aguardando decisão` |
 | GOV-20 | CSP da página de checkout. O SDK do PagBank é carregado de domínio do provedor e a autenticação 3DS abre frames de emissores, o que conflita com a CSP restritiva das demais páginas | CSP própria e mínima só para a rota de checkout, com os domínios do provedor listados; demais rotas mantêm a política estrita ([ADR-010](adr/ADR-010-framework-free-frontend.md)) | Bloqueia `WEB-09` e `WEB-11` | `Aguardando decisão` |
+
+## Decisões tomadas
+
+Decisões do responsável pelo projeto que deixaram de estar abertas. O texto registra o que foi
+decidido, quando, e onde a decisão passou a valer no repositório.
+
+| ID | Decisão | Data | Onde vale | Contraponto registrado |
+|---|---|---|---|---|
+| GOV-03 | Pacote base Java: **`com.guilhermedosantoss.nexus`** (grupo Gradle `com.guilhermedosantoss`). Substitui o prefixo `io.github.guilhermedosantoss`, que havia sido adotado provisoriamente no bootstrap | 2026-12-20 | Código de produção e de teste, `backend/build.gradle.kts`, [`CLAUDE.md`](../CLAUDE.md) seção 6, [arquitetura](architecture/ARCHITECTURE.md) seção 3 | O prefixo `com.` pressupõe, pela convenção do Java, um domínio controlado por quem publica. Sem efeito enquanto nenhum artefato for publicado em repositório público; se isso mudar, o namespace precisará ser comprovado |
 
 ## Pendências e bloqueios externos
 
