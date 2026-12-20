@@ -236,12 +236,15 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | OBS-02 | Métricas técnicas e de negócio | RED, pool, quota, pagamentos; sem labels de alta cardinalidade | PAY-04 | `Pendente` | — |
 | OBS-03 | Pipeline de telemetria | Collector, Prometheus, Tempo e Loki no profile `observability` | OBS-02 | `Pendente` | — |
 | OBS-04 | Dashboards Grafana | Versionados no repositório | OBS-03 | `Pendente` | — |
-| OBS-05 | Runbooks | Lista de `.junie/guidelines_observability.md` coberta | OBS-04 | `Pendente` | — |
+| OBS-05 | Runbooks | Lista de `.junie/guidelines_observability.md` coberta | OBS-04 | `Em andamento` | Nove runbooks das capacidades existentes em [`operations/runbooks/`](operations/runbooks/README.md), cada procedimento executado contra o Compose local (registro abaixo). Da lista obrigatória estão cobertos falha do PostgreSQL, falha de migration e suspeita de vazamento cross-tenant; os doze restantes dependem de capacidades que ainda não existem (`OBS-06`) |
+| OBS-06 | Runbooks das capacidades futuras | Cada runbook da lista obrigatória entra na mesma entrega da capacidade de que depende, executado em ambiente de teste: problemas de autorização (`ACC-01`, `ISO-06`), noisy neighbor (`SEC-02`, `OBS-02`), falha de quota (`ENT-02`), pagamento não confirmado (`PAY-04`, `PAY-06`), webhook indisponível (`PAY-05`, `WHK`), Redis indisponível (`CCH`), RabbitMQ indisponível, backlog elevado e DLQ (`MSG`), backup e restore (`VAL-03`), rollback e recuperação (`REL-04`) | As capacidades citadas | `Pendente` | Lista em [runbooks](operations/runbooks/README.md#runbooks-ainda-não-escritos) |
+| OBS-07 | Sinais de operação que faltam | (a) rejeição `401` localizável pelo correlation id sem mudar o nível de log, por métrica ou linha resumida; (b) motivo da falha do Liquibase no evento `ERROR`, com o changeset; (c) lock de changelog preso detectável; (d) credencial de runtime errada detectada na subida local, que hoje termina verde com readiness `503`; (e) ciclo de reinício visível sem consultar `restartCount` | OBS-02 | `Pendente` | Achados da validação dos runbooks (registro abaixo) |
 | SEC-01 | Modelo de ameaças mantido | Atualizado a cada capacidade | — | `Em andamento` | Versão inicial em [`security/threat-model/`](security/threat-model/README.md) |
 | SEC-02 | Headers, limites de corpo e rate limiting | Verificados por teste | WEB-10 | `Pendente` | — |
 | SEC-03 | Campanha adversarial | Findings classificados e corrigidos | WEB-12 | `Pendente` | — |
 | SEC-04 | Triagem de scanners | Sem achado alto ou crítico aberto sem justificativa | FND-09 | `Em andamento` | Primeira triagem registrada em [STACK](architecture/STACK.md) 7.6: Guava no classpath de build (corrigido) e pacotes de sistema da imagem base (corrigido trocando a base e aplicando patches). Em acompanhamento: `commons-lang3` 3.16.0 MEDIUM no classpath de build |
 | SEC-05 | Metadados de recurso protegido (RFC 9728) | Decidir se a API de integração publica `/.well-known/oauth-protected-resource`. Se publicar: URL vinda de configuração, nunca do cabeçalho `Host`; desafio passa a anunciar `resource_metadata`; teste que fixa a escolha | IAM-03 | `Pendente` | Estado atual, decidido na revisão de `API-01`: o desafio é fixo e **não** anuncia `resource_metadata`; o endereço cai na negação padrão (`401`). O desafio padrão do framework anunciava uma URL montada a partir do `Host` da requisição para um documento inexistente (observado em runtime em 2026-12-20) |
+| SEC-06 | Busca de chaves do provedor de identidade com limites | Token com `kid` desconhecido não dispara uma busca de JWKS por requisição; timeouts de conexão e de leitura curtos e configurados; corpo da resposta do provedor fora da mensagem de log; provado por teste de integração com provedor lento e com provedor respondendo erro | IAM-03 | `Pendente` | Achado da validação dos runbooks: 10 requisições com `kid` desconhecido geraram 10 buscas; com o provedor travado, cada uma respondeu `503` depois de 30 s (`R-14`) |
 | VAL-01 | Homologação E2E | Os 24 cenários e os negativos do [plano de homologação](fde/HOMOLOGATION_PLAN.md) | WEB-12, SEC-03, PAY-11 | `Pendente` | — |
 | VAL-02 | Performance (k6) | Medição documentada; metas tratadas como hipótese | VAL-01 | `Pendente` | — |
 | VAL-03 | Backup e restore | Restore em ambiente isolado; RLS validado; RTO e RPO medidos | VAL-01 | `Pendente` | — |
@@ -297,6 +300,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | R-11 | Imagem base fixada por digest envelhece: correções de segurança do sistema só chegam pelo passo de patch ou por troca de digest | Média | Médio | Passo `apt-get upgrade` que falha fechado; scan de imagem como gate no CI; atualização periódica do digest | Aberto |
 | R-12 | Proteção CSRF desabilitada nas cadeias atuais (nenhuma usa cookie). Esquecer de habilitá-la na cadeia do BFF abriria falha real | Baixa | Alto | Registrado no Javadoc da configuração, em [STACK](architecture/STACK.md) 4.8 e como critério de `IAM-02`; `IAM-06` testa CSRF | Aberto |
 | R-13 | Padrão de função de lookup (`SECURITY DEFINER` com dono `nexus_lookup`) não funciona como estava descrito: trocar o dono exige que `nexus_lookup` tenha `CREATE` no schema da função (reproduzido em PostgreSQL 17.12: `permission denied for schema public`). A investigação encontrou um segundo defeito: o `search_path = pg_catalog, public` do exemplo é sequestrável por tabela temporária | Certa, ao implementar `ISO-03` | Médio | Investigado em PostgreSQL real e decidido em proposta no [ADR-013](adr/ADR-013-lookup-function-ownership.md): schema dedicado de propriedade da role de migrations, com `CREATE` transitório para a transferência. A recomendação anterior (schema de propriedade de `nexus_lookup`) foi **descartada** pela investigação. Guideline de banco corrigida. Fecha com o aceite (`GOV-23`) e os testes de `ISO-03` | Aberto (decisão proposta) |
+| R-14 | Requisição não autenticada com `kid` desconhecido força uma busca de chaves no provedor de identidade. Com o provedor travado, cada requisição retém uma thread por 30 s: poucas requisições por segundo bastam para esgotar as threads do Tomcat e derrubar também quem tem token válido | Média | Alto (disponibilidade; não expõe dado) | Limite de taxa na busca, timeouts curtos e teste com provedor lento (`SEC-06`), antes de qualquer exposição fora do ambiente local | Aberto |
 
 ## Registro de testes e verificações executados
 
@@ -421,6 +425,45 @@ produção e nenhuma migration foram alterados: a entrega é a investigação e 
 Limite da prova: os experimentos usam tabelas mínimas criadas para o teste, porque `tenants`,
 `identities` e `memberships` ainda não existem. A prova no schema real é critério de `ISO-03`.
 
+### Runbooks operacionais (`OBS-05`)
+
+Executado em 2026-12-20, no branch `docs/operational-runbooks`, contra o conjunto core do Compose
+em sessão remota efêmera. Nenhum código de produção foi alterado. Cada falha foi injetada,
+observada e recuperada; o detalhe, com saídas reais e tempos, está na seção "Validação em
+runtime" de cada runbook. Os tempos são medições de uma execução, não metas.
+
+| Runbook | Falhas injetadas | Resultado |
+|---|---|---|
+| [Subida do ambiente](operations/runbooks/environment-startup.md) | Subida a partir do zero (sem containers, volume e `.env`), sobre volume existente, sem `.env`, com a porta 8080 ocupada | `up --wait` concluído, roles criadas, changeset de base aplicado, smoke aprovado |
+| [PostgreSQL inalcançável](operations/runbooks/postgresql-connection-failure.md) | Banco parado, travado, parado com reinício da aplicação, senha de `nexus_app` e de `nexus_migrator` divergentes | Readiness `503` com liveness `200`; recuperação sem reiniciar a aplicação nos casos de runtime |
+| [Falha de migration](operations/runbooks/migration-failure.md) | Banco fora na subida, credencial da role de migration, checksum divergente, precondição reprovada, lock de changelog preso | Cada causa identificada pelo log e recuperada |
+| [Keycloak indisponível](operations/runbooks/keycloak-unavailable.md) | Provedor parado, encerrado, travado e caminho de JWKS errado | Health permanece `200`; token com chave em cache aceito; `kid` desconhecido responde `503` `platform.dependency_unavailable` |
+| [Readiness](operations/runbooks/readiness-failure.md) | As três causas de banco e o Keycloak fora | Componente localizado pelo log e pelo correlation id da probe |
+| [Autenticação](operations/runbooks/authentication-diagnosis.md) | Sem token, esquema errado, token vazio, malformado, adulterado, de outra chave, de outro realm, com audiência ou emissor errados, expirado; provedor fora | Matriz de status, `code` e `WWW-Authenticate` observada |
+| [Recuperação do ambiente](operations/runbooks/development-environment-recovery.md) | Quatro níveis, do reinício da aplicação a apagar o volume; `.env` recriado com o volume mantido | Regra do projeto confirmada: `.env` novo com volume antigo falha com `password authentication failed` |
+
+| Verificação | Como | Resultado |
+|---|---|---|
+| Revisão por amostragem | Comandos de diagnóstico e de verificação do runbook de readiness executados contra o ambiente saudável | Saídas iguais às documentadas |
+| Imagem usada na validação | Listagem do jar da imagem `sha256:d688e51b65ba` | Contém `JdbcTenantTransactionRunner`: é a aplicação com o contexto de tenant por transação |
+| Estado final do ambiente | `docker compose ps --all`, probes e `scripts/smoke-test.sh` | Três containers `healthy`, `restartCount` 0, 18 verificações aprovadas |
+| Segredos | Busca dos valores do `.env`, de JWT e de chaves nos runbooks | Nenhum encontrado |
+| Nomenclatura | `scripts/check-naming.sh` | `naming gate: no numbered chronological label found.` |
+
+Achados da validação, nenhum corrigido nesta entrega:
+
+| Achado | Severidade | Destino |
+|---|---|---|
+| Token com `kid` desconhecido força uma busca de JWKS por requisição; com o provedor travado, cada uma leva 30 s | Alta (disponibilidade) | `SEC-06`, `R-14` |
+| Credencial de runtime errada não é detectada na subida: `up --wait` verde, três containers `healthy`, readiness `503` | Média | `OBS-07` (d) |
+| Um `401` não deixa linha de log no nível padrão: a busca pelo correlation id devolve zero linhas | Média | `OBS-07` (a) |
+| Lock de changelog preso é invisível sem changeset pendente e, com um pendente, a aplicação espera sem erro nem reinício | Média | `OBS-07` (c) |
+| O corpo da resposta do provedor de identidade é copiado para a mensagem de log do `503` | Baixa | `SEC-06` |
+| O motivo da falha do Liquibase sai em `INFO`; o evento `ERROR` traz só o tipo da falha | Baixa | `OBS-07` (b) |
+| Container em ciclo de reinício aparece como `running (health: starting)` | Baixa | `OBS-07` (e) |
+| Depois de uma falha de bind de porta, o container fica sem rede e o `up` seguinte falha com `UnknownHostException: postgres` | Baixa (comportamento do Docker) | Documentado no runbook de recuperação: `--force-recreate` |
+| Token aceito até 60 s depois de `exp` (tolerância padrão de relógio) | Informativa | Decidir em `IAM-06` |
+
 ### Pipeline no GitHub Actions
 
 | Data | Workflow | Commit | Gatilho | Resultado |
@@ -457,6 +500,8 @@ Leitura dos resultados:
 | Prova de que um gate vermelho bloqueia o merge | `main` não tem proteção nem checks obrigatórios; os workflows rodam em PR, mas não barram | `EXT-06` ([passo a passo](operations/CI_CD_STRATEGY.md#6-configuração-do-repositório)) |
 | Leitura dos alertas do CodeQL pela API | A API de code scanning continua respondendo HTTP 403 para a integração (reconferido em 2026-12-20). Os alertas foram lidos por outra via — anotações do check `CodeQL` e comentários de revisão do bot no PR 1: 3 alertas altos, todos "Disabled Spring CSRF protection". **Não é possível afirmar que não há outros alertas** no repositório | `EXT-07`; responsável pelo repositório (aba Security) |
 | Qualquer comando no notebook de 4 GB | Ambiente não disponível nesta sessão | `FND-10` |
+| `docker compose up --build` durante a validação dos runbooks | O build pelo Compose na sessão remota exige argumentos de proxy que o `compose.yaml` não carrega; toda subida usou `--no-build` sobre imagem construída antes. O build pelo Compose roda no CI | Job `Container image, vulnerability scan and smoke test` |
+| Saturação real do pool, resposta `403`, recusa por `readinessState`, erro de SQL em changeset novo | Nenhuma rota de negócio segura conexão ou nega por permissão; os demais exigem reconstruir a imagem | Seção "Não validado em runtime" de cada [runbook](operations/runbooks/README.md) |
 | Execução em arm64 | Só `linux/amd64` disponível | A definir |
 | Chamadas ao sandbox do PagBank | Sem credencial e sem autorização | `PAY-00`, `PAY-11` |
 | Backup e restore, carga, E2E de navegador | Não há funcionalidade para exercitar | `VAL-01` a `VAL-03` |

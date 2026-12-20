@@ -1,0 +1,82 @@
+# Runbooks operacionais
+
+> **Summary (EN):** Index of the operational runbooks of Nexus SaaS. A runbook step is only
+> presented as a procedure after it was executed against the running local stack; everything else
+> sits in a section named "Não validado em runtime" inside each runbook. The runbooks cover the
+> capabilities that exist today (local environment, PostgreSQL, Liquibase, Keycloak, health
+> probes, token authentication). Runbooks for capabilities that do not exist yet are listed at the
+> end, without procedures.
+
+Regra de origem: `.junie/guidelines_observability.md`, seção 9
+([arquivo](../../../.junie/guidelines_observability.md)). Um runbook só é considerado validado
+depois de executado em ambiente de teste.
+
+## Como ler
+
+Todo runbook tem as mesmas seções, nesta ordem: Sintoma, Impacto, Diagnóstico, Causas prováveis,
+Recuperação, Verificação, Prevenção, Validação em runtime e Não validado em runtime. A exceção é
+a [investigação de vazamento de contexto de tenant](tenant-context-leak-investigation.md), que
+segue um roteiro de investigação: a contenção e a preservação de evidências vêm antes do
+diagnóstico.
+
+- **Validação em runtime** diz a data, a falha injetada, como foi injetada, o que foi observado e
+  o tempo de recuperação quando medido. Os tempos são medições de uma execução em um sandbox de
+  nuvem; não são metas nem garantias.
+- **Não validado em runtime** lista o que não foi exercitado. Nada dessa seção deve ser seguido
+  como procedimento.
+- Saídas de comando são reais e foram recortadas. Nenhum runbook contém senha, token, segredo ou
+  valor do `.env`; variáveis são citadas pelo nome.
+- Onde o texto mostra `docker compose up --detach --build --wait` (o comando documentado), a
+  validação usou `--no-build` sobre uma imagem construída antes, porque o build no sandbox de
+  validação exige argumentos de proxy que o `compose.yaml` não carrega.
+
+Ferramentas usadas nos comandos, além de Docker e Compose: `curl`, `jq` e `python3` no host.
+
+## Índice
+
+| Runbook | Quando usar | Validado em |
+|---|---|---|
+| [Subida do ambiente local](environment-startup.md) | Subir PostgreSQL, Keycloak e a aplicação e confirmar que estão saudáveis | 2026-12-20: subida a partir do zero (sem containers, sem volume e sem `.env`) e sobre volume existente; o build da imagem pelo Compose (`--build`) não foi exercitado |
+| [A aplicação não alcança o PostgreSQL](postgresql-connection-failure.md) | Readiness `503` ou aplicação em ciclo de reinício por banco parado, banco travado ou credencial errada | 2026-12-20; saturação real do pool não reproduzida |
+| [Falha de migration](migration-failure.md) | O Liquibase falha na inicialização | 2026-12-20: falha de conexão, credencial da role de migration, checksum divergente, precondição reprovada e lock preso; erro de SQL em changeset novo não foi injetado |
+| [Keycloak indisponível](keycloak-unavailable.md) | Provedor de identidade parado, travado ou reiniciado; `503` na API de integração | 2026-12-20 |
+| [Readiness não está `UP`](readiness-failure.md) | `/actuator/health/readiness` responde `503` e é preciso achar o componente | 2026-12-20; recusa por `readinessState` não observada |
+| [Diagnóstico de autenticação](authentication-diagnosis.md) | Uma requisição recebe `401`, `403` ou `503` | 2026-12-20; `403` não é alcançável hoje |
+| [Recuperação do ambiente de desenvolvimento](development-environment-recovery.md) | Ambiente local quebrado: containers, volume, `.env` | 2026-12-20: todos os níveis, inclusive apagar o volume, recriar o `.env` e porta ocupada; troca das portas no `.env` não foi exercitada |
+| [Investigação de vazamento de contexto de tenant](tenant-context-leak-investigation.md) | Suspeita de acesso entre tenants | 2026-12-20: diagnósticos executados no estado saudável e com defeitos provocados no banco; o que ele ainda não cobre está na seção 6 do próprio runbook |
+
+## Por onde começar
+
+| O que se observa | Runbook |
+|---|---|
+| A porta 8080 não responde | [PostgreSQL](postgresql-connection-failure.md), depois [migration](migration-failure.md) |
+| Liveness `200` e readiness `503` | [Readiness](readiness-failure.md) |
+| `503` com `code` `platform.dependency_unavailable` em `/api/v1/**` | [Keycloak](keycloak-unavailable.md) |
+| `401` em `/api/v1/**` | [Autenticação](authentication-diagnosis.md) |
+| Nada funciona depois de mexer no `.env` | [Recuperação do ambiente](development-environment-recovery.md) |
+| `docker compose` termina com `required variable ... is missing a value` ou `address already in use` | [Recuperação do ambiente](development-environment-recovery.md) |
+
+## Runbooks ainda não escritos
+
+Itens da lista obrigatória de `.junie/guidelines_observability.md`, seção 9, cuja capacidade ainda
+não existe no sistema. Não há procedimento para eles: escrever um agora seria inventar operação
+que não pode ser validada. Cada um entra junto com a capacidade de que depende; os
+identificadores são do [checklist do projeto](../../PROJECT_CHECKLIST.md).
+
+| Runbook pendente | Depende de |
+|---|---|
+| Problemas de autorização | Matriz de permissões e resolução de tenant (`ACC-01`, `ISO-06`) |
+| Noisy neighbor | Limitação de taxa (`SEC-02`) e métricas por rota (`OBS-02`) |
+| Falha de quota | Reserva e liberação de quota (`ENT-02`) |
+| Pagamento não confirmado | Confirmação e reconciliação de pagamentos (`PAY-04`, `PAY-06`) |
+| Webhook indisponível | Notificações financeiras (`PAY-05`); webhooks de integração (`WHK`, P1) |
+| Redis indisponível | Cache Redis tenant-scoped (`CCH`, P1) |
+| RabbitMQ indisponível | Transactional Outbox e mensageria (`MSG`, P1) |
+| Backlog elevado | Transactional Outbox e mensageria (`MSG`, P1) |
+| DLQ | Transactional Outbox e mensageria (`MSG`, P1) |
+| Backup | Backup e restore em ambiente isolado (`VAL-03`) |
+| Restore | Backup e restore em ambiente isolado (`VAL-03`) |
+| Rollback e recuperação | Upgrade de migrations em CI e processo de release (`REL-04`) |
+
+Da mesma lista, já cobertos: falha do PostgreSQL, falha de migration e suspeita de vazamento
+cross-tenant (este último em runbook próprio, entregue com o contexto de tenant por transação).
