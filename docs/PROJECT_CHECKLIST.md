@@ -510,7 +510,7 @@ código passava no gate sem que o teste rodasse.
 | 2026-12-20 | Correção | `readsRepositoryFiles(...)` declara os arquivos como entrada da tarefa e os entrega ao teste; `RepositoryFiles` recusa caminho não declarado | `./gradlew :backend:test`: 183 testes, 0 falhas |
 | 2026-12-20 | Mesma reprodução, depois da correção | Sem alteração → catálogo quebrado → catálogo restaurado | `UP-TO-DATE` → tarefa reexecutada, `ProblemCatalogTest > publishedCatalogMatchesTheCode() FAILED`, `BUILD FAILED` → `FROM-CACHE` (legítimo: entradas idênticas às da execução aprovada) |
 | 2026-12-20 | Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`, 11 tasks executadas; **311 testes, 0 falhas, 0 erros, 0 ignorados** (183 unitários e de arquitetura, 128 de integração com PostgreSQL 17.12 real). Em relação aos 308 anteriores: 3 adicionados (`RepositoryFilesTest`), 0 removidos |
-| 2026-12-20 | Gate do CI | `.github/workflows/ci.yml`: `./gradlew clean check --no-daemon --no-build-cache` | Resultado da execução em PR na seção [Pipeline](#pipeline-no-github-actions) |
+| 2026-12-20 | Gate do CI | `.github/workflows/ci.yml`: `./gradlew clean check --no-daemon --no-build-cache`, em `pull_request` ([execução 50660038783](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50660038783), commit `83f3b5d`) | Log do job: o comando com `--no-build-cache`, `BUILD SUCCESSFUL in 48s`, `11 actionable tasks: 11 executed`. Demais jobs na seção [Pipeline](#pipeline-no-github-actions) |
 
 Decisões e limites:
 
@@ -551,6 +551,7 @@ Decisões e limites:
 | 2026-12-20 | `CI` — [50655627643](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50655627643) e `CodeQL` — [50655627765](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50655627765) | `2733171` (`docs/lookup-function-ownership-decision`), [PR 8](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/8) → `main` | `pull_request` | `success` nos dois. `CI`: 5 jobs aprovados, 0 reprovados, 0 ignorados — Naming gate 12 s; Backend 59 s; Gitleaks 8 s; Trivy 18 s; imagem, scan e smoke 2 min 59 s. Artefatos: `backend-test-reports` (154.371 bytes), `backend-sbom-cyclonedx` (65.189 bytes). `CodeQL`: Analyze 1 min 51 s; check de resultado `CodeQL`: `success` |
 | 2026-12-20 | `CI` — [50658178422](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50658178422) e `CodeQL` — [50658178523](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50658178523) | `2bceca5` (`docs/operational-runbooks`), [PR 9](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/9) → `main` | `pull_request` | `success` nos dois. `CI`: 5 jobs aprovados, 0 reprovados, 0 ignorados — Naming gate 8 s; Backend 52 s; Gitleaks 12 s; Trivy 23 s; imagem, scan e smoke 2 min 47 s. Artefatos: `backend-test-reports` (154.367 bytes), `backend-sbom-cyclonedx` (65.187 bytes). `CodeQL`: Analyze 2 min 1 s; check de resultado `CodeQL`: `success` |
 | 2026-12-20 | `CI` — [50658818687](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50658818687) e `CodeQL` — [50658818675](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50658818675) | `81dc725` (`docs/visual-readme-and-architecture-diagrams`), [PR 10](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/10) → `main` | `pull_request` | `success` nos dois. `CI`: 5 jobs aprovados, 0 reprovados, 0 ignorados — Naming gate 4 s; Backend 1 min 5 s; Gitleaks 6 s; Trivy 24 s; imagem, scan e smoke 2 min 57 s. Artefatos: `backend-test-reports` (154.549 bytes), `backend-sbom-cyclonedx` (65.186 bytes). `CodeQL`: Analyze 1 min 50 s; check de resultado `CodeQL`: `success` |
+| 2026-12-20 | `CI` — [50660038783](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50660038783) e `CodeQL` — [50660038777](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50660038777) | `83f3b5d` (`fix/test-task-repository-inputs`), [PR 11](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/11) → `main` | `pull_request` | `success` nos dois. `CI`: 5 jobs aprovados, 0 reprovados, 0 ignorados — Naming gate 4 s; Backend 1 min 5 s (primeira execução com `--no-build-cache`); Gitleaks 8 s; Trivy 23 s; imagem, scan e smoke 2 min 36 s. Artefatos: `backend-test-reports` (157.081 bytes), `backend-sbom-cyclonedx` (65.188 bytes). `CodeQL`: Analyze 2 min 12 s; check de resultado `CodeQL`: `success` |
 
 Leitura dos resultados:
 
@@ -562,7 +563,7 @@ Leitura dos resultados:
   vermelho.
 - **Ordem de integração.** O PR 2 foi integrado ao branch da fundação 27 segundos depois de o
   PR 1 entrar em `main`; por isso o pacote base não chegou a `main` e foi reaberto como PR 4.
-- **PRs empilhados.** Os PRs 5 a 10 apontam para `main` e cada um contém os commits dos
+- **PRs empilhados.** Os PRs 5 a 11 apontam para `main` e cada um contém os commits dos
   anteriores; a execução de cada PR verifica, portanto, o conjunto acumulado até aquele commit.
 - **Check de resultado `CodeQL` verde não é "zero alertas".** Ele compara o PR com a base: `success`
   significa nenhum alerta novo em relação a `main`. Os 3 alertas do PR 1 continuam abertos em
@@ -570,6 +571,9 @@ Leitura dos resultados:
 - **Os testes foram executados em toda execução registrada.** Nos PRs 4 a 10 o log do job
   `Backend build and tests` mostra `11 actionable tasks: 11 executed`, sem `FROM-CACHE`, embora
   o build cache tenha sido restaurado em todas. Desde `FND-11` o job roda com `--no-build-cache`.
+- **A execução do último commit de cada PR fica na descrição do PR.** Registrar aqui a execução
+  de um commit exige outro commit; por isso a linha de cada PR cita o commit verificado, e a
+  execução de um commit posterior só de documentação é informada no próprio PR.
 
 ### Não executado
 
@@ -578,6 +582,8 @@ Leitura dos resultados:
 | Prova de que um gate vermelho bloqueia o merge | `main` não tem proteção nem checks obrigatórios; os workflows rodam em PR, mas não barram | `EXT-06` ([passo a passo](operations/CI_CD_STRATEGY.md#6-configuração-do-repositório)) |
 | Leitura dos alertas do CodeQL pela API | A API de code scanning continua respondendo HTTP 403 para a integração (reconferido em 2026-12-20). Os alertas foram lidos por outra via — anotações do check `CodeQL` e comentários de revisão do bot no PR 1: 3 alertas altos, todos "Disabled Spring CSRF protection". **Não é possível afirmar que não há outros alertas** no repositório | `EXT-07`; responsável pelo repositório (aba Security) |
 | Qualquer comando no notebook de 4 GB | Ambiente não disponível nesta sessão | `FND-10` |
+| Contagem dos testes executados no CI | O download do artefato `backend-test-reports` é recusado pela rede da sessão (o host de armazenamento de artefatos não está liberado). As contagens registradas (311) são da execução local do mesmo comando; no CI a evidência é o log do job (`11 actionable tasks: 11 executed`) e o artefato publicado | Conferência do artefato pelo responsável, ou liberação de rede |
+| Reaproveitamento indevido de resultado de teste observado no CI | Só o mecanismo foi confirmado (build cache restaurado em toda execução); o defeito foi reproduzido localmente (`UP-TO-DATE`) | Encerrado por `FND-11` (o gate não usa mais o build cache) |
 | Verificação dos diagramas no CI | `scripts/render-diagrams.sh --check` instala o mermaid-cli pelo npm sem lockfile e precisa de um navegador; colocar isso no pipeline é uma decisão de cadeia de suprimentos ainda não tomada. Hoje a verificação é local | `DOC-03` |
 | Renderização dos diagramas em outra máquina ou sistema operacional | Só a sessão remota (Linux) foi usada; fontes diferentes podem deslocar rótulos | `DOC-03`, junto com `FND-10` |
 | Capturas de tela | Não há tela, dashboard nem trace para capturar | `WEB-*`, `OBS-03`, `OBS-04` |
