@@ -4,10 +4,6 @@
 spring:
   application:
     name: nexus-backend
-  mvc:
-    problemdetails:
-      # RFC 9457 bodies for framework-level errors (unknown route, unsupported method, ...).
-      enabled: true
   datasource:
     # Runtime pool: connects as the least-privileged role (no BYPASSRLS, owns no table).
     url: ${NEXUS_DB_URL}
@@ -54,7 +50,8 @@ server:
   shutdown: graceful
   error:
     whitelabel:
-      # No HTML error page: it would reveal the framework and is useless to an API client.
+      # No HTML error page: it would reveal the framework and is useless to an API client. Errors
+      # are rendered as RFC 9457 problem documents by the bootstrap.error package.
       enabled: false
 
 management:

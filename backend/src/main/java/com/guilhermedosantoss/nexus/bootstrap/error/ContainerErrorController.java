@@ -1,0 +1,73 @@
+package com.guilhermedosantoss.nexus.bootstrap.error;
+
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.boot.webmvc.error.ErrorController;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Renders the errors that never reach a controller: a request refused by the HTTP firewall, an
+ * exception thrown by a servlet filter, a status set through {@code sendError}.
+ *
+ * <p>The servlet container handles those by dispatching the request again, with dispatcher type
+ * ERROR, to the error page. This controller is that page. It replaces the error controller Spring
+ * Boot registers by default, whose body is not a problem document.
+ *
+ * <p>It is reachable only through that internal dispatch: an external request to the error path is
+ * a normal request and is denied by the catch-all security chain.
+ *
+ * <p>Errors the container produces before it selects the application (an unparseable request line,
+ * for example) are answered by the container itself and cannot be given this format.
+ */
+@RestController
+class ContainerErrorController implements ErrorController {
+
+  private final ProblemDetailFactory problems;
+  private final ProblemLogger problemLogger;
+
+  ContainerErrorController(ProblemDetailFactory problems, ProblemLogger problemLogger) {
+    this.problems = problems;
+    this.problemLogger = problemLogger;
+  }
+
+  /**
+   * Handles the ERROR dispatch.
+   *
+   * <p>When an exception caused it, the exception is thrown again so that {@link
+   * GlobalProblemHandler} classifies it exactly as it would have inside a controller: one mapping
+   * for both paths. When only a status is known, the problem is built from the status.
+   *
+   * @throws Exception the original failure, for the global handler to translate
+   */
+  @RequestMapping("${server.error.path:${error.path:/error}}")
+  ResponseEntity<ProblemDetail> handle(HttpServletRequest request) throws Exception {
+    Throwable failure = (Throwable) request.getAttribute(RequestDispatcher.ERROR_EXCEPTION);
+    while (failure instanceof ServletException wrapper && wrapper.getCause() != null) {
+      // Filters report failures wrapped by the container; the cause is what must be classified.
+      failure = wrapper.getCause();
+    }
+    if (failure instanceof Exception exception) {
+      throw exception;
+    }
+
+    // No exception, or a java.lang.Error: the latter is not thrown again because a failure raised
+    // during the ERROR dispatch leaves the caller with an empty response.
+    ProblemDetail problem = problems.forStatus(statusOf(request, failure), request);
+    problemLogger.record(problem, request, failure);
+    return ResponseEntity.status(problem.getStatus()).body(problem);
+  }
+
+  private static HttpStatusCode statusOf(HttpServletRequest request, Throwable failure) {
+    Object status = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
+    if (failure == null && status instanceof Integer code && code >= 400 && code <= 599) {
+      return HttpStatusCode.valueOf(code);
+    }
+    return HttpStatus.INTERNAL_SERVER_ERROR;
+  }
+}

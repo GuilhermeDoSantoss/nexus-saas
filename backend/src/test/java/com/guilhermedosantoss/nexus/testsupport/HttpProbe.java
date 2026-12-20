@@ -7,6 +7,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Map;
 
 /**
  * Sends real HTTP requests to the application started by the test context.
@@ -46,6 +47,23 @@ public final class HttpProbe {
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
             .build());
+  }
+
+  /**
+   * Sends a request with arbitrary method, headers and body, for the cases the shortcuts above do
+   * not cover (content negotiation, correlation header, unsupported methods and media types).
+   *
+   * @param body request body, or {@code null} for none
+   */
+  public HttpResponse<String> exchange(
+      String method, String path, Map<String, String> headers, String body) {
+    HttpRequest.Builder builder = request(path);
+    headers.forEach(builder::header);
+    HttpRequest.BodyPublisher publisher =
+        body == null
+            ? HttpRequest.BodyPublishers.noBody()
+            : HttpRequest.BodyPublishers.ofString(body);
+    return send(builder.method(method, publisher).build());
   }
 
   private HttpRequest.Builder request(String path) {
