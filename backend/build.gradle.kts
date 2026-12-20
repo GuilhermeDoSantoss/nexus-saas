@@ -23,7 +23,7 @@ plugins {
     alias(libs.plugins.cyclonedx)
 }
 
-group = "io.github.guilhermedosantoss"
+group = "com.guilhermedosantoss"
 version = "0.1.0"
 
 java {

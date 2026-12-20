@@ -48,8 +48,10 @@ Consequência prática: use cases são instanciados por classes `@Configuration`
 
 ## 3. Módulos
 
-Pacote base: `io.github.guilhermedosantoss.nexus`, adotado no bootstrap por ser a opção
-recomendada; a confirmação do responsável continua aberta em `GOV-03` (renomear agora é barato).
+Pacote base: `com.guilhermedosantoss.nexus`, definido pelo responsável pelo projeto (`GOV-03`).
+O grupo do artefato no Gradle acompanha o prefixo (`com.guilhermedosantoss`). A convenção do Java
+associa o prefixo a um domínio controlado por quem publica; isso só tem efeito prático se algum
+artefato for publicado em repositório público, o que não está previsto para esta aplicação.
 
 A divisão de responsabilidades segue a tabela de módulos do Blueprint v3.1. As tabelas físicas
 são previsão: passam a existir, e a valer como fonte de verdade, nas migrations de cada

@@ -106,7 +106,7 @@ prevalece e a guideline deve ser corrigida na mesma entrega.
     `JdbcClient`, gateways, configuração Spring.
 - **Módulos** em `backend/src/main/java/<base>/nexus/`: `organizations`, `access`, `projects`,
   `entitlements`, `payments`, `audit`, `integrations`, `shared`, `bootstrap`. `<base>` =
-  `io.github.guilhermedosantoss` (adotado no bootstrap; confirmação pendente em `GOV-03`).
+  `com.guilhermedosantoss` (decisão `GOV-03`, registrada no checklist).
 - **Donos dos dados de acesso** (blueprint): `organizations` possui tenant, identidade global,
   membership e convite; `access` possui o principal (issuer + subject), a matriz de permissões e
   o tenant resolver, e consulta membership por use case de `organizations`. Os demais módulos

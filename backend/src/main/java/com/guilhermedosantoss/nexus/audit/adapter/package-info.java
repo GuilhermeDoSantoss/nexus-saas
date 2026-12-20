@@ -1,0 +1,8 @@
+/**
+ * Adapter layer of the {@code audit} module: REST contracts and controllers, persistence with
+ * {@code JdbcClient}, external gateways and the Spring configuration that instantiates the use
+ * cases.
+ *
+ * <p>Private to the module: no other module may reference these types.
+ */
+package com.guilhermedosantoss.nexus.audit.adapter;
