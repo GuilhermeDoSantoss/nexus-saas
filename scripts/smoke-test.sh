@@ -54,7 +54,9 @@ expect_problem() { # expect_problem <description> <expected status> <expected co
   status=$(printf '%s\n' "$response" | sed -n '1s/^HTTP\/[0-9.]* \([0-9]*\).*/\1/p')
   media_type=$(printf '%s\n' "$response" | sed -n 's/^[Cc]ontent-[Tt]ype: *\([^;]*\).*/\1/p' | head -n 1)
   header_id=$(printf '%s\n' "$response" | sed -n 's/^[Xx]-[Cc]orrelation-[Ii]d: *//p' | head -n 1)
-  code=$(printf '%s\n' "$response" | sed -n 's/.*"code":"\([^"]*\)".*/\1/p' | head -n 1)
+  # First occurrence only: the entries of `details` have a `code` member of their own, after the
+  # top-level one.
+  code=$(printf '%s\n' "$response" | grep -o '"code":"[^"]*"' | head -n 1 | sed 's/"code":"\(.*\)"/\1/')
   body_id=$(printf '%s\n' "$response" | sed -n 's/.*"correlationId":"\([^"]*\)".*/\1/p' | head -n 1)
   if [ "$status" != "$expected_status" ]; then
     report fail "$description" "expected HTTP $expected_status, got HTTP ${status:-<none>}"
@@ -66,6 +68,22 @@ expect_problem() { # expect_problem <description> <expected status> <expected co
     report fail "$description" "correlation id differs: header=${header_id:-<none>} body=${body_id:-<none>}"
   else
     report ok "$description" "HTTP $status, $code, correlation id in header and body"
+  fi
+}
+
+# Asserts the exact `WWW-Authenticate` challenge. It is compared literally because the value is
+# fixed by the application: any extra parameter (an error description, a metadata URL) would mean
+# the framework's default challenge is back, and that one explains why a token was refused.
+expect_challenge() { # expect_challenge <description> <expected value> <curl args...>
+  description=$1
+  expected=$2
+  shift 2
+  actual=$(curl -sS --noproxy '*' --max-time 10 -o /dev/null -D - "$@" \
+    | tr -d '\r' | sed -n 's/^[Ww][Ww][Ww]-[Aa]uthenticate: *//p' | head -n 1)
+  if [ "$actual" = "$expected" ]; then
+    report ok "$description" "$actual"
+  else
+    report fail "$description" "expected '$expected', got '${actual:-<none>}'"
   fi
 }
 
@@ -99,14 +117,14 @@ fi
 replaced_id=$(curl -sS --noproxy '*' --max-time 10 -o /dev/null -D - \
   -H 'X-Correlation-Id: <script>alert(1)</script>' "$APP_URL/api/v1/smoke" \
   | tr -d '\r' | sed -n 's/^[Xx]-[Cc]orrelation-[Ii]d: *//p' | head -n 1)
-case "$replaced_id" in
-  "" | *"<"* | *">"*)
-    report fail "malformed client correlation id is replaced" "got ${replaced_id:-<none>}"
-    ;;
-  *)
-    report ok "malformed client correlation id is replaced" "server generated $replaced_id"
-    ;;
-esac
+if printf '%s' "$replaced_id" \
+  | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'; then
+  report ok "malformed client correlation id is replaced" "server generated $replaced_id"
+else
+  report fail "malformed client correlation id is replaced" "got ${replaced_id:-<none>}"
+fi
+expect_challenge "anonymous request is challenged with the bare scheme" 'Bearer' \
+  "$APP_URL/api/v1/smoke"
 
 echo "== Identity provider"
 expect_status "realm discovery document is served" 200 "$REALM_URL/.well-known/openid-configuration"
@@ -136,6 +154,9 @@ else
     "request.route_not_found" -H "Authorization: Bearer $token" "$APP_URL/api/v1/smoke"
   expect_problem "token with a tampered signature is rejected" 401 \
     "auth.invalid_token" -H "Authorization: Bearer ${token}tampered" "$APP_URL/api/v1/smoke"
+  expect_challenge "rejected token is challenged without the reason" \
+    'Bearer error="invalid_token"' \
+    -H "Authorization: Bearer ${token}tampered" "$APP_URL/api/v1/smoke"
 fi
 
 echo
