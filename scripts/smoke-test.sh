@@ -1,6 +1,7 @@
 #!/bin/sh
 # HTTP smoke test of the running local environment (compose.yaml): backend probes, deny-by-default
-# routes and the end-to-end token flow against the real Keycloak (client credentials grant).
+# routes, the error contract (RFC 9457 problem details with a correlation id) and the end-to-end
+# token flow against the real Keycloak (client credentials grant).
 #
 # Reads ports and the sample service principal secret from `.env`. It never prints a secret or a
 # token. Exit status is non-zero when any check fails.
@@ -40,6 +41,34 @@ expect_status() { # expect_status <description> <expected> <curl args...>
   fi
 }
 
+# Asserts the error contract on a live response: status, media type, stable `code` and a
+# correlation id that is the same in the header and in the body. The same contract is proven in
+# depth by the integration tests; this check exists to catch a deployment in which the packaged
+# image (not the test classpath) answers with a container-generated or empty error body.
+expect_problem() { # expect_problem <description> <expected status> <expected code> <curl args...>
+  description=$1
+  expected_status=$2
+  expected_code=$3
+  shift 3
+  response=$(curl -sS --noproxy '*' --max-time 10 -i "$@" | tr -d '\r' || true)
+  status=$(printf '%s\n' "$response" | sed -n '1s/^HTTP\/[0-9.]* \([0-9]*\).*/\1/p')
+  media_type=$(printf '%s\n' "$response" | sed -n 's/^[Cc]ontent-[Tt]ype: *\([^;]*\).*/\1/p' | head -n 1)
+  header_id=$(printf '%s\n' "$response" | sed -n 's/^[Xx]-[Cc]orrelation-[Ii]d: *//p' | head -n 1)
+  code=$(printf '%s\n' "$response" | sed -n 's/.*"code":"\([^"]*\)".*/\1/p' | head -n 1)
+  body_id=$(printf '%s\n' "$response" | sed -n 's/.*"correlationId":"\([^"]*\)".*/\1/p' | head -n 1)
+  if [ "$status" != "$expected_status" ]; then
+    report fail "$description" "expected HTTP $expected_status, got HTTP ${status:-<none>}"
+  elif [ "$media_type" != "application/problem+json" ]; then
+    report fail "$description" "expected application/problem+json, got ${media_type:-<none>}"
+  elif [ "$code" != "$expected_code" ]; then
+    report fail "$description" "expected code $expected_code, got ${code:-<none>}"
+  elif [ -z "$header_id" ] || [ "$header_id" != "$body_id" ]; then
+    report fail "$description" "correlation id differs: header=${header_id:-<none>} body=${body_id:-<none>}"
+  else
+    report ok "$description" "HTTP $status, $code, correlation id in header and body"
+  fi
+}
+
 echo "== Backend probes"
 expect_status "aggregate health is public" 200 "$APP_URL/actuator/health"
 expect_status "liveness probe is up" 200 "$APP_URL/actuator/health/liveness"
@@ -50,6 +79,34 @@ expect_status "unknown route is denied to anonymous callers" 401 "$APP_URL/"
 expect_status "sensitive actuator endpoint is denied" 401 "$APP_URL/actuator/env"
 expect_status "integration API rejects a request without token" 401 "$APP_URL/api/v1/smoke"
 expect_status "anonymous POST is denied" 401 -X POST "$APP_URL/app/api/v1/organizations"
+
+echo "== Error contract (RFC 9457)"
+expect_problem "anonymous request is answered with a problem document" 401 \
+  "auth.authentication_required" "$APP_URL/api/v1/smoke"
+expect_problem "catch-all denial is answered with a problem document" 401 \
+  "auth.authentication_required" "$APP_URL/"
+client_id="smoke-test-0123456789"
+echoed_id=$(curl -sS --noproxy '*' --max-time 10 -o /dev/null -D - \
+  -H "X-Correlation-Id: $client_id" "$APP_URL/api/v1/smoke" \
+  | tr -d '\r' | sed -n 's/^[Xx]-[Cc]orrelation-[Ii]d: *//p' | head -n 1)
+if [ "$echoed_id" = "$client_id" ]; then
+  report ok "well-formed client correlation id is preserved" "$echoed_id"
+else
+  report fail "well-formed client correlation id is preserved" "got ${echoed_id:-<none>}"
+fi
+# An identifier outside the accepted alphabet must never be reflected: it would end up in log
+# lines and in the response of someone else's support ticket.
+replaced_id=$(curl -sS --noproxy '*' --max-time 10 -o /dev/null -D - \
+  -H 'X-Correlation-Id: <script>alert(1)</script>' "$APP_URL/api/v1/smoke" \
+  | tr -d '\r' | sed -n 's/^[Xx]-[Cc]orrelation-[Ii]d: *//p' | head -n 1)
+case "$replaced_id" in
+  "" | *"<"* | *">"*)
+    report fail "malformed client correlation id is replaced" "got ${replaced_id:-<none>}"
+    ;;
+  *)
+    report ok "malformed client correlation id is replaced" "server generated $replaced_id"
+    ;;
+esac
 
 echo "== Identity provider"
 expect_status "realm discovery document is served" 200 "$REALM_URL/.well-known/openid-configuration"
@@ -75,10 +132,10 @@ else
   report ok "service principal obtains an access token" "token received, not printed"
   # 404 (not 401): the token was accepted and the request reached the dispatcher; no business
   # route exists yet.
-  expect_status "valid token is accepted by the integration API" 404 \
-    -H "Authorization: Bearer $token" "$APP_URL/api/v1/smoke"
-  expect_status "token with a tampered signature is rejected" 401 \
-    -H "Authorization: Bearer ${token}tampered" "$APP_URL/api/v1/smoke"
+  expect_problem "valid token is accepted by the integration API" 404 \
+    "request.route_not_found" -H "Authorization: Bearer $token" "$APP_URL/api/v1/smoke"
+  expect_problem "token with a tampered signature is rejected" 401 \
+    "auth.invalid_token" -H "Authorization: Bearer ${token}tampered" "$APP_URL/api/v1/smoke"
 fi
 
 echo
