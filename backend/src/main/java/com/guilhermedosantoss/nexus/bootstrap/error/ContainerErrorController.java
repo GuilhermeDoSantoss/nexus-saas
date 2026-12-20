@@ -12,8 +12,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Renders the errors that never reach a controller: a request refused by the HTTP firewall, an
- * exception thrown by a servlet filter, a status set through {@code sendError}.
+ * Renders the errors the servlet container reports on its own: a status set through {@code
+ * sendError} (a request refused by the HTTP firewall, for example) and the exceptions that {@link
+ * ProblemTranslationFilter} deliberately lets through or cannot see (a {@code java.lang.Error}, a
+ * failure in a filter that runs before it).
  *
  * <p>The servlet container handles those by dispatching the request again, with dispatcher type
  * ERROR, to the error page. This controller is that page. It replaces the error controller Spring
@@ -43,9 +45,12 @@ class ContainerErrorController implements ErrorController {
    * GlobalProblemHandler} classifies it exactly as it would have inside a controller: one mapping
    * for both paths. When only a status is known, the problem is built from the status.
    *
+   * <p>The mapping reads the same property Spring Boot uses to register the error page with the
+   * container, so the two cannot point to different paths.
+   *
    * @throws Exception the original failure, for the global handler to translate
    */
-  @RequestMapping("${server.error.path:${error.path:/error}}")
+  @RequestMapping("${spring.web.error.path:/error}")
   ResponseEntity<ProblemDetail> handle(HttpServletRequest request) throws Exception {
     Throwable failure = (Throwable) request.getAttribute(RequestDispatcher.ERROR_EXCEPTION);
     while (failure instanceof ServletException wrapper && wrapper.getCause() != null) {

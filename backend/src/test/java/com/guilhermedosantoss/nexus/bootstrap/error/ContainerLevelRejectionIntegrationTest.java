@@ -2,13 +2,8 @@ package com.guilhermedosantoss.nexus.bootstrap.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.InetAddress;
-import java.net.Socket;
-import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,10 +21,10 @@ import org.springframework.beans.factory.annotation.Value;
 @IntegrationTest
 class ContainerLevelRejectionIntegrationTest {
 
-  private final int port;
+  private final HttpProbe http;
 
   ContainerLevelRejectionIntegrationTest(@Value("${local.server.port}") int port) {
-    this.port = port;
+    this.http = new HttpProbe(port);
   }
 
   @ParameterizedTest
@@ -42,23 +37,12 @@ class ContainerLevelRejectionIntegrationTest {
         // Not an HTTP request line at all.
         "NOT-HTTP\r\n\r\n"
       })
-  void malformedRequestIsRefusedWithoutRevealingTheServer(String rawRequest) throws IOException {
-    String response = exchange(rawRequest);
+  void malformedRequestIsRefusedWithoutRevealingTheServer(String rawRequest) {
+    String response = http.sendRaw(rawRequest);
 
     assertThat(response).startsWith("HTTP/1.1 400");
     assertThat(response)
         .doesNotContainIgnoringCase("tomcat")
         .doesNotContain("Exception", "\tat ", "org.apache", "org.springframework");
-  }
-
-  private String exchange(String rawRequest) throws IOException {
-    try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), port)) {
-      socket.setSoTimeout(10_000);
-      OutputStream out = socket.getOutputStream();
-      out.write(rawRequest.getBytes(StandardCharsets.ISO_8859_1));
-      out.flush();
-      InputStream in = socket.getInputStream();
-      return new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
-    }
   }
 }

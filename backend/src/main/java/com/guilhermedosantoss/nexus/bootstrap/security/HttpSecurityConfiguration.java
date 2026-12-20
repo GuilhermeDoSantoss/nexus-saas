@@ -10,11 +10,8 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
-import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
@@ -98,8 +95,9 @@ class HttpSecurityConfiguration {
    * own, so there is no ambient credential for a forged request to ride on. Do not reuse this chain
    * for cookie-authenticated routes.
    *
-   * <p>Refusals keep the RFC 6750 {@code WWW-Authenticate} challenge computed by Spring Security
-   * and add the error document as body.
+   * <p>Refusals carry the fixed RFC 6750 challenges of {@link BearerChallenge} and the error
+   * document as body. Spring Security's own bearer entry point is not used: its challenge explains
+   * why the token was refused and reflects the {@code Host} header.
    */
   @Bean
   @Order(2)
@@ -109,8 +107,8 @@ class HttpSecurityConfiguration {
         .oauth2ResourceServer(resourceServer ->
             resourceServer
                 .jwt(Customizer.withDefaults())
-                .authenticationEntryPoint(bearerEntryPoint())
-                .accessDeniedHandler(bearerAccessDeniedHandler()))
+                .authenticationEntryPoint(ProblemAuthenticationEntryPoint.bearer(exceptionResolver))
+                .accessDeniedHandler(ProblemAccessDeniedHandler.bearer(exceptionResolver)))
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .requestCache(AbstractHttpConfigurer::disable)
@@ -150,14 +148,5 @@ class HttpSecurityConfiguration {
    */
   private AuthenticationEntryPoint entryPointWithoutChallenge() {
     return ProblemAuthenticationEntryPoint.withoutChallenge(exceptionResolver);
-  }
-
-  private AuthenticationEntryPoint bearerEntryPoint() {
-    return new ProblemAuthenticationEntryPoint(
-        new BearerTokenAuthenticationEntryPoint(), exceptionResolver);
-  }
-
-  private AccessDeniedHandler bearerAccessDeniedHandler() {
-    return new ProblemAccessDeniedHandler(new BearerTokenAccessDeniedHandler(), exceptionResolver);
   }
 }

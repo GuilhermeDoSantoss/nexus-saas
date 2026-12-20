@@ -36,6 +36,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.MethodParameter;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -47,6 +48,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Proves the error contract over real HTTP, for failures of every origin: HTTP transport,
@@ -77,20 +79,30 @@ class ProblemDetailsIntegrationTest {
   private final TestIdentityProvider identityProvider = TestIdentityProvider.shared();
   private final ListAppender<ILoggingEvent> problemLog = new ListAppender<>();
 
+  /**
+   * What the servlet container logs by itself. It writes there only when a failure escaped the
+   * application, with its own stack trace and outside the logging context of the request.
+   */
+  private final ListAppender<ILoggingEvent> containerLog = new ListAppender<>();
+
   ProblemDetailsIntegrationTest(@Value("${local.server.port}") int port) {
     this.http = new HttpProbe(port);
   }
 
   @BeforeEach
-  void captureProblemLog() {
+  void captureLogs() {
     problemLog.start();
     problemLogger().addAppender(problemLog);
+    containerLog.start();
+    containerLogger().addAppender(containerLog);
   }
 
   @AfterEach
-  void releaseProblemLog() {
+  void releaseLogs() {
     problemLogger().detachAppender(problemLog);
     problemLog.stop();
+    containerLogger().detachAppender(containerLog);
+    containerLog.stop();
   }
 
   // ---------------------------------------------------------------- application and domain
@@ -210,6 +222,33 @@ class ProblemDetailsIntegrationTest {
     assertThat(problem.instance()).isEqualTo(PROBES + "/typed");
   }
 
+  /**
+   * A query string with an invalid percent-encoding is refused by the container only when a
+   * parameter is first read, inside the application, with an exception the framework does not
+   * translate. It is a mistake of the caller: answering 500 would let anyone raise the server error
+   * rate, and the alerts that watch it, at will.
+   *
+   * <p>A raw socket is used because an HTTP client refuses to send such a target.
+   */
+  @Test
+  void undecodableQueryStringIsABadRequestAndNotAServerError() {
+    String response =
+        http.sendRaw(
+            "GET "
+                + PROBES
+                + "/typed?limit=%zz HTTP/1.1\r\nHost: localhost\r\nAuthorization: "
+                + bearer()
+                + "\r\nConnection: close\r\n\r\n");
+
+    assertThat(response).startsWith("HTTP/1.1 400");
+    assertThat(response)
+        .contains("Content-Type: application/problem+json")
+        .contains("\"code\":\"request.invalid_parameter\"")
+        .contains("\"instance\":\"" + PROBES + "/typed\"")
+        .doesNotContain("%zz", "decoding", "Exception");
+    assertThat(singleLogEntry().getLevel()).isEqualTo(Level.INFO);
+  }
+
   @Test
   void missingParameterAndMissingHeaderAreNamed() {
     ProblemDocument missingParameter = ProblemDocument.of(authenticatedGet(PROBES + "/typed"));
@@ -291,6 +330,23 @@ class ProblemDetailsIntegrationTest {
     assertThat(problem.type()).isEqualTo("/problems/not-found");
   }
 
+  /**
+   * A client error the catalogue does not list keeps its status and is still a complete document:
+   * {@code ProblemDocument} requires every member, including {@code type} and {@code title}, which
+   * the framework would leave out of the JSON if the application did not set them.
+   */
+  @Test
+  void clientErrorOutsideTheCatalogueIsACompleteDocumentOfTheDefaultType() {
+    HttpResponse<String> response = authenticatedGet(PROBES + "/uncatalogued-status");
+
+    assertThat(response.statusCode()).isEqualTo(429);
+    ProblemDocument problem = ProblemDocument.of(response);
+    assertThat(problem.type()).isEqualTo("about:blank");
+    assertThat(problem.title()).isEqualTo("Too Many Requests");
+    assertThat(problem.code()).isEqualTo("request.rejected");
+    assertThat(problem.rawBody()).doesNotContain(INTERNAL_MARKER);
+  }
+
   // ---------------------------------------------------------------- authentication, authorization
 
   /**
@@ -310,11 +366,27 @@ class ProblemDetailsIntegrationTest {
   }
 
   /**
-   * Whatever is wrong with a token, the body says the same thing. Telling an attacker which check
-   * failed (signature, issuer, audience, expiry) would guide the next attempt.
+   * Header and body are produced by different components and must tell the same story: a request
+   * without a credential gets the bare scheme (RFC 6750, section 3) and {@code
+   * auth.authentication_required}.
    */
   @Test
-  void rejectedTokensAreIndistinguishableInTheBody() {
+  void anonymousRequestToTheIntegrationApiIsChallengedWithTheBareScheme() {
+    HttpResponse<String> response = http.get(PROBES + "/ok");
+
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.authentication_required");
+    assertThat(response.headers().allValues("WWW-Authenticate")).containsExactly("Bearer");
+  }
+
+  /**
+   * Whatever is wrong with a token, the response says the same thing, in the body and in the
+   * challenge header. Telling an attacker which check failed (signature, issuer, audience, expiry)
+   * would guide the next attempt; the header is asserted literally because it is where the
+   * framework's default challenge used to carry the decoder's message and a URL built from the
+   * {@code Host} header.
+   */
+  @Test
+  void rejectedTokensAreIndistinguishableInTheBodyAndInTheChallenge() {
     List<String> rejectedTokens =
         List.of(
             identityProvider.expiredToken(),
@@ -331,8 +403,8 @@ class ProblemDetailsIntegrationTest {
       assertThat(problem.code()).isEqualTo("auth.invalid_token");
       assertThat(problem.detail())
           .isEqualTo("The access token is malformed, expired or not valid for this API.");
-      assertThat(response.headers().firstValue("WWW-Authenticate"))
-          .hasValueSatisfying(challenge -> assertThat(challenge).startsWith("Bearer"));
+      assertThat(response.headers().allValues("WWW-Authenticate"))
+          .containsExactly("Bearer error=\"invalid_token\"");
     }
   }
 
@@ -352,7 +424,8 @@ class ProblemDetailsIntegrationTest {
   /**
    * The HTTP firewall refuses a path with a semicolon before any filter chain is chosen and reports
    * it with {@code sendError}. The container then renders the error in a second dispatch; that path
-   * must produce the same contract and keep the correlation id of the request.
+   * must produce the same contract and keep the correlation id of the request. The path parameter
+   * is what was refused, so it is not echoed back as part of {@code instance}.
    */
   @Test
   void requestRefusedByTheFirewallIsRenderedThroughTheErrorDispatch() {
@@ -368,14 +441,18 @@ class ProblemDetailsIntegrationTest {
     assertThat(problem.code()).isEqualTo("request.rejected");
     assertThat(problem.type()).isEqualTo("/problems/bad-request");
     assertThat(problem.correlationId()).isEqualTo("firewall-probe-0001");
+    assertThat(problem.instance()).isEqualTo(PROBES + "/ok");
+    assertThat(problem.rawBody()).doesNotContain(INTERNAL_MARKER);
   }
 
   /**
-   * An exception thrown by a servlet filter never reaches the MVC exception handler directly. It
-   * must still be classified by the same rules and must not expose its message.
+   * An exception thrown by a servlet filter never reaches the MVC exception handler by itself. It
+   * must be classified by the same rules, must not expose its message, and must be logged exactly
+   * once, inside the logging context of the request. The container log staying empty is what shows
+   * the failure was translated before it left the application.
    */
   @Test
-  void failureInsideAFilterIsRenderedThroughTheErrorDispatch() {
+  void failureInsideAFilterIsTranslatedOnceWithTheCorrelationId() {
     HttpResponse<String> response =
         http.exchange(
             "GET",
@@ -388,6 +465,12 @@ class ProblemDetailsIntegrationTest {
     assertThat(problem.code()).isEqualTo("platform.internal_error");
     assertThat(problem.instance()).isEqualTo(PROBES + "/ok");
     assertThat(problem.rawBody()).doesNotContain(INTERNAL_MARKER);
+
+    ILoggingEvent entry = singleLogEntry();
+    assertThat(entry.getLevel()).isEqualTo(Level.ERROR);
+    assertThat(entry.getThrowableProxy().getMessage()).contains(INTERNAL_MARKER);
+    assertThat(entry.getMDCPropertyMap()).containsEntry("correlationId", problem.correlationId());
+    assertThat(containerFailures()).isEmpty();
   }
 
   /** A business failure raised in a filter keeps its own code and status on that same path. */
@@ -402,6 +485,29 @@ class ProblemDetailsIntegrationTest {
 
     assertThat(response.statusCode()).isEqualTo(409);
     assertThat(ProblemDocument.of(response).code()).isEqualTo("probes.conflict");
+    assertThat(containerFailures()).isEmpty();
+  }
+
+  /**
+   * A {@code java.lang.Error} is deliberately not translated inside the application: it reaches the
+   * container, which logs it and renders the error page. The caller still receives the contract.
+   * This is also the control case of the two tests above: it shows that the container log does
+   * receive an entry when a failure escapes, so an empty one there is meaningful.
+   */
+  @Test
+  void errorInsideAFilterReachesTheContainerAndIsStillAnsweredWithTheContract() {
+    HttpResponse<String> response =
+        http.exchange(
+            "GET",
+            PROBES + "/ok",
+            Map.of("Authorization", bearer(), FailingFilter.TRIGGER, "error"),
+            null);
+
+    assertThat(response.statusCode()).isEqualTo(500);
+    ProblemDocument problem = ProblemDocument.of(response);
+    assertThat(problem.code()).isEqualTo("platform.internal_error");
+    assertThat(problem.rawBody()).doesNotContain(INTERNAL_MARKER);
+    assertThat(containerFailures()).isNotEmpty();
   }
 
   // ---------------------------------------------------------------- correlation id
@@ -495,6 +601,21 @@ class ProblemDetailsIntegrationTest {
     return (Logger) LoggerFactory.getLogger(ProblemLogger.class);
   }
 
+  /**
+   * Failures the servlet container logged by itself. Informational entries (the lazy start of the
+   * dispatcher servlet on the first request) are not failures and are left out.
+   */
+  private List<ILoggingEvent> containerFailures() {
+    return containerLog.list.stream()
+        .filter(event -> event.getLevel().isGreaterOrEqual(Level.WARN))
+        .toList();
+  }
+
+  /** Parent of every logger the embedded servlet container uses for request processing. */
+  private static Logger containerLogger() {
+    return (Logger) LoggerFactory.getLogger("org.apache.catalina");
+  }
+
   /** Business failure whose code and detail are derived from the category under test. */
   static final class ProbeFailure extends NexusException {
     private static final long serialVersionUID = 1L;
@@ -553,6 +674,11 @@ class ProblemDetailsIntegrationTest {
       return request;
     }
 
+    @GetMapping("/uncatalogued-status")
+    void uncataloguedStatus() {
+      throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, INTERNAL_MARKER);
+    }
+
     @GetMapping("/typed")
     Map<String, Integer> typed(@RequestParam int limit) {
       return Map.of("limit", limit);
@@ -594,6 +720,9 @@ class ProblemDetailsIntegrationTest {
       }
       if ("business".equals(mode)) {
         throw new ProbeFailure(ErrorCategory.CONFLICT);
+      }
+      if ("error".equals(mode)) {
+        throw new LinkageError(INTERNAL_MARKER + " error inside a filter");
       }
       chain.doFilter(request, response);
     }

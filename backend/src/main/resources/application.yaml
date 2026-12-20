@@ -42,17 +42,18 @@ spring:
           # Fixed on purpose. The audience is part of the API contract, not environment
           # configuration: an empty value would silently remove the audience check.
           audiences: nexus-api
+  web:
+    error:
+      whitelabel:
+        # No HTML error page: it would reveal the framework and is useless to an API client. Errors
+        # are rendered as RFC 9457 problem documents by the bootstrap.error package.
+        enabled: false
 
 server:
   port: ${NEXUS_HTTP_PORT:8080}
   # In-flight requests finish before the JVM stops, so a restart does not cut a transaction that
   # was about to commit.
   shutdown: graceful
-  error:
-    whitelabel:
-      # No HTML error page: it would reveal the framework and is useless to an API client. Errors
-      # are rendered as RFC 9457 problem documents by the bootstrap.error package.
-      enabled: false
 
 management:
   endpoints:

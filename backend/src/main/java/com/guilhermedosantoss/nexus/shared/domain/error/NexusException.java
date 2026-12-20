@@ -40,8 +40,9 @@ public abstract class NexusException extends RuntimeException {
   }
 
   /**
-   * Creates a failure caused by another exception. The cause is kept for the log and is never
-   * exposed to the caller.
+   * Creates a failure caused by another exception. The cause is never exposed to the caller. It is
+   * also not logged by the edge unless the failure is reported as a server error: a module that
+   * needs the cause in the log for a client error logs it where the failure is raised.
    *
    * @param code stable identifier of the situation
    * @param category how the caller may react

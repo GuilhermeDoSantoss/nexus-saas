@@ -8,6 +8,8 @@ import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Component;
@@ -28,6 +30,17 @@ class ProblemDetailFactory {
   static final String CODE = "code";
   static final String CORRELATION_ID = "correlationId";
   static final String DETAILS = "details";
+
+  /** RFC 9457 default type: the problem has no semantics beyond those of its HTTP status. */
+  private static final URI DEFAULT_TYPE = URI.create("about:blank");
+
+  /** Title of a default-type problem whose status code has no registered reason phrase. */
+  private static final String UNREGISTERED_STATUS_TITLE = "Client error";
+
+  /** A path parameter: a semicolon and everything up to the end of its path segment. */
+  private static final Pattern PATH_PARAMETERS = Pattern.compile(";[^/]*");
+
+  private static final Pattern LEADING_SLASHES = Pattern.compile("^/{2,}");
 
   /** Problem for a failure detected by the platform itself. */
   ProblemDetail create(PlatformError error, HttpServletRequest request) {
@@ -67,12 +80,20 @@ class ProblemDetailFactory {
    * <p>A client error outside the catalogue keeps its status and uses the RFC 9457 default type
    * ({@code about:blank}, title equal to the HTTP reason phrase) instead of borrowing the type of
    * another status.
+   *
+   * <p>Both members are written explicitly. The framework leaves {@code type} unset by default and
+   * derives the title only for status codes it knows, and an unset member is omitted from the JSON
+   * document, which would break the promise that every error carries the same members.
    */
   ProblemDetail forStatus(HttpStatusCode status, HttpServletRequest request) {
     PlatformError error = PlatformError.ofStatus(status);
     if (error == PlatformError.REQUEST_REJECTED
         && status.value() != error.type().status().value()) {
       ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, error.detail());
+      problem.setType(DEFAULT_TYPE);
+      HttpStatus registered = HttpStatus.resolve(status.value());
+      problem.setTitle(
+          registered == null ? UNREGISTERED_STATUS_TITLE : registered.getReasonPhrase());
       return complete(problem, error.code(), request);
     }
     return create(error, request);
@@ -87,20 +108,35 @@ class ProblemDetailFactory {
   }
 
   /**
-   * Path of the request that failed, without the query string: a query string may carry values the
-   * caller did not expect to see repeated in a response body or stored by an intermediary.
+   * Path of the request that failed, reduced to what identifies the resource.
+   *
+   * <p>The path is caller input that is echoed in a response body, so everything that is not needed
+   * to identify the resource is removed:
+   *
+   * <ul>
+   *   <li>the query string, which is never part of {@code getRequestURI()};
+   *   <li>path parameters ({@code ;name=value}), which is where a servlet container accepts a
+   *       session id and which the HTTP firewall rejects for that reason;
+   *   <li>repeated leading slashes, because {@code //host/path} is a network-path reference: a
+   *       consumer that resolves {@code instance} would read {@code host} as an authority.
+   * </ul>
+   *
+   * <p>No length limit is applied here: the container already bounds the request line, and a
+   * truncated path would name a different resource.
    *
    * <p>During the container's ERROR dispatch the current path is the error page, so the original
    * path is read from the attribute the Servlet specification defines for it.
    */
   private static URI instanceOf(HttpServletRequest request) {
     Object forwardedFrom = request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI);
-    String path = forwardedFrom instanceof String original ? original : request.getRequestURI();
+    String rawPath = forwardedFrom instanceof String original ? original : request.getRequestURI();
+    String path = PATH_PARAMETERS.matcher(rawPath).replaceAll("");
+    path = LEADING_SLASHES.matcher(path).replaceFirst("/");
     try {
       return URI.create(path);
     } catch (IllegalArgumentException unparseablePath) {
-      // The path is caller input. An occurrence that cannot be expressed as a URI reference is
-      // reported without an instance instead of turning one error into another.
+      // An occurrence that cannot be expressed as a URI reference is reported without an instance
+      // instead of turning one error into another.
       return null;
     }
   }
