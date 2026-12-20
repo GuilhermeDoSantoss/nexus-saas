@@ -52,8 +52,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       # Formatting, unit, architecture and integration tests (real PostgreSQL via Testcontainers),
       # with dependency locking in strict mode.
+      #
+      # --no-build-cache: the gate must execute the tests on the commit under review. `clean`
+      # alone does not guarantee it, because setup-gradle restores the Gradle build cache and
+      # Gradle replays a stored "passed" result for every task whose declared inputs did not
+      # change. An input the build cannot see would then never be checked again. Downloaded
+      # dependencies are still cached; only task outputs are not reused.
       - name: Build and verify
-        run: ./gradlew clean check --no-daemon
+        run: ./gradlew clean check --no-daemon --no-build-cache
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
