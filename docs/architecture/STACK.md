@@ -372,7 +372,8 @@ verificações embutidas foram as usadas localmente; CodeQL só roda no GitHub (
   sessão, e habilitar CSRF criaria sessão para POST anônimo (seção 4.8, `R-12`). A consulta não
   foi excluída nem o código contornado: a dispensa, com justificativa, cabe ao responsável pelo
   repositório (`EXT-07`). Sem acesso à lista completa, não se afirma que não existem outros
-  alertas.
+  alertas. Revisão por cadeia, testes e tripwire em
+  [`HTTP_SECURITY_CHAINS.md`](../security/HTTP_SECURITY_CHAINS.md).
 - **Máquina de 4 GB:** nenhum comando foi executado no notebook alvo.
 - **Arquitetura arm64:** as imagens são multi-arquitetura, mas só `linux/amd64` foi executado.
 - **Backup e restore**, observabilidade (métricas, traces, dashboards) e frontend: fora desta

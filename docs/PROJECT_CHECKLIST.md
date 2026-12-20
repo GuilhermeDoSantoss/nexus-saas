@@ -73,7 +73,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | EXT-04 | URL pública temporária para receber notificações do sandbox | `PAY-05`, `PAY-11` | A definir |
 | EXT-05 | `docs.spring.io`, `spring.io`, `keycloak.org`, `quay.io`, `downloads.gradle.org` e `dl-cdn.alpinelinux.org` inacessíveis pela rede da sessão | Leitura de release notes; conferência do checksum do Gradle na página oficial; imagem do Keycloak pelo registro primário | Liberação de rede |
 | EXT-06 | Tornar `main` o branch padrão (hoje é `claude/quirky-gauss-50f6dz`) e protegê-la com checks obrigatórios; habilitar o relato privado de vulnerabilidades. Passo a passo e lista de checks na [estratégia de CI/CD](operations/CI_CD_STRATEGY.md#6-configuração-do-repositório). Code scanning já está ativo (o CodeQL publica alertas) | `FND-08`, `FND-09`, `R-10` | Responsável pelo repositório (configuração administrativa, não alterada pela automação) |
-| EXT-07 | Triagem de três alertas altos do CodeQL, "Disabled Spring CSRF protection", nas três cadeias de `HttpSecurityConfiguration`. São por desenho: nenhuma cadeia usa cookie ou sessão ([STACK](architecture/STACK.md) 4.8, `R-12`). A integração não tem permissão para dispensar alertas | `SEC-04`; o check `CodeQL` de qualquer PR que altere essas linhas fica vermelho até a triagem | Responsável pelo repositório (aba Security: dispensar com justificativa, ou decidir outra abordagem) |
+| EXT-07 | Triagem de três alertas altos do CodeQL, "Disabled Spring CSRF protection", nas três cadeias de `HttpSecurityConfiguration`. Revisão de 2026-12-20: **configuração intencional, sem vulnerabilidade no contexto atual**. Nenhuma cadeia aceita credencial que o navegador envia sozinho nem cria sessão, e o token só é lido do cabeçalho `Authorization` (provado por `CrossSiteRequestExposureIntegrationTest`). Um tripwire falha o build se uma cadeia ganhar credencial de navegador sem CSRF ([revisão](security/HTTP_SECURITY_CHAINS.md)). A integração não tem permissão para dispensar alertas e a API de alertas responde 403 | `SEC-04`; o check `CodeQL` de qualquer PR que altere essas linhas fica vermelho até a triagem | Responsável pelo repositório: dispensar como **Won't fix**, com o comentário sugerido na [seção 5 da revisão](security/HTTP_SECURITY_CHAINS.md#5-alertas-do-codeql) |
 
 ## Restrições permanentes
 
@@ -305,7 +305,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | R-09 | Licença FSL do Liquibase 5 | Baixa | Baixo | Registrado em `STACK.md` | Aceito |
 | R-10 | `main` sem proteção e sem ser o branch padrão: um PR pode ser integrado com check vermelho, sem revisão ou fora de ordem. Já ocorreu: o PR do pacote base foi integrado ao branch da fundação depois de a fundação entrar em `main`, e o conteúdo não chegou a `main` (corrigido por um novo PR contra `main`) | Média (era certa: `main` não existia) | Alto | `GOV-18` cumprida: `main` existe e os gates rodam em todo PR. Falta `EXT-06` (proteção, checks obrigatórios, branch padrão). PRs empilhados declaram a ordem de integração na descrição | Aberto |
 | R-11 | Imagem base fixada por digest envelhece: correções de segurança do sistema só chegam pelo passo de patch ou por troca de digest | Média | Médio | Passo `apt-get upgrade` que falha fechado; scan de imagem como gate no CI; atualização periódica do digest | Aberto |
-| R-12 | Proteção CSRF desabilitada nas cadeias atuais (nenhuma usa cookie). Esquecer de habilitá-la na cadeia do BFF abriria falha real | Baixa | Alto | Registrado no Javadoc da configuração, em [STACK](architecture/STACK.md) 4.8 e como critério de `IAM-02`; `IAM-06` testa CSRF | Aberto |
+| R-12 | Proteção CSRF desabilitada nas cadeias atuais (nenhuma usa cookie). Esquecer de habilitá-la na cadeia do BFF abriria falha real | Baixa | Alto | Javadoc da configuração; [revisão das cadeias](security/HTTP_SECURITY_CHAINS.md); tripwire `everyChainThatAcceptsBrowserCredentialsHasCsrfProtection` falha o build se uma cadeia ganhar login de navegador, Basic, remember-me ou certificado sem `CsrfFilter` (verificado por mutação); critério de `IAM-02`; `IAM-06` testa CSRF | Aberto, com regressão travada por teste |
 | R-13 | Padrão de função de lookup (`SECURITY DEFINER` com dono `nexus_lookup`) não funciona como estava descrito: trocar o dono exige que `nexus_lookup` tenha `CREATE` no schema da função (reproduzido em PostgreSQL 17.12: `permission denied for schema public`). A investigação encontrou um segundo defeito: o `search_path = pg_catalog, public` do exemplo é sequestrável por tabela temporária | Certa, ao implementar `ISO-03` | Médio | Investigado em PostgreSQL real e decidido em proposta no [ADR-013](adr/ADR-013-lookup-function-ownership.md): schema dedicado de propriedade da role de migrations, com `CREATE` transitório para a transferência. A recomendação anterior (schema de propriedade de `nexus_lookup`) foi **descartada** pela investigação. Guideline de banco corrigida. Fecha com o aceite (`GOV-23`) e os testes de `ISO-03` | Aberto (decisão proposta) |
 | R-14 | Requisição não autenticada com `kid` desconhecido força uma busca de chaves no provedor de identidade. Com o provedor travado, cada requisição retém uma thread por 30 s: poucas requisições por segundo bastam para esgotar as threads do Tomcat e derrubar também quem tem token válido | Média | Alto (disponibilidade; não expõe dado) | Limite de taxa na busca, timeouts curtos e teste com provedor lento (`SEC-06`), antes de qualquer exposição fora do ambiente local | Aberto |
 
@@ -388,6 +388,26 @@ framework, e tem teste que falha sem ela.
 | 11 | Baixa | Javadoc de `NexusException` prometia que a causa ia para o log em qualquer caso | Leitura do `ProblemLogger` | Javadoc corrigido |
 | 12 | Baixa | Catálogo afirmava que todo o documento era verificado por teste | Leitura do `ProblemCatalogTest` | Texto restrito às seções 2 e 3, com tabela regra → teste |
 | 13 | Baixa | Smoke test: captura do `code` podia pegar o de `details`; verificação fraca do id substituído | Leitura do script | Primeira ocorrência de `code`; formato UUID exigido |
+
+### Revisão de CSRF das cadeias HTTP (`EXT-07`)
+
+Executada em 2026-12-20, no branch `test/csrf-exposure-of-security-chains`, sobre `main` em
+`5683e33`. Detalhe e alternativas em [`HTTP_SECURITY_CHAINS.md`](security/HTTP_SECURITY_CHAINS.md).
+
+| Verificação | Como | Resultado |
+|---|---|---|
+| Credenciais que o navegador anexa sozinho, nas três cadeias | `POST` de formulário com `Origin` de outro site, carregando cookies (`JSESSIONID`, `SESSION`, `KEYCLOAK_SESSION`, `AUTH_SESSION_ID`), `Authorization: Basic` ou `Authorization: Negotiate` | `401` `auth.authentication_required` em todos os casos; nenhum `Set-Cookie` |
+| Token fora do cabeçalho | Token **válido** em corpo de formulário (`access_token=`) e em query string | `401` nos dois |
+| Preflight CORS de outra origem | `OPTIONS` com `Origin` e `Access-Control-Request-Headers: authorization` | Sem `Access-Control-Allow-Origin` nem `Access-Control-Allow-Credentials` |
+| Sessão após autenticação | Token válido com cookies forjados | `404` (token aceito, rota inexistente), nenhum `Set-Cookie` |
+| Tripwire | Filtros de cada uma das 3 cadeias carregadas | Nenhum filtro de credencial de navegador sem `CsrfFilter` |
+| Mutação do tripwire | `httpBasic` acrescentado de propósito à cadeia da API | Tripwire falhou; arquivo restaurado byte a byte |
+| Detecção isolada | `BrowserCredentialFiltersTest` (3) | Basic e form login sem CSRF acusados; mesma cadeia com `CsrfFilter` aceita |
+| Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`; **321 testes, 0 falhas, 0 erros, 0 ignorados** (186 unitários e de arquitetura, 135 de integração). Em relação aos 311 anteriores: 10 adicionados, 0 removidos |
+
+Conclusão: os três alertas descrevem uma configuração intencional, sem credencial ambiente a
+explorar. Não houve supressão, exclusão de consulta nem mudança de código para contornar o
+scanner. A dispensa fica com o responsável (`EXT-07`).
 
 ### Contexto de tenant por transação (`ISO-01`)
 

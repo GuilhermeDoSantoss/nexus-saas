@@ -337,7 +337,7 @@ um check vermelho impeça a integração está na pendência `EXT-06` do
 | As decisões e seus trade-offs | [índice dos ADRs](docs/adr/README.md) |
 | Como o isolamento entre organizações funciona | [contexto de tenant por transação](docs/architecture/TENANT_TRANSACTION_CONTEXT.md), [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md), [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md), [fluxo de isolamento](docs/architecture/sequence/tenant-isolation-flow.md) |
 | O contrato de erros da API | [catálogo de erros](docs/api/ERROR_CATALOG.md) |
-| Segurança | [`SECURITY.md`](SECURITY.md), [estratégia](docs/security/SECURITY_STRATEGY.md), [modelo de ameaças](docs/security/threat-model/README.md), [investigação das funções de lookup](docs/security/investigations/lookup-function-ownership/README.md) |
+| Segurança | [`SECURITY.md`](SECURITY.md), [estratégia](docs/security/SECURITY_STRATEGY.md), [cadeias HTTP e CSRF](docs/security/HTTP_SECURITY_CHAINS.md), [modelo de ameaças](docs/security/threat-model/README.md), [investigação das funções de lookup](docs/security/investigations/lookup-function-ownership/README.md) |
 | Como a qualidade é comprovada | [`TEST_STRATEGY.md`](docs/testing/TEST_STRATEGY.md), [`CI_CD_STRATEGY.md`](docs/operations/CI_CD_STRATEGY.md) |
 | O que fazer quando algo falha | [runbooks](docs/operations/runbooks/README.md) |
 | Versões, compatibilidade e evidências de build | [`STACK.md`](docs/architecture/STACK.md), [`versions.lock`](versions.lock) |

@@ -34,7 +34,11 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * them enables CSRF protection: the CSRF filter would only create an HTTP session for every
  * anonymous state-changing request, which is a resource-exhaustion vector with no protective value.
  * CSRF protection is mandatory for the cookie-authenticated browser chain and must be introduced
- * together with it, never by re-enabling sessions here.
+ * together with it, never by re-enabling sessions here. The evidence (no chain accepts a cookie,
+ * cached Basic or Negotiate credentials, or a token outside the {@code Authorization} header) and a
+ * tripwire that fails the build when a chain gains a browser credential without CSRF protection are
+ * in {@code CrossSiteRequestExposureIntegrationTest}; the review is in {@code
+ * docs/security/HTTP_SECURITY_CHAINS.md}.
  *
  * <p>A request refused by any chain is answered with the application's error document (RFC 9457).
  * The refusal happens before Spring MVC, so each chain delegates to the MVC exception resolver
