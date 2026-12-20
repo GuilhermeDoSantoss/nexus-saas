@@ -10,7 +10,9 @@ Status: **proposta**, conciliada com o Blueprint v3.1 em 2026-12-20
 ([rastreabilidade](../BLUEPRINT_TRACEABILITY.md)). As decisões estão registradas em
 [`docs/adr/`](../adr/README.md); este documento descreve a estrutura resultante. O estado de
 implementação de cada parte está em [`PROJECT_CHECKLIST.md`](../PROJECT_CHECKLIST.md).
-Diagramas: [`C4/`](C4/) e [`sequence/`](sequence/).
+Diagramas: [`C4/`](C4/) e [`sequence/`](sequence/). As visões renderizadas (SVG e PNG, tema claro
+e escuro), com índice, legenda de estado e regras de geração, ficam em
+[`diagrams/`](diagrams/README.md).
 
 ## 1. Estilo arquitetural
 

@@ -1,0 +1,65 @@
+%% Nexus SaaS - Clean Architecture inside one module: layers, sub-packages and forbidden dependencies.
+%% Backed by: docs/architecture/ARCHITECTURE.md (section 3.1),
+%% backend/src/test/java/com/guilhermedosantoss/nexus/architecture/ArchitectureRules.java,
+%% backend/src/main/java/com/guilhermedosantoss/nexus/shared/** (the only module with code in the
+%% three layers today).
+%% Node names omit the layer prefix: "inbound.controller" inside "adapter" is adapter.inbound.controller.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Clean Architecture dentro de um módulo
+  accDescr {
+    Cada módulo tem três camadas e as dependências apontam para dentro: adapter depende
+    de application, que depende de domain. As portas de entrada são as interfaces de use
+    case em application.usecase e as portas de saída ficam em application.port,
+    implementadas pelos adapters de saída. As regras de cada camada já são verificadas
+    pelo ArchUnit; as classes de negócio dos sub-pacotes ainda estão planejadas. Hoje
+    só o módulo shared tem código nas três camadas.
+  }
+
+  subgraph adapter["adapter"]
+    api["`**inbound.api**<br/>interface REST que o<br/>controller implementa`"]
+    controller["`**inbound.controller**<br/>valida, converte e delega<br/>a um use case`"]
+    config["`**config**<br/>configuração Spring:<br/>instancia os use cases`"]
+    persistence["`**outbound.persistence**<br/>implementa uma porta<br/>de saída com JdbcClient`"]
+    gateway["`**outbound.gateway**<br/>implementa uma porta<br/>para um sistema externo`"]
+    ruleAdapter["`**Regra ArchUnit**<br/>inbound não usa application.port<br/>JDBC e driver só em outbound.persistence`"]
+    api ~~~ persistence
+    controller ~~~ gateway
+    config ~~~ ruleAdapter
+  end
+
+  subgraph application["application"]
+    usecase["`**usecase**<br/>portas de entrada:<br/>UseCase&lt;IN, OUT&gt;`"]
+    port["`**port**<br/>portas de saída:<br/>repositórios e gateways`"]
+    dto["`**dto**<br/>records de<br/>input e output`"]
+    ruleApplication["`**Regra ArchUnit**<br/>sem Spring, JDBC, servlet,<br/>adapter ou bootstrap`"]
+    usecase ~~~ dto
+    port ~~~ ruleApplication
+  end
+
+  subgraph domain["domain"]
+    model["`**model**<br/>aggregates, entidades,<br/>value objects`"]
+    service["`**service**<br/>regras de mais de<br/>um aggregate`"]
+    support["`**error · validation**<br/>exceções de domínio,<br/>validadores`"]
+    ruleDomain["`**Regra ArchUnit**<br/>Java puro: sem Spring, JDBC,<br/>jakarta, Jackson, SLF4J`"]
+    model ~~~ support
+    service ~~~ ruleDomain
+  end
+
+  subgraph legend["Legenda · seta tracejada:<br/>dependência permitida, ainda sem código"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"]
+  end
+
+  noteShared["hoje só o módulo shared tem código nas três camadas:<br/>JdbcTenantTransactionRunner (adapter), TenantTransactionRunner<br/>e TenantContext (application), TenantId e NexusException (domain)"]
+
+  adapter -.->|"depende de"| application
+  application -.->|"depende de"| domain
+  domain ~~~ noteShared
+  noteShared ~~~ legend
+
+  class ruleAdapter,ruleApplication,ruleDomain,legendImplemented implemented
+  class api,controller,config,persistence,gateway,usecase,port,dto,model,service,support,legendPlanned planned
+  class noteShared note
+  class adapter,application,domain boundary
+  class legend legendBox

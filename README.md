@@ -1,32 +1,274 @@
-# Nexus SaaS
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/nexus-saas-banner.dark.svg">
+    <img src="docs/assets/brand/nexus-saas-banner.light.svg" width="880" alt="Nexus SaaS: plataforma B2B multi-tenant para organizações, equipes, projetos e tarefas. Java 21 e Spring Boot 4.1, PostgreSQL 17 com Row-Level Security, Keycloak 26 com OIDC, monólito modular.">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="https://github.com/GuilhermeDoSantoss/nexus-saas/actions/workflows/ci.yml"><img src="https://github.com/GuilhermeDoSantoss/nexus-saas/actions/workflows/ci.yml/badge.svg?branch=main" alt="Resultado do workflow CI na branch main"></a>
+  <a href="https://github.com/GuilhermeDoSantoss/nexus-saas/actions/workflows/codeql.yml"><img src="https://github.com/GuilhermeDoSantoss/nexus-saas/actions/workflows/codeql.yml/badge.svg?branch=main" alt="Resultado do workflow CodeQL na branch main"></a>
+</p>
 
 Plataforma B2B multi-tenant para pequenas equipes organizarem empresas, equipes, projetos e
 tarefas, com isolamento de dados entre organizações, controle de acesso por papel, auditoria e
 contratação de planos.
 
 > **English summary:** Nexus SaaS is a B2B multi-tenant platform for managing organizations,
-> teams, projects and tasks. It is designed as a modular monolith (Java 21, Spring Boot,
-> PostgreSQL with Row-Level Security, Keycloak, a framework-free HTML/CSS/JavaScript frontend)
-> with plan subscriptions paid through a payment provider sandbox. **The repository currently
-> contains the documentation baseline and the executable backend foundation (build, security
-> baseline, database roles and migrations, containers, CI workflows). No business feature, no
-> frontend and no payment integration exist yet.**
+> teams, projects and tasks, designed as a modular monolith: Java 21, Spring Boot, PostgreSQL with
+> Row-Level Security, Keycloak, a framework-free HTML/CSS/JavaScript frontend and plan
+> subscriptions paid through a payment provider sandbox. **What exists today is the executable
+> backend foundation:** reproducible build, deny-by-default HTTP security, an RFC 9457 error
+> contract with correlation ids, a transaction-scoped tenant context that fails closed, separated
+> database roles, containers and CI. **No business feature, no frontend and no payment integration
+> exist yet.** Every diagram below marks what is implemented and what is only planned.
 
-## Estado atual
+**Nesta página:** [o problema](#o-problema-que-o-nexus-resolve) ·
+[o que existe hoje](#o-que-existe-hoje) · [o sistema em imagens](#o-sistema-em-imagens) ·
+[executar localmente](#executar-localmente) · [qualidade verificável](#qualidade-verificável) ·
+[mapa da documentação](#mapa-da-documentação) · [stack](#stack) · [avisos](#avisos)
 
-| Item | Situação |
+## O problema que o Nexus resolve
+
+Uma empresa de serviços que atende vários clientes precisa de três garantias antes de colocar o
+trabalho de todos eles no mesmo sistema:
+
+1. **Os dados de uma organização nunca aparecem para outra**, mesmo que o código da aplicação
+   tenha um defeito. A separação é imposta pelo banco de dados, não só por filtros no código.
+2. **Cada pessoa faz apenas o que o seu papel permite** (OWNER, ADMIN, MANAGER, MEMBER, VIEWER), e
+   o que foi feito fica registrado.
+3. **O plano contratado define os limites**, e a contratação é confirmada pelo provedor de
+   pagamento, nunca pelo navegador.
+
+O projeto constrói essas garantias de baixo para cima: primeiro a fundação que as sustenta, depois
+as funcionalidades de negócio. Esta página mostra, sem maquiagem, em que ponto do caminho o código
+está.
+
+## O que existe hoje
+
+Os diagramas e a tabela abaixo usam a mesma linguagem visual. O estado é dado pelo **estilo da
+borda**; a cor só reforça, para que a leitura funcione também em impressão e para quem não
+distingue cores.
+
+| Marca nos diagramas | Significado |
 |---|---|
-| Governança, produto e arquitetura | Documentados e conciliados com o Blueprint v3.1 ([matriz de rastreabilidade](docs/BLUEPRINT_TRACEABILITY.md)) |
-| Decisões arquiteturais | Propostas ([`docs/adr/`](docs/adr/README.md)), nenhuma aceita |
-| Fundação do backend | Executável: build, testes de arquitetura e de integração, migrations, segurança HTTP deny-by-default, imagem e Compose |
-| Funcionalidades de negócio | Não iniciadas (organizações, convites, papéis, projetos, tarefas, planos) |
-| Frontend | Não iniciado |
-| Pagamentos | Contrato do PagBank validado apenas em documentação; nenhuma integração, nenhuma chamada ao provedor |
-| Pipeline de CI | `CI` e `CodeQL` executados com sucesso por disparo manual; ainda não atuam como gate de Pull Request (não há branch `main`). Detalhes em [`docs/PROJECT_CHECKLIST.md`](docs/PROJECT_CHECKLIST.md) |
-| Ambiente de produção | Não existe; projeto de laboratório |
+| Borda contínua azul | **Implementado**: está no código e é exercitado por testes automatizados |
+| Borda tracejada | **Planejado (P0)**: decidido e documentado, ainda sem código |
+| Borda pontilhada, fundo amarelo | **Em validação**: integração externa com contrato conferido apenas em documentação |
+| Borda traço-ponto, cinza | **Futuro (P1/P2)**: fora do primeiro corte do produto |
 
-O estado detalhado, as decisões abertas, os comandos executados e seus resultados reais estão em
-[`docs/PROJECT_CHECKLIST.md`](docs/PROJECT_CHECKLIST.md).
+| Capacidade | Situação | Onde ver |
+|---|---|---|
+| Build reprodutível: Gradle Wrapper, catálogo de versões, dependency locking estrito, formatação | Implementado | [`STACK.md`](docs/architecture/STACK.md), [`versions.lock`](versions.lock) |
+| Regras de arquitetura verificadas no build (ArchUnit) | Implementado | [módulos](#3-os-módulos-do-monólito), [`ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) |
+| Segurança HTTP deny-by-default e validação de JWT emitido pelo Keycloak | Implementado | [cadeias de segurança](docs/architecture/diagrams/rendered/31-http-security-chains.light.svg) |
+| Contrato de erros RFC 9457 com `code` estável e `correlationId` | Implementado | [catálogo de erros](docs/api/ERROR_CATALOG.md) |
+| Contexto de tenant por transação, com falha fechada | Implementado | [contexto de tenant](docs/architecture/TENANT_TRANSACTION_CONTEXT.md) |
+| Roles separadas no PostgreSQL (migrations, runtime, lookup) e migration de base | Implementado | [roles e privilégios](docs/architecture/diagrams/rendered/32-database-roles-and-privileges.light.svg) |
+| Imagem, Compose com limites de memória, healthchecks e smoke test HTTP | Implementado | [executar localmente](#executar-localmente) |
+| Pipeline: nomenclatura, build e testes, segredos, dependências, imagem, CodeQL | Implementado | [pipeline](#6-o-pipeline-de-ci) |
+| Runbooks das capacidades que já existem | Implementado | [`docs/operations/runbooks/`](docs/operations/runbooks/README.md) |
+| Policies de Row-Level Security nas tabelas por tenant | Planejado (P0) | [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md) |
+| Lookup de membership antes do contexto de tenant | Planejado (P0), decisão proposta | [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md) |
+| Organizações, membros, convites e papéis | Planejado (P0) | [PRD](docs/product/PRD.md), [matriz de acesso](docs/product/ACCESS_CONTROL_MATRIX.md) |
+| Projetos, tarefas e quotas por plano | Planejado (P0) | [ADR-006](docs/adr/ADR-006-transactions-and-quota-enforcement.md) |
+| Planos FREE e PRO, checkout e confirmação financeira | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
+| PagBank (sandbox) | Em validação: nenhuma chamada ao provedor foi feita | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md) |
+| Frontend e login pelo navegador (BFF, OIDC com PKCE) | Planejado (P0) | [ADR-004](docs/adr/ADR-004-oidc-bff-and-resource-server.md), [ADR-010](docs/adr/ADR-010-framework-free-frontend.md) |
+| Métricas, traces e dashboards | Planejado (P0) | [ADR-011](docs/adr/ADR-011-deployment-and-observability.md) |
+| Redis, RabbitMQ, worker e integrações | Futuro (P1/P2) | [ADR-008](docs/adr/ADR-008-transactional-outbox-and-rabbitmq.md), [ADR-009](docs/adr/ADR-009-tenant-scoped-redis-cache.md) |
+| Ambiente de produção | Não existe: projeto de laboratório | [`DELIVERY_PLAN.md`](docs/DELIVERY_PLAN.md) |
+
+Todas as decisões arquiteturais estão **propostas**, nenhuma aceita; o estado de cada uma está no
+[índice dos ADRs](docs/adr/README.md). Pendências, decisões abertas, comandos executados e seus
+resultados reais ficam em [`docs/PROJECT_CHECKLIST.md`](docs/PROJECT_CHECKLIST.md).
+
+## O sistema em imagens
+
+Cada imagem é gerada a partir de um arquivo-fonte versionado, por
+[`scripts/render-diagrams.sh`](scripts/render-diagrams.sh), em variante clara e escura; a página
+mostra a que combina com o tema do leitor. Clique em uma imagem para abri-la no tamanho natural.
+O índice com todas as visões, inclusive as que ainda serão produzidas, está em
+[`docs/architecture/diagrams/`](docs/architecture/diagrams/README.md).
+
+### 1. O produto e o que já está de pé
+
+O produto completo tem cinco capacidades de negócio e duas garantias que valem para toda operação:
+isolamento entre organizações e controle de acesso. Hoje só a fundação que as sustenta existe em
+código. A integração com o PagBank está em validação: o contrato foi conferido na documentação
+oficial, sem nenhuma chamada ao provedor.
+
+<p align="center">
+  <a href="docs/architecture/diagrams/rendered/01-product-overview.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/01-product-overview.dark.svg">
+      <img src="docs/architecture/diagrams/rendered/01-product-overview.light.svg" width="640" alt="Visão geral do produto. Cinco papéis de pessoas e um integrador usam as capacidades de organizações, projetos e tarefas, planos e quotas, auditoria e checkout do plano PRO, todas marcadas como planejadas. Elas operam sempre sob duas garantias, isolamento entre organizações e controle de acesso, também planejadas. Abaixo, a fundação executável aparece como implementada: build, segurança HTTP, erros RFC 9457, contexto de tenant por transação, roles do banco e CI. O PagBank aparece como integração em validação.">
+    </picture>
+  </a>
+</p>
+
+Ampliar: [claro](docs/architecture/diagrams/rendered/01-product-overview.light.svg) ·
+[escuro](docs/architecture/diagrams/rendered/01-product-overview.dark.svg) ·
+[fonte](docs/architecture/diagrams/source/01-product-overview.mmd) ·
+aprofundar: [visão do produto](docs/product/PRODUCT_VISION.md), [PRD](docs/product/PRD.md)
+
+### 2. Os containers
+
+Uma aplicação Spring Boot, um PostgreSQL e um Keycloak. A aplicação se conecta ao banco com duas
+roles: uma só para migrations e outra, sem posse de objetos e sem `BYPASSRLS`, para o runtime.
+Frontend, BFF e observabilidade estão planejados; worker, fila e cache são futuros.
+
+<p align="center">
+  <a href="docs/architecture/diagrams/rendered/03-c4-container.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/03-c4-container.dark.svg">
+      <img src="docs/architecture/diagrams/rendered/03-c4-container.light.svg" width="600" alt="Diagrama C4 de containers. Implementados: a aplicação Spring Boot, o PostgreSQL acessado por roles separadas de migrations e de runtime, e a validação de JWT contra o Keycloak. Planejados: frontend, BFF, Row-Level Security e observabilidade. Em validação: PagBank. Futuros: worker, RabbitMQ e Redis.">
+    </picture>
+  </a>
+</p>
+
+Ampliar: [claro](docs/architecture/diagrams/rendered/03-c4-container.light.svg) ·
+[escuro](docs/architecture/diagrams/rendered/03-c4-container.dark.svg) ·
+[fonte](docs/architecture/diagrams/source/03-c4-container.mmd) ·
+aprofundar: [C4](docs/architecture/C4/README.md),
+[ADR-001](docs/adr/ADR-001-modular-monolith.md)
+
+### 3. Os módulos do monólito
+
+Um módulo por capacidade de negócio. Módulos só conversam por `application.usecase` e
+`application.dto` do módulo dono, ou pelo `shared`; nenhum lê tabelas de outro. Essas regras não
+são convenção: o ArchUnit as verifica a cada build, e uma violação quebra o build. Hoje há código
+em `bootstrap` e `shared`; os módulos de negócio têm apenas a declaração do pacote.
+
+<p align="center">
+  <a href="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/05-modular-monolith-modules.dark.svg">
+      <img src="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg" width="560" alt="Módulos do monólito modular. Implementados: bootstrap, que compõe a aplicação e contém segurança HTTP, erros HTTP e correlation id, e shared, com contratos de use case, erros de domínio e contexto de tenant por transação. Planejados: access, projects, organizations, payments, entitlements e audit, com as dependências permitidas entre eles. Futuro: integrations. Um bloco lista as regras verificadas pelo ArchUnit.">
+    </picture>
+  </a>
+</p>
+
+Ampliar: [claro](docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg) ·
+[escuro](docs/architecture/diagrams/rendered/05-modular-monolith-modules.dark.svg) ·
+[fonte](docs/architecture/diagrams/source/05-modular-monolith-modules.mmd) ·
+aprofundar: [camadas dentro de um módulo](docs/architecture/diagrams/rendered/06-clean-architecture-layers.light.svg),
+[`ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md)
+
+### 4. O contexto de tenant por transação
+
+Toda transação que toca dados de uma organização passa por uma única porta,
+`TenantTransactionRunner`. O adapter abre a transação, executa
+`select set_config('app.tenant_id', ?, true)` na mesma conexão antes de qualquer consulta e só
+então roda o trabalho. O valor é local à transação: o PostgreSQL o descarta no commit e no
+rollback, então uma conexão devolvida ao pool não carrega o tenant anterior.
+
+O que a implementação garante hoje, provado com PostgreSQL real:
+
+- **Falha fechada:** sem contexto válido, nenhuma consulta é executada.
+- **Sem troca silenciosa:** tentar mudar de tenant dentro de uma transação ativa condena a
+  transação.
+- **Sem vazamento pelo pool:** a sequência A → B → A em uma única conexão física e a execução
+  concorrente entre tenants não deixam resíduo.
+
+O que ainda **não** existe: as policies de Row-Level Security que leem esse parâmetro e o use case
+que valida a membership antes de criar o contexto. Ter o contexto não é prova de autorização; ele
+só delimita o que o banco deixará a transação enxergar quando as policies existirem.
+
+<p align="center">
+  <a href="docs/architecture/diagrams/rendered/34-tenant-transaction-context.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/34-tenant-transaction-context.dark.svg">
+      <img src="docs/architecture/diagrams/rendered/34-tenant-transaction-context.light.svg" width="520" alt="Contexto de tenant por transação. Um use case, ainda planejado, chama a porta TenantTransactionRunner. Dentro do adapter JdbcTenantTransactionRunner, implementado, a sequência é: recusar contexto ausente ou troca de tenant, vincular o tenant com set_config local à transação, executar o trabalho e confirmar. Uma violação ou um commit recusado levam a rollback. As policies de RLS que leem o parâmetro aparecem como planejadas.">
+    </picture>
+  </a>
+</p>
+
+Ampliar: [claro](docs/architecture/diagrams/rendered/34-tenant-transaction-context.light.svg) ·
+[escuro](docs/architecture/diagrams/rendered/34-tenant-transaction-context.dark.svg) ·
+[fonte](docs/architecture/diagrams/source/34-tenant-transaction-context.mmd) ·
+aprofundar: [desenho, alternativas e trade-offs](docs/architecture/TENANT_TRANSACTION_CONTEXT.md),
+[runbook de suspeita de vazamento](docs/operations/runbooks/tenant-context-leak-investigation.md)
+
+### 5. Um erro, um formato
+
+Qualquer falha, venha de um controller, de um filtro, do Spring Security ou do próprio container,
+sai no mesmo documento `application/problem+json` (RFC 9457), com um `code` estável para quem
+integra e um `correlationId` que também está no cabeçalho e nos logs. A resposta nunca traz stack
+trace, SQL ou nome de classe.
+
+Resposta real do ambiente local a uma chamada com token inválido (corpo formatado para leitura):
+
+```bash
+curl -i -H 'Authorization: Bearer not-a-jwt' -H 'X-Correlation-Id: demo-readme-0001' http://127.0.0.1:8080/api/v1/projects
+```
+
+```http
+HTTP/1.1 401
+X-Correlation-Id: demo-readme-0001
+WWW-Authenticate: Bearer error="invalid_token"
+Content-Type: application/problem+json
+
+{
+  "type": "/problems/unauthenticated",
+  "title": "Authentication required",
+  "status": 401,
+  "detail": "The access token is malformed, expired or not valid for this API.",
+  "instance": "/api/v1/projects",
+  "code": "auth.invalid_token",
+  "correlationId": "demo-readme-0001"
+}
+```
+
+`/api/v1/projects` ainda não é um endpoint: a requisição é recusada pela cadeia de segurança antes
+de chegar a qualquer rota, que é exatamente o caso que o exemplo ilustra.
+
+<p align="center">
+  <a href="docs/architecture/diagrams/rendered/33-http-error-contract.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/33-http-error-contract.dark.svg">
+      <img src="docs/architecture/diagrams/rendered/33-http-error-contract.light.svg" width="860" alt="Contrato de erros HTTP. Erros do Spring MVC, de filtros, da segurança e do container convergem: os três primeiros chegam ao GlobalProblemHandler, diretamente ou por pontes, e os do container ao ContainerErrorController. Ambos usam a ProblemDetailFactory e o ProblemLogger, que produzem a resposta application/problem+json e a linha de log com o mesmo correlation id. Os use cases de negócio que lançarão erros de domínio aparecem como planejados.">
+    </picture>
+  </a>
+</p>
+
+Ampliar: [claro](docs/architecture/diagrams/rendered/33-http-error-contract.light.svg) ·
+[escuro](docs/architecture/diagrams/rendered/33-http-error-contract.dark.svg) ·
+[fonte](docs/architecture/diagrams/source/33-http-error-contract.mmd) ·
+aprofundar: [catálogo de erros](docs/api/ERROR_CATALOG.md)
+
+### 6. O pipeline de CI
+
+<details>
+<summary>Ver o pipeline: cinco jobs do workflow <code>CI</code> e a análise do <code>CodeQL</code></summary>
+
+<p align="center">
+  <a href="docs/architecture/diagrams/rendered/27-ci-cd-pipeline.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/27-ci-cd-pipeline.dark.svg">
+      <img src="docs/architecture/diagrams/rendered/27-ci-cd-pipeline.light.svg" width="680" alt="Pipeline de CI. Gatilhos: pull request, push na main e disparo manual para o workflow CI; agendamento semanal adicional para o CodeQL. Jobs implementados do CI: Naming gate, Backend build and tests, Secret scan com Gitleaks, Dependency and configuration scan com Trivy, e Container image, vulnerability scan and smoke test, que depende do build. O CodeQL tem o job Analyze. Jobs planejados: contract, frontend e e2e. Não há deploy.">
+    </picture>
+  </a>
+</p>
+
+</details>
+
+Ampliar: [claro](docs/architecture/diagrams/rendered/27-ci-cd-pipeline.light.svg) ·
+[escuro](docs/architecture/diagrams/rendered/27-ci-cd-pipeline.dark.svg) ·
+[fonte](docs/architecture/diagrams/source/27-ci-cd-pipeline.mmd) ·
+aprofundar: [estratégia de CI/CD](docs/operations/CI_CD_STRATEGY.md)
+
+### Outras visões disponíveis
+
+| Visão | O que responde | Abrir |
+|---|---|---|
+| C4: contexto do sistema | Quem usa o Nexus e de quais sistemas externos ele depende | [claro](docs/architecture/diagrams/rendered/02-c4-system-context.light.svg) · [escuro](docs/architecture/diagrams/rendered/02-c4-system-context.dark.svg) |
+| C4: componentes | O que há dentro de `bootstrap` e de `shared` | [claro](docs/architecture/diagrams/rendered/04-c4-component.light.svg) · [escuro](docs/architecture/diagrams/rendered/04-c4-component.dark.svg) |
+| Camadas dentro de um módulo | Para onde as dependências podem apontar | [claro](docs/architecture/diagrams/rendered/06-clean-architecture-layers.light.svg) · [escuro](docs/architecture/diagrams/rendered/06-clean-architecture-layers.dark.svg) |
+| Topologia de execução | O que o Compose sobe e com quais limites de memória | [claro](docs/architecture/diagrams/rendered/28-deployment-topology.light.svg) · [escuro](docs/architecture/diagrams/rendered/28-deployment-topology.dark.svg) |
+| Estratégia de testes | Quais níveis de teste rodam hoje e quais estão planejados | [claro](docs/architecture/diagrams/rendered/29-test-strategy.light.svg) · [escuro](docs/architecture/diagrams/rendered/29-test-strategy.dark.svg) |
+| Cadeias de segurança HTTP | Como cada tipo de requisição é respondido | [claro](docs/architecture/diagrams/rendered/31-http-security-chains.light.svg) · [escuro](docs/architecture/diagrams/rendered/31-http-security-chains.dark.svg) |
+| Roles e privilégios do banco | Quem conecta com qual role e o que cada uma pode | [claro](docs/architecture/diagrams/rendered/32-database-roles-and-privileges.light.svg) · [escuro](docs/architecture/diagrams/rendered/32-database-roles-and-privileges.dark.svg) |
 
 ## Executar localmente
 
@@ -47,39 +289,80 @@ scripts/smoke-test.sh
 
 O primeiro comando cria um `.env` local com credenciais aleatórias (nunca versionado). O segundo
 sobe PostgreSQL 17, Keycloak 26 e a aplicação, com limites de memória pensados para uma máquina de
-4 GB. O terceiro confere as probes de saúde, a negação por padrão e o fluxo de token contra o
-Keycloak. Para encerrar e apagar os dados locais:
+4 GB. O terceiro confere as probes de saúde, a negação por padrão, o contrato de erros e o fluxo
+de token contra o Keycloak. Para encerrar e apagar os dados locais:
 
 ```bash
 docker compose down --volumes
 ```
 
-Verificação completa do código (formatação, testes unitários, de arquitetura e de integração com
-PostgreSQL real):
+O que existe para ver hoje é infraestrutura: `GET /actuator/health` responde, `/api/v1/**` exige
+um token válido do Keycloak e qualquer outra rota é negada. Não há tela nem endpoint de negócio.
+Se algo não subir, comece pelo runbook de
+[inicialização do ambiente](docs/operations/runbooks/environment-startup.md).
 
-```bash
-./gradlew clean check
-```
+## Qualidade verificável
 
-O que existe para ver hoje é infraestrutura: `GET /actuator/health` responde, qualquer outra rota
-responde 401 e `/api/v1/**` exige um token válido do Keycloak. Não há tela nem endpoint de
-negócio.
+| Verificação | Comando | Precisa de Docker |
+|---|---|---|
+| Gate completo, o mesmo do CI: formatação, unitários, arquitetura, integração, SBOM | `./gradlew clean check` | Sim |
+| Ciclo rápido: unitários e regras de arquitetura | `./gradlew :backend:test` | Não |
+| Integração com PostgreSQL real (Testcontainers) | `./gradlew :backend:integrationTest` | Sim |
+| Nomenclatura | `scripts/check-naming.sh` | Não |
+| Diagramas em dia com as fontes (precisa de Node 22 e de um Chrome ou Chromium) | `scripts/render-diagrams.sh --check` | Não |
 
-## Por onde começar
+Princípios que valem para qualquer entrega:
+
+- **Isolamento, concorrência e constraints são provados em PostgreSQL real.** Banco em memória não
+  é evidência.
+- **Nenhuma suíte normal chama provedor externo.** Homologação em sandbox é separada e explícita.
+- **Resultado só é afirmado depois de executado.** Os comandos e as saídas reais ficam registrados
+  no [checklist](docs/PROJECT_CHECKLIST.md); o que não foi executado aparece lá como pendente.
+
+Os workflows `CI` e `CodeQL` rodam em todo pull request e em push na `main`. O que falta para que
+um check vermelho impeça a integração está na pendência `EXT-06` do
+[checklist](docs/PROJECT_CHECKLIST.md) e no
+[passo a passo de proteção da branch](docs/operations/CI_CD_STRATEGY.md).
+
+## Mapa da documentação
 
 | Quero entender | Leia |
 |---|---|
-| O produto e para quem ele é | [`docs/product/PRODUCT_VISION.md`](docs/product/PRODUCT_VISION.md), [`docs/product/PRD.md`](docs/product/PRD.md) |
-| Como dois clientes fictícios seriam atendidos | [`docs/fde/README.md`](docs/fde/README.md) |
-| A arquitetura | [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md), [`docs/architecture/C4/`](docs/architecture/C4/README.md) |
-| As decisões e seus trade-offs | [`docs/adr/README.md`](docs/adr/README.md) |
-| Versões, compatibilidade e evidências de build | [`docs/architecture/STACK.md`](docs/architecture/STACK.md), [`versions.lock`](versions.lock) |
-| O que o blueprint exige e onde está coberto | [`docs/BLUEPRINT_TRACEABILITY.md`](docs/BLUEPRINT_TRACEABILITY.md) |
-| Como o isolamento entre empresas funciona | [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md), [fluxo de isolamento](docs/architecture/sequence/tenant-isolation-flow.md) |
-| Segurança | [`SECURITY.md`](SECURITY.md), [`docs/security/SECURITY_STRATEGY.md`](docs/security/SECURITY_STRATEGY.md), [modelo de ameaças](docs/security/threat-model/README.md) |
-| Como a qualidade será comprovada | [`docs/testing/TEST_STRATEGY.md`](docs/testing/TEST_STRATEGY.md) |
-| A ordem de construção | [`docs/DELIVERY_PLAN.md`](docs/DELIVERY_PLAN.md) |
+| O produto e para quem ele é | [`PRODUCT_VISION.md`](docs/product/PRODUCT_VISION.md), [`PRD.md`](docs/product/PRD.md), [personas](docs/product/PERSONAS.md), [jornadas](docs/product/USER_JOURNEYS.md) |
+| Quem pode fazer o quê | [matriz de controle de acesso](docs/product/ACCESS_CONTROL_MATRIX.md), [regras de domínio](docs/product/DOMAIN_RULES.md) |
+| Como dois clientes fictícios seriam atendidos | [`docs/fde/`](docs/fde/README.md) |
+| A arquitetura | [`ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md), [diagramas](docs/architecture/diagrams/README.md), [C4](docs/architecture/C4/README.md), [fluxos de sequência](docs/architecture/sequence/README.md) |
+| As decisões e seus trade-offs | [índice dos ADRs](docs/adr/README.md) |
+| Como o isolamento entre organizações funciona | [contexto de tenant por transação](docs/architecture/TENANT_TRANSACTION_CONTEXT.md), [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md), [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md), [fluxo de isolamento](docs/architecture/sequence/tenant-isolation-flow.md) |
+| O contrato de erros da API | [catálogo de erros](docs/api/ERROR_CATALOG.md) |
+| Segurança | [`SECURITY.md`](SECURITY.md), [estratégia](docs/security/SECURITY_STRATEGY.md), [modelo de ameaças](docs/security/threat-model/README.md), [investigação das funções de lookup](docs/security/investigations/lookup-function-ownership/README.md) |
+| Como a qualidade é comprovada | [`TEST_STRATEGY.md`](docs/testing/TEST_STRATEGY.md), [`CI_CD_STRATEGY.md`](docs/operations/CI_CD_STRATEGY.md) |
+| O que fazer quando algo falha | [runbooks](docs/operations/runbooks/README.md) |
+| Versões, compatibilidade e evidências de build | [`STACK.md`](docs/architecture/STACK.md), [`versions.lock`](versions.lock) |
+| O que o blueprint exige e onde está coberto | [`BLUEPRINT_TRACEABILITY.md`](docs/BLUEPRINT_TRACEABILITY.md) |
+| A ordem de construção e o estado de cada item | [`DELIVERY_PLAN.md`](docs/DELIVERY_PLAN.md), [`PROJECT_CHECKLIST.md`](docs/PROJECT_CHECKLIST.md) |
 | As regras de engenharia do projeto | [`CLAUDE.md`](CLAUDE.md), [`.junie/`](.junie/) |
+
+## Stack
+
+| Camada | Escolha | Por quê |
+|---|---|---|
+| Linguagem e framework | Java 21, Spring Boot 4.1 (MVC, Tomcat, Security) | LTS, ecossistema maduro para segurança e transações |
+| Persistência | PostgreSQL 17, Spring JDBC com `JdbcClient`, Liquibase, HikariCP | SQL explícito e controle da conexão, de que o isolamento por tenant depende ([ADR-003](docs/adr/ADR-003-spring-jdbc-over-jpa.md)) |
+| Identidade | Keycloak 26 (OIDC, OAuth2) | Autenticação fora da aplicação; autorização continua no backend ([ADR-004](docs/adr/ADR-004-oidc-bff-and-resource-server.md)) |
+| Build | Gradle Wrapper com Kotlin DSL, catálogo de versões, dependency locking, Spotless | Build igual na máquina e no CI |
+| Testes | JUnit, Testcontainers, ArchUnit | Banco real nos testes de integração; arquitetura como teste |
+| Entrega | Docker, Compose, GitHub Actions, CodeQL, Gitleaks, Trivy | Imagens fixadas por digest; segredos e vulnerabilidades como gate |
+| Frontend (planejado) | HTML, CSS e JavaScript com Vite e Bootstrap | Sem framework de SPA ([ADR-010](docs/adr/ADR-010-framework-free-frontend.md)) |
+
+As versões exatas, os digests das imagens e as evidências de compatibilidade estão em
+[`STACK.md`](docs/architecture/STACK.md).
+
+## Capturas de tela
+
+Ainda não há tela de produto, dashboard ou trace para mostrar, e este repositório não usa imagem
+ilustrativa no lugar de evidência. As capturas entram quando houver funcionalidade executável,
+seguindo a [política de capturas](docs/assets/screenshots/README.md).
 
 ## Avisos
 
@@ -89,6 +372,4 @@ negócio.
   **hipóteses**, não resultados.
 - Nenhuma cobrança real é realizada; a integração de pagamentos prevista usa exclusivamente
   ambiente de sandbox.
-
-Este README será ampliado (demonstração, capturas de tela, evidências de produto) quando houver
-funcionalidade de negócio executável.
+- O projeto não declara conformidade com PCI DSS, LGPD ou qualquer outra norma.

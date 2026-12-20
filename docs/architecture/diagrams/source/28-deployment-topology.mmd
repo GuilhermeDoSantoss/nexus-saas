@@ -1,0 +1,45 @@
+%% Nexus SaaS - deployment topology: the local Docker Compose core set. No other environment exists.
+%% Backed by: compose.yaml (images, ports, healthchecks, mem_limit, hardening), Dockerfile
+%% (USER, HEALTHCHECK), docs/architecture/C4/04-deployment.md (profiles and the reference
+%% production, which is documented but not provisioned), docs/adr/ADR-011.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Topologia de deployment do Nexus SaaS
+  accDescr {
+    O único ambiente que existe é o conjunto core do Docker Compose na máquina de
+    desenvolvimento, com três serviços publicados apenas em 127.0.0.1: a aplicação na
+    porta 8080 com limite de 512 MB, o PostgreSQL 17 na porta 5432 com limite de 384 MB
+    e o Keycloak 26 na porta 8081 com limite de 768 MB. A aplicação só sobe depois que o
+    PostgreSQL está saudável. Os profiles observability e integration ainda não têm
+    serviços, e não existe ambiente de produção.
+  }
+
+  subgraph host["Docker Compose local"]
+    app["`**app**<br/>imagem do Dockerfile, usuário 10001<br/>127.0.0.1:8080 · mem_limit 512m<br/>read_only, cap_drop ALL<br/>HEALTHCHECK: /actuator/health/liveness`"]
+    postgres[("`**postgres**<br/>postgres:17.12-alpine<br/>127.0.0.1:5432<br/>mem_limit 384m<br/>healthcheck: pg_isready`")]
+    keycloak["`**keycloak**<br/>keycloak/keycloak:26.8.3, start-dev<br/>127.0.0.1:8081 · mem_limit 768m<br/>healthcheck: /health/ready`"]
+    volume["`**postgres-data**<br/>volume nomeado`"]
+    app -->|"JDBC · depends_on:<br/>service_healthy"| postgres
+    app -->|"JWKS:<br/>valida JWT"| keycloak
+    postgres --> volume
+  end
+
+  subgraph notYet["Ainda não existe"]
+    direction LR
+    observability["`**profile observability**<br/>OTel Collector, Prometheus,<br/>Tempo, Loki, Grafana`"] ~~~ integration["`**profile integration**<br/>Redis, RabbitMQ,<br/>worker`"] ~~~ production["`**Produção**<br/>nenhum ambiente<br/>provisionado`"]
+  end
+
+  subgraph legend["Legenda · seta contínua: existe hoje"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendFuture["Futuro (P1/P2)"]
+  end
+
+  host ~~~ notYet
+  notYet ~~~ legend
+
+  class app,postgres,keycloak,volume,legendImplemented implemented
+  class observability,legendPlanned planned
+  class integration,production,legendFuture future
+  class host boundary
+  class notYet boundaryPlanned
+  class legend legendBox

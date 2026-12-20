@@ -14,6 +14,17 @@ capacidade. As tabelas das seções 2 e 3 são verificadas por teste (`ProblemCa
 título, status ou código divergente do código-fonte quebra o build. O restante do documento é
 prosa mantida em revisão; cada regra descrita tem o teste que a prova citado na seção 8.
 
+<p align="center">
+  <a href="../architecture/diagrams/rendered/33-http-error-contract.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../architecture/diagrams/rendered/33-http-error-contract.dark.svg">
+      <img src="../architecture/diagrams/rendered/33-http-error-contract.light.svg" width="860" alt="Contrato de erros HTTP. Erros do Spring MVC, de filtros, da segurança e do container convergem: os três primeiros chegam ao GlobalProblemHandler, diretamente ou por pontes, e os do container ao ContainerErrorController. Ambos usam a ProblemDetailFactory e o ProblemLogger, que produzem a resposta application/problem+json e a linha de log com o mesmo correlation id. Os use cases de negócio que lançarão erros de domínio aparecem como planejados.">
+    </picture>
+  </a>
+</p>
+
+Fonte e variantes da imagem: [índice dos diagramas](../architecture/diagrams/README.md), visão 33.
+
 ## 1. Formato
 
 ```http

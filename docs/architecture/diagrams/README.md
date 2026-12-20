@@ -1,0 +1,274 @@
+# Diagramas de arquitetura
+
+> **Summary (EN):** Versioned, rendered architecture diagrams of Nexus SaaS. Each view has one
+> Mermaid source in `source/` and four generated images in `rendered/` (light and dark, SVG and
+> 2x PNG), produced by `scripts/render-diagrams.sh` with a pinned Mermaid CLI. Delivery status is
+> encoded by border style, never by colour alone, and planned work is never drawn as implemented.
+> Thirteen views exist today; the index below lists all planned views and what will deliver each.
+
+Estes diagramas descrevem o que **existe no repositório** e deixam visível o que ainda é plano.
+A fonte de verdade continua sendo o código: quando um diagrama e o código divergem, o diagrama
+está errado e deve ser corrigido na mesma entrega que mudou o código.
+
+Os documentos de [`../C4/`](../C4/README.md), [`../sequence/`](../sequence/README.md) e
+[`../data/`](../data/README.md) trazem blocos Mermaid embutidos em Markdown que descrevem a
+arquitetura **proposta**. Esta pasta é diferente: guarda imagens renderizadas e versionadas, com
+o estado de implementação marcado em cada elemento.
+
+## 1. Estrutura
+
+| Caminho | Conteúdo |
+|---|---|
+| `source/NN-nome.mmd` | Fonte editável, uma por visão, independente de tema. Nunca contém cor. |
+| `source/theme/light.json`, `dark.json` | Configuração do Mermaid (`theme: base` + `themeVariables`) de cada tema. |
+| `source/theme/light.classes.mmd`, `dark.classes.mmd` | `classDef` de cada status e elemento neutro, por tema. |
+| `source/theme/shared.css` | Regras estruturais iguais nos dois temas (tamanho de rótulos, traço das setas). |
+| `rendered/NN-nome.{light,dark}.{svg,png}` | Imagens geradas. Não editar à mão. |
+| `rendered/source-fingerprints.txt` | SHA-256 de cada fonte + tema + receita de renderização, usado pelo `--check`. |
+
+O cabeçalho `%%` de cada fonte lista os arquivos do repositório que sustentam o diagrama.
+
+## 2. Legenda visual
+
+O status de entrega é dado **primeiro pelo estilo da borda** e só depois pela cor, para continuar
+legível em escala de cinza e para quem não distingue cores. Cada diagrama traz uma legenda apenas
+com os status que usa, e o título da legenda explica o significado das setas daquele diagrama.
+
+| Status | Rótulo na legenda | Borda | Significado |
+|---|---|---|---|
+| `implemented` | Implementado | contínua, 2 px | Existe no código e é exercitado por teste ou pipeline. |
+| `planned` | Planejado (P0) | tracejada | Faz parte do P0 e ainda não tem código. |
+| `validation` | Em validação | pontilhada, 2,6 px | Documentação validada; homologação com o provedor pendente. |
+| `future` | Futuro (P1/P2) | traço-ponto, texto atenuado | Evolução posterior ao P0. |
+| `person` | Pessoa | contínua, cantos arredondados | Papel humano. Não carrega status. |
+| `external` | Sistema externo | contínua, barras laterais | Sistema fora do Nexus SaaS. Não carrega status. |
+
+Seta contínua: relação que existe hoje. Seta tracejada: relação prevista (nos diagramas 05 e 06,
+dependência permitida pelas regras de arquitetura e ainda sem código que a use).
+
+### Paleta
+
+| Elemento | Claro (fundo `#ffffff`) | Escuro (fundo `#0d1117`) |
+|---|---|---|
+| `implemented` | fundo `#ddf4ff`, borda `#0969da`, texto `#0a3069` | fundo `#0c2d6b`, borda `#58a6ff`, texto `#e6edf3` |
+| `planned` | fundo `#ffffff`, borda `#57606a`, texto `#1f2328` | fundo `#0d1117`, borda `#9da7b3`, texto `#e6edf3` |
+| `validation` | fundo `#fff8c5`, borda `#9a6700`, texto `#4d2d00` | fundo `#3b2300`, borda `#d29922`, texto `#f8e3a1` |
+| `future` | fundo `#eaeef2`, borda `#6e7781`, texto `#57606a` | fundo `#21262d`, borda `#6e7681`, texto `#9da7b3` |
+| `person` | fundo `#f6f8fa`, borda `#1f2328`, texto `#1f2328` | fundo `#161b22`, borda `#c9d1d9`, texto `#e6edf3` |
+| `external` | fundo `#eaeef2`, borda `#424a53`, texto `#1f2328` | fundo `#21262d`, borda `#b1bac4`, texto `#e6edf3` |
+| Neutro e fronteiras | borda `#8c959f`, texto `#1f2328` | borda `#6e7681`, texto `#e6edf3` |
+| Notas e legenda | texto `#57606a`, borda da legenda `#d0d7de` | texto `#9da7b3`, borda da legenda `#30363d` |
+| Setas | `#424a53` | `#9da7b3` |
+
+O contraste de cada par texto/fundo foi calculado pela fórmula da WCAG 2.1: o menor valor é
+5,48:1 no tema claro e 6,24:1 no escuro (mínimo AA para texto: 4,5:1). As bordas de status ficam
+acima de 3:1 contra o fundo da página.
+
+Tipografia: `Arial, Helvetica, sans-serif`, 15 px nos nós e 13 px em rótulos de seta, notas e
+legenda. O texto é texto SVG real (`htmlLabels: false`, sem `foreignObject`), sem fonte embutida.
+
+## 3. Como renderizar
+
+Requisitos: Node.js 22 com npm e um Chrome ou Chromium instalado. Nada é instalado dentro do
+repositório.
+
+```bash
+scripts/render-diagrams.sh                  # todas as visões, quatro arquivos cada
+scripts/render-diagrams.sh 03-c4-container  # só as visões nomeadas
+scripts/render-diagrams.sh --check          # falha se rendered/ estiver incompleto ou defasado
+```
+
+| Variável | Efeito |
+|---|---|
+| `NEXUS_DIAGRAMS_CHROMIUM` | Caminho do executável do Chrome/Chromium. Sem ela, o script procura em `PUPPETEER_EXECUTABLE_PATH`, `CHROME_BIN`, no Chromium do Playwright, no `PATH` e nos locais usuais do macOS. |
+| `NEXUS_DIAGRAMS_TOOLING_DIR` | Onde o Mermaid CLI é instalado. Padrão: `${XDG_CACHE_HOME:-$HOME/.cache}/nexus-saas/diagram-tooling`. |
+| `NEXUS_DIAGRAMS_NO_SANDBOX` | `1` inicia o Chromium com `--no-sandbox`; `0` mantém o sandbox. Padrão: `1` como root ou em CI, `0` nos demais casos. |
+
+Na primeira execução o script instala a ferramenta no diretório de cache, com
+`PUPPETEER_SKIP_DOWNLOAD=true` (nenhum navegador é baixado).
+
+### Versões
+
+| Ferramenta | Versão | Observação |
+|---|---|---|
+| `@mermaid-js/mermaid-cli` | 12.2.0 | Fixada no script. |
+| `mermaid` | 12.4.1 | Fixada por `overrides`: o CLI a declara como intervalo. |
+| `puppeteer` | 25.19.0 | Fixada por `overrides`, pelo mesmo motivo. |
+| Navegador | Chrome for Testing 158.0.8127.88 | O usado para gerar as imagens versionadas; não é fixado pelo script. |
+
+A versão é fixada porque a posição de cada caixa é calculada pelo Mermaid no momento da
+renderização: outra versão pode mover elementos ou quebrar rótulos de outra forma, e uma mudança
+sem relação viraria diff em todas as imagens. Não há lockfile no repositório (as dependências
+transitivas não são travadas), para que o scanner de dependências do pipeline não trate uma
+ferramenta de documentação como código da aplicação.
+
+### Como os dois temas saem de uma fonte
+
+A fonte só atribui classes semânticas (`class app implemented`). Para cada tema o script monta
+uma cópia temporária da fonte, acrescenta `theme/<tema>.classes.mmd`, passa `theme/<tema>.json`
+como configuração e `theme/shared.css` como CSS, e define a cor de fundo explicitamente. Não
+existem duas cópias de um diagrama.
+
+### O que o `--check` verifica
+
+Renderiza todas as fontes em um diretório temporário (prova que ainda renderizam com a versão
+fixada) e falha quando falta alguma das quatro imagens, quando o fingerprint registrado difere do
+calculado (fonte, tema ou receita mudaram depois da última renderização) ou quando existe imagem
+sem fonte. A defasagem é decidida por conteúdo, não por data de modificação, porque datas não
+sobrevivem a um `git clone`. Os bytes das imagens não são comparados (ver seção 5).
+
+## 4. Como escrever ou alterar um diagrama
+
+1. Ler o código que o diagrama descreve e listar esses arquivos no cabeçalho `%%` da fonte.
+2. Usar `flowchart` com `subgraph`; os tipos C4 experimentais do Mermaid não são usados.
+3. Marcar **todo** nó com uma classe de status ou neutra. O que não tem código é `planned`,
+   `validation` ou `future`, nunca `implemented`.
+4. Declarar `accTitle` e `accDescr`: viram `<title>` e `<desc>` do SVG.
+5. Incluir a legenda (`subgraph legend[...]`) só com os status usados.
+6. Renderizar, **abrir as imagens dos dois temas** e só então versionar fonte e imagens juntas.
+
+Convenções que o tema e o script pressupõem:
+
+- Nenhuma cor na fonte. Cor nova é mudança de identidade: vai nos dois `*.classes.mmd`.
+- As linhas `class ...` ficam no fim do arquivo, depois de todas as setas.
+- Ids de nós da legenda começam com `legend` e ids de notas com `note`: é assim que o CSS os
+  reconhece e aplica 13 px.
+- Negrito exige rótulo em Markdown (`` ["`**Título**<br/>texto`"] ``); quebra de linha é `<br/>`.
+  Em rótulo Markdown, uma linha que começa com `+`, `-`, `#` ou `1.` vira lista e perde a quebra.
+- Texto em português; identificadores de código (classes, packages, rotas, roles) em inglês.
+- Sem contagem de testes, datas ou outro número que envelheça sem que o código mude.
+- Nenhum rótulo cronológico numerado; a regra e a verificação estão em
+  [`.junie/guidelines_git.md`](../../../.junie/guidelines_git.md). O prefixo de dois dígitos do
+  nome do arquivo é apenas a posição da visão no índice.
+
+Comportamentos do Mermaid 12.4.1 observados ao produzir estas visões (são empíricos e podem mudar
+em outra versão):
+
+- `flowchart.nodeSpacing` e `flowchart.rankSpacing` não alteraram o layout padrão, nem pela
+  configuração nem por diretiva `%%{init}%%`; por isso não aparecem nos arquivos de tema.
+  `padding`, `diagramPadding`, `wrappingWidth` e `look` têm efeito.
+- Um `subgraph` com seta de saída e título com mais de cerca de 25 caracteres ganha uma área
+  vazia na base. Títulos de fronteira são curtos; a explicação vai para um nó de nota.
+- Dentro de um `subgraph` sem setas internas visíveis, cadeias verticais de `~~~` formam uma
+  grade; `direction` explícito só funciona com uma única cadeia.
+
+### Como incorporar uma visão em um documento
+
+Use `<picture>` com as duas variantes em SVG, caminho relativo, texto alternativo descritivo e um
+link para a imagem no tamanho natural. O GitHub escolhe a variante pelo tema do leitor:
+
+```html
+<p align="center">
+  <a href="docs/architecture/diagrams/rendered/NN-nome.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/NN-nome.dark.svg">
+      <img src="docs/architecture/diagrams/rendered/NN-nome.light.svg" width="640" alt="O que a visão mostra e o que nela é implementado ou planejado.">
+    </picture>
+  </a>
+</p>
+```
+
+- O texto alternativo descreve o conteúdo e o estado dos elementos; não repete o título.
+- `width` limita a altura das visões verticais; a coluna de leitura do GitHub tem cerca de 860 px.
+- Os PNG existem para uso fora do GitHub (apresentações, documentos); nas páginas do repositório
+  use o SVG.
+- O [`README.md`](../../../README.md) da raiz traz só uma seleção; toda visão nova entra no índice
+  da seção 6.
+
+## 5. Reprodutibilidade e limites conhecidos
+
+- **Mesma máquina:** duas renderizações completas consecutivas produziram SVG e PNG idênticos
+  byte a byte (52 imagens).
+- **Máquinas diferentes:** não testado. O Mermaid mede o texto no navegador; fontes ou versões de
+  navegador diferentes podem deslocar caixas em alguns pixels. Por isso o `--check` não compara
+  bytes.
+- **Escala:** o layout depende do fator de escala do navegador. Com o SVG gerado em escala 1 e o
+  PNG em escala 2, a mesma fonte produziu dois layouts diferentes (60 px de diferença em
+  `31-http-security-chains`). O script usa a mesma escala (2) para os dois formatos.
+- **Fonte do leitor:** o GitHub exibe o SVG por `<img>`, então a fonte é resolvida na máquina de
+  quem lê. As imagens foram geradas com Liberation Sans, que tem as métricas de Arial e
+  Helvetica; nessa condição todo rótulo tem pelo menos 6 px livres de cada lado (12 px ou mais,
+  exceto o cilindro `postgres` da visão 28). Em uma simulação com DejaVu Sans, cerca de 12% mais
+  larga, dois rótulos passam do próprio contorno (o mesmo cilindro, em 4 px, e a nota sem borda
+  da visão 27, em 1 px) e outros cinco ficam com menos de 4 px livres.
+- **Largura:** as visões têm de 707 a 1.167 px de largura natural. Onze ficam abaixo de 970 px;
+  as duas mais largas são a 29 (1.167 px) e a 33 (1.155 px), que o GitHub reduz para caber na
+  coluna de leitura. O link "ampliar" de cada imagem abre o SVG no tamanho natural.
+- **Exibição no GitHub:** verificada localmente em Chromium, carregando cada SVG por `<img>` em
+  página clara e escura; não foi verificada no próprio GitHub.
+- Os SVG não contêm `<script>`, `foreignObject`, fonte embutida, URL externa nem caminho local; o
+  script recusa uma imagem que contenha qualquer um deles.
+- **Peso no repositório:** as 52 imagens somam cerca de 8 MB, dos quais 6,7 MB em PNG. Ao alterar
+  uma visão, renderize só ela (`scripts/render-diagrams.sh NN-nome`): em outra máquina uma
+  renderização completa pode mudar os bytes de todas as imagens e acrescentar esse peso ao
+  histórico sem nenhuma mudança visível.
+
+## 6. Índice das visões
+
+Status do **diagrama**: `Disponível` (fonte e imagens versionadas) ou `Previsto` (será produzido
+junto com a capacidade indicada; os códigos são os de
+[`DELIVERY_PLAN.md`](../../DELIVERY_PLAN.md)). `Disponível` não significa que tudo o que a visão
+mostra está implementado: cada elemento carrega o próprio status.
+
+| Nº | Visão | Diagrama | Fonte e imagens, ou capacidade que entrega |
+|---|---|---|---|
+| 01 | Visão geral do produto | `Disponível` | [fonte](source/01-product-overview.mmd) · [claro](rendered/01-product-overview.light.svg) · [escuro](rendered/01-product-overview.dark.svg) |
+| 02 | C4 System Context | `Disponível` | [fonte](source/02-c4-system-context.mmd) · [claro](rendered/02-c4-system-context.light.svg) · [escuro](rendered/02-c4-system-context.dark.svg) |
+| 03 | C4 Container | `Disponível` | [fonte](source/03-c4-container.mmd) · [claro](rendered/03-c4-container.light.svg) · [escuro](rendered/03-c4-container.dark.svg) |
+| 04 | C4 Component | `Disponível` | [fonte](source/04-c4-component.mmd) · [claro](rendered/04-c4-component.light.svg) · [escuro](rendered/04-c4-component.dark.svg) |
+| 05 | Arquitetura do monólito modular | `Disponível` | [fonte](source/05-modular-monolith-modules.mmd) · [claro](rendered/05-modular-monolith-modules.light.svg) · [escuro](rendered/05-modular-monolith-modules.dark.svg) |
+| 06 | Clean Architecture dentro dos módulos | `Disponível` | [fonte](source/06-clean-architecture-layers.mmd) · [claro](rendered/06-clean-architecture-layers.light.svg) · [escuro](rendered/06-clean-architecture-layers.dark.svg) |
+| 07 | Jornada completa do cliente | `Previsto` | Web Frontend (`WEB`) e Product & Customer Delivery Documentation (`DOC`) |
+| 08 | Autenticação com Keycloak, OIDC, PKCE e BFF | `Previsto` | Identity and Access Management (`IAM`) |
+| 09 | Autenticação M2M | `Previsto` | Identity and Access Management (`IAM`) |
+| 10 | Provisionamento de uma organização | `Previsto` | Organizations & Tenant Provisioning (`ORG`) |
+| 11 | Resolução do tenant | `Previsto` | Tenant Isolation (`ISO`); a parte já entregue, o contexto por transação, está na visão 34 |
+| 12 | Isolamento das organizações A e B com PostgreSQL RLS | `Previsto` | Tenant Isolation (`ISO`) |
+| 13 | RBAC e autorização contextual | `Previsto` | Memberships, Roles & Invitations (`ACC`) |
+| 14 | Convite e aceite de membros | `Previsto` | Memberships, Roles & Invitations (`ACC`) |
+| 15 | Gestão de projetos e tarefas | `Previsto` | Project Management (`PRJ`) e Task Management (`TSK`) |
+| 16 | Controle transacional de quotas | `Previsto` | Plans, Subscriptions & Quotas (`ENT`) |
+| 17 | Modelo entidade-relacionamento | `Previsto` | Organizations & Tenant Provisioning (`ORG`), ampliado por cada capacidade que criar tabelas |
+| 18 | Contratação FREE para PRO | `Previsto` | Payment Processing (`PAY`) e Plans, Subscriptions & Quotas (`ENT`) |
+| 19 | Checkout com Pix, débito e crédito | `Previsto` | Payment Processing (`PAY`) |
+| 20 | Comunicação entre Nexus e PagBank | `Previsto` | Payment Processing (`PAY`) |
+| 21 | Confirmação financeira e webhooks | `Previsto` | Payment Processing (`PAY`) |
+| 22 | Idempotência financeira | `Previsto` | Payment Processing (`PAY`) |
+| 23 | Redis e isolamento de cache | `Previsto` | Read Optimization with Redis (`CCH`), P1 |
+| 24 | Transactional Outbox e RabbitMQ | `Previsto` | Transactional Outbox & Messaging (`MSG`), P1 |
+| 25 | Retry, DLQ e replay | `Previsto` | Transactional Outbox & Messaging (`MSG`), P1 |
+| 26 | Observabilidade | `Previsto` | Observability & Operations (`OBS`) |
+| 27 | Pipeline de CI/CD e DevSecOps | `Disponível` | [fonte](source/27-ci-cd-pipeline.mmd) · [claro](rendered/27-ci-cd-pipeline.light.svg) · [escuro](rendered/27-ci-cd-pipeline.dark.svg) |
+| 28 | Topologia de deployment | `Disponível` | [fonte](source/28-deployment-topology.mmd) · [claro](rendered/28-deployment-topology.light.svg) · [escuro](rendered/28-deployment-topology.dark.svg) |
+| 29 | Estratégia e pirâmide de testes | `Disponível` | [fonte](source/29-test-strategy.mmd) · [claro](rendered/29-test-strategy.light.svg) · [escuro](rendered/29-test-strategy.dark.svg) |
+| 30 | Recuperação de falhas | `Previsto` | Homologation, Performance & Recovery (`VAL`) |
+
+Visões adicionais, fora da lista original, que documentam o que já está implementado:
+
+| Nº | Visão | Diagrama | Fonte e imagens |
+|---|---|---|---|
+| 31 | Cadeias de segurança HTTP | `Disponível` | [fonte](source/31-http-security-chains.mmd) · [claro](rendered/31-http-security-chains.light.svg) · [escuro](rendered/31-http-security-chains.dark.svg) |
+| 32 | Roles e privilégios do banco de dados | `Disponível` | [fonte](source/32-database-roles-and-privileges.mmd) · [claro](rendered/32-database-roles-and-privileges.light.svg) · [escuro](rendered/32-database-roles-and-privileges.dark.svg) |
+| 33 | Contrato de erros HTTP (RFC 9457) | `Disponível` | [fonte](source/33-http-error-contract.mmd) · [claro](rendered/33-http-error-contract.light.svg) · [escuro](rendered/33-http-error-contract.dark.svg) |
+| 34 | Contexto de tenant por transação | `Disponível` | [fonte](source/34-tenant-transaction-context.mmd) · [claro](rendered/34-tenant-transaction-context.light.svg) · [escuro](rendered/34-tenant-transaction-context.dark.svg) |
+
+Cada visão disponível também tem PNG em escala 2x (`rendered/NN-nome.light.png` e `.dark.png`),
+para uso fora do GitHub.
+
+### O que cada visão disponível mostra como implementado
+
+| Nº | Implementado | Planejado, em validação ou futuro |
+|---|---|---|
+| 01 | Fundação executável: build, segurança HTTP, contrato de erros, contexto de tenant por transação, roles do banco, CI. | Todas as capacidades de produto e as garantias de isolamento e acesso; PagBank em validação. |
+| 02 | Nexus SaaS como fundação; JWT Bearer em `/api/v1`, Client Credentials e validação por JWKS. | Acesso pelo navegador, login OIDC com PKCE e toda a integração com o PagBank (em validação). |
+| 03 | Aplicação Spring Boot, PostgreSQL com roles separadas, validação de JWT no Keycloak. | Frontend, BFF, RLS, observabilidade; PagBank em validação; worker, RabbitMQ e Redis futuros. |
+| 04 | `NexusApplication`, `bootstrap.security`, `bootstrap.error`, `bootstrap.observability`, configuração de runtime; em `shared`, contratos de use case, erros de domínio e contexto de tenant. | Métricas e tracing, contrato de autorização e os módulos de negócio (hoje só `package-info`); `integrations` futuro. |
+| 05 | `bootstrap`, `shared` e as regras verificadas pelo ArchUnit. | Os módulos de negócio e as dependências permitidas entre eles; `integrations` futuro. |
+| 06 | As regras do ArchUnit de cada camada. | Os subpacotes de `adapter`, `application` e `domain` dos módulos de negócio. Só o `shared` tem código nas três camadas, e a visão diz isso em nota. |
+| 27 | Os cinco jobs do workflow `CI` e o job do `CodeQL`, com seus gatilhos. | Jobs `contract`, `frontend` e `e2e`; não há deploy. |
+| 28 | Conjunto core do Compose: `app`, `postgres`, `keycloak` e o volume `postgres-data`. | Profile `observability`; profile `integration` e produção futuros (nenhum ambiente provisionado). |
+| 29 | Regras de arquitetura, guarda da infraestrutura, unitários, integração com PostgreSQL real, contexto de tenant e contrato de erros, smoke HTTP. | Unitários de domínio de negócio, isolamento adversarial, concorrência de quota e pagamento, contrato OpenAPI, E2E, carga; sandbox do PagBank em validação. |
+| 31 | As três `SecurityFilterChain` e a resposta de cada tipo de requisição, com o `code` do documento de erro. | Cadeia do BFF e cadeia das notificações financeiras. |
+| 32 | `nexus_migrator`, `nexus_app`, `nexus_lookup`, revogações de `PUBLIC`, quem conecta com qual role. | Tabelas por tenant com RLS. |
+| 33 | As pontes, o `GlobalProblemHandler`, o `ContainerErrorController`, a `ProblemDetailFactory` e o `ProblemLogger`. | Use cases de negócio que lançam `NexusException` (a tradução já existe). |
+| 34 | A porta `TenantTransactionRunner`, o adapter `JdbcTenantTransactionRunner` e as violações que condenam a transação. | O use case que cria o contexto e as policies de RLS que leem o parâmetro. |

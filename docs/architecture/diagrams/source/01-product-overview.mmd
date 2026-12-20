@@ -1,0 +1,64 @@
+%% Nexus SaaS - product overview: who uses it, what it offers, what always holds.
+%% Backed by: docs/product/PRODUCT_VISION.md, docs/product/PRD.md,
+%% docs/product/ACCESS_CONTROL_MATRIX.md, docs/PROJECT_CHECKLIST.md (status of each capability).
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Visão geral do produto Nexus SaaS
+  accDescr {
+    Cinco papéis de pessoas e um integrador usam o Nexus SaaS. O produto oferece
+    organizações e convites, projetos e tarefas, planos FREE e PRO com quotas,
+    trilha de auditoria e checkout do plano PRO. Toda operação fica sob isolamento
+    entre organizações e controle de acesso. Essas capacidades estão planejadas;
+    hoje existe a fundação executável, com contrato de erros padronizado e contexto
+    de tenant por transação. A cobrança pelo PagBank está em validação.
+  }
+
+  subgraph people["Quem usa"]
+    admin["`**ADMIN**<br/>administra pessoas`"]
+    manager["`**MANAGER**<br/>conduz projetos`"]
+    owner["`**OWNER**<br/>dono da organização`"]
+    viewer["`**VIEWER**<br/>somente leitura`"]
+    integrator[["`**Integrador**<br/>sistema parceiro (M2M)`"]]
+    member["`**MEMBER**<br/>executa tarefas`"]
+    admin ~~~ viewer
+    manager ~~~ integrator
+    owner ~~~ member
+  end
+
+  subgraph capabilities["Capacidades do produto"]
+    orgs["`**Organizações**<br/>provisionamento,<br/>convites e memberships`"]
+    work["`**Projetos e tarefas**<br/>membros do projeto,<br/>estados das tarefas`"]
+    plans["`**Planos e quotas**<br/>FREE: 5 projetos ativos<br/>PRO: 50 projetos ativos`"]
+    audit["`**Auditoria**<br/>trilha append-only`"]
+    checkout["`**Checkout do PRO**<br/>Pix, débito e crédito`"]
+    orgs ~~~ audit
+    plans ~~~ checkout
+  end
+
+  subgraph guarantees["Vale para toda operação"]
+    direction LR
+    isolation["`**Isolamento entre organizações**<br/>rota, membership<br/>e PostgreSQL RLS`"] ~~~ access["`**Controle de acesso**<br/>papéis, deny-by-default<br/>no backend`"]
+  end
+
+  pagbank[["`**PagBank**<br/>sandbox`"]]
+  foundation["`**Fundação executável**<br/>build, segurança HTTP, erros RFC 9457,<br/>contexto de tenant por transação,<br/>roles do banco, CI`"]
+
+  subgraph legend["Legenda · seta tracejada: previsto"]
+    legendImplemented["Implementado"] ~~~ legendPerson["Pessoa"]
+    legendValidation["Em validação"]
+    legendPlanned["Planejado (P0)"] ~~~ legendExternal[["Sistema externo"]]
+  end
+
+  people -.->|"usam"| capabilities
+  capabilities -.->|"sempre sob"| guarantees
+  capabilities -.->|"cobrança do PRO"| pagbank
+  guarantees -.->|"construídas sobre"| foundation
+  foundation ~~~ legend
+
+  class owner,admin,manager,member,viewer,legendPerson person
+  class integrator,legendExternal external
+  class orgs,work,plans,audit,checkout,isolation,access,legendPlanned planned
+  class pagbank,legendValidation validation
+  class foundation,legendImplemented implemented
+  class people,capabilities,guarantees boundary
+  class legend legendBox
