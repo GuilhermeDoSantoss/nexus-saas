@@ -56,6 +56,10 @@ server:
   shutdown: graceful
 
 nexus:
+  identity:
+    # Identity providers whose principals may be registered as identities (IAM-04). The same
+    # variable that pins the `iss` of every token above, so the two cannot drift apart.
+    trusted-issuers: ${NEXUS_OIDC_ISSUER_URI}
   security:
     # Bounds on fetching the identity provider's signing keys (SEC-06). The key id that selects a
     # key comes from the token header, so these limits are what an anonymous client can make the

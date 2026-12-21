@@ -30,7 +30,7 @@
 | [ADR-010](ADR-010-framework-free-frontend.md) | Frontend HTML/CSS/JavaScript sem framework | Proposto | P0 |
 | [ADR-011](ADR-011-deployment-and-observability.md) | Deployment por profiles e observabilidade | Proposto | P0 |
 | [ADR-012](ADR-012-subscription-expiration-and-reversals.md) | Expiração de assinatura, estornos e chargebacks | Proposto | P0 |
-| [ADR-013](ADR-013-lookup-function-ownership.md) | Propriedade e privilégios das funções de lookup anteriores ao contexto de tenant | Aceito como direção (`GOV-23`); mecanismo validado no `ISO-03`; aprovação definitiva pendente | P0 |
+| [ADR-013](ADR-013-lookup-function-ownership.md) | Propriedade e privilégios das funções de lookup anteriores ao contexto de tenant | Aceito como direção (`GOV-23`); mecanismo validado no `ISO-03`; primeira função em produção no `IAM-04`; aprovação definitiva pendente | P0 |
 
 ## ADRs exigidos pelo Blueprint v3.1
 

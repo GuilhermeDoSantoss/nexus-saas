@@ -1,12 +1,12 @@
 package com.guilhermedosantoss.nexus.testsupport;
 
-import java.sql.Array;
+import com.guilhermedosantoss.nexus.testsupport.CatalogReader.Grant;
+import com.guilhermedosantoss.nexus.testsupport.CatalogReader.Policy;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -175,27 +175,6 @@ public final class TenantIsolationCatalog {
       String owner,
       List<String> options) {}
 
-  /**
-   * One explicit grant. {@code column} is empty for a table-level grant. Column-level grants are
-   * read too: they are stored apart ({@code pg_attribute.attacl}) and would otherwise let a
-   * privilege for an unexpected role go unnoticed.
-   */
-  private record Grant(String grantee, String privilege, String column) {
-
-    @Override
-    public String toString() {
-      return grantee + " " + privilege + (column.isEmpty() ? "" : "(" + column + ")");
-    }
-  }
-
-  private record Policy(
-      String name,
-      String command,
-      boolean permissive,
-      String using,
-      String check,
-      List<String> roles) {}
-
   private static void checkTable(
       Connection connection,
       Relation table,
@@ -203,7 +182,7 @@ public final class TenantIsolationCatalog {
       ApprovedLookupAccess lookupAccess,
       List<Violation> violations)
       throws SQLException {
-    List<Grant> grants = grants(connection, table);
+    List<Grant> grants = CatalogReader.grants(connection, table.oid());
     if (!hasColumn(connection, table.oid(), "tenant_id")) {
       if (MIGRATION_BOOKKEEPING.contains(table.name())) {
         grants.stream()
@@ -290,7 +269,7 @@ public final class TenantIsolationCatalog {
       ApprovedLookupAccess lookupAccess,
       List<Violation> violations)
       throws SQLException {
-    List<Policy> policies = policies(connection, table.oid());
+    List<Policy> policies = CatalogReader.policies(connection, table.oid());
     boolean canonicalFound = false;
     boolean nonCanonicalFound = false;
     for (Policy policy : policies) {
@@ -483,71 +462,11 @@ public final class TenantIsolationCatalog {
                   row.getBoolean(4),
                   row.getBoolean(5),
                   row.getString(6),
-                  strings(row.getArray(7))));
+                  CatalogReader.strings(row.getArray(7))));
         }
       }
     }
     return relations;
-  }
-
-  /**
-   * Explicit table-level and column-level grants; the owner's implicit privileges are part of
-   * neither ACL.
-   */
-  private static List<Grant> grants(Connection connection, Relation relation) throws SQLException {
-    List<Grant> grants = new ArrayList<>();
-    try (PreparedStatement statement =
-        connection.prepareStatement(
-            """
-            select case when acl.grantee = 0 then 'public' else pg_get_userbyid(acl.grantee) end,
-                   acl.privilege_type, ''
-              from pg_class c, aclexplode(c.relacl) acl
-             where c.oid = ?
-            union all
-            select case when acl.grantee = 0 then 'public' else pg_get_userbyid(acl.grantee) end,
-                   acl.privilege_type, a.attname
-              from pg_attribute a, aclexplode(a.attacl) acl
-             where a.attrelid = ? and not a.attisdropped
-            """)) {
-      statement.setLong(1, relation.oid());
-      statement.setLong(2, relation.oid());
-      try (ResultSet row = statement.executeQuery()) {
-        while (row.next()) {
-          grants.add(new Grant(row.getString(1), row.getString(2), row.getString(3)));
-        }
-      }
-    }
-    return grants;
-  }
-
-  private static List<Policy> policies(Connection connection, long tableOid) throws SQLException {
-    List<Policy> policies = new ArrayList<>();
-    try (PreparedStatement statement =
-        connection.prepareStatement(
-            """
-            select p.polname, p.polcmd::text, p.polpermissive,
-                   pg_get_expr(p.polqual, p.polrelid), pg_get_expr(p.polwithcheck, p.polrelid),
-                   array(select case when r = 0 then 'public' else pg_get_userbyid(r) end
-                           from unnest(p.polroles) r order by 1)
-              from pg_policy p
-             where p.polrelid = ?
-             order by p.polname
-            """)) {
-      statement.setLong(1, tableOid);
-      try (ResultSet row = statement.executeQuery()) {
-        while (row.next()) {
-          policies.add(
-              new Policy(
-                  row.getString(1),
-                  row.getString(2),
-                  row.getBoolean(3),
-                  row.getString(4),
-                  row.getString(5),
-                  strings(row.getArray(6))));
-        }
-      }
-    }
-    return policies;
   }
 
   private static boolean hasColumn(Connection connection, long relationOid, String column)
@@ -561,10 +480,6 @@ public final class TenantIsolationCatalog {
         return row.next();
       }
     }
-  }
-
-  private static List<String> strings(Array array) throws SQLException {
-    return array == null ? List.of() : Arrays.asList((String[]) array.getArray());
   }
 
   private static String describe(Policy policy) {

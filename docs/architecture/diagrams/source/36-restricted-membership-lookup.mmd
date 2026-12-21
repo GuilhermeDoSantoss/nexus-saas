@@ -5,6 +5,7 @@
 %% backend/src/test/java/com/guilhermedosantoss/nexus/testsupport/RestrictedLookupCatalog.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/testsupport/ApprovedLookupAccess.java,
 %% backend/src/main/java/com/guilhermedosantoss/nexus/shared/adapter/outbound/persistence/JdbcTenantTransactionRunner.java,
+%% backend/src/main/resources/db/changelog/identity/global-identities.sql,
 %% docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md, docs/adr/ADR-013-lookup-function-ownership.md.
 %% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
 flowchart TB
@@ -15,8 +16,9 @@ flowchart TB
     emissor e o sujeito do token validado. No PostgreSQL, a função de lookup planejada,
     de propriedade da role nexus_lookup e executável só pela role da aplicação, devolve as
     memberships ativas dessa identidade: organização, papel e status da organização. O
-    schema lookup, os privilégios e a verificação de catálogo que exige essa forma estão
-    implementados, e a receita foi provada com tabelas de teste. O resolvedor confronta a
+    schema lookup, os privilégios, a verificação de catálogo que exige essa forma e a tabela
+    identities, que a aplicação só pode inserir, estão implementados; memberships e tenants
+    estão planejados, e a receita foi provada com tabelas de teste. O resolvedor confronta a
     organização da rota com essas memberships, nega com 404 sem membership ativa e com 403
     se a organização estiver suspensa, e só então entrega o contexto ao
     TenantTransactionRunner, que já existe, cujas policies de RLS limitam cada transação a
@@ -28,7 +30,8 @@ flowchart TB
   resolver["`**Resolução do tenant**<br/>usa issuer e subject só do token validado,<br/>nunca de cabeçalho, rota ou corpo`"]
   lookupFunction["`**PostgreSQL · lookup.memberships_of_principal**<br/>SECURITY DEFINER, dono nexus_lookup,<br/>EXECUTE só para nexus_app;<br/>devolve memberships ACTIVE da identidade`"]
   guard["`**Schema lookup e verificação de catálogo**<br/>dono, EXECUTE, search_path fixo, SQL estável,<br/>colunas lidas e CREATE conferidos;<br/>receita provada por Liquibase com fixture`"]
-  registries["`**PostgreSQL · identities, memberships, tenants**<br/>nexus_lookup lê só colunas declaradas;<br/>nexus_app não lê sem contexto`"]
+  identities["`**PostgreSQL · identities**<br/>nexus_app só insere; nexus_lookup lê<br/>id, issuer e subject (identity_of_principal)`"]
+  registries["`**PostgreSQL · memberships, tenants**<br/>nexus_lookup lê só colunas declaradas;<br/>nexus_app não lê sem contexto`"]
   decision["`**Validação da membership**<br/>organização da rota, membership ACTIVE<br/>e organização ACTIVE: contexto<br/>organização SUSPENDED: 403<br/>sem membership ativa: 404`"]
   runner["`**TenantTransactionRunner**<br/>set_config('app.tenant_id', ?, true)<br/>antes de qualquer consulta`"]
   policies["`**PostgreSQL · policies de RLS**<br/>forma canônica: cada transação<br/>alcança só a sua organização`"]
@@ -42,13 +45,14 @@ flowchart TB
   token -.->|"issuer, subject"| resolver
   resolver -.->|"chamada parametrizada"| lookupFunction
   guard -->|"exige a forma aprovada"| lookupFunction
+  lookupFunction -.->|"lê colunas concedidas"| identities
   lookupFunction -.->|"lê colunas concedidas"| registries
   lookupFunction -.->|"organização, papel,<br/>status da organização"| decision
   decision -.->|"TenantContext validado"| runner
   runner -->|"app.tenant_id<br/>na transação"| policies
   policies ~~~ legend
 
-  class token,guard,policies,runner,legendImplemented implemented
+  class token,guard,identities,policies,runner,legendImplemented implemented
   class resolver,lookupFunction,registries,decision,legendPlanned planned
   class person,legendPerson person
   class legend legendBox

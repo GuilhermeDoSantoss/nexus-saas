@@ -1,0 +1,55 @@
+%% Nexus SaaS - global identity: one person, two organizations, a different role in each.
+%% Backed by: backend/src/main/resources/db/changelog/identity/global-identities.sql,
+%% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/domain/identity/ExternalIdentity.java,
+%% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/application/usecase/RegisterIdentityUseCase.java,
+%% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/adapter/outbound/persistence/JdbcIdentityRegistry.java,
+%% docs/architecture/GLOBAL_IDENTITY.md, docs/architecture/data/relational-model.md.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Uma pessoa, duas empresas
+  accDescr {
+    Uma pessoa faz login no Keycloak, que é um sistema externo. O token é validado pelo
+    Nexus, o que já existe. No primeiro acesso, feito pelo login do BFF ainda planejado, o
+    caso de uso de registro, já implementado, cria uma única identidade global identificada
+    pelo emissor e pelo sujeito do token, nunca pelo e-mail. Essa identidade não concede
+    nada por si. Ela terá, de forma planejada, uma membership na Empresa A com papel ADMIN
+    e outra na Empresa B com papel VIEWER, e as permissões de cada papel valem somente
+    dentro da respectiva organização.
+  }
+
+  person["`**Pessoa**<br/>trabalha na Empresa A<br/>e na Empresa B`"]
+  keycloak["`**Keycloak**<br/>autentica e emite o token<br/>com iss e sub`"]
+  token["`**Token validado pelo Nexus**<br/>assinatura, emissor,<br/>audiência e expiração`"]
+  login["`**Login do BFF (primeiro acesso)**<br/>chama o registro com<br/>iss e sub do token validado`"]
+  register["`**RegisterIdentityUseCase**<br/>recusa emissor não configurado;<br/>uma identidade por (iss, sub),<br/>mesmo sob concorrência`"]
+  identity["`**Identidade global (identities)**<br/>IdentityId UUID v4, issuer, subject<br/>sem e-mail, sem papel, sem organização`"]
+
+  membershipA["`**Membership na Empresa A**<br/>papel ADMIN`"]
+  membershipB["`**Membership na Empresa B**<br/>papel VIEWER`"]
+  orgA["`**Empresa A**<br/>permissões de ADMIN<br/>só dentro de A`"]
+  orgB["`**Empresa B**<br/>permissões de VIEWER<br/>só dentro de B`"]
+  note1["ser registrado não concede nada: quem concede é a membership,<br/>verificada a cada requisição no contexto da organização"]
+
+  subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendPerson["Pessoa"] ~~~ legendExternal["Sistema externo"]
+  end
+
+  person --> keycloak
+  keycloak --> token
+  token -.-> login
+  login -.->|"iss, sub"| register
+  register --> identity
+  identity -.-> membershipA
+  identity -.-> membershipB
+  membershipA -.-> orgA
+  membershipB -.-> orgB
+  orgA ~~~ note1
+  note1 ~~~ legend
+
+  class token,register,identity,legendImplemented implemented
+  class login,membershipA,membershipB,orgA,orgB,legendPlanned planned
+  class person,legendPerson person
+  class keycloak,legendExternal external
+  class note1 note
+  class legend legendBox

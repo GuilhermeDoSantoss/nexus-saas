@@ -5,7 +5,9 @@
 > server-side and gives the browser only an `HttpOnly`, `SameSite=Lax` session cookie.
 > Mutations require a CSRF token; logout ends both the local session and the Keycloak session.
 
-Status: Proposta inicial — sem código implementado.
+Status: Proposta — o BFF (`IAM-02`) não existe. O passo "Resolve ou cria a identidade por
+issuer + subject" já tem implementação, `RegisterIdentityUseCase` (`IAM-04`,
+[identidade global](../GLOBAL_IDENTITY.md)), que o callback do login chamará.
 
 ## 1. Login
 

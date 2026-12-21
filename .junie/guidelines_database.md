@@ -140,6 +140,16 @@ select set_config('app.tenant_id', $1, true);  -- third arg true = transaction-l
   depois de qualquer transação que o definiu, é string vazia; fora de transação o valor não
   alcança o comando seguinte.
 
+### Tabelas globais
+
+Tabela sem `tenant_id` não recebe a policy canônica. Ela só é aceita com uma
+`GlobalTableDeclaration` (finalidade, grants e policies exatos da runtime), exigida nos dois
+sentidos por `GlobalTableCatalog`: privilégio ou policy fora da declaração, ou declaração sem o
+privilégio correspondente, reprovam o build. `ENABLE` e `FORCE ROW LEVEL SECURITY` valem também
+para elas. Nunca `SELECT` amplo ou `USING (true)` para a runtime: o que ela lê numa tabela global,
+lê de todos os clientes. Exemplo: `identities`, só inserção para a runtime ([identidade
+global](../docs/architecture/GLOBAL_IDENTITY.md)).
+
 ### Lookups antes do contexto
 
 Três consultas precisam ocorrer antes de existir tenant: memberships de uma identidade, convite
@@ -197,6 +207,12 @@ revoke create on schema lookup from nexus_lookup;
   `issuer` e `subject` extraídos do token já validado.
 - Proibido criar repositório, função ou view genérica com acesso cross-tenant. Proibido conceder
   `BYPASSRLS`, `SUPERUSER` ou `TEMPORARY` à role de runtime para contornar o modelo.
+- **Função em produção:** `lookup.identity_of_principal` (`IAM-04`), changeset
+  `identity/global-identities.sql`. Siga-a como exemplo da receita.
+- **`STABLE` não garante somente leitura.** Impede comandos de escrita no corpo, mas a função
+  ainda pode chamar uma função volátil que grava, ou `set_config`. A garantia vem dos privilégios da
+  dona (só `SELECT` por coluna, nenhum `EXECUTE` em funções das migrations); o corpo é item de
+  revisão.
 - **Toda função e toda leitura do `nexus_lookup` entram em `ApprovedLookupAccess.APPLICATION` no
   mesmo commit** (assinatura e resultado da função; colunas de cada tabela). Sem isso o build
   reprova: `RestrictedLookupCatalog` e `TenantIsolationCatalog` não aceitam nada que não esteja

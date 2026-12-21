@@ -70,7 +70,8 @@ distingue cores.
 | Runbooks das capacidades que já existem | Implementado | [`docs/operations/runbooks/`](docs/operations/runbooks/README.md) |
 | Linha de base de Row-Level Security: forma obrigatória exigida no build e isolamento entre organizações provado com tabelas de teste | Implementado | [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md) |
 | Tabelas de negócio por tenant (organizações, projetos, tarefas) sob essa linha de base | Planejado (P0) | [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md) |
-| Lookup restrito de membership antes do contexto de tenant | Parcial: schema, privilégios e verificação no build implementados; função provada com tabelas de teste | [lookup restrito](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md) |
+| Identidade global por emissor e sujeito, registro idempotente sob concorrência | Parcial: tabela, registro e proteção implementados; a chamada no login e o endpoint de sessão dependem do BFF | [identidade global](docs/architecture/GLOBAL_IDENTITY.md) |
+| Lookup restrito de membership antes do contexto de tenant | Parcial: schema, privilégios e verificação no build implementados; função de identidade em produção, função de memberships provada com tabelas de teste | [lookup restrito](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md) |
 | Organizações, membros, convites e papéis | Planejado (P0) | [PRD](docs/product/PRD.md), [matriz de acesso](docs/product/ACCESS_CONTROL_MATRIX.md) |
 | Projetos, tarefas e quotas por plano | Planejado (P0) | [ADR-006](docs/adr/ADR-006-transactions-and-quota-enforcement.md) |
 | Planos FREE e PRO, checkout e confirmação financeira | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
@@ -216,31 +217,33 @@ aprofundar: [desenho, alternativas e trade-offs](docs/architecture/TENANT_TRANSA
 
 #### Uma pessoa, várias empresas
 
-Uma consultora pode atender duas empresas que usam o Nexus SaaS. Ela tem uma identidade (emissor
-e sujeito do token) e uma membership por empresa, com o papel que tem em cada uma. Antes de abrir
-uma transação, o sistema precisa descobrir esses vínculos, e essa pergunta atravessa empresas:
-sem contexto, o RLS corretamente não mostra nada.
-
-A resposta vem de uma exceção estreita, e não de uma porta aberta. Uma função do banco, de
-propriedade de uma role que só lê as colunas necessárias, devolve as memberships **ativas** de
-uma identidade exata, e nada mais: nenhum outro membro, nenhuma membership revogada, nenhum dado
-de negócio. A aplicação nunca lê essas tabelas sem contexto. Qualquer função nova, coluna a mais
-ou privilégio fora do declarado reprova o build.
+Uma consultora pode atender uma agência digital e uma consultoria que usam o Nexus SaaS. Ela é
+**uma** identidade global, chaveada pelo emissor e pelo sujeito do token do Keycloak, nunca pelo
+e-mail, com uma membership em cada empresa e um papel diferente em cada uma. Ser registrada não
+concede nada: quem concede é a membership, verificada a cada requisição.
 
 <p align="center">
-  <a href="docs/architecture/diagrams/rendered/36-restricted-membership-lookup.light.svg">
+  <a href="docs/architecture/diagrams/rendered/37-global-identity.light.svg">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/36-restricted-membership-lookup.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/36-restricted-membership-lookup.light.svg" width="560" alt="Da identidade autenticada ao contexto de tenant. Uma pessoa membro de duas empresas apresenta um token validado, já implementado. A resolução do tenant, planejada, passa só o emissor e o sujeito do token à função de lookup do PostgreSQL, planejada, de propriedade de nexus_lookup e executável só pela aplicação. O schema lookup e a verificação de catálogo que exige essa forma estão implementados. A função devolve organização, papel e status da organização das memberships ativas; a validação da membership, planejada, entrega o contexto ao TenantTransactionRunner, implementado, e as policies de RLS limitam a transação a uma organização.">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/37-global-identity.dark.svg">
+      <img src="docs/architecture/diagrams/rendered/37-global-identity.light.svg" width="480" alt="Uma pessoa, duas empresas. A pessoa faz login no Keycloak, sistema externo; o token é validado pelo Nexus, já implementado. O login do BFF, planejado, chama no primeiro acesso o caso de uso de registro, implementado, que cria uma única identidade global por emissor e sujeito, sem e-mail, papel ou organização. Planejadas: uma membership na Empresa A com papel ADMIN e outra na Empresa B com papel VIEWER, cada papel valendo só dentro da sua organização.">
     </picture>
   </a>
 </p>
 
-Hoje existem o schema, os privilégios e a verificação; a função foi provada com tabelas de teste,
-porque as tabelas reais de identidades, organizações e memberships ainda não existem. A ligação
-com o token validado e as respostas `403` e `404` vêm com o Tenant Resolver.
-Aprofundar: [contrato, privilégios, provas e pendências](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)
-· [fonte do diagrama](docs/architecture/diagrams/source/36-restricted-membership-lookup.mmd)
+Hoje existem a tabela de identidades, o registro idempotente (uma identidade por pessoa, mesmo com
+logins simultâneos) e a recusa de emissores não configurados. A aplicação só pode **inserir**
+identidades: não lista nem lê a tabela, e descobre o identificador de uma pessoa por uma função
+estreita do banco. O login do BFF, que faz a chamada no primeiro acesso, e as memberships ainda
+não existem.
+
+Antes de abrir uma transação, o sistema também precisa descobrir as memberships ativas da pessoa,
+uma pergunta que atravessa empresas. A resposta vem da mesma família de funções estreitas, nunca
+de uma leitura aberta; qualquer função nova, coluna a mais ou privilégio fora do declarado reprova
+o build.
+Aprofundar: [identidade global](docs/architecture/GLOBAL_IDENTITY.md)
+· [lookup restrito e fluxo até o contexto](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)
+([visão 36](docs/architecture/diagrams/rendered/36-restricted-membership-lookup.light.svg))
 
 ### 5. Um erro, um formato
 
@@ -387,7 +390,7 @@ um check vermelho impeça a integração está na pendência `EXT-06` do
 | Como dois clientes fictícios seriam atendidos | [`docs/fde/`](docs/fde/README.md) |
 | A arquitetura | [`ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md), [diagramas](docs/architecture/diagrams/README.md), [C4](docs/architecture/C4/README.md), [fluxos de sequência](docs/architecture/sequence/README.md) |
 | As decisões e seus trade-offs | [índice dos ADRs](docs/adr/README.md) |
-| Como o isolamento entre organizações funciona | [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md), [contexto de tenant por transação](docs/architecture/TENANT_TRANSACTION_CONTEXT.md), [lookup restrito de memberships](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md), [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md), [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md), [fluxo de isolamento](docs/architecture/sequence/tenant-isolation-flow.md) |
+| Como o isolamento entre organizações funciona | [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md), [contexto de tenant por transação](docs/architecture/TENANT_TRANSACTION_CONTEXT.md), [lookup restrito de memberships](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md), [identidade global](docs/architecture/GLOBAL_IDENTITY.md), [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md), [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md), [fluxo de isolamento](docs/architecture/sequence/tenant-isolation-flow.md) |
 | O contrato de erros da API | [catálogo de erros](docs/api/ERROR_CATALOG.md) |
 | Segurança | [`SECURITY.md`](SECURITY.md), [estratégia](docs/security/SECURITY_STRATEGY.md), [cadeias HTTP e CSRF](docs/security/HTTP_SECURITY_CHAINS.md), [modelo de ameaças](docs/security/threat-model/README.md), [investigação das funções de lookup](docs/security/investigations/lookup-function-ownership/README.md) |
 | Como a qualidade é comprovada | [`TEST_STRATEGY.md`](docs/testing/TEST_STRATEGY.md), [`CI_CD_STRATEGY.md`](docs/operations/CI_CD_STRATEGY.md) |

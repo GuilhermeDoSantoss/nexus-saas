@@ -28,8 +28,9 @@ import java.util.List;
  *   <li>every function in it is declared in {@link ApprovedLookupAccess} with its exact signature
  *       and result, is owned by the lookup role, runs as {@code SECURITY DEFINER} with {@code
  *       search_path = pg_catalog, pg_temp}, is a plain {@code STABLE STRICT} SQL function (no
- *       procedural language, so no dynamic SQL; not volatile, so PostgreSQL rejects any write it
- *       attempts), and is executable by the runtime role alone;
+ *       procedural language, so no dynamic SQL; not volatile, so a data-modifying statement written
+ *       in its body is rejected; STABLE alone does not make it read-only, see the rule below), and
+ *       is executable by the runtime role alone;
  *   <li>the lookup role reads only declared columns of declared tables, through read-only policies,
  *       owns nothing but the approved functions, and can create nothing anywhere.
  * </ul>
@@ -94,7 +95,14 @@ public final class RestrictedLookupCatalog {
     LOOKUP_FUNCTION_SEARCH_PATH_NOT_PINNED,
     /** A procedural language can build and run SQL text; a procedure can control transactions. */
     LOOKUP_FUNCTION_NOT_PLAIN_SQL,
-    /** A volatile SQL function may write; a stable one is rejected by PostgreSQL if it tries. */
+    /**
+     * A volatile function is planned as one that may change the database. STABLE is a narrower
+     * promise, but not a read-only guarantee: PostgreSQL rejects an INSERT, UPDATE or DELETE
+     * written in the body of a non-volatile SQL function, yet such a function may still call a
+     * volatile function that writes, or {@code set_config}. What keeps a lookup read-only is the
+     * lookup role's privileges (column SELECT only, no EXECUTE on anything that writes), proven by
+     * {@code privilegesNotVolatilityKeepALookupFromWriting}.
+     */
     LOOKUP_FUNCTION_VOLATILE,
     /** STRICT makes a NULL argument return nothing instead of matching anything. */
     LOOKUP_FUNCTION_NOT_STRICT,

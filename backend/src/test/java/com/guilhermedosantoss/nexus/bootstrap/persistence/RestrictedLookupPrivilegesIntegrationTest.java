@@ -416,6 +416,64 @@ class RestrictedLookupPrivilegesIntegrationTest {
     }
   }
 
+  /**
+   * STABLE is not what keeps a lookup read-only. PostgreSQL rejects an INSERT, UPDATE or DELETE
+   * written directly in a non-volatile SQL function, but a STABLE function may still call a
+   * volatile function that writes, or {@code set_config}. The positive control shows exactly that:
+   * called by the superuser, a STABLE function writes through a volatile one. What stops a lookup
+   * is the lookup role's privileges: it owns the function, holds no EXECUTE on the writer and no
+   * INSERT on the table, so the same call made by the runtime role fails with 42501 and writes
+   * nothing.
+   */
+  @Test
+  void privilegesNotVolatilityKeepALookupFromWriting() throws SQLException {
+    String schema = "fixture_lookup_volatility";
+    PostgresTestDatabase.shared().createFixtureSchema(schema);
+    try (Connection migrator = migrationRole();
+        Statement statement = migrator.createStatement()) {
+      for (String sql :
+          List.of(
+              "create table if not exists %s.written (id int)",
+              "create or replace function %s.volatile_writer() returns int language sql volatile"
+                  + " as 'insert into %s.written values (1) returning 1'",
+              "create or replace function %s.stable_reader(p text) returns int language sql stable"
+                  + " strict security definer set search_path = pg_catalog, pg_temp"
+                  + " as 'select %s.volatile_writer()'",
+              "revoke all on function %s.stable_reader(text) from public",
+              "grant execute on function %s.stable_reader(text) to nexus_app",
+              "grant usage on schema %s to nexus_lookup",
+              "grant create on schema %s to nexus_lookup",
+              "alter function %s.stable_reader(text) owner to nexus_lookup",
+              "revoke create on schema %s from nexus_lookup")) {
+        statement.execute(sql.replace("%s", schema));
+      }
+    }
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser()) {
+      assertThat(single(superuser, "select " + schema + ".volatile_writer()"))
+          .as("positive control: the writer writes")
+          .isEqualTo("1");
+      assertThat(single(superuser, "select count(*) from " + schema + ".written")).isEqualTo("1");
+    }
+
+    try (Connection runtime = runtimeRole();
+        Statement statement = runtime.createStatement()) {
+      SQLException refused =
+          catchThrowableOfType(
+              SQLException.class,
+              () -> statement.execute("select " + schema + ".stable_reader('x')"));
+      assertThat((Throwable) refused).isNotNull();
+      assertThat(refused.getSQLState()).isEqualTo(INSUFFICIENT_PRIVILEGE);
+      // The refusal is the lookup role's missing EXECUTE on the writer, not anything about the
+      // runtime role, which may call the lookup itself.
+      assertThat(refused.getMessage()).contains("permission denied for function volatile_writer");
+    }
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser()) {
+      assertThat(single(superuser, "select count(*) from " + schema + ".written"))
+          .as("nothing written through the lookup")
+          .isEqualTo("1");
+    }
+  }
+
   /** The lookup role exists for ownership only: it can never open a session. */
   @Test
   void theLookupRoleCannotLogInEvenWithThePasswordOfAnotherRole() {

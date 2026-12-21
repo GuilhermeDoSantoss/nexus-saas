@@ -38,12 +38,22 @@ public record ApprovedLookupAccess(
   public static final ApprovedLookupAccess NONE = new ApprovedLookupAccess(Map.of(), Map.of());
 
   /**
-   * What the migrated application schema may contain. Empty until the tables a lookup reads exist
-   * ({@code identities}, {@code tenants}, {@code memberships}: {@code IAM-04}, {@code ORG-01},
-   * {@code ORG-02}); the membership lookup is added here in the same change that creates it. Adding
-   * an entry is a security decision and needs its own review.
+   * What the migrated application schema may contain. Adding an entry is a security decision and
+   * needs its own review, in the same change that creates the function or the grant.
+   *
+   * <ul>
+   *   <li>{@code lookup.identity_of_principal}: the internal identifier of one authenticated
+   *       principal, needed to register and resolve identities without giving the runtime role any
+   *       read access to {@code identities} ({@code IAM-04}).
+   *   <li>{@code identities (id, issuer, subject)}: what that function reads, and what the
+   *       membership lookup will read when {@code tenants} and {@code memberships} exist ({@code
+   *       ORG-01}, {@code ORG-02}).
+   * </ul>
    */
-  public static final ApprovedLookupAccess APPLICATION = NONE;
+  public static final ApprovedLookupAccess APPLICATION =
+      new ApprovedLookupAccess(
+          Map.of("lookup.identity_of_principal(text, text)", "uuid"),
+          Map.of("identities", Set.of("id", "issuer", "subject")));
 
   public ApprovedLookupAccess {
     functions = Map.copyOf(functions);
