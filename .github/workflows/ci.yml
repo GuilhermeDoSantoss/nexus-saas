@@ -76,6 +76,20 @@ jobs:
       # dependencies are still cached; only task outputs are not reused.
       - name: Build and verify
         run: ./gradlew clean check --no-daemon --no-build-cache
+      # The image job packages exactly this jar instead of compiling it again (FND-13). It is built
+      # from the classes the tests above ran against, and it spares the image build every download
+      # from Maven Central: building the jar inside the image fetched the whole classpath again,
+      # from a runner address Maven Central rate-limits (HTTP 429), and failed. --offline: the step
+      # above already resolved everything packaging needs.
+      - name: Package the application
+        run: ./gradlew :backend:bootJar --no-daemon --offline
+      - name: Upload the application jar
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-jar
+          path: backend/build/libs/nexus-backend.jar
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -136,6 +150,12 @@ jobs:
           persist-credentials: false
       - name: Generate disposable local credentials
         run: scripts/generate-local-env.sh
+      # Laid out as the build stage of the Dockerfile leaves it, so it can stand in for that stage.
+      - name: Download the tested application jar
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: backend-jar
+          path: image-input/workspace/backend/build/libs
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: image=${{ env.BUILDKIT_IMAGE }}
@@ -143,12 +163,15 @@ jobs:
       # publishing requires explicit authorization. `nexus-saas-app` is the name Compose gives the
       # app service, so the next steps start exactly this image (--no-build).
       #
-      # Layer cache in the GitHub Actions cache (FND-13): the layer that downloads the build's
-      # dependencies only changes with the build definition, so a source-only change downloads
-      # nothing from Maven Central. mode=max keeps the layers of the build stage too, where the
-      # downloads are. Written by pushes to main only; pull requests read it and never write it, so
-      # code under review cannot plant layers that main reuses. A cache miss is not an error: the
-      # build then downloads as before.
+      # The Dockerfile's `build` stage is replaced by the jar the backend job built and tested
+      # (named build context): no Gradle and no Maven Central inside the image build, so a rate
+      # limit there can no longer fail it (FND-13). The image is built from the same jar the tests
+      # passed against. Local builds (`docker compose build`) still compile from source.
+      #
+      # Layer cache in the GitHub Actions cache: the runtime stage's operating-system patch layer
+      # depends on the Ubuntu mirrors and is reused while the base image does not change. Written
+      # by pushes to main only; pull requests read it and never write it, so code under review
+      # cannot plant layers that main reuses. A cache miss is not an error.
       #
       # Provenance and SBOM attestations are off: the image is loaded locally and never published,
       # and the application SBOM comes from the backend job (CycloneDX).
@@ -156,6 +179,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          build-contexts: build=image-input
           load: true
           push: false
           provenance: false

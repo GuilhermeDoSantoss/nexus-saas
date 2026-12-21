@@ -10,6 +10,8 @@
 # Gradle
 .gradle/
 build/
+# Jar handed to the image build by the CI pipeline (FND-13)
+image-input/
 !gradle/wrapper/gradle-wrapper.jar
 
 # Node / Vite / Playwright
