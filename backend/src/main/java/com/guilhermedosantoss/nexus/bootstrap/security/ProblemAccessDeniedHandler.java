@@ -35,11 +35,21 @@ final class ProblemAccessDeniedHandler implements AccessDeniedHandler {
     return new ProblemAccessDeniedHandler(BearerChallenge.INSUFFICIENT_SCOPE, exceptionResolver);
   }
 
+  /**
+   * Handler of a surface without an authentication challenge (the browser session): the refusal
+   * carries no {@code WWW-Authenticate} header, only the error document.
+   */
+  static ProblemAccessDeniedHandler withoutChallenge(HandlerExceptionResolver exceptionResolver) {
+    return new ProblemAccessDeniedHandler(null, exceptionResolver);
+  }
+
   @Override
   public void handle(
       HttpServletRequest request, HttpServletResponse response, AccessDeniedException failure)
       throws IOException, ServletException {
-    response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge);
+    if (challenge != null) {
+      response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge);
+    }
     if (exceptionResolver.resolveException(request, response, null, failure) == null) {
       // Fail closed: if no handler wrote a body, the request is still refused.
       response.setStatus(HttpStatus.FORBIDDEN.value());

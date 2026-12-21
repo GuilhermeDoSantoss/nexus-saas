@@ -52,6 +52,9 @@ dependencies {
     implementation(libs.spring.boot.starter.liquibase)
     implementation(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.security.oauth2.resource.server)
+    // Browser login through the backend-for-frontend (IAM-02): Authorization Code with PKCE, tokens
+    // kept in the server-side session and never handed to JavaScript (ADR-004).
+    implementation(libs.spring.boot.starter.security.oauth2.client)
     // Compile scope, not runtime only: the tenant transaction runner asks the driver for the state
     // of the transaction (org.postgresql.core) to refuse committing one the server already aborted.
     implementation(libs.postgresql)

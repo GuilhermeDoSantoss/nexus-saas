@@ -33,17 +33,19 @@ class HttpSecurityIntegrationTest {
   }
 
   /**
-   * Deny-by-default proof. The list mixes routes that will exist later (browser API, payment
-   * notifications, API documentation) with the container error path. None has a filter chain of its
-   * own yet, so every one must end in the catch-all chain. A 404 here would mean the request
-   * reached the dispatcher, i.e. that routes can be probed without authentication.
+   * Deny-by-default proof. The list mixes routes that will exist later (payment notifications, API
+   * documentation, an operator console) with the container error path. None has a filter chain of
+   * its own, so every one must end in the catch-all chain. The browser routes ({@code /app/**})
+   * have their own chain and their own proofs in {@code BrowserLoginIntegrationTest}. A 404 here
+   * would mean the request reached the dispatcher, i.e. that routes can be probed without
+   * authentication.
    */
   @ParameterizedTest
   @ValueSource(
       strings = {
         "/",
         "/index.html",
-        "/app/api/v1/organizations",
+        "/console/api/v1/organizations",
         "/webhooks/payments/pagbank",
         "/error",
         "/v3/api-docs"
@@ -86,7 +88,8 @@ class HttpSecurityIntegrationTest {
    * request allocated an HTTP session. The request must be refused and leave no state behind.
    */
   @ParameterizedTest
-  @ValueSource(strings = {"/", "/app/api/v1/organizations", "/actuator/health", "/actuator/env"})
+  @ValueSource(
+      strings = {"/", "/console/api/v1/organizations", "/actuator/health", "/actuator/env"})
   void anonymousStateChangingRequestIsDeniedWithoutCreatingServerSideState(String path) {
     HttpResponse<String> response = http.post(path, "{}");
 

@@ -3,13 +3,14 @@
 %% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/domain/identity/ExternalIdentity.java,
 %% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/application/usecase/RegisterIdentityUseCase.java,
 %% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/adapter/outbound/persistence/JdbcIdentityRegistry.java,
+%% backend/src/main/java/com/guilhermedosantoss/nexus/access/adapter/inbound/security/IdentityRegisteringOidcUserService.java,
 %% docs/architecture/GLOBAL_IDENTITY.md, docs/architecture/data/relational-model.md.
 %% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
 flowchart TB
   accTitle: Uma pessoa, duas empresas
   accDescr {
     Uma pessoa faz login no Keycloak, que é um sistema externo. O token é validado pelo
-    Nexus, o que já existe. No primeiro acesso, feito pelo login do BFF ainda planejado, o
+    Nexus, o que já existe. No primeiro acesso, feito pelo login do BFF, também implementado, o
     caso de uso de registro, já implementado, cria uma única identidade global identificada
     pelo emissor e pelo sujeito do token, nunca pelo e-mail. Essa identidade não concede
     nada por si. Ela terá, de forma planejada, uma membership na Empresa A com papel ADMIN
@@ -37,8 +38,8 @@ flowchart TB
 
   person --> keycloak
   keycloak --> token
-  token -.-> login
-  login -.->|"iss, sub"| register
+  token --> login
+  login -->|"iss, sub"| register
   register --> identity
   identity -.-> membershipA
   identity -.-> membershipB
@@ -47,8 +48,8 @@ flowchart TB
   orgA ~~~ note1
   note1 ~~~ legend
 
-  class token,register,identity,legendImplemented implemented
-  class login,membershipA,membershipB,orgA,orgB,legendPlanned planned
+  class token,login,register,identity,legendImplemented implemented
+  class membershipA,membershipB,orgA,orgB,legendPlanned planned
   class person,legendPerson person
   class keycloak,legendExternal external
   class note1 note

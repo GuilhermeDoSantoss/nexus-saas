@@ -7,6 +7,24 @@
   "resetPasswordAllowed": false,
   "bruteForceProtected": true,
   "accessTokenLifespan": 300,
+  "users": [
+    {
+      "username": "ana.synthetic",
+      "enabled": true,
+      "email": "ana.synthetic@example.test",
+      "emailVerified": true,
+      "firstName": "Ana",
+      "lastName": "Synthetic",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${NEXUS_SYNTHETIC_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "requiredActions": []
+    }
+  ],
   "clients": [
     {
       "clientId": "nexus-bff",

@@ -8,17 +8,19 @@ flowchart TB
   accTitle: C4 Component da aplicação Nexus SaaS
   accDescr {
     Dentro da aplicação existem hoje, no módulo bootstrap, o ponto de entrada
-    NexusApplication, a configuração de segurança HTTP com três cadeias, a configuração
-    de runtime, o tratamento de erros em Problem Details e o filtro de correlation id;
-    métricas e tracing estão planejados. O módulo shared tem os contratos de use case,
-    os erros de domínio e o contexto de tenant por transação; o contrato de autorização
-    está planejado. Os outros sete módulos têm apenas os pacotes criados: o código de
-    negócio está planejado, e o módulo integrations é uma evolução futura de prioridade P1.
+    NexusApplication, a configuração de segurança HTTP com quatro cadeias, das quais só a
+    do navegador tem sessão, a configuração de runtime, o tratamento de erros em Problem
+    Details e o filtro de correlation id; métricas e tracing estão planejados. O módulo
+    shared tem os contratos de use case, os erros de domínio e o contexto de tenant por
+    transação; o contrato de autorização está planejado. O módulo organizations já tem a
+    identidade global e o módulo access já tem o login do navegador e o endpoint de sessão;
+    o restante desses dois módulos e os outros cinco estão planejados, e o módulo
+    integrations é uma evolução futura de prioridade P1.
   }
 
   subgraph bootstrap["bootstrap"]
     main["`**NexusApplication**<br/>ponto de entrada,<br/>varre os módulos`"]
-    security["`**bootstrap.security**<br/>três SecurityFilterChain,<br/>sem sessão`"]
+    security["`**bootstrap.security**<br/>quatro SecurityFilterChain,<br/>sessão só no navegador`"]
     errors["`**bootstrap.error**<br/>GlobalProblemHandler,<br/>Problem Details (RFC 9457)`"]
     runtime["`**Configuração de runtime**<br/>probes de health, Liquibase,<br/>pool nexus-runtime`"]
     correlation["`**bootstrap.observability**<br/>CorrelationIdFilter:<br/>id na resposta e nos logs`"]
@@ -28,9 +30,9 @@ flowchart TB
     errors ~~~ telemetry
   end
 
-  subgraph modules["Módulos · só package-info"]
-    organizations["`**organizations**`"]
-    access["`**access**`"]
+  subgraph modules["Módulos de negócio"]
+    organizations["`**organizations**<br/>identidade global<br/>(tenants e memberships planejados)`"]
+    access["`**access**<br/>login do navegador e sessão<br/>(tenant resolver planejado)`"]
     projects["`**projects**`"]
     entitlements["`**entitlements**`"]
     payments["`**payments**`"]
@@ -60,7 +62,8 @@ flowchart TB
   shared ~~~ legend
 
   class main,security,runtime,errors,correlation,contracts,domainErrors,tenancy,legendImplemented implemented
-  class telemetry,organizations,access,projects,entitlements,payments,audit,authorization,legendPlanned planned
+  class organizations,access implemented
+  class telemetry,projects,entitlements,payments,audit,authorization,legendPlanned planned
   class integrations,legendFuture future
   class bootstrap,modules,shared boundary
   class legend legendBox

@@ -1,0 +1,58 @@
+%% Nexus SaaS - browser login through the backend-for-frontend: OIDC Authorization Code with PKCE,
+%% identity registration before the session exists, CSRF on state-changing requests, local logout.
+%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/bootstrap/security/HttpSecurityConfiguration.java,
+%% bootstrap/security/BrowserLoginFailureHandler.java, bootstrap/security/IdentityProviderKeyConfiguration.java,
+%% access/adapter/config/BrowserLoginConfiguration.java,
+%% access/adapter/inbound/security/IdentityRegisteringOidcUserService.java,
+%% access/adapter/inbound/web/SessionController.java,
+%% organizations/application/usecase/RegisterIdentityUseCase.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/security/BrowserLoginIntegrationTest.java,
+%% scripts/smoke-test.sh (browser login against the real Keycloak).
+%% Sequence diagrams take their colours from theme/<theme>.json; status is stated in the notes.
+sequenceDiagram
+  accTitle: Login do navegador pelo BFF com OIDC, PKCE e sessão
+  accDescr {
+    O navegador pede o login ao Nexus, que guarda state, nonce e o verificador PKCE numa sessão
+    nova e redireciona ao Keycloak com o desafio S256. A pessoa se autentica no Keycloak, que
+    devolve o navegador com um código. O Nexus confere o state, troca o código no endpoint de
+    token pela rede interna enviando o segredo do client e o verificador, valida o ID token
+    (assinatura com as chaves obtidas com limite, emissor, audiência, expiração e nonce) e
+    registra ou resolve a identidade global no PostgreSQL. Só então a sessão é autenticada, com
+    um id novo, e o navegador recebe o cookie de sessão HttpOnly, Secure e SameSite Lax. Os
+    tokens ficam no servidor. Qualquer recusa responde 401 auth.login_failed sem sessão. A
+    sessão atual é lida em GET /app/api/v1/session, que nunca devolve token. Mutações exigem o
+    token CSRF no header. O logout encerra a sessão local e responde 204, o encerramento da
+    sessão do Keycloak é uma navegação do navegador, sem id_token_hint. Tudo isto está
+    implementado, mas o frontend que conduz o navegador ainda não existe.
+  }
+
+  actor Browser as Navegador
+  participant Nexus as Nexus (BFF)
+  participant Keycloak as Keycloak
+  participant DB as PostgreSQL
+
+  Browser->>Nexus: GET /oauth2/authorization/keycloak
+  Note over Nexus: guarda state, nonce e verificador PKCE<br/>numa sessão nova (cookie NEXUS_SESSION)
+  Nexus-->>Browser: 302 para o Keycloak<br/>code_challenge S256, state, nonce
+  Browser->>Keycloak: tela de login (URL pública)
+  Note over Browser,Keycloak: senha e MFA só no provedor:<br/>o Nexus nunca vê credenciais
+  Keycloak-->>Browser: 302 para /login/oauth2/code/keycloak<br/>com code e state
+  Browser->>Nexus: GET /login/oauth2/code/keycloak?code=…&state=…
+  Note over Nexus: confere o state da sessão
+  Nexus->>Keycloak: POST token (rede interna, timeouts)<br/>segredo do client + code_verifier
+  Keycloak-->>Nexus: ID token e access token
+  Note over Nexus: valida o ID token: chaves com limite (SEC-06),<br/>iss, aud, azp, exp e nonce
+  Note over Nexus: RegisterIdentityUseCase com iss e sub do ID token
+  Nexus->>DB: INSERT em identities (sem leitura)<br/>e lookup.identity_of_principal
+  DB-->>Nexus: IdentityId, primeiro acesso ou não
+  Note over Nexus: só agora a sessão é autenticada:<br/>id novo (session fixation), tokens na sessão
+  Nexus-->>Browser: 302 para /app/api/v1/session<br/>NEXUS_SESSION HttpOnly, Secure, SameSite=Lax
+  Note over Browser,Nexus: recusa em qualquer passo: 401 auth.login_failed,<br/>nenhuma sessão autenticada (provedor fora: 503)
+
+  Browser->>Nexus: GET /app/api/v1/session
+  Nexus-->>Browser: 200 identityId, firstAccess,<br/>endereço de logout do provedor (sem token)<br/>cookie XSRF-TOKEN legível por script
+
+  Browser->>Nexus: POST /app/logout + header X-XSRF-TOKEN
+  Note over Nexus: sem o token: 403 auth.csrf_rejected
+  Nexus-->>Browser: 204, sessão local encerrada
+  Browser->>Keycloak: navega ao logout do provedor<br/>client_id e post_logout_redirect_uri, sem id_token_hint

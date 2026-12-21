@@ -20,16 +20,13 @@ segurança independentes que **delegam aos mesmos use cases**.
 
 - Fluxo Authorization Code **com PKCE**, conduzido pelo backend (`oauth2Login`). O client do BFF
   no Keycloak é confidencial; o segredo vem de variável de ambiente.
-- Após o login, o navegador mantém apenas um cookie de sessão: `HttpOnly`, `SameSite=Lax`,
-  `Secure` quando servido por HTTPS. Tokens ficam no servidor, dentro da sessão.
+- Após o login, o navegador mantém apenas um cookie de sessão: `HttpOnly`, `SameSite=Lax` e
+  `Secure`. Tokens ficam no servidor, dentro da sessão.
 - Rotação do identificador de sessão na autenticação (proteção contra session fixation).
 - CSRF obrigatório em toda mutação: o frontend obtém o token e o devolve em header. A forma de
-  entrega (cookie legível ou resposta do endpoint de sessão) é definida em `IAM-02`, seguindo o
-  padrão recomendado pela versão do Spring Security em uso. O token CSRF não é credencial de
-  autenticação.
+  entrega foi definida no `IAM-02` (seção "Decisões de implementação"). O token CSRF não é
+  credencial de autenticação.
 - Logout: invalidação da sessão local e logout iniciado pelo RP no Keycloak.
-- Exceção de desenvolvimento local: `http://localhost` sem `Secure`, restrita ao profile `dev` e
-  documentada; nenhum outro profile aceita a exceção.
 
 ### Integrações — Resource Server em `/api/v1`
 
@@ -48,6 +45,25 @@ segurança independentes que **delegam aos mesmos use cases**.
 ### Sessão no P0
 
 Sessão em memória do servlet container, com uma única instância da aplicação.
+
+## Decisões de implementação (`IAM-02`, 2026-12-21)
+
+Pontos que esta decisão deixava em aberto, fechados na implementação com Spring Security 7.1.4 e
+provados em teste ([cadeias HTTP](../security/HTTP_SECURITY_CHAINS.md)):
+
+| Ponto | Decisão | Alternativa descartada e por quê |
+|---|---|---|
+| Entrega do token CSRF | Modo SPA do framework (`csrf.spa()`): cookie `XSRF-TOKEN` legível pelo JavaScript, devolvido no header `X-XSRF-TOKEN`; o valor é mascarado a cada resposta (proteção contra BREACH). Cookie `Secure`, `SameSite=Strict` | Token no corpo do endpoint de sessão: exige que o frontend guarde o valor em memória e o renove manualmente; o cookie é o padrão documentado pelo framework para SPA |
+| `Secure` no ambiente local | **Sempre `Secure`**, sem exceção por profile. Navegadores e o curl tratam `http://localhost` como contexto seguro, então o desenvolvimento local funciona; verificado no smoke test | Exceção restrita ao profile `dev`, como previsto antes: uma flag de segurança dependente de profile pode vazar para outro ambiente, e não era necessária |
+| PKCE em cliente confidencial | `ClientSettings.requireProofKey(true)`; o framework não aplica PKCE por padrão a clientes confidenciais | Confiar só no segredo do client: um código interceptado seria trocável por quem tiver o segredo |
+| Onde ficam os tokens | Na sessão HTTP (`HttpSessionOAuth2AuthorizedClientRepository`), e morrem com ela | Padrão do Spring Boot: mapa em memória indexado pelo nome do usuário, que mantinha os tokens depois do logout e entre sessões |
+| Endpoints do provedor | Explícitos, sem descoberta na inicialização: o navegador usa a URL pública e a troca do código usa a rede interna; a aplicação sobe com o provedor fora do ar | Descoberta por `issuer-uri`: exige o provedor disponível na inicialização e não expressa dois endereços |
+| Escopo e userinfo | Só `openid`; o endpoint de userinfo não é chamado | `profile` e `email`: a plataforma não guarda nome nem e-mail |
+| Chaves do ID token | A mesma fonte de chaves limitada da API de integração (`SEC-06`): um só limite de taxa e um só cache | Decoder padrão do framework, com cliente HTTP sem limites |
+| Destino depois do login | Fixo (`/app/api/v1/session`), sem request cache | Voltar à URL pedida antes do login: abre redirecionamento aberto |
+| Redirect URI | Montada da URL pública configurada (`NEXUS_PUBLIC_BASE_URL`) | `{baseUrl}` do framework, que vem do cabeçalho `Host` da requisição |
+| Logout | `POST /app/logout` com CSRF encerra a sessão local e responde `204`. O endereço de logout do provedor, publicado pelo endpoint de sessão, leva `client_id` e `post_logout_redirect_uri` e **nenhum `id_token_hint`**; o navegador navega até ele | Redirecionar ao provedor com `id_token_hint` (padrão do framework): o ID token iria para a URL, o histórico do navegador e os logs de proxy |
+| Falha de login | `401 auth.login_failed` para toda recusa, sem o motivo; `503` quando o provedor não pôde ser alcançado | Página de login gerada pelo framework, com o motivo na query string |
 
 ## Alternativas consideradas
 
@@ -80,13 +96,17 @@ Sessão em memória do servlet container, com uma única instância da aplicaç�
 | Aceitar Bearer na cadeia do BFF ou sessão na cadeia da API | Mistura de modelos de ameaça (CSRF em API, token em browser) | Testes que enviam a credencial errada em cada superfície |
 | Derivar tenant ou papel de claim do token | Um token emitido antes da revogação continua autorizando | Teste de membership revogada com sessão e token ainda válidos |
 | Remover validação de `aud` | Token emitido para outro client do mesmo realm é aceito | Teste com audience incorreta |
-| Expor a exceção HTTP fora do profile `dev` | Cookie de sessão trafega sem `Secure` | Teste de configuração por profile |
+| Tirar `Secure`, `HttpOnly` ou `SameSite=Lax` do cookie de sessão | Sessão roubável por script ou enviada em requisições de outros sites | Teste dos atributos do `Set-Cookie` (`BrowserLoginIntegrationTest`) |
+| Voltar a guardar tokens no repositório padrão do Spring Boot | Tokens sobrevivem ao logout | Revisão; o repositório é fixado na cadeia do BFF |
 
 ## Itens não verificados
 
-- Nomes exatos de APIs e padrões de configuração no Spring Security 7.1 (incluindo se PKCE é
-  aplicado por padrão a clients confidenciais): confirmar na documentação da versão em uso. O
-  teste de integração deve verificar a presença de `code_challenge` na requisição de autorização.
-- Mapeamento de audience e scopes no Keycloak 26.8: definir e testar na exportação do realm
-  (`IAM-01`).
+- ~~PKCE em cliente confidencial no Spring Security 7.1~~ **Verificado no `IAM-02`**: não é aplicado
+  por padrão; `requireProofKey` o liga, e o teste confere `code_challenge` S256 e o verificador na
+  troca do código.
+- Mapeamento de scopes no Keycloak 26.8 para a API de integração (`IAM-01`, `IAM-03`).
+- Tempo máximo absoluto de sessão: só existe o tempo de inatividade (30 min, configurável).
+- Página de confirmação de logout do Keycloak com sessão SSO ativa: o redirecionamento direto sem
+  sessão e a recusa de `post_logout_redirect_uri` não registrado foram observados; a confirmação
+  com sessão ativa não foi exercitada.
 - Modelo de dados do vínculo service principal ↔ tenant: detalhar em `IAM-05`.

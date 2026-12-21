@@ -18,6 +18,7 @@ import org.springframework.security.authentication.AuthenticationCredentialsNotF
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
@@ -157,12 +158,20 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
    * <p>{@link AuthenticationServiceException} is different in nature: the credential could not be
    * checked at all, typically because the identity provider's keys could not be fetched. Reporting
    * it as 401 would tell a client with a valid token that the token is bad, so it is a 503.
+   *
+   * <p>A failed browser login ({@link BrowserLoginFailedException}) is neither: it is {@code
+   * auth.login_failed}, whatever the step that refused it, or 503 when the identity provider could
+   * not be reached to finish it.
    */
   @ExceptionHandler(AuthenticationException.class)
   ResponseEntity<ProblemDetail> handleAuthenticationFailure(
       AuthenticationException failure, HttpServletRequest request) {
     PlatformError error =
         switch (failure) {
+          case BrowserLoginFailedException login ->
+              login.isIdentityProviderUnavailable()
+                  ? PlatformError.DEPENDENCY_UNAVAILABLE
+                  : PlatformError.LOGIN_FAILED;
           case AuthenticationServiceException unavailable -> PlatformError.DEPENDENCY_UNAVAILABLE;
           case InsufficientAuthenticationException anonymous ->
               PlatformError.AUTHENTICATION_REQUIRED;
@@ -176,11 +185,19 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
   /**
    * Authorization refused at the HTTP edge or by Spring Security inside a controller. Must stay
    * explicit: without it the catch-all handler below would turn a denied operation into a 500.
+   *
+   * <p>A missing or wrong CSRF token is reported apart ({@code auth.csrf_rejected}): the browser
+   * client can recover by reading the session again, which refreshes the token, whereas an
+   * operation denied by authorization cannot be retried.
    */
   @ExceptionHandler(AccessDeniedException.class)
   ResponseEntity<ProblemDetail> handleAccessDenied(
       AccessDeniedException failure, HttpServletRequest request) {
-    return respond(problems.create(PlatformError.ACCESS_DENIED, request), request, failure);
+    PlatformError error =
+        failure instanceof CsrfException
+            ? PlatformError.CSRF_REJECTED
+            : PlatformError.ACCESS_DENIED;
+    return respond(problems.create(error, request), request, failure);
   }
 
   /**

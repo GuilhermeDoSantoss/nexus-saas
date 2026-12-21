@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.bootstrap.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.testsupport.BrowserSession;
 import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
@@ -10,16 +11,20 @@ import java.net.http.HttpResponse;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CsrfFilter;
 
 /**
- * Evidence behind disabling CSRF protection on the current filter chains (CodeQL alert "Disabled
- * Spring CSRF protection", {@code EXT-07}).
+ * Evidence behind disabling CSRF protection on the stateless filter chains (CodeQL alert "Disabled
+ * Spring CSRF protection", {@code EXT-07}), and proof that the one chain with a browser session
+ * enforces it ({@code IAM-02}).
  *
  * <p>A cross-site request forgery needs a credential the victim's browser attaches on its own: a
  * cookie, cached HTTP Basic or Negotiate credentials, or a client certificate. The forged request
@@ -28,10 +33,14 @@ import org.springframework.security.web.SecurityFilterChain;
  * show that none of them authenticates anyone, and that no response creates a cookie a later
  * forgery could ride on.
  *
- * <p>The last test is a tripwire for the future: if a chain gains a mechanism that authenticates
- * through the browser (form login, OAuth2 login, Basic, remember-me, client certificate), it must
- * also carry CSRF protection, or the build fails. That is exactly the change that will happen when
- * the browser chain ({@code IAM-02}) is introduced.
+ * <p>The browser chain authenticates with a session cookie, the ingredient a forgery needs, so it
+ * requires a CSRF token on every state-changing request; the tests below forge requests against a
+ * real signed-in session and show they are refused and leave the session intact.
+ *
+ * <p>The last test is a tripwire: a chain that authenticates through the browser (form login,
+ * OAuth2 login, Basic, remember-me, client certificate) must carry CSRF protection, or the build
+ * fails. It was written before the browser chain existed and now also proves that this chain has
+ * it.
  */
 @IntegrationTest
 class CrossSiteRequestExposureIntegrationTest {
@@ -48,17 +57,19 @@ class CrossSiteRequestExposureIntegrationTest {
       "JSESSIONID=forged-session; SESSION=forged; KEYCLOAK_SESSION=nexus/abc; AUTH_SESSION_ID=xyz";
 
   private final HttpProbe http;
+  private final int port;
   private final TestIdentityProvider identityProvider = TestIdentityProvider.shared();
 
   @Autowired private List<SecurityFilterChain> chains;
 
   CrossSiteRequestExposureIntegrationTest(@Value("${local.server.port}") int port) {
     this.http = new HttpProbe(port);
+    this.port = port;
   }
 
-  /** One path per chain: integration API, management, catch-all. */
+  /** One path per stateless chain: integration API, management, catch-all. */
   @ParameterizedTest
-  @ValueSource(strings = {API_ROUTE, "/actuator/health", "/app/organizations"})
+  @ValueSource(strings = {API_ROUTE, "/actuator/health", "/console/organizations"})
   void browserAttachedCredentialsAuthenticateNobody(String path) {
     for (Map<String, String> ambient :
         List.of(
@@ -134,17 +145,69 @@ class CrossSiteRequestExposureIntegrationTest {
   }
 
   /**
-   * Tripwire: a chain that authenticates through the browser must carry CSRF protection. Today no
-   * chain does, so CSRF is disabled on all of them; the browser chain must switch it on.
+   * The browser chain with forged ambient credentials and no CSRF token: refused by the CSRF check
+   * before anything else, and no session is created for the forger.
+   */
+  @Test
+  void aForgedStateChangingRequestToTheBrowserSurfaceIsRefusedWithoutCreatingASession() {
+    HttpResponse<String> response =
+        http.exchange(
+            "POST",
+            BrowserSession.LOGOUT_PATH,
+            withFormHeaders(Map.of("Cookie", AMBIENT_COOKIES)),
+            "name=forged");
+
+    assertThat(response.statusCode()).isEqualTo(403);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.csrf_rejected");
+    assertThat(BrowserSession.setCookieHeader(response, BrowserSession.SESSION_COOKIE)).isEmpty();
+  }
+
+  /**
+   * The case CSRF protection exists for: a person is signed in, and another site makes their
+   * browser send a state-changing request with the real session cookie. Without the token the
+   * request is refused, and the session is still signed in afterwards (the forged logout did not
+   * happen). A token from another session does not help either.
+   */
+  @Test
+  void aSignedInSessionCannotBeRiddenByAForgedRequest() {
+    BrowserSession victim = new BrowserSession(port);
+    victim.signIn(identityProvider, "csrf-victim-" + UUID.randomUUID());
+    BrowserSession attacker = new BrowserSession(port);
+    attacker.get(BrowserSession.SESSION_PATH);
+    String attackersToken = attacker.cookie(BrowserSession.CSRF_COOKIE).orElseThrow();
+
+    HttpResponse<String> withoutToken =
+        victim.send(
+            "POST", BrowserSession.LOGOUT_PATH, Map.of("Origin", "https://attacker.example"));
+    HttpResponse<String> withAnotherSessionsToken =
+        victim.send(
+            "POST", BrowserSession.LOGOUT_PATH, Map.of(BrowserSession.CSRF_HEADER, attackersToken));
+
+    assertThat(withoutToken.statusCode()).isEqualTo(403);
+    assertThat(ProblemDocument.of(withoutToken).code()).isEqualTo("auth.csrf_rejected");
+    assertThat(withAnotherSessionsToken.statusCode()).isEqualTo(403);
+    assertThat(victim.get(BrowserSession.SESSION_PATH).statusCode()).isEqualTo(200);
+  }
+
+  /**
+   * Tripwire: a chain that authenticates through the browser must carry CSRF protection. Exactly
+   * one chain does (the browser chain, with the OIDC login), and it has it; the three stateless
+   * chains accept no browser credential.
    */
   @Test
   void everyChainThatAcceptsBrowserCredentialsHasCsrfProtection() {
-    assertThat(chains).hasSize(3);
+    assertThat(chains).hasSize(4);
     for (SecurityFilterChain chain : chains) {
       assertThat(BrowserCredentialFilters.violations(chain.getFilters()))
           .as("browser credential filters without CSRF protection in %s", chain)
           .isEmpty();
     }
+    assertThat(chains)
+        .filteredOn(chain ->
+            chain.getFilters().stream().anyMatch(OAuth2LoginAuthenticationFilter.class::isInstance))
+        .singleElement()
+        .satisfies(
+            browser -> assertThat(browser.getFilters()).anyMatch(CsrfFilter.class::isInstance));
   }
 
   private static Map<String, String> withFormHeaders(Map<String, String> ambient) {

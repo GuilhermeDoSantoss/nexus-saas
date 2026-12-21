@@ -1,21 +1,23 @@
-%% Nexus SaaS - HTTP security: the three SecurityFilterChain beans, their order and outcomes.
+%% Nexus SaaS - HTTP security: the four SecurityFilterChain beans, their order and outcomes.
 %% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/bootstrap/security/HttpSecurityConfiguration.java,
 %% bootstrap/security/ProblemAuthenticationEntryPoint.java, bootstrap/error/PlatformError.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/security/HttpSecurityIntegrationTest.java,
-%% bootstrap/error/IdentityProviderOutageIntegrationTest.java,
+%% bootstrap/error/IdentityProviderOutageIntegrationTest.java, bootstrap/security/BrowserLoginIntegrationTest.java,
+%% bootstrap/security/CrossSiteRequestExposureIntegrationTest.java,
 %% .junie/guidelines_springboot.md (section 6, planned chains), scripts/smoke-test.sh.
 %% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
 flowchart LR
   accTitle: Cadeias de segurança HTTP do Nexus SaaS
   accDescr {
-    A aplicação tem três cadeias de segurança sem sessão, avaliadas em ordem; a primeira
-    cujo matcher casa decide. A cadeia de gestão libera apenas as três probes de health
-    e nega o restante de /actuator. A cadeia da API de integração exige um JWT válido em
-    /api/v1, responde 401 sem ele e 503 quando as chaves do Keycloak não podem ser obtidas.
-    A cadeia padrão nega todas as outras rotas. Toda recusa sai como documento
-    application/problem+json com code e correlationId. As cadeias do BFF com sessão e das
-    notificações financeiras estão planejadas; hoje essas rotas caem na cadeia padrão e
-    recebem 401.
+    A aplicação tem quatro cadeias de segurança, avaliadas em ordem; a primeira cujo matcher
+    casa decide. A cadeia de gestão libera apenas as três probes de health e nega o restante
+    de /actuator. A cadeia da API de integração exige um JWT válido em /api/v1, responde 401
+    sem ele e 503 quando as chaves do Keycloak não podem ser obtidas. A cadeia do navegador
+    atende o login OIDC com PKCE e a sessão em /app, exige o token CSRF em toda mutação,
+    responde 401 sem sessão e 401 auth.login_failed a um login recusado. A cadeia padrão nega
+    todas as outras rotas. Toda recusa sai como documento application/problem+json com code e
+    correlationId. A cadeia das notificações financeiras está planejada; hoje essas rotas
+    caem na cadeia padrão e recebem 401.
   }
 
   subgraph legend["Legenda<br/>seta contínua: existe hoje"]
@@ -24,15 +26,15 @@ flowchart LR
   end
 
   subgraph plannedChains["Cadeias planejadas"]
-    bff["`**BFF e arquivos estáticos**<br/>OAuth2 Login com PKCE,<br/>sessão em cookie e CSRF`"]
     paymentNotifications["`**Notificações financeiras**<br/>matcher /webhooks/payments/**<br/>autenticidade do provedor`"]
   end
 
   subgraph chains["Cadeias implementadas"]
-    noteOrder["avaliadas em ordem: a primeira cujo<br/>matcher casa decide a resposta<br/>todas sem sessão e sem CSRF<br/>toda recusa: application/problem+json<br/>com code e correlationId"]
+    noteOrder["avaliadas em ordem: a primeira cujo<br/>matcher casa decide a resposta<br/>só a cadeia do navegador tem sessão e CSRF<br/>toda recusa: application/problem+json<br/>com code e correlationId"]
     management["`**managementSecurityFilterChain**<br/>@Order(1) · matcher /actuator/**`"]
     integrationApi["`**integrationApiSecurityFilterChain**<br/>@Order(2) · matcher /api/v1/**<br/>OAuth2 Resource Server (JWT)`"]
-    fallback["`**defaultSecurityFilterChain**<br/>@Order(3) · qualquer outra rota`"]
+    browser["`**browserSecurityFilterChain**<br/>@Order(3) · /app/** e rotas de login OIDC<br/>OAuth2 Login com PKCE, sessão e CSRF`"]
+    fallback["`**defaultSecurityFilterChain**<br/>@Order(4) · qualquer outra rota`"]
   end
 
   probes["`**200**<br/>GET /actuator/health,<br/>liveness e readiness`"]
@@ -40,18 +42,22 @@ flowchart LR
   tokenAccepted["`**Segue para o controller**<br/>JWT válido: assinatura, exp,<br/>iss e aud nexus-api<br/>hoje 404 request.route_not_found`"]
   tokenRejected["`**401** com WWW-Authenticate: Bearer<br/>sem token: auth.authentication_required<br/>token inválido: auth.invalid_token`"]
   keysUnavailable["`**503** platform.dependency_unavailable<br/>chaves do Keycloak inacessíveis`"]
-  denied["`**401** auth.authentication_required<br/>deny-by-default: inclui / e as<br/>rotas das cadeias planejadas`"]
+  sessionAccepted["`**Segue para o controller**<br/>sessão NEXUS_SESSION válida<br/>mutação só com X-XSRF-TOKEN`"]
+  browserRefused["`**401** sem sessão ou login recusado<br/>(auth.login_failed) · **403**<br/>auth.csrf_rejected sem token`"]
+  denied["`**401** auth.authentication_required<br/>deny-by-default: inclui / e as<br/>rotas da cadeia planejada`"]
 
   management --> probes
   management --> managementDenied
   integrationApi --> tokenAccepted
   integrationApi --> tokenRejected
   integrationApi --> keysUnavailable
+  browser --> sessionAccepted
+  browser --> browserRefused
   fallback --> denied
 
-  class management,integrationApi,fallback,legendImplemented implemented
-  class bff,paymentNotifications,legendPlanned planned
-  class probes,managementDenied,tokenAccepted,tokenRejected,keysUnavailable,denied,legendOutcome neutral
+  class management,integrationApi,browser,fallback,legendImplemented implemented
+  class paymentNotifications,legendPlanned planned
+  class probes,managementDenied,tokenAccepted,tokenRejected,keysUnavailable,sessionAccepted,browserRefused,denied,legendOutcome neutral
   class noteOrder note
   class chains boundary
   class plannedChains boundaryPlanned
