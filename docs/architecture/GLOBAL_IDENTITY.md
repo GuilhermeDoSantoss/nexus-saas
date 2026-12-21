@@ -28,7 +28,7 @@ criada no primeiro acesso" e "endpoint de sessão atual", dependendo de `IAM-02`
 | Recusa de emissor não configurado | **Implementado** | `TrustedIdentityIssuers`, ligado ao mesmo `NEXUS_OIDC_ISSUER_URI` da validação do token |
 | Identidade criada **no primeiro acesso** | **Pendente (`IAM-02`)** | O primeiro acesso é o callback do login OIDC do BFF ([sequência de autenticação](sequence/authentication.md), passo "Resolve ou cria a identidade"). O caso de uso está pronto para ser chamado ali; nenhuma rota o chama hoje |
 | **Endpoint de sessão atual** (`GET /app/api/v1/session`) | **Pendente (`IAM-02`)** | É uma rota do BFF, com cookie de sessão; não existe sem a sessão |
-| Proteção da tabela global (grants, policies, verificação) | **Implementado para `identities`** | Fatia mínima do `ISO-04`; `plans` e `provisioning_requests` continuam no `ISO-04` |
+| Proteção da tabela global (grants, policies, verificação) | **Implementado para `identities`** | Fatia mínima do `ISO-04`; `plans` e `provisioning_requests` continuam no `ISO-04` ([classificação](GLOBAL_TABLES.md)) |
 
 A API `/api/v1` (Resource Server) não registra identidades: ela atende integrações por Client
 Credentials, cujo `sub` é um service principal (`IAM-05`), não uma pessoa.

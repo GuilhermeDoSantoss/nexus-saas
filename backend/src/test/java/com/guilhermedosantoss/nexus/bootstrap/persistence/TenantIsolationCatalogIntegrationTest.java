@@ -96,31 +96,70 @@ class TenantIsolationCatalogIntegrationTest {
   }
 
   /**
-   * Relations outside the application schema would escape the check above. Only test fixture
-   * schemas may hold relations; the lookup schema of {@code ISO-03} holds functions only, which
-   * {@code RestrictedLookupCatalogIntegrationTest} also enforces with a rule of its own.
+   * Relations outside the application schema would escape the check above. Only the fixture schemas
+   * this JVM created may hold relations; the lookup schema of {@code ISO-03} holds functions only,
+   * which {@code RestrictedLookupCatalogIntegrationTest} also enforces with a rule of its own.
    */
   @Test
   void noApplicationRelationLivesOutsideTheCheckedSchema() throws SQLException {
-    try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole();
-        Statement statement = connection.createStatement();
+    try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole()) {
+      assertThat(relationsOutsideTheCheckedSchema(connection)).isEmpty();
+    }
+  }
+
+  /**
+   * The exclusion is the exact set of fixture schemas, never a naming pattern: a schema that only
+   * looks like a fixture, or any other new schema, is reported. Built inside a transaction that is
+   * rolled back, so nothing is left for the other tests.
+   */
+  @Test
+  void aRelationInAnUnverifiedSchemaIsReportedWhateverTheSchemaIsCalled() throws SQLException {
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        Statement statement = superuser.createStatement()) {
+      superuser.setAutoCommit(false);
+      try {
+        statement.execute("create schema fixture_named_like_a_fixture");
+        statement.execute("create table fixture_named_like_a_fixture.hidden (id uuid)");
+        statement.execute("create schema reporting");
+        statement.execute("create view reporting.shadow as select 1 as id");
+
+        assertThat(relationsOutsideTheCheckedSchema(superuser))
+            .containsExactlyInAnyOrder("fixture_named_like_a_fixture.hidden", "reporting.shadow");
+      } finally {
+        superuser.rollback();
+      }
+    }
+  }
+
+  /**
+   * Tables, views, materialized views and foreign tables in any schema other than the application
+   * schema, the system schemas and the fixture schemas created through {@link
+   * PostgresTestDatabase#createFixtureSchema}. The fixture set is read after the catalog, and each
+   * name is recorded before its schema exists, so a fixture created concurrently is never reported.
+   */
+  private static List<String> relationsOutsideTheCheckedSchema(Connection connection)
+      throws SQLException {
+    List<String[]> found = new ArrayList<>();
+    try (Statement statement = connection.createStatement();
         ResultSet rows =
             statement.executeQuery(
                 """
-                select n.nspname || '.' || c.relname
+                select n.nspname, n.nspname || '.' || c.relname
                   from pg_class c
                   join pg_namespace n on n.oid = c.relnamespace
                  where c.relkind in ('r', 'p', 'v', 'm', 'f')
                    and n.nspname not in ('public', 'pg_catalog', 'information_schema')
                    and n.nspname not like 'pg\\_%'
-                   and n.nspname not like 'fixture\\_%'
                 """)) {
-      List<String> outside = new ArrayList<>();
       while (rows.next()) {
-        outside.add(rows.getString(1));
+        found.add(new String[] {rows.getString(1), rows.getString(2)});
       }
-      assertThat(outside).isEmpty();
     }
+    Set<String> fixtures = PostgresTestDatabase.shared().fixtureSchemas();
+    return found.stream()
+        .filter(relation -> !fixtures.contains(relation[0]))
+        .map(relation -> relation[1])
+        .toList();
   }
 
   /**
