@@ -106,8 +106,14 @@ class IdentityProviderKeyRefreshIntegrationTest {
     }
   }
 
+  /**
+   * The token was accepted: the request reached authorization, which denies it because the
+   * production catalog opens no operation ({@code IAM-03}). A refused token would be 401.
+   */
   private static void assertAuthenticated(HttpResponse<String> response) {
-    assertThat(response.statusCode()).as("status of an authenticated request").isEqualTo(404);
+    assertThat(response.statusCode()).as("status of an authenticated request").isEqualTo(403);
+    assertThat(response.headers().firstValue("WWW-Authenticate"))
+        .hasValue("Bearer error=\"insufficient_scope\"");
   }
 
   private static void assertRefusedAsInvalidToken(HttpResponse<String> response) {

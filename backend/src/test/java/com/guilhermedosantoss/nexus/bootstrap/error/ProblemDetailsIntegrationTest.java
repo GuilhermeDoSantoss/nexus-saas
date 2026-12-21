@@ -6,6 +6,9 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.guilhermedosantoss.nexus.bootstrap.security.IntegrationRoute;
+import com.guilhermedosantoss.nexus.bootstrap.security.IntegrationRouteCatalog;
+import com.guilhermedosantoss.nexus.bootstrap.security.IntegrationScope;
 import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCategory;
 import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
@@ -25,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,10 +36,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.core.MethodParameter;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BeanPropertyBindingResult;
@@ -58,7 +66,10 @@ import org.springframework.web.server.ResponseStatusException;
  * <p>The application has no business endpoint yet, so the failures are provoked by a probe
  * controller and a probe filter that exist only in this test context. They are nested classes on
  * purpose: Spring Boot excludes classes nested in a test from component scanning, so they are
- * registered here through {@code @Import} and never leak into another suite.
+ * registered here through {@code @Import} and never leak into another suite. The integration API
+ * denies every operation nobody declared ({@code IAM-03}), so {@link ProbeRoutes} declares the
+ * probe paths, for every method, behind {@link #PROBE_SCOPE}: the requests reach the controller and
+ * the error contract is what is tested, not the scope rules.
  *
  * <p>Every response is parsed by {@link ProblemDocument}, which asserts the structure of the
  * contract and the absence of internal information; each test then adds what is specific to it.
@@ -66,11 +77,15 @@ import org.springframework.web.server.ResponseStatusException;
 @IntegrationTest
 @Import({
   ProblemDetailsIntegrationTest.ProbeController.class,
-  ProblemDetailsIntegrationTest.FailingFilter.class
+  ProblemDetailsIntegrationTest.FailingFilter.class,
+  ProblemDetailsIntegrationTest.ProbeRoutes.class
 })
 class ProblemDetailsIntegrationTest {
 
   private static final String PROBES = "/api/v1/problem-probes";
+
+  /** Capability the probe tokens carry; any declared scope would do. */
+  private static final String PROBE_SCOPE = IntegrationScope.TASKS_READ.value();
 
   /** Planted in exception messages to prove that no exception message reaches a response. */
   private static final String INTERNAL_MARKER = "INTERNAL-MARKER-7f3a91";
@@ -322,7 +337,8 @@ class ProblemDetailsIntegrationTest {
 
   @Test
   void unknownRouteIsNotFound() {
-    HttpResponse<String> response = authenticatedGet("/api/v1/route-that-does-not-exist");
+    // Inside a declared pattern, so authorization lets it through and the missing handler answers.
+    HttpResponse<String> response = authenticatedGet(PROBES + "/route-that-does-not-exist");
 
     assertThat(response.statusCode()).isEqualTo(404);
     ProblemDocument problem = ProblemDocument.of(response);
@@ -585,11 +601,11 @@ class ProblemDetailsIntegrationTest {
   // ---------------------------------------------------------------- support
 
   private HttpResponse<String> authenticatedGet(String path) {
-    return http.getWithBearerToken(path, identityProvider.validToken());
+    return http.getWithBearerToken(path, identityProvider.tokenWithScope(PROBE_SCOPE));
   }
 
   private String bearer() {
-    return "Bearer " + identityProvider.validToken();
+    return "Bearer " + identityProvider.tokenWithScope(PROBE_SCOPE);
   }
 
   private ILoggingEvent singleLogEntry() {
@@ -625,6 +641,26 @@ class ProblemDetailsIntegrationTest {
           ErrorCode.of("probes." + category.name().toLowerCase(Locale.ROOT)),
           category,
           "Probe failure of category " + category + ".");
+    }
+  }
+
+  /** Opens every method on the probe paths, so the requests reach MVC and the probe filter. */
+  @TestConfiguration(proxyBeanMethods = false)
+  static class ProbeRoutes {
+
+    @Bean
+    @Primary
+    IntegrationRouteCatalog probeCatalog() {
+      return new IntegrationRouteCatalog(
+          Stream.of(
+                  HttpMethod.GET,
+                  HttpMethod.POST,
+                  HttpMethod.PUT,
+                  HttpMethod.PATCH,
+                  HttpMethod.DELETE)
+              .map(method ->
+                  new IntegrationRoute(method, PROBES + "/**", IntegrationScope.TASKS_READ))
+              .toList());
     }
   }
 

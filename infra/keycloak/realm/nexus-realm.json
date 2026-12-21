@@ -7,6 +7,65 @@
   "resetPasswordAllowed": false,
   "bruteForceProtected": true,
   "accessTokenLifespan": 300,
+  "clientScopes": [
+    {
+      "name": "basic",
+      "description": "Subject and authentication time; the only claims every client of this realm receives.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "consentRequired": false,
+          "config": {
+            "introspection.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "auth_time",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usersessionmodel-note-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.session.note": "AUTH_TIME",
+            "introspection.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "auth_time",
+            "jsonType.label": "long"
+          }
+        }
+      ]
+    },
+    {
+      "name": "projects:read",
+      "description": "Integration API: read the projects of an organization the service principal is bound to. Read only.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "tasks:read",
+      "description": "Integration API: read the tasks of an organization the service principal is bound to. Read only.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    }
+  ],
+  "defaultDefaultClientScopes": [
+    "basic"
+  ],
+  "defaultOptionalClientScopes": [],
   "users": [
     {
       "username": "ana.synthetic",
@@ -39,17 +98,24 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
-      "redirectUris": ["http://localhost:8080/login/oauth2/code/keycloak"],
+      "redirectUris": [
+        "http://localhost:8080/login/oauth2/code/keycloak"
+      ],
       "webOrigins": [],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:8080/"
-      }
+      },
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "basic"
+      ],
+      "optionalClientScopes": []
     },
     {
       "clientId": "nexus-integration-sample",
       "name": "Sample service principal for the integration API",
-      "description": "Machine-to-machine client (client credentials). Its access tokens carry the nexus-api audience.",
+      "description": "Synthetic stand-in for an enterprise integration such as the SGC partner (client credentials). Access tokens carry the nexus-api audience and only the read scopes the client requests.",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
@@ -71,6 +137,14 @@
             "id.token.claim": "false"
           }
         }
+      ],
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "basic"
+      ],
+      "optionalClientScopes": [
+        "projects:read",
+        "tasks:read"
       ]
     }
   ]
