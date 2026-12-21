@@ -101,8 +101,11 @@ flowchart LR
 
 ## 6. Configuração do repositório
 
-Estado conferido pela API do GitHub em 2026-12-20: `main` existe e recebe Pull Requests; o
-branch padrão ainda é `claude/quirky-gauss-50f6dz`; `main` **não está protegida**. Os workflows
+Estado conferido pela API do GitHub em 2026-12-21: `main` existe e recebe Pull Requests; o
+branch padrão ainda é `claude/quirky-gauss-50f6dz`; `main` **não está protegida** e não há ruleset;
+merge commit, squash e rebase estão habilitados. Como o branch padrão não é `main`, cada entrega
+foi seguida de um PR `main` → `claude/quirky-gauss-50f6dz` (PRs 18, 20, 24 e 26) só para
+mantê-lo em dia: o passo 6.1 elimina essa necessidade. Os workflows
 rodam em todo PR, mas nenhum check é obrigatório, então nada impede integrar um PR vermelho, sem
 revisão ou fora de ordem (`R-10`). A configuração abaixo é administrativa e fica com o
 responsável pelo repositório (`EXT-06`); a automação não a altera. O merge é sempre uma decisão
@@ -151,11 +154,29 @@ O check `CodeQL` (resultado publicado pelo code scanning, diferente do job `Anal
 virar obrigatório **depois** da triagem `EXT-07`: enquanto os três alertas de CSRF estiverem
 abertos, qualquer PR que altere aquelas linhas fica vermelho nesse check.
 
-### 6.3 Relato privado de vulnerabilidades
+### 6.3 Pedido de autorização para a automação aplicar 6.1 e 6.2
+
+A integração desta sessão tem permissão de administrador no repositório, mas **não aplica**
+configuração administrativa sem autorização explícita. Autorizada, ela executaria exatamente:
+
+1. `PATCH /repos/GuilhermeDoSantoss/nexus-saas` com `default_branch=main`.
+2. `POST /repos/GuilhermeDoSantoss/nexus-saas/rulesets` com o ruleset `main-protection`:
+   `target=branch`, `enforcement=active`, condição `refs/heads/main`, sem `bypass_actors`, e as
+   regras `deletion`, `non_fast_forward`, `pull_request` (`required_approving_review_count=0`,
+   `required_review_thread_resolution=true`) e `required_status_checks`
+   (`strict_required_status_checks_policy=true`) com os seis checks da tabela acima.
+3. Conferência pela API (`GET` do repositório e do ruleset) antes de marcar `EXT-06`.
+
+Nenhuma branch é apagada; as 23 branches remotas de entregas integradas continuam disponíveis
+para auditoria e podem ser removidas por você quando quiser. A proteção não impede o
+desenvolvimento: todo trabalho continua chegando por PR, e o único efeito colateral é reexecutar
+o pipeline quando `main` avançar antes do merge (`strict`). Se isso pesar, desligue só essa opção.
+
+### 6.4 Relato privado de vulnerabilidades
 
 **Settings** → **Advanced Security** → **Private vulnerability reporting** → **Enable**.
 
-### 6.4 Como provar que a proteção funciona
+### 6.5 Como provar que a proteção funciona
 
 Workflow verde em um PR **não** prova que a regra de proteção existe. A prova é um PR com um
 check obrigatório vermelho e o botão de merge bloqueado. Ainda **não executada**: depende dos

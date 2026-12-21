@@ -76,6 +76,60 @@ flowchart TD
 
 `SEC` e `DOC` acompanham todas as capacidades; aparecem no grafo apenas onde são gate.
 
+### 2.1 Identidade, isolamento e organizações no nível das microtarefas
+
+Revisado em 2026-12-21. O grafo por capacidade não tinha ciclo, mas as microtarefas tinham:
+`ORG-02` dependia de `ISO-06`, que depende da função de memberships do `ISO-03`, que dependia da
+tabela `memberships`, prevista dentro do `ORG-02`. O ciclo vinha do agrupamento, não do problema:
+
+- **`ORG-02` não precisa do `ISO-06`.** A primeira organização é criada pela identidade
+  autenticada, sem membership prévia: não há tenant existente a resolver. O `OWNER` inicial é a
+  identidade da sessão, e a transação define como contexto o tenant que está nascendo. Isso não dá
+  acesso a nenhuma organização preexistente; o `ISO-06` continua obrigatório para toda operação
+  posterior sobre uma organização (`ORG-03` em diante).
+- **A tabela `memberships` e a função de produção saem do `ORG-02`** para uma microtarefa própria,
+  `ORG-06`, que conclui o critério pendente do `ISO-03`.
+
+```mermaid
+flowchart LR
+  IAM04["IAM-04 identidade<br/>(concluída)"]
+  ISO02["ISO-02 RLS<br/>(concluída)"]
+  ISO03i["ISO-03 infraestrutura de lookup<br/>(em main)"]
+  GOV24["GOV-24 decidida<br/>(ADR-014)"]
+  ORG01["ORG-01 organização<br/>(tenants)"]
+  ORG06["ORG-06 memberships<br/>+ função de produção"]
+  ISO06["ISO-06 Tenant Resolver"]
+  AUD01["AUD-01 auditoria"]
+  ENT01["ENT-01 planos, assinatura, consumo"]
+  ORG02["ORG-02 provisionamento atômico"]
+  ORG05["ORG-05 concorrência e rollback"]
+  ISO05["ISO-05 suíte adversarial"]
+  ACC02["ACC-02 gestão de membros"]
+  ORG03["ORG-03 consultas e configurações"]
+  ISO02 --> ORG01
+  ORG01 --> ORG06
+  IAM04 --> ORG06
+  ISO03i --> ORG06
+  ORG06 --> ISO06
+  IAM04 --> ISO06
+  ORG01 --> ORG02
+  ORG06 --> ORG02
+  AUD01 --> ORG02
+  ENT01 --> ORG02
+  GOV24 --> ORG02
+  GOV24 --> ENT01
+  ORG02 --> ORG05
+  ORG02 --> ISO05
+  ORG02 --> ACC02
+  ISO06 --> ORG03
+  ACC02 --> ORG03
+```
+
+O provisionamento (`ORG-02`) mantém a atomicidade contratada: idempotência, organização, `OWNER`,
+assinatura `FREE`, consumo inicial e auditoria numa única transação com o contexto do tenant
+novo; qualquer falha desfaz tudo ([sequência](architecture/sequence/tenant-provisioning.md),
+[ADR-014](adr/ADR-014-runtime-access-to-planned-global-tables.md)).
+
 ## 3. Sequência proposta de pull requests
 
 Cada linha é uma PR pequena, de escopo único, entregue no formato de
@@ -141,7 +195,7 @@ inclusive pelo gatilho de Pull Request contra `main`, criada a partir do commit 
 | 12 | `test(security): cover session, csrf and jwt negative scenarios` | IAM-06 | 10, 11 |
 | 13 | `feat(security): bind tenant context to database transactions` | ISO-01 | 5 |
 | 14 | `feat(security): enforce tenant isolation with postgresql rls` | ISO-02, ISO-03, ISO-04 | 13 |
-| 15 | `feat(security): register identities and resolve authorized tenants` | IAM-04, ISO-06 | 10, 14 |
+| 15 | `feat(security): register identities and resolve authorized tenants` | IAM-04 (entregue); ISO-06 depois do `ORG-06` (seção 2.1) | 10, 14 |
 
 ### 3.4 Organizations, Access, Audit e Entitlements
 
@@ -149,7 +203,10 @@ inclusive pelo gatilho de Pull Request contra `main`, criada a partir do commit 
 |---|---|---|---|
 | 16 | `feat(audit): add append-only audit trail` | AUD-01 | 14 |
 | 17 | `feat(entitlements): add plan catalog, subscriptions and usage` | ENT-01 | 14 |
-| 18 | `feat(organizations): implement atomic tenant provisioning` | ORG-01, ORG-02, ORG-05 | 15, 16, 17 |
+| 18 | `feat(organizations): introduce organization aggregate and tenant persistence` | ORG-01 | 14 |
+| 18a | `feat(organizations): persist memberships and resolve them before the tenant context` | ORG-06, conclui o ISO-03 | 18 |
+| 18b | `feat(security): resolve the authorized tenant of every request` | ISO-06 | 18a |
+| 18c | `feat(organizations): implement atomic tenant provisioning` | ORG-02, ORG-05 | 16, 17, 18a |
 | 19 | `test(security): add adversarial tenant isolation suite` | ISO-05 | 18 |
 | 20 | `feat(access): centralize permission matrix` | ACC-01 | 15 |
 | 21 | `feat(organizations): manage memberships and protect the last owner` | ACC-02 | 18, 20 |

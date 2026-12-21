@@ -29,29 +29,29 @@ Legenda: A = `nexus_app` (runtime), L = `nexus_lookup`, R = `nexus_migrator` (do
 | Tabela | Estado | Classe | Finalidade e por que não tem `tenant_id` | Dono do dado | Dados | A pode | A não pode | L | Policies | Critério de aceite |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `identities` | **Implementada** (`IAM-04`, em `main`) | Global | Uma pessoa participa de várias organizações; a identidade existe antes de qualquer tenant | `organizations` | `id`, `issuer`, `subject`, `created_at`. Sem e-mail e sem nome | `INSERT (id, issuer, subject)` | `SELECT`, `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES`, `TRIGGER` | `SELECT (id, issuer, subject)`, só por `lookup.identity_of_principal` | `identities_runtime_registration` (`FOR INSERT TO nexus_app WITH CHECK (true)`); `identities_lookup_read` (`FOR SELECT TO nexus_lookup USING (true)`) | Declaração em `GlobalTableDeclaration.APPLICATION`; 10 testes de tabela e 10 de registro ([identidade global](GLOBAL_IDENTITY.md)) |
-| `plans` | **Planejada** (`ENT-01`) | Global, catálogo público | Catálogo único FREE e PRO controlado pelo backend; não pertence a nenhum cliente | `entitlements` | `code`, `project_limit`, `price_cents`, `currency`, `period_days`. Nenhum dado de cliente | `SELECT` (proposta) | Qualquer escrita: o catálogo só muda por migration | Nenhum | Proposta: `FOR SELECT TO nexus_app USING (true)`, **exceção a decidir** (`GOV-24`) | Declaração com finalidade; teste de que a runtime não escreve; dado sem PII nem dado de tenant |
-| `provisioning_requests` | **Planejada** (`ORG-02`) | Global, ligada à identidade | A chave de idempotência do provisionamento existe antes de existir o tenant | `organizations` | `identity_id`, `idempotency_key`, `payload_hash`, `tenant_id`, `created_at`. Revela qual identidade criou qual organização | `INSERT` | `SELECT` amplo, `UPDATE`, `DELETE`. **O modelo relacional prevê `SELECT` da runtime: contraria a regra das tabelas globais** | Depende de `GOV-24` | Depende de `GOV-24` | Uma identidade nunca lê a requisição de outra; prova em PostgreSQL real com duas identidades |
+| `plans` | **Planejada** (`ENT-01`), acesso decidido (`ADR-014`) | Global, catálogo público | Catálogo único FREE e PRO controlado pelo backend; não pertence a nenhum cliente | `entitlements` | `code`, `project_limit`, `price_cents`, `currency`, `period_days`. Nenhum dado de cliente | `SELECT` (proposta) | Qualquer escrita: o catálogo só muda por migration | Nenhum | Proposta: `FOR SELECT TO nexus_app USING (true)`, **exceção a decidir** (`GOV-24`) | Declaração com finalidade; teste de que a runtime não escreve; dado sem PII nem dado de tenant |
+| `provisioning_requests` | **Planejada** (`ORG-02`), acesso decidido (`ADR-014`) | Global, ligada à identidade | A chave de idempotência do provisionamento existe antes de existir o tenant | `organizations` | `identity_id`, `idempotency_key`, `payload_hash`, `tenant_id`, `created_at`. Revela qual identidade criou qual organização | `INSERT` | `SELECT` amplo, `UPDATE`, `DELETE`. **O modelo relacional prevê `SELECT` da runtime: contraria a regra das tabelas globais** | Depende de `GOV-24` | Depende de `GOV-24` | Uma identidade nunca lê a requisição de outra; prova em PostgreSQL real com duas identidades |
 | `tenants` | **Planejada** (`ORG-01`) | **Raiz do tenant** (não é global) | A organização é o próprio tenant: a chave do tenant é `id`, não `tenant_id` | `organizations` | `id`, `slug`, `name`, `status`, `created_at`, `version` | Conforme a matriz de acesso, dentro do tenant | Ler ou alterar outra organização | `SELECT (id, status)`, só pela função de memberships ([lookup restrito](RESTRICTED_MEMBERSHIP_LOOKUP.md)) | Canônica sobre `id`: `id = current_setting('app.tenant_id', true)::uuid` | Regra **nominal** no verificador para esta única tabela; os 18 cenários de isolamento aplicados a ela |
 
 Tabelas de negócio com `tenant_id` (`memberships`, `invitations`, `subscriptions`, `usage`,
 `projects`, `project_members`, `tasks`, `payments`, `payment_events`, `audit_events`) seguem a
 forma canônica e não entram nesta matriz.
 
-## 3. Pontos abertos
+## 3. Decisões e pontos abertos
 
-### 3.1 Acesso da runtime a `provisioning_requests` e `plans` (`GOV-24`)
+### 3.1 Acesso da runtime a `provisioning_requests` e `plans` (`GOV-24`, decidida)
 
-A guideline de banco proíbe `SELECT` amplo e `USING (true)` para a runtime numa tabela global,
-porque o que ela lê ali é de todos os clientes. Duas tabelas planejadas não cabem nessa regra como
-estão descritas:
+**Decidida em 2026-12-21:** alternativa A para as duas tabelas
+([ADR-014](../adr/ADR-014-runtime-access-to-planned-global-tables.md)). A decisão está aprovada;
+as tabelas não existem e entram com as capacidades donas, que provam os critérios do ADR.
 
-| Tabela | Problema | Alternativas | Recomendação |
+| Tabela | Acesso aprovado da runtime | Proibido | Leitura antes do contexto |
 |---|---|---|---|
-| `provisioning_requests` | Para repetir uma requisição idempotente, a runtime precisa encontrar a requisição anterior **da própria identidade**. Com `SELECT` amplo, um defeito ou uma injeção de SQL lê as requisições de todas as identidades, com o `tenant_id` que cada uma criou | **(a)** Mesmo padrão de `identities`: runtime só com `INSERT`; a resposta vem de uma função `lookup.provisioning_request_of_principal(issuer, subject, idempotency_key)` com a receita do ADR-013. **(b)** Contexto de identidade por transação (`app.identity_id`) e policy `USING (identity_id = current_setting('app.identity_id', true)::uuid)`: um segundo contexto transacional, com a mesma disciplina do `ISO-01`. **(c)** `SELECT` com filtro só na aplicação: descartada, é exatamente o que a regra proíbe | **(a)**: reutiliza um mecanismo aprovado, provado e verificado no build, sem criar um segundo contexto |
-| `plans` | O catálogo é o mesmo para todos e não tem dado de cliente: `USING (true)` não revela nada que não seja público | **(a)** Exceção declarada: `SELECT` com `USING (true)`, justificada na finalidade da declaração e limitada a tabelas sem dado de cliente. **(b)** Catálogo fora do banco, em configuração: perde as FKs de `subscriptions` e `payments` para `plans` | **(a)**, com a guideline ajustada para dizer quando a exceção vale |
+| `provisioning_requests` (`ORG-02`) | Só `INSERT`, com policy `FOR INSERT TO nexus_app` | `SELECT`, `UPDATE`, `DELETE`, `TRUNCATE`; qualquer leitura direta | Função de lookup restrita (receita do ADR-013), por identidade autenticada, operação e chave, devolvendo só a impressão digital do comando e a organização |
+| `plans` (`ENT-01`) | Só `SELECT` das colunas do catálogo, com policy `FOR SELECT TO nexus_app USING (true)`: exceção **nominal**, declarada pelo nome da tabela | Qualquer escrita; dado de cliente, pessoal ou financeiro privado no catálogo | Não se aplica |
 
-Até a decisão, nenhuma das duas tabelas é criada. Cada uma entra com a capacidade dona (`ENT-01` e
-`ORG-02`), com a declaração e os testes na mesma entrega.
+A exceção de `plans` não vale para nenhuma outra tabela global: o verificador a aceita só para a
+tabela declarada.
 
 ### 3.2 `tenants` no verificador
 
