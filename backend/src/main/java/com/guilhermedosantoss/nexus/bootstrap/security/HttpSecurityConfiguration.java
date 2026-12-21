@@ -34,15 +34,17 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  *
  * <ol>
  *   <li>operational endpoints ({@code /actuator/**}): only the health probes are public;
- *   <li>machine-to-machine integration API ({@code /api/v1/**}): OAuth2 resource server (JWT);
+ *   <li>machine-to-machine integration API ({@code /api/v1/**}): OAuth2 resource server (JWT), each
+ *       operation opened by exactly one scope and everything else denied;
  *   <li>browser surface of the backend-for-frontend ({@code /app/**} and the two OIDC login
  *       routes): server-side session established by an OpenID Connect login, with CSRF protection;
  *   <li>everything else: denied. The payment notification endpoint gets its own chain when that
  *       capability is implemented.
  * </ol>
  *
- * <p>Business authorization (roles, tenant membership) is NOT decided here. These chains only
- * establish who the caller is; use cases decide what the caller may do.
+ * <p>Business authorization (roles, tenant membership) is NOT decided here. These chains establish
+ * who the caller is and, on the integration API, which capability (scope) the client was granted;
+ * which organization it may act on, and what a person may do in it, is decided after the chain.
  *
  * <p>Only the browser chain keeps server-side state and authenticates with a cookie, and only it
  * enables CSRF protection. On the other three the CSRF filter would only create an HTTP session for
@@ -120,6 +122,14 @@ class HttpSecurityConfiguration {
    * audience by the {@code JwtDecoder} that Spring Boot builds from {@code
    * spring.security.oauth2.resourceserver.jwt.*}.
    *
+   * <p>Authorization is a closed list ({@link IntegrationRouteCatalog}): each declared operation
+   * requires exactly one scope, compared exactly through the {@code SCOPE_} authorities the
+   * resource server derives from the {@code scope} claim; any other request is denied. A request
+   * without a valid token is answered {@code 401}; a valid token without the scope of the
+   * operation, or aimed at an undeclared operation, {@code 403} with the {@code insufficient_scope}
+   * challenge. The scope never selects the organization: see the catalog for why production
+   * declares no route until service principals are bound to tenants.
+   *
    * <p>CSRF protection is disabled on purpose: this surface is stateless and authenticates with a
    * bearer token sent explicitly by the client, never with a cookie the browser attaches on its
    * own, so there is no ambient credential for a forged request to ride on. Do not reuse this chain
@@ -131,9 +141,18 @@ class HttpSecurityConfiguration {
    */
   @Bean
   @Order(2)
-  SecurityFilterChain integrationApiSecurityFilterChain(HttpSecurity http) throws Exception {
+  SecurityFilterChain integrationApiSecurityFilterChain(
+      HttpSecurity http, IntegrationRouteCatalog catalog) throws Exception {
     http.securityMatcher("/api/v1/**")
-        .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+        .authorizeHttpRequests(authorize -> {
+          for (IntegrationRoute route : catalog.routes()) {
+            authorize
+                .requestMatchers(route.method(), route.pathPattern())
+                .hasAuthority(route.requiredScope().authority());
+          }
+          // Deny by default: an operation nobody declared is closed to every token.
+          authorize.anyRequest().denyAll();
+        })
         .oauth2ResourceServer(resourceServer ->
             resourceServer
                 .jwt(Customizer.withDefaults())
