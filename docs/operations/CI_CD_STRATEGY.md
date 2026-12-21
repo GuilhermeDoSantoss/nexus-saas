@@ -38,7 +38,9 @@ Convenções de branch, commit e PR: [`.junie/guidelines_git.md`](../../.junie/g
    (`resolveImageDependencies`) e o empacotamento `--offline`. Um cache ausente não reprova o
    job. Sem mirror não oficial, sem retry, sem desligar a
    verificação dos lockfiles. Cache só guarda artefatos públicos: nenhum segredo, credencial ou
-   `.env` entra em camada ou em cache.
+   `.env` entra em camada ou em cache. O passo de patches do sistema operacional da imagem não
+   fica congelado pelo cache: a data UTC entra na chave dele (`OS_PATCH_DATE`), e ele é refeito no
+   primeiro build de cada dia.
 
 ## 2. Pull Request
 

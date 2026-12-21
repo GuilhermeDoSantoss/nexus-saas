@@ -62,8 +62,15 @@ FROM eclipse-temurin:21.0.13.1_2-jre-noble@sha256:db4cf61361c5cea7f09b6bbfecfc90
 # HTTPS is used for the mirror so the step also works behind proxies that only tunnel TLS, which
 # take the standard `--build-arg https_proxy=...`. The optional extra_ca_cert secret is ADDED to
 # the system trust for this step only (never replacing it, never persisted in the image).
+#
+# Freshness: with a layer cache, this step would be reused for as long as the base image stays
+# the same, freezing the patch level of the first build. OS_PATCH_DATE is part of the step's cache
+# key: the CI pipeline passes the current UTC date, so the patches are fetched again at least once
+# a day (FND-13). Local builds leave it empty and keep their own cache; `--no-cache` refreshes them.
+ARG OS_PATCH_DATE=""
 RUN --mount=type=secret,id=extra_ca_cert,required=false \
-    sed -i 's|http://|https://|g' /etc/apt/sources.list.d/ubuntu.sources \
+    echo "OS patch level requested for: ${OS_PATCH_DATE:-local build}" \
+    && sed -i 's|http://|https://|g' /etc/apt/sources.list.d/ubuntu.sources \
     && cat /etc/ssl/certs/ca-certificates.crt > /tmp/apt-trust.pem \
     && if [ -s /run/secrets/extra_ca_cert ]; then cat /run/secrets/extra_ca_cert >> /tmp/apt-trust.pem; fi \
     && chmod 0444 /tmp/apt-trust.pem \

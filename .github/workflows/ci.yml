@@ -156,6 +156,11 @@ jobs:
         with:
           name: backend-jar
           path: image-input/workspace/backend/build/libs
+      # Part of the cache key of the image's OS patch step: the patches are fetched again at least
+      # once a day instead of staying at the level of the build that first filled the cache.
+      - name: Patch level date
+        id: patch-level
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: image=${{ env.BUILDKIT_IMAGE }}
@@ -169,7 +174,8 @@ jobs:
       # passed against. Local builds (`docker compose build`) still compile from source.
       #
       # Layer cache in the GitHub Actions cache: the runtime stage's operating-system patch layer
-      # depends on the Ubuntu mirrors and is reused while the base image does not change. Written
+      # depends on the Ubuntu mirrors; it is reused within the same UTC day (OS_PATCH_DATE) and
+      # rebuilt on the first build of the next one, so patches never freeze. Written
       # by pushes to main only; pull requests read it and never write it, so code under review
       # cannot plant layers that main reuses. A cache miss is not an error.
       #
@@ -180,6 +186,7 @@ jobs:
         with:
           context: .
           build-contexts: build=image-input
+          build-args: OS_PATCH_DATE=${{ steps.patch-level.outputs.date }}
           load: true
           push: false
           provenance: false
