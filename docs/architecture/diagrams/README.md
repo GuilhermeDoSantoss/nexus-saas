@@ -237,7 +237,7 @@ mostra está implementado: cada elemento carrega o próprio status.
 | 14 | Convite e aceite de membros | `Previsto` | Memberships, Roles & Invitations (`ACC`) |
 | 15 | Gestão de projetos e tarefas | `Previsto` | Project Management (`PRJ`) e Task Management (`TSK`) |
 | 16 | Controle transacional de quotas | `Previsto` | Plans, Subscriptions & Quotas (`ENT`) |
-| 17 | Modelo entidade-relacionamento | `Previsto` | Organizations & Tenant Provisioning (`ORG`), ampliado por cada capacidade que criar tabelas |
+| 17 | Modelo entidade-relacionamento (tabelas implementadas) | `Disponível` | [fonte](source/17-entity-relationship.mmd) · [claro](rendered/17-entity-relationship.light.svg) · [escuro](rendered/17-entity-relationship.dark.svg) |
 | 18 | Contratação FREE para PRO | `Previsto` | Payment Processing (`PAY`) e Plans, Subscriptions & Quotas (`ENT`) |
 | 19 | Checkout com Pix, débito e crédito | `Previsto` | Payment Processing (`PAY`) |
 | 20 | Comunicação entre Nexus e PagBank | `Previsto` | Payment Processing (`PAY`) |
@@ -263,6 +263,7 @@ Visões adicionais, fora da lista original, que documentam o que já está imple
 | 35 | Duas empresas, uma plataforma, dados separados (visão simplificada do isolamento) | `Disponível` | [fonte](source/35-shared-platform-separate-data.mmd) · [claro](rendered/35-shared-platform-separate-data.light.svg) · [escuro](rendered/35-shared-platform-separate-data.dark.svg) |
 | 36 | Da identidade autenticada ao contexto de tenant (lookup restrito de memberships) | `Disponível` | [fonte](source/36-restricted-membership-lookup.mmd) · [claro](rendered/36-restricted-membership-lookup.light.svg) · [escuro](rendered/36-restricted-membership-lookup.dark.svg) |
 | 37 | Uma pessoa, duas empresas: identidade global, memberships e papéis por organização | `Disponível` | [fonte](source/37-global-identity.mmd) · [claro](rendered/37-global-identity.light.svg) · [escuro](rendered/37-global-identity.dark.svg) |
+| 38 | Organização, identidade, membership, permissão e plano | `Disponível` | [fonte](source/38-organization-concepts.mmd) · [claro](rendered/38-organization-concepts.light.svg) · [escuro](rendered/38-organization-concepts.dark.svg) |
 
 Cada visão disponível também tem PNG em escala 2x (`rendered/NN-nome.light.png` e `.dark.png`),
 para uso fora do GitHub.
@@ -274,10 +275,11 @@ para uso fora do GitHub.
 | 01 | Fundação executável: build, segurança HTTP, contrato de erros, contexto de tenant por transação, roles do banco, CI. | Todas as capacidades de produto e as garantias de isolamento e acesso; PagBank em validação. |
 | 02 | Nexus SaaS como fundação; JWT Bearer em `/api/v1`, Client Credentials e validação por JWKS. | Acesso pelo navegador, login OIDC com PKCE e toda a integração com o PagBank (em validação). |
 | 03 | Aplicação Spring Boot, PostgreSQL com roles separadas, validação de JWT no Keycloak. | Frontend, BFF, RLS, observabilidade; PagBank em validação; worker, RabbitMQ e Redis futuros. |
-| 04 | `NexusApplication`, `bootstrap.security`, `bootstrap.error`, `bootstrap.observability`, configuração de runtime; em `shared`, contratos de use case, erros de domínio e contexto de tenant. | Métricas e tracing, contrato de autorização e os módulos de negócio (hoje só `package-info`); `integrations` futuro. |
+| 04 | `NexusApplication`, `bootstrap.security`, `bootstrap.error`, `bootstrap.observability`, configuração de runtime; em `shared`, contratos de use case, erros de domínio e contexto de tenant. | Métricas e tracing, contrato de autorização, memberships, tenant resolver e os demais módulos de negócio; `integrations` futuro. Em `organizations` já existem a identidade global e a organização com a tabela `tenants`; em `access`, o login do navegador e a sessão. |
 | 05 | `bootstrap`, `shared` e as regras verificadas pelo ArchUnit. | Os módulos de negócio e as dependências permitidas entre eles; `integrations` futuro. |
 | 06 | As regras do ArchUnit de cada camada. | Os subpacotes de `adapter`, `application` e `domain` dos módulos de negócio. Só o `shared` tem código nas três camadas, e a visão diz isso em nota. |
 | 12 | Requisição autenticada, `TenantTransactionRunner`, `set_config` local à transação, JdbcClient, pool `nexus-runtime` com a role `nexus_app`, policy canônica `USING`/`WITH CHECK` e a verificação de catálogo no build; os resultados de acesso próprio, cruzado e sem contexto, provados com tabelas de teste. | Tenant Resolver, autorização do use case e as tabelas de negócio com `tenant_id`. |
+| 17 | As tabelas `identities` e `tenants`, com chaves, unicidade e colunas exatamente como migradas. | Todas as outras tabelas e as relações entre elas, inclusive `memberships`; o modelo completo está no [modelo relacional](../data/relational-model.md). |
 | 27 | Os cinco jobs do workflow `CI` e o job do `CodeQL`, com seus gatilhos. | Jobs `contract`, `frontend` e `e2e`; não há deploy. |
 | 28 | Conjunto core do Compose: `app`, `postgres`, `keycloak` e o volume `postgres-data`. | Profile `observability`; profile `integration` e produção futuros (nenhum ambiente provisionado). |
 | 29 | Regras de arquitetura, guarda da infraestrutura, unitários, integração com PostgreSQL real, contexto de tenant e contrato de erros, smoke HTTP. | Unitários de domínio de negócio, isolamento adversarial, concorrência de quota e pagamento, contrato OpenAPI, E2E, carga; sandbox do PagBank em validação. |
@@ -287,4 +289,5 @@ para uso fora do GitHub.
 | 34 | A porta `TenantTransactionRunner`, o adapter `JdbcTenantTransactionRunner`, as violações que condenam a transação e a forma canônica das policies de RLS que leem o parâmetro. | O use case que cria o contexto. |
 | 35 | A regra no banco que limita cada pedido às linhas da própria empresa. | Os dados de negócio das empresas. |
 | 36 | O token validado, o schema `lookup` com sua verificação de catálogo, a tabela `identities`, o `TenantTransactionRunner` e as policies de RLS. | A resolução do tenant, a função de lookup de memberships, as tabelas `memberships` e `tenants` e a validação da membership (`403`/`404`). |
-| 37 | O token validado, o `RegisterIdentityUseCase` e a tabela `identities`. | O login do BFF que chama o registro, as memberships, as organizações e as permissões por papel. |
+| 37 | O token validado, o login do BFF que chama o registro, o `RegisterIdentityUseCase` e a tabela `identities`. | As memberships e as permissões por papel. A tabela de organizações existe (`ORG-01`, visão 38), mas ainda não há membership que ligue uma pessoa a ela. |
+| 38 | A identidade global e a organização: agregado, tabela `tenants` isolada por Row-Level Security sobre `id`, a runtime só lê e cria. | Membership, permissão, plano e assinatura, e a criação de organização pelo usuário (`ORG-02`). |

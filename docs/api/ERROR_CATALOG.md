@@ -177,6 +177,17 @@ Códigos de negócio publicados:
 | `code` | Categoria | `status` | Lançado por | Situação |
 |---|---|---|---|---|
 | `tenant.invalid_identifier` | `INVALID_INPUT` | `400` | `TenantId` (`shared.domain.tenant`) | O identificador de organização recebido não é um UUID versão 4 na forma canônica. O `detail` é constante e não repete o valor recebido |
+| `organization.invalid_name` | `INVALID_INPUT` | `400` | `OrganizationName` (`organizations.domain.organization`) | Nome vazio depois da normalização, com mais de 150 caracteres, ou com caractere de controle ou de direção de texto. `detail` constante |
+| `organization.invalid_slug` | `INVALID_INPUT` | `400` | `OrganizationSlug` (`organizations.domain.organization`) | Slug fora do formato: 3 a 63 letras minúsculas, dígitos ou hífens isolados. `detail` constante |
+| `organization.slug_unavailable` | `CONFLICT` | `409` | `OrganizationRepository` (`organizations.application.port`) | Outra organização já usa o slug. Detectado só pela constraint única, nunca por consulta prévia. `detail` constante, sem repetir o slug |
+| `organization.invalid_status_transition` | `CONFLICT` | `409` | `Organization` (`organizations.domain.organization`) | Suspender uma organização suspensa ou reativar uma ativa |
+
+Os quatro códigos `organization.*` existem no domínio e na persistência (`ORG-01`), mas **ainda
+não são observáveis em HTTP**: nenhuma rota cria ou altera organizações. Passam a sê-lo com o
+provisionamento (`ORG-02`) e a administração (`ORG-04`). `organization.slug_unavailable` revela
+que algum slug está em uso, e nada mais; a sondagem sistemática é tratada pela limitação de taxa
+(`SEC-02`). Uma violação de qualquer outra constraint de `tenants` não é conflito: é defeito e
+responde `500` (seção 3).
 
 `tenant.invalid_identifier` descreve apenas a **forma** do identificador. Um identificador bem
 formado de uma organização que não existe, ou à qual o chamador não pertence, responde `404`

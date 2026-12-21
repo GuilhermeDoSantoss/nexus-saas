@@ -1,0 +1,131 @@
+package com.guilhermedosantoss.nexus.organizations.adapter.outbound.persistence;
+
+import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationRepository;
+import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationSlugUnavailableException;
+import com.guilhermedosantoss.nexus.organizations.domain.organization.Organization;
+import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationName;
+import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationSlug;
+import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationStatus;
+import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Optional;
+import java.util.UUID;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * {@link OrganizationRepository} on the PostgreSQL table {@code tenants}, as the runtime role
+ * ({@code ORG-01}).
+ *
+ * <p><b>Isolation.</b> The table is the tenant root: its Row-Level Security policy compares the
+ * row's {@code id} with the tenant bound to the transaction. Each method first asks {@link
+ * TenantTransactionGuard} to confirm that the transaction belongs to the organization named, so a
+ * call outside {@code TenantTransactionRunner} fails loudly instead of returning nothing. The
+ * policy remains what protects the data if this check were ever skipped.
+ *
+ * <p><b>Privileges.</b> The runtime role holds SELECT and INSERT on {@code (id, slug, name)} only.
+ * Status, version and creation time are filled by column defaults, so a new organization is active
+ * at version 0 whatever this class sends. There is no UPDATE and no DELETE grant: neither operation
+ * exists yet, and the build fails if a grant appears without a reviewed declaration ({@code
+ * TenantIsolationCatalog}, tenant root rule).
+ *
+ * <p><b>Errors.</b> Only a unique violation of {@code tenants_slug_key}, identified by the
+ * constraint name the server reports, means "slug taken". Any other failure (a primary key
+ * collision, a check constraint that disagrees with the domain, a policy that rejects the row, a
+ * lost connection) is a defect or an outage and propagates unchanged, to be answered as such by the
+ * error handler. Treating every integrity error as a duplicate slug would hide real defects behind
+ * a plausible message.
+ *
+ * <p>Status values are stored as the Blueprint names them ({@code ACTIVE}, {@code SUSPENDED}) and
+ * mapped explicitly, so renaming an enum constant can never change what is stored or read.
+ */
+@Component
+final class JdbcOrganizationRepository implements OrganizationRepository {
+
+  /** Name of the unique constraint on the slug, as declared in the changeset. */
+  static final String SLUG_CONSTRAINT = "tenants_slug_key";
+
+  private static final String INSERT =
+      """
+      insert into public.tenants (id, slug, name)
+      values (:id, :slug, :name)
+      """;
+
+  private static final String FIND_BY_ID =
+      """
+      select id, slug, name, status, version
+        from public.tenants
+       where id = :id
+      """;
+
+  private final JdbcClient jdbc;
+  private final TenantTransactionGuard guard;
+
+  JdbcOrganizationRepository(JdbcClient jdbc, TenantTransactionGuard guard) {
+    this.jdbc = jdbc;
+    this.guard = guard;
+  }
+
+  @Override
+  public void add(Organization organization) {
+    if (organization.version() != 0 || organization.status() != OrganizationStatus.ACTIVE) {
+      throw new IllegalArgumentException("Only a new organization can be added");
+    }
+    guard.requireActive(organization.id());
+    try {
+      jdbc.sql(INSERT)
+          .param("id", organization.id().value())
+          .param("slug", organization.slug().value())
+          .param("name", organization.name().value())
+          .update();
+    } catch (DuplicateKeyException duplicate) {
+      if (SLUG_CONSTRAINT.equals(violatedConstraint(duplicate))) {
+        throw new OrganizationSlugUnavailableException(duplicate);
+      }
+      throw duplicate;
+    }
+  }
+
+  @Override
+  public Optional<Organization> findById(TenantId id) {
+    guard.requireActive(id);
+    return jdbc.sql(FIND_BY_ID).param("id", id.value()).query(this::toOrganization).optional();
+  }
+
+  private Organization toOrganization(ResultSet row, int rowNumber) throws SQLException {
+    return Organization.restore(
+        new TenantId(row.getObject("id", UUID.class)),
+        new OrganizationName(row.getString("name")),
+        new OrganizationSlug(row.getString("slug")),
+        status(row.getString("status")),
+        row.getLong("version"));
+  }
+
+  private static OrganizationStatus status(String stored) {
+    return switch (stored) {
+      case "ACTIVE" -> OrganizationStatus.ACTIVE;
+      case "SUSPENDED" -> OrganizationStatus.SUSPENDED;
+      // Unreachable while the tenants_status_valid constraint holds; failing is the safe answer.
+      default -> throw new IllegalStateException("Unknown organization status in the store");
+    };
+  }
+
+  /**
+   * The constraint named by the server in the error, or null. Read from the server's own message
+   * (field {@code n}), never parsed from the localized text.
+   */
+  private static String violatedConstraint(DuplicateKeyException duplicate) {
+    for (Throwable cause = duplicate; cause != null; cause = cause.getCause()) {
+      if (cause instanceof PSQLException psql) {
+        ServerErrorMessage message = psql.getServerErrorMessage();
+        return message == null ? null : message.getConstraint();
+      }
+    }
+    return null;
+  }
+}

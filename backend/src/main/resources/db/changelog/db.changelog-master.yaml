@@ -7,3 +7,5 @@ databaseChangeLog:
       file: db/changelog/tenant-isolation/restricted-lookup-schema.sql
   - include:
       file: db/changelog/identity/global-identities.sql
+  - include:
+      file: db/changelog/organizations/tenants.sql

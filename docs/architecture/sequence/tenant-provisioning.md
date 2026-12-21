@@ -11,7 +11,9 @@ Status: Proposta — sem código implementado. Pertence ao `ORG-02`; o `ORG-01` 
 organização (tabela `tenants`, aggregate e ciclo de vida), sem rota de criação, e o `ORG-06`
 entrega `memberships`. O acesso a `provisioning_requests` foi decidido na `GOV-24`
 ([ADR-014](../../adr/ADR-014-runtime-access-to-planned-global-tables.md)): a runtime só insere, e
-o ramo de replay lê o resultado anterior por uma função de lookup restrita.
+o ramo de replay lê o resultado anterior por uma função de lookup restrita. Ponto aberto do
+`ORG-02`: abrir o contexto de um tenant recém-gerado para a identidade autenticada, sem que isso
+sirva para entrar em um tenant existente ([organização](../ORGANIZATION.md), seção 4).
 Revisado em 2026-12-21: a identidade deixou de ser criada aqui, porque o login já a registra.
 
 ```mermaid

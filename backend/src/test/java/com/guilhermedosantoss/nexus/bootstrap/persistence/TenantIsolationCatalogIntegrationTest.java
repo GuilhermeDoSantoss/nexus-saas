@@ -30,6 +30,7 @@ import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.TenantIsolationCatalog;
 import com.guilhermedosantoss.nexus.testsupport.TenantIsolationCatalog.Rule;
 import com.guilhermedosantoss.nexus.testsupport.TenantIsolationCatalog.Violation;
+import com.guilhermedosantoss.nexus.testsupport.TenantRootDeclaration;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -89,7 +90,8 @@ class TenantIsolationCatalogIntegrationTest {
               connection,
               APPLICATION_SCHEMA,
               DECLARED_GLOBAL_TABLES,
-              ApprovedLookupAccess.APPLICATION);
+              ApprovedLookupAccess.APPLICATION,
+              TenantRootDeclaration.APPLICATION);
 
       assertThat(violations).as("tenant isolation baseline of %s", APPLICATION_SCHEMA).isEmpty();
     }

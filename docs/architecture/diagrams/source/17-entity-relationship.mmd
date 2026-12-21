@@ -1,0 +1,32 @@
+%% Nexus SaaS - entity-relationship model of the tables that exist in the migrated schema.
+%% Backed by: backend/src/main/resources/db/changelog/identity/global-identities.sql,
+%% backend/src/main/resources/db/changelog/organizations/tenants.sql,
+%% docs/architecture/data/relational-model.md (the full planned model).
+%% Entity-relationship diagrams take their colours from theme/<theme>.json. Only implemented tables
+%% are drawn: the planned ones live in the relational model, so nothing here looks functional
+%% before it is.
+erDiagram
+  accTitle: Modelo entidade-relacionamento implementado
+  accDescr {
+    As duas tabelas que existem no schema migrado, ainda sem relação entre si. identities guarda
+    a identidade global, com identificador UUID versão 4 e o par único emissor e sujeito.
+    tenants guarda a organização, com identificador UUID versão 4, slug único global, nome,
+    estado ACTIVE ou SUSPENDED, versão e data de criação, e é isolada por Row-Level Security
+    sobre o próprio identificador. A tabela memberships, que ligará as duas, é planejada e
+    aparece apenas no modelo relacional.
+  }
+
+  identities {
+    uuid id PK "UUID v4"
+    text issuer UK "com subject"
+    text subject UK "com issuer"
+    timestamptz created_at "default now()"
+  }
+  tenants {
+    uuid id PK "UUID v4, chave do RLS"
+    text slug UK "3 a 63, a-z 0-9 e hifen"
+    text name "NFC, 1 a 150"
+    text status "ACTIVE ou SUSPENDED"
+    bigint version "default 0"
+    timestamptz created_at "default now()"
+  }
