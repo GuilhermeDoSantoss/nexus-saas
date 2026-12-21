@@ -1,14 +1,14 @@
 # Identidade global
 
-> **Summary (EN):** `IAM-04`, delivered **partially**. One person is one identity, keyed by the
+> **Summary (EN):** `IAM-04`, delivered. One person is one identity, keyed by the
 > OpenID Connect pair (issuer, subject), never by e-mail; memberships, roles and tenants are
 > separate concepts that arrive later. Delivered: the `identities` table (UUID v4, unique
 > `(issuer, subject)`, only the columns the blueprint requires), the register-only access of the
 > runtime role (INSERT, no SELECT), resolution through the first production restricted lookup
 > (`lookup.identity_of_principal`), a global-table check that makes the table's access model a
 > build rule, and `RegisterIdentityUseCase`: idempotent, exactly one first access under
-> concurrency, rejecting untrusted issuers. Not delivered, because they depend on the BFF
-> (`IAM-02`): the call on first login and the current-session endpoint.
+> concurrency, rejecting untrusted issuers. With the BFF (`IAM-02`): the identity is registered in
+> the login callback, before the session exists, and `GET /app/api/v1/session` returns it.
 
 Visão: [uma pessoa, duas empresas](diagrams/rendered/37-global-identity.light.svg)
 ([escuro](diagrams/rendered/37-global-identity.dark.svg)). Relacionados:
@@ -26,8 +26,8 @@ criada no primeiro acesso" e "endpoint de sessão atual", dependendo de `IAM-02`
 | Tabela `identities` com UUID v4 e `UNIQUE (issuer, subject)` | **Implementado** | Changeset `identity-global-identities-table` |
 | Registro idempotente, uma identidade por par, um único primeiro acesso sob concorrência | **Implementado** | `RegisterIdentityUseCase` e `JdbcIdentityRegistry` |
 | Recusa de emissor não configurado | **Implementado** | `TrustedIdentityIssuers`, ligado ao mesmo `NEXUS_OIDC_ISSUER_URI` da validação do token |
-| Identidade criada **no primeiro acesso** | **Pendente (`IAM-02`)** | O primeiro acesso é o callback do login OIDC do BFF ([sequência de autenticação](sequence/authentication.md), passo "Resolve ou cria a identidade"). O caso de uso está pronto para ser chamado ali; nenhuma rota o chama hoje |
-| **Endpoint de sessão atual** (`GET /app/api/v1/session`) | **Pendente (`IAM-02`)** | É uma rota do BFF, com cookie de sessão; não existe sem a sessão |
+| Identidade criada **no primeiro acesso** | **Implementado (`IAM-02`)** | O callback do login OIDC chama o caso de uso com `iss` e `sub` do ID token validado, **antes** de a sessão ser autenticada ([sequência de autenticação](sequence/authentication.md)). Falha no registro: nenhuma sessão. Provado em `BrowserLoginIntegrationTest` (primeiro acesso, acessos seguintes, dois logins simultâneos, recusas sem registro) e contra o Keycloak real no smoke test |
+| **Endpoint de sessão atual** (`GET /app/api/v1/session`) | **Implementado (`IAM-02`)** | Devolve `identityId`, `firstAccess` e o endereço de logout do provedor; nenhum token, claim ou subject |
 | Proteção da tabela global (grants, policies, verificação) | **Implementado para `identities`** | Fatia mínima do `ISO-04`; `plans` e `provisioning_requests` continuam no `ISO-04` |
 
 A API `/api/v1` (Resource Server) não registra identidades: ela atende integrações por Client
@@ -144,8 +144,9 @@ Keycloak ──token──▶ Spring Security valida assinatura, iss, aud, exp
 ```
 
 - `issuer` e `subject` vêm **só** do token já validado. Cabeçalho, rota, query string ou corpo não
-  provam nada e nunca chegam ao caso de uso. Quem cumpre isso é o chamador (`IAM-02`); nenhum tipo
-  consegue impor a origem.
+  provam nada e nunca chegam ao caso de uso. Quem cumpre isso é o chamador,
+  `IdentityRegisteringOidcUserService` (`IAM-02`), que lê os dois valores do ID token depois da
+  validação; nenhum tipo consegue impor a origem.
 - O Nexus não cria login nem senha próprios e não guarda token (ADR-004). A busca de chaves do
   provedor (`SEC-06`) e a validação do JWT não foram alteradas.
 - O `subject` identifica uma pessoa: não é registrado em log e aparece como `<redacted>` no
@@ -155,7 +156,7 @@ Keycloak ──token──▶ Spring Security valida assinatura, iss, aud, exp
 
 | Capacidade | Uso |
 |---|---|
-| `IAM-02` (BFF) | Chama `RegisterIdentityUseCase` no callback do login; `firstAccess` alimenta a auditoria e a métrica de primeiro acesso; expõe `GET /app/api/v1/session` |
+| `IAM-02` (BFF, implementado) | Chama `RegisterIdentityUseCase` no callback do login; expõe `GET /app/api/v1/session` com `firstAccess`. A auditoria e a métrica de primeiro acesso entram com `AUD` e `OBS` |
 | `ORG-02` (provisionamento) | A membership `OWNER` referencia o `IdentityId` |
 | `ISO-03` / `ISO-06` | O lookup de memberships junta `identities` (mesmas colunas já declaradas) com `memberships` e `tenants`; o Resolver valida o tenant da rota |
 | `ACC-02` | Listar membros do tenant corrente exigirá uma policy de leitura nova, restrita ao tenant, declarada e testada |
@@ -183,12 +184,12 @@ do par; `INSERT` sem `ON CONFLICT`; emissor não conferido; sujeito com `trim`.
 
 ## 9. Trade-offs
 
-- **Entrega parcial declarada:** sem o BFF, nenhum código de produção chama o registro.
 - **Dois comandos por registro** (insert e lookup), um por login. Custo sob carga não medido.
 - **`WITH CHECK (true)`:** com uma injeção de SQL, a runtime poderia inserir identidades
   arbitrárias. Não revela dados (não há leitura), e a defesa primária continua sendo SQL
   parametrizado.
-- **Sem e-mail e nome:** a sessão do `IAM-02` precisará decidir se os grava ou se os lê do token.
+- **Sem e-mail e nome:** decidido no `IAM-02`: nem gravados nem pedidos (escopo só `openid`). Entram
+  quando uma funcionalidade precisar deles, com finalidade aprovada.
 
 ## 10. O que quebra se alguém mudar
 
@@ -199,4 +200,4 @@ do par; `INSERT` sem `ON CONFLICT`; emissor não conferido; sujeito com `trim`.
 | Verificar antes de inserir, sem `ON CONFLICT` | Erro de unicidade ou duplicata sob concorrência | Testes de concorrência |
 | Normalizar emissor ou sujeito | Duas pessoas viram uma | `ExternalIdentityTest` |
 | Identificar por e-mail | Tomada de conta entre provedores | Revisão; modelo e testes não têm e-mail |
-| Registrar emissor vindo da requisição | Identidade criada sem autenticação | Emissor conferido no caso de uso; contrato do `IAM-02` |
+| Registrar emissor vindo da requisição | Identidade criada sem autenticação | Emissor conferido no caso de uso; o chamador lê só o ID token validado (`IdentityRegisteringOidcUserServiceTest`) |

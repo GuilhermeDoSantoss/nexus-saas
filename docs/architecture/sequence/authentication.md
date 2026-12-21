@@ -1,13 +1,16 @@
 # Sequência — Autenticação pelo browser (OIDC + PKCE via BFF)
 
 > **Summary (EN):** The browser never handles tokens. The application acts as an OIDC
-> confidential client: it runs Authorization Code + PKCE against Keycloak, keeps the tokens
-> server-side and gives the browser only an `HttpOnly`, `SameSite=Lax` session cookie.
-> Mutations require a CSRF token; logout ends both the local session and the Keycloak session.
+> confidential client: it runs Authorization Code + PKCE against Keycloak, registers the global
+> identity before the session exists, keeps the tokens server-side and gives the browser only an
+> `HttpOnly`, `Secure`, `SameSite=Lax` session cookie. Mutations require a CSRF token sent in a
+> header. Logout ends the local session; ending the Keycloak session is a browser navigation
+> without any token in the URL.
 
-Status: Proposta — o BFF (`IAM-02`) não existe. O passo "Resolve ou cria a identidade por
-issuer + subject" já tem implementação, `RegisterIdentityUseCase` (`IAM-04`,
-[identidade global](../GLOBAL_IDENTITY.md)), que o callback do login chamará.
+Status: **implementado** (`IAM-02`, com o registro de identidade do `IAM-04`). Visão gráfica:
+[diagrama 08](../diagrams/README.md). Provas: `BrowserLoginIntegrationTest`,
+`CrossSiteRequestExposureIntegrationTest` e a jornada real contra o Keycloak em
+`scripts/smoke-test.sh`. O frontend que conduz o navegador ainda não existe (`WEB-01`).
 
 ## 1. Login
 
@@ -18,27 +21,28 @@ sequenceDiagram
     participant B as Browser
     participant A as Nexus App - BFF
     participant K as Keycloak
+    participant D as PostgreSQL
 
-    U->>B: Acessa área autenticada
     B->>A: GET /app/api/v1/session
-    A-->>B: 401 Problem Details
+    A-->>B: 401 Problem Details (auth.authentication_required), sem redirecionamento
     B->>A: GET /oauth2/authorization/keycloak
-    Note over A: Gera state, nonce e code_verifier<br/>e guarda na sessão pré-login
-    A-->>B: 302 para o authorization endpoint<br/>com state, nonce e code_challenge S256
+    Note over A: Gera state, nonce e code_verifier<br/>e guarda numa sessão nova
+    A-->>B: 302 para o authorization endpoint (URL pública)<br/>state, nonce, code_challenge S256, scope openid
     B->>K: GET authorization endpoint
     K-->>U: Tela de login do provedor
     U->>K: Credenciais
     K-->>B: 302 para o redirect URI com code e state
     B->>A: GET /login/oauth2/code/keycloak
-    A->>A: Valida state contra a sessão pré-login
-    A->>K: POST token endpoint<br/>code + code_verifier + autenticação do client
-    K-->>A: ID token, access token, refresh token
-    A->>A: Valida ID token: assinatura, iss, aud, exp, nonce
-    A->>A: Resolve ou cria a identidade por issuer + subject
-    Note over A: Rotaciona o identificador de sessão<br/>proteção contra session fixation
-    A-->>B: 302 para a aplicação<br/>Set-Cookie de sessão HttpOnly, SameSite=Lax, Secure em HTTPS
+    A->>A: Valida state contra a sessão
+    A->>K: POST token endpoint (rede interna, com timeouts)<br/>code + code_verifier + client_secret_basic
+    K-->>A: ID token e access token
+    A->>A: Valida o ID token: assinatura (chaves com limite, SEC-06),<br/>iss, aud, azp, exp e nonce
+    A->>D: RegisterIdentityUseCase(iss, sub): INSERT sem leitura<br/>e lookup.identity_of_principal
+    D-->>A: IdentityId e primeiro acesso
+    Note over A: Só agora a sessão é autenticada:<br/>id de sessão trocado, tokens guardados na sessão
+    A-->>B: 302 para /app/api/v1/session<br/>NEXUS_SESSION HttpOnly, Secure, SameSite=Lax
     B->>A: GET /app/api/v1/session
-    A-->>B: 200 com perfil, organizações autorizadas e token CSRF
+    A-->>B: 200 identityId, firstAccess e endereço de logout do provedor<br/>cookie XSRF-TOKEN legível por script
 ```
 
 ## 2. Requisição autenticada com mutação
@@ -49,16 +53,19 @@ sequenceDiagram
     participant B as Browser
     participant A as Nexus App - BFF
 
-    B->>A: POST /app/api/v1/... com cookie de sessão e header CSRF
-    alt Sessão ausente ou expirada
-        A-->>B: 401 Problem Details
-    else Token CSRF ausente ou inválido
-        A-->>B: 403 Problem Details
+    B->>A: POST /app/... com cookie de sessão e header X-XSRF-TOKEN
+    alt Token CSRF ausente ou inválido
+        A-->>B: 403 Problem Details (auth.csrf_rejected)
+    else Sessão ausente ou expirada
+        A-->>B: 401 Problem Details (auth.authentication_required)
     else Sessão e CSRF válidos
         A->>A: Autorização e use case
         A-->>B: 2xx
     end
 ```
+
+O filtro de CSRF roda antes da autorização: uma mutação sem token é recusada com `403` mesmo sem
+sessão. Ainda não existe mutação de negócio pelo BFF; o logout é a primeira.
 
 ## 3. Logout
 
@@ -69,52 +76,60 @@ sequenceDiagram
     participant A as Nexus App - BFF
     participant K as Keycloak
 
-    B->>A: POST /logout com cookie de sessão e header CSRF
-    A->>A: Invalida a sessão no servidor e descarta os tokens
-    A-->>B: 302 para o end session endpoint<br/>id_token_hint e post_logout_redirect_uri<br/>cookie de sessão removido
-    B->>K: GET end session endpoint
-    K->>K: Encerra a sessão SSO
-    K-->>B: 302 para o post logout redirect URI
-    B->>A: GET página pública
-    A-->>B: 200 sem sessão
+    B->>A: POST /app/logout com cookie de sessão e header X-XSRF-TOKEN
+    A->>A: Invalida a sessão no servidor (e os tokens guardados nela)
+    A-->>B: 204, cookie de sessão removido
+    B->>K: Navega ao endereço de logout recebido em /session<br/>client_id e post_logout_redirect_uri, sem id_token_hint
+    K-->>B: Confirmação ou 302 para o post logout redirect URI registrado
 ```
+
+A aplicação só garante o encerramento da **sessão local**. A sessão do Keycloak termina quando o
+navegador completa a navegação do passo 4; o provedor pode pedir confirmação à pessoa, porque a
+requisição não leva `id_token_hint`. Um `post_logout_redirect_uri` não registrado no client é
+recusado pelo Keycloak (`400`, observado no ambiente local).
 
 ## Regras e invariantes representadas
 
-- **Nenhum token chega ao JavaScript.** ID token, access token e refresh token ficam apenas no
-  servidor, associados à sessão. Não há JWT em `localStorage`, `sessionStorage` ou cookie
-  legível por script.
-- **Cookie de sessão:** `HttpOnly`, `SameSite=Lax` e `Secure` em HTTPS. A exceção HTTP do
-  desenvolvimento local é explícita, restrita ao profile de desenvolvimento e documentada.
+- **Nenhum token chega ao JavaScript, a uma URL ou a uma resposta.** ID token e access token ficam
+  na sessão do servidor e morrem com ela. Nenhuma resposta da superfície do navegador contém JWT.
+- **Cookie de sessão:** `NEXUS_SESSION`, `HttpOnly`, `Secure` (sempre, também em
+  `http://localhost`, que navegadores tratam como contexto seguro), `SameSite=Lax`, `Path=/`.
+  Inatividade de 30 minutos (`NEXUS_SESSION_IDLE_TIMEOUT`).
 - **PKCE (S256), `state` e `nonce`** protegem contra interceptação do código, CSRF no login e
   replay do ID token.
-- **Session fixation:** o identificador de sessão é rotacionado no momento da autenticação.
-- **CSRF:** toda mutação pelo BFF exige token CSRF; `GET` não altera estado.
+- **Session fixation:** o identificador de sessão muda no momento da autenticação.
+- **Identidade antes da sessão:** se o registro da identidade falhar, nenhuma sessão é
+  autenticada.
+- **CSRF:** cookie `XSRF-TOKEN` (legível por script, `Secure`, `SameSite=Strict`) devolvido no
+  header `X-XSRF-TOKEN` em toda mutação; o valor é mascarado a cada resposta.
 - **Sem autenticação paralela:** o Nexus não armazena nem valida senhas.
-- **A sessão autentica, não autoriza.** Organizações listadas em `/session` são informativas;
-  cada requisição revalida a membership (ver [authorization](authorization.md)).
+- **A sessão autentica, não autoriza.** Nenhuma organização, membership, papel ou plano é
+  atribuído no login; cada requisição tenant-scoped revalida a membership (`ISO-06`).
 
 ## Caminhos de falha
 
 | Situação | Resposta |
 |---|---|
-| `state` divergente no callback | Autenticação rejeitada; nenhuma sessão criada |
-| ID token com assinatura, `iss`, `aud` ou `nonce` inválidos | Autenticação rejeitada |
-| Keycloak indisponível no login | Página de erro; nenhuma sessão criada |
-| Sessão expirada | `401`; o frontend reinicia o fluxo de login |
-| Reutilização de cookie após logout | `401`: a sessão foi invalidada no servidor |
-| Mutação sem token CSRF (ataque cross-site) | `403` |
+| `state` divergente, `nonce` divergente, código reutilizado, PKCE errado, ID token de outro emissor ou de outro client, `error` devolvido pelo provedor, subject inválido | `401` `auth.login_failed`, sem o motivo; nenhuma sessão autenticada, nenhuma identidade registrada |
+| Keycloak inacessível na troca do código ou nas chaves | `503` `platform.dependency_unavailable`; nenhuma sessão autenticada |
+| Banco indisponível no registro da identidade | `503`; nenhuma sessão autenticada |
+| Sessão expirada ou id de sessão antigo | `401` `auth.authentication_required` |
+| Reutilização do cookie após o logout | `401`: a sessão foi invalidada no servidor |
+| Mutação sem token CSRF ou com token de outra sessão | `403` `auth.csrf_rejected`; a sessão continua válida |
+| Token Bearer na superfície do navegador, ou sessão na API de integração | `401`: cada superfície só aceita a própria credencial |
 
-## Pontos a confirmar
+## Limites conhecidos
 
-- **Entrega do token CSRF ao frontend:** proposta de devolvê-lo em `GET /app/api/v1/session`.
-  A alternativa é um cookie dedicado legível por script. A escolha é fixada no ADR-004.
-- **Armazenamento da sessão:** memória da instância ou armazenamento compartilhado — decisão do
-  ADR-004. Com sessão em memória, reiniciar a aplicação encerra as sessões.
-- **Renovação:** política de uso do refresh token e duração da sessão em relação à sessão SSO.
-- O `registrationId` `keycloak` nas rotas é o nome proposto para o client registration.
+- Sem tempo máximo absoluto de sessão; só inatividade.
+- Sessão na memória de uma instância: reiniciar a aplicação encerra as sessões (ADR-004).
+- O destino depois do login é o endpoint de sessão; com o frontend (`WEB-01`) passa a ser a tela
+  inicial, também fixa.
+- O realm local registra apenas `http://localhost:8080` como redirect URI.
+- Refresh token: não é usado; a sessão da aplicação é a credencial depois do login.
 
 ## ADRs relacionados
 
 - [ADR-004 — OIDC, BFF e Resource Server](../../adr/ADR-004-oidc-bff-and-resource-server.md)
+  (seção "Decisões de implementação")
 - [ADR-010 — Frontend sem framework](../../adr/ADR-010-framework-free-frontend.md)
+- [ADR-013 — Funções de lookup](../../adr/ADR-013-lookup-function-ownership.md)

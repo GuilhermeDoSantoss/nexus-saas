@@ -255,8 +255,9 @@ cliente informa só é útil para `403`, demais `4xx` e `5xx`.
   produz. Entra com escopos e autorização (`IAM-03`, `ACC-01`).
 - A mensagem de log de um token **expirado** com o override ativo: a expiração foi observada pela
   resposta HTTP, sem o override.
-- Autenticação por sessão do BFF (`/app/api/v1`), CSRF e logout: capacidade ainda não existe
-  (`IAM-02`).
+- Autenticação por sessão do BFF (`/app/api/v1`), CSRF e logout: entregues no `IAM-02` e
+  validados contra o Keycloak real pelo smoke test; o diagnóstico de falha de login do navegador
+  (`auth.login_failed`, `auth.csrf_rejected`) ainda não foi exercitado como runbook (`OBS-06`).
 - Vínculo do service principal com o tenant (`IAM-05`).
 - Relógios dessincronizados entre aplicação e Keycloak (os dois containers usam o relógio do
   mesmo host).
