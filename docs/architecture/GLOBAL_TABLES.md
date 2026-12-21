@@ -31,7 +31,7 @@ Legenda: A = `nexus_app` (runtime), L = `nexus_lookup`, R = `nexus_migrator` (do
 | `identities` | **Implementada** (`IAM-04`, em `main`) | Global | Uma pessoa participa de várias organizações; a identidade existe antes de qualquer tenant | `organizations` | `id`, `issuer`, `subject`, `created_at`. Sem e-mail e sem nome | `INSERT (id, issuer, subject)` | `SELECT`, `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES`, `TRIGGER` | `SELECT (id, issuer, subject)`, só por `lookup.identity_of_principal` | `identities_runtime_registration` (`FOR INSERT TO nexus_app WITH CHECK (true)`); `identities_lookup_read` (`FOR SELECT TO nexus_lookup USING (true)`) | Declaração em `GlobalTableDeclaration.APPLICATION`; 10 testes de tabela e 10 de registro ([identidade global](GLOBAL_IDENTITY.md)) |
 | `plans` | **Planejada** (`ENT-01`), acesso decidido (`ADR-014`) | Global, catálogo público | Catálogo único FREE e PRO controlado pelo backend; não pertence a nenhum cliente | `entitlements` | `code`, `project_limit`, `price_cents`, `currency`, `period_days`. Nenhum dado de cliente | `SELECT` (proposta) | Qualquer escrita: o catálogo só muda por migration | Nenhum | Proposta: `FOR SELECT TO nexus_app USING (true)`, **exceção a decidir** (`GOV-24`) | Declaração com finalidade; teste de que a runtime não escreve; dado sem PII nem dado de tenant |
 | `provisioning_requests` | **Planejada** (`ORG-02`), acesso decidido (`ADR-014`) | Global, ligada à identidade | A chave de idempotência do provisionamento existe antes de existir o tenant | `organizations` | `identity_id`, `idempotency_key`, `payload_hash`, `tenant_id`, `created_at`. Revela qual identidade criou qual organização | `INSERT` | `SELECT` amplo, `UPDATE`, `DELETE`. **O modelo relacional prevê `SELECT` da runtime: contraria a regra das tabelas globais** | Depende de `GOV-24` | Depende de `GOV-24` | Uma identidade nunca lê a requisição de outra; prova em PostgreSQL real com duas identidades |
-| `tenants` | **Planejada** (`ORG-01`) | **Raiz do tenant** (não é global) | A organização é o próprio tenant: a chave do tenant é `id`, não `tenant_id` | `organizations` | `id`, `slug`, `name`, `status`, `created_at`, `version` | Conforme a matriz de acesso, dentro do tenant | Ler ou alterar outra organização | `SELECT (id, status)`, só pela função de memberships ([lookup restrito](RESTRICTED_MEMBERSHIP_LOOKUP.md)) | Canônica sobre `id`: `id = current_setting('app.tenant_id', true)::uuid` | Regra **nominal** no verificador para esta única tabela; os 18 cenários de isolamento aplicados a ela |
+| `tenants` | **Implementada** (`ORG-01`, PR em revisão) | **Raiz do tenant** (não é global) | A organização é o próprio tenant: a chave do tenant é `id`, não `tenant_id` | `organizations` | `id`, `slug`, `name`, `status`, `version`, `created_at` | `SELECT` da própria organização; `INSERT (id, slug, name)` da organização do contexto | Ler outra organização; `UPDATE`, `DELETE`, `TRUNCATE`; escolher `status`, `version` ou `created_at` | Nada hoje. `SELECT (id, status)` entra com a função de memberships (`ORG-06`, [lookup restrito](RESTRICTED_MEMBERSHIP_LOOKUP.md)) | `tenants_tenant_isolation`: canônica sobre `id`, `FOR ALL TO nexus_app`, `USING` e `WITH CHECK` | Regra **nominal** no verificador (`TenantRootDeclaration`), 5 testes do verificador e 11 de isolamento como `nexus_app` ([organização](ORGANIZATION.md)) |
 
 Tabelas de negócio com `tenant_id` (`memberships`, `invitations`, `subscriptions`, `usage`,
 `projects`, `project_members`, `tasks`, `payments`, `payment_events`, `audit_events`) seguem a
@@ -53,12 +53,15 @@ as tabelas não existem e entram com as capacidades donas, que provam os critér
 A exceção de `plans` não vale para nenhuma outra tabela global: o verificador a aceita só para a
 tabela declarada.
 
-### 3.2 `tenants` no verificador
+### 3.2 `tenants` no verificador (implementado no `ORG-01`)
 
 O verificador do `ISO-02` exige `tenant_id`. Sem ajuste, `tenants` seria reportada como global não
-declarada. A correção, no `ORG-01`, é uma regra **nominal** e única: `tenants` é a raiz, sua policy
-é a canônica aplicada a `id`, e nenhuma outra tabela pode usar a mesma exceção. Uma lista genérica
-de "tabelas especiais" esconderia a próxima tabela sem classificação.
+declarada. A correção é uma regra **nominal** e única (`TenantRootDeclaration.APPLICATION`):
+`tenants` é a raiz, sua policy é a canônica aplicada a `id`, sua chave é exatamente `(id uuid)` e
+os grants da runtime são exatamente os declarados. Outra tabela com a mesma forma continua
+reportada como global não declarada, e declarar `tenants` também como global é uma violação. Uma
+lista genérica de "tabelas especiais" esconderia a próxima tabela sem classificação. As regras e
+os testes estão em [organização](ORGANIZATION.md), seção 4.1.
 
 ## 4. Como uma tabela sem `tenant_id` entra no schema
 

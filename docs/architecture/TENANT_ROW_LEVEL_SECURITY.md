@@ -225,3 +225,7 @@ e concorrência de produção. Essas medições ficam com a suíte adversarial e
 4. Acrescentar a tabela à suíte adversarial de `ISO-05`.
 5. Tabela sem `tenant_id`: declarar em `DECLARED_GLOBAL_TABLES` (teste de catálogo), com a
    justificativa e as policies próprias exigidas pelo `ISO-04`.
+6. A única exceção é a raiz do tenant, `tenants` (`ORG-01`): a mesma policy canônica aplicada a
+   `id`, aceita pelo verificador só por declaração nominal (`TenantRootDeclaration.APPLICATION`),
+   com os grants exatos da runtime. Nenhuma outra tabela pode usar essa forma
+   ([organização](ORGANIZATION.md), seção 4).

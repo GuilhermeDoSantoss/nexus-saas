@@ -69,10 +69,11 @@ distingue cores.
 | Pipeline: nomenclatura, build e testes, segredos, dependências, imagem, CodeQL | Implementado | [pipeline](#6-o-pipeline-de-ci) |
 | Runbooks das capacidades que já existem | Implementado | [`docs/operations/runbooks/`](docs/operations/runbooks/README.md) |
 | Linha de base de Row-Level Security: forma obrigatória exigida no build e isolamento entre organizações provado com tabelas de teste | Implementado | [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md) |
-| Tabelas de negócio por tenant (organizações, projetos, tarefas) sob essa linha de base | Planejado (P0) | [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md) |
+| Organização como raiz do tenant: agregado, tabela `tenants` isolada pelo próprio `id`, slug único decidido pelo banco | Implementado: domínio e persistência, sem caso de uso nem endpoint (a criação pelo usuário é o `ORG-02`) | [organização](docs/architecture/ORGANIZATION.md) |
+| Tabelas de negócio por tenant (memberships, projetos, tarefas) sob essa linha de base | Planejado (P0) | [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md) |
 | Identidade global por emissor e sujeito, registro idempotente sob concorrência | Implementado: registrada no login do navegador, antes de a sessão existir | [identidade global](docs/architecture/GLOBAL_IDENTITY.md) |
 | Lookup restrito de membership antes do contexto de tenant | Parcial: schema, privilégios e verificação no build implementados; função de identidade em produção, função de memberships provada com tabelas de teste | [lookup restrito](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md) |
-| Organizações, membros, convites e papéis | Planejado (P0) | [PRD](docs/product/PRD.md), [matriz de acesso](docs/product/ACCESS_CONTROL_MATRIX.md) |
+| Criação de organizações pelo usuário, membros, convites e papéis | Planejado (P0) | [PRD](docs/product/PRD.md), [matriz de acesso](docs/product/ACCESS_CONTROL_MATRIX.md) |
 | Projetos, tarefas e quotas por plano | Planejado (P0) | [ADR-006](docs/adr/ADR-006-transactions-and-quota-enforcement.md) |
 | Planos FREE e PRO, checkout e confirmação financeira | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
 | PagBank (sandbox) | Em validação: nenhuma chamada ao provedor foi feita | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md) |
@@ -239,11 +240,27 @@ identidades: não lista nem lê a tabela, e descobre o identificador de uma pess
 estreita do banco. O login do BFF faz a chamada no primeiro acesso, antes de a sessão existir:
 se o registro falhar, não há sessão. As memberships ainda não existem.
 
+A organização também já existe como dado: é o próprio tenant, identificada pelo mesmo `TenantId`
+que o isolamento usa, com nome, slug único e estado. A tabela `tenants` é protegida pela própria
+chave, então cada transação vê só a sua organização, e a aplicação só lê e cria, nunca altera nem
+apaga. Ainda não há tela, endpoint nem caso de uso para criar uma organização: isso é o
+provisionamento (`ORG-02`).
+
+<p align="center">
+  <a href="docs/architecture/diagrams/rendered/38-organization-concepts.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/38-organization-concepts.dark.svg">
+      <img src="docs/architecture/diagrams/rendered/38-organization-concepts.light.svg" width="900" alt="Cinco conceitos separados. Implementados: a identidade global, na tabela identities, e a organização, que é o tenant, na tabela tenants, isolada por Row-Level Security sobre o próprio identificador. Planejados: membership, permissão, plano e assinatura, e a criação de organização pelo usuário.">
+    </picture>
+  </a>
+</p>
+
 Antes de abrir uma transação, o sistema também precisa descobrir as memberships ativas da pessoa,
 uma pergunta que atravessa empresas. A resposta vem da mesma família de funções estreitas, nunca
 de uma leitura aberta; qualquer função nova, coluna a mais ou privilégio fora do declarado reprova
 o build.
 Aprofundar: [identidade global](docs/architecture/GLOBAL_IDENTITY.md)
+· [organização](docs/architecture/ORGANIZATION.md)
 · [lookup restrito e fluxo até o contexto](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)
 ([visão 36](docs/architecture/diagrams/rendered/36-restricted-membership-lookup.light.svg))
 
@@ -393,7 +410,7 @@ um check vermelho impeça a integração está na pendência `EXT-06` do
 | Como dois clientes fictícios seriam atendidos | [`docs/fde/`](docs/fde/README.md) |
 | A arquitetura | [`ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md), [diagramas](docs/architecture/diagrams/README.md), [C4](docs/architecture/C4/README.md), [fluxos de sequência](docs/architecture/sequence/README.md) |
 | As decisões e seus trade-offs | [índice dos ADRs](docs/adr/README.md) |
-| Como o isolamento entre organizações funciona | [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md), [contexto de tenant por transação](docs/architecture/TENANT_TRANSACTION_CONTEXT.md), [lookup restrito de memberships](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md), [identidade global](docs/architecture/GLOBAL_IDENTITY.md), [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md), [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md), [fluxo de isolamento](docs/architecture/sequence/tenant-isolation-flow.md) |
+| Como o isolamento entre organizações funciona | [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md), [contexto de tenant por transação](docs/architecture/TENANT_TRANSACTION_CONTEXT.md), [lookup restrito de memberships](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md), [identidade global](docs/architecture/GLOBAL_IDENTITY.md), [organização](docs/architecture/ORGANIZATION.md), [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md), [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md), [fluxo de isolamento](docs/architecture/sequence/tenant-isolation-flow.md) |
 | O contrato de erros da API | [catálogo de erros](docs/api/ERROR_CATALOG.md) |
 | Segurança | [`SECURITY.md`](SECURITY.md), [estratégia](docs/security/SECURITY_STRATEGY.md), [cadeias HTTP e CSRF](docs/security/HTTP_SECURITY_CHAINS.md), [modelo de ameaças](docs/security/threat-model/README.md), [investigação das funções de lookup](docs/security/investigations/lookup-function-ownership/README.md) |
 | Como a qualidade é comprovada | [`TEST_STRATEGY.md`](docs/testing/TEST_STRATEGY.md), [`CI_CD_STRATEGY.md`](docs/operations/CI_CD_STRATEGY.md) |

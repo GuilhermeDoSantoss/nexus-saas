@@ -1,0 +1,50 @@
+%% Nexus SaaS - what an organization is, and the four concepts it is kept apart from.
+%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/organizations/domain/organization/Organization.java,
+%% organizations/adapter/outbound/persistence/JdbcOrganizationRepository.java,
+%% backend/src/main/resources/db/changelog/organizations/tenants.sql,
+%% backend/src/main/resources/db/changelog/identity/global-identities.sql,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/shared/adapter/outbound/persistence/TenantRootRowLevelSecurityIntegrationTest.java,
+%% docs/architecture/ORGANIZATION.md.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart LR
+  accTitle: Organização, identidade, membership, permissão e plano
+  accDescr {
+    Cinco conceitos separados. A identidade é a pessoa, global, na tabela identities, já
+    implementada. A organização é a empresa cliente e também o tenant, na tabela tenants, já
+    implementada: identificador UUID versão 4, slug único global, nome, estado ACTIVE ou
+    SUSPENDED e versão, isolada por Row-Level Security sobre o próprio identificador, de modo
+    que cada transação vê somente a sua organização e a role de runtime só lê e cria. Ainda não
+    existe caso de uso nem endpoint para criar organizações. A membership, planejada, liga uma
+    identidade a uma organização com um papel. A permissão, planejada, é a matriz de papéis
+    avaliada no backend. O plano, planejado, é o catálogo global FREE e PRO e a assinatura da
+    organização. O estado da organização não se confunde com o da assinatura nem com o da
+    membership.
+  }
+
+  identity["`**Identidade**<br/>identities, global<br/>a pessoa: issuer e subject`"]
+  organization["`**Organização = tenant**<br/>tenants: id UUID v4, slug único,<br/>nome, ACTIVE ou SUSPENDED, versão`"]
+  isolation["`**Row-Level Security sobre id**<br/>cada transação vê só a sua organização;<br/>runtime lê e cria, não altera nem apaga`"]
+  membership["`**Membership**<br/>identidade + organização + papel<br/>(ORG-06)`"]
+  permission["`**Permissão**<br/>matriz de papéis no backend<br/>(ACC-02)`"]
+  plan["`**Plano e assinatura**<br/>catálogo FREE e PRO global<br/>(ENT-01)`"]
+  provisioning["`**Criação pelo usuário**<br/>caso de uso, endpoint e<br/>idempotência (ORG-02)`"]
+  note1["estados separados: organização suspensa não é assinatura<br/>vencida, nem membership revogada (GOV-15)"]
+
+  subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"]
+  end
+
+  organization --> isolation
+  identity -.-> membership
+  membership -.-> organization
+  membership -.-> permission
+  plan -.-> organization
+  provisioning -.-> organization
+  isolation ~~~ note1
+  note1 ~~~ legend
+
+  class identity,organization,isolation,legendImplemented implemented
+  class membership,permission,plan,provisioning,legendPlanned planned
+  class note1 note
+  class legend legendBox

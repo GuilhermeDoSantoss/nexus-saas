@@ -29,7 +29,7 @@ Visão: [da identidade autenticada ao contexto de tenant](diagrams/rendered/36-r
 | Receita A2 executada pelo Liquibase 5.0.5, inclusive falha no meio e substituição | **Provado com fixture** | `RestrictedLookupPrivilegesIntegrationTest` |
 | Função `memberships_of_principal`: contrato, isolamento, revogação, concorrência, plano | **Provado com fixture** | `RestrictedMembershipLookupIntegrationTest`, `...QueryPlanIntegrationTest` |
 | Função `lookup.identity_of_principal` no schema real: o identificador de um principal | **Implementado** (`IAM-04`): primeira função de produção pela receita A2, declarada em `ApprovedLookupAccess.APPLICATION` | changeset `identity-lookup-identity-of-principal`; [identidade global](GLOBAL_IDENTITY.md) |
-| Função `lookup.memberships_of_principal` no schema real | **Pendente**: `identities` já existe (`IAM-04`); faltam `tenants` (`ORG-01`) e `memberships` (`ORG-02`) | — |
+| Função `lookup.memberships_of_principal` no schema real | **Pendente**: `identities` (`IAM-04`) e `tenants` (`ORG-01`) já existem; falta `memberships` (`ORG-06`) | — |
 | Argumentos da função vindos só do token validado; `403`/`404` | **Pendente** (`ISO-06`) | — |
 | Lookup de convite por hash e de cobrança por referência | **Pendente** (`INV`, `PAY-05`), mesma receita | — |
 
@@ -285,9 +285,9 @@ por decisão de produto.
 
 | Dependência | O que entra | Microtarefa |
 |---|---|---|
-| Tabelas `tenants`, `memberships` | As tabelas, as colunas do `nexus_lookup` e as policies de leitura dele, no changeset de cada tabela (`identities` já existe, `IAM-04`) | `ORG-01`, `ORG-02` |
+| Tabelas `tenants`, `memberships` | `tenants` existe (`ORG-01`) sem nenhum acesso do `nexus_lookup`; a leitura de `(id, status)` e a policy de leitura dele entram em changeset próprio, junto com `memberships` e a função | `ORG-06` |
 | Função real | Changeset com a receita da seção 6, a mesma assinatura e a entrada correspondente em `ApprovedLookupAccess.APPLICATION` | Junto com a última dessas tabelas |
-| Policies da runtime em `tenants`; leitura de identidades de membros do tenant corrente | `tenants` usa `id`, não `tenant_id`; `identities` hoje é só inserção para a runtime | `ORG-01`, `ACC-02` |
+| Policies da runtime em `tenants`; leitura de identidades de membros do tenant corrente | `tenants`: **feito** no `ORG-01` (policy canônica sobre `id`, regra nominal no verificador). Identidades de membros: `identities` hoje é só inserção para a runtime | `ACC-02` |
 | Argumentos só do token validado; `403`/`404` | Tenant Resolver e seus testes | `ISO-06` |
 | Lista de organizações com nome ou slug para a interface | Decidir entre ampliar o resultado desta função (e a declaração) ou criar uma função própria de listagem | `ORG-03` |
 | Convite por hash, cobrança por referência | Mesma receita, mesma verificação | `INV`, `PAY-05` |

@@ -232,7 +232,7 @@ seção 2 e FK `tenant_id → tenants(id)`. A tabela `tenants` guarda a organiza
 
 | Tabela | Módulo | Chave primária | Foreign keys compostas | Unicidade e checks |
 |---|---|---|---|---|
-| `tenants` | `organizations` | `id` | — | `UNIQUE (slug)` global; `CHECK (status IN ('ACTIVE','SUSPENDED'))`. Policy usa `id` |
+| `tenants` | `organizations` | `id` | — | **Implementada** (`ORG-01`). `UNIQUE (slug)` global; `CHECK` de UUID v4, formato do slug (3 a 63), nome (NFC, 1 a 150, sem controle nem direção de texto), `status IN ('ACTIVE','SUSPENDED')` e `version >= 0`. Policy usa `id`; runtime só `SELECT` e `INSERT (id, slug, name)` ([organização](../ORGANIZATION.md)) |
 | `memberships` | `organizations` | `(tenant_id, identity_id)` | `identity_id → identities(id)` | `CHECK` de `role` e `status` |
 | `invitations` | `organizations` | `(tenant_id, id)` | `(tenant_id, invited_by) → memberships(tenant_id, identity_id)`; `accepted_by → identities(id)` | `UNIQUE (token_hash)`; `CHECK` de `status`; índice único parcial `(tenant_id, lower(email)) WHERE status = 'PENDING'` |
 | `subscriptions` | `entitlements` | `(tenant_id, id)` | `plan_code → plans(code)`; `(tenant_id, payment_id) → payments(tenant_id, id)` | `CHECK (status IN ('ACTIVE','SUSPENDED'))`; índice único parcial `(tenant_id) WHERE status = 'ACTIVE'` (ver ponto 7); índice único parcial `(tenant_id, payment_id) WHERE payment_id IS NOT NULL`; `CHECK (ends_at IS NULL OR ends_at > starts_at)` |
