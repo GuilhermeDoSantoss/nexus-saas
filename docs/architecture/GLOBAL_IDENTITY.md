@@ -28,7 +28,7 @@ criada no primeiro acesso" e "endpoint de sessão atual", dependendo de `IAM-02`
 | Recusa de emissor não configurado | **Implementado** | `TrustedIdentityIssuers`, ligado ao mesmo `NEXUS_OIDC_ISSUER_URI` da validação do token |
 | Identidade criada **no primeiro acesso** | **Implementado (`IAM-02`)** | O callback do login OIDC chama o caso de uso com `iss` e `sub` do ID token validado, **antes** de a sessão ser autenticada ([sequência de autenticação](sequence/authentication.md)). Falha no registro: nenhuma sessão. Provado em `BrowserLoginIntegrationTest` (primeiro acesso, acessos seguintes, dois logins simultâneos, recusas sem registro) e contra o Keycloak real no smoke test |
 | **Endpoint de sessão atual** (`GET /app/api/v1/session`) | **Implementado (`IAM-02`)** | Devolve `identityId`, `firstAccess` e o endereço de logout do provedor; nenhum token, claim ou subject |
-| Proteção da tabela global (grants, policies, verificação) | **Implementado para `identities`** | Fatia mínima do `ISO-04`; `plans` e `provisioning_requests` continuam no `ISO-04` |
+| Proteção da tabela global (grants, policies, verificação) | **Implementado para `identities`** | Fatia mínima do `ISO-04`; `plans` e `provisioning_requests` continuam no `ISO-04` ([classificação](GLOBAL_TABLES.md)) |
 
 A API `/api/v1` (Resource Server) não registra identidades: ela atende integrações por Client
 Credentials, cujo `sub` é um service principal (`IAM-05`), não uma pessoa.

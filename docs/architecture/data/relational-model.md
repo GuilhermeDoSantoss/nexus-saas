@@ -220,8 +220,8 @@ Roles (detalhes no ADR-002):
 | Tabela | Módulo | Por que é global | Constraints | Proteção |
 |---|---|---|---|---|
 | `identities` | `organizations` | Uma pessoa pode participar de várias organizações | PK `id` (UUID v4, `CHECK`); `UNIQUE (issuer, subject)`; `CHECK` de formato de emissor e sujeito | **Implementada** ([identidade global](../GLOBAL_IDENTITY.md)). Sem e-mail e sem nome: entram, se necessário, com a sessão do `IAM-02`. Runtime só com `INSERT (id, issuer, subject)`, sem leitura; resolve o identificador por `lookup.identity_of_principal`. Leitura de identidades de membros do tenant corrente: `ACC-02`. Sem `UPDATE`/`DELETE` |
-| `plans` | `entitlements` | Catálogo único controlado pelo backend | PK `code`; `CHECK (project_limit > 0)`; `CHECK (price_cents >= 0)`; `CHECK (currency = 'BRL')` | Runtime com `SELECT` apenas. Alterações somente por migration |
-| `provisioning_requests` | `organizations` | A chave de idempotência existe antes de existir o tenant | PK `(identity_id, idempotency_key)`; FK `identity_id → identities(id)`; FK `tenant_id → tenants(id)` | Runtime com `INSERT` e `SELECT`; acesso sempre filtrado por `identity_id` do principal autenticado; sem `UPDATE`/`DELETE` |
+| `plans` | `entitlements` | Catálogo único controlado pelo backend | PK `code`; `CHECK (project_limit > 0)`; `CHECK (price_cents >= 0)`; `CHECK (currency = 'BRL')` | Proposta: runtime com `SELECT` apenas; alterações somente por migration. `SELECT` com `USING (true)` é exceção à regra das tabelas globais e aguarda `GOV-24` ([classificação](../GLOBAL_TABLES.md)) |
+| `provisioning_requests` | `organizations` | A chave de idempotência existe antes de existir o tenant | PK `(identity_id, idempotency_key)`; FK `identity_id → identities(id)`; FK `tenant_id → tenants(id)` | Runtime com `INSERT`, sem `UPDATE`/`DELETE`. Como a runtime encontra a requisição anterior da própria identidade aguarda `GOV-24`: `SELECT` amplo com filtro só na aplicação foi descartado, porque leria as requisições de todas as identidades ([classificação](../GLOBAL_TABLES.md)) |
 
 ### 3.2 Tabelas tenant-scoped
 
