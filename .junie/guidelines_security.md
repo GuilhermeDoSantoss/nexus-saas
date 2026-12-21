@@ -58,10 +58,21 @@ endpoints, frontend, pagamentos, webhooks, logs, secrets, dependências ou CI. N
   da requisição ou qualquer dado vindo do JavaScript.
 - Membership é consultada no banco **a cada operação relevante** — não cacheada em sessão como
   autoridade. Revogação tem efeito na próxima requisição.
-- Organização `SUSPENDED` nega operações de negócio conforme a política definida.
+- Organização `SUSPENDED` nega **toda** operação de negócio do tenant — leitura ou mutação, de
+  qualquer papel e de service principals — na resolução do contexto de tenant, com `403` e `code`
+  estável próprio; os dados são preservados e a assinatura não muda (`GOV-15`). O estado da
+  organização e o estado da assinatura são independentes: assinatura suspensa ou vencida **não**
+  bloqueia acesso, só devolve a organização ao limite FREE. Se a leitura permanece durante a
+  suspensão é ponto aberto (`GOV-21`); até a decisão vale o bloqueio total.
 - Principal sem membership ativa no tenant da rota → `404`.
-- O `TenantContext` resolvido (tenant, identidade, role) viaja no `Input` do use case; não há
-  `ThreadLocal` de tenant.
+- O `TenantContext` resolvido viaja no `Input` do use case; não há `ThreadLocal` de tenant como
+  fonte de verdade. Hoje ele carrega tenant e identidade; o papel entra com a matriz de
+  permissões (`ACC-01`).
+- **Ter um `TenantContext` não é prova de autorização para a operação.** Ele prova apenas que o
+  resolvedor validou a membership ativa naquele tenant. A permissão para a ação é verificada pelo
+  use case, e o banco continua negando por RLS. Somente o módulo `access` pode criar um
+  `TenantContext` (regra ArchUnit); `TenantId.parse` valida a forma de um identificador e nada
+  mais.
 
 ## 4. Isolamento no banco
 
@@ -73,8 +84,13 @@ Regras completas em `guidelines_database.md`. Resumo inegociável:
 - Role de runtime sem `BYPASSRLS`, sem `SUPERUSER`, não dona das tabelas. Role de migrations
   separada.
 - Foreign keys compostas com `tenant_id`.
-- Lookups pré-contexto apenas por funções `SECURITY DEFINER` de propósito único, donas de uma
-  role dedicada sem `BYPASSRLS`. **Nenhum repositório genérico cross-tenant.**
+- Lookups pré-contexto apenas por funções `SECURITY DEFINER` de propósito único, de propriedade
+  de uma role dedicada sem `BYPASSRLS`, em schema dedicado, com `search_path = pg_catalog,
+  pg_temp` e nomes qualificados por schema (modelo proposto no
+  [ADR-013](../docs/adr/ADR-013-lookup-function-ownership.md); detalhe em
+  `guidelines_database.md`). **Nenhum repositório genérico cross-tenant.**
+- `app.tenant_id` e `set_config` só aparecem em `JdbcTenantTransactionRunner`; um teste varre o
+  bytecode e falha o build se outra classe de produção os contiver.
 - Qualquer alteração em policy, role, grant, função de lookup ou no `TenantTransactionRunner`
   exige reexecutar a suíte adversarial de RLS completa.
 
@@ -90,7 +106,11 @@ Regras completas em `guidelines_database.md`. Resumo inegociável:
 - Invariantes obrigatórias:
   - nunca remover ou rebaixar o último `OWNER`;
   - ninguém concede role igual ou superior à que não pode administrar (sem escalada);
-  - `ADMIN` gerencia apenas membros não-owner;
+  - `ADMIN` gerencia apenas membros não-owner (inclui outro `ADMIN`); nunca atua sobre um
+    `OWNER`, nunca concede `OWNER`, não contrata plano e não executa operação financeira
+    (`GOV-16`);
+  - `MANAGER` cria projetos e administra somente os que gerencia e as tarefas deles; sem
+    administração da organização e sem operação financeira (`GOV-16`);
   - somente `OWNER` inicia contratação do PRO e consulta pagamentos;
   - convite só é aceito pela identidade/destinatário pretendido, no tenant correto.
 - Toda nova permissão entra na matriz, na documentação e no teste parametrizado da matriz no
@@ -117,8 +137,10 @@ Regras completas em `guidelines_database.md`. Resumo inegociável:
 | Upload | Limite de tamanho, tipo validado pelo conteúdo, nome não confiável |
 | Resposta de erro | Problem Details sem stack trace, SQL, caminho interno ou dado de outro tenant |
 
-Headers: `Content-Security-Policy` restritiva (sem `unsafe-inline`/`unsafe-eval` em script;
-origens do SDK do provedor de pagamento adicionadas apenas onde necessário e documentadas),
+Headers: `Content-Security-Policy` restritiva (sem `unsafe-inline`/`unsafe-eval`). A rota de
+checkout é a única com política dedicada: cada origem do provedor de pagamento listada
+explicitamente, por diretiva, a partir da documentação oficial; nenhuma fonte curinga, nem
+esquema isolado como `https:` (`GOV-20`, ADR-007 seção 11). Demais headers:
 `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `frame-ancestors 'none'`, HSTS em HTTPS.
 
 ## 7. Secrets e dados sensíveis

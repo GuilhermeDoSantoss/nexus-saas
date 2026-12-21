@@ -126,6 +126,11 @@ flowchart TB
 
 - As interações do browser com o SDK do provedor (proteção de cartão e 3DS) e o formato da
   notificação financeira dependem de validação na documentação oficial do PagBank.
+- A página de checkout é a única que carrega script de terceiro (o SDK do provedor). A política
+  de conteúdo dedicada e mínima dessa rota foi decidida em 2026-12-20 (`GOV-20`) e ainda não
+  está implementada: a documentação do provedor confirma só a origem do script; as origens de
+  conexão e de quadros do desafio 3DS serão observadas em sandbox
+  ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md), seção 11).
 - O armazenamento de sessão do BFF (memória da instância ou armazenamento compartilhado) é uma
   decisão aberta tratada no ADR-004; com sessão em memória, a aplicação não escala
   horizontalmente sem afinidade.

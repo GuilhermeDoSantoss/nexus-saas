@@ -91,7 +91,10 @@ Conventional Commits.
 `GOV-01` (conciliação com o Blueprint v3.1) foi concluída em 2026-12-20
 ([rastreabilidade](BLUEPRINT_TRACEABILITY.md)). Decisões que ainda condicionam as PRs seguintes:
 `GOV-02` e `GOV-03` (o bootstrap adotou os valores recomendados, sujeitos a confirmação),
-`GOV-04`, `GOV-05`, `GOV-15` e `GOV-16` (ver checklist).
+`GOV-04` e `GOV-05` (ver checklist). `GOV-15` (estado da organização e da assinatura), `GOV-16`
+(escopo dos papéis), `GOV-19` (dados do pagador) e `GOV-20` (política de conteúdo do checkout)
+foram decididas em 2026-12-20 e deixaram de condicionar as PRs; o registro está em
+[rastreabilidade](BLUEPRINT_TRACEABILITY.md), seção 3.
 
 ### 3.2 Engineering Foundation
 
@@ -122,8 +125,10 @@ cumprir a exigência de demonstrar Keycloak e Spring Security em execução, o b
 mínimo de duas linhas da seção 3.3: o realm de desenvolvimento com dois clients (parte de
 `IAM-01`, linha 9) e a validação de assinatura, expiração, emissor e audiência em `/api/v1/**`
 (parte de `IAM-03`, linha 11). Scopes, usuários sintéticos, sessão de navegador e vínculo com
-tenant continuam nas linhas originais. O pipeline (linha 7) só conta como entregue depois de uma
-execução real conferida, e os gates de PR dependem da existência do branch `main` (`GOV-18`).
+tenant continuam nas linhas originais. O pipeline (linha 7) foi conferido em execuções reais,
+inclusive pelo gatilho de Pull Request contra `main`, criada a partir do commit documental
+(`GOV-18`). O que falta é tornar os gates obrigatórios: `main` ainda não tem proteção de branch
+(`EXT-06`).
 
 ### 3.3 REST Standards, Identity e Tenant Isolation
 
@@ -210,7 +215,7 @@ módulos porque o registro de identidade e a resolução de tenant só fazem sen
 |---|---|---|---|
 | 57 | `feat(observability): expose technical and business metrics` | OBS-02 | 49 |
 | 58 | `feat(observability): add telemetry pipeline and dashboards` | OBS-03, OBS-04 | 57 |
-| 59 | `docs(operations): add operational runbooks` | OBS-05 | 58 |
+| 59 | `docs(operations): complete the operational runbooks` | OBS-05, OBS-06 | 58 |
 | 60 | `test(security): run adversarial campaign and triage scanner findings` | SEC-03, SEC-04 | 56 |
 | 61 | `test(e2e): homologate two independent organizations end to end` | VAL-01, VAL-04 | 56, 60 |
 | 62 | `test(performance): measure read and write scenarios with k6` | VAL-02 | 61 |
@@ -220,6 +225,14 @@ módulos porque o registro de identidade e a resolução de tenant só fazem sen
 
 A homologação em sandbox dos três meios de pagamento (`PAY-11`) é uma atividade manual,
 autorizada, que precede a PR 61.
+
+Os runbooks das capacidades que já existem foram antecipados em uma PR própria
+(`docs(operations): add runtime-validated runbooks for the existing capabilities`); a PR 59 fecha
+a lista quando as capacidades restantes existirem (`OBS-06`). A validação desses runbooks gerou
+duas microtarefas: `SEC-06` (limites na busca de chaves do provedor de identidade), recomendada
+antes da PR 14 por ser um risco de disponibilidade alcançável sem autenticação (`R-14`) e entregue
+para revisão em `fix(security): bound identity provider key retrieval`, e
+`OBS-07` (sinais de operação que faltam), que acompanha a PR 57.
 
 ### 3.9 Evoluções P1 e P2
 

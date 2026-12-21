@@ -1,0 +1,66 @@
+%% Nexus SaaS - C4 Component: what lives inside the single Spring Boot application today.
+%% Backed by: docs/architecture/C4/03-component.md, docs/architecture/ARCHITECTURE.md (section 3),
+%% backend/src/main/java/com/guilhermedosantoss/nexus/** (bootstrap/NexusApplication.java,
+%% bootstrap/security/*, bootstrap/error/*, bootstrap/observability/*, shared/**, package-info.java
+%% of every module), backend/src/main/resources/application.yaml.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: C4 Component da aplicação Nexus SaaS
+  accDescr {
+    Dentro da aplicação existem hoje, no módulo bootstrap, o ponto de entrada
+    NexusApplication, a configuração de segurança HTTP com três cadeias, a configuração
+    de runtime, o tratamento de erros em Problem Details e o filtro de correlation id;
+    métricas e tracing estão planejados. O módulo shared tem os contratos de use case,
+    os erros de domínio e o contexto de tenant por transação; o contrato de autorização
+    está planejado. Os outros sete módulos têm apenas os pacotes criados: o código de
+    negócio está planejado, e o módulo integrations é uma evolução futura de prioridade P1.
+  }
+
+  subgraph bootstrap["bootstrap"]
+    main["`**NexusApplication**<br/>ponto de entrada,<br/>varre os módulos`"]
+    security["`**bootstrap.security**<br/>três SecurityFilterChain,<br/>sem sessão`"]
+    errors["`**bootstrap.error**<br/>GlobalProblemHandler,<br/>Problem Details (RFC 9457)`"]
+    runtime["`**Configuração de runtime**<br/>probes de health, Liquibase,<br/>pool nexus-runtime`"]
+    correlation["`**bootstrap.observability**<br/>CorrelationIdFilter:<br/>id na resposta e nos logs`"]
+    telemetry["`**Métricas e tracing**<br/>OpenTelemetry,<br/>dashboards`"]
+    main ~~~ runtime
+    security ~~~ correlation
+    errors ~~~ telemetry
+  end
+
+  subgraph modules["Módulos · só package-info"]
+    organizations["`**organizations**`"]
+    access["`**access**`"]
+    projects["`**projects**`"]
+    entitlements["`**entitlements**`"]
+    payments["`**payments**`"]
+    audit["`**audit**`"]
+    integrations["`**integrations**`"]
+    organizations ~~~ payments
+    access ~~~ audit
+    projects ~~~ integrations
+  end
+
+  subgraph shared["shared"]
+    contracts["`**application.usecase**<br/>UseCase, UnitUseCase,<br/>NullaryUseCase`"]
+    domainErrors["`**domain.error**<br/>NexusException, ErrorCode,<br/>ErrorCategory`"]
+    tenancy["`**Contexto de tenant**<br/>TenantId, TenantContext,<br/>TenantTransactionRunner`"]
+    authorization["`**Contrato de autorização**<br/>implementado por access,<br/>usado pelos módulos`"]
+    contracts ~~~ tenancy
+    domainErrors ~~~ authorization
+  end
+
+  subgraph legend["Legenda · seta tracejada: previsto"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendFuture["Futuro (P1/P2)"]
+  end
+
+  bootstrap -.->|"compõe os módulos"| modules
+  modules -.->|"usam o kernel compartilhado"| shared
+  shared ~~~ legend
+
+  class main,security,runtime,errors,correlation,contracts,domainErrors,tenancy,legendImplemented implemented
+  class telemetry,organizations,access,projects,entitlements,payments,audit,authorization,legendPlanned planned
+  class integrations,legendFuture future
+  class bootstrap,modules,shared boundary
+  class legend legendBox

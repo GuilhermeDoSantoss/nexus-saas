@@ -15,9 +15,11 @@ on:
 permissions:
   contents: read
 
+# Same rule as the CI workflow: superseded pull request runs are cancelled, every commit pushed to
+# main keeps its own analysis.
 concurrency:
-  group: codeql-${{ github.ref }}
-  cancel-in-progress: true
+  group: codeql-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   analyze:

@@ -1,0 +1,42 @@
+/*
+ * Structural rules shared by the light and the dark variant. Colours never live here: they come
+ * from <theme>.json (Mermaid themeVariables) and <theme>.classes.mmd (classDef).
+ *
+ * The render script passes this file to mermaid-cli with --cssFile. Mermaid scopes every selector
+ * under the id of the generated <svg>, after its own rules, so plain selectors are enough.
+ */
+
+/* Mermaid draws edge-label backgrounds half transparent, which lets the line show through the text. */
+.edgeLabel rect,
+.edgeLabel .background {
+  opacity: 1;
+}
+
+/* Edge labels are secondary information: one step smaller than node text, never below 13px. */
+.edgeLabel text {
+  font-size: 13px;
+}
+
+/* Boundary titles stand out from the nodes they contain. */
+.cluster-label tspan {
+  font-weight: bold;
+}
+
+/* The legend is secondary: its title (which also explains the arrow styles) is plain and small. */
+.cluster.legendBox .cluster-label tspan {
+  font-weight: normal;
+  font-size: 13px;
+}
+
+/* "Planned" relations: a clearly dashed line instead of Mermaid's faint 2px dots. */
+.flowchart-link.edge-pattern-dotted {
+  stroke-dasharray: 6 4;
+  stroke-width: 1.4px;
+}
+
+/* Legend entries and free-standing notes are secondary too. Their node ids start with "legend"
+   or "note" by convention (see README.md), which is how they are selected here. */
+.node[id*="-flowchart-legend"] text,
+.node[id*="-flowchart-note"] text {
+  font-size: 13px;
+}

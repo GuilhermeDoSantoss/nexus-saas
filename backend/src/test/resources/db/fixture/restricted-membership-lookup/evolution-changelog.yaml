@@ -1,0 +1,4 @@
+# Test fixture: publishes a lookup function of its own, the first step of the evolution proof.
+databaseChangeLog:
+  - include:
+      file: db/fixture/restricted-membership-lookup/evolution.sql

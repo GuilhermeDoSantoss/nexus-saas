@@ -15,6 +15,7 @@ uma fronteira de confiança mudar.
 | Memberships e papéis | Determinam todo o acesso |
 | Assinaturas e pagamentos | Receita e direito de uso |
 | Sessões e tokens | Personificação |
+| Dados do pagador informados no checkout | Dado pessoal em trânsito para o provedor; não é guardado (`GOV-19`) |
 | Trilha de auditoria | Rastreabilidade e não repúdio |
 | Segredos de integração | Acesso ao banco, ao Keycloak e ao provedor de pagamento |
 | Disponibilidade da plataforma | Compartilhada por todos os tenants |
@@ -54,7 +55,7 @@ para o banco: por isso existe RLS.
 | T-02 | Contexto de tenant herdado de outra requisição | I, E | Conexão reutilizada do pool | `set_config(..., true)`; teste de reutilização de conexão | ADR-002 | Planejado |
 | T-03 | BOLA/IDOR entre tenants | I, T | Troca de identificador na rota | Tenant validado por membership; `404`; foreign keys compostas | ADR-005 | Planejado |
 | T-04 | IDOR dentro do tenant | I, T | Membro acessa projeto não atribuído | Política de escopo por recurso | ADR-005 | Planejado |
-| T-05 | Escalada de privilégios | E | ADMIN concede ADMIN/OWNER; alteração do próprio papel | Regras de concessão; testes por papel | ADR-005 | Planejado |
+| T-05 | Escalada de privilégios | E | ADMIN concede OWNER ou atua sobre um OWNER; elevação do próprio papel | Regras de concessão (`GOV-16`: ADMIN gerencia membros não-owner e nunca concede OWNER); testes por papel | ADR-005 | Planejado |
 | T-06 | Organização sem OWNER | T, D | Remoções concorrentes | Lock nas memberships OWNER | ADR-005 | Planejado |
 | T-07 | Falha de autenticação | S | Sessão fixada; token forjado | Rotação de sessão; validação de assinatura, `iss`, `aud`, `exp` | ADR-004 | Planejado |
 | T-08 | CSRF | T | Site malicioso dispara mutação | Token CSRF; `SameSite=Lax` | ADR-004 | Planejado |
@@ -77,6 +78,8 @@ para o banco: por isso existe RLS.
 | T-25 | Evento assíncrono forjado ou duplicado (P1) | S, T | Mensagem na fila | Validação de envelope; deduplicação; revalidação do tenant | ADR-008 | Não iniciado |
 | T-26 | Vazamento por cache (P1) | I | Chave sem tenant | Construtor único de chaves; Redis nunca autoridade | ADR-009 | Não iniciado |
 | T-27 | Formula injection em relatórios CSV (P1) | T | Célula iniciada por `=`, `+`, `-`, `@` | Neutralização na exportação | ADR futuro | Não iniciado |
+| T-28 | Script de terceiro no checkout ou política de conteúdo ampla demais | T, I, E | SDK do provedor comprometido; fonte curinga ou `unsafe-*` na política; exceção do checkout aplicada a outras rotas | Política dedicada e mínima só na rota de checkout; origens explícitas por diretiva; sem curinga nem `unsafe-*`; teste do header por rota | ADR-010, ADR-007 | Planejado (`GOV-20`); lista de origens a validar em sandbox |
+| T-29 | Exposição de dados pessoais do pagador | I | Persistência, log, auditoria, mensagem de erro ou payload bruto do provedor guardado | Minimização: coletar só o que o provedor exige por meio de pagamento; não persistir; redação de logs; o adapter descarta o payload bruto | ADR-007 | Planejado (`GOV-19`) |
 
 ## 4. Hipóteses do modelo
 

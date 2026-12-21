@@ -219,8 +219,11 @@ uma** ativação e um evento de auditoria.
 
 - Restrição real de conta, sandbox ou emissor em qualquer meio é documentada com o impacto —
   não contornada com simulação apresentada como homologação.
-- Origens de script/frame do SDK do provedor entram na CSP apenas nas páginas de checkout e
-  ficam documentadas.
+- Origens de script/frame do SDK do provedor entram na CSP **somente na rota de checkout**, uma
+  a uma e por diretiva, sem curinga, `unsafe-inline` ou `unsafe-eval` (`GOV-20`). A documentação
+  oficial só confirma a origem do script do SDK; as demais são observadas em sandbox com a
+  política em modo somente-relatório antes de serem impostas. Se o débito com 3DS não couber na
+  política, a saída é decisão do responsável (`GOV-22`), nunca afrouxamento silencioso.
 
 ## 10. Segurança e dados
 
@@ -228,9 +231,17 @@ uma** ativação e um evento de auditoria.
   de requisição/resposta do provedor, credenciais.
 - Persistir no máximo o que o provedor devolver para exibição e o negócio exigir (ex.: bandeira
   e últimos dígitos **[validar]**).
+- **Dados do pagador — minimização (`GOV-19`).** Coletar somente os campos que o contrato
+  oficial do provedor exige para o meio de pagamento escolhido (ADR-007, seção 10, campo a
+  campo). CPF ou CNPJ, nome, e-mail, telefone e endereço são repassados ao provedor e **não são
+  persistidos**: nada em tabela, cache, fila, evento, sessão ou armazenamento do navegador. Nunca
+  aparecem em log, auditoria, métrica, trace, `toString`, mensagem de validação ou Problem
+  Details. O backend rejeita campo do pagador que o meio escolhido não prevê.
+- O hash de payload da idempotência nunca é calculado sobre dado do pagador em claro (um CPF é
+  reversível por força bruta).
 - Credenciais do provedor só em variável de ambiente do backend; nunca no bundle do frontend.
 - Auditoria registra: cobrança criada, confirmada, recusada, expirada, PRO ativado — com
-  `payment_id`, método, valor e status; sem dado de cartão.
+  `payment_id`, método, valor e status; sem dado de cartão e sem dado do pagador.
 - Escopo de segurança de dados de cartão e limitações: `docs/security/`.
 
 ## 11. Testes

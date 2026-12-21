@@ -4,10 +4,6 @@
 spring:
   application:
     name: nexus-backend
-  mvc:
-    problemdetails:
-      # RFC 9457 bodies for framework-level errors (unknown route, unsupported method, ...).
-      enabled: true
   datasource:
     # Runtime pool: connects as the least-privileged role (no BYPASSRLS, owns no table).
     url: ${NEXUS_DB_URL}
@@ -17,6 +13,8 @@ spring:
       pool-name: nexus-runtime
       # Small and explicit: the reference machine has 4 GB and PostgreSQL connections are not free.
       maximum-pool-size: ${NEXUS_DB_POOL_MAX_SIZE:8}
+      # Two warm connections: the first requests after an idle period do not pay for connection
+      # setup, and the pool still shrinks far below its maximum when there is no traffic.
       minimum-idle: 2
       # Fail fast under saturation instead of queueing requests behind an exhausted pool.
       connection-timeout: 3000
@@ -44,13 +42,37 @@ spring:
           # Fixed on purpose. The audience is part of the API contract, not environment
           # configuration: an empty value would silently remove the audience check.
           audiences: nexus-api
+  web:
+    error:
+      whitelabel:
+        # No HTML error page: it would reveal the framework and is useless to an API client. Errors
+        # are rendered as RFC 9457 problem documents by the bootstrap.error package.
+        enabled: false
 
 server:
   port: ${NEXUS_HTTP_PORT:8080}
+  # In-flight requests finish before the JVM stops, so a restart does not cut a transaction that
+  # was about to commit.
   shutdown: graceful
-  error:
-    whitelabel:
-      enabled: false
+
+nexus:
+  security:
+    # Bounds on fetching the identity provider's signing keys (SEC-06). The key id that selects a
+    # key comes from the token header, so these limits are what an anonymous client can make the
+    # application spend on the provider. See IdentityProviderKeySettings for the invariants.
+    identity-provider-keys:
+      # A healthy provider answers the key set in milliseconds; a request thread never waits more
+      # than connect + read for it.
+      connect-timeout: 2s
+      read-timeout: 3s
+      # A realm publishes a handful of keys (a few KiB); anything far larger is not a key set.
+      size-limit: 50KB
+      # Keys are re-read this often, so a key the provider withdraws stops being accepted soon.
+      time-to-live: 5m
+      # At most one request to the provider per interval, whatever triggers it.
+      minimum-refresh-interval: 30s
+      # While the provider is down, keys this old are still trusted; then tokens get 503.
+      maximum-staleness: 1h
 
 management:
   endpoints:
@@ -60,6 +82,8 @@ management:
         include: health
   endpoint:
     health:
+      # The probes are anonymous. Component names and details describe the internal topology, so
+      # callers only ever see the aggregate status.
       show-details: never
       probes:
         enabled: true

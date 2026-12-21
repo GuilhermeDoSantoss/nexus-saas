@@ -21,7 +21,7 @@ transação. Ler junto com `guidelines_security.md`.
 |---|---|---|---|
 | `nexus_migrator` | sim | Liquibase | Dona dos objetos; DDL |
 | `nexus_app` | sim | Runtime da aplicação | `SELECT/INSERT/UPDATE/DELETE` mínimos por tabela; `EXECUTE` nas funções de lookup; **sem** `BYPASSRLS`, **sem** `SUPERUSER`, **não** dona de tabela |
-| `nexus_lookup` | não | Dona das funções `SECURITY DEFINER` de lookup restrito | `SELECT` apenas nas colunas necessárias; sem `BYPASSRLS` |
+| `nexus_lookup` | não | Dona das funções `SECURITY DEFINER` de lookup restrito | `SELECT` por coluna, apenas nas colunas que cada função lê, mais policy `FOR SELECT`; sem `BYPASSRLS`; sem `CREATE` permanente em qualquer schema |
 
 - Os nomes acima são a convenção proposta; o que importa é a separação.
 - As roles são criadas pela **infraestrutura** (script de inicialização em
@@ -98,6 +98,9 @@ create policy projects_tenant_isolation on projects
   with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 ```
 
+- Forma completa, motivo de cada linha e provas: [`TENANT_ROW_LEVEL_SECURITY.md`](../docs/architecture/TENANT_ROW_LEVEL_SECURITY.md).
+  `TenantIsolationCatalogIntegrationTest` reprova no build qualquer tabela, view ou função do
+  schema da aplicação fora da forma canônica.
 - `ENABLE` **e** `FORCE` em toda tabela tenant-scoped.
 - `USING` (o que se lê/altera/remove) **e** `WITH CHECK` (o que se grava).
 - Forma obrigatória da expressão: `nullif(current_setting('app.tenant_id', true), '')::uuid`.
@@ -107,6 +110,12 @@ create policy projects_tenant_isolation on projects
   - contexto malformado → erro de cast → a operação falha.
   Nos três casos o resultado é negação (fail-closed).
 - Policy sempre com `TO <role>` explícito. Não criar policy permissiva adicional "temporária".
+- Runtime recebe só `select, insert, update, delete`. **`TRUNCATE` ignora o RLS** e apagaria todos
+  os tenants; `TRIGGER`, `REFERENCES` e `MAINTAIN` também não são concedidos.
+- View legível pela runtime exige `with (security_invoker = true)`: sem isso ela roda com os
+  privilégios da dona e ignora o RLS. Materialized view e foreign table não aceitam RLS e nunca
+  são legíveis pela runtime.
+- Foreign key entre tabelas por tenant pareia `tenant_id`: a verificação de FK ignora o RLS.
 - Tabelas globais (ex.: `plans`, `identities`) precisam de justificativa escrita e de grants
   mínimos; dado pessoal em tabela global exige política de acesso própria.
 
@@ -119,45 +128,86 @@ select set_config('app.tenant_id', $1, true);  -- third arg true = transaction-l
 - Primeiro comando de toda transação tenant-scoped, **parametrizado**, na mesma conexão.
 - Nunca `SET app.tenant_id = '...'` por concatenação, nunca escopo de sessão
   (`set_config(..., false)`), nunca `connectionInitSql` do pool.
-- A única implementação é a da porta `TenantTransactionRunner`. Repositórios tenant-scoped
-  recusam executar fora de transação com tenant vinculado.
+- A única implementação é a da porta `TenantTransactionRunner`
+  (`JdbcTenantTransactionRunner`). Repositórios tenant-scoped recebem o `TenantId` como
+  parâmetro, chamam `TenantTransactionGuard.requireActive(tenantId)` antes do SQL e ainda
+  filtram por `tenant_id` na consulta; o RLS é a terceira barreira, não a única.
+- O adapter confere o valor devolvido por `set_config` e, antes do `COMMIT`, o estado da
+  transação no driver: PostgreSQL responde `COMMIT` com rollback quando a transação foi abortada
+  por um comando que falhou, e o pgjdbc não sinaliza. Sem essa conferência, um `catch` que engole
+  a falha de um comando faria a chamada retornar com sucesso sem nada persistido.
+- Comportamento do PostgreSQL 17 verificado por teste: em sessão nova o parâmetro é `NULL`;
+  depois de qualquer transação que o definiu, é string vazia; fora de transação o valor não
+  alcança o comando seguinte.
 
 ### Lookups antes do contexto
 
 Três consultas precisam ocorrer antes de existir tenant: memberships de uma identidade, convite
-pelo hash do token, cobrança pela referência do provedor. Para cada uma:
+pelo hash do token, cobrança pela referência do provedor. O modelo de propriedade e de privilégios
+é o do [ADR-013](../docs/adr/ADR-013-lookup-function-ownership.md), **aceito como direção** em
+`GOV-23` (alternativa A2). O mecanismo foi implementado e validado no `ISO-03`
+([lookup restrito](../docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)); cada função real é
+criada no changeset que cria a última tabela que ela lê. Para cada consulta:
 
 ```sql
-create function access_list_memberships(p_identity_id uuid)
-  returns table (tenant_id uuid, role text, status text)
+create function lookup.memberships_of_principal(p_issuer text, p_subject text)
+  returns table (tenant_id uuid, role text, tenant_status text)
   language sql
   stable
+  strict
   security definer
-  set search_path = pg_catalog, public
+  set search_path = pg_catalog, pg_temp
 as $$
-  select m.tenant_id, m.role, m.status
-    from memberships m
-   where m.identity_id = p_identity_id
+  select m.tenant_id, m.role, t.status
+    from public.identities i
+    join public.memberships m on m.identity_id = i.id
+    join public.tenants t on t.id = m.tenant_id
+   where i.issuer = p_issuer
+     and i.subject = p_subject
+     and m.status = 'ACTIVE'
+   order by m.tenant_id
 $$;
 
-alter function access_list_memberships(uuid) owner to nexus_lookup;
-revoke all on function access_list_memberships(uuid) from public;
-grant execute on function access_list_memberships(uuid) to nexus_app;
+revoke all on function lookup.memberships_of_principal(text, text) from public;
+grant execute on function lookup.memberships_of_principal(text, text) to nexus_app;
+grant create on schema lookup to nexus_lookup;
+alter function lookup.memberships_of_principal(text, text) owner to nexus_lookup;
+revoke create on schema lookup from nexus_lookup;
 ```
 
-- **Atenção ao dono da função:** `alter function ... owner to nexus_lookup` exige que
-  `nexus_lookup` tenha `CREATE` no schema da função, e o baseline só lhe concede `USAGE` em
-  `public` (falha reproduzida em PostgreSQL 17.12). O exemplo acima só funciona depois da decisão
-  registrada em `ISO-03`: schema dedicado de propriedade de `nexus_lookup` (recomendado) ou
-  concessão transitória de `CREATE` no changeset. O baseline já revoga de `PUBLIC` o `EXECUTE`
-  padrão de funções novas; o `grant execute` explícito continua obrigatório.
-- Função de propósito único, com parâmetros de busca exatos, retornando apenas as colunas
-  necessárias. Sem SQL dinâmico.
-- Dona: `nexus_lookup` (sem `BYPASSRLS`), com policy `FOR SELECT TO nexus_lookup` restrita à
-  tabela consultada.
-- `search_path` fixado na função.
-- Proibido criar repositório, função ou view genérica com acesso cross-tenant.
-- O nome e a assinatura exata são definidos na implementação; o padrão acima é obrigatório.
+- **Schema dedicado.** As funções ficam no schema `lookup`, de propriedade de `nexus_migrator` e
+  criado pelo script de provisionamento. `nexus_app` recebe apenas `USAGE` nesse schema e
+  `EXECUTE` em cada função.
+- **A ordem dos comandos é obrigatória.** `EXECUTE` é concedido **antes** da transferência: depois
+  dela, `nexus_migrator` deixa de poder alterar os privilégios da função. `alter function ... owner
+  to nexus_lookup` exige que `nexus_lookup` tenha `CREATE` no schema da função; por isso o
+  `CREATE` é concedido e revogado na mesma transação do changeset, só no schema `lookup`, nunca
+  em `public`.
+- **`search_path = pg_catalog, pg_temp` e nomes qualificados por schema.** A forma
+  `pg_catalog, public` é sequestrável: quando `pg_temp` não é listado, o PostgreSQL o consulta
+  primeiro para relações, e uma tabela temporária com o mesmo nome substitui a real.
+- **Leitura de `nexus_lookup`:** `SELECT` por coluna e policy `FOR SELECT TO nexus_lookup` em cada
+  tabela lida. Só o grant não basta: com `FORCE` e sem policy aplicável a role não enxerga linha
+  alguma.
+- **Alterar o corpo** é `DROP` + criar + conceder + transferir, no mesmo changeset. `CREATE OR
+  REPLACE` como `nexus_migrator` falha com `must be owner`, e esse é o comportamento desejado.
+- Função de propósito único, com parâmetros de busca exatos, `STRICT`, retornando apenas as
+  colunas necessárias. Sem SQL dinâmico, sem sobrecarga sem argumento, sem padrão de busca.
+- O banco não sabe quem chama: a restrição à identidade autenticada é da aplicação, que só passa
+  `issuer` e `subject` extraídos do token já validado.
+- Proibido criar repositório, função ou view genérica com acesso cross-tenant. Proibido conceder
+  `BYPASSRLS`, `SUPERUSER` ou `TEMPORARY` à role de runtime para contornar o modelo.
+- **Toda função e toda leitura do `nexus_lookup` entram em `ApprovedLookupAccess.APPLICATION` no
+  mesmo commit** (assinatura e resultado da função; colunas de cada tabela). Sem isso o build
+  reprova: `RestrictedLookupCatalog` e `TenantIsolationCatalog` não aceitam nada que não esteja
+  declarado, e não existe exceção por nome de schema.
+- **Em SQL formatado do Liquibase, nenhuma linha de comentário pode começar com `-- changeset`,
+  `-- rollback`, `-- precondition` e afins:** o parser lê a linha como diretiva e o changelog
+  quebra. Reescreva a frase.
+- O modelo acima é obrigatório. As provas que o sustentam estão em
+  `RestrictedLookupCatalogIntegrationTest`, `RestrictedLookupPrivilegesIntegrationTest` e
+  `RestrictedMembershipLookupIntegrationTest`; os experimentos originais são reproduzíveis com
+  [`run-all.sh`](../docs/security/investigations/lookup-function-ownership/README.md).
 
 ## 6. Transações
 
@@ -238,11 +288,38 @@ Zero linhas afetadas → recarregar: inexistente → `404`; versão diferente �
   exercitado.
 - Lista adversarial obrigatória de RLS: `guidelines_testing.md`.
 
-## 11. Checklist rápido
+## 11. Documentação de migrations e SQL
+
+Uma migration é lida anos depois, por quem não participou da decisão, e não pode ser editada
+depois de aplicada. O comentário é escrito junto com o DDL, em inglês técnico (regra geral em
+`guidelines_java.md`, seção 8).
+
+- **Changeset**: a linha `--comment:` resume o propósito. Acima de cada instrução relevante, um
+  comentário `--` explica o motivo, a invariante protegida e o que acontece se a instrução for
+  removida de um changeset futuro equivalente.
+- **Policy de RLS**: o comentário diz qual predicado isola o tenant, por que existem `USING` e
+  `WITH CHECK`, e qual é o comportamento com contexto ausente (nenhuma linha, nunca erro que
+  revele existência).
+- **Função `SECURITY DEFINER`**: dono, `search_path` fixado, quem recebe `EXECUTE`, qual é o
+  conjunto máximo de linhas que a função pode revelar e por que ela não aceita um identificador
+  arbitrário de tenant.
+- **Constraint, FK composta e índice**: qual invariante de negócio a constraint materializa e
+  qual consulta o índice atende.
+- **Grants**: privilégio mínimo e o motivo de cada privilégio concedido.
+- **Consulta em adapter**: comentário acima do SQL quando houver lock (`FOR UPDATE`, ordem de
+  aquisição), janela de concorrência tratada, `ON CONFLICT`, CTE ou paginação por cursor.
+- **Controle transacional**: o adapter que abre a transação documenta a ordem obrigatória
+  (`set_config` antes de qualquer consulta de negócio), a propagação e o comportamento em
+  rollback.
+- `COMMENT ON` em tabelas e colunas é opcional; quando usado, não substitui o comentário do
+  changeset, porque o catálogo não explica a decisão.
+
+## 12. Checklist rápido
 
 - [ ] Tabela nova tem `tenant_id`, PK/FK compostas, RLS `ENABLE`+`FORCE`, policy com `USING` e
       `WITH CHECK`, grants mínimos — tudo no mesmo changeset?
 - [ ] Nenhum changeset já aplicado foi editado?
+- [ ] Changeset, policies, funções, grants e consultas com lock comentados conforme a seção 11?
 - [ ] Toda query parametrizada?
 - [ ] Ordem de locks respeitada (`usage` antes de `projects`)?
 - [ ] Update com verificação de versão e contagem de linhas?

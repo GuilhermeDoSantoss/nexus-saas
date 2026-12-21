@@ -10,7 +10,9 @@ Status: **proposta**, conciliada com o Blueprint v3.1 em 2026-12-20
 ([rastreabilidade](../BLUEPRINT_TRACEABILITY.md)). As decisões estão registradas em
 [`docs/adr/`](../adr/README.md); este documento descreve a estrutura resultante. O estado de
 implementação de cada parte está em [`PROJECT_CHECKLIST.md`](../PROJECT_CHECKLIST.md).
-Diagramas: [`C4/`](C4/) e [`sequence/`](sequence/).
+Diagramas: [`C4/`](C4/) e [`sequence/`](sequence/). As visões renderizadas (SVG e PNG, tema claro
+e escuro), com índice, legenda de estado e regras de geração, ficam em
+[`diagrams/`](diagrams/README.md).
 
 ## 1. Estilo arquitetural
 
@@ -48,8 +50,10 @@ Consequência prática: use cases são instanciados por classes `@Configuration`
 
 ## 3. Módulos
 
-Pacote base: `io.github.guilhermedosantoss.nexus`, adotado no bootstrap por ser a opção
-recomendada; a confirmação do responsável continua aberta em `GOV-03` (renomear agora é barato).
+Pacote base: `com.guilhermedosantoss.nexus`, definido pelo responsável pelo projeto (`GOV-03`).
+O grupo do artefato no Gradle acompanha o prefixo (`com.guilhermedosantoss`). A convenção do Java
+associa o prefixo a um domínio controlado por quem publica; isso só tem efeito prático se algum
+artefato for publicado em repositório público, o que não está previsto para esta aplicação.
 
 A divisão de responsabilidades segue a tabela de módulos do Blueprint v3.1. As tabelas físicas
 são previsão: passam a existir, e a valer como fonte de verdade, nas migrations de cada
@@ -88,8 +92,10 @@ capacidade.
     └── config/               @Configuration do módulo
 ```
 
-Os diretórios se chamam `inbound`/`outbound` porque `in` é palavra reservada do Java e não pode
-ser nome de pacote.
+Os diretórios se chamam `inbound`/`outbound` porque o nome completo deixa explícita a direção do
+adapter em relação à aplicação: `inbound` recebe chamadas de fora e aciona use cases; `outbound`
+implementa portas de saída. É uma escolha de legibilidade, não uma restrição da linguagem: `in`
+não é palavra reservada do Java (JLS 21, seção 3.9) e seria um nome de pacote válido.
 
 Criar apenas os diretórios que o módulo efetivamente usa.
 
@@ -164,6 +170,10 @@ BFF e API de integração usam controllers distintos (autenticação e contrato 
 
 Erros seguem RFC 9457 (`application/problem+json`) com extensões `code`, `correlationId` e
 `details`. Recurso de outro tenant responde `404`, nunca `403`, para não confirmar existência.
+O vocabulário de erros (`ErrorCode`, `ErrorCategory`, `NexusException`) vive em
+`shared.domain.error`, sem HTTP; a tradução para status e documento acontece somente em
+`bootstrap.error`, inclusive para falhas anteriores aos controllers (cadeia de segurança, filtros e
+dispatch de erro do container). Contrato publicado: [catálogo de erros](../api/ERROR_CATALOG.md).
 
 ## 5. Contexto de tenant e transações
 
@@ -176,28 +186,50 @@ sequenceDiagram
     participant DB as PostgreSQL
     C->>A: principal + tenantId da rota
     A->>DB: lookup restrito de memberships da identidade (use case de organizations)
-    A-->>C: TenantContext(tenantId, identityId, role) ou 404
+    A-->>C: TenantContext(tenantId, identityId) ou 404
     C->>U: execute(input com TenantContext)
-    U->>T: inTenantTransaction(tenantId, trabalho)
+    U->>T: execute(context, trabalho)
     T->>DB: BEGIN
     T->>DB: select set_config('app.tenant_id', $1, true)
     T->>DB: SQL de negócio (filtrado por RLS)
     T->>DB: COMMIT (o contexto morre com a transação)
 ```
 
-- `TenantTransactionRunner` é uma porta em `shared.application`; a implementação usa
-  `TransactionTemplate` e define o contexto como **primeiro comando** da transação.
-- O contexto é `SET LOCAL` (terceiro argumento `true`): termina no `COMMIT`/`ROLLBACK` e não
+**Estado.** A porta, o adapter JDBC e os value objects estão **implementados** (`ISO-01`) e
+provados com PostgreSQL real. O schema `lookup`, seus privilégios e a verificação de catálogo
+existem (`ISO-03`, parcial); a função de memberships foi provada com tabelas de teste
+([lookup restrito](RESTRICTED_MEMBERSHIP_LOOKUP.md)). O `TenantAccessResolver`, a função no schema
+real e as tabelas tenant-scoped ainda **não existem** (`ISO-06`, `IAM-04`, `ORG-01`, `ORG-02`,
+`ACC-01`): até lá nenhum código de produção cria um `TenantContext`. Desenho completo, alternativas e provas:
+[contexto de tenant por transação](TENANT_TRANSACTION_CONTEXT.md).
+
+- `TenantTransactionRunner` é uma porta em `shared.application.port`, com as operações
+  `execute` (leitura e escrita), `read` (somente leitura) e `run` (sem retorno). A implementação,
+  `JdbcTenantTransactionRunner`, usa `TransactionTemplate` e define o contexto como **primeiro
+  comando** da transação, na mesma conexão em que o trabalho executa.
+- O `TenantContext(tenantId, identityId)` é o resultado de uma autorização, não um dado de
+  entrada: somente o módulo `access` pode criá-lo (regra ArchUnit). O papel do membro entra no
+  contexto junto com a matriz de permissões (`ACC-01`).
+- O contexto é local à transação (terceiro argumento `true`): termina no `COMMIT`/`ROLLBACK` e não
   sobrevive à devolução da conexão ao pool.
+- Uma chamada aninhada participa da transação aberta **somente** para o mesmo tenant. Tenant
+  diferente, escrita dentro de transação somente leitura e transação aberta por outro componente
+  são recusados com `TenantTransactionViolationException`, e a transação inteira é marcada para
+  rollback.
+- Nenhum outro componente demarca transação nem toca em `app.tenant_id`: as duas regras são
+  verificadas no build (ArchUnit e varredura do bytecode).
 - As policies comparam `tenant_id` com `NULLIF(current_setting('app.tenant_id', true), '')::uuid`.
   Contexto ausente resulta em `NULL` (nenhuma linha visível, nenhum `INSERT` aceito); contexto
   malformado falha no cast. Em ambos os casos o resultado é negação.
-- Repositórios tenant-scoped recusam executar fora de uma transação com tenant vinculado
-  (defesa em profundidade na aplicação; o banco nega de qualquer forma).
+- Repositórios tenant-scoped recebem o tenant como parâmetro e chamam
+  `TenantTransactionGuard.requireActive(tenantId)` antes de executar SQL (defesa em profundidade
+  na aplicação; o banco nega de qualquer forma).
 - Lookups que precisam ocorrer **antes** de existir contexto de tenant (memberships de uma
   identidade, convite por hash do token, cobrança por referência do provedor) usam funções
   `SECURITY DEFINER` de escopo mínimo, de propriedade de uma role dedicada sem `BYPASSRLS`
-  (ver ADR-002). Não existe repositório genérico cross-tenant.
+  (ver ADR-002; o modelo de propriedade e de privilégios está proposto no
+  [ADR-013](../adr/ADR-013-lookup-function-ownership.md)). Não existe repositório genérico
+  cross-tenant.
 - Tabelas globais (`identities`, `plans`, `provisioning_requests`) não têm `tenant_id`; são
   protegidas por grants mínimos e, no caso de `identities`, por policy própria (ADR-002).
 - Nomenclatura: **organização** é o termo de produto e o recurso da API (`/organizations`);

@@ -10,7 +10,8 @@
 #   nexus_migrator  owns the schema objects and runs Liquibase (DDL). No BYPASSRLS.
 #   nexus_app       runtime role of the application. Owns nothing, no BYPASSRLS, DML only through
 #                   explicit grants issued by migrations.
-#   nexus_lookup    NOLOGIN owner of the narrow SECURITY DEFINER lookup functions (ADR-002).
+#   nexus_lookup    NOLOGIN owner of the narrow SECURITY DEFINER lookup functions in the lookup
+#                   schema (ADR-002, ADR-013). Owns nothing else and can create nothing.
 set -eu
 
 : "${NEXUS_DB_MIGRATOR_PASSWORD:?NEXUS_DB_MIGRATOR_PASSWORD must be set}"
@@ -33,11 +34,20 @@ create role nexus_lookup nologin
 
 -- The migration role must be able to make nexus_lookup the owner of the lookup functions, which
 -- requires membership with SET. INHERIT FALSE: it may assume the role explicitly but does not
--- carry its privileges implicitly. Membership alone is not sufficient: the owner of a function
--- also needs CREATE on the function's schema, so where those functions live (a dedicated schema
--- owned by nexus_lookup is the recommended option) is settled by the changeset that creates the
--- first one, not here.
+-- carry its privileges implicitly. ADMIN is not granted, so the migration role can never hand
+-- nexus_lookup to anyone else (in particular not to nexus_app). Membership alone is not
+-- sufficient: the new owner of a function also needs CREATE on the function's schema, which
+-- nexus_lookup only receives inside the migration transaction that transfers the function
+-- (ADR-013, alternative A2).
 grant nexus_lookup to nexus_migrator with inherit false, set true;
+
+-- Schema of the restricted lookups that run before a tenant context exists (ADR-013, ISO-03).
+-- Created here because creating a schema needs CREATE on the database, which the migration role
+-- deliberately lacks; it is owned by the migration role so that every later change (functions,
+-- grants) is an ordinary changeset. A new schema grants nothing to PUBLIC; the privileges the
+-- runtime role receives on it are granted by the changeset that relies on them. The schema only
+-- ever holds lookup functions: tables in it would escape the tenant isolation checks.
+create schema lookup authorization nexus_migrator;
 
 -- Only the two login roles may connect; PUBLIC loses CONNECT and TEMPORARY on the application
 -- database and CONNECT on the maintenance databases, so the application roles cannot open a

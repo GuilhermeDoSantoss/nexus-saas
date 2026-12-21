@@ -94,7 +94,9 @@ frontend/
 - URLs construídas com `URL`/`URLSearchParams`; parâmetro vindo do usuário nunca define o
   destino de um redirecionamento.
 - **CSP** definida pelo backend: sem script inline, sem `unsafe-eval`. O código precisa
-  funcionar sob essa política (por isso, sem estilos/handlers inline gerados em runtime).
+  funcionar sob essa política (por isso, sem estilos/handlers inline gerados em runtime). A
+  página de checkout recebe uma política própria e mínima, com as origens do provedor listadas
+  uma a uma (`GOV-20`); nenhuma outra página carrega script ou frame de terceiros.
 - **Autorização**: esconder botão por role é só UX. Toda ação precisa funcionar corretamente
   quando o backend responde `403`/`404`.
 - O `tenantId` exibido e usado nas rotas vem da lista de organizações devolvida pelo backend;
@@ -157,9 +159,31 @@ frontend/
 - O build de produção é servido pela aplicação backend (mesmo origin); a estratégia de cópia
   dos assets é definida no build e documentada.
 
-## 9. Checklist rápido
+## 9. Documentação no código
+
+Comentários em inglês técnico, acima do módulo, da função ou do bloco (regra geral em
+`guidelines_java.md`, seção 8, aplicada ao JavaScript com JSDoc).
+
+- **Módulo de feature e componente de interface**: bloco JSDoc no topo dizendo a
+  responsabilidade, de quais endpoints do BFF depende, quais estados renderiza (loading, vazio,
+  erro, sucesso) e o que **não** decide (autorização e quota são do backend).
+- **`shared/api`**: por que o CSRF é enviado, quando `If-Match` e `Idempotency-Key` são
+  obrigatórios, como um Problem Details é convertido em erro de interface e por que nenhum
+  token é lido ou armazenado no navegador.
+- **Manipulação de DOM**: comentário quando um valor não confiável é inserido, indicando a API
+  segura usada (`textContent`, criação de nó) e o motivo.
+- **Checkout**: o que é enviado ao SDK do provedor, o que nunca passa pelo backend do Nexus e
+  qual origem a CSP precisa permitir para aquele passo.
+- **CSS**: comentário apenas para decisão não evidente (ordem de cascata, exceção de contraste,
+  ponto de quebra).
+- `@param`, `@returns` e `@throws` em funções exportadas; tipos em JSDoc substituem o
+  TypeScript, que é proibido pela stack.
+- Proibido: comentário que repete o código, diário de desenvolvimento, código comentado.
+
+## 10. Checklist rápido
 
 - [ ] Nenhum framework/biblioteca proibida ou dependência sem uso?
+- [ ] Módulos, componentes e `shared/api` documentados conforme a seção 9?
 - [ ] Toda chamada passa por `shared/api` para `/app/api/v1`?
 - [ ] Mutação com CSRF; alteração com `If-Match`; criação crítica com `Idempotency-Key`?
 - [ ] Nenhum dado não confiável em `innerHTML`? Nada em web storage?

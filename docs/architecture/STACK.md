@@ -7,8 +7,8 @@
 
 Status: **baseline do backend confirmada por build, testes e execução em containers em
 2026-12-20** (seção 7). Frontend, Redis, RabbitMQ e observabilidade continuam em verificação
-apenas documental. O pipeline de CI e o CodeQL tiveram uma execução conferida no GitHub, por
-disparo manual (seção 7.7).
+apenas documental. O pipeline de CI e o CodeQL têm execuções conferidas no GitHub por disparo
+manual, por Pull Request e por push em `main` (seção 7.7 e checklist).
 
 ## 1. Método e limites da verificação
 
@@ -33,8 +33,8 @@ Limites, declarados para não superestimar a evidência:
 - Digests só foram coletados para as imagens efetivamente usadas (seção 7.3). As imagens P1 e de
   observabilidade da seção 2.4 continuam apenas com a tag verificada.
 - CVEs: analisados com Trivy apenas para o que existe (lockfiles do Gradle, Dockerfile e imagem do
-  backend — seção 7.6). CodeQL só roda no GitHub: a análise executou com sucesso, mas os alertas
-  não foram lidos (seção 7.7).
+  backend — seção 7.6). CodeQL só roda no GitHub: a análise executou com sucesso e publicou três
+  alertas altos, todos sobre CSRF desabilitado por desenho (seção 7.7).
 
 ## 2. Baseline verificada
 
@@ -42,9 +42,9 @@ Limites, declarados para não superestimar a evidência:
 
 | Componente | Baseline do blueprint | Verificado em 2026-12-20 | Situação |
 |---|---|---|---|
-| Java | 21 LTS (Temurin) | Spring Boot 4.1.3 exige Java 17+ e é compatível até Java 27 | Compatível |
-| Spring Boot | 4.1.3 | 4.1.3 publicado em 2026-11-19; **4.1.4 publicado em 2026-12-17**; linha 4.2 em 4.2.1 | **Build usa 4.1.3** (valor literal do blueprint); 4.1.4 também passou em todos os gates (seção 7.2); decisão em `GOV-02` / [ADR-000](../adr/ADR-000-version-baseline.md) |
-| Gradle Wrapper | 8.14.x | Boot 4.1.3 suporta "Gradle 8.x (8.14 or later) and 9.x"; último 8.14.x é **8.14.9** (2026-12-10); linha corrente 9.9.4 | Compatível |
+| Java | 21 LTS (Temurin) | Spring Boot 4.1.4 exige Java 17+ e é compatível até Java 27 (lido na tag `v4.1.4`) | Compatível |
+| Spring Boot | 4.1.3 | 4.1.3 publicado em 2026-11-19; **4.1.4 publicado em 2026-12-17**; linha 4.2 em 4.2.1 | **Build usa 4.1.4**, patch aprovado em `GOV-02` ([ADR-000](../adr/ADR-000-version-baseline.md), seção "Atualização aplicada"); a linha 4.2 não foi adotada |
+| Gradle Wrapper | 8.14.x | Boot 4.1.3 e 4.1.4 suportam "Gradle 8.x (8.14 or later) and 9.x"; último 8.14.x é **8.14.9** (2026-12-10); linha corrente 9.9.4 | Compatível |
 | Servlet container | Tomcat 11 | Boot 4.1.3 → Tomcat 11.0.27; 4.1.4 → 11.0.30 | Compatível |
 | Spring Framework | — | 7.0.11 (4.1.3) / 7.0.12 (4.1.4) | Gerenciado pelo BOM |
 | Spring Security | — | 7.1.3 / 7.1.4 | Gerenciado pelo BOM |
@@ -163,13 +163,18 @@ A documentação oficial foi lida em 2026-12-20 e o resultado, com 31 referênci
 chamada à API foi feita: não há credencial de sandbox configurada e nenhuma dependência de
 pagamento no build. A integração **não está homologada** (`PAY-00` no checklist).
 
-### 4.7 Spring Security 7.1 anuncia metadados de recurso protegido
+### 4.7 Desafio padrão do Spring Security 7.1 não é usado
 
-Sem token, o resource server responde `WWW-Authenticate: Bearer
-resource_metadata="…/.well-known/oauth-protected-resource"` (RFC 9728). Esse caminho não é
-publicado pela aplicação e cai no deny-by-default (401). Não é falha de segurança, mas é um
-contrato anunciado e não cumprido: decidir em `IAM-03` entre publicar o documento ou remover a
-dica do cabeçalho.
+O entry point padrão do resource server responde `WWW-Authenticate: Bearer
+resource_metadata="…/.well-known/oauth-protected-resource"` (RFC 9728), com a URL montada a partir
+do cabeçalho `Host` da requisição, e, para token recusado, copia a mensagem do decodificador para
+`error_description` ("Signed JWT rejected: Invalid signature"). Observado em runtime em
+2026-12-20. O primeiro anuncia um documento que a aplicação não publica e reflete entrada do
+chamador; o segundo diz ao atacante qual verificação falhou.
+
+A aplicação emite desafios fixos (`BearerChallenge`; tabela no
+[catálogo de erros](../api/ERROR_CATALOG.md), seção 3). Publicar os metadados da RFC 9728, com URL
+de configuração, é decisão aberta (`SEC-05`).
 
 ### 4.8 Filtro de CSRF cria sessão mesmo com política stateless
 
@@ -177,6 +182,44 @@ Observado em teste de integração: com CSRF habilitado, um `POST` anônimo rece
 JSESSIONID`, apesar de `SessionCreationPolicy.STATELESS`. Como nenhuma cadeia usa cookie hoje, o
 CSRF está desabilitado nas três cadeias e um teste impede a criação de sessão. **A proteção CSRF
 volta a ser obrigatória na cadeia do BFF** (`IAM-02`), que é a primeira a autenticar por cookie.
+
+### 4.9 O pgjdbc não sinaliza o `COMMIT` de uma transação abortada
+
+Quando um comando falha dentro de uma transação, o PostgreSQL passa a recusar os comandos
+seguintes e responde ao `COMMIT` com um rollback. O pgjdbc 42.7.14 devolve o controle sem
+exceção nesse caso, e a versão não oferece propriedade de conexão para mudar o comportamento
+(conferido no jar resolvido: não existe `raiseExceptionOnSilentRollback`). Consequência
+reproduzida em teste: um `catch` que engole a falha de um comando fazia a chamada transacional
+retornar com sucesso sem nada persistido.
+
+O adapter de transação (`JdbcTenantTransactionRunner`) confere, antes de devolver o controle ao
+gerenciador de transações, o estado que o driver já mantém em memória
+(`BaseConnection.getTransactionState()`), sem ida ao banco, e lança `UnexpectedRollbackException`
+se a transação estiver abortada. Por isso o driver deixou de ser `runtimeOnly` e passou a
+`implementation`: é a única classe de produção que importa `org.postgresql`. Como o driver agora
+está no classpath de compilação, a regra de arquitetura que confina JDBC aos adapters de
+persistência passou a cobrir também `org.postgresql`, com violação deliberada nos fixtures.
+
+- **Custo aceito:** acoplamento a uma API interna do driver (`org.postgresql.core`). Uma troca
+  de driver ou de pool que não exponha a conexão do PostgreSQL faz o adapter falhar na primeira
+  transação com `IllegalStateException`, sem persistir nada, em vez de rodar sem a conferência
+  (`aConnectionThatHidesTheDriverFailsTheTransactionInsteadOfSkippingTheCheck`).
+- **Alternativas descartadas:** `select 1` antes de cada `COMMIT` (uma ida ao banco por
+  transação) e `autosave=always` no driver (um savepoint por comando, e esconderia a falha em vez
+  de reportá-la).
+- **Revisar em toda atualização do driver:** se uma versão futura passar a sinalizar o rollback
+  silencioso, a conferência vira redundância e pode ser removida com os testes verdes.
+
+### 4.10 O decoder JWT padrão não limita a busca de chaves
+
+O decoder que o Spring Boot 4.1.3 monta a partir de `jwk-set-uri` (Spring Security 7.1.3, Nimbus
+JOSE + JWT 10.9.1) cria a fonte de chaves com `rateLimited(false)` e `refreshAheadCache(false)` e
+usa um cliente HTTP de 30 s; nenhuma propriedade muda isso (conferido no bytecode das versões
+resolvidas). Cada `kid` desconhecido gerava uma busca, e o corpo de erro do provedor ia para o
+log. A aplicação define o próprio `JwtDecoder` (`IdentityProviderKeyConfiguration`), com
+`BoundedKeySetSource` e os limites de `nexus.security.identity-provider-keys` (`SEC-06`). Ao
+atualizar o Spring Security, confira se o decoder padrão passou a oferecer limites equivalentes
+antes de remover a substituição.
 
 ## 5. `versions.lock`
 
@@ -227,17 +270,17 @@ estão no registro de testes do [checklist](../PROJECT_CHECKLIST.md).
 
 ### 7.2 Versões resolvidas (de `backend/gradle.lockfile`)
 
-| Componente | Versão no build | Com Boot 4.1.4 (comparação) |
+| Componente | Versão no build (Boot 4.1.4) | Antes (Boot 4.1.3) |
 |---|---|---|
-| Spring Boot | 4.1.3 | 4.1.4 |
-| Spring Framework | 7.0.11 | 7.0.12 |
-| Spring Security | 7.1.3 | 7.1.4 |
-| Tomcat (embed) | 11.0.27 | 11.0.30 |
-| HikariCP | 7.0.2 | — |
-| Liquibase | 5.0.4 | 5.0.5 |
-| Driver PostgreSQL | 42.7.14 | 42.7.15 |
-| Jackson (databind) | 3.1.8 | 3.1.9 |
-| Micrometer | 1.17.3 | — |
+| Spring Boot | 4.1.4 | 4.1.3 |
+| Spring Framework | 7.0.12 | 7.0.11 |
+| Spring Security | 7.1.4 | 7.1.3 |
+| Tomcat (embed) | 11.0.30 | 11.0.27 |
+| HikariCP | 7.0.2 | 7.0.2 |
+| Liquibase | 5.0.5 | 5.0.4 |
+| Driver PostgreSQL | 42.7.15 | 42.7.14 |
+| Jackson (databind) | 3.1.9 | 3.1.8 |
+| Micrometer | 1.17.4 | 1.17.3 |
 | Nimbus JOSE + JWT | 10.9.1 | — |
 | JUnit Jupiter / Mockito / AssertJ | 6.0.3 / 5.23.0 / 3.27.7 | — |
 | Testcontainers | 2.0.5 | — |
@@ -250,8 +293,9 @@ estão no registro de testes do [checklist](../PROJECT_CHECKLIST.md).
 regenerados, `./gradlew clean check --no-build-cache` terminou com `BUILD SUCCESSFUL` e os 80
 testes que a suíte tinha naquele momento, 0 falhas (hoje são 93; os acrescentados depois cobrem pinagem de
 imagens e ações, duas regras de arquitetura e privilégios de banco). O catálogo e os lockfiles foram restaurados para 4.1.3 e conferidos por
-SHA-256. A imagem e o Compose **não** foram executados com 4.1.4. Isso é evidência para a decisão
-`GOV-02`, não a decisão.
+SHA-256. Depois da aprovação de `GOV-02`, o build passou a 4.1.4 com imagem, Compose, migrations,
+smoke e scanners executados ([ADR-000](../adr/ADR-000-version-baseline.md), seção "Atualização
+aplicada").
 
 **JDK:** o build local usou o OpenJDK 21.0.13.1 da distribuição Ubuntu. Temurin é imposto no CI
 (`actions/setup-java`, `distribution: temurin`) e nas imagens (`eclipse-temurin`,
@@ -328,13 +372,42 @@ verificações embutidas foram as usadas localmente; CodeQL só roda no GitHub (
 
 ### 7.7 O que ainda não foi comprovado
 
-- **Pipeline como gate de PR:** `CI` e `CodeQL` executaram com sucesso no GitHub sobre o commit
-  `b5664d8` (disparo manual; detalhes no checklist), o que também provou o `docker compose build`
-  sem proxy e o scan do Trivy com acesso completo à rede. O gatilho de Pull Request e a proteção
-  de branch nunca foram exercitados, porque não existe branch `main`. Os alertas do CodeQL não
-  foram lidos (a integração da sessão não tem acesso à API de code scanning).
+- **Proteção de branch:** `CI` e `CodeQL` executaram com sucesso no GitHub por disparo manual,
+  por Pull Request e por push em `main` (execuções no checklist), o que também provou o
+  `docker compose build` sem proxy e o scan do Trivy com acesso completo à rede. O que **não**
+  está comprovado é que um gate vermelho bloqueia o merge: `main` não tem proteção nem checks
+  obrigatórios (`EXT-06`).
+- **Alertas do CodeQL:** a API de code scanning responde 403 para a integração da sessão. Os
+  alertas foram lidos pelas anotações do check `CodeQL` e pelos comentários de revisão do bot:
+  três alertas altos, "Disabled Spring CSRF protection", um por cadeia de
+  `HttpSecurityConfiguration`. Triagem: comportamento intencional — nenhuma cadeia usa cookie ou
+  sessão, e habilitar CSRF criaria sessão para POST anônimo (seção 4.8, `R-12`). A consulta não
+  foi excluída nem o código contornado: a dispensa, com justificativa, cabe ao responsável pelo
+  repositório (`EXT-07`). Sem acesso à lista completa, não se afirma que não existem outros
+  alertas. Revisão por cadeia, testes e tripwire em
+  [`HTTP_SECURITY_CHAINS.md`](../security/HTTP_SECURITY_CHAINS.md).
 - **Máquina de 4 GB:** nenhum comando foi executado no notebook alvo.
 - **Arquitetura arm64:** as imagens são multi-arquitetura, mas só `linux/amd64` foi executado.
 - **Backup e restore**, observabilidade (métricas, traces, dashboards) e frontend: fora desta
   entrega.
 
+## 8. Ferramentas de documentação
+
+Os diagramas de [`diagrams/`](diagrams/README.md) são gerados por
+[`scripts/render-diagrams.sh`](../../scripts/render-diagrams.sh). A ferramenta não entra no build
+da aplicação nem no `versions.lock`: a fonte de verdade das versões é o próprio script.
+
+| Ferramenta | Versão | Como é fixada |
+|---|---|---|
+| `@mermaid-js/mermaid-cli` | 12.2.0 | Constante no script |
+| `mermaid` | 12.4.1 | `overrides` do `package.json` temporário que o script cria |
+| `puppeteer` | 25.19.0 | Idem |
+| Navegador | Chrome for Testing 158.0.8127.88 (o usado nas imagens versionadas) | Não é fixado: o script usa o navegador da máquina |
+| Node.js | 22 | Requisito do script |
+
+Limites conhecidos, detalhados na seção 5 do [índice dos diagramas](diagrams/README.md):
+
+- As dependências transitivas do mermaid-cli não são travadas (não há lockfile no repositório).
+  A instalação usa `--ignore-scripts` e acontece fora do repositório, em diretório de cache.
+- A igualdade byte a byte das imagens só foi comprovada na mesma máquina.
+- A verificação `--check` é local; não há job de CI para ela (decisão em aberto, `DOC-03`).

@@ -1,0 +1,188 @@
+\ir shared/constants.inc.sql
+-- Fixed identifiers of the throwaway model (no real data).
+\set tenant_a 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+\set tenant_b 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+\set identity_1 '11111111-1111-4111-8111-111111111111'
+\set identity_2 '22222222-2222-4222-8222-222222222222'
+\set issuer 'https://idp.example.test/realms/nexus'
+\set subject_1 'subject-one'
+\set subject_2 'subject-two'
+\echo ==== 00 preflight: cluster state after the project provisioning script and the baseline migration
+==== 00 preflight: cluster state after the project provisioning script and the baseline migration
+\c nexus postgres
+You are now connected to database "nexus" as user "postgres".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ postgres     | postgres
+(1 row)
+
+select version();
+                                         version                                          
+------------------------------------------------------------------------------------------
+ PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+(1 row)
+
+show row_security;
+ row_security 
+--------------
+ on
+(1 row)
+
+show search_path;
+   search_path   
+-----------------
+ "$user", public
+(1 row)
+
+\echo ---- role attributes as provisioned
+---- role attributes as provisioned
+select rolname, rolcanlogin, rolsuper, rolbypassrls, rolcreatedb, rolcreaterole, rolreplication, rolinherit
+  from pg_roles
+ where rolname in ('nexus_migrator', 'nexus_app', 'nexus_lookup')
+ order by rolname;
+    rolname     | rolcanlogin | rolsuper | rolbypassrls | rolcreatedb | rolcreaterole | rolreplication | rolinherit 
+----------------+-------------+----------+--------------+-------------+---------------+----------------+------------
+ nexus_app      | t           | f        | f            | f           | f             | f              | t
+ nexus_lookup   | f           | f        | f            | f           | f             | f              | t
+ nexus_migrator | t           | f        | f            | f           | f             | f              | t
+(3 rows)
+
+select bool_and(not rolsuper and not rolbypassrls and not rolcreatedb and not rolcreaterole and not rolreplication) as ok
+  from pg_roles
+ where rolname in ('nexus_migrator', 'nexus_app', 'nexus_lookup') \gset
+\echo CHECK [:ok] no nexus role is SUPERUSER, BYPASSRLS, CREATEDB, CREATEROLE or REPLICATION
+CHECK [t] no nexus role is SUPERUSER, BYPASSRLS, CREATEDB, CREATEROLE or REPLICATION
+select (not rolcanlogin) as ok from pg_roles where rolname = 'nexus_lookup' \gset
+\echo CHECK [:ok] nexus_lookup is NOLOGIN
+CHECK [t] nexus_lookup is NOLOGIN
+\echo ---- role memberships as provisioned
+---- role memberships as provisioned
+select r.rolname as role, m.rolname as member, a.admin_option, a.inherit_option, a.set_option, g.rolname as grantor
+  from pg_auth_members a
+  join pg_roles r on r.oid = a.roleid
+  join pg_roles m on m.oid = a.member
+  join pg_roles g on g.oid = a.grantor
+ where r.rolname like 'nexus%' or m.rolname like 'nexus%'
+ order by 1, 2;
+     role     |     member     | admin_option | inherit_option | set_option | grantor  
+--------------+----------------+--------------+----------------+------------+----------
+ nexus_lookup | nexus_migrator | f            | f              | t          | postgres
+(1 row)
+
+select count(*) = 0 as ok
+  from pg_auth_members a join pg_roles m on m.oid = a.member
+ where m.rolname = 'nexus_app' \gset
+\echo CHECK [:ok] nexus_app is not a member of any role
+CHECK [t] nexus_app is not a member of any role
+\echo ---- database privileges
+---- database privileges
+select datname, pg_get_userbyid(datdba) as owner, datacl from pg_database order by datname;
+  datname  |  owner   |                                 datacl                                 
+-----------+----------+------------------------------------------------------------------------
+ nexus     | postgres | {postgres=CTc/postgres,nexus_migrator=c/postgres,nexus_app=c/postgres}
+ postgres  | postgres | {=T/postgres,postgres=CTc/postgres}
+ template0 | postgres | {=c/postgres,postgres=CTc/postgres}
+ template1 | postgres | {postgres=CTc/postgres}
+(4 rows)
+
+select r.role,
+       has_database_privilege(r.role, 'nexus', 'CONNECT')   as may_connect,
+       has_database_privilege(r.role, 'nexus', 'CREATE')    as may_create_schema,
+       has_database_privilege(r.role, 'nexus', 'TEMPORARY') as may_create_temp
+  from unnest(array['public', 'nexus_migrator', 'nexus_app', 'nexus_lookup']) as r(role);
+      role      | may_connect | may_create_schema | may_create_temp 
+----------------+-------------+-------------------+-----------------
+ public         | f           | f                 | f
+ nexus_migrator | t           | f                 | f
+ nexus_app      | t           | f                 | f
+ nexus_lookup   | f           | f                 | f
+(4 rows)
+
+select (not has_database_privilege('nexus_app', 'nexus', 'TEMPORARY')
+        and not has_database_privilege('nexus_lookup', 'nexus', 'TEMPORARY')
+        and not has_database_privilege('public', 'nexus', 'TEMPORARY')) as ok \gset
+\echo CHECK [:ok] neither nexus_app, nexus_lookup nor PUBLIC has TEMPORARY on the database
+CHECK [t] neither nexus_app, nexus_lookup nor PUBLIC has TEMPORARY on the database
+select (not has_database_privilege('nexus_migrator', 'nexus', 'CREATE')) as ok \gset
+\echo CHECK [:ok] nexus_migrator cannot create schemas (no CREATE on the database)
+CHECK [t] nexus_migrator cannot create schemas (no CREATE on the database)
+\echo ---- schema public after the baseline
+---- schema public after the baseline
+select n.nspname as schema, pg_get_userbyid(n.nspowner) as owner, n.nspacl as acl
+  from pg_namespace n
+ where n.nspname = 'public';
+ schema |     owner      |                                             acl                                             
+--------+----------------+---------------------------------------------------------------------------------------------
+ public | nexus_migrator | {nexus_migrator=UC/nexus_migrator,nexus_app=U/nexus_migrator,nexus_lookup=U/nexus_migrator}
+(1 row)
+
+select r.role,
+       has_schema_privilege(r.role, 'public', 'USAGE')  as usage,
+       has_schema_privilege(r.role, 'public', 'CREATE') as "create"
+  from unnest(array['public', 'nexus_migrator', 'nexus_app', 'nexus_lookup']) as r(role);
+      role      | usage | create 
+----------------+-------+--------
+ public         | f     | f
+ nexus_migrator | t     | t
+ nexus_app      | t     | f
+ nexus_lookup   | t     | f
+(4 rows)
+
+\echo ---- default privileges recorded by the baseline (they are keyed by the creating role)
+---- default privileges recorded by the baseline (they are keyed by the creating role)
+select pg_get_userbyid(d.defaclrole) as objects_created_by,
+       coalesce(n.nspname, '(any schema)') as in_schema,
+       d.defaclobjtype as object_type,
+       d.defaclacl as default_acl
+  from pg_default_acl d
+  left join pg_namespace n on n.oid = d.defaclnamespace;
+ objects_created_by |  in_schema   | object_type |            default_acl            
+--------------------+--------------+-------------+-----------------------------------
+ nexus_migrator     | (any schema) | f           | {nexus_migrator=X/nexus_migrator}
+(1 row)
+
+select count(*) = 1 as ok
+  from pg_default_acl d
+ where pg_get_userbyid(d.defaclrole) = 'nexus_migrator' and d.defaclobjtype = 'f' \gset
+\echo CHECK [:ok] the only default-privilege entry for functions belongs to nexus_migrator
+CHECK [t] the only default-privilege entry for functions belongs to nexus_migrator
+\echo ---- what the runtime role cannot do as provisioned
+---- what the runtime role cannot do as provisioned
+\c nexus nexus_app
+You are now connected to database "nexus" as user "nexus_app".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ nexus_app    | nexus_app
+(1 row)
+
+set role nexus_lookup;
+psql:00-preflight.sql:72: ERROR:  42501: permission denied to set role "nexus_lookup"
+LOCATION:  call_string_check_hook, guc.c:6938
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+set role nexus_migrator;
+psql:00-preflight.sql:74: ERROR:  42501: permission denied to set role "nexus_migrator"
+LOCATION:  call_string_check_hook, guc.c:6938
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+create temporary table runtime_temp_probe (id integer);
+psql:00-preflight.sql:76: ERROR:  42501: permission denied to create temporary tables in database "nexus"
+LINE 1: create temporary table runtime_temp_probe (id integer);
+                               ^
+LOCATION:  InitTempTableNamespace, namespace.c:4426
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+create table public.runtime_table_probe (id integer);
+psql:00-preflight.sql:78: ERROR:  42501: permission denied for schema public
+LINE 1: create table public.runtime_table_probe (id integer);
+                     ^
+LOCATION:  aclcheck_error, aclchk.c:2843
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+create schema runtime_schema_probe;
+psql:00-preflight.sql:80: ERROR:  42501: permission denied for database nexus
+LOCATION:  aclcheck_error, aclchk.c:2843
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501

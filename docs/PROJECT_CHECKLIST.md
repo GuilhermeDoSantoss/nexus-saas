@@ -2,13 +2,20 @@
 
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
-> in every delivery. As of the last update the repository holds the documentation baseline and the
-> executable backend foundation; no business capability is implemented.
+> in every delivery. As of the last update `main` (`5d74ca8`) holds the documentation baseline,
+> the executable backend foundation, the HTTP error contract, the per-transaction tenant context,
+> the Row-Level Security baseline and Spring Boot 4.1.4; no business capability is implemented.
+> Pull requests 1 to 16 are merged; `main` is neither the default branch nor protected. The
+> restricted membership lookup (`ISO-03`, partial) is in a pull request, not in `main`.
 
-**Última atualização:** 2026-12-20 · **Estado do repositório:** documentação conciliada com o
-Blueprint v3.1 e fundação executável do backend (build, segurança HTTP básica, roles e migration
-de base, imagem, Compose e workflows de CI). Nenhuma regra de negócio, frontend ou integração de
-pagamento.
+**Última atualização:** 2026-12-21 · **Estado do repositório:** em `main` (`5d74ca8`, PRs 1 a 16
+integrados pelo responsável): documentação conciliada com o Blueprint v3.1, fundação executável
+do backend, pacote base, governança, contrato de erros HTTP (`API-01`), contexto de tenant por
+transação (`ISO-01`), linha de base de RLS (`ISO-02`), busca de chaves limitada (`SEC-06`),
+revisão de CSRF, Spring Boot 4.1.4 (`GOV-02`), runbooks, documentação visual e entradas
+declaradas dos testes (`FND-11`). **Em Pull Request, fora de `main`:** lookup restrito de
+memberships (`ISO-03`, parcial). `main` **não** é o branch padrão nem está protegida (`EXT-06`).
+Nenhuma regra de negócio, frontend ou integração de pagamento.
 
 Ordem e recorte de PRs: [`DELIVERY_PLAN.md`](DELIVERY_PLAN.md) · Requisitos:
 [`product/PRD.md`](product/PRD.md) · Decisões: [`adr/README.md`](adr/README.md) · Requisitos do
@@ -33,19 +40,30 @@ escrito" não é evidência; "teste executado, com resultado" é.
 | ID | Decisão | Recomendação | Impacto se não decidir | Status |
 |---|---|---|---|---|
 | GOV-01 | **Blueprint v3.1** (17/12/2026): recebido e lido integralmente em 2026-12-20; conciliado em [`BLUEPRINT_TRACEABILITY.md`](BLUEPRINT_TRACEABILITY.md). O arquivo fica fora do repositório (SHA-256 `7608a5ec5bb11ff19e022b625805210fe03a0964e6025a3fb5524ed031c4df11`) porque contém rótulos internos de planejamento que o próprio blueprint proíbe publicar. **Resta decidir:** versionar ou não uma cópia sanitizada | Não versionar o original; se a consulta pelo repositório for desejada, versionar uma cópia sem os rótulos internos em `docs/blueprint/` | Quem não tem o arquivo depende apenas da matriz de rastreabilidade | Conciliação `Entregue para revisão`; cópia sanitizada `Aguardando decisão` |
-| GOV-02 | Patch do Spring Boot: 4.1.3 ou 4.1.4 | 4.1.4 ([ADR-000](adr/ADR-000-version-baseline.md)). O bootstrap usa **4.1.3**, a baseline literal do blueprint, até haver aprovação. Evidência nova: com 4.1.4 o `clean check` também passa (mesma suíte, 0 falhas); imagem e Compose não foram executados com 4.1.4 | Permanece no patch anterior ao mais recente da linha 4.1 | `Aguardando decisão` (não bloqueia: o build segue a baseline do blueprint) |
-| GOV-03 | Pacote base Java | `io.github.guilhermedosantoss.nexus`, por não depender de domínio registrado. **Adotado no bootstrap** como opção recomendada | Renomear depois custa mais a cada módulo implementado | `Aguardando decisão` (confirmação) |
 | GOV-04 | Preço e período fictícios do PRO | R$ 49,90 por 30 dias, pagamento único, sem renovação automática | Bloqueia `ENT-01` e `PAY-01` | `Aguardando decisão` |
 | GOV-05 | Matriz RBAC, máquina de estados de tarefas e de pagamentos | Propostas em [`product/ACCESS_CONTROL_MATRIX.md`](product/ACCESS_CONTROL_MATRIX.md), [`product/DOMAIN_RULES.md`](product/DOMAIN_RULES.md) e [ADR-005](adr/ADR-005-contextual-rbac.md) | Bloqueia `ACC-01`, `TSK-01`, `PAY-01` | `Aguardando decisão` |
 | GOV-11 | Aceite dos ADRs 001 a 012 | Aceitar ou devolver com ajustes, um a um | Implementação sem decisão registrada | `Aguardando decisão` |
 | GOV-12 | Prazo × escopo do P0 | Manter o escopo e tratar as datas como metas ([plano](DELIVERY_PLAN.md#4-caminho-crítico-e-riscos-de-prazo)) | Pressão de prazo sobre os gates de qualidade | `Aguardando decisão` |
 | GOV-13 | Lacunas de produto encontradas no discovery simulado: prazo por tarefa (`due_date`), papel financeiro, auditor somente leitura | Avaliar no backlog; prazo por tarefa é candidato a P0 | Jornada da agência fictícia fica com contorno manual | `Aguardando decisão` |
 | GOV-14 | Regras de nova contratação com PRO vigente e de reativação de projeto arquivado | Propostas no [ADR-012](adr/ADR-012-subscription-expiration-and-reversals.md) | Bloqueia `ENT-04` | `Aguardando decisão` |
-| GOV-15 | Significado de `SUSPENDED` para a assinatura. O Blueprint v3.1 define os status `ACTIVE`/`SUSPENDED` e não diz o gatilho; também exige teste de "expiração". Opções: **(a)** `SUSPENDED` = bloqueio operacional do PRO (estorno, chargeback, organização suspensa), com o vencimento derivado de `ends_at`; **(b)** `SUSPENDED` = estado gravado quando o período vence | **(a)** ([ADR-012](adr/ADR-012-subscription-expiration-and-reversals.md)): mantém a expiração exata, sem depender de job, e dá uso ao estado nas reversões financeiras | Bloqueia `ENT-01` e `ENT-04` | `Aguardando decisão` |
-| GOV-16 | Alcance de MANAGER e de ADMIN. Blueprint v3.1: "MANAGER: cria/gerencia projetos e tarefas" e "ADMIN: convites, membros não-owner". Proposta atual (do briefing de iniciação): MANAGER gerencia apenas projetos atribuídos; ADMIN não atua sobre outro ADMIN. Opções: **(a)** manter a leitura restritiva; **(b)** adotar a leitura literal do blueprint (MANAGER em todos os projetos; ADMIN gerencia ADMIN) | **(a)** como padrão de menor privilégio: ampliar depois é compatível, restringir depois quebra uso existente. Exige aceite explícito, por ser mais restritiva que o blueprint ([ADR-005](adr/ADR-005-contextual-rbac.md)) | Bloqueia `ACC-01`, `PRJ-05` | `Aguardando decisão` |
-| GOV-18 | Branch principal. O repositório tem um único branch, que é o padrão e contém todo o histórico; **não existe `main`**. Sem um branch base, nenhum Pull Request pode ser aberto, e os gates de PR nunca disparam | Criar `main` a partir de um commit inicial vazio, torná-lo o padrão e protegê-lo; abrir as entregas como PRs contra ele, sem reescrever histórico | Nenhuma entrega passa por revisão ou por CI de PR; o histórico cresce direto no branch padrão | `Aguardando decisão` (exige autorização: cria um branch e altera configuração do repositório) |
-| GOV-19 | Dados do pagador no checkout. O contrato do PagBank exige CPF ou CNPJ do pagador (e, para débito com 3DS, telefone e endereço de cobrança) — dados pessoais que o produto não coletava | Coletar no checkout apenas o que o meio de pagamento exige, enviar ao provedor e **não persistir** além do necessário para conciliação; registrar base legal no PRD ([ADR-007](adr/ADR-007-payment-integration-strategy.md)) | Bloqueia `PAY-07` a `PAY-09` e `WEB-09` | `Aguardando decisão` |
-| GOV-20 | CSP da página de checkout. O SDK do PagBank é carregado de domínio do provedor e a autenticação 3DS abre frames de emissores, o que conflita com a CSP restritiva das demais páginas | CSP própria e mínima só para a rota de checkout, com os domínios do provedor listados; demais rotas mantêm a política estrita ([ADR-010](adr/ADR-010-framework-free-frontend.md)) | Bloqueia `WEB-09` e `WEB-11` | `Aguardando decisão` |
+| GOV-21 | Organização suspensa: três pontos que a decisão `GOV-15` não fecha. **(1)** Leitura durante a suspensão: a documentação adota o bloqueio total (leituras e mutações negadas com `403` e código próprio); a alternativa é manter somente leitura. **(2)** Quem suspende e reativa, e por qual contrato: o blueprint diz que o operador da plataforma não tem acesso implícito. **(3)** O período do PRO corre durante a suspensão? | (1) Bloqueio total: falha fechada e uma regra só para testar. (2) No P0, operação fora da API de negócio, por runbook e com auditoria. (3) Corre pelo calendário; compensação comercial fica fora do P0 ([máquinas de estado](architecture/data/state-machines.md), pontos a confirmar 4 a 8) | Bloqueia `ORG-04` | `Aguardando decisão` |
+| GOV-22 | Débito com 3DS × política de conteúdo. A decisão `GOV-20` proíbe curinga; a documentação do provedor orienta a não restringir domínios no desafio 3DS, porque os dos emissores variam ([ADR-007](adr/ADR-007-payment-integration-strategy.md), seção 11) | Decidir só com evidência do sandbox (política em modo somente-relatório). Se as origens não forem enumeráveis: isolar o desafio em documento próprio, usar o checkout hospedado como contingência para o débito, ou rever a regra só para esse passo | Bloqueia o débito em `WEB-09` e `PAY-09`; crédito e Pix não dependem | `Aguardando evidência` (depende de `EXT-03`) |
+
+## Decisões tomadas
+
+Decisões do responsável pelo projeto que deixaram de estar abertas. O texto registra o que foi
+decidido, quando, e onde a decisão passou a valer no repositório.
+
+| ID | Decisão | Data | Onde vale | Contraponto registrado |
+|---|---|---|---|---|
+| GOV-02 | Spring Boot **4.1.4** (patch da linha 4.1 definida pelo blueprint), em PR dedicado, depois de revalidar release, BOM, requisitos, versões resolvidas, vulnerabilidades conhecidas, imagem, migrations e smoke | 2026-12-20 | Catálogo, lockfiles, `versions.lock`, [ADR-000](adr/ADR-000-version-baseline.md) ("Atualização aplicada"), [STACK](architecture/STACK.md) 2.1 e 7.2 | Nenhum CVE publicado foi encontrado para as versões substituídas (Trivy, base de 2026-12-20); o motivo é manutenção do patch, não vulnerabilidade confirmada. A linha 4.2 existe e não foi adotada |
+| GOV-03 | Pacote base Java: **`com.guilhermedosantoss.nexus`** (grupo Gradle `com.guilhermedosantoss`). Substitui o prefixo `io.github.guilhermedosantoss`, que havia sido adotado provisoriamente no bootstrap | 2026-12-20 | Código de produção e de teste, `backend/build.gradle.kts`, [`CLAUDE.md`](../CLAUDE.md) seção 6, [arquitetura](architecture/ARCHITECTURE.md) seção 3 | O prefixo `com.` pressupõe, pela convenção do Java, um domínio controlado por quem publica. Sem efeito enquanto nenhum artefato for publicado em repositório público; se isso mudar, o namespace precisará ser comprovado |
+| GOV-15 | O estado da **organização** e o estado da **assinatura** são independentes. Organização `SUSPENDED`: operações de negócio bloqueadas, dados preservados, assinatura inalterada. Assinatura: status gravados `ACTIVE` e `SUSPENDED` (este só por estorno ou chargeback confirmado); o vencimento do PRO **não é status gravado**, é derivado do período. PRO vencido não exclui projetos, tarefas nem histórico: a organização volta às restrições do FREE e, se tiver mais projetos ativos que o limite FREE, novas criações ficam bloqueadas até regularizar o consumo ou renovar. Pagamento pendente ou recusado não altera a assinatura | 2026-12-20 | [Máquinas de estado](architecture/data/state-machines.md) seções 3, 6 e 7; [regras de domínio](product/DOMAIN_RULES.md) 3.2, 3.5 e 3.7; [ADR-012](adr/ADR-012-subscription-expiration-and-reversals.md). Sem código ainda | Sem conflito com o blueprint: ele define os dois status e não diz o gatilho. Interpretação adotada e ainda não confirmada: o bloqueio da organização suspensa inclui leituras (`GOV-21`) |
+| GOV-16 | Alcance dos papéis, sempre deny-by-default. **OWNER:** organização, membros, projetos, assinatura, pagamentos e auditoria. **ADMIN:** convites, membros não-owner, projetos da organização e auditoria; sem contratar plano, sem operação financeira, sem promover a OWNER. **MANAGER:** cria projetos e administra os que gerencia e as tarefas deles; sem administração global, sem operação financeira. **MEMBER:** lê projetos atribuídos e atualiza tarefas atribuídas. **VIEWER:** lê projetos autorizados, sem mutação | 2026-12-20 | [Matriz de acesso](product/ACCESS_CONTROL_MATRIX.md); [ADR-005](adr/ADR-005-contextual-rbac.md). Implementação em `ACC-01` | MANAGER restrito aos projetos que gerencia é mais restritivo que o texto literal do blueprint. "Membros não-owner" inclui outros ADMIN: um ADMIN pode rebaixar ou remover outro; o controle é a auditoria (`AUD`). As leituras que o blueprint não lista seguem em `GOV-05` |
+| GOV-18 | Branch principal: `main` criada a partir do commit documental `88df1fa`, que é a raiz do repositório e passa a ser a baseline. Entregas chegam por Pull Request contra `main`, sem branch órfã, sem reescrita de histórico e sem merge feito pela automação | 2026-12-20 | Repositório; [plano de entrega](DELIVERY_PLAN.md); [estratégia de CI/CD](operations/CI_CD_STRATEGY.md) | `main` ainda não é o branch padrão nem está protegida (`EXT-06`): os gates rodam em todo PR, mas nada impede integrar com check vermelho, sem revisão ou fora de ordem (`R-10`) |
+| GOV-19 | Dados do pagador: minimização. O checkout coleta só o que o contrato oficial do provedor exige para o meio escolhido, repassa ao provedor e não persiste dado pessoal sem finalidade definida; nada disso vai para log ou auditoria | 2026-12-20 | [ADR-007](adr/ADR-007-payment-integration-strategy.md) seção 10 (campo a campo: finalidade, retenção, proteção, log); [regras de domínio](product/DOMAIN_RULES.md) seção 4. Implementação em `PAY-07` a `PAY-09` | Quais campos de `customer` o provedor realmente exige só o sandbox prova; o prazo de retenção do registro de pagamento (sem dado do pagador) ainda não foi definido. Não é afirmação de conformidade com norma ou lei |
+| GOV-20 | Política de conteúdo do checkout: restritiva. Política dedicada e mínima só na rota de checkout; nenhum curinga, `unsafe-inline` ou `unsafe-eval` como solução genérica; cada origem do provedor listada por diretiva, a partir da documentação oficial | 2026-12-20 | [ADR-010](adr/ADR-010-framework-free-frontend.md) item 8; [ADR-007](adr/ADR-007-payment-integration-strategy.md) seção 11. Implementação em `WEB-09` e `WEB-11` | A documentação oficial só confirma uma origem (`script-src` do SDK) e orienta a não restringir domínios no 3DS: conflito aberto em `GOV-22` |
+| GOV-23 | Funções de lookup anteriores ao contexto de tenant: **alternativa A2 do ADR-013** como direção. Schema dedicado `lookup` de propriedade de `nexus_migrator`; função criada pela role de migrations, `EXECUTE` concedido a `nexus_app` antes da transferência para `nexus_lookup` com `CREATE` transitório no mesmo changeset; nada para `PUBLIC`; `search_path = pg_catalog, pg_temp`; runtime sem `BYPASSRLS` e sem acesso genérico entre tenants | 2026-12-20 | [ADR-013](adr/ADR-013-lookup-function-ownership.md) (status), [guideline de banco](../.junie/guidelines_database.md) seção 5 | Aprovação condicionada à implementação e validação em PostgreSQL real no `ISO-03`; memberships, convites e autorização de negócio não foram antecipados. Em 2026-12-21 o mecanismo foi implementado e validado com fixtures no `ISO-03`; a aprovação definitiva do ADR-013 continua com o responsável |
 
 ## Pendências e bloqueios externos
 
@@ -56,7 +74,8 @@ escrito" não é evidência; "teste executado, com resultado" é.
 | EXT-03 | Conta e token de sandbox do PagBank; liberação de rede para `sandbox.api.pagseguro.com`, `sandbox.sdk.pagseguro.com` e `assets.pagseguro.com.br` | `PAY-00` (provas em sandbox), `PAY-07` a `PAY-11` | Responsável pelo projeto (token por variável de ambiente, nunca no repositório) |
 | EXT-04 | URL pública temporária para receber notificações do sandbox | `PAY-05`, `PAY-11` | A definir |
 | EXT-05 | `docs.spring.io`, `spring.io`, `keycloak.org`, `quay.io`, `downloads.gradle.org` e `dl-cdn.alpinelinux.org` inacessíveis pela rede da sessão | Leitura de release notes; conferência do checksum do Gradle na página oficial; imagem do Keycloak pelo registro primário | Liberação de rede |
-| EXT-06 | Proteção da branch principal (depende de `GOV-18`), relato privado de vulnerabilidades e code scanning habilitados no GitHub | `FND-08`, `FND-09` | Responsável pelo repositório |
+| EXT-06 | Tornar `main` o branch padrão (hoje é `claude/quirky-gauss-50f6dz`) e protegê-la com checks obrigatórios; habilitar o relato privado de vulnerabilidades. Passo a passo e lista de checks na [estratégia de CI/CD](operations/CI_CD_STRATEGY.md#6-configuração-do-repositório). Code scanning já está ativo (o CodeQL publica alertas) | `FND-08`, `FND-09`, `R-10` | Responsável pelo repositório (configuração administrativa, não alterada pela automação) |
+| EXT-07 | Triagem de três alertas altos do CodeQL, "Disabled Spring CSRF protection", nas três cadeias de `HttpSecurityConfiguration`. Revisão de 2026-12-20: **configuração intencional, sem vulnerabilidade no contexto atual**. Nenhuma cadeia aceita credencial que o navegador envia sozinho nem cria sessão, e o token só é lido do cabeçalho `Authorization` (provado por `CrossSiteRequestExposureIntegrationTest`). Um tripwire falha o build se uma cadeia ganhar credencial de navegador sem CSRF ([revisão](security/HTTP_SECURITY_CHAINS.md)). A integração não tem permissão para dispensar alertas e a API de alertas responde 403 | `SEC-04`; o check `CodeQL` de qualquer PR que altere essas linhas fica vermelho até a triagem | Responsável pelo repositório: dispensar como **Won't fix**, com o comentário sugerido na [seção 5 da revisão](security/HTTP_SECURITY_CHAINS.md#5-alertas-do-codeql) |
 
 ## Restrições permanentes
 
@@ -78,7 +97,7 @@ escrito" não é evidência; "teste executado, com resultado" é.
 | GOV-06 | Instruções permanentes e diretrizes | `CLAUDE.md` e 12 arquivos em `.junie/`; tabela de consulta por tipo de trabalho | — | `Entregue para revisão` | Arquivos no repositório; verificação de nomenclatura executada |
 | GOV-07 | Documentação de produto | Visão, personas, PRD, jornadas, casos de uso, hipóteses e métricas, backlog, riscos | — | `Entregue para revisão` | [`docs/product/`](product/) |
 | GOV-08 | Discovery de cliente (simulado) | Duas organizações fictícias: briefs, stakeholders, requisitos, onboarding, homologação, UAT | — | `Entregue para revisão` | [`docs/fde/`](fde/README.md) |
-| GOV-09 | Arquitetura inicial e ADRs | Visão de arquitetura, C4, sequências, modelos de dados, ADR-000 a ADR-012 | — | `Entregue para revisão` | [`docs/architecture/`](architecture/ARCHITECTURE.md), [`docs/adr/`](adr/README.md); diagramas Mermaid validados por parser |
+| GOV-09 | Arquitetura inicial e ADRs | Visão de arquitetura, C4, sequências, modelos de dados, ADR-000 a ADR-013 | — | `Entregue para revisão` | [`docs/architecture/`](architecture/ARCHITECTURE.md), [`docs/adr/`](adr/README.md); diagramas Mermaid validados por parser |
 | GOV-10 | Estratégias e plano | Testes, segurança, modelo de ameaças, CI/CD, plano de PRs | — | `Entregue para revisão` | [`testing/`](testing/TEST_STRATEGY.md), [`security/`](security/SECURITY_STRATEGY.md), [`operations/`](operations/CI_CD_STRATEGY.md), [`DELIVERY_PLAN.md`](DELIVERY_PLAN.md) |
 | GOV-17 | Conciliação com o Blueprint v3.1 | Matriz requisito × documento; divergências resolvidas ou registradas como decisão aberta; referências entre ADRs verificadas | GOV-01 | `Entregue para revisão` | [`BLUEPRINT_TRACEABILITY.md`](BLUEPRINT_TRACEABILITY.md); verificações de nomenclatura, links e diagramas reexecutadas (ver registro de testes) |
 
@@ -92,18 +111,21 @@ escrito" não é evidência; "teste executado, com resultado" é.
 | FND-04 | PostgreSQL, roles, Liquibase, HikariCP e anotações de teste | Roles `nexus_migrator`, `nexus_app`, `nexus_lookup`; migrations com a role correta; runtime conecta como `nexus_app`; teste com PostgreSQL real | FND-02 | `Entregue para revisão` | Roles provisionadas por `infra/postgres/init/` (fora do Liquibase); `DatabaseFoundationIntegrationTest` (15 testes, PostgreSQL 17.12 real): runtime = `nexus_app`, sem `SUPERUSER`/`BYPASSRLS`/DDL, não lê o histórico de migrations, não conecta nos bancos de manutenção e não recebe `EXECUTE` em funções novas por padrão; changeset de base `EXECUTED`; anotação `@IntegrationTest`. **RLS e tabelas de negócio não fazem parte desta entrega** |
 | FND-06 | Dockerfile multi-stage e conjunto core do Compose | Imagem não-root; healthchecks; limites de memória; digests fixados; `.env.example` sem segredos; containers inicializam | FND-04 | `Entregue para revisão` | `docker compose up --wait` → 3 containers `healthy`; app como `10001:10001`, filesystem somente leitura, sem capabilities; limites 512/384/768 MiB; imagens por tag e digest (teste de build); `scripts/smoke-test.sh` 12/12. Não executado no notebook de 4 GB nem em arm64 |
 | FND-07 | Higiene do repositório | `.gitignore`, `SECURITY.md`, `.editorconfig`, README inicial | — | `Entregue para revisão` | `.gitignore`, [`SECURITY.md`](../SECURITY.md), `.editorconfig`, `.dockerignore` e README com quickstart |
-| FND-08 | Pipeline de PR | Build, testes, ArchUnit, formatação e nomenclatura como gates; execução real conferida | FND-03, FND-04 | `Entregue para revisão` | Workflow `CI` executado no GitHub em 2026-12-20 sobre o commit `b5664d8` ([execução 1](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50590342931), disparo manual): 5 jobs, todos `success` — nomenclatura, build e testes, Gitleaks, Trivy e imagem com smoke test. **Ainda não exercitado como gate de PR**: sem `main` (`GOV-18`) o gatilho `pull_request` nunca disparou e não há proteção de branch |
+| FND-08 | Pipeline de PR | Build, testes, ArchUnit, formatação e nomenclatura como gates; execução real conferida | FND-03, FND-04 | `Entregue para revisão` | Workflow `CI` executado no GitHub em 2026-12-20 sobre o commit `b5664d8` ([execução 1](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50590342931), disparo manual): 5 jobs, todos `success` — nomenclatura, build e testes, Gitleaks, Trivy e imagem com smoke test. Exercitado também pelo gatilho `pull_request` em três PRs e pelo `push` em `main` (tabela "Pipeline no GitHub Actions"). **Ainda não é gate obrigatório**: sem proteção de branch (`EXT-06`), um PR vermelho pode ser integrado |
 | FND-09 | Scanners e SBOM | CodeQL, Gitleaks, Trivy e CycloneDX executando; achados triados | FND-08 | `Entregue para revisão` | No GitHub: Gitleaks, Trivy (`filesystem` e `image`) e CodeQL `java-kotlin` ([execução 1](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50590345156)) concluíram com `success`; SBOM publicado como artefato `backend-sbom-cyclonedx`. Triagem local em [STACK](architecture/STACK.md) 7.6. **Os alertas do CodeQL não puderam ser lidos pela integração desta sessão (HTTP 403)**: conferir a aba Security do repositório |
 | FND-10 | Validação na máquina de referência (4 GB) | `./gradlew :backend:test`, `docker compose up --wait` e `scripts/smoke-test.sh` executados no notebook; consumo de memória registrado; ajuste de limites se necessário | FND-06 | `Pendente` | Depende do responsável pelo projeto: a sessão de trabalho não tem acesso à máquina |
+| FND-11 | Entradas declaradas dos testes que leem arquivos do repositório | Todo arquivo fora de `backend/` lido por teste é entrada da tarefa Gradle; leitura não declarada falha o teste; alterar o arquivo reexecuta a tarefa; o gate do CI executa os testes sem reaproveitar resultado em cache | FND-01, FND-08 | `Entregue para revisão` | Defeito reproduzido antes da correção (catálogo de erros quebrado e `:backend:test` em `UP-TO-DATE`) e ausente depois (`ProblemCatalogTest` falha); `readsRepositoryFiles` em `backend/build.gradle.kts`; `RepositoryFilesTest` (3 testes); job `backend` com `--no-build-cache`. Ver [registro](#entradas-declaradas-das-tarefas-de-teste-fnd-11) |
+| FND-12 | Veredito do pipeline em cada commit de `main` | Todo commit integrado em `main` termina com execução própria de `CI` e `CodeQL` (sucesso ou falha), nunca `cancelled` por causa do merge seguinte; em PR, a execução superada continua sendo cancelada | FND-08 | `Entregue para revisão` | Defeito observado: sete dos oito merges de 2026-12-20 ficaram com `CI` e `CodeQL` cancelados. Grupo de concorrência por commit em `push`, cancelamento só em `pull_request`. Ver [auditoria](#auditoria-dos-pull-requests-e-de-main) |
 
 ### REST Standards & Contracts (`API`) — P0
 
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
-| API-01 | Problem Details (RFC 9457) e correlation id | `type`, `title`, `status`, `detail`, `instance`, `code`, `correlationId`; nenhum stack trace ou SQL na resposta | FND-02 | `Pendente` | — |
+| API-01 | Problem Details (RFC 9457) e correlation id | `type`, `title`, `status`, `detail`, `instance`, `code`, `correlationId`; nenhum stack trace ou SQL na resposta | FND-02 | `Entregue para revisão` | [Catálogo de erros](api/ERROR_CATALOG.md). Um handler global (`bootstrap.error`) responde `application/problem+json` também para falhas anteriores aos controllers (cadeias de segurança e dispatch de erro do container); vocabulário sem HTTP em `shared.domain.error`. Provado por 128 testes novos (unitários, integração e contrato), entre eles: mensagem de exceção e SQL nunca chegam à resposta (teste confirmado por mutação), provedor de identidade fora do ar responde `503` e não `401`, catálogo publicado igual ao código. Uma revisão independente apontou 13 achados (1 alto, 6 médios, 6 baixos); 12 corrigidos com teste e 1 registrado como `API-06` (ver registro de testes). Smoke test na imagem empacotada: 18 de 18. Limites: `429` fica com `SEC-02`; `400` do próprio container não segue o contrato; `details` de Bean Validation testado só no handler, porque a dependência entra com o primeiro contrato REST |
 | API-02 | Paginação por cursor | Ordenação determinística, limite padrão e máximo, cursor opaco e validado, sem vazamento entre tenants | API-01 | `Pendente` | — |
 | API-03 | OpenAPI 3.1 e verificação de deriva | Contrato versionado em `openapi/`; gate que compara o gerado com o versionado | PRJ, TSK, AUD | `Pendente` | — |
 | API-04 | `ETag`/`If-Match` e `Idempotency-Key` | Suporte compartilhado; `412` em versão divergente; comportamento de chave repetida conforme ADR-006 | API-01 | `Pendente` | — |
+| API-06 | Resposta já iniciada e desconexão do cliente | Falha depois que a resposta começou a ser enviada não gera segundo corpo; desconexão do cliente não é registrada como `500` nem conta na taxa de erro de servidor; teste que provoca a desconexão | Primeiro endpoint de resposta longa ou em partes | `Pendente` | Achado baixo da revisão de `API-01`. Hoje não há endpoint que transmita em partes; o filtro de tradução já devolve ao container a exceção de resposta iniciada e a `IOException` ([catálogo de erros](api/ERROR_CATALOG.md), limites conhecidos) |
 | API-05 | Auditoria de consistência dos contratos | Códigos HTTP, erros e paginação coerentes entre BFF e API de integração | Jornadas completas | `Pendente` | — |
 
 ### Identity and Access Management (`IAM`) — P0
@@ -121,9 +143,9 @@ escrito" não é evidência; "teste executado, com resultado" é.
 
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
-| ISO-01 | `TenantTransactionRunner` | `set_config('app.tenant_id', ?, true)` como primeiro comando; repositório fora de transação com tenant falha | FND-04 | `Pendente` | — |
-| ISO-02 | Linha de base de RLS | `ENABLE` + `FORCE`, policy `USING`/`WITH CHECK`, grants mínimos; testes de catálogo | ISO-01 | `Pendente` | — |
-| ISO-03 | Lookups restritos | Funções `SECURITY DEFINER` de escopo mínimo; sem `BYPASSRLS`; sem acesso genérico | ISO-02 | `Pendente` | — |
+| ISO-01 | `TenantTransactionRunner` | `set_config('app.tenant_id', ?, true)` como primeiro comando; repositório fora de transação com tenant falha | FND-04 | `Entregue para revisão` | [Desenho, alternativas e provas](architecture/TENANT_TRANSACTION_CONTEXT.md). `TenantId` e `IdentityId` (UUID v4) em `shared.domain.tenant`; `TenantContext` em `shared.application.dto`; portas `TenantTransactionRunner` (`execute`, `read`, `run`) e `TenantTransactionGuard` em `shared.application.port`; adapter `JdbcTenantTransactionRunner` com `TransactionTemplate`. O tenant é vinculado por `select set_config('app.tenant_id', ?, true)` parametrizado, como primeiro comando, e o valor devolvido é conferido. Chamada aninhada só participa com o mesmo tenant; troca de tenant, escrita em transação somente leitura, transação aberta por fora e persistência fora de transação lançam `TenantTransactionViolationException` e condenam a transação inteira. Antes do commit o adapter recusa uma transação que o PostgreSQL já abortou (o driver não sinaliza; [STACK](architecture/STACK.md) 4.9). Provas: 46 testes unitários e de arquitetura e 41 de integração com PostgreSQL 17.12 real, role `nexus_app`, tabela de teste com `ENABLE` e `FORCE` (pool de uma conexão, sequência A → B → A, 480 transações concorrentes de 3 tenants); 9 alterações propositais do adapter derrubam entre 1 e 28 testes cada. Três regras novas no build: só o adapter demarca transação, só `access` cria `TenantContext`, só o adapter contém `app.tenant_id`; a regra que confina JDBC à persistência passou a cobrir a API do driver. **Ainda não há tabela de negócio nem endpoint tenant-scoped:** nenhum código de produção cria um `TenantContext` (`ISO-06`) e o repositório que chama a guarda chega com `ISO-02` |
+| ISO-02 | Linha de base de RLS | `ENABLE` + `FORCE`, policy `USING`/`WITH CHECK`, grants mínimos; testes de catálogo | ISO-01 | `Entregue para revisão` | [Forma obrigatória, provas e trade-offs](architecture/TENANT_ROW_LEVEL_SECURITY.md). `TenantIsolationCatalog` (18 regras) aplicado ao schema migrado em todo build e provado contra uma relação quebrada por regra; 18 cenários entre duas organizações em `TenantRowLevelSecurityIntegrationTest` (runner de produção, role `nexus_app`, pool de uma conexão); plano com índice provado em `TenantPolicyQueryPlanIntegrationTest`. Nenhuma tabela de negócio existe ainda: a forma vale para as que vierem, e o build a exige. Ver [registro](#linha-de-base-de-row-level-security-iso-02) |
+| ISO-03 | Lookups restritos | Funções `SECURITY DEFINER` de escopo mínimo; sem `BYPASSRLS`; sem acesso genérico | ISO-02, GOV-23 | `Em andamento` | **Parte entregue para revisão (PR, fora de `main`):** schema `lookup` (provisionamento) e seus privilégios (changeset `tenant-isolation-restricted-lookup-schema`); `RestrictedLookupCatalog` (17 regras) e `ApprovedLookupAccess` no build; `TenantIsolationCatalog` aceita leitura do `nexus_lookup` só quando declarada; receita A2 executada pelo Liquibase 5.0.5 e função de memberships provada com fixture em PostgreSQL 17.12 (48 testes; [documento](architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)). **Falta para a Definition of Done:** a função no schema real, que depende de `identities` (`IAM-04`), `tenants` (`ORG-01`) e `memberships` (`ORG-02`), e a entrada correspondente em `ApprovedLookupAccess.APPLICATION`. Lookups de convite e de cobrança chegam com `INV` e `PAY-05`. O vínculo com o token validado é do `ISO-06` |
 | ISO-04 | Proteção das tabelas globais | `identities`, `plans`, `provisioning_requests` com grants e policies definidos e testados | ISO-02 | `Pendente` | — |
 | ISO-05 | Suíte adversarial | Todos os cenários obrigatórios; nenhum acesso cruzado obtém ou modifica dados; `EXPLAIN ANALYZE` das policies | ORG-02 | `Pendente` | — |
 | ISO-06 | `TenantAccessResolver` | Tenant da rota validado por membership ativa e organização ativa; `404` nos demais casos | ISO-03, IAM-04 | `Pendente` | — |
@@ -153,7 +175,7 @@ escrito" não é evidência; "teste executado, com resultado" é.
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
 | ENT-01 | Catálogo, assinaturas e consumo | `plans`, `subscriptions`, `usage`; FREE no provisionamento | GOV-04, ISO-02 | `Pendente` | — |
-| ENT-02 | Reserva e liberação de quota | Lock em `usage`, ordem de locks, arquivamento libera | ENT-01 | `Pendente` | — |
+| ENT-02 | Reserva e liberação de quota | Lock em `usage`, ordem de locks, arquivamento libera; `lock_timeout` e `statement_timeout` por transação (ADR-006), com valores medidos, aplicados pelo adapter de transação | ENT-01 | `Pendente` | `ISO-01` entregou o adapter sem timeouts de propósito: hoje não existe lock nem consulta de negócio para dimensioná-los |
 | ENT-03 | Teste de concorrência de quota | 5 vagas, 20 simultâneas → 5 sucessos, 15 rejeições, contador consistente | ENT-02, PRJ-01 | `Pendente` | — |
 | ENT-04 | Plano vigente e expiração | Cálculo por vigência com relógio injetável; dados preservados | GOV-14, ENT-02 | `Pendente` | — |
 | ENT-05 | Consulta de plano e consumo | Endpoints para a área de planos e limites | ENT-04 | `Pendente` | — |
@@ -219,15 +241,19 @@ escrito" não é evidência; "teste executado, com resultado" é.
 
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
-| OBS-01 | Actuator, logs estruturados, correlation id | Health com liveness/readiness; logs JSON com redação | FND-02 | `Em andamento` | Actuator só com `health`; probes de liveness e readiness (readiness inclui o banco; provado derrubando o PostgreSQL: liveness 200, readiness 503, recuperação em ~4 s); logs JSON no formato ECS. Faltam correlation id e redação de dados sensíveis |
+| OBS-01 | Actuator, logs estruturados, correlation id | Health com liveness/readiness; logs JSON com redação | FND-02 | `Em andamento` | Actuator só com `health`; probes de liveness e readiness (readiness inclui o banco; provado derrubando o PostgreSQL: liveness 200, readiness 503, recuperação em ~4 s); logs JSON no formato ECS. **Correlation id entregue em `API-01`**: header `X-Correlation-Id` validado na entrada, devolvido na resposta e no corpo de erro, presente no MDC e removido ao fim da requisição (20 testes de filtro). Falta a redação de dados sensíveis nos logs |
 | OBS-02 | Métricas técnicas e de negócio | RED, pool, quota, pagamentos; sem labels de alta cardinalidade | PAY-04 | `Pendente` | — |
 | OBS-03 | Pipeline de telemetria | Collector, Prometheus, Tempo e Loki no profile `observability` | OBS-02 | `Pendente` | — |
 | OBS-04 | Dashboards Grafana | Versionados no repositório | OBS-03 | `Pendente` | — |
-| OBS-05 | Runbooks | Lista de `.junie/guidelines_observability.md` coberta | OBS-04 | `Pendente` | — |
+| OBS-05 | Runbooks | Lista de `.junie/guidelines_observability.md` coberta | OBS-04 | `Em andamento` | Nove runbooks das capacidades existentes em [`operations/runbooks/`](operations/runbooks/README.md), cada procedimento executado contra o Compose local (registro abaixo). Da lista obrigatória estão cobertos falha do PostgreSQL, falha de migration e suspeita de vazamento cross-tenant; os doze restantes dependem de capacidades que ainda não existem (`OBS-06`) |
+| OBS-06 | Runbooks das capacidades futuras | Cada runbook da lista obrigatória entra na mesma entrega da capacidade de que depende, executado em ambiente de teste: problemas de autorização (`ACC-01`, `ISO-06`), noisy neighbor (`SEC-02`, `OBS-02`), falha de quota (`ENT-02`), pagamento não confirmado (`PAY-04`, `PAY-06`), webhook indisponível (`PAY-05`, `WHK`), Redis indisponível (`CCH`), RabbitMQ indisponível, backlog elevado e DLQ (`MSG`), backup e restore (`VAL-03`), rollback e recuperação (`REL-04`) | As capacidades citadas | `Pendente` | Lista em [runbooks](operations/runbooks/README.md#runbooks-ainda-não-escritos) |
+| OBS-07 | Sinais de operação que faltam | (a) rejeição `401` localizável pelo correlation id sem mudar o nível de log, por métrica ou linha resumida; (b) motivo da falha do Liquibase no evento `ERROR`, com o changeset; (c) lock de changelog preso detectável; (d) credencial de runtime errada detectada na subida local, que hoje termina verde com readiness `503`; (e) ciclo de reinício visível sem consultar `restartCount` | OBS-02 | `Pendente` | Achados da validação dos runbooks (registro abaixo) |
 | SEC-01 | Modelo de ameaças mantido | Atualizado a cada capacidade | — | `Em andamento` | Versão inicial em [`security/threat-model/`](security/threat-model/README.md) |
 | SEC-02 | Headers, limites de corpo e rate limiting | Verificados por teste | WEB-10 | `Pendente` | — |
 | SEC-03 | Campanha adversarial | Findings classificados e corrigidos | WEB-12 | `Pendente` | — |
 | SEC-04 | Triagem de scanners | Sem achado alto ou crítico aberto sem justificativa | FND-09 | `Em andamento` | Primeira triagem registrada em [STACK](architecture/STACK.md) 7.6: Guava no classpath de build (corrigido) e pacotes de sistema da imagem base (corrigido trocando a base e aplicando patches). Em acompanhamento: `commons-lang3` 3.16.0 MEDIUM no classpath de build |
+| SEC-05 | Metadados de recurso protegido (RFC 9728) | Decidir se a API de integração publica `/.well-known/oauth-protected-resource`. Se publicar: URL vinda de configuração, nunca do cabeçalho `Host`; desafio passa a anunciar `resource_metadata`; teste que fixa a escolha | IAM-03 | `Pendente` | Estado atual, decidido na revisão de `API-01`: o desafio é fixo e **não** anuncia `resource_metadata`; o endereço cai na negação padrão (`401`). O desafio padrão do framework anunciava uma URL montada a partir do `Host` da requisição para um documento inexistente (observado em runtime em 2026-12-20) |
+| SEC-06 | Busca de chaves do provedor de identidade com limites | Token com `kid` desconhecido não dispara uma busca de JWKS por requisição; timeouts de conexão e de leitura curtos e configurados; corpo da resposta do provedor fora da mensagem de log; provado por teste de integração com provedor lento e com provedor respondendo erro | IAM-03 | `Entregue para revisão` | Defeito reproduzido antes da correção, em teste (10 `kid` desconhecidos → 10 buscas; provedor travado → requisição acima de 10 s; corpo do provedor no log) e em runtime (Keycloak pausado: `503` em 30,05 s por `kid` forjado). Depois: no máximo uma tentativa a cada 30 s, limitada a 2 s + 3 s; `kid` forjado → `401` em cerca de 4 ms com o Keycloak pausado; corpo do provedor ausente do log. `BoundedKeySetSource`, `HttpKeySetFetcher`, `IdentityProviderKeyConfiguration`; 25 testes novos (21 unitários, 4 de integração). Ver [registro](#busca-de-chaves-do-provedor-de-identidade-sec-06) |
 | VAL-01 | Homologação E2E | Os 24 cenários e os negativos do [plano de homologação](fde/HOMOLOGATION_PLAN.md) | WEB-12, SEC-03, PAY-11 | `Pendente` | — |
 | VAL-02 | Performance (k6) | Medição documentada; metas tratadas como hipótese | VAL-01 | `Pendente` | — |
 | VAL-03 | Backup e restore | Restore em ambiente isolado; RLS validado; RTO e RPO medidos | VAL-01 | `Pendente` | — |
@@ -239,6 +265,7 @@ escrito" não é evidência; "teste executado, com resultado" é.
 |---|---|---|---|---|---|
 | DOC-01 | Consolidação de produto | Métricas com dados medidos (tempo de onboarding, sucesso de convite, tarefas concluídas, adoção, consumo); modelo de custos com custo por tenant e por plano; MRR, ARR e churn apenas com dataset hipotético declarado; plano de adoção | VAL-01 | `Pendente` | — |
 | DOC-02 | Entregáveis de cliente | Troubleshooting, handoff operacional, plano e relato do piloto, feedback registrado, retrospectiva; nada apresentado como experiência com cliente real | VAL-04 | `Pendente` | — |
+| DOC-03 | Documentação visual | Diagramas com fonte versionada e imagem renderizada (SVG e PNG, tema claro e escuro); estado de cada elemento marcado como implementado, planejado, em validação ou futuro; README com seleção, legenda e índice; cada visão prevista entra na mesma entrega da capacidade que a implementa; capturas de tela só reais | — | `Em andamento` | 13 das 34 visões do [índice](architecture/diagrams/README.md) disponíveis; [README](../README.md) visual; [política de capturas](assets/screenshots/README.md), sem nenhuma captura ainda (registro abaixo) |
 | REL-01 | README de portfólio | PT-BR com resumo em inglês; evidências reais; limitações | VAL-01 | `Pendente` | — |
 | REL-02 | Estudo de caso técnico | Decisões, trade-offs, resultados reais | REL-01 | `Pendente` | — |
 | REL-03 | Roteiro e vídeo de demonstração | Vídeo de aproximadamente quatro minutos na ordem problema → decisão → demo → evidência → limites; roteiro de entrevista com os 12 pontos da narrativa | REL-01 | `Pendente` | — |
@@ -270,7 +297,7 @@ escrito" não é evidência; "teste executado, com resultado" é.
 
 | ID | Risco | Probabilidade | Impacto | Mitigação | Status |
 |---|---|---|---|---|---|
-| R-01 | Divergência entre esta documentação e o Blueprint v3.1 | Baixa (era média) | Alto | Conciliação feita (`GOV-17`); residual nas decisões `GOV-15` e `GOV-16` | Mitigado |
+| R-01 | Divergência entre esta documentação e o Blueprint v3.1 | Baixa (era média) | Alto | Conciliação feita (`GOV-17`); `GOV-15` e `GOV-16` decididas em 2026-12-20. Residual: o MANAGER mais restrito que o texto literal (decisão registrada) e os pontos de `GOV-21` | Mitigado |
 | R-02 | Integração com o provedor de pagamento diferente do previsto; limitação de sandbox para débito com 3DS | Alta | Alto | `PAY-00` imediato; gateway simulado; contingência de checkout hospedado | Aberto |
 | R-03 | Prazo incompatível com o escopo e os gates | Alta | Alto | `GOV-12`; datas como metas | Aberto |
 | R-04 | Majors recentes na base (Boot 4.1, JUnit 6, Testcontainers 2, Jackson 3, google-java-format 2) | Baixa (era média) | Médio | Validado no build: 93 testes com essas versões. Residual: springdoc e serialização de DTOs ainda sem uso | Mitigado |
@@ -279,10 +306,11 @@ escrito" não é evidência; "teste executado, com resultado" é.
 | R-07 | Frontend sem framework acumular duplicação | Média | Médio | Componentes compartilhados; lint; revisão | Aberto |
 | R-08 | Estorno e chargeback sem automação | Certa (no P0) | Médio | Runbook manual; risco declarado no release | Aceito para o P0 |
 | R-09 | Licença FSL do Liquibase 5 | Baixa | Baixo | Registrado em `STACK.md` | Aceito |
-| R-10 | Sem branch `main`, sem PR e sem proteção: mudanças entram direto no branch padrão e os gates de PR não disparam | Certa (hoje) | Alto | `GOV-18`; até lá, os gates rodam localmente e por disparo manual do workflow | Aberto |
+| R-10 | `main` sem proteção e sem ser o branch padrão: um PR pode ser integrado com check vermelho, sem revisão ou fora de ordem. Já ocorreu: o PR do pacote base foi integrado ao branch da fundação depois de a fundação entrar em `main`, e o conteúdo não chegou a `main` (corrigido por um novo PR contra `main`) | Média (era certa: `main` não existia) | Alto | `GOV-18` cumprida: `main` existe e os gates rodam em todo PR. Falta `EXT-06` (proteção, checks obrigatórios, branch padrão). PRs empilhados declaram a ordem de integração na descrição | Aberto |
 | R-11 | Imagem base fixada por digest envelhece: correções de segurança do sistema só chegam pelo passo de patch ou por troca de digest | Média | Médio | Passo `apt-get upgrade` que falha fechado; scan de imagem como gate no CI; atualização periódica do digest | Aberto |
-| R-12 | Proteção CSRF desabilitada nas cadeias atuais (nenhuma usa cookie). Esquecer de habilitá-la na cadeia do BFF abriria falha real | Baixa | Alto | Registrado no Javadoc da configuração, em [STACK](architecture/STACK.md) 4.8 e como critério de `IAM-02`; `IAM-06` testa CSRF | Aberto |
-| R-13 | Padrão de função de lookup (`SECURITY DEFINER` com dono `nexus_lookup`) não funciona como estava descrito: trocar o dono exige que `nexus_lookup` tenha `CREATE` no schema da função (reproduzido em PostgreSQL 17.12: `permission denied for schema public`) | Certa, ao implementar `ISO-03` | Médio | Decidir em `ISO-03` antes da primeira função: schema dedicado de propriedade de `nexus_lookup` (recomendado) ou concessão transitória de `CREATE`. Guideline de banco já anotada | Aberto |
+| R-12 | Proteção CSRF desabilitada nas cadeias atuais (nenhuma usa cookie). Esquecer de habilitá-la na cadeia do BFF abriria falha real | Baixa | Alto | Javadoc da configuração; [revisão das cadeias](security/HTTP_SECURITY_CHAINS.md); tripwire `everyChainThatAcceptsBrowserCredentialsHasCsrfProtection` falha o build se uma cadeia ganhar login de navegador, Basic, remember-me ou certificado sem `CsrfFilter` (verificado por mutação); critério de `IAM-02`; `IAM-06` testa CSRF | Aberto, com regressão travada por teste |
+| R-13 | Padrão de função de lookup (`SECURITY DEFINER` com dono `nexus_lookup`) não funciona como estava descrito: trocar o dono exige que `nexus_lookup` tenha `CREATE` no schema da função (reproduzido em PostgreSQL 17.12: `permission denied for schema public`). A investigação encontrou um segundo defeito: o `search_path = pg_catalog, public` do exemplo é sequestrável por tabela temporária | Baixa (era certa) | Médio | Investigado em PostgreSQL real e decidido no [ADR-013](adr/ADR-013-lookup-function-ownership.md) (alternativa A2, direção aprovada em `GOV-23`): schema dedicado de propriedade da role de migrations, com `CREATE` transitório para a transferência. Receita implementada no `ISO-03` e executada pelo Liquibase 5.0.5 (transferência, falha no meio sem resíduo, substituição); qualquer desvio, inclusive `search_path` sem `pg_temp` por último, reprova o build (`RestrictedLookupCatalog`). **Fecha** quando a primeira função real passar pela verificação no schema da aplicação (`IAM-04`, `ORG-01`, `ORG-02`) | Mitigado |
+| R-14 | Requisição não autenticada com `kid` desconhecido força uma busca de chaves no provedor de identidade. Com o provedor travado, cada requisição retém uma thread por 30 s: poucas requisições por segundo bastam para esgotar as threads do Tomcat e derrubar também quem tem token válido | Média | Alto (disponibilidade; não expõe dado) | Limite de taxa na busca, timeouts curtos e teste com provedor lento (`SEC-06`) | Mitigado em `SEC-06` (entregue para revisão): uma tentativa a cada 30 s, no máximo 5 s cada. Resta o custo de verificar cada token forjado localmente (CPU), coberto por `SEC-02` (limite de taxa) |
 
 ## Registro de testes e verificações executados
 
@@ -300,6 +328,21 @@ OpenJDK 21.0.13.1, Docker 29.9.3, Compose 5.7.1. **Nada foi executado no noteboo
 | 2026-12-20 | Nomenclatura | `scripts/check-naming.sh` | `no numbered chronological label found` |
 | 2026-12-20 | Links internos | Script que resolve links relativos e âncoras de todos os arquivos Markdown | 750 links verificados, nenhum quebrado |
 | 2026-12-20 | Contrato PagBank | Leitura da documentação oficial em `developer.pagbank.com.br` | 13 tópicos respondidos com 31 referências; nenhuma chamada à API |
+
+### Atualização do Spring Boot para 4.1.4 (`GOV-02`)
+
+Executada em 2026-12-20, no branch `build/spring-boot-4.1.4` (sobre o PR de governança).
+
+| Verificação | Resultado |
+|---|---|
+| Release, requisitos e BOM | 4.1.4 publicada no Maven Central; Java 17 a 27 e Gradle 8.14+ (tag `v4.1.4`); 29 versões gerenciadas mudam |
+| Versões resolvidas e carregadas | Boot 4.1.4, Framework 7.0.12, Security 7.1.4, Tomcat 11.0.30, Liquibase 5.0.5, pgjdbc 42.7.15 (lockfile, `dependencyInsight` e jars da imagem) |
+| Vulnerabilidades | Trivy `rootfs`, todas as severidades: 0 avisos antes e depois nos cinco jars afetados; controle positivo com Guava 33.7.1 |
+| `./gradlew clean check --no-build-cache` | 311 testes, 0 falhas, 0 ignorados |
+| Migrations | Banco existente: 0 executados, 1 já aplicado; volume novo: 1 executado |
+| Imagem e smoke | 18 de 18 |
+| Trivy `filesystem` e `image`, Gitleaks | Sem achados |
+| `SEC-06` e CSRF sobre 4.1.4 | Worktree descartável com este branch e os PRs de `SEC-06` e CSRF: `clean check` com **346 testes, 0 falhas** (os 25 de `SEC-06` incluídos, sobre `spring-security-oauth2-jose` 7.1.4); imagem com as classes de `SEC-06`: smoke 18 de 18, 10 `kid` forjados com o Keycloak pausado → `401` em cerca de 4,5 ms, e após o intervalo uma única tentativa de 3,01 s |
 
 ### Fundação executável
 
@@ -324,24 +367,379 @@ OpenJDK 21.0.13.1, Docker 29.9.3, Compose 5.7.1. **Nada foi executado no noteboo
 | 2026-12-20 | Dependências e Dockerfile | Trivy 0.77.0 `filesystem --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed` | 1 HIGH na primeira execução (Guava, classpath de build); 0 após a correção |
 | 2026-12-20 | Imagem | Trivy 0.77.0 `image --severity HIGH,CRITICAL --ignore-unfixed` | 19 HIGH na base Alpine; 2 HIGH na base Ubuntu sem patch; **0 na imagem final**; 67 jars sem achados |
 
+### Contrato de erros HTTP e correlation id (`API-01`)
+
+Executado em 2026-12-20, no branch `feat/http-problem-details`.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`; **221 testes, 0 falhas, 0 erros, 0 ignorados**. Em relação à fundação (93): 128 adicionados, 0 removidos |
+| Testes adicionados | relatórios JUnit | `ErrorCodeTest` 20, `NexusExceptionTest` 2, `CorrelationIdFilterTest` 20, `ProblemCatalogTest` 11, `GlobalProblemHandlerValidationTest` 5, `ProblemDetailFactoryTest` 10, `ProblemTranslationFilterTest` 8, `ContainerErrorControllerTest` 4, `ProblemSecurityBridgesTest` 7, `ProblemDetailsIntegrationTest` 34, `IdentityProviderOutageIntegrationTest` 4, `ContainerLevelRejectionIntegrationTest` 3 |
+| Testes alterados | `HttpSecurityIntegrationTest` (28, mesma quantidade) | As asserções de corpo vazio em `401` e `404` foram **substituídas por asserções mais fortes**: documento de problema completo, `code` esperado e correlation id igual no header e no corpo |
+| Verificação por mutação | Handler de `500` alterado para publicar a mensagem da exceção; limpeza do MDC removida; filtro de tradução desativado | 3 testes de integração e 3 testes do filtro de correlação falharam nos dois primeiros casos; 3 testes de integração falharam no terceiro. Código restaurado e suíte verde de novo |
+| Imagem e ambiente | `docker build` + `docker compose up --detach --no-build --wait` | Três containers `healthy` |
+| Smoke test | `scripts/smoke-test.sh` | 18 de 18: probes, negação padrão, contrato de erro (`401`, `404`, token adulterado), correlation id preservado quando bem formado e substituído quando malformado, desafio `WWW-Authenticate` literal sem e com token recusado, fluxo de token com o Keycloak real |
+| Nomenclatura | `scripts/check-naming.sh` | sem rótulo cronológico numerado |
+
+Observado em runtime e registrado como limite: requisição que o container rejeita antes da
+aplicação (linha de requisição malformada) recebe `400` com página HTML genérica, sem versão do
+servidor.
+
+#### Revisão independente do contrato de erros
+
+Feita depois da primeira versão verde (184 testes), por um revisor sem acesso às conclusões do
+autor. Cada achado foi reproduzido antes da correção, em runtime ou por leitura do bytecode do
+framework, e tem teste que falha sem ela.
+
+| # | Severidade | Achado | Como foi confirmado | Correção |
+|---|---|---|---|---|
+| 1 | Alta | `details[].message` copiava a mensagem de falha de conversão do framework, que cita o valor enviado e tipos Java | Leitura do código e teste com a mensagem real | Texto fixo `has an invalid format` para falha de conversão |
+| 2 | Média | Exceções que o framework classifica como `500` (variável de caminho ausente, valor de retorno reprovado) eram respondidas como `400` | Teste que entra pelo dispatch do framework | Catálogo de erros do cliente só é consultado para status `4xx` |
+| 3 | Média | `4xx` fora do catálogo saía sem `type`; sem `title` quando o código não tem frase registrada | Bytecode do `ProblemDetail` (campo `type` nulo por padrão) | `about:blank` e `title` escritos explicitamente |
+| 4 | Média | Exceção lançada em filtro era registrada duas vezes, uma delas pelo container, com stack trace e sem correlation id; ocorria em toda requisição autenticada durante indisponibilidade do provedor de identidade | Teste de controle que captura o log do container | `ProblemTranslationFilter`: tradução antes do container, um único log correlacionado |
+| 5 | Média | Query string com percent-encoding inválido (`?limit=%zz`) respondia `500` com log de erro em rota que lê parâmetros | Reproduzido por socket: `500 platform.internal_error` | Tratada como `400 request.invalid_parameter` |
+| 6 | Média | `WWW-Authenticate` explicava o motivo da recusa (`error_description`) e refletia o cabeçalho `Host` em `resource_metadata` | `curl` na imagem em execução | Desafios fixos (`BearerChallenge`) |
+| 7 | Média | `instance` ecoava parâmetros de caminho (`;jsessionid=...`) | `curl` na imagem em execução | Parâmetros de caminho e barras iniciais repetidas removidos |
+| 8 | Baixa | Pontes de segurança e ramos de falha fechada sem teste | Leitura dos testes existentes | `ProblemSecurityBridgesTest` |
+| 9 | Baixa | Sem tratamento para resposta já iniciada ou cliente desconectado | Leitura do código; sem reprodução determinística | Filtro devolve esses casos ao container; classificação da desconexão registrada como `API-06` |
+| 10 | Baixa | `server.error.*` não é mais lida pelo Spring Boot 4 | Metadados de configuração do Boot 4.1.3 | `spring.web.error.*` |
+| 11 | Baixa | Javadoc de `NexusException` prometia que a causa ia para o log em qualquer caso | Leitura do `ProblemLogger` | Javadoc corrigido |
+| 12 | Baixa | Catálogo afirmava que todo o documento era verificado por teste | Leitura do `ProblemCatalogTest` | Texto restrito às seções 2 e 3, com tabela regra → teste |
+| 13 | Baixa | Smoke test: captura do `code` podia pegar o de `details`; verificação fraca do id substituído | Leitura do script | Primeira ocorrência de `code`; formato UUID exigido |
+
+### Revisão de CSRF das cadeias HTTP (`EXT-07`)
+
+Executada em 2026-12-20, no branch `test/csrf-exposure-of-security-chains`, sobre `main` em
+`5683e33`. Detalhe e alternativas em [`HTTP_SECURITY_CHAINS.md`](security/HTTP_SECURITY_CHAINS.md).
+
+| Verificação | Como | Resultado |
+|---|---|---|
+| Credenciais que o navegador anexa sozinho, nas três cadeias | `POST` de formulário com `Origin` de outro site, carregando cookies (`JSESSIONID`, `SESSION`, `KEYCLOAK_SESSION`, `AUTH_SESSION_ID`), `Authorization: Basic` ou `Authorization: Negotiate` | `401` `auth.authentication_required` em todos os casos; nenhum `Set-Cookie` |
+| Token fora do cabeçalho | Token **válido** em corpo de formulário (`access_token=`) e em query string | `401` nos dois |
+| Preflight CORS de outra origem | `OPTIONS` com `Origin` e `Access-Control-Request-Headers: authorization` | Sem `Access-Control-Allow-Origin` nem `Access-Control-Allow-Credentials` |
+| Sessão após autenticação | Token válido com cookies forjados | `404` (token aceito, rota inexistente), nenhum `Set-Cookie` |
+| Tripwire | Filtros de cada uma das 3 cadeias carregadas | Nenhum filtro de credencial de navegador sem `CsrfFilter` |
+| Mutação do tripwire | `httpBasic` acrescentado de propósito à cadeia da API | Tripwire falhou; arquivo restaurado byte a byte |
+| Detecção isolada | `BrowserCredentialFiltersTest` (3) | Basic e form login sem CSRF acusados; mesma cadeia com `CsrfFilter` aceita |
+| Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`; **321 testes, 0 falhas, 0 erros, 0 ignorados** (186 unitários e de arquitetura, 135 de integração). Em relação aos 311 anteriores: 10 adicionados, 0 removidos |
+
+Conclusão: os três alertas descrevem uma configuração intencional, sem credencial ambiente a
+explorar. Não houve supressão, exclusão de consulta nem mudança de código para contornar o
+scanner. A dispensa fica com o responsável (`EXT-07`).
+
+### Contexto de tenant por transação (`ISO-01`)
+
+Executado em 2026-12-20, no branch `feat/tenant-transaction-context`.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`, 11 tasks; **308 testes, 0 falhas, 0 erros, 0 ignorados** (180 unitários e de arquitetura, 128 de integração). Em relação a `API-01` (221): 87 adicionados, 0 removidos. Em relação à fundação (93): 215 adicionados, 0 removidos |
+| Testes unitários adicionados (36) | relatórios JUnit | `TenantIdTest` 24, `IdentityIdTest` 4, `TenantContextTest` 2, `TenantTransactionRunnerTest` 2, `JdbcTenantTransactionRunnerConstructionTest` 4 |
+| Testes de arquitetura adicionados (10) | relatórios JUnit | `ModularMonolithArchitectureTest` 14 → 16 (duas regras novas), `ArchitectureRulesDetectionTest` 25 → 31 (violações propositais das regras novas e da API do driver fora da persistência), `TenantSettingOwnershipTest` 2 |
+| Testes de integração adicionados (41) | relatórios JUnit; PostgreSQL 17.12 real, role `nexus_app` | `JdbcTenantTransactionRunnerIntegrationTest` 16, `TenantTransactionNestingIntegrationTest` 12, `TenantSettingPostgresBehaviourIntegrationTest` 8, `TenantTransactionWiringIntegrationTest` 3, `TenantTransactionConcurrencyIntegrationTest` 2 |
+| Testes alterados | — | Nenhum teste existente foi removido ou teve asserção enfraquecida. `ArchitectureRulesDetectionTest` e `ArchitectureRules` ganharam casos |
+| Verificação por mutação | Nove alterações do adapter, uma por vez, seguidas de `:backend:integrationTest --tests '*shared.adapter.outbound.persistence*'` | Testes que falharam, de 41: parâmetro com escopo de sessão 9; `set_config` não executado 22; participação em transação de outro tenant 2; marca em memória não removida 28; guarda ignorando o tenant 1; sem verificação antes do commit 4; conexão que não expõe o driver ignorada 1; violação sem condenar a transação 4; `read` sem modo somente leitura 2. Código restaurado e conferido byte a byte |
+| Comportamento do PostgreSQL | `psql` no banco do Compose e `TenantSettingPostgresBehaviourIntegrationTest` | Sessão nova: parâmetro `NULL`. Depois de transação que o definiu: string vazia. `set_config(..., true)` funciona em transação somente leitura. Em autocommit o valor não alcança o comando seguinte. Com `false`, sobrevive ao commit. Valor malformado: `22P02` na avaliação da policy |
+| Scripts de diagnóstico | `infra/postgres/diagnostics/*.sql` em PostgreSQL 17.12 descartável, provisionado pelo script do projeto | Estado saudável sem achados; sete defeitos provocados (entre eles `BYPASSRLS`, valor persistente na role, tabela sem `FORCE`) apontados cada um pelo bloco correspondente; estado saudável de novo depois de desfeitos |
+| Imagem e ambiente | `docker build` a partir deste branch + `docker compose up --detach --no-build --wait` | Três containers `healthy`; a aplicação sobe com o adapter de transação ligado ao pool de runtime |
+| Smoke test | `scripts/smoke-test.sh` | 18 de 18 verificações aprovadas, as mesmas de `API-01` (nenhum endpoint novo) |
+| Runbook de vazamento de contexto | Comandos dos passos 3.1, 3.2 e 4.3 de [`tenant-context-leak-investigation.md`](operations/runbooks/tenant-context-leak-investigation.md) no ambiente do Compose | Resultado saudável em todos os blocos |
+| Nomenclatura, links e diagramas | `scripts/check-naming.sh`; verificador de links; `mermaid.parse` e `mermaid.render` sobre `docs/` | Sem rótulo cronológico; nenhum link quebrado; 58 blocos Mermaid, 58 aprovados |
+
+Achado relevante durante a implementação, encontrado por teste que falhou: quando o trabalho
+engole a falha de um comando, o PostgreSQL responde ao `COMMIT` com rollback e o pgjdbc 42.7.14 não
+sinaliza. A chamada retornava com sucesso sem nada persistido. Corrigido no adapter, com três
+testes ([STACK](architecture/STACK.md) 4.9).
+
+### Linha de base de Row-Level Security (`ISO-02`)
+
+Executado em 2026-12-20, no branch `feat/tenant-row-level-security-baseline`, a partir de `main`
+(`5683e33`). Detalhe em [`TENANT_ROW_LEVEL_SECURITY.md`](architecture/TENANT_ROW_LEVEL_SECURITY.md).
+
+| Verificação | Como | Resultado |
+|---|---|---|
+| Schema migrado conforme | `TenantIsolationCatalogIntegrationTest`, schema `public` depois de todas as migrations | 0 violações; nenhuma relação de aplicação fora de `public` |
+| A verificação enxerga o que promete | 28 objetos de fixture: 23 quebrados (cobrindo as 18 regras, incluindo grant por coluna, só policy restritiva e uma função) e 5 conformes | Cada objeto quebrado acusado exatamente pela sua regra; nenhum conforme acusado |
+| Isolamento entre duas organizações | `TenantRowLevelSecurityIntegrationTest`: 15 testes cobrindo os 18 cenários pedidos (o de troca de tenant é o teste de `ISO-01`) | 15 de 15; leituras positivas exatas das duas organizações em cada caso negativo |
+| Mutação: policy `USING (true) WITH CHECK (true)` | Fixture alterado de propósito | 13 de 15 falharam |
+| Mutação: FK só em `id` | Fixture alterado de propósito | Teste da FK cruzada falhou (e a leitura exata de A, contaminada pelo filho cruzado) |
+| Mutação: verificador sem a regra de `FORCE` | Verificador alterado de propósito | Prova de detecção falhou. Arquivos restaurados byte a byte nas três mutações |
+| Plano de execução | 50 organizações × 400 linhas, `ANALYZE`, `EXPLAIN (ANALYZE, BUFFERS)` como `nexus_app` | Predicado da policy como `Index Cond`; contagem: 400 de 20.000 linhas, 0,13 ms; busca por pai: `Index Scan` no índice `(tenant_id, parent_id)`, 0,04 ms. Laboratório |
+| Gate completo | `./gradlew clean check --no-build-cache` | **331 testes, 0 falhas, 0 erros, 0 ignorados** (183 + 148). Em relação aos 311 de `main`: 20 adicionados, 0 removidos, 0 alterados |
+
+O risco `R-13` segue com o texto anterior até `ISO-03`, que o fecha com a implementação validada; a
+aprovação da direção está em `GOV-23` (decisões tomadas).
+
+Limites: nenhuma tabela de negócio existe, então o isolamento está provado sobre tabelas de
+teste com a forma exigida, não sobre dados reais; custo isolado do `set_config` não medido;
+nada executado no notebook de 4 GB.
+
+### Lookup restrito de memberships (`ISO-03`, parcial)
+
+Executado em 2026-12-21, no branch `feat/restricted-membership-lookup`, a partir de `main`
+(`5d74ca8`). PostgreSQL 17.12 real (Testcontainers), provisionado pelo script do projeto,
+migrations aplicadas pela aplicação como `nexus_migrator`. Detalhes, contrato e matriz de
+privilégios em [lookup restrito](architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md).
+
+| Verificação | Como | Resultado |
+|---|---|---|
+| Baseline real de `main` | `./gradlew clean check --no-build-cache` sobre `origin/main` (`5d74ca8`), em worktree separada | **366 testes, 0 falhas** (207 unitários + 159 de integração) |
+| Modelo do banco migrado | `RestrictedLookupCatalogIntegrationTest`, schemas `lookup` e `public`, declaração `APPLICATION` (vazia) | 0 violações |
+| A verificação enxerga o que promete | Fixture com um objeto quebrado por regra, ao lado de objetos conformes; regras de banco inteiro dentro de transação desfeita | 17 de 17 regras provadas; nenhum objeto conforme acusado; nada deixado para trás |
+| Receita A2 pelo Liquibase 5.0.5 | Changelogs de fixture aplicados como `nexus_migrator`, histórico próprio | Transferência num changeset; falha no meio (`22012`) sem função, sem `CREATE` e sem histórico; `CREATE OR REPLACE` recusado (`42501`); substituição por `DROP` + receita com novo OID e modelo íntegro |
+| Privilégios das três roles | `RestrictedLookupPrivilegesIntegrationTest` (27 testes) | Runtime executa só o contrato aprovado; não altera, substitui, apaga nem toma posse; `GRANT`/`REVOKE` dela não mudam nada (avisos `01007`/`01006`, ACL conferido); não assume `nexus_lookup` nem `nexus_migrator`; só `nexus_migrator` assume `nexus_lookup` (`set=true inherit=false admin=false`) e não a repassa; `nexus_lookup` não escreve, não cria e não lê coluna não declarada |
+| Comportamento do lookup | `RestrictedMembershipLookupIntegrationTest` (14 testes), pool de uma conexão e o runner de `ISO-01` | Identidade em A, em B, nas duas, sem vínculo, revogada (também na consulta seguinte à revogação), organização suspensa; argumentos nulos, vazios, curingas, aspas, caixa e outro emissor; sem leitura direta das tabelas; A → B → A sem resíduo; commit, rollback e falha; 8 threads em pool de 3; tabelas temporárias plantadas ignoradas |
+| Mutações | Seis alterações deliberadas, sem build cache e sem observação de arquivos | Todas detectadas (função sem filtro `ACTIVE`; ignorando o `issuer`; `CREATE` em `lookup` para `nexus_app`; `REVOKE CREATE` esquecido; `search_path` com `public`; `EXECUTE` para `PUBLIC`). Arquivos restaurados byte a byte |
+| Plano de execução | 500 organizações, 20.001 identidades, 60.050 memberships, `ANALYZE`; plano genérico do corpo como `nexus_lookup` | `Index Scan` em `identities_issuer_subject_key`, `Bitmap Index Scan` em `memberships_identity_id_idx`, `Index Scan` em `tenants_pkey`; nenhum `Seq Scan` nas tabelas grandes, também com 50 organizações. Corpo 0,2 ms e 0,4 ms; chamada 2,5 ms. Laboratório |
+| Gate completo | `./gradlew clean check --no-build-cache` | **414 testes, 0 falhas, 0 erros, 0 ignorados** (207 + 207). Em relação aos 366 de `main`: 48 adicionados, 0 removidos; 2 alterados (`TenantIsolationCatalogIntegrationTest`: fixtures de leitura declarada; `DatabaseFoundationIntegrationTest`: histórico lido só em `public` e novo changeset exigido) |
+| Volume existente | Ambiente Compose criado antes de `ISO-03`, imagem reconstruída | Falha fechada na migration (`SQL Precondition failed. Expected '1' got '0'`); recuperada com `create schema ... authorization nexus_migrator` como superusuário; `healthy`; 18 de 18 no smoke test ([runbook](operations/runbooks/migration-failure.md)) |
+| Volume novo | `docker compose down --volumes` e `up --wait` | 2 changesets `EXECUTED`; ACL `{nexus_migrator=UC,nexus_app=U}`; roles sem `SUPERUSER`/`BYPASSRLS`/`CREATEROLE`; 18 de 18 no smoke test |
+| Secrets | Gitleaks 8.30.1 sobre os 29 arquivos novos e alterados | `no leaks found` |
+| Dependências e configuração | Trivy 0.77.0, `filesystem` (vuln, misconfig) e `image`, HIGH/CRITICAL, `--ignore-unfixed`, base local sem atualização | Saída 0 nos dois; jars da imagem analisados |
+| Chamadas externas | Primeiro uso do Liquibase pela fixture tentou `config.liquibase.com` (coleta de uso, recusada pela rede da sessão) | Corrigido: a fixture desliga a coleta, como a aplicação já fazia; nenhuma tentativa nas execuções seguintes |
+| GitHub Actions no PR [17](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/17), commit `dd208d9`, evento `pull_request` | `CI` [50701552969](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50701552969) e `CodeQL` [50701552904](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50701552904) | Tentativa 1: job da imagem reprovado no build, com o Maven Central respondendo HTTP 429 (Too Many Requests) ao runner; o PR não altera build, lockfiles nem Dockerfile. Um único re-run do job: `success`, 18 de 18 no smoke test, changeset `tenant-isolation-restricted-lookup-schema` aplicado em 16 ms. Demais jobs `success` na primeira tentativa (build e testes 1 min 28 s; imagem 2 min 35 s no re-run). `CodeQL` `success`. Artefatos `backend-test-reports` e `backend-sbom-cyclonedx` publicados. PR `mergeable_state=clean`, sem comentários |
+
+Limites: a função real não existe (dependências acima); o vínculo com o token validado e as
+respostas `403`/`404` são do `ISO-06`; restauração de `pg_dump` não exercitada; tempos de uma
+execução em laboratório; nada executado no notebook de 4 GB.
+
+### Propriedade das funções de lookup (preparação de `ISO-03`)
+
+Executado em 2026-12-20, no branch `docs/lookup-function-ownership-decision`. Nenhum código de
+produção e nenhuma migration foram alterados: a entrega é a investigação e o ADR.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Reprodução dos problemas e das alternativas | [`run-all.sh`](security/investigations/lookup-function-ownership/README.md), em PostgreSQL 17.12 descartável (imagem fixada em `compose.yaml`), provisionado pelo script do projeto | `RESULT: PASS`. 12 experimentos; **65 de 65** verificações de valor e **70 de 70** verificações de `SQLSTATE` conferem; as 47 linhas de erro nas saídas são todas anunciadas pelo script que as provoca |
+| Falha do padrão documentado | experimento da transferência em `public` | `ALTER FUNCTION ... OWNER TO nexus_lookup` falha com `42501` (`permission denied for schema public`) |
+| Sequestro por `pg_temp` | experimento do `search_path` | Com `pg_catalog, public` a função devolve a linha forjada de uma tabela temporária; com `pg_catalog, pg_temp` e nomes qualificados, devolve a linha real |
+| Alternativa recomendada (A2) | experimentos do schema dedicado | Função criada, transferida e executada por `nexus_app`; `nexus_lookup` termina sem `CREATE` e sem `USAGE` no schema; o `GRANT` transitório não é visível a outra sessão antes do commit |
+| Alternativas rejeitadas | experimentos A1, B, C, D e E | Cada uma reproduzida com o motivo da rejeição registrado no [ADR-013](adr/ADR-013-lookup-function-ownership.md) |
+| Referências entre ADRs | script que confere sequência, títulos do índice e destino de cada link | ADR-000 a ADR-013 presentes; 14 títulos iguais ao índice; 237 links para ADRs, nenhum com número divergente do destino; nenhum número citado fora do intervalo |
+| Nomenclatura, links e diagramas | `scripts/check-naming.sh`; verificador de links; `mermaid.parse` e `mermaid.render` sobre `docs/` | Sem rótulo cronológico; 845 links verificados, nenhum quebrado; 58 blocos Mermaid, 58 aprovados |
+| Secrets | Gitleaks 8.30.1 em modo de diretório sobre `docs/`, `.junie/` e `infra/` | `no leaks found`. As senhas do PostgreSQL descartável são geradas a cada execução e não aparecem nas saídas versionadas |
+
+Limite da prova: os experimentos usam tabelas mínimas criadas para o teste, porque `tenants`,
+`identities` e `memberships` ainda não existem. A prova no schema real é critério de `ISO-03`.
+
+### Runbooks operacionais (`OBS-05`)
+
+Executado em 2026-12-20, no branch `docs/operational-runbooks`, contra o conjunto core do Compose
+em sessão remota efêmera. Nenhum código de produção foi alterado. Cada falha foi injetada,
+observada e recuperada; o detalhe, com saídas reais e tempos, está na seção "Validação em
+runtime" de cada runbook. Os tempos são medições de uma execução, não metas.
+
+| Runbook | Falhas injetadas | Resultado |
+|---|---|---|
+| [Subida do ambiente](operations/runbooks/environment-startup.md) | Subida a partir do zero (sem containers, volume e `.env`), sobre volume existente, sem `.env`, com a porta 8080 ocupada | `up --wait` concluído, roles criadas, changeset de base aplicado, smoke aprovado |
+| [PostgreSQL inalcançável](operations/runbooks/postgresql-connection-failure.md) | Banco parado, travado, parado com reinício da aplicação, senha de `nexus_app` e de `nexus_migrator` divergentes | Readiness `503` com liveness `200`; recuperação sem reiniciar a aplicação nos casos de runtime |
+| [Falha de migration](operations/runbooks/migration-failure.md) | Banco fora na subida, credencial da role de migration, checksum divergente, precondição reprovada, lock de changelog preso | Cada causa identificada pelo log e recuperada |
+| [Keycloak indisponível](operations/runbooks/keycloak-unavailable.md) | Provedor parado, encerrado, travado e caminho de JWKS errado | Health permanece `200`; token com chave em cache aceito; `kid` desconhecido responde `503` `platform.dependency_unavailable` |
+| [Readiness](operations/runbooks/readiness-failure.md) | As três causas de banco e o Keycloak fora | Componente localizado pelo log e pelo correlation id da probe |
+| [Autenticação](operations/runbooks/authentication-diagnosis.md) | Sem token, esquema errado, token vazio, malformado, adulterado, de outra chave, de outro realm, com audiência ou emissor errados, expirado; provedor fora | Matriz de status, `code` e `WWW-Authenticate` observada |
+| [Recuperação do ambiente](operations/runbooks/development-environment-recovery.md) | Quatro níveis, do reinício da aplicação a apagar o volume; `.env` recriado com o volume mantido | Regra do projeto confirmada: `.env` novo com volume antigo falha com `password authentication failed` |
+
+| Verificação | Como | Resultado |
+|---|---|---|
+| Revisão por amostragem | Comandos de diagnóstico e de verificação do runbook de readiness executados contra o ambiente saudável | Saídas iguais às documentadas |
+| Imagem usada na validação | Listagem do jar da imagem `sha256:d688e51b65ba` | Contém `JdbcTenantTransactionRunner`: é a aplicação com o contexto de tenant por transação |
+| Estado final do ambiente | `docker compose ps --all`, probes e `scripts/smoke-test.sh` | Três containers `healthy`, `restartCount` 0, 18 verificações aprovadas |
+| Segredos | Busca dos valores do `.env`, de JWT e de chaves nos runbooks | Nenhum encontrado |
+| Nomenclatura | `scripts/check-naming.sh` | `naming gate: no numbered chronological label found.` |
+
+Achados da validação, nenhum corrigido nesta entrega:
+
+| Achado | Severidade | Destino |
+|---|---|---|
+| Token com `kid` desconhecido força uma busca de JWKS por requisição; com o provedor travado, cada uma leva 30 s | Alta (disponibilidade) | `SEC-06`, `R-14` |
+| Credencial de runtime errada não é detectada na subida: `up --wait` verde, três containers `healthy`, readiness `503` | Média | `OBS-07` (d) |
+| Um `401` não deixa linha de log no nível padrão: a busca pelo correlation id devolve zero linhas | Média | `OBS-07` (a) |
+| Lock de changelog preso é invisível sem changeset pendente e, com um pendente, a aplicação espera sem erro nem reinício | Média | `OBS-07` (c) |
+| O corpo da resposta do provedor de identidade é copiado para a mensagem de log do `503` | Baixa | `SEC-06` |
+| O motivo da falha do Liquibase sai em `INFO`; o evento `ERROR` traz só o tipo da falha | Baixa | `OBS-07` (b) |
+| Container em ciclo de reinício aparece como `running (health: starting)` | Baixa | `OBS-07` (e) |
+| Depois de uma falha de bind de porta, o container fica sem rede e o `up` seguinte falha com `UnknownHostException: postgres` | Baixa (comportamento do Docker) | Documentado no runbook de recuperação: `--force-recreate` |
+| Token aceito até 60 s depois de `exp` (tolerância padrão de relógio) | Informativa | Decidir em `IAM-06` |
+
+### Busca de chaves do provedor de identidade (`SEC-06`)
+
+Executado em 2026-12-20, no branch `fix/bounded-identity-provider-key-retrieval`.
+
+| Verificação | Como | Resultado |
+|---|---|---|
+| Defeito reproduzido em teste, antes da correção | 3 classes de integração novas, executadas sobre o código de produção sem alteração | 4 testes, 4 falhas pelos motivos esperados: 10 `kid` desconhecidos → **10** buscas; provedor travado com chaves em cache → `HttpTimeoutException` aos 10 s; provedor travado na partida → `HttpTimeoutException` aos 10 s; corpo do provedor (`provider-error-body-7f3c9a`) presente na cadeia de exceções gravada no log |
+| Defeito reproduzido em runtime, antes da correção | Imagem `d688e51b65ba`, Keycloak real pausado, JWT com `kid` aleatório | `503` em 30,05 s e 30,04 s |
+| Os mesmos testes, depois da correção | `./gradlew :backend:integrationTest --tests '*IdentityProvider*'` | 8 testes (4 novos + 4 de `IdentityProviderOutageIntegrationTest`), 0 falhas; provedor travado na partida: 4 chamadores respondidos em 3,04 s com **1** busca |
+| Regras da fonte de chaves | `BoundedKeySetSourceTest` (8), relógio explícito, sem espera | Intervalo mínimo, reaproveitamento das chaves, recarga por idade, tolerância até `maximum-staleness`, nenhuma espera para quem tem chaves, espera única para quem não tem |
+| Fronteira do texto do provedor | `HttpKeySetFetcherTest` (6), servidor HTTP local | Status `500`, `404`, documento inválido e corpo acima do limite: mensagem sem o marcador e sem causa encadeada |
+| Configuração inconsistente | `IdentityProviderKeySettingsTest` (4) | Tentativa maior que o intervalo, `time-to-live` acima de `maximum-staleness` e timeout zero recusados na partida |
+| Emissor e audiência obrigatórios | `IdentityProviderKeyConfigurationTest` (3) | Audiência vazia e emissor em branco recusados na partida; o decoder é montado sem contatar o provedor |
+| Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`, 11 tasks; **336 testes, 0 falhas, 0 erros, 0 ignorados** (204 unitários e de arquitetura, 132 de integração). Em relação aos 311 anteriores: 25 adicionados, 0 removidos |
+| Verificação por mutação | Regra do intervalo mínimo desativada de propósito | 4 de 8 testes de `BoundedKeySetSourceTest` falharam; arquivo restaurado byte a byte |
+| Runtime, depois da correção | Imagem com as classes novas conferidas no jar; Keycloak real | 10 `kid` forjados com o Keycloak pausado: `401` entre 3,8 e 5,5 ms; após o intervalo, uma tentativa de 3,01 s e as seguintes em cerca de 3 ms; partida com Keycloak parado, travado ou com URL errada: `503`, primeira resposta em até 3,06 s e as demais em milissegundos, motivo sem texto do provedor; recuperação sem reinício 21 s após o Keycloak voltar. Imagem reconstruída do código final (`b5cdc76df0a1`): `scripts/smoke-test.sh` 18 de 18 e sonda de `kid` forjado com o mesmo resultado. Detalhe no [runbook](operations/runbooks/keycloak-unavailable.md#revalidação-com-os-limites-na-busca-de-chaves-sec-06) |
+
+Decisões e limites:
+
+- **O decoder do Spring Boot foi substituído**, não configurado: a fonte de chaves que ele monta
+  tem o limite de taxa desligado no código e um cliente HTTP de 30 s, e nenhuma propriedade muda
+  isso. Algoritmos, validadores de tempo, emissor e audiência continuam os mesmos, lidos das mesmas
+  propriedades; emissor e audiência passaram a ser obrigatórios na partida.
+- **Um `kid` desconhecido dentro do intervalo recebe `401`**, mesmo que a chave tenha acabado de
+  ser publicada pelo provedor: o cliente com token novo espera no máximo 30 s. É o preço do limite.
+- **Tolerância a queda limitada a 1 h.** Antes as chaves ficavam em memória sem prazo; agora são
+  relidas a cada 5 min e, com o provedor fora, usadas até 1 h. Depois disso todo token recebe
+  `503`: uma chave retirada pelo provedor não continua aceita indefinidamente.
+- **Fora do escopo:** o custo de CPU de verificar assinaturas de tokens forjados (`SEC-02`) e o
+  `401` sem linha de log no nível padrão (`OBS-07`).
+
+### Documentação visual (`DOC-03`)
+
+Executado em 2026-12-20, no branch `docs/visual-readme-and-architecture-diagrams`. Nenhum código
+de produção foi alterado.
+
+| Verificação | Como | Resultado |
+|---|---|---|
+| Renderização | `scripts/render-diagrams.sh` (mermaid-cli 12.2.0, mermaid 12.4.1, Chrome for Testing 158) | 13 visões, 52 imagens (SVG e PNG, claro e escuro) |
+| Reprodutibilidade na mesma máquina | Duas renderizações completas, comparação de SHA-256 | 52 de 52 imagens idênticas |
+| Defasagem entre fonte e imagem | `scripts/render-diagrams.sh --check` | `Diagrams are complete and up to date.` |
+| Inspeção visual | As 13 visões abertas como PNG em pelo menos um tema; as visões 33 e 34 nos dois | Sem corte, sobreposição ou rótulo ilegível. As visões 33 e 34 foram refeitas até não haver seta sobre título e a largura ficar abaixo de 1.160 px |
+| Correspondência com o código | Identificadores das fontes comparados com as classes de produção; pacotes citados comparados com os pacotes existentes | 22 nomes de classe citados, todos existentes; 6 referências de pacote, todas existentes. Os demais identificadores são nomes de produtos, tipos do framework ou a porta `PaymentGateway`, marcada como planejada |
+| Estado das visões | Visões 01, 04, 05, 06, 29 e 31 atualizadas para o contrato de erros e o contexto de tenant; tabela "implementado × planejado" do índice revista | Nenhuma capacidade planejada aparece com borda de implementada |
+| Higiene dos SVG | Busca por `<script`, `foreignObject`, `@font-face`, URL externa e caminho local | Nenhuma ocorrência; só os dois namespaces XML |
+| Banner | `xmllint --noout`; cada variante aberta sobre o fundo do tema | XML válido; legível em `#ffffff` e `#0d1117` |
+| Referências do README e dos documentos | Atributos `src`, `srcset`, `href` e âncoras conferidos por script; links Markdown pelo verificador de links | Nenhuma referência quebrada |
+| Exibição no GitHub | README do branch publicado obtido pela API de README renderizado do repositório; o HTML aberto em Chromium, nos esquemas claro e escuro, com as imagens do checkout | 7 blocos `<picture>` e o bloco `<details>` preservados; todas as imagens locais carregam; a variante troca com o tema; 19 links internos da página, todos com âncora existente. A página do GitHub em navegador de leitor não foi vista |
+| Legibilidade no README | Largura de cada imagem embutida comparada com a largura natural | Nenhuma abaixo de 81%: o texto dos nós fica com 12 px ou mais |
+| Exemplo de resposta de erro do README | Requisição real ao ambiente local, com token inválido e correlation id informado | `401`, `auth.invalid_token`, mesmo identificador no cabeçalho e no corpo |
+| Testes que leem a documentação | `./gradlew :backend:test`; depois, sem cache, `ProblemCatalogTest` (o catálogo de erros recebeu a imagem) e `InfrastructureImagePinningTest` | `BUILD SUCCESSFUL`; 19 testes nas duas classes, nenhuma falha |
+| Segredos | Gitleaks em modo diretório sobre `docs/`, `scripts/` e `README.md` | `no leaks found` |
+| Nomenclatura | `scripts/check-naming.sh` | `naming gate: no numbered chronological label found.` |
+
+### Entradas declaradas das tarefas de teste (`FND-11`)
+
+Achado da revisão final, severidade **média**: `ProblemCatalogTest` compara o código com
+`docs/api/ERROR_CATALOG.md`, mas o documento não era entrada declarada de `:backend:test`. O Gradle
+só reexecuta uma tarefa de teste quando uma entrada declarada muda, e o build cache
+(`org.gradle.caching=true`) reaproveita o resultado pela mesma regra. Um catálogo divergente do
+código passava no gate sem que o teste rodasse.
+
+| Data | Escopo | O que foi executado | Resultado |
+|---|---|---|---|
+| 2026-12-20 | Reprodução do defeito | Remoção de uma linha do catálogo (`auth.invalid_token`) e `./gradlew :backend:test`, antes da correção | `:backend:test UP-TO-DATE`, `BUILD SUCCESSFUL`: o teste de contrato não rodou. Arquivo restaurado |
+| 2026-12-20 | Mecanismo no CI | Leitura do log do job `Backend build and tests` das execuções de `pull_request` dos PRs 4 a 10 | Em todas, `Restored cache entry with key gradle-build-cache-…`: o build cache é restaurado no pipeline. Em todas, `11 actionable tasks: 11 executed` e nenhuma linha `FROM-CACHE`: **os testes foram executados em cada execução registrada**. O reaproveitamento indevido não chegou a ocorrer no CI; ocorreria no primeiro PR só de documentação depois de o cache ser gravado com o mesmo código |
+| 2026-12-20 | Teste do guard escrito antes | `RepositoryFilesTest` com `RepositoryFiles` ainda sem a recusa | 3 testes, 1 falha (`anExistingFileThatTheTaskDoesNotDeclareIsRejected`: "Expecting code to raise a throwable"), como esperado |
+| 2026-12-20 | Correção | `readsRepositoryFiles(...)` declara os arquivos como entrada da tarefa e os entrega ao teste; `RepositoryFiles` recusa caminho não declarado | `./gradlew :backend:test`: 183 testes, 0 falhas |
+| 2026-12-20 | Mesma reprodução, depois da correção | Sem alteração → catálogo quebrado → catálogo restaurado | `UP-TO-DATE` → tarefa reexecutada, `ProblemCatalogTest > publishedCatalogMatchesTheCode() FAILED`, `BUILD FAILED` → `FROM-CACHE` (legítimo: entradas idênticas às da execução aprovada) |
+| 2026-12-20 | Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`, 11 tasks executadas; **311 testes, 0 falhas, 0 erros, 0 ignorados** (183 unitários e de arquitetura, 128 de integração com PostgreSQL 17.12 real). Em relação aos 308 anteriores: 3 adicionados (`RepositoryFilesTest`), 0 removidos |
+| 2026-12-20 | Gate do CI | `.github/workflows/ci.yml`: `./gradlew clean check --no-daemon --no-build-cache`, em `pull_request` ([execução 50660038783](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50660038783), commit `83f3b5d`) | Log do job: o comando com `--no-build-cache`, `BUILD SUCCESSFUL in 48s`, `11 actionable tasks: 11 executed`. Demais jobs na seção [Pipeline](#pipeline-no-github-actions) |
+
+Decisões e limites:
+
+- **Duas camadas, por motivos diferentes.** A declaração de entradas corrige o ciclo local, onde o
+  cache continua ligado porque o ciclo rápido importa na máquina de 4 GB. O `--no-build-cache`
+  no CI faz o gate executar os testes sobre o commit em revisão, sem depender de toda entrada
+  estar declarada.
+- **Custo aceito.** O job `backend` compila e testa do zero em toda execução (41 a 55 s de build
+  nas execuções registradas, que já eram execuções completas). Quando a suíte crescer, a
+  alternativa é filtrar por caminho alterado, não voltar a reaproveitar resultado de teste.
+- **O que o guard não cobre.** Um teste que leia um arquivo do repositório direto com
+  `java.nio.file`, sem passar por `RepositoryFiles`, não é detectado; a regra está em
+  [`guidelines_testing.md`](../.junie/guidelines_testing.md), seção 13, e é conferida em revisão.
+- **Substituição de mecanismo.** `integrationTest` declarava o diretório `infra/postgres/init`;
+  passou a declarar o único arquivo que `PostgresTestDatabase` lê
+  (`10-provision-roles.sh`), pelo mesmo mecanismo das demais entradas.
+
+### Auditoria dos Pull Requests e de `main`
+
+Executada em 2026-12-20 pela API do GitHub (`pulls`, `check-runs`, `actions/runs`, anotações),
+sobre o estado real do repositório, depois de o responsável integrar os PRs 3 a 11.
+
+| PR | Base ← origem | Head | Estado | Checks no head | O que aconteceu |
+|---|---|---|---|---|---|
+| [1](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/1) | `main` ← `feat/executable-backend-foundation` | `25c0e9b` | Integrado | 13 jobs `success`; **check `CodeQL`: `failure`** | Integrado com o check `CodeQL` vermelho: 3 alertas altos novos, "Disabled Spring CSRF protection" (`EXT-07`). É o único check reprovado em todos os PRs do repositório |
+| [2](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/2) | `feat/executable-backend-foundation` ← `refactor/base-package-standardization` | `8aadce4` | Integrado | Todos `success` | Integrado no branch da fundação 27 s depois de o PR 1 entrar em `main`: o conteúdo não chegou a `main` por ele |
+| [3](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/3) | `claude/quirky-gauss-50f6dz` ← `main` | `204d8a1` | Integrado | Todos `success` | Aberto e integrado pelo responsável: leva a fundação ao branch padrão atual |
+| [4](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/4) a [11](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/11) | `main` ← um branch por entrega | `8aadce4` a `695d8bf` | Integrados, em ordem, com merge commit | Todos `success` no head de cada PR | Integrados em 2026-12-20 entre 21:15:21 e 21:17:59 UTC |
+
+Achados:
+
+| # | Severidade | Achado | Tipo | Tratamento |
+|---|---|---|---|---|
+| 1 | Alta | Check `CodeQL` reprovado no PR 1 (`HttpSecurityConfiguration`, três chamadas `csrf(...disable)`) | Alerta de segurança | Revisão específica das cadeias e decisão documentada (`EXT-07`) |
+| 2 | Média | Sete dos oito commits de merge em `main` ficaram sem veredito: `CI` e `CodeQL` `cancelled` ([50680919137](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50680919137), [50680952591](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50680952591), [50680985914](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50680985914), [50681011852](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681011852), [50681063036](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681063036), [50681145816](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681145816), [50681172364](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681172364) e as execuções `CodeQL` correspondentes). Só `5683e33` foi verificado ([50681205440](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681205440), [50681205447](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681205447)) | Configuração de workflow (`concurrency` por branch com `cancel-in-progress: true`) | `FND-12` |
+| 3 | Média | `main` não é o branch padrão nem está protegida; o PR 1 entrou com check vermelho | Regra de proteção ausente | `EXT-06`, configuração do responsável |
+| 4 | Informativo | Status combinado legado (`/status`) responde `pending` com 0 contextos em todo commit | Nenhum: o repositório não usa status legados | Nenhum |
+
+Leitura: o conteúdo de `main` é idêntico ao do topo da pilha (`695d8bf`, diff vazio) e passou em
+`5683e33`. Os commits intermediários não têm execução própria, mas cada um corresponde ao head de
+um PR verificado como `pull_request`. O vermelho que aparece no histórico de `main` vem dos
+cancelamentos, não de falha de teste.
+
 ### Pipeline no GitHub Actions
 
 | Data | Workflow | Commit | Gatilho | Resultado |
 |---|---|---|---|---|
-| 2026-12-20 | `CI` — [execução 1](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50590342931) | `b5664d8` | `workflow_dispatch` | `success`. Naming gate 3 s; Backend build and tests 1 min 39 s; Secret scan (Gitleaks) 7 s; Dependency and configuration scan (Trivy) 24 s; Container image, vulnerability scan and smoke test 2 min 34 s (inclui `docker compose build` sem proxy, scan da imagem, subida dos três containers e smoke test). Artefatos: `backend-test-reports`, `backend-sbom-cyclonedx` |
-| 2026-12-20 | `CodeQL` — [execução 1](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50590345156) | `b5664d8` | `workflow_dispatch` | `success` (Analyze java-kotlin, 3 min 27 s). Quantidade de alertas não conferida (ver abaixo) |
+| 2026-12-20 | `CI` — [50590342931](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50590342931) | `b5664d8` | `workflow_dispatch` | `success`. Naming gate 3 s; Backend build and tests 1 min 39 s; Secret scan (Gitleaks) 7 s; Dependency and configuration scan (Trivy) 24 s; Container image, vulnerability scan and smoke test 2 min 34 s (inclui `docker compose build` sem proxy, scan da imagem, subida dos três containers e smoke test). Artefatos: `backend-test-reports`, `backend-sbom-cyclonedx` |
+| 2026-12-20 | `CodeQL` — [50590345156](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50590345156) | `b5664d8` | `workflow_dispatch` | `success` (Analyze java-kotlin, 3 min 27 s) |
+| 2026-12-20 | `CI` — [50592020054](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50592020054) | `25c0e9b` (`feat/executable-backend-foundation`) | `workflow_dispatch` | `success`. 5 jobs aprovados, 0 reprovados, 0 ignorados: Naming gate 4 s; Backend 24 s; Gitleaks 7 s; Trivy 23 s; imagem, scan e smoke 2 min 48 s |
+| 2026-12-20 | `CodeQL` — [50592021807](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50592021807) | `25c0e9b` | `workflow_dispatch` | `success` (Analyze 1 min 34 s) |
+| 2026-12-20 | `CI` — [50592105578](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50592105578) | `25c0e9b`, [PR 1](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/1) → `main` | `pull_request` | `success`. 5 jobs aprovados: Naming gate 8 s; Backend 35 s; Gitleaks 6 s; Trivy 17 s; imagem, scan e smoke 2 min 56 s. Artefatos: relatórios de teste e SBOM |
+| 2026-12-20 | `CodeQL` — [50592105617](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50592105617) | `25c0e9b`, [PR 1](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/1) | `pull_request` | Workflow `success` (Analyze 1 min 33 s). **Check de resultado `CodeQL`: `failure`** — 3 alertas altos novos, "Disabled Spring CSRF protection" (`EXT-07`). O PR foi integrado pelo responsável com esse check vermelho |
+| 2026-12-20 | `CI` — [50592468382](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50592468382) | `8aadce4`, [PR 2](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/2) → `feat/executable-backend-foundation` | `pull_request` | `success`. 5 jobs aprovados: Naming gate 6 s; Backend 56 s; Gitleaks 7 s; Trivy 22 s; imagem, scan e smoke 3 min 23 s |
+| 2026-12-20 | `CodeQL` — [50592468398](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50592468398) | `8aadce4`, [PR 2](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/2) | `pull_request` | `success` (Analyze 1 min 40 s); check de resultado `CodeQL`: `success`, nenhum alerta novo no código alterado |
+| 2026-12-20 | `CI` — [50597627784](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50597627784) | `204d8a1` (`main`, merge do PR 1) | `push` | `success`. 5 jobs aprovados: Naming gate 4 s; Backend 20 s; Gitleaks 5 s; Trivy 21 s; imagem, scan e smoke 2 min 56 s |
+| 2026-12-20 | `CodeQL` — [50597627788](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50597627788) | `204d8a1` (`main`) | `push` | `success` (Analyze 1 min 54 s) |
+| 2026-12-20 | `CI` — [50597652780](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50597652780) e `CodeQL` — [50597652865](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50597652865) | `204d8a1`, [PR 3](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/3) (`main` → `claude/quirky-gauss-50f6dz`, aberto pelo responsável) | `pull_request` | `success` nos dois |
+| 2026-12-20 | `CI` — [50620971479](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50620971479) | `8aadce4`, [PR 4](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/4) → `main` | `pull_request` | `success`. 5 jobs aprovados: Naming gate 9 s; Backend 1 min 13 s; Gitleaks 9 s; Trivy 23 s; imagem, scan e smoke 3 min 1 s. Artefatos: `backend-test-reports` (43.561 bytes), `backend-sbom-cyclonedx` (65.189 bytes) |
+| 2026-12-20 | `CodeQL` — [50620971509](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50620971509) | `8aadce4`, [PR 4](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/4) | `pull_request` | `success` (Analyze 2 min) |
+| 2026-12-20 | `CI` — [50622033566](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50622033566) e `CodeQL` — [50622033589](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50622033589) | `5d91bc1` (`docs/engineering-governance-and-visual-architecture`), [PR 5](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/5) → `main` | `pull_request` | `success` nos dois. `CI`: 5 jobs aprovados, 0 reprovados, 0 ignorados — Naming gate 4 s; Backend 56 s; Gitleaks 7 s; Trivy 25 s; imagem, scan e smoke 2 min 34 s. Artefatos: `backend-test-reports` (43.464 bytes), `backend-sbom-cyclonedx` (65.185 bytes). `CodeQL`: Analyze 1 min 46 s; check de resultado `CodeQL`: `success` |
+| 2026-12-20 | `CI` — [50624420936](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50624420936) e `CodeQL` — [50624420934](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50624420934) | `79603d2` (`feat/http-problem-details`), [PR 6](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/6) → `main` | `pull_request` | `success` nos dois. `CI`: 5 jobs aprovados, 0 reprovados, 0 ignorados — Naming gate 5 s; Backend 1 min 5 s; Gitleaks 5 s; Trivy 18 s; imagem, scan e smoke 2 min 37 s. Artefatos: `backend-test-reports` (120.017 bytes), `backend-sbom-cyclonedx` (65.186 bytes). `CodeQL`: Analyze 1 min 38 s; check de resultado `CodeQL`: `success` |
+| 2026-12-20 | `CI` — [50654465877](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50654465877) e `CodeQL` — [50654465920](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50654465920) | `87310bf` (`feat/tenant-transaction-context`), [PR 7](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/7) → `main` | `pull_request` | `success` nos dois. `CI`: 5 jobs aprovados, 0 reprovados, 0 ignorados — Naming gate 5 s; Backend 1 min 10 s; Gitleaks 8 s; Trivy 22 s; imagem, scan e smoke 2 min 26 s. Artefatos: `backend-test-reports` (154.493 bytes), `backend-sbom-cyclonedx` (65.186 bytes). `CodeQL`: Analyze 2 min 20 s; check de resultado `CodeQL`: `success` |
+| 2026-12-20 | `CI` — [50655627643](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50655627643) e `CodeQL` — [50655627765](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50655627765) | `2733171` (`docs/lookup-function-ownership-decision`), [PR 8](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/8) → `main` | `pull_request` | `success` nos dois. `CI`: 5 jobs aprovados, 0 reprovados, 0 ignorados — Naming gate 12 s; Backend 59 s; Gitleaks 8 s; Trivy 18 s; imagem, scan e smoke 2 min 59 s. Artefatos: `backend-test-reports` (154.371 bytes), `backend-sbom-cyclonedx` (65.189 bytes). `CodeQL`: Analyze 1 min 51 s; check de resultado `CodeQL`: `success` |
+| 2026-12-20 | `CI` — [50658178422](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50658178422) e `CodeQL` — [50658178523](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50658178523) | `2bceca5` (`docs/operational-runbooks`), [PR 9](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/9) → `main` | `pull_request` | `success` nos dois. `CI`: 5 jobs aprovados, 0 reprovados, 0 ignorados — Naming gate 8 s; Backend 52 s; Gitleaks 12 s; Trivy 23 s; imagem, scan e smoke 2 min 47 s. Artefatos: `backend-test-reports` (154.367 bytes), `backend-sbom-cyclonedx` (65.187 bytes). `CodeQL`: Analyze 2 min 1 s; check de resultado `CodeQL`: `success` |
+| 2026-12-20 | `CI` — [50658818687](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50658818687) e `CodeQL` — [50658818675](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50658818675) | `81dc725` (`docs/visual-readme-and-architecture-diagrams`), [PR 10](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/10) → `main` | `pull_request` | `success` nos dois. `CI`: 5 jobs aprovados, 0 reprovados, 0 ignorados — Naming gate 4 s; Backend 1 min 5 s; Gitleaks 6 s; Trivy 24 s; imagem, scan e smoke 2 min 57 s. Artefatos: `backend-test-reports` (154.549 bytes), `backend-sbom-cyclonedx` (65.186 bytes). `CodeQL`: Analyze 1 min 50 s; check de resultado `CodeQL`: `success` |
+| 2026-12-20 | `CI` — [50660038783](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50660038783) e `CodeQL` — [50660038777](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50660038777) | `83f3b5d` (`fix/test-task-repository-inputs`), [PR 11](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/11) → `main` | `pull_request` | `success` nos dois. `CI`: 5 jobs aprovados, 0 reprovados, 0 ignorados — Naming gate 4 s; Backend 1 min 5 s (primeira execução com `--no-build-cache`); Gitleaks 8 s; Trivy 23 s; imagem, scan e smoke 2 min 36 s. Artefatos: `backend-test-reports` (157.081 bytes), `backend-sbom-cyclonedx` (65.188 bytes). `CodeQL`: Analyze 2 min 12 s; check de resultado `CodeQL`: `success` |
+| 2026-12-20 | `CI` e `CodeQL` em `main`, sete commits de merge (`1ab0673` a `439e1e8`) | `1ab0673`, `19c77fc`, `0fce623`, `169fa7b`, `37edb28`, `69edcb9`, `439e1e8` | `push` | **`cancelled`** em todos, pelo merge seguinte (`FND-12`) |
+| 2026-12-20 | `CI` — [50681205440](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681205440) e `CodeQL` — [50681205447](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50681205447) | `5683e33` (`main`, merge do PR 11) | `push` | `success`. 5 jobs aprovados, 0 reprovados, 0 ignorados: Naming gate 6 s; Backend 57 s; Gitleaks 12 s; Trivy 17 s; imagem, scan e smoke 3 min 10 s. Analyze 1 min 48 s |
 
-O commit que registra esta tabela é posterior a `b5664d8` e altera apenas documentação; os
-workflows não foram reexecutados sobre ele.
+Leitura dos resultados:
+
+- **Nenhum job foi ignorado** em nenhuma execução; nenhum job reprovou. O único resultado
+  vermelho é o check `CodeQL` do PR 1, que é publicado pelo code scanning e não é um job.
+- **`workflow_dispatch` verde não prova proteção de PR.** O que as execuções de `pull_request`
+  provam é que os gates disparam e passam em PR. Elas **não** provam que um gate vermelho
+  bloqueia o merge: não há proteção de branch (`EXT-06`), e o PR 1 foi integrado com um check
+  vermelho.
+- **Ordem de integração.** O PR 2 foi integrado ao branch da fundação 27 segundos depois de o
+  PR 1 entrar em `main`; por isso o pacote base não chegou a `main` e foi reaberto como PR 4.
+- **PRs empilhados.** Os PRs 5 a 11 apontam para `main` e cada um contém os commits dos
+  anteriores; a execução de cada PR verifica, portanto, o conjunto acumulado até aquele commit.
+- **Check de resultado `CodeQL` verde não é "zero alertas".** Ele compara o PR com a base: `success`
+  significa nenhum alerta novo em relação a `main`. Os 3 alertas do PR 1 continuam abertos em
+  `main` (`EXT-07`) e a lista completa segue sem leitura pela API (HTTP 403).
+- **Os testes foram executados em toda execução registrada.** Nos PRs 4 a 10 o log do job
+  `Backend build and tests` mostra `11 actionable tasks: 11 executed`, sem `FROM-CACHE`, embora
+  o build cache tenha sido restaurado em todas. Desde `FND-11` o job roda com `--no-build-cache`.
+- **A execução do último commit de cada PR fica na descrição do PR.** Registrar aqui a execução
+  de um commit exige outro commit; por isso a linha de cada PR cita o commit verificado, e a
+  execução de um commit posterior só de documentação é informada no próprio PR.
 
 ### Não executado
 
 | Escopo | Motivo | Onde será fechado |
 |---|---|---|
-| Pipeline como gate de Pull Request | Não existe branch `main`; os workflows só rodaram por disparo manual | `GOV-18` |
-| Leitura dos alertas do CodeQL | A integração da sessão não tem acesso à API de code scanning (HTTP 403) | Responsável pelo repositório (aba Security) |
+| Prova de que um gate vermelho bloqueia o merge | `main` não tem proteção nem checks obrigatórios; os workflows rodam em PR, mas não barram | `EXT-06` ([passo a passo](operations/CI_CD_STRATEGY.md#6-configuração-do-repositório)) |
+| Leitura dos alertas do CodeQL pela API | A API de code scanning continua respondendo HTTP 403 para a integração (reconferido em 2026-12-20). Os alertas foram lidos por outra via — anotações do check `CodeQL` e comentários de revisão do bot no PR 1: 3 alertas altos, todos "Disabled Spring CSRF protection". **Não é possível afirmar que não há outros alertas** no repositório | `EXT-07`; responsável pelo repositório (aba Security) |
 | Qualquer comando no notebook de 4 GB | Ambiente não disponível nesta sessão | `FND-10` |
+| Contagem dos testes executados no CI | O download do artefato `backend-test-reports` é recusado pela rede da sessão (o host de armazenamento de artefatos não está liberado). As contagens registradas (311) são da execução local do mesmo comando; no CI a evidência é o log do job (`11 actionable tasks: 11 executed`) e o artefato publicado | Conferência do artefato pelo responsável, ou liberação de rede |
+| Reaproveitamento indevido de resultado de teste observado no CI | Só o mecanismo foi confirmado (build cache restaurado em toda execução); o defeito foi reproduzido localmente (`UP-TO-DATE`) | Encerrado por `FND-11` (o gate não usa mais o build cache) |
+| Verificação dos diagramas no CI | `scripts/render-diagrams.sh --check` instala o mermaid-cli pelo npm sem lockfile e precisa de um navegador; colocar isso no pipeline é uma decisão de cadeia de suprimentos ainda não tomada. Hoje a verificação é local | `DOC-03` |
+| Renderização dos diagramas em outra máquina ou sistema operacional | Só a sessão remota (Linux) foi usada; fontes diferentes podem deslocar rótulos | `DOC-03`, junto com `FND-10` |
+| Capturas de tela | Não há tela, dashboard nem trace para capturar | `WEB-*`, `OBS-03`, `OBS-04` |
+| `docker compose up --build` durante a validação dos runbooks | O build pelo Compose na sessão remota exige argumentos de proxy que o `compose.yaml` não carrega; toda subida usou `--no-build` sobre imagem construída antes. O build pelo Compose roda no CI | Job `Container image, vulnerability scan and smoke test` |
+| Saturação real do pool, resposta `403`, recusa por `readinessState`, erro de SQL em changeset novo | Nenhuma rota de negócio segura conexão ou nega por permissão; os demais exigem reconstruir a imagem | Seção "Não validado em runtime" de cada [runbook](operations/runbooks/README.md) |
 | Execução em arm64 | Só `linux/amd64` disponível | A definir |
+| Função de lookup de memberships no schema real; restauração de `pg_dump` com função de dono `nexus_lookup` | As tabelas que ela lê ainda não existem; restauração não exercitada | `IAM-04`, `ORG-01`, `ORG-02`; `VAL-01` |
 | Chamadas ao sandbox do PagBank | Sem credencial e sem autorização | `PAY-00`, `PAY-11` |
 | Backup e restore, carga, E2E de navegador | Não há funcionalidade para exercitar | `VAL-01` a `VAL-03` |
 

@@ -35,12 +35,12 @@ sequenceDiagram
         Q->>DB: SELECT usage FOR UPDATE
         Note over Q,DB: Lock pessimista na linha de usage do tenant.<br/>Criações concorrentes do mesmo tenant aguardam aqui.
         Q->>DB: SELECT assinatura vigente e limite do plano
-        Q->>Q: Plano efetivo: PRO somente se dentro da vigência, senão FREE
+        Q->>Q: Plano efetivo: PRO somente com status ACTIVE e dentro da vigência, senão FREE
         alt active_projects maior ou igual ao limite
             Q-->>UC: Quota excedida
             T->>DB: ROLLBACK
             UC-->>C: Quota excedida
-            C-->>B: 409 Problem Details com code QUOTA_EXCEEDED
+            C-->>B: 409 Problem Details com code entitlements.quota_exceeded
         else Há vaga
             Q->>DB: UPDATE usage incrementa active_projects
             Q-->>UC: Vaga reservada
@@ -64,7 +64,8 @@ sequenceDiagram
 - **Ordem de locks consistente:** `usage` sempre antes de `projects`. O arquivamento, que
   libera quota, segue a mesma ordem. Isso evita deadlocks entre criação e arquivamento.
 - **Plano efetivo calculado no momento da verificação**, com o relógio do banco: uma
-  assinatura `PRO` fora da vigência vale como `FREE`.
+  assinatura `PRO` fora da vigência, ou com status `SUSPENDED`, vale como `FREE`. O vencimento
+  não é um status armazenado; é derivado do período (decisão `GOV-15`, 2026-12-20).
 - **PostgreSQL é a autoridade da quota.** Nenhum cache participa desta decisão.
 - **Comunicação entre módulos por use case.** `projects` não lê `usage` nem `subscriptions`;
   ele chama a API de aplicação de `entitlements` dentro da mesma transação.
@@ -83,16 +84,18 @@ concorrência, não um resultado já obtido.
 
 | Situação | Resultado |
 |---|---|
-| Quota esgotada | `409` com `code` `QUOTA_EXCEEDED`; nada é criado; a rejeição alimenta a métrica de quota rejeitada |
+| Quota esgotada | `409` com `code` `entitlements.quota_exceeded`; nada é criado; a rejeição alimenta a métrica de quota rejeitada |
 | Falha no `INSERT` do projeto ou da auditoria | `ROLLBACK`; o incremento de `usage` é desfeito junto |
 | Linha de `usage` ausente | Erro interno tratado como falha fechada; nunca criar projeto sem contador |
 | Espera longa pelo lock | Timeout de lock configurado; a requisição falha e pode ser repetida |
-| Assinatura `PRO` expirada com projetos acima do limite `FREE` | Novas criações rejeitadas até o consumo ficar abaixo do limite; nenhum projeto é excluído |
+| Assinatura `PRO` expirada ou `SUSPENDED`, com projetos ativos acima do limite `FREE` | Novas criações rejeitadas com `409` e `code` `entitlements.quota_exceeded` até o consumo ficar abaixo do limite (arquivando projetos) ou o PRO ser renovado; nenhum projeto ou tarefa é excluído ou arquivado, e os existentes continuam legíveis e editáveis (`GOV-15`) |
+| Organização `SUSPENDED` | `403` com `code` específico na resolução do contexto, antes da transação; nada é criado (`GOV-15`) |
 
 ## Pontos a confirmar
 
 - **Código HTTP da quota excedida:** `409`, definido pelo Blueprint v3.1 ("409 (quota/estado)").
-  O `code` `QUOTA_EXCEEDED` é proposta desta documentação e será fixado no OpenAPI.
+  O `code` `entitlements.quota_exceeded` segue o formato do
+  [catálogo de erros](../../api/ERROR_CATALOG.md) e entra nele quando `ENT-02` for implementado.
 - **Idempotência da criação de projeto:** não desenhada. Um `Idempotency-Key` opcional
   evitaria duplicidade em retry do cliente.
 - **Atribuição automática do criador** como membro do projeto, na mesma transação.

@@ -320,7 +320,9 @@ presença de `tenant_id` na chave é o que impede a referência cruzada.
 7. **Representação de `subscriptions`:** o blueprint define o status armazenado como
    `ACTIVE`/`SUSPENDED`. O vencimento do período não é um status: o plano vigente é calculado
    pela vigência ([ADR-012](../../adr/ADR-012-subscription-expiration-and-reversals.md)). O
-   significado de `SUSPENDED` para a assinatura está em aberto (`GOV-15`). Falta decidir também
+   significado de `SUSPENDED` para a assinatura foi decidido em 2026-12-20 (`GOV-15`): bloqueio
+   do benefício PRO por estorno ou chargeback confirmado, independente do estado da organização
+   ([máquinas de estado](state-machines.md), seções 6 e 7). Falta decidir
    como representar o FREE (linha permanente ou ausência de PRO vigente) e a extensão de período;
    o índice único parcial `WHERE status = 'ACTIVE'` proposto acima só é válido em uma dessas
    representações. Decisão na microtarefa `ENT-01`.

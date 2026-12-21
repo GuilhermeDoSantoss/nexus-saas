@@ -3,3 +3,5 @@
 databaseChangeLog:
   - include:
       file: db/changelog/platform/schema-privileges-baseline.sql
+  - include:
+      file: db/changelog/tenant-isolation/restricted-lookup-schema.sql

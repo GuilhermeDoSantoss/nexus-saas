@@ -1,0 +1,51 @@
+%% Nexus SaaS - database roles: who connects when, what each role may do, what PUBLIC lost.
+%% Backed by: infra/postgres/init/10-provision-roles.sh,
+%% backend/src/main/resources/db/changelog/platform/schema-privileges-baseline.sql,
+%% backend/src/main/resources/application.yaml (datasource and Liquibase users),
+%% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/persistence/DatabaseFoundationIntegrationTest.java,
+%% docs/adr/ADR-002 (RLS strategy, planned).
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart LR
+  accTitle: Roles e privilégios do banco de dados do Nexus SaaS
+  accDescr {
+    Três roles separam as responsabilidades no PostgreSQL e nenhuma é superusuário nem
+    ignora RLS. O script de init cria as roles uma única vez. O Liquibase conecta como
+    nexus_migrator, dona do schema public, para aplicar as migrations. O pool da aplicação
+    conecta como nexus_app, que não possui objetos e não pode criar nada. A role
+    nexus_lookup não faz login. Os privilégios de PUBLIC foram revogados. As tabelas por
+    tenant e as políticas de RLS estão planejadas.
+  }
+
+  subgraph legend["Legenda<br/>seta contínua: existe hoje<br/>seta tracejada: previsto"]
+    direction TB
+    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"]
+  end
+
+  init["`**10-provision-roles.sh**<br/>superusuário, uma vez:<br/>cria as roles e<br/>revoga PUBLIC`"]
+  liquibase["`**Liquibase**<br/>ao iniciar a aplicação,<br/>conecta como<br/>nexus_migrator`"]
+  pool["`**Pool nexus-runtime**<br/>HikariCP, em runtime,<br/>conecta como<br/>nexus_app`"]
+
+  subgraph roles["Roles do PostgreSQL"]
+    noteRoles["nenhuma é SUPERUSER,<br/>BYPASSRLS, CREATEROLE,<br/>CREATEDB ou REPLICATION"]
+    migrator["`**nexus_migrator**<br/>LOGIN<br/>dona do schema public<br/>pode assumir nexus_lookup`"]
+    runtime["`**nexus_app**<br/>LOGIN · sem posse de objetos<br/>não cria nada no schema<br/>não lê databasechangelog`"]
+    lookup["`**nexus_lookup**<br/>NOLOGIN<br/>futura dona das funções<br/>SECURITY DEFINER`"]
+    everyone["`**PUBLIC**<br/>revogado: banco nexus,<br/>schema public e EXECUTE<br/>padrão em funções`"]
+  end
+
+  schema[("`**banco nexus**<br/>schema public<br/>migrator: DDL<br/>app: só USAGE`")]
+  tenantTables["`**Tabelas por tenant**<br/>RLS: ENABLE e FORCE,<br/>política por<br/>app.tenant_id`"]
+
+  init --> roles
+  liquibase --> migrator
+  pool --> runtime
+  migrator --> schema
+  runtime --> schema
+  migrator -.-> tenantTables
+  runtime -.-> tenantTables
+
+  class init,liquibase,pool,migrator,runtime,lookup,everyone,schema,legendImplemented implemented
+  class tenantTables,legendPlanned planned
+  class noteRoles note
+  class roles boundary
+  class legend legendBox

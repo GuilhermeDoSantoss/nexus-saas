@@ -76,8 +76,9 @@ sequenceDiagram
 | `aud` incorreta | `401` |
 | Scope insuficiente | `403` |
 | Service principal sem vínculo com o tenant da rota | `404` |
-| Organização `SUSPENDED` | Negado na resolução do contexto |
-| JWKS indisponível e chave fora do cache | `401`, com erro registrado para operação; nunca aceitar token sem validar |
+| Organização `SUSPENDED` | `403` com `code` específico, na resolução do contexto, em leituras e mutações (`GOV-15`) |
+| Chave do token fora do cache (`kid` desconhecido), provedor alcançável ou não | `401` `auth.invalid_token`. A aplicação busca as chaves no máximo uma vez a cada 30 s, com tentativa limitada a 5 s; fora disso responde com as chaves que tem (`SEC-06`) |
+| Nenhuma chave utilizável (aplicação iniciada durante a queda, ou chaves sem confirmação há mais de 1 h) | `503` `platform.dependency_unavailable`, sem `WWW-Authenticate`, com erro registrado para operação; nunca aceitar token sem validar ([catálogo de erros](../../api/ERROR_CATALOG.md)) |
 
 ## Pontos a confirmar
 

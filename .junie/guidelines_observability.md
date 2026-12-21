@@ -31,9 +31,18 @@ Não misturar: nem todo evento técnico é evento de auditoria, e auditoria não
 
 - Estruturados (JSON) em stdout. Campos fixos: `timestamp`, `level`, `logger`, `message`,
   `correlationId`, `traceId`, `spanId`, `module`, e — quando houver — `event` (nome estável).
-- **Correlation ID**: aceito do header de entrada somente se bem formado; caso contrário,
-  gerado. Devolvido no header de resposta e na extensão `correlationId` do Problem Details.
-  Propagado por MDC e limpo ao fim da requisição.
+- **Correlation ID**: header `X-Correlation-Id`. Aceito da entrada somente se bem formado
+  (8 a 64 caracteres, letras, dígitos, `.`, `_` e `-`, começando por letra ou dígito); caso
+  contrário, substituído por um UUID gerado, sem erro. Devolvido no header de resposta e na
+  extensão `correlationId` do Problem Details. Propagado por MDC (chave `correlationId`) e
+  removido em `finally` ao fim da requisição, inclusive no dispatch de erro
+  (`CorrelationIdFilter`). O valor aceito do cliente é só um rótulo de diagnóstico: nunca é
+  usado para autorizar, identificar tenant ou deduplicar.
+- Cada resposta de erro gera **uma** linha `HTTP problem status=… code=… method=… route=…`, com
+  o padrão da rota e nunca o caminho bruto: `5xx` em `ERROR` com stack trace, `403` em `WARN`,
+  `401` em `DEBUG`, demais `4xx` em `INFO`. Entrada de erro vinda do logger do container
+  (`org.apache.catalina`) indica falha que escapou da aplicação e deve ser investigada: ela não
+  tem correlation id.
 - Níveis: `ERROR` = falha que exige ação; `WARN` = anomalia tolerada (negação de acesso
   suspeita, retry, webhook rejeitado); `INFO` = evento de negócio relevante; `DEBUG` =
   diagnóstico, desligado por padrão.
@@ -123,9 +132,24 @@ neighbor · falha de quota · pagamento não confirmado · webhook indisponível
 PostgreSQL · falha de migration · Redis indisponível · RabbitMQ indisponível · backlog elevado
 · DLQ · backup · restore · rollback e recuperação.
 
-Formato de cada runbook: sintoma → impacto → diagnóstico (comandos e consultas concretas) →
-mitigação → recuperação → verificação → pós-incidente. Runbook só é considerado validado
-depois de executado em ambiente de teste; até lá, marcar como "não exercitado".
+Formato de cada runbook, nesta ordem: Sintoma → Impacto → Diagnóstico (comandos e consultas
+concretas, com a saída observada) → Causas prováveis → Recuperação (começa pela mitigação
+imediata, quando existir) → Verificação → Prevenção (inclui o que revisar depois do incidente) →
+Validação em runtime → Não validado em runtime. Uma investigação de segurança, como a de suspeita
+de vazamento cross-tenant, pode seguir um roteiro próprio em que a contenção e a preservação de
+evidências vêm antes do diagnóstico.
+
+- **Só entra como procedimento o que foi executado** em ambiente de teste. A seção "Validação em
+  runtime" registra a data, a falha injetada, como foi injetada, o que foi observado e o tempo
+  de recuperação quando medido. Tempo medido é uma medição, não meta nem garantia.
+- **O que não foi exercitado fica na seção "Não validado em runtime"** e não deve ser seguido
+  como procedimento.
+- **Runbook de capacidade que ainda não existe não é escrito:** entra na mesma entrega da
+  capacidade, com a necessidade registrada no checklist.
+- Nenhum runbook contém senha, token, segredo ou valor do `.env`; variáveis são citadas pelo
+  nome. Saídas de comando são reais e recortadas.
+
+Índice e runbooks existentes: [`docs/operations/runbooks/`](../docs/operations/runbooks/README.md).
 
 ## 10. Evidências
 

@@ -31,8 +31,23 @@ aplicação sem um framework.
    (incluídos no artefato pelo build). Em desenvolvimento, o servidor do Vite faz proxy das rotas
    de backend, de modo que o navegador enxerga um único origin.
 8. **Content Security Policy** restritiva: `default-src 'self'`, sem script inline, sem `eval`.
-   A página de checkout é a única que recebe exceção para o origin do SDK do provedor de
-   pagamento, definida quando o mecanismo oficial for verificado (ADR-007).
+   A rota de checkout é a única exceção, com as regras decididas em 2026-12-20 (`GOV-20`):
+   - política **dedicada e mínima, aplicada somente à rota de checkout**; todas as outras rotas
+     mantêm a política estrita;
+   - nenhuma fonte curinga (`*`, nem esquema isolado como `https:`), nenhum `'unsafe-inline'` e
+     nenhum `'unsafe-eval'` como solução genérica para integrar o checkout;
+   - cada origem do provedor listada explicitamente, por diretiva: `script-src` (SDK),
+     `connect-src` (chamadas feitas pelo SDK), `frame-src` (quadros do desafio 3DS) e
+     `form-action` (se o fluxo 3DS enviar formulários);
+   - a lista de origens usa somente o que a documentação oficial afirma. Hoje ela confirma uma
+     origem: `https://assets.pagseguro.com.br`, em `script-src`. As origens de `connect-src`,
+     `frame-src` e `form-action` **não estão documentadas**, e a página do 3DS orienta a não
+     restringir domínios, o que colide com esta política. O detalhe, as referências e o conflito
+     estão na [seção 11 do ADR-007](ADR-007-payment-integration-strategy.md);
+   - a política **não está implementada**: a lista final é validada em sandbox, primeiro em modo
+     somente-relatório (`Content-Security-Policy-Report-Only`), na capacidade de checkout. Se o
+     débito com 3DS não couber na política, a saída é nova decisão do responsável pelo projeto,
+     nunca um afrouxamento silencioso.
 9. **Armazenamento**: nenhum token ou dado sensível em `localStorage` ou `sessionStorage`.
 10. **Qualidade**: ESLint, Stylelint, html-validate, testes de módulos com Vitest, Playwright em
     viewport desktop e mobile.
@@ -67,10 +82,14 @@ aplicação sem um framework.
 | Guardar token em web storage | Exfiltração por XSS | Regra de lint; teste Playwright inspecionando o storage |
 | Esconder botão sem checar no backend | Falsa sensação de autorização | Testes de autorização na API, independentes da interface |
 | Carregar script de CDN | Quebra da CSP e dependência externa | Teste que valida o header CSP e a ausência de origins externos |
+| Aplicar a política do checkout a outras rotas, ou ampliá-la com `*`, esquema isolado, `'unsafe-inline'` ou `'unsafe-eval'` | A exceção do provedor de pagamento vira regra; script de terceiro ou injetado alcança telas com dados do tenant (`GOV-20`) | Teste que lê o header de cada rota: a de checkout só contém as origens aprovadas; as demais não contêm origem externa |
 
 ## Itens não verificados
 
 - Compatibilidade do Vitest 5 com Vite 7: confirmar na criação do projeto frontend.
-- Requisitos de CSP do SDK do provedor de pagamento e do desafio 3DS (frames, redirecionamento).
+- Política de conteúdo do checkout: a regra foi decidida (`GOV-20`, item 8), mas a lista de
+  origens não está fechada. A documentação oficial só confirma a origem do script do SDK; as
+  origens de conexão, de quadros e de formulário do 3DS precisam ser observadas em sandbox
+  (ADR-007, seção 11).
 - Forma de incluir os assets no artefato (tarefa Gradle que invoca o build do frontend): validar
   no bootstrap, considerando o tempo de build na máquina de 4 GB.

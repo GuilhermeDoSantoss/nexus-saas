@@ -57,13 +57,25 @@ class ProjectsUseCaseConfiguration {
 
 ## 3. Transações
 
-- `@Transactional` **não é usado** em `application`. A fronteira transacional é a porta
-  `TenantTransactionRunner` (`shared.application`), implementada com `TransactionTemplate`.
+- `@Transactional` **não é usado**: nem em `application`, nem em controller, nem em repositório.
+  A fronteira transacional é a porta `TenantTransactionRunner` (`shared.application.port`),
+  implementada por `JdbcTenantTransactionRunner` com `TransactionTemplate`.
+- Operações da porta: `execute(context, work)` (leitura e escrita), `read(context, work)`
+  (somente leitura) e `run(context, work)` (sem retorno). O `work` roda inteiro dentro da
+  transação; o que ele devolve precisa estar materializado (lista, record), nunca um cursor.
 - A implementação executa `select set_config('app.tenant_id', ?, true)` como **primeiro
   comando** da transação, na mesma conexão. Ver `guidelines_database.md`.
-- Não usar `@Transactional` em controller. Em adapter de persistência, apenas quando o adapter
-  for a própria implementação da porta de transação.
-- Nenhuma chamada HTTP externa dentro de callback transacional.
+- **Uma única fábrica de conexões.** O adapter exige, na construção, que o gerenciador de
+  transações seja o do `DataSource` injetado; com outro gerenciador, a aplicação não sobe. Um
+  segundo `DataSource` para dados de tenant exige ADR.
+- **Só o adapter da porta demarca transação.** Nenhuma outra classe fora de `bootstrap` depende
+  de `org.springframework.transaction` ou de `jakarta.transaction` (regra ArchUnit). Sem
+  `REQUIRES_NEW`: trabalho que precisa sobreviver ao rollback do chamador é outra transação,
+  aberta depois que a primeira terminou.
+- Chamada aninhada: participa da transação aberta se o tenant for o mesmo; qualquer outra
+  combinação lança `TenantTransactionViolationException` e marca a transação inteira para
+  rollback (detalhes em `docs/architecture/TENANT_TRANSACTION_CONTEXT.md`).
+- Nenhuma chamada HTTP externa, publicação em fila ou I/O lento dentro do `work`.
 - Open-in-view não se aplica (sem JPA); não introduzir nada equivalente.
 
 ## 4. Persistência com `JdbcClient`
@@ -104,10 +116,29 @@ List<Project> page =
 - Serialização: configurar um único `ObjectMapper`/JSON mapper da aplicação (datas ISO-8601 em
   UTC, propriedades desconhecidas rejeitadas em entrada de escrita). API exata do Jackson 3:
   confirmar na documentação da versão em uso.
-- Erros: um `@RestControllerAdvice` em `bootstrap`, produzindo `ProblemDetail` (RFC 9457) com
-  `code`, `correlationId`, `details`. Tratar explicitamente validação, JSON malformado, método
-  não suportado, `If-Match` ausente/divergente, acesso negado e exceção inesperada (esta sem
-  detalhe interno).
+- Erros: um `@RestControllerAdvice` em `bootstrap` (`GlobalProblemHandler`), produzindo
+  `ProblemDetail` (RFC 9457) com `code`, `correlationId`, `details`. Tratar explicitamente
+  validação, JSON malformado, método não suportado, `If-Match` ausente/divergente, acesso negado
+  e exceção inesperada (esta sem detalhe interno).
+  - Ele **substitui** o handler que o Boot registraria com `spring.mvc.problemdetails.enabled`;
+    a propriedade não é usada. Os textos do framework nunca entram na resposta: `title`, `detail`
+    e `code` vêm do catálogo fixo (`PlatformError`).
+  - Falhas anteriores aos controllers seguem o mesmo contrato, por três pontes para o handler
+    global: o entry point e o access denied handler do Spring Security
+    (`ProblemAuthenticationEntryPoint`, `ProblemAccessDeniedHandler`), o
+    `ProblemTranslationFilter` para exceção lançada por qualquer filtro, e o
+    `ContainerErrorController` para o que o container informa por `sendError`. Uma cadeia de
+    segurança nova precisa configurar as duas primeiras, ou volta a responder corpo vazio.
+  - Não usar `BearerTokenAuthenticationEntryPoint` nem `BearerTokenAccessDeniedHandler`: o desafio
+    deles explica por que o token foi recusado e reflete o cabeçalho `Host`. Os desafios são os
+    valores fixos de `BearerChallenge`.
+  - Filtro novo que possa falhar fica **depois** do `ProblemTranslationFilter`
+    (`HIGHEST_PRECEDENCE + 2`); antes dele, a exceção vai para o log do container sem correlation
+    id.
+  - Status `5xx` atribuído pelo framework não é rebaixado para `4xx`. Exceção do container para
+    entrada indecodificável (`InvalidParameterException`) é `400`, nunca `500`.
+  - Dependência indisponível (banco, chaves do provedor de identidade) é `503`, não `401` nem
+    `500`: o cliente deve tentar de novo, e não descartar um token válido.
 
 ## 6. Segurança HTTP
 
@@ -134,7 +165,8 @@ Regras:
 - Exceção de `Secure`/HTTPS em desenvolvimento local: somente por profile `dev`, explícita e
   documentada. Nunca por valor default.
 - Headers: CSP, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`,
-  HSTS em HTTPS.
+  HSTS em HTTPS. A CSP é estrita em todas as rotas; a exceção do checkout é uma política
+  separada, aplicada só àquela rota, sem curinga nem `unsafe-*` (`GOV-20`).
 - CORS desabilitado (frontend same-origin). Habilitar exige ADR.
 - Autorização de negócio **não** fica em `@PreAuthorize` espalhado: fica no use case, usando a
   matriz RBAC central do módulo `access`. Anotações de segurança de método só para regras

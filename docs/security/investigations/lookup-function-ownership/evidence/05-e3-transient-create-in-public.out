@@ -1,0 +1,188 @@
+\ir shared/constants.inc.sql
+-- Fixed identifiers of the throwaway model (no real data).
+\set tenant_a 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+\set tenant_b 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+\set identity_1 '11111111-1111-4111-8111-111111111111'
+\set identity_2 '22222222-2222-4222-8222-222222222222'
+\set issuer 'https://idp.example.test/realms/nexus'
+\set subject_1 'subject-one'
+\set subject_2 'subject-two'
+\echo ==== E3 alternative B: function kept in public, CREATE on public granted to nexus_lookup only inside the migration transaction
+==== E3 alternative B: function kept in public, CREATE on public granted to nexus_lookup only inside the migration transaction
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+\set fn_schema public
+begin;
+BEGIN
+\ir shared/create-lookup-function.inc.sql
+-- Creates <fn_schema>.memberships_of_principal. The caller sets :fn_schema. The body is identical in
+-- every alternative: exact-match lookup by (issuer, subject), four output columns, schema-qualified
+-- references, search_path pinned with pg_temp last.
+create function :fn_schema.memberships_of_principal(p_issuer text, p_subject text)
+  returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
+  language sql
+  stable
+  strict
+  security definer
+  set search_path = pg_catalog, pg_temp
+as $$
+  select m.tenant_id, m.role, m.status, t.status
+    from public.identities i
+    join public.memberships m on m.identity_id = i.id
+    join public.tenants t on t.id = m.tenant_id
+   where i.issuer = p_issuer
+     and i.subject = p_subject
+$$;
+CREATE FUNCTION
+grant execute on function public.memberships_of_principal(text, text) to nexus_app;
+GRANT
+grant create on schema public to nexus_lookup;
+GRANT
+select has_schema_privilege('nexus_lookup', 'public', 'CREATE') as lookup_create_on_public_inside_the_transaction;
+ lookup_create_on_public_inside_the_transaction 
+------------------------------------------------
+ t
+(1 row)
+
+alter function public.memberships_of_principal(text, text) owner to nexus_lookup;
+ALTER FUNCTION
+\echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
+CHECK-SQLSTATE expected=00000 observed=00000
+revoke create on schema public from nexus_lookup;
+REVOKE
+select has_schema_privilege('nexus_lookup', 'public', 'CREATE') as lookup_create_on_public_before_commit;
+ lookup_create_on_public_before_commit 
+---------------------------------------
+ f
+(1 row)
+
+commit;
+COMMIT
+\echo ---- B after commit: ownership stays valid without CREATE on the schema
+---- B after commit: ownership stays valid without CREATE on the schema
+select p.oid::regprocedure as function, pg_get_userbyid(p.proowner) as owner, p.prosecdef as security_definer, p.proacl as acl
+  from pg_proc p where p.oid = 'public.memberships_of_principal(text, text)'::regprocedure;
+              function               |    owner     | security_definer |                          acl                           
+-------------------------------------+--------------+------------------+--------------------------------------------------------
+ memberships_of_principal(text,text) | nexus_lookup | t                | {nexus_lookup=X/nexus_lookup,nexus_app=X/nexus_lookup}
+(1 row)
+
+select n.nspname as schema, pg_get_userbyid(n.nspowner) as owner, n.nspacl as acl from pg_namespace n where n.nspname = 'public';
+ schema |     owner      |                                             acl                                             
+--------+----------------+---------------------------------------------------------------------------------------------
+ public | nexus_migrator | {nexus_migrator=UC/nexus_migrator,nexus_app=U/nexus_migrator,nexus_lookup=U/nexus_migrator}
+(1 row)
+
+select (pg_get_userbyid(p.proowner) = 'nexus_lookup' and not has_schema_privilege('nexus_lookup', 'public', 'CREATE')) as ok
+  from pg_proc p where p.oid = 'public.memberships_of_principal(text, text)'::regprocedure \gset
+\echo CHECK [:ok] B: the function is owned by nexus_lookup and nexus_lookup has no CREATE on public
+CHECK [t] B: the function is owned by nexus_lookup and nexus_lookup has no CREATE on public
+\echo ---- B runtime: the function keeps working
+---- B runtime: the function keeps working
+\c nexus nexus_app
+You are now connected to database "nexus" as user "nexus_app".
+select current_user, session_user;
+ current_user | session_user 
+--------------+--------------
+ nexus_app    | nexus_app
+(1 row)
+
+select * from public.memberships_of_principal(:'issuer', :'subject_1') order by tenant_id;
+              tenant_id               |  role  | membership_status | tenant_status 
+--------------------------------------+--------+-------------------+---------------
+ aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa | OWNER  | ACTIVE            | ACTIVE
+ bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb | MEMBER | SUSPENDED         | SUSPENDED
+(2 rows)
+
+select count(*) = 2 as ok from public.memberships_of_principal(:'issuer', :'subject_1') \gset
+\echo CHECK [:ok] B: nexus_app gets the two memberships of identity 1 through the function
+CHECK [t] B: nexus_app gets the two memberships of identity 1 through the function
+\echo ---- B maintenance: every later change of the body repeats the dance
+---- B maintenance: every later change of the body repeats the dance
+\c nexus nexus_migrator
+You are now connected to database "nexus" as user "nexus_migrator".
+select current_user, session_user;
+  current_user  |  session_user  
+----------------+----------------
+ nexus_migrator | nexus_migrator
+(1 row)
+
+begin;
+BEGIN
+create or replace function public.memberships_of_principal(p_issuer text, p_subject text)
+  returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
+  language sql stable strict security definer set search_path = pg_catalog, pg_temp
+as $$ select null::uuid, null::text, null::text, null::text where false $$;
+psql:05-e3-transient-create-in-public.sql:39: ERROR:  42501: must be owner of function memberships_of_principal
+LOCATION:  aclcheck_error, aclchk.c:2981
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+rollback;
+ROLLBACK
+begin;
+BEGIN
+set local role nexus_lookup;
+SET
+create or replace function public.memberships_of_principal(p_issuer text, p_subject text)
+  returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
+  language sql stable strict security definer set search_path = pg_catalog, pg_temp
+as $$ select null::uuid, null::text, null::text, null::text where false $$;
+psql:05-e3-transient-create-in-public.sql:47: ERROR:  42501: permission denied for schema public
+LOCATION:  aclcheck_error, aclchk.c:2843
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+rollback;
+ROLLBACK
+begin;
+BEGIN
+set local role nexus_lookup;
+SET
+alter function public.memberships_of_principal(text, text) rename to memberships_of_principal_renamed;
+psql:05-e3-transient-create-in-public.sql:52: ERROR:  42501: permission denied for schema public
+LOCATION:  aclcheck_error, aclchk.c:2843
+\echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
+CHECK-SQLSTATE expected=42501 observed=42501
+rollback;
+ROLLBACK
+-- The owner of the schema (nexus_migrator) can always drop and start over.
+begin;
+BEGIN
+drop function public.memberships_of_principal(text, text);
+DROP FUNCTION
+\echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
+CHECK-SQLSTATE expected=00000 observed=00000
+rollback;
+ROLLBACK
+\echo ---- B if the REVOKE is forgotten: nexus_lookup keeps CREATE on the schema that holds every table
+---- B if the REVOKE is forgotten: nexus_lookup keeps CREATE on the schema that holds every table
+begin;
+BEGIN
+grant create on schema public to nexus_lookup;
+GRANT
+set local role nexus_lookup;
+SET
+select current_user, session_user;
+ current_user |  session_user  
+--------------+----------------
+ nexus_lookup | nexus_migrator
+(1 row)
+
+create table public.created_by_lookup_role (id integer);
+CREATE TABLE
+\echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
+CHECK-SQLSTATE expected=00000 observed=00000
+create function public.shadow_candidate() returns integer language sql as $$ select 1 $$;
+CREATE FUNCTION
+\echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
+CHECK-SQLSTATE expected=00000 observed=00000
+rollback;
+ROLLBACK
+select (not has_schema_privilege('nexus_lookup', 'public', 'CREATE')) as ok \gset
+\echo CHECK [:ok] nexus_lookup has no CREATE on public at the end of the experiment
+CHECK [t] nexus_lookup has no CREATE on public at the end of the experiment

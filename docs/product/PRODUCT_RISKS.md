@@ -22,7 +22,7 @@ Implantação (Forward Deployed Engineer), Responsável pelo projeto (decisor fi
 
 | Severidade | Riscos |
 |---|---|
-| Crítica | R-01, R-05, R-06, R-12, R-13 |
+| Crítica | R-01, R-05, R-06, R-12, R-13, R-25 |
 | Alta | R-02, R-03, R-04, R-14, R-16, R-17, R-21 |
 | Média | R-07, R-08, R-09, R-15, R-18, R-22, R-23 |
 | Baixa | R-10, R-11, R-19, R-20, R-24 |
@@ -35,9 +35,9 @@ médio; baixa = impacto baixo no contexto de laboratório.
 
 | ID | Risco | Prob. | Impacto | Mitigação | Dono | Status |
 |---|---|---|---|---|---|---|
-| R-01 | Requisitos divergem do Blueprint v3.1 | Baixa (era média) | Alto | Conciliação feita em 2026-12-20 ([rastreabilidade](../BLUEPRINT_TRACEABILITY.md)); restam as divergências `GOV-15` (estado `SUSPENDED` da assinatura) e `GOV-16` (alcance de MANAGER e ADMIN); não iniciar `ENT-01` nem `ACC-01` sem essas decisões | Responsável pelo projeto | Mitigado; residual nas duas decisões |
+| R-01 | Requisitos divergem do Blueprint v3.1 | Baixa (era média) | Alto | Conciliação feita em 2026-12-20 ([rastreabilidade](../BLUEPRINT_TRACEABILITY.md)); as divergências `GOV-15` (estado da organização e da assinatura) e `GOV-16` (escopo dos papéis) foram **decididas em 2026-12-20**; `ENT-01` e `ACC-01` seguem dependendo das extensões ainda pendentes (`GOV-04`, `GOV-05`) | Responsável pelo projeto | Mitigado; `GOV-15` e `GOV-16` decididas |
 | R-02 | Proposta de valor e personas não validadas com clientes reais | Alta | Alto | Tratar como proto-personas; não alegar validação; planejar entrevistas antes de qualquer decisão comercial | Produto | Aceito (contexto de laboratório) |
-| R-03 | Matriz de permissões proposta não reflete a necessidade real (ex.: MANAGER vê só projetos atribuídos) | Média | Alto | Aprovar a matriz antes de implementar; UAT com as duas organizações fictícias; matriz centralizada facilita ajuste | Produto | Mitigação planejada |
+| R-03 | Matriz de permissões não reflete a necessidade real (ex.: MANAGER vê só projetos atribuídos) | Média | Alto | Escopo dos papéis decidido em 2026-12-20 (`GOV-16`); aprovar as extensões restantes da matriz (`GOV-05`) antes de implementar; UAT com as duas organizações fictícias; matriz centralizada facilita ajuste | Produto | Mitigação planejada |
 | R-04 | Escopo do P0 muito amplo para as janelas indicativas (autenticação, isolamento, RBAC, projetos, quotas, auditoria, frontend completo e três meios de pagamento) | Alta | Alto | Qualidade tem prioridade sobre data; entregar por capacidade com critérios de aceite; replanejar datas em vez de reduzir testes; explicitar o que não coube | Responsável pelo projeto | Aberto |
 | R-05 | Vazamento de dados entre organizações | Baixa | Alto | Isolamento em camadas (validação de membership + RLS forçada + roles segregadas); suíte adversarial em PostgreSQL real como gate; runbook de suspeita de vazamento | Engenharia | Mitigação planejada |
 | R-06 | PRO ativado sem pagamento real confirmado, ou cobrança duplicada | Baixa | Alto | Ativação somente após consulta autenticada ao provedor; idempotência persistida; ativação transacional única; testes de duplicidade, concorrência e divergência de valor | Engenharia | Mitigação planejada |
@@ -57,6 +57,7 @@ médio; baixa = impacto baixo no contexto de laboratório.
 | R-15 | Notificações do provedor não alcançam o ambiente local | Alta | Médio | Confirmação por consulta autenticada e reconciliação independem da notificação | Engenharia | Mitigação planejada |
 | R-16 | Interpretação equivocada do escopo de segurança de dados de cartão | Média | Alto | Usar o mecanismo oficial de proteção no browser; não persistir nem registrar dados de cartão; documentar o escopo; não alegar certificação PCI DSS | Engenharia | Mitigação planejada |
 | R-17 | Preço fictício tratado como preço real, ou cobrança real executada por engano | Baixa | Alto | Somente sandbox; credenciais de produção inexistentes no projeto; nenhuma cobrança real sem autorização explícita; preço rotulado como fictício | Responsável pelo projeto | Mitigação planejada |
+| R-25 | Débito com 3DS pode não caber na política de conteúdo decidida para o checkout (`GOV-20`): a documentação do provedor orienta não restringir domínios, porque o desafio executa scripts e abre quadros de endereços que variam conforme o emissor | Média | Alto | Não liberar fonte curinga; observar as origens em sandbox com a política em modo somente-relatório; se não forem enumeráveis, levar as alternativas ao responsável pelo projeto ([ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 11). Crédito e Pix não dependem do desafio | Engenharia | Aberto |
 
 ## 4. Riscos de negócio e de adoção
 
@@ -76,7 +77,7 @@ O projeto permanece em laboratório. Antes de qualquer uso real, no mínimo:
 
 | Bloqueio | Risco relacionado |
 |---|---|
-| Decisões `GOV-15` e `GOV-16` (divergências restantes com o Blueprint v3.1) | R-01 |
+| Extensões que o blueprint não define ainda pendentes de aprovação (`GOV-04`, `GOV-05`). As divergências `GOV-15` e `GOV-16` foram decididas em 2026-12-20 e deixaram de bloquear | R-01, R-03 |
 | Contrato do PagBank verificado e homologação dos três meios concluída | R-12, R-13 |
 | Tratamento implementado de estorno, cancelamento e chargeback | R-14 |
 | Validação de personas, proposta de valor e preço com clientes reais | R-02, R-07, R-20 |

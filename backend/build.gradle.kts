@@ -23,7 +23,7 @@ plugins {
     alias(libs.plugins.cyclonedx)
 }
 
-group = "io.github.guilhermedosantoss"
+group = "com.guilhermedosantoss"
 version = "0.1.0"
 
 java {
@@ -52,7 +52,9 @@ dependencies {
     implementation(libs.spring.boot.starter.liquibase)
     implementation(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.security.oauth2.resource.server)
-    runtimeOnly(libs.postgresql)
+    // Compile scope, not runtime only: the tenant transaction runner asks the driver for the state
+    // of the transaction (org.postgresql.core) to refuse committing one the server already aborted.
+    implementation(libs.postgresql)
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.testcontainers.postgresql)
@@ -70,7 +72,8 @@ tasks.withType<JavaCompile>().configureEach {
 tasks.withType<Test>().configureEach {
     maxHeapSize = "512m"
     // Tests locate repository-level files (compose.yaml, Dockerfile) through this property instead
-    // of guessing the working directory.
+    // of guessing the working directory. Which of those files a task may read is declared per task
+    // with readsRepositoryFiles, below.
     systemProperty("nexus.repository-root", rootDir.absolutePath)
     testLogging {
         events("failed", "skipped")
@@ -78,22 +81,42 @@ tasks.withType<Test>().configureEach {
     }
 }
 
+// Declares the repository files, outside the backend project, that the tests of a task read
+// through RepositoryFiles. The declaration is made in the two places that must never disagree:
+//
+//  - as task inputs. Gradle runs a test task again only when a declared input changed, and the
+//    build cache (org.gradle.caching=true, restored by the pipeline) replays a stored "passed"
+//    result under the same rule. A file the tests read without declaring it can change while the
+//    task is still reported UP-TO-DATE or FROM-CACHE, and the test that reads it never runs;
+//  - as a system property, from which RepositoryFiles rejects every path that is not listed. A
+//    test that starts reading a new file therefore fails until the file is declared here, instead
+//    of silently weakening the gate.
+//
+// Call it exactly once per test task: a second call would replace the list seen by the tests.
+fun Test.readsRepositoryFiles(vararg relativePaths: String) {
+    inputs.files(relativePaths.map { rootProject.file(it) })
+        .withPropertyName("repositoryFilesReadByTests")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("nexus.repository-inputs", relativePaths.joinToString(","))
+}
+
 // `test` = unit and architecture tests: no Docker, safe for the 4 GB reference machine.
 tasks.test {
     useJUnitPlatform {
         excludeTags("integration")
     }
-    // Read by InfrastructureImagePinningTest. Declared as inputs so a change to any of them
-    // invalidates the up-to-date check and the build cache entry of this task.
-    inputs.files(
-        rootProject.file("compose.yaml"),
-        rootProject.file("Dockerfile"),
-        rootProject.file("gradle/wrapper/gradle-wrapper.properties"),
-        rootProject.file("gradle/libs.versions.toml"),
-        rootProject.file(".github/workflows/ci.yml"),
-        rootProject.file(".github/workflows/codeql.yml"),
-        rootProject.file("versions.lock"),
-    ).withPropertyName("repositoryInfrastructureFiles").withPathSensitivity(PathSensitivity.RELATIVE)
+    readsRepositoryFiles(
+        // InfrastructureImagePinningTest: images, tool versions and pipeline actions stay pinned.
+        "compose.yaml",
+        "Dockerfile",
+        "gradle/wrapper/gradle-wrapper.properties",
+        "gradle/libs.versions.toml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql.yml",
+        "versions.lock",
+        // ProblemCatalogTest: the catalogue integrators read must match the code.
+        "docs/api/ERROR_CATALOG.md",
+    )
 }
 
 // `integrationTest` = tests tagged "integration": real PostgreSQL through Testcontainers.
@@ -105,11 +128,9 @@ val integrationTest by tasks.registering(Test::class) {
     useJUnitPlatform {
         includeTags("integration")
     }
-    // The PostgreSQL container is provisioned with these scripts: a cached "passed" result must
-    // never outlive a change to the privilege model.
-    inputs.dir(rootProject.file("infra/postgres/init"))
-        .withPropertyName("databaseProvisioningScripts")
-        .withPathSensitivity(PathSensitivity.RELATIVE)
+    // PostgresTestDatabase provisions the container with this script: a cached "passed" result
+    // must never outlive a change to the privilege model.
+    readsRepositoryFiles("infra/postgres/init/10-provision-roles.sh")
     shouldRunAfter(tasks.test)
 }
 

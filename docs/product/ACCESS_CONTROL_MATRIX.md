@@ -1,14 +1,16 @@
 # Matriz de controle de acesso — Nexus SaaS
 
-> **Summary (EN):** Proposed role-based access control matrix for the five organization roles
+> **Summary (EN):** Role-based access control matrix for the five organization roles
 > (OWNER, ADMIN, MANAGER, MEMBER, VIEWER), including resource-level scoping (project assignment,
 > task assignee), the rules for granting and changing roles, and the invariants that must never be
-> violated. Everything not explicitly allowed is denied. **This matrix is a proposal pending
-> approval.**
+> violated. Everything not explicitly allowed is denied. **The scope of each role was decided by
+> the project owner on 2026-12-20 (`GOV-16`); the remaining extensions are still proposals pending
+> approval (`GOV-05`).**
 
-Status: **proposta pendente de aprovação.** Nenhuma regra abaixo está implementada. Depois de
-aprovada, a matriz passa a ser a única fonte para a implementação centralizada
-(`FR-ACC-01` no [PRD](PRD.md)) e para os testes de autorização.
+Status: **alcance dos papéis decidido em 2026-12-20 (`GOV-16`); as demais extensões continuam
+pendentes de aprovação (`GOV-05`).** Nenhuma regra abaixo está implementada. A matriz é a única
+fonte para a implementação centralizada (`FR-ACC-01` no [PRD](PRD.md)) e para os testes de
+autorização.
 
 Decisão arquitetural relacionada: [ADR-005](../adr/ADR-005-contextual-rbac.md).
 
@@ -16,11 +18,25 @@ Decisão arquitetural relacionada: [ADR-005](../adr/ADR-005-contextual-rbac.md).
 gestão de membros e todos os projetos; ADMIN — convites, membros não-owner, projetos e
 auditoria; MANAGER — cria/gerencia projetos e tarefas; MEMBER — lê projetos atribuídos e atualiza
 tarefas atribuídas; VIEWER — leitura dos projetos permitidos; nunca remover o último OWNER;
-ações não listadas são negadas; operador sem acesso implícito. Esta proposta é **mais restritiva
-que o blueprint em dois pontos** — ADMIN não atua sobre outro ADMIN (N2) e MANAGER gerencia
-apenas projetos atribuídos (N4) — e acrescenta permissões de leitura que o blueprint não lista
-(listar membros, ler plano e consumo). Os dois primeiros dependem da decisão `GOV-16`; os demais
-são extensões pendentes de aprovação (`GOV-05`). Detalhe no ADR-005.
+ações não listadas são negadas; operador sem acesso implícito.
+
+**Decisão `GOV-16` (responsável pelo projeto, 2026-12-20).** Sempre deny-by-default:
+
+| Papel | Alcance decidido |
+|---|---|
+| OWNER | Gestão da organização, de membros e de projetos; assinatura; pagamentos; consulta de auditoria |
+| ADMIN | Convites; gestão de membros não-owner; gestão dos projetos da organização; consulta de auditoria. **Sem** contratação de plano, **sem** operações financeiras, **sem** promoção a OWNER |
+| MANAGER | Cria projetos; administra os projetos que gerencia e as tarefas desses projetos. **Sem** administração global da organização, **sem** operações financeiras |
+| MEMBER | Lê os projetos atribuídos; atualiza as tarefas atribuídas. Sem gestão administrativa |
+| VIEWER | Lê os projetos autorizados. Nenhuma mutação de negócio |
+
+Efeito sobre a proposta anterior: o ADMIN passa a seguir o blueprint ao pé da letra — atua sobre
+qualquer membro que não seja OWNER, inclusive outro ADMIN (N1, N2, Q8); o MANAGER mantém a leitura
+restritiva — só os projetos que gerencia, isto é, aqueles a que está atribuído (N4, Q1), o que é
+mais restritivo que o texto literal do blueprint ("cria/gerencia projetos e tarefas") e fica
+registrado como decisão do responsável. Continuam como **extensões pendentes de aprovação
+(`GOV-05`)** as permissões que o blueprint não lista (listar membros, ler plano e consumo) e as
+questões Q2 a Q7. Detalhe no ADR-005.
 
 ## 1. Princípios
 
@@ -38,15 +54,18 @@ são extensões pendentes de aprovação (`GOV-05`). Detalhe no ADR-005.
 
 | Papel | Resumo | Alcance |
 |---|---|---|
-| OWNER | Dono da organização | Tudo na organização, incluindo plano e pagamentos |
-| ADMIN | Operação administrativa | Membros não-owner/não-admin, convites, todos os projetos, auditoria |
-| MANAGER | Gestão de projetos | Cria projetos; gerencia projetos e tarefas em que está atribuído |
-| MEMBER | Execução | Lê projetos em que está atribuído; atualiza tarefas atribuídas a si |
-| VIEWER | Acompanhamento | Lê projetos em que está atribuído |
+| OWNER | Dono da organização | Tudo na organização: configurações, membros, projetos, assinatura, pagamentos e auditoria |
+| ADMIN | Operação administrativa | Membros não-owner (inclui outros ADMIN), convites, todos os projetos, auditoria; sem contratação de plano, sem operações financeiras, sem promoção a OWNER |
+| MANAGER | Gestão de projetos | Cria projetos; gerencia os projetos em que está atribuído e as tarefas desses projetos; sem administração da organização, sem operações financeiras |
+| MEMBER | Execução | Lê projetos em que está atribuído; atualiza tarefas atribuídas a si; sem gestão administrativa |
+| VIEWER | Acompanhamento | Lê projetos em que está atribuído; nenhuma mutação de negócio |
 
 ## 3. Matriz papel × ação
 
 Legenda: ✅ permitido · ❌ negado · 🔸 permitido com restrição (ver nota).
+
+A matriz vale para organização `ACTIVE`. Com a organização `SUSPENDED`, toda célula é negada,
+para qualquer papel, na resolução do contexto de tenant (invariante I9).
 
 ### 3.1 Organização, plano e pagamentos
 
@@ -68,9 +87,11 @@ Legenda: ✅ permitido · ❌ negado · 🔸 permitido com restrição (ver nota
 | Alterar papel de membro | 🔸 N3 | 🔸 N2 | ❌ | ❌ | ❌ |
 | Remover membro | 🔸 N3 | 🔸 N2 | ❌ | ❌ | ❌ |
 
-- **N1** — ADMIN só cria e revoga convites cujo papel seja MANAGER, MEMBER ou VIEWER.
-- **N2** — ADMIN só atua sobre alvos cujo papel atual seja MANAGER, MEMBER ou VIEWER, e só pode
-  atribuir MANAGER, MEMBER ou VIEWER. ADMIN não atua sobre OWNER nem sobre outro ADMIN.
+- **N1** — ADMIN cria e revoga convites de qualquer papel, exceto OWNER (ADMIN, MANAGER, MEMBER
+  ou VIEWER).
+- **N2** — ADMIN atua sobre qualquer alvo cujo papel atual não seja OWNER — inclusive outro
+  ADMIN — e pode atribuir ADMIN, MANAGER, MEMBER ou VIEWER. ADMIN nunca atua sobre um OWNER e
+  nunca concede OWNER (`GOV-16`).
 - **N3** — OWNER atua sobre qualquer membro e qualquer papel, desde que a operação não deixe a
   organização com zero OWNERs.
 
@@ -119,7 +140,7 @@ sem acesso a membros, plano, pagamentos ou auditoria.
 | Quem concede | Pode conceder (convite ou alteração) | Pode atuar sobre alvos com papel |
 |---|---|---|
 | OWNER | OWNER, ADMIN, MANAGER, MEMBER, VIEWER | Qualquer |
-| ADMIN | MANAGER, MEMBER, VIEWER | MANAGER, MEMBER, VIEWER |
+| ADMIN | ADMIN, MANAGER, MEMBER, VIEWER (nunca OWNER) | ADMIN, MANAGER, MEMBER, VIEWER (nunca OWNER) |
 | MANAGER, MEMBER, VIEWER | Nenhum | Nenhum |
 
 Ninguém altera o próprio papel para um nível superior. Um OWNER pode rebaixar a si mesmo ou sair
@@ -131,33 +152,39 @@ da organização somente se restar outro OWNER.
 |---|---|---|---|
 | I1 | A organização sempre tem ao menos um OWNER | Verificação transacional com lock sobre as memberships OWNER da organização; teste de concorrência | FR-ACC-10 |
 | I2 | Ninguém concede papel acima do que a matriz lhe permite | Verificação central antes de qualquer alteração; testes de todas as combinações | FR-ACC-11 |
-| I3 | ADMIN nunca atua sobre OWNER ou ADMIN | Verificação do papel atual do alvo, não apenas do papel desejado | FR-ACC-08 |
+| I3 | ADMIN nunca atua sobre OWNER e nunca concede OWNER | Verificação do papel atual do alvo e do papel desejado, não apenas de um deles | FR-ACC-08 |
 | I4 | Convite expirado, revogado ou já usado não gera membership | Estado e validade verificados na mesma transação do aceite; unicidade no banco | FR-ACC-05, FR-ACC-06 |
 | I5 | Convite só é aceito pelo destinatário pretendido e só gera membership no tenant do convite | Comparação da identidade autenticada com o destinatário; tenant obtido do convite, nunca da requisição | FR-ACC-05 |
 | I6 | Membership revogada perde acesso na requisição seguinte | Membership ativa consultada no PostgreSQL a cada operação; cache nunca é autoridade | FR-ISO-08 |
 | I7 | Responsável por tarefa e membro de projeto têm membership ativa na mesma organização | Chaves estrangeiras compostas por tenant e validação no caso de uso | FR-PRJ-06, FR-TSK-03 |
 | I8 | Somente OWNER inicia contratação e vê pagamentos | Verificação central; teste por papel | FR-PAY-01, FR-PAY-11 |
-| I9 | Organização suspensa não aceita mutações | Status verificado na resolução do contexto de tenant | FR-ORG-05 |
+| I9 | Organização suspensa não aceita operações de negócio — leituras e mutações — de nenhum papel; os dados são preservados | Status verificado na resolução do contexto de tenant; `403` com `code` específico (`GOV-15`) | FR-ORG-05 |
 | I10 | Operador da plataforma não tem acesso implícito a dados de tenant | Não existe papel de plataforma; acesso só por membership; teste de que nenhuma rota ignora a resolução de contexto | FR-ISO-01 |
 
 ## 6. Pontos que exigem decisão
 
+Q1 e Q8 foram **decididas em 2026-12-20 (`GOV-16`)** e ficam na tabela como registro da decisão
+e da alternativa descartada. Q2 a Q7 continuam pendentes (`GOV-05`).
+
 | # | Questão | Proposta adotada neste documento | Alternativa |
 |---|---|---|---|
-| Q1 | MANAGER vê e gerencia todos os projetos ou só os atribuídos? (`GOV-16`) | Só os atribuídos (leitura do briefing; mais restritiva) | Todos os projetos e tarefas (leitura literal do Blueprint v3.1) |
+| Q1 | MANAGER vê e gerencia todos os projetos ou só os atribuídos? (`GOV-16`) | **Decidido:** só os que gerencia — os projetos a que está atribuído; quem cria é atribuído automaticamente (N4) | Descartada: todos os projetos e tarefas (leitura literal do Blueprint v3.1) |
 | Q2 | VIEWER pode listar membros da organização? | Não | Sim, somente leitura |
 | Q3 | MEMBER pode criar tarefas nos projetos em que está? | Não | Sim, atribuídas a si |
 | Q4 | Pode existir mais de um OWNER? | Sim; OWNER pode convidar/promover outro OWNER | OWNER único com transferência de propriedade |
 | Q5 | ADMIN pode ler o histórico de pagamentos? | Não | Somente leitura |
 | Q6 | Quando um membro é removido da organização, o que ocorre com suas atribuições? | Atribuições de projeto são removidas; tarefas ficam sem responsável e o fato é auditado | Bloquear a remoção enquanto houver tarefas abertas |
 | Q7 | Scopes da API de integração | Leitura/escrita de projetos e tarefas | Conjunto mais amplo, definido por caso de integração |
-| Q8 | ADMIN atua sobre outro ADMIN? (`GOV-16`) | Não (N2) | Sim: o Blueprint v3.1 diz "membros não-owner" |
+| Q8 | ADMIN atua sobre outro ADMIN? (`GOV-16`) | **Decidido:** sim — o ADMIN gerencia qualquer membro não-owner, como diz o Blueprint v3.1; nunca atua sobre OWNER nem concede OWNER (N1, N2) | Descartada: ADMIN restrito a MANAGER, MEMBER e VIEWER |
 
 ## 7. Cobertura de testes exigida
 
 - Uma verificação por célula da matriz (papel × ação), positiva ou negativa.
-- Testes de escalada: ADMIN tentando conceder ADMIN/OWNER; ADMIN atuando sobre OWNER/ADMIN;
-  MEMBER alterando tarefa alheia ou reatribuindo.
+- Testes de escalada: ADMIN tentando conceder OWNER; ADMIN atuando sobre OWNER; qualquer papel
+  tentando elevar o próprio papel; MEMBER alterando tarefa alheia ou reatribuindo.
+- Casos positivos do ADMIN, para fixar o limite exato: ADMIN convida e promove a ADMIN; ADMIN
+  altera o papel de outro ADMIN e o remove.
+- Organização `SUSPENDED`: leitura e mutação de cada papel recebem `403` com o `code` específico.
 - Testes de acesso horizontal (IDOR/BOLA): recurso de outro tenant e de projeto não atribuído.
 - Testes de concorrência: remoção simultânea dos dois últimos OWNERs; aceite simultâneo de convite.
 - Teste de revogação: sessão válida de membro removido recebendo `404`.

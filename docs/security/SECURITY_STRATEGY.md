@@ -14,23 +14,37 @@ Modelo de ameaças: [`threat-model/`](threat-model/README.md).
 1. Nenhum tenant lê ou altera dados de outro.
 2. Nenhuma identidade executa ação além do seu papel no tenant.
 3. Nenhum plano é ativado sem confirmação financeira verificada pelo backend.
-4. Nenhuma credencial, token ou dado de cartão é exposto, persistido ou registrado.
+4. Nenhuma credencial, token, dado de cartão ou dado pessoal do pagador informado no checkout é
+   exposto, persistido ou registrado.
 5. O abuso de um tenant não degrada os demais.
 
 ## 2. Defesa em profundidade
 
 | Camada | Controle | Decisão |
 |---|---|---|
-| Borda | TLS (proxy), headers de segurança, CSP, limite de corpo, rate limiting | ADR-010, ADR-011 |
+| Borda | TLS (proxy), headers de segurança, CSP estrita em todas as rotas e política dedicada e mínima somente na rota de checkout (`GOV-20`), limite de corpo, rate limiting | ADR-010, ADR-007, ADR-011 |
 | Autenticação | OIDC no Keycloak; sessão `HttpOnly` no BFF; JWT validado na API | ADR-004 |
 | Sessão | Rotação do id no login, `SameSite=Lax`, CSRF em mutações, logout no provedor | ADR-004 |
-| Contexto de tenant | Tenant da rota validado contra membership ativa; `404` para o que não é do principal | ADR-005 |
+| Contexto de tenant | Tenant da rota validado contra membership ativa; `404` para o que não é do principal; organização `SUSPENDED` nega toda operação de negócio, leitura ou mutação, com `403` e `code` específico (`GOV-15`) | ADR-005 |
 | Autorização | Matriz de permissões deny-by-default + política por recurso, na aplicação | ADR-005 |
 | Persistência | RLS forçado, roles segregadas, foreign keys compostas, SQL parametrizado | ADR-002, ADR-003 |
 | Consistência | Locks, versão otimista, idempotência persistida | ADR-006 |
 | Financeiro | Valor definido no backend, confirmação por consulta autenticada, estados que não regridem | ADR-007 |
 | Rastreabilidade | Auditoria append-only; logs com correlação e redação | ADR-011 |
 | Cadeia de suprimentos | Dependency locking, SBOM, scanners, imagens por digest | ADR-000 |
+
+**Política de conteúdo do checkout (decisão `GOV-20`, 2026-12-20).** A política restritiva é
+preservada. Somente a rota de checkout recebe uma política dedicada e mínima; as demais rotas
+mantêm `default-src 'self'`. Não se usa fonte curinga (`*` ou esquema isolado), `'unsafe-inline'`
+nem `'unsafe-eval'` como solução genérica para integrar o checkout. Cada origem do provedor é
+listada explicitamente, por diretiva (`script-src`, `connect-src`, `frame-src`, `form-action`),
+e somente a partir do que a documentação oficial afirma. Hoje ela confirma uma origem
+(`https://assets.pagseguro.com.br`, script do SDK); as origens de conexão, de quadros e de
+formulário do desafio 3DS não estão documentadas e serão observadas em sandbox, com a política
+em modo somente-relatório, antes de serem impostas. A política **não está implementada**; o
+detalhe, as referências e o conflito com a orientação do provedor estão no
+[ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 11, e no
+[ADR-010](../adr/ADR-010-framework-free-frontend.md).
 
 ## 3. Gestão de segredos
 
@@ -50,6 +64,7 @@ Modelo de ameaças: [`threat-model/`](threat-model/README.md).
 | Tokens OIDC | Somente no servidor, na sessão; nunca em log, auditoria ou resposta |
 | Token de convite | Gerado com CSPRNG; apenas o hash é persistido; nunca em log |
 | Dados de cartão | Protegidos no navegador pelo mecanismo do provedor; não persistidos; não registrados |
+| Dados do pagador informados no checkout (documento, nome, e-mail, telefone, endereço de cobrança) | Minimização (`GOV-19`): coletados somente quando o contrato do provedor exige para o meio de pagamento escolhido; repassados ao provedor; **não persistidos**; nunca em log, auditoria, métrica, trace, Problem Details ou mensagem de erro; se reapresentados, somente mascarados. O payload bruto do provedor, que devolve esses dados, não é persistido nem registrado. Detalhe por campo no [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 10 |
 | E-mail e nome | Mínimo necessário; fora de labels de métricas; fora de metadados de auditoria quando dispensável |
 | Identificadores de tenant | Permitidos em logs e traces; proibidos como label de métrica |
 
@@ -96,6 +111,9 @@ risco residual.
 |---|---|
 | Integração com o provedor de pagamento não verificada na documentação oficial | Aberto — bloqueia a implementação do adapter |
 | Estorno e chargeback sem tratamento automatizado | Aceito para o P0; impede declarar prontidão financeira para produção |
+| Lista de origens da política de conteúdo do checkout incompleta: a documentação do provedor só confirma a origem do script do SDK e orienta não restringir domínios no desafio 3DS, o que colide com a política decidida (`GOV-20`) | Aberto — observar em sandbox com a política em modo somente-relatório; se as origens dos emissores não forem enumeráveis, o débito com 3DS exige nova decisão do responsável (ADR-007, seção 11) |
+| Script do SDK do provedor sem versão fixa nem hash de integridade publicados | Aberto — risco de cadeia de suprimentos; a política dedicada restringe o alcance à rota de checkout |
+| Prazo de retenção do registro de pagamento (sem dado do pagador) não definido | Aberto — definir antes da implementação (`GOV-19`, ADR-007, seção 10) |
 | Sessão em memória | Aceito para o P0 com instância única |
 | Funções `SECURITY DEFINER` como superfície sensível | Mitigado por escopo mínimo, revisão dedicada e testes |
 | Licença FSL do Liquibase 5 | Registrado; sem impacto identificado para uso interno |

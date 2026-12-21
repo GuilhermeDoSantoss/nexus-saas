@@ -34,7 +34,8 @@
 - **Requisito**: paráfrase fiel; o texto do blueprint não é reproduzido.
 - **Situação**: `Coberto` · `Coberto com ajuste nesta revisão` · `Parcial` (tratado em parte, ou
   planejado e ainda sem o artefato) · `Ausente` (artefato documental exigido que ainda não existe)
-  · `Divergência aberta` (aguarda decisão do responsável).
+  · `Divergência aberta` (aguarda decisão do responsável) · `Decidido` (divergência resolvida por
+  decisão do responsável, com a data e o que foi decidido).
 - **Evidência de implementação**: `Documental` quando o requisito é atendido por um documento
   existente; `Não implementado` quando depende de código, infraestrutura ou execução. A coluna é
   atualizada pela microtarefa indicada, com comando e resultado reais. Cobertura documental **não**
@@ -67,7 +68,7 @@
 
 | ID | Requisito do Blueprint (paráfrase fiel) | Documentos que cobrem | Situação | Evidência de implementação |
 |---|---|---|---|---|
-| BP-STK-01 | Java 21 LTS (Temurin) e Spring Boot 4.1.3 como baseline inicial | [STACK](architecture/STACK.md), [ADR-000](adr/ADR-000-version-baseline.md) | Divergência aberta (`GOV-02`): o ADR-000 recomenda 4.1.4; o build usa 4.1.3 até a decisão | Build executado com Java 21 e Spring Boot 4.1.3; 4.1.4 também aprovado em comparação ([ADR-000](adr/ADR-000-version-baseline.md)) |
+| BP-STK-01 | Java 21 LTS (Temurin) e Spring Boot 4.1.3 como baseline inicial | [STACK](architecture/STACK.md), [ADR-000](adr/ADR-000-version-baseline.md) | Coberto com ajuste aprovado (`GOV-02`, 2026-12-20): mesma linha 4.1, patch 4.1.4 | Build, imagem, migrations e smoke executados com Java 21 e Spring Boot 4.1.4 no PR do upgrade ([ADR-000](adr/ADR-000-version-baseline.md)) |
 | BP-STK-02 | Gradle Wrapper 8.14.x, Kotlin DSL, version catalog e dependency locking | [STACK](architecture/STACK.md), [plano de entrega](DELIVERY_PLAN.md) seção 3.2 | Coberto | Demonstrado: Gradle 8.14.9 com checksum, Kotlin DSL, catálogo e 3 lockfiles (`FND-01`) |
 | BP-STK-03 | OpenAPI 3.1, springdoc 3.x quando aplicável, Bean Validation e RFC 9457 | [STACK](architecture/STACK.md), [Spring Boot](../.junie/guidelines_springboot.md), [PRD](product/PRD.md) seção 4.11 | Coberto — introdução adiada para o primeiro contrato REST (`API-01`, `API-03`), para não declarar dependência sem uso | Não implementado |
 | BP-STK-04 | JUnit Jupiter, Mockito, Testcontainers, ArchUnit, Spotless com google-java-format | [STACK](architecture/STACK.md), [testes](../.junie/guidelines_testing.md) | Coberto | Demonstrado para JUnit 6, Testcontainers 2, ArchUnit e Spotless/google-java-format 2.0.0 (93 testes). Mockito disponível, ainda sem uso |
@@ -106,7 +107,7 @@
 | BP-DAT-03 | Convite com hash do token, expiração e consumo único | [modelo relacional](architecture/data/relational-model.md), [sequência de convite](architecture/sequence/invitation.md), [máquinas de estado](architecture/data/state-machines.md) | Coberto | Não implementado |
 | BP-DAT-04 | `projects` e `tasks` com chave primária (tenant, id), FK composta para o pai e para o responsável, `version` para ETag | [modelo relacional](architecture/data/relational-model.md), [banco](../.junie/guidelines_database.md) | Coberto com ajuste nesta revisão | Não implementado |
 | BP-DAT-05 | FREE com 5 projetos ativos e PRO com 50 (demonstração); quota com lock de linha | [regras de domínio](product/DOMAIN_RULES.md), [ADR-006](adr/ADR-006-transactions-and-quota-enforcement.md) | Coberto | Não implementado |
-| BP-DAT-06 | Assinatura com status `ACTIVE`/`SUSPENDED` | [ADR-012](adr/ADR-012-subscription-expiration-and-reversals.md), [regras de domínio](product/DOMAIN_RULES.md), [modelo relacional](architecture/data/relational-model.md) | Divergência aberta (`GOV-15`): os status foram alinhados; o gatilho de `SUSPENDED` não está definido no blueprint | Não implementado |
+| BP-DAT-06 | Assinatura com status `ACTIVE`/`SUSPENDED` | [ADR-012](adr/ADR-012-subscription-expiration-and-reversals.md), [regras de domínio](product/DOMAIN_RULES.md), [modelo relacional](architecture/data/relational-model.md), [máquinas de estado](architecture/data/state-machines.md) seções 6 e 7 | Decidido em 2026-12-20 (`GOV-15`): o status armazenado é `ACTIVE`/`SUSPENDED`, como no blueprint; o vencimento **não** é status, é derivado do período; `SUSPENDED` é o bloqueio do benefício PRO por estorno ou chargeback confirmado; o estado da assinatura é independente do estado da organização. Sem alteração de contrato (D-05) | Não implementado |
 | BP-DAT-07 | PRO exige pagamento confirmado | [ADR-007](adr/ADR-007-payment-integration-strategy.md), [sequência de confirmação](architecture/sequence/payment-confirmation.md) | Coberto | Não implementado |
 | BP-DAT-08 | Auditoria com tenant, ator, ação, recurso, instante e correlation id, sem payload sensível | [modelo relacional](architecture/data/relational-model.md), [observabilidade](../.junie/guidelines_observability.md), [PRD](product/PRD.md) seção 4.8 | Coberto | Não implementado |
 | BP-DAT-09 | Outbox (P1) com identificador de evento único | [ADR-008](adr/ADR-008-transactional-outbox-and-rabbitmq.md) | Coberto | Não implementado |
@@ -121,7 +122,7 @@
 | BP-API-04 | Projetos: listagem por cursor, criação com quota, `If-Match` na atualização, arquivar em vez de excluir | [PRD](product/PRD.md) seção 4.5, [sequência de criação com quota](architecture/sequence/project-creation-with-quota.md) | Coberto | Não implementado |
 | BP-API-05 | Tarefas: autorização do projeto, responsável membro e status válido | [PRD](product/PRD.md) seção 4.6, [regras de domínio](product/DOMAIN_RULES.md) | Coberto | Não implementado |
 | BP-API-06 | `GET /organizations/{t}/usage`, `/audit` e `/subscription`: quota, trilha paginada e plano atual | [PRD](product/PRD.md) seções 4.7 e 4.8, [casos de uso](product/USE_CASES.md) | Coberto com ajuste nesta revisão | Não implementado |
-| BP-API-07 | Erros 400, 401, 403, 404 (recurso alheio), 409 (quota ou estado), 412 (ETag), 429 (limite); RFC 9457 com `code` e `correlationId`, sem vazar tenant | [backend](../.junie/guidelines_backend.md), [PRD](product/PRD.md) seção 4.11, [sequência de criação com quota](architecture/sequence/project-creation-with-quota.md) | Coberto com ajuste nesta revisão | Não implementado (`API-01`) |
+| BP-API-07 | Erros 400, 401, 403, 404 (recurso alheio), 409 (quota ou estado), 412 (ETag), 429 (limite); RFC 9457 com `code` e `correlationId`, sem vazar tenant | [backend](../.junie/guidelines_backend.md), [PRD](product/PRD.md) seção 4.11, [sequência de criação com quota](architecture/sequence/project-creation-with-quota.md) | Coberto com ajuste nesta revisão; contrato publicado no [catálogo de erros](api/ERROR_CATALOG.md) | Implementado em `API-01` para 400, 401, 403, 404, 405, 406, 415, 500 e 503 e para as categorias de negócio (409, 412, 422), com testes de contrato; nenhum módulo de negócio emite erro ainda. `429` fica com `SEC-02` |
 | BP-API-08 | UI: provisionar A e B, convidar, trocar contexto, criar projetos e tarefas, ver uso e auditoria, contratar PRO | [PRD](product/PRD.md) seção 4.9, [jornadas](product/USER_JOURNEYS.md) | Coberto | Não implementado |
 
 ### 2.7 Segurança, invariantes e testes
@@ -129,9 +130,9 @@
 | ID | Requisito do Blueprint (paráfrase fiel) | Documentos que cobrem | Situação | Evidência de implementação |
 |---|---|---|---|---|
 | BP-SEC-01 | Tenant vem da rota e da membership ativa consultada no servidor; identidade por issuer e subject; nunca confiar em header, slug ou claim isolado | [`CLAUDE.md`](../CLAUDE.md) seção 8, [segurança](../.junie/guidelines_security.md), [sequência de autorização](architecture/sequence/authorization.md) | Coberto | Não implementado |
-| BP-SEC-02 | Descoberta de membership por lookup restrito à identidade autenticada, com role de acesso mínimo separada, sem superusuário | [ADR-002](adr/ADR-002-shared-database-row-level-security.md), [modelo relacional](architecture/data/relational-model.md) | Coberto | Não implementado |
-| BP-SEC-03 | Toda transação tenant-scoped executa `set_config('app.tenant_id', ?, true)` parametrizado, na mesma conexão, antes de qualquer SQL | [ADR-002](adr/ADR-002-shared-database-row-level-security.md), [fluxo de isolamento](architecture/sequence/tenant-isolation-flow.md), [banco](../.junie/guidelines_database.md) | Coberto | Não implementado |
-| BP-SEC-04 | RLS com `USING` e `WITH CHECK`, `FORCE ROW LEVEL SECURITY`, runtime sem propriedade nem `BYPASSRLS`, role de migrations separada, ausência de contexto nega, FKs compostas impedem cruzamento | [ADR-002](adr/ADR-002-shared-database-row-level-security.md), [banco](../.junie/guidelines_database.md) | Coberto com ajuste nesta revisão | Parcial: roles separadas e runtime sem propriedade, sem `BYPASSRLS` e sem DDL provados em PostgreSQL real (`FND-04`). RLS, `FORCE` e FKs compostas não implementados (`ISO-02`) |
+| BP-SEC-02 | Descoberta de membership por lookup restrito à identidade autenticada, com role de acesso mínimo separada, sem superusuário | [ADR-002](adr/ADR-002-shared-database-row-level-security.md), [ADR-013](adr/ADR-013-lookup-function-ownership.md) (direção aprovada em `GOV-23`), [lookup restrito](architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md), [modelo relacional](architecture/data/relational-model.md) | Coberto | **Parcial (`ISO-03`, em PR):** schema `lookup`, privilégios e verificação de catálogo no build implementados; receita e função de memberships provadas com fixture em PostgreSQL 17.12 (role `nexus_lookup` sem login, sem `BYPASSRLS`, sem superusuário). Falta a função no schema real (`IAM-04`, `ORG-01`, `ORG-02`) e a restrição à identidade autenticada na aplicação (`ISO-06`) |
+| BP-SEC-03 | Toda transação tenant-scoped executa `set_config('app.tenant_id', ?, true)` parametrizado, na mesma conexão, antes de qualquer SQL | [ADR-002](adr/ADR-002-shared-database-row-level-security.md), [contexto de tenant por transação](architecture/TENANT_TRANSACTION_CONTEXT.md), [fluxo de isolamento](architecture/sequence/tenant-isolation-flow.md), [banco](../.junie/guidelines_database.md) | Coberto | Implementado na fronteira transacional (`ISO-01`): porta `TenantTransactionRunner` e adapter JDBC, provados com PostgreSQL real em pool de uma conexão. Ainda sem tabela de negócio que o use (`ISO-02`) |
+| BP-SEC-04 | RLS com `USING` e `WITH CHECK`, `FORCE ROW LEVEL SECURITY`, runtime sem propriedade nem `BYPASSRLS`, role de migrations separada, ausência de contexto nega, FKs compostas impedem cruzamento | [ADR-002](adr/ADR-002-shared-database-row-level-security.md), [banco](../.junie/guidelines_database.md) | Coberto com ajuste nesta revisão | Parcial: roles separadas e runtime sem propriedade, sem `BYPASSRLS` e sem DDL provados em PostgreSQL real (`FND-04`). Linha de base de RLS (`ISO-02`, entregue para revisão): forma canônica com `USING`, `WITH CHECK`, `FORCE` e FKs compostas exigida no build por verificação de catálogo; ausência de contexto, acesso cruzado, FK cruzada e reuso de conexão provados sobre tabelas de teste ([isolamento com RLS](architecture/TENANT_ROW_LEVEL_SECURITY.md)). Falta aplicar às tabelas de negócio, que ainda não existem |
 | BP-SEC-05 | BFF: Authorization Code + PKCE, sessão `HttpOnly`/`Secure`/`SameSite=Lax`, CSRF em mutações, cookies sem JWT | [ADR-004](adr/ADR-004-oidc-bff-and-resource-server.md), [sequência de autenticação](architecture/sequence/authentication.md) | Coberto | Não implementado (`IAM-02`) |
 | BP-SEC-06 | M2M: client credentials e scopes; service principal vinculado a um tenant | [ADR-004](adr/ADR-004-oidc-bff-and-resource-server.md), [sequência M2M](architecture/sequence/m2m-authentication.md) | Coberto | Não implementado (`IAM-03`) |
 | BP-SEC-07 | RBAC com OWNER, ADMIN, MANAGER, MEMBER e VIEWER | [ADR-005](adr/ADR-005-contextual-rbac.md), [matriz de acesso](product/ACCESS_CONTROL_MATRIX.md) | Coberto | Não implementado |
@@ -141,8 +142,8 @@
 | BP-SEC-11 | P1: Redis apenas como cache tenant-scoped; jobs carregam tenant validado | [ADR-009](adr/ADR-009-tenant-scoped-redis-cache.md), [ADR-008](adr/ADR-008-transactional-outbox-and-rabbitmq.md) | Coberto | Não implementado |
 | BP-SEC-12 | P1: webhook de saída com HMAC e timestamp, allowlist/egress e deduplicação | [PRD](product/PRD.md) seção 5, [matriz de integração](fde/INTEGRATION_MATRIX.md) | Coberto — o ADR de segurança de webhooks de saída será criado quando a capacidade começar ([índice de ADRs](adr/README.md)) | Não implementado |
 | BP-SEC-13 | OWNER: plano, gestão de membros e todos os projetos | [matriz de acesso](product/ACCESS_CONTROL_MATRIX.md), [ADR-005](adr/ADR-005-contextual-rbac.md) | Coberto | Não implementado |
-| BP-SEC-14 | ADMIN: convites, membros não-owner, projetos e auditoria | [matriz de acesso](product/ACCESS_CONTROL_MATRIX.md), [ADR-005](adr/ADR-005-contextual-rbac.md) | Divergência aberta (`GOV-16`): a proposta impede o ADMIN de atuar sobre outro ADMIN | Não implementado |
-| BP-SEC-15 | MANAGER: cria e gerencia projetos e tarefas | [matriz de acesso](product/ACCESS_CONTROL_MATRIX.md), [ADR-005](adr/ADR-005-contextual-rbac.md) | Divergência aberta (`GOV-16`): a proposta limita o MANAGER aos projetos atribuídos | Não implementado |
+| BP-SEC-14 | ADMIN: convites, membros não-owner, projetos e auditoria | [matriz de acesso](product/ACCESS_CONTROL_MATRIX.md), [ADR-005](adr/ADR-005-contextual-rbac.md) | Decidido em 2026-12-20 (`GOV-16`): vale a leitura literal do blueprint — o ADMIN atua sobre qualquer membro não-owner, inclusive outro ADMIN, e concede qualquer papel exceto OWNER; sem contratação de plano e sem operações financeiras (D-06) | Não implementado |
+| BP-SEC-15 | MANAGER: cria e gerencia projetos e tarefas | [matriz de acesso](product/ACCESS_CONTROL_MATRIX.md), [ADR-005](adr/ADR-005-contextual-rbac.md) | Decidido em 2026-12-20 (`GOV-16`): o MANAGER cria projetos e administra os projetos que gerencia e as tarefas deles; não administra a organização nem os projetos de terceiros. É mais restritivo que a leitura literal do blueprint, por decisão do responsável (D-06) | Não implementado |
 | BP-SEC-16 | MEMBER lê projetos atribuídos e atualiza tarefas atribuídas; VIEWER lê os projetos permitidos | [matriz de acesso](product/ACCESS_CONTROL_MATRIX.md) | Coberto | Não implementado |
 | BP-SEC-17 | Impedir a remoção do último OWNER; ação não listada é negada | [matriz de acesso](product/ACCESS_CONTROL_MATRIX.md), [ADR-005](adr/ADR-005-contextual-rbac.md), [PRD](product/PRD.md) seção 7 | Coberto | Não implementado |
 | BP-TST-01 | Unitário: matriz de papéis, expiração, estado do plano, quota | [estratégia de testes](testing/TEST_STRATEGY.md) seção 4, [testes](../.junie/guidelines_testing.md) | Coberto | Não implementado |
@@ -160,7 +161,7 @@
 |---|---|---|---|---|
 | BP-QLT-01 | PR (backend): `./gradlew clean check`, unitários, integração real, ArchUnit, formatação, SAST, dependências, segredos, SBOM e scan de imagem | [CI/CD](operations/CI_CD_STRATEGY.md) seção 2, [Git](../.junie/guidelines_git.md) | Coberto com ajuste nesta revisão | Parcial: pipeline executado com sucesso no GitHub por disparo manual; **ainda não como gate de PR** (não existe `main`, `GOV-18`) |
 | BP-QLT-02 | PR (frontend): `npm ci`, lint de HTML, CSS e JS, testes, build e Playwright | [CI/CD](operations/CI_CD_STRATEGY.md) seção 2, [frontend](../.junie/guidelines_frontend.md) | Coberto | Não implementado (`WEB-*`) |
-| BP-QLT-03 | Gate vermelho bloqueia merge | [CI/CD](operations/CI_CD_STRATEGY.md) seção 6, [Git](../.junie/guidelines_git.md) | Coberto | Não implementado — não existe branch `main` (`GOV-18`); proteção de branch depende de `EXT-06` |
+| BP-QLT-03 | Gate vermelho bloqueia merge | [CI/CD](operations/CI_CD_STRATEGY.md) seção 6, [Git](../.junie/guidelines_git.md) | Coberto | Não implementado — `main` existe e os gates rodam em todo PR (`GOV-18`), mas não há proteção de branch: um gate vermelho ainda não bloqueia o merge (`EXT-06`) |
 | BP-QLT-04 | Branch principal: repetir gates, imagem por SHA, smoke HTTP, E2E com serviços reais, upgrade de migrations, publicar relatórios; tag de release sem prometer produção | [CI/CD](operations/CI_CD_STRATEGY.md) seção 3, [Git](../.junie/guidelines_git.md) | Coberto | Não implementado |
 | BP-QLT-05 | PRs pequenas; o responsável aprova o merge; não simular teste; registrar comando, commit, ambiente, contagem, falhas e ignorados | [`CLAUDE.md`](../CLAUDE.md) seções 3 e 10, [revisão](../.junie/guidelines_code_review.md), [estratégia de testes](testing/TEST_STRATEGY.md) seção 7 | Coberto | Documental (registro de testes no [checklist](PROJECT_CHECKLIST.md)) |
 | BP-QLT-06 | Compose core com recursos limitados; profiles `integration` e `observability`; suítes completas em CI ou ambiente remoto autorizado (notebook de 4 GB) | [`CLAUDE.md`](../CLAUDE.md) seção 11, [ADR-011](adr/ADR-011-deployment-and-observability.md), [C4 — deployment](architecture/C4/04-deployment.md), [estratégia de testes](testing/TEST_STRATEGY.md) seção 5 | Coberto com ajuste nesta revisão | Parcial: conjunto core com limites (soma 1.664 MiB) executado na sessão remota; **não medido no notebook de 4 GB** (`FND-10`) |
@@ -171,13 +172,13 @@
 | ID | Requisito do Blueprint (paráfrase fiel) | Documentos que cobrem | Situação | Evidência de implementação |
 |---|---|---|---|---|
 | BP-DLV-01 | `README.md` em PT-BR com resumo em inglês | [`README.md`](../README.md) | Coberto | Documental |
-| BP-DLV-02 | `docs/architecture/` com C4, sequências e STACK | [C4](architecture/C4/README.md), [sequências](architecture/sequence/README.md), [STACK](architecture/STACK.md) | Coberto | Documental |
-| BP-DLV-03 | `docs/adr/` | [índice de ADRs](adr/README.md) (ADR-000 a ADR-012) | Coberto | Documental |
+| BP-DLV-02 | `docs/architecture/` com C4, sequências e STACK | [C4](architecture/C4/README.md), [sequências](architecture/sequence/README.md), [STACK](architecture/STACK.md), [visões renderizadas](architecture/diagrams/README.md) | Coberto | Documental |
+| BP-DLV-03 | `docs/adr/` | [índice de ADRs](adr/README.md) (ADR-000 a ADR-013) | Coberto | Documental |
 | BP-DLV-04 | `docs/product/` com PRD, discovery e métricas | [PRD](product/PRD.md), [hipóteses e métricas](product/HYPOTHESES_AND_METRICS.md); o discovery por organização fictícia está em [`docs/fde/`](fde/README.md) | Coberto | Documental |
 | BP-DLV-05 | `docs/fde/` com onboarding, UAT e handoff | [onboarding](fde/ONBOARDING_PLAN.md), [UAT](fde/UAT_PLAN.md); o handoff existe como seção do onboarding e do [desenho da solução](fde/SOLUTION_DESIGN.md) | Parcial — não há documento próprio de handoff (`DOC-02`) | Documental (parcial) |
 | BP-DLV-06 | `docs/security/threat-model` | [modelo de ameaças](security/threat-model/README.md) | Coberto | Documental |
 | BP-DLV-07 | `docs/testing` | [estratégia de testes](testing/TEST_STRATEGY.md) | Coberto | Documental |
-| BP-DLV-08 | `docs/operations/runbooks` | Lista e formato definidos em [observabilidade](../.junie/guidelines_observability.md) seção 9 | Ausente — nenhum runbook escrito (`OBS-05`) | Não implementado |
+| BP-DLV-08 | `docs/operations/runbooks` | Lista e formato definidos em [observabilidade](../.junie/guidelines_observability.md) seção 9 | Parcial — nove runbooks das capacidades existentes em [`operations/runbooks/`](operations/runbooks/README.md); os doze restantes da lista dependem de capacidades futuras (`OBS-06`) | Parcial: procedimentos executados contra o Compose local (`OBS-05`) |
 | BP-DLV-09 | `docs/PROJECT_CHECKLIST.md` | [checklist](PROJECT_CHECKLIST.md) | Coberto | Documental |
 | BP-DLV-10 | `SECURITY.md` | [`SECURITY.md`](../SECURITY.md) | Coberto | Entregue para revisão (`FND-07`) |
 | BP-DLV-11 | `compose.yaml`, `.github/workflows`, `scripts` e `openapi/` | [ADR-011](adr/ADR-011-deployment-and-observability.md), [CI/CD](operations/CI_CD_STRATEGY.md) | Parcial — `openapi/` depende de `API-03`; os demais chegam com o bootstrap (`FND-06`, `FND-08`) | Parcial: `compose.yaml`, `.github/workflows` e `scripts/` entregues; `openapi/` depende de `API-03` |
@@ -190,7 +191,7 @@
 |---|---|---|---|---|
 | BP-OPS-01 | Dashboard RED por rota, contagem de rejeições de autorização, pool do banco, quota e backlog | [observabilidade](../.junie/guidelines_observability.md) seção 7, [PRD](product/PRD.md) seção 4.12 | Coberto com ajuste nesta revisão | Não implementado (`OBS-*`) |
 | BP-OPS-02 | Não usar tenant ID bruto como label de alta cardinalidade | [ADR-011](adr/ADR-011-deployment-and-observability.md), [observabilidade](../.junie/guidelines_observability.md) | Coberto | Não implementado |
-| BP-OPS-03 | Runbooks: suspeita cross-tenant (conter e preservar evidências), noisy neighbor, quota, migração, restauração; medir RTO e RPO | [observabilidade](../.junie/guidelines_observability.md) seção 9, [PRD](product/PRD.md) seção 4.12, [estratégia de testes](testing/TEST_STRATEGY.md) seção 2 | Coberto com ajuste nesta revisão | Não implementado (`OBS-05`) |
+| BP-OPS-03 | Runbooks: suspeita cross-tenant (conter e preservar evidências), noisy neighbor, quota, migração, restauração; medir RTO e RPO | [observabilidade](../.junie/guidelines_observability.md) seção 9, [PRD](product/PRD.md) seção 4.12, [estratégia de testes](testing/TEST_STRATEGY.md) seção 2, [runbooks](operations/runbooks/README.md) | Coberto com ajuste nesta revisão | Parcial: suspeita cross-tenant e migração escritos e executados (`OBS-05`); noisy neighbor, quota e restauração dependem de `OBS-06`; RTO e RPO não medidos (`VAL-03`) |
 | BP-OPS-04 | P1: DLQ de webhook, replay, importação em dry-run e relatório de linhas | [ADR-008](adr/ADR-008-transactional-outbox-and-rabbitmq.md), [PRD](product/PRD.md) seção 5 | Coberto | Não implementado |
 
 ### 2.11 Definition of Done e plano de execução
@@ -198,7 +199,7 @@
 | ID | Requisito do Blueprint (paráfrase fiel) | Documentos que cobrem | Situação | Evidência de implementação |
 |---|---|---|---|---|
 | BP-DOD-01 | Critérios de aceite aprovados; testes reproduzíveis e regressões protegidas; revisão de segurança, contratos, ADRs e documentação atualizados; dashboard e runbook; riscos residuais registrados | [revisão](../.junie/guidelines_code_review.md), [`CLAUDE.md`](../CLAUDE.md) seção 10 | Coberto | Documental |
-| BP-DOD-02 | README com quickstart, diagramas e resultados reais; estudo de caso; vídeo de cerca de 4 min (problema → decisão → demo → evidência → limites) | [checklist](PROJECT_CHECKLIST.md) (`REL-02`, `REL-03`, `DOC-*`) | Parcial — o README ainda não tem quickstart nem resultados; estudo de caso e vídeo são microtarefas de release | Não implementado |
+| BP-DOD-02 | README com quickstart, diagramas e resultados reais; estudo de caso; vídeo de cerca de 4 min (problema → decisão → demo → evidência → limites) | [checklist](PROJECT_CHECKLIST.md) (`REL-02`, `REL-03`, `DOC-*`) | Parcial — o [README](../README.md) tem quickstart, diagramas renderizados com o estado de cada elemento e uma resposta real do ambiente local (`DOC-03`); resultados de produto, estudo de caso e vídeo são microtarefas de release | Parcial: só a fundação tem resultado a mostrar |
 | BP-PLN-01 | Datas são metas condicionadas a gates; P0 completo antes do P1; não sacrificar segurança ou testes por prazo | [plano de entrega](DELIVERY_PLAN.md) seção 4, [backlog](product/PRODUCT_BACKLOG.md), [checklist](PROJECT_CHECKLIST.md) (`GOV-12`) | Coberto com ajuste nesta revisão | Documental |
 | BP-PLN-02 | Cinco janelas entre 21/12/2026 e 10/01/2027, cada uma com microtarefas e gate; a última inclui release, estudo de caso, vídeo e publicação em rede profissional | [plano de entrega](DELIVERY_PLAN.md) seção 4, [backlog](product/PRODUCT_BACKLOG.md), [checklist](PROJECT_CHECKLIST.md) (`REL-05`) | Coberto com ajuste nesta revisão | Documental |
 | BP-PLN-03 | Extrair requisitos, arquitetura, invariantes, contratos, riscos e critérios de aceite para o checklist; apresentar plano de PRs, conflitos e evidências de compatibilidade; executar só a microtarefa aprovada; a cada PR: diff, decisões, comandos, resultados reais, limitações e próxima tarefa; sem merge sem autorização | [checklist](PROJECT_CHECKLIST.md), [plano de entrega](DELIVERY_PLAN.md), [revisão](../.junie/guidelines_code_review.md), este documento | Coberto | Documental |
@@ -242,7 +243,8 @@ considerado validado com a documentação oficial lida e registrada no ADR-007 (
 
 ### 3.1 Divergências com o blueprint e como foram resolvidas
 
-Em todas elas o blueprint prevaleceu, exceto onde a coluna "Resolução" indica decisão aberta.
+Em todas elas o blueprint prevaleceu, exceto onde a coluna "Resolução" indica decisão aberta ou
+decisão do responsável pelo projeto (D-05 e D-06, decididas em 2026-12-20).
 
 | # | Divergência encontrada | Resolução | Arquivos ajustados |
 |---|---|---|---|
@@ -250,8 +252,8 @@ Em todas elas o blueprint prevaleceu, exceto onde a coluna "Resolução" indica 
 | D-02 | Identidade, membership e convite estavam no módulo `access`; o blueprint os atribui a `organizations` e deixa em `access` o principal, a matriz de permissões e o tenant resolver | Propriedade dos dados movida para `organizations`; `access` ficou sem tabelas e consulta membership por porta; contrato de autorização no `shared`; grafo de dependências refeito sem ciclo ([Arquitetura](architecture/ARCHITECTURE.md), seção 3.4) | `CLAUDE.md`, `ARCHITECTURE.md`, `C4/03-component.md`, `conceptual-model.md`, `relational-model.md`, `ADR-005`, `guidelines_backend.md`, `guidelines_security.md`, `USE_CASES.md`, `DELIVERY_PLAN.md` |
 | D-03 | A tabela de tenants chamava-se `organizations`; o blueprint usa `tenants` | Tabela renomeada para `tenants`; "organização" permanece como termo de produto e de API | `relational-model.md`, `data/README.md`, `tenant-provisioning.md`, `guidelines_database.md`, `ARCHITECTURE.md` |
 | D-04 | `memberships` tinha identificador próprio; o blueprint fixa a chave (tenant, identidade) | Chave primária composta; colunas e FKs que apontavam para o identificador antigo passaram a referenciar (tenant, identidade); novo convite reativa a mesma linha | `relational-model.md`, `conceptual-model.md`, `state-machines.md`, `ADR-005` |
-| D-05 | A assinatura tinha um status de vencimento armazenado; o blueprint define apenas `ACTIVE` e `SUSPENDED` | Status alinhados; o vencimento passa a ser derivado da data de término. O significado de `SUSPENDED` ficou como decisão aberta (`GOV-15`) | `ADR-012`, `DOMAIN_RULES.md`, `relational-model.md`, `state-machines.md`, `USE_CASES.md` |
-| D-06 | A matriz RBAC proposta é mais restritiva que a do blueprint para ADMIN e MANAGER | Mantida a proposta, com a diferença explicitada; decisão aberta (`GOV-16`) | `ADR-005`, `ACCESS_CONTROL_MATRIX.md` |
+| D-05 | A assinatura tinha um status de vencimento armazenado; o blueprint define apenas `ACTIVE` e `SUSPENDED` | Status alinhados; o vencimento passa a ser derivado da data de término. **Decidido em 2026-12-20 (`GOV-15`)**, com três pontos de atrito com o blueprint identificados antes de tocar em contrato: (1) o blueprint lista só `ACTIVE`/`SUSPENDED` e também exige teste unitário de "expiração" e de "estado do plano" — resolvido **sem alteração de contrato**: a expiração é derivada do período (`starts_at <= agora < ends_at`) e é isso que os testes exercitam; (2) "pagamento pendente, recusado ou expirado preserva o plano vigente" — consistente: nenhum desses estados de pagamento altera a assinatura; (3) o blueprint não define o gatilho de `SUSPENDED` da assinatura nem o comportamento da organização suspensa — definidos pela decisão: assinatura `SUSPENDED` = benefício PRO bloqueado por estorno ou chargeback confirmado; organização `SUSPENDED` = operações de negócio (leituras e mutações) negadas com `403` e código específico, dados preservados, assinatura inalterada. As duas máquinas de estado são independentes. PRO vencido não exclui nem arquiva nada: a organização volta às restrições do FREE e, acima do limite, só a criação fica bloqueada. Seguem em aberto: quem suspende e reativa a organização e por qual contrato (o blueprint nega acesso implícito ao operador), e se o período do PRO corre durante a suspensão da organização (padrão documentado: corre) | `ADR-012`, `ADR-005`, `DOMAIN_RULES.md`, `relational-model.md`, `state-machines.md`, `USE_CASES.md`, `PRD.md`, `ACCESS_CONTROL_MATRIX.md` |
+| D-06 | A matriz RBAC proposta era mais restritiva que a do blueprint para ADMIN e MANAGER | **Decidido em 2026-12-20 (`GOV-16`).** ADMIN: a restrição foi retirada e vale o blueprint (membros não-owner, inclusive outro ADMIN; concede qualquer papel exceto OWNER); a decisão acrescenta o que o blueprint não diz — sem contratação de plano, sem operações financeiras, sem promoção a OWNER. MANAGER: mantida a leitura restritiva (cria projetos; administra os que gerencia e as tarefas deles), mais estreita que o texto literal do blueprint, por decisão do responsável. OWNER: a decisão explicita gestão da organização e consulta de auditoria, que o blueprint não lista para o papel e não contradiz (plano e pagamentos já são do OWNER no blueprint). Deny-by-default e proteção do último OWNER inalterados. As demais células da matriz seguem como extensão pendente (`GOV-05`) | `ADR-005`, `ACCESS_CONTROL_MATRIX.md`, `PRD.md`, `USE_CASES.md`, `USER_JOURNEYS.md`, `PERSONAS.md`, `state-machines.md` |
 | D-07 | Faltava a regra "operador sem acesso implícito" | Regra adicionada: não existe papel de plataforma; acesso a dados de tenant só por membership | `ADR-005`, `guidelines_security.md`, `threat-model/README.md`, `ACCESS_CONTROL_MATRIX.md` |
 | D-08 | O código HTTP de quota excedida era tratado como proposta | `409` registrado como fixado pelo blueprint; o valor de `code` continua proposta | `project-creation-with-quota.md` |
 | D-09 | Os endpoints de consumo e de assinatura não estavam nomeados | `GET /organizations/{tenantId}/usage` e `/subscription` adicionados | `PRD.md` (FR-ENT-05), `USE_CASES.md` |
@@ -265,14 +267,14 @@ Em todas elas o blueprint prevaleceu, exceto onde a coluna "Resolução" indica 
 | D-17 | O dashboard não incluía a contagem de rejeições de autorização | Painel adicionado, sem tenant ID bruto como label | `guidelines_observability.md`, `PRD.md` (FR-OBS-06) |
 | D-18 | As regras de evidência de performance não exigiam duração, concorrência, taxa de erros, p50/p99, throughput, comparação com baseline e artefatos brutos | Regras completadas; nenhum resultado é apresentado como SLA de produção | `guidelines_testing.md`, `TEST_STRATEGY.md` |
 | D-19 | O índice de ADRs não mostrava quais ADRs respondem aos quatro temas exigidos | Seção de correspondência adicionada | `adr/README.md` |
-| D-20 | O ADR-000 recomenda Spring Boot 4.1.4; a baseline do blueprint é 4.1.3 | O build usa 4.1.3; a recomendação fica registrada e aguarda decisão (`GOV-02`) | `PROJECT_CHECKLIST.md` (`GOV-02`); o texto do ADR-000 e do STACK é atualizado pelo bootstrap |
+| D-20 | O ADR-000 recomenda Spring Boot 4.1.4; a baseline do blueprint é 4.1.3 | **Resolvida em 2026-12-20:** o responsável aprovou 4.1.4 (`GOV-02`); o build passa a 4.1.4 no PR do upgrade | `PROJECT_CHECKLIST.md` (`GOV-02`); o texto do ADR-000 e do STACK é atualizado pelo bootstrap |
 | D-21 | O PRD e o backlog classificavam os dashboards como P1; a Definition of Done do blueprint exige dashboard e runbook, e o checklist já os tratava como P0 | Dashboards operacionais e tracing passaram a P0 (FR-OBS-06); painéis de Redis, RabbitMQ, backlog e DLQ ficam no P1 (FR-OBS-07) | `PRD.md`, `PRODUCT_BACKLOG.md` |
 
 ### 3.2 Inconsistências internas encontradas (não são divergências com o blueprint)
 
 | # | Inconsistência | Correção | Arquivos ajustados |
 |---|---|---|---|
-| I-01 | A estrutura de pacotes documentada usava `adapter/in` e `adapter/out`. `in` é palavra reservada em Java e não pode ser nome de pacote | Layout adotado: `adapter/inbound/api`, `adapter/inbound/controller`, `adapter/outbound/persistence`, `adapter/outbound/gateway`, `adapter/config` | `ARCHITECTURE.md`, `C4/03-component.md`, `ADR-003`, `guidelines_backend.md`, `guidelines_testing.md` |
+| I-01 | A estrutura de pacotes documentada usava `adapter/in` e `adapter/out`, nomes curtos que não dizem a direção do adapter e se confundem com identificadores comuns. Não é uma restrição da linguagem: `in` não é palavra reservada do Java (JLS 21, seção 3.9) | Layout adotado: `adapter/inbound/api`, `adapter/inbound/controller`, `adapter/outbound/persistence`, `adapter/outbound/gateway`, `adapter/config` | `ARCHITECTURE.md`, `C4/03-component.md`, `ADR-003`, `guidelines_backend.md`, `guidelines_testing.md` |
 | I-02 | Não estava dito quem cria as roles do PostgreSQL; a role de migrations não tem privilégio para criar roles | Roles criadas pelo script de inicialização da infraestrutura (`infra/postgres/init/`); o primeiro changeset do Liquibase apenas endurece privilégios do schema, com pré-condição de que as roles existam | `guidelines_database.md` |
 | I-03 | O ADR-012 referenciava um item do ADR-007 pelo número, frágil a qualquer renumeração | Referência trocada pelo nome da seção e do assunto | `ADR-012` |
 | I-04 | O layout de build não estava explícito (raiz do Gradle, projeto único, tarefas de teste) | Raiz do Gradle na raiz do repositório, projeto único `backend`, módulos como pacotes protegidos por ArchUnit; `test` (unitários e arquitetura), `integrationTest` (PostgreSQL real) e `check` (ambos) | `DELIVERY_PLAN.md`, `guidelines_testing.md`, `CI_CD_STRATEGY.md` |
@@ -291,29 +293,37 @@ O blueprint não trata destes pontos. Eles vieram do briefing de iniciação ou 
 | Preço e período fictícios do PRO | [regras de domínio](product/DOMAIN_RULES.md) | `GOV-04` |
 | Permissões de listar membros e de ler plano e consumo, por papel | [matriz de acesso](product/ACCESS_CONTROL_MATRIX.md) | `GOV-05` |
 | Regras de nova contratação com PRO vigente, pagamento tardio, estorno e reativação de projeto arquivado | [ADR-012](adr/ADR-012-subscription-expiration-and-reversals.md) | `GOV-14` |
-| Códigos HTTP além dos listados pelo blueprint (`202`, `204`, `422`) e valores de `code` como `QUOTA_EXCEEDED` | [backend](../.junie/guidelines_backend.md), [PRD](product/PRD.md) seção 4.11 | Primeiro contrato REST (`API-01`) |
+| Códigos HTTP além dos listados pelo blueprint (`202`, `204`, `422`) e valores de `code` no formato `<módulo>.<motivo>`, como `entitlements.quota_exceeded` | [backend](../.junie/guidelines_backend.md), [PRD](product/PRD.md) seção 4.11 | Primeiro contrato REST (`API-01`) |
 | Nomes das roles de banco, incluindo a role de lookup | [ADR-002](adr/ADR-002-shared-database-row-level-security.md) | `GOV-11` |
+| Schema dedicado para as funções de lookup e modelo de propriedade e de privilégios dessas funções (o blueprint exige o lookup restrito, sem fixar o mecanismo) | [ADR-013](adr/ADR-013-lookup-function-ownership.md) | `GOV-23` |
 | Lacunas de produto do discovery simulado: prazo por tarefa, papel financeiro, auditor somente leitura | [rastreabilidade de requisitos](fde/REQUIREMENTS_TRACEABILITY.md) | `GOV-13` |
-| Pacote base `io.github.guilhermedosantoss.nexus` (o blueprint deixa o prefixo em aberto) | [`CLAUDE.md`](../CLAUDE.md) seção 6 | `GOV-03` |
+| Pacote base `com.guilhermedosantoss.nexus` (o blueprint deixa o prefixo em aberto) | [`CLAUDE.md`](../CLAUDE.md) seção 6 | `GOV-03` (decidido) |
+| Minimização dos dados do pagador no checkout: coletar só o que o contrato do provedor exige por meio de pagamento; não persistir nem registrar (o blueprint só trata de número de cartão e CVV) | [ADR-007](adr/ADR-007-payment-integration-strategy.md) seção 10, [PRD](product/PRD.md) (FR-PAY-19) | `GOV-19` (decidido em 2026-12-20) |
+| Política de conteúdo dedicada e mínima somente na rota de checkout, sem fonte curinga nem `unsafe-*` (o blueprint não trata do assunto) | [ADR-010](adr/ADR-010-framework-free-frontend.md), [ADR-007](adr/ADR-007-payment-integration-strategy.md) seção 11 | `GOV-20` (decidido em 2026-12-20; lista de origens do provedor a validar em sandbox) |
 | Identificadores de capacidade, de homologação e de UAT usados na organização do trabalho | [checklist](PROJECT_CHECKLIST.md), [homologação](fde/HOMOLOGATION_PLAN.md), [UAT](fde/UAT_PLAN.md) | Não exige decisão: são nomes de organização do trabalho |
 
 ### 3.4 Decisões abertas
 
 O detalhe, as opções e a recomendação de cada uma estão no [checklist](PROJECT_CHECKLIST.md).
+`GOV-03`, `GOV-15` e `GOV-16` foram decididas em 2026-12-20 e permanecem na tabela para registro;
+`GOV-21` e `GOV-22` nasceram dessas decisões.
 
 | ID | Decisão | Origem |
 |---|---|---|
 | `GOV-01` | Publicar ou não uma cópia do blueprint sem os rótulos internos | Blueprint proíbe publicar os rótulos |
-| `GOV-02` | Patch do Spring Boot: 4.1.3 (blueprint) ou 4.1.4 (recomendação do ADR-000) | Divergência D-20 |
-| `GOV-03` | Confirmar o pacote base Java | Blueprint silencioso |
+| `GOV-02` | Patch do Spring Boot: **4.1.4 aprovado em 2026-12-20** | Divergência D-20 resolvida |
+| `GOV-03` | Confirmar o pacote base Java | Blueprint silencioso — **decidida em 2026-12-20**: `com.guilhermedosantoss.nexus` |
 | `GOV-04` | Preço e período fictícios do PRO | Blueprint silencioso |
 | `GOV-05` | Matriz RBAC detalhada e máquinas de estado de tarefas e pagamentos | Extensões da seção 3.3 |
 | `GOV-11` | Aceite dos ADRs 001 a 012 | Todos estão `Proposto` |
 | `GOV-12` | Prazo × escopo do P0 | Janelas do blueprint são metas condicionadas a gates |
 | `GOV-13` | Lacunas de produto do discovery simulado | Blueprint silencioso |
 | `GOV-14` | Nova contratação com PRO vigente e reativação de projeto arquivado | Blueprint silencioso |
-| `GOV-15` | Significado de `SUSPENDED` para a assinatura e tratamento do vencimento | Blueprint ambíguo (D-05) — **aberta nesta revisão** |
-| `GOV-16` | Alcance de ADMIN e de MANAGER | Blueprint × proposta mais restritiva (D-06) — **aberta nesta revisão** |
+| `GOV-15` | Significado de `SUSPENDED` para a assinatura e tratamento do vencimento | Blueprint ambíguo (D-05) — **decidida em 2026-12-20**: status armazenado `ACTIVE`/`SUSPENDED`; vencimento derivado do período; estado da organização independente do estado da assinatura. Detalhes ainda abertos estão em D-05 |
+| `GOV-16` | Alcance de ADMIN e de MANAGER | Blueprint × proposta mais restritiva (D-06) — **decidida em 2026-12-20**: ADMIN conforme o blueprint; MANAGER limitado aos projetos que gerencia |
+| `GOV-21` | Organização suspensa: leitura durante a suspensão, quem suspende e reativa, e período do PRO | Pontos que a decisão `GOV-15` não fecha; o blueprint só diz que o operador não tem acesso implícito |
+| `GOV-22` | Débito com 3DS × política de conteúdo sem curinga | Decisão `GOV-20` × orientação do provedor de não restringir domínios no desafio 3DS |
+| `GOV-23` | Modelo de propriedade e de privilégios das funções de lookup — **alternativa A2 aprovada como direção em 2026-12-20**; mecanismo implementado e validado com fixtures no `ISO-03` em 2026-12-21; aprovação definitiva com o responsável | O blueprint exige lookup restrito e role mínima, sem fixar o mecanismo; o padrão documentado falhava em PostgreSQL real ([ADR-013](adr/ADR-013-lookup-function-ownership.md)) |
 
 ## 4. Verificação das referências entre ADRs
 
@@ -330,10 +340,10 @@ O detalhe, as opções e a recomendação de cada uma estão no [checklist](PROJ
 
 | Verificação | Resultado |
 |---|---|
-| Sequência | ADR-000 a ADR-012 presentes, sem lacuna e sem duplicidade |
-| Títulos × índice | 13 de 13 coincidem |
-| Status | Todos `Proposto`; nenhum aceito (aguardam `GOV-11`) |
-| Links com número divergente do destino | 0 em 182 links verificados em 2026-12-20, já incluindo este documento |
+| Sequência | ADR-000 a ADR-013 presentes, sem lacuna e sem duplicidade |
+| Títulos × índice | 14 de 14 coincidem |
+| Status | ADR-001 a ADR-012 `Proposto` (aguardam `GOV-11`); ADR-013 aceito como direção em `GOV-23`, mecanismo validado no `ISO-03`, aprovação definitiva pendente |
+| Links com número divergente do destino | 0 em 237 links verificados em 2026-12-20, já incluindo este documento |
 | Números citados fora do intervalo existente | Nenhum |
 | Menções sem link com assunto errado | Nenhuma |
 | Referência frágil | Uma: ADR-012 citava um item numerado do ADR-007 (corrigida, I-03) |

@@ -103,7 +103,7 @@ Status de todos os cenários: **Não executado**.
 | HML-NEG-13 | Pix expirado | Cobrança marcada como expirada; nova cobrança pode ser gerada |
 | HML-NEG-14 | Recarregar ou fechar a página durante o Pix | Cobrança existente é recuperada, sem gerar outra |
 | HML-NEG-15 | Vinte criações simultâneas de projeto com cinco vagas de quota | Exatamente cinco criadas e quinze rejeitadas (critério de aceite esperado, a medir) |
-| HML-NEG-16 | Organização suspensa | Operações negadas conforme a regra de ciclo de vida |
+| HML-NEG-16 | Organização suspensa | Toda operação de negócio na organização, leitura ou mutação, pelo BFF e pela API de integração, recebe `403` com código específico; os dados ficam preservados; a organização continua na lista da identidade, com o estado `SUSPENDED`; a assinatura não muda (decisão `GOV-15`). O procedimento para suspender no teste depende do ator e do contrato de suspensão, ainda não definidos |
 
 A simulação de respostas do provedor nos cenários HML-NEG-09 a HML-NEG-13 segue os recursos de sandbox
 descritos na documentação oficial do PagBank, **a validar**; o que o sandbox não permitir

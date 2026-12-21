@@ -1,0 +1,189 @@
+package com.guilhermedosantoss.nexus.bootstrap.security;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
+import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
+import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
+import java.net.http.HttpResponse;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Value;
+
+/**
+ * Verifies the deny-by-default HTTP baseline through real requests.
+ *
+ * <p>No business endpoint exists yet, so an authenticated request to the integration API is
+ * expected to reach the dispatcher and be answered with 404. What matters here is the difference
+ * between 401 (the caller was not accepted) and 404 (the caller was accepted, the route does not
+ * exist): it proves that token validation, not the absence of a handler, is what rejects a caller.
+ */
+@IntegrationTest
+class HttpSecurityIntegrationTest {
+
+  private static final String INTEGRATION_API_ROUTE = "/api/v1/route-that-does-not-exist";
+
+  private final HttpProbe http;
+  private final TestIdentityProvider identityProvider = TestIdentityProvider.shared();
+
+  HttpSecurityIntegrationTest(@Value("${local.server.port}") int port) {
+    this.http = new HttpProbe(port);
+  }
+
+  /**
+   * Deny-by-default proof. The list mixes routes that will exist later (browser API, payment
+   * notifications, API documentation) with the container error path. None has a filter chain of its
+   * own yet, so every one must end in the catch-all chain. A 404 here would mean the request
+   * reached the dispatcher, i.e. that routes can be probed without authentication.
+   */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/",
+        "/index.html",
+        "/app/api/v1/organizations",
+        "/webhooks/payments/pagbank",
+        "/error",
+        "/v3/api-docs"
+      })
+  void routesWithoutAnExplicitRuleAreDeniedToAnonymousCallers(String path) {
+    HttpResponse<String> response = http.get(path);
+
+    assertThat(response.statusCode()).isEqualTo(401);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.authentication_required");
+    assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
+  }
+
+  /**
+   * The management chain denies everything except the three probes, so the answer does not depend
+   * on which actuator endpoints happen to be exposed: {@code /actuator/health/db} belongs to the
+   * exposed health endpoint and is still refused.
+   */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/actuator",
+        "/actuator/env",
+        "/actuator/beans",
+        "/actuator/configprops",
+        "/actuator/heapdump",
+        "/actuator/metrics",
+        "/actuator/prometheus",
+        "/actuator/health/db"
+      })
+  void operationalEndpointsOtherThanTheProbesAreDenied(String path) {
+    HttpResponse<String> response = http.get(path);
+
+    assertThat(response.statusCode()).isEqualTo(401);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.authentication_required");
+  }
+
+  /**
+   * Guards the reason CSRF protection is off on the stateless chains (see {@code
+   * HttpSecurityConfiguration}): with the CSRF filter enabled, each anonymous state-changing
+   * request allocated an HTTP session. The request must be refused and leave no state behind.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"/", "/app/api/v1/organizations", "/actuator/health", "/actuator/env"})
+  void anonymousStateChangingRequestIsDeniedWithoutCreatingServerSideState(String path) {
+    HttpResponse<String> response = http.post(path, "{}");
+
+    assertThat(response.statusCode()).isEqualTo(401);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.authentication_required");
+    // A session created for an anonymous request would let anyone exhaust server memory.
+    assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
+  }
+
+  @Test
+  void integrationApiRejectsRequestWithoutToken() {
+    HttpResponse<String> response = http.get(INTEGRATION_API_ROUTE);
+
+    assertThat(response.statusCode()).isEqualTo(401);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.authentication_required");
+    assertThat(response.headers().firstValue("WWW-Authenticate"))
+        .hasValueSatisfying(challenge -> assertThat(challenge).startsWith("Bearer"));
+    assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
+  }
+
+  @Test
+  void integrationApiRejectsStateChangingRequestWithoutToken() {
+    HttpResponse<String> response = http.post(INTEGRATION_API_ROUTE, "{}");
+
+    assertThat(response.statusCode()).isEqualTo(401);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.authentication_required");
+    assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
+  }
+
+  /**
+   * Positive control of every rejection test below: the same route answers 404 once the token is
+   * accepted, so a 401 elsewhere is caused by token validation and not by the missing handler.
+   */
+  @Test
+  void integrationApiAcceptsTokenWithValidSignatureIssuerAudienceAndExpiry() {
+    HttpResponse<String> response =
+        http.getWithBearerToken(INTEGRATION_API_ROUTE, identityProvider.validToken());
+
+    assertThat(response.statusCode()).isEqualTo(404);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("request.route_not_found");
+    assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
+  }
+
+  @Test
+  void integrationApiRejectsExpiredToken() {
+    assertRejected(identityProvider.expiredToken());
+  }
+
+  @Test
+  void integrationApiRejectsTokenFromAnotherIssuer() {
+    assertRejected(identityProvider.tokenFromIssuer("https://attacker.test.invalid/realms/nexus"));
+  }
+
+  @Test
+  void integrationApiRejectsTokenIssuedForAnotherAudience() {
+    assertRejected(identityProvider.tokenForAudience("another-api"));
+  }
+
+  @Test
+  void integrationApiRejectsTokenSignedByUntrustedKey() {
+    assertRejected(identityProvider.tokenSignedByUntrustedKey());
+  }
+
+  @Test
+  void integrationApiRejectsUnsignedToken() {
+    assertRejected(identityProvider.unsignedToken());
+  }
+
+  @Test
+  void integrationApiRejectsMalformedToken() {
+    assertRejected("not-a-jwt");
+  }
+
+  @Test
+  void responsesCarryDefensiveHeaders() {
+    HttpResponse<String> response = http.get("/actuator/health");
+
+    assertThat(response.headers().firstValue("X-Content-Type-Options")).hasValue("nosniff");
+    assertThat(response.headers().firstValue("X-Frame-Options")).hasValue("DENY");
+    assertThat(response.headers().firstValue("Cache-Control"))
+        .hasValueSatisfying(cacheControl -> assertThat(cacheControl).contains("no-store"));
+  }
+
+  /**
+   * A refused token gets the standard bearer challenge and one fixed error document. The body is
+   * the same for every reason of refusal, so it cannot be used to learn which check failed.
+   */
+  private void assertRejected(String token) {
+    HttpResponse<String> response = http.getWithBearerToken(INTEGRATION_API_ROUTE, token);
+
+    assertThat(response.statusCode()).isEqualTo(401);
+    assertThat(response.headers().firstValue("WWW-Authenticate"))
+        .hasValueSatisfying(challenge -> assertThat(challenge).startsWith("Bearer"));
+    ProblemDocument problem = ProblemDocument.of(response);
+    assertThat(problem.code()).isEqualTo("auth.invalid_token");
+    assertThat(problem.detail())
+        .isEqualTo("The access token is malformed, expired or not valid for this API.");
+    assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
+  }
+}

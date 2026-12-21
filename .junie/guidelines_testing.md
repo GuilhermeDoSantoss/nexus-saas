@@ -59,7 +59,9 @@ Regras das anotações compostas:
   (com dublês das portas), mappers, cálculos.
 - Preferir **fakes em memória** das portas a mocks com muitas expectativas; mock para verificar
   interação que é o próprio comportamento (ex.: auditoria registrada).
-- `TenantTransactionRunner` em teste unitário: fake que executa o trabalho diretamente.
+- `TenantTransactionRunner` em teste unitário: fake que executa o trabalho diretamente. O fake
+  não prova isolamento: quem prova é a suíte de integração do adapter, que usa PostgreSQL real,
+  conecta como `nexus_app` e força o reuso físico com pool de uma conexão.
 - `Clock` fixo. Nenhum `Thread.sleep`.
 - Máquinas de estado: teste parametrizado cobrindo **todas** as transições (válidas e
   inválidas), gerado a partir do enum, para que estado novo sem regra quebre o teste.
@@ -75,9 +77,15 @@ Regras mínimas, todas como falha de build:
 - sem ciclos entre módulos nem entre pacotes;
 - um módulo só acessa `application.usecase` e `application.dto` de outro módulo;
 - adapters de um módulo não acessam adapters de outro;
-- `JdbcClient`/`DataSource` só em `adapter.outbound.persistence` (e na implementação da porta de
-  transação);
+- `JdbcClient`, `DataSource` e a API do driver PostgreSQL (`org.postgresql`) só em
+  `adapter.outbound.persistence` (e na implementação da porta de transação);
 - controllers não acessam portas de saída diretamente;
+- transação só é demarcada pelo adapter da porta de transação: nenhuma classe fora de
+  `shared.adapter.outbound.persistence` e de `bootstrap` depende de
+  `org.springframework.transaction` ou `jakarta.transaction`;
+- `TenantContext` só é criado (construtor ou referência a construtor) dentro do módulo `access`;
+- `app.tenant_id` e `set_config` só existem no bytecode de `JdbcTenantTransactionRunner`
+  (`TenantSettingOwnershipTest`, varredura das classes compiladas);
 - proibições: `java.util.Date` no domínio, `float`/`double` em tipos de dinheiro, uso de
   `jakarta.persistence`/Hibernate ORM em qualquer lugar.
 
@@ -135,8 +143,18 @@ Executada com PostgreSQL real, conectando como role de runtime:
 14. Manipulação do tenant pelo browser (path, header, corpo, query) → negado.
 
 Aplicar os itens 1–7 a **toda** tabela tenant-scoped (teste parametrizado pelo catálogo, para
-que tabela nova sem policy quebre o build). Critério de aceite: nenhuma tentativa cruzada lê ou
+que tabela nova sem policy quebre o build). A forma de cada tabela já é exigida por
+`TenantIsolationCatalogIntegrationTest`; os itens 1 a 12 estão provados sobre tabelas de teste em
+`TenantRowLevelSecurityIntegrationTest` e são repetidos sobre as tabelas reais em `ISO-05`. Critério de aceite: nenhuma tentativa cruzada lê ou
 modifica dado não autorizado.
+
+O item 13 está provado no nível do lookup restrito (`ISO-03`): uma membership revogada some do
+resultado na consulta seguinte (`RestrictedMembershipLookupIntegrationTest`); a negação da
+requisição é do `ISO-06`. O lookup tem verificação de catálogo própria
+(`RestrictedLookupCatalogIntegrationTest`, uma fixture quebrada por regra) e testes de privilégio
+das três roles (`RestrictedLookupPrivilegesIntegrationTest`). Fixtures que rodam pelo Liquibase
+não podem substituir um objeto compartilhado por outras classes de teste: a evolução de função usa
+uma função e um schema próprios, senão uma mutação na receita principal fica invisível.
 
 ## 8. Segurança
 
@@ -192,12 +210,43 @@ modifica dado não autorizado.
 - Todo cenário positivo tem os negativos correspondentes.
 - Cobertura definida por criticidade: isolamento, autorização, quota, idempotência e pagamentos
   exigem cobertura de ramos completa; não perseguir percentual global como meta.
+- **Arquivo do repositório lido por teste é entrada declarada da tarefa.** Teste que lê um
+  arquivo fora de `backend/` (Compose, Dockerfile, workflow, script de infraestrutura, documento
+  publicado) usa `RepositoryFiles`, e o arquivo entra na chamada `readsRepositoryFiles(...)` da
+  tarefa em `backend/build.gradle.kts`. O Gradle só reexecuta uma tarefa de teste quando uma
+  entrada declarada muda, e o build cache reaproveita o resultado pela mesma regra: arquivo lido
+  sem declaração pode mudar com a tarefa em `UP-TO-DATE` ou `FROM-CACHE`, e o teste que o lê
+  deixa de rodar sem falhar. `RepositoryFiles` recusa caminho não declarado
+  (`RepositoryFilesTest`). Ler esses arquivos direto com `java.nio.file` contorna a recusa e não
+  é aceito em revisão.
 
-## 14. Checklist rápido
+## 14. Documentação dos testes
+
+O nome do teste descreve o comportamento; o comentário explica o que o nome não consegue dizer
+(regra geral em `guidelines_java.md`, seção 8).
+
+- **Classe de teste**: Javadoc com a garantia que a suíte prova, o que ela sobe (contexto,
+  containers, stubs) e o que deliberadamente não sobe.
+- **Cenário crítico** (isolamento, autorização, concorrência, idempotência, privilégios de
+  banco, pagamentos): comentário acima do método dizendo qual invariante é provada, qual ataque
+  ou falha o cenário reproduz e **por que o teste falharia** se a proteção fosse removida.
+- **Arranjo não óbvio**: pool de uma conexão, barreira de concorrência, relógio fixo, conexão
+  com outra role, dado criado fora do Liquibase. O motivo fica acima do arranjo, porque é o
+  primeiro trecho que alguém simplificaria por engano.
+- **Assertion negativa**: quando o teste afirma ausência (nenhuma linha, nenhum cabeçalho,
+  nenhum campo), o comentário diz o que a presença significaria.
+- **Fixtures e classes de suporte**: Javadoc com o propósito e o limite de uso (por exemplo,
+  "never used by production code").
+- Teste trivial com nome suficiente não recebe comentário.
+
+## 15. Checklist rápido
 
 - [ ] Rodei os testes e li o resultado? Contagens reais no relatório?
 - [ ] O teste de banco conecta como role de runtime em PostgreSQL real?
 - [ ] Há cenário negativo e, se aplicável, concorrente?
+- [ ] Cenários críticos e arranjos não óbvios comentados conforme a seção 14?
 - [ ] Tabela nova entrou na suíte adversarial de RLS?
 - [ ] Nenhum sleep, nenhuma dependência de ordem, nenhuma chamada externa?
+- [ ] Arquivo do repositório lido por teste passa por `RepositoryFiles` e está declarado na
+      tarefa?
 - [ ] O que não rodou está listado como pendente?

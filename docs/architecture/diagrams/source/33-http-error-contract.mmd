@@ -1,0 +1,61 @@
+%% Nexus SaaS - HTTP error contract: where each kind of failure becomes an RFC 9457 problem document.
+%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/bootstrap/error/*,
+%% bootstrap/observability/CorrelationIdFilter.java, bootstrap/security/Problem*.java,
+%% shared/domain/error/*, docs/api/ERROR_CATALOG.md,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/error/*Test.java.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Contrato de erros HTTP do Nexus SaaS
+  accDescr {
+    Toda falha sai da aplicação como um documento application/problem+json. Falhas do
+    Spring MVC chegam direto ao GlobalProblemHandler. Exceções de filtros passam pelo
+    ProblemTranslationFilter e as do Spring Security pelas pontes de autenticação e de
+    acesso negado; todas delegam ao mesmo handler. O que o container servlet reporta
+    sozinho é respondido pelo ContainerErrorController. Handler e controller usam a
+    ProblemDetailFactory, que monta o documento com textos fixos, e o ProblemLogger, que
+    registra a falha uma vez com o correlation id. As exceções de negócio dos módulos já
+    têm tradução pronta, mas ainda não existe use case que as lance.
+  }
+
+  useCases["`**Use cases dos módulos**<br/>NexusException:<br/>code e ErrorCategory`"]
+  filters["`**Filtros servlet**<br/>exceção antes do<br/>dispatcher servlet`"]
+  security["`**Spring Security**<br/>sem credencial, token<br/>inválido, acesso negado`"]
+
+  mvc["`**Spring MVC**<br/>corpo, parâmetro,<br/>validação, rota, método`"]
+  container["`**Container servlet**<br/>sendError, firewall HTTP,<br/>java.lang.Error`"]
+
+    bridges["`**Pontes**<br/>ProblemTranslationFilter,<br/>ProblemAuthenticationEntryPoint,<br/>ProblemAccessDeniedHandler`"]
+    handler["`**GlobalProblemHandler**<br/>único handler de exceções:<br/>categoria vira status`"]
+    errorController["`**ContainerErrorController**<br/>página de erro do container<br/>(dispatch ERROR)`"]
+    factory["`**ProblemDetailFactory**<br/>textos fixos de PlatformError;<br/>nada interno é copiado`"]
+    logger["`**ProblemLogger**<br/>nível conforme quem age;<br/>caminho bruto fica de fora`"]
+
+  response["`**application/problem+json**<br/>type, title, status, detail, instance,<br/>code, correlationId, details`"]
+  logEntry["`**Um registro de log por falha**<br/>com correlationId; stack trace<br/>só em erro de servidor`"]
+  noteCorrelation["os componentes implementados ficam em bootstrap.error e bootstrap.security<br/>CorrelationIdFilter roda antes de tudo: aceita X-Correlation-Id válido<br/>ou gera um id, devolve no cabeçalho e limpa o contexto ao final"]
+
+  subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendOutcome["Origem ou resultado"]
+  end
+
+  useCases -.-> mvc
+  filters --> bridges
+  security --> bridges
+  mvc --> handler
+  bridges --> handler
+  container --> errorController
+  handler --> factory
+  handler --> logger
+  errorController --> factory
+  errorController --> logger
+  factory --> response
+  logger --> logEntry
+  response ~~~ noteCorrelation
+  noteCorrelation ~~~ legend
+
+  class bridges,handler,errorController,factory,logger,legendImplemented implemented
+  class useCases,legendPlanned planned
+  class mvc,filters,security,container,response,logEntry,legendOutcome neutral
+  class noteCorrelation note
+  class legend legendBox

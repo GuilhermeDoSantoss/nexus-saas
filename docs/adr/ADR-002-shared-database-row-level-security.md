@@ -73,6 +73,11 @@ visibilidade de `nexus_lookup` é concedida por policies `FOR SELECT TO nexus_lo
 envolvidas. Não existe função genérica, não existe `BYPASSRLS` em nenhuma role e não existe
 repositório cross-tenant.
 
+Como a função passa a pertencer a `nexus_lookup`, em qual schema ela vive e qual é a forma segura
+do `search_path` são definidos no [ADR-013](ADR-013-lookup-function-ownership.md), que reproduziu
+em PostgreSQL real a falha da transferência de propriedade em `public` e comparou seis
+alternativas.
+
 ### Tabelas globais
 
 `identities`, `plans` e `provisioning_requests` não têm `tenant_id`. São protegidas por grants
@@ -116,12 +121,19 @@ membros de um tenant são vistos por meio de `memberships`, que é tenant-scoped
 | Remover `NULLIF` | Conexão reutilizada falha com erro de cast em vez de negar silenciosamente; comportamento passa a depender do histórico da conexão | Teste de ausência de contexto em conexão já utilizada |
 | Criar tabela tenant-scoped sem policy | Dados visíveis a todos os tenants | Teste de catálogo: toda tabela com coluna `tenant_id` tem RLS habilitado, forçado e policy |
 
+A forma obrigatória de cada tabela, a verificação de catálogo que a exige e as provas de
+isolamento entre duas organizações estão em
+[`TENANT_ROW_LEVEL_SECURITY.md`](../architecture/TENANT_ROW_LEVEL_SECURITY.md) (`ISO-02`).
+
 ## Itens não verificados
 
 - Custo de execução das policies sob carga (uso de índice com `current_setting`): hipótese de
   que é desprezível com índices iniciando por `tenant_id`; validar com `EXPLAIN ANALYZE` na
   microtarefa `ISO-05`.
-- Comportamento exato do Liquibase 5 ao criar objetos com dono diferente da role de conexão.
+- ~~Comportamento do Liquibase 5 ao criar objetos com dono diferente da role de conexão~~
+  **Verificado em `ISO-03`** com Liquibase 5.0.5: criação e transferência para `nexus_lookup` no
+  mesmo changeset, inclusive rollback completo em falha
+  ([lookup restrito](../architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md), seção 6).
 
 ## Referências
 

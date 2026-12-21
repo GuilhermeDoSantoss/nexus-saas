@@ -1,0 +1,57 @@
+%% Nexus SaaS - modular monolith: the nine modules, what each owns, allowed dependency directions.
+%% Backed by: docs/architecture/ARCHITECTURE.md (sections 3 and 3.2),
+%% docs/architecture/C4/03-component.md (section 1),
+%% backend/src/test/java/com/guilhermedosantoss/nexus/architecture/ArchitectureRules.java,
+%% backend/src/main/java/com/guilhermedosantoss/nexus/*/package-info.java.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Módulos do monólito modular e dependências permitidas
+  accDescr {
+    O módulo bootstrap compõe todos os outros e ninguém depende dele. Os módulos access,
+    projects, payments e integrations ficam no topo; organizations e entitlements no meio;
+    audit recebe eventos e não depende de módulo de negócio. Todos podem usar o módulo
+    shared. As setas mostram as dependências permitidas pela arquitetura documentada;
+    ainda não há código de negócio. As regras de dependência já são verificadas pelo ArchUnit.
+  }
+
+  bootstrap["`**bootstrap**<br/>main, composição, segurança HTTP,<br/>erros HTTP e correlation id<br/>ninguém depende dele`"]
+
+  subgraph modules["Módulos"]
+    access["`**access**<br/>principal, permissões,<br/>tenant resolver`"]
+    projects["`**projects**<br/>projetos, membros,<br/>tarefas`"]
+    payments["`**payments**<br/>checkout, cobranças,<br/>PaymentGateway`"]
+    integrations["`**integrations**<br/>outbox, CSV,<br/>webhooks`"]
+    organizations["`**organizations**<br/>tenant, identidade,<br/>membership, convite`"]
+    entitlements["`**entitlements**<br/>planos, assinaturas,<br/>quotas`"]
+    audit["`**audit**<br/>trilha append-only<br/>não depende de negócio`"]
+
+    access -.-> organizations
+    projects -.-> organizations
+    projects -.-> entitlements
+    organizations -.-> entitlements
+    payments -.-> entitlements
+    organizations -.-> audit
+    projects -.-> audit
+    payments -.-> audit
+    entitlements -.-> audit
+    integrations -.-> audit
+  end
+
+  shared["`**shared**<br/>contratos de use case, erros de domínio,<br/>contexto de tenant por transação<br/>planejado: contrato de autorização`"]
+  rules["`**Regras verificadas pelo ArchUnit**<br/>entre módulos: só application.usecase,<br/>application.dto ou shared · sem ciclos<br/>shared e audit não dependem de negócio<br/>nada depende de bootstrap<br/>transação só no adapter do shared`"]
+
+  subgraph legend["Legenda · seta tracejada: dependência permitida, ainda sem código"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendFuture["Futuro (P1/P2)"]
+  end
+
+  bootstrap -.->|"compõe todos"| modules
+  modules -.->|"todos podem usar"| shared
+  shared ~~~ rules
+  rules ~~~ legend
+
+  class bootstrap,shared,rules,legendImplemented implemented
+  class access,projects,payments,organizations,entitlements,audit,legendPlanned planned
+  class integrations,legendFuture future
+  class modules boundary
+  class legend legendBox
