@@ -23,9 +23,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 
@@ -61,8 +63,14 @@ class TenantRootRowLevelSecurityIntegrationTest {
   private static String slugA;
   private static String slugB;
 
+  /**
+   * The parameter is what makes this run after the migrations: resolving it starts the application
+   * context, whose start-up runs Liquibase. Without it, a run of this class alone would reach the
+   * database before {@code public.tenants} exists, and pass only when another class happened to
+   * start the context first.
+   */
   @BeforeAll
-  static void createTwoOrganizations() {
+  static void createTwoOrganizations(@Autowired DataSource migratedApplicationDatabase) {
     pool = TenantIsolationProbe.runtimePool("tenant-root-row-level-security", 1);
     jdbc = JdbcClient.create(pool);
     runner = new JdbcTenantTransactionRunner(new JdbcTransactionManager(pool), pool);
@@ -264,9 +272,13 @@ class TenantRootRowLevelSecurityIntegrationTest {
     }
   }
 
-  /** The lookup role has no access to organizations yet; nothing reaches PUBLIC either. */
+  /**
+   * Besides the runtime role, only the lookup role reaches the table, and only as the membership
+   * lookup needs (ORG-06, ADR-013): SELECT on {@code id} and {@code status}, nothing else, no table
+   * privilege, no write. Name and slug stay unreadable to it. Nothing reaches PUBLIC.
+   */
   @Test
-  void noOtherRoleCanReachTheTable() throws SQLException {
+  void noOtherRoleCanReachTheTableBeyondTheDeclaredLookupRead() throws SQLException {
     try (Connection migrator = PostgresTestDatabase.shared().connectAsMigrationRole();
         Statement statement = migrator.createStatement();
         ResultSet row =
@@ -274,16 +286,22 @@ class TenantRootRowLevelSecurityIntegrationTest {
                 """
                 select has_table_privilege('nexus_lookup', 'public.tenants',
                          'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'),
+                       (select string_agg(attname, ',' order by attname)
+                          from pg_attribute
+                         where attrelid = 'public.tenants'::regclass and attnum > 0
+                           and not attisdropped
+                           and has_column_privilege('nexus_lookup', attrelid, attname, 'SELECT')),
                        has_any_column_privilege('nexus_lookup', 'public.tenants',
-                         'SELECT,INSERT,UPDATE,REFERENCES'),
+                         'INSERT,UPDATE,REFERENCES'),
                        exists (select 1
                                  from pg_class c, aclexplode(c.relacl) acl
                                 where c.oid = 'public.tenants'::regclass and acl.grantee = 0)
                 """)) {
       row.next();
       assertThat(row.getBoolean(1)).as("lookup table privilege").isFalse();
-      assertThat(row.getBoolean(2)).as("lookup column privilege").isFalse();
-      assertThat(row.getBoolean(3)).as("privilege granted to PUBLIC").isFalse();
+      assertThat(row.getString(2)).as("columns the lookup role may read").isEqualTo("id,status");
+      assertThat(row.getBoolean(3)).as("lookup column write privilege").isFalse();
+      assertThat(row.getBoolean(4)).as("privilege granted to PUBLIC").isFalse();
     }
   }
 

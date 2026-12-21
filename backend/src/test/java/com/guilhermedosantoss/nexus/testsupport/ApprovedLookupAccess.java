@@ -45,15 +45,26 @@ public record ApprovedLookupAccess(
    *   <li>{@code lookup.identity_of_principal}: the internal identifier of one authenticated
    *       principal, needed to register and resolve identities without giving the runtime role any
    *       read access to {@code identities} ({@code IAM-04}).
-   *   <li>{@code identities (id, issuer, subject)}: what that function reads, and what the
-   *       membership lookup will read when {@code tenants} and {@code memberships} exist ({@code
-   *       ORG-01}, {@code ORG-02}).
+   *   <li>{@code lookup.memberships_of_principal}: the active memberships of one authenticated
+   *       principal (organization, role, organization status), the only way to learn which
+   *       organizations a person belongs to before a tenant context exists ({@code ORG-06}, {@code
+   *       ISO-03}).
+   *   <li>{@code identities (id, issuer, subject)}: what both functions read.
+   *   <li>{@code tenants (id, status)} and {@code memberships (tenant_id, identity_id, role,
+   *       status)}: what the membership lookup reads, and nothing more: no organization name or
+   *       slug, no timestamps.
    * </ul>
    */
   public static final ApprovedLookupAccess APPLICATION =
       new ApprovedLookupAccess(
-          Map.of("lookup.identity_of_principal(text, text)", "uuid"),
-          Map.of("identities", Set.of("id", "issuer", "subject")));
+          Map.of(
+              "lookup.identity_of_principal(text, text)", "uuid",
+              "lookup.memberships_of_principal(text, text)",
+                  "TABLE(tenant_id uuid, role text, tenant_status text)"),
+          Map.of(
+              "identities", Set.of("id", "issuer", "subject"),
+              "tenants", Set.of("id", "status"),
+              "memberships", Set.of("tenant_id", "identity_id", "role", "status")));
 
   public ApprovedLookupAccess {
     functions = Map.copyOf(functions);
