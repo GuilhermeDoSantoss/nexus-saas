@@ -35,9 +35,12 @@ import java.util.Set;
  * }</pre>
  *
  * <p>A relation without a {@code tenant_id} column is global and must be declared as such by the
- * caller; global tables are the subject of {@code ISO-04}. The lookup role gets its policies in
- * {@code ISO-03}: until then any policy or privilege for another role is reported, and that rule is
- * the one {@code ISO-03} will widen, deliberately and with its own tests.
+ * caller; global tables are the subject of {@code ISO-04}. The only other role that may hold a
+ * privilege or a policy on a tenant-scoped table is the lookup role, and only for what the caller
+ * declares in {@link ApprovedLookupAccess} ({@code ISO-03}): a column-level {@code SELECT} on a
+ * declared column and a read-only policy on a declared table. Anything else for another role is
+ * still reported. The lookup functions themselves, and lookup access to global tables, are checked
+ * by {@link RestrictedLookupCatalog}.
  *
  * <p>Test support only; never used by production code. Catalog tables are readable by any role, so
  * the connection may be the migration role's.
@@ -103,13 +106,19 @@ public final class TenantIsolationCatalog {
      * see.
      */
     NON_CANONICAL_TENANT_POLICY,
-    /** Policies for other roles belong to later microtasks and must arrive with their tests. */
+    /**
+     * A policy for a role other than the runtime role, unless it is a read policy of the lookup
+     * role declared in {@link ApprovedLookupAccess}.
+     */
     POLICY_FOR_UNEXPECTED_ROLE,
     /** TRUNCATE, TRIGGER, REFERENCES and MAINTAIN are not limited by Row-Level Security. */
     RUNTIME_PRIVILEGE_NOT_ALLOWED,
     /** Anything granted to PUBLIC is granted to every role of the cluster. */
     PRIVILEGE_GRANTED_TO_PUBLIC,
-    /** Privileges for roles other than the runtime role arrive with their own microtask. */
+    /**
+     * A privilege for a role other than the runtime role, unless it is a column read of the lookup
+     * role declared in {@link ApprovedLookupAccess}.
+     */
     PRIVILEGE_FOR_UNEXPECTED_ROLE,
     /** A child must reference its parent through (tenant_id, id), never through id alone. */
     FOREIGN_KEY_WITHOUT_TENANT_ID,
@@ -125,18 +134,30 @@ public final class TenantIsolationCatalog {
     SECURITY_DEFINER_FUNCTION_EXECUTABLE_BY_RUNTIME
   }
 
+  /** Every violation in {@code schema}, with no lookup access approved. */
+  public static List<Violation> violations(
+      Connection connection, String schema, Set<String> globalTables) throws SQLException {
+    return violations(connection, schema, globalTables, ApprovedLookupAccess.NONE);
+  }
+
   /**
    * Every violation in {@code schema}.
    *
    * @param globalTables relations of the schema without {@code tenant_id} that are global on
    *     purpose; the migration bookkeeping tables are always accepted as such
+   * @param lookupAccess the lookup role's column reads and read policies that are approved; nothing
+   *     else for that role is accepted
    */
   public static List<Violation> violations(
-      Connection connection, String schema, Set<String> globalTables) throws SQLException {
+      Connection connection,
+      String schema,
+      Set<String> globalTables,
+      ApprovedLookupAccess lookupAccess)
+      throws SQLException {
     List<Violation> violations = new ArrayList<>();
     for (Relation relation : relations(connection, schema)) {
       switch (relation.kind()) {
-        case "r", "p" -> checkTable(connection, relation, globalTables, violations);
+        case "r", "p" -> checkTable(connection, relation, globalTables, lookupAccess, violations);
         case "v" -> checkView(connection, relation, violations);
         default -> checkUnprotectable(connection, relation, violations);
       }
@@ -176,7 +197,11 @@ public final class TenantIsolationCatalog {
       List<String> roles) {}
 
   private static void checkTable(
-      Connection connection, Relation table, Set<String> globalTables, List<Violation> violations)
+      Connection connection,
+      Relation table,
+      Set<String> globalTables,
+      ApprovedLookupAccess lookupAccess,
+      List<Violation> violations)
       throws SQLException {
     List<Grant> grants = grants(connection, table);
     if (!hasColumn(connection, table.oid(), "tenant_id")) {
@@ -202,8 +227,8 @@ public final class TenantIsolationCatalog {
     }
     checkTenantColumn(connection, table, violations);
     checkPrimaryKey(connection, table, violations);
-    checkPolicies(connection, table, violations);
-    checkGrants(table, grants, violations);
+    checkPolicies(connection, table, lookupAccess, violations);
+    checkGrants(table, grants, lookupAccess, violations);
     checkForeignKeys(connection, table, violations);
   }
 
@@ -255,16 +280,33 @@ public final class TenantIsolationCatalog {
 
   /**
    * Every permissive policy reaching the runtime role must be the canonical one, for every command,
-   * and at least one must exist. Restrictive policies only narrow access and are accepted.
+   * and at least one must exist. Restrictive policies only narrow access and are accepted. A policy
+   * that reaches only other roles is reported unless it is a declared read policy of the lookup
+   * role; such a policy never reaches the runtime role, so it cannot widen what a tenant sees.
    */
   private static void checkPolicies(
-      Connection connection, Relation table, List<Violation> violations) throws SQLException {
+      Connection connection,
+      Relation table,
+      ApprovedLookupAccess lookupAccess,
+      List<Violation> violations)
+      throws SQLException {
     List<Policy> policies = policies(connection, table.oid());
     boolean canonicalFound = false;
     boolean nonCanonicalFound = false;
     for (Policy policy : policies) {
       boolean reachesRuntime =
           policy.roles().contains(RUNTIME_ROLE) || policy.roles().contains("public");
+      boolean approvedLookupRead =
+          lookupAccess.isApprovedReadPolicy(
+              table.name(),
+              policy.command(),
+              policy.permissive(),
+              policy.roles(),
+              policy.using(),
+              policy.check());
+      if (approvedLookupRead) {
+        continue;
+      }
       if (!reachesRuntime) {
         add(violations, table, Rule.POLICY_FOR_UNEXPECTED_ROLE, policy.name());
         continue;
@@ -290,9 +332,14 @@ public final class TenantIsolationCatalog {
     }
   }
 
-  private static void checkGrants(Relation table, List<Grant> grants, List<Violation> violations) {
+  private static void checkGrants(
+      Relation table,
+      List<Grant> grants,
+      ApprovedLookupAccess lookupAccess,
+      List<Violation> violations) {
     for (Grant grant : grants) {
-      if (grant.grantee().equals(table.owner())) {
+      if (grant.grantee().equals(table.owner())
+          || isApprovedLookupRead(table, grant, lookupAccess)) {
         continue;
       }
       if (grant.grantee().equals("public")) {
@@ -303,6 +350,17 @@ public final class TenantIsolationCatalog {
         add(violations, table, Rule.RUNTIME_PRIVILEGE_NOT_ALLOWED, grant.privilege());
       }
     }
+  }
+
+  /**
+   * Only a column-level SELECT on a declared column; a table-level grant is never a lookup read.
+   */
+  private static boolean isApprovedLookupRead(
+      Relation table, Grant grant, ApprovedLookupAccess lookupAccess) {
+    return grant.grantee().equals(PostgresTestDatabase.LOOKUP_ROLE)
+        && grant.privilege().equals("SELECT")
+        && !grant.column().isEmpty()
+        && lookupAccess.allowsRead(table.name(), grant.column());
   }
 
   /**
