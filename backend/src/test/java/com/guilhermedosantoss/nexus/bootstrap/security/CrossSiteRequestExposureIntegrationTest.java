@@ -140,7 +140,7 @@ class CrossSiteRequestExposureIntegrationTest {
                 AMBIENT_COOKIES),
             null);
 
-    assertThat(response.statusCode()).as("token accepted, route absent").isEqualTo(404);
+    assertThat(response.statusCode()).as("token accepted, no operation declared").isEqualTo(403);
     assertThat(response.headers().allValues("Set-Cookie")).isEmpty();
   }
 

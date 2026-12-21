@@ -9,7 +9,7 @@
 > accepts this table only through a nominal declaration. No use case, endpoint or provisioning flow
 > exists yet: creating an organization end to end is `ORG-02`.
 
-**Estado:** implementado e testado no PR do `ORG-01`, ainda **não integrado** na `main`. Não há use
+**Estado:** implementado, testado e **integrado** na `main` (PRs 28 e 29, `69dbf07`, CI e CodeQL verdes); aceito pelo responsável em 2026-12-21. Não há use
 case, endpoint, tela nem provisionamento: o código cria e lê organizações apenas pelo repositório,
 dentro de uma transação de tenant. A criação de uma organização pelo usuário é o `ORG-02`.
 
@@ -147,9 +147,30 @@ falha (`22P02`) em vez de casar com algo.
 validar a membership. No provisionamento a membership ainda não existe. O `ORG-02` precisa de uma
 forma, dentro de `access`, de abrir o contexto de um tenant **recém-gerado** para a identidade
 autenticada, sem que isso sirva para entrar em um tenant existente. Isso é desenho do `ORG-02`, não
-deste PR.
+deste PR; a estratégia recomendada está na seção 4.1.
 
-### 4.1 Regra nominal no verificador
+### 4.1 Primeira organização sem membership: estratégia recomendada para o `ORG-02`
+
+Análise de 2026-12-21. Não implementada; decide o desenho do `ORG-02`.
+
+| Aspecto | Recomendação | Por quê |
+|---|---|---|
+| Origem do identificador | O `TenantId` é gerado pelo servidor (UUID v4 aleatório) dentro do caso de uso, nunca recebido do cliente | Um identificador escolhido pelo chamador poderia mirar uma organização existente |
+| Abertura do contexto | Uma operação de `access` dedicada ao provisionamento, que **não recebe identificador**: gera o novo `TenantId` e devolve o contexto ligado a ele e à identidade autenticada | Sem parâmetro de tenant, ela não serve para entrar em organização alguma que já exista; o caminho comum (com membership) continua sendo o único para tenants existentes |
+| Vínculo com a identidade | `IdentityId` vem da sessão do BFF (registrada no login, `IAM-04`), nunca do corpo da requisição | A organização nasce com dono comprovado |
+| Fronteira transacional | Uma transação do `TenantTransactionRunner` ligada ao novo id: `tenants`, membership `OWNER`, assinatura FREE, consumo inicial, auditoria e o registro de idempotência | Tudo ou nada; nenhuma organização sem dono, nenhum dono sem organização |
+| Idempotência | `provisioning_requests` com chave `(identity_id, operation, idempotency_key)`; repetição com o mesmo comando devolve a organização já criada pela função de lookup restrita do ADR-014; comando diferente com a mesma chave: `409` | Duplo clique, retry e timeout não criam duas organizações |
+| Rollback | Qualquer falha (slug ocupado, constraint, banco) desfaz a transação inteira; o slug ocupado vira `409 organization.slug_unavailable` | Não sobra linha parcial em nenhuma tabela |
+| Autorização | Qualquer identidade autenticada pode criar a primeira organização; limite de criação por identidade e limitação de taxa entram com `SEC-02` | O onboarding não pode depender de convite |
+| Compatibilidade com RLS | Nada muda nas policies: o `WITH CHECK` de `tenants` aceita só a linha cujo `id` é o tenant da transação, e as tabelas filhas exigem o mesmo tenant | A garantia vem do banco, não do caso de uso |
+
+Testes que o `ORG-02` precisa ter: a operação de provisionamento não aceita identificador; tentar
+inserir uma organização ou membership com outro id falha (`42501`); falha no meio desfaz tudo;
+repetição idempotente devolve a mesma organização; mesma chave com outro comando é `409`; duas
+criações simultâneas com a mesma chave terminam com uma organização; slug ocupado não deixa
+resíduo; o contexto de provisionamento não lê nenhuma outra organização.
+
+### 4.2 Regra nominal no verificador
 
 `TenantIsolationCatalog` trata toda tabela sem `tenant_id` como global e exige declaração. `tenants`
 não é global, então recebeu uma regra **nominal** (`TenantRootDeclaration.APPLICATION`): exatamente
@@ -206,8 +227,33 @@ esperada, e nada para a tabela conforme.
   é tratada por limitação de taxa (`SEC-02`).
 - **Caracteres invisíveis sem efeito de direção**, como U+200B, são aceitos nos dois lados. Dois
   nomes podem parecer iguais; o nome não é único nem autoriza nada, então o risco é de exibição.
+  Análise de 2026-12-21 (seção 7.1).
 - **Contexto de provisionamento** ainda não existe (seção 4). Até o `ORG-02`, só testes criam
   organizações.
+
+### 7.1 Caracteres invisíveis no nome: análise e recomendação
+
+| Dimensão | Impacto de aceitar U+200B |
+|---|---|
+| Experiência do usuário | "Lume" e "Lu\u200Bme" aparecem iguais na tela |
+| Ambiguidade visual | Duas organizações podem parecer ter o mesmo nome em listas e convites |
+| Suporte | Um atendente não distingue as duas pelo nome; precisa do slug ou do id |
+| Auditoria | Sem impacto na integridade: a auditoria registra o `id` da organização, nunca o nome como chave |
+| Pesquisa | Uma busca por "Lume" não encontra "Lu\u200Bme" sem normalizar a consulta |
+| Identificação | Nenhum: o nome não é único e não autoriza nada; identificam a organização o `id` e o slug ASCII |
+
+Nem todo caractere de largura zero é dispensável: U+200C e U+200D (ZWNJ e ZWJ) fazem parte da
+escrita correta de idiomas como persa e de línguas indianas, e de sequências de emoji. Já U+200B
+(espaço de largura zero), U+2060 (word joiner) e U+FEFF (BOM no meio do texto) não têm papel
+linguístico num nome de empresa.
+
+**Recomendação:** não alterar agora. A regra atual cumpre os requisitos aprovados e o risco é
+de exibição, mitigado porque toda identificação usa `id` e slug. Se o responsável quiser
+eliminar a ambiguidade, a mudança localizada é recusar só U+200B, U+2060 e U+FEFF, nos dois lados:
+um changeset novo que troca `tenants_name_valid` (o changeset aplicado é imutável), a mesma
+classe no `OrganizationName`, e novos valores no teste de paridade. Organizações já gravadas com
+esses caracteres precisariam de migração de dados antes da troca. Até lá, a interface deve mostrar
+o slug ao lado do nome sempre que houver escolha entre organizações.
 
 ## 8. O que quebra se alguém mudar
 

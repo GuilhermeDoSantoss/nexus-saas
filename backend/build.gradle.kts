@@ -119,6 +119,8 @@ tasks.test {
         "versions.lock",
         // ProblemCatalogTest: the catalogue integrators read must match the code.
         "docs/api/ERROR_CATALOG.md",
+        // KeycloakRealmConfigurationTest: the identity provider grants each client the least.
+        "infra/keycloak/realm/nexus-realm.json",
     )
 }
 

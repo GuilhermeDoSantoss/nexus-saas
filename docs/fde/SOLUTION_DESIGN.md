@@ -130,7 +130,7 @@ um a dois dias.
 | Denise, Marcelo | `denise@…`, `marcelo@…` | MANAGER | Contratos em que estão atribuídos |
 | Analistas | `analista01@…` a `analista20@…` | MEMBER | Contratos atribuídos; tarefas próprias |
 | Vera | `vera@vertice-servicos.example.com` | VIEWER | Leitura dos contratos atribuídos |
-| SGC | Service principal `sgc-vertice` | — (escopos M2M) | Somente o tenant `vertice-servicos` |
+| SGC | Service principal `sgc-vertice` | — (escopos M2M: `projects:read`, `tasks:read`; escrita pendente de aprovação) | Somente o tenant `vertice-servicos` (vínculo do `IAM-05`, ainda não implementado) |
 
 Regras operacionais da organização:
 

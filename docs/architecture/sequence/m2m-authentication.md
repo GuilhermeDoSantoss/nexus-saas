@@ -5,7 +5,11 @@
 > audience and scopes, then checks that the service principal is bound to the tenant in the
 > route before delegating to the same use cases used by the BFF.
 
-Status: Proposta inicial — sem código implementado.
+Status: **parcialmente implementado.** Validação de assinatura, expiração, `iss`, `aud` e scope
+na borda, com negação por padrão (`IAM-03`), e o catálogo de scopes no Keycloak (`IAM-01`). Não
+implementado: o vínculo do service principal com o tenant (`IAM-05`) e a resolução do tenant da
+rota (`ISO-06`), representados abaixo. Até eles existirem, nenhuma operação de negócio é declarada:
+um token com todos os scopes recebe `403` em qualquer rota de `/api/v1`.
 
 ```mermaid
 sequenceDiagram
@@ -86,7 +90,8 @@ sequenceDiagram
   uma identidade (`issuer` + `subject` da service account) com vínculo persistido e revogável
   no tenant, administrado pelo `OWNER`. A alternativa é uma tabela dedicada de clients de
   integração. A decisão pertence ao ADR-004/ADR-005.
-- **Catálogo de scopes** (por exemplo leitura e escrita por recurso) e a audience da API.
+- ~~Catálogo de scopes~~ **Decidido:** `projects:read` e `tasks:read`, audiência `nexus-api`
+  ([ADR-004](../../adr/ADR-004-oidc-bff-and-resource-server.md)). Escrita só com necessidade aprovada.
 - **Rate limit por client** (`429`) como proteção contra noisy neighbor.
 
 ## ADRs relacionados

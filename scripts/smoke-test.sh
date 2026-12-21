@@ -139,26 +139,84 @@ else
 fi
 
 echo "== Token flow (client credentials -> integration API)"
-token=$(curl -sS --noproxy '*' --max-time 10 \
-  --data-urlencode "grant_type=client_credentials" \
-  --data-urlencode "client_id=nexus-integration-sample" \
-  --data-urlencode "client_secret=${NEXUS_M2M_CLIENT_SECRET:-}" \
-  "$REALM_URL/protocol/openid-connect/token" \
-  | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p')
+# request_token <scope or empty> <client secret>: the raw token endpoint response. The secret is
+# passed through --data-urlencode and never printed.
+request_token() {
+  if [ -n "$1" ]; then
+    set -- --data-urlencode "scope=$1" --data-urlencode "client_secret=$2"
+  else
+    set -- --data-urlencode "client_secret=$2"
+  fi
+  curl -sS --noproxy '*' --max-time 10 -w '\n%{http_code}' \
+    --data-urlencode "grant_type=client_credentials" \
+    --data-urlencode "client_id=nexus-integration-sample" \
+    "$@" "$REALM_URL/protocol/openid-connect/token" || true
+}
+access_token_of() { sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p'; }
+# Claims of a token (payload only, base64url-decoded); the signature is never shown.
+claims_of() {
+  payload=$(printf '%s' "$1" | cut -d. -f2 | tr '_-' '/+')
+  while [ $((${#payload} % 4)) -ne 0 ]; do payload="$payload="; done
+  printf '%s' "$payload" | base64 -d 2>/dev/null || true
+}
 
-if [ -z "$token" ]; then
-  report fail "service principal obtains an access token" "no access_token in the response"
+token=$(request_token "" "${NEXUS_M2M_CLIENT_SECRET:-}" | access_token_of)
+scoped_token=$(request_token "projects:read tasks:read" "${NEXUS_M2M_CLIENT_SECRET:-}" \
+  | access_token_of)
+
+if [ -z "$token" ] || [ -z "$scoped_token" ]; then
+  report fail "service principal obtains access tokens" "no access_token in a response"
 else
-  report ok "service principal obtains an access token" "token received, not printed"
-  # 404 (not 401): the token was accepted and the request reached the dispatcher; no business
-  # route exists yet.
-  expect_problem "valid token is accepted by the integration API" 404 \
-    "request.route_not_found" -H "Authorization: Bearer $token" "$APP_URL/api/v1/smoke"
+  report ok "service principal obtains access tokens" "with and without scopes, not printed"
+
+  # Least privilege of the realm (IAM-01): the API audience only, no roles, no network data.
+  claims=$(claims_of "$token")
+  case "$claims" in
+    *realm_access* | *resource_access* | *clientAddress* | *clientHost* | *email* | *account*)
+      report fail "token carries only the claims the API needs" "unexpected claim present" ;;
+    *'"aud":"nexus-api"'*)
+      report ok "token carries only the claims the API needs" "aud nexus-api, no roles or address" ;;
+    *) report fail "token carries only the claims the API needs" "audience is not nexus-api" ;;
+  esac
+  scoped_claims=$(claims_of "$scoped_token")
+  case "$scoped_claims" in
+    *'"scope":"projects:read tasks:read"'* | *'"scope":"tasks:read projects:read"'*)
+      report ok "requested read scopes are issued" "projects:read and tasks:read" ;;
+    *) report fail "requested read scopes are issued" "scope claim does not hold both" ;;
+  esac
+
+  # 403 (not 401): the token is accepted, but no operation of the integration API is declared
+  # (IAM-03, deny by default). Business access stays closed until service principals are bound
+  # to tenants (IAM-05), even for a token holding every read scope.
+  expect_problem "valid token without scope reaches nothing" 403 \
+    "auth.access_denied" -H "Authorization: Bearer $token" "$APP_URL/api/v1/smoke"
+  expect_challenge "missing capability is challenged as insufficient scope" \
+    'Bearer error="insufficient_scope"' -H "Authorization: Bearer $token" "$APP_URL/api/v1/smoke"
+  expect_problem "fully scoped token reaches no business route before tenant binding" 403 \
+    "auth.access_denied" -H "Authorization: Bearer $scoped_token" \
+    "$APP_URL/api/v1/organizations/6f1c2a43-8a8e-4d3b-9a50-3c0b9e2f4a11/projects"
   expect_problem "token with a tampered signature is rejected" 401 \
     "auth.invalid_token" -H "Authorization: Bearer ${token}tampered" "$APP_URL/api/v1/smoke"
   expect_challenge "rejected token is challenged without the reason" \
     'Bearer error="invalid_token"' \
     -H "Authorization: Bearer ${token}tampered" "$APP_URL/api/v1/smoke"
+  # The browser surface authenticates with its session cookie only: a bearer token is ignored.
+  expect_status "bearer token does not authenticate the browser surface" 401 \
+    -H "Authorization: Bearer $scoped_token" "$APP_URL/app/api/v1/session"
+fi
+
+# The provider refuses what the realm does not grant (IAM-01).
+not_granted=$(request_token "projects:write" "${NEXUS_M2M_CLIENT_SECRET:-}" | tail -n 1)
+if [ "$not_granted" = 400 ]; then
+  report ok "a scope the client was not granted is refused by the provider" "HTTP 400 invalid_scope"
+else
+  report fail "a scope the client was not granted is refused by the provider" "got $not_granted"
+fi
+wrong_secret=$(request_token "" "wrong-$(date +%s)" | tail -n 1)
+if [ "$wrong_secret" = 401 ]; then
+  report ok "a wrong client secret obtains no token" "HTTP 401"
+else
+  report fail "a wrong client secret obtains no token" "got $wrong_secret"
 fi
 
 echo "== Browser login (authorization code + PKCE through the backend-for-frontend)"

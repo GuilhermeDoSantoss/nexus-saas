@@ -120,17 +120,41 @@ class HttpSecurityIntegrationTest {
   }
 
   /**
-   * Positive control of every rejection test below: the same route answers 404 once the token is
-   * accepted, so a 401 elsewhere is caused by token validation and not by the missing handler.
+   * Positive control of every rejection test below: once the token is accepted, the same route
+   * answers 403 (authenticated, but no declared operation), so a 401 elsewhere is caused by token
+   * validation and not by authorization.
    */
   @Test
   void integrationApiAcceptsTokenWithValidSignatureIssuerAudienceAndExpiry() {
     HttpResponse<String> response =
         http.getWithBearerToken(INTEGRATION_API_ROUTE, identityProvider.validToken());
 
-    assertThat(response.statusCode()).isEqualTo(404);
-    assertThat(ProblemDocument.of(response).code()).isEqualTo("request.route_not_found");
+    assertThat(response.statusCode()).isEqualTo(403);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.access_denied");
+    assertThat(response.headers().firstValue("WWW-Authenticate"))
+        .hasValue("Bearer error=\"insufficient_scope\"");
     assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
+  }
+
+  /**
+   * Business access stays closed until service principals are bound to tenants ({@code IAM-05}):
+   * the production catalog declares no operation, so even a token holding every capability reaches
+   * nothing, whatever organization or resource the path names.
+   */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/api/v1/organizations/6f1c2a43-8a8e-4d3b-9a50-3c0b9e2f4a11/projects",
+        "/api/v1/organizations/6f1c2a43-8a8e-4d3b-9a50-3c0b9e2f4a11/tasks",
+        "/api/v1/projects",
+        "/api/v1/tasks"
+      })
+  void aFullyScopedTokenReachesNoBusinessRouteBeforeTenantBinding(String path) {
+    HttpResponse<String> response =
+        http.getWithBearerToken(path, identityProvider.tokenWithScope("projects:read tasks:read"));
+
+    assertThat(response.statusCode()).isEqualTo(403);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.access_denied");
   }
 
   @Test

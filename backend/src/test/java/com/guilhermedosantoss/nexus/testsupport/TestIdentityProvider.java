@@ -140,6 +140,36 @@ public final class TestIdentityProvider {
     return sign(trustedKey, claims(ISSUER, AUDIENCE, Instant.now().plusSeconds(300)));
   }
 
+  /**
+   * Token of a correctly configured service principal whose {@code scope} claim is exactly {@code
+   * scopeClaim} (space-separated, as Keycloak issues it).
+   */
+  public String tokenWithScope(String scopeClaim) {
+    return sign(
+        trustedKey,
+        new JWTClaimsSet.Builder(claims(ISSUER, AUDIENCE, Instant.now().plusSeconds(300)))
+            .claim("scope", scopeClaim)
+            .build());
+  }
+
+  /** Like {@link #tokenWithScope(String)}, but already expired. */
+  public String expiredTokenWithScope(String scopeClaim) {
+    return sign(
+        trustedKey,
+        new JWTClaimsSet.Builder(claims(ISSUER, AUDIENCE, Instant.now().minusSeconds(300)))
+            .claim("scope", scopeClaim)
+            .build());
+  }
+
+  /** Token carrying the scope but issued for another audience, such as a user-facing client. */
+  public String tokenWithScopeForAudience(String scopeClaim, String audience) {
+    return sign(
+        trustedKey,
+        new JWTClaimsSet.Builder(claims(ISSUER, audience, Instant.now().plusSeconds(300)))
+            .claim("scope", scopeClaim)
+            .build());
+  }
+
   public String expiredToken() {
     return sign(trustedKey, claims(ISSUER, AUDIENCE, Instant.now().minusSeconds(300)));
   }
