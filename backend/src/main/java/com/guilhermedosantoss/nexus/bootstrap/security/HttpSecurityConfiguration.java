@@ -2,16 +2,28 @@ package com.guilhermedosantoss.nexus.bootstrap.security;
 
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
+import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
@@ -23,21 +35,22 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * <ol>
  *   <li>operational endpoints ({@code /actuator/**}): only the health probes are public;
  *   <li>machine-to-machine integration API ({@code /api/v1/**}): OAuth2 resource server (JWT);
- *   <li>everything else: denied. The browser surface (session, CSRF, OIDC login) and the payment
- *       notification endpoint get their own chains when those capabilities are implemented.
+ *   <li>browser surface of the backend-for-frontend ({@code /app/**} and the two OIDC login
+ *       routes): server-side session established by an OpenID Connect login, with CSRF protection;
+ *   <li>everything else: denied. The payment notification endpoint gets its own chain when that
+ *       capability is implemented.
  * </ol>
  *
  * <p>Business authorization (roles, tenant membership) is NOT decided here. These chains only
  * establish who the caller is; use cases decide what the caller may do.
  *
- * <p>None of the current chains keeps server-side state or authenticates with a cookie, so none of
- * them enables CSRF protection: the CSRF filter would only create an HTTP session for every
- * anonymous state-changing request, which is a resource-exhaustion vector with no protective value.
- * CSRF protection is mandatory for the cookie-authenticated browser chain and must be introduced
- * together with it, never by re-enabling sessions here. The evidence (no chain accepts a cookie,
- * cached Basic or Negotiate credentials, or a token outside the {@code Authorization} header) and a
- * tripwire that fails the build when a chain gains a browser credential without CSRF protection are
- * in {@code CrossSiteRequestExposureIntegrationTest}; the review is in {@code
+ * <p>Only the browser chain keeps server-side state and authenticates with a cookie, and only it
+ * enables CSRF protection. On the other three the CSRF filter would only create an HTTP session for
+ * every anonymous state-changing request, a resource-exhaustion vector with no protective value.
+ * The evidence (those chains accept no cookie, cached Basic or Negotiate credentials, or token
+ * outside the {@code Authorization} header) and a tripwire that fails the build when a chain gains
+ * a browser credential without CSRF protection are in {@code
+ * CrossSiteRequestExposureIntegrationTest}; the review is in {@code
  * docs/security/HTTP_SECURITY_CHAINS.md}.
  *
  * <p>A request refused by any chain is answered with the application's error document (RFC 9457).
@@ -52,17 +65,30 @@ class HttpSecurityConfiguration {
     "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"
   };
 
+  /**
+   * Where a successful login lands. Fixed: a target taken from the request would be an open
+   * redirect.
+   */
+  static final String AFTER_LOGIN_PATH = "/app/api/v1/session";
+
+  /** Logout of the local session; POST only, with a CSRF token. */
+  static final String LOGOUT_PATH = "/app/logout";
+
   private final HandlerExceptionResolver exceptionResolver;
+  private final String sessionCookieName;
 
   /**
    * Creates the configuration.
    *
    * @param exceptionResolver the composite MVC resolver. The qualifier is required: several beans
    *     implement the interface and only this one reaches the global exception handler
+   * @param sessionCookieName name of the session cookie, deleted on logout
    */
   HttpSecurityConfiguration(
-      @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
+      @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver,
+      @Value("${server.servlet.session.cookie.name}") String sessionCookieName) {
     this.exceptionResolver = exceptionResolver;
+    this.sessionCookieName = sessionCookieName;
   }
 
   /**
@@ -121,6 +147,81 @@ class HttpSecurityConfiguration {
   }
 
   /**
+   * Browser surface of the backend-for-frontend ({@code IAM-02}, ADR-004).
+   *
+   * <p>Login: {@code GET /oauth2/authorization/keycloak} stores the authorization request (state,
+   * nonce, PKCE verifier) in a new session and redirects to the identity provider; the provider
+   * returns to {@code /login/oauth2/code/keycloak}, where the code is exchanged, the ID token
+   * validated and the identity registered before the session is signed in. The session id is
+   * changed at that moment (session fixation). Any failure answers {@code 401 auth.login_failed}
+   * (or 503 when the provider is unreachable) and leaves no signed-in session.
+   *
+   * <p>Tokens stay on the server, in the session, and die with it: the authorized-client store is
+   * the session on purpose. Spring Boot's default store is a map in memory keyed by the user's
+   * name, which would keep the tokens after logout and across sessions.
+   *
+   * <p>CSRF: the token is a cookie JavaScript reads ({@code XSRF-TOKEN}) and returns in the {@code
+   * X-XSRF-TOKEN} header on every state-changing request; this is the framework's single-page
+   * application mode, which also masks the token against BREACH. The session cookie itself stays
+   * {@code HttpOnly}.
+   *
+   * <p>No redirect to a login page: an anonymous request to {@code /app/**} answers {@code 401} and
+   * the browser client decides when to start a login. No request cache either, so the target after
+   * login is always {@link #AFTER_LOGIN_PATH} and never a URL a third party chose.
+   *
+   * <p>Logout ({@code POST /app/logout}) ends the local session only and answers {@code 204}. The
+   * identity provider's own session is ended by the browser at the address the session endpoint
+   * publishes, which the provider may confirm with the user.
+   */
+  @Bean
+  @Order(3)
+  SecurityFilterChain browserSecurityFilterChain(
+      HttpSecurity http,
+      ClientRegistrationRepository clientRegistrations,
+      OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> tokenResponseClient,
+      OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService)
+      throws Exception {
+    SimpleUrlAuthenticationSuccessHandler afterLogin =
+        new SimpleUrlAuthenticationSuccessHandler(AFTER_LOGIN_PATH);
+    afterLogin.setAlwaysUseDefaultTargetUrl(true);
+    // Readable by JavaScript (that is how the token reaches the header), so it is not HttpOnly; it
+    // is Secure like the session cookie and never sent on any cross-site request.
+    CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
+    csrfTokens.setCookieCustomizer(cookie -> cookie.secure(true).sameSite("Strict").path("/"));
+
+    http.securityMatcher("/app/**", "/oauth2/authorization/**", "/login/oauth2/code/**")
+        .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
+        .oauth2Login(login ->
+            login
+                .clientRegistrationRepository(clientRegistrations)
+                .authorizedClientRepository(new HttpSessionOAuth2AuthorizedClientRepository())
+                .tokenEndpoint(token -> token.accessTokenResponseClient(tokenResponseClient))
+                .userInfoEndpoint(user -> user.oidcUserService(oidcUserService))
+                .successHandler(afterLogin)
+                .failureHandler(new BrowserLoginFailureHandler(exceptionResolver)))
+        .exceptionHandling(errors ->
+            errors
+                .authenticationEntryPoint(entryPointWithoutChallenge())
+                .accessDeniedHandler(
+                    ProblemAccessDeniedHandler.withoutChallenge(exceptionResolver)))
+        .requestCache(AbstractHttpConfigurer::disable)
+        .sessionManagement(session ->
+            session
+                .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
+                .sessionFixation(fixation -> fixation.changeSessionId()))
+        .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokens))
+        .logout(logout ->
+            logout
+                .logoutUrl(LOGOUT_PATH)
+                .invalidateHttpSession(true)
+                .clearAuthentication(true)
+                .deleteCookies(sessionCookieName)
+                .logoutSuccessHandler(
+                    new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)));
+    return http.build();
+  }
+
+  /**
    * Catch-all chain: deny by default.
    *
    * <p>The container's internal ERROR dispatch is allowed through so that a failure produced by
@@ -129,7 +230,7 @@ class HttpSecurityConfiguration {
    * any other route.
    */
   @Bean
-  @Order(3)
+  @Order(4)
   SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http) throws Exception {
     http.authorizeHttpRequests(authorize ->
             authorize

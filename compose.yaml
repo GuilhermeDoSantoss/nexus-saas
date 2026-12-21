@@ -63,6 +63,7 @@ services:
       # Substituted into the realm import file; client secrets are never written in the repository.
       NEXUS_BFF_CLIENT_SECRET: ${NEXUS_BFF_CLIENT_SECRET:?set NEXUS_BFF_CLIENT_SECRET in .env}
       NEXUS_M2M_CLIENT_SECRET: ${NEXUS_M2M_CLIENT_SECRET:?set NEXUS_M2M_CLIENT_SECRET in .env}
+      NEXUS_SYNTHETIC_USER_PASSWORD: ${NEXUS_SYNTHETIC_USER_PASSWORD:?set NEXUS_SYNTHETIC_USER_PASSWORD in .env}
     volumes:
       - ./infra/keycloak/realm:/opt/keycloak/data/import:ro
     ports:
@@ -94,6 +95,11 @@ services:
       # from inside the Compose network.
       NEXUS_OIDC_ISSUER_URI: http://localhost:${KEYCLOAK_PORT:-8081}/realms/nexus
       NEXUS_OIDC_JWK_SET_URI: http://keycloak:8080/realms/nexus/protocol/openid-connect/certs
+      # Browser login (IAM-02): the code is exchanged over the Compose network; redirects use the
+      # public URLs. The realm registers port 8080 as the only redirect URI.
+      NEXUS_OIDC_TOKEN_URI: http://keycloak:8080/realms/nexus/protocol/openid-connect/token
+      NEXUS_BFF_CLIENT_SECRET: ${NEXUS_BFF_CLIENT_SECRET:?set NEXUS_BFF_CLIENT_SECRET in .env}
+      NEXUS_PUBLIC_BASE_URL: http://localhost:${NEXUS_HTTP_PORT:-8080}
     depends_on:
       postgres:
         condition: service_healthy
