@@ -30,10 +30,13 @@ Convenções de branch, commit e PR: [`.junie/guidelines_git.md`](../../.junie/g
 8. **Dependências vêm do cache; só `main` escreve nele** (`FND-13`). O cache de dependências do
    Gradle (`setup-gradle`) e o cache de camadas da imagem (BuildKit, backend `gha`) são gravados
    apenas por `push` em `main` e lidos por PRs, que nunca gravam: código em revisão não planta
-   conteúdo que `main` reaproveita. A camada da imagem que baixa as dependências depende só da
-   definição do build (`resolveImageDependencies`), e o empacotamento roda `--offline`: uma
-   mudança apenas de código não baixa nada do Maven Central. Um cache ausente não reprova o job;
-   o build volta a baixar como antes. Sem mirror não oficial, sem retry, sem desligar a
+   conteúdo que `main` reaproveita. **O JAR é construído uma vez**: o job `backend` empacota as
+   classes que testou e o entrega ao job da imagem, que substitui o estágio `build` do
+   Dockerfile por esse arquivo (`build-contexts`). O build da imagem no CI não roda Gradle nem
+   baixa nada do Maven Central, e a imagem contém exatamente o que os testes aprovaram. Localmente,
+   o mesmo Dockerfile compila do código, com a camada de dependências separada
+   (`resolveImageDependencies`) e o empacotamento `--offline`. Um cache ausente não reprova o
+   job. Sem mirror não oficial, sem retry, sem desligar a
    verificação dos lockfiles. Cache só guarda artefatos públicos: nenhum segredo, credencial ou
    `.env` entra em camada ou em cache.
 

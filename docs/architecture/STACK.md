@@ -333,6 +333,7 @@ por digest pelo projeto (limitação aceita: imagem auxiliar de teste, nunca imp
 | `github/codeql-action` | v4.39.7 | `536ab0cf61cdc964bbc218ac93b5274e7c297b2c` |
 | `docker/setup-buildx-action` | v4.4.1 | `f87e5991a6d7451dcb8d9637bfbc97413f497069` |
 | `docker/build-push-action` | v7.4.0 | `c3c9e263c25d99ce0380d002d59b67737d91b0dc` |
+| `actions/download-artifact` | v8.0.2 | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
 
 ### 7.5 Execução em containers (conjunto core do Compose)
 

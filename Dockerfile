@@ -1,7 +1,10 @@
 # Nexus SaaS backend image.
 #
 # Three build steps, one runtime image:
-#   build    compiles and packages the executable jar from source with the pinned Gradle version;
+#   build    compiles and packages the executable jar from source with the pinned Gradle version.
+#            The CI pipeline replaces this stage with the jar its test job built and tested
+#            (`--build-context build=<dir>`), so the image build downloads nothing from Maven
+#            Central there; local builds still run it (FND-13);
 #   layers   splits the jar into layers ordered by change frequency (dependencies first);
 #   runtime  JRE only, non-root user, no build tooling and no source code.
 #
