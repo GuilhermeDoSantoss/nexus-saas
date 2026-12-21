@@ -49,6 +49,30 @@ Outbox, Observability, Customer Onboarding.
   carregam o nome descritivo.
 - Nunca commitar direto na branch principal.
 
+### 2.1 Branch de integração e destino dos PRs
+
+A branch oficial de integração é `main`. A branch padrão do GitHub pode divergir dela (`EXT-06`):
+enquanto divergir, o destino sugerido pela interface do GitHub está errado, e a regra abaixo é o
+que impede o erro.
+
+- Todo trabalho novo parte de `origin/main` atualizada (`git fetch origin` antes de criar a
+  branch). Exceção: PR empilhado, planejado e declarado como tal, com base e ordem de integração
+  na descrição.
+- Todo PR declara explicitamente o destino (`base`). Nunca depender da branch padrão, nem do
+  botão "Compare & pull request" do GitHub, que propõe a branch padrão.
+- Depois de abrir um PR, conferir pela API ou pela página do PR: `base`, `head` e o SHA do
+  `head`. Destino errado: fechar sem merge e abrir de novo contra `main`; nunca redirecionar
+  integrando a branch errada.
+- Nunca abrir PR de sincronização de `main` para uma branch histórica nem o contrário. Um PR assim
+  é fechado sem merge, depois de provar que não tem conteúdo exclusivo.
+- Um conteúdo, um PR: não abrir um segundo PR para o mesmo `head` ou para o mesmo conjunto de
+  commits.
+- Depois do merge, conferir que o conteúdo chegou: o commit de merge está em `origin/main` e a
+  árvore dele contém as mudanças do PR (por exemplo, `git diff <head do PR> <merge>` limitado aos
+  arquivos do PR).
+- Conferir o CI e o CodeQL do commit de merge em `main`, não só os do PR.
+- Uma entrega só é "integrada" com as duas conferências acima. PR verde não é entrega integrada.
+
 ## 3. Commits — Conventional Commits
 
 ```
@@ -174,3 +198,6 @@ sugerida do PR; comandos Git aplicáveis. Formato completo em `guidelines_code_r
 - [ ] Nenhum secret ou artefato no commit?
 - [ ] PR pequena, com testes e resultados reais descritos?
 - [ ] Commit/push/PR/merge dentro da autorização recebida?
+- [ ] Branch criada a partir de `origin/main` atualizada (ou empilhamento declarado)?
+- [ ] PR aberto com `base` explícita e conferido (`base`, `head`, SHA) depois de criado?
+- [ ] Depois do merge: conteúdo em `main` e CI e CodeQL do commit de merge conferidos?

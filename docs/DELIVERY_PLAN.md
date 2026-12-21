@@ -97,7 +97,7 @@ flowchart LR
   ISO03i["ISO-03 infraestrutura de lookup<br/>(em main)"]
   GOV24["GOV-24 decidida<br/>(ADR-014)"]
   ORG01["ORG-01 organização<br/>(tenants, em main)"]
-  ORG06["ORG-06 memberships<br/>+ função de produção (em PR)"]
+  ORG06["ORG-06 memberships<br/>+ função de produção (em main)"]
   ISO06["ISO-06 Tenant Resolver"]
   AUD01["AUD-01 auditoria"]
   ENT01["ENT-01 planos, assinatura, consumo"]
