@@ -23,14 +23,14 @@ Visão gráfica: [diagrama 31](../architecture/diagrams/README.md) e, para o log
 |---|---|---|---|---|
 | Ordem | 1 | 2 | 3 | 4 |
 | Request matcher | `/actuator/**` | `/api/v1/**` | `/app/**`, `/oauth2/authorization/**`, `/login/oauth2/code/**` | Qualquer outra rota |
-| Endpoints atendidos | `GET /actuator/health`, `/health/liveness`, `/health/readiness` | API de integração M2M (nenhuma rota de negócio ainda) | Início do login, retorno do provedor, `GET /app/api/v1/session`, `POST /app/logout` | Nenhum. Reservado: estáticos do frontend (`WEB-01`), notificações financeiras (`PAY-05`), documentação da API |
-| Autenticação | Nenhuma | OAuth2 Resource Server: JWT Bearer validado por assinatura, `exp`/`nbf`, `iss` e `aud` | OAuth2 Login (OIDC): Authorization Code com PKCE S256, `state` e `nonce`; ID token validado por assinatura, `iss`, `aud`, `azp`, expiração e `nonce`; identidade registrada antes de a sessão existir | Nenhuma |
+| Endpoints atendidos | `GET /actuator/health`, `/health/liveness`, `/health/readiness` | API de integração M2M: só as operações declaradas em `IntegrationRouteCatalog`, cada uma com um scope. Em produção, nenhuma até o vínculo do service principal com o tenant (`IAM-05`) | Início do login, retorno do provedor, `GET /app/api/v1/session`, `POST /app/logout` | Nenhum. Reservado: estáticos do frontend (`WEB-01`), notificações financeiras (`PAY-05`), documentação da API |
+| Autenticação | Nenhuma | OAuth2 Resource Server: JWT Bearer validado por assinatura, `exp`/`nbf`, `iss` e `aud`; autorização por scope exato (`projects:read`, `tasks:read`) e negação por padrão (`IAM-03`) | OAuth2 Login (OIDC): Authorization Code com PKCE S256, `state` e `nonce`; ID token validado por assinatura, `iss`, `aud`, `azp`, expiração e `nonce`; identidade registrada antes de a sessão existir | Nenhuma |
 | Política de sessão | `STATELESS` | `STATELESS` | `IF_REQUIRED`; id trocado no login; inatividade de 30 min | `STATELESS` |
 | Credenciais aceitas | Nenhuma | Somente `Authorization: Bearer <JWT>` no cabeçalho. Token em corpo de formulário ou em query string é ignorado (padrão do Spring Security, provado por teste) | Somente o cookie `NEXUS_SESSION`; Bearer é ignorado | Nenhuma |
 | Cookies | Não emite, não lê | Não emite, não lê | `NEXUS_SESSION` (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`) e `XSRF-TOKEN` (legível por script, `Secure`, `SameSite=Strict`) | Não emite, não lê |
 | CSRF | `csrf(AbstractHttpConfigurer::disable)` | `csrf(AbstractHttpConfigurer::disable)` | **Habilitado** (`csrf.spa()`): token no header `X-XSRF-TOKEN` em toda mutação; ausente ou errado `403` `auth.csrf_rejected` | `csrf(AbstractHttpConfigurer::disable)` |
 | Requisição anônima | Probes: `200`. Demais rotas e métodos: `401` `auth.authentication_required` | `401` `auth.authentication_required` com `WWW-Authenticate: Bearer` | `GET`: `401` `auth.authentication_required`, sem redirecionamento e sem sessão. Mutação: `403` `auth.csrf_rejected` | `401` `auth.authentication_required` |
-| Requisição autenticada | Não se aplica | Token válido segue para o controller; inválido `401` `auth.invalid_token`; provedor sem chave utilizável `503` (`SEC-06`) | Sessão válida segue para o controller. Login recusado `401` `auth.login_failed`; provedor inacessível no login `503` | Não se aplica: nenhuma credencial é reconhecida |
+| Requisição autenticada | Não se aplica | Token válido com o scope da operação declarada segue para o controller; sem o scope, ou operação não declarada: `403` `auth.access_denied` com `Bearer error="insufficient_scope"`; token inválido `401` `auth.invalid_token`; provedor sem chave utilizável `503` (`SEC-06`) | Sessão válida segue para o controller. Login recusado `401` `auth.login_failed`; provedor inacessível no login `503` | Não se aplica: nenhuma credencial é reconhecida |
 | Por que a escolha de CSRF está correta | Só há `GET` permitido, sem efeito colateral; nenhuma credencial | Nenhuma credencial automática; o cabeçalho `Authorization` exige preflight CORS, nunca concedido | O cookie de sessão é credencial automática: sem o token, um site terceiro poderia agir em nome da vítima | Tudo é negado antes de qualquer handler |
 
 As notificações financeiras, quando existirem, terão cadeia própria **sem sessão e sem CSRF**, com
@@ -125,6 +125,28 @@ máximo absoluto de sessão; a sessão fica na memória de uma instância (ADR-0
   individual de cada um dos três: "Won't fix — cadeia stateless sem cookie nem credencial
   automática do navegador; a única cadeia com sessão (BFF) tem CSRF habilitado. Evidência:
   docs/security/HTTP_SECURITY_CHAINS.md e CrossSiteRequestExposureIntegrationTest"
+- **Revisão de 2026-12-21, com os scopes da API de integração (`IAM-03`):** a cadeia
+  `integrationApiSecurityFilterChain` passou a negar por padrão e a exigir scope exato; continua
+  sem sessão, sem cookie e aceitando credencial só no cabeçalho `Authorization`. As três chamadas
+  `csrf(AbstractHttpConfigurer::disable)` estão em `HttpSecurityConfiguration.java`, linhas 115
+  (`managementSecurityFilterChain`), 164 (`integrationApiSecurityFilterChain`) e 264
+  (`defaultSecurityFilterChain`). A cadeia do BFF segue com `csrf.spa()`, o tripwire
+  (`everyChainThatAcceptsBrowserCredentialsHasCsrfProtection`) e os testes de CSRF da sessão real
+  passam, e o smoke test prova contra o Keycloak real que um Bearer não autentica a superfície do
+  navegador. A API de code scanning continua respondendo `403` a esta integração (consultado em
+  2026-12-21): identificador, estado e severidade de cada alerta não puderam ser lidos.
+- **Texto de triagem por alerta**, para o responsável aplicar na aba Security (motivo **Won't
+  fix**), um por chamada:
+  - `managementSecurityFilterChain` (linha 115): "Cadeia de /actuator/**: só GET dos probes de
+    saúde é permitido, sem sessão, sem cookie e sem credencial; nenhuma mutação existe para
+    proteger. Evidência: docs/security/HTTP_SECURITY_CHAINS.md, CrossSiteRequestExposureIntegrationTest."
+  - `integrationApiSecurityFilterChain` (linha 164): "API M2M stateless: aceita só JWT no
+    cabeçalho Authorization (Client Credentials), que nenhum navegador envia sozinho; sem sessão e
+    sem cookie; CORS não concedido. Evidência: HTTP_SECURITY_CHAINS.md,
+    CrossSiteRequestExposureIntegrationTest, IntegrationScopeAuthorizationIntegrationTest."
+  - `defaultSecurityFilterChain` (linha 264): "Cadeia catch-all que nega toda requisição antes de
+    qualquer handler; sem sessão e sem credencial. Evidência: HTTP_SECURITY_CHAINS.md,
+    HttpSecurityIntegrationTest."
 - **Decisão pendente do responsável (`EXT-07`):** dispensar os alertas na aba Security com o
   motivo **Won't fix** (o alerta é tecnicamente correto, mas a configuração é intencional) e um
   comentário como: "Cadeias stateless, sem cookie e sem credencial automática do navegador;

@@ -12,7 +12,9 @@ flowchart LR
     A aplicação tem quatro cadeias de segurança, avaliadas em ordem; a primeira cujo matcher
     casa decide. A cadeia de gestão libera apenas as três probes de health e nega o restante
     de /actuator. A cadeia da API de integração exige um JWT válido em /api/v1, responde 401
-    sem ele e 503 quando as chaves do Keycloak não podem ser obtidas. A cadeia do navegador
+    sem ele e 503 quando as chaves do Keycloak não podem ser obtidas; com token válido, só abre
+    uma operação declarada que exija um scope que o token tenha, e responde 403 a todo o resto.
+    Hoje nenhuma operação é declarada. A cadeia do navegador
     atende o login OIDC com PKCE e a sessão em /app, exige o token CSRF em toda mutação,
     responde 401 sem sessão e 401 auth.login_failed a um login recusado. A cadeia padrão nega
     todas as outras rotas. Toda recusa sai como documento application/problem+json com code e
@@ -39,7 +41,7 @@ flowchart LR
 
   probes["`**200**<br/>GET /actuator/health,<br/>liveness e readiness`"]
   managementDenied["`**401** auth.authentication_required<br/>qualquer outro /actuator/**`"]
-  tokenAccepted["`**Segue para o controller**<br/>JWT válido: assinatura, exp,<br/>iss e aud nexus-api<br/>hoje 404 request.route_not_found`"]
+  tokenAccepted["`**Controller só com o scope da operação**<br/>JWT válido: assinatura, exp, iss, aud<br/>sem scope ou não declarada: **403**<br/>hoje nenhuma operação declarada`"]
   tokenRejected["`**401** com WWW-Authenticate: Bearer<br/>sem token: auth.authentication_required<br/>token inválido: auth.invalid_token`"]
   keysUnavailable["`**503** platform.dependency_unavailable<br/>chaves do Keycloak inacessíveis`"]
   sessionAccepted["`**Segue para o controller**<br/>sessão NEXUS_SESSION válida<br/>mutação só com X-XSRF-TOKEN`"]

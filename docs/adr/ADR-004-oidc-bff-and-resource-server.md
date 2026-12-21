@@ -65,6 +65,32 @@ provados em teste ([cadeias HTTP](../security/HTTP_SECURITY_CHAINS.md)):
 | Logout | `POST /app/logout` com CSRF encerra a sessão local e responde `204`. O endereço de logout do provedor, publicado pelo endpoint de sessão, leva `client_id` e `post_logout_redirect_uri` e **nenhum `id_token_hint`**; o navegador navega até ele | Redirecionar ao provedor com `id_token_hint` (padrão do framework): o ID token iria para a URL, o histórico do navegador e os logs de proxy |
 | Falha de login | `401 auth.login_failed` para toda recusa, sem o motivo; `503` quando o provedor não pôde ser alcançado | Página de login gerada pelo framework, com o motivo na query string |
 
+## Decisões de implementação (`IAM-01`, `IAM-03`, 2026-12-21)
+
+- **Catálogo de capacidades da API de integração:** `projects:read` e `tasks:read`, os únicos
+  scopes de negócio do realm, declarados como *client scopes* opcionais do client de integração.
+  Um token só carrega o scope que o client pediu; um scope não atribuído é recusado pelo
+  provedor (`invalid_scope`). Nenhum scope de escrita, administração, pagamento ou plano existe:
+  entra só com necessidade funcional aprovada e a rota que o usa. Não havia convenção de nome
+  anterior; `recurso:ação` foi a convenção aprovada.
+- **Realm com privilégio mínimo:** o import declara os *client scopes* do realm (`basic` e os dois
+  de leitura), o que substitui o conjunto padrão do Keycloak (`profile`, `email`, `roles`,
+  `web-origins`, `acr`, `service_account`). Os dois clients usam `fullScopeAllowed: false`.
+  Medido no Keycloak real antes da mudança: o token M2M carregava a audiência `account` com os
+  papéis `manage-account` e `view-profile`, papéis de realm e o IP do cliente. Depois: só `iss`,
+  `sub`, `aud` (`nexus-api`), `azp`, `scope`, `typ`, `iat`, `exp` e `jti`.
+- **Autorização na borda:** a cadeia `/api/v1/**` aplica uma lista fechada de operações
+  (`IntegrationRouteCatalog`); cada uma exige exatamente um scope, e o que não está na lista é
+  negado (`403`, `insufficient_scope`). A produção não declara nenhuma operação até o vínculo do
+  service principal com o tenant (`IAM-05`) e a resolução do tenant da rota (`ISO-06`): o scope diz
+  o que o client pode fazer, nunca em qual organização. Um teste reprova a primeira rota adicionada
+  sem rever essa regra.
+- **Distinção entre tokens:** só clients com service account e sem fluxo de navegador podem pedir
+  os scopes de integração (verificado no arquivo do realm por teste); o token do BFF não tem a
+  audiência `nexus-api` e é recusado com `401`; o Bearer é ignorado pela superfície do navegador.
+- **Sem decoder próprio:** a validação continua sendo a do Spring Security Resource Server, com as
+  chaves limitadas do `SEC-06`; os scopes viram autoridades `SCOPE_*` pelo conversor padrão.
+
 ## Alternativas consideradas
 
 | Alternativa | Vantagens | Desvantagens | Motivo do descarte |
@@ -104,7 +130,7 @@ provados em teste ([cadeias HTTP](../security/HTTP_SECURITY_CHAINS.md)):
 - ~~PKCE em cliente confidencial no Spring Security 7.1~~ **Verificado no `IAM-02`**: não é aplicado
   por padrão; `requireProofKey` o liga, e o teste confere `code_challenge` S256 e o verificador na
   troca do código.
-- Mapeamento de scopes no Keycloak 26.8 para a API de integração (`IAM-01`, `IAM-03`).
+- ~~Mapeamento de scopes no Keycloak 26.8 para a API de integração~~ **Verificado no `IAM-01`/`IAM-03`** (seção "Decisões de implementação (`IAM-01`, `IAM-03`)").
 - Tempo máximo absoluto de sessão: só existe o tempo de inatividade (30 min, configurável).
 - Página de confirmação de logout do Keycloak com sessão SSO ativa: o redirecionamento direto sem
   sessão e a recusa de `post_logout_redirect_uri` não registrado foram observados; a confirmação

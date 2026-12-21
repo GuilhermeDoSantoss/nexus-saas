@@ -149,8 +149,14 @@ Desafios `WWW-Authenticate` da API de integração (`/api/v1/**`, RFC 6750 seç�
 |---|---|---|---|
 | Requisição sem credencial | `401` | `auth.authentication_required` | `Bearer` |
 | Token recusado, por qualquer motivo | `401` | `auth.invalid_token` | `Bearer error="invalid_token"` |
-| Token válido sem permissão na borda HTTP | `403` | `auth.access_denied` | `Bearer error="insufficient_scope"` |
+| Token válido sem o scope da operação, ou operação não declarada (`IAM-03`, negação por padrão) | `403` | `auth.access_denied` | `Bearer error="insufficient_scope"` |
 | Token que não pôde ser verificado | `503` | `platform.dependency_unavailable` | ausente: o cliente deve repetir, não reautenticar |
+
+Na API de integração, uma rota que não está declarada no catálogo de operações responde `403`
+mesmo que não exista handler: a negação acontece antes do roteamento, então um token válido não
+distingue rota inexistente de rota não concedida. `request.route_not_found` só aparece dentro de
+um padrão declarado. Até o vínculo do service principal com o tenant (`IAM-05`), a produção não
+declara nenhuma operação.
 
 ## 4. Erros de negócio
 

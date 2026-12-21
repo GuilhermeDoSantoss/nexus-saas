@@ -154,23 +154,33 @@ O check `CodeQL` (resultado publicado pelo code scanning, diferente do job `Anal
 virar obrigatório **depois** da triagem `EXT-07`: enquanto os três alertas de CSRF estiverem
 abertos, qualquer PR que altere aquelas linhas fica vermelho nesse check.
 
-### 6.3 Pedido de autorização para a automação aplicar 6.1 e 6.2
+### 6.3 Pedido de autorização
 
 A integração desta sessão tem permissão de administrador no repositório, mas **não aplica**
-configuração administrativa sem autorização explícita. Autorizada, ela executaria exatamente:
+configuração administrativa sem autorização explícita. Lista final, verificada em 2026-12-21
+depois do PR 29. Autorizada, ela executaria exatamente isto, nesta ordem:
 
-1. `PATCH /repos/GuilhermeDoSantoss/nexus-saas` com `default_branch=main`.
-2. `POST /repos/GuilhermeDoSantoss/nexus-saas/rulesets` com o ruleset `main-protection`:
-   `target=branch`, `enforcement=active`, condição `refs/heads/main`, sem `bypass_actors`, e as
-   regras `deletion`, `non_fast_forward`, `pull_request` (`required_approving_review_count=0`,
-   `required_review_thread_resolution=true`) e `required_status_checks`
-   (`strict_required_status_checks_policy=true`) com os seis checks da tabela acima.
-3. Conferência pela API (`GET` do repositório e do ruleset) antes de marcar `EXT-06`.
+| # | Alteração | Chamada | Impacto |
+|---|---|---|---|
+| 1 | `main` vira a branch padrão | `PATCH /repos/GuilhermeDoSantoss/nexus-saas` com `default_branch=main` | Novos PRs passam a mirar `main` por padrão; acabam as sincronizações `main` → `claude/quirky-gauss-50f6dz` (PRs 18, 20, 24, 26, 30); a análise do CodeQL na `main` vira a referência da aba Security, o que pode reapresentar os alertas do `EXT-07` em `main` |
+| 2 | Ruleset `main-protection` (`target=branch`, `enforcement=active`, condição `refs/heads/main`, sem `bypass_actors`) | `POST /repos/GuilhermeDoSantoss/nexus-saas/rulesets` | Ver regras abaixo |
+| 2a | Regra `deletion` | — | `main` não pode ser apagada |
+| 2b | Regra `non_fast_forward` | — | Nenhum force push em `main` |
+| 2c | Regra `pull_request`: `required_approving_review_count=0`, `required_review_thread_resolution=true`, `allowed_merge_methods=["merge"]` | — | Toda mudança chega por PR; como você é o único mantenedor, nenhuma aprovação é exigida (o GitHub não deixa o autor aprovar o próprio PR); conversas abertas bloqueiam o merge; só merge commit, preservando o histórico das entregas |
+| 2d | Regra `required_status_checks` com `strict_required_status_checks_policy=true` e os seis checks: `Naming gate`, `Backend build and tests`, `Secret scan (Gitleaks)`, `Dependency and configuration scan (Trivy)`, `Container image, vulnerability scan and smoke test`, `Analyze (java-kotlin)` | — | Nenhum merge com check vermelho ou ausente. Os seis rodam em todo PR, sem filtro de caminho (`ci.yml` e `codeql.yml` disparam em `pull_request` sem `paths`), então nenhum PR fica bloqueado esperando um check que não roda. `strict` exige a branch atualizada com `main`: em PRs empilhados, um `Update branch` e uma nova execução do pipeline depois de cada merge |
+| 3 | Conferência | `GET` do repositório e do ruleset | Resultado registrado no checklist antes de marcar `EXT-06` |
 
-Nenhuma branch é apagada; as 23 branches remotas de entregas integradas continuam disponíveis
-para auditoria e podem ser removidas por você quando quiser. A proteção não impede o
-desenvolvimento: todo trabalho continua chegando por PR, e o único efeito colateral é reexecutar
-o pipeline quando `main` avançar antes do merge (`strict`). Se isso pesar, desligue só essa opção.
+Fora da lista, de propósito:
+
+- O check `CodeQL` (publicado pela análise, diferente do job `Analyze (java-kotlin)`) **não** é
+  exigido. Ele falha quando um PR introduz alerta acima do limiar, e os três alertas do `EXT-07`
+  ainda não foram triados; exigi-lo poderia bloquear PRs que tocam as cadeias HTTP antes da sua
+  decisão. Pode entrar depois da triagem.
+- Nenhuma branch é apagada; o fechamento do PR 30 é seu.
+- Nenhum ator de bypass: numa emergência, você edita ou desativa o ruleset, e a mudança fica
+  registrada no histórico de configuração.
+- Squash e rebase continuam habilitados nas configurações do repositório; o ruleset é que restringe
+  `main` a merge commit. Desabilitá-los no repositório é opcional.
 
 ### 6.4 Relato privado de vulnerabilidades
 
