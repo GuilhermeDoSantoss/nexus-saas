@@ -130,9 +130,10 @@ isolamento entre duas organizações estão em
 - Custo de execução das policies sob carga (uso de índice com `current_setting`): hipótese de
   que é desprezível com índices iniciando por `tenant_id`; validar com `EXPLAIN ANALYZE` na
   microtarefa `ISO-05`.
-- Comportamento exato do Liquibase 5 ao criar objetos com dono diferente da role de conexão. O
-  modelo de propriedade foi verificado com `psql` no [ADR-013](ADR-013-lookup-function-ownership.md);
-  a execução pela ferramenta de migrations será confirmada em `ISO-03`.
+- ~~Comportamento do Liquibase 5 ao criar objetos com dono diferente da role de conexão~~
+  **Verificado em `ISO-03`** com Liquibase 5.0.5: criação e transferência para `nexus_lookup` no
+  mesmo changeset, inclusive rollback completo em falha
+  ([lookup restrito](../architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md), seção 6).
 
 ## Referências
 

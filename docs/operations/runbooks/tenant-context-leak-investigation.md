@@ -83,6 +83,40 @@ reproduzidas:
 - parâmetro definido com escopo de sessão (`set_config(..., false)` ou `SET`), o que no código da
   aplicação só pode acontecer se a constante do `JdbcTenantTransactionRunner` for alterada.
 
+### 3.3 Lookups anteriores ao contexto
+
+O único caminho sancionado entre tenants são as funções do schema `lookup`
+([lookup restrito](../../architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)). Confira se ele continua
+estreito:
+
+```bash
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off' <<'SQL'
+select p.oid::regprocedure as funcao, pg_get_userbyid(p.proowner) as dona, p.prosecdef as definer,
+       p.proconfig as config, p.provolatile as volatilidade,
+       coalesce(p.proacl::text, '(padrão: inclui PUBLIC)') as acl
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'lookup';
+select c.oid::regclass as relacao, a.attname as coluna, x.privilege_type
+  from pg_class c join pg_attribute a on a.attrelid = c.oid, aclexplode(a.attacl) x
+ where x.grantee = 'nexus_lookup'::regrole
+union all
+select c.oid::regclass, '(tabela inteira)', x.privilege_type
+  from pg_class c, aclexplode(c.relacl) x
+ where x.grantee = 'nexus_lookup'::regrole;
+select pg_get_userbyid(member) as membro, set_option, inherit_option, admin_option
+  from pg_auth_members where roleid = 'nexus_lookup'::regrole;
+SQL
+```
+
+Resultado saudável hoje: nenhuma função e nenhuma leitura do `nexus_lookup` (a função de
+memberships chega com as tabelas que ela lê), e um único membro, `nexus_migrator | t | f | f`.
+Quando houver funções, cada uma deve ter dona `nexus_lookup`, `definer` verdadeiro,
+`{"search_path=pg_catalog, pg_temp"}`, volatilidade `s` e ACL só com `nexus_app=X`; as leituras
+devem ser `SELECT` por coluna, exatamente as declaradas em `ApprovedLookupAccess.APPLICATION`.
+Qualquer outra coisa é um caminho entre tenants que ninguém revisou: trate como incidente. O build
+já reprova esses desvios (`RestrictedLookupCatalogIntegrationTest`); este passo é para o banco que
+está rodando.
+
 ## 4. Diagnóstico na aplicação
 
 ### 4.1 Um único dono do parâmetro e uma única fronteira de transação
@@ -110,9 +144,10 @@ do adapter de transação demarca transação e só o módulo `access` cria `Ten
 ./gradlew :backend:integrationTest --tests '*shared.adapter.outbound.persistence*'
 ```
 
-Precisa de Docker. São 41 testes que conectam como `nexus_app`: visibilidade por tenant, commit,
+Precisa de Docker. São 75 testes que conectam como `nexus_app`: visibilidade por tenant, commit,
 rollback, falha no commit, sequência A → B → A em pool de uma conexão, chamadas aninhadas, troca de
-tenant, concorrência entre tenants e o comportamento do `set_config` no PostgreSQL. Um teste que
+tenant, concorrência entre tenants, o comportamento do `set_config` no PostgreSQL, o isolamento por
+RLS e o lookup restrito de memberships. Um teste que
 falha aqui aponta a barreira enfraquecida; a tabela "O que quebra se alguém mudar" do
 [desenho](../../architecture/TENANT_TRANSACTION_CONTEXT.md) relaciona cada mudança aos testes que
 falham.
@@ -149,7 +184,7 @@ Não foi validado porque a capacidade não existe. Cada item entra junto com a m
 |---|---|
 | Verificar linhas reais de tabelas de negócio visíveis por tenant | `ISO-02`, `ISO-05` |
 | Auditar o resolvedor de tenant e a autorização (membership ativa, organização ativa) | `ISO-06`, `ACC-01` |
-| Auditar as funções de lookup anteriores ao contexto | `ISO-03` |
+| Auditar o conteúdo das funções de lookup reais (o passo 3.3 hoje só vê o schema vazio) | `IAM-04`, `ORG-01`, `ORG-02` |
 | Consultar a trilha de auditoria para delimitar o que foi lido ou alterado | `AUD-01` |
 | Buscar a violação por `correlationId` em logs centralizados e alertar por métrica | `OBS-01` a `OBS-04` |
 | Contenção em produção, comunicação ao cliente e obrigações legais de notificação | Depende de ambiente de produção e de decisão do responsável |
@@ -171,7 +206,8 @@ Executado em 2026-12-20, em sessão remota efêmera (Linux, Docker 29.9.3), Post
 | Parâmetro com escopo de sessão (`set_config(..., false)`) | O valor permaneceu depois do `COMMIT` |
 | Passo 4.1 | Somente `JdbcTenantTransactionRunner`; nenhuma ocorrência de SQL de inicialização do pool; 18 testes aprovados |
 | Passo 4.3 no ambiente do Compose | Nenhuma linha, como esperado: nenhum endpoint chega a uma transação de tenant |
-| Passo 4.2 | 41 testes, 0 falhas |
+| Passo 4.2 | 41 testes, 0 falhas (2026-12-20); 75 testes, 0 falhas em 2026-12-21, depois de `ISO-02` e `ISO-03` |
+| Passo 3.3 no ambiente do Compose, volume novo, em 2026-12-21 | Nenhuma função, nenhuma leitura do `nexus_lookup`; membro único `nexus_migrator`, com `set_option` verdadeiro e `inherit_option` e `admin_option` falsos |
 | Passo 4.2 com o adapter alterado de propósito (nove alterações, uma por vez) | Entre 1 e 28 testes falharam em cada caso; código restaurado e conferido byte a byte |
 
 Não executado: nada foi rodado na máquina de 4 GB; o passo 4.3 não tem como produzir linhas hoje.

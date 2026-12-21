@@ -4,7 +4,7 @@
 > Mermaid source in `source/` and four generated images in `rendered/` (light and dark, SVG and
 > 2x PNG), produced by `scripts/render-diagrams.sh` with a pinned Mermaid CLI. Delivery status is
 > encoded by border style, never by colour alone, and planned work is never drawn as implemented.
-> Fifteen views exist today; the index below lists all planned views and what will deliver each.
+> Sixteen views exist today; the index below lists all planned views and what will deliver each.
 
 Estes diagramas descrevem o que **existe no repositório** e deixam visível o que ainda é plano.
 A fonte de verdade continua sendo o código: quando um diagrama e o código divergem, o diagrama
@@ -193,7 +193,7 @@ link para a imagem no tamanho natural. O GitHub escolhe a variante pelo tema do 
   exceto o cilindro `postgres` da visão 28). Em uma simulação com DejaVu Sans, cerca de 12% mais
   larga, dois rótulos passam do próprio contorno (o mesmo cilindro, em 4 px, e a nota sem borda
   da visão 27, em 1 px) e outros cinco ficam com menos de 4 px livres.
-- **Largura:** as visões têm de 707 a 1.167 px de largura natural. Onze ficam abaixo de 970 px;
+- **Largura:** as visões têm de 707 a 1.167 px de largura natural. Doze ficam abaixo de 970 px;
   as duas mais largas são a 29 (1.167 px) e a 33 (1.155 px), que o GitHub reduz para caber na
   coluna de leitura. O link "ampliar" de cada imagem abre o SVG no tamanho natural.
 - **Exibição no GitHub:** o HTML que o GitHub gera para o `README.md` da raiz (API de README
@@ -202,7 +202,7 @@ link para a imagem no tamanho natural. O GitHub escolhe a variante pelo tema do 
   variante troca com o tema. A página do GitHub em um navegador de leitor não foi vista.
 - Os SVG não contêm `<script>`, `foreignObject`, fonte embutida, URL externa nem caminho local; o
   script recusa uma imagem que contenha qualquer um deles.
-- **Peso no repositório:** as 60 imagens somam cerca de 9 MB, dos quais a maior parte em PNG. Ao alterar
+- **Peso no repositório:** as 64 imagens somam cerca de 10 MB, dos quais a maior parte em PNG. Ao alterar
   uma visão, renderize só ela (`scripts/render-diagrams.sh NN-nome`): em outra máquina uma
   renderização completa pode mudar os bytes de todas as imagens e acrescentar esse peso ao
   histórico sem nenhuma mudança visível.
@@ -256,6 +256,7 @@ Visões adicionais, fora da lista original, que documentam o que já está imple
 | 33 | Contrato de erros HTTP (RFC 9457) | `Disponível` | [fonte](source/33-http-error-contract.mmd) · [claro](rendered/33-http-error-contract.light.svg) · [escuro](rendered/33-http-error-contract.dark.svg) |
 | 34 | Contexto de tenant por transação | `Disponível` | [fonte](source/34-tenant-transaction-context.mmd) · [claro](rendered/34-tenant-transaction-context.light.svg) · [escuro](rendered/34-tenant-transaction-context.dark.svg) |
 | 35 | Duas empresas, uma plataforma, dados separados (visão simplificada do isolamento) | `Disponível` | [fonte](source/35-shared-platform-separate-data.mmd) · [claro](rendered/35-shared-platform-separate-data.light.svg) · [escuro](rendered/35-shared-platform-separate-data.dark.svg) |
+| 36 | Da identidade autenticada ao contexto de tenant (lookup restrito de memberships) | `Disponível` | [fonte](source/36-restricted-membership-lookup.mmd) · [claro](rendered/36-restricted-membership-lookup.light.svg) · [escuro](rendered/36-restricted-membership-lookup.dark.svg) |
 
 Cada visão disponível também tem PNG em escala 2x (`rendered/NN-nome.light.png` e `.dark.png`),
 para uso fora do GitHub.
@@ -279,3 +280,4 @@ para uso fora do GitHub.
 | 33 | As pontes, o `GlobalProblemHandler`, o `ContainerErrorController`, a `ProblemDetailFactory` e o `ProblemLogger`. | Use cases de negócio que lançam `NexusException` (a tradução já existe). |
 | 34 | A porta `TenantTransactionRunner`, o adapter `JdbcTenantTransactionRunner`, as violações que condenam a transação e a forma canônica das policies de RLS que leem o parâmetro. | O use case que cria o contexto. |
 | 35 | A regra no banco que limita cada pedido às linhas da própria empresa. | Os dados de negócio das empresas. |
+| 36 | O token validado, o schema `lookup` com sua verificação de catálogo, o `TenantTransactionRunner` e as policies de RLS. | A resolução do tenant, a função de lookup no schema real, as tabelas que ela lê e a validação da membership (`403`/`404`). |

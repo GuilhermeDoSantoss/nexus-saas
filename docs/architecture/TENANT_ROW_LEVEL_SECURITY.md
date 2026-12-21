@@ -22,7 +22,7 @@ Visões: [isolamento de A e B, de ponta a ponta](diagrams/rendered/12-tenant-iso
 | Efeito da policy no plano de execução | Medido em laboratório (seção 5) |
 | Tabelas de negócio com RLS | **Não existem ainda.** Chegam com `ORG`, `PRJ` e `TSK`, já obrigadas a esta forma |
 | Validação do tenant da rota contra a membership | `ISO-06` (Tenant Resolver) |
-| Funções de lookup antes do contexto | `ISO-03`, direção aprovada no [ADR-013](../adr/ADR-013-lookup-function-ownership.md) |
+| Funções de lookup antes do contexto | `ISO-03`: mecanismo e verificação implementados, função provada com fixture ([lookup restrito](RESTRICTED_MEMBERSHIP_LOOKUP.md)) |
 | Tabelas globais (`identities`, `plans`, ...) | `ISO-04` |
 | Suíte adversarial sobre as tabelas reais | `ISO-05` |
 
@@ -79,7 +79,7 @@ Também valem para o schema da aplicação:
   com os privilégios da dona e ignora o RLS de quem consulta.
 - **Materialized views e foreign tables** não aceitam RLS e não podem ser lidas pela runtime.
 - **Funções `SECURITY DEFINER`** não podem ser executáveis pela runtime em `public`; as de lookup
-  ficam no schema `lookup` do `ISO-03`.
+  ficam no schema `lookup` e têm verificação própria ([lookup restrito](RESTRICTED_MEMBERSHIP_LOOKUP.md)).
 - **Tabelas sem `tenant_id`** precisam ser declaradas globais, com justificativa (`ISO-04`).
 
 ## 3. Como o build exige a forma
@@ -96,9 +96,9 @@ desvio é uma falha de build, mesmo que nenhum teste funcional perceba:
 | `PRIMARY_KEY_WITHOUT_LEADING_TENANT_ID` | Chave primária que não começa por `tenant_id` |
 | `MISSING_TENANT_POLICY` | Nenhuma policy para a runtime |
 | `NON_CANONICAL_TENANT_POLICY` | Policy permissiva que alcança a runtime e não é exatamente a canônica, para todo comando, com `USING` e `WITH CHECK` |
-| `POLICY_FOR_UNEXPECTED_ROLE` | Policy para outra role (as de `nexus_lookup` chegam no `ISO-03`, com testes próprios) |
+| `POLICY_FOR_UNEXPECTED_ROLE` | Policy para outra role, exceto a leitura do `nexus_lookup` declarada em `ApprovedLookupAccess` (`ISO-03`) |
 | `RUNTIME_PRIVILEGE_NOT_ALLOWED` | `TRUNCATE`, `TRIGGER`, `REFERENCES` ou `MAINTAIN` para a runtime |
-| `PRIVILEGE_GRANTED_TO_PUBLIC`, `PRIVILEGE_FOR_UNEXPECTED_ROLE` | Privilégio para `PUBLIC` ou para outra role |
+| `PRIVILEGE_GRANTED_TO_PUBLIC`, `PRIVILEGE_FOR_UNEXPECTED_ROLE` | Privilégio para `PUBLIC` ou para outra role (exceto `SELECT` por coluna do `nexus_lookup` declarado) |
 | `FOREIGN_KEY_WITHOUT_TENANT_ID` | FK para tabela por tenant que não pareia `tenant_id` |
 | `UNDECLARED_GLOBAL_TABLE` | Tabela sem `tenant_id` não declarada global |
 | `RUNTIME_ACCESS_TO_MIGRATION_BOOKKEEPING` | Runtime com acesso às tabelas do Liquibase |
@@ -189,9 +189,16 @@ e concorrência de produção. Essas medições ficam com a suíte adversarial e
 - **Policies não escondem a existência de constraints.** Uma chave duplicada de outro tenant em
   coluna com unicidade global seria detectável. Por isso a unicidade de negócio é por tenant
   (`unique (tenant_id, ...)`); unicidade global só onde o negócio exige (slug da organização).
-- **Rigidez:** uma tabela que precise de policy diferente (por exemplo, leitura por `nexus_lookup`)
-  exige alterar `TenantIsolationCatalog` com testes próprios. É intencional: exceções ao
-  isolamento passam por revisão.
+- **Rigidez:** a única exceção aceita é a leitura do `nexus_lookup` (`ISO-03`), e só quando
+  declarada objeto por objeto em `ApprovedLookupAccess`: coluna por coluna, com policy `FOR SELECT`
+  só para ela. Qualquer outra policy ou privilégio diferente exige mudar a verificação com testes
+  próprios. É intencional: exceções ao isolamento passam por revisão.
+- **Economia do banco compartilhado é hipótese, não resultado.** Um único PostgreSQL com RLS tende
+  a reduzir o custo marginal de uma organização nova e simplifica o provisionamento (nenhum banco
+  ou schema por cliente). Isso **não** significa custo constante por cliente: o custo real depende
+  do volume de dados, da carga e da concorrência de cada organização, da observabilidade e da
+  operação. Nada disso foi medido; a hipótese é acompanhada em
+  [hipóteses e métricas](../product/HYPOTHESES_AND_METRICS.md) (custo por tenant).
 - **Fixtures fora de `public`:** criar o schema de fixtures exige o superusuário do container de
   teste, porque a role de migrations não tem `CREATE` no banco. O superusuário só cria o schema e o
   entrega à role de migrations; as tabelas são criadas por ela.
