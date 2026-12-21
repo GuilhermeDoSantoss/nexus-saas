@@ -111,6 +111,23 @@ revisão ou fora de ordem (`R-10`). A configuração abaixo é administrativa e 
 responsável pelo repositório (`EXT-06`); a automação não a altera. O merge é sempre uma decisão
 humana.
 
+**Atualização de 2026-12-21, depois dos PRs 31 e 32 (`main` em `a452e04`, CI e CodeQL verdes):**
+
+- **PR 30 fechado sem merge** (por autorização do responsável). Era a sincronização
+  `main` → `claude/quirky-gauss-50f6dz` e passou a acusar conflito. Causa raiz: as próprias
+  sincronizações (PRs 18, 20, 24) e o PR 26, integrado direto na branch antiga, criaram histórico
+  cruzado. As duas branches têm dois ancestrais comuns (`0d3e405` e `b56dcbc`). O Git local mescla
+  sem conflito usando uma base virtual, mas a verificação do GitHub usa uma base única e acusa
+  conflito (com `b56dcbc`: `ci.yml` e o checklist; com `0d3e405`: dezenas de arquivos). Nenhum
+  conteúdo se perdeu: a árvore da branch antiga é idêntica à do commit `1c0dc84` da `main`,
+  `git cherry` não aponta nenhum patch ausente e todos os 484 arquivos dela existem com o mesmo
+  conteúdo no histórico da `main`. As duas branches foram mantidas.
+- **Troca da branch padrão:** autorizada pelo responsável, mas **recusada à automação** pelo proxy
+  da sessão (`Repository settings writes are not permitted through this proxy`, HTTP 403), apesar
+  de a API relatar permissão de administrador. Continua com o responsável, pelo passo 6.1. Enquanto
+  a branch padrão não for `main`, novos PRs de sincronização podem reaparecer: devem ser fechados
+  sem merge, nunca resolvidos com merge da branch antiga em `main`.
+
 ### 6.1 Tornar `main` o branch padrão
 
 1. Repositório → **Settings** → **General** → seção **Default branch**.
