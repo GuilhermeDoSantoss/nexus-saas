@@ -1,0 +1,204 @@
+# Backup e recuperação do PostgreSQL
+
+> **Summary (EN):** Logical backup (`pg_dump`, custom format) of the whole application database,
+> restore into a new provisioned and empty database in a single transaction, and a verification
+> that compares the catalog and the data with fingerprints taken at backup time and probes the
+> isolation as the runtime role. Proven end to end in a disposable laboratory with real
+> migrations, synthetic data, twelve refusal scenarios and three tampered restores. Durations
+> below are laboratory observations, not targets: no RTO or RPO is promised for production.
+
+**Estado:** procedimento implementado e executado em laboratório descartável (`VAL-03`), em
+2026-12-21. Não executado em produção (não existe produção).
+
+<p align="center">
+  <a href="../../architecture/diagrams/rendered/30-database-recovery.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../../architecture/diagrams/rendered/30-database-recovery.dark.svg">
+      <img src="../../architecture/diagrams/rendered/30-database-recovery.light.svg" width="640" alt="Recuperação do banco. O administrador faz o backup lógico da origem com impressões digitais de catálogo e de dados. Um destino novo é provisionado com as roles e os schemas. A restauração recusa destino errado, arquivo inválido e banco não vazio, e roda em uma única transação. A verificação compara catálogo e dados e testa o isolamento como a role da aplicação. Só então a aplicação sobe, sem reaplicar migrations.">
+    </picture>
+  </a>
+</p>
+
+Fonte e variantes da imagem: [índice dos diagramas](../../architecture/diagrams/README.md), visão 30.
+
+## Sintoma
+
+O banco de dados se perdeu ou ficou inutilizável: volume apagado, corrupção, alteração destrutiva
+por engano, migração para outro servidor. É preciso recolocar os dados em um banco novo sem perder
+o modelo de isolamento entre organizações.
+
+## Impacto
+
+Enquanto o banco não volta, a aplicação responde `503` em readiness e nada funciona. O risco
+específico de uma restauração malfeita é pior que a indisponibilidade: um banco que volta sem
+`FORCE ROW LEVEL SECURITY`, com dono errado em uma função `SECURITY DEFINER` ou com um grant a
+mais deixaria uma organização ler dados de outra, e tudo funcionaria normalmente.
+
+## Diagnóstico
+
+Antes de restaurar, confirme que restaurar é a saída certa: falha de conexão, credencial e
+migration têm runbooks próprios ([conexão](postgresql-connection-failure.md),
+[migration](migration-failure.md)). Restaure quando os dados, e não o acesso a eles, se perderam.
+
+## Causas prováveis
+
+Perda do volume do PostgreSQL, comando destrutivo executado no banco errado, corrupção de disco,
+troca de servidor.
+
+## Recuperação
+
+Quem executa: o **administrador do cluster**, o mesmo nível que provisiona roles e schemas. A
+aplicação e a role de migrations não podem restaurar: transferir uma função de lookup para
+`nexus_lookup` exige `CREATE` no schema `lookup`, que nenhuma role da aplicação tem fora da própria
+migration ([ADR-013](../../adr/ADR-013-lookup-function-ownership.md)). Nenhuma role da aplicação
+recebe superusuário, `BYPASSRLS` ou privilégio extra para restaurar.
+
+Senhas entram só por variável de ambiente (`PGPASSWORD`, `NEXUS_DB_APP_PASSWORD`), nunca na linha
+de comando. Os scripts usam o `pg_dump`, o `pg_restore` e o `psql` da mesma imagem do PostgreSQL
+fixada no `compose.yaml`, então a versão das ferramentas é sempre a do servidor.
+
+### 1. Backup (rotina, antes de qualquer incidente)
+
+```bash
+PGPASSWORD=<senha do administrador> scripts/operations/backup-postgres.sh \
+  --host 127.0.0.1 --port 5432 --database nexus --user postgres \
+  --output-dir /caminho/seguro/fora/do/repositorio
+```
+
+Gera, com permissão `0600` e só depois de completos:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `nexus-<UTC>.dump` | `pg_dump` em formato custom do banco inteiro: schemas `public` e `lookup` e os privilégios padrão da role de migrations |
+| `nexus-<UTC>.sha256` | Checksum do dump |
+| `nexus-<UTC>.manifest` | Identificador do cluster de origem, versão, horário de início (o ponto de recuperação), duração e tamanho |
+| `nexus-<UTC>.catalog` | Impressão digital do catálogo: donos, grants (inclusive por coluna), RLS e `FORCE`, policies, funções de lookup, constraints, índices, atributos e membros das roles |
+| `nexus-<UTC>.data` | Por tabela: número de linhas e checksum do conteúdo, histórico do Liquibase incluído |
+
+O script recusa diretório dentro do repositório, e o `.gitignore` ignora `*.dump`: backup tem
+dados de clientes e não pode estar a um `git add` de ser publicado.
+
+### 2. Destino novo e provisionado
+
+Um PostgreSQL novo, da mesma versão ou mais nova, provisionado pelo mesmo
+`infra/postgres/init/10-provision-roles.sh` de um ambiente novo: roles `nexus_migrator`,
+`nexus_app` e `nexus_lookup` e schemas `public` e `lookup` com dono `nexus_migrator`. As roles
+nunca vêm do dump: são objetos do cluster, e seus atributos (sem superusuário, sem `BYPASSRLS`)
+ficam sob controle do script de provisionamento.
+
+### 3. Restauração
+
+```bash
+PGPASSWORD=<senha do administrador do destino> scripts/operations/restore-postgres.sh \
+  --backup /caminho/seguro/nexus-<UTC>.dump \
+  --host <destino> --port <porta> --database nexus --user postgres \
+  --confirm-target nexus@<destino>:<porta>
+```
+
+Antes de escrever qualquer coisa, o script recusa:
+
+| Situação | Mensagem (resumo) |
+|---|---|
+| Arquivo inexistente ou arquivo companheiro faltando | `backup file ... does not exist` |
+| Checksum diferente | `checksum ... does not match` |
+| Índice do dump ilegível | `the table of contents ... cannot be read` |
+| Destino é o próprio cluster de origem (mesmo identificador de sistema, qualquer endereço) | `the target is the source cluster itself` |
+| `--confirm-target` diferente do destino | `--confirm-target must be exactly ...` |
+| Servidor inacessível ou credencial errada | `cannot connect to the target database` |
+| Usuário não é o administrador | `the restore must run as the cluster administrator` |
+| Servidor de destino mais antigo que a origem | `the target server ... is older than the source` |
+| Destino com qualquer objeto da aplicação | `the target already holds ...; restore only into a new, empty database` |
+| Destino sem as roles ou schemas provisionados | `the target is not provisioned (...)` |
+
+A restauração roda em **uma transação** (`--single-transaction --exit-on-error`), com donos e
+grants como no dump (sem `--no-owner`, sem `--no-privileges`). Falhou no meio: nada fica no
+destino, e a mensagem diz quantas relações sobraram (zero).
+
+### 4. Verificação, antes de qualquer conexão da aplicação
+
+```bash
+PGPASSWORD=<senha do administrador> NEXUS_DB_APP_PASSWORD=<senha da role de runtime> \
+  scripts/operations/verify-restored-database.sh \
+  --backup /caminho/seguro/nexus-<UTC>.dump \
+  --host <destino> --port <porta> --database nexus --user postgres
+```
+
+Reprova o banco restaurado se qualquer item falhar:
+
+1. Catálogo idêntico ao do backup (61 fatos no laboratório).
+2. Dados idênticos: contagem e checksum por tabela, histórico do Liquibase incluído.
+3. Isolamento testado **como `nexus_app`**: sem contexto, nenhuma organização; com o contexto de
+   cada organização, só ela; contexto malformado falha; `identities` ilegível diretamente; sem
+   `UPDATE` em `tenants`; a função de lookup resolve uma identidade registrada e nada para uma
+   desconhecida.
+4. Constraints ainda recusam dado inválido (em transação desfeita).
+
+### 5. Aplicação
+
+Suba a aplicação apontando para o banco verificado. O Liquibase deve registrar `Run: 0`: o
+histórico restaurado impede que migrations rodem de novo. Confira readiness `200`.
+
+## Verificação
+
+O passo 4 é a verificação. Depois que a aplicação subir, o [smoke test](../../../scripts/smoke-test.sh)
+confere a superfície HTTP.
+
+## Prevenção
+
+- Backups com a frequência que a perda aceitável exigir (o ponto de recuperação é o início do
+  último dump), guardados fora do servidor e do repositório, com acesso restrito: contêm dados de
+  todas as organizações.
+- Exercitar a restauração periodicamente: um backup que nunca foi restaurado não está provado.
+- Toda capacidade nova que crie tabela entra automaticamente nas impressões digitais (catálogo e
+  dados). Verificações de isolamento específicas (memberships, projetos) entram na seção 3 do
+  verificador junto com a capacidade.
+
+## Validação em runtime
+
+Exercício executado em 2026-12-21 por `scripts/operations/recovery-lab.sh`, com rede, containers,
+portas e senhas aleatórias próprios, sem tocar no ambiente de desenvolvimento. Máquina do
+laboratório: Linux 6.18, 4 CPUs, 16 GiB, Docker local. Origem migrada pela própria aplicação (5
+changesets), 2 identidades e 2 organizações sintéticas gravadas como `nexus_app`.
+
+| Etapa | Resultado observado |
+|---|---|
+| Backup | 1 a 2 s, 13,8 KB, checksum e índice conferidos |
+| Destino provisionado | 1 a 2 s |
+| Restauração | 2 s, uma transação |
+| Verificação | 2 a 3 s, todos os itens aprovados |
+| Aplicação no banco restaurado | Pronta em 3 a 4 s, Liquibase `Run: 0`, readiness `200`, API anônima `401` |
+| Ponto de recuperação | Organização gravada na origem depois do backup: ausente no destino (origem com 3, destino com 2) |
+| Recusas da restauração | 10 de 10 pela causa esperada: arquivo inexistente; checksum divergente; dump truncado (índice ilegível); dump cortado nos dados (a restauração começou, falhou e desfez tudo: 0 relações no destino); destino igual à origem; destino não confirmado; senha errada; servidor inacessível; destino não provisionado; segundo restore sobre banco não vazio |
+| Controles negativos da verificação | Sem `FORCE ROW LEVEL SECURITY`: reprovado; `SELECT` em `identities` para `nexus_app`: reprovado (catálogo e sonda); dado alterado: reprovado; desfeitas as mudanças de privilégio, aprovado de novo |
+
+Dois defeitos encontrados pelo próprio exercício e corrigidos antes do registro:
+
+- A primeira versão fazia `pg_dump --schema=public --schema=lookup` e perdia o `ALTER DEFAULT
+  PRIVILEGES ... REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC` da role de migrations, que não pertence a
+  schema. Num banco restaurado assim, toda função criada depois nasceria executável por `PUBLIC`.
+  A verificação de catálogo acusou a linha ausente; o backup passou a cobrir o banco inteiro.
+- O arquivo `.dump` saía com permissão `0644`, porque o `pg_dump` grava dentro do container; o
+  script passou a forçar `0600`.
+
+**Duração observada não é RTO.** Do destino provisionado ao banco verificado, cerca de 6 s, e mais
+3 a 4 s até a aplicação ficar pronta, com um banco de 14 KB. Em produção o tempo cresce com o
+volume de dados, a rede e o tempo de decisão humana, que o laboratório não mede.
+
+| Medida | Observado no laboratório | Proposta (não é SLA) |
+|---|---|---|
+| Duração da recuperação | ~10 s para 14 KB | RTO a definir com o volume real e um ensaio no ambiente alvo |
+| Ponto dos dados restaurados | Início do dump | — |
+| Perda demonstrada | A escrita feita depois do backup não voltou | — |
+| RPO | Igual ao intervalo entre backups lógicos | Para perda menor que esse intervalo, arquivamento contínuo de WAL com recuperação para um instante (PITR), fora do escopo atual |
+
+## Não validado em runtime
+
+- Restauração com volume de dados real ou grande, nem em outro servidor fisicamente separado.
+- Backup simultâneo a escrita intensa (o `pg_dump` lê um snapshot consistente; a carga não foi
+  medida).
+- Recuperação para um instante (PITR) e arquivamento de WAL: não existem.
+- Agendamento, retenção, criptografia e cópia externa dos backups: decisões de operação que
+  dependem do ambiente alvo.
+- Verificações de tabelas que ainda não existem (`memberships`, projetos, tarefas, pagamentos,
+  auditoria): entram no verificador com cada capacidade; até lá, só as impressões digitais as
+  cobririam.

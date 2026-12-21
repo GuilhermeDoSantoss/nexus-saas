@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+#
+# Proves that a restored database is the backup it came from, with its security model intact
+# (VAL-03). Run after restore-postgres.sh and before any application connects to the target.
+#
+# Usage:
+#   PGPASSWORD=<administrator> NEXUS_DB_APP_PASSWORD=<runtime role> \
+#     scripts/operations/verify-restored-database.sh \
+#     --backup /secure/backups/nexus-20261221T090000Z.dump \
+#     --host 127.0.0.1 --port 5433 --database nexus --user postgres
+#
+# Checks, each one a reason to refuse the restored database:
+#   1. Catalog fingerprint identical to the one taken with the backup: owners, grants (column
+#      grants included), ENABLE and FORCE Row-Level Security, every policy, the lookup functions
+#      (SECURITY DEFINER, pinned search_path, owner nexus_lookup, EXECUTE grants), constraints,
+#      indexes, role attributes and memberships.
+#   2. Data fingerprint identical: every table, row count and content checksum, the Liquibase
+#      history included (so the application will not re-run any migration).
+#   3. Isolation, as the runtime role itself (nexus_app), not as the administrator:
+#      without a tenant nothing is visible; with each organization's context exactly that
+#      organization is visible; a malformed context fails; identities cannot be read directly;
+#      the identity lookup answers a registered principal and nothing for an unknown one.
+#   4. Constraints still reject invalid data (checked inside a transaction that is rolled back).
+# Output names tables and counts only: no row, identifier or secret is printed.
+
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=lib/postgres-tools.sh
+. "$(dirname "$0")/lib/postgres-tools.sh"
+
+backup="" host="" port="" database="" user=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --backup) backup=$2; shift 2 ;;
+    --host) host=$2; shift 2 ;;
+    --port) port=$2; shift 2 ;;
+    --database) database=$2; shift 2 ;;
+    --user) user=$2; shift 2 ;;
+    *) die "unknown argument: $1" ;;
+  esac
+done
+[ -n "$backup" ] && [ -n "$host" ] && [ -n "$port" ] && [ -n "$database" ] && [ -n "$user" ] \
+  || die "usage: verify-restored-database.sh --backup FILE --host H --port P --database D --user U"
+require_env PGPASSWORD NEXUS_DB_APP_PASSWORD
+backup_dir=$(cd "$(dirname "$backup")" && pwd -P)
+base=$(basename "$backup" .dump)
+check_connection target "$host" "$port" "$database" "$user"
+
+failures=0
+pass() { log "PASS  $*"; }
+fail() {
+  log "FAIL  $*"
+  failures=$((failures + 1))
+}
+admin() { psql_query "$host" "$port" "$database" "$user" "$1"; }
+# Runs as the runtime role, with its own password. Always succeeds and returns what PostgreSQL
+# answered, the error message included: several probes below EXPECT a refusal.
+as_app() {
+  (
+    export PGPASSWORD="$NEXUS_DB_APP_PASSWORD"
+    pg_tool "" psql -X -v ON_ERROR_STOP=1 -At -h "$host" -p "$port" -d "$database" -U nexus_app \
+      -c "$1" 2>&1
+  ) || true
+}
+# The administrator's answer to a statement that is EXPECTED to fail, error message included.
+admin_expecting_error() { psql_query "$host" "$port" "$database" "$user" "$1" 2>&1 || true; }
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# 1. Catalog
+psql_file "$host" "$port" "$database" "$user" catalog-fingerprint.sql >"$work/catalog"
+if diff -u "$backup_dir/$base.catalog" "$work/catalog" >"$work/catalog.diff"; then
+  pass "catalog identical to the backup ($(wc -l <"$work/catalog" | tr -d ' ') facts)"
+else
+  fail "catalog differs from the backup:"
+  grep -E '^[-+][a-z]' "$work/catalog.diff" >&2 || true
+fi
+
+# 2. Data, Liquibase history included
+psql_file "$host" "$port" "$database" "$user" data-fingerprint.sql >"$work/data"
+if diff -q "$backup_dir/$base.data" "$work/data" >/dev/null; then
+  pass "data identical to the backup ($(wc -l <"$work/data" | tr -d ' ') tables, $(admin "select count(*) from public.databasechangelog") changesets recorded)"
+else
+  fail "data differs from the backup in: $(diff "$backup_dir/$base.data" "$work/data" \
+    | sed -n 's/^[<>] table|\([^|]*\)|.*/\1/p' | sort -u | tr '\n' ' ')"
+fi
+
+# 3. Isolation as the runtime role
+visible=$(as_app "select count(*) from public.tenants")
+if [ "$visible" = 0 ]; then
+  pass "no tenant context: no organization visible"
+else
+  fail "no tenant context: expected 0 organizations, got $visible"
+fi
+
+tenants=$(admin "select count(*) from public.tenants")
+isolated=0
+for tenant in $(admin "select id from public.tenants order by id"); do
+  seen=$(as_app "begin; select set_config('app.tenant_id', '$tenant', true) is null;
+                 select count(*) || ':' || count(*) filter (where id = '$tenant') from public.tenants;
+                 commit;" | sed -n 3p)
+  [ "$seen" = "1:1" ] && isolated=$((isolated + 1))
+done
+if [ "$tenants" -gt 0 ] && [ "$isolated" = "$tenants" ]; then
+  pass "each of the $tenants organizations sees exactly itself"
+else
+  fail "only $isolated of $tenants organizations see exactly themselves"
+fi
+
+malformed=$(as_app "begin; select set_config('app.tenant_id', 'not-a-uuid', true);
+                    select count(*) from public.tenants; commit;")
+case "$malformed" in
+  *"invalid input syntax for type uuid"*) pass "malformed tenant context fails closed" ;;
+  *) fail "malformed tenant context did not fail" ;;
+esac
+
+case "$(as_app "select count(*) from public.identities")" in
+  *"permission denied"*) pass "identities cannot be read directly by the runtime role" ;;
+  *) fail "the runtime role can read identities directly" ;;
+esac
+
+case "$(as_app "update public.tenants set name = name")" in
+  *"permission denied"*) pass "the runtime role cannot update organizations" ;;
+  *) fail "the runtime role can update organizations" ;;
+esac
+
+if [ "$(admin "select count(*) from public.identities")" -gt 0 ]; then
+  expected=$(admin "select id from public.identities order by id limit 1")
+  principal=$(admin "select quote_literal(issuer) || ', ' || quote_literal(subject)
+                       from public.identities where id = '$expected'")
+  found=$(as_app "select lookup.identity_of_principal($principal)")
+  unknown=$(as_app "select coalesce(lookup.identity_of_principal('https://unknown.invalid', 'nobody')::text, 'none')")
+  if [ "$found" = "$expected" ] && [ "$unknown" = none ]; then
+    pass "identity lookup resolves a registered principal and nothing else"
+  else
+    fail "identity lookup does not behave as before the backup"
+  fi
+else
+  fail "no identity to probe the lookup function with"
+fi
+
+# 4. Constraints
+case "$(admin_expecting_error "begin; insert into public.tenants (id, slug, name)
+                values (gen_random_uuid(), 'Not A Slug', 'Probe'); rollback;")" in
+  *tenants_slug_valid*) pass "constraints still reject invalid data" ;;
+  *) fail "an invalid slug was not rejected by tenants_slug_valid" ;;
+esac
+
+if [ "$failures" -gt 0 ]; then
+  die "$failures check(s) failed: do not use this database"
+fi
+log "Restored database verified: safe to start the application against it."

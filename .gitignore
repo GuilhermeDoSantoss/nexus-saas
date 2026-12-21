@@ -36,3 +36,9 @@ Thumbs.db
 *.log
 logs/
 tmp/
+
+# Database backups hold customer data and never belong in the repository (VAL-03); the backup
+# script also refuses to write inside it.
+*.dump
+*.dump.partial
+*.restore.list

@@ -250,7 +250,7 @@ mostra está implementado: cada elemento carrega o próprio status.
 | 27 | Pipeline de CI/CD e DevSecOps | `Disponível` | [fonte](source/27-ci-cd-pipeline.mmd) · [claro](rendered/27-ci-cd-pipeline.light.svg) · [escuro](rendered/27-ci-cd-pipeline.dark.svg) |
 | 28 | Topologia de deployment | `Disponível` | [fonte](source/28-deployment-topology.mmd) · [claro](rendered/28-deployment-topology.light.svg) · [escuro](rendered/28-deployment-topology.dark.svg) |
 | 29 | Estratégia e pirâmide de testes | `Disponível` | [fonte](source/29-test-strategy.mmd) · [claro](rendered/29-test-strategy.light.svg) · [escuro](rendered/29-test-strategy.dark.svg) |
-| 30 | Recuperação de falhas | `Previsto` | Homologation, Performance & Recovery (`VAL`) |
+| 30 | Backup e recuperação do banco | `Disponível` | [fonte](source/30-database-recovery.mmd) · [claro](rendered/30-database-recovery.light.svg) · [escuro](rendered/30-database-recovery.dark.svg) |
 
 Visões adicionais, fora da lista original, que documentam o que já está implementado:
 
@@ -284,6 +284,7 @@ para uso fora do GitHub.
 | 27 | Os cinco jobs do workflow `CI` e o job do `CodeQL`, com seus gatilhos. | Jobs `contract`, `frontend` e `e2e`; não há deploy. |
 | 28 | Conjunto core do Compose: `app`, `postgres`, `keycloak` e o volume `postgres-data`. | Profile `observability`; profile `integration` e produção futuros (nenhum ambiente provisionado). |
 | 29 | Regras de arquitetura, guarda da infraestrutura, unitários, integração com PostgreSQL real, contexto de tenant e contrato de erros, smoke HTTP. | Unitários de domínio de negócio, isolamento adversarial, concorrência de quota e pagamento, contrato OpenAPI, E2E, carga; sandbox do PagBank em validação. |
+| 30 | Backup lógico do banco inteiro com checksum e impressões digitais, destino novo provisionado, restauração com recusas e em uma transação, verificação de catálogo, dados e isolamento como `nexus_app`, aplicação de pé sem reaplicar migrations. | Recuperação para um instante (PITR) com arquivamento de WAL. |
 | 31 | As quatro `SecurityFilterChain` e a resposta de cada tipo de requisição, com o `code` do documento de erro; na API de integração, scope exato por operação declarada e negação por padrão. | Cadeia das notificações financeiras. |
 | 32 | `nexus_migrator`, `nexus_app`, `nexus_lookup`, revogações de `PUBLIC`, quem conecta com qual role. | Tabelas por tenant com RLS. |
 | 33 | As pontes, o `GlobalProblemHandler`, o `ContainerErrorController`, a `ProblemDetailFactory` e o `ProblemLogger`. | Use cases de negócio que lançam `NexusException` (a tradução já existe). |

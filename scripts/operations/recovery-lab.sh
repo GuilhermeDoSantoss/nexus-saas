@@ -1,0 +1,217 @@
+#!/usr/bin/env bash
+#
+# Disposable recovery exercise of the Nexus database (VAL-03): source, backup, independent target,
+# restore, verification, application start, failure scenarios and timings.
+#
+# Usage:
+#   scripts/operations/recovery-lab.sh <application image> <backup directory outside the repository>
+#
+# Everything runs in its own Docker network with its own containers (nexus-recovery-*), its own
+# random passwords (generated here, never printed) and its own ports on 127.0.0.1 (15432 source,
+# 15433 target, 15434 unprovisioned target, 18080 application). The development environment, its
+# volume and its .env are never touched. Containers and the network are removed on exit, even on
+# failure; the backup files stay in the directory given, outside the repository.
+#
+# The data is synthetic: two identities and two organizations written through the runtime role
+# and the real tables of IAM-04 and ORG-01. Tables that do not exist yet (memberships and the
+# rest) are not exercised; their checks join the verification when the capabilities exist.
+
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=lib/postgres-tools.sh
+. "$(dirname "$0")/lib/postgres-tools.sh"
+
+app_image=${1:?usage: recovery-lab.sh <application image> <backup directory>}
+backup_root=$(safe_output_dir "${2:?usage: recovery-lab.sh <application image> <backup directory>}")
+network=nexus-recovery-lab
+source_port=15432 target_port=15433 bare_port=15434 app_port=18080
+image=$(postgres_tools_image)
+# Copies made below for the failure scenarios hold the same data as the backup.
+umask 077
+
+secret() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
+POSTGRES_SUPERUSER_PASSWORD=$(secret)
+NEXUS_DB_MIGRATOR_PASSWORD=$(secret)
+NEXUS_DB_APP_PASSWORD=$(secret)
+export POSTGRES_SUPERUSER_PASSWORD NEXUS_DB_MIGRATOR_PASSWORD NEXUS_DB_APP_PASSWORD
+
+cleanup() {
+  docker rm -f nexus-recovery-source nexus-recovery-target nexus-recovery-bare \
+    nexus-recovery-app >/dev/null 2>&1 || true
+  docker network rm "$network" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+cleanup
+docker network create "$network" >/dev/null
+
+results=()
+record() { results+=("$1"); log "RESULT $1"; }
+elapsed() { echo $(($(date +%s) - $1)); }
+
+# start_database <name> <port> <provisioned: yes|no>: the same image, settings and provisioning
+# script as the development environment; "no" gives a bare cluster for the refusal scenario.
+start_database() {
+  local mounts=()
+  [ "$3" = yes ] && mounts=(-v "$REPOSITORY_ROOT/infra/postgres/init:/docker-entrypoint-initdb.d:ro")
+  docker run -d --name "$1" --network "$network" -p "127.0.0.1:$2:5432" \
+    -e POSTGRES_DB=nexus -e POSTGRES_USER=postgres \
+    -e POSTGRES_PASSWORD="$POSTGRES_SUPERUSER_PASSWORD" \
+    -e NEXUS_DB_MIGRATOR_PASSWORD -e NEXUS_DB_APP_PASSWORD \
+    "${mounts[@]}" "$image" postgres -c shared_buffers=96MB -c max_connections=40 >/dev/null
+  for _ in $(seq 1 60); do
+    if docker exec "$1" pg_isready --host 127.0.0.1 --username postgres --dbname nexus >/dev/null 2>&1 \
+      && PGPASSWORD="$POSTGRES_SUPERUSER_PASSWORD" psql_query 127.0.0.1 "$2" nexus postgres "select 1" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 1
+  done
+  die "database $1 did not start"
+}
+
+# start_application <database container>: the real image; Liquibase runs at start-up as the
+# migration role. The identity provider is not needed to start (keys are fetched lazily).
+start_application() {
+  docker rm -f nexus-recovery-app >/dev/null 2>&1 || true
+  docker run -d --name nexus-recovery-app --network "$network" -p "127.0.0.1:$app_port:8080" \
+    -e NEXUS_DB_URL="jdbc:postgresql://$1:5432/nexus" \
+    -e NEXUS_DB_APP_PASSWORD -e NEXUS_DB_MIGRATOR_PASSWORD \
+    -e NEXUS_OIDC_ISSUER_URI=http://localhost:8081/realms/nexus \
+    -e NEXUS_OIDC_JWK_SET_URI=http://identity-provider.invalid/certs \
+    -e NEXUS_OIDC_TOKEN_URI=http://identity-provider.invalid/token \
+    -e NEXUS_BFF_CLIENT_SECRET=recovery-lab-unused \
+    -e NEXUS_PUBLIC_BASE_URL="http://localhost:$app_port" \
+    --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+    "$app_image" >/dev/null
+  for _ in $(seq 1 90); do
+    if [ "$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' \
+      "http://127.0.0.1:$app_port/actuator/health/readiness")" = 200 ]; then
+      return 0
+    fi
+    sleep 1
+  done
+  docker logs nexus-recovery-app 2>&1 | tail -n 20 >&2
+  die "the application did not become ready"
+}
+liquibase_runs() { docker logs nexus-recovery-app 2>&1 | sed -n 's/.*"message":"Run: *\([0-9]*\)".*/\1/p' | tail -n 1; }
+
+as_app() { # as_app <port> <sql>
+  PGPASSWORD="$NEXUS_DB_APP_PASSWORD" pg_tool "" psql -X -v ON_ERROR_STOP=1 -At \
+    -h 127.0.0.1 -p "$1" -d nexus -U nexus_app -c "$2"
+}
+as_admin() { PGPASSWORD="$POSTGRES_SUPERUSER_PASSWORD" psql_query 127.0.0.1 "$1" nexus postgres "$2"; }
+
+log "== 1-3. Source: provisioned cluster, real migrations"
+t=$(date +%s); start_database nexus-recovery-source $source_port yes
+start_application nexus-recovery-source
+record "source migrated by the application: Liquibase ran $(liquibase_runs) changesets ($(elapsed "$t") s)"
+docker rm -f nexus-recovery-app >/dev/null
+
+log "== 4-5. Synthetic data through the runtime role"
+for n in 1 2; do
+  identity=$(as_admin $source_port "select gen_random_uuid()")
+  tenant=$(as_admin $source_port "select gen_random_uuid()")
+  as_app $source_port "insert into public.identities (id, issuer, subject)
+                        values ('$identity', 'https://identity.recovery-lab.invalid/realms/nexus', 'synthetic-person-$n')" >/dev/null
+  as_app $source_port "begin; select set_config('app.tenant_id', '$tenant', true);
+                       insert into public.tenants (id, slug, name)
+                       values ('$tenant', 'synthetic-org-$n', 'Organização Sintética $n'); commit;" >/dev/null
+done
+record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
+
+log "== 6-8. Backup and integrity"
+t=$(date +%s)
+dump=$(PGPASSWORD="$POSTGRES_SUPERUSER_PASSWORD" "$OPERATIONS_DIR/backup-postgres.sh" \
+  --host 127.0.0.1 --port $source_port --database nexus --user postgres --output-dir "$backup_root")
+record "backup: $(elapsed "$t") s end to end, $(file_bytes "$dump") bytes, checksum and table of contents verified"
+base=$(basename "$dump" .dump)
+# A write after the backup: the restore must NOT contain it. This is the recovery point made
+# visible: a logical backup holds the database as it was when the dump started, nothing later.
+late=$(as_admin $source_port "select gen_random_uuid()")
+as_app $source_port "begin; select set_config('app.tenant_id', '$late', true);
+                     insert into public.tenants (id, slug, name)
+                     values ('$late', 'written-after-backup', 'Escrita depois do backup'); commit;" >/dev/null
+
+log "== 9-10. Independent target, provisioned like a new environment"
+t=$(date +%s); start_database nexus-recovery-target $target_port yes
+record "target provisioned: $(elapsed "$t") s"
+
+restore() { # restore <port> <backup file> [confirm]: exit status of the restore script
+  PGPASSWORD="$POSTGRES_SUPERUSER_PASSWORD" "$OPERATIONS_DIR/restore-postgres.sh" --backup "$2" \
+    --host 127.0.0.1 --port "$1" --database nexus --user postgres \
+    --confirm-target "${3:-nexus@127.0.0.1:$1}"
+}
+refused() { # refused <description> <command...>: the command must fail; its reason is recorded
+  local reason
+  if reason=$("${@:2}" 2>&1 >/dev/null); then
+    record "NOT REFUSED: $1"
+  else
+    record "refused as expected: $1 -> $(printf '%s\n' "$reason" | sed -n 's/.*ERROR: //p' | tail -n 1)"
+  fi
+}
+verify() {
+  PGPASSWORD="$POSTGRES_SUPERUSER_PASSWORD" "$OPERATIONS_DIR/verify-restored-database.sh" \
+    --backup "$dump" --host 127.0.0.1 --port $target_port --database nexus --user postgres
+}
+
+log "== Failure scenarios (before the real restore, against the same empty target)"
+refused "missing backup file" restore $target_port "$backup_root/does-not-exist.dump"
+cp "$dump" "$backup_root/$base-tampered.dump"
+for ext in manifest catalog data; do cp "$backup_root/$base.$ext" "$backup_root/$base-tampered.$ext"; done
+(cd "$backup_root" && sha256_write "$base.dump" | sed "s/$base.dump/$base-tampered.dump/" >"$base-tampered.sha256")
+printf 'corrupted' | dd of="$backup_root/$base-tampered.dump" bs=1 seek=4096 conv=notrunc 2>/dev/null
+refused "corrupted backup (checksum mismatch)" restore $target_port "$backup_root/$base-tampered.dump"
+head -c "$(($(file_bytes "$dump") * 2 / 3))" "$dump" >"$backup_root/$base-truncated.dump"
+for ext in manifest catalog data; do cp "$backup_root/$base.$ext" "$backup_root/$base-truncated.$ext"; done
+(cd "$backup_root" && sha256_write "$base-truncated.dump" >"$base-truncated.sha256")
+refused "truncated backup with a matching checksum (interrupted copy)" restore $target_port "$backup_root/$base-truncated.dump"
+# Cut inside the data section: the table of contents still reads, so the restore starts, writes,
+# and fails on the missing data. The single transaction must leave the target empty.
+head -c "$(($(file_bytes "$dump") * 97 / 100))" "$dump" >"$backup_root/$base-cut-in-data.dump"
+for ext in manifest catalog data; do cp "$backup_root/$base.$ext" "$backup_root/$base-cut-in-data.$ext"; done
+(cd "$backup_root" && sha256_write "$base-cut-in-data.dump" >"$base-cut-in-data.sha256")
+refused "backup cut inside its data (restore starts and fails midway)" restore $target_port "$backup_root/$base-cut-in-data.dump"
+record "target after the failed restores: $(as_admin $target_port "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('public','lookup')") application relations"
+refused "restore into the source cluster" restore $source_port "$dump"
+refused "target not confirmed by the operator" restore $target_port "$dump" "nexus@127.0.0.1:9999"
+refused "wrong administrator password" env POSTGRES_SUPERUSER_PASSWORD=wrong-password \
+  bash -c "PGPASSWORD=wrong-password '$OPERATIONS_DIR/restore-postgres.sh' --backup '$dump' --host 127.0.0.1 --port $target_port --database nexus --user postgres --confirm-target nexus@127.0.0.1:$target_port"
+refused "server unreachable" restore 15499 "$dump"
+start_database nexus-recovery-bare $bare_port no
+refused "target without the application roles (not provisioned)" restore $bare_port "$dump"
+
+log "== 11-12. Restore"
+t=$(date +%s); restore $target_port "$dump"
+record "restore: $(elapsed "$t") s end to end"
+refused "second restore over a database that is no longer empty" restore $target_port "$dump"
+
+log "== 13-18. Verification"
+t=$(date +%s)
+if verify; then
+  record "verification passed: $(elapsed "$t") s"
+else
+  record "VERIFICATION FAILED: $(elapsed "$t") s"
+fi
+
+log "== 19-20. Application against the restored database"
+t=$(date +%s); start_application nexus-recovery-target
+record "application ready on the restored database: $(elapsed "$t") s; Liquibase ran $(liquibase_runs) changesets"
+probe() { curl -s --noproxy '*' -o /dev/null -w '%{http_code}' "$@"; }
+record "recovery point: source has $(as_admin $source_port "select count(*) from public.tenants") organizations now, the restored target $(as_admin $target_port "select count(*) from public.tenants"); the organization written after the backup is $( [ "$(as_admin $target_port "select count(*) from public.tenants where slug = 'written-after-backup'")" = 0 ] && echo absent || echo PRESENT)"
+record "readiness $(probe "http://127.0.0.1:$app_port/actuator/health/readiness"), anonymous integration API $(probe "http://127.0.0.1:$app_port/api/v1/projects"), anonymous browser session $(probe "http://127.0.0.1:$app_port/app/api/v1/session")"
+
+log "== Negative controls: the verification must reject a tampered restore"
+docker rm -f nexus-recovery-app >/dev/null
+as_admin $target_port "alter table public.tenants no force row level security" >/dev/null
+refused "verification of a restore without FORCE ROW LEVEL SECURITY" verify
+as_admin $target_port "alter table public.tenants force row level security" >/dev/null
+as_admin $target_port "grant select on public.identities to nexus_app" >/dev/null
+refused "verification of a restore where the runtime role can read identities" verify
+as_admin $target_port "revoke select on public.identities from nexus_app" >/dev/null
+if verify >/dev/null 2>&1; then record "verification passes again once both changes are undone"; else record "VERIFICATION STILL FAILING after undoing the changes"; fi
+as_admin $target_port "update public.tenants set name = name || ' (changed)' where slug = 'synthetic-org-1'" >/dev/null
+refused "verification of a restore whose data differs from the backup" verify
+
+log "== Summary"
+printf '%s\n' "${results[@]}"
+printf 'backup kept in %s (%s.*)\n' "$backup_root" "$base"
+printf 'environment: %s, %s CPUs, %s MiB of memory\n' "$(uname -sr)" "$(nproc 2>/dev/null || echo ?)" \
+  "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo ?)"
