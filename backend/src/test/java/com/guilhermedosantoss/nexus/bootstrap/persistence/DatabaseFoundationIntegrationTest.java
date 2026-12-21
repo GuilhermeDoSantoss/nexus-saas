@@ -277,20 +277,26 @@ class DatabaseFoundationIntegrationTest {
         Statement statement = connection.createStatement()) {
       try (ResultSet rows =
           statement.executeQuery(
-              "select id from databasechangelog where exectype = 'EXECUTED' order by orderexecuted")) {
+              "select id from public.databasechangelog where exectype = 'EXECUTED'"
+                  + " order by orderexecuted")) {
         while (rows.next()) {
           executedChangesets.add(rows.getString("id"));
         }
       }
       try (ResultSet owner =
           statement.executeQuery(
-              "select tableowner from pg_tables where tablename = 'databasechangelog'")) {
+              // Fixtures keep Liquibase histories of their own in fixture schemas: only the
+              // application's history, in public, says who ran the application's changesets.
+              "select tableowner from pg_tables"
+                  + " where schemaname = 'public' and tablename = 'databasechangelog'")) {
         assertThat(owner.next()).isTrue();
         historyTableOwner = owner.getString("tableowner");
       }
     }
 
-    assertThat(executedChangesets).contains("platform-schema-privileges-baseline");
+    assertThat(executedChangesets)
+        .containsSubsequence(
+            "platform-schema-privileges-baseline", "tenant-isolation-restricted-lookup-schema");
     assertThat(historyTableOwner).isEqualTo(PostgresTestDatabase.MIGRATION_ROLE);
   }
 

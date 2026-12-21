@@ -1,0 +1,6 @@
+# Test fixture: the published function, then its replacement by the full recipe.
+databaseChangeLog:
+  - include:
+      file: db/fixture/restricted-membership-lookup/evolution.sql
+  - include:
+      file: db/fixture/restricted-membership-lookup/evolution-replacement.sql

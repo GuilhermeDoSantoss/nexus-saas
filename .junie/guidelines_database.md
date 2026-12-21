@@ -145,24 +145,27 @@ select set_config('app.tenant_id', $1, true);  -- third arg true = transaction-l
 Três consultas precisam ocorrer antes de existir tenant: memberships de uma identidade, convite
 pelo hash do token, cobrança pela referência do provedor. O modelo de propriedade e de privilégios
 é o do [ADR-013](../docs/adr/ADR-013-lookup-function-ownership.md), **aceito como direção** em
-`GOV-23` (alternativa A2) e validado na implementação de `ISO-03`, onde as funções são criadas. Para cada
-consulta:
+`GOV-23` (alternativa A2). O mecanismo foi implementado e validado no `ISO-03`
+([lookup restrito](../docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)); cada função real é
+criada no changeset que cria a última tabela que ela lê. Para cada consulta:
 
 ```sql
 create function lookup.memberships_of_principal(p_issuer text, p_subject text)
-  returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
+  returns table (tenant_id uuid, role text, tenant_status text)
   language sql
   stable
   strict
   security definer
   set search_path = pg_catalog, pg_temp
 as $$
-  select m.tenant_id, m.role, m.status, t.status
+  select m.tenant_id, m.role, t.status
     from public.identities i
     join public.memberships m on m.identity_id = i.id
     join public.tenants t on t.id = m.tenant_id
    where i.issuer = p_issuer
      and i.subject = p_subject
+     and m.status = 'ACTIVE'
+   order by m.tenant_id
 $$;
 
 revoke all on function lookup.memberships_of_principal(text, text) from public;
@@ -194,8 +197,16 @@ revoke create on schema lookup from nexus_lookup;
   `issuer` e `subject` extraídos do token já validado.
 - Proibido criar repositório, função ou view genérica com acesso cross-tenant. Proibido conceder
   `BYPASSRLS`, `SUPERUSER` ou `TEMPORARY` à role de runtime para contornar o modelo.
-- O nome do schema e a assinatura exata são definidos na implementação (`ISO-03`); o modelo acima
-  é obrigatório. As provas que o sustentam são reproduzíveis com
+- **Toda função e toda leitura do `nexus_lookup` entram em `ApprovedLookupAccess.APPLICATION` no
+  mesmo commit** (assinatura e resultado da função; colunas de cada tabela). Sem isso o build
+  reprova: `RestrictedLookupCatalog` e `TenantIsolationCatalog` não aceitam nada que não esteja
+  declarado, e não existe exceção por nome de schema.
+- **Em SQL formatado do Liquibase, nenhuma linha de comentário pode começar com `-- changeset`,
+  `-- rollback`, `-- precondition` e afins:** o parser lê a linha como diretiva e o changelog
+  quebra. Reescreva a frase.
+- O modelo acima é obrigatório. As provas que o sustentam estão em
+  `RestrictedLookupCatalogIntegrationTest`, `RestrictedLookupPrivilegesIntegrationTest` e
+  `RestrictedMembershipLookupIntegrationTest`; os experimentos originais são reproduzíveis com
   [`run-all.sh`](../docs/security/investigations/lookup-function-ownership/README.md).
 
 ## 6. Transações

@@ -5,7 +5,8 @@
 > crash-loops, and if it waits for the changelog lock the application stays down without
 > restarting. Injected and recovered on 2026-12-20: database unreachable at startup, wrong
 > migration password, checksum mismatch of an applied changeset, a failing changeset precondition
-> (missing database role), and a changelog lock left held. Three things are easy to miss:
+> (missing database role), and a changelog lock left held; on 2026-12-21, a volume provisioned
+> before the `lookup` schema existed (`ISO-03`). Three things are easy to miss:
 > Liquibase writes the reason of a validation failure at `INFO` level (logger `liquibase.ui`), the
 > expected and actual values of a failed precondition appear only inside the stack trace, and a
 > held lock does not block startup when there is nothing to migrate.
@@ -216,6 +217,7 @@ nexus_migrator|t|f|f
 | Checksum de changeset aplicado diverge do arquivo | Sim | `Validation Failed: 1 changesets check sum ... was: ... but is now: ...` |
 | Lock do changelog preso, com changeset pendente | Sim | `Waiting for changelog lock....` a cada 10 s; `restartCount=0` |
 | Precondição de changeset reprovada (role `nexus_lookup` ausente) | Sim | Causa `PreconditionFailedException: Preconditions Failed`; no stack trace, `SQL Precondition failed.  Expected '2' got '1'` |
+| Volume provisionado antes do schema `lookup` (`ISO-03`) | Sim | `Running Changeset: ...restricted-lookup-schema.sql::tenant-isolation-restricted-lookup-schema::nexus`, seguido de `encountered an exception` e `SQL Precondition failed.  Expected '1' got '0'`; resumo `Run: 0`, `Previously run: 1` |
 | Erro de SQL em changeset novo | Não | Ver "Não validado em runtime" |
 
 Um checksum diverge por dois motivos, e a recuperação é oposta em cada um:
@@ -297,6 +299,27 @@ inteiro. No ambiente local, quando o volume não tem nada a preservar, apagar o 
 ([recuperação do ambiente](development-environment-recovery.md), nível 4) reexecuta o script de
 provisionamento completo.
 
+**Schema `lookup` ausente** (volume criado antes de `ISO-03`). O script de provisionamento só roda
+quando o volume é criado; volumes anteriores não têm o schema que ele passou a criar, e a role de
+migrations não pode criá-lo (não tem `CREATE` no banco, por desenho). A correção é a mesma
+instrução do script, como superusuário, nunca dar `CREATE` no banco a `nexus_migrator` nem afrouxar
+a precondição:
+
+```bash
+docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "create schema if not exists lookup authorization nexus_migrator"'
+```
+
+Saída observada: `CREATE SCHEMA`. A falha acontece antes de qualquer alteração do changeset, então
+a tentativa seguinte o aplica inteiro. Conferência:
+
+```bash
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "select id from public.databasechangelog order by orderexecuted" -c "select nspname, pg_get_userbyid(nspowner), nspacl from pg_namespace where nspname = '"'"'lookup'"'"'"'
+```
+
+Esperado: `platform-schema-privileges-baseline`, `tenant-isolation-restricted-lookup-schema` e
+`lookup|nexus_migrator|{nexus_migrator=UC/nexus_migrator,nexus_app=U/nexus_migrator}` (nada para
+`PUBLIC` nem para `nexus_lookup`).
+
 Para as causas não observadas não há procedimento validado. Regra que vale para todas: a correção
 de um changeset aplicado é um changeset novo.
 
@@ -366,6 +389,7 @@ x86_64, sandbox de nuvem), em três rodadas:
 | Checksum divergente | `update databasechangelog set md5sum = '9:000...0'` como `nexus_migrator`, e `docker compose restart app` | Readiness `200` até reiniciar. Depois: `restartCount` 3 em 10 s; mensagem `was: 9:000...0 but is now: 9:7edd5ba1...` em `INFO`; `up --wait` retornou 1 em 1,2 s com `container nexus-saas-app-1 is unhealthy` | `UPDATE` de volta ao valor de `is now`: readiness `200` em 3,2 s, pela política de reinício |
 | Lock preso, nada a migrar | `update databasechangeloglock set locked = true, ...` e `docker compose restart app` | Aplicação iniciou em 2,7 s e ficou `healthy`; a linha continuou `locked = t` | Nenhuma necessária para subir |
 | Lock preso, changeset pendente | Lock mantido e registro do changeset de base removido de `databasechangelog` (o changeset é idempotente: só `REVOKE` e `GRANT`), e `docker compose restart app` | `Waiting for changelog lock....` a cada 10 s durante os 50 s observados; porta derrubando conexões; `health: starting`; `restartCount=0` | `UPDATE` liberando o lock: lock adquirido na verificação seguinte, changeset executado em 14 ms, readiness `200` em 1,1 s, sem reiniciar |
+| Schema `lookup` ausente | Volume existente, criado antes de `ISO-03` (só com `platform-schema-privileges-baseline`); imagem reconstruída com o código de `ISO-03` e `docker compose up --detach --no-build --no-deps --force-recreate app` | Ciclo de reinício (`Restarting (1)`); `SQL Precondition failed.  Expected '1' got '0'` no changeset `tenant-isolation-restricted-lookup-schema`; `Run: 0`, `Previously run: 1` | `create schema if not exists lookup authorization nexus_migrator` como superusuário; a aplicação foi reiniciada manualmente para encurtar a espera e ficou `healthy` em até 6 s (a política de reinício faria o mesmo; esse caminho não foi cronometrado); changeset `EXECUTED`; ACL como na conferência acima; `smoke test passed` (18 de 18) |
 | Precondição reprovada | Volume novo; só o PostgreSQL iniciado; `drop role nexus_lookup` como superusuário, antes da primeira migration; depois `up --wait` | `up --wait` retornou 1 depois de 19,9 s com `container nexus-saas-app-1 is unhealthy`; ciclo de reinício (`restartCount` 3 e, pouco depois, 5); causa `PreconditionFailedException: Preconditions Failed`; no stack trace, `Expected '2' got '1'`; lock liberado e `databasechangelog` com zero linhas depois da falha | `create role` e `grant` acima: readiness `200` em 1,0 s, pela política de reinício; `up --wait` retornou 0; changeset registrado como `EXECUTED` com o checksum original; `smoke test passed` |
 
 Estado do banco ao fim das injeções de checksum e de lock: checksum original, lock livre,

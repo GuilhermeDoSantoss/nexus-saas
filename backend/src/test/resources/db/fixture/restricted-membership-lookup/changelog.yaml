@@ -1,0 +1,7 @@
+# Test fixture changelog for the restricted membership lookup (ISO-03). Never included by the
+# application changelog; applied by RestrictedLookupFixture with its own bookkeeping tables.
+databaseChangeLog:
+  - include:
+      file: db/fixture/restricted-membership-lookup/model.sql
+  - include:
+      file: db/fixture/restricted-membership-lookup/function.sql

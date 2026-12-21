@@ -23,6 +23,7 @@ import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.testsupport.ApprovedLookupAccess;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.TenantIsolationCatalog;
@@ -63,11 +64,28 @@ class TenantIsolationCatalogIntegrationTest {
 
   private static final String VIOLATIONS = "fixture_catalog_violations";
 
+  /**
+   * Lookup reads approved for the fixture ({@code ISO-03}): {@code approved_lookup_read} is the
+   * compliant shape and must not be reported; the other two tables are declared but receive a
+   * policy for every command and an undeclared column, which must be.
+   */
+  private static final ApprovedLookupAccess LOOKUP_READS =
+      new ApprovedLookupAccess(
+          Map.of(),
+          Map.of(
+              "approved_lookup_read", Set.of("id"),
+              "lookup_policy_for_all", Set.of("id"),
+              "lookup_undeclared_column", Set.of("id")));
+
   @Test
   void theMigratedApplicationSchemaConformsToTheTenantIsolationBaseline() throws SQLException {
     try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole()) {
       List<Violation> violations =
-          TenantIsolationCatalog.violations(connection, APPLICATION_SCHEMA, DECLARED_GLOBAL_TABLES);
+          TenantIsolationCatalog.violations(
+              connection,
+              APPLICATION_SCHEMA,
+              DECLARED_GLOBAL_TABLES,
+              ApprovedLookupAccess.APPLICATION);
 
       assertThat(violations).as("tenant isolation baseline of %s", APPLICATION_SCHEMA).isEmpty();
     }
@@ -75,7 +93,8 @@ class TenantIsolationCatalogIntegrationTest {
 
   /**
    * Relations outside the application schema would escape the check above. Only test fixture
-   * schemas may hold relations; the lookup schema of {@code ISO-03} will hold functions only.
+   * schemas may hold relations; the lookup schema of {@code ISO-03} holds functions only, which
+   * {@code RestrictedLookupCatalogIntegrationTest} also enforces with a rule of its own.
    */
   @Test
   void noApplicationRelationLivesOutsideTheCheckedSchema() throws SQLException {
@@ -112,7 +131,8 @@ class TenantIsolationCatalogIntegrationTest {
       createViolationFixtures(connection);
 
       Map<String, Set<Rule>> reported =
-          TenantIsolationCatalog.violations(connection, VIOLATIONS, Set.of("declared_global"))
+          TenantIsolationCatalog.violations(
+                  connection, VIOLATIONS, Set.of("declared_global"), LOOKUP_READS)
               .stream()
               .collect(groupingBy(Violation::relation, mapping(Violation::rule, toSet())));
 
@@ -141,6 +161,9 @@ class TenantIsolationCatalogIntegrationTest {
                   Map.entry("granted_to_public", Set.of(PRIVILEGE_GRANTED_TO_PUBLIC)),
                   Map.entry("granted_to_lookup", Set.of(PRIVILEGE_FOR_UNEXPECTED_ROLE)),
                   Map.entry("column_granted_to_lookup", Set.of(PRIVILEGE_FOR_UNEXPECTED_ROLE)),
+                  // Declared tables, but not the declared shape: still reported.
+                  Map.entry("lookup_policy_for_all", Set.of(POLICY_FOR_UNEXPECTED_ROLE)),
+                  Map.entry("lookup_undeclared_column", Set.of(PRIVILEGE_FOR_UNEXPECTED_ROLE)),
                   Map.entry("restrictive_only", Set.of(MISSING_TENANT_POLICY)),
                   Map.entry("child_by_id_only", Set.of(FOREIGN_KEY_WITHOUT_TENANT_ID)),
                   Map.entry("undeclared_global", Set.of(UNDECLARED_GLOBAL_TABLE)),
@@ -156,8 +179,9 @@ class TenantIsolationCatalogIntegrationTest {
 
   /**
    * Compliant relations ({@code compliant_parent}, {@code compliant_child}, {@code
-   * restrictive_extra}, {@code view_as_invoker}, {@code declared_global}) are created next to the
-   * broken ones, so the expected map above also proves they are not reported.
+   * restrictive_extra}, {@code view_as_invoker}, {@code declared_global}, {@code
+   * approved_lookup_read}) are created next to the broken ones, so the expected map above also
+   * proves they are not reported.
    */
   private static void createViolationFixtures(Connection connection) throws SQLException {
     String canonical = "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid";
@@ -231,6 +255,20 @@ class TenantIsolationCatalogIntegrationTest {
     statements.addAll(compliantTable("policy_for_lookup", canonical, ""));
     statements.add(
         "create policy lookup_reads on policy_for_lookup for select to nexus_lookup using (true)");
+
+    statements.addAll(compliantTable("approved_lookup_read", canonical, ""));
+    statements.add("grant select (id) on approved_lookup_read to nexus_lookup");
+    statements.add(
+        "create policy lookup_read on approved_lookup_read for select to nexus_lookup using (true)");
+    statements.addAll(compliantTable("lookup_policy_for_all", canonical, ""));
+    statements.add("grant select (id) on lookup_policy_for_all to nexus_lookup");
+    statements.add(
+        "create policy lookup_read on lookup_policy_for_all for all to nexus_lookup using (true)");
+    statements.addAll(compliantTable("lookup_undeclared_column", canonical, ""));
+    statements.add("grant select (id, tenant_id) on lookup_undeclared_column to nexus_lookup");
+    statements.add(
+        "create policy lookup_read on lookup_undeclared_column for select to nexus_lookup"
+            + " using (true)");
 
     statements.addAll(compliantTable("truncate_granted", canonical, ""));
     statements.add("grant truncate on truncate_granted to nexus_app");

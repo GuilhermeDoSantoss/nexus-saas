@@ -1,8 +1,10 @@
 # ADR-013 — Propriedade e privilégios das funções de lookup anteriores ao contexto de tenant
 
-- **Status:** Aceito como direção arquitetural em 2026-12-20 (`GOV-23`): alternativa A2. A
-  aprovação definitiva depende da implementação e da validação em PostgreSQL real no `ISO-03`;
-  nenhuma função de lookup existe ainda
+- **Status:** Aceito como direção arquitetural em 2026-12-20 (`GOV-23`): alternativa A2.
+  Mecanismo implementado e validado em 2026-12-21 (`ISO-03`): schema `lookup`, privilégios,
+  verificação de catálogo no build e a receita executada pelo Liquibase 5.0.5 sobre PostgreSQL
+  17.12, com fixtures. A função de memberships no schema real depende das tabelas de `IAM-04`,
+  `ORG-01` e `ORG-02`. A aprovação definitiva é do responsável pelo projeto
 - **Data:** 2026-12-20
 - **Capacidades afetadas:** Tenant Isolation; Identity and Access Management; Team Membership &
   Invitations; Payment Processing
@@ -118,8 +120,19 @@ propriedade das funções.**
    `CREATE OR REPLACE` como `nexus_migrator` falha com `must be owner`, o que é o comportamento
    desejado: a função publicada não muda sem passar de novo por todos os passos.
 
-O nome do schema e a assinatura exata de cada função são fixados na implementação (`ISO-03`). O
-que este ADR fixa é o modelo de propriedade e de privilégios.
+O que este ADR fixa é o modelo de propriedade e de privilégios. A implementação (`ISO-03`) fixou o
+schema `lookup` e o contrato da função de memberships:
+
+```sql
+lookup.memberships_of_principal(p_issuer text, p_subject text)
+  returns table (tenant_id uuid, role text, tenant_status text)
+```
+
+Diferença em relação ao esboço acima: a função devolve **só memberships `ACTIVE`** e por isso não
+devolve `membership_status` (seria sempre o mesmo valor). Uma membership `REVOKED` não aparece; uma
+organização `SUSPENDED` aparece com o status, para o Resolver responder `403` (`GOV-15`). O
+contrato completo, a matriz de privilégios e as provas estão em
+[`RESTRICTED_MEMBERSHIP_LOOKUP.md`](../architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md).
 
 ### O que cada função pode revelar
 
@@ -128,13 +141,14 @@ nem SQL dinâmico; `STRICT` faz argumento `NULL` devolver nenhuma linha.
 
 | Função | Entrada | Saída máxima |
 |---|---|---|
-| Memberships da identidade autenticada | `issuer`, `subject` do token já validado | `tenant_id`, papel, status da membership e status da organização dessa identidade |
+| Memberships da identidade autenticada | `issuer`, `subject` do token já validado | `tenant_id`, papel e status da organização de cada membership `ACTIVE` dessa identidade |
 | Convite a aceitar | hash do token do convite | `tenant_id` e id do convite |
 | Cobrança notificada | provedor e referência do provedor | `tenant_id` e id do pagamento |
 
 O banco não tem como saber quem está chamando: a restrição "à identidade autenticada" é garantida
 pela aplicação, que só passa `issuer` e `subject` extraídos do token validado, nunca de entrada do
-cliente. Isso é verificado por teste e revisão em `ISO-03` e `ISO-06`.
+cliente. Isso é verificado por teste e revisão no `ISO-06` (Tenant Resolver), o primeiro código que
+chama a função.
 
 ## Alternativas consideradas
 
@@ -165,8 +179,9 @@ Comparação das três alternativas viáveis:
 
 - **Positivas.** O runtime continua sem nenhum caminho genérico entre tenants. Um defeito em uma
   função de lookup alcança, no máximo, leitura das colunas concedidas a `nexus_lookup`. As
-  migrations continuam sendo DDL comum da role de migrations. O risco `R-13` fica resolvido quando
-  este ADR for aceito e `ISO-03` implementado.
+  migrations continuam sendo DDL comum da role de migrations. O risco `R-13` (a receita antiga não
+  funcionava) está mitigado pela receita validada no `ISO-03`; fecha quando a primeira função real
+  passar pela verificação de catálogo no schema da aplicação.
 - **Negativas e trade-offs aceitos.** O script de provisionamento ganha um schema. Alterar uma
   função custa quatro comandos em vez de um. A transferência de propriedade é um padrão pouco
   comum e precisa estar comentada em cada changeset.
@@ -174,31 +189,38 @@ Comparação das três alternativas viáveis:
   escolhidos. O alcance é a membership de uma identidade cujo par `issuer` + `subject` o atacante
   já conheça. A mitigação primária continua sendo SQL sempre parametrizado (ADR-002).
 - **Dependência de revisão.** Uma função criada nesse schema por outra role que não
-  `nexus_migrator` nasceria executável por `PUBLIC`. É item de Code Review e de teste de catálogo.
+  `nexus_migrator` nasceria executável por `PUBLIC`. É item de Code Review e é reprovada no build
+  (`LOOKUP_FUNCTION_EXECUTE_NOT_ALLOWED`).
+- **Bancos já provisionados** não têm o schema `lookup`: a migration falha fechada e o passo de
+  superusuário está validado no [runbook de falha de migration](../operations/runbooks/migration-failure.md).
 
 ## Invariantes e impacto de mudança
 
-| Mudança | Consequência | Proteção prevista em `ISO-03` |
+| Mudança | Consequência | Proteção (implementada em `ISO-03`, regras de `RestrictedLookupCatalog`) |
 |---|---|---|
-| `search_path` sem `pg_temp` por último, ou nomes sem schema | Função sequestrável por tabela temporária, se `TEMPORARY` for concedido algum dia | Teste de catálogo sobre `proconfig` e teste adversarial com relação temporária |
-| Conceder `TEMPORARY` a `nexus_app` ou a `PUBLIC` | Remove a barreira externa do sequestro | Teste de catálogo sobre privilégios do banco |
-| Esquecer o `REVOKE CREATE` depois da transferência | `nexus_lookup` passa a poder criar objetos no schema dedicado | Teste de catálogo: `nexus_lookup` sem `CREATE` em qualquer schema |
-| Tornar `nexus_app` membro de `nexus_lookup` | Leitura de memberships de todos os tenants | Teste de catálogo sobre `pg_auth_members` (já coberto pelo script de diagnóstico de isolamento) |
-| Policy `FOR SELECT TO nexus_lookup` mais larga que a função precisa | Um defeito na função revela mais colunas ou linhas | `SELECT` por coluna; teste que lista os privilégios de `nexus_lookup` |
-| Função com argumento opcional, padrão de busca ou SQL dinâmico | Enumeração de identidades ou de organizações | Revisão dedicada; teste com `NULL`, vazio e curingas |
-| Criar a função com dono `nexus_migrator` "para simplificar" | Zero linhas com `FORCE`, ou pressão para remover `FORCE` | Teste de catálogo sobre o dono de cada função do schema |
+| `search_path` sem `pg_temp` por último, ou nomes sem schema | Função sequestrável por tabela temporária, se `TEMPORARY` for concedido algum dia | `LOOKUP_FUNCTION_SEARCH_PATH_NOT_PINNED`; teste adversarial com relações temporárias plantadas |
+| Conceder `TEMPORARY` a `nexus_app` ou a `PUBLIC` | Remove a barreira externa do sequestro | `schemaPrivilegesAreDenyByDefault` (`DatabaseFoundationIntegrationTest`); para `nexus_lookup`, `LOOKUP_ROLE_CAN_CREATE` |
+| Esquecer o `REVOKE CREATE` depois da transferência | `nexus_lookup` passa a poder criar objetos no schema dedicado | `LOOKUP_ROLE_CAN_CREATE` (mutação executada: detectada) |
+| Tornar `nexus_app` membro de `nexus_lookup` | Leitura de memberships de todos os tenants | `runtimeRoleIsNotMemberOfAnyOtherRole`; `onlyTheMigrationRoleMayAssumeTheLookupRoleAndItCannotPassItOn` fixa os membros exatos |
+| Policy `FOR SELECT TO nexus_lookup` mais larga que a função precisa | Um defeito na função revela mais colunas ou linhas | `LOOKUP_READ_NOT_APPROVED` e `LOOKUP_POLICY_NOT_APPROVED`, contra a declaração por coluna |
+| Função com argumento opcional, padrão de busca ou SQL dinâmico | Enumeração de identidades ou de organizações | `LOOKUP_FUNCTION_NOT_PLAIN_SQL`, `LOOKUP_FUNCTION_NOT_STRICT`, resultado fixado na declaração; teste com `NULL`, vazio, curingas e aspas |
+| Criar a função com dono `nexus_migrator` "para simplificar" | Zero linhas com `FORCE`, ou pressão para remover `FORCE` | `LOOKUP_FUNCTION_NOT_OWNED_BY_LOOKUP_ROLE` |
+| Nova função no schema sem revisão | Leitura entre tenants fora do que foi aprovado | `LOOKUP_FUNCTION_NOT_APPROVED`: toda função precisa estar em `ApprovedLookupAccess` |
 
 ## Itens não verificados
 
-- Execução pelo Liquibase 5: os comandos foram executados com `psql`, na ordem em que um changeset
-  os executaria e em uma única transação. O comportamento da ferramenta ao criar um objeto e
-  transferi-lo no mesmo changeset será confirmado em `ISO-03`.
+- ~~Execução pelo Liquibase 5~~ **Verificada em `ISO-03`** (Liquibase 5.0.5): criação e
+  transferência no mesmo changeset; uma falha entre o `GRANT CREATE` e o `REVOKE` não deixa
+  função, `CREATE` nem linha no histórico; `CREATE OR REPLACE` da função publicada é recusado; a
+  substituição por `DROP` + receita completa mantém o modelo.
 - Restauração de um `pg_dump`: o dump registra `ALTER FUNCTION ... OWNER TO nexus_lookup`; a ordem
   de restauração em um banco vazio não foi exercitada.
-- Custo de execução das funções e plano de consulta: fora do escopo; medição em `ISO-05`.
+- Plano de consulta: medido em laboratório no `ISO-03` (acesso só por índice, inclusive para uma
+  identidade em 50 organizações). Custo sob carga: `ISO-05`.
 - As funções de convite e de cobrança seguem o mesmo modelo por analogia; só a de memberships foi
-  executada, e sobre um modelo descartável.
+  executada, e sobre fixtures.
 - O teste de que a aplicação só passa `issuer` e `subject` do token validado depende de `ISO-06`.
+- A função de memberships no schema real depende de `IAM-04`, `ORG-01` e `ORG-02`.
 
 ## Referências
 

@@ -148,6 +148,14 @@ que tabela nova sem policy quebre o build). A forma de cada tabela já é exigid
 `TenantRowLevelSecurityIntegrationTest` e são repetidos sobre as tabelas reais em `ISO-05`. Critério de aceite: nenhuma tentativa cruzada lê ou
 modifica dado não autorizado.
 
+O item 13 está provado no nível do lookup restrito (`ISO-03`): uma membership revogada some do
+resultado na consulta seguinte (`RestrictedMembershipLookupIntegrationTest`); a negação da
+requisição é do `ISO-06`. O lookup tem verificação de catálogo própria
+(`RestrictedLookupCatalogIntegrationTest`, uma fixture quebrada por regra) e testes de privilégio
+das três roles (`RestrictedLookupPrivilegesIntegrationTest`). Fixtures que rodam pelo Liquibase
+não podem substituir um objeto compartilhado por outras classes de teste: a evolução de função usa
+uma função e um schema próprios, senão uma mutação na receita principal fica invisível.
+
 ## 8. Segurança
 
 - Sessão válida, expirada, logout, reutilização indevida, acesso não autenticado.

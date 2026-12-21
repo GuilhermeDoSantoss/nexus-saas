@@ -75,6 +75,20 @@ public final class PostgresTestDatabase {
   }
 
   /**
+   * Opens a connection as the container superuser, which bypasses Row-Level Security and every
+   * privilege check.
+   *
+   * <p>Only for two purposes that no application role can serve: seeding fixture rows into tables
+   * under {@code FORCE ROW LEVEL SECURITY} that no role may write without a tenant (the role that
+   * writes them in production does not exist yet), and building a deliberately broken database-wide
+   * state inside a transaction the test rolls back. Never for an assertion about what an
+   * application role can do.
+   */
+  public Connection connectAsSuperuser() throws SQLException {
+    return DriverManager.getConnection(jdbcUrl(), container.getUsername(), container.getPassword());
+  }
+
+  /**
    * Creates a schema for test fixtures, owned by the migration role and usable by the runtime role,
    * exactly as the provisioning script prepares {@code public}.
    *
@@ -88,9 +102,7 @@ public final class PostgresTestDatabase {
     if (!schema.matches("fixture_[a-z_]+")) {
       throw new IllegalArgumentException("Fixture schemas are named fixture_<purpose>: " + schema);
     }
-    try (Connection connection =
-            DriverManager.getConnection(
-                jdbcUrl(), container.getUsername(), container.getPassword());
+    try (Connection connection = connectAsSuperuser();
         java.sql.Statement statement = connection.createStatement()) {
       statement.execute(
           "create schema if not exists %s authorization %s".formatted(schema, MIGRATION_ROLE));
