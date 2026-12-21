@@ -6,6 +6,8 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.HexFormat;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
@@ -33,6 +35,7 @@ public final class PostgresTestDatabase {
   private static final int EXECUTABLE_FILE_MODE = 0755;
 
   private final PostgreSQLContainer container;
+  private final Set<String> fixtureSchemas = ConcurrentHashMap.newKeySet();
   private final String migrationPassword;
   private final String runtimePassword;
 
@@ -102,12 +105,26 @@ public final class PostgresTestDatabase {
     if (!schema.matches("fixture_[a-z_]+")) {
       throw new IllegalArgumentException("Fixture schemas are named fixture_<purpose>: " + schema);
     }
+    // Recorded before the schema exists, so a check that lists relations first and reads this set
+    // afterwards never mistakes a fixture being created concurrently for an application schema.
+    fixtureSchemas.add(schema);
     try (Connection connection = connectAsSuperuser();
         java.sql.Statement statement = connection.createStatement()) {
       statement.execute(
           "create schema if not exists %s authorization %s".formatted(schema, MIGRATION_ROLE));
       statement.execute("grant usage on schema %s to %s".formatted(schema, RUNTIME_ROLE));
     }
+  }
+
+  /**
+   * The schemas created by {@link #createFixtureSchema} in this JVM, and only those.
+   *
+   * <p>The check that no application relation lives outside the verified schemas excludes exactly
+   * these names. Excluding every name that looks like a fixture would let a migration hide a table
+   * from the isolation checks by naming its schema {@code fixture_something}.
+   */
+  public Set<String> fixtureSchemas() {
+    return Set.copyOf(fixtureSchemas);
   }
 
   private static PostgresTestDatabase start() {
