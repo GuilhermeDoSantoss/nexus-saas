@@ -26,16 +26,20 @@ RUN --mount=type=secret,id=extra_ca_cert,required=false \
         -alias build-extra-ca -file /run/secrets/extra_ca_cert; \
     fi
 
-# Build definition first: plugin download and dependency resolution (metadata, not the jars) are
-# cached until the catalog or a lockfile changes. The jars are fetched by the bootJar step.
+# Build definition first: the plugins and every jar needed to compile and package are downloaded
+# in this layer, which is reused until the build definition, the catalog or a lockfile changes. In
+# CI the layer comes from the GitHub Actions cache, so a source-only change downloads nothing from
+# Maven Central (FND-13).
 COPY settings.gradle.kts gradle.properties settings-gradle.lockfile ./
 COPY gradle/libs.versions.toml gradle/libs.versions.toml
 COPY backend/build.gradle.kts backend/gradle.lockfile backend/buildscript-gradle.lockfile backend/
-RUN JAVA_TOOL_OPTIONS="${BUILD_JVM_OPTS}" gradle --no-daemon :backend:dependencies > /dev/null
+RUN JAVA_TOOL_OPTIONS="${BUILD_JVM_OPTS}" gradle --no-daemon :backend:resolveImageDependencies
 
 # Tests are a gate of the pipeline (./gradlew check), not of the image build.
+# --offline: packaging must use only what the layer above downloaded. A dependency it missed fails
+# here, visibly, instead of being fetched on every source change.
 COPY backend/src/main backend/src/main
-RUN JAVA_TOOL_OPTIONS="${BUILD_JVM_OPTS}" gradle --no-daemon :backend:bootJar
+RUN JAVA_TOOL_OPTIONS="${BUILD_JVM_OPTS}" gradle --no-daemon --offline :backend:bootJar
 
 FROM eclipse-temurin:21.0.13.1_2-jre-noble@sha256:db4cf61361c5cea7f09b6bbfecfc909f5be488e00f8fb03a17c4426df1e05a25 AS layers
 WORKDIR /workspace

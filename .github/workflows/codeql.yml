@@ -37,7 +37,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      # Same cache rule as the CI workflow (FND-13): written by pushes to main, read everywhere else.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: java-kotlin
