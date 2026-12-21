@@ -15,7 +15,8 @@
 --   security definer             runs as nexus_lookup, the only role that reads across tenants
 --   set search_path = pg_catalog, pg_temp
 --                                pg_temp last, so no temporary relation can stand in for a table
---   language sql stable          no dynamic SQL; PostgreSQL rejects any write in a stable function
+--   language sql stable          no dynamic SQL; a write statement in the body is rejected
+--                                (not a read-only guarantee: nexus_lookup's privileges are)
 --   strict                       a NULL issuer or subject returns no row instead of matching
 --   schema-qualified names       the body never depends on the caller's search_path
 --   equality on (issuer, subject) no pattern, so no enumeration of identities
