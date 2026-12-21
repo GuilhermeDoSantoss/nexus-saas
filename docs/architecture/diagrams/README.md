@@ -4,7 +4,7 @@
 > Mermaid source in `source/` and four generated images in `rendered/` (light and dark, SVG and
 > 2x PNG), produced by `scripts/render-diagrams.sh` with a pinned Mermaid CLI. Delivery status is
 > encoded by border style, never by colour alone, and planned work is never drawn as implemented.
-> Sixteen views exist today; the index below lists all planned views and what will deliver each.
+> Seventeen views exist today; the index below lists all planned views and what will deliver each.
 
 Estes diagramas descrevem o que **existe no repositório** e deixam visível o que ainda é plano.
 A fonte de verdade continua sendo o código: quando um diagrama e o código divergem, o diagrama
@@ -193,16 +193,17 @@ link para a imagem no tamanho natural. O GitHub escolhe a variante pelo tema do 
   exceto o cilindro `postgres` da visão 28). Em uma simulação com DejaVu Sans, cerca de 12% mais
   larga, dois rótulos passam do próprio contorno (o mesmo cilindro, em 4 px, e a nota sem borda
   da visão 27, em 1 px) e outros cinco ficam com menos de 4 px livres.
-- **Largura:** as visões têm de 707 a 1.167 px de largura natural. Doze ficam abaixo de 970 px;
-  as duas mais largas são a 29 (1.167 px) e a 33 (1.155 px), que o GitHub reduz para caber na
-  coluna de leitura. O link "ampliar" de cada imagem abre o SVG no tamanho natural.
+- **Largura:** as visões têm de 632 a 1.210 px de largura natural (atributo `width` do SVG,
+  medido em 2026-12-21). Catorze ficam abaixo de 970 px; as três mais largas são a 36 (1.210 px),
+  a 29 (1.167 px) e a 33 (1.155 px), que o GitHub reduz para caber na coluna de leitura. O link
+  "ampliar" de cada imagem abre o SVG no tamanho natural.
 - **Exibição no GitHub:** o HTML que o GitHub gera para o `README.md` da raiz (API de README
   renderizado, no branch publicado) preserva `<picture>`, `<source>` e `<details>`. Esse HTML foi
   aberto em Chromium nos esquemas claro e escuro, com as imagens do checkout: todas carregam e a
   variante troca com o tema. A página do GitHub em um navegador de leitor não foi vista.
 - Os SVG não contêm `<script>`, `foreignObject`, fonte embutida, URL externa nem caminho local; o
   script recusa uma imagem que contenha qualquer um deles.
-- **Peso no repositório:** as 64 imagens somam cerca de 10 MB, dos quais a maior parte em PNG. Ao alterar
+- **Peso no repositório:** as 68 imagens somam cerca de 10 MB, dos quais a maior parte em PNG. Ao alterar
   uma visão, renderize só ela (`scripts/render-diagrams.sh NN-nome`): em outra máquina uma
   renderização completa pode mudar os bytes de todas as imagens e acrescentar esse peso ao
   histórico sem nenhuma mudança visível.
@@ -257,6 +258,7 @@ Visões adicionais, fora da lista original, que documentam o que já está imple
 | 34 | Contexto de tenant por transação | `Disponível` | [fonte](source/34-tenant-transaction-context.mmd) · [claro](rendered/34-tenant-transaction-context.light.svg) · [escuro](rendered/34-tenant-transaction-context.dark.svg) |
 | 35 | Duas empresas, uma plataforma, dados separados (visão simplificada do isolamento) | `Disponível` | [fonte](source/35-shared-platform-separate-data.mmd) · [claro](rendered/35-shared-platform-separate-data.light.svg) · [escuro](rendered/35-shared-platform-separate-data.dark.svg) |
 | 36 | Da identidade autenticada ao contexto de tenant (lookup restrito de memberships) | `Disponível` | [fonte](source/36-restricted-membership-lookup.mmd) · [claro](rendered/36-restricted-membership-lookup.light.svg) · [escuro](rendered/36-restricted-membership-lookup.dark.svg) |
+| 37 | Uma pessoa, duas empresas: identidade global, memberships e papéis por organização | `Disponível` | [fonte](source/37-global-identity.mmd) · [claro](rendered/37-global-identity.light.svg) · [escuro](rendered/37-global-identity.dark.svg) |
 
 Cada visão disponível também tem PNG em escala 2x (`rendered/NN-nome.light.png` e `.dark.png`),
 para uso fora do GitHub.
@@ -280,4 +282,5 @@ para uso fora do GitHub.
 | 33 | As pontes, o `GlobalProblemHandler`, o `ContainerErrorController`, a `ProblemDetailFactory` e o `ProblemLogger`. | Use cases de negócio que lançam `NexusException` (a tradução já existe). |
 | 34 | A porta `TenantTransactionRunner`, o adapter `JdbcTenantTransactionRunner`, as violações que condenam a transação e a forma canônica das policies de RLS que leem o parâmetro. | O use case que cria o contexto. |
 | 35 | A regra no banco que limita cada pedido às linhas da própria empresa. | Os dados de negócio das empresas. |
-| 36 | O token validado, o schema `lookup` com sua verificação de catálogo, o `TenantTransactionRunner` e as policies de RLS. | A resolução do tenant, a função de lookup no schema real, as tabelas que ela lê e a validação da membership (`403`/`404`). |
+| 36 | O token validado, o schema `lookup` com sua verificação de catálogo, a tabela `identities`, o `TenantTransactionRunner` e as policies de RLS. | A resolução do tenant, a função de lookup de memberships, as tabelas `memberships` e `tenants` e a validação da membership (`403`/`404`). |
+| 37 | O token validado, o `RegisterIdentityUseCase` e a tabela `identities`. | O login do BFF que chama o registro, as memberships, as organizações e as permissões por papel. |

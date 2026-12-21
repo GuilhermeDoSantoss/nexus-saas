@@ -6,8 +6,9 @@
 > include `tenant_id`. Three tables are global (`identities`, `plans`,
 > `provisioning_requests`) and are protected by minimal grants and narrow access paths.
 
-Status: Proposta — conciliada com o modelo de dados do Blueprint v3.1 em 2026-12-20; nenhuma
-destas tabelas existe ainda.
+Status: Proposta — conciliada com o modelo de dados do Blueprint v3.1 em 2026-12-20. Implementada
+até agora: `identities` (`IAM-04`, 2026-12-21), cuja fonte de verdade passou a ser o changeset
+`identity/global-identities.sql`; as demais tabelas ainda não existem.
 
 Tudo neste documento é **proposta**. Nomes, tipos, constraints e índices serão finalizados nos
 changesets Liquibase e revisados nas microtarefas de Tenant Isolation. Depois disso, as
@@ -31,8 +32,6 @@ erDiagram
         uuid id PK
         text issuer "UK com subject"
         text subject "UK com issuer"
-        text email
-        text display_name
         timestamptz created_at
     }
     tenants {
@@ -220,7 +219,7 @@ Roles (detalhes no ADR-002):
 
 | Tabela | Módulo | Por que é global | Constraints | Proteção |
 |---|---|---|---|---|
-| `identities` | `organizations` | Uma pessoa pode participar de várias organizações | PK `id`; `UNIQUE (issuer, subject)` | Dados pessoais mínimos. Runtime não lista a tabela livremente: leitura da própria identidade e de identidades com membership no tenant corrente (policy a detalhar na microtarefa); sem `DELETE` |
+| `identities` | `organizations` | Uma pessoa pode participar de várias organizações | PK `id` (UUID v4, `CHECK`); `UNIQUE (issuer, subject)`; `CHECK` de formato de emissor e sujeito | **Implementada** ([identidade global](../GLOBAL_IDENTITY.md)). Sem e-mail e sem nome: entram, se necessário, com a sessão do `IAM-02`. Runtime só com `INSERT (id, issuer, subject)`, sem leitura; resolve o identificador por `lookup.identity_of_principal`. Leitura de identidades de membros do tenant corrente: `ACC-02`. Sem `UPDATE`/`DELETE` |
 | `plans` | `entitlements` | Catálogo único controlado pelo backend | PK `code`; `CHECK (project_limit > 0)`; `CHECK (price_cents >= 0)`; `CHECK (currency = 'BRL')` | Runtime com `SELECT` apenas. Alterações somente por migration |
 | `provisioning_requests` | `organizations` | A chave de idempotência existe antes de existir o tenant | PK `(identity_id, idempotency_key)`; FK `identity_id → identities(id)`; FK `tenant_id → tenants(id)` | Runtime com `INSERT` e `SELECT`; acesso sempre filtrado por `identity_id` do principal autenticado; sem `UPDATE`/`DELETE` |
 
