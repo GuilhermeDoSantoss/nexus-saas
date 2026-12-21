@@ -31,6 +31,7 @@
 | [ADR-011](ADR-011-deployment-and-observability.md) | Deployment por profiles e observabilidade | Proposto | P0 |
 | [ADR-012](ADR-012-subscription-expiration-and-reversals.md) | Expiração de assinatura, estornos e chargebacks | Proposto | P0 |
 | [ADR-013](ADR-013-lookup-function-ownership.md) | Propriedade e privilégios das funções de lookup anteriores ao contexto de tenant | **Aceito** em 2026-12-21 (`GOV-23`). Mecanismo em `main` e validado com fixtures (`ISO-03`); primeira função de produção (`IAM-04`); função de memberships e Tenant Resolver pendentes (`ORG-02`, `ISO-06`) | P0 |
+| [ADR-014](ADR-014-runtime-access-to-planned-global-tables.md) | Acesso da runtime às tabelas globais planejadas (`provisioning_requests` e `plans`) | **Aceito** em 2026-12-21 (`GOV-24`); as tabelas entram com `ORG-02` e `ENT-01` | P0 |
 
 ## ADRs exigidos pelo Blueprint v3.1
 
@@ -42,7 +43,7 @@
 | Autorização RBAC/contextual | [ADR-005](ADR-005-contextual-rbac.md) |
 | Quotas, cache e processamento assíncrono | [ADR-006](ADR-006-transactions-and-quota-enforcement.md) (quotas), [ADR-009](ADR-009-tenant-scoped-redis-cache.md) (cache), [ADR-008](ADR-008-transactional-outbox-and-rabbitmq.md) (assíncrono) |
 
-Os demais ADRs (003, 004, 007, 010, 011, 012, 013) registram decisões que o blueprint já fixa ou
+Os demais ADRs (003, 004, 007, 010, 011, 012, 013, 014) registram decisões que o blueprint já fixa ou
 detalham pontos que ele deixa em aberto; nenhum troca stack, topologia, persistência, contrato
 ou segurança definidos por ele. As divergências `GOV-15` (estado da organização e da assinatura,
 [ADR-012](ADR-012-subscription-expiration-and-reversals.md)) e `GOV-16` (escopo dos papéis,

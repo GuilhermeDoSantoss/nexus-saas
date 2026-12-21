@@ -173,7 +173,7 @@
 |---|---|---|---|---|
 | BP-DLV-01 | `README.md` em PT-BR com resumo em inglês | [`README.md`](../README.md) | Coberto | Documental |
 | BP-DLV-02 | `docs/architecture/` com C4, sequências e STACK | [C4](architecture/C4/README.md), [sequências](architecture/sequence/README.md), [STACK](architecture/STACK.md), [visões renderizadas](architecture/diagrams/README.md) | Coberto | Documental |
-| BP-DLV-03 | `docs/adr/` | [índice de ADRs](adr/README.md) (ADR-000 a ADR-013) | Coberto | Documental |
+| BP-DLV-03 | `docs/adr/` | [índice de ADRs](adr/README.md) (ADR-000 a ADR-014) | Coberto | Documental |
 | BP-DLV-04 | `docs/product/` com PRD, discovery e métricas | [PRD](product/PRD.md), [hipóteses e métricas](product/HYPOTHESES_AND_METRICS.md); o discovery por organização fictícia está em [`docs/fde/`](fde/README.md) | Coberto | Documental |
 | BP-DLV-05 | `docs/fde/` com onboarding, UAT e handoff | [onboarding](fde/ONBOARDING_PLAN.md), [UAT](fde/UAT_PLAN.md); o handoff existe como seção do onboarding e do [desenho da solução](fde/SOLUTION_DESIGN.md) | Parcial — não há documento próprio de handoff (`DOC-02`) | Documental (parcial) |
 | BP-DLV-06 | `docs/security/threat-model` | [modelo de ameaças](security/threat-model/README.md) | Coberto | Documental |
@@ -296,7 +296,7 @@ O blueprint não trata destes pontos. Eles vieram do briefing de iniciação ou 
 | Códigos HTTP além dos listados pelo blueprint (`202`, `204`, `422`) e valores de `code` no formato `<módulo>.<motivo>`, como `entitlements.quota_exceeded` | [backend](../.junie/guidelines_backend.md), [PRD](product/PRD.md) seção 4.11 | Primeiro contrato REST (`API-01`) |
 | Nomes das roles de banco, incluindo a role de lookup | [ADR-002](adr/ADR-002-shared-database-row-level-security.md) | `GOV-11` |
 | Schema dedicado para as funções de lookup e modelo de propriedade e de privilégios dessas funções (o blueprint exige o lookup restrito, sem fixar o mecanismo) | [ADR-013](adr/ADR-013-lookup-function-ownership.md) | `GOV-23` |
-| Acesso da runtime a `provisioning_requests` (resposta por função de lookup) e a `plans` (exceção declarada para catálogo sem dado de cliente); regra nominal para `tenants` como raiz do tenant (o blueprint lista as tabelas globais sem fixar o acesso de cada uma) | [classificação das tabelas sem `tenant_id`](architecture/GLOBAL_TABLES.md) | `GOV-24` |
+| Acesso da runtime a `provisioning_requests` (resposta por função de lookup) e a `plans` (exceção declarada para catálogo sem dado de cliente); regra nominal para `tenants` como raiz do tenant (o blueprint lista as tabelas globais sem fixar o acesso de cada uma) | [classificação das tabelas sem `tenant_id`](architecture/GLOBAL_TABLES.md) | `GOV-24` (decidida em 2026-12-21, [ADR-014](adr/ADR-014-runtime-access-to-planned-global-tables.md)) |
 | Lacunas de produto do discovery simulado: prazo por tarefa, papel financeiro, auditor somente leitura | [rastreabilidade de requisitos](fde/REQUIREMENTS_TRACEABILITY.md) | `GOV-13` |
 | Pacote base `com.guilhermedosantoss.nexus` (o blueprint deixa o prefixo em aberto) | [`CLAUDE.md`](../CLAUDE.md) seção 6 | `GOV-03` (decidido) |
 | Minimização dos dados do pagador no checkout: coletar só o que o contrato do provedor exige por meio de pagamento; não persistir nem registrar (o blueprint só trata de número de cartão e CVV) | [ADR-007](adr/ADR-007-payment-integration-strategy.md) seção 10, [PRD](product/PRD.md) (FR-PAY-19) | `GOV-19` (decidido em 2026-12-20) |
@@ -325,7 +325,7 @@ O detalhe, as opções e a recomendação de cada uma estão no [checklist](PROJ
 | `GOV-21` | Organização suspensa: leitura durante a suspensão, quem suspende e reativa, e período do PRO | Pontos que a decisão `GOV-15` não fecha; o blueprint só diz que o operador não tem acesso implícito |
 | `GOV-22` | Débito com 3DS × política de conteúdo sem curinga | Decisão `GOV-20` × orientação do provedor de não restringir domínios no desafio 3DS |
 | `GOV-23` | Modelo de propriedade e de privilégios das funções de lookup — **alternativa A2 aprovada como direção em 2026-12-20 e aprovada pelo responsável em 2026-12-21** (ADR-013 `Aceito`); mecanismo implementado e validado com fixtures no `ISO-03`; função de memberships e Tenant Resolver pendentes | O blueprint exige lookup restrito e role mínima, sem fixar o mecanismo; o padrão documentado falhava em PostgreSQL real ([ADR-013](adr/ADR-013-lookup-function-ownership.md)) |
-| `GOV-24` | Acesso da runtime às tabelas globais planejadas (`provisioning_requests`, `plans`) | O modelo relacional previa `SELECT` da runtime nessas tabelas, o que contraria a regra das tabelas globais ([classificação](architecture/GLOBAL_TABLES.md)) |
+| `GOV-24` | Acesso da runtime às tabelas globais planejadas — **decidida em 2026-12-21**: alternativa A para as duas ([ADR-014](adr/ADR-014-runtime-access-to-planned-global-tables.md)); `provisioning_requests` só com inserção e leitura por função restrita; `plans` com exceção nominal de leitura do catálogo | O modelo relacional previa `SELECT` da runtime nessas tabelas, o que contraria a regra das tabelas globais ([classificação](architecture/GLOBAL_TABLES.md)) |
 
 ## 4. Verificação das referências entre ADRs
 
@@ -342,7 +342,7 @@ O detalhe, as opções e a recomendação de cada uma estão no [checklist](PROJ
 
 | Verificação | Resultado |
 |---|---|
-| Sequência | ADR-000 a ADR-013 presentes, sem lacuna e sem duplicidade |
+| Sequência | ADR-000 a ADR-014 presentes, sem lacuna e sem duplicidade |
 | Títulos × índice | 14 de 14 coincidem |
 | Status | ADR-001 a ADR-012 `Proposto` (aguardam `GOV-11`); ADR-013 `Aceito` em 2026-12-21 (`GOV-23`), mecanismo validado no `ISO-03`, primeira função de produção no `IAM-04` |
 | Links com número divergente do destino | 0 em 237 links verificados em 2026-12-20, já incluindo este documento |

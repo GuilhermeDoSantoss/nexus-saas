@@ -150,6 +150,12 @@ para elas. Nunca `SELECT` amplo ou `USING (true)` para a runtime: o que ela lê 
 lê de todos os clientes. Exemplo: `identities`, só inserção para a runtime ([identidade
 global](../docs/architecture/GLOBAL_IDENTITY.md)).
 
+Única exceção aprovada ([ADR-014](../docs/adr/ADR-014-runtime-access-to-planned-global-tables.md)):
+`plans`, o catálogo de produto sem dado de cliente, com `SELECT` das colunas do catálogo para
+`nexus_app` e policy `USING (true)` só para `SELECT`. A exceção é **nominal**: vale para essa
+tabela e nenhuma outra. Uma tabela global cujo resultado a runtime precise ler, como
+`provisioning_requests`, é lida por função de lookup restrita (ADR-013), nunca por `SELECT`.
+
 ### Lookups antes do contexto
 
 Três consultas precisam ocorrer antes de existir tenant: memberships de uma identidade, convite

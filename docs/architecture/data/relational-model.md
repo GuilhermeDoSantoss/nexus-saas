@@ -44,6 +44,7 @@ erDiagram
     }
     provisioning_requests {
         uuid identity_id PK, FK
+        text operation PK
         text idempotency_key PK
         text payload_hash
         uuid tenant_id FK
@@ -220,8 +221,8 @@ Roles (detalhes no ADR-002):
 | Tabela | Módulo | Por que é global | Constraints | Proteção |
 |---|---|---|---|---|
 | `identities` | `organizations` | Uma pessoa pode participar de várias organizações | PK `id` (UUID v4, `CHECK`); `UNIQUE (issuer, subject)`; `CHECK` de formato de emissor e sujeito | **Implementada** ([identidade global](../GLOBAL_IDENTITY.md)). Sem e-mail e sem nome: entram, se necessário, com a sessão do `IAM-02`. Runtime só com `INSERT (id, issuer, subject)`, sem leitura; resolve o identificador por `lookup.identity_of_principal`. Leitura de identidades de membros do tenant corrente: `ACC-02`. Sem `UPDATE`/`DELETE` |
-| `plans` | `entitlements` | Catálogo único controlado pelo backend | PK `code`; `CHECK (project_limit > 0)`; `CHECK (price_cents >= 0)`; `CHECK (currency = 'BRL')` | Proposta: runtime com `SELECT` apenas; alterações somente por migration. `SELECT` com `USING (true)` é exceção à regra das tabelas globais e aguarda `GOV-24` ([classificação](../GLOBAL_TABLES.md)) |
-| `provisioning_requests` | `organizations` | A chave de idempotência existe antes de existir o tenant | PK `(identity_id, idempotency_key)`; FK `identity_id → identities(id)`; FK `tenant_id → tenants(id)` | Runtime com `INSERT`, sem `UPDATE`/`DELETE`. Como a runtime encontra a requisição anterior da própria identidade aguarda `GOV-24`: `SELECT` amplo com filtro só na aplicação foi descartado, porque leria as requisições de todas as identidades ([classificação](../GLOBAL_TABLES.md)) |
+| `plans` | `entitlements` | Catálogo único controlado pelo backend | PK `code`; `CHECK (project_limit > 0)`; `CHECK (price_cents >= 0)`; `CHECK (currency = 'BRL')` | Runtime com `SELECT` das colunas do catálogo apenas, exceção nominal à regra das tabelas globais ([ADR-014](../../adr/ADR-014-runtime-access-to-planned-global-tables.md)); alterações somente por migration |
+| `provisioning_requests` | `organizations` | A chave de idempotência existe antes de existir o tenant | PK `(identity_id, operation, idempotency_key)`; FK `identity_id → identities(id)`; FK `tenant_id → tenants(id)` | Runtime só com `INSERT`, sem `SELECT`, `UPDATE` ou `DELETE`; a requisição anterior da própria identidade é lida por função de lookup restrita ([ADR-014](../../adr/ADR-014-runtime-access-to-planned-global-tables.md)). Unicidade por `(identity_id, operation, idempotency_key)` |
 
 ### 3.2 Tabelas tenant-scoped
 
@@ -279,7 +280,7 @@ presença de `tenant_id` na chave é o que impede a referência cruzada.
 | Um convite de uso único | `UNIQUE (token_hash)` + transição de estado sob lock de linha |
 | Uma assinatura vigente por organização | Índice único parcial em `subscriptions` |
 | Um pagamento ativa o PRO uma única vez | Índice único parcial `(tenant_id, payment_id)` em `subscriptions` |
-| Idempotência de provisionamento e de pagamento | PK `(identity_id, idempotency_key)` e `UNIQUE (tenant_id, idempotency_key)` + `payload_hash` |
+| Idempotência de provisionamento e de pagamento | PK `(identity_id, operation, idempotency_key)` e `UNIQUE (tenant_id, idempotency_key)` + `payload_hash` |
 | Notificação financeira duplicada não é reprocessada | `UNIQUE (provider, provider_event_id)` |
 | Consumo nunca negativo | `CHECK (active_projects >= 0)` |
 | Valor monetário exato | `bigint` em centavos; nunca `float`/`double` |

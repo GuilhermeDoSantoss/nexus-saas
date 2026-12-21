@@ -114,6 +114,17 @@ máximo absoluto de sessão; a sessão fica na memória de uma instância (ADR-0
   desta sessão; não é possível afirmar quantos alertas existem nem em quais branches.
 - **Tratamento aplicado:** nenhuma supressão, nenhuma alteração do scanner, nenhuma mudança de
   código para contornar a consulta. A justificativa técnica e os testes estão neste documento.
+- **Revisão de 2026-12-21, com a cadeia do navegador:** as três chamadas
+  `csrf(AbstractHttpConfigurer::disable)` continuam exatamente nas três cadeias stateless
+  (`managementSecurityFilterChain`, `integrationApiSecurityFilterChain` e
+  `defaultSecurityFilterChain`); a cadeia do BFF usa `csrf.spa()` e não gera o alerta. A conclusão
+  da seção 2 continua valendo para as três: nenhuma aceita cookie, Basic, Negotiate ou certificado,
+  e o tripwire e os testes de CSRF da sessão real (seção 4) passam. A API de code scanning responde
+  `403` a esta integração: número, estado e commit de cada alerta não puderam ser lidos, e um
+  workflow `CodeQL` verde não prova que não há alerta aberto. Texto recomendado para a triagem
+  individual de cada um dos três: "Won't fix — cadeia stateless sem cookie nem credencial
+  automática do navegador; a única cadeia com sessão (BFF) tem CSRF habilitado. Evidência:
+  docs/security/HTTP_SECURITY_CHAINS.md e CrossSiteRequestExposureIntegrationTest"
 - **Decisão pendente do responsável (`EXT-07`):** dispensar os alertas na aba Security com o
   motivo **Won't fix** (o alerta é tecnicamente correto, mas a configuração é intencional) e um
   comentário como: "Cadeias stateless, sem cookie e sem credencial automática do navegador;
