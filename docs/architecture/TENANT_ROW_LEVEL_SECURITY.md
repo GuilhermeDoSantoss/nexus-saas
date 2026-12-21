@@ -23,7 +23,7 @@ Visões: [isolamento de A e B, de ponta a ponta](diagrams/rendered/12-tenant-iso
 | Tabelas de negócio com RLS | **Não existem ainda.** Chegam com `ORG`, `PRJ` e `TSK`, já obrigadas a esta forma |
 | Validação do tenant da rota contra a membership | `ISO-06` (Tenant Resolver) |
 | Funções de lookup antes do contexto | `ISO-03`: mecanismo e verificação implementados, função provada com fixture ([lookup restrito](RESTRICTED_MEMBERSHIP_LOOKUP.md)) |
-| Tabelas globais (`identities`, `plans`, ...) | `ISO-04` |
+| Tabelas globais (`identities`, `plans`, ...) | `ISO-04` ([classificação](GLOBAL_TABLES.md)) |
 | Suíte adversarial sobre as tabelas reais | `ISO-05` |
 
 **O RLS não autoriza ninguém.** Ele garante que uma transação aberta para a organização A não

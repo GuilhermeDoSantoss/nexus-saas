@@ -40,10 +40,18 @@ enum PlatformError {
       ProblemType.UNAUTHENTICATED,
       "auth.invalid_token",
       "The access token is malformed, expired or not valid for this API."),
+  LOGIN_FAILED(
+      ProblemType.UNAUTHENTICATED,
+      "auth.login_failed",
+      "The sign-in could not be completed. Start it again."),
   ACCESS_DENIED(
       ProblemType.ACCESS_DENIED,
       "auth.access_denied",
       "The authenticated caller is not allowed to perform this operation."),
+  CSRF_REJECTED(
+      ProblemType.ACCESS_DENIED,
+      "auth.csrf_rejected",
+      "The request did not carry a valid CSRF token. Read the session again and retry."),
   ROUTE_NOT_FOUND(
       ProblemType.NOT_FOUND, "request.route_not_found", "No resource is available at this path."),
   METHOD_NOT_ALLOWED(

@@ -24,7 +24,12 @@ final class IntegrationTestEnvironment
             "NEXUS_DB_MIGRATOR_USERNAME=" + PostgresTestDatabase.MIGRATION_ROLE,
             "NEXUS_DB_MIGRATOR_PASSWORD=" + database.migrationPassword(),
             "NEXUS_OIDC_ISSUER_URI=" + TestIdentityProvider.ISSUER,
-            "NEXUS_OIDC_JWK_SET_URI=" + identityProvider.jwkSetUri())
+            "NEXUS_OIDC_JWK_SET_URI=" + identityProvider.jwkSetUri(),
+            "NEXUS_OIDC_TOKEN_URI=" + identityProvider.tokenUri(),
+            "NEXUS_BFF_CLIENT_SECRET=" + TestIdentityProvider.BFF_CLIENT_SECRET,
+            // Never resolved: the test plays the browser and calls the application directly. The
+            // redirect URI only has to be the same in the authorization and token requests.
+            "NEXUS_PUBLIC_BASE_URL=" + BrowserSession.PUBLIC_BASE_URL)
         .applyTo(applicationContext);
   }
 }

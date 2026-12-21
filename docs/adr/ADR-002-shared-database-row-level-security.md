@@ -81,9 +81,13 @@ alternativas.
 ### Tabelas globais
 
 `identities`, `plans` e `provisioning_requests` não têm `tenant_id`. São protegidas por grants
-mínimos e, no caso de `identities`, por policy própria (a identidade autenticada vê a si mesma;
-membros de um tenant são vistos por meio de `memberships`, que é tenant-scoped). O desenho exato
-é definido e testado na microtarefa `ISO-04`.
+mínimos e por policies próprias, declaradas uma a uma e exigidas no build. O desenho foi
+detalhado no `ISO-04` ([classificação das tabelas sem `tenant_id`](../architecture/GLOBAL_TABLES.md)).
+Em `identities`, implementada, a runtime só insere; a identidade autenticada é resolvida pela
+função de lookup do [ADR-013](ADR-013-lookup-function-ownership.md), e não por uma policy de
+leitura, porque a runtime não tem leitura nenhuma da tabela. Membros de um tenant continuam vistos
+por meio de `memberships`, que é tenant-scoped. `tenants` não é global: é a raiz do tenant, com a
+policy canônica sobre `id`.
 
 ## Alternativas consideradas
 

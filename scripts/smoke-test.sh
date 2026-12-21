@@ -1,10 +1,12 @@
 #!/bin/sh
 # HTTP smoke test of the running local environment (compose.yaml): backend probes, deny-by-default
-# routes, the error contract (RFC 9457 problem details with a correlation id) and the end-to-end
-# token flow against the real Keycloak (client credentials grant).
+# routes, the error contract (RFC 9457 problem details with a correlation id), the end-to-end token
+# flow against the real Keycloak (client credentials grant) and the browser login through the
+# backend-for-frontend (authorization code with PKCE, session, CSRF, logout), signing in as the
+# synthetic person of the local realm.
 #
-# Reads ports and the sample service principal secret from `.env`. It never prints a secret or a
-# token. Exit status is non-zero when any check fails.
+# Reads ports, the sample service principal secret and the synthetic person's password from `.env`.
+# It never prints a secret, a token or a cookie value. Exit status is non-zero when any check fails.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -96,7 +98,7 @@ echo "== Deny by default"
 expect_status "unknown route is denied to anonymous callers" 401 "$APP_URL/"
 expect_status "sensitive actuator endpoint is denied" 401 "$APP_URL/actuator/env"
 expect_status "integration API rejects a request without token" 401 "$APP_URL/api/v1/smoke"
-expect_status "anonymous POST is denied" 401 -X POST "$APP_URL/app/api/v1/organizations"
+expect_status "anonymous POST is denied" 401 -X POST "$APP_URL/console/api/v1/organizations"
 
 echo "== Error contract (RFC 9457)"
 expect_problem "anonymous request is answered with a problem document" 401 \
@@ -158,6 +160,85 @@ else
     'Bearer error="invalid_token"' \
     -H "Authorization: Bearer ${token}tampered" "$APP_URL/api/v1/smoke"
 fi
+
+echo "== Browser login (authorization code + PKCE through the backend-for-frontend)"
+# Same host name as the redirect URI registered in the realm: cookies are kept per host, and the
+# provider sends the browser back to localhost. Curl, like browsers, treats http://localhost as a
+# secure context, so the Secure session cookie is stored and sent.
+BROWSER_APP_URL="http://localhost:${NEXUS_HTTP_PORT:-8080}"
+jars=$(mktemp -d)
+trap 'rm -rf "$jars"' EXIT
+browser() { # browser <curl args...>: one browser, cookies kept across calls, redirects not followed
+  curl -sS --noproxy '*' --max-time 15 -c "$jars/cookies" -b "$jars/cookies" "$@"
+}
+cookie_value() { # cookie_value <name>: value from the jar, never printed by the callers
+  awk -v name="$1" '$6 == name { value = $7 } END { print value }' "$jars/cookies" 2>/dev/null
+}
+
+authorization=$(browser -o /dev/null -w '%{redirect_url}' "$BROWSER_APP_URL/oauth2/authorization/keycloak" || true)
+case "$authorization" in
+  "$REALM_URL/protocol/openid-connect/auth?"*code_challenge_method=S256*)
+    report ok "login redirects to the provider with a PKCE challenge" "S256, state and nonce" ;;
+  *)
+    report fail "login redirects to the provider with a PKCE challenge" "unexpected redirect" ;;
+esac
+
+login_page=$(browser "$authorization" || true)
+login_action=$(printf '%s' "$login_page" | tr -d '\n' \
+  | sed -n 's/.*<form[^>]*id="kc-form-login"[^>]*action="\([^"]*\)".*/\1/p' | sed 's/&amp;/\&/g')
+if [ -z "$login_action" ]; then
+  report fail "provider shows its sign-in form" "form not found"
+else
+  report ok "provider shows its sign-in form" "kc-form-login"
+fi
+
+callback=$(browser -o /dev/null -w '%{redirect_url}' \
+  --data-urlencode "username=ana.synthetic" \
+  --data-urlencode "password=${NEXUS_SYNTHETIC_USER_PASSWORD:-}" \
+  --data-urlencode "credentialId=" \
+  "${login_action:-$REALM_URL}" || true)
+case "$callback" in
+  "$BROWSER_APP_URL/login/oauth2/code/keycloak?"*)
+    report ok "synthetic person signs in and is sent back to the application" "code received, not printed" ;;
+  *)
+    report fail "synthetic person signs in and is sent back to the application" "no callback redirect" ;;
+esac
+
+session_before=$(cookie_value NEXUS_SESSION)
+after_login=$(browser -o /dev/null -w '%{http_code} %{redirect_url}' "${callback:-$BROWSER_APP_URL/login/oauth2/code/keycloak}" || true)
+if [ "$after_login" = "302 $BROWSER_APP_URL/app/api/v1/session" ]; then
+  report ok "callback establishes the session" "302 to the session endpoint"
+else
+  report fail "callback establishes the session" "got ${after_login%% *}"
+fi
+session_after=$(cookie_value NEXUS_SESSION)
+if [ -n "$session_after" ] && [ "$session_after" != "$session_before" ]; then
+  report ok "session id changes on login" "session fixation prevented"
+else
+  report fail "session id changes on login" "same or missing session cookie"
+fi
+
+session_body=$(browser -w '\n%{http_code}' "$BROWSER_APP_URL/app/api/v1/session" || true)
+session_status=$(printf '%s' "$session_body" | tail -n 1)
+if [ "$session_status" = 200 ] \
+  && printf '%s' "$session_body" | grep -Eq '"identityId":"[0-9a-f-]{36}"' \
+  && ! printf '%s' "$session_body" | grep -q 'eyJ'; then
+  report ok "session endpoint returns the registered identity and no token" "200"
+else
+  report fail "session endpoint returns the registered identity and no token" "got $session_status"
+fi
+
+expect_problem "logout without the CSRF token is refused" 403 "auth.csrf_rejected" \
+  -c "$jars/cookies" -b "$jars/cookies" -X POST "$BROWSER_APP_URL/app/logout"
+logout_status=$(browser -o /dev/null -w '%{http_code}' -X POST \
+  -H "X-XSRF-TOKEN: $(cookie_value XSRF-TOKEN)" "$BROWSER_APP_URL/app/logout" || true)
+if [ "$logout_status" = 204 ]; then
+  report ok "logout with the CSRF token ends the local session" "204"
+else
+  report fail "logout with the CSRF token ends the local session" "got $logout_status"
+fi
+expect_status "the ended session no longer authenticates" 401 \
+  -b "NEXUS_SESSION=$session_after" "$BROWSER_APP_URL/app/api/v1/session"
 
 echo
 if [ "$failures" -gt 0 ]; then

@@ -70,13 +70,14 @@ distingue cores.
 | Runbooks das capacidades que já existem | Implementado | [`docs/operations/runbooks/`](docs/operations/runbooks/README.md) |
 | Linha de base de Row-Level Security: forma obrigatória exigida no build e isolamento entre organizações provado com tabelas de teste | Implementado | [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md) |
 | Tabelas de negócio por tenant (organizações, projetos, tarefas) sob essa linha de base | Planejado (P0) | [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md) |
-| Identidade global por emissor e sujeito, registro idempotente sob concorrência | Parcial: tabela, registro e proteção implementados; a chamada no login e o endpoint de sessão dependem do BFF | [identidade global](docs/architecture/GLOBAL_IDENTITY.md) |
+| Identidade global por emissor e sujeito, registro idempotente sob concorrência | Implementado: registrada no login do navegador, antes de a sessão existir | [identidade global](docs/architecture/GLOBAL_IDENTITY.md) |
 | Lookup restrito de membership antes do contexto de tenant | Parcial: schema, privilégios e verificação no build implementados; função de identidade em produção, função de memberships provada com tabelas de teste | [lookup restrito](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md) |
 | Organizações, membros, convites e papéis | Planejado (P0) | [PRD](docs/product/PRD.md), [matriz de acesso](docs/product/ACCESS_CONTROL_MATRIX.md) |
 | Projetos, tarefas e quotas por plano | Planejado (P0) | [ADR-006](docs/adr/ADR-006-transactions-and-quota-enforcement.md) |
 | Planos FREE e PRO, checkout e confirmação financeira | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
 | PagBank (sandbox) | Em validação: nenhuma chamada ao provedor foi feita | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md) |
-| Frontend e login pelo navegador (BFF, OIDC com PKCE) | Planejado (P0) | [ADR-004](docs/adr/ADR-004-oidc-bff-and-resource-server.md), [ADR-010](docs/adr/ADR-010-framework-free-frontend.md) |
+| Login pelo navegador (BFF, OIDC com PKCE), sessão no servidor, CSRF e logout | Implementado, provado contra o Keycloak real no smoke test | [sequência de autenticação](docs/architecture/sequence/authentication.md), [cadeias HTTP](docs/security/HTTP_SECURITY_CHAINS.md), [ADR-004](docs/adr/ADR-004-oidc-bff-and-resource-server.md) |
+| Frontend (telas do produto) | Planejado (P0) | [ADR-010](docs/adr/ADR-010-framework-free-frontend.md) |
 | Métricas, traces e dashboards | Planejado (P0) | [ADR-011](docs/adr/ADR-011-deployment-and-observability.md) |
 | Redis, RabbitMQ, worker e integrações | Futuro (P1/P2) | [ADR-008](docs/adr/ADR-008-transactional-outbox-and-rabbitmq.md), [ADR-009](docs/adr/ADR-009-tenant-scoped-redis-cache.md) |
 | Ambiente de produção | Não existe: projeto de laboratório | [`DELIVERY_PLAN.md`](docs/DELIVERY_PLAN.md) |
@@ -118,7 +119,8 @@ aprofundar: [visão do produto](docs/product/PRODUCT_VISION.md), [PRD](docs/prod
 
 Uma aplicação Spring Boot, um PostgreSQL e um Keycloak. A aplicação se conecta ao banco com duas
 roles: uma só para migrations e outra, sem posse de objetos e sem `BYPASSRLS`, para o runtime.
-Frontend, BFF e observabilidade estão planejados; worker, fila e cache são futuros.
+O BFF (login pelo navegador e sessão) já existe dentro da aplicação. Frontend e observabilidade
+estão planejados; worker, fila e cache são futuros.
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/03-c4-container.light.svg">
@@ -226,7 +228,7 @@ concede nada: quem concede é a membership, verificada a cada requisição.
   <a href="docs/architecture/diagrams/rendered/37-global-identity.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/37-global-identity.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/37-global-identity.light.svg" width="480" alt="Uma pessoa, duas empresas. A pessoa faz login no Keycloak, sistema externo; o token é validado pelo Nexus, já implementado. O login do BFF, planejado, chama no primeiro acesso o caso de uso de registro, implementado, que cria uma única identidade global por emissor e sujeito, sem e-mail, papel ou organização. Planejadas: uma membership na Empresa A com papel ADMIN e outra na Empresa B com papel VIEWER, cada papel valendo só dentro da sua organização.">
+      <img src="docs/architecture/diagrams/rendered/37-global-identity.light.svg" width="480" alt="Uma pessoa, duas empresas. A pessoa faz login no Keycloak, sistema externo; o token é validado pelo Nexus, já implementado. O login do BFF, implementado, chama no primeiro acesso o caso de uso de registro, implementado, que cria uma única identidade global por emissor e sujeito, sem e-mail, papel ou organização. Planejadas: uma membership na Empresa A com papel ADMIN e outra na Empresa B com papel VIEWER, cada papel valendo só dentro da sua organização.">
     </picture>
   </a>
 </p>
@@ -234,8 +236,8 @@ concede nada: quem concede é a membership, verificada a cada requisição.
 Hoje existem a tabela de identidades, o registro idempotente (uma identidade por pessoa, mesmo com
 logins simultâneos) e a recusa de emissores não configurados. A aplicação só pode **inserir**
 identidades: não lista nem lê a tabela, e descobre o identificador de uma pessoa por uma função
-estreita do banco. O login do BFF, que faz a chamada no primeiro acesso, e as memberships ainda
-não existem.
+estreita do banco. O login do BFF faz a chamada no primeiro acesso, antes de a sessão existir:
+se o registro falhar, não há sessão. As memberships ainda não existem.
 
 Antes de abrir uma transação, o sistema também precisa descobrir as memberships ativas da pessoa,
 uma pergunta que atravessa empresas. A resposta vem da mesma família de funções estreitas, nunca
@@ -346,8 +348,9 @@ scripts/smoke-test.sh
 
 O primeiro comando cria um `.env` local com credenciais aleatórias (nunca versionado). O segundo
 sobe PostgreSQL 17, Keycloak 26 e a aplicação, com limites de memória pensados para uma máquina de
-4 GB. O terceiro confere as probes de saúde, a negação por padrão, o contrato de erros e o fluxo
-de token contra o Keycloak. Para encerrar e apagar os dados locais:
+4 GB. O terceiro confere as probes de saúde, a negação por padrão, o contrato de erros, o fluxo
+de token contra o Keycloak e o login pelo navegador com a pessoa sintética do realm local (`ana.synthetic`,
+senha gerada no `.env`): sessão, CSRF e logout. Para encerrar e apagar os dados locais:
 
 ```bash
 docker compose down --volumes

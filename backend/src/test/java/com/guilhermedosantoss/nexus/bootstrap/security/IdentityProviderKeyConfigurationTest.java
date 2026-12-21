@@ -7,6 +7,9 @@ import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.security.oauth2.server.resource.autoconfigure.OAuth2ResourceServerProperties;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.util.unit.DataSize;
 
 /**
@@ -36,25 +39,50 @@ class IdentityProviderKeyConfigurationTest {
 
   @Test
   void aCompleteConfigurationBuildsTheDecoderWithoutContactingTheProvider() {
-    assertThat(
-            configuration.jwtDecoder(
-                properties("https://issuer.test", List.of("nexus-api")), SETTINGS))
-        .isNotNull();
+    assertThat(decoder(properties("https://issuer.test", List.of("nexus-api")))).isNotNull();
   }
 
   @Test
   void anEmptyAudienceListRefusesToStart() {
     assertThatIllegalStateException()
-        .isThrownBy(
-            () -> configuration.jwtDecoder(properties("https://issuer.test", List.of()), SETTINGS))
+        .isThrownBy(() -> decoder(properties("https://issuer.test", List.of())))
         .withMessageContaining("audiences");
   }
 
   @Test
   void aMissingIssuerRefusesToStart() {
     assertThatIllegalStateException()
-        .isThrownBy(() -> configuration.jwtDecoder(properties(" ", List.of("nexus-api")), SETTINGS))
+        .isThrownBy(() -> decoder(properties(" ", List.of("nexus-api"))))
         .withMessageContaining("issuer-uri");
+  }
+
+  /**
+   * The ID token decoder factory shares the key source and builds its decoder lazily, so it can be
+   * created without the provider too; the decoder is the same instance for every login.
+   */
+  @Test
+  void theIdTokenDecoderIsBuiltOncePerRegistrationWithoutContactingTheProvider() {
+    OAuth2ResourceServerProperties properties =
+        properties("https://issuer.test", List.of("nexus-api"));
+    var factory =
+        configuration.idTokenDecoderFactory(
+            properties, configuration.identityProviderKeys(properties, SETTINGS));
+    ClientRegistration registration =
+        ClientRegistration.withRegistrationId("keycloak")
+            .clientId("nexus-bff")
+            .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+            .redirectUri("https://app.test/login/oauth2/code/keycloak")
+            .authorizationUri("https://issuer.test/auth")
+            .tokenUri("https://issuer.test/token")
+            .issuerUri("https://issuer.test")
+            .build();
+
+    assertThat(factory.createDecoder(registration)).isSameAs(factory.createDecoder(registration));
+  }
+
+  private JwtDecoder decoder(OAuth2ResourceServerProperties properties) {
+    return configuration.jwtDecoder(
+        properties, configuration.identityProviderKeys(properties, SETTINGS));
   }
 
   private static OAuth2ResourceServerProperties properties(String issuer, List<String> audiences) {

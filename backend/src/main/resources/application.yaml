@@ -51,6 +51,24 @@ spring:
 
 server:
   port: ${NEXUS_HTTP_PORT:8080}
+  servlet:
+    session:
+      # Browser sessions only (IAM-02); every other surface is stateless. Idle timeout: a session
+      # unused for this long is gone and the next request answers 401. There is no absolute limit
+      # yet (see docs/security/HTTP_SECURITY_CHAINS.md).
+      timeout: ${NEXUS_SESSION_IDLE_TIMEOUT:30m}
+      # The id travels in a cookie only, never in a URL.
+      tracking-modes: cookie
+      cookie:
+        name: NEXUS_SESSION
+        # Unreadable by JavaScript: a script injected into a page cannot steal the session.
+        http-only: true
+        # Always Secure. Browsers treat http://localhost as a secure context, so local development
+        # works without an exception that could leak into another environment.
+        secure: true
+        # Sent on top-level navigations (the return from the identity provider) but not on
+        # cross-site sub-requests or form posts.
+        same-site: lax
   # In-flight requests finish before the JVM stops, so a restart does not cut a transaction that
   # was about to commit.
   shutdown: graceful
@@ -61,6 +79,20 @@ nexus:
     # variable that pins the `iss` of every token above, so the two cannot drift apart.
     trusted-issuers: ${NEXUS_OIDC_ISSUER_URI}
   security:
+    # Browser login of the backend-for-frontend (IAM-02). See BrowserLoginSettings for why every
+    # endpoint is explicit. The browser reaches the provider at its public address; the token
+    # exchange happens over the internal network.
+    browser-login:
+      client-id: ${NEXUS_BFF_CLIENT_ID:nexus-bff}
+      client-secret: ${NEXUS_BFF_CLIENT_SECRET}
+      issuer-uri: ${NEXUS_OIDC_ISSUER_URI}
+      # Keycloak's endpoint layout under the public issuer; override for another provider.
+      authorization-uri: ${NEXUS_OIDC_AUTHORIZATION_URI:${NEXUS_OIDC_ISSUER_URI}/protocol/openid-connect/auth}
+      end-session-uri: ${NEXUS_OIDC_END_SESSION_URI:${NEXUS_OIDC_ISSUER_URI}/protocol/openid-connect/logout}
+      token-uri: ${NEXUS_OIDC_TOKEN_URI}
+      application-base-url: ${NEXUS_PUBLIC_BASE_URL}
+      connect-timeout: 2s
+      read-timeout: 5s
     # Bounds on fetching the identity provider's signing keys (SEC-06). The key id that selects a
     # key comes from the token header, so these limits are what an anonymous client can make the
     # application spend on the provider. See IdentityProviderKeySettings for the invariants.

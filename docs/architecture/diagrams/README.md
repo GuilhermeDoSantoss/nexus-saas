@@ -120,7 +120,11 @@ sobrevivem a um `git clone`. Os bytes das imagens não são comparados (ver seç
 ## 4. Como escrever ou alterar um diagrama
 
 1. Ler o código que o diagrama descreve e listar esses arquivos no cabeçalho `%%` da fonte.
-2. Usar `flowchart` com `subgraph`; os tipos C4 experimentais do Mermaid não são usados.
+2. Usar `flowchart` com `subgraph`; os tipos C4 experimentais do Mermaid não são usados. Fluxos
+   de requisição entre participantes (como o login da visão 08) usam `sequenceDiagram`: nele as
+   classes de status não se aplicam, as cores vêm de `theme/<tema>.json` e o status é dito nas
+   notas e na descrição acessível. Ponto e vírgula separa comandos nessa gramática: não usar `;`
+   em textos de um diagrama de sequência.
 3. Marcar **todo** nó com uma classe de status ou neutra. O que não tem código é `planned`,
    `validation` ou `future`, nunca `implemented`.
 4. Declarar `accTitle` e `accDescr`: viram `<title>` e `<desc>` do SVG.
@@ -224,7 +228,7 @@ mostra está implementado: cada elemento carrega o próprio status.
 | 05 | Arquitetura do monólito modular | `Disponível` | [fonte](source/05-modular-monolith-modules.mmd) · [claro](rendered/05-modular-monolith-modules.light.svg) · [escuro](rendered/05-modular-monolith-modules.dark.svg) |
 | 06 | Clean Architecture dentro dos módulos | `Disponível` | [fonte](source/06-clean-architecture-layers.mmd) · [claro](rendered/06-clean-architecture-layers.light.svg) · [escuro](rendered/06-clean-architecture-layers.dark.svg) |
 | 07 | Jornada completa do cliente | `Previsto` | Web Frontend (`WEB`) e Product & Customer Delivery Documentation (`DOC`) |
-| 08 | Autenticação com Keycloak, OIDC, PKCE e BFF | `Previsto` | Identity and Access Management (`IAM`) |
+| 08 | Autenticação com Keycloak, OIDC, PKCE e BFF | `Disponível` | [fonte](source/08-browser-authentication-bff.mmd) · [claro](rendered/08-browser-authentication-bff.light.svg) · [escuro](rendered/08-browser-authentication-bff.dark.svg) |
 | 09 | Autenticação M2M | `Previsto` | Identity and Access Management (`IAM`) |
 | 10 | Provisionamento de uma organização | `Previsto` | Organizations & Tenant Provisioning (`ORG`) |
 | 11 | Resolução do tenant | `Previsto` | Tenant Isolation (`ISO`); a parte já entregue, o contexto por transação, está na visão 34 |

@@ -179,9 +179,9 @@ de configuração, é decisão aberta (`SEC-05`).
 ### 4.8 Filtro de CSRF cria sessão mesmo com política stateless
 
 Observado em teste de integração: com CSRF habilitado, um `POST` anônimo recebia `Set-Cookie:
-JSESSIONID`, apesar de `SessionCreationPolicy.STATELESS`. Como nenhuma cadeia usa cookie hoje, o
-CSRF está desabilitado nas três cadeias e um teste impede a criação de sessão. **A proteção CSRF
-volta a ser obrigatória na cadeia do BFF** (`IAM-02`), que é a primeira a autenticar por cookie.
+JSESSIONID`, apesar de `SessionCreationPolicy.STATELESS`. Por isso o CSRF está desabilitado nas
+três cadeias stateless, e um teste impede a criação de sessão nelas. A cadeia do BFF (`IAM-02`),
+a única que autentica por cookie, tem CSRF habilitado ([cadeias HTTP](../security/HTTP_SECURITY_CHAINS.md)).
 
 ### 4.9 O pgjdbc não sinaliza o `COMMIT` de uma transação abortada
 
@@ -266,7 +266,7 @@ estão no registro de testes do [checklist](../PROJECT_CHECKLIST.md).
 | Dependency locking `STRICT` em todas as configurações, incluindo o classpath dos plugins | Lock só de `runtimeClasspath` | Um plugin de build também executa código; deriva silenciosa nele é risco de supply chain |
 | `test` (unitário + arquitetura, sem Docker) separado de `integrationTest` (tag `integration`, Testcontainers); `check` executa os dois | Uma única task | O ciclo rápido roda no notebook de 4 GB sem subir containers; o gate completo é o mesmo comando do CI |
 | SBOM CycloneDX gerado pelo build e embutido no jar | Gerar só no CI | O artefato carrega a própria lista de componentes; o CI publica o mesmo arquivo |
-| Springdoc, Bean Validation e OAuth2 Client **fora** do build por enquanto | Declarar toda a stack do blueprint já | "Nenhuma dependência sem uso concreto": entram com o primeiro contrato REST (`API-01`/`API-03`) e com o BFF (`IAM-02`) |
+| Springdoc e Bean Validation **fora** do build por enquanto; OAuth2 Client entrou com o BFF (`IAM-02`) | Declarar toda a stack do blueprint já | "Nenhuma dependência sem uso concreto": cada uma entra com a capacidade que a usa (primeiro contrato REST, `API-03`) |
 
 ### 7.2 Versões resolvidas (de `backend/gradle.lockfile`)
 
@@ -317,6 +317,7 @@ contra a página oficial de checksums continua recomendado em uma rede sem restr
 | Etapa de build da imagem | `gradle:8.14.9-jdk21-alpine@sha256:86055155d352a434da0de8dd7705536fc7c56a27929a11ffbf70f257f1a3af61` |
 | Scanner de segredos (CI) | `zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f` |
 | Scanner de vulnerabilidades (CI) | `aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36` |
+| Builder da imagem (CI, BuildKit) | `moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c` |
 
 O Testcontainers baixa ainda `testcontainers/ryuk:0.14.0`, escolhido pela biblioteca e não fixado
 por digest pelo projeto (limitação aceita: imagem auxiliar de teste, nunca implantada).
@@ -330,6 +331,8 @@ por digest pelo projeto (limitação aceita: imagem auxiliar de teste, nunca imp
 | `gradle/actions/setup-gradle` | v6.5.0 | `e8fca55a592a1b6a1217db26eec54c8faaf5aceb` |
 | `actions/upload-artifact` | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
 | `github/codeql-action` | v4.39.7 | `536ab0cf61cdc964bbc218ac93b5274e7c297b2c` |
+| `docker/setup-buildx-action` | v4.4.1 | `f87e5991a6d7451dcb8d9637bfbc97413f497069` |
+| `docker/build-push-action` | v7.4.0 | `c3c9e263c25d99ce0380d002d59b67737d91b0dc` |
 
 ### 7.5 Execução em containers (conjunto core do Compose)
 

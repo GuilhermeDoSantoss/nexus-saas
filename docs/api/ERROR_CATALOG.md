@@ -112,7 +112,9 @@ aplicação; mensagens do framework nunca são repassadas.
 | `request.validation_failed` | `/problems/validation-failed` | `400` | Validação | Um ou mais campos inválidos; ver `details` |
 | `auth.authentication_required` | `/problems/unauthenticated` | `401` | Autenticação | Requisição sem credencial em rota protegida |
 | `auth.invalid_token` | `/problems/unauthenticated` | `401` | Autenticação | Token malformado, expirado ou não válido para esta API |
+| `auth.login_failed` | `/problems/unauthenticated` | `401` | Autenticação | Login do navegador recusado no retorno do provedor de identidade (state, nonce, código, PKCE, ID token ou identidade inválidos); nenhuma sessão autenticada é criada |
 | `auth.access_denied` | `/problems/access-denied` | `403` | Autorização | Operação negada na borda HTTP |
+| `auth.csrf_rejected` | `/problems/access-denied` | `403` | Autorização | Requisição de alteração da superfície do navegador sem o token CSRF válido da sessão; o cliente lê a sessão de novo e repete |
 | `request.route_not_found` | `/problems/not-found` | `404` | Transporte | Nenhum recurso no caminho |
 | `request.method_not_allowed` | `/problems/method-not-allowed` | `405` | Transporte | Método não suportado |
 | `request.not_acceptable` | `/problems/not-acceptable` | `406` | Transporte | `Accept` não atendível. O erro é entregue como `application/problem+json` mesmo assim |
@@ -127,6 +129,10 @@ Regras de segurança que este conjunto materializa:
   `WWW-Authenticate` da API de integração são valores fixos (tabela abaixo): o desafio padrão do
   Spring Security copiava a mensagem do decodificador para `error_description` e montava uma URL a
   partir do cabeçalho `Host` da requisição, e por isso não é usado.
+- **Login recusado não é explicado.** Todo retorno inválido do provedor de identidade produz
+  `auth.login_failed`, com o mesmo texto; o `error_description` que a URL de retorno trouxer nunca
+  é publicado, porque qualquer um pode forjá-lo. Provedor inacessível durante o login responde
+  `503` (`platform.dependency_unavailable`), porque repetir mais tarde pode funcionar.
 - **Token que não pôde ser verificado não é token inválido.** Se as chaves do provedor de
   identidade não puderem ser obtidas, a resposta é `503`, não `401`: um `401` faria clientes
   corretos descartarem uma credencial válida.
@@ -258,6 +264,7 @@ identidade**: não é garantidamente único e não prova quem enviou a requisiç
 | Erros informados pelo container por `sendError` (`ContainerErrorController`) | `bootstrap/error` |
 | Correlation ID (regras e filtro) | `bootstrap/observability` |
 | Ponte entre o Spring Security e o handler global, e desafios fixos (`BearerChallenge`) | `bootstrap/security` |
+| Falha do login do navegador traduzida para o contrato (`BrowserLoginFailureHandler`, `BrowserLoginFailedException`) | `bootstrap/security`, `bootstrap/error` |
 
 Ordem dos filtros que sustenta o contrato: `CorrelationIdFilter` (primeiro) → filtro de observação
 HTTP do Spring Boot → `ProblemTranslationFilter` → cadeia do Spring Security → demais filtros. O
@@ -277,3 +284,5 @@ Testes que provam cada regra:
 | O que o filtro de tradução assume e o que deixa para o container | `ProblemTranslationFilterTest`, `ContainerErrorControllerTest` |
 | Provedor de identidade fora do ar: `503`, sem desafio, um único log | `IdentityProviderOutageIntegrationTest` |
 | Requisição que o container recusa sozinho não revela o servidor | `ContainerLevelRejectionIntegrationTest` |
+| Login recusado (`auth.login_failed`) em cada forma de retorno inválido; CSRF ausente (`auth.csrf_rejected`) | `BrowserLoginIntegrationTest`, `CrossSiteRequestExposureIntegrationTest` |
+| Falha de login por provedor inacessível × recusa | `BrowserLoginFailureHandlerTest` |
