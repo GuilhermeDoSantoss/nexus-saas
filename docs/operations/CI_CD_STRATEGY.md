@@ -27,6 +27,15 @@ Convenções de branch, commit e PR: [`.junie/guidelines_git.md`](../../.junie/g
    executado sobre o commit em revisão. O build cache do Gradle continua ligado no
    desenvolvimento local, onde o ciclo rápido importa, e por isso todo arquivo do repositório
    que um teste lê é entrada declarada da tarefa (`.junie/guidelines_testing.md`, seção 13).
+8. **Dependências vêm do cache; só `main` escreve nele** (`FND-13`). O cache de dependências do
+   Gradle (`setup-gradle`) e o cache de camadas da imagem (BuildKit, backend `gha`) são gravados
+   apenas por `push` em `main` e lidos por PRs, que nunca gravam: código em revisão não planta
+   conteúdo que `main` reaproveita. A camada da imagem que baixa as dependências depende só da
+   definição do build (`resolveImageDependencies`), e o empacotamento roda `--offline`: uma
+   mudança apenas de código não baixa nada do Maven Central. Um cache ausente não reprova o job;
+   o build volta a baixar como antes. Sem mirror não oficial, sem retry, sem desligar a
+   verificação dos lockfiles. Cache só guarda artefatos públicos: nenhum segredo, credencial ou
+   `.env` entra em camada ou em cache.
 
 ## 2. Pull Request
 
@@ -152,6 +161,7 @@ passos acima e fica registrada no checklist quando for feita.
 | Risco | Mitigação |
 |---|---|
 | Pipeline lento desestimula PRs pequenas | Cache do Gradle e do npm; jobs paralelos; E2E completo apenas na branch principal se necessário |
+| Limite de requisições do Maven Central (HTTP 429) reprova jobs que não mudaram o build | Princípio 8: cache de dependências e de camadas gravado por `main`, empacotamento offline na imagem (`FND-13`) |
 | Testes instáveis | Flaky é defeito: corrige-se o teste ou o código; nunca desabilitar para obter verde |
 | Limite de minutos do GitHub Actions | Medir consumo; mover execuções pesadas para gatilho manual |
 | Segredos expostos em log | Mascaramento; nenhum `echo` de variável; revisão de workflow como código |

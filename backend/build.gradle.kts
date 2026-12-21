@@ -149,6 +149,28 @@ tasks.bootJar {
     archiveFileName = "nexus-backend.jar"
 }
 
+// Downloads every artifact needed to compile and package the application, and only those.
+//
+// Why it exists: the image build runs it in a layer that depends on the build definition alone,
+// then packages the jar offline. A source-only change therefore reuses the cached jars instead of
+// downloading them again from Maven Central, whose rate limit (HTTP 429) used to fail image builds
+// (FND-13). `:backend:dependencies` is not enough: it resolves the graph (metadata), not the jars.
+//
+// Resolution happens when Gradle fingerprints the declared inputs, before the action runs. If the
+// bootJar step ever needs an artifact missing from this list, the offline packaging fails loudly
+// instead of downloading it silently.
+val resolveImageDependencies by tasks.registering {
+    description = "Downloads the artifacts that compiling and packaging the application need."
+    val classpaths =
+        files(
+            configurations.compileClasspath,
+            configurations.annotationProcessor,
+            configurations.runtimeClasspath,
+        )
+    inputs.files(classpaths).withNormalizer(ClasspathNormalizer::class)
+    doLast { logger.lifecycle("Resolved {} artifacts.", classpaths.files.size) }
+}
+
 // Only the executable jar is a deliverable; the plain jar would be an ambiguous second artifact.
 tasks.jar {
     enabled = false

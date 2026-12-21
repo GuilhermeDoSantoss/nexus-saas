@@ -317,6 +317,7 @@ contra a página oficial de checksums continua recomendado em uma rede sem restr
 | Etapa de build da imagem | `gradle:8.14.9-jdk21-alpine@sha256:86055155d352a434da0de8dd7705536fc7c56a27929a11ffbf70f257f1a3af61` |
 | Scanner de segredos (CI) | `zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f` |
 | Scanner de vulnerabilidades (CI) | `aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36` |
+| Builder da imagem (CI, BuildKit) | `moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c` |
 
 O Testcontainers baixa ainda `testcontainers/ryuk:0.14.0`, escolhido pela biblioteca e não fixado
 por digest pelo projeto (limitação aceita: imagem auxiliar de teste, nunca implantada).
@@ -330,6 +331,8 @@ por digest pelo projeto (limitação aceita: imagem auxiliar de teste, nunca imp
 | `gradle/actions/setup-gradle` | v6.5.0 | `e8fca55a592a1b6a1217db26eec54c8faaf5aceb` |
 | `actions/upload-artifact` | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
 | `github/codeql-action` | v4.39.7 | `536ab0cf61cdc964bbc218ac93b5274e7c297b2c` |
+| `docker/setup-buildx-action` | v4.4.1 | `f87e5991a6d7451dcb8d9637bfbc97413f497069` |
+| `docker/build-push-action` | v7.4.0 | `c3c9e263c25d99ce0380d002d59b67737d91b0dc` |
 
 ### 7.5 Execução em containers (conjunto core do Compose)
 
