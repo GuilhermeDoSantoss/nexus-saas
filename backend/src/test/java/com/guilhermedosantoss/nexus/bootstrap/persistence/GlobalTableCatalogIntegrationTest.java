@@ -1,0 +1,183 @@
+package com.guilhermedosantoss.nexus.bootstrap.persistence;
+
+import static com.guilhermedosantoss.nexus.testsupport.GlobalTableCatalog.Rule.GLOBAL_TABLE_DECLARED_ACCESS_MISSING;
+import static com.guilhermedosantoss.nexus.testsupport.GlobalTableCatalog.Rule.GLOBAL_TABLE_MISSING;
+import static com.guilhermedosantoss.nexus.testsupport.GlobalTableCatalog.Rule.GLOBAL_TABLE_OWNER_NOT_MIGRATION_ROLE;
+import static com.guilhermedosantoss.nexus.testsupport.GlobalTableCatalog.Rule.GLOBAL_TABLE_POLICY_NOT_DECLARED;
+import static com.guilhermedosantoss.nexus.testsupport.GlobalTableCatalog.Rule.GLOBAL_TABLE_PRIVILEGE_NOT_DECLARED;
+import static com.guilhermedosantoss.nexus.testsupport.GlobalTableCatalog.Rule.GLOBAL_TABLE_RLS_NOT_ENABLED;
+import static com.guilhermedosantoss.nexus.testsupport.GlobalTableCatalog.Rule.GLOBAL_TABLE_RLS_NOT_FORCED;
+import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.mapping;
+import static java.util.stream.Collectors.toSet;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.guilhermedosantoss.nexus.testsupport.ApprovedLookupAccess;
+import com.guilhermedosantoss.nexus.testsupport.GlobalTableCatalog;
+import com.guilhermedosantoss.nexus.testsupport.GlobalTableCatalog.Rule;
+import com.guilhermedosantoss.nexus.testsupport.GlobalTableCatalog.Violation;
+import com.guilhermedosantoss.nexus.testsupport.GlobalTableDeclaration;
+import com.guilhermedosantoss.nexus.testsupport.GlobalTableDeclaration.RuntimePolicy;
+import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The global tables of the migrated schema, held to their declarations ({@code ISO-04}).
+ *
+ * <p>The first test checks exactly what a deployment contains: the application starts (running
+ * every changeset as the migration role) before it runs. A changeset that gives the runtime role a
+ * read of {@code identities}, a write it does not need, a policy nobody reviewed, or anything to
+ * PUBLIC fails the build here, even though no tenant policy could ever apply to that table.
+ *
+ * <p>The second test makes the first one worth trusting: one deliberately broken table per rule,
+ * next to compliant ones, and the check must report exactly the expected rules and nothing for the
+ * compliant tables.
+ */
+@IntegrationTest
+class GlobalTableCatalogIntegrationTest {
+
+  private static final String VIOLATIONS = "fixture_global_table_violations";
+
+  /** The shape of {@code identities}: register-only for the runtime role. */
+  private static final GlobalTableDeclaration REGISTER_ONLY =
+      new GlobalTableDeclaration(
+          "fixture",
+          Set.of("INSERT(id)", "INSERT(issuer)", "INSERT(subject)"),
+          List.of(new RuntimePolicy("a", null, "true")));
+
+  @Test
+  void theMigratedGlobalTablesMatchTheirDeclarations() throws SQLException {
+    try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole()) {
+      assertThat(
+              GlobalTableCatalog.violations(
+                  connection,
+                  "public",
+                  GlobalTableDeclaration.APPLICATION,
+                  ApprovedLookupAccess.APPLICATION))
+          .isEmpty();
+    }
+  }
+
+  @Test
+  void theCheckReportsEveryKindOfViolationAndNothingForCompliantTables() throws SQLException {
+    PostgresTestDatabase.shared().createFixtureSchema(VIOLATIONS);
+    Map<String, GlobalTableDeclaration> declared = new HashMap<>();
+    List<String> tables =
+        List.of(
+            "compliant",
+            "approved_lookup_read",
+            "rls_not_enabled",
+            "rls_not_forced",
+            "owned_by_lookup",
+            "select_granted",
+            "granted_to_public",
+            "using_true_policy",
+            "declared_grant_missing",
+            "declared_policy_missing",
+            "missing");
+    tables.forEach(table -> declared.put(table, REGISTER_ONLY));
+
+    try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole()) {
+      createViolationFixtures(connection);
+
+      Map<String, Set<Rule>> reported =
+          GlobalTableCatalog.violations(
+                  connection,
+                  VIOLATIONS,
+                  declared,
+                  new ApprovedLookupAccess(Map.of(), Map.of("approved_lookup_read", Set.of("id"))))
+              .stream()
+              .collect(groupingBy(Violation::table, mapping(Violation::rule, toSet())));
+
+      assertThat(reported)
+          .containsExactlyInAnyOrderEntriesOf(
+              Map.ofEntries(
+                  Map.entry("rls_not_enabled", Set.of(GLOBAL_TABLE_RLS_NOT_ENABLED)),
+                  Map.entry("rls_not_forced", Set.of(GLOBAL_TABLE_RLS_NOT_FORCED)),
+                  Map.entry("owned_by_lookup", Set.of(GLOBAL_TABLE_OWNER_NOT_MIGRATION_ROLE)),
+                  Map.entry("select_granted", Set.of(GLOBAL_TABLE_PRIVILEGE_NOT_DECLARED)),
+                  Map.entry("granted_to_public", Set.of(GLOBAL_TABLE_PRIVILEGE_NOT_DECLARED)),
+                  Map.entry("using_true_policy", Set.of(GLOBAL_TABLE_POLICY_NOT_DECLARED)),
+                  Map.entry("declared_grant_missing", Set.of(GLOBAL_TABLE_DECLARED_ACCESS_MISSING)),
+                  Map.entry(
+                      "declared_policy_missing", Set.of(GLOBAL_TABLE_DECLARED_ACCESS_MISSING)),
+                  Map.entry("missing", Set.of(GLOBAL_TABLE_MISSING))));
+
+      Set<Rule> proven = EnumSet.noneOf(Rule.class);
+      reported.values().forEach(proven::addAll);
+      assertThat(proven).as("every rule has a fixture").isEqualTo(EnumSet.allOf(Rule.class));
+    }
+  }
+
+  /**
+   * Every table starts from the compliant register-only shape and departs from it in the one way
+   * its name states. {@code missing} is declared and never created.
+   */
+  private static void createViolationFixtures(Connection connection) throws SQLException {
+    List<String> statements = new ArrayList<>();
+    statements.add("set search_path = " + VIOLATIONS);
+    for (String table :
+        List.of(
+            "compliant",
+            "approved_lookup_read",
+            "rls_not_forced",
+            "owned_by_lookup",
+            "select_granted",
+            "granted_to_public",
+            "using_true_policy")) {
+      statements.addAll(registerOnly(table, true, true, true));
+    }
+    statements.addAll(registerOnly("rls_not_enabled", false, true, true));
+    statements.add("alter table rls_not_enabled force row level security");
+    statements.add("alter table rls_not_forced no force row level security");
+    statements.add("grant create on schema " + VIOLATIONS + " to nexus_lookup");
+    statements.add("alter table owned_by_lookup owner to nexus_lookup");
+    statements.add("revoke create on schema " + VIOLATIONS + " from nexus_lookup");
+    statements.add("grant select (id) on select_granted to nexus_app");
+    statements.add("grant insert (id) on granted_to_public to public");
+    statements.add(
+        "create policy reads_everything on using_true_policy for select to nexus_app using (true)");
+    statements.addAll(registerOnly("declared_grant_missing", true, false, true));
+    statements.addAll(registerOnly("declared_policy_missing", true, true, false));
+    statements.add("grant select (id) on approved_lookup_read to nexus_lookup");
+    statements.add(
+        "create policy lookup_read on approved_lookup_read for select to nexus_lookup using (true)");
+
+    try (Statement statement = connection.createStatement()) {
+      for (String sql : statements) {
+        statement.execute(sql);
+      }
+    }
+  }
+
+  private static List<String> registerOnly(
+      String table, boolean enableRls, boolean grantSubject, boolean withPolicy) {
+    List<String> statements = new ArrayList<>();
+    statements.add(
+        "create table %s (id uuid primary key, issuer text not null, subject text not null)"
+            .formatted(table));
+    if (enableRls) {
+      statements.add("alter table %s enable row level security".formatted(table));
+      statements.add("alter table %s force row level security".formatted(table));
+    }
+    statements.add(
+        "grant insert (id, issuer%s) on %s to nexus_app"
+            .formatted(grantSubject ? ", subject" : "", table));
+    if (withPolicy) {
+      statements.add(
+          "create policy registration on %s for insert to nexus_app with check (true)"
+              .formatted(table));
+    }
+    return statements;
+  }
+}
