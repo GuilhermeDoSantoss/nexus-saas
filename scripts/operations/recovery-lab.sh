@@ -115,7 +115,22 @@ for n in 1 2; do
                        insert into public.tenants (id, slug, name)
                        values ('$tenant', 'synthetic-org-$n', 'Organização Sintética $n'); commit;" >/dev/null
 done
-record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
+# Memberships (ORG-06), also written by the runtime role inside each organization's transaction:
+# person 1 is OWNER of organization 1 and VIEWER of organization 2, person 2 is MEMBER of
+# organization 1. One person in two organizations is what the membership lookup must still
+# resolve after the restore.
+member() { # member <organization n> <person n> <role>
+  local org person
+  org=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-$1'")
+  person=$(as_admin $source_port "select id from public.identities where subject = 'synthetic-person-$2'")
+  as_app $source_port "begin; select set_config('app.tenant_id', '$org', true);
+                       insert into public.memberships (tenant_id, identity_id, role)
+                       values ('$org', '$person', '$3'); commit;" >/dev/null
+}
+member 1 1 OWNER
+member 2 1 VIEWER
+member 1 2 MEMBER
+record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
 
 log "== 6-8. Backup and integrity"
 t=$(date +%s)
