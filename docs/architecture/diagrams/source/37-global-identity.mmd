@@ -1,35 +1,39 @@
-%% Nexus SaaS - global identity: one person, two organizations, a different role in each.
+%% Nexus SaaS - global identity: one person, three organizations, an independent role in each.
 %% Backed by: backend/src/main/resources/db/changelog/identity/global-identities.sql,
-%% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/domain/identity/ExternalIdentity.java,
+%% backend/src/main/resources/db/changelog/organizations/tenants.sql,
+%% backend/src/main/resources/db/changelog/organizations/memberships.sql,
+%% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/domain/membership/Membership.java,
 %% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/application/usecase/RegisterIdentityUseCase.java,
-%% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/adapter/outbound/persistence/JdbcIdentityRegistry.java,
-%% backend/src/main/java/com/guilhermedosantoss/nexus/access/adapter/inbound/security/IdentityRegisteringOidcUserService.java,
-%% docs/architecture/GLOBAL_IDENTITY.md, docs/architecture/data/relational-model.md.
-%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+%% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/persistence/MembershipLookupIntegrationTest.java,
+%% docs/architecture/MEMBERSHIPS.md, docs/architecture/GLOBAL_IDENTITY.md.
+%% Synthetic data only. Colours and border styles come from theme/<theme>.classes.mmd.
 flowchart TB
-  accTitle: Uma pessoa, duas empresas
+  accTitle: Uma pessoa, três organizações, um papel em cada
   accDescr {
-    Uma pessoa faz login no Keycloak, que é um sistema externo. O token é validado pelo
-    Nexus, o que já existe. No primeiro acesso, feito pelo login do BFF, também implementado, o
-    caso de uso de registro, já implementado, cria uma única identidade global identificada
-    pelo emissor e pelo sujeito do token, nunca pelo e-mail. Essa identidade não concede
-    nada por si. Ela terá, de forma planejada, uma membership na Empresa A com papel ADMIN
-    e outra na Empresa B com papel VIEWER, e as permissões de cada papel valem somente
-    dentro da respectiva organização.
+    Uma pessoa sintética, Guilherme, faz login no Keycloak, sistema externo, e o login do BFF,
+    implementado, registra uma única identidade global por emissor e sujeito do token. Essa
+    identidade tem três memberships implementadas e independentes: OWNER da Organização A,
+    MANAGER da Organização B e VIEWER da Organização C. Cada membership é uma linha da tabela
+    memberships com chave organização e identidade, isolada por Row-Level Security: a transação
+    de uma organização vê só as memberships dela. A função de lookup restrita, implementada,
+    devolve à aplicação as memberships ativas da identidade antes de existir contexto. Planejados:
+    o resolvedor de tenant, que escolhe o contexto a partir da organização da rota, e a matriz de
+    permissões por papel. O papel em uma organização não concede nada em outra.
   }
 
-  person["`**Pessoa**<br/>trabalha na Empresa A<br/>e na Empresa B`"]
-  keycloak["`**Keycloak**<br/>autentica e emite o token<br/>com iss e sub`"]
-  token["`**Token validado pelo Nexus**<br/>assinatura, emissor,<br/>audiência e expiração`"]
-  login["`**Login do BFF (primeiro acesso)**<br/>chama o registro com<br/>iss e sub do token validado`"]
-  register["`**RegisterIdentityUseCase**<br/>recusa emissor não configurado;<br/>uma identidade por (iss, sub),<br/>mesmo sob concorrência`"]
-  identity["`**Identidade global (identities)**<br/>IdentityId UUID v4, issuer, subject<br/>sem e-mail, sem papel, sem organização`"]
+  person["`**Guilherme (sintético)**<br/>uma pessoa, várias empresas`"]
+  keycloak["`**Keycloak**<br/>token com iss e sub`"]
+  identity["`**Identidade global (identities)**<br/>IdentityId, issuer, subject<br/>sem e-mail, sem papel, sem organização`"]
 
-  membershipA["`**Membership na Empresa A**<br/>papel ADMIN`"]
-  membershipB["`**Membership na Empresa B**<br/>papel VIEWER`"]
-  orgA["`**Empresa A**<br/>permissões de ADMIN<br/>só dentro de A`"]
-  orgB["`**Empresa B**<br/>permissões de VIEWER<br/>só dentro de B`"]
-  note1["ser registrado não concede nada: quem concede é a membership,<br/>verificada a cada requisição no contexto da organização"]
+  memberA["`**Membership em A**<br/>OWNER · ACTIVE`"]
+  memberB["`**Membership em B**<br/>MANAGER · ACTIVE`"]
+  memberC["`**Membership em C**<br/>VIEWER · ACTIVE`"]
+
+  lookup["`**lookup.memberships_of_principal**<br/>só memberships ACTIVE: organização,<br/>papel e status da organização`"]
+  rls["`**memberships · Row-Level Security**<br/>chave (tenant_id, identity_id)<br/>a transação de A vê só as linhas de A`"]
+  resolver["`**Resolvedor de tenant (ISO-06)**<br/>organização da rota + membership ativa<br/>→ contexto da transação`"]
+  permissions["`**Matriz de permissões (ACC-02)**<br/>o que cada papel pode fazer<br/>dentro da própria organização`"]
+  note1["um papel em A não concede nada em B ou C;<br/>membership revogada não concede nada"]
 
   subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
     direction LR
@@ -37,19 +41,21 @@ flowchart TB
   end
 
   person --> keycloak
-  keycloak --> token
-  token --> login
-  login -->|"iss, sub"| register
-  register --> identity
-  identity -.-> membershipA
-  identity -.-> membershipB
-  membershipA -.-> orgA
-  membershipB -.-> orgB
-  orgA ~~~ note1
-  note1 ~~~ legend
+  keycloak -->|"login do BFF registra"| identity
+  identity --> memberA
+  identity --> memberB
+  identity --> memberC
+  memberA --> rls
+  memberB --> rls
+  memberC --> rls
+  identity -->|"antes do contexto"| lookup
+  lookup -.-> resolver
+  resolver -.-> permissions
+  rls ~~~ note1
+  permissions ~~~ legend
 
-  class token,login,register,identity,legendImplemented implemented
-  class membershipA,membershipB,orgA,orgB,legendPlanned planned
+  class identity,memberA,memberB,memberC,lookup,rls,legendImplemented implemented
+  class resolver,permissions,legendPlanned planned
   class person,legendPerson person
   class keycloak,legendExternal external
   class note1 note

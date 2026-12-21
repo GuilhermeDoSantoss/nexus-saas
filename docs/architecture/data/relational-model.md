@@ -7,8 +7,9 @@
 > `provisioning_requests`) and are protected by minimal grants and narrow access paths.
 
 Status: Proposta — conciliada com o modelo de dados do Blueprint v3.1 em 2026-12-20. Implementada
-até agora: `identities` (`IAM-04`, 2026-12-21), cuja fonte de verdade passou a ser o changeset
-`identity/global-identities.sql`; as demais tabelas ainda não existem.
+até agora: `identities` (`IAM-04`, 2026-12-21), `tenants` (`ORG-01`) e `memberships` (`ORG-06`, em
+PR), cujas fontes de verdade passaram a ser os changesets `identity/global-identities.sql`,
+`organizations/tenants.sql` e `organizations/memberships.sql`; as demais tabelas ainda não existem.
 
 Tudo neste documento é **proposta**. Nomes, tipos, constraints e índices serão finalizados nos
 changesets Liquibase e revisados nas microtarefas de Tenant Isolation. Depois disso, as
@@ -233,7 +234,7 @@ seção 2 e FK `tenant_id → tenants(id)`. A tabela `tenants` guarda a organiza
 | Tabela | Módulo | Chave primária | Foreign keys compostas | Unicidade e checks |
 |---|---|---|---|---|
 | `tenants` | `organizations` | `id` | — | **Implementada** (`ORG-01`). `UNIQUE (slug)` global; `CHECK` de UUID v4, formato do slug (3 a 63), nome (NFC, 1 a 150, sem controle nem direção de texto), `status IN ('ACTIVE','SUSPENDED')` e `version >= 0`. Policy usa `id`; runtime só `SELECT` e `INSERT (id, slug, name)` ([organização](../ORGANIZATION.md)) |
-| `memberships` | `organizations` | `(tenant_id, identity_id)` | `identity_id → identities(id)` | `CHECK` de `role` e `status` |
+| `memberships` | `organizations` | `(tenant_id, identity_id)` | `tenant_id → tenants(id)`; `identity_id → identities(id)` | **Implementada** (`ORG-06`, em PR). `CHECK` de `role` (`OWNER`, `ADMIN`, `MANAGER`, `MEMBER`, `VIEWER`) e `status` (`ACTIVE`, `REVOKED`); `revoked_at` presente se e só se revogada, e não anterior a `created_at`; índice `(identity_id)` para o lookup. Runtime só `SELECT` e `INSERT (tenant_id, identity_id, role)` ([memberships](../MEMBERSHIPS.md)) |
 | `invitations` | `organizations` | `(tenant_id, id)` | `(tenant_id, invited_by) → memberships(tenant_id, identity_id)`; `accepted_by → identities(id)` | `UNIQUE (token_hash)`; `CHECK` de `status`; índice único parcial `(tenant_id, lower(email)) WHERE status = 'PENDING'` |
 | `subscriptions` | `entitlements` | `(tenant_id, id)` | `plan_code → plans(code)`; `(tenant_id, payment_id) → payments(tenant_id, id)` | `CHECK (status IN ('ACTIVE','SUSPENDED'))`; índice único parcial `(tenant_id) WHERE status = 'ACTIVE'` (ver ponto 7); índice único parcial `(tenant_id, payment_id) WHERE payment_id IS NOT NULL`; `CHECK (ends_at IS NULL OR ends_at > starts_at)` |
 | `usage` | `entitlements` | `tenant_id` | — | `CHECK (active_projects >= 0)` |

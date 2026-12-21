@@ -197,11 +197,11 @@ sequenceDiagram
 
 **Estado.** A porta, o adapter JDBC e os value objects estão **implementados** (`ISO-01`) e
 provados com PostgreSQL real. O schema `lookup`, seus privilégios e a verificação de catálogo
-existem (`ISO-03`, parcial); a função de memberships foi provada com tabelas de teste
-([lookup restrito](RESTRICTED_MEMBERSHIP_LOOKUP.md)). A raiz do tenant, a tabela `tenants`,
-existe desde o `ORG-01` ([organização](ORGANIZATION.md)). O `TenantAccessResolver`, a função de
-memberships no schema real e as tabelas tenant-scoped de negócio ainda **não existem** (`ISO-06`,
-`ORG-06`, `ORG-02`, `ACC-01`): até lá nenhum código de produção cria um `TenantContext`. Desenho completo, alternativas e provas:
+existem, e a função `lookup.memberships_of_principal` roda no schema real sobre a tabela
+`memberships` (`ISO-03`, `ORG-06`; [lookup restrito](RESTRICTED_MEMBERSHIP_LOOKUP.md),
+[memberships](MEMBERSHIPS.md)). A raiz do tenant, a tabela `tenants`, existe desde o `ORG-01`
+([organização](ORGANIZATION.md)). O `TenantAccessResolver` e as demais tabelas tenant-scoped de
+negócio ainda **não existem** (`ISO-06`, `ORG-02`, `ACC-01`): até lá nenhum código de produção cria um `TenantContext`. Desenho completo, alternativas e provas:
 [contexto de tenant por transação](TENANT_TRANSACTION_CONTEXT.md).
 
 - `TenantTransactionRunner` é uma porta em `shared.application.port`, com as operações

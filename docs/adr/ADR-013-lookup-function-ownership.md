@@ -223,7 +223,7 @@ própria:
 | Decisão arquitetural | **Aprovada** (2026-12-21, `GOV-23`) | Este ADR; [checklist](../PROJECT_CHECKLIST.md#decisões-tomadas) |
 | Infraestrutura | **Implementada, em `main`** (PR 17) | Schema `lookup` no provisionamento; changeset `tenant-isolation-restricted-lookup-schema`; `RestrictedLookupCatalog` (17 regras) e `ApprovedLookupAccess` no build |
 | Validação com fixtures | **Concluída** (`ISO-03`) | Receita executada pelo Liquibase 5.0.5 em PostgreSQL 17.12: transferência, falha no meio sem resíduo, substituição, sequestro por `pg_temp`, enumeração ([lookup restrito](../architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)) |
-| Validação com tabela real | **Parcial** | `lookup.identity_of_principal` sobre `identities` (PR 19, em `main`). Memberships: `tenants` já existe (`ORG-01`); depende de `memberships` (`ORG-06`). Convite e cobrança: `INV`, `PAY-05` |
+| Validação com tabela real | **Identidade e memberships concluídas**; convite e cobrança pendentes | `lookup.identity_of_principal` sobre `identities` (PR 19, em `main`). `lookup.memberships_of_principal` sobre `identities`, `memberships` e `tenants` (`ORG-06`, em PR, não integrado), com 9 testes em PostgreSQL real e verificação no laboratório de recuperação. Convite e cobrança: `INV`, `PAY-05` |
 | Capacidade funcional | **Não concluída** | Nenhum código resolve ainda o tenant de uma requisição: o Tenant Resolver é o `ISO-06`, que também prova que só `issuer` e `subject` do token validado chegam à função |
 | Restauração de backup | **Procedimento implementado e exercitado em laboratório** (`VAL-03`, 2026-12-21) | Restauração pelo administrador do cluster, em uma transação, sem `--no-owner`; dono `nexus_lookup`, `SECURITY DEFINER`, `search_path` e `EXECUTE` da função conferidos por impressão digital do catálogo e pela sonda como `nexus_app` ([runbook](../operations/runbooks/database-recovery.md)) |
 
@@ -286,17 +286,17 @@ própria:
   medição de RTO e RPO são do `VAL-03`.
 - Plano de consulta: medido em laboratório no `ISO-03` (acesso só por índice, inclusive para uma
   identidade em 50 organizações). Custo sob carga: `ISO-05`.
-- As funções de convite e de cobrança seguem o mesmo modelo por analogia; só a de memberships foi
-  executada, e sobre fixtures.
+- As funções de convite e de cobrança seguem o mesmo modelo por analogia; a de memberships foi
+  executada sobre fixtures e, no `ORG-06`, sobre as tabelas reais.
 - O teste de que a aplicação só passa `issuer` e `subject` do token validado depende de `ISO-06`.
-- A função de memberships no schema real depende de `ORG-06` (`identities` e `tenants` já
-  existem, `IAM-04` e `ORG-01`).
+- A função de memberships no schema real entrou com o `ORG-06`, sobre `identities`, `memberships`
+  e `tenants`.
 
 ## Dependências futuras
 
 | Quem depende | O que precisa deste ADR | Microtarefa |
 |---|---|---|
-| Função de memberships no schema real | Criada no changeset de `memberships`, com a receita e a declaração em `ApprovedLookupAccess.APPLICATION` | `ORG-06` (`tenants` já existe, `ORG-01`) |
+| Função de memberships no schema real | **Atendido** no `ORG-06`: criada no changeset de `memberships`, com a receita e a declaração em `ApprovedLookupAccess.APPLICATION` | `ORG-06` |
 | Tenant Resolver | Chamar só com `issuer` e `subject` do token validado; teste que prova isso | `ISO-06` |
 | Função de convite | Entrada: hash do token; saída: `tenant_id` e id do convite | `INV` |
 | Função de cobrança | Entrada: provedor e referência; saída: `tenant_id` e id do pagamento | `PAY-05` |
