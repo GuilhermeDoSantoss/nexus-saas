@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Reads the PostgreSQL catalog of one schema and reports every relation that breaks the tenant
@@ -35,12 +36,14 @@ import java.util.Set;
  * }</pre>
  *
  * <p>A relation without a {@code tenant_id} column is global and must be declared as such by the
- * caller; global tables are the subject of {@code ISO-04}. The only other role that may hold a
- * privilege or a policy on a tenant-scoped table is the lookup role, and only for what the caller
- * declares in {@link ApprovedLookupAccess} ({@code ISO-03}): a column-level {@code SELECT} on a
- * declared column and a read-only policy on a declared table. Anything else for another role is
- * still reported. The lookup functions themselves, and lookup access to global tables, are checked
- * by {@link RestrictedLookupCatalog}.
+ * caller; global tables are the subject of {@code ISO-04}. The single exception is the tenant root
+ * ({@link TenantRootDeclaration}, {@code ORG-01}): the table of organizations, isolated by the same
+ * canonical policy applied to its own {@code id}, and checked by a rule of its own. The only other
+ * role that may hold a privilege or a policy on a tenant-scoped table is the lookup role, and only
+ * for what the caller declares in {@link ApprovedLookupAccess} ({@code ISO-03}): a column-level
+ * {@code SELECT} on a declared column and a read-only policy on a declared table. Anything else for
+ * another role is still reported. The lookup functions themselves, and lookup access to global
+ * tables, are checked by {@link RestrictedLookupCatalog}.
  *
  * <p>Test support only; never used by production code. Catalog tables are readable by any role, so
  * the connection may be the migration role's.
@@ -57,6 +60,10 @@ public final class TenantIsolationCatalog {
    */
   public static final String CANONICAL_EXPRESSION =
       "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)";
+
+  /** The same expression on the tenant root, whose isolation key is its own {@code id}. */
+  public static final String TENANT_ROOT_EXPRESSION =
+      "(id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)";
 
   /** The only privileges the runtime role may hold on a tenant-scoped table. */
   private static final Set<String> RUNTIME_PRIVILEGES =
@@ -131,13 +138,37 @@ public final class TenantIsolationCatalog {
     /** Materialized views and foreign tables cannot carry Row-Level Security. */
     UNPROTECTABLE_RELATION_READABLE_BY_RUNTIME,
     /** A SECURITY DEFINER function runs as its owner and can read every tenant. */
-    SECURITY_DEFINER_FUNCTION_EXECUTABLE_BY_RUNTIME
+    SECURITY_DEFINER_FUNCTION_EXECUTABLE_BY_RUNTIME,
+    /** The declared tenant root does not exist: the declaration no longer describes the schema. */
+    TENANT_ROOT_MISSING,
+    /**
+     * The tenant root is also declared global: global tables are held to their own declaration and
+     * would never be required to carry the tenant policy.
+     */
+    TENANT_ROOT_DECLARED_GLOBAL,
+    /** A tenant root with a tenant_id column carries its identifier twice; the two can differ. */
+    TENANT_ROOT_WITH_TENANT_ID,
+    /**
+     * The tenant root's key is not exactly a non-null uuid {@code id}: the policy compares that
+     * column, so anything else either fails or isolates by something that is not unique.
+     */
+    TENANT_ROOT_KEY_NOT_ID
   }
 
   /** Every violation in {@code schema}, with no lookup access approved. */
   public static List<Violation> violations(
       Connection connection, String schema, Set<String> globalTables) throws SQLException {
     return violations(connection, schema, globalTables, ApprovedLookupAccess.NONE);
+  }
+
+  /** Every violation in {@code schema}, for a schema without a tenant root. */
+  public static List<Violation> violations(
+      Connection connection,
+      String schema,
+      Set<String> globalTables,
+      ApprovedLookupAccess lookupAccess)
+      throws SQLException {
+    return violations(connection, schema, globalTables, lookupAccess, TenantRootDeclaration.NONE);
   }
 
   /**
@@ -147,23 +178,39 @@ public final class TenantIsolationCatalog {
    *     purpose; the migration bookkeeping tables are always accepted as such
    * @param lookupAccess the lookup role's column reads and read policies that are approved; nothing
    *     else for that role is accepted
+   * @param tenantRoot the one table isolated by its own {@code id}, or {@link
+   *     TenantRootDeclaration#NONE}
    */
   public static List<Violation> violations(
       Connection connection,
       String schema,
       Set<String> globalTables,
-      ApprovedLookupAccess lookupAccess)
+      ApprovedLookupAccess lookupAccess,
+      TenantRootDeclaration tenantRoot)
       throws SQLException {
     List<Violation> violations = new ArrayList<>();
+    boolean rootFound = false;
     for (Relation relation : relations(connection, schema)) {
+      if (tenantRoot.declares(relation.name()) && isTable(relation)) {
+        rootFound = true;
+        checkTenantRoot(connection, relation, globalTables, lookupAccess, tenantRoot, violations);
+        continue;
+      }
       switch (relation.kind()) {
         case "r", "p" -> checkTable(connection, relation, globalTables, lookupAccess, violations);
         case "v" -> checkView(connection, relation, violations);
         default -> checkUnprotectable(connection, relation, violations);
       }
     }
+    if (tenantRoot.isDeclared() && !rootFound) {
+      violations.add(new Violation(tenantRoot.table(), Rule.TENANT_ROOT_MISSING, ""));
+    }
     checkFunctions(connection, schema, violations);
     return violations;
+  }
+
+  private static boolean isTable(Relation relation) {
+    return relation.kind().equals("r") || relation.kind().equals("p");
   }
 
   private record Relation(
@@ -206,9 +253,90 @@ public final class TenantIsolationCatalog {
     }
     checkTenantColumn(connection, table, violations);
     checkPrimaryKey(connection, table, violations);
-    checkPolicies(connection, table, lookupAccess, violations);
-    checkGrants(table, grants, lookupAccess, violations);
+    checkPolicies(connection, table, CANONICAL_EXPRESSION, lookupAccess, violations);
+    checkGrants(
+        table,
+        grants,
+        grant -> RUNTIME_PRIVILEGES.contains(grant.privilege()),
+        lookupAccess,
+        violations);
     checkForeignKeys(connection, table, violations);
+  }
+
+  /**
+   * The tenant root rule: every protection of a tenant-scoped table, with the canonical expression
+   * applied to {@code id}, a key that is exactly {@code (id uuid not null)}, no {@code tenant_id},
+   * and the declared runtime privileges, nothing more.
+   */
+  private static void checkTenantRoot(
+      Connection connection,
+      Relation table,
+      Set<String> globalTables,
+      ApprovedLookupAccess lookupAccess,
+      TenantRootDeclaration tenantRoot,
+      List<Violation> violations)
+      throws SQLException {
+    if (globalTables.contains(table.name())) {
+      add(violations, table, Rule.TENANT_ROOT_DECLARED_GLOBAL, "");
+    }
+    if (!table.rlsEnabled()) {
+      add(violations, table, Rule.RLS_NOT_ENABLED, "");
+    }
+    if (!table.rlsForced()) {
+      add(violations, table, Rule.RLS_NOT_FORCED, "");
+    }
+    if (!MIGRATION_ROLE.equals(table.owner())) {
+      add(violations, table, Rule.OWNER_NOT_MIGRATION_ROLE, table.owner());
+    }
+    if (hasColumn(connection, table.oid(), "tenant_id")) {
+      add(violations, table, Rule.TENANT_ROOT_WITH_TENANT_ID, "");
+    }
+    String keyProblem = rootKeyProblem(connection, table);
+    if (!keyProblem.isEmpty()) {
+      add(violations, table, Rule.TENANT_ROOT_KEY_NOT_ID, keyProblem);
+    }
+    checkPolicies(connection, table, TENANT_ROOT_EXPRESSION, lookupAccess, violations);
+    checkGrants(
+        table,
+        CatalogReader.grants(connection, table.oid()),
+        grant -> tenantRoot.runtimeGrants().contains(runtimeGrant(grant)),
+        lookupAccess,
+        violations);
+  }
+
+  /** Empty when the primary key is exactly {@code (id)}, a non-null uuid; otherwise the problem. */
+  private static String rootKeyProblem(Connection connection, Relation table) throws SQLException {
+    try (PreparedStatement statement =
+        connection.prepareStatement(
+            """
+            select array_to_string(array(
+                     select a.attname
+                       from unnest(i.indkey) with ordinality as k(attnum, position)
+                       join pg_attribute a on a.attrelid = i.indrelid and a.attnum = k.attnum
+                      order by k.position), ','),
+                   (select format_type(a.atttypid, a.atttypmod)
+                      from pg_attribute a
+                     where a.attrelid = i.indrelid and a.attname = 'id' and not a.attisdropped)
+              from pg_index i
+             where i.indrelid = ? and i.indisprimary
+            """)) {
+      statement.setLong(1, table.oid());
+      try (ResultSet row = statement.executeQuery()) {
+        if (!row.next()) {
+          return "no primary key";
+        }
+        if (!"id".equals(row.getString(1))) {
+          return "primary key (" + row.getString(1) + ")";
+        }
+        // A primary key column is NOT NULL by definition, so only the type is left to check.
+        return "uuid".equals(row.getString(2)) ? "" : "id is " + row.getString(2);
+      }
+    }
+  }
+
+  /** {@code PRIVILEGE} or {@code PRIVILEGE(column)}, the notation of the declarations. */
+  private static String runtimeGrant(Grant grant) {
+    return grant.privilege() + (grant.column().isEmpty() ? "" : "(" + grant.column() + ")");
   }
 
   private static void checkTenantColumn(
@@ -266,6 +394,7 @@ public final class TenantIsolationCatalog {
   private static void checkPolicies(
       Connection connection,
       Relation table,
+      String expectedExpression,
       ApprovedLookupAccess lookupAccess,
       List<Violation> violations)
       throws SQLException {
@@ -296,8 +425,8 @@ public final class TenantIsolationCatalog {
       boolean canonical =
           policy.roles().equals(List.of(RUNTIME_ROLE))
               && "*".equals(policy.command())
-              && CANONICAL_EXPRESSION.equals(policy.using())
-              && CANONICAL_EXPRESSION.equals(policy.check());
+              && expectedExpression.equals(policy.using())
+              && expectedExpression.equals(policy.check());
       if (canonical) {
         canonicalFound = true;
       } else {
@@ -314,6 +443,7 @@ public final class TenantIsolationCatalog {
   private static void checkGrants(
       Relation table,
       List<Grant> grants,
+      Predicate<Grant> allowedForRuntime,
       ApprovedLookupAccess lookupAccess,
       List<Violation> violations) {
     for (Grant grant : grants) {
@@ -325,8 +455,8 @@ public final class TenantIsolationCatalog {
         add(violations, table, Rule.PRIVILEGE_GRANTED_TO_PUBLIC, grant.privilege());
       } else if (!grant.grantee().equals(RUNTIME_ROLE)) {
         add(violations, table, Rule.PRIVILEGE_FOR_UNEXPECTED_ROLE, grant.toString());
-      } else if (!RUNTIME_PRIVILEGES.contains(grant.privilege())) {
-        add(violations, table, Rule.RUNTIME_PRIVILEGE_NOT_ALLOWED, grant.privilege());
+      } else if (!allowedForRuntime.test(grant)) {
+        add(violations, table, Rule.RUNTIME_PRIVILEGE_NOT_ALLOWED, runtimeGrant(grant));
       }
     }
   }
