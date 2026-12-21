@@ -24,6 +24,7 @@ import static java.util.stream.Collectors.toSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.guilhermedosantoss.nexus.testsupport.ApprovedLookupAccess;
+import com.guilhermedosantoss.nexus.testsupport.GlobalTableDeclaration;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.TenantIsolationCatalog;
@@ -57,10 +58,13 @@ class TenantIsolationCatalogIntegrationTest {
   private static final String APPLICATION_SCHEMA = "public";
 
   /**
-   * Tables of the application schema without {@code tenant_id} that are global on purpose. Empty
-   * until {@code ISO-04}: adding a name here is a security decision and needs its own review.
+   * Tables of the application schema without {@code tenant_id} that are global on purpose. Taken
+   * from {@link GlobalTableDeclaration#APPLICATION}, where each one carries its purpose and the
+   * exact access of the runtime role, enforced by {@code GlobalTableCatalogIntegrationTest}: a name
+   * cannot be accepted here without that declaration.
    */
-  private static final Set<String> DECLARED_GLOBAL_TABLES = Set.of();
+  private static final Set<String> DECLARED_GLOBAL_TABLES =
+      GlobalTableDeclaration.APPLICATION.keySet();
 
   private static final String VIOLATIONS = "fixture_catalog_violations";
 

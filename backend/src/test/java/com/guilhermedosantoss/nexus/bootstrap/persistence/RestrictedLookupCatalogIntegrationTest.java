@@ -135,7 +135,7 @@ class RestrictedLookupCatalogIntegrationTest {
     try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole()) {
       assertThat(
               RestrictedLookupCatalog.violations(
-                  connection, "fixture_lookup_absent", "public", ApprovedLookupAccess.NONE))
+                  connection, "fixture_lookup_absent", "public", ApprovedLookupAccess.APPLICATION))
           .containsExactly(new Violation("fixture_lookup_absent", LOOKUP_SCHEMA_MISSING, ""));
     }
   }
@@ -157,7 +157,7 @@ class RestrictedLookupCatalogIntegrationTest {
 
       List<Violation> violations =
           RestrictedLookupCatalog.violations(
-              superuser, foreign, "public", ApprovedLookupAccess.NONE);
+              superuser, foreign, "public", ApprovedLookupAccess.APPLICATION);
 
       assertThat(violations)
           .containsExactlyInAnyOrder(

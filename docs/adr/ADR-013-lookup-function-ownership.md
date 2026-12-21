@@ -3,8 +3,10 @@
 - **Status:** Aceito como direção arquitetural em 2026-12-20 (`GOV-23`): alternativa A2.
   Mecanismo implementado e validado em 2026-12-21 (`ISO-03`): schema `lookup`, privilégios,
   verificação de catálogo no build e a receita executada pelo Liquibase 5.0.5 sobre PostgreSQL
-  17.12, com fixtures. A função de memberships no schema real depende das tabelas de `IAM-04`,
-  `ORG-01` e `ORG-02`. A aprovação definitiva é do responsável pelo projeto
+  17.12, com fixtures. Em 2026-12-21 (`IAM-04`) entrou a primeira função de produção,
+  `lookup.identity_of_principal`, criada pela receita e aprovada pela verificação de catálogo no
+  schema da aplicação (seção "Funções em produção"). A função de memberships depende de `ORG-01` e
+  `ORG-02`. A aprovação definitiva é do responsável pelo projeto
 - **Data:** 2026-12-20
 - **Capacidades afetadas:** Tenant Isolation; Identity and Access Management; Team Membership &
   Invitations; Payment Processing
@@ -141,6 +143,7 @@ nem SQL dinâmico; `STRICT` faz argumento `NULL` devolver nenhuma linha.
 
 | Função | Entrada | Saída máxima |
 |---|---|---|
+| Identificador da identidade autenticada (`IAM-04`, acrescentada) | `issuer`, `subject` do token já validado | O `IdentityId` desse par, ou `NULL` |
 | Memberships da identidade autenticada | `issuer`, `subject` do token já validado | `tenant_id`, papel e status da organização de cada membership `ACTIVE` dessa identidade |
 | Convite a aceitar | hash do token do convite | `tenant_id` e id do convite |
 | Cobrança notificada | provedor e referência do provedor | `tenant_id` e id do pagamento |
@@ -149,6 +152,32 @@ O banco não tem como saber quem está chamando: a restrição "à identidade au
 pela aplicação, que só passa `issuer` e `subject` extraídos do token validado, nunca de entrada do
 cliente. Isso é verificado por teste e revisão no `ISO-06` (Tenant Resolver), o primeiro código que
 chama a função.
+
+### Funções em produção
+
+| Função | Changeset | Desde |
+|---|---|---|
+| `lookup.identity_of_principal(text, text) returns uuid` | `identity-lookup-identity-of-principal` | `IAM-04`, 2026-12-21 |
+
+**Por que uma quarta função, não prevista na lista original.** O registro da identidade global
+(`IAM-04`) precisa do identificador de **um** principal antes de existir qualquer tenant: no
+primeiro acesso ele acabou de ser criado, nos seguintes já existia. A tabela `identities` é global
+e a runtime só pode inserir nela. Alternativas descartadas:
+
+- dar `SELECT` à runtime: enumeração de todos os pares de todos os clientes;
+- `ON CONFLICT (issuer, subject)` ou `RETURNING`: o PostgreSQL 17 exige `SELECT` nas colunas para
+  isso (`42501` observado);
+- uma função de lookup que **insere**: daria escrita à role de lookup, que só lê.
+
+A função segue a mesma receita, entrada exata, `STRICT` e um único valor de saída. Ela responde se
+um par conhecido está registrado, e nada mais. Detalhes em
+[identidade global](../architecture/GLOBAL_IDENTITY.md).
+
+**Sobre `STABLE`.** A exigência de função não volátil não garante somente leitura: uma função
+`STABLE` ainda pode chamar uma função volátil que grava, ou `set_config`, como observado no
+PostgreSQL 17.12. A garantia vem dos privilégios da dona, que só lê colunas declaradas e não
+executa nada criado pelas migrations. O corpo de cada função continua sendo item de revisão
+([lookup restrito](../architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md), seção 8).
 
 ## Alternativas consideradas
 
@@ -180,8 +209,9 @@ Comparação das três alternativas viáveis:
 - **Positivas.** O runtime continua sem nenhum caminho genérico entre tenants. Um defeito em uma
   função de lookup alcança, no máximo, leitura das colunas concedidas a `nexus_lookup`. As
   migrations continuam sendo DDL comum da role de migrations. O risco `R-13` (a receita antiga não
-  funcionava) está mitigado pela receita validada no `ISO-03`; fecha quando a primeira função real
-  passar pela verificação de catálogo no schema da aplicação.
+  funcionava) foi mitigado pela receita validada no `ISO-03` e **fechado** no `IAM-04`, quando a
+  primeira função real (`identity_of_principal`) passou pela verificação de catálogo no schema da
+  aplicação.
 - **Negativas e trade-offs aceitos.** O script de provisionamento ganha um schema. Alterar uma
   função custa quatro comandos em vez de um. A transferência de propriedade é um padrão pouco
   comum e precisa estar comentada em cada changeset.

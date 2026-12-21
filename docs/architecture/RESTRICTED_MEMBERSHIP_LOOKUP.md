@@ -28,7 +28,8 @@ Visão: [da identidade autenticada ao contexto de tenant](diagrams/rendered/36-r
 | Leituras do `nexus_lookup` aceitas pela verificação do `ISO-02` só quando declaradas | **Implementado** | `TenantIsolationCatalog` |
 | Receita A2 executada pelo Liquibase 5.0.5, inclusive falha no meio e substituição | **Provado com fixture** | `RestrictedLookupPrivilegesIntegrationTest` |
 | Função `memberships_of_principal`: contrato, isolamento, revogação, concorrência, plano | **Provado com fixture** | `RestrictedMembershipLookupIntegrationTest`, `...QueryPlanIntegrationTest` |
-| Função `lookup.memberships_of_principal` no schema real | **Pendente**: depende de `identities` (`IAM-04`), `tenants` (`ORG-01`) e `memberships` (`ORG-02`) | — |
+| Função `lookup.identity_of_principal` no schema real: o identificador de um principal | **Implementado** (`IAM-04`): primeira função de produção pela receita A2, declarada em `ApprovedLookupAccess.APPLICATION` | changeset `identity-lookup-identity-of-principal`; [identidade global](GLOBAL_IDENTITY.md) |
+| Função `lookup.memberships_of_principal` no schema real | **Pendente**: `identities` já existe (`IAM-04`); faltam `tenants` (`ORG-01`) e `memberships` (`ORG-02`) | — |
 | Argumentos da função vindos só do token validado; `403`/`404` | **Pendente** (`ISO-06`) | — |
 | Lookup de convite por hash e de cobrança por referência | **Pendente** (`INV`, `PAY-05`), mesma receita | — |
 
@@ -181,7 +182,8 @@ fixture dos testes.
 ## 8. Como o build exige o modelo
 
 `RestrictedLookupCatalogIntegrationTest` sobe a aplicação e lê o catálogo de `lookup` e `public`
-com `RestrictedLookupCatalog`, contra `ApprovedLookupAccess.APPLICATION`, que hoje é vazia. Para a
+com `RestrictedLookupCatalog`, contra `ApprovedLookupAccess.APPLICATION`, que hoje declara
+`lookup.identity_of_principal` e a leitura de `identities (id, issuer, subject)`. Para a
 fixture, a mesma verificação roda contra a declaração dela. Toda regra tem uma fixture quebrada
 que precisa ser reportada, ao lado de objetos corretos que não podem ser.
 
@@ -196,13 +198,28 @@ que precisa ser reportada, ao lado de objetos corretos que não podem ser.
 | `LOOKUP_FUNCTION_NOT_SECURITY_DEFINER` | Direitos do chamador |
 | `LOOKUP_FUNCTION_SEARCH_PATH_NOT_PINNED` | `search_path` ausente ou diferente de `pg_catalog, pg_temp` |
 | `LOOKUP_FUNCTION_NOT_PLAIN_SQL` | Linguagem procedural (permite SQL dinâmico) ou procedure |
-| `LOOKUP_FUNCTION_VOLATILE` | Volátil: poderia escrever |
+| `LOOKUP_FUNCTION_VOLATILE` | Volátil. `STABLE` impede comandos de escrita no próprio corpo, mas não é garantia de leitura (ver abaixo) |
 | `LOOKUP_FUNCTION_NOT_STRICT` | `NULL` deixaria de significar "nenhuma linha" |
 | `LOOKUP_FUNCTION_EXECUTE_NOT_ALLOWED` | `EXECUTE` para `PUBLIC`, para outra role ou para ninguém |
 | `LOOKUP_READ_NOT_APPROVED` | Grant de tabela inteira, coluna não declarada ou privilégio de escrita para `nexus_lookup` |
 | `LOOKUP_POLICY_NOT_APPROVED` | Policy para `nexus_lookup` que não seja `FOR SELECT ... USING (true)` só para ela, em tabela declarada |
 | `LOOKUP_ROLE_OWNS_UNEXPECTED_OBJECT` | `nexus_lookup` dona de qualquer coisa além das funções aprovadas |
 | `LOOKUP_ROLE_CAN_CREATE` | `CREATE` em schema verificado, `CREATE` ou `TEMPORARY` no banco |
+
+**`STABLE` não é garantia de somente leitura.** A regra `LOOKUP_FUNCTION_VOLATILE` exige uma
+função não volátil, e o PostgreSQL recusa `INSERT`, `UPDATE` ou `DELETE` escritos no corpo de uma
+função SQL não volátil. Mas a classificação de volatilidade é uma promessa ao planejador: uma
+função `STABLE` ainda pode chamar uma função volátil que grava, ou `set_config`. Isso foi
+observado no PostgreSQL 17.12, chamado pelo superusuário. O que impede o lookup de gravar são os
+**privilégios efetivos** da dona: `nexus_lookup` só tem `SELECT` por coluna, não tem `EXECUTE` em
+função alguma criada pelas migrations, nem `INSERT`, `UPDATE` ou `DELETE` em tabela alguma (regras
+`LOOKUP_READ_NOT_APPROVED` e `LOOKUP_ROLE_OWNS_UNEXPECTED_OBJECT`). O teste
+`privilegesNotVolatilityKeepALookupFromWriting` prova as duas coisas: a função `STABLE` grava
+quando chamada pelo superusuário, e falha com `42501`
+(`permission denied for function volatile_writer`) quando chamada pela runtime. Resta uma
+exceção: funções do `pg_catalog` executáveis por `PUBLIC`, como `set_config`, continuam ao
+alcance do corpo de uma função de lookup. Nenhuma verificação de catálogo lê o corpo: a
+declaração fixa assinatura e resultado, e o corpo de cada função é item obrigatório de revisão.
 
 **Não há exceção por nome de schema ou prefixo.** O que o `nexus_lookup` pode ter está numa
 declaração explícita, objeto por objeto: assinatura e resultado de cada função, colunas de cada
@@ -268,9 +285,9 @@ por decisão de produto.
 
 | Dependência | O que entra | Microtarefa |
 |---|---|---|
-| Tabelas `identities`, `tenants`, `memberships` | As tabelas, as colunas do `nexus_lookup` e as policies de leitura dele, no changeset de cada tabela | `IAM-04`, `ORG-01`, `ORG-02` |
+| Tabelas `tenants`, `memberships` | As tabelas, as colunas do `nexus_lookup` e as policies de leitura dele, no changeset de cada tabela (`identities` já existe, `IAM-04`) | `ORG-01`, `ORG-02` |
 | Função real | Changeset com a receita da seção 6, a mesma assinatura e a entrada correspondente em `ApprovedLookupAccess.APPLICATION` | Junto com a última dessas tabelas |
-| Policies da runtime em `identities` e `tenants` | `tenants` usa `id`, não `tenant_id`; `identities` é global | `ISO-04`, `ORG-01` |
+| Policies da runtime em `tenants`; leitura de identidades de membros do tenant corrente | `tenants` usa `id`, não `tenant_id`; `identities` hoje é só inserção para a runtime | `ORG-01`, `ACC-02` |
 | Argumentos só do token validado; `403`/`404` | Tenant Resolver e seus testes | `ISO-06` |
 | Lista de organizações com nome ou slug para a interface | Decidir entre ampliar o resultado desta função (e a declaração) ou criar uma função própria de listagem | `ORG-03` |
 | Convite por hash, cobrança por referência | Mesma receita, mesma verificação | `INV`, `PAY-05` |
@@ -282,7 +299,7 @@ por decisão de produto.
 | Criar `identities`, `tenants` e `memberships` agora, para a função existir em `public` | Anteciparia `IAM-04`, `ORG-01` e `ORG-02`, sem os use cases que dão sentido às colunas; tabelas fictícias permanentes no schema de produção |
 | Porta e adapter Java do lookup agora, no módulo `access` | Sem a função real, o adapter chamaria um objeto inexistente; o consumidor é o Resolver (`ISO-06`), que define a porta pelo uso |
 | Devolver também `membership_status` e memberships revogadas | Revela histórico que o Resolver não usa; o status seria redundante |
-| `plpgsql` na função | Permite `EXECUTE` de texto dinâmico; uma função SQL `STABLE` não escreve e não monta SQL |
+| `plpgsql` na função | Permite `EXECUTE` de texto dinâmico; uma função SQL não monta SQL a partir de texto |
 | Aceitar o `nexus_lookup` em qualquer schema chamado `lookup` ou com prefixo | Exceção genérica: uma função nova passaria sem revisão. A declaração por objeto obriga a revisar cada uma |
 | Event trigger que recusa função fora do modelo | Exige superusuário para criar; a verificação de catálogo dá a mesma garantia no build |
 | O changeset criar o schema | Exigiria `CREATE` no banco para `nexus_migrator`, alargando a role de migrations (descartado no ADR-013) |
@@ -290,9 +307,10 @@ por decisão de produto.
 
 ## 13. Trade-offs aceitos
 
-- **Entrega parcial declarada.** O mecanismo e a verificação valem hoje; a função real só existe
-  quando as tabelas existirem. Até lá a garantia é "a receita funciona e qualquer desvio reprova o
-  build", não "o lookup está em produção".
+- **Entrega parcial declarada.** O mecanismo, a verificação e a função de identidade valem hoje;
+  a função de memberships só existe quando `tenants` e `memberships` existirem. Até lá, para ela, a
+  garantia é "a receita funciona e qualquer desvio reprova o build", não "o lookup está em
+  produção".
 - **Rigidez proposital.** Adicionar uma função ou uma coluna lida pelo `nexus_lookup` exige mudar
   a declaração no mesmo commit. É o custo de não haver exceção genérica.
 - **Bancos já provisionados** precisam de um passo manual de superusuário. A alternativa
