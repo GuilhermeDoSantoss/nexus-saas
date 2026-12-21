@@ -71,9 +71,10 @@ distingue cores.
 | Backup e recuperação do PostgreSQL com o isolamento preservado: restauração em uma transação, verificação de catálogo, dados e RLS | Implementado e exercitado em laboratório descartável; RTO e RPO de produção não definidos | [runbook de recuperação](docs/operations/runbooks/database-recovery.md) |
 | Linha de base de Row-Level Security: forma obrigatória exigida no build e isolamento entre organizações provado com tabelas de teste | Implementado | [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md) |
 | Organização como raiz do tenant: agregado, tabela `tenants` isolada pelo próprio `id`, slug único decidido pelo banco | Implementado: domínio e persistência, sem caso de uso nem endpoint (a criação pelo usuário é o `ORG-02`) | [organização](docs/architecture/ORGANIZATION.md) |
-| Tabelas de negócio por tenant (memberships, projetos, tarefas) sob essa linha de base | Planejado (P0) | [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md) |
+| Memberships: uma linha por organização e pessoa, papel independente em cada uma, isolada por Row-Level Security | Implementado: domínio e persistência, sem caso de uso nem endpoint (conceder e revogar é administração de membros) | [memberships](docs/architecture/MEMBERSHIPS.md) |
+| Tabelas de negócio por tenant (projetos, tarefas) sob essa linha de base | Planejado (P0) | [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md) |
 | Identidade global por emissor e sujeito, registro idempotente sob concorrência | Implementado: registrada no login do navegador, antes de a sessão existir | [identidade global](docs/architecture/GLOBAL_IDENTITY.md) |
-| Lookup restrito de membership antes do contexto de tenant | Parcial: schema, privilégios e verificação no build implementados; função de identidade em produção, função de memberships provada com tabelas de teste | [lookup restrito](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md) |
+| Lookup restrito de membership antes do contexto de tenant | Implementado: funções de identidade e de memberships em produção, verificadas no build; quem as consome é o resolvedor de tenant (`ISO-06`), planejado | [lookup restrito](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md) |
 | Criação de organizações pelo usuário, membros, convites e papéis | Planejado (P0) | [PRD](docs/product/PRD.md), [matriz de acesso](docs/product/ACCESS_CONTROL_MATRIX.md) |
 | Projetos, tarefas e quotas por plano | Planejado (P0) | [ADR-006](docs/adr/ADR-006-transactions-and-quota-enforcement.md) |
 | Planos FREE e PRO, checkout e confirmação financeira | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
@@ -202,7 +203,7 @@ O que a implementação garante hoje, provado com PostgreSQL real:
 - **Sem vazamento pelo pool:** a sequência A → B → A em uma única conexão física e a execução
   concorrente entre tenants não deixam resíduo.
 
-O que ainda **não** existe: o use case que valida a membership antes de criar o contexto. Ter o
+O que ainda **não** existe: o resolvedor que valida a membership antes de criar o contexto. Ter o
 contexto não é prova de autorização; ele só delimita o que o banco deixa a transação enxergar.
 
 <p align="center">
@@ -231,7 +232,7 @@ concede nada: quem concede é a membership, verificada a cada requisição.
   <a href="docs/architecture/diagrams/rendered/37-global-identity.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/37-global-identity.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/37-global-identity.light.svg" width="480" alt="Uma pessoa, duas empresas. A pessoa faz login no Keycloak, sistema externo; o token é validado pelo Nexus, já implementado. O login do BFF, implementado, chama no primeiro acesso o caso de uso de registro, implementado, que cria uma única identidade global por emissor e sujeito, sem e-mail, papel ou organização. Planejadas: uma membership na Empresa A com papel ADMIN e outra na Empresa B com papel VIEWER, cada papel valendo só dentro da sua organização.">
+      <img src="docs/architecture/diagrams/rendered/37-global-identity.light.svg" width="720" alt="Uma pessoa sintética, três organizações. A pessoa faz login no Keycloak, sistema externo, e o login do BFF, implementado, registra uma única identidade global por emissor e sujeito. Implementadas: três memberships independentes, OWNER da Organização A, MANAGER da B e VIEWER da C, isoladas por Row-Level Security, e a função de lookup restrita que devolve só as memberships ativas antes do contexto. Planejados: o resolvedor de tenant e a matriz de permissões por papel.">
     </picture>
   </a>
 </p>
@@ -240,7 +241,14 @@ Hoje existem a tabela de identidades, o registro idempotente (uma identidade por
 logins simultâneos) e a recusa de emissores não configurados. A aplicação só pode **inserir**
 identidades: não lista nem lê a tabela, e descobre o identificador de uma pessoa por uma função
 estreita do banco. O login do BFF faz a chamada no primeiro acesso, antes de a sessão existir:
-se o registro falhar, não há sessão. As memberships ainda não existem.
+se o registro falhar, não há sessão.
+
+As memberships também já existem como dado: uma linha por organização e pessoa, chave
+`(tenant_id, identity_id)`, papel `OWNER`, `ADMIN`, `MANAGER`, `MEMBER` ou `VIEWER` e estado
+`ACTIVE` ou `REVOKED`. O papel em uma organização não vale em outra, e membership revogada não
+concede nada. A tabela é isolada por Row-Level Security como qualquer tabela de negócio: a
+transação de uma organização vê só as memberships dela, e a aplicação só lê e cria. Ainda não há
+endpoint para conceder, alterar ou revogar membership, nem a matriz do que cada papel pode fazer.
 
 A organização também já existe como dado: é o próprio tenant, identificada pelo mesmo `TenantId`
 que o isolamento usa, com nome, slug único e estado. A tabela `tenants` é protegida pela própria
@@ -252,16 +260,18 @@ provisionamento (`ORG-02`).
   <a href="docs/architecture/diagrams/rendered/38-organization-concepts.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/38-organization-concepts.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/38-organization-concepts.light.svg" width="900" alt="Cinco conceitos separados. Implementados: a identidade global, na tabela identities, e a organização, que é o tenant, na tabela tenants, isolada por Row-Level Security sobre o próprio identificador. Planejados: membership, permissão, plano e assinatura, e a criação de organização pelo usuário.">
+      <img src="docs/architecture/diagrams/rendered/38-organization-concepts.light.svg" width="900" alt="Cinco conceitos separados. Implementados: a identidade global, na tabela identities; a membership, na tabela memberships, com papel e estado; e a organização, que é o tenant, na tabela tenants, isolada por Row-Level Security sobre o próprio identificador. Planejados: permissão, plano e assinatura, e a criação de organização pelo usuário.">
     </picture>
   </a>
 </p>
 
 Antes de abrir uma transação, o sistema também precisa descobrir as memberships ativas da pessoa,
-uma pergunta que atravessa empresas. A resposta vem da mesma família de funções estreitas, nunca
-de uma leitura aberta; qualquer função nova, coluna a mais ou privilégio fora do declarado reprova
-o build.
+uma pergunta que atravessa empresas. A resposta vem de uma função estreita do banco,
+`lookup.memberships_of_principal`, nunca de uma leitura aberta: devolve só organização, papel e
+estado da organização das memberships ativas. Qualquer função nova, coluna a mais ou privilégio
+fora do declarado reprova o build.
 Aprofundar: [identidade global](docs/architecture/GLOBAL_IDENTITY.md)
+· [memberships](docs/architecture/MEMBERSHIPS.md)
 · [organização](docs/architecture/ORGANIZATION.md)
 · [lookup restrito e fluxo até o contexto](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)
 ([visão 36](docs/architecture/diagrams/rendered/36-restricted-membership-lookup.light.svg))

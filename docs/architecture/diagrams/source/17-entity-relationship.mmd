@@ -1,6 +1,7 @@
 %% Nexus SaaS - entity-relationship model of the tables that exist in the migrated schema.
 %% Backed by: backend/src/main/resources/db/changelog/identity/global-identities.sql,
 %% backend/src/main/resources/db/changelog/organizations/tenants.sql,
+%% backend/src/main/resources/db/changelog/organizations/memberships.sql,
 %% docs/architecture/data/relational-model.md (the full planned model).
 %% Entity-relationship diagrams take their colours from theme/<theme>.json. Only implemented tables
 %% are drawn: the planned ones live in the relational model, so nothing here looks functional
@@ -8,12 +9,14 @@
 erDiagram
   accTitle: Modelo entidade-relacionamento implementado
   accDescr {
-    As duas tabelas que existem no schema migrado, ainda sem relação entre si. identities guarda
-    a identidade global, com identificador UUID versão 4 e o par único emissor e sujeito.
-    tenants guarda a organização, com identificador UUID versão 4, slug único global, nome,
-    estado ACTIVE ou SUSPENDED, versão e data de criação, e é isolada por Row-Level Security
-    sobre o próprio identificador. A tabela memberships, que ligará as duas, é planejada e
-    aparece apenas no modelo relacional.
+    As três tabelas que existem no schema migrado. identities guarda a identidade global, com
+    identificador UUID versão 4 e o par único emissor e sujeito. tenants guarda a organização,
+    com slug único global, nome, estado ACTIVE ou SUSPENDED e versão, isolada por Row-Level
+    Security sobre o próprio identificador. memberships liga as duas: chave composta por
+    organização e identidade, papel, estado ACTIVE ou REVOKED e datas de criação e revogação,
+    isolada pela policy canônica sobre tenant_id. Uma identidade participa de várias
+    organizações, uma organização tem vários membros. As demais tabelas do produto são
+    planejadas e aparecem só no modelo relacional.
   }
 
   identities {
@@ -30,3 +33,13 @@ erDiagram
     bigint version "default 0"
     timestamptz created_at "default now()"
   }
+  memberships {
+    uuid tenant_id PK, FK "RLS: policy canônica"
+    uuid identity_id PK, FK "índice próprio"
+    text role "OWNER ADMIN MANAGER MEMBER VIEWER"
+    text status "ACTIVE ou REVOKED"
+    timestamptz created_at "default now()"
+    timestamptz revoked_at "só quando REVOKED"
+  }
+  identities ||--o{ memberships : "participa"
+  tenants ||--o{ memberships : "possui"

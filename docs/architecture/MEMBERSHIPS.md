@@ -1,0 +1,164 @@
+# Memberships: o vínculo entre uma pessoa e uma organização
+
+> **English summary.** `ORG-06` delivers the membership aggregate and the `memberships` table:
+> one row per (organization, identity), primary key `(tenant_id, identity_id)`, an independent
+> role per organization (`OWNER`, `ADMIN`, `MANAGER`, `MEMBER`, `VIEWER`) and a status (`ACTIVE`,
+> `REVOKED`). The table follows the Row-Level Security baseline exactly (ENABLE + FORCE, canonical
+> policy in `USING` and `WITH CHECK`); the runtime role reads its own organization's rows and
+> inserts three columns, nothing else. The same delivery replaces the fixture-only membership
+> lookup with the production function `lookup.memberships_of_principal`, owned by `nexus_lookup`
+> per ADR-013 (A2), which returns only the active memberships of one validated principal. No use
+> case, endpoint, role change or revocation flow exists yet; deciding what a role may do is the
+> permission matrix (`ACC-02`), and choosing the tenant from the route is the resolver (`ISO-06`).
+
+**Estado:** implementado e testado na branch `feat/organization-memberships`, publicado em PR
+contra a `main`; **não integrado** até o merge. Não há use case, endpoint nem tela: o código
+concede e lê memberships apenas pelo repositório, dentro de uma transação de tenant.
+
+<p align="center">
+  <a href="diagrams/rendered/37-global-identity.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="diagrams/rendered/37-global-identity.dark.svg">
+      <img src="diagrams/rendered/37-global-identity.light.svg" width="720" alt="Uma pessoa sintética, três organizações. A identidade global tem três memberships independentes: OWNER da Organização A, MANAGER da B e VIEWER da C, isoladas por Row-Level Security. A função de lookup restrita devolve só as memberships ativas antes do contexto. Planejados: resolvedor de tenant e matriz de permissões.">
+    </picture>
+  </a>
+</p>
+
+Fonte e variantes da imagem: [índice dos diagramas](diagrams/README.md), visões 17, 36, 37 e 38.
+
+## 1. Quatro perguntas diferentes
+
+| Pergunta | Quem responde | Estado |
+|---|---|---|
+| Quem é esta pessoa? (autenticação) | Keycloak e a validação do token; `identities` guarda (issuer, subject) | Implementado (`IAM-02`, `IAM-04`) |
+| Esta pessoa pertence a esta organização, com que papel? | **`memberships`** | **Este PR** (`ORG-06`) |
+| O que esse papel pode fazer aqui? (autorização) | Matriz de permissões do módulo `access` | Planejado (`ACC-02`) |
+| Que dados esta transação enxerga? (isolamento) | Contexto de tenant + Row-Level Security | Implementado (`ISO-01`, `ISO-02`) |
+
+Misturar as quatro é a origem dos vazamentos típicos de SaaS: tratar "está autenticado" como
+"pode ver a empresa", ou "tem papel em A" como "tem papel". Aqui cada uma tem seu componente, e a
+membership só responde à segunda.
+
+## 2. Modelo de domínio
+
+Pacote `organizations.domain.membership`, Java puro:
+
+| Tipo | Responsabilidade |
+|---|---|
+| `Membership` | Agregado identificado por `(TenantId, IdentityId)`, sem identificador artificial. `grant` cria sempre `ACTIVE`; `restore` reidrata do banco; `revoke` é a única mutação; `grantsAccess()` é verdadeiro só para `ACTIVE`. Sem setters. |
+| `MembershipRole` | `OWNER`, `ADMIN`, `MANAGER`, `MEMBER`, `VIEWER`. O enum nomeia o papel; não decide permissão. |
+| `MembershipStatus` | `ACTIVE`, `REVOKED`. A única volta aprovada, `REVOKED → ACTIVE` pelo aceite de um **novo** convite ([máquina de estados](data/state-machines.md#5-membership)), entra com os convites; até lá não há transição para fora de `REVOKED`. |
+| `MembershipAlreadyRevokedException` | `organization.membership_already_revoked`, conflito. |
+
+Na camada de aplicação, a porta `MembershipRepository` tem duas operações: `add` e
+`find(TenantId, IdentityId)`. Não existe "listar memberships da pessoa" na porta: a descoberta entre
+organizações só acontece pela função de lookup (seção 5). Duplicidade vira
+`MembershipAlreadyExistsException` (`organization.membership_already_exists`, conflito), traduzida
+pelo adapter **apenas** a partir da violação de `memberships_pkey`; qualquer outra falha propaga.
+
+## 3. Persistência
+
+Changelog `db/changelog/organizations/memberships.sql`, três changesets novos, nenhum alterado:
+
+| Changeset | Conteúdo |
+|---|---|
+| `organizations-memberships-table` | Tabela, constraints, índice, RLS e grants da runtime |
+| `organizations-membership-lookup-reads` | Leitura por coluna para `nexus_lookup` em `memberships` e `tenants` |
+| `organizations-lookup-memberships-of-principal` | A função de lookup e a receita de propriedade do ADR-013 |
+
+| Invariante | Onde é garantida |
+|---|---|
+| Uma membership por (organização, pessoa) | `memberships_pkey (tenant_id, identity_id)`; nunca por leitura prévia |
+| A organização existe | `memberships_tenant_fkey → tenants(id)`; como `tenants` não tem `tenant_id`, a chave pareia o tenant com ele mesmo e não aponta para outra organização |
+| A pessoa existe | `memberships_identity_fkey → identities(id)` (tabela global) |
+| Papel e estado válidos | `memberships_role_valid`, `memberships_status_valid` |
+| Revogada tem data de fim; ativa não | `memberships_revocation_consistent`, `memberships_revoked_after_created` |
+| Datas não são forjadas | `created_at` com `default now()` e fora do `INSERT` concedido |
+| Nova membership nasce ativa | `status` fora do `INSERT` concedido; vale o default `ACTIVE` |
+
+Índices: a chave primária começa por `tenant_id` e atende "os membros desta organização" e "esta
+pessoa aqui". `memberships_identity_id_idx (identity_id)` atende "as organizações desta pessoa",
+que é a pergunta do lookup, e a verificação da chave estrangeira para `identities`.
+
+## 4. Isolamento e privilégios
+
+| Role | Pode | Não pode |
+|---|---|---|
+| `nexus_app` | `SELECT` das linhas da organização ligada à transação; `INSERT (tenant_id, identity_id, role)` na própria organização | `UPDATE`, `DELETE`, `TRUNCATE`; inserir `status` ou `created_at`; ver ou criar linha de outra organização; ler qualquer linha sem contexto |
+| `nexus_lookup` | `SELECT (tenant_id, identity_id, role, status)` em `memberships` e `(id, status)` em `tenants`, por policies só de leitura | Qualquer outra coluna (nome, slug, datas), escrita, login |
+| `PUBLIC` | Nada | Tudo |
+
+A policy `memberships_tenant_isolation` é a forma canônica do `ISO-02`, verificada no build pelo
+`TenantIsolationCatalog`. As duas policies de `nexus_lookup` usam `using (true)` porque a restrição
+de linhas está no `WHERE` da função, que é o único código executado com essa role; a declaração
+nominal `ApprovedLookupAccess.APPLICATION` lista exatamente essas colunas, e qualquer coluna, função
+ou privilégio a mais reprova o build.
+
+Revogar e trocar papel exigem `UPDATE`, que a runtime não tem: entram com a administração de
+membros, cada uma com o privilégio mínimo que precisar.
+
+## 5. Lookup de memberships antes do contexto (`ISO-03`)
+
+```
+lookup.memberships_of_principal(p_issuer text, p_subject text)
+  returns table (tenant_id uuid, role text, tenant_status text)
+```
+
+| Caso | Resultado |
+|---|---|
+| Pessoa com memberships ativas em A e B | Duas linhas, ordenadas por `tenant_id` |
+| Membership revogada | Não aparece |
+| Pessoa sem membership ou desconhecida | Nenhuma linha |
+| Organização suspensa | Aparece com `tenant_status = SUSPENDED`; quem decide a resposta é o resolvedor (`GOV-15`) |
+| Argumento nulo | Nenhuma linha (`STRICT`) |
+
+`SECURITY DEFINER`, `STABLE`, `STRICT`, `search_path` fixo, dona `nexus_lookup`, executável só por
+`nexus_app`, como determina o [ADR-013](../adr/ADR-013-lookup-function-ownership.md).
+
+**Fronteira de confiança.** A função garante que um principal nunca conhece os vínculos de outro;
+ela não sabe se o (issuer, subject) recebido veio de um token válido. Essa prova cabe ao chamador:
+o resolvedor de tenant (`ISO-06`) é o único chamador previsto e deve passar apenas o emissor e o
+sujeito do token já validado. Enquanto o `ISO-06` não existe, nenhum código de produção chama a
+função.
+
+## 6. Evidências
+
+| Evidência | Onde |
+|---|---|
+| 11 testes de domínio: criação, restauração, revogação terminal, igualdade pela chave | `MembershipTest` |
+| 11 testes de persistência com PostgreSQL real: ida e volta, três papéis independentes da mesma pessoa, duplicidade, revogada bloqueia nova concessão (a volta é pelo convite), identidade inexistente, guarda de contexto, rollback, 4 concessões concorrentes iguais → 1 linha, 4 distintas → 4 | `MembershipRepositoryIntegrationTest` |
+| 9 testes de RLS como `nexus_app`: só a própria organização, controle positivo, sem contexto, contexto malformado, `WITH CHECK`, operações negadas, chave estrangeira, sessão reutilizada A → B → A, leituras concorrentes | `MembershipRowLevelSecurityIntegrationTest` |
+| 9 testes do lookup: linhas exatas para ativas, revogadas, ausentes, organização suspensa e várias memberships; só três colunas; a runtime não lê as tabelas; a declaração é exigida pelos verificadores | `MembershipLookupIntegrationTest` |
+| Mutações: 7 de 8 mortas (policy permissiva, `UPDATE` concedido, revogadas devolvidas, suspensas filtradas, lookup lendo `name`, sem guarda, sem `FORCE`). A sobrevivente, "toda chave duplicada vira já-existe", é equivalente hoje porque `memberships_pkey` é a única constraint única | Registro no checklist |
+| Recuperação: o laboratório do `VAL-03` cria memberships, restaura e verifica isolamento e lookup no banco restaurado | [runbook de recuperação](../operations/runbooks/database-recovery.md) |
+
+## 7. Alternativas consideradas
+
+| Alternativa | Por que não |
+|---|---|
+| Identificador próprio (UUID) na membership | O blueprint define a chave pelo par; um UUID exigiria outra constraint única para impedir dois vínculos e convidaria referências que ignoram o tenant |
+| Papel global na identidade | Contradiz o requisito central: o papel vale em uma organização |
+| Lookup por view ou leitura direta pela runtime | Daria à runtime todas as memberships de todos os clientes; rejeitado no ADR-013 |
+| Filtrar organizações suspensas na função | Esconderia a diferença entre "suspensa" e "sem acesso", que o resolvedor precisa responder de forma distinta (`GOV-15`) |
+| `UPDATE` para a runtime já agora | Privilégio sem uso concreto; revogar, trocar papel e reativar por convite ainda não têm caso de uso implementado |
+
+## 8. Trade-offs e riscos residuais
+
+- Reconvidar uma pessoa revogada reativa a mesma linha (desenho aprovado, D-04 da
+  rastreabilidade). Isso exigirá `UPDATE` de `status` e `revoked_at` pela runtime, concedido só
+  com os convites; até lá uma pessoa revogada não volta, e uma nova concessão para o mesmo par é
+  recusada como duplicidade.
+- A unicidade de um `OWNER` por organização, ou a proibição de remover o último, não está no banco:
+  pertence às regras de administração de membros e ao provisionamento (`ORG-02`).
+- O lookup devolve organizações suspensas; um resolvedor que esqueça o estado concederia contexto
+  a uma organização suspensa. O `ISO-06` precisa de teste explícito para isso.
+
+## 9. O que quebra se alguém mudar
+
+| Mudança | Consequência | O que detecta |
+|---|---|---|
+| Remover `FORCE` ou tornar a policy permissiva | Vazamento entre organizações | `TenantIsolationCatalog` e testes de RLS |
+| Conceder `UPDATE`/`DELETE` à runtime | Membership alterada ou apagada sem trilha | Verificador de privilégios e testes de operações negadas |
+| Devolver mais colunas no lookup | Exposição de dados antes do contexto | `RestrictedLookupCatalog` e teste de colunas |
+| Trocar a chave primária por um UUID | Dois vínculos para a mesma pessoa | Testes de duplicidade e de concorrência |
+| Traduzir qualquer violação de unicidade como duplicidade | Erro mascarado se outra constraint única surgir | Revisão (mutante hoje equivalente, seção 6) |

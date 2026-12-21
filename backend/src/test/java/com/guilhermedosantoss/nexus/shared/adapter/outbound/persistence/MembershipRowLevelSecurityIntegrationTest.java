@@ -1,0 +1,332 @@
+package com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence;
+
+import static com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence.TenantIsolationProbe.newTenant;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+
+import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
+import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
+import com.zaxxer.hikari.HikariDataSource;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.JdbcTransactionManager;
+
+/**
+ * Row-Level Security of the migrated {@code memberships} table ({@code ORG-06}, ISO-02 baseline).
+ *
+ * <p>What runs: the production transaction runner and a pool of one connection as the runtime role,
+ * against the table exactly as Liquibase created it. Statements carry no tenant filter on purpose,
+ * so each result shows what the policy alone lets through.
+ *
+ * <p>Setting: organizations A and B, two people. Person 1 is a member of both, person 2 of A only.
+ * The organizations and identities are created by the superuser (setup, not under test); every
+ * membership is written by the runtime role inside its organization's transaction, so the write
+ * path is the one under test too.
+ *
+ * <p>What it proves: each organization sees exactly its own memberships (positive control: both are
+ * stored); without a tenant, or with a malformed one, nothing is visible; a membership can only be
+ * written for the bound organization; the runtime role cannot change, remove or choose the status
+ * of a membership; the identity foreign key holds; a reused session and concurrent transactions
+ * never carry a tenant over.
+ */
+@IntegrationTest
+class MembershipRowLevelSecurityIntegrationTest {
+
+  private static final String INSUFFICIENT_PRIVILEGE = "42501";
+  private static final String INVALID_TEXT_REPRESENTATION = "22P02";
+  private static final String FOREIGN_KEY_VIOLATION = "23503";
+
+  private static final String VISIBLE =
+      "select tenant_id || ':' || identity_id from public.memberships order by 1";
+
+  private static HikariDataSource pool;
+  private static JdbcClient jdbc;
+  private static JdbcTenantTransactionRunner runner;
+  private static TenantContext organizationA;
+  private static TenantContext organizationB;
+  private static UUID person1;
+  private static UUID person2;
+
+  /**
+   * The parameter starts the application context first, so Liquibase has created the tables before
+   * this setup reaches them, whichever test class runs first.
+   */
+  @BeforeAll
+  static void createTwoOrganizationsAndTheirMembers(
+      @Autowired DataSource migratedApplicationDatabase) throws SQLException {
+    pool = TenantIsolationProbe.runtimePool("membership-row-level-security", 1);
+    jdbc = JdbcClient.create(pool);
+    runner = new JdbcTenantTransactionRunner(new JdbcTransactionManager(pool), pool);
+    organizationA = newTenant();
+    organizationB = newTenant();
+    person1 = UUID.randomUUID();
+    person2 = UUID.randomUUID();
+    asSuperuser(
+        "insert into public.tenants (id, slug, name) values (?, ?, 'A'), (?, ?, 'B')",
+        organizationA.tenantId().value(),
+        slug(),
+        organizationB.tenantId().value(),
+        slug());
+    asSuperuser(
+        "insert into public.identities (id, issuer, subject) values"
+            + " (?, 'https://identity.test.invalid/realms/nexus', ?),"
+            + " (?, 'https://identity.test.invalid/realms/nexus', ?)",
+        person1,
+        "person-" + person1,
+        person2,
+        "person-" + person2);
+    runner.run(
+        organizationA,
+        () -> {
+          insert(organizationA.tenantId().value(), person1, "OWNER");
+          insert(organizationA.tenantId().value(), person2, "ADMIN");
+        });
+    runner.run(organizationB, () -> insert(organizationB.tenantId().value(), person1, "MEMBER"));
+  }
+
+  @AfterAll
+  static void closePool() {
+    pool.close();
+  }
+
+  @Test
+  void eachOrganizationSeesExactlyItsOwnMemberships() {
+    assertThat(runner.read(organizationA, MembershipRowLevelSecurityIntegrationTest::visible))
+        .containsExactlyInAnyOrder(key(organizationA, person1), key(organizationA, person2));
+    assertThat(runner.read(organizationB, MembershipRowLevelSecurityIntegrationTest::visible))
+        .containsExactly(key(organizationB, person1));
+  }
+
+  /**
+   * Positive control: all three rows exist, so the reads above are filtered, not empty by chance.
+   */
+  @Test
+  void allThreeMembershipsAreStored() throws SQLException {
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            superuser.prepareStatement(
+                "select count(*) from public.memberships where tenant_id in (?, ?)")) {
+      statement.setObject(1, organizationA.tenantId().value());
+      statement.setObject(2, organizationB.tenantId().value());
+      try (var row = statement.executeQuery()) {
+        row.next();
+        assertThat(row.getInt(1)).isEqualTo(3);
+      }
+    }
+  }
+
+  @Test
+  void withoutATenantNothingIsVisible() {
+    assertThat(visible()).isEmpty();
+  }
+
+  @Test
+  void aMalformedTenantSettingFailsClosed() throws SQLException {
+    try (Connection runtime = runtimeConnection()) {
+      runtime.setAutoCommit(false);
+      try (Statement statement = runtime.createStatement()) {
+        statement.execute("select set_config('app.tenant_id', 'not-a-uuid', true)");
+        Throwable failure =
+            catchThrowable(() -> statement.executeQuery("select * from public.memberships"));
+        assertThat(sqlState(failure)).isEqualTo(INVALID_TEXT_REPRESENTATION);
+      } finally {
+        runtime.rollback();
+      }
+    }
+  }
+
+  /** WITH CHECK: inside A, a membership of B cannot be written, for any person. */
+  @Test
+  void aMembershipCanOnlyBeWrittenForTheBoundOrganization() {
+    Throwable intoB =
+        catchThrowable(() ->
+            runner.run(
+                organizationA, () -> insert(organizationB.tenantId().value(), person2, "VIEWER")));
+
+    assertThat(sqlState(intoB)).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    assertThat(runner.read(organizationB, MembershipRowLevelSecurityIntegrationTest::visible))
+        .containsExactly(key(organizationB, person1));
+  }
+
+  /** No UPDATE, DELETE or TRUNCATE, and INSERT only on (tenant_id, identity_id, role). */
+  @Test
+  void theRuntimeRoleCannotChangeRemoveOrChooseTheStateOfAMembership() {
+    UUID a = organizationA.tenantId().value();
+    for (String statement :
+        List.of(
+            "update public.memberships set role = 'OWNER'",
+            "update public.memberships set tenant_id = '" + organizationB.tenantId().value() + "'",
+            "update public.memberships set status = 'REVOKED', revoked_at = now()",
+            "delete from public.memberships",
+            "truncate public.memberships",
+            "insert into public.memberships (tenant_id, identity_id, role, status, revoked_at)"
+                + " values ('"
+                + a
+                + "', '"
+                + UUID.randomUUID()
+                + "', 'MEMBER', 'REVOKED', now())",
+            "insert into public.memberships (tenant_id, identity_id, role, created_at)"
+                + " values ('"
+                + a
+                + "', '"
+                + person1
+                + "', 'MEMBER', now() - interval '1 year')")) {
+      Throwable failure =
+          catchThrowable(() -> runner.run(organizationA, () -> jdbc.sql(statement).update()));
+      assertThat(sqlState(failure)).as(statement).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    }
+    assertThat(runner.read(organizationA, MembershipRowLevelSecurityIntegrationTest::visible))
+        .containsExactlyInAnyOrder(key(organizationA, person1), key(organizationA, person2));
+  }
+
+  /** A membership must point at an identity that exists, even when written in the right tenant. */
+  @Test
+  void aMembershipOfAnUnknownIdentityIsRefused() {
+    Throwable unknown =
+        catchThrowable(() ->
+            runner.run(
+                organizationA,
+                () -> insert(organizationA.tenantId().value(), UUID.randomUUID(), "MEMBER")));
+
+    assertThat(sqlState(unknown)).isEqualTo(FOREIGN_KEY_VIOLATION);
+  }
+
+  /** One physical session serves A, B and A again: nothing of a tenant stays on it. */
+  @Test
+  void aReusedSessionNeverCarriesATenantOver() {
+    List<Integer> sessions = new ArrayList<>();
+    List<List<String>> views = new ArrayList<>();
+    for (TenantContext tenant : List.of(organizationA, organizationB, organizationA)) {
+      runner.read(
+          tenant,
+          () -> {
+            sessions.add(TenantIsolationProbe.backendPid(jdbc));
+            views.add(visible());
+            return null;
+          });
+    }
+
+    assertThat(Set.copyOf(sessions)).as("physical sessions used").hasSize(1);
+    assertThat(views.get(0)).hasSize(2);
+    assertThat(views.get(1)).containsExactly(key(organizationB, person1));
+    assertThat(views.get(2)).isEqualTo(views.get(0));
+    assertThat(visible()).isEmpty();
+  }
+
+  /**
+   * A and B read at the same time, forced to interleave inside their transactions by a barrier,
+   * twenty rounds each: every read contains only the reader's memberships.
+   */
+  @Test
+  void concurrentReadsNeverSeeTheOtherOrganization() throws Exception {
+    try (HikariDataSource sharedPool = TenantIsolationProbe.runtimePool("membership-pair", 2)) {
+      JdbcClient client = JdbcClient.create(sharedPool);
+      JdbcTenantTransactionRunner concurrentRunner =
+          new JdbcTenantTransactionRunner(new JdbcTransactionManager(sharedPool), sharedPool);
+      CyclicBarrier bothInside = new CyclicBarrier(2);
+      ExecutorService workers = Executors.newFixedThreadPool(2);
+      try {
+        List<Future<List<String>>> foreign = new ArrayList<>();
+        for (TenantContext tenant : List.of(organizationA, organizationB)) {
+          String own = tenant.tenantId().value().toString();
+          foreign.add(
+              workers.submit(() -> {
+                List<String> leaks = new ArrayList<>();
+                for (int round = 0; round < 20; round++) {
+                  List<String> seen =
+                      concurrentRunner.read(
+                          tenant,
+                          () -> {
+                            await(bothInside);
+                            return client.sql(VISIBLE).query(String.class).list();
+                          });
+                  seen.stream().filter(row -> !row.startsWith(own)).forEach(leaks::add);
+                  assertThat(seen).isNotEmpty();
+                }
+                return leaks;
+              }));
+        }
+        for (Future<List<String>> leaks : foreign) {
+          assertThat(leaks.get(60, TimeUnit.SECONDS))
+              .as("rows of the other organization")
+              .isEmpty();
+        }
+      } finally {
+        workers.shutdownNow();
+      }
+    }
+  }
+
+  private static List<String> visible() {
+    return jdbc.sql(VISIBLE).query(String.class).list();
+  }
+
+  private static void insert(UUID tenant, UUID identity, String role) {
+    jdbc.sql("insert into public.memberships (tenant_id, identity_id, role) values (?, ?, ?)")
+        .param(tenant)
+        .param(identity)
+        .param(role)
+        .update();
+  }
+
+  private static String key(TenantContext tenant, UUID identity) {
+    return tenant.tenantId().value() + ":" + identity;
+  }
+
+  private static String slug() {
+    return "rls-" + UUID.randomUUID().toString().substring(0, 13);
+  }
+
+  private static void asSuperuser(String sql, Object... parameters) throws SQLException {
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement = superuser.prepareStatement(sql)) {
+      for (int index = 0; index < parameters.length; index++) {
+        statement.setObject(index + 1, parameters[index]);
+      }
+      statement.executeUpdate();
+    }
+  }
+
+  private static Connection runtimeConnection() throws SQLException {
+    PostgresTestDatabase database = PostgresTestDatabase.shared();
+    return DriverManager.getConnection(
+        database.jdbcUrl(), PostgresTestDatabase.RUNTIME_ROLE, database.runtimePassword());
+  }
+
+  private static String sqlState(Throwable failure) {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+      if (cause instanceof SQLException sql && sql.getSQLState() != null) {
+        return sql.getSQLState();
+      }
+    }
+    return "no SQLException in " + failure;
+  }
+
+  private static void await(CyclicBarrier barrier) {
+    try {
+      barrier.await(10, TimeUnit.SECONDS);
+    } catch (Exception interrupted) {
+      throw new IllegalStateException(
+          "The other organization never reached the barrier", interrupted);
+    }
+  }
+}

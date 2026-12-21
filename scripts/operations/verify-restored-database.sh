@@ -19,7 +19,9 @@
 #   3. Isolation, as the runtime role itself (nexus_app), not as the administrator:
 #      without a tenant nothing is visible; with each organization's context exactly that
 #      organization is visible; a malformed context fails; identities cannot be read directly;
-#      the identity lookup answers a registered principal and nothing for an unknown one.
+#      the identity lookup answers a registered principal and nothing for an unknown one;
+#      each organization sees exactly its own memberships, and the membership lookup returns
+#      exactly the active memberships of a principal (ORG-06).
 #   4. Constraints still reject invalid data (checked inside a transaction that is rolled back).
 # Output names tables and counts only: no row, identifier or secret is printed.
 
@@ -137,6 +139,49 @@ if [ "$(admin "select count(*) from public.identities")" -gt 0 ]; then
   fi
 else
   fail "no identity to probe the lookup function with"
+fi
+
+# Memberships (ORG-06): each organization sees exactly its own, with nothing of another.
+memberships=$(admin "select count(*) from public.memberships")
+visible_memberships=$(as_app "select count(*) from public.memberships")
+if [ "$visible_memberships" = 0 ]; then
+  pass "no tenant context: no membership visible"
+else
+  fail "no tenant context: expected 0 memberships, got $visible_memberships"
+fi
+isolated_memberships=0
+for tenant in $(admin "select distinct tenant_id from public.memberships order by 1"); do
+  expected=$(admin "select count(*) from public.memberships where tenant_id = '$tenant'")
+  seen=$(as_app "begin; select set_config('app.tenant_id', '$tenant', true) is null;
+                 select count(*) || ':' || count(*) filter (where tenant_id <> '$tenant')
+                   from public.memberships;
+                 commit;" | sed -n 3p)
+  [ "$seen" = "$expected:0" ] && isolated_memberships=$((isolated_memberships + expected))
+done
+if [ "$memberships" -gt 0 ] && [ "$isolated_memberships" = "$memberships" ]; then
+  pass "each organization sees exactly its own memberships ($memberships in total)"
+else
+  fail "only $isolated_memberships of $memberships memberships are visible to exactly their organization"
+fi
+
+# The membership lookup: for the person with the most active memberships, exactly those rows,
+# as the runtime role, the only role allowed to execute it; nothing for an unknown principal.
+person=$(admin "select identity_id from public.memberships where status = 'ACTIVE'
+                 group by identity_id order by count(*) desc, identity_id limit 1")
+if [ -n "$person" ]; then
+  principal=$(admin "select quote_literal(issuer) || ', ' || quote_literal(subject)
+                       from public.identities where id = '$person'")
+  expected=$(admin "select string_agg(m.tenant_id || '|' || m.role || '|' || t.status, ',' order by m.tenant_id)
+                      from public.memberships m join public.tenants t on t.id = m.tenant_id
+                     where m.identity_id = '$person' and m.status = 'ACTIVE'")
+  found=$(as_app "select string_agg(tenant_id || '|' || role || '|' || tenant_status, ',' order by tenant_id)
+                    from lookup.memberships_of_principal($principal)")
+  unknown=$(as_app "select count(*) from lookup.memberships_of_principal('https://unknown.invalid', 'nobody')")
+  if [ "$found" = "$expected" ] && [ "$unknown" = 0 ]; then
+    pass "membership lookup returns exactly the active memberships of a principal and nothing else"
+  else
+    fail "membership lookup does not behave as before the backup"
+  fi
 fi
 
 # 4. Constraints

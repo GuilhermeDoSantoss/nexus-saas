@@ -17,7 +17,7 @@ dentro de uma transação de tenant. A criação de uma organização pelo usuá
   <a href="diagrams/rendered/38-organization-concepts.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="diagrams/rendered/38-organization-concepts.dark.svg">
-      <img src="diagrams/rendered/38-organization-concepts.light.svg" width="900" alt="Conceitos separados. Identidade é a pessoa, global, na tabela identities. Organização é o tenant, na tabela tenants, isolada pela própria chave. Membership liga uma identidade a uma organização com um papel e ainda não existe. Permissão é a matriz de papéis do módulo access. Plano é o catálogo global do módulo entitlements, ainda não existe.">
+      <img src="diagrams/rendered/38-organization-concepts.light.svg" width="900" alt="Conceitos separados. Identidade é a pessoa, global, na tabela identities. Organização é o tenant, na tabela tenants, isolada pela própria chave. Membership liga uma identidade a uma organização com um papel, na tabela memberships. Permissão é a matriz de papéis do módulo access. Plano é o catálogo global do módulo entitlements, ainda não existe.">
     </picture>
   </a>
 </p>
@@ -30,7 +30,7 @@ Fonte e variantes da imagem: [índice dos diagramas](diagrams/README.md), visão
 |---|---|---|---|
 | Identidade | A pessoa, como o provedor de identidade a nomeia (issuer, subject) | `identities` (global) | Implementada (`IAM-04`) |
 | **Organização** | A empresa cliente e a unidade de isolamento dos dados (o tenant) | `tenants` (raiz do tenant) | **Este PR** (`ORG-01`) |
-| Membership | O vínculo de uma identidade com uma organização, com um papel | `memberships` (tenant-scoped) | Pendente (`ORG-06`) |
+| Membership | O vínculo de uma identidade com uma organização, com um papel | `memberships` (tenant-scoped) | Implementada (`ORG-06`, [memberships](MEMBERSHIPS.md)) |
 | Permissão | O que cada papel pode fazer, avaliado no backend | Matriz do módulo `access` | Pendente (`ACC-02`) |
 | Plano | O catálogo FREE/PRO e a assinatura da organização | `plans` (global), `subscriptions` | Pendente (`ENT-01`) |
 
@@ -135,7 +135,7 @@ GRANT INSERT (id, slug, name) ON public.tenants TO nexus_app;
 | Role | Pode | Não pode |
 |---|---|---|
 | `nexus_app` | Ler a própria organização; inserir `(id, slug, name)` quando a transação está ligada àquele `id` | Ver outra organização; criar outra que não a do contexto; `UPDATE`, `DELETE`, `TRUNCATE`; escolher `status`, `version` ou `created_at` |
-| `nexus_lookup` | Nada, por enquanto | Qualquer acesso. A leitura de `(id, status)` entra com a função de memberships (`ORG-06`), declarada e verificada |
+| `nexus_lookup` | `SELECT (id, status)`, só para a função de memberships (`ORG-06`), declarada e verificada | Qualquer outra coluna (nome, slug, versão, datas) e qualquer escrita |
 | `PUBLIC` | Nada | Qualquer acesso |
 
 Como uma organização nova é gravada: o chamador gera o `TenantId`, abre a transação de tenant

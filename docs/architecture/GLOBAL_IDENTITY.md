@@ -43,8 +43,8 @@ global:
 |---|---|---|---|
 | Autenticação | O provedor (Keycloak) prova quem é a pessoa e emite o token | Keycloak; validação no Spring Security | Implementado |
 | **Identidade** | Quem a pessoa é para o Nexus: o par (`issuer`, `subject`) e um `IdentityId` interno | `identities` (`organizations`) | **Implementado** |
-| Membership | A relação dessa identidade com **uma** organização, com status | `memberships` | Planejado (`ORG-06`) |
-| Papel | O que ela pode fazer **naquela** organização | `memberships.role` e matriz de permissões | Planejado (`ACC-01`) |
+| Membership | A relação dessa identidade com **uma** organização, com status | `memberships` | Implementado (`ORG-06`, [memberships](MEMBERSHIPS.md)) |
+| Papel | O nome do papel **naquela** organização; o que ele permite é a matriz de permissões | `memberships.role` (implementado) e matriz de permissões (planejado, `ACC-02`) | Parcial |
 | Tenant | A organização em que os dados de negócio são usados | `tenants`, contexto por transação | Contexto implementado; tabela `tenants` implementada no `ORG-01` ([organização](ORGANIZATION.md)) |
 
 **Ser registrado não concede nada.** Uma identidade sem membership não vê organização alguma,

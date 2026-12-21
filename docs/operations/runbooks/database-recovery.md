@@ -125,12 +125,15 @@ PGPASSWORD=<senha do administrador> NEXUS_DB_APP_PASSWORD=<senha da role de runt
 
 Reprova o banco restaurado se qualquer item falhar:
 
-1. Catálogo idêntico ao do backup (61 fatos no laboratório).
+1. Catálogo idêntico ao do backup (81 fatos no laboratório, com `memberships` e a função de
+   memberships).
 2. Dados idênticos: contagem e checksum por tabela, histórico do Liquibase incluído.
 3. Isolamento testado **como `nexus_app`**: sem contexto, nenhuma organização; com o contexto de
    cada organização, só ela; contexto malformado falha; `identities` ilegível diretamente; sem
    `UPDATE` em `tenants`; a função de lookup resolve uma identidade registrada e nada para uma
-   desconhecida.
+   desconhecida; sem contexto, nenhuma membership; cada organização vê exatamente as suas
+   memberships; o lookup de memberships devolve, para a pessoa com mais vínculos ativos, o mesmo
+   conjunto que o administrador calcula, e nada para um principal desconhecido.
 4. Constraints ainda recusam dado inválido (em transação desfeita).
 
 ### 5. Aplicação
@@ -150,8 +153,8 @@ confere a superfície HTTP.
   todas as organizações.
 - Exercitar a restauração periodicamente: um backup que nunca foi restaurado não está provado.
 - Toda capacidade nova que crie tabela entra automaticamente nas impressões digitais (catálogo e
-  dados). Verificações de isolamento específicas (memberships, projetos) entram na seção 3 do
-  verificador junto com a capacidade.
+  dados). Verificações de isolamento específicas entram na seção 3 do verificador junto com a
+  capacidade, como já entraram as de `memberships` (`ORG-06`).
 
 ## Validação em runtime
 
@@ -170,6 +173,7 @@ changesets), 2 identidades e 2 organizações sintéticas gravadas como `nexus_a
 | Ponto de recuperação | Organização gravada na origem depois do backup: ausente no destino (origem com 3, destino com 2) |
 | Recusas da restauração | 10 de 10 pela causa esperada: arquivo inexistente; checksum divergente; dump truncado (índice ilegível); dump cortado nos dados (a restauração começou, falhou e desfez tudo: 0 relações no destino); destino igual à origem; destino não confirmado; senha errada; servidor inacessível; destino não provisionado; segundo restore sobre banco não vazio |
 | Controles negativos da verificação | Sem `FORCE ROW LEVEL SECURITY`: reprovado; `SELECT` em `identities` para `nexus_app`: reprovado (catálogo e sonda); dado alterado: reprovado; desfeitas as mudanças de privilégio, aprovado de novo |
+| Repetição com memberships (`ORG-06`, 2026-12-21) | Origem com 8 changesets, 2 identidades, 2 organizações e 3 memberships gravadas como `nexus_app`; catálogo idêntico (81 fatos) e dados idênticos (5 tabelas); isolamento de memberships e lookup de memberships aprovados no banco restaurado; 13 recusas pela causa esperada (10 da restauração, 3 da verificação); restauração 2 s, verificação 6 s, aplicação pronta em 3 s com `Run: 0`; exercício completo em 61 s |
 
 Dois defeitos encontrados pelo próprio exercício e corrigidos antes do registro:
 
@@ -199,6 +203,5 @@ volume de dados, a rede e o tempo de decisão humana, que o laboratório não me
 - Recuperação para um instante (PITR) e arquivamento de WAL: não existem.
 - Agendamento, retenção, criptografia e cópia externa dos backups: decisões de operação que
   dependem do ambiente alvo.
-- Verificações de tabelas que ainda não existem (`memberships`, projetos, tarefas, pagamentos,
-  auditoria): entram no verificador com cada capacidade; até lá, só as impressões digitais as
+- Verificações de tabelas que ainda não existem (projetos, tarefas, pagamentos, auditoria): entram no verificador com cada capacidade; até lá, só as impressões digitais as
   cobririam.

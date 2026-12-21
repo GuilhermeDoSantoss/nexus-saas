@@ -1,0 +1,107 @@
+package com.guilhermedosantoss.nexus.organizations.domain.membership;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCategory;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+/** Invariants of the membership aggregate ({@code ORG-06}). */
+class MembershipTest {
+
+  private static final TenantId ORGANIZATION = new TenantId(UUID.randomUUID());
+  private static final IdentityId PERSON = new IdentityId(UUID.randomUUID());
+
+  @ParameterizedTest
+  @EnumSource(MembershipRole.class)
+  void aNewMembershipIsActiveWithTheGrantedRole(MembershipRole role) {
+    Membership membership = Membership.grant(ORGANIZATION, PERSON, role);
+
+    assertThat(membership.tenantId()).isEqualTo(ORGANIZATION);
+    assertThat(membership.identityId()).isEqualTo(PERSON);
+    assertThat(membership.role()).isEqualTo(role);
+    assertThat(membership.status()).isEqualTo(MembershipStatus.ACTIVE);
+    assertThat(membership.grantsAccess()).isTrue();
+  }
+
+  @Test
+  void theFiveRolesAndTwoStatesAreExactlyTheBlueprintOnes() {
+    assertThat(MembershipRole.values())
+        .extracting(Enum::name)
+        .containsExactly("OWNER", "ADMIN", "MANAGER", "MEMBER", "VIEWER");
+    assertThat(MembershipStatus.values())
+        .extracting(Enum::name)
+        .containsExactly("ACTIVE", "REVOKED");
+  }
+
+  /** A revoked membership keeps its role as history but grants nothing. */
+  @Test
+  void aRevokedMembershipGrantsNothing() {
+    Membership membership = Membership.grant(ORGANIZATION, PERSON, MembershipRole.OWNER);
+
+    membership.revoke();
+
+    assertThat(membership.status()).isEqualTo(MembershipStatus.REVOKED);
+    assertThat(membership.grantsAccess()).isFalse();
+    assertThat(membership.role()).isEqualTo(MembershipRole.OWNER);
+  }
+
+  /** Repeating a revocation is visible, never a silent no-op. */
+  @Test
+  void revokingTwiceIsAConflict() {
+    Membership revoked =
+        Membership.restore(ORGANIZATION, PERSON, MembershipRole.MEMBER, MembershipStatus.REVOKED);
+
+    assertThatThrownBy(revoked::revoke)
+        .isInstanceOfSatisfying(
+            MembershipAlreadyRevokedException.class,
+            failure -> {
+              assertThat(failure.category()).isEqualTo(ErrorCategory.CONFLICT);
+              assertThat(failure.code().value())
+                  .isEqualTo("organization.membership_already_revoked");
+            });
+    assertThat(revoked.status()).isEqualTo(MembershipStatus.REVOKED);
+  }
+
+  @Test
+  void restoreKeepsEveryStoredValue() {
+    Membership stored =
+        Membership.restore(ORGANIZATION, PERSON, MembershipRole.VIEWER, MembershipStatus.REVOKED);
+
+    assertThat(stored.role()).isEqualTo(MembershipRole.VIEWER);
+    assertThat(stored.status()).isEqualTo(MembershipStatus.REVOKED);
+    assertThat(stored.grantsAccess()).isFalse();
+  }
+
+  @Test
+  void everyComponentIsMandatory() {
+    assertThatThrownBy(() -> Membership.grant(null, PERSON, MembershipRole.OWNER))
+        .isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> Membership.grant(ORGANIZATION, null, MembershipRole.OWNER))
+        .isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> Membership.grant(ORGANIZATION, PERSON, null))
+        .isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> Membership.restore(ORGANIZATION, PERSON, MembershipRole.OWNER, null))
+        .isInstanceOf(NullPointerException.class);
+  }
+
+  /** The aggregate is identified by (organization, identity), like the primary key. */
+  @Test
+  void equalityIsTheOrganizationAndIdentityPair() {
+    Membership owner = Membership.grant(ORGANIZATION, PERSON, MembershipRole.OWNER);
+    Membership sameLinkLaterRead =
+        Membership.restore(ORGANIZATION, PERSON, MembershipRole.VIEWER, MembershipStatus.REVOKED);
+    Membership otherOrganization =
+        Membership.grant(new TenantId(UUID.randomUUID()), PERSON, MembershipRole.OWNER);
+    Membership otherPerson =
+        Membership.grant(ORGANIZATION, new IdentityId(UUID.randomUUID()), MembershipRole.OWNER);
+
+    assertThat(owner).isEqualTo(sameLinkLaterRead).hasSameHashCodeAs(sameLinkLaterRead);
+    assertThat(owner).isNotEqualTo(otherOrganization).isNotEqualTo(otherPerson);
+  }
+}
