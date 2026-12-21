@@ -43,6 +43,7 @@ Ferramentas usadas nos comandos, além de Docker e Compose: `curl`, `jq` e `pyth
 | [Readiness não está `UP`](readiness-failure.md) | `/actuator/health/readiness` responde `503` e é preciso achar o componente | 2026-12-20; recusa por `readinessState` não observada |
 | [Diagnóstico de autenticação](authentication-diagnosis.md) | Uma requisição recebe `401`, `403` ou `503` | 2026-12-20; `403` não é alcançável hoje |
 | [Recuperação do ambiente de desenvolvimento](development-environment-recovery.md) | Ambiente local quebrado: containers, volume, `.env` | 2026-12-20: todos os níveis, inclusive apagar o volume, recriar o `.env` e porta ocupada; troca das portas no `.env` não foi exercitada |
+| [Backup e recuperação do PostgreSQL](database-recovery.md) | Perda do banco; restaurar um backup num banco novo sem perder o isolamento | 2026-12-21: exercício completo em laboratório descartável, com 10 recusas, falha no meio desfeita e 3 restaurações adulteradas reprovadas; volume real e PITR não exercitados |
 | [Investigação de vazamento de contexto de tenant](tenant-context-leak-investigation.md) | Suspeita de acesso entre tenants | 2026-12-20: diagnósticos executados no estado saudável e com defeitos provocados no banco; o que ele ainda não cobre está na seção 6 do próprio runbook |
 
 ## Por onde começar

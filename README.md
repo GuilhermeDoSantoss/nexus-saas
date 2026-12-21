@@ -68,6 +68,7 @@ distingue cores.
 | Imagem, Compose com limites de memória, healthchecks e smoke test HTTP | Implementado | [executar localmente](#executar-localmente) |
 | Pipeline: nomenclatura, build e testes, segredos, dependências, imagem, CodeQL | Implementado | [pipeline](#6-o-pipeline-de-ci) |
 | Runbooks das capacidades que já existem | Implementado | [`docs/operations/runbooks/`](docs/operations/runbooks/README.md) |
+| Backup e recuperação do PostgreSQL com o isolamento preservado: restauração em uma transação, verificação de catálogo, dados e RLS | Implementado e exercitado em laboratório descartável; RTO e RPO de produção não definidos | [runbook de recuperação](docs/operations/runbooks/database-recovery.md) |
 | Linha de base de Row-Level Security: forma obrigatória exigida no build e isolamento entre organizações provado com tabelas de teste | Implementado | [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md) |
 | Organização como raiz do tenant: agregado, tabela `tenants` isolada pelo próprio `id`, slug único decidido pelo banco | Implementado: domínio e persistência, sem caso de uso nem endpoint (a criação pelo usuário é o `ORG-02`) | [organização](docs/architecture/ORGANIZATION.md) |
 | Tabelas de negócio por tenant (memberships, projetos, tarefas) sob essa linha de base | Planejado (P0) | [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md) |

@@ -1,0 +1,49 @@
+%% Nexus SaaS - backup and recovery of the PostgreSQL database with the isolation model preserved.
+%% Backed by: scripts/operations/backup-postgres.sh, scripts/operations/restore-postgres.sh,
+%% scripts/operations/verify-restored-database.sh, scripts/operations/recovery-lab.sh,
+%% scripts/operations/sql/catalog-fingerprint.sql, scripts/operations/sql/data-fingerprint.sql,
+%% infra/postgres/init/10-provision-roles.sh, docs/operations/runbooks/database-recovery.md.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Backup e recuperação do banco de dados
+  accDescr {
+    O administrador do cluster faz o backup lógico da origem, com pg_dump do banco inteiro,
+    checksum e impressões digitais do catálogo e dos dados, guardados fora do repositório. Um
+    destino novo é provisionado pelo mesmo script de um ambiente novo, com as roles e os
+    schemas. A restauração recusa arquivo inválido, destino igual à origem, destino não
+    confirmado, banco não vazio e destino não provisionado, e roda em uma única transação. A
+    verificação compara catálogo e dados com o backup e testa o isolamento como a role da
+    aplicação. Só então a aplicação sobe, sem reaplicar migrations. Tudo isso foi executado em
+    laboratório; recuperação para um instante com arquivamento de WAL está fora do escopo.
+  }
+
+  admin["`**Administrador do cluster**<br/>nunca a role da aplicação`"]
+  source[("`**Banco de origem**<br/>public, lookup, Liquibase`")]
+  backup["`**backup-postgres.sh**<br/>pg_dump do banco inteiro<br/>sha256, impressões de catálogo e dados<br/>0600, fora do repositório`"]
+  target[("`**Destino novo**<br/>provisionado: roles nexus_*<br/>schemas de nexus_migrator`")]
+  restore["`**restore-postgres.sh**<br/>recusa: checksum, origem, destino<br/>não confirmado, não vazio, sem roles<br/>uma transação: tudo ou nada`"]
+  verify["`**verify-restored-database.sh**<br/>catálogo e dados idênticos<br/>RLS testado como nexus_app<br/>lookup e constraints`"]
+  app["`**Aplicação**<br/>Liquibase Run: 0<br/>readiness 200`"]
+  pitr["`**Recuperação para um instante**<br/>arquivamento de WAL (PITR)`"]
+  note1["ponto de recuperação = início do dump;<br/>escrita posterior não volta"]
+
+  subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: futuro"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendFuture["Futuro"] ~~~ legendPerson["Pessoa"]
+  end
+
+  admin --> backup
+  source --> backup
+  backup --> restore
+  target --> restore
+  restore --> verify
+  verify --> app
+  source -.-> pitr
+  app ~~~ note1
+  note1 ~~~ legend
+
+  class backup,restore,verify,app,source,target,legendImplemented implemented
+  class pitr,legendFuture future
+  class admin,legendPerson person
+  class note1 note
+  class legend legendBox

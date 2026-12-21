@@ -225,7 +225,7 @@ própria:
 | Validação com fixtures | **Concluída** (`ISO-03`) | Receita executada pelo Liquibase 5.0.5 em PostgreSQL 17.12: transferência, falha no meio sem resíduo, substituição, sequestro por `pg_temp`, enumeração ([lookup restrito](../architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)) |
 | Validação com tabela real | **Parcial** | `lookup.identity_of_principal` sobre `identities` (PR 19, em `main`). Memberships: `tenants` já existe (`ORG-01`); depende de `memberships` (`ORG-06`). Convite e cobrança: `INV`, `PAY-05` |
 | Capacidade funcional | **Não concluída** | Nenhum código resolve ainda o tenant de uma requisição: o Tenant Resolver é o `ISO-06`, que também prova que só `issuer` e `subject` do token validado chegam à função |
-| Restauração de backup | **Verificada manualmente** (2026-12-21) | Seção "Itens não verificados"; procedimento e medição são do `VAL-03` |
+| Restauração de backup | **Procedimento implementado e exercitado em laboratório** (`VAL-03`, 2026-12-21) | Restauração pelo administrador do cluster, em uma transação, sem `--no-owner`; dono `nexus_lookup`, `SECURITY DEFINER`, `search_path` e `EXECUTE` da função conferidos por impressão digital do catálogo e pela sonda como `nexus_app` ([runbook](../operations/runbooks/database-recovery.md)) |
 
 ## Consequências
 
