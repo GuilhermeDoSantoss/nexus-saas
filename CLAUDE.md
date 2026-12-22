@@ -183,6 +183,12 @@ evidências, alternativas, impactos e recomendação, e aguarda decisão.
 ## 10. Git e entrega (detalhes em `.junie/guidelines_git.md`)
 
 - Conventional Commits em inglês; PRs pequenas e de escopo único.
+- A branch de integração é `main`. Toda branch nova parte de `origin/main` atualizada (salvo PR
+  empilhado declarado); todo PR declara `base` explicitamente e tem `base`, `head` e SHA
+  conferidos depois de aberto. Nunca depender da branch padrão do GitHub, nunca abrir PR de
+  sincronização com a branch histórica `claude/quirky-gauss-50f6dz` nem PR duplicado. Uma entrega
+  só é integrada depois de conferir o conteúdo em `main` e o CI e o CodeQL do commit de merge
+  (regra completa em `.junie/guidelines_git.md`, seção 2.1).
 - Inspecionar `git status` e `git diff` antes de finalizar; nunca `git add .` indiscriminado.
 - Commit, push e abertura de PR respeitam a autorização dada na conversa. Merge e criação de tag
   de release exigem autorização explícita.

@@ -2,23 +2,24 @@
 
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
-> in every delivery. As of the last update `main` (`f4c0640`, pull requests up to 34 merged, CI and
+> in every delivery. As of the last update `main` (`ca7fc9a`, pull requests up to 37 merged, CI and
 > CodeQL green) holds the documentation baseline, the executable backend foundation, the HTTP error
 > contract, tenant context and Row-Level Security, the restricted lookup functions, global
 > identity, browser login, organizations, memberships, least-privilege machine scopes and database
-> recovery. Tenant resolution (`ISO-06`) is in a pull request, not in `main`. `main` is the default
-> branch; its ruleset exists but is not enforced (`EXT-06`).
+> recovery. A full audit of branches, pull requests and merges found no content outside `main`.
+> Tenant resolution (`ISO-06`) is in a pull request, not in `main`. `main` is the default branch;
+> its ruleset exists but is not enforced (`EXT-06`).
 
-**Última atualização:** 2026-12-22 · **Estado do repositório:** `main` em `f4c0640` (PRs até o 34
-integrados pelo responsável; 30, 35 e 36 fechados sem merge; CI e CodeQL verdes): documentação
+**Última atualização:** 2026-12-22 · **Estado do repositório:** `main` em `ca7fc9a` (PRs até o 34
+e o 37 integrados pelo responsável; 30, 35 e 36 fechados sem merge; CI e CodeQL verdes): documentação
 conciliada com o Blueprint v3.1, fundação executável, contrato de erros HTTP (`API-01`), contexto
 de tenant (`ISO-01`), linha de base de RLS (`ISO-02`), lookups restritos de identidade e de
 memberships (`ISO-03`), identidade global (`IAM-04`), login pelo navegador (`IAM-02`), organização
 (`ORG-01`), memberships (`ORG-06`), scopes mínimos para integrações (`IAM-01`, `IAM-03`), backup e
-recuperação (`VAL-03`). **Em Pull Request, fora de `main`:** registro da auditoria de governança
-(PR 37) e resolução do tenant (`ISO-06`). `main` é a branch padrão, mas o ruleset
-`main-protection` está desativado e sem branch alvo (`EXT-06`). Nenhuma rota de negócio de
-produção, frontend ou integração de pagamento.
+recuperação (`VAL-03`). Auditoria de 2026-12-21: nenhum commit, arquivo ou resolução de conflito
+fora da `main` (registro abaixo). **Em Pull Request, fora de `main`:** resolução do tenant
+(`ISO-06`). `main` é a branch padrão, mas o ruleset `main-protection` está desativado e sem branch
+alvo (`EXT-06`). Nenhuma rota de negócio de produção, frontend ou integração de pagamento.
 
 Ordem e recorte de PRs: [`DELIVERY_PLAN.md`](DELIVERY_PLAN.md) · Requisitos:
 [`product/PRD.md`](product/PRD.md) · Decisões: [`adr/README.md`](adr/README.md) · Requisitos do
@@ -78,7 +79,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | EXT-03 | Conta e token de sandbox do PagBank; liberação de rede para `sandbox.api.pagseguro.com`, `sandbox.sdk.pagseguro.com` e `assets.pagseguro.com.br` | `PAY-00` (provas em sandbox), `PAY-07` a `PAY-11` | Responsável pelo projeto (token por variável de ambiente, nunca no repositório) |
 | EXT-04 | URL pública temporária para receber notificações do sandbox | `PAY-05`, `PAY-11` | A definir |
 | EXT-05 | `docs.spring.io`, `spring.io`, `keycloak.org`, `quay.io`, `downloads.gradle.org` e `dl-cdn.alpinelinux.org` inacessíveis pela rede da sessão | Leitura de release notes; conferência do checksum do Gradle na página oficial; imagem do Keycloak pelo registro primário | Liberação de rede |
-| EXT-06 | Tornar `main` o branch padrão (hoje é `claude/quirky-gauss-50f6dz`) e protegê-la com checks obrigatórios; habilitar o relato privado de vulnerabilidades. Passo a passo e lista de checks na [estratégia de CI/CD](operations/CI_CD_STRATEGY.md#6-configuração-do-repositório). **Estado verificado em 2026-12-21, depois do PR 29:** branch padrão `claude/quirky-gauss-50f6dz`; `main` sem proteção e sem ruleset; merge commit, squash e rebase habilitados; a integração tem permissão de administrador, mas não altera configuração sem autorização. **PR 30** (`main` → branch padrão, aberto pelo responsável, 10 commits, 64 arquivos): sincronização redundante. A árvore da branch padrão é idêntica à do commit `1c0dc84` da `main` e os 5 commits exclusivos dela são merges cujo conteúdo já está em `main`; nada a preservar. Recomendação: fechar sem merge depois de tornar `main` a branch padrão. **Atualização depois dos PRs 31 e 32:** PR 30 fechado sem merge, com autorização (causa raiz do conflito: histórico cruzado criado pelas sincronizações, dois ancestrais comuns; nenhum conteúdo exclusivo na branch antiga). Troca da branch padrão autorizada, mas recusada à automação pelo proxy da sessão (HTTP 403): fica com o responsável. O pedido de autorização com a lista final de alterações está na [estratégia de CI/CD](operations/CI_CD_STRATEGY.md#63-pedido-de-autorização) **Estado verificado em 2026-12-22:** a branch padrão passou a ser `main` (alteração feita pelo responsável). Existe um ruleset `main-protection`, mas com `enforcement: disabled`, sem branch alvo e só com as regras de exclusão e de force push; a proteção efetiva de `main` (`GET /rules/branches/main`) é vazia. Faltam ativar o ruleset, apontá-lo para `main` e acrescentar pull request obrigatório, resolução de conversas, merge commit e os seis checks (seção 6.2 da estratégia de CI/CD). PR 36 (`main` → branch antiga) fechado sem merge, com autorização | `FND-08`, `FND-09`, `R-10` | Responsável pelo repositório: autorizar as alterações administrativas e fechar o PR 30 |
+| EXT-06 | Tornar `main` o branch padrão (era `claude/quirky-gauss-50f6dz` até 2026-12-21) e protegê-la com checks obrigatórios; habilitar o relato privado de vulnerabilidades. Passo a passo e lista de checks na [estratégia de CI/CD](operations/CI_CD_STRATEGY.md#6-configuração-do-repositório). **Estado verificado em 2026-12-21, depois do PR 29:** branch padrão `claude/quirky-gauss-50f6dz`; `main` sem proteção e sem ruleset; merge commit, squash e rebase habilitados; a integração tem permissão de administrador, mas não altera configuração sem autorização. **PR 30** (`main` → branch padrão, aberto pelo responsável, 10 commits, 64 arquivos): sincronização redundante. A árvore da branch padrão é idêntica à do commit `1c0dc84` da `main` e os 5 commits exclusivos dela são merges cujo conteúdo já está em `main`; nada a preservar. Recomendação: fechar sem merge depois de tornar `main` a branch padrão. **Atualização depois dos PRs 31 e 32:** PR 30 fechado sem merge, com autorização (causa raiz do conflito: histórico cruzado criado pelas sincronizações, dois ancestrais comuns; nenhum conteúdo exclusivo na branch antiga). Troca da branch padrão autorizada, mas recusada à automação pelo proxy da sessão (HTTP 403): fica com o responsável. O pedido de autorização com a lista final de alterações está na [estratégia de CI/CD](operations/CI_CD_STRATEGY.md#63-pedido-de-autorização). **Auditoria de 2026-12-21, depois do PR 34:** autorização expressa recebida para a branch padrão e o ruleset `main-protection`; a escrita foi de novo recusada pelo proxy (HTTP 403, `Repository settings writes are not permitted through this proxy`); `main` continua sem proteção e sem ruleset. Efeito observado: a página inicial do repositório mostra a branch antiga, parada em `78526f8` (PR 26), e o botão "Compare & pull request" propõe a branch antiga como destino, o que gerou os PRs 35 (fechado sem merge, com autorização) e 36 (`main` → branch antiga, aberto, redundante) **Estado verificado em 2026-12-22:** a branch padrão passou a ser `main` (alteração feita pelo responsável). Existe um ruleset `main-protection`, mas com `enforcement: disabled`, sem branch alvo e só com as regras de exclusão e de force push; a proteção efetiva de `main` (`GET /rules/branches/main`) é vazia. Faltam ativar o ruleset, apontá-lo para `main` e acrescentar pull request obrigatório, resolução de conversas, merge commit e os seis checks (seção 6.2 da estratégia de CI/CD). PR 36 (`main` → branch antiga) fechado sem merge, com autorização | `FND-08`, `FND-09`, `R-10` | Responsável pelo repositório: aplicar a seção 6 da estratégia de CI/CD pela interface do GitHub e fechar o PR 36 |
 | EXT-07 | Triagem de três alertas altos do CodeQL, "Disabled Spring CSRF protection", nas três cadeias stateless de `HttpSecurityConfiguration` (linhas 115, 164 e 264). **Configuração intencional, sem vulnerabilidade no contexto atual**: nenhuma dessas cadeias aceita credencial que o navegador envia sozinho nem cria sessão; o token só é lido do cabeçalho `Authorization`; a cadeia do BFF tem CSRF (`csrf.spa()`); um tripwire reprova cadeia com credencial de navegador sem CSRF. **Revisão de 2026-12-21, com os scopes do `IAM-03`:** conclusão mantida; o smoke prova contra o Keycloak real que Bearer não autentica a superfície do navegador e que o cookie não autentica a API. A API de code scanning continua respondendo `403` (consultada em 2026-12-21): número, estado e severidade não puderam ser lidos, e um `CodeQL` verde não prova ausência de alerta aberto. Texto de triagem individual por alerta na [seção 5 da revisão](security/HTTP_SECURITY_CHAINS.md#5-alertas-do-codeql) | `SEC-04`; o check `CodeQL` de qualquer PR que altere essas linhas fica vermelho até a triagem | Responsável pelo repositório: dispensar cada alerta como **Won't fix** com o texto correspondente |
 
 ## Restrições permanentes
@@ -534,6 +535,33 @@ Não executado: nenhuma rota de produção usa o resolvedor, então o smoke não
 HTTP é a rota de teste. O efeito de duas retiradas do pool por requisição sob saturação não foi
 medido. O runbook de problemas de autorização (`OBS-06`) depende do `ACC-01` e da primeira rota de
 produção.
+
+### Auditoria de branches, PRs e merges depois do PR 34
+
+Executada em 2026-12-21, sobre `main` em `f4c0640`.
+
+| Verificação | Comando ou fonte | Resultado real |
+|---|---|---|
+| Branches remotas | `git fetch --all --prune`, `git branch -r --merged/--no-merged origin/main` | 29 branches; 27 contidas em `main`. Fora dela: `claude/quirky-gauss-50f6dz` (5 commits exclusivos) e `feat/executable-backend-foundation` (1), todos commits de merge |
+| Conteúdo exclusivo dessas duas | `git rev-list --no-merges`, `git cherry`, comparação de cada blob com todos os blobs da história de `main` | 0 commits sem merge exclusivos; 0 patches ausentes; **0 arquivos** com versão que nunca existiu em `main` |
+| Branches locais, stash e worktrees | `git for-each-ref`, `git stash show`, `git worktree list` | Todas contidas em `main`, exceto `local/cumulative-validation`, um merge de validação sem conteúdo próprio (0 blobs exclusivos). O stash é um rascunho do `FND-13` já integrado (`cache-read-only`, `BUILDKIT_IMAGE`, `build-push-action` presentes em `main`). Worktrees sem alterações |
+| Todos os PRs (1 a 36) | API do GitHub, `git merge-base --is-ancestor` | Todo `head` e todo commit de merge de PR integrado contra `main` estão em `main`. PRs contra outras branches: 2 (`main` → fundação), 3, 18, 20, 24, 26 (sincronizações e um fix na branch antiga, conteúdo já em `main`), 30 e 35 (fechados sem merge), 36 (aberto, redundante) |
+| Merges da `main` | `git merge-tree --write-tree` de cada merge comparado à árvore real | 28 merges; os 7 em que os dois lados alteraram arquivos são idênticos ao merge automático do Git. Nenhum conteúdo descartado |
+| Resoluções manuais de conflito | Linhas adicionadas por cada lado procuradas no resultado | `aa1d514` (`feat/postgres-recovery`) e `be99133` (`feat/oidc-browser-session`): 0 linhas perdidas nos 4 arquivos resolvidos |
+| Testes ao longo da história | `@Test` contados em cada commit da linha principal | Nunca diminuiu; 445 métodos anotados hoje (666 execuções com os parametrizados) |
+| Migrations | Histórico de cada changeset | Nenhum changeset aplicado alterado; `memberships.sql` só cresceu (dois changesets acrescentados no segundo commit do PR 34) |
+| PR 34 | API do GitHub, `git diff` | Integrado em `f4c0640` (pais `5b7d24a` e `6f4f9f4`); árvore do merge idêntica à do `head` do PR |
+| CI e CodeQL de `f4c0640` | API do GitHub | `CI` [50903380851](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50903380851) e `CodeQL` [50903380805](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/50903380805) `success`, tentativa 1, 7 checks |
+| Gate completo em `main` | `./gradlew clean check --no-build-cache` | **666 testes, 0 falhas, 0 ignorados** (338 + 328), igual à referência |
+| Smoke com Keycloak real | Imagem construída de `main`, `scripts/smoke-test.sh` | 34 de 34; Liquibase `Run: 0`, `Previously run: 8` |
+| Varreduras | Gitleaks no histórico, Trivy como no CI, marcadores, `git diff --check`, nomenclatura, diagramas, links | Sem vazamento; 0 achados altos ou críticos; 0 marcadores; árvore limpa; nomenclatura limpa; diagramas atuais; 1.287 links, 0 quebrados |
+| Branch padrão e proteção | `PATCH` do repositório, `GET` de rulesets e proteção | Escrita recusada pelo proxy (HTTP 403); nenhum ruleset; `main` sem proteção |
+
+Causa raiz do "commit que não chega à `main`": não houve perda. A branch padrão do GitHub ainda é
+`claude/quirky-gauss-50f6dz`, parada no PR 26. A página inicial, a contagem de commits e o destino
+proposto por "Compare & pull request" seguem essa branch, então as entregas posteriores parecem
+ausentes, e PRs abertos pela interface miram a branch errada. Correção definitiva: `EXT-06`. Regra
+permanente: seção 2.1 de `.junie/guidelines_git.md`.
 
 ### Memberships e conclusão do lookup restrito (`ORG-06`, `ISO-03`)
 
