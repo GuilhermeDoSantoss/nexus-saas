@@ -13,3 +13,5 @@ databaseChangeLog:
       file: db/changelog/organizations/memberships.sql
   - include:
       file: db/changelog/entitlements/plan-catalog-and-entitlements.sql
+  - include:
+      file: db/changelog/audit/audit-events.sql

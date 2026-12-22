@@ -1,0 +1,252 @@
+package com.guilhermedosantoss.nexus.audit.adapter.outbound.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
+
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
+import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
+import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
+import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationRepository;
+import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
+import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
+import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+/**
+ * The audit trail on the real database ({@code AUD-01}): an event exists exactly when the change it
+ * describes was committed, belongs to one organization, and can never be changed or removed, not
+ * even by the table's owner. Stored rows are read as the container superuser, outside Row-Level
+ * Security.
+ */
+@IntegrationTest
+class AuditTrailIntegrationTest {
+
+  private static final String INSUFFICIENT_PRIVILEGE = "42501";
+  private static final String CHECK_VIOLATION = "23514";
+
+  @Autowired private RecordAuditEventUseCase record;
+  @Autowired private TenantTransactionRunner transactions;
+  @Autowired private JdbcClient runtime;
+  @Autowired private OrganizationRepository organizations;
+  @Autowired private MembershipRepository memberships;
+
+  private TenantContext organizationA;
+  private TenantContext organizationB;
+
+  @BeforeEach
+  void twoOrganizations() {
+    TenantAccessScenario scenario =
+        new TenantAccessScenario(organizations, memberships, transactions);
+    organizationA = context(scenario.organization("Audit A"));
+    organizationB = context(scenario.organization("Audit B"));
+  }
+
+  @AfterEach
+  void clearLoggingContext() {
+    MDC.remove(JdbcAuditTrail.CORRELATION_ID_LOGGING_KEY);
+  }
+
+  @Test
+  void anEventRecordedInTheOrganizationsTransactionIsStoredWithTheDatabaseTime()
+      throws SQLException {
+    MDC.put(JdbcAuditTrail.CORRELATION_ID_LOGGING_KEY, "test-correlation-id");
+
+    transactions.run(
+        organizationA,
+        () ->
+            record.execute(
+                new AuditRecord(organizationA, "organization.provisioned", "organization", "x1")));
+
+    assertThat(events(organizationA.tenantId()))
+        .containsExactly(
+            organizationA.identityId().value()
+                + " organization.provisioned organization x1 test-correlation-id stamped");
+    assertThat(events(organizationB.tenantId())).isEmpty();
+  }
+
+  /** The point of recording inside the business transaction: a rollback leaves no success event. */
+  @Test
+  void aRolledBackChangeLeavesNoEvent() throws SQLException {
+    Throwable failure =
+        catchThrowable(() ->
+            transactions.run(
+                organizationA,
+                () -> {
+                  record.execute(
+                      new AuditRecord(
+                          organizationA, "organization.provisioned", "organization", "x2"));
+                  throw new IllegalStateException("the business change failed afterwards");
+                }));
+
+    assertThat(failure).isInstanceOf(IllegalStateException.class);
+    assertThat(events(organizationA.tenantId())).isEmpty();
+  }
+
+  /** The trail never opens a transaction of its own, so an event cannot be committed alone. */
+  @Test
+  void recordingOutsideTheOrganizationsTransactionIsRefused() throws SQLException {
+    assertThatThrownBy(() ->
+            record.execute(
+                new AuditRecord(organizationA, "organization.provisioned", "organization", "x")))
+        .isInstanceOf(TenantTransactionViolationException.class);
+    assertThatThrownBy(() ->
+            transactions.run(
+                organizationB,
+                () ->
+                    record.execute(
+                        new AuditRecord(
+                            organizationA, "organization.provisioned", "organization", "x"))))
+        .isInstanceOf(TenantTransactionViolationException.class);
+    assertThat(events(organizationA.tenantId())).isEmpty();
+  }
+
+  @Test
+  void theRuntimeRoleOnlyAppendsToItsOwnOrganization() throws SQLException {
+    UUID a = organizationA.tenantId().value();
+    UUID b = organizationB.tenantId().value();
+    String actor = UUID.randomUUID().toString();
+    for (String statement :
+        List.of(
+            "insert into public.audit_events"
+                + " (tenant_id, id, actor_identity_id, action, resource_type, resource_id)"
+                + " values ('"
+                + b
+                + "', gen_random_uuid(), '"
+                + actor
+                + "', 'organization.provisioned', 'organization', 'x')",
+            "insert into public.audit_events"
+                + " (tenant_id, id, actor_identity_id, action, resource_type, resource_id,"
+                + " occurred_at) values ('"
+                + a
+                + "', gen_random_uuid(), '"
+                + actor
+                + "', 'organization.provisioned', 'organization', 'x', now() - interval '1 day')",
+            "select * from public.audit_events",
+            "update public.audit_events set action = 'organization.deleted'",
+            "delete from public.audit_events",
+            "truncate public.audit_events")) {
+      Throwable failure =
+          catchThrowable(
+              () -> transactions.run(organizationA, () -> runtime.sql(statement).update()));
+      assertThat(sqlState(failure)).as(statement).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    }
+    assertThat(events(organizationA.tenantId())).isEmpty();
+    assertThat(events(organizationB.tenantId())).isEmpty();
+  }
+
+  /** Defense in depth: the owner holds every privilege, and the trigger still refuses. */
+  @Test
+  void eventsCannotBeChangedOrRemovedEvenByTheTableOwner() throws SQLException {
+    transactions.run(
+        organizationA,
+        () ->
+            record.execute(
+                new AuditRecord(organizationA, "organization.provisioned", "organization", "x3")));
+
+    for (String statement :
+        List.of(
+            "update public.audit_events set action = 'organization.deleted'",
+            "delete from public.audit_events",
+            "truncate public.audit_events")) {
+      try (Connection owner = PostgresTestDatabase.shared().connectAsMigrationRole();
+          Statement sql = owner.createStatement()) {
+        sql.execute("alter table public.audit_events no force row level security");
+        Throwable failure = catchThrowable(() -> sql.execute(statement));
+        sql.execute("alter table public.audit_events force row level security");
+        assertThat(sqlState(failure)).as(statement).isEqualTo(INSUFFICIENT_PRIVILEGE);
+        assertThat(failure).hasMessageContaining("append-only");
+      }
+    }
+    assertThat(events(organizationA.tenantId())).hasSize(1);
+  }
+
+  /** The database is the last barrier for the vocabulary, whatever the application sends. */
+  @Test
+  void freeTextIsRefusedByTheDatabaseToo() {
+    Throwable failure =
+        catchThrowable(() ->
+            transactions.run(
+                organizationA,
+                () ->
+                    runtime
+                        .sql(
+                            "insert into public.audit_events (tenant_id, id,"
+                                + " actor_identity_id, action, resource_type, resource_id)"
+                                + " values (:tenant, :id, :actor, 'login by alice@example.com',"
+                                + " 'organization', 'x')")
+                        .param("tenant", organizationA.tenantId().value())
+                        .param("id", UUID.randomUUID())
+                        .param("actor", UUID.randomUUID())
+                        .update()));
+
+    assertThat(sqlState(failure)).isEqualTo(CHECK_VIOLATION);
+  }
+
+  /** A logging context value of another shape is not stored: the column only takes real ids. */
+  @Test
+  void aMalformedCorrelationIdIsNotStored() throws SQLException {
+    MDC.put(JdbcAuditTrail.CORRELATION_ID_LOGGING_KEY, "not a valid id; drop table");
+
+    transactions.run(
+        organizationA,
+        () ->
+            record.execute(
+                new AuditRecord(organizationA, "organization.provisioned", "organization", "x4")));
+
+    assertThat(events(organizationA.tenantId()))
+        .containsExactly(
+            organizationA.identityId().value()
+                + " organization.provisioned organization x4 - stamped");
+  }
+
+  private static TenantContext context(TenantId tenant) {
+    return new TenantContext(tenant, new IdentityId(UUID.randomUUID()));
+  }
+
+  private static List<String> events(TenantId tenant) throws SQLException {
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            superuser.prepareStatement(
+                "select actor_identity_id || ' ' || action || ' ' || resource_type || ' '"
+                    + " || resource_id || ' ' || coalesce(correlation_id, '-') || ' '"
+                    + " || case when occurred_at is not null then 'stamped' else 'unstamped' end"
+                    + " from public.audit_events where tenant_id = ? order by occurred_at, id")) {
+      statement.setObject(1, tenant.value());
+      try (ResultSet rows = statement.executeQuery()) {
+        List<String> values = new ArrayList<>();
+        while (rows.next()) {
+          values.add(rows.getString(1));
+        }
+        return values;
+      }
+    }
+  }
+
+  private static String sqlState(Throwable failure) {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+      if (cause instanceof SQLException sql && sql.getSQLState() != null) {
+        return sql.getSQLState();
+      }
+    }
+    return "no SQLException in " + failure;
+  }
+}
