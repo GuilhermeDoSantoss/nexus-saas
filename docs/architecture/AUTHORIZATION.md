@@ -3,13 +3,13 @@
 > **English summary.** `ACC-01` adds the second of the three checks of ADR-005: after the tenant
 > access resolver proved an active membership in an active organization, the `PermissionGuard`
 > answers whether the member's role in that organization allows the action. The answer comes from
-> one table, `RolePermissionMatrix`, in the domain of `access`: 21 actions × 5 roles, every cell
+> one table, `RolePermissionMatrix`, in the domain of `access`: 22 actions × 5 roles, every cell
 > written explicitly (allowed, denied, or allowed under a condition on the resource), no role
 > hierarchy, nothing derived from enum order, and construction fails if any cell is missing.
 > Conditional cells (a project the member is assigned to, a task it is responsible for, a target
 > that is not an OWNER, a granted role that is not OWNER) are evaluated centrally from facts the
-> use case verified; a missing fact satisfies nothing. Points the product owner has not decided
-> (`GOV-05`) are denied. A denial is `403 authorization.permission_denied`, with a constant detail.
+> use case verified; a missing fact satisfies nothing. The product decisions of `GOV-25` (who
+> lists members and in which view, plan reading by every member, several OWNERs) are in it. A denial is `403 authorization.permission_denied`, with a constant detail.
 > The matrix reads nothing from the database and keeps no state.
 
 **Estado:** implementado e testado na branch `feat/role-based-access-control`, publicado em PR
@@ -55,19 +55,20 @@ tudo negado antes da matriz (`403 tenant.suspended`, `ISO-06`).
 | Ação (`Permission`) | OWNER | ADMIN | MANAGER | MEMBER | VIEWER |
 |---|:-:|:-:|:-:|:-:|:-:|
 | `ORGANIZATION_UPDATE_SETTINGS` | ✅ | ❌ | ❌ | ❌ | ❌ |
-| `PLAN_READ_USAGE` | ✅ | ❌ ᴾ | ❌ ᴾ | ❌ ᴾ | ❌ ᴾ |
+| `PLAN_READ_USAGE` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `PLAN_SUBSCRIBE` | ✅ | ❌ | ❌ | ❌ | ❌ |
-| `PAYMENT_READ` | ✅ | ❌ ᴾ | ❌ | ❌ | ❌ |
+| `PAYMENT_READ` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | `AUDIT_READ` | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 ### 2.2 Membros e convites
 
 | Ação | OWNER | ADMIN | MANAGER | MEMBER | VIEWER |
 |---|:-:|:-:|:-:|:-:|:-:|
-| `MEMBER_LIST` | ✅ | ✅ | ❌ ᴾ | ❌ ᴾ | ❌ ᴾ |
-| `INVITATION_CREATE` | 🔸 G ᴾ | 🔸 G | ❌ | ❌ | ❌ |
+| `MEMBER_LIST` | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `MEMBER_LIST_COLLABORATORS` | ✅ | ✅ | ✅ | ✅ | ❌ |
+| `INVITATION_CREATE` | ✅ | 🔸 G | ❌ | ❌ | ❌ |
 | `INVITATION_REVOKE` | ✅ | 🔸 G | ❌ | ❌ | ❌ |
-| `MEMBER_CHANGE_ROLE` | 🔸 G ᴾ | 🔸 T + G | ❌ | ❌ | ❌ |
+| `MEMBER_CHANGE_ROLE` | ✅ | 🔸 T + G | ❌ | ❌ | ❌ |
 | `MEMBER_REMOVE` | ✅ | 🔸 T | ❌ | ❌ | ❌ |
 
 ### 2.3 Projetos e tarefas
@@ -81,7 +82,7 @@ tudo negado antes da matriz (`403 tenant.suspended`, `ISO-06`).
 | `PROJECT_MANAGE_MEMBERS` | ✅ | ✅ | 🔸 P | ❌ | ❌ |
 | `PROJECT_READ_HISTORY` | ✅ | ✅ | 🔸 P | ❌ | ❌ |
 | `TASK_READ` | ✅ | ✅ | 🔸 P | 🔸 P | 🔸 P |
-| `TASK_CREATE` | ✅ | ✅ | 🔸 P | ❌ ᴾ | ❌ |
+| `TASK_CREATE` | ✅ | ✅ | 🔸 P | ❌ | ❌ |
 | `TASK_UPDATE` | ✅ | ✅ | 🔸 P | ❌ | ❌ |
 | `TASK_ASSIGN` | ✅ | ✅ | 🔸 P | ❌ | ❌ |
 | `TASK_UPDATE_PROGRESS` | ✅ | ✅ | 🔸 P | 🔸 P + R | ❌ |
@@ -89,9 +90,12 @@ tudo negado antes da matriz (`403 tenant.suspended`, `ISO-06`).
 **Condições.** **P**: o membro está atribuído ao projeto (N4). **R**: o membro é o responsável pela
 tarefa (N5). **T**: o membro alvo não é OWNER (N2). **G**: o papel concedido não é OWNER (N1, N2).
 
-**ᴾ Pendente de decisão (`GOV-05`), negado até lá:** listar membros por quem não os administra
-(Q2), ler plano e consumo por quem não é OWNER, MEMBER criar tarefa (Q3), OWNER conceder OWNER, isto
-é, mais de um OWNER (Q4), ADMIN ler pagamentos (Q5). As recomendações estão na seção 7.
+**Decisões de produto (`GOV-25`, 2026-12-22).** A: listar não é administrar; `MEMBER_LIST` (papel e
+status) para OWNER, ADMIN e MANAGER, `MEMBER_LIST_COLLABORATORS` (identificador público e nome de
+exibição, nunca e-mail, emissor, sujeito ou dado administrativo) também para o MEMBER, nada para o
+VIEWER. B: plano e consumo são informação operacional, lida por todos; nada financeiro. C: mais de
+um OWNER; só o OWNER concede OWNER; a organização nunca fica sem OWNER (invariante do caso de uso,
+seção 1). D: MEMBER não cria tarefa. E: ADMIN não lê pagamentos. Detalhe na seção 7.
 
 ## 3. Como um caso de uso usa a matriz
 
@@ -132,8 +136,8 @@ se divergirem. Nenhuma terceira representação foi criada.
 código (`EnumMap<Permission, EnumMap<TenantRole, Rule>>`). A construção falha se faltar uma ação ou
 um papel: incluir uma `Permission` nova sem classificá-la derruba a aplicação na inicialização e o
 build nos testes. Sem hierarquia, sem herança e sem `ordinal()`: o OWNER pode algo porque a célula
-diz, não porque "está acima". Prova de que não há hierarquia: o OWNER **não** pode conceder OWNER
-enquanto a Q4 estiver aberta, e o ADMIN pode agir sobre outro ADMIN.
+diz, não porque "está acima". Prova de que não há hierarquia: o ADMIN age sobre outro ADMIN mas
+nunca concede OWNER, e o MANAGER lista membros sem poder administrá-los.
 
 ## 5. Erros
 
@@ -158,23 +162,29 @@ matriz é construída uma vez, imutável (mapas não modificáveis, regras com c
 segura para leitura concorrente sem sincronização. A única consulta ao banco da autorização é a do
 resolvedor (uma instrução por requisição, `ISO-06`); a matriz não acrescenta nenhuma.
 
-## 7. Pendências de produto e recomendação
+## 7. Decisões de produto (`GOV-25`)
 
-| # | Questão (`GOV-05`) | Implementado | Recomendação |
+Decididas pelo responsável em 2026-12-22, sobre as questões que o `GOV-16` deixou abertas
+(`GOV-05`). Q6 (o que acontece com as atribuições de quem é removido) e Q7 (scopes da API de
+integração) continuam pendentes.
+
+| Decisão | Questão | Na matriz | O que fica fora da matriz |
 |---|---|---|---|
-| Q2 | Quem lista membros além de OWNER e ADMIN? | Só OWNER e ADMIN | MANAGER e MEMBER listam (precisam escolher responsáveis); VIEWER não |
-| — | Quem lê plano e consumo? | Só OWNER | Todos os papéis leem (mostra limite antes de criar projeto); escrita continua do OWNER |
-| Q3 | MEMBER cria tarefa? | Não | Manter não no P0 |
-| Q4 | Mais de um OWNER? | OWNER não concede OWNER | Permitir, com a invariante do último OWNER no `ACC-02` |
-| Q5 | ADMIN lê pagamentos? | Não | Manter não (`GOV-16`: sem operação financeira) |
+| A | Q2: quem lista membros | `MEMBER_LIST` para OWNER, ADMIN e MANAGER; `MEMBER_LIST_COLLABORATORS` também para o MEMBER; VIEWER sem as duas | A projeção de dados de cada visão é do caso de uso de listagem (`ACC-02`); a identidade hoje não tem nome de exibição, que chega com esse caso de uso |
+| B | Leitura de plano e consumo | `PLAN_READ_USAGE` para os cinco papéis | Só informação operacional (plano, limite, usado, disponível); pagamentos são `PAYMENT_READ` |
+| C | Q4: mais de um OWNER | OWNER concede OWNER em `INVITATION_CREATE` e `MEMBER_CHANGE_ROLE`; ADMIN continua com a condição G | "Nunca menos de um OWNER ativo" sob concorrência: lock e verificação na transação do caso de uso de membros (`ACC-02`), com auditoria da alteração |
+| D | Q3: MEMBER cria tarefa | Continua negado | MEMBER atualiza só o progresso das tarefas pelas quais responde (P + R) |
+| E | Q5: ADMIN lê pagamentos | Continua negado | Tudo o que é financeiro é do OWNER |
 
-Cada recomendação aprovada vira uma célula alterada na matriz e no teste que a fixa, no mesmo PR.
+Divergência apontada: a proposta anterior do documento de produto recomendava que o VIEWER listasse
+membros (Q2) e que o MEMBER criasse tarefas atribuídas a si (Q3); as decisões A e D ficaram mais
+restritivas, e o documento de produto foi atualizado.
 
 ## 8. Evidências
 
 | Evidência | Onde |
 |---|---|
-| 105 células × 3 perguntas (sem fatos, fatos que satisfazem, fatos que violam cada condição) contra uma tabela esperada escrita à mão a partir deste documento, mais 13 cenários nomeados: 328 casos | `RolePermissionMatrixTest` |
+| 110 células × 3 perguntas (sem fatos, fatos que satisfazem, fatos que violam cada condição) contra uma tabela esperada escrita à mão a partir deste documento, mais 15 cenários nomeados: 345 casos | `RolePermissionMatrixTest` |
 | Papel de cada organização, `require` com recusa constante, entradas nulas | `DefaultPermissionGuardTest` (4) |
 | PostgreSQL real com o resolvedor: OWNER em A e MEMBER em B, troca A → B → A, C revogada e D sem vínculo, ADMIN e o OWNER, papel alterado entre operações, revogação, acesso de A não opera em B | `TenantPermissionIntegrationTest` (7) |
 | HTTP com login real e rotas de teste: `204`/`200` permitidos, `403 authorization.permission_denied`, `404`, `403 tenant.suspended`, `401`, CSRF antes da matriz, promoção e rebaixamento entre requisições | `PermissionHttpIntegrationTest` (7) |
@@ -184,7 +194,7 @@ Cada recomendação aprovada vira uma célula alterada na matriz e no teste que 
 
 | Alternativa | Por que não |
 |---|---|
-| Hierarquia de papéis (`ordinal()`, "papel superior herda") | Concede por posição e esconde as exceções que o produto já tem: o OWNER não concede OWNER enquanto a Q4 estiver aberta, o ADMIN não faz nada financeiro, e um papel novo herdaria permissões sem revisão |
+| Hierarquia de papéis (`ordinal()`, "papel superior herda") | Concede por posição e esconde as exceções que o produto já tem: o ADMIN age sobre outro ADMIN mas nunca concede OWNER, o ADMIN não faz nada financeiro, e um papel novo herdaria permissões sem revisão |
 | `if (role == ...)` nos casos de uso | Regras espalhadas e duplicadas; impossível testar a matriz inteira |
 | Spring Security (`@PreAuthorize`, `hasRole`) | Prende a decisão à borda HTTP e ao framework; a mesma ação precisa da mesma regra no BFF e na API de integração, e a matriz é domínio |
 | Permissões no banco | Sem requisito de configuração por cliente; uma mudança de segurança passaria a não ter revisão nem teste |

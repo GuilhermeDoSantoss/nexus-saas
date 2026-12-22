@@ -7,6 +7,7 @@ import static com.guilhermedosantoss.nexus.testsupport.GlobalTableCatalog.Rule.G
 import static com.guilhermedosantoss.nexus.testsupport.GlobalTableCatalog.Rule.GLOBAL_TABLE_PRIVILEGE_NOT_DECLARED;
 import static com.guilhermedosantoss.nexus.testsupport.GlobalTableCatalog.Rule.GLOBAL_TABLE_RLS_NOT_ENABLED;
 import static com.guilhermedosantoss.nexus.testsupport.GlobalTableCatalog.Rule.GLOBAL_TABLE_RLS_NOT_FORCED;
+import static com.guilhermedosantoss.nexus.testsupport.GlobalTableCatalog.Rule.GLOBAL_TABLE_RUNTIME_READ_NOT_NOMINAL;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toSet;
@@ -55,6 +56,11 @@ class GlobalTableCatalogIntegrationTest {
           Set.of("INSERT(id)", "INSERT(issuer)", "INSERT(subject)"),
           List.of(new RuntimePolicy("a", null, "true")));
 
+  /** The shape of {@code plans}: the catalog columns readable, nothing writable. */
+  private static final GlobalTableDeclaration CATALOG_READ =
+      new GlobalTableDeclaration(
+          "fixture", Set.of("SELECT(id)"), List.of(new RuntimePolicy("r", "true", null)));
+
   @Test
   void theMigratedGlobalTablesMatchTheirDeclarations() throws SQLException {
     try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole()) {
@@ -86,6 +92,8 @@ class GlobalTableCatalogIntegrationTest {
             "declared_policy_missing",
             "missing");
     tables.forEach(table -> declared.put(table, REGISTER_ONLY));
+    // The plans shape, faithfully declared and in place, under another name: refused anyway.
+    declared.put("catalog_shaped", CATALOG_READ);
 
     try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole()) {
       createViolationFixtures(connection);
@@ -111,7 +119,8 @@ class GlobalTableCatalogIntegrationTest {
                   Map.entry("declared_grant_missing", Set.of(GLOBAL_TABLE_DECLARED_ACCESS_MISSING)),
                   Map.entry(
                       "declared_policy_missing", Set.of(GLOBAL_TABLE_DECLARED_ACCESS_MISSING)),
-                  Map.entry("missing", Set.of(GLOBAL_TABLE_MISSING))));
+                  Map.entry("missing", Set.of(GLOBAL_TABLE_MISSING)),
+                  Map.entry("catalog_shaped", Set.of(GLOBAL_TABLE_RUNTIME_READ_NOT_NOMINAL))));
 
       Set<Rule> proven = EnumSet.noneOf(Rule.class);
       reported.values().forEach(proven::addAll);
@@ -152,6 +161,12 @@ class GlobalTableCatalogIntegrationTest {
     statements.add("grant select (id) on approved_lookup_read to nexus_lookup");
     statements.add(
         "create policy lookup_read on approved_lookup_read for select to nexus_lookup using (true)");
+    statements.add("create table catalog_shaped (id uuid primary key)");
+    statements.add("alter table catalog_shaped enable row level security");
+    statements.add("alter table catalog_shaped force row level security");
+    statements.add("grant select (id) on catalog_shaped to nexus_app");
+    statements.add(
+        "create policy catalog_read on catalog_shaped for select to nexus_app using (true)");
 
     try (Statement statement = connection.createStatement()) {
       for (String sql : statements) {

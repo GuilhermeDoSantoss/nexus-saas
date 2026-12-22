@@ -97,7 +97,7 @@ Impedir remover o último OWNER; ações não listadas são negadas."
 | ADMIN sobre membros | "membros não-owner" (inclui outros ADMIN) | Qualquer membro cujo papel atual não seja `OWNER`, inclusive outro `ADMIN`; concede `ADMIN`, `MANAGER`, `MEMBER` e `VIEWER`; nunca `OWNER` | **Decidido em 2026-12-20 (`GOV-16`):** leitura literal do blueprint. A restrição anterior (ADMIN não atuava sobre ADMIN) foi retirada |
 | ADMIN sobre plano e pagamentos | Não listado para o ADMIN | Negado: não contrata plano nem executa operação financeira | **Decidido em 2026-12-20 (`GOV-16`)**; igual ao blueprint |
 | MANAGER sobre projetos e tarefas | "cria/gerencia projetos e tarefas", sem qualificador | Cria; gerencia apenas os projetos que gerencia (aqueles a que está atribuído; quem cria é atribuído automaticamente) e as tarefas desses projetos | **Decidido em 2026-12-20 (`GOV-16`):** leitura restritiva confirmada pelo responsável. É mais restritiva que o texto literal do blueprint |
-| Listar membros (`MANAGER`, `MEMBER`), ler plano e consumo (todos os papéis) | Não listado | Permitido | Extensão proposta, pendente de aprovação (`GOV-05`); necessária para escolher responsável de tarefa e exibir o uso |
+| Listar membros, ler plano e consumo | Não listado | Listar: OWNER, ADMIN e MANAGER com papel e status, MEMBER só na visão de colaboração, VIEWER não; plano e consumo: todos os papéis | **Decidido em 2026-12-22 (`GOV-25`)**, junto com mais de um OWNER (só OWNER concede OWNER), MEMBER sem criar tarefa e ADMIN sem pagamentos |
 | Operador da plataforma | "operador sem acesso implícito" | Não existe papel de operador; ver regra abaixo | Coberto com ajuste nesta revisão |
 
 `GOV-16` foi decidida pelo responsável pelo projeto em 2026-12-20, sempre com deny-by-default:
@@ -107,13 +107,14 @@ plano, sem operações financeiras e sem promoção a OWNER; MANAGER — cria pr
 projetos que gerencia e as tarefas deles, sem administração global e sem operações financeiras;
 MEMBER — lê projetos atribuídos e atualiza tarefas atribuídas; VIEWER — lê projetos autorizados,
 sem mutação de negócio. `ACC-01` implementa a matriz com esses alcances ([autorização por papel](../architecture/AUTHORIZATION.md)); os pontos que o
-`GOV-16` deixa abertos (`GOV-05`: Q2 a Q5 e a leitura de plano e consumo) ficam negados até a decisão.
+`GOV-16` deixava abertos (Q2 a Q5 e a leitura de plano e consumo) foram decididos no `GOV-25` e estão na
+matriz.
 
 A leitura restritiva do MANAGER é a única diferença para o texto literal do blueprint e segue o
 menor privilégio: ampliar um acesso depois é compatível; reduzi-lo depois quebra quem já o usa.
-Continuam pendentes de aprovação (`GOV-05`) as extensões que o blueprint não lista — listar
-membros, ler plano e consumo — e as questões Q2 a Q7 da
-[matriz de acesso](../product/ACCESS_CONTROL_MATRIX.md).
+As extensões que o blueprint não lista — listar membros, ler plano e consumo — e as questões Q2 a
+Q5 foram decididas no `GOV-25`; Q6 e Q7 da [matriz de acesso](../product/ACCESS_CONTROL_MATRIX.md)
+continuam pendentes (`GOV-05`).
 
 Regras complementares propostas:
 
@@ -168,9 +169,8 @@ Regras complementares propostas:
 
 ## Itens não verificados
 
-- O alcance dos cinco papéis foi decidido em 2026-12-20 (`GOV-16`). As extensões que o blueprint
-  não lista (listar membros, ler plano e consumo, Q2 a Q7 da matriz) ainda precisam de decisão
-  antes da implementação (`GOV-05`).
+- O alcance dos cinco papéis foi decidido em 2026-12-20 (`GOV-16`) e refinado em 2026-12-22
+  (`GOV-25`). Q6 e Q7 da matriz ainda precisam de decisão (`GOV-05`).
 - Ator e contrato da suspensão e da reativação de uma organização: o blueprint diz que o
   operador não tem acesso implícito, e nenhuma decisão define quem executa a ação.
 - A fronteira `access` × `organizations` descrita acima ainda não foi exercitada em código.

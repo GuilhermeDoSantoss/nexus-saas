@@ -23,20 +23,20 @@ import org.junit.jupiter.params.provider.MethodSource;
  * ACC-01}).
  *
  * <p>The expected table below is transcribed by hand from the access matrix of the product ({@code
- * docs/product/ACCESS_CONTROL_MATRIX.md}) and decision {@code GOV-16}; it is not read from the
- * implementation. Each cell is a code:
+ * docs/product/ACCESS_CONTROL_MATRIX.md}) and decisions {@code GOV-16} and {@code GOV-25}; it is
+ * not read from the implementation. Each cell is a code:
  *
  * <ul>
  *   <li>{@code Y} allowed on any resource; {@code -} denied for the role;
  *   <li>{@code P} allowed only on a project the member is assigned to (N4);
  *   <li>{@code PR} allowed only on a task of an assigned project the member is responsible for
  *       (N5);
- *   <li>{@code G} allowed only if the role granted is not OWNER (N1, and Q4 for the OWNER);
+ *   <li>{@code G} allowed only if the role granted is not OWNER (N1, the limit of an ADMIN);
  *   <li>{@code T} allowed only if the member acted upon is not an OWNER (N2);
  *   <li>{@code TG} both of the above (N2).
  * </ul>
  *
- * <p>For every one of the 105 cells three questions are asked: with no facts, with facts that
+ * <p>For every one of the 110 cells three questions are asked: with no facts, with facts that
  * satisfy every condition of the code, and with facts that break each condition in turn. A cell
  * transcribed differently from the implementation fails at least one of them.
  */
@@ -46,14 +46,15 @@ class RolePermissionMatrixTest {
   private static final String EXPECTED =
       """
       ORGANIZATION_UPDATE_SETTINGS  Y   -   -   -   -
-      PLAN_READ_USAGE               Y   -   -   -   -
+      PLAN_READ_USAGE               Y   Y   Y   Y   Y
       PLAN_SUBSCRIBE                Y   -   -   -   -
       PAYMENT_READ                  Y   -   -   -   -
       AUDIT_READ                    Y   Y   -   -   -
-      MEMBER_LIST                   Y   Y   -   -   -
-      INVITATION_CREATE             G   G   -   -   -
+      MEMBER_LIST                   Y   Y   Y   -   -
+      MEMBER_LIST_COLLABORATORS     Y   Y   Y   Y   -
+      INVITATION_CREATE             Y   G   -   -   -
       INVITATION_REVOKE             Y   G   -   -   -
-      MEMBER_CHANGE_ROLE            G   TG  -   -   -
+      MEMBER_CHANGE_ROLE            Y   TG  -   -   -
       MEMBER_REMOVE                 Y   T   -   -   -
       PROJECT_CREATE                Y   Y   Y   -   -
       PROJECT_READ                  Y   Y   P   P   P
@@ -219,17 +220,35 @@ class RolePermissionMatrixTest {
   }
 
   /**
-   * Granting OWNER waits for the decision on more than one OWNER (Q4); the OWNER may grant the
-   * rest.
+   * An organization may have several OWNERs (GOV-25, decision C): only an OWNER promotes to OWNER,
+   * and the matrix lets it act on another OWNER. Keeping at least one OWNER is the invariant of the
+   * use case that changes memberships, not a cell.
    */
   @Test
-  void anOwnerGrantsEveryRoleButOwnerUntilQ4IsDecided() {
-    assertThat(
-            decide(
-                TenantRole.OWNER,
-                Permission.MEMBER_CHANGE_ROLE,
-                ResourceFacts.roleChange(TenantRole.ADMIN, TenantRole.OWNER)))
-        .isEqualTo(AuthorizationDecision.DENIED_FOR_RESOURCE);
+  void onlyAnOwnerGrantsOwner() {
+    assertAllowed(
+        TenantRole.OWNER,
+        Permission.MEMBER_CHANGE_ROLE,
+        ResourceFacts.roleChange(TenantRole.ADMIN, TenantRole.OWNER));
+    assertAllowed(
+        TenantRole.OWNER, Permission.INVITATION_CREATE, ResourceFacts.invitation(TenantRole.OWNER));
+    for (TenantRole role :
+        List.of(TenantRole.ADMIN, TenantRole.MANAGER, TenantRole.MEMBER, TenantRole.VIEWER)) {
+      // The ADMIN is refused by the condition of its cell, the others by the role itself.
+      assertThat(
+              decide(
+                      role,
+                      Permission.MEMBER_CHANGE_ROLE,
+                      ResourceFacts.roleChange(TenantRole.ADMIN, TenantRole.OWNER))
+                  .allowed())
+          .as("%s promotes to OWNER", role)
+          .isFalse();
+      assertThat(
+              decide(role, Permission.INVITATION_CREATE, ResourceFacts.invitation(TenantRole.OWNER))
+                  .allowed())
+          .as("%s invites an OWNER", role)
+          .isFalse();
+    }
     assertAllowed(
         TenantRole.OWNER,
         Permission.MEMBER_CHANGE_ROLE,
@@ -238,15 +257,63 @@ class RolePermissionMatrixTest {
         TenantRole.OWNER, Permission.MEMBER_REMOVE, ResourceFacts.member(TenantRole.OWNER));
   }
 
+  /**
+   * Listing members is not administering them (GOV-25, decision A): the MANAGER lists them with
+   * roles and status, the MEMBER only sees the collaboration view, the VIEWER sees neither, and
+   * none of the three may change a membership.
+   */
+  @Test
+  void listingMembersGrantsNoAdministration() {
+    assertAllowed(TenantRole.MANAGER, Permission.MEMBER_LIST, ResourceFacts.none());
+    assertAllowed(TenantRole.MEMBER, Permission.MEMBER_LIST_COLLABORATORS, ResourceFacts.none());
+    assertThat(decide(TenantRole.MEMBER, Permission.MEMBER_LIST, ResourceFacts.none()))
+        .isEqualTo(AuthorizationDecision.DENIED_FOR_ROLE);
+    for (Permission listing :
+        List.of(Permission.MEMBER_LIST, Permission.MEMBER_LIST_COLLABORATORS)) {
+      assertThat(decide(TenantRole.VIEWER, listing, ResourceFacts.none()))
+          .isEqualTo(AuthorizationDecision.DENIED_FOR_ROLE);
+    }
+    for (TenantRole role : List.of(TenantRole.MANAGER, TenantRole.MEMBER)) {
+      for (Permission administration :
+          List.of(
+              Permission.MEMBER_CHANGE_ROLE,
+              Permission.MEMBER_REMOVE,
+              Permission.INVITATION_CREATE,
+              Permission.INVITATION_REVOKE)) {
+        assertThat(
+                decide(
+                    role,
+                    administration,
+                    ResourceFacts.roleChange(TenantRole.VIEWER, TenantRole.VIEWER)))
+            .as(role + " " + administration)
+            .isEqualTo(AuthorizationDecision.DENIED_FOR_ROLE);
+      }
+    }
+  }
+
+  /**
+   * Operational plan information is read by every member (decision B); contracting the plan and
+   * reading payments stay with the OWNER (decision E).
+   */
+  @Test
+  void everyMemberReadsThePlanButOnlyTheOwnerTouchesMoney() {
+    for (TenantRole role : TenantRole.values()) {
+      assertAllowed(role, Permission.PLAN_READ_USAGE, ResourceFacts.none());
+      if (role != TenantRole.OWNER) {
+        for (Permission money : List.of(Permission.PLAN_SUBSCRIBE, Permission.PAYMENT_READ)) {
+          assertThat(decide(role, money, ResourceFacts.none()))
+              .as(role + " " + money)
+              .isEqualTo(AuthorizationDecision.DENIED_FOR_ROLE);
+        }
+      }
+    }
+  }
+
   @Test
   void aManagerAdministersNeitherPlansNorMembers() {
     for (Permission permission :
         List.of(
-            Permission.PLAN_SUBSCRIBE,
-            Permission.PLAN_READ_USAGE,
-            Permission.MEMBER_LIST,
-            Permission.MEMBER_REMOVE,
-            Permission.INVITATION_CREATE)) {
+            Permission.PLAN_SUBSCRIBE, Permission.MEMBER_REMOVE, Permission.INVITATION_CREATE)) {
       assertThat(decide(TenantRole.MANAGER, permission, ResourceFacts.member(TenantRole.VIEWER)))
           .as(permission.name())
           .isEqualTo(AuthorizationDecision.DENIED_FOR_ROLE);
@@ -283,7 +350,9 @@ class RolePermissionMatrixTest {
             ResourceFacts.roleChange(TenantRole.VIEWER, TenantRole.VIEWER),
             ResourceFacts.invitation(TenantRole.VIEWER));
     for (Permission permission : Permission.values()) {
-      if (permission == Permission.PROJECT_READ || permission == Permission.TASK_READ) {
+      if (permission == Permission.PROJECT_READ
+          || permission == Permission.TASK_READ
+          || permission == Permission.PLAN_READ_USAGE) {
         continue;
       }
       for (ResourceFacts facts : everyFact) {

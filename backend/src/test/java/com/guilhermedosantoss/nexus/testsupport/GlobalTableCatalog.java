@@ -55,7 +55,13 @@ public final class GlobalTableCatalog {
     /** A policy nobody declared: for permissive policies, one more is one more way in. */
     GLOBAL_TABLE_POLICY_NOT_DECLARED,
     /** Declared but not in place: the documented access model is not the real one. */
-    GLOBAL_TABLE_DECLARED_ACCESS_MISSING
+    GLOBAL_TABLE_DECLARED_ACCESS_MISSING,
+    /**
+     * A declaration that lets the runtime role read a global table other than the plan catalog:
+     * whatever it reads there, it reads for every customer. Declaring it does not make it allowed
+     * (ADR-014: the catalog read is a named exception, not a shape to reuse).
+     */
+    GLOBAL_TABLE_RUNTIME_READ_NOT_NOMINAL
   }
 
   /**
@@ -112,10 +118,21 @@ public final class GlobalTableCatalog {
         if (!PostgresTestDatabase.MIGRATION_ROLE.equals(owner)) {
           violations.add(new Violation(table, Rule.GLOBAL_TABLE_OWNER_NOT_MIGRATION_ROLE, owner));
         }
+        if (declaresRuntimeRead(declaration)
+            && !GlobalTableDeclaration.NOMINAL_CATALOG_READ.equals(table)) {
+          violations.add(new Violation(table, Rule.GLOBAL_TABLE_RUNTIME_READ_NOT_NOMINAL, ""));
+        }
         checkGrants(connection, table, oid, owner, declaration, lookupAccess, violations);
         checkPolicies(connection, table, oid, declaration, lookupAccess, violations);
       }
     }
+  }
+
+  /** Whether the declaration gives the runtime role any read: a SELECT grant or a read policy. */
+  private static boolean declaresRuntimeRead(GlobalTableDeclaration declaration) {
+    return declaration.runtimeGrants().stream().anyMatch(grant -> grant.startsWith("SELECT"))
+        || declaration.runtimePolicies().stream()
+            .anyMatch(policy -> policy.command().equals("r") || policy.command().equals("*"));
   }
 
   private static void checkGrants(

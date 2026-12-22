@@ -76,7 +76,7 @@ distingue cores.
 | Identidade global por emissor e sujeito, registro idempotente sob concorrência | Implementado: registrada no login do navegador, antes de a sessão existir | [identidade global](docs/architecture/GLOBAL_IDENTITY.md) |
 | Lookup restrito de membership antes do contexto de tenant | Implementado: funções de identidade e de memberships em produção, verificadas no build | [lookup restrito](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md) |
 | Resolução do tenant: a organização da rota só vira contexto com membership ativa em organização ativa; `404`, `403` e `503` sem revelar nada | Implementado e provado por HTTP com rota de teste; nenhuma rota de produção o usa ainda (cada capacidade de negócio trará as suas) | [resolução do tenant](docs/architecture/TENANT_ACCESS_RESOLUTION.md) |
-| Autorização por papel: matriz central papel × ação (21 ações, 5 papéis), negação por padrão, condições sobre o recurso; `403` sem revelar nada | Implementado e provado por HTTP com rotas de teste; os casos de uso de negócio trarão os fatos de cada recurso; pontos ainda sem decisão de produto ficam negados | [autorização por papel](docs/architecture/AUTHORIZATION.md) |
+| Autorização por papel: matriz central papel × ação (22 ações, 5 papéis), negação por padrão, condições sobre o recurso; `403` sem revelar nada | Implementado e provado por HTTP com rotas de teste; os casos de uso de negócio trarão os fatos de cada recurso; as decisões de produto do `GOV-25` estão aplicadas | [autorização por papel](docs/architecture/AUTHORIZATION.md) |
 | Criação de organizações pelo usuário, administração de membros, convites e troca de papéis | Planejado (P0) | [PRD](docs/product/PRD.md), [matriz de acesso](docs/product/ACCESS_CONTROL_MATRIX.md) |
 | Projetos, tarefas e quotas por plano | Planejado (P0) | [ADR-006](docs/adr/ADR-006-transactions-and-quota-enforcement.md) |
 | Planos FREE e PRO, checkout e confirmação financeira | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
@@ -290,7 +290,7 @@ vínculo, vínculo revogado, organização inexistente ou de outra empresa, a re
 nunca um acesso. Nada fica em cache: uma revogação vale na requisição seguinte.
 
 Com o contexto em mãos, a **matriz de permissões** responde se o papel daquela pessoa, naquela
-organização, permite a ação. É uma tabela única no código: 21 ações, cinco papéis, cada célula
+organização, permite a ação. É uma tabela única no código: 22 ações, cinco papéis, cada célula
 escrita explicitamente, sem hierarquia de papéis. O OWNER contrata o plano e altera configurações;
 o ADMIN administra membros que não são OWNER e lê a auditoria, sem nada financeiro; o MANAGER cuida
 dos projetos a que está atribuído; o MEMBER atualiza só as tarefas pelas quais responde; o VIEWER

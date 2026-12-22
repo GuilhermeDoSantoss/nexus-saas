@@ -1,0 +1,84 @@
+# Planos, assinatura e consumo (`ENT-01`)
+
+> **English summary.** The plan catalog is one global table, `plans`, with the two plans of the
+> Blueprint (FREE: 5 active projects, no payment; PRO: 50, activated by a confirmed payment). It is
+> the single source of the limits: the domain knows plan codes, never numbers, and a conformance test
+> compares the stored catalog with the documented one. The runtime role reads the catalog columns
+> under the named exception of ADR-014 and writes nothing; any other global table declaring a
+> runtime read fails the build. Each organization gets a permanent, open-ended FREE baseline in
+> `subscriptions` and a usage counter at zero in `usage`, both written by
+> `StartFreePlanUseCase` inside the provisioning transaction. Price and period of PRO are not stored
+> yet: they are still undecided (`GOV-04`).
+
+**Estado:** implementado e testado na branch `feat/plan-catalog`, publicado em PR empilhado contra a
+`main`; **não integrado**. Nenhuma rota lê plano ou consumo ainda; o único chamador de produção é o
+provisionamento (`ORG-02`).
+
+## 1. O que existe
+
+| Elemento | Onde | Papel |
+|---|---|---|
+| `PlanCode` (`FREE`, `PRO`), `Plan` | `entitlements.domain.plan` | Códigos e regras; nenhum limite numérico no código |
+| `PlanCatalog` | `entitlements.application.port` | Leitura do catálogo |
+| `SubscriptionRepository`, `UsageRepository` | `entitlements.application.port` | Escrita tenant-scoped, sempre dentro da transação da mesma organização |
+| `StartFreePlanUseCase` | `entitlements.application.usecase` | Publicado para o provisionamento: lê FREE, recusa-o se exigir pagamento, cria o período base e abre o contador |
+| `plans`, `subscriptions`, `usage` | Changeset `entitlements/plan-catalog-and-entitlements.sql` | Persistência com Row-Level Security |
+
+## 2. Catálogo
+
+| Plano | Projetos ativos | Exige pagamento | Como começa |
+|---|---|---|---|
+| FREE | 5 | Não (sem cartão, sem cobrança) | Automaticamente, no provisionamento |
+| PRO | 50 | Sim, confirmado | Só com pagamento confirmado (`PAY`), um período por cobrança, sem renovação automática |
+
+**Uma fonte para os números.** Os limites existem só nas linhas de `plans`, gravadas por migration.
+O domínio não tem constante de limite, e nenhum `Plan` nasce fora do catálogo, então nenhum cliente
+altera o limite da própria organização por dado enviado. Três barreiras evitam divergência:
+
+1. `CHECK (code IN ('FREE', 'PRO'))` no banco e o enum `PlanCode`: um teste compara os dois conjuntos.
+2. Um teste de conformidade compara as linhas gravadas com o catálogo documentado aqui.
+3. A runtime não escreve no catálogo (`42501` provado para `INSERT`, `UPDATE`, `DELETE` e `TRUNCATE`).
+
+**Preço e período ficam fora.** O modelo relacional previa `price_cents`, `currency` e
+`period_days`, mas o valor e a duração do período do PRO ainda não foram decididos (`GOV-04`).
+Gravar números inventados seria decidir em migration. As colunas entram com o domínio de pagamentos
+(`PAY-01`), num changeset novo, sem alterar este.
+
+**Mudança futura do catálogo.** `FORCE ROW LEVEL SECURITY` vale também para o dono, e nenhuma policy
+permite escrever em `plans`. Um changeset que altere o catálogo faz, na mesma transação, `NO FORCE`,
+a escrita e `FORCE` de novo; como DDL é transacional, nenhuma outra sessão vê a tabela sem `FORCE`.
+
+## 3. Acesso da runtime
+
+| Tabela | Pode | Não pode |
+|---|---|---|
+| `plans` | `SELECT (code, active_project_limit, requires_payment)`, policy `FOR SELECT USING (true)` | Qualquer escrita. Exceção **nominal** do ADR-014: o verificador de tabelas globais reprova qualquer outra tabela global que declare leitura da runtime (regra `GLOBAL_TABLE_RUNTIME_READ_NOT_NOMINAL`, com fixture) |
+| `subscriptions` | `INSERT (tenant_id, id, plan_code)` da organização da transação | Ler, alterar, excluir; escolher `status` ou `starts_at` |
+| `usage` | `INSERT (tenant_id)` da organização da transação, com zero | Ler, alterar, excluir; escolher o valor inicial |
+
+Leitura do plano e do consumo (permissão `PLAN_READ_USAGE`, todos os papéis, `GOV-25`) e reserva de
+quota com lock (`ENT-02`) recebem os grants de que precisam quando existirem.
+
+## 4. Decisão: o FREE como período base permanente
+
+O ponto 7 do [modelo relacional](data/relational-model.md) deixou para o `ENT-01` como representar o
+FREE. **Extensão proposta, pendente de aprovação:**
+
+| Alternativa | Como fica | Por que sim ou não |
+|---|---|---|
+| **FREE como linha base permanente (adotada)** | Uma linha `FREE` sem fim por organização; cada período PRO é outra linha, limitada e ligada ao pagamento | "A organização recebe o FREE" vira um fato gravado e auditável; o plano vigente é calculado pela vigência (ADR-012): PRO ativo que cobre agora, senão FREE. Unicidade: um FREE por organização (índice único parcial) |
+| Ausência de PRO significa FREE | Nenhuma linha no provisionamento | Menos uma escrita, mas "recebeu o FREE" deixa de ser verificável no banco e o provisionamento não teria o que associar |
+| Uma linha `ACTIVE` por organização (índice planejado) | Troca de linha ao contratar e ao vencer | Exige um processo que reescreve a linha no vencimento; incompatível com o vencimento derivado do ADR-012 |
+
+Consequência: o índice planejado `(tenant_id) WHERE status = 'ACTIVE'` não foi criado; a unicidade
+do período PRO por pagamento entra com a coluna de pagamento (`PAY-02`).
+
+## 5. Evidências
+
+| Evidência | Onde |
+|---|---|
+| Catálogo gravado igual ao documentado; códigos do banco iguais aos do domínio; runtime lê só as colunas do catálogo e não escreve | `PlanCatalogIntegrationTest` (4) |
+| FREE base e contador zero gravados uma vez; segunda base recusada pelo índice (`23505`); escrita para outra organização recusada pela policy (`42501`); repositórios recusam transação de outra organização antes do banco; runtime sem leitura, alteração ou escolha de estado | `EntitlementsPersistenceIntegrationTest` (5) |
+| Ordem dentro da transação; catálogo sem FREE ou FREE pago não grava nada | `DefaultStartFreePlanUseCaseTest` (4), `PlanTest` (3) |
+| Regra nominal de leitura com fixture | `GlobalTableCatalogIntegrationTest` |
+| Mutações: FREE pago aceito; regra nominal removida | Reprovadas (registro no checklist) |

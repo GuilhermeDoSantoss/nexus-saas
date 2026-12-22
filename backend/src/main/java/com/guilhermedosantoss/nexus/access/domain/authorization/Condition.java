@@ -36,8 +36,8 @@ enum Condition {
   },
 
   /**
-   * The role being granted is not OWNER (notes N1 and N2, decision GOV-16; for OWNER itself, until
-   * the open question Q4 of GOV-05 is decided).
+   * The role being granted is not OWNER: the limit of an ADMIN (notes N1 and N2, decision GOV-16).
+   * An OWNER grants any role, OWNER included (GOV-25, decision C).
    */
   GRANTED_ROLE_IS_NOT_OWNER {
     @Override

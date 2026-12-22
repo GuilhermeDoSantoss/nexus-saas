@@ -4,17 +4,15 @@
 > (OWNER, ADMIN, MANAGER, MEMBER, VIEWER), including resource-level scoping (project assignment,
 > task assignee), the rules for granting and changing roles, and the invariants that must never be
 > violated. Everything not explicitly allowed is denied. **The scope of each role was decided by
-> the project owner on 2026-12-20 (`GOV-16`); the remaining extensions are still proposals pending
-> approval (`GOV-05`).**
+> the project owner on 2026-12-20 (`GOV-16`) and refined on 2026-12-22 (`GOV-25`: member listing,
+> plan reading, several OWNERs, MEMBER task creation and ADMIN payments). Q6 and Q7 remain open.**
 
-Status: **alcance dos papéis decidido em 2026-12-20 (`GOV-16`); as demais extensões continuam
-pendentes de aprovação (`GOV-05`).** A matriz decidida está implementada no `ACC-01`
+Status: **alcance dos papéis decidido em 2026-12-20 (`GOV-16`) e refinado em 2026-12-22
+(`GOV-25`, decisões A a E sobre Q2 a Q5 e a leitura de plano); Q6 e Q7 continuam pendentes
+(`GOV-05`).** A matriz está implementada no `ACC-01` com as decisões do `GOV-25`
 ([autorização por papel](../architecture/AUTHORIZATION.md), com a tabela exatamente como está no
-código). As células que dependem de `GOV-05` estão **negadas** na implementação até a decisão: a
-leitura de plano e consumo por quem não é OWNER e a listagem de membros por MANAGER e MEMBER
-(marcadas ✅ abaixo como proposta), MEMBER criar tarefa (Q3), OWNER conceder OWNER (Q4) e ADMIN ler
-pagamentos (Q5). Invariantes (seção 5) e escopo por recurso são verificados pelos casos de uso de
-cada capacidade. A matriz é a única
+código). Invariantes (seção 5) e escopo por recurso são verificados pelos casos de uso de cada
+capacidade; uma permissão na matriz não significa que a funcionalidade exista. A matriz é a única
 fonte para a implementação centralizada (`FR-ACC-01` no [PRD](PRD.md)) e para os testes de
 autorização.
 
@@ -40,9 +38,9 @@ Efeito sobre a proposta anterior: o ADMIN passa a seguir o blueprint ao pé da l
 qualquer membro que não seja OWNER, inclusive outro ADMIN (N1, N2, Q8); o MANAGER mantém a leitura
 restritiva — só os projetos que gerencia, isto é, aqueles a que está atribuído (N4, Q1), o que é
 mais restritivo que o texto literal do blueprint ("cria/gerencia projetos e tarefas") e fica
-registrado como decisão do responsável. Continuam como **extensões pendentes de aprovação
-(`GOV-05`)** as permissões que o blueprint não lista (listar membros, ler plano e consumo) e as
-questões Q2 a Q7. Detalhe no ADR-005.
+registrado como decisão do responsável. As permissões que o blueprint não lista (listar membros,
+ler plano e consumo) e as questões Q2 a Q5 foram **decididas em 2026-12-22 (`GOV-25`)**; Q6 e Q7
+continuam pendentes (`GOV-05`). Detalhe no ADR-005.
 
 ## 1. Princípios
 
@@ -78,17 +76,18 @@ para qualquer papel, na resolução do contexto de tenant (invariante I9).
 | Ação | OWNER | ADMIN | MANAGER | MEMBER | VIEWER |
 |---|:-:|:-:|:-:|:-:|:-:|
 | Atualizar configurações da organização | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Ler plano vigente, limite e consumo | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Ler plano vigente, limite e consumo (informação operacional, sem dado financeiro; `GOV-25` B) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Contratar PRO / criar pagamento | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Consultar pagamento / histórico de pagamentos | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Consultar pagamento / histórico de pagamentos (`GOV-25` E) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Ler auditoria | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 ### 3.2 Membros e convites
 
 | Ação | OWNER | ADMIN | MANAGER | MEMBER | VIEWER |
 |---|:-:|:-:|:-:|:-:|:-:|
-| Listar membros | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Criar convite | ✅ qualquer papel | 🔸 N1 | ❌ | ❌ | ❌ |
+| Listar membros com papel e status (`GOV-25` A) | ✅ | ✅ | ✅ | ❌ | ❌ |
+| Listar colaboradores: identificador público e nome de exibição, sem e-mail, emissor, sujeito ou dado administrativo (`GOV-25` A) | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Criar convite | ✅ qualquer papel, inclusive OWNER (`GOV-25` C) | 🔸 N1 | ❌ | ❌ | ❌ |
 | Revogar convite | ✅ qualquer convite | 🔸 N1 | ❌ | ❌ | ❌ |
 | Alterar papel de membro | 🔸 N3 | 🔸 N2 | ❌ | ❌ | ❌ |
 | Remover membro | 🔸 N3 | 🔸 N2 | ❌ | ❌ | ❌ |
@@ -169,16 +168,17 @@ da organização somente se restar outro OWNER.
 
 ## 6. Pontos que exigem decisão
 
-Q1 e Q8 foram **decididas em 2026-12-20 (`GOV-16`)** e ficam na tabela como registro da decisão
-e da alternativa descartada. Q2 a Q7 continuam pendentes (`GOV-05`).
+Q1 e Q8 foram **decididas em 2026-12-20 (`GOV-16`)** e Q2 a Q5 em **2026-12-22 (`GOV-25`)**; ficam
+na tabela como registro da decisão e da alternativa descartada. Q6 e Q7 continuam pendentes
+(`GOV-05`).
 
 | # | Questão | Proposta adotada neste documento | Alternativa |
 |---|---|---|---|
 | Q1 | MANAGER vê e gerencia todos os projetos ou só os atribuídos? (`GOV-16`) | **Decidido:** só os que gerencia — os projetos a que está atribuído; quem cria é atribuído automaticamente (N4) | Descartada: todos os projetos e tarefas (leitura literal do Blueprint v3.1) |
-| Q2 | VIEWER pode listar membros da organização? | Não | Sim, somente leitura |
-| Q3 | MEMBER pode criar tarefas nos projetos em que está? | Não | Sim, atribuídas a si |
-| Q4 | Pode existir mais de um OWNER? | Sim; OWNER pode convidar/promover outro OWNER | OWNER único com transferência de propriedade |
-| Q5 | ADMIN pode ler o histórico de pagamentos? | Não | Somente leitura |
+| Q2 | Quem lista membros? (`GOV-25` A) | **Decidido:** OWNER, ADMIN e MANAGER listam com papel e status; MEMBER só na visão de colaboração (identificador público e nome de exibição); VIEWER não lista. Listar não concede administrar | Descartada: VIEWER com leitura da lista |
+| Q3 | MEMBER pode criar tarefas nos projetos em que está? (`GOV-25` D) | **Decidido:** não; atualiza o progresso das próprias tarefas, nos projetos a que está atribuído | Descartada: criar tarefas atribuídas a si |
+| Q4 | Pode existir mais de um OWNER? (`GOV-25` C) | **Decidido:** sim; só um OWNER convida ou promove a OWNER; ADMIN nunca. A organização nunca fica sem OWNER ativo, inclusive sob concorrência (I1, `ACC-02`); o primeiro OWNER nasce no provisionamento | Descartada: OWNER único com transferência de propriedade |
+| Q5 | ADMIN pode ler o histórico de pagamentos? (`GOV-25` E) | **Decidido:** não; tudo o que é financeiro é do OWNER | Descartada: somente leitura |
 | Q6 | Quando um membro é removido da organização, o que ocorre com suas atribuições? | Atribuições de projeto são removidas; tarefas ficam sem responsável e o fato é auditado | Bloquear a remoção enquanto houver tarefas abertas |
 | Q7 | Scopes da API de integração | Leitura/escrita de projetos e tarefas | Conjunto mais amplo, definido por caso de integração |
 | Q8 | ADMIN atua sobre outro ADMIN? (`GOV-16`) | **Decidido:** sim — o ADMIN gerencia qualquer membro não-owner, como diz o Blueprint v3.1; nunca atua sobre OWNER nem concede OWNER (N1, N2) | Descartada: ADMIN restrito a MANAGER, MEMBER e VIEWER |

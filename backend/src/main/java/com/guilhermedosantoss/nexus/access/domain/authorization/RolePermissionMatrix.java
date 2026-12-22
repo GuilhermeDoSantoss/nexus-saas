@@ -22,9 +22,10 @@ import java.util.Objects;
  * that is decided.
  *
  * <p><b>Source.</b> The scope of each role decided in {@code GOV-16} and the notes N1 to N5 of the
- * access matrix ({@code docs/product/ACCESS_CONTROL_MATRIX.md}). Everything that decision leaves
- * open ({@code GOV-05}: listing members, reading plan and usage beyond the OWNER, a MEMBER creating
- * tasks, more than one OWNER, an ADMIN reading payments) is denied here until it is decided.
+ * access matrix ({@code docs/product/ACCESS_CONTROL_MATRIX.md}), refined by the product decisions
+ * of {@code GOV-25} on what {@code GOV-16} left open: who lists members and in which view, every
+ * member reads the operational plan information, an OWNER may grant OWNER, a MEMBER still creates
+ * no task and an ADMIN still reads no payment. Anything not written here is denied.
  *
  * <p><b>Shape.</b> One row per permission, one explicit cell per role, written as a table. There is
  * no role hierarchy and no inheritance: an OWNER may do something only because its cell says so,
@@ -90,23 +91,26 @@ public final class RolePermissionMatrix {
   private static RolePermissionMatrix buildStandard() {
     Map<Permission, Map<TenantRole, Rule>> rows = new EnumMap<>(Permission.class);
 
-    // Organization, plan and payments: the OWNER only, except the audit trail (GOV-16). Reading
-    // plan and usage by other roles is an open extension (GOV-05).
+    // Organization, plan and payments: the OWNER only (GOV-16), except the audit trail and the
+    // operational plan information, which every member reads (GOV-25, decision B). Payments stay
+    // with the OWNER (GOV-25, decision E).
     row(rows, Permission.ORGANIZATION_UPDATE_SETTINGS, allow(), deny(), deny(), deny(), deny());
-    row(rows, Permission.PLAN_READ_USAGE, allow(), deny(), deny(), deny(), deny());
+    row(rows, Permission.PLAN_READ_USAGE, allow(), allow(), allow(), allow(), allow());
     row(rows, Permission.PLAN_SUBSCRIBE, allow(), deny(), deny(), deny(), deny());
     row(rows, Permission.PAYMENT_READ, allow(), deny(), deny(), deny(), deny());
     row(rows, Permission.AUDIT_READ, allow(), allow(), deny(), deny(), deny());
 
     // Members and invitations (N1, N2, N3). An ADMIN never acts on an OWNER and never grants OWNER.
-    // An OWNER granting OWNER waits for Q4 (more than one OWNER). Listing members by roles that do
-    // not administer them is an open extension (Q2). The last-OWNER invariant is not a cell: the
-    // use case that changes memberships enforces it inside its transaction.
-    row(rows, Permission.MEMBER_LIST, allow(), allow(), deny(), deny(), deny());
+    // An OWNER may grant OWNER: an organization may have several (GOV-25, decision C). The
+    // last-OWNER invariant is not a cell: the use case that changes memberships enforces it inside
+    // its transaction, under a lock (ACC-02). Listing is not administering: the MANAGER sees roles
+    // and status, the MEMBER only the collaboration view, the VIEWER neither (decision A).
+    row(rows, Permission.MEMBER_LIST, allow(), allow(), allow(), deny(), deny());
+    row(rows, Permission.MEMBER_LIST_COLLABORATORS, allow(), allow(), allow(), allow(), deny());
     row(
         rows,
         Permission.INVITATION_CREATE,
-        allowIf(GRANTED_ROLE_IS_NOT_OWNER),
+        allow(),
         allowIf(GRANTED_ROLE_IS_NOT_OWNER),
         deny(),
         deny(),
@@ -122,7 +126,7 @@ public final class RolePermissionMatrix {
     row(
         rows,
         Permission.MEMBER_CHANGE_ROLE,
-        allowIf(GRANTED_ROLE_IS_NOT_OWNER),
+        allow(),
         allowIf(TARGET_IS_NOT_OWNER, GRANTED_ROLE_IS_NOT_OWNER),
         deny(),
         deny(),
