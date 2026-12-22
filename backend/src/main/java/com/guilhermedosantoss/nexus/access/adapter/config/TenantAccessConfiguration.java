@@ -2,10 +2,13 @@ package com.guilhermedosantoss.nexus.access.adapter.config;
 
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultPermissionGuard;
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultTenantAccessResolver;
+import com.guilhermedosantoss.nexus.access.application.usecase.DefaultTenantProvisioning;
 import com.guilhermedosantoss.nexus.access.domain.authorization.RolePermissionMatrix;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.FindActiveMembershipUseCase;
+import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
+import com.guilhermedosantoss.nexus.shared.application.usecase.TenantProvisioning;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -24,6 +27,15 @@ class TenantAccessConfiguration {
   @Bean
   TenantAccessResolver tenantAccessResolver(FindActiveMembershipUseCase findActiveMembership) {
     return new DefaultTenantAccessResolver(findActiveMembership);
+  }
+
+  /**
+   * The only producer of a tenant context without a membership: one transaction for a newly
+   * generated organization, used by provisioning (ORG-02).
+   */
+  @Bean
+  TenantProvisioning tenantProvisioning(TenantTransactionRunner transactions) {
+    return new DefaultTenantProvisioning(transactions);
   }
 
   @Bean

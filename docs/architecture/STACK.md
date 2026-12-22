@@ -266,7 +266,7 @@ estão no registro de testes do [checklist](../PROJECT_CHECKLIST.md).
 | Dependency locking `STRICT` em todas as configurações, incluindo o classpath dos plugins | Lock só de `runtimeClasspath` | Um plugin de build também executa código; deriva silenciosa nele é risco de supply chain |
 | `test` (unitário + arquitetura, sem Docker) separado de `integrationTest` (tag `integration`, Testcontainers); `check` executa os dois | Uma única task | O ciclo rápido roda no notebook de 4 GB sem subir containers; o gate completo é o mesmo comando do CI |
 | SBOM CycloneDX gerado pelo build e embutido no jar | Gerar só no CI | O artefato carrega a própria lista de componentes; o CI publica o mesmo arquivo |
-| Springdoc e Bean Validation **fora** do build por enquanto; OAuth2 Client entrou com o BFF (`IAM-02`) | Declarar toda a stack do blueprint já | "Nenhuma dependência sem uso concreto": cada uma entra com a capacidade que a usa (primeiro contrato REST, `API-03`) |
+| Bean Validation (`spring-boot-starter-validation`, Hibernate Validator 9.1.6, a implementação de referência de Jakarta Validation, não o ORM) entrou com o primeiro corpo validado (`ORG-02`); Springdoc continua **fora** até o `API-03`; OAuth2 Client entrou com o BFF (`IAM-02`) | Declarar toda a stack do blueprint já | "Nenhuma dependência sem uso concreto": cada uma entra com a capacidade que a usa (primeiro contrato REST, `API-03`) |
 
 ### 7.2 Versões resolvidas (de `backend/gradle.lockfile`)
 

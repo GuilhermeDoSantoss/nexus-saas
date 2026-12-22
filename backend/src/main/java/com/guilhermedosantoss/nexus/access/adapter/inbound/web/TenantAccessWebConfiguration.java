@@ -25,5 +25,6 @@ class TenantAccessWebConfiguration implements WebMvcConfigurer {
   @Override
   public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
     resolvers.add(new TenantAccessArgumentResolver(resolver));
+    resolvers.add(new AuthenticatedIdentityArgumentResolver());
   }
 }

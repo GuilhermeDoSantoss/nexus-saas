@@ -60,11 +60,20 @@ public record ApprovedLookupAccess(
           Map.of(
               "lookup.identity_of_principal(text, text)", "uuid",
               "lookup.memberships_of_principal(text, text)",
-                  "TABLE(tenant_id uuid, role text, tenant_status text)"),
+                  "TABLE(tenant_id uuid, role text, tenant_status text)",
+              "lookup.provisioning_result(uuid, text, text)",
+                  "TABLE(payload_hash text, organization_id uuid)"),
           Map.of(
               "identities", Set.of("id", "issuer", "subject"),
               "tenants", Set.of("id", "status"),
-              "memberships", Set.of("tenant_id", "identity_id", "role", "status")));
+              "memberships", Set.of("tenant_id", "identity_id", "role", "status"),
+              "provisioning_requests",
+                  Set.of(
+                      "identity_id",
+                      "operation",
+                      "idempotency_key",
+                      "payload_hash",
+                      "organization_id")));
 
   public ApprovedLookupAccess {
     functions = Map.copyOf(functions);

@@ -82,6 +82,22 @@
         }
       ],
       "requiredActions": []
+    },
+    {
+      "username": "bruno.synthetic",
+      "enabled": true,
+      "email": "bruno.synthetic@example.test",
+      "emailVerified": true,
+      "firstName": "Bruno",
+      "lastName": "Synthetic",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${NEXUS_SYNTHETIC_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "requiredActions": []
     }
   ],
   "clients": [

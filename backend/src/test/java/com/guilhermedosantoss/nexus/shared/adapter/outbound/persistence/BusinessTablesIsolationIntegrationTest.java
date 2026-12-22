@@ -1,0 +1,317 @@
+package com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+
+import com.guilhermedosantoss.nexus.organizations.application.dto.CreateOrganizationInput;
+import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegistry;
+import com.guilhermedosantoss.nexus.organizations.application.usecase.CreateOrganizationUseCase;
+import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
+import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
+import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
+import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
+import com.guilhermedosantoss.nexus.shared.application.usecase.TenantNotFoundException;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
+import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
+import com.zaxxer.hikari.HikariDataSource;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.UUID;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.JdbcTransactionManager;
+
+/**
+ * Adversarial isolation over the business tables that exist ({@code ISO-05}, the slice unblocked by
+ * {@code ORG-02}): two organizations provisioned through the real use case, then every way the
+ * runtime role could reach the other one, on a pool of exactly one connection so that every
+ * transaction reuses the connection of the previous one.
+ *
+ * <p>Tables covered: {@code tenants}, {@code memberships}, {@code subscriptions}, {@code usage},
+ * {@code audit_events}, {@code provisioning_requests}. Projects and tasks do not exist yet; their
+ * scenarios join this suite with them, which is why {@code ISO-05} stays partial.
+ */
+@IntegrationTest
+class BusinessTablesIsolationIntegrationTest {
+
+  private static final String INSUFFICIENT_PRIVILEGE = "42501";
+
+  private static HikariDataSource pool;
+  private static JdbcClient runtime;
+  private static JdbcTenantTransactionRunner runner;
+  private static TenantContext a;
+  private static TenantContext b;
+  private static AuthenticatedIdentity ana;
+  private static AuthenticatedIdentity bruno;
+  private static String keyOfAna;
+
+  /** Two people, each OWNER of one organization created by the provisioning use case. */
+  @BeforeAll
+  static void provisionTwoOrganizations(
+      @Autowired DataSource migratedApplicationDatabase,
+      @Autowired CreateOrganizationUseCase createOrganization,
+      @Autowired IdentityRegistry identities) {
+    pool = TenantIsolationProbe.runtimePool("business-tables-isolation", 1);
+    runtime = JdbcClient.create(pool);
+    runner = new JdbcTenantTransactionRunner(new JdbcTransactionManager(pool), pool);
+    ana = register(identities, "ana");
+    bruno = register(identities, "bruno");
+    keyOfAna = UUID.randomUUID().toString();
+    a =
+        new TenantContext(
+            createOrganization
+                .execute(new CreateOrganizationInput(ana, keyOfAna, "Empresa A", slug()))
+                .id(),
+            ana.identityId());
+    b =
+        new TenantContext(
+            createOrganization
+                .execute(
+                    new CreateOrganizationInput(
+                        bruno, UUID.randomUUID().toString(), "Empresa B", slug()))
+                .id(),
+            bruno.identityId());
+  }
+
+  @AfterAll
+  static void closePool() {
+    pool.close();
+  }
+
+  @Test
+  void eachOrganizationReadsOnlyItselfAndItsOwnMembers() {
+    assertThat(visibleOrganizations(a)).containsExactly(a.tenantId().value());
+    assertThat(visibleOrganizations(b)).containsExactly(b.tenantId().value());
+    assertThat(visibleMemberships(a)).containsExactly(ana.identityId().value());
+    assertThat(visibleMemberships(b)).containsExactly(bruno.identityId().value());
+  }
+
+  /** Reading B's rows by identifier from A's transaction finds nothing: the row does not exist. */
+  @Test
+  void aCannotReadBByIdentifier() {
+    assertThat(
+            runner.read(
+                a,
+                () ->
+                    runtime
+                        .sql("select count(*) from public.tenants where id = :b")
+                        .param("b", b.tenantId().value())
+                        .query(Long.class)
+                        .single()))
+        .isZero();
+    assertThat(
+            runner.read(
+                a,
+                () ->
+                    runtime
+                        .sql("select count(*) from public.memberships where tenant_id = :b")
+                        .param("b", b.tenantId().value())
+                        .query(Long.class)
+                        .single()))
+        .isZero();
+  }
+
+  /**
+   * Associating anything with B from A's transaction is refused by the policy's WITH CHECK, in
+   * every table the runtime role may write.
+   */
+  @Test
+  void aCannotAttachAnythingToB() {
+    UUID other = b.tenantId().value();
+    UUID person = ana.identityId().value();
+    for (String statement :
+        List.of(
+            "insert into public.memberships (tenant_id, identity_id, role) values ('"
+                + other
+                + "', '"
+                + person
+                + "', 'OWNER')",
+            "insert into public.subscriptions (tenant_id, id, plan_code) values ('"
+                + other
+                + "', gen_random_uuid(), 'FREE')",
+            "insert into public.usage (tenant_id) values ('" + other + "')",
+            "insert into public.audit_events (tenant_id, id, actor_identity_id, action,"
+                + " resource_type, resource_id) values ('"
+                + other
+                + "', gen_random_uuid(), '"
+                + person
+                + "', 'organization.provisioned', 'organization', 'x')",
+            "insert into public.provisioning_requests (identity_id, operation, idempotency_key,"
+                + " payload_hash, organization_id) values ('"
+                + person
+                + "', 'organization.create', '"
+                + UUID.randomUUID()
+                + "', '"
+                + "0".repeat(64)
+                + "', '"
+                + other
+                + "')",
+            "insert into public.tenants (id, slug, name) values ('"
+                + UUID.randomUUID()
+                + "', '"
+                + slug()
+                + "', 'Intrusa')")) {
+      Throwable failure =
+          catchThrowable(() -> runner.run(a, () -> runtime.sql(statement).update()));
+      assertThat(sqlState(failure)).as(statement).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    }
+    assertThat(visibleMemberships(b)).containsExactly(bruno.identityId().value());
+  }
+
+  /** Changing or removing B's rows is impossible from A, and for most tables from anywhere. */
+  @Test
+  void aCannotChangeOrRemoveBsRows() {
+    for (String statement :
+        List.of(
+            "update public.tenants set name = 'Tomada' where id = '" + b.tenantId() + "'",
+            "delete from public.tenants where id = '" + b.tenantId() + "'",
+            "update public.memberships set role = 'VIEWER' where tenant_id = '"
+                + b.tenantId()
+                + "'",
+            "delete from public.memberships where tenant_id = '" + b.tenantId() + "'",
+            "update public.subscriptions set plan_code = 'PRO'",
+            "delete from public.usage",
+            "delete from public.audit_events",
+            "delete from public.provisioning_requests")) {
+      Throwable failure =
+          catchThrowable(() -> runner.run(a, () -> runtime.sql(statement).update()));
+      assertThat(sqlState(failure)).as(statement).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    }
+    assertThat(visibleOrganizations(b)).containsExactly(b.tenantId().value());
+  }
+
+  /** A → B → A on the same connection: no context, row or setting carries over. */
+  @Test
+  void switchingOrganizationsOnTheSameConnectionLeavesNothingBehind() {
+    for (int round = 0; round < 3; round++) {
+      assertThat(visibleOrganizations(a)).containsExactly(a.tenantId().value());
+      assertThat(visibleOrganizations(b)).containsExactly(b.tenantId().value());
+    }
+    assertThat(
+            runtime
+                .sql("select coalesce(current_setting('app.tenant_id', true), '')")
+                .query(String.class)
+                .single())
+        .as("after the transactions, the pooled connection has no tenant")
+        .isEmpty();
+    assertThat(runtime.sql("select count(*) from public.tenants").query(Long.class).single())
+        .isZero();
+  }
+
+  /** A transaction of A that fails leaves the connection clean for the next one. */
+  @Test
+  void aRolledBackTransactionDoesNotContaminateTheNext() {
+    Throwable failure =
+        catchThrowable(() ->
+            runner.run(
+                a,
+                () -> {
+                  runtime.sql("select 1 from public.tenants").query().listOfRows();
+                  throw new IllegalStateException("business failure");
+                }));
+    assertThat(failure).isInstanceOf(IllegalStateException.class);
+
+    assertThat(visibleOrganizations(b)).containsExactly(b.tenantId().value());
+    assertThat(runtime.sql("select count(*) from public.memberships").query(Long.class).single())
+        .isZero();
+  }
+
+  /** The runtime role cannot switch Row-Level Security off or take another role. */
+  @Test
+  void theRuntimeRoleCannotStepAroundThePolicies() {
+    Throwable rowSecurityOff =
+        catchThrowable(() ->
+            runner.read(
+                a,
+                () -> {
+                  runtime.sql("set local row_security = off").update();
+                  return runtime
+                      .sql("select count(*) from public.tenants")
+                      .query(Long.class)
+                      .single();
+                }));
+    assertThat(sqlState(rowSecurityOff))
+        .as("with row_security off, a query subject to a policy fails instead of seeing all rows")
+        .isEqualTo(INSUFFICIENT_PRIVILEGE);
+    assertThat(rowSecurityOff)
+        .hasRootCauseMessage(
+            "ERROR: query would be affected by row-level security policy for table \"tenants\"");
+    for (String role : List.of("nexus_migrator", "nexus_lookup", "postgres")) {
+      Throwable switched = catchThrowable(() -> runtime.sql("set role " + role).update());
+      assertThat(sqlState(switched)).as(role).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    }
+  }
+
+  @Test
+  void withoutAContextNothingIsVisibleOrWritable() {
+    assertThat(runtime.sql("select count(*) from public.tenants").query(Long.class).single())
+        .isZero();
+    assertThat(runtime.sql("select count(*) from public.memberships").query(Long.class).single())
+        .isZero();
+    Throwable write =
+        catchThrowable(() ->
+            runtime
+                .sql("insert into public.usage (tenant_id) values ('" + a.tenantId() + "')")
+                .update());
+    assertThat(sqlState(write)).isEqualTo(INSUFFICIENT_PRIVILEGE);
+  }
+
+  /**
+   * Identities get nothing they were not given: Bruno resolves his own organization and is told
+   * Ana's does not exist; the idempotency lookup tells him nothing about Ana's key.
+   */
+  @Test
+  void anIdentityReachesOnlyWhatItsMembershipsGrant(@Autowired TenantAccessResolver resolver) {
+    assertThat(resolver.resolve(bruno, b.tenantId()).context().tenantId()).isEqualTo(b.tenantId());
+    assertThat(catchThrowable(() -> resolver.resolve(bruno, a.tenantId())))
+        .isInstanceOf(TenantNotFoundException.class);
+    assertThat(
+            runtime
+                .sql(
+                    "select count(*) from lookup.provisioning_result(:identity,"
+                        + " 'organization.create', :key)")
+                .param("identity", bruno.identityId().value())
+                .param("key", keyOfAna)
+                .query(Long.class)
+                .single())
+        .isZero();
+  }
+
+  private static List<UUID> visibleOrganizations(TenantContext context) {
+    return runner.read(
+        context, () -> runtime.sql("select id from public.tenants").query(UUID.class).list());
+  }
+
+  private static List<UUID> visibleMemberships(TenantContext context) {
+    return runner.read(
+        context,
+        () -> runtime.sql("select identity_id from public.memberships").query(UUID.class).list());
+  }
+
+  private static AuthenticatedIdentity register(IdentityRegistry identities, String label) {
+    String subject = label + "-" + UUID.randomUUID();
+    IdentityId identity =
+        identities
+            .register(new ExternalIdentity(TestIdentityProvider.ISSUER, subject))
+            .identityId();
+    return new AuthenticatedIdentity(identity, TestIdentityProvider.ISSUER, subject);
+  }
+
+  private static String slug() {
+    return "iso-" + UUID.randomUUID().toString().substring(0, 13);
+  }
+
+  private static String sqlState(Throwable failure) {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+      if (cause instanceof SQLException sql && sql.getSQLState() != null) {
+        return sql.getSQLState();
+      }
+    }
+    return "no SQLException in " + failure;
+  }
+}

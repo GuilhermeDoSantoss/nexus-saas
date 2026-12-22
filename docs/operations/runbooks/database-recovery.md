@@ -72,7 +72,7 @@ Gera, com permissão `0600` e só depois de completos:
 | `nexus-<UTC>.dump` | `pg_dump` em formato custom do banco inteiro: schemas `public` e `lookup` e os privilégios padrão da role de migrations |
 | `nexus-<UTC>.sha256` | Checksum do dump |
 | `nexus-<UTC>.manifest` | Identificador do cluster de origem, versão, horário de início (o ponto de recuperação), duração e tamanho |
-| `nexus-<UTC>.catalog` | Impressão digital do catálogo: donos, grants (inclusive por coluna), RLS e `FORCE`, policies, funções de lookup, constraints, índices, atributos e membros das roles |
+| `nexus-<UTC>.catalog` | Impressão digital do catálogo: donos, grants (inclusive por coluna), RLS e `FORCE`, policies, funções de lookup, triggers e se estão habilitados, constraints, índices, atributos e membros das roles |
 | `nexus-<UTC>.data` | Por tabela: número de linhas e checksum do conteúdo, histórico do Liquibase incluído |
 
 O script recusa diretório dentro do repositório, e o `.gitignore` ignora `*.dump`: backup tem
@@ -125,15 +125,18 @@ PGPASSWORD=<senha do administrador> NEXUS_DB_APP_PASSWORD=<senha da role de runt
 
 Reprova o banco restaurado se qualquer item falhar:
 
-1. Catálogo idêntico ao do backup (81 fatos no laboratório, com `memberships` e a função de
-   memberships).
+1. Catálogo idêntico ao do backup (155 fatos no laboratório, com as tabelas de planos, consumo,
+   auditoria e idempotência, as três funções de lookup e os triggers da auditoria).
 2. Dados idênticos: contagem e checksum por tabela, histórico do Liquibase incluído.
 3. Isolamento testado **como `nexus_app`**: sem contexto, nenhuma organização; com o contexto de
    cada organização, só ela; contexto malformado falha; `identities` ilegível diretamente; sem
    `UPDATE` em `tenants`; a função de lookup resolve uma identidade registrada e nada para uma
    desconhecida; sem contexto, nenhuma membership; cada organização vê exatamente as suas
    memberships; o lookup de memberships devolve, para a pessoa com mais vínculos ativos, o mesmo
-   conjunto que o administrador calcula, e nada para um principal desconhecido.
+   conjunto que o administrador calcula, e nada para um principal desconhecido; o lookup de
+   provisionamento responde à própria identidade e nada a outra; `provisioning_requests` ilegível
+   diretamente; um período de plano não pode ser gravado para outra organização; a trilha de
+   auditoria recusa alteração até do administrador (o trigger sobreviveu à restauração).
 4. Constraints ainda recusam dado inválido (em transação desfeita).
 
 ### 5. Aplicação

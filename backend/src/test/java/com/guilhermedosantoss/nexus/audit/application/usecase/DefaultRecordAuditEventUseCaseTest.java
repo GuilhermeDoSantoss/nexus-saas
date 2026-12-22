@@ -1,0 +1,51 @@
+package com.guilhermedosantoss.nexus.audit.application.usecase;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
+import com.guilhermedosantoss.nexus.audit.domain.event.AuditEvent;
+import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/** The actor and the organization of an event always come from the tenant context. */
+class DefaultRecordAuditEventUseCaseTest {
+
+  private final List<AuditEvent> appended = new ArrayList<>();
+  private final RecordAuditEventUseCase useCase = new DefaultRecordAuditEventUseCase(appended::add);
+
+  @Test
+  void theEventBelongsToTheContextsOrganizationAndActor() {
+    TenantContext context =
+        new TenantContext(new TenantId(UUID.randomUUID()), new IdentityId(UUID.randomUUID()));
+
+    useCase.execute(
+        new AuditRecord(context, "organization.provisioned", "organization", "abc-123"));
+
+    assertThat(appended).hasSize(1);
+    AuditEvent event = appended.get(0);
+    assertThat(event.tenantId()).isEqualTo(context.tenantId());
+    assertThat(event.actor()).isEqualTo(context.identityId());
+    assertThat(event.action()).isEqualTo("organization.provisioned");
+    assertThat(event.resourceType()).isEqualTo("organization");
+    assertThat(event.resourceId()).isEqualTo("abc-123");
+  }
+
+  @Test
+  void anInvalidRecordAppendsNothing() {
+    TenantContext context =
+        new TenantContext(new TenantId(UUID.randomUUID()), new IdentityId(UUID.randomUUID()));
+
+    assertThatThrownBy(
+            () -> useCase.execute(new AuditRecord(context, "free text", "organization", "x")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new AuditRecord(null, "a.b", "c", "d"))
+        .isInstanceOf(NullPointerException.class);
+    assertThat(appended).isEmpty();
+  }
+}

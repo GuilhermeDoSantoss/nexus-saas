@@ -13,8 +13,9 @@
 # failure; the backup files stay in the directory given, outside the repository.
 #
 # The data is synthetic: two identities and two organizations written through the runtime role
-# and the real tables of IAM-04 and ORG-01. Tables that do not exist yet (memberships and the
-# rest) are not exercised; their checks join the verification when the capabilities exist.
+# into the real tables: identities, tenants, memberships, and what provisioning adds (plan period,
+# usage counter, audit event, idempotency record). Tables that do not exist yet are not exercised;
+# their checks join the verification when the capabilities exist.
 
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=lib/postgres-tools.sh
@@ -130,7 +131,29 @@ member() { # member <organization n> <person n> <role>
 member 1 1 OWNER
 member 2 1 VIEWER
 member 1 2 MEMBER
-record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
+# What provisioning writes besides the organization and its OWNER (ORG-02, ENT-01, AUD-01): the
+# idempotency record, the FREE baseline, the usage counter and the audit event, written by the
+# runtime role inside each organization's transaction, exactly as the use case writes them.
+provisioned() { # provisioned <organization n> <creator n>
+  local org person
+  org=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-$1'")
+  person=$(as_admin $source_port "select id from public.identities where subject = 'synthetic-person-$2'")
+  as_app $source_port "begin; select set_config('app.tenant_id', '$org', true);
+                       insert into public.provisioning_requests
+                         (identity_id, operation, idempotency_key, payload_hash, organization_id)
+                       values ('$person', 'organization.create', 'recovery-lab-key-$1-0000000',
+                               encode(sha256('synthetic-org-$1'::bytea), 'hex'), '$org');
+                       insert into public.subscriptions (tenant_id, id, plan_code)
+                       values ('$org', gen_random_uuid(), 'FREE');
+                       insert into public.usage (tenant_id) values ('$org');
+                       insert into public.audit_events
+                         (tenant_id, id, actor_identity_id, action, resource_type, resource_id)
+                       values ('$org', gen_random_uuid(), '$person', 'organization.provisioned',
+                               'organization', '$org'); commit;" >/dev/null
+}
+provisioned 1 1
+provisioned 2 2
+record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.subscriptions") plan periods, $(as_admin $source_port "select count(*) from public.audit_events") audit events, $(as_admin $source_port "select count(*) from public.provisioning_requests") idempotency records, $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
 
 log "== 6-8. Backup and integrity"
 t=$(date +%s)
@@ -221,6 +244,10 @@ as_admin $target_port "alter table public.tenants force row level security" >/de
 as_admin $target_port "grant select on public.identities to nexus_app" >/dev/null
 refused "verification of a restore where the runtime role can read identities" verify
 as_admin $target_port "revoke select on public.identities from nexus_app" >/dev/null
+# A disabled trigger would silently lift the append-only protection of the audit trail (AUD-01).
+as_admin $target_port "alter table public.audit_events disable trigger audit_events_reject_update_delete" >/dev/null
+refused "verification of a restore where the audit trail trigger is disabled" verify
+as_admin $target_port "alter table public.audit_events enable trigger audit_events_reject_update_delete" >/dev/null
 if verify >/dev/null 2>&1; then record "verification passes again once both changes are undone"; else record "VERIFICATION STILL FAILING after undoing the changes"; fi
 as_admin $target_port "update public.tenants set name = name || ' (changed)' where slug = 'synthetic-org-1'" >/dev/null
 refused "verification of a restore whose data differs from the backup" verify

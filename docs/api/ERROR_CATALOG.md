@@ -190,13 +190,16 @@ Códigos de negócio publicados:
 | `organization.invalid_name` | `INVALID_INPUT` | `400` | `OrganizationName` (`organizations.domain.organization`) | Nome vazio depois da normalização, com mais de 150 caracteres, ou com caractere de controle ou de direção de texto. `detail` constante |
 | `organization.invalid_slug` | `INVALID_INPUT` | `400` | `OrganizationSlug` (`organizations.domain.organization`) | Slug fora do formato: 3 a 63 letras minúsculas, dígitos ou hífens isolados. `detail` constante |
 | `organization.slug_unavailable` | `CONFLICT` | `409` | `OrganizationRepository` (`organizations.application.port`) | Outra organização já usa o slug. Detectado só pela constraint única, nunca por consulta prévia. `detail` constante, sem repetir o slug |
+| `provisioning.invalid_idempotency_key` | `INVALID_INPUT` | `400` | `IdempotencyKey` (`organizations.domain.provisioning`) | O cabeçalho `Idempotency-Key` existe mas não tem 16 a 128 letras, dígitos, `-` ou `_`. O valor recebido não é repetido na resposta nem nos logs |
+| `provisioning.idempotency_key_reused` | `CONFLICT` | `409` | `CreateOrganizationUseCase` (`organizations.application.usecase`) | A mesma pessoa enviou a mesma chave com outro nome ou slug. A primeira requisição vale; a resposta não revela o que ela criou ([provisionamento](../architecture/ORGANIZATION_PROVISIONING.md)) |
 | `organization.invalid_status_transition` | `CONFLICT` | `409` | `Organization` (`organizations.domain.organization`) | Suspender uma organização suspensa ou reativar uma ativa |
 | `organization.membership_already_exists` | `CONFLICT` | `409` | `MembershipRepository` (`organizations.application.port`) | A pessoa já tem membership nesta organização, ativa ou revogada. Detectado só pela chave primária `memberships_pkey`. `detail` constante, sem identificadores |
 | `organization.membership_already_revoked` | `CONFLICT` | `409` | `Membership` (`organizations.domain.membership`) | Revogar uma membership já revogada |
 
-Os seis códigos `organization.*` existem no domínio e na persistência (`ORG-01`, `ORG-06`), mas
-**ainda não são observáveis em HTTP**: nenhuma rota cria ou altera organizações nem memberships.
-Passam a sê-lo com o provisionamento (`ORG-02`) e a administração (`ORG-04`, `ACC-02`). `organization.slug_unavailable` revela
+`organization.invalid_name`, `organization.invalid_slug` e `organization.slug_unavailable` são
+observáveis em HTTP desde o provisionamento (`ORG-02`, `POST /app/api/v1/organizations`); os demais
+códigos `organization.*` existem no domínio e na persistência e passam a sê-lo com a administração
+(`ORG-04`, `ACC-02`). `organization.slug_unavailable` revela
 que algum slug está em uso, e nada mais; a sondagem sistemática é tratada pela limitação de taxa
 (`SEC-02`). Uma violação de qualquer outra constraint de `tenants` não é conflito: é defeito e
 responde `500` (seção 3).

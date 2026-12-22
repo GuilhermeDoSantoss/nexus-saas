@@ -77,7 +77,8 @@ distingue cores.
 | Lookup restrito de membership antes do contexto de tenant | Implementado: funções de identidade e de memberships em produção, verificadas no build | [lookup restrito](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md) |
 | Resolução do tenant: a organização da rota só vira contexto com membership ativa em organização ativa; `404`, `403` e `503` sem revelar nada | Implementado e provado por HTTP com rota de teste; nenhuma rota de produção o usa ainda (cada capacidade de negócio trará as suas) | [resolução do tenant](docs/architecture/TENANT_ACCESS_RESOLUTION.md) |
 | Autorização por papel: matriz central papel × ação (22 ações, 5 papéis), negação por padrão, condições sobre o recurso; `403` sem revelar nada | Implementado e provado por HTTP com rotas de teste; os casos de uso de negócio trarão os fatos de cada recurso; as decisões de produto do `GOV-25` estão aplicadas | [autorização por papel](docs/architecture/AUTHORIZATION.md) |
-| Criação de organizações pelo usuário, administração de membros, convites e troca de papéis | Planejado (P0) | [PRD](docs/product/PRD.md), [matriz de acesso](docs/product/ACCESS_CONTROL_MATRIX.md) |
+| Criação de organização pelo usuário: a pessoa vira OWNER, recebe o plano FREE e o consumo zerado, com auditoria e idempotência, tudo numa transação | Implementado e demonstrado em laboratório (Keycloak real, duas pessoas sintéticas); sem tela ainda | [provisionamento](docs/architecture/ORGANIZATION_PROVISIONING.md), [planos](docs/architecture/ENTITLEMENTS.md), [auditoria](docs/architecture/AUDIT.md) |
+| Administração de membros, convites e troca de papéis | Planejado (P0) | [PRD](docs/product/PRD.md), [matriz de acesso](docs/product/ACCESS_CONTROL_MATRIX.md) |
 | Projetos, tarefas e quotas por plano | Planejado (P0) | [ADR-006](docs/adr/ADR-006-transactions-and-quota-enforcement.md) |
 | Planos FREE e PRO, checkout e confirmação financeira | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
 | PagBank (sandbox) | Em validação: nenhuma chamada ao provedor foi feita | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md) |
@@ -256,17 +257,36 @@ endpoint para conceder, alterar ou revogar membership, nem a matriz do que cada 
 A organização também já existe como dado: é o próprio tenant, identificada pelo mesmo `TenantId`
 que o isolamento usa, com nome, slug único e estado. A tabela `tenants` é protegida pela própria
 chave, então cada transação vê só a sua organização, e a aplicação só lê e cria, nunca altera nem
-apaga. Ainda não há tela, endpoint nem caso de uso para criar uma organização: isso é o
-provisionamento (`ORG-02`).
+apaga.
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/38-organization-concepts.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/38-organization-concepts.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/38-organization-concepts.light.svg" width="900" alt="Cinco conceitos separados. Implementados: a identidade global, na tabela identities; a membership, na tabela memberships, com papel e estado; e a organização, que é o tenant, na tabela tenants, isolada por Row-Level Security sobre o próprio identificador. Planejados: permissão, plano e assinatura, e a criação de organização pelo usuário.">
+      <img src="docs/architecture/diagrams/rendered/38-organization-concepts.light.svg" width="900" alt="Cinco conceitos separados, todos implementados: a identidade global, na tabela identities; a membership, na tabela memberships, com papel e estado; a organização, que é o tenant, na tabela tenants, isolada por Row-Level Security sobre o próprio identificador; a permissão, matriz papel por ação; e o plano, catálogo FREE e PRO com o período base FREE. A criação de organização pelo usuário liga tudo isso.">
     </picture>
   </a>
 </p>
+
+### O primeiro fluxo de negócio: criar a organização
+
+Uma pessoa entra pelo login do BFF e cria a sua empresa com um único pedido. Numa transação, com um
+identificador gerado no servidor, o Nexus grava o registro de idempotência, a organização, a pessoa
+como OWNER, o plano FREE com o consumo zerado e o evento de auditoria. Falhou qualquer passo, nada
+fica. Clique duplo, timeout ou resposta perdida devolvem a mesma organização; a mesma chave com outro
+conteúdo é `409`. A partir daí, cada pedido chega à empresa pelo resolvedor de tenant, como OWNER.
+Demonstrado em laboratório com Keycloak real e duas pessoas sintéticas (`scripts/onboarding-demo.sh`).
+
+<p align="center">
+  <a href="docs/architecture/diagrams/rendered/39-organization-onboarding.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/39-organization-onboarding.dark.svg">
+      <img src="docs/architecture/diagrams/rendered/39-organization-onboarding.light.svg" width="560" alt="Do login à organização criada: login no BFF, POST com CSRF e Idempotency-Key, caso de uso, transação de uma organização nova com identificador gerado no servidor e, dentro dela, registro de idempotência, organização, OWNER, plano FREE e consumo, e auditoria por último. Chave repetida devolve a mesma resposta, falha desfaz tudo, e depois o acesso passa pelo resolvedor de tenant.">
+    </picture>
+  </a>
+</p>
+
+Para aprofundar: [provisionamento: contrato, transação, idempotência e concorrência](docs/architecture/ORGANIZATION_PROVISIONING.md).
 
 Antes de abrir uma transação, o sistema também precisa descobrir as memberships ativas da pessoa,
 uma pergunta que atravessa empresas. A resposta vem de uma função estreita do banco,

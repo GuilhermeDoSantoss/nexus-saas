@@ -1,18 +1,12 @@
 package com.guilhermedosantoss.nexus.access.adapter.inbound.web;
 
-import com.guilhermedosantoss.nexus.access.adapter.inbound.security.AuthenticatedBrowserUser;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
-import java.security.Principal;
 import java.util.Map;
 import java.util.Objects;
 import org.springframework.core.MethodParameter;
-import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.oauth2.core.oidc.OidcIdToken;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.request.RequestAttributes;
@@ -72,23 +66,9 @@ final class TenantAccessArgumentResolver implements HandlerMethodArgumentResolve
       ModelAndViewContainer mavContainer,
       NativeWebRequest webRequest,
       WebDataBinderFactory binderFactory) {
-    AuthenticatedIdentity identity = authenticatedIdentity(webRequest.getUserPrincipal());
+    AuthenticatedIdentity identity = BrowserSessionIdentity.of(webRequest.getUserPrincipal());
     TenantId requested = TenantId.parse(routeTenant(webRequest));
     return resolver.resolve(identity, requested);
-  }
-
-  private static AuthenticatedIdentity authenticatedIdentity(Principal principal) {
-    if (principal instanceof Authentication authentication
-        && authentication.isAuthenticated()
-        && authentication.getPrincipal() instanceof AuthenticatedBrowserUser user) {
-      OidcIdToken idToken = user.getIdToken();
-      return new AuthenticatedIdentity(
-          user.identityId(), idToken.getIssuer().toString(), idToken.getSubject());
-    }
-    if (principal instanceof JwtAuthenticationToken) {
-      throw new ServicePrincipalNotLinkedException();
-    }
-    throw new AuthenticationCredentialsNotFoundException("No authenticated browser session");
   }
 
   private static String routeTenant(NativeWebRequest webRequest) {

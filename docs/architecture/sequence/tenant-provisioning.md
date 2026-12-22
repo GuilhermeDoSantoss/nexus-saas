@@ -7,14 +7,13 @@
 > payload returns the original result; a different payload is rejected with `409`. Concurrent
 > duplicates are resolved by a unique constraint.
 
-Status: Proposta — sem código implementado. Pertence ao `ORG-02`; o `ORG-01` entrega a
-organização (tabela `tenants`, aggregate e ciclo de vida), sem rota de criação, e o `ORG-06`
-entrega `memberships`. O acesso a `provisioning_requests` foi decidido na `GOV-24`
-([ADR-014](../../adr/ADR-014-runtime-access-to-planned-global-tables.md)): a runtime só insere, e
-o ramo de replay lê o resultado anterior por uma função de lookup restrita. Ponto aberto do
-`ORG-02`: abrir o contexto de um tenant recém-gerado para a identidade autenticada, sem que isso
-sirva para entrar em um tenant existente ([organização](../ORGANIZATION.md), seção 4).
-Revisado em 2026-12-21: a identidade deixou de ser criada aqui, porque o login já a registra.
+Status: **implementado no `ORG-02`** (em PR, não integrado; detalhes em
+[provisionamento](../ORGANIZATION_PROVISIONING.md)). Diferenças em relação à proposta, por
+segurança: o registro de idempotência usa `ON CONFLICT DO NOTHING` sem alvo (o alvo exigiria `SELECT`
+da runtime, vedado pelo ADR-014), a coluna da organização criada é `organization_id`, e o ramo de
+replay **não** abre uma transação ligada à organização existente: devolve o identificador vindo da
+função de lookup com o nome e o slug do próprio pedido, iguais aos originais porque a impressão
+digital é igual. O diagrama abaixo mostra o fluxo implementado.
 
 ```mermaid
 sequenceDiagram
@@ -54,13 +53,9 @@ sequenceDiagram
             end
         else Conflito - a chave já existe para esta identidade
             UC->>DB: Função de lookup restrita: resultado da identidade, operação e chave<br/>(a runtime não tem SELECT na tabela)
-            T->>DB: ROLLBACK da tentativa
+            T->>DB: COMMIT sem nenhuma escrita
             alt payload_hash igual
-                UC->>T: Transação com o tenant_id registrado
-                T->>DB: BEGIN e set_config app.tenant_id
-                UC->>DB: SELECT tenants
-                T->>DB: COMMIT
-                UC-->>C: Resultado original
+                UC-->>C: Resultado original: id do lookup, nome e slug do pedido
                 C-->>B: Mesma resposta da operação original
             else payload_hash diferente
                 UC-->>C: Chave reutilizada com outro payload

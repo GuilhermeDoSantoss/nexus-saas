@@ -143,15 +143,18 @@ ligada a ele (`TenantTransactionRunner`) e insere a linha; o `WITH CHECK` só ac
 `id` é o tenant da transação. Sem contexto, nada é visível; com contexto malformado, a consulta
 falha (`22P02`) em vez de casar com algo.
 
-**Ponto aberto para o `ORG-02`.** Hoje só o módulo `access` cria `TenantContext`, e o faz depois de
-validar a membership. No provisionamento a membership ainda não existe. O `ORG-02` precisa de uma
+**Resolvido no `ORG-02`** ([provisionamento](ORGANIZATION_PROVISIONING.md), seção 2) com a estratégia
+da seção 4.1, sem ADR novo. O problema era este: só o módulo `access` cria `TenantContext`, e o faz
+depois de validar a membership. No provisionamento a membership ainda não existe. O `ORG-02` precisa de uma
 forma, dentro de `access`, de abrir o contexto de um tenant **recém-gerado** para a identidade
 autenticada, sem que isso sirva para entrar em um tenant existente. Isso é desenho do `ORG-02`, não
 deste PR; a estratégia recomendada está na seção 4.1.
 
 ### 4.1 Primeira organização sem membership: estratégia recomendada para o `ORG-02`
 
-Análise de 2026-12-21. Não implementada; decide o desenho do `ORG-02`.
+Análise de 2026-12-21, **implementada no `ORG-02`** (em PR) como descrita, com uma diferença: o
+registro de idempotência guarda a organização criada em `organization_id`, e o replay não abre a
+organização existente ([provisionamento](ORGANIZATION_PROVISIONING.md), seção 4).
 
 | Aspecto | Recomendação | Por quê |
 |---|---|---|

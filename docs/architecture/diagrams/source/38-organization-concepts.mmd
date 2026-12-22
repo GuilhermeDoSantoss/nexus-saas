@@ -3,6 +3,8 @@
 %% organizations/adapter/outbound/persistence/JdbcOrganizationRepository.java,
 %% backend/src/main/resources/db/changelog/organizations/tenants.sql,
 %% backend/src/main/resources/db/changelog/identity/global-identities.sql,
+%% backend/src/main/resources/db/changelog/entitlements/plan-catalog-and-entitlements.sql,
+%% organizations/application/usecase/DefaultCreateOrganizationUseCase.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/shared/adapter/outbound/persistence/TenantRootRowLevelSecurityIntegrationTest.java,
 %% docs/architecture/ORGANIZATION.md.
 %% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
@@ -13,13 +15,13 @@ flowchart LR
     implementada. A organização é a empresa cliente e também o tenant, na tabela tenants, já
     implementada: identificador UUID versão 4, slug único global, nome, estado ACTIVE ou
     SUSPENDED e versão, isolada por Row-Level Security sobre o próprio identificador, de modo
-    que cada transação vê somente a sua organização e a role de runtime só lê e cria. Ainda não
-    existe caso de uso nem endpoint para criar organizações. A membership, implementada, liga uma
-    identidade a uma organização com um papel e um estado, isolada por Row-Level Security. A
-    permissão, implementada, é a matriz papel por ação avaliada no backend, com negação por
-    padrão. O plano, planejado, é o catálogo global FREE e PRO e a assinatura da
-    organização. O estado da organização não se confunde com o da assinatura nem com o da
-    membership.
+    que cada transação vê somente a sua organização e a role de runtime só lê e cria. A criação
+    pelo usuário, implementada, é um endpoint com Idempotency-Key que grava tudo numa transação.
+    A membership, implementada, liga uma identidade a uma organização com um papel e um estado,
+    isolada por Row-Level Security. A permissão, implementada, é a matriz papel por ação avaliada
+    no backend, com negação por padrão. O plano, implementado, é o catálogo global FREE e PRO e
+    o período base FREE que cada organização recebe ao ser criada. O estado da organização não
+    se confunde com o da assinatura nem com o da membership.
   }
 
   identity["`**Identidade**<br/>identities, global<br/>a pessoa: issuer e subject`"]
@@ -27,8 +29,8 @@ flowchart LR
   isolation["`**Row-Level Security sobre id**<br/>cada transação vê só a sua organização;<br/>runtime lê e cria, não altera nem apaga`"]
   membership["`**Membership**<br/>memberships: identidade + organização<br/>papel e estado (ACTIVE, REVOKED)`"]
   permission["`**Permissão**<br/>matriz papel × ação no backend,<br/>negação por padrão`"]
-  plan["`**Plano e assinatura**<br/>catálogo FREE e PRO global<br/>(ENT-01)`"]
-  provisioning["`**Criação pelo usuário**<br/>caso de uso, endpoint e<br/>idempotência (ORG-02)`"]
+  plan["`**Plano e assinatura**<br/>catálogo FREE e PRO global;<br/>FREE desde a criação (ENT-01)`"]
+  provisioning["`**Criação pelo usuário**<br/>POST com Idempotency-Key,<br/>tudo numa transação (ORG-02)`"]
   note1["estados separados: organização suspensa não é assinatura<br/>vencida, nem membership revogada (GOV-15)"]
 
   subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
@@ -40,12 +42,12 @@ flowchart LR
   identity --> membership
   membership --> organization
   membership -->|"papel"| permission
-  plan -.-> organization
-  provisioning -.-> organization
+  plan --> organization
+  provisioning --> organization
   isolation ~~~ note1
   note1 ~~~ legend
 
-  class identity,organization,isolation,membership,permission,legendImplemented implemented
-  class plan,provisioning,legendPlanned planned
+  class identity,organization,isolation,membership,permission,plan,provisioning,legendImplemented implemented
+  class legendPlanned planned
   class note1 note
   class legend legendBox

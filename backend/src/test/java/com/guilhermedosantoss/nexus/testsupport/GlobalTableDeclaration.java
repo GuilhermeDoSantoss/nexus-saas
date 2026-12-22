@@ -62,7 +62,26 @@ public record GlobalTableDeclaration(
                   + " ADR-014: the runtime role selects the catalog columns and writes nothing; the"
                   + " catalog changes only by migration.",
               Set.of("SELECT(code)", "SELECT(active_project_limit)", "SELECT(requires_payment)"),
-              List.of(new RuntimePolicy("r", "true", null))));
+              List.of(new RuntimePolicy("r", "true", null))),
+          "provisioning_requests",
+          new GlobalTableDeclaration(
+              "The idempotency record of organization provisioning (ORG-02, ADR-014): it exists"
+                  + " before the organization does and tells who created which organization. The"
+                  + " runtime role only registers a request for the organization its transaction is"
+                  + " bound to, never reads the table, and learns a previous result only through"
+                  + " lookup.provisioning_result, for its own identity and key.",
+              Set.of(
+                  "INSERT(identity_id)",
+                  "INSERT(operation)",
+                  "INSERT(idempotency_key)",
+                  "INSERT(payload_hash)",
+                  "INSERT(organization_id)"),
+              List.of(
+                  new RuntimePolicy(
+                      "a",
+                      null,
+                      "(organization_id = (NULLIF(current_setting('app.tenant_id'::text, true),"
+                          + " ''::text))::uuid)"))));
 
   public GlobalTableDeclaration {
     runtimeGrants = Set.copyOf(runtimeGrants);

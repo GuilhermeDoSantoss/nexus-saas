@@ -3,8 +3,9 @@
 -- One line per security-relevant catalog fact, in a stable order, so that the fingerprint of a
 -- restored database can be compared line by line with the one taken from its source when the
 -- backup was made. Any difference in ownership, privileges, Row-Level Security, policies, lookup
--- functions (SECURITY DEFINER, pinned search_path, owner, EXECUTE grants), columns, constraints
--- or indexes shows up as a changed line; an identical fingerprint is what "the security model
+-- functions (SECURITY DEFINER, pinned search_path, owner, EXECUTE grants), triggers and whether
+-- they are enabled (the append-only audit trail depends on one), columns, constraints or indexes
+-- shows up as a changed line; an identical fingerprint is what "the security model
 -- survived the restore" means operationally.
 --
 -- Privileges are compared as they take effect: a NULL ACL means the object's default privileges
@@ -86,6 +87,14 @@ lines as (
                                    from unnest(coalesce(p.proacl, acldefault('f', p.proowner))) a), '')
          || '|body_md5=' || md5(p.prosrc)
     from pg_proc p join app_schemas s on s.oid = p.pronamespace
+  union all
+  -- tgenabled 'O' is enabled; 'D' (disabled) would silently lift the append-only protection.
+  select 'trigger|' || s.nspname || '.' || c.relname || '|' || t.tgname
+         || '|enabled=' || t.tgenabled::text || '|' || pg_get_triggerdef(t.oid)
+    from pg_trigger t
+    join pg_class c on c.oid = t.tgrelid
+    join app_schemas s on s.oid = c.relnamespace
+   where not t.tgisinternal
   union all
   select 'default_acl|' || pg_get_userbyid(d.defaclrole) || '|'
          || coalesce((select nspname from pg_namespace where oid = d.defaclnamespace), '*')
