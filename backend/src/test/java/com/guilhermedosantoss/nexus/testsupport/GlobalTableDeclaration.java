@@ -38,6 +38,13 @@ public record GlobalTableDeclaration(
    * The global tables of the migrated application schema. Adding a table, or widening one, is a
    * security decision reviewed with the change that makes it.
    */
+  /**
+   * The one global table whose rows the runtime role may read (ADR-014, GOV-24): the plan catalog.
+   * The exception is by name; {@link GlobalTableCatalog} reports any other declaration that grants
+   * the runtime role a read, so the exception cannot become a precedent by copy and paste.
+   */
+  public static final String NOMINAL_CATALOG_READ = "plans";
+
   public static final Map<String, GlobalTableDeclaration> APPLICATION =
       Map.of(
           "identities",
@@ -47,7 +54,15 @@ public record GlobalTableDeclaration(
                   + " The runtime role only registers: it cannot list, change or delete identities"
                   + " and resolves one through lookup.identity_of_principal.",
               Set.of("INSERT(id)", "INSERT(issuer)", "INSERT(subject)"),
-              List.of(new RuntimePolicy("a", null, "true"))));
+              List.of(new RuntimePolicy("a", null, "true"))),
+          NOMINAL_CATALOG_READ,
+          new GlobalTableDeclaration(
+              "The product's plan catalog, the same for every organization and free of customer,"
+                  + " personal or private financial data (ENT-01). The named read exception of"
+                  + " ADR-014: the runtime role selects the catalog columns and writes nothing; the"
+                  + " catalog changes only by migration.",
+              Set.of("SELECT(code)", "SELECT(active_project_limit)", "SELECT(requires_payment)"),
+              List.of(new RuntimePolicy("r", "true", null))));
 
   public GlobalTableDeclaration {
     runtimeGrants = Set.copyOf(runtimeGrants);
