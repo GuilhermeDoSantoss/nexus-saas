@@ -14,7 +14,8 @@ Status: **implementado em `ISO-01`** (porta, adapter, guarda, regras de arquitet
 PostgreSQL real). A forma obrigatória das policies de RLS e as provas de isolamento entre
 organizações estão em [`TENANT_ROW_LEVEL_SECURITY.md`](TENANT_ROW_LEVEL_SECURITY.md) (`ISO-02`); as
 tabelas de negócio chegam com seus módulos; a resolução do
-tenant a partir da rota e da membership chega em `ISO-06`. Decisões de origem:
+tenant a partir da rota e da membership está em [`TENANT_ACCESS_RESOLUTION.md`](TENANT_ACCESS_RESOLUTION.md)
+(`ISO-06`). Decisões de origem:
 [ADR-002](../adr/ADR-002-shared-database-row-level-security.md) e
 [ADR-006](../adr/ADR-006-transactions-and-quota-enforcement.md).
 
@@ -87,8 +88,10 @@ trabalho já autorizado enxergue só aquele tenant. A ordem completa é:
 Ter um `TenantContext` em mãos **não prova autorização**. Uma regra de arquitetura impede que
 classes fora do módulo `access` o construam, por chamada direta ou por referência a construtor;
 os testes são a única outra origem. A regra não enxerga construção por reflexão (por exemplo,
-um framework desserializando um corpo de requisição no tipo): isso continua item de revisão e
-será fechado junto com a entrada HTTP em `ISO-06`.
+um framework desserializando um corpo de requisição no tipo): isso continua item de revisão. A
+entrada HTTP do `ISO-06` entrega aos controllers só `TenantAccess`, resolvido no servidor, e não
+aceita `TenantContext` como parâmetro; um corpo de requisição que contenha um `TenantContext`
+continua sendo um defeito a barrar na revisão.
 
 ### 2.4 Como a transação é coordenada
 

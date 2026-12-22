@@ -6,7 +6,9 @@
 > Resources of other tenants answer `404`; insufficient role inside one's own tenant answers
 > `403`.
 
-Status: Proposta inicial — sem código implementado.
+Status: a resolução do tenant (até `TenantAccess`) está implementada (`ISO-06`,
+[resolução do tenant](../TENANT_ACCESS_RESOLUTION.md)); a matriz de permissões (`ACC-01`), a
+verificação por recurso e os use cases de negócio são propostos.
 
 ```mermaid
 sequenceDiagram
@@ -36,7 +38,7 @@ sequenceDiagram
             R-->>C: Negado
             C-->>Cl: 403 Problem Details com code de suspensão
         else Membership ativa em organização ACTIVE
-            R-->>C: TenantContext com tenantId, identityId e role
+            R-->>C: TenantAccess: TenantContext e papel
             C->>UC: execute com TenantContext
             UC->>P: role permite a ação?
             alt Ação não listada para a role
@@ -98,9 +100,9 @@ sequenceDiagram
 |---|---|
 | Sem autenticação válida | `401` |
 | Mutação pelo BFF sem token CSRF | `403` |
-| Sem membership ativa no tenant da rota | `404` |
-| Membership revogada | `404` |
-| Organização suspensa, em leitura ou mutação de negócio | `403` com `code` específico |
+| Sem membership ativa no tenant da rota | `404` `tenant.not_found` |
+| Membership revogada | `404` `tenant.not_found` |
+| Organização suspensa, em leitura ou mutação de negócio | `403` `tenant.suspended` |
 | Role sem permissão para a ação | `403` |
 | Recurso de outro tenant (IDOR/BOLA) | `404` |
 | Recurso do tenant fora do alcance do usuário (ex.: projeto não atribuído a um `MEMBER`) | `404` proposto, para não revelar a existência |
@@ -116,8 +118,8 @@ sequenceDiagram
 ## Pontos a confirmar
 
 - **Código para organização suspensa:** decidido em 2026-12-20 (`GOV-15`) — `403` com `code`
-  específico e estável; `404` foi descartado porque a membership existe. Falta fixar o valor do
-  `code`, no primeiro contrato REST.
+  específico e estável; `404` foi descartado porque a membership existe. Fixado no `ISO-06`:
+  `tenant.suspended` ([catálogo de erros](../../api/ERROR_CATALOG.md)).
 - **Código para recurso do próprio tenant fora do alcance** (`404` proposto; `403` é a
   alternativa mais informativa para o usuário).
 - **Posição da verificação da matriz:** desenhada dentro do use case (camada de aplicação),

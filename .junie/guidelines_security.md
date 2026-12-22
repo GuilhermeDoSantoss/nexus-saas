@@ -66,8 +66,12 @@ endpoints, frontend, pagamentos, webhooks, logs, secrets, dependências ou CI. N
   suspensão é ponto aberto (`GOV-21`); até a decisão vale o bloqueio total.
 - Principal sem membership ativa no tenant da rota → `404`.
 - O `TenantContext` resolvido viaja no `Input` do use case; não há `ThreadLocal` de tenant como
-  fonte de verdade. Hoje ele carrega tenant e identidade; o papel entra com a matriz de
-  permissões (`ACC-01`).
+  fonte de verdade. Ele carrega tenant e identidade; o papel vem ao lado, no `TenantAccess`
+  devolvido pelo resolvedor, e é interpretado pela matriz de permissões (`ACC-01`).
+- Controllers não leem o tenant: declaram um parâmetro `TenantAccess` numa rota com `{tenantId}`, e
+  a borda HTTP de `access` o resolve com a pessoa da sessão e a organização da rota. Somente
+  `access` pode criar `AuthenticatedIdentity` (regra ArchUnit): emissor e sujeito são os argumentos
+  do lookup e nunca vêm da requisição.
 - **Ter um `TenantContext` não é prova de autorização para a operação.** Ele prova apenas que o
   resolvedor validou a membership ativa naquele tenant. A permissão para a ação é verificada pelo
   use case, e o banco continua negando por RLS. Somente o módulo `access` pode criar um

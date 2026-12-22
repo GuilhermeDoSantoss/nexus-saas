@@ -31,7 +31,7 @@ Fonte e variantes da imagem: [índice dos diagramas](diagrams/README.md), visão
 | Identidade | A pessoa, como o provedor de identidade a nomeia (issuer, subject) | `identities` (global) | Implementada (`IAM-04`) |
 | **Organização** | A empresa cliente e a unidade de isolamento dos dados (o tenant) | `tenants` (raiz do tenant) | **Este PR** (`ORG-01`) |
 | Membership | O vínculo de uma identidade com uma organização, com um papel | `memberships` (tenant-scoped) | Implementada (`ORG-06`, [memberships](MEMBERSHIPS.md)) |
-| Permissão | O que cada papel pode fazer, avaliado no backend | Matriz do módulo `access` | Pendente (`ACC-02`) |
+| Permissão | O que cada papel pode fazer, avaliado no backend | Matriz do módulo `access` | Pendente (`ACC-01`) |
 | Plano | O catálogo FREE/PRO e a assinatura da organização | `plans` (global), `subscriptions` | Pendente (`ENT-01`) |
 
 Uma organização **não concede nada sozinha**: existir não dá acesso a ninguém. Uma pessoa que

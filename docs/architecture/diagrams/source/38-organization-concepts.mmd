@@ -25,7 +25,7 @@ flowchart LR
   organization["`**Organização = tenant**<br/>tenants: id UUID v4, slug único,<br/>nome, ACTIVE ou SUSPENDED, versão`"]
   isolation["`**Row-Level Security sobre id**<br/>cada transação vê só a sua organização;<br/>runtime lê e cria, não altera nem apaga`"]
   membership["`**Membership**<br/>memberships: identidade + organização<br/>papel e estado (ACTIVE, REVOKED)`"]
-  permission["`**Permissão**<br/>matriz de papéis no backend<br/>(ACC-02)`"]
+  permission["`**Permissão**<br/>matriz de papéis no backend<br/>(ACC-01)`"]
   plan["`**Plano e assinatura**<br/>catálogo FREE e PRO global<br/>(ENT-01)`"]
   provisioning["`**Criação pelo usuário**<br/>caso de uso, endpoint e<br/>idempotência (ORG-02)`"]
   note1["estados separados: organização suspensa não é assinatura<br/>vencida, nem membership revogada (GOV-15)"]

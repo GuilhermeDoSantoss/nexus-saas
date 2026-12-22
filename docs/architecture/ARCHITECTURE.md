@@ -146,15 +146,17 @@ alterar papel), uma dependência direta nos dois sentidos fecharia um ciclo. O d
 
 | Elemento | Onde fica | Papel |
 |---|---|---|
-| Contrato de autorização (`TenantAccessResolver`, guarda de permissão, `TenantContext` e o vocabulário de permissões necessário para formular a pergunta) | `shared.application` | O que controllers e use cases de qualquer módulo conhecem |
+| Contrato de autorização (`TenantAccessResolver`, `TenantAccess`, `AuthenticatedIdentity`, `TenantContext`; a guarda de permissão e o vocabulário de permissões entram com o `ACC-01`) | `shared.application`; `TenantRole` em `shared.domain.tenant` | O que controllers e use cases de qualquer módulo conhecem |
 | Implementação do contrato, principal (issuer + subject) e matriz `Role → Permission` | `access` | Única autoridade de decisão; deny-by-default |
-| Porta de saída "membership ativa da identidade no tenant" | `access.application.port` | Declarada por `access`; o adapter delega ao use case de `organizations` |
+| Consulta da membership ativa | `access.application.usecase` chama `FindActiveMembershipUseCase` de `organizations` | Sem porta própria em `access`: o use case publicado já é a interface do módulo dono, e uma porta só o repassaria (decisão do `ISO-06`) |
 | Use case de consulta de membership e lookup restrito (`SECURITY DEFINER`) | `organizations` | Dono da tabela `memberships` |
-| Ligação entre contrato e implementação | `bootstrap` | Composição por `@Configuration`; nenhum módulo de negócio importa `access` |
+| Ligação entre contrato e implementação | `access.adapter.config` | Composição por `@Configuration`; nenhum módulo além do `bootstrap` importa `access` |
 
-Este mecanismo é **derivado da tabela de módulos do blueprint** e ainda não está implementado: a
-colocação exata dos tipos é fechada nas microtarefas `ISO-06` e `ACC-01` e passa a ser provada
-por regras ArchUnit (ausência de ciclo e de dependência de módulo de negócio para `access`).
+Este mecanismo é **derivado da tabela de módulos do blueprint**. A resolução do tenant está
+implementada (`ISO-06`, [resolução do tenant](TENANT_ACCESS_RESOLUTION.md)) e é provada por regras
+ArchUnit: grafo de módulos acíclico, nenhum módulo além do `bootstrap` depende de `access`, só
+`access` cria `TenantContext` e `AuthenticatedIdentity`. A guarda de permissão e a matriz ficam com o
+`ACC-01`.
 
 ## 4. Superfícies HTTP
 
@@ -186,7 +188,7 @@ sequenceDiagram
     participant DB as PostgreSQL
     C->>A: principal + tenantId da rota
     A->>DB: lookup restrito de memberships da identidade (use case de organizations)
-    A-->>C: TenantContext(tenantId, identityId) ou 404
+    A-->>C: TenantAccess(TenantContext, papel), 404 ou 403 se suspensa
     C->>U: execute(input com TenantContext)
     U->>T: execute(context, trabalho)
     T->>DB: BEGIN
@@ -200,8 +202,9 @@ provados com PostgreSQL real. O schema `lookup`, seus privilégios e a verifica�
 existem, e a função `lookup.memberships_of_principal` roda no schema real sobre a tabela
 `memberships` (`ISO-03`, `ORG-06`; [lookup restrito](RESTRICTED_MEMBERSHIP_LOOKUP.md),
 [memberships](MEMBERSHIPS.md)). A raiz do tenant, a tabela `tenants`, existe desde o `ORG-01`
-([organização](ORGANIZATION.md)). O `TenantAccessResolver` e as demais tabelas tenant-scoped de
-negócio ainda **não existem** (`ISO-06`, `ORG-02`, `ACC-01`): até lá nenhum código de produção cria um `TenantContext`. Desenho completo, alternativas e provas:
+([organização](ORGANIZATION.md)). O `TenantAccessResolver` está implementado (`ISO-06`) e é o único
+código de produção que cria um `TenantContext`; ainda não há rota de produção que o use, nem a
+matriz de permissões (`ACC-01`) e as demais tabelas tenant-scoped de negócio (`ORG-02` em diante). Desenho completo, alternativas e provas:
 [contexto de tenant por transação](TENANT_TRANSACTION_CONTEXT.md).
 
 - `TenantTransactionRunner` é uma porta em `shared.application.port`, com as operações

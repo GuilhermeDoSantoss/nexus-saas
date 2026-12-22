@@ -9,10 +9,10 @@
 > lookup with the production function `lookup.memberships_of_principal`, owned by `nexus_lookup`
 > per ADR-013 (A2), which returns only the active memberships of one validated principal. No use
 > case, endpoint, role change or revocation flow exists yet; deciding what a role may do is the
-> permission matrix (`ACC-02`), and choosing the tenant from the route is the resolver (`ISO-06`).
+> permission matrix (`ACC-01`), and choosing the tenant from the route is the resolver (`ISO-06`).
 
-**Estado:** implementado e testado na branch `feat/organization-memberships`, publicado em PR
-contra a `main`; **não integrado** até o merge. Não há use case, endpoint nem tela: o código
+**Estado:** implementado, testado e **integrado** na `main` (PR 34, `f4c0640`, CI e CodeQL verdes);
+aceito pelo responsável em 2026-12-22. Não há use case, endpoint nem tela: o código
 concede e lê memberships apenas pelo repositório, dentro de uma transação de tenant.
 
 <p align="center">
@@ -32,7 +32,7 @@ Fonte e variantes da imagem: [índice dos diagramas](diagrams/README.md), visõe
 |---|---|---|
 | Quem é esta pessoa? (autenticação) | Keycloak e a validação do token; `identities` guarda (issuer, subject) | Implementado (`IAM-02`, `IAM-04`) |
 | Esta pessoa pertence a esta organização, com que papel? | **`memberships`** | **Este PR** (`ORG-06`) |
-| O que esse papel pode fazer aqui? (autorização) | Matriz de permissões do módulo `access` | Planejado (`ACC-02`) |
+| O que esse papel pode fazer aqui? (autorização) | Matriz de permissões do módulo `access` | Planejado (`ACC-01`) |
 | Que dados esta transação enxerga? (isolamento) | Contexto de tenant + Row-Level Security | Implementado (`ISO-01`, `ISO-02`) |
 
 Misturar as quatro é a origem dos vazamentos típicos de SaaS: tratar "está autenticado" como
@@ -117,9 +117,9 @@ lookup.memberships_of_principal(p_issuer text, p_subject text)
 
 **Fronteira de confiança.** A função garante que um principal nunca conhece os vínculos de outro;
 ela não sabe se o (issuer, subject) recebido veio de um token válido. Essa prova cabe ao chamador:
-o resolvedor de tenant (`ISO-06`) é o único chamador previsto e deve passar apenas o emissor e o
-sujeito do token já validado. Enquanto o `ISO-06` não existe, nenhum código de produção chama a
-função.
+o resolvedor de tenant (`ISO-06`) é o único chamador e passa apenas o emissor e o sujeito do token
+validado no login, guardados na sessão do servidor ([resolução do
+tenant](TENANT_ACCESS_RESOLUTION.md)).
 
 ## 6. Evidências
 
@@ -151,7 +151,8 @@ função.
 - A unicidade de um `OWNER` por organização, ou a proibição de remover o último, não está no banco:
   pertence às regras de administração de membros e ao provisionamento (`ORG-02`).
 - O lookup devolve organizações suspensas; um resolvedor que esqueça o estado concederia contexto
-  a uma organização suspensa. O `ISO-06` precisa de teste explícito para isso.
+  a uma organização suspensa. O `ISO-06` tem esse teste em três níveis (unitário, banco e HTTP), e a
+  mutação que ignora o estado é reprovada.
 
 ## 9. O que quebra se alguém mudar
 
