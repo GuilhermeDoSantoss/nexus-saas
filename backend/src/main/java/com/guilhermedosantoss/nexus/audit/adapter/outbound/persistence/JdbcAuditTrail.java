@@ -1,0 +1,64 @@
+package com.guilhermedosantoss.nexus.audit.adapter.outbound.persistence;
+
+import com.guilhermedosantoss.nexus.audit.application.port.AuditTrail;
+import com.guilhermedosantoss.nexus.audit.domain.event.AuditEvent;
+import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
+import java.util.Objects;
+import java.util.regex.Pattern;
+import org.slf4j.MDC;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * {@link AuditTrail} over {@code audit_events}.
+ *
+ * <p>Order: the guard first (the active tenant transaction must be the event's organization), then
+ * one {@code INSERT}. The time is the database's. The correlation id is taken from the logging
+ * context the correlation filter fills for every HTTP request ({@code correlationId}), so the
+ * business record and the technical logs of one request can be joined without threading the id
+ * through every use case; outside a request it is absent. Only a value of the format the filter
+ * accepts is stored, so nothing else can be smuggled into the column through the logging context.
+ */
+@Component
+final class JdbcAuditTrail implements AuditTrail {
+
+  static final String CORRELATION_ID_LOGGING_KEY = "correlationId";
+
+  private static final Pattern CORRELATION_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{7,63}");
+
+  private static final String APPEND =
+      """
+      insert into public.audit_events
+        (tenant_id, id, actor_identity_id, action, resource_type, resource_id, correlation_id)
+      values
+        (:tenantId, :id, :actor, :action, :resourceType, :resourceId, :correlationId)
+      """;
+
+  private final JdbcClient jdbc;
+  private final TenantTransactionGuard guard;
+
+  JdbcAuditTrail(JdbcClient jdbc, TenantTransactionGuard guard) {
+    this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
+    this.guard = Objects.requireNonNull(guard, "guard");
+  }
+
+  @Override
+  public void append(AuditEvent event) {
+    Objects.requireNonNull(event, "event");
+    guard.requireActive(event.tenantId());
+    jdbc.sql(APPEND)
+        .param("tenantId", event.tenantId().value())
+        .param("id", event.id())
+        .param("actor", event.actor().value())
+        .param("action", event.action())
+        .param("resourceType", event.resourceType())
+        .param("resourceId", event.resourceId())
+        .param("correlationId", currentCorrelationId())
+        .update();
+  }
+
+  private static String currentCorrelationId() {
+    String value = MDC.get(CORRELATION_ID_LOGGING_KEY);
+    return value != null && CORRELATION_ID.matcher(value).matches() ? value : null;
+  }
+}
