@@ -116,12 +116,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Full history: a secret removed in a later commit is still a leaked secret.
+          # Full history of every branch and tag: with fetch-depth 0 the checkout fetches all of
+          # refs/heads and refs/tags, and Gitleaks scans every commit reachable from them. A secret
+          # removed in a later commit, or sitting on any branch of the repository, is still a leaked
+          # secret, so a finding on any branch fails every run, main included. Consequence: a branch
+          # replaced because of a finding must be deleted once its content is preserved elsewhere
+          # (guideline .junie/guidelines_git.md, section 2.2); narrowing this scope is not the fix.
           fetch-depth: 0
       - name: Scan the whole history
+        # --verbose prints rule, file, line, commit and fingerprint of each finding; --redact keeps
+        # the matched value out of the log. Without them a red run could only be diagnosed by
+        # reproducing the scan elsewhere.
         run: |
           docker run --rm --volume "$PWD:/repository:ro" "$GITLEAKS_IMAGE" \
-            git /repository --redact --no-banner --exit-code 1
+            git /repository --redact --verbose --no-banner --exit-code 1
 
   dependencies:
     name: Dependency and configuration scan (Trivy)
