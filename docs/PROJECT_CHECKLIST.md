@@ -205,7 +205,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
-| AUD-01 | Trilha append-only | Sem grants de `UPDATE`/`DELETE`; RLS; use case de registro | ISO-02 | `Pendente` | — |
+| AUD-01 | Trilha append-only | Sem grants de `UPDATE`/`DELETE`; RLS; use case de registro | ISO-02 | `Entregue para revisão` | **Implementado, testado e publicado em PR empilhado; não integrado.** `audit_events` com policy canônica, runtime só com `INSERT` (sem `SELECT`, `UPDATE`, `DELETE`, `TRUNCATE`), trigger que recusa alteração e remoção até para o dono, vocabulário fechado validado no domínio e no banco, hora do banco e correlation id da requisição. `RecordAuditEventUseCase` só grava dentro da transação da mudança: rollback não deixa evento. Sem `metadata` livre. Consulta da trilha fora do escopo ([auditoria](architecture/AUDIT.md)) |
 | AUD-02 | Eventos por capacidade | Cada ação relevante registra evento na mesma transação | Cada capacidade | `Pendente` | — |
 | AUD-03 | Consulta | `GET /organizations/{tenantId}/audit` paginado e autorizado | AUD-01, API-02 | `Pendente` | — |
 | AUD-04 | Ausência de dados sensíveis | Teste que inspeciona metadados registrados | AUD-02 | `Pendente` | — |
@@ -512,6 +512,16 @@ Executado em 2026-12-21 no branch `feat/organization-domain-and-persistence`, em
 | Smoke test HTTP | `scripts/smoke-test.sh` | 27 de 27 |
 | Diagramas | `scripts/render-diagrams.sh 04-c4-component 17-entity-relationship 38-organization-concepts`, `--check` | 3 visões renderizadas nos dois temas e inspecionadas; índice completo e atual |
 | Nomenclatura | `scripts/check-naming.sh` | Nenhum rótulo cronológico |
+
+### Trilha de auditoria (`AUD-01`)
+
+Executado em 2026-12-22 no branch `feat/business-audit-trail`, empilhado sobre `feat/plan-catalog`.
+
+| Verificação | Comando ou fonte | Resultado real |
+|---|---|---|
+| Gate completo | `./gradlew clean check --no-build-cache` | **1.134 testes, 0 falhas, 0 ignorados**: 746 em `test` (+21) e 388 em `integrationTest` (+7). Nenhum teste removido |
+| Testes novos | `AuditEventTest` 19, `DefaultRecordAuditEventUseCaseTest` 2, `AuditTrailIntegrationTest` 7 | 28 de 28; catálogo de isolamento aceita `audit_events` sem mudança no verificador |
+| Mutações | Uma por vez, arquivo restaurado e conferido por hash | **2 de 2 reprovadas**: ator que não vem do contexto; guarda de transação removida do adapter |
 
 ### Catálogo de planos, assinatura e consumo (`ENT-01`)
 

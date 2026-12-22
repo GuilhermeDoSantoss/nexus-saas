@@ -156,7 +156,6 @@ erDiagram
         text resource_id
         timestamptz occurred_at
         text correlation_id
-        jsonb metadata
     }
 
     identities ||--o{ memberships : "participa"
@@ -241,7 +240,7 @@ seção 2 e FK `tenant_id → tenants(id)`. A tabela `tenants` guarda a organiza
 | `tasks` | `projects` | `(tenant_id, id)` | `(tenant_id, project_id) → projects(tenant_id, id)`; `(tenant_id, assignee_identity_id) → memberships(tenant_id, identity_id)` | `CHECK` de `status`; `CHECK (version >= 0)` |
 | `payments` | `payments` | `(tenant_id, id)` | `(tenant_id, requested_by) → memberships(tenant_id, identity_id)`; `plan_code → plans(code)` | `UNIQUE (tenant_id, idempotency_key)`; índice único parcial `(provider, provider_reference) WHERE provider_reference IS NOT NULL`; `CHECK (amount_cents > 0)`; `CHECK (currency = 'BRL')`; `CHECK` de `method` e `status` |
 | `payment_events` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | `UNIQUE (provider, provider_event_id)` |
-| `audit_events` | `audit` | `(tenant_id, id)` | — (ator referenciado por valor, para a trilha sobreviver a mudanças de membership) | Append-only: runtime com `INSERT` e `SELECT` apenas; sem `UPDATE`/`DELETE`; trigger de rejeição como defesa adicional |
+| `audit_events` | `audit` | `(tenant_id, id)` | `tenant_id → tenants(id)`; ator referenciado por valor, para a trilha sobreviver a mudanças de membership | Append-only: runtime só com `INSERT` (o `SELECT` entra com a consulta da trilha); sem `UPDATE`/`DELETE`/`TRUNCATE`; trigger de rejeição até para o dono; `CHECK` de formato em `action`, `resource_type`, `resource_id` e `correlation_id`; sem `metadata` livre (`AUD-01`) |
 
 Por que as foreign keys são compostas: com `(tenant_id, project_id) → projects(tenant_id, id)`
 o próprio banco rejeita uma tarefa do tenant A apontando para um projeto do tenant B, mesmo que
