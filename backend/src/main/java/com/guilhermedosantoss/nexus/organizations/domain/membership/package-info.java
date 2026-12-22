@@ -4,7 +4,7 @@
  *
  * <p>Four concepts are kept apart on purpose. Authentication establishes who the person is (the
  * identity, global). The membership establishes that this person belongs to this organization, and
- * with which role. Authorization (the permission matrix, {@code ACC-02}) decides what that role may
+ * with which role. Authorization (the permission matrix, {@code ACC-01}) decides what that role may
  * do. The tenant context decides which organization a transaction works on, and PostgreSQL
  * Row-Level Security enforces it. A membership grants nothing by itself outside its own
  * organization, and a revoked membership grants nothing at all.

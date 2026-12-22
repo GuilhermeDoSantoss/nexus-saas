@@ -90,10 +90,25 @@ public final class BrowserSession {
   }
 
   public HttpResponse<String> send(String method, String path, Map<String, String> headers) {
+    return send(method, path, headers, null);
+  }
+
+  /**
+   * Like {@link #send(String, String, Map)}, with a JSON body when {@code jsonBody} is not null.
+   */
+  public HttpResponse<String> send(
+      String method, String path, Map<String, String> headers, String jsonBody) {
     HttpRequest.Builder request =
         HttpRequest.newBuilder(URI.create(baseUri + path))
             .timeout(TIMEOUT)
-            .method(method, HttpRequest.BodyPublishers.noBody());
+            .method(
+                method,
+                jsonBody == null
+                    ? HttpRequest.BodyPublishers.noBody()
+                    : HttpRequest.BodyPublishers.ofString(jsonBody));
+    if (jsonBody != null) {
+      request.header("Content-Type", "application/json");
+    }
     headers.forEach(request::header);
     if (!cookies.isEmpty()) {
       request.header("Cookie", cookieHeader());

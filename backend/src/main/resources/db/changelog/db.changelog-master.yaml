@@ -15,3 +15,5 @@ databaseChangeLog:
       file: db/changelog/entitlements/plan-catalog-and-entitlements.sql
   - include:
       file: db/changelog/audit/audit-events.sql
+  - include:
+      file: db/changelog/organizations/provisioning-requests.sql

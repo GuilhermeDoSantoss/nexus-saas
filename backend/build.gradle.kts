@@ -49,6 +49,8 @@ dependencies {
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.actuator)
     implementation(libs.spring.boot.starter.jdbc)
+    // Bean Validation of request bodies at the HTTP edge (first validated contract: ORG-02).
+    implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.liquibase)
     implementation(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.security.oauth2.resource.server)
