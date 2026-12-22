@@ -23,7 +23,10 @@ public enum Permission {
   /** Change the settings the organization may change (display name). */
   ORGANIZATION_UPDATE_SETTINGS,
 
-  /** Read the current plan, its limit and the organization's usage. */
+  /**
+   * Read the operational plan information: current plan, active project limit, used and available
+   * projects. Never payments, provider references or payer data, which are {@link #PAYMENT_READ}.
+   */
   PLAN_READ_USAGE,
 
   /** Contract the PRO plan, which creates a payment. */
@@ -37,8 +40,17 @@ public enum Permission {
 
   // Members and invitations
 
-  /** List the members of the organization. */
+  /**
+   * List the members with their role and membership status, the view of those who manage work. Not
+   * permission to administer them.
+   */
   MEMBER_LIST,
+
+  /**
+   * List the collaborators of the organization in the restricted collaboration view: public
+   * identifier and display name only, never e-mail, issuer, subject or administrative data.
+   */
+  MEMBER_LIST_COLLABORATORS,
 
   /** Invite a person with a role. Facts: the invited role. */
   INVITATION_CREATE,
