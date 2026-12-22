@@ -15,8 +15,9 @@ flowchart LR
     SUSPENDED e versão, isolada por Row-Level Security sobre o próprio identificador, de modo
     que cada transação vê somente a sua organização e a role de runtime só lê e cria. Ainda não
     existe caso de uso nem endpoint para criar organizações. A membership, implementada, liga uma
-    identidade a uma organização com um papel e um estado, isolada por Row-Level Security. A permissão, planejada, é a matriz de papéis
-    avaliada no backend. O plano, planejado, é o catálogo global FREE e PRO e a assinatura da
+    identidade a uma organização com um papel e um estado, isolada por Row-Level Security. A
+    permissão, implementada, é a matriz papel por ação avaliada no backend, com negação por
+    padrão. O plano, planejado, é o catálogo global FREE e PRO e a assinatura da
     organização. O estado da organização não se confunde com o da assinatura nem com o da
     membership.
   }
@@ -25,7 +26,7 @@ flowchart LR
   organization["`**Organização = tenant**<br/>tenants: id UUID v4, slug único,<br/>nome, ACTIVE ou SUSPENDED, versão`"]
   isolation["`**Row-Level Security sobre id**<br/>cada transação vê só a sua organização;<br/>runtime lê e cria, não altera nem apaga`"]
   membership["`**Membership**<br/>memberships: identidade + organização<br/>papel e estado (ACTIVE, REVOKED)`"]
-  permission["`**Permissão**<br/>matriz de papéis no backend<br/>(ACC-01)`"]
+  permission["`**Permissão**<br/>matriz papel × ação no backend,<br/>negação por padrão`"]
   plan["`**Plano e assinatura**<br/>catálogo FREE e PRO global<br/>(ENT-01)`"]
   provisioning["`**Criação pelo usuário**<br/>caso de uso, endpoint e<br/>idempotência (ORG-02)`"]
   note1["estados separados: organização suspensa não é assinatura<br/>vencida, nem membership revogada (GOV-15)"]
@@ -38,13 +39,13 @@ flowchart LR
   organization --> isolation
   identity --> membership
   membership --> organization
-  membership -.-> permission
+  membership -->|"papel"| permission
   plan -.-> organization
   provisioning -.-> organization
   isolation ~~~ note1
   note1 ~~~ legend
 
-  class identity,organization,isolation,membership,legendImplemented implemented
-  class permission,plan,provisioning,legendPlanned planned
+  class identity,organization,isolation,membership,permission,legendImplemented implemented
+  class plan,provisioning,legendPlanned planned
   class note1 note
   class legend legendBox

@@ -53,7 +53,7 @@ uma policy de Row-Level Security que compara `tenant_id` com um parâmetro da se
 - **`IdentityId`** (`shared.domain.tenant`): identificador interno de quem age. Nunca é lido de
   entrada do cliente, então um valor inválido é erro de programação, não erro publicado.
 - **`TenantContext`** (`shared.application.dto`): o par imutável (tenant, identidade) que
-  acompanha o `Input` de cada use case. O papel entra com a matriz de permissões (`ACC-01`).
+  acompanha o `Input` de cada use case. O papel viaja ao lado, em `TenantAccess` (`ISO-06`, `ACC-01`).
 
 Java puro: nenhum desses tipos conhece Spring, JDBC ou HTTP.
 

@@ -64,9 +64,9 @@ necessárias e não pode fazer mais nada.
 |---|---|---|---|
 | Autenticação | Provar que o token é legítimo: assinatura, emissor, audiência, expiração | Spring Security Resource Server, com busca de chaves limitada (`SEC-06`) | Implementado em `/api/v1/**` |
 | Identidade | Quem é a pessoa para o Nexus: `issuer` + `subject` do token validado | Registro em `identities` | Tabela em `IAM-04` |
-| Membership | Vínculo da identidade com uma organização, com papel e status `ACTIVE`/`REVOKED` | `memberships` | Tabela em `ORG-02` |
-| Lookup restrito | Descobrir as memberships ativas **dessa** identidade antes de haver contexto | Função `SECURITY DEFINER` deste documento | Mecanismo implementado; função provada com fixture |
-| Autorização | Decidir se a identidade pode fazer a operação pedida na organização | Tenant Resolver (`ISO-06`) e matriz de permissões (`ACC-01`) | Planejado |
+| Membership | Vínculo da identidade com uma organização, com papel e status `ACTIVE`/`REVOKED` | `memberships` | Implementado (`ORG-06`) |
+| Lookup restrito | Descobrir as memberships ativas **dessa** identidade antes de haver contexto | Função `SECURITY DEFINER` deste documento | Implementado (`ISO-03`) |
+| Autorização | Decidir se a identidade pode fazer a operação pedida na organização | Tenant Resolver (`ISO-06`) e matriz de permissões (`ACC-01`) | Implementado |
 | Contexto de tenant | Fixar a organização de uma transação: `set_config('app.tenant_id', ?, true)` | `TenantTransactionRunner` (`ISO-01`) | Implementado |
 | Isolamento RLS | Garantir que a transação só alcance linhas da sua organização | Policies canônicas (`ISO-02`) | Implementado e exigido no build |
 

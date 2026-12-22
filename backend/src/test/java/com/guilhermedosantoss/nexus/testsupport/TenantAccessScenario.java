@@ -67,6 +67,16 @@ public final class TenantAccessScenario {
         person.value());
   }
 
+  /** Changes the role of a member, as member administration will. */
+  public static void changeRole(TenantId tenant, IdentityId person, String role)
+      throws SQLException {
+    superuserUpdate(
+        "update public.memberships set role = ? where tenant_id = ? and identity_id = ?",
+        role,
+        tenant.value(),
+        person.value());
+  }
+
   /** Suspends an active organization, as organization administration will. */
   public static void suspend(TenantId tenant) throws SQLException {
     superuserUpdate(

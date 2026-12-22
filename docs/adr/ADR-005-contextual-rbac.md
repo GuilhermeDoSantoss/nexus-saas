@@ -52,8 +52,11 @@ tenant, está implementada no `ISO-06` ([resolução do tenant](../architecture/
 com uma diferença de colocação: `access` chama diretamente o use case publicado por
 `organizations`, sem porta própria que só repassaria a chamada. As regras ArchUnit previstas estão
 no build: grafo acíclico, nenhum módulo além do `bootstrap` depende de `access`, só `access` cria
-`TenantContext` e `AuthenticatedIdentity`. A segunda e a terceira verificações chegam com o `ACC-01`
-e com cada capacidade. Detalhe em
+`TenantContext` e `AuthenticatedIdentity`. A segunda verificação está implementada no `ACC-01`
+([autorização por papel](../architecture/AUTHORIZATION.md)): `PermissionGuard` no `shared`, `RolePermissionMatrix` no domínio de `access`, cada
+célula explícita, sem hierarquia de papéis. As condições sobre o recurso da terceira verificação são
+avaliadas pela matriz a partir de fatos que o caso de uso verifica; o levantamento desses fatos e as
+invariantes chegam com cada capacidade. Detalhe em
 [`ARCHITECTURE.md`, seção 3.4](../architecture/ARCHITECTURE.md#34-autorização-entre-módulos-sem-ciclo).
 
 ### Matriz proposta
@@ -103,7 +106,8 @@ ADMIN — convites, membros não-owner, projetos da organização e auditoria, s
 plano, sem operações financeiras e sem promoção a OWNER; MANAGER — cria projetos e administra os
 projetos que gerencia e as tarefas deles, sem administração global e sem operações financeiras;
 MEMBER — lê projetos atribuídos e atualiza tarefas atribuídas; VIEWER — lê projetos autorizados,
-sem mutação de negócio. `ACC-01` implementa a matriz com esses alcances.
+sem mutação de negócio. `ACC-01` implementa a matriz com esses alcances ([autorização por papel](../architecture/AUTHORIZATION.md)); os pontos que o
+`GOV-16` deixa abertos (`GOV-05`: Q2 a Q5 e a leitura de plano e consumo) ficam negados até a decisão.
 
 A leitura restritiva do MANAGER é a única diferença para o texto literal do blueprint e segue o
 menor privilégio: ampliar um acesso depois é compatível; reduzi-lo depois quebra quem já o usa.

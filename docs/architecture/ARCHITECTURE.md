@@ -146,7 +146,7 @@ alterar papel), uma dependência direta nos dois sentidos fecharia um ciclo. O d
 
 | Elemento | Onde fica | Papel |
 |---|---|---|
-| Contrato de autorização (`TenantAccessResolver`, `TenantAccess`, `AuthenticatedIdentity`, `TenantContext`; a guarda de permissão e o vocabulário de permissões entram com o `ACC-01`) | `shared.application`; `TenantRole` em `shared.domain.tenant` | O que controllers e use cases de qualquer módulo conhecem |
+| Contrato de autorização (`TenantAccessResolver`, `TenantAccess`, `AuthenticatedIdentity`, `TenantContext`, `PermissionGuard`; vocabulário `Permission`, `ResourceFacts`, `AuthorizationDecision`) | `shared.application`; `TenantRole` em `shared.domain.tenant`; vocabulário em `shared.domain.authorization` | O que controllers e use cases de qualquer módulo conhecem |
 | Implementação do contrato, principal (issuer + subject) e matriz `Role → Permission` | `access` | Única autoridade de decisão; deny-by-default |
 | Consulta da membership ativa | `access.application.usecase` chama `FindActiveMembershipUseCase` de `organizations` | Sem porta própria em `access`: o use case publicado já é a interface do módulo dono, e uma porta só o repassaria (decisão do `ISO-06`) |
 | Use case de consulta de membership e lookup restrito (`SECURITY DEFINER`) | `organizations` | Dono da tabela `memberships` |
@@ -155,8 +155,8 @@ alterar papel), uma dependência direta nos dois sentidos fecharia um ciclo. O d
 Este mecanismo é **derivado da tabela de módulos do blueprint**. A resolução do tenant está
 implementada (`ISO-06`, [resolução do tenant](TENANT_ACCESS_RESOLUTION.md)) e é provada por regras
 ArchUnit: grafo de módulos acíclico, nenhum módulo além do `bootstrap` depende de `access`, só
-`access` cria `TenantContext` e `AuthenticatedIdentity`. A guarda de permissão e a matriz ficam com o
-`ACC-01`.
+`access` cria `TenantContext` e `AuthenticatedIdentity`. A guarda de permissão e a matriz estão
+implementadas (`ACC-01`, [autorização por papel](AUTHORIZATION.md)).
 
 ## 4. Superfícies HTTP
 
@@ -203,8 +203,9 @@ existem, e a função `lookup.memberships_of_principal` roda no schema real sobr
 `memberships` (`ISO-03`, `ORG-06`; [lookup restrito](RESTRICTED_MEMBERSHIP_LOOKUP.md),
 [memberships](MEMBERSHIPS.md)). A raiz do tenant, a tabela `tenants`, existe desde o `ORG-01`
 ([organização](ORGANIZATION.md)). O `TenantAccessResolver` está implementado (`ISO-06`) e é o único
-código de produção que cria um `TenantContext`; ainda não há rota de produção que o use, nem a
-matriz de permissões (`ACC-01`) e as demais tabelas tenant-scoped de negócio (`ORG-02` em diante). Desenho completo, alternativas e provas:
+código de produção que cria um `TenantContext`, e a matriz de permissões decide papel × ação
+(`ACC-01`); ainda não há rota de produção que os use, nem as demais tabelas tenant-scoped de negócio
+(`ORG-02` em diante). Desenho completo, alternativas e provas:
 [contexto de tenant por transação](TENANT_TRANSACTION_CONTEXT.md).
 
 - `TenantTransactionRunner` é uma porta em `shared.application.port`, com as operações
@@ -212,8 +213,8 @@ matriz de permissões (`ACC-01`) e as demais tabelas tenant-scoped de negócio (
   `JdbcTenantTransactionRunner`, usa `TransactionTemplate` e define o contexto como **primeiro
   comando** da transação, na mesma conexão em que o trabalho executa.
 - O `TenantContext(tenantId, identityId)` é o resultado de uma autorização, não um dado de
-  entrada: somente o módulo `access` pode criá-lo (regra ArchUnit). O papel do membro entra no
-  contexto junto com a matriz de permissões (`ACC-01`).
+  entrada: somente o módulo `access` pode criá-lo (regra ArchUnit). O papel do membro não entra no
+  contexto: viaja ao lado, em `TenantAccess`, e é interpretado pela matriz de permissões (`ACC-01`).
 - O contexto é local à transação (terceiro argumento `true`): termina no `COMMIT`/`ROLLBACK` e não
   sobrevive à devolução da conexão ao pool.
 - Uma chamada aninhada participa da transação aberta **somente** para o mesmo tenant. Tenant

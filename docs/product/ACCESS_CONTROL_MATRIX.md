@@ -8,7 +8,13 @@
 > approval (`GOV-05`).**
 
 Status: **alcance dos papéis decidido em 2026-12-20 (`GOV-16`); as demais extensões continuam
-pendentes de aprovação (`GOV-05`).** Nenhuma regra abaixo está implementada. A matriz é a única
+pendentes de aprovação (`GOV-05`).** A matriz decidida está implementada no `ACC-01`
+([autorização por papel](../architecture/AUTHORIZATION.md), com a tabela exatamente como está no
+código). As células que dependem de `GOV-05` estão **negadas** na implementação até a decisão: a
+leitura de plano e consumo por quem não é OWNER e a listagem de membros por MANAGER e MEMBER
+(marcadas ✅ abaixo como proposta), MEMBER criar tarefa (Q3), OWNER conceder OWNER (Q4) e ADMIN ler
+pagamentos (Q5). Invariantes (seção 5) e escopo por recurso são verificados pelos casos de uso de
+cada capacidade. A matriz é a única
 fonte para a implementação centralizada (`FR-ACC-01` no [PRD](PRD.md)) e para os testes de
 autorização.
 

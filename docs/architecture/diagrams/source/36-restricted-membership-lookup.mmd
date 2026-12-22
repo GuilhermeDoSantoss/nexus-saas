@@ -10,7 +10,8 @@
 %% backend/src/main/java/com/guilhermedosantoss/nexus/access/application/usecase/DefaultTenantAccessResolver.java,
 %% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/adapter/outbound/persistence/JdbcActiveMembershipLookup.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/access/adapter/inbound/web/TenantAccessHttpIntegrationTest.java,
-%% docs/architecture/TENANT_ACCESS_RESOLUTION.md, docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md,
+%% backend/src/main/java/com/guilhermedosantoss/nexus/access/domain/authorization/RolePermissionMatrix.java,
+%% docs/architecture/AUTHORIZATION.md, docs/architecture/TENANT_ACCESS_RESOLUTION.md, docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md,
 %% docs/adr/ADR-013-lookup-function-ownership.md.
 %% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
 flowchart TB
@@ -19,24 +20,25 @@ flowchart TB
     Uma pessoa faz login no Keycloak, sistema externo, e o BFF guarda na sessão do servidor o
     emissor e o sujeito do token validado e a identidade registrada. Uma requisição nomeia uma
     organização na rota; esse valor é só um pedido. A borda HTTP, implementada, lê a pessoa
-    apenas da sessão e a organização apenas da rota, nunca de cabeçalho ou corpo. O resolvedor
-    de tenant, implementado, pergunta ao módulo organizations, em uma única consulta às funções
-    de lookup restritas do PostgreSQL, se existe membership ativa daquela pessoa naquela
-    organização. Sem membership ativa, a resposta é 404; organização suspensa, 403; banco
-    indisponível, 503. Com membership ativa em organização ativa, sai o contexto com o papel.
-    A matriz de permissões por papel e os casos de uso de negócio são planejados. O
-    TenantTransactionRunner, implementado, liga a organização à transação, e as policies de
-    Row-Level Security devolvem só as linhas dela.
+    apenas da sessão e a organização apenas da rota. O resolvedor de tenant, implementado,
+    consulta numa única instrução as funções de lookup restritas do PostgreSQL e confirma a
+    membership ativa em organização ativa; sem ela a resposta é 404, com organização suspensa
+    403, com banco indisponível 503. O resultado é o contexto e o papel efetivo naquela
+    organização. A matriz de permissões, implementada, decide se o papel permite a ação,
+    negando por padrão; uma permissão condicional só vale com os fatos do recurso verificados
+    pelo caso de uso; sem permissão, 403. Os casos de uso de negócio, que verificam os fatos e as
+    invariantes, são planejados. O TenantTransactionRunner, implementado, liga a organização à
+    transação, e as policies de Row-Level Security devolvem só as linhas dela.
   }
 
   person["`**Pessoa**<br/>login no Keycloak`"]
   session["`**Sessão do BFF**<br/>issuer, subject do token validado<br/>e identidade registrada`"]
   request["`**Requisição**<br/>/app/api/v1/organizations/{tenantId}/…<br/>a organização da rota é só um pedido`"]
-  edge["`**Borda HTTP do resolvedor**<br/>pessoa só da sessão, organização só da rota;<br/>cabeçalho, query e corpo ignorados`"]
-  resolver["`**TenantAccessResolver (access)**<br/>membership ACTIVE e organização ACTIVE:<br/>contexto e papel`"]
+  resolver["`**TenantAccessResolver**<br/>pessoa só da sessão, organização só da rota;<br/>membership ACTIVE em organização ACTIVE`"]
   lookup["`**PostgreSQL · funções de lookup**<br/>uma consulta: identidade e membership<br/>da pessoa naquela organização`"]
-  refusals["`**Recusas em Problem Details**<br/>404 tenant.not_found · 403 tenant.suspended<br/>503 banco indisponível`"]
-  matrix["`**Matriz de permissões (ACC-01)**<br/>o papel permite esta ação?`"]
+  matrix["`**Matriz de permissões**<br/>papel × ação, negação por padrão;<br/>condições sobre o recurso`"]
+  usecase["`**Caso de uso de negócio**<br/>fatos do recurso e invariantes<br/>(projetos, tarefas, membros)`"]
+  refusals["`**Recusas em Problem Details**<br/>404 tenant.not_found · 403 tenant.suspended<br/>403 authorization.permission_denied · 503`"]
   runner["`**TenantTransactionRunner**<br/>set_config('app.tenant_id', ?, true)<br/>antes de qualquer consulta`"]
   data["`**PostgreSQL · Row-Level Security**<br/>só as linhas desta organização`"]
 
@@ -47,17 +49,17 @@ flowchart TB
 
   person --> session
   session --> request
-  request --> edge
-  edge -->|"pessoa + organização pedida"| resolver
+  request --> resolver
   resolver -->|"via organizations"| lookup
+  resolver -->|"contexto + papel efetivo"| matrix
   resolver -->|"sem vínculo, suspensa, falha"| refusals
-  resolver -->|"TenantAccess"| runner
-  resolver -.->|"papel"| matrix
-  matrix -.-> runner
+  matrix -->|"papel não permite"| refusals
+  matrix -.->|"permitido"| usecase
+  usecase -.->|"TenantAccess"| runner
   runner -->|"app.tenant_id na transação"| data
   data ~~~ legend
 
-  class session,request,edge,resolver,lookup,refusals,runner,data,legendImplemented implemented
-  class matrix,legendPlanned planned
+  class session,request,resolver,lookup,matrix,refusals,runner,data,legendImplemented implemented
+  class usecase,legendPlanned planned
   class person,legendPerson person
   class legend legendBox

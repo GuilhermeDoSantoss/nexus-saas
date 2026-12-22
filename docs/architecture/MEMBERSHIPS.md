@@ -32,7 +32,7 @@ Fonte e variantes da imagem: [índice dos diagramas](diagrams/README.md), visõe
 |---|---|---|
 | Quem é esta pessoa? (autenticação) | Keycloak e a validação do token; `identities` guarda (issuer, subject) | Implementado (`IAM-02`, `IAM-04`) |
 | Esta pessoa pertence a esta organização, com que papel? | **`memberships`** | **Este PR** (`ORG-06`) |
-| O que esse papel pode fazer aqui? (autorização) | Matriz de permissões do módulo `access` | Planejado (`ACC-01`) |
+| O que esse papel pode fazer aqui? (autorização) | Matriz de permissões do módulo `access` | Implementado (`ACC-01`, [autorização por papel](AUTHORIZATION.md)) |
 | Que dados esta transação enxerga? (isolamento) | Contexto de tenant + Row-Level Security | Implementado (`ISO-01`, `ISO-02`) |
 
 Misturar as quatro é a origem dos vazamentos típicos de SaaS: tratar "está autenticado" como
