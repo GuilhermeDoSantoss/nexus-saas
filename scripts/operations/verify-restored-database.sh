@@ -21,7 +21,10 @@
 #      organization is visible; a malformed context fails; identities cannot be read directly;
 #      the identity lookup answers a registered principal and nothing for an unknown one;
 #      each organization sees exactly its own memberships, and the membership lookup returns
-#      exactly the active memberships of a principal (ORG-06).
+#      exactly the active memberships of a principal (ORG-06); the idempotency records cannot be
+#      read directly and the provisioning lookup answers only their own identity (ORG-02); a
+#      plan period cannot be written for another organization (ENT-01); the audit trail still
+#      refuses changes, even from the administrator (AUD-01).
 #   4. Constraints still reject invalid data (checked inside a transaction that is rolled back).
 # Output names tables and counts only: no row, identifier or secret is printed.
 
@@ -183,6 +186,34 @@ if [ -n "$person" ]; then
     fail "membership lookup does not behave as before the backup"
   fi
 fi
+
+request=$(admin "select identity_id || ' ' || idempotency_key || ' ' || organization_id
+                  from public.provisioning_requests order by organization_id limit 1")
+if [ -n "$request" ]; then
+  set -- $request
+  answered=$(as_app "select organization_id from lookup.provisioning_result('$1', 'organization.create', '$2')")
+  stranger=$(as_app "select count(*) from lookup.provisioning_result(gen_random_uuid(), 'organization.create', '$2')")
+  if [ "$answered" = "$3" ] && [ "$stranger" = 0 ]; then
+    pass "provisioning lookup answers its own identity and nothing for another"
+  else
+    fail "provisioning lookup does not behave as before the backup"
+  fi
+  case "$(as_app "select count(*) from public.provisioning_requests")" in
+    *"permission denied"*) pass "idempotency records cannot be read directly by the runtime role" ;;
+    *) fail "the runtime role can read the idempotency records" ;;
+  esac
+  other=$(admin "select id from public.tenants where id <> '$3' order by id limit 1")
+  case "$(as_app "begin; select set_config('app.tenant_id', '$3', true);
+                  insert into public.subscriptions (tenant_id, id, plan_code)
+                  values ('$other', gen_random_uuid(), 'FREE'); rollback;")" in
+    *"row-level security"*) pass "a plan period cannot be written for another organization" ;;
+    *) fail "a plan period was accepted for another organization" ;;
+  esac
+fi
+case "$(admin_expecting_error "begin; delete from public.audit_events; rollback;")" in
+  *append-only*) pass "the audit trail still refuses changes, even from the administrator" ;;
+  *) fail "the audit trail accepted a change after the restore" ;;
+esac
 
 # 4. Constraints
 case "$(admin_expecting_error "begin; insert into public.tenants (id, slug, name)
