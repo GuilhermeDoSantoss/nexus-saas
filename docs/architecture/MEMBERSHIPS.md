@@ -11,8 +11,8 @@
 > case, endpoint, role change or revocation flow exists yet; deciding what a role may do is the
 > permission matrix (`ACC-02`), and choosing the tenant from the route is the resolver (`ISO-06`).
 
-**Estado:** implementado e testado na branch `feat/organization-memberships`, publicado em PR
-contra a `main`; **não integrado** até o merge. Não há use case, endpoint nem tela: o código
+**Estado:** implementado, testado e **integrado** na `main` (PR 34, `f4c0640`, CI e CodeQL verdes);
+aguarda o aceite do responsável. Não há use case, endpoint nem tela: o código
 concede e lê memberships apenas pelo repositório, dentro de uma transação de tenant.
 
 <p align="center">

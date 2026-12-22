@@ -128,6 +128,14 @@ humana.
   a branch padrão não for `main`, novos PRs de sincronização podem reaparecer: devem ser fechados
   sem merge, nunca resolvidos com merge da branch antiga em `main`.
 
+**Atualização de 2026-12-21, depois do PR 34 (`main` em `f4c0640`):** a previsão acima se
+confirmou. Logo depois do merge do PR 34 surgiram o PR 35 (`feat/organization-memberships` → branch
+antiga, aberto pelo botão "Compare & pull request", fechado sem merge com autorização) e o PR 36
+(`main` → branch antiga, aberto). Nenhum tem conteúdo exclusivo. A autorização expressa para a
+troca da branch padrão e para o ruleset foi renovada, e o proxy recusou de novo (HTTP 403). Os
+passos 6.1 e 6.2 continuam com o responsável, e a regra de destino dos PRs passou a valer como
+diretriz permanente (`.junie/guidelines_git.md`, seção 2.1).
+
 ### 6.1 Tornar `main` o branch padrão
 
 1. Repositório → **Settings** → **General** → seção **Default branch**.
