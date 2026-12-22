@@ -73,10 +73,8 @@ erDiagram
     }
     plans {
         text code PK "FREE ou PRO"
-        int project_limit
-        bigint price_cents
-        text currency
-        int period_days
+        int active_project_limit
+        boolean requires_payment
     }
     subscriptions {
         uuid tenant_id PK, FK
@@ -222,7 +220,7 @@ Roles (detalhes no ADR-002):
 | Tabela | Módulo | Por que é global | Constraints | Proteção |
 |---|---|---|---|---|
 | `identities` | `organizations` | Uma pessoa pode participar de várias organizações | PK `id` (UUID v4, `CHECK`); `UNIQUE (issuer, subject)`; `CHECK` de formato de emissor e sujeito | **Implementada** ([identidade global](../GLOBAL_IDENTITY.md)). Sem e-mail e sem nome: entram, se necessário, com a sessão do `IAM-02`. Runtime só com `INSERT (id, issuer, subject)`, sem leitura; resolve o identificador por `lookup.identity_of_principal`. Leitura de identidades de membros do tenant corrente: `ACC-02`. Sem `UPDATE`/`DELETE` |
-| `plans` | `entitlements` | Catálogo único controlado pelo backend | PK `code`; `CHECK (project_limit > 0)`; `CHECK (price_cents >= 0)`; `CHECK (currency = 'BRL')` | Runtime com `SELECT` das colunas do catálogo apenas, exceção nominal à regra das tabelas globais ([ADR-014](../../adr/ADR-014-runtime-access-to-planned-global-tables.md)); alterações somente por migration |
+| `plans` | `entitlements` | Catálogo único controlado pelo backend | PK `code`; `CHECK (code IN ('FREE','PRO'))`; `CHECK (active_project_limit > 0)`; preço, moeda e período com `PAY-01`, depois do `GOV-04` | Runtime com `SELECT` das colunas do catálogo apenas, exceção nominal à regra das tabelas globais ([ADR-014](../../adr/ADR-014-runtime-access-to-planned-global-tables.md)); alterações somente por migration |
 | `provisioning_requests` | `organizations` | A chave de idempotência existe antes de existir o tenant | PK `(identity_id, operation, idempotency_key)`; FK `identity_id → identities(id)`; FK `tenant_id → tenants(id)` | Runtime só com `INSERT`, sem `SELECT`, `UPDATE` ou `DELETE`; a requisição anterior da própria identidade é lida por função de lookup restrita ([ADR-014](../../adr/ADR-014-runtime-access-to-planned-global-tables.md)). Unicidade por `(identity_id, operation, idempotency_key)` |
 
 ### 3.2 Tabelas tenant-scoped
@@ -326,7 +324,11 @@ presença de `tenant_id` na chave é o que impede a referência cruzada.
    ([máquinas de estado](state-machines.md), seções 6 e 7). Falta decidir
    como representar o FREE (linha permanente ou ausência de PRO vigente) e a extensão de período;
    o índice único parcial `WHERE status = 'ACTIVE'` proposto acima só é válido em uma dessas
-   representações. Decisão na microtarefa `ENT-01`.
+   representações. **Proposta do `ENT-01`, pendente de aprovação:** FREE como período base
+   permanente, uma linha sem fim por organização (índice único parcial `WHERE plan_code = 'FREE'`),
+   e cada período PRO como outra linha; o índice `WHERE status = 'ACTIVE'` não foi criado
+   ([planos](../ENTITLEMENTS.md), seção 4). `plans` foi criada sem `price_cents`, `currency` e
+   `period_days`, que esperam o `GOV-04`.
 8. **Particionamento de `audit_events`:** não proposto para o volume de laboratório.
 
 ## ADRs relacionados
