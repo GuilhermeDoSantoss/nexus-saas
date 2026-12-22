@@ -142,6 +142,20 @@ policies e função, sem perda de dados: as colunas são as mesmas nas duas alte
   determinística e rollback provados.
 - Corpo da função de lookup revisado e coberto pelas regras do `RestrictedLookupCatalog`.
 
+## Validação realizada (2026-12-22, em PR)
+
+- `plans` (`ENT-01`): exatamente o `SELECT` das colunas declaradas; regra nova do verificador reprova
+  outra tabela global com leitura da runtime, com fixture.
+- `provisioning_requests` (`ORG-02`): sem `SELECT` da runtime; replay, conflito, outra identidade com
+  a mesma chave, 8 requisições simultâneas, rollback em 5 pontos de falha e privacidade da função
+  provados em PostgreSQL real; função coberta pelas regras do `RestrictedLookupCatalog`.
+- Dois ajustes de implementação, sem mudar a decisão: a coluna da organização criada chama-se
+  `organization_id` (não é chave de isolamento), e o registro usa `ON CONFLICT DO NOTHING` sem alvo,
+  porque nomear as colunas do alvo exigiria `SELECT` da runtime.
+- Retenção (item 6 da decisão): nenhum prazo foi aprovado. As chaves são mantidas até a decisão
+  `GOV-26`; o item "até lá nenhuma chave é criada" deixou de valer com a autorização do `ORG-02` em
+  2026-12-22, e a divergência fica registrada aqui.
+
 ## Riscos residuais
 
 - Injeção de SQL na runtime ainda pode chamar a função com argumentos escolhidos (ver acima).

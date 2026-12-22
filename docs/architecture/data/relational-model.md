@@ -48,7 +48,7 @@ erDiagram
         text operation PK
         text idempotency_key PK
         text payload_hash
-        uuid tenant_id FK
+        uuid organization_id FK
         timestamptz created_at
     }
     memberships {
@@ -160,7 +160,7 @@ erDiagram
 
     identities ||--o{ memberships : "participa"
     identities ||--o{ provisioning_requests : "solicita"
-    tenants ||--o{ provisioning_requests : "resulta em"
+    tenants ||--o| provisioning_requests : "resulta em"
     tenants ||--|{ memberships : "possui"
     tenants ||--o{ invitations : "emite"
     memberships ||--o{ invitations : "convida"
@@ -220,7 +220,7 @@ Roles (detalhes no ADR-002):
 |---|---|---|---|---|
 | `identities` | `organizations` | Uma pessoa pode participar de várias organizações | PK `id` (UUID v4, `CHECK`); `UNIQUE (issuer, subject)`; `CHECK` de formato de emissor e sujeito | **Implementada** ([identidade global](../GLOBAL_IDENTITY.md)). Sem e-mail e sem nome: entram, se necessário, com a sessão do `IAM-02`. Runtime só com `INSERT (id, issuer, subject)`, sem leitura; resolve o identificador por `lookup.identity_of_principal`. Leitura de identidades de membros do tenant corrente: `ACC-02`. Sem `UPDATE`/`DELETE` |
 | `plans` | `entitlements` | Catálogo único controlado pelo backend | PK `code`; `CHECK (code IN ('FREE','PRO'))`; `CHECK (active_project_limit > 0)`; preço, moeda e período com `PAY-01`, depois do `GOV-04` | Runtime com `SELECT` das colunas do catálogo apenas, exceção nominal à regra das tabelas globais ([ADR-014](../../adr/ADR-014-runtime-access-to-planned-global-tables.md)); alterações somente por migration |
-| `provisioning_requests` | `organizations` | A chave de idempotência existe antes de existir o tenant | PK `(identity_id, operation, idempotency_key)`; FK `identity_id → identities(id)`; FK `tenant_id → tenants(id)` | Runtime só com `INSERT`, sem `SELECT`, `UPDATE` ou `DELETE`; a requisição anterior da própria identidade é lida por função de lookup restrita ([ADR-014](../../adr/ADR-014-runtime-access-to-planned-global-tables.md)). Unicidade por `(identity_id, operation, idempotency_key)` |
+| `provisioning_requests` | `organizations` | A chave de idempotência existe antes de existir o tenant | PK `(identity_id, operation, idempotency_key)`; FK `identity_id → identities(id)`; FK `organization_id → tenants(id)` **adiada para o commit** (o registro é a primeira escrita da transação); único em `organization_id`; `CHECK` de operação, formato da chave e hash | Runtime só com `INSERT`, com `organization_id` igual ao tenant da transação; sem `SELECT`, `UPDATE` ou `DELETE`; o resultado anterior da própria identidade é lido por `lookup.provisioning_result` ([ADR-014](../../adr/ADR-014-runtime-access-to-planned-global-tables.md)). Coluna `organization_id` em vez de `tenant_id`: é referência, não chave de isolamento (`ORG-02`) |
 
 ### 3.2 Tabelas tenant-scoped
 

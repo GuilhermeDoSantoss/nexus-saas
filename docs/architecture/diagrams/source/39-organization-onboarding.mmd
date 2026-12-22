@@ -1,0 +1,65 @@
+%% Nexus SaaS - the first business flow: a person signs in and creates an organization (ORG-02).
+%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/organizations/application/usecase/DefaultCreateOrganizationUseCase.java,
+%% access/application/usecase/DefaultTenantProvisioning.java,
+%% organizations/adapter/outbound/persistence/JdbcProvisioningRequestRegistry.java,
+%% entitlements/application/usecase/DefaultStartFreePlanUseCase.java,
+%% audit/adapter/outbound/persistence/JdbcAuditTrail.java,
+%% backend/src/main/resources/db/changelog/organizations/provisioning-requests.sql,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/organizations/application/usecase/OrganizationProvisioningIntegrationTest.java,
+%% docs/architecture/ORGANIZATION_PROVISIONING.md.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Onboarding: do login à organização criada
+  accDescr {
+    A pessoa faz login pelo BFF com Authorization Code e PKCE; a identidade global é registrada
+    no login e fica na sessão. O navegador envia POST /app/api/v1/organizations com o token CSRF,
+    a Idempotency-Key, o nome e o slug. O caso de uso valida e normaliza a entrada e pede ao
+    módulo access uma transação para uma organização nova, com identificador UUID gerado no
+    servidor: nada do cliente escolhe a organização. Dentro dessa única transação, em ordem: o
+    registro de idempotência, que serializa requisições concorrentes com a mesma chave; a
+    organização, com slug único; a membership OWNER do criador; o plano FREE e o contador de
+    consumo zerado; e por último o evento de auditoria. Se o registro já existia, a função de
+    lookup restrita devolve a organização original e a resposta é a mesma, ou 409 se o conteúdo
+    mudou, sem abrir a organização existente. Qualquer falha desfaz tudo. Depois do commit, a
+    resposta é 201 com Location, e o acesso à organização passa a ser pelo resolvedor de tenant,
+    que encontra a pessoa como OWNER, pela matriz de permissões e pelo Row-Level Security.
+  }
+
+  person(["Pessoa"])
+  login["`**Login no BFF**<br/>OIDC com PKCE; sessão no servidor;<br/>identidade global registrada`"]
+  request["`**POST /app/api/v1/organizations**<br/>CSRF · Idempotency-Key · nome e slug`"]
+  usecase["`**CreateOrganizationUseCase**<br/>valida e normaliza;<br/>impressão digital SHA-256`"]
+  context["`**Transação de uma organização nova**<br/>access gera o UUID no servidor;<br/>set_config local antes de tudo`"]
+
+  subgraph tx["Uma transação PostgreSQL · tudo ou nada · Row-Level Security em toda tabela"]
+    direction TB
+    step1["`**1. provisioning_requests**<br/>pessoa + chave; concorrentes esperam aqui`"]
+    step2["`**2. tenants**<br/>slug único: ocupado → 409`"]
+    step3["`**3. memberships**<br/>criador como OWNER`"]
+    step4["`**4. subscriptions + usage**<br/>FREE sem fim · 0 projetos ativos`"]
+    step5["`**5. audit_events**<br/>organization.provisioned, por último`"]
+    step1 --> step2 --> step3 --> step4 --> step5
+  end
+
+  replay["`**Chave já registrada**<br/>lookup restrito: mesmo conteúdo →<br/>mesma resposta · outro → 409`"]
+  created["`**201 Created**<br/>Location · id, nome e slug`"]
+  rollback["Falha em qualquer passo:<br/>ROLLBACK, nenhuma linha fica"]
+  after["`**Requisições seguintes**<br/>resolvedor de tenant → OWNER →<br/>matriz de permissões → RLS`"]
+
+  subgraph legend["Legenda"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendNote["Caminho alternativo"]
+  end
+
+  person --> login --> request --> usecase --> context --> tx
+  step1 -.->|"já existia"| replay
+  step5 -->|"COMMIT"| created
+  tx -.-> rollback
+  created --> after
+  after ~~~ legend
+
+  class login,request,usecase,context,step1,step2,step3,step4,step5,created,after,legendImplemented implemented
+  class replay,rollback,legendNote note
+  class person person
+  class tx boundary
+  class legend legendBox
