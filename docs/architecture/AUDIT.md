@@ -1,0 +1,62 @@
+# Trilha de auditoria de negócio (`AUD-01`)
+
+> **English summary.** `audit_events` is the business record of who did what to which resource in
+> which organization. It is append-only three times over: the runtime role may only insert, a
+> trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` even for the owner, and the event is written
+> inside the tenant transaction of the change it describes, as its last write, so a rolled-back change
+> leaves no success event. The recording use case never opens a transaction of its own. Values are a
+> closed vocabulary of identifiers (checked by the domain and again by the database); no request
+> body, token, e-mail, name or payment data, and no free-form metadata. The time is the database's,
+> the correlation id comes from the request's logging context.
+
+**Estado:** implementado e testado na branch `feat/transactional-audit`, publicado em PR empilhado
+contra a `main`; **não integrado**. O primeiro evento de produção é o do provisionamento (`ORG-02`).
+A consulta paginada da trilha (`GET /organizations/{t}/audit`, permissão `AUDIT_READ`) é outra
+microtarefa: a runtime ainda não tem `SELECT` na tabela.
+
+## 1. Auditoria de negócio não é log técnico
+
+| | Log técnico | Trilha de auditoria |
+|---|---|---|
+| Para quê | Diagnosticar o sistema | Responder "quem fez o quê, onde e quando" para o cliente e para a operação |
+| Garantia | Melhor esforço: pode ser amostrado, rotacionado, perdido | Confirmado na mesma transação da mudança: existe se e somente se a mudança existe |
+| Conteúdo | Mensagem, nível, código de erro, rota | Organização, ator, ação, tipo e identificador do recurso, instante, correlation id |
+| Ligação | `correlationId` | O mesmo `correlationId`, para juntar os dois quando preciso |
+
+## 2. Modelo
+
+| Coluna | Origem | Regra |
+|---|---|---|
+| `tenant_id`, `id` | Contexto da transação; UUID gerado | PK `(tenant_id, id)`; FK para `tenants` |
+| `actor_identity_id` | A identidade do `TenantContext`, nunca um argumento separado | Por valor, sem FK: a trilha sobrevive a mudanças de membership |
+| `action` | Capacidade que registra | `organization.provisioned`: palavras minúsculas separadas por ponto, até 64 |
+| `resource_type`, `resource_id` | Capacidade que registra | Uma palavra; identificador sem espaços, até 128 |
+| `occurred_at` | `now()` do banco | A runtime não pode escolher (`42501`) |
+| `correlation_id` | Contexto de log da requisição (`correlationId`) | Só o formato do filtro de correlação; ausente fora de HTTP |
+
+Ficou fora a coluna `metadata jsonb` do modelo planejado: nada precisa dela, e uma coluna livre é
+por onde dado pessoal entra por acidente. Se um evento precisar de mais contexto, entra como coluna
+tipada com a capacidade que precisar.
+
+## 3. Garantias
+
+| Garantia | Como |
+|---|---|
+| Atomicidade com a mudança | `RecordAuditEventUseCase` não tem executor de transação; `JdbcAuditTrail` exige a transação ativa da mesma organização (`TenantTransactionGuard`) antes do `INSERT` |
+| Isolamento | Policy canônica `FOR ALL` em `tenant_id`; a runtime não grava evento de outra organização (`42501`) |
+| Append-only | Runtime só com `INSERT` das colunas, sem `SELECT`, `UPDATE`, `DELETE`, `TRUNCATE`; trigger `BEFORE UPDATE OR DELETE` e `BEFORE TRUNCATE` recusa até o dono |
+| Vocabulário fechado | `AuditEvent` valida; `CHECK` no banco valida de novo |
+| Índice para a consulta futura | `(tenant_id, occurred_at, id)` |
+
+Limite honesto: o superusuário do PostgreSQL pode desabilitar o trigger. Isso é operação de
+plataforma, fora do alcance da aplicação, e fica para a trilha de acesso administrativo do
+ambiente.
+
+## 4. Evidências
+
+| Evidência | Onde |
+|---|---|
+| Evento gravado com ator do contexto, hora do banco e correlation id; rollback não deixa evento; fora da transação ou em transação de outra organização, recusado; runtime só acrescenta na própria organização; dono não altera nem apaga (trigger); texto livre recusado pelo banco; correlation id malformado não é gravado | `AuditTrailIntegrationTest` (7) |
+| Vocabulário e formatos | `AuditEventTest` (19) |
+| Ator e organização sempre do contexto | `DefaultRecordAuditEventUseCaseTest` (2) |
+| Mutações: ator fora do contexto; guarda de transação removida | Reprovadas (registro no checklist) |
