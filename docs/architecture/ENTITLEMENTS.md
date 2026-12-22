@@ -10,8 +10,8 @@
 > `StartFreePlanUseCase` inside the provisioning transaction. Price and period of PRO are not stored
 > yet: they are still undecided (`GOV-04`).
 
-**Estado:** implementado e testado na branch `feat/plan-catalog`, publicado em PR empilhado contra a
-`main`; **não integrado**. Nenhuma rota lê plano ou consumo ainda; o único chamador de produção é o
+**Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**; aceite pendente do CI verde
+da `main`. Nenhuma rota lê plano ou consumo ainda; o único chamador de produção é o
 provisionamento (`ORG-02`).
 
 ## 1. O que existe

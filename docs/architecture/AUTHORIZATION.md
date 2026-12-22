@@ -12,8 +12,8 @@
 > lists members and in which view, plan reading by every member, several OWNERs) are in it. A denial is `403 authorization.permission_denied`, with a constant detail.
 > The matrix reads nothing from the database and keeps no state.
 
-**Estado:** implementado e testado na branch `feat/role-based-access-control`, publicado em PR
-contra a `main`; **não integrado** até o merge. Nenhum caso de uso de negócio usa a matriz ainda:
+**Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**, com as decisões do `GOV-25`;
+aceite pendente do CI verde da `main` (bloqueado pelo `Secret scan`, ver `INC-01` no checklist). Nenhum caso de uso de negócio usa a matriz ainda:
 projetos, tarefas, membros e pagamentos trarão os seus. A prova HTTP usa rotas que existem só no
 contexto de teste.
 

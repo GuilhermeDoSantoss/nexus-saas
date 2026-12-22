@@ -9,8 +9,8 @@
 > body, token, e-mail, name or payment data, and no free-form metadata. The time is the database's,
 > the correlation id comes from the request's logging context.
 
-**Estado:** implementado e testado na branch `feat/business-audit-trail`, publicado em PR empilhado
-contra a `main`; **não integrado**. O primeiro evento de produção é o do provisionamento (`ORG-02`).
+**Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**; aceite pendente do CI verde
+da `main`. O primeiro evento de produção é o do provisionamento (`ORG-02`).
 A consulta paginada da trilha (`GET /organizations/{t}/audit`, permissão `AUDIT_READ`) é outra
 microtarefa: a runtime ainda não tem `SELECT` na tabela.
 

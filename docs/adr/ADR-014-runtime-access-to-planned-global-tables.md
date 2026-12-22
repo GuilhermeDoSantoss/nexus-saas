@@ -142,7 +142,7 @@ policies e função, sem perda de dados: as colunas são as mesmas nas duas alte
   determinística e rollback provados.
 - Corpo da função de lookup revisado e coberto pelas regras do `RestrictedLookupCatalog`.
 
-## Validação realizada (2026-12-22, em PR)
+## Validação realizada (2026-12-22, integrada na `main` em `7adf83d`)
 
 - `plans` (`ENT-01`): exatamente o `SELECT` das colunas declaradas; regra nova do verificador reprova
   outra tabela global com leitura da runtime, com fixture.

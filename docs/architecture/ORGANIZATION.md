@@ -152,7 +152,7 @@ deste PR; a estratégia recomendada está na seção 4.1.
 
 ### 4.1 Primeira organização sem membership: estratégia recomendada para o `ORG-02`
 
-Análise de 2026-12-21, **implementada no `ORG-02`** (em PR) como descrita, com uma diferença: o
+Análise de 2026-12-21, **implementada no `ORG-02`** (em `main`) como descrita, com uma diferença: o
 registro de idempotência guarda a organização criada em `organization_id`, e o replay não abre a
 organização existente ([provisionamento](ORGANIZATION_PROVISIONING.md), seção 4).
 
