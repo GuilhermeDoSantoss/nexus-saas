@@ -6,52 +6,58 @@
 %% backend/src/test/java/com/guilhermedosantoss/nexus/testsupport/ApprovedLookupAccess.java,
 %% backend/src/main/java/com/guilhermedosantoss/nexus/shared/adapter/outbound/persistence/JdbcTenantTransactionRunner.java,
 %% backend/src/main/resources/db/changelog/identity/global-identities.sql,
-%% docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md, docs/adr/ADR-013-lookup-function-ownership.md.
+%% backend/src/main/java/com/guilhermedosantoss/nexus/access/adapter/inbound/web/TenantAccessArgumentResolver.java,
+%% backend/src/main/java/com/guilhermedosantoss/nexus/access/application/usecase/DefaultTenantAccessResolver.java,
+%% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/adapter/outbound/persistence/JdbcActiveMembershipLookup.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/access/adapter/inbound/web/TenantAccessHttpIntegrationTest.java,
+%% docs/architecture/TENANT_ACCESS_RESOLUTION.md, docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md,
+%% docs/adr/ADR-013-lookup-function-ownership.md.
 %% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
 flowchart TB
-  accTitle: Da identidade autenticada ao contexto de tenant
+  accTitle: Da requisição aos dados isolados da organização
   accDescr {
-    Uma pessoa autenticada pode ser membro de duas empresas. O token é validado pela
-    aplicação, que já existe. O resolvedor de tenant, planejado, passará ao banco apenas o
-    emissor e o sujeito do token validado. No PostgreSQL, a função de lookup, já implementada,
-    de propriedade da role nexus_lookup e executável só pela role da aplicação, devolve as
-    memberships ativas dessa identidade: organização, papel e status da organização. O
-    schema lookup, os privilégios, a verificação de catálogo que exige essa forma e as
-    tabelas identities, tenants e memberships estão implementados. O resolvedor confronta a
-    organização da rota com essas memberships, nega com 404 sem membership ativa e com 403
-    se a organização estiver suspensa, e só então entrega o contexto ao
-    TenantTransactionRunner, que já existe, cujas policies de RLS limitam cada transação a
-    uma organização.
+    Uma pessoa faz login no Keycloak, sistema externo, e o BFF guarda na sessão do servidor o
+    emissor e o sujeito do token validado e a identidade registrada. Uma requisição nomeia uma
+    organização na rota; esse valor é só um pedido. A borda HTTP, implementada, lê a pessoa
+    apenas da sessão e a organização apenas da rota, nunca de cabeçalho ou corpo. O resolvedor
+    de tenant, implementado, pergunta ao módulo organizations, em uma única consulta às funções
+    de lookup restritas do PostgreSQL, se existe membership ativa daquela pessoa naquela
+    organização. Sem membership ativa, a resposta é 404; organização suspensa, 403; banco
+    indisponível, 503. Com membership ativa em organização ativa, sai o contexto com o papel.
+    A matriz de permissões por papel e os casos de uso de negócio são planejados. O
+    TenantTransactionRunner, implementado, liga a organização à transação, e as policies de
+    Row-Level Security devolvem só as linhas dela.
   }
 
-  person["`**Pessoa autenticada**<br/>membro da Empresa A (ADMIN)<br/>e da Empresa B (VIEWER)`"]
-  token["`**Token validado**<br/>assinatura, emissor, audiência e expiração;<br/>fornece issuer e subject`"]
-  resolver["`**Resolução do tenant**<br/>usa issuer e subject só do token validado,<br/>nunca de cabeçalho, rota ou corpo`"]
-  lookupFunction["`**PostgreSQL · lookup.memberships_of_principal**<br/>SECURITY DEFINER, dono nexus_lookup,<br/>EXECUTE só para nexus_app;<br/>devolve memberships ACTIVE da identidade`"]
-  guard["`**Schema lookup e verificação de catálogo**<br/>dono, EXECUTE, search_path fixo, SQL estável,<br/>colunas lidas e CREATE conferidos;<br/>função criada pelo Liquibase na receita do ADR-013`"]
-  identities["`**PostgreSQL · identities**<br/>nexus_app só insere; nexus_lookup lê<br/>id, issuer e subject (identity_of_principal)`"]
-  registries["`**PostgreSQL · memberships, tenants**<br/>nexus_lookup lê só colunas declaradas;<br/>nexus_app não lê sem contexto`"]
-  decision["`**Validação da membership**<br/>organização da rota, membership ACTIVE<br/>e organização ACTIVE: contexto<br/>organização SUSPENDED: 403<br/>sem membership ativa: 404`"]
+  person["`**Pessoa**<br/>login no Keycloak`"]
+  session["`**Sessão do BFF**<br/>issuer, subject do token validado<br/>e identidade registrada`"]
+  request["`**Requisição**<br/>/app/api/v1/organizations/{tenantId}/…<br/>a organização da rota é só um pedido`"]
+  edge["`**Borda HTTP do resolvedor**<br/>pessoa só da sessão, organização só da rota;<br/>cabeçalho, query e corpo ignorados`"]
+  resolver["`**TenantAccessResolver (access)**<br/>membership ACTIVE e organização ACTIVE:<br/>contexto e papel`"]
+  lookup["`**PostgreSQL · funções de lookup**<br/>uma consulta: identidade e membership<br/>da pessoa naquela organização`"]
+  refusals["`**Recusas em Problem Details**<br/>404 tenant.not_found · 403 tenant.suspended<br/>503 banco indisponível`"]
+  matrix["`**Matriz de permissões (ACC-01)**<br/>o papel permite esta ação?`"]
   runner["`**TenantTransactionRunner**<br/>set_config('app.tenant_id', ?, true)<br/>antes de qualquer consulta`"]
-  policies["`**PostgreSQL · policies de RLS**<br/>forma canônica: cada transação<br/>alcança só a sua organização`"]
+  data["`**PostgreSQL · Row-Level Security**<br/>só as linhas desta organização`"]
 
   subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
     direction LR
     legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendPerson["Pessoa"]
   end
 
-  person --> token
-  token -.->|"issuer, subject"| resolver
-  resolver -.->|"chamada parametrizada"| lookupFunction
-  guard -->|"exige a forma aprovada"| lookupFunction
-  lookupFunction -->|"lê colunas concedidas"| identities
-  lookupFunction -->|"lê colunas concedidas"| registries
-  lookupFunction -.->|"organização, papel,<br/>status da organização"| decision
-  decision -.->|"TenantContext validado"| runner
-  runner -->|"app.tenant_id<br/>na transação"| policies
-  policies ~~~ legend
+  person --> session
+  session --> request
+  request --> edge
+  edge -->|"pessoa + organização pedida"| resolver
+  resolver -->|"via organizations"| lookup
+  resolver -->|"sem vínculo, suspensa, falha"| refusals
+  resolver -->|"TenantAccess"| runner
+  resolver -.->|"papel"| matrix
+  matrix -.-> runner
+  runner -->|"app.tenant_id na transação"| data
+  data ~~~ legend
 
-  class token,guard,identities,lookupFunction,registries,policies,runner,legendImplemented implemented
-  class resolver,decision,legendPlanned planned
+  class session,request,edge,resolver,lookup,refusals,runner,data,legendImplemented implemented
+  class matrix,legendPlanned planned
   class person,legendPerson person
   class legend legendBox

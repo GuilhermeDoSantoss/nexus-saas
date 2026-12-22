@@ -7,13 +7,13 @@
 > `nexus_lookup` in a dedicated `lookup` schema. Delivered for real: the `lookup` schema
 > (provisioning), its privileges (Liquibase changeset), and a catalog check that fails the build on
 > any function, privilege, column read, policy, ownership or `CREATE` outside an explicit,
-> reviewed declaration. The membership function itself reads `identities`, `tenants` and
-> `memberships`, which arrive with `IAM-04`, `ORG-01` and `ORG-02`: until then it is proven on
-> fixture tables, created by Liquibase with the exact recipe, against real PostgreSQL 17.12. The
-> binding of the function's arguments to the validated token is `ISO-06`. `ISO-03` is therefore
-> delivered **partially**, and this document says precisely which part.
+> reviewed declaration. The membership function was first proven on fixture tables created by
+> Liquibase with the exact recipe, then created in the real schema over `identities`, `tenants` and
+> `memberships` (`ORG-06`). Its only caller is the tenant access resolver (`ISO-06`), which takes
+> the arguments from the identity token validated at login, kept in the server-side session, and
+> never from the request ([tenant resolution](TENANT_ACCESS_RESOLUTION.md)).
 
-Visão: [da identidade autenticada ao contexto de tenant](diagrams/rendered/36-restricted-membership-lookup.light.svg)
+Visão: [da requisição aos dados isolados da organização](diagrams/rendered/36-restricted-membership-lookup.light.svg)
 ([escuro](diagrams/rendered/36-restricted-membership-lookup.dark.svg)). Pressupõe o
 [contexto por transação](TENANT_TRANSACTION_CONTEXT.md) (`ISO-01`) e o
 [isolamento por RLS](TENANT_ROW_LEVEL_SECURITY.md) (`ISO-02`).
@@ -30,7 +30,7 @@ Visão: [da identidade autenticada ao contexto de tenant](diagrams/rendered/36-r
 | Função `memberships_of_principal`: contrato, isolamento, revogação, concorrência, plano | **Provado com fixture** | `RestrictedMembershipLookupIntegrationTest`, `...QueryPlanIntegrationTest` |
 | Função `lookup.identity_of_principal` no schema real: o identificador de um principal | **Implementado** (`IAM-04`): primeira função de produção pela receita A2, declarada em `ApprovedLookupAccess.APPLICATION` | changeset `identity-lookup-identity-of-principal`; [identidade global](GLOBAL_IDENTITY.md) |
 | Função `lookup.memberships_of_principal` no schema real | **Implementado** (`ORG-06`): sobre `identities`, `memberships` e `tenants`, pela receita A2, declarada em `ApprovedLookupAccess.APPLICATION`; devolve `tenant_id`, `role` e `tenant_status` das memberships ativas | changeset `organizations-lookup-memberships-of-principal`; `MembershipLookupIntegrationTest`; [memberships](MEMBERSHIPS.md) |
-| Argumentos da função vindos só do token validado; `403`/`404` | **Pendente** (`ISO-06`) | — |
+| Argumentos da função vindos só do token validado; `403`/`404` | **Implementado** (`ISO-06`): emissor e sujeito só da sessão do BFF; `404 tenant.not_found`, `403 tenant.suspended` | `TenantAccessHttpIntegrationTest`, `TenantAccessArgumentResolverTest`; [resolução do tenant](TENANT_ACCESS_RESOLUTION.md) |
 | Lookup de convite por hash e de cobrança por referência | **Pendente** (`INV`, `PAY-05`), mesma receita | — |
 
 O que foi provado com fixture usa tabelas criadas num schema de teste, nunca em `public`: criar
@@ -78,16 +78,20 @@ O banco não sabe quem está chamando a função. Ele recebe dois textos e devol
 quem os possui. A restrição "à identidade autenticada" depende, portanto, de onde a aplicação tira
 esses textos:
 
-1. O token chega no cabeçalho `Authorization` e é validado pelo Resource Server: assinatura com as
-   chaves do provedor (busca limitada em tempo, tamanho e frequência, `SEC-06`), emissor igual ao
-   configurado, audiência `nexus-api`, expiração.
-2. Só um token válido produz um `Jwt` no `SecurityContext`. O `issuer` e o `subject` usados no
-   lookup **são os desse objeto**, nunca de cabeçalho, rota, query string ou corpo.
-3. A organização da rota é confrontada com o resultado do lookup. Ela nunca é argumento do lookup.
+1. No login do BFF, o ID token é validado (assinatura com as chaves do provedor, com busca
+   limitada pelo `SEC-06`, emissor, audiência, expiração e nonce) e a identidade é registrada. A
+   sessão do servidor guarda o emissor e o sujeito desse token e o `IdentityId`.
+2. O `issuer` e o `subject` usados no lookup **são os da sessão**, nunca de cabeçalho, rota, query
+   string, corpo ou claim enviado na requisição. Só o módulo `access` pode construir o valor que os
+   carrega (`AuthenticatedIdentity`, regra ArchUnit).
+3. A organização da rota é confrontada com o resultado do lookup.
 
-O passo 2 é o contrato do Tenant Resolver (`ISO-06`) e ainda não existe em código. Até lá nenhum
-código de produção chama a função. O teste que fixa esse contrato (um `subject` diferente na
-requisição não muda o resultado) é critério de aceite do `ISO-06`.
+Os passos 2 e 3 são o Tenant Resolver (`ISO-06`, [resolução do tenant](TENANT_ACCESS_RESOLUTION.md)).
+A consulta de produção aplica o filtro por organização ao resultado da função, numa só instrução
+junto com `lookup.identity_of_principal`. Tokens de integração (`/api/v1`) não chegam ao lookup:
+recebem `403` até existir o vínculo do service principal (`IAM-05`). Testes que fixam o contrato:
+cabeçalho e query com outra organização não mudam o resultado, e a identidade da sessão precisa
+coincidir com a do banco.
 
 Dentro do banco, a fronteira é a própria função:
 
@@ -241,9 +245,9 @@ pela aplicação como `nexus_migrator`, função chamada como `nexus_app`.
 | Identidade só em A, só em B, nas duas (com papel por organização) | `eachIdentitySeesExactlyItsOwnActiveMemberships`, `anIdentityInTwoOrganisationsGetsBothWithTheRoleItHoldsInEach` | Provado com fixture |
 | Identidade sem vínculos | `anIdentityWithoutMembershipsGetsNothing` | Provado com fixture |
 | Vínculo revogado; revogação vale na consulta seguinte | `aRevokedMembershipIsNotReturned`, `revokingAMembershipRemovesItFromTheNextLookup` | Provado com fixture |
-| Organização suspensa | `aSuspendedOrganisationIsReturnedWithItsStatus` | Provado com fixture; o `403` é do `ISO-06` |
-| Identidade inválida; sem identidade | `argumentsThatAreNotExactlyAnAuthenticatedIdentityMatchNothing`, `theSameSubjectUnderAnotherIssuerIsAnotherIdentity` | Provado no banco; a origem dos argumentos é do `ISO-06` |
-| Identidade diferente da autenticada | — | **Pendente (`ISO-06`)**: o banco não conhece o chamador |
+| Organização suspensa | `aSuspendedOrganisationIsReturnedWithItsStatus` | Provado com fixture e na função real; o `403 tenant.suspended` é dado pelo `ISO-06` |
+| Identidade inválida; sem identidade | `argumentsThatAreNotExactlyAnAuthenticatedIdentityMatchNothing`, `theSameSubjectUnderAnotherIssuerIsAnotherIdentity` | Provado no banco; a origem dos argumentos é provada no `ISO-06` |
+| Identidade diferente da autenticada | `TenantAccessArgumentResolverTest`, `aSessionIdentityThatDoesNotMatchTheStoredOneIsRefused`, regra ArchUnit de `AuthenticatedIdentity` | **Provado no `ISO-06`**: o banco não conhece o chamador, a aplicação garante a origem |
 | Runtime executa só o contrato autorizado | `theRuntimeRoleExecutesOnlyTheApprovedLookup` | Provado |
 | Runtime sem acesso genérico aos dados | `theRuntimeRoleCannotReadTheTablesBehindTheLookup` | Provado com controle positivo |
 | `PUBLIC` sem execução indevida | Regra `LOOKUP_FUNCTION_EXECUTE_NOT_ALLOWED`; `theMigrationRoleCannotExecuteTheLookupItHandedOver` | Provado |
@@ -288,7 +292,7 @@ por decisão de produto.
 | Tabelas `tenants`, `memberships` | **Feito** no `ORG-06`: `memberships` criada; leitura de `(id, status)` de `tenants` e de `(tenant_id, identity_id, role, status)` de `memberships` pelo `nexus_lookup`, com policies só de leitura, em changeset próprio | `ORG-06` |
 | Função real | **Feito** no `ORG-06`: receita da seção 6, a mesma assinatura da fixture e a entrada em `ApprovedLookupAccess.APPLICATION`. Diferença da fixture: o resultado tem `tenant_status`, para o resolvedor distinguir organização suspensa (`GOV-15`) | `ORG-06` |
 | Policies da runtime em `tenants`; leitura de identidades de membros do tenant corrente | `tenants`: **feito** no `ORG-01` (policy canônica sobre `id`, regra nominal no verificador). Identidades de membros: `identities` hoje é só inserção para a runtime | `ACC-02` |
-| Argumentos só do token validado; `403`/`404` | Tenant Resolver e seus testes | `ISO-06` |
+| Argumentos só do token validado; `403`/`404` | **Feito** no `ISO-06`: Tenant Resolver, borda HTTP e seus testes | `ISO-06` |
 | Lista de organizações com nome ou slug para a interface | Decidir entre ampliar o resultado desta função (e a declaração) ou criar uma função própria de listagem | `ORG-03` |
 | Convite por hash, cobrança por referência | Mesma receita, mesma verificação | `INV`, `PAY-05` |
 

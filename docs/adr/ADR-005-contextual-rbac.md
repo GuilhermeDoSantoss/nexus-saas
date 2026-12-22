@@ -47,9 +47,13 @@ módulos:
   inclusive `organizations`, que precisa de autorização para convidar e alterar papéis.
 - A decisão continua única: só `access` responde "este papel tem esta permissão?".
 
-Este mecanismo é derivado da tabela de módulos do blueprint e ainda não foi implementado. Passa
-a ser provado por regras ArchUnit (grafo acíclico; nenhum módulo de negócio depende de `access`)
-quando `ISO-06` e `ACC-01` forem entregues. Detalhe em
+Este mecanismo é derivado da tabela de módulos do blueprint. A primeira verificação, o contexto de
+tenant, está implementada no `ISO-06` ([resolução do tenant](../architecture/TENANT_ACCESS_RESOLUTION.md)),
+com uma diferença de colocação: `access` chama diretamente o use case publicado por
+`organizations`, sem porta própria que só repassaria a chamada. As regras ArchUnit previstas estão
+no build: grafo acíclico, nenhum módulo além do `bootstrap` depende de `access`, só `access` cria
+`TenantContext` e `AuthenticatedIdentity`. A segunda e a terceira verificações chegam com o `ACC-01`
+e com cada capacidade. Detalhe em
 [`ARCHITECTURE.md`, seção 3.4](../architecture/ARCHITECTURE.md#34-autorização-entre-módulos-sem-ciclo).
 
 ### Matriz proposta

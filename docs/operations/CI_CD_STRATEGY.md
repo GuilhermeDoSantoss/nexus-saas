@@ -136,6 +136,13 @@ troca da branch padrão e para o ruleset foi renovada, e o proxy recusou de novo
 passos 6.1 e 6.2 continuam com o responsável, e a regra de destino dos PRs passou a valer como
 diretriz permanente (`.junie/guidelines_git.md`, seção 2.1).
 
+**Atualização de 2026-12-22:** o passo 6.1 foi aplicado pelo responsável: `main` é a branch padrão.
+O passo 6.2 está incompleto: existe um ruleset `main-protection`, mas com `enforcement: disabled`,
+sem branch alvo e só com as regras de exclusão e de force push, então a proteção efetiva de `main`
+continua vazia. Faltam ativá-lo, apontá-lo para `main` e acrescentar pull request obrigatório com
+resolução de conversas, merge commit e os seis checks da tabela acima. O PR 36 (`main` → branch
+antiga) foi fechado sem merge, com autorização.
+
 ### 6.1 Tornar `main` o branch padrão
 
 1. Repositório → **Settings** → **General** → seção **Default branch**.

@@ -63,7 +63,7 @@ flowchart TD
 |---|---|---|---|
 | `shared` | Abstrações de use case, `TenantId`, `IdentityId`, `TenantContext`, porta `TenantTransactionRunner`, contrato de autorização, erros base, paginação por cursor | — | P0 |
 | `organizations` | Tenant (organização), identidade global, membership, convite, provisionamento atômico, idempotência de provisionamento | `tenants`, `identities`, `memberships`, `invitations`, `provisioning_requests` | P0 |
-| `access` | Principal (issuer + subject), matriz de permissões, implementação do `TenantAccessResolver`; consulta membership por porta | — | P0 |
+| `access` | Principal (issuer + subject), matriz de permissões, implementação do `TenantAccessResolver` (`ISO-06`); consulta membership pelo use case publicado de `organizations` | — | P0 |
 | `entitlements` | Catálogo de planos, assinaturas, consumo e quota; ativa o PRO após confirmação de `payments`; feature flags por organização (P1) | `plans`, `subscriptions`, `usage` | P0 |
 | `projects` | Projetos, atribuição de membros, tarefas e máquina de estados | `projects`, `project_members`, `tasks` | P0 |
 | `payments` | Cobranças, máquina de estados, `PaymentGateway`, notificações, ativação | `payments`, `payment_events` | P0 |

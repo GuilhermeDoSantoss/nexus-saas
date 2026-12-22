@@ -115,7 +115,17 @@ class ArchitectureRulesDetectionTest {
             named(
                 "business module creating a tenant context by constructor reference",
                 VIOLATING_RULES.tenantContextIsCreatedOnlyByTheAccessModule()),
-            "TenantContextReferencingUseCase"));
+            "TenantContextReferencingUseCase"),
+        arguments(
+            named(
+                "business module importing the access module",
+                VIOLATING_RULES.noModuleDependsOnTheAccessModule()),
+            "AccessCoupledUseCase"),
+        arguments(
+            named(
+                "business module building an authenticated identity",
+                VIOLATING_RULES.authenticatedIdentityIsCreatedOnlyByTheAccessModule()),
+            "PrincipalForgingUseCase"));
   }
 
   @ParameterizedTest(name = "{0}")

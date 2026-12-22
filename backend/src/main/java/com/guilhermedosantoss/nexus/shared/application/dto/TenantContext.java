@@ -21,7 +21,8 @@ import java.util.Objects;
  * <p><strong>What it does not prove.</strong> Holding a context means the membership check
  * happened; it does not mean the action is allowed. Each use case still authorizes the specific
  * operation against the permission matrix before opening its transaction. The role of the member is
- * added to this record together with that matrix.
+ * not part of this record: the resolver returns it next to the context, in {@link TenantAccess}, so
+ * that persistence code, which only needs the tenant, never sees an authorization input.
  *
  * @param tenantId tenant whose data the operation may read and write
  * @param identityId identity on whose behalf the operation runs

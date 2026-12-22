@@ -16,10 +16,10 @@
 > migration role, functions created by it and transferred to `nexus_lookup` under a `CREATE` grant
 > that is given and taken back inside the same migration transaction, schema-qualified bodies and
 > `search_path = pg_catalog, pg_temp`. **Accepted** by the project owner on 2026-12-21. The
-mechanism and the first production function (`lookup.identity_of_principal`) are in `main`; the
-memberships function waits for the `tenants` and `memberships` tables, and the guarantee that only
-the validated token's `issuer` and `subject` reach a function waits for the Tenant Resolver
-(`ISO-06`). The evidence is versioned and reproducible.
+mechanism and both production functions (`lookup.identity_of_principal`,
+`lookup.memberships_of_principal`) are in `main`. The tenant access resolver (`ISO-06`) is their
+caller and passes only the `issuer` and `subject` of the identity token validated at login, kept in
+the server-side session. The evidence is versioned and reproducible.
 
 ## Problema
 
@@ -159,8 +159,9 @@ nem SQL dinâmico; `STRICT` faz argumento `NULL` devolver nenhuma linha.
 
 O banco não tem como saber quem está chamando: a restrição "à identidade autenticada" é garantida
 pela aplicação, que só passa `issuer` e `subject` extraídos do token validado, nunca de entrada do
-cliente. Isso é verificado por teste e revisão no `ISO-06` (Tenant Resolver), o primeiro código que
-chama a função.
+cliente. Isso é verificado no `ISO-06` (Tenant Resolver), o código que chama a função: a borda HTTP
+lê o par só da sessão, uma regra ArchUnit impede outros módulos de construir o valor que o carrega,
+e testes provam que cabeçalhos, query e uma identidade de sessão divergente não mudam o resultado.
 
 ### Funções em produção
 
@@ -224,7 +225,7 @@ própria:
 | Infraestrutura | **Implementada, em `main`** (PR 17) | Schema `lookup` no provisionamento; changeset `tenant-isolation-restricted-lookup-schema`; `RestrictedLookupCatalog` (17 regras) e `ApprovedLookupAccess` no build |
 | Validação com fixtures | **Concluída** (`ISO-03`) | Receita executada pelo Liquibase 5.0.5 em PostgreSQL 17.12: transferência, falha no meio sem resíduo, substituição, sequestro por `pg_temp`, enumeração ([lookup restrito](../architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)) |
 | Validação com tabela real | **Identidade e memberships concluídas**; convite e cobrança pendentes | `lookup.identity_of_principal` sobre `identities` (PR 19, em `main`). `lookup.memberships_of_principal` sobre `identities`, `memberships` e `tenants` (`ORG-06`, PR 34, em `main`), com 9 testes em PostgreSQL real e verificação no laboratório de recuperação. Convite e cobrança: `INV`, `PAY-05` |
-| Capacidade funcional | **Não concluída** | Nenhum código resolve ainda o tenant de uma requisição: o Tenant Resolver é o `ISO-06`, que também prova que só `issuer` e `subject` do token validado chegam à função |
+| Capacidade funcional | **Implementada no `ISO-06`** (em PR até o merge) | O Tenant Resolver resolve o tenant da rota pela função de memberships e prova que só `issuer` e `subject` do token validado chegam a ela ([resolução do tenant](../architecture/TENANT_ACCESS_RESOLUTION.md)) |
 | Restauração de backup | **Procedimento implementado e exercitado em laboratório** (`VAL-03`, 2026-12-21) | Restauração pelo administrador do cluster, em uma transação, sem `--no-owner`; dono `nexus_lookup`, `SECURITY DEFINER`, `search_path` e `EXECUTE` da função conferidos por impressão digital do catálogo e pela sonda como `nexus_app` ([runbook](../operations/runbooks/database-recovery.md)) |
 
 ## Consequências
@@ -244,8 +245,8 @@ própria:
     alcance é a membership de uma identidade cujo par `issuer` + `subject` o atacante já conheça.
     A mitigação primária continua sendo SQL sempre parametrizado (ADR-002).
   - O banco não sabe quem chama: se o código chamador passar `issuer` e `subject` vindos do
-    cliente, e não do token validado, a função responde por outra identidade (`R-06`, verificado no
-    `ISO-06`).
+    cliente, e não do token validado, a função responde por outra identidade (`R-06`; o chamador de
+    produção foi verificado no `ISO-06`).
   - Restaurar um backup como a role de migrations falha na transferência de propriedade (ver
     "Itens não verificados"): o procedimento de restauração precisa de superusuário (`VAL-03`).
 - **Dependência de revisão.** Uma função criada nesse schema por outra role que não
@@ -288,7 +289,7 @@ própria:
   identidade em 50 organizações). Custo sob carga: `ISO-05`.
 - As funções de convite e de cobrança seguem o mesmo modelo por analogia; a de memberships foi
   executada sobre fixtures e, no `ORG-06`, sobre as tabelas reais.
-- O teste de que a aplicação só passa `issuer` e `subject` do token validado depende de `ISO-06`.
+- O teste de que a aplicação só passa `issuer` e `subject` do token validado existe desde o `ISO-06`.
 - A função de memberships no schema real entrou com o `ORG-06`, sobre `identities`, `memberships`
   e `tenants`.
 
@@ -297,7 +298,7 @@ própria:
 | Quem depende | O que precisa deste ADR | Microtarefa |
 |---|---|---|
 | Função de memberships no schema real | **Atendido** no `ORG-06`: criada no changeset de `memberships`, com a receita e a declaração em `ApprovedLookupAccess.APPLICATION` | `ORG-06` |
-| Tenant Resolver | Chamar só com `issuer` e `subject` do token validado; teste que prova isso | `ISO-06` |
+| Tenant Resolver | **Atendido** no `ISO-06`: chama só com `issuer` e `subject` da sessão validada; testes e regra ArchUnit que provam isso | `ISO-06` |
 | Função de convite | Entrada: hash do token; saída: `tenant_id` e id do convite | `INV` |
 | Função de cobrança | Entrada: provedor e referência; saída: `tenant_id` e id do pagamento | `PAY-05` |
 | Custo das funções sob carga | `EXPLAIN ANALYZE` com volume | `ISO-05` |

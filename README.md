@@ -74,7 +74,8 @@ distingue cores.
 | Memberships: uma linha por organização e pessoa, papel independente em cada uma, isolada por Row-Level Security | Implementado: domínio e persistência, sem caso de uso nem endpoint (conceder e revogar é administração de membros) | [memberships](docs/architecture/MEMBERSHIPS.md) |
 | Tabelas de negócio por tenant (projetos, tarefas) sob essa linha de base | Planejado (P0) | [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md) |
 | Identidade global por emissor e sujeito, registro idempotente sob concorrência | Implementado: registrada no login do navegador, antes de a sessão existir | [identidade global](docs/architecture/GLOBAL_IDENTITY.md) |
-| Lookup restrito de membership antes do contexto de tenant | Implementado: funções de identidade e de memberships em produção, verificadas no build; quem as consome é o resolvedor de tenant (`ISO-06`), planejado | [lookup restrito](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md) |
+| Lookup restrito de membership antes do contexto de tenant | Implementado: funções de identidade e de memberships em produção, verificadas no build | [lookup restrito](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md) |
+| Resolução do tenant: a organização da rota só vira contexto com membership ativa em organização ativa; `404`, `403` e `503` sem revelar nada | Implementado e provado por HTTP com rota de teste; nenhuma rota de produção o usa ainda (cada capacidade de negócio trará as suas) | [resolução do tenant](docs/architecture/TENANT_ACCESS_RESOLUTION.md) |
 | Criação de organizações pelo usuário, membros, convites e papéis | Planejado (P0) | [PRD](docs/product/PRD.md), [matriz de acesso](docs/product/ACCESS_CONTROL_MATRIX.md) |
 | Projetos, tarefas e quotas por plano | Planejado (P0) | [ADR-006](docs/adr/ADR-006-transactions-and-quota-enforcement.md) |
 | Planos FREE e PRO, checkout e confirmação financeira | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
@@ -203,8 +204,9 @@ O que a implementação garante hoje, provado com PostgreSQL real:
 - **Sem vazamento pelo pool:** a sequência A → B → A em uma única conexão física e a execução
   concorrente entre tenants não deixam resíduo.
 
-O que ainda **não** existe: o resolvedor que valida a membership antes de criar o contexto. Ter o
-contexto não é prova de autorização; ele só delimita o que o banco deixa a transação enxergar.
+Quem cria o contexto é o resolvedor de tenant, depois de validar a membership (seção seguinte).
+Ter o contexto não é prova de autorização para a ação; ele só delimita o que o banco deixa a
+transação enxergar.
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/34-tenant-transaction-context.light.svg">
@@ -273,8 +275,32 @@ fora do declarado reprova o build.
 Aprofundar: [identidade global](docs/architecture/GLOBAL_IDENTITY.md)
 · [memberships](docs/architecture/MEMBERSHIPS.md)
 · [organização](docs/architecture/ORGANIZATION.md)
-· [lookup restrito e fluxo até o contexto](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)
-([visão 36](docs/architecture/diagrams/rendered/36-restricted-membership-lookup.light.svg))
+· [lookup restrito](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)
+
+#### Da requisição aos dados da organização
+
+Uma requisição que nomeia uma organização (`/app/api/v1/organizations/{tenantId}/…`) traz só um
+**pedido**. O resolvedor de tenant lê a pessoa da sessão do servidor, nunca de cabeçalho, query ou
+corpo, e pergunta ao banco, numa única consulta, se ela tem membership ativa naquela organização
+agora. Com membership ativa em organização ativa, entrega o contexto e o papel; o
+`TenantTransactionRunner` liga a organização à transação e o RLS mostra só as linhas dela. Sem
+vínculo, vínculo revogado, organização inexistente ou de outra empresa, a resposta é a mesma:
+`404`. Membro de organização suspensa recebe `403` com código próprio; banco fora do ar, `503`,
+nunca um acesso. Nada fica em cache: uma revogação vale na requisição seguinte.
+
+<p align="center">
+  <a href="docs/architecture/diagrams/rendered/36-restricted-membership-lookup.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/36-restricted-membership-lookup.dark.svg">
+      <img src="docs/architecture/diagrams/rendered/36-restricted-membership-lookup.light.svg" width="760" alt="Da requisição aos dados isolados da organização. A pessoa faz login; a sessão do BFF guarda emissor, sujeito e identidade. A requisição nomeia uma organização na rota, que é só um pedido. A borda HTTP lê a pessoa só da sessão e a organização só da rota. O TenantAccessResolver consulta as funções de lookup em uma consulta; sem vínculo, suspensa ou falha viram 404, 403 ou 503; com membership ativa, sai o contexto com o papel, e o TenantTransactionRunner liga a organização à transação, cujas policies de RLS mostram só as linhas dela. A matriz de permissões por papel é planejada.">
+    </picture>
+  </a>
+</p>
+
+Ampliar: [claro](docs/architecture/diagrams/rendered/36-restricted-membership-lookup.light.svg) ·
+[escuro](docs/architecture/diagrams/rendered/36-restricted-membership-lookup.dark.svg) ·
+[fonte](docs/architecture/diagrams/source/36-restricted-membership-lookup.mmd) ·
+aprofundar: [resolução do tenant: fluxo, respostas, consistência e desempenho](docs/architecture/TENANT_ACCESS_RESOLUTION.md)
 
 ### 5. Um erro, um formato
 
@@ -423,7 +449,7 @@ um check vermelho impeça a integração está na pendência `EXT-06` do
 | Como dois clientes fictícios seriam atendidos | [`docs/fde/`](docs/fde/README.md) |
 | A arquitetura | [`ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md), [diagramas](docs/architecture/diagrams/README.md), [C4](docs/architecture/C4/README.md), [fluxos de sequência](docs/architecture/sequence/README.md) |
 | As decisões e seus trade-offs | [índice dos ADRs](docs/adr/README.md) |
-| Como o isolamento entre organizações funciona | [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md), [contexto de tenant por transação](docs/architecture/TENANT_TRANSACTION_CONTEXT.md), [lookup restrito de memberships](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md), [identidade global](docs/architecture/GLOBAL_IDENTITY.md), [organização](docs/architecture/ORGANIZATION.md), [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md), [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md), [fluxo de isolamento](docs/architecture/sequence/tenant-isolation-flow.md) |
+| Como o isolamento entre organizações funciona | [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md), [contexto de tenant por transação](docs/architecture/TENANT_TRANSACTION_CONTEXT.md), [lookup restrito de memberships](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md), [identidade global](docs/architecture/GLOBAL_IDENTITY.md), [organização](docs/architecture/ORGANIZATION.md), [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md), [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md), [fluxo de isolamento](docs/architecture/sequence/tenant-isolation-flow.md), [resolução do tenant](docs/architecture/TENANT_ACCESS_RESOLUTION.md) |
 | O contrato de erros da API | [catálogo de erros](docs/api/ERROR_CATALOG.md) |
 | Segurança | [`SECURITY.md`](SECURITY.md), [estratégia](docs/security/SECURITY_STRATEGY.md), [cadeias HTTP e CSRF](docs/security/HTTP_SECURITY_CHAINS.md), [modelo de ameaças](docs/security/threat-model/README.md), [investigação das funções de lookup](docs/security/investigations/lookup-function-ownership/README.md) |
 | Como a qualidade é comprovada | [`TEST_STRATEGY.md`](docs/testing/TEST_STRATEGY.md), [`CI_CD_STRATEGY.md`](docs/operations/CI_CD_STRATEGY.md) |

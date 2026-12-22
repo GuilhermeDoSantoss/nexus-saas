@@ -68,7 +68,9 @@ final class ArchitectureRules {
         nothingDependsOnTheCompositionRoot(),
         objectRelationalMappingIsNotUsed(),
         transactionsAreDemarcatedOnlyByTheSharedPersistenceAdapter(),
-        tenantContextIsCreatedOnlyByTheAccessModule());
+        tenantContextIsCreatedOnlyByTheAccessModule(),
+        noModuleDependsOnTheAccessModule(),
+        authenticatedIdentityIsCreatedOnlyByTheAccessModule());
   }
 
   ArchRule classesLiveInKnownModulesAndLayers() {
@@ -270,6 +272,46 @@ final class ArchitectureRules {
         .should(notCreate(root + "." + SHARED_KERNEL + ".application.dto.TenantContext"))
         .as("only the access module may create a TenantContext")
         .because("a context must result from the membership check, never from a supplied value")
+        .allowEmptyShould(true);
+  }
+
+  /**
+   * The issuer and subject inside an authenticated identity are the arguments of the membership
+   * lookup, which cannot tell who calls it (ADR-013). Only the {@code access} module, which reads
+   * them from the validated session, may build one; a module that built one from request data could
+   * ask for anybody's memberships. Same limits as the tenant context rule above.
+   */
+  ArchRule authenticatedIdentityIsCreatedOnlyByTheAccessModule() {
+    return classes()
+        .that()
+        .resideInAPackage(root + "..")
+        .and()
+        .resideOutsideOfPackage(root + "." + ACCESS_MODULE + "..")
+        .should(notCreate(root + "." + SHARED_KERNEL + ".application.dto.AuthenticatedIdentity"))
+        .as("only the access module may create an AuthenticatedIdentity")
+        .because(
+            "its issuer and subject must come from the validated session, never from a request")
+        .allowEmptyShould(true);
+  }
+
+  /**
+   * Keeps {@code access} at the top of the module graph (ADR-005): the other modules ask for tenant
+   * access through the contract of the shared kernel, and only the composition root wires the
+   * implementation. A module importing {@code access} directly would couple itself to the decision
+   * it is meant to delegate, and {@code organizations}, which {@code access} reads memberships
+   * from, would close a cycle.
+   */
+  ArchRule noModuleDependsOnTheAccessModule() {
+    return noClasses()
+        .that()
+        .resideInAPackage(root + "..")
+        .and()
+        .resideOutsideOfPackages(root + "." + ACCESS_MODULE + "..", compositionRoot())
+        .should()
+        .dependOnClassesThat()
+        .resideInAPackage(root + "." + ACCESS_MODULE + "..")
+        .as("no module may depend on the access module")
+        .because("tenant access is asked through the shared contract; access depends on modules")
         .allowEmptyShould(true);
   }
 

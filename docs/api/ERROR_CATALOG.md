@@ -183,6 +183,9 @@ Códigos de negócio publicados:
 | `code` | Categoria | `status` | Lançado por | Situação |
 |---|---|---|---|---|
 | `tenant.invalid_identifier` | `INVALID_INPUT` | `400` | `TenantId` (`shared.domain.tenant`) | O identificador de organização recebido não é um UUID versão 4 na forma canônica. O `detail` é constante e não repete o valor recebido |
+| `tenant.not_found` | `NOT_FOUND` | `404` | `TenantAccessResolver` (`shared.application.usecase`) | A pessoa não tem membership ativa na organização da rota: nenhuma membership, membership revogada, organização inexistente ou de terceiros. Uma só resposta para todos os casos; `detail` constante, sem o identificador |
+| `tenant.suspended` | `ACCESS_DENIED` | `403` | `TenantAccessResolver` (`shared.application.usecase`) | A pessoa é membro ativo, mas a organização está suspensa (`GOV-15`): toda operação de negócio é negada, leitura ou escrita. Só membros ativos recebem esta resposta |
+| `tenant.service_principal_not_linked` | `ACCESS_DENIED` | `403` | Borda HTTP do resolvedor (`access.adapter.inbound.web`) | Um token de integração pediu o contexto de uma organização; nenhum service principal é vinculado a organização até o `IAM-05`. A resposta não depende da organização pedida |
 | `organization.invalid_name` | `INVALID_INPUT` | `400` | `OrganizationName` (`organizations.domain.organization`) | Nome vazio depois da normalização, com mais de 150 caracteres, ou com caractere de controle ou de direção de texto. `detail` constante |
 | `organization.invalid_slug` | `INVALID_INPUT` | `400` | `OrganizationSlug` (`organizations.domain.organization`) | Slug fora do formato: 3 a 63 letras minúsculas, dígitos ou hífens isolados. `detail` constante |
 | `organization.slug_unavailable` | `CONFLICT` | `409` | `OrganizationRepository` (`organizations.application.port`) | Outra organização já usa o slug. Detectado só pela constraint única, nunca por consulta prévia. `detail` constante, sem repetir o slug |
@@ -199,9 +202,11 @@ responde `500` (seção 3).
 
 `tenant.invalid_identifier` descreve apenas a **forma** do identificador. Um identificador bem
 formado de uma organização que não existe, ou à qual o chamador não pertence, responde `404`
-(regra da seção 3): a diferença entre "não existe" e "não é sua" nunca é revelada. Ainda não há
-rota que receba um identificador de organização; o código passa a ser observável em HTTP junto
-com o resolvedor de tenant (`ISO-06`).
+`tenant.not_found` (regra da seção 3): a diferença entre "não existe" e "não é sua" nunca é
+revelada. Os quatro códigos `tenant.*` são produzidos pelo resolvedor de tenant (`ISO-06`,
+[resolução do tenant](../architecture/TENANT_ACCESS_RESOLUTION.md)) e provados em HTTP por uma
+rota que existe só nos testes; passam a ser observáveis em produção com a primeira rota
+tenant-scoped de uma capacidade de negócio.
 
 ## 5. Extensão `details`
 

@@ -7,9 +7,10 @@
 
 Status: **parcialmente implementado.** Validação de assinatura, expiração, `iss`, `aud` e scope
 na borda, com negação por padrão (`IAM-03`), e o catálogo de scopes no Keycloak (`IAM-01`). Não
-implementado: o vínculo do service principal com o tenant (`IAM-05`) e a resolução do tenant da
-rota (`ISO-06`), representados abaixo. Até eles existirem, nenhuma operação de negócio é declarada:
-um token com todos os scopes recebe `403` em qualquer rota de `/api/v1`.
+implementado: o vínculo do service principal com o tenant (`IAM-05`), representado abaixo. A
+resolução do tenant da rota existe (`ISO-06`) e recusa todo token de integração com `403
+tenant.service_principal_not_linked` até o `IAM-05`. Nenhuma operação de negócio é declarada: um
+token com todos os scopes recebe `403` em qualquer rota de `/api/v1`.
 
 ```mermaid
 sequenceDiagram
