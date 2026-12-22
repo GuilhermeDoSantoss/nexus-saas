@@ -13,10 +13,10 @@
 > Integration tokens are refused with `403 tenant.service_principal_not_linked` until `IAM-05`.
 > Nothing is cached or kept on the thread; a revocation takes effect on the next request.
 
-**Estado:** implementado e testado na branch `feat/tenant-context-resolution`, publicado em PR
-contra a `main`; **não integrado** até o merge. Nenhuma rota de produção usa o resolvedor ainda:
-cada capacidade de negócio (`ORG-03`, projetos, tarefas) trará as suas. A prova HTTP usa uma rota
-que existe só no contexto de teste.
+**Estado:** implementado, testado e **integrado** na `main` (PR 38, `12f28b6`; CI e CodeQL verdes);
+aceito pelo responsável em 2026-12-22. Nenhuma rota de produção usa o resolvedor ainda: cada
+capacidade de negócio (`ORG-03`, projetos, tarefas) trará as suas. A prova HTTP usa uma rota que
+existe só no contexto de teste.
 
 <p align="center">
   <a href="diagrams/rendered/36-restricted-membership-lookup.light.svg">
@@ -35,7 +35,7 @@ Fonte e variantes: [índice dos diagramas](diagrams/README.md), visão 36.
 |---|---|---|
 | Quem é esta pessoa? | Login do BFF: token validado, identidade registrada, sessão no servidor | Implementado (`IAM-02`, `IAM-04`) |
 | Ela pode atuar nesta organização, e com que papel? | **`TenantAccessResolver`** | **Este PR** (`ISO-06`) |
-| Este papel permite esta ação? | Matriz de permissões de `access` | Planejado (`ACC-01`) |
+| Este papel permite esta ação? | Matriz de permissões de `access` | Implementado (`ACC-01`, [autorização por papel](AUTHORIZATION.md)) |
 | Que linhas esta transação enxerga? | `TenantTransactionRunner` + Row-Level Security | Implementado (`ISO-01`, `ISO-02`) |
 
 O resolvedor responde só à segunda pergunta. Ter um `TenantAccess` prova que a pessoa é membro
@@ -69,7 +69,7 @@ transação por conta própria.
      concedido (sessão e banco divergem, por exemplo sessão anterior a uma restauração);
    - organização `SUSPENDED`: `403 tenant.suspended` (`GOV-15`);
    - caso contrário: `TenantAccess(TenantContext(tenant da rota, identidade da sessão), papel)`.
-5. **Operação.** O use case (de cada capacidade futura) consulta a matriz (`ACC-01`) e abre a
+5. **Operação.** O use case (de cada capacidade futura) consulta a matriz pelo `PermissionGuard` (`ACC-01`) e abre a
    transação pelo `TenantTransactionRunner`, que executa `set_config('app.tenant_id', ?, true)`
    antes de qualquer SQL. As policies de RLS limitam cada instrução à organização.
 6. **Fim.** O `TenantAccess` é um valor da invocação: não fica na sessão, em cache, em bean de
@@ -185,9 +185,10 @@ HTTP (`code` e `correlationId`); nenhum identificador de tenant, sujeito ou pess
 | Converter falha do banco em `404` ou em acesso | Indisponibilidade lida como perda de vínculo, ou acesso concedido | Testes de banco inacessível (`503`) |
 | Cachear a decisão | Revogação ignorada | Testes de revogação na resolução seguinte |
 
-## 10. Fora deste PR
+## 10. Fora do `ISO-06`
 
-Matriz de permissões (`ACC-01`), administração de membros (`ACC-02`), vínculo do service principal
+Matriz de permissões (`ACC-01`, entregue depois: [autorização por papel](AUTHORIZATION.md)),
+administração de membros (`ACC-02`), vínculo do service principal
 com a organização (`IAM-05`), provisionamento (`ORG-02`), listagem das organizações da pessoa
 (`ORG-03`) e o runbook de problemas de autorização (`OBS-06`), que depende do `ACC-01` e da primeira
 rota tenant-scoped de produção para ser exercitado no ambiente.

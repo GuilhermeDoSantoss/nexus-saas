@@ -18,7 +18,7 @@ flowchart TB
     de uma organização vê só as memberships dela. A função de lookup restrita, implementada,
     devolve à aplicação as memberships ativas da identidade antes de existir contexto, e o
     resolvedor de tenant, implementado, escolhe o contexto e o papel a partir da organização da
-    rota. Planejada: a matriz de permissões por papel. O papel em uma organização não concede nada em outra.
+    rota, e a matriz de permissões, implementada, decide o que cada papel pode fazer ali. O papel em uma organização não concede nada em outra.
   }
 
   person["`**Guilherme (sintético)**<br/>uma pessoa, várias empresas`"]
@@ -32,7 +32,7 @@ flowchart TB
   lookup["`**lookup.memberships_of_principal**<br/>só memberships ACTIVE: organização,<br/>papel e status da organização`"]
   rls["`**memberships · Row-Level Security**<br/>chave (tenant_id, identity_id)<br/>a transação de A vê só as linhas de A`"]
   resolver["`**Resolvedor de tenant**<br/>organização da rota + membership ativa<br/>→ contexto e papel`"]
-  permissions["`**Matriz de permissões (ACC-01)**<br/>o que cada papel pode fazer<br/>dentro da própria organização`"]
+  permissions["`**Matriz de permissões**<br/>o que cada papel pode fazer<br/>dentro da própria organização`"]
   note1["um papel em A não concede nada em B ou C;<br/>membership revogada não concede nada"]
 
   subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
@@ -50,12 +50,12 @@ flowchart TB
   memberC --> rls
   identity -->|"antes do contexto"| lookup
   lookup --> resolver
-  resolver -.-> permissions
+  resolver --> permissions
   rls ~~~ note1
   permissions ~~~ legend
 
-  class identity,memberA,memberB,memberC,lookup,rls,resolver,legendImplemented implemented
-  class permissions,legendPlanned planned
+  class identity,memberA,memberB,memberC,lookup,rls,resolver,permissions,legendImplemented implemented
+  class legendPlanned planned
   class person,legendPerson person
   class keycloak,legendExternal external
   class note1 note

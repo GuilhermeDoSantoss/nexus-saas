@@ -6,9 +6,10 @@
 > Resources of other tenants answer `404`; insufficient role inside one's own tenant answers
 > `403`.
 
-Status: a resolução do tenant (até `TenantAccess`) está implementada (`ISO-06`,
-[resolução do tenant](../TENANT_ACCESS_RESOLUTION.md)); a matriz de permissões (`ACC-01`), a
-verificação por recurso e os use cases de negócio são propostos.
+Status: a resolução do tenant (até `TenantAccess`, `ISO-06`,
+[resolução do tenant](../TENANT_ACCESS_RESOLUTION.md)) e a matriz de permissões com as condições
+sobre o recurso (`ACC-01`, [autorização por papel](../AUTHORIZATION.md)) estão implementadas; os
+use cases de negócio, que verificam os fatos do recurso e as invariantes, são propostos.
 
 ```mermaid
 sequenceDiagram
@@ -103,7 +104,7 @@ sequenceDiagram
 | Sem membership ativa no tenant da rota | `404` `tenant.not_found` |
 | Membership revogada | `404` `tenant.not_found` |
 | Organização suspensa, em leitura ou mutação de negócio | `403` `tenant.suspended` |
-| Role sem permissão para a ação | `403` |
+| Role sem permissão para a ação | `403` `authorization.permission_denied` |
 | Recurso de outro tenant (IDOR/BOLA) | `404` |
 | Recurso do tenant fora do alcance do usuário (ex.: projeto não atribuído a um `MEMBER`) | `404` proposto, para não revelar a existência |
 

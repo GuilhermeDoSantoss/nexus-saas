@@ -68,6 +68,11 @@ endpoints, frontend, pagamentos, webhooks, logs, secrets, dependências ou CI. N
 - O `TenantContext` resolvido viaja no `Input` do use case; não há `ThreadLocal` de tenant como
   fonte de verdade. Ele carrega tenant e identidade; o papel vem ao lado, no `TenantAccess`
   devolvido pelo resolvedor, e é interpretado pela matriz de permissões (`ACC-01`).
+- Toda ação de negócio pergunta ao `PermissionGuard` (contrato em `shared`) com uma `Permission` e
+  os `ResourceFacts` verificados no banco. Proibido: `if (role == ...)` em use case ou controller,
+  `@PreAuthorize`/`hasRole` como decisão de negócio, papel vindo de JSON, cabeçalho, claim ou
+  navegador, e permissões no banco. Ação nova entra na matriz com as cinco células explícitas e no
+  teste que a fixa ([autorização por papel](../docs/architecture/AUTHORIZATION.md)).
 - Controllers não leem o tenant: declaram um parâmetro `TenantAccess` numa rota com `{tenantId}`, e
   a borda HTTP de `access` o resolve com a pessoa da sessão e a organização da rota. Somente
   `access` pode criar `AuthenticatedIdentity` (regra ArchUnit): emissor e sujeito são os argumentos
