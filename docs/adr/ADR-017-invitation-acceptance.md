@@ -1,9 +1,10 @@
 # ADR-017 — Aceite de convite: entrada no tenant pelo token e prova do destinatário (`ACC-04`)
 
-- **Status:** **Proposto**, implementado no PR que o introduz. Aplica a direção aprovada do
-  `GOV-30` (A, e-mail verificado do provedor) e o contrato do blueprint (BP-API-03: aceite `200`,
-  uma única vez, vinculando a identidade). Uma decisão de segurança nova, negada por padrão, aguarda
-  a confirmação do responsável: a autoridade de quem convidou é conferida de novo no aceite.
+- **Status:** **Aceito** em 2026-12-23 pelo responsável, inclusive a revalidação da autoridade de
+  quem convidou (decisão 5); implementado no PR que o introduz (`ACC-04`). Aplica a direção aprovada
+  do `GOV-30` (A, e-mail verificado do provedor) e o contrato do blueprint (BP-API-03: aceite `200`,
+  uma única vez, vinculando a identidade). **Em aberto:** convites de quem perdeu e depois recuperou
+  a autoridade (`GOV-33`, seção "Autoridade recuperada"); hoje eles voltam a valer.
 - **Data:** 2026-12-23
 - **Capacidades afetadas:** Organizations; Identity and Access Management; Tenant Isolation; Audit
 - **Prioridade:** P0
@@ -50,6 +51,47 @@ leituras antes do contexto passam por funções restritas (ADR-013).
    ponto 3). Membership, `ACCEPTED` com `accepted_by` e auditoria `invitation.accepted` na mesma
    transação.
 
+### Regras aprovadas para quem convidou (2026-12-23)
+
+A autoridade é julgada pela matriz de permissões no instante do aceite (`decideForRole`, a mesma
+regra da criação do convite; nenhuma cópia da matriz):
+
+| Situação de quem convidou no aceite | Resultado | Prova |
+|---|---|---|
+| Removido da organização (membership revogada) | `409 invitation.inviter_not_authorized`, nada gravado | `aDemotedOrRemovedInviterInvalidatesTheirInvitations` |
+| Perdeu a permissão de convidar (por exemplo, ADMIN rebaixado) | `409`, nada gravado | Idem |
+| Mudou de papel e ainda pode conceder o papel convidado (OWNER que virou ADMIN, convite de MEMBER) | Aceito | `anInviterWhoChangedRoleButMayStillGrantKeepsTheirInvitationValid` |
+| OWNER que convidou um OWNER e deixou de ser OWNER | `409`, nada gravado | `aDemotedOrRemovedInviterInvalidatesTheirInvitations` |
+| Organização suspensa | `403 tenant.suspended` (`GOV-15`), conferido antes da autoridade | `aSuspendedOrganizationAdmitsNobody` |
+| Rebaixado ou removido ao mesmo tempo que o aceite | Uma das ordens válidas: aceite e depois a mudança, ou a mudança e depois a recusa | `anAcceptanceAndTheInviters{Demotion,Removal}EndInAValidOrder`, `anAcceptanceWaitsForTheInvitersChangeAndThenRefuses` |
+
+O `409` só é devolvido depois de provado que a pessoa autenticada é a destinatária e que o token é
+válido, então não revela nada a quem não foi convidado.
+
+### Autoridade recuperada (`GOV-33`, aguardando decisão)
+
+Preferência de produto declarada: um convite invalidado pela perda de autoridade não deve voltar a
+valer quando quem convidou recupera os privilégios. **A implementação atual não garante isso.** A
+recusa desfaz a transação inteira (atomicidade do aceite), o convite continua `PENDING` e a
+autoridade é avaliada de novo a cada tentativa. Sonda executada em 2026-12-23 contra PostgreSQL
+real (não versionada, para não fixar o comportamento indesejado):
+
+| Perda | Aceite durante a perda | Convite durante a perda | Aceite depois da recuperação |
+|---|---|---|---|
+| Membership revogada e depois reativada | `409` | `PENDING` | Aceito, membership `MEMBER ACTIVE` |
+| Rebaixado a VIEWER e depois devolvido a ADMIN | `409` | `PENDING` | Aceito, membership `MEMBER ACTIVE` |
+
+Garantir a preferência exige uma invariante persistente; por isso não entra no `ACC-04` sem decisão:
+
+| Alternativa | Como | Impacto | Avaliação |
+|---|---|---|---|
+| **(A) Revogar na perda** | Remover ou rebaixar um membro (`ACC-02`) revoga, na mesma transação, os convites pendentes dele cujo papel ele não pode mais conceder; auditoria `invitation.revoked` com quem fez a mudança | Muda os casos de uso do `ACC-02`; usa o estado `REVOKED` que já existe; índice novo em `(tenant_id, invited_by)` para os pendentes (migration nova); mesma ordem de locks (memberships → convites) | **Recomendada:** o estado fica visível na listagem e na auditoria, e a garantia vale para qualquer recuperação futura |
+| (B) Fotografia da autoridade | Gravar no convite uma versão da membership de quem convidou e recusar se mudou | Colunas novas em `invitations` e `memberships`; invalida também em mudanças inofensivas (promoção); o convite segue `PENDING` na listagem, enganoso | Rejeitada |
+| (C) Revogar na tentativa recusada | Gravar `REVOKED` quando o aceite encontra quem convidou sem autoridade | Só invalida se alguém tentar aceitar durante a janela; se a autoridade voltar antes, nada muda. Escreve numa transação de recusa | Rejeitada: não garante |
+| (D) Manter como está | Avaliar só no aceite | Nenhum | Contraria a preferência declarada |
+
+Entrega recomendada: (A) em PR próprio, depois do `ACC-04`, com emenda a este ADR.
+
 ## Alternativas
 
 | Alternativa | Por que não |
@@ -71,5 +113,6 @@ leituras antes do contexto passam por funções restritas (ADR-013).
   para caminhos futuros que não travem memberships.
 - `PermissionGuard` ganhou `decideForRole`, para conferir a autoridade de quem convidou sem montar um
   acesso falso.
-- Revogar ou rebaixar quem convidou invalida, na prática, os convites pendentes dele; o OWNER vê esses
-  convites como pendentes até alguém revogá-los.
+- Revogar ou rebaixar quem convidou impede o aceite dos convites pendentes dele **enquanto** a
+  autoridade estiver perdida; eles continuam `PENDING` na listagem e voltam a valer se a autoridade
+  voltar (`GOV-33`). Até a decisão, o OWNER ou ADMIN deve revogá-los manualmente.
