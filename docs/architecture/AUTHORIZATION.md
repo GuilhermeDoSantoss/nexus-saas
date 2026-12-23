@@ -3,7 +3,7 @@
 > **English summary.** `ACC-01` adds the second of the three checks of ADR-005: after the tenant
 > access resolver proved an active membership in an active organization, the `PermissionGuard`
 > answers whether the member's role in that organization allows the action. The answer comes from
-> one table, `RolePermissionMatrix`, in the domain of `access`: 22 actions × 5 roles, every cell
+> one table, `RolePermissionMatrix`, in the domain of `access`: 23 actions × 5 roles, every cell
 > written explicitly (allowed, denied, or allowed under a condition on the resource), no role
 > hierarchy, nothing derived from enum order, and construction fails if any cell is missing.
 > Conditional cells (a project the member is assigned to, a task it is responsible for, a target
@@ -55,6 +55,7 @@ tudo negado antes da matriz (`403 tenant.suspended`, `ISO-06`).
 
 | Ação (`Permission`) | OWNER | ADMIN | MANAGER | MEMBER | VIEWER |
 |---|:-:|:-:|:-:|:-:|:-:|
+| `ORGANIZATION_READ` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `ORGANIZATION_UPDATE_SETTINGS` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | `PLAN_READ_USAGE` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `PLAN_SUBSCRIBE` | ✅ | ❌ | ❌ | ❌ | ❌ |
@@ -186,7 +187,7 @@ restritivas, e o documento de produto foi atualizado.
 
 | Evidência | Onde |
 |---|---|
-| 110 células × 3 perguntas (sem fatos, fatos que satisfazem, fatos que violam cada condição) contra uma tabela esperada escrita à mão a partir deste documento, mais 15 cenários nomeados: 345 casos | `RolePermissionMatrixTest` |
+| 115 células × 3 perguntas (sem fatos, fatos que satisfazem, fatos que violam cada condição) contra uma tabela esperada escrita à mão a partir deste documento, mais 15 cenários nomeados: 345 casos | `RolePermissionMatrixTest` |
 | Papel de cada organização, `require` com recusa constante, entradas nulas | `DefaultPermissionGuardTest` (4) |
 | PostgreSQL real com o resolvedor: OWNER em A e MEMBER em B, troca A → B → A, C revogada e D sem vínculo, ADMIN e o OWNER, papel alterado entre operações, revogação, acesso de A não opera em B | `TenantPermissionIntegrationTest` (7) |
 | HTTP com login real e rotas de teste: `204`/`200` permitidos, `403 authorization.permission_denied`, `404`, `403 tenant.suspended`, `401`, CSRF antes da matriz, promoção e rebaixamento entre requisições | `PermissionHttpIntegrationTest` (7) |

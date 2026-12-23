@@ -75,6 +75,7 @@ para qualquer papel, na resolução do contexto de tenant (invariante I9).
 
 | Ação | OWNER | ADMIN | MANAGER | MEMBER | VIEWER |
 |---|:-:|:-:|:-:|:-:|:-:|
+| Ler os dados básicos da organização (identificador, nome, slug, status: a mesma projeção da listagem de organizações da pessoa, UC-ORG-02; extensão proposta no `ORG-03`, pendente de aprovação) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Atualizar configurações da organização | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Ler plano vigente, limite e consumo (informação operacional, sem dado financeiro; `GOV-25` B) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Contratar PRO / criar pagamento | ✅ | ❌ | ❌ | ❌ | ❌ |

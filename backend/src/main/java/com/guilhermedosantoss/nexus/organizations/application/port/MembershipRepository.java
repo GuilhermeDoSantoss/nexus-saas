@@ -60,10 +60,11 @@ public interface MembershipRepository {
    * both remove the last two. A change that cannot remove an OWNER takes the same locks: one path
    * for every change keeps the reasoning in one place.
    *
-   * <p><b>Order.</b> The rows are locked in one statement, in identity order. Every member
-   * administration transaction acquires its locks the same way, so two of them can wait for each
-   * other but never deadlock; {@code memberships} is the last table of the global lock order
-   * (ADR-006), so no other lock is taken after these.
+   * <p><b>Order.</b> The rows are locked in one statement, in identity order. Every transaction
+   * that locks membership rows does it through this method, so two of them can wait for each other
+   * but do not form a waiting cycle on these rows. The only lock taken after them is the
+   * organization row of a settings change ({@code tenants}, {@code ORG-03}), last in the global
+   * lock order (ADR-006); any new lock taken after these must follow that order.
    *
    * <p><b>Bounded wait.</b> The wait for a lock is limited; past it the operation fails as a
    * transient error and the transaction rolls back with nothing changed.

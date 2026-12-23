@@ -47,11 +47,13 @@ porque depende do plano vigente no tempo.
 ### 3. Ordem global de aquisição de locks
 
 ```
-usage → subscriptions → payments → projects → project_members → tasks → memberships
+usage → subscriptions → payments → projects → project_members → tasks → memberships → tenants
 ```
 
 Todo use case que precise de mais de um lock os adquire nessa ordem. A tabela é mantida em
-`.junie/guidelines_database.md` e revisada a cada lock novo.
+`.junie/guidelines_database.md` e revisada a cada lock novo. `tenants` entrou no fim em 2026-12-23
+com a alteração de configurações da organização (`ORG-03`), que trava as memberships do chamador
+(revalidação, `ACC-02`) e depois a linha da própria organização pelo `UPDATE` com versão.
 
 ### 4. Concorrência otimista em projetos e tarefas
 

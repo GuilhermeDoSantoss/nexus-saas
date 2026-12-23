@@ -76,8 +76,9 @@ distingue cores.
 | Identidade global por emissor e sujeito, registro idempotente sob concorrência | Implementado: registrada no login do navegador, antes de a sessão existir | [identidade global](docs/architecture/GLOBAL_IDENTITY.md) |
 | Lookup restrito de membership antes do contexto de tenant | Implementado: funções de identidade e de memberships em produção, verificadas no build | [lookup restrito](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md) |
 | Resolução do tenant: a organização da rota só vira contexto com membership ativa em organização ativa; `404`, `403` e `503` sem revelar nada | Implementado e provado por HTTP com rota de teste; nenhuma rota de produção o usa ainda (cada capacidade de negócio trará as suas) | [resolução do tenant](docs/architecture/TENANT_ACCESS_RESOLUTION.md) |
-| Autorização por papel: matriz central papel × ação (22 ações, 5 papéis), negação por padrão, condições sobre o recurso; `403` sem revelar nada | Implementado e provado por HTTP com rotas de teste; os casos de uso de negócio trarão os fatos de cada recurso; as decisões de produto do `GOV-25` estão aplicadas | [autorização por papel](docs/architecture/AUTHORIZATION.md) |
+| Autorização por papel: matriz central papel × ação (23 ações, 5 papéis), negação por padrão, condições sobre o recurso; `403` sem revelar nada | Implementado e provado por HTTP com rotas de teste; os casos de uso de negócio trarão os fatos de cada recurso; as decisões de produto do `GOV-25` estão aplicadas | [autorização por papel](docs/architecture/AUTHORIZATION.md) |
 | Criação de organização pelo usuário: a pessoa vira OWNER, recebe o plano FREE e o consumo zerado, com auditoria e idempotência, tudo numa transação | Implementado e demonstrado em laboratório (Keycloak real, duas pessoas sintéticas); sem tela ainda | [provisionamento](docs/architecture/ORGANIZATION_PROVISIONING.md), [planos](docs/architecture/ENTITLEMENTS.md), [auditoria](docs/architecture/AUDIT.md) |
+| Organizações da pessoa: listagem com o papel em cada uma, leitura pela rota e alteração do nome só pelo OWNER, com controle de versão e auditoria | Implementado (`ORG-03`): PostgreSQL real, concorrência forçada e HTTP | [espaço de trabalho](docs/architecture/ORGANIZATION_WORKSPACE.md), [visão 37](docs/architecture/diagrams/rendered/37-global-identity.light.svg) |
 | Administração de membros: listagem administrativa e visão de colaboração, troca de papel, remoção com histórico; o último OWNER nunca sai, nem sob concorrência; tudo auditado | Implementado (`ACC-02`): PostgreSQL real com concorrência forçada e HTTP | [administração de membros](docs/architecture/MEMBER_ADMINISTRATION.md), [visão 40](docs/architecture/diagrams/rendered/40-member-administration.light.svg) |
 | Convites e aceite de convites | Planejado (P0) | [PRD](docs/product/PRD.md), [matriz de acesso](docs/product/ACCESS_CONTROL_MATRIX.md) |
 | Projetos, tarefas e quotas por plano | Planejado (P0) | [ADR-006](docs/adr/ADR-006-transactions-and-quota-enforcement.md) |
@@ -237,7 +238,7 @@ concede nada: quem concede é a membership, verificada a cada requisição.
   <a href="docs/architecture/diagrams/rendered/37-global-identity.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/37-global-identity.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/37-global-identity.light.svg" width="720" alt="Uma pessoa sintética, três organizações. A pessoa faz login no Keycloak, sistema externo, e o login do BFF, implementado, registra uma única identidade global por emissor e sujeito. Implementadas: três memberships independentes, OWNER da Organização A, MANAGER da B e VIEWER da C, isoladas por Row-Level Security, e a função de lookup restrita que devolve só as memberships ativas antes do contexto. Planejados: o resolvedor de tenant e a matriz de permissões por papel.">
+      <img src="docs/architecture/diagrams/rendered/37-global-identity.light.svg" width="720" alt="Uma pessoa sintética, várias organizações. O login do BFF registra uma identidade global por emissor e sujeito. Ela é OWNER da Empresa A, MANAGER da B e MEMBER da C, foi removida da D e é membro da E, que está suspensa. A listagem das organizações da pessoa usa a função de lookup restrita numa única consulta e devolve A, B, C e E com nome, slug, status e papel; D não aparece. Cada requisição nomeia a organização na rota e o resolvedor de tenant a autoriza de novo: A, B e C entregam o papel, D responde 404, E responde 403. Duas abas em organizações diferentes são requisições independentes, sem escolha guardada no servidor.">
     </picture>
   </a>
 </p>
@@ -252,13 +253,17 @@ As memberships também já existem como dado: uma linha por organização e pess
 `(tenant_id, identity_id)`, papel `OWNER`, `ADMIN`, `MANAGER`, `MEMBER` ou `VIEWER` e estado
 `ACTIVE` ou `REVOKED`. O papel em uma organização não vale em outra, e membership revogada não
 concede nada. A tabela é isolada por Row-Level Security como qualquer tabela de negócio: a
-transação de uma organização vê só as memberships dela, e a aplicação só lê e cria. Ainda não há
-endpoint para conceder, alterar ou revogar membership, nem a matriz do que cada papel pode fazer.
+transação de uma organização vê só as memberships dela. A administração de membros (troca de
+papel e remoção, com a proteção do último OWNER) é a seção [A equipe](#a-equipe-administrar-membros-sem-perder-o-dono).
 
-A organização também já existe como dado: é o próprio tenant, identificada pelo mesmo `TenantId`
-que o isolamento usa, com nome, slug único e estado. A tabela `tenants` é protegida pela própria
-chave, então cada transação vê só a sua organização, e a aplicação só lê e cria, nunca altera nem
-apaga.
+A organização é o próprio tenant, identificada pelo mesmo `TenantId` que o isolamento usa, com
+nome, slug único e estado. A pessoa lista as suas organizações com o papel em cada uma
+(`GET /app/api/v1/organizations`, uma consulta por uma função restrita do banco; revogadas não
+aparecem, suspensas aparecem com o estado) e abre uma delas pela rota, autorizada de novo a cada
+requisição: não existe "organização atual" guardada no servidor, então duas abas em empresas
+diferentes não interferem. Só o OWNER altera o nome, com `ETag`/`If-Match` para que duas pessoas
+nunca sobrescrevam uma à outra; o slug não muda
+([espaço de trabalho](docs/architecture/ORGANIZATION_WORKSPACE.md)).
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/38-organization-concepts.light.svg">
@@ -318,7 +323,7 @@ vínculo, vínculo revogado, organização inexistente ou de outra empresa, a re
 nunca um acesso. Nada fica em cache: uma revogação vale na requisição seguinte.
 
 Com o contexto em mãos, a **matriz de permissões** responde se o papel daquela pessoa, naquela
-organização, permite a ação. É uma tabela única no código: 22 ações, cinco papéis, cada célula
+organização, permite a ação. É uma tabela única no código: 23 ações, cinco papéis, cada célula
 escrita explicitamente, sem hierarquia de papéis. O OWNER contrata o plano e altera configurações;
 o ADMIN administra membros que não são OWNER e lê a auditoria, sem nada financeiro; o MANAGER cuida
 dos projetos a que está atribuído; o MEMBER atualiza só as tarefas pelas quais responde; o VIEWER

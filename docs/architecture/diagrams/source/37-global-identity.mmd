@@ -1,43 +1,50 @@
-%% Nexus SaaS - global identity: one person, three organizations, an independent role in each.
+%% Nexus SaaS - global identity: one person, several organizations, an independent role in each,
+%% the list of the person's organizations and the per-request choice of organization (ORG-03).
 %% Backed by: backend/src/main/resources/db/changelog/identity/global-identities.sql,
 %% backend/src/main/resources/db/changelog/organizations/tenants.sql,
 %% backend/src/main/resources/db/changelog/organizations/memberships.sql,
-%% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/domain/membership/Membership.java,
-%% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/application/usecase/RegisterIdentityUseCase.java,
-%% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/persistence/MembershipLookupIntegrationTest.java,
-%% docs/architecture/MEMBERSHIPS.md, docs/architecture/GLOBAL_IDENTITY.md.
+%% backend/src/main/resources/db/changelog/organizations/organization-workspace.sql,
+%% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/adapter/inbound/web/OrganizationAPI.java,
+%% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/application/usecase/DefaultListMyOrganizationsUseCase.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/organizations/application/usecase/OrganizationWorkspaceIntegrationTest.java,
+%% docs/architecture/ORGANIZATION_WORKSPACE.md, docs/architecture/GLOBAL_IDENTITY.md.
 %% Synthetic data only. Colours and border styles come from theme/<theme>.classes.mmd.
 flowchart TB
-  accTitle: Uma pessoa, três organizações, um papel em cada
+  accTitle: Uma pessoa, várias organizações, um papel em cada
   accDescr {
-    Uma pessoa sintética, Guilherme, faz login no Keycloak, sistema externo, e o login do BFF,
-    implementado, registra uma única identidade global por emissor e sujeito do token. Essa
-    identidade tem três memberships implementadas e independentes: OWNER da Organização A,
-    MANAGER da Organização B e VIEWER da Organização C. Cada membership é uma linha da tabela
-    memberships com chave organização e identidade, isolada por Row-Level Security: a transação
-    de uma organização vê só as memberships dela. A função de lookup restrita, implementada,
-    devolve à aplicação as memberships ativas da identidade antes de existir contexto, e o
-    resolvedor de tenant, implementado, escolhe o contexto e o papel a partir da organização da
-    rota, e a matriz de permissões, implementada, decide o que cada papel pode fazer ali. O papel em uma organização não concede nada em outra.
+    Uma pessoa sintética, Guilherme, faz login no Keycloak, sistema externo, e o login do BFF
+    registra uma única identidade global por emissor e sujeito do token. Essa identidade tem
+    memberships independentes: OWNER da Empresa A, MANAGER da Empresa B, MEMBER da Empresa C,
+    uma membership revogada na Empresa D e uma membership na Empresa E, que está suspensa. A
+    listagem GET /app/api/v1/organizations usa a função de lookup restrita e devolve, numa única
+    consulta, A, B, C e E com nome, slug, status e papel; D não aparece e E aparece como
+    suspensa. Para abrir uma organização, cada requisição nomeia a organização na rota; o
+    resolvedor de tenant confirma a membership ativa e a organização ativa a cada requisição e
+    entrega o papel daquela organização. D responde 404 e E responde 403. Duas abas em
+    organizações diferentes são duas requisições independentes: nenhuma escolha fica guardada no
+    servidor. A matriz de permissões decide o que cada papel pode fazer, e o papel em uma
+    organização não concede nada em outra.
   }
 
-  person["`**Guilherme (sintético)**<br/>uma pessoa, várias empresas`"]
+  person["`**Guilherme (sintético)**<br/>uma identidade, várias empresas`"]
   keycloak["`**Keycloak**<br/>token com iss e sub`"]
   identity["`**Identidade global (identities)**<br/>IdentityId, issuer, subject<br/>sem e-mail, sem papel, sem organização`"]
 
-  memberA["`**Membership em A**<br/>OWNER · ACTIVE`"]
-  memberB["`**Membership em B**<br/>MANAGER · ACTIVE`"]
-  memberC["`**Membership em C**<br/>VIEWER · ACTIVE`"]
+  memberA["`**Empresa A**<br/>OWNER · ACTIVE`"]
+  memberB["`**Empresa B**<br/>MANAGER · ACTIVE`"]
+  memberC["`**Empresa C**<br/>MEMBER · ACTIVE`"]
+  memberD["`**Empresa D**<br/>membership REVOKED`"]
+  memberE["`**Empresa E**<br/>VIEWER · organização SUSPENDED`"]
 
-  lookup["`**lookup.memberships_of_principal**<br/>só memberships ACTIVE: organização,<br/>papel e status da organização`"]
-  rls["`**memberships · Row-Level Security**<br/>chave (tenant_id, identity_id)<br/>a transação de A vê só as linhas de A`"]
-  resolver["`**Resolvedor de tenant**<br/>organização da rota + membership ativa<br/>→ contexto e papel`"]
-  permissions["`**Matriz de permissões**<br/>o que cada papel pode fazer<br/>dentro da própria organização`"]
-  note1["um papel em A não concede nada em B ou C;<br/>membership revogada não concede nada"]
+  list["`**GET /app/api/v1/organizations**<br/>lookup.organizations_of_principal<br/>uma consulta: A, B, C e E (suspensa)<br/>D nunca aparece`"]
+  route["`**GET ou PATCH /organizations/{tenantId}**<br/>a organização é a da rota,<br/>autorizada a cada requisição`"]
+  resolver["`**Resolvedor de tenant**<br/>membership ativa + organização ativa<br/>A, B, C → papel · D → 404 · E → 403`"]
+  permissions["`**Matriz de permissões**<br/>o papel vale só na própria organização`"]
+  note1["duas abas, duas organizações:<br/>duas requisições independentes,<br/>nada guardado no servidor"]
 
-  subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
+  subgraph legend["Legenda · seta contínua: existe hoje"]
     direction LR
-    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendPerson["Pessoa"] ~~~ legendExternal["Sistema externo"]
+    legendImplemented["Implementado"] ~~~ legendNote["Nota"] ~~~ legendPerson["Pessoa"] ~~~ legendExternal["Sistema externo"]
   end
 
   person --> keycloak
@@ -45,18 +52,17 @@ flowchart TB
   identity --> memberA
   identity --> memberB
   identity --> memberC
-  memberA --> rls
-  memberB --> rls
-  memberC --> rls
-  identity -->|"antes do contexto"| lookup
-  lookup --> resolver
+  identity --> memberD
+  identity --> memberE
+  identity -->|"sem contexto de organização"| list
+  list -->|"a pessoa escolhe uma"| route
+  route --> resolver
   resolver --> permissions
-  rls ~~~ note1
+  route ~~~ note1
   permissions ~~~ legend
 
-  class identity,memberA,memberB,memberC,lookup,rls,resolver,permissions,legendImplemented implemented
-  class legendPlanned planned
+  class identity,memberA,memberB,memberC,memberE,list,route,resolver,permissions,legendImplemented implemented
+  class memberD,note1,legendNote note
   class person,legendPerson person
   class keycloak,legendExternal external
-  class note1 note
   class legend legendBox

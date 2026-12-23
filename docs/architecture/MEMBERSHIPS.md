@@ -21,7 +21,7 @@ privilégio de `UPDATE (role, status)` e o carimbo de `revoked_at` pelo banco de
   <a href="diagrams/rendered/37-global-identity.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="diagrams/rendered/37-global-identity.dark.svg">
-      <img src="diagrams/rendered/37-global-identity.light.svg" width="720" alt="Uma pessoa sintética, três organizações. A identidade global tem três memberships independentes: OWNER da Organização A, MANAGER da B e VIEWER da C, isoladas por Row-Level Security. A função de lookup restrita devolve só as memberships ativas antes do contexto. Planejados: resolvedor de tenant e matriz de permissões.">
+      <img src="diagrams/rendered/37-global-identity.light.svg" width="720" alt="Uma pessoa sintética, várias organizações. O login do BFF registra uma identidade global por emissor e sujeito. Ela é OWNER da Empresa A, MANAGER da B e MEMBER da C, foi removida da D e é membro da E, que está suspensa. A listagem das organizações da pessoa usa a função de lookup restrita numa única consulta e devolve A, B, C e E com nome, slug, status e papel; D não aparece. Cada requisição nomeia a organização na rota e o resolvedor de tenant a autoriza de novo: A, B e C entregam o papel, D responde 404, E responde 403. Duas abas em organizações diferentes são requisições independentes, sem escolha guardada no servidor.">
     </picture>
   </a>
 </p>
