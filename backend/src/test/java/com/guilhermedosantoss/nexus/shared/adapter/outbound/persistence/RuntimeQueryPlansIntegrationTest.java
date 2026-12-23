@@ -1,0 +1,329 @@
+package com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.UUID;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * {@code EXPLAIN (ANALYZE, BUFFERS)} of the runtime statements on the tables that exist, executed
+ * the way production executes them ({@code ISO-05}): as the runtime role, inside a transaction
+ * bound to one organization, so the Row-Level Security predicate is part of every plan.
+ *
+ * <p>The dataset mixes organization sizes: 1,000 organizations, one with 2,000 members (50 of them
+ * removed), one with 3, and 298 with 20: 7,963 memberships. Statistics are collected before
+ * planning.
+ *
+ * <p>The assertions do not name plan nodes or indexes. Each one bounds the rows a statement
+ * <em>examines</em> on the table (rows produced plus rows removed by filters, over all loops): a
+ * statement of one organization must never examine rows of other organizations. That property is
+ * what the tenant-leading keys exist for, and it fails for a sequential scan of a large table, a
+ * policy predicate the planner cannot use, or a missing key, whatever the plan is called. Tiny
+ * tables (the two-row plan catalog) are measured and logged without a bound: a sequential scan is
+ * the right plan there. Timings and buffers are logged for the record, never asserted: they are
+ * laboratory figures from a test container, not production numbers.
+ */
+@IntegrationTest
+class RuntimeQueryPlansIntegrationTest {
+
+  private static final Logger LOGGER =
+      LoggerFactory.getLogger(RuntimeQueryPlansIntegrationTest.class);
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final String ISSUER = "https://plan.test.invalid/realms/runtime";
+
+  private static final int ORGANIZATIONS = 1_000;
+  private static final int LARGE_MEMBERS = 2_000;
+  private static final int LARGE_REMOVED = 50;
+  private static final int MEDIUM_ORGANIZATIONS = 298;
+  private static final int MEDIUM_MEMBERS = 20;
+
+  private static UUID large;
+  private static UUID small;
+  private static UUID ownerOfLarge;
+
+  /**
+   * Seeded by the superuser, analyzed by the owner of the tables. The data source parameter makes
+   * the application context (and therefore the migrations) start before the seed.
+   */
+  @BeforeAll
+  static void seedOrganizationsOfDifferentSizes(@Autowired DataSource migratedApplicationDatabase)
+      throws SQLException {
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        Statement statement = superuser.createStatement()) {
+      statement.execute(
+          "create temporary table plan_org (n int primary key, id uuid not null default"
+              + " gen_random_uuid())");
+      statement.execute(
+          "insert into plan_org (n) select n from generate_series(1, " + ORGANIZATIONS + ") n");
+      statement.execute(
+          "insert into public.tenants (id, slug, name) select id, 'plan-runtime-' || n || '-'"
+              + " || substr(id::text, 1, 8), 'Plano ' || n from plan_org");
+      // Organization 1 is large, 2 is small, 3 to 300 are medium, the rest have no member.
+      statement.execute(
+          "create temporary table plan_member (org int not null, n int not null, id uuid not null"
+              + " default gen_random_uuid())");
+      statement.execute(
+          "insert into plan_member (org, n) select 1, n from generate_series(1, "
+              + LARGE_MEMBERS
+              + ") n");
+      statement.execute(
+          "insert into plan_member (org, n) select 2, n from generate_series(1, 3) n");
+      statement.execute(
+          "insert into plan_member (org, n) select o, n from generate_series(3, "
+              + (2 + MEDIUM_ORGANIZATIONS)
+              + ") o, generate_series(1, "
+              + MEDIUM_MEMBERS
+              + ") n");
+      statement.execute(
+          "insert into public.identities (id, issuer, subject) select id, '"
+              + ISSUER
+              + "', 'plan-runtime-' || id from plan_member");
+      statement.execute(
+          "insert into public.memberships (tenant_id, identity_id, role) select o.id, m.id,"
+              + " case when m.n = 1 then 'OWNER' else 'MEMBER' end"
+              + " from plan_member m join plan_org o on o.n = m.org");
+      statement.execute(
+          "update public.memberships set status = 'REVOKED', revoked_at = now()"
+              + " where tenant_id = (select id from plan_org where n = 1) and identity_id in"
+              + " (select id from plan_member where org = 1 and n between 2 and "
+              + (LARGE_REMOVED + 1)
+              + ")");
+      statement.execute(
+          "insert into public.provisioning_requests (identity_id, operation, idempotency_key,"
+              + " payload_hash, organization_id) select m.id, 'organization.create',"
+              + " gen_random_uuid()::text, repeat('0', 64), o.id"
+              + " from plan_member m join plan_org o on o.n = m.org where m.n = 1");
+      try (ResultSet row =
+          statement.executeQuery(
+              "select (select id from plan_org where n = 1), (select id from plan_org where n = 2),"
+                  + " (select id from plan_member where org = 1 and n = 1)")) {
+        row.next();
+        large = row.getObject(1, UUID.class);
+        small = row.getObject(2, UUID.class);
+        ownerOfLarge = row.getObject(3, UUID.class);
+      }
+    }
+    try (Connection migrator = PostgresTestDatabase.shared().connectAsMigrationRole();
+        Statement statement = migrator.createStatement()) {
+      statement.execute(
+          "analyze public.tenants, public.memberships, public.identities,"
+              + " public.provisioning_requests");
+    }
+    LOGGER.info("PostgreSQL under test: {}", serverVersion());
+  }
+
+  /** Reading one organization ({@code ORG-03}) examines its own row only. */
+  @Test
+  void readingAnOrganizationExaminesItsOwnRow() throws SQLException {
+    Plan plan =
+        asRuntime(
+            large,
+            "select id, slug, name, status, version from public.tenants where id = ?",
+            large);
+
+    assertThat(plan.examined("tenants")).isEqualTo(1);
+  }
+
+  /** Renaming ({@code ORG-03}): the guarded update reaches one row; rolled back afterwards. */
+  @Test
+  void renamingAnOrganizationExaminesItsOwnRow() throws SQLException {
+    Plan plan =
+        asRuntime(
+            large,
+            "update public.tenants set name = 'Renomeada', version = version + 1"
+                + " where id = ? and version = 0 and status = 'ACTIVE' returning version",
+            large);
+
+    assertThat(plan.examined("tenants")).isEqualTo(1);
+  }
+
+  /**
+   * The collaboration view ({@code ACC-02}): a page of 51 rows for the large organization, all
+   * three rows of the small one, and never a row of another organization.
+   */
+  @Test
+  void aPageOfCollaboratorsExaminesOnlyThatPageOfItsOrganization() throws SQLException {
+    String firstPage =
+        "select identity_id from public.memberships where tenant_id = ? and status = 'ACTIVE'"
+            + " order by identity_id limit 51";
+
+    Plan ofLarge = asRuntime(large, firstPage, large);
+    Plan ofSmall = asRuntime(small, firstPage, small);
+
+    assertThat(ofLarge.returned()).isEqualTo(51);
+    assertThat(ofLarge.examined("memberships")).isLessThanOrEqualTo(51 + LARGE_REMOVED);
+    assertThat(ofSmall.returned()).isEqualTo(3);
+    assertThat(ofSmall.examined("memberships")).isEqualTo(3);
+  }
+
+  /**
+   * The history of removed members ({@code ACC-02}) filters the status inside the organization's
+   * key range: it examines up to every membership of that organization, never another's. Measured
+   * on the largest organization of the dataset, this is the known cost recorded in the
+   * documentation; a status index would only be justified by far larger organizations.
+   */
+  @Test
+  void theHistoryOfRemovedMembersStaysInsideTheOrganization() throws SQLException {
+    Plan plan =
+        asRuntime(
+            large,
+            "select identity_id, role, status, created_at, revoked_at from public.memberships"
+                + " where tenant_id = ? and status = 'REVOKED' order by identity_id limit 51",
+            large);
+
+    assertThat(plan.returned()).isEqualTo(LARGE_REMOVED);
+    assertThat(plan.examined("memberships")).isLessThanOrEqualTo(LARGE_MEMBERS);
+  }
+
+  /** The plan catalog ({@code ENT-01}) has two rows: measured, not bounded. */
+  @Test
+  void thePlanCatalogIsReadByCode() throws SQLException {
+    Plan plan =
+        asRuntime(
+            large,
+            "select code, active_project_limit, requires_payment from public.plans where code = ?",
+            "FREE");
+
+    assertThat(plan.returned()).isEqualTo(1);
+  }
+
+  /**
+   * The idempotency lookup ({@code ORG-02}) as the role that executes it inside the security
+   * definer function: one row of a thousand, through the unique key.
+   */
+  @Test
+  void theIdempotencyLookupExaminesOneRecord() throws SQLException {
+    String key;
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            superuser.prepareStatement(
+                "select idempotency_key from public.provisioning_requests where identity_id = ?")) {
+      statement.setObject(1, ownerOfLarge);
+      try (ResultSet row = statement.executeQuery()) {
+        row.next();
+        key = row.getString(1);
+      }
+    }
+
+    Plan plan =
+        asLookupRole(
+            "select r.payload_hash, r.organization_id from public.provisioning_requests r"
+                + " where r.identity_id = ? and r.operation = 'organization.create'"
+                + " and r.idempotency_key = ?",
+            ownerOfLarge,
+            key);
+
+    assertThat(plan.returned()).isEqualTo(1);
+    assertThat(plan.examined("provisioning_requests")).isEqualTo(1);
+  }
+
+  /**
+   * {@code EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)} as the runtime role, in a transaction bound to
+   * {@code organization} and rolled back: the update measured above changes nothing.
+   */
+  private static Plan asRuntime(UUID organization, String sql, Object... parameters)
+      throws SQLException {
+    PostgresTestDatabase database = PostgresTestDatabase.shared();
+    try (Connection runtime =
+        DriverManager.getConnection(
+            database.jdbcUrl(), PostgresTestDatabase.RUNTIME_ROLE, database.runtimePassword())) {
+      runtime.setAutoCommit(false);
+      try (PreparedStatement bind =
+          runtime.prepareStatement("select set_config('app.tenant_id', ?, true)")) {
+        bind.setString(1, organization.toString());
+        bind.executeQuery().close();
+      }
+      Plan plan = explain(runtime, sql, parameters);
+      runtime.rollback();
+      return plan;
+    }
+  }
+
+  /** The same, as the lookup role, which executes the body of the security definer functions. */
+  private static Plan asLookupRole(String sql, Object... parameters) throws SQLException {
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser()) {
+      superuser.setAutoCommit(false);
+      try (Statement role = superuser.createStatement()) {
+        role.execute("set local role " + PostgresTestDatabase.LOOKUP_ROLE);
+      }
+      Plan plan = explain(superuser, sql, parameters);
+      superuser.rollback();
+      return plan;
+    }
+  }
+
+  private static Plan explain(Connection connection, String sql, Object... parameters)
+      throws SQLException {
+    try (PreparedStatement explain =
+        connection.prepareStatement("explain (analyze, buffers, format json) " + sql)) {
+      for (int index = 0; index < parameters.length; index++) {
+        explain.setObject(index + 1, parameters[index]);
+      }
+      try (ResultSet row = explain.executeQuery()) {
+        row.next();
+        JsonNode root = JSON.readTree(row.getString(1)).get(0);
+        LOGGER.info("Plan of [{}]:\n{}", sql, root.toPrettyString());
+        return new Plan(root.get("Plan"));
+      }
+    }
+  }
+
+  private static String serverVersion() throws SQLException {
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        Statement statement = superuser.createStatement();
+        ResultSet row = statement.executeQuery("select version()")) {
+      row.next();
+      return row.getString(1);
+    }
+  }
+
+  /** An executed plan, read from PostgreSQL's JSON output. */
+  private record Plan(JsonNode top) {
+
+    /** Rows produced by the top node, once per loop. */
+    long returned() {
+      return top.get("Actual Rows").asLong() * top.get("Actual Loops").asLong();
+    }
+
+    /**
+     * Rows a scan of {@code table} looked at: produced plus removed by a filter or an index
+     * recheck, over all loops, summed over every scan of that table in the plan.
+     */
+    long examined(String table) {
+      return examined(top, table);
+    }
+
+    private static long examined(JsonNode node, String table) {
+      long total = 0;
+      // Only scan nodes look at rows; a ModifyTable node names the table too but only writes.
+      if (node.path("Node Type").asString("").endsWith("Scan")
+          && node.has("Relation Name")
+          && table.equals(node.get("Relation Name").asString())) {
+        long perLoop =
+            node.get("Actual Rows").asLong()
+                + node.path("Rows Removed by Filter").asLong(0)
+                + node.path("Rows Removed by Index Recheck").asLong(0);
+        total += perLoop * node.get("Actual Loops").asLong();
+      }
+      for (JsonNode child : node.path("Plans")) {
+        total += examined(child, table);
+      }
+      return total;
+    }
+  }
+}
