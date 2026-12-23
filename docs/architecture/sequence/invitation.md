@@ -115,6 +115,9 @@ sequenceDiagram
 
 ## Pontos a confirmar
 
+Desenho detalhado do `ACC-03` e decisões abertas em [convites](../INVITATIONS.md): validade
+(`GOV-28`), listagem (`GOV-29`) e prova do destinatário no aceite (`GOV-30`).
+
 - **Entrega do convite em demonstração:** proposta de exibir o link de aceite uma única vez na
   interface de quem convidou, sem envio de e-mail e sem registrar o token em log. O
   procedimento de demonstração deve ser documentado.

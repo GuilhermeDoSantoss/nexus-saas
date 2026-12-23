@@ -13,8 +13,8 @@
 > browser tabs on two organizations are independent. Proven on PostgreSQL (forced interleavings),
 > over real HTTP, with measured query plans and 10 of 11 controlled mutations killed.
 
-**Estado:** implementado e testado, entregue para revisão. O estado de integração está no
-checklist.
+**Estado:** implementado, testado, integrado na `main` (PR 50, `ba64eb1`, CI e CodeQL verdes) e
+**aceito em 2026-12-23**. O `400` para `If-Match` ausente é contrato temporário até o `API-04`.
 
 <p align="center">
   <a href="diagrams/rendered/37-global-identity.light.svg">
@@ -58,9 +58,11 @@ um service principal não tem vínculo com organização antes do `IAM-05`.
 | `412` | `If-Match` não nomeia a versão atual (inclusive `*` e tags fracas) | `organization.version_mismatch` |
 | `503` | Banco indisponível, ou a revalidação esperou demais por outra alteração | `platform.dependency_unavailable` |
 
-**`If-Match` ausente: `400`, não `428`.** O ADR-006 deixou o `428` "a confirmar na padronização
-REST", e ele exige uma categoria de erro nova, que muda o contrato público: é decisão do `API-04`.
-Até lá a ausência do cabeçalho é um parâmetro obrigatório faltando, como qualquer outro.
+**`If-Match` ausente: `400`, não `428` (contrato temporário).** O ADR-006 deixou o `428` "a
+confirmar na padronização REST", e ele exige uma categoria de erro nova, que muda o contrato
+público: é decisão do `API-04`, registrada no checklist. Até lá a ausência do cabeçalho é um
+parâmetro obrigatório faltando, como qualquer outro; o comportamento seguro é o mesmo (nada é
+gravado sem a versão), muda só o código.
 
 ## 3. A listagem
 
@@ -79,8 +81,11 @@ lista inteira numa instrução: nenhuma consulta por organização (sem N+1), um
   requisição nomeia outra pessoa, e o identificador interno carregado na sessão não é usado como
   chave da consulta (mutação O11 reprovada).
 - **Sem paginação, de propósito.** O contrato não pede, e a lista é limitada pelas memberships da
-  própria pessoa. A ordem por slug é total (o slug é único) e não depende de collation. Se um dia
-  for preciso paginar, o cursor genérico é o `API-02`.
+  própria pessoa. A ordem por slug é total (o slug é único) e não depende de collation.
+  **Limites conhecidos:** a resposta cresce linearmente com as memberships ativas; só foi medida
+  até 50 (0,32 ms no banco). **Critérios para paginar** (pelo cursor do `API-02`): a listagem
+  passar a ser exposta a integrações, pessoas com centenas de memberships ativas, ou resposta acima
+  de algumas dezenas de KB.
 
 ## 4. Leitura e alteração do nome
 

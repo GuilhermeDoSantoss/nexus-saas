@@ -246,3 +246,43 @@ changeset com a coluna e a função restrita; declaração em `ApprovedLookupAcc
 registro da identidade; campo `displayName` opcional nas duas visões de membros; testes de ausência,
 duplicidade, troca e isolamento entre organizações. Estimativa: uma microtarefa do tamanho do
 `IAM-04`.
+
+### 11.1 Revisão de 2026-12-23: o objetivo está aprovado, o mecanismo de escrita não
+
+O responsável aprovou o objetivo (nome de exibição vindo do provedor, persistido localmente, só o
+estritamente necessário, atualizado no login, sem chamada ao provedor por colaborador listado, sem
+API administrativa). Ao conferir a proposta contra o código, dois pontos impedem implementá-la sem
+uma decisão nova:
+
+1. **A runtime não consegue atualizar a identidade.** Ela só tem `INSERT (id, issuer, subject)`
+   (seção 4). Atualizar `display_name` com `WHERE issuer = ... AND subject = ...` exige que a role
+   leia essas colunas, e uma policy de leitura sem contexto deixaria enumerar todas as pessoas de
+   todos os clientes, exatamente o que o `IAM-04` proíbe. `INSERT ... ON CONFLICT DO UPDATE` tem a
+   mesma exigência. Provado em 2026-12-23 num PostgreSQL 17 descartável: uma role com `INSERT` e
+   `UPDATE (name)`, sem `SELECT`, recebe `permission denied` tanto no `UPDATE ... WHERE k = ...`
+   quanto no `INSERT ... ON CONFLICT (k) DO UPDATE`.
+2. **O realm não tem o escopo `profile`.** O arquivo do realm declara seus escopos explicitamente
+   (`basic` e os de integração); o escopo `profile` padrão do Keycloak, que traria também nome de
+   usuário, sobrenome, data de nascimento, foto e outros, não existe ali.
+
+**Claim mínima (sem decisão nova).** Em vez do `profile`, um escopo dedicado do realm com um único
+mapper de nome completo, emitindo só a claim `name` no token de identidade. Nenhum outro atributo
+chega ao aplicativo.
+
+**Escrita (decisão necessária):**
+
+| Opção | Como | Avaliação |
+|---|---|---|
+| **W1. Função restrita de escrita** (recomendada) | Função `SECURITY DEFINER`, `VOLATILE`, `STRICT`, `search_path` fixo, num schema próprio (não o `lookup`, que é só de leitura), de uma role `NOLOGIN` nova cujo único privilégio é ler `(issuer, subject)` e alterar `display_name`; `EXECUTE` só para a runtime; altera só se o valor for diferente | Mesma receita do ADR-013, aplicada a uma escrita estreita; exige ADR novo (ou emenda) e entrada nos verificadores de catálogo |
+| W2. Contexto de identidade na transação | Novo `set_config('app.identity_id', ...)` pelo executor de transações; policy de leitura e escrita restrita àquela identidade | Segundo mecanismo de contexto paralelo ao de tenant; muda o executor e as regras de arquitetura |
+| W3. Tabela só de inserção com o histórico de nomes | A runtime insere, a leitura pega o mais recente | Guarda nomes antigos sem finalidade, contra "só o estritamente necessário" |
+| W4. Gravar só no primeiro registro | O nome entra no `INSERT` e nunca muda | Identidades já existentes ficam sem nome; troca de nome nunca aparece |
+
+**Leitura (sem decisão nova):** função de lookup pela receita do ADR-013 que devolve
+`(identity_id, display_name)` apenas das memberships ativas da organização da transação.
+
+**Regras de valor (iguais em qualquer opção):** NFC; remover caracteres de controle e de direção de
+texto; colapsar espaços; aparar; vazio vira ausente; acima de 150 caracteres é recusado (fica
+ausente) em vez de truncado. Logins simultâneos da mesma pessoa escrevem o mesmo valor (vence o
+último). Identidades antigas ficam sem nome até o próximo login; a interface mostra um rótulo neutro
+com um sufixo curto do identificador, nunca o e-mail. O frontend escapa o nome como texto.
