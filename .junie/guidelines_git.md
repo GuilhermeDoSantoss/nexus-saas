@@ -73,6 +73,21 @@ que impede o erro.
 - Conferir o CI e o CodeQL do commit de merge em `main`, não só os do PR.
 - Uma entrega só é "integrada" com as duas conferências acima. PR verde não é entrega integrada.
 
+### 2.2 Varredura de segredos antes do push e branches substituídas
+
+O job `Secret scan (Gitleaks)` varre **todas as branches e tags** do repositório, não só o
+histórico da branch do PR (`.github/workflows/ci.yml`). Um achado em qualquer branch remota reprova
+todo run novo, inclusive o da `main`. Daí duas regras:
+
+- Antes de cada push, rodar o Gitleaks no mesmo modo do CI (`git`, histórico completo, `--redact`)
+  sobre a branch que será publicada. Nunca depender só da varredura de diretório.
+- Quando uma branch publicada for substituída por outra (por exemplo, para trocar um valor que o
+  scanner reporta), a antiga é retirada do remote assim que o conteúdo estiver preservado na
+  substituta, com autorização, depois de comprovar: PR fechado sem merge, nenhum PR dependente,
+  nenhum conteúdo exclusivo e o achado classificado (segredo real exige revogação e rotação; excluir
+  a branch não apaga o commit do GitHub). Enquanto ela existir, o CI de todo o repositório continua
+  vermelho. Exceção em `.gitleaksignore` exige autorização específica.
+
 ## 3. Commits — Conventional Commits
 
 ```
@@ -195,7 +210,7 @@ sugerida do PR; comandos Git aplicáveis. Formato completo em `guidelines_code_r
 - [ ] Regex de nomenclatura retorna vazio?
 - [ ] Branch e commits descritivos, em inglês, no padrão?
 - [ ] `git status` e `git diff` inspecionados; arquivos adicionados por caminho?
-- [ ] Nenhum secret ou artefato no commit?
+- [ ] Nenhum secret ou artefato no commit? Gitleaks rodado no modo `git`, como no CI (seção 2.2)?
 - [ ] PR pequena, com testes e resultados reais descritos?
 - [ ] Commit/push/PR/merge dentro da autorização recebida?
 - [ ] Branch criada a partir de `origin/main` atualizada (ou empilhamento declarado)?

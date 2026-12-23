@@ -7,7 +7,7 @@
 > payload returns the original result; a different payload is rejected with `409`. Concurrent
 > duplicates are resolved by a unique constraint.
 
-Status: **implementado no `ORG-02`** (em PR, não integrado; detalhes em
+Status: **implementado no `ORG-02`** (integrado na `main` em 2026-12-22 (`7adf83d`); detalhes em
 [provisionamento](../ORGANIZATION_PROVISIONING.md)). Diferenças em relação à proposta, por
 segurança: o registro de idempotência usa `ON CONFLICT DO NOTHING` sem alvo (o alvo exigiria `SELECT`
 da runtime, vedado pelo ADR-014), a coluna da organização criada é `organization_id`, e o ramo de

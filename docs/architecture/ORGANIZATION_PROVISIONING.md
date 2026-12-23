@@ -12,8 +12,7 @@
 > concurrency, privacy of the idempotency records), over real HTTP, and in a laboratory run with
 > Keycloak.
 
-**Estado:** implementado e testado na branch `feat/organization-provisioning`, publicado em PR
-empilhado contra a `main`; **não integrado**. Demonstrado em laboratório (Compose, Keycloak real,
+**Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**; aceite pendente do CI verde da `main`. Demonstrado em laboratório (Compose, Keycloak real,
 duas pessoas sintéticas). Não há leitura de organização por HTTP ainda (`ORG-03`): o `Location` da
 resposta identifica o recurso que essa leitura servirá.
 
