@@ -3,8 +3,10 @@
 - **Status:** **Aceito** em 2026-12-23 pelo responsável, inclusive a revalidação da autoridade de
   quem convidou (decisão 5); implementado no PR que o introduz (`ACC-04`). Aplica a direção aprovada
   do `GOV-30` (A, e-mail verificado do provedor) e o contrato do blueprint (BP-API-03: aceite `200`,
-  uma única vez, vinculando a identidade). **Em aberto:** convites de quem perdeu e depois recuperou
-  a autoridade (`GOV-33`, seção "Autoridade recuperada"); hoje eles voltam a valer.
+  uma única vez, vinculando a identidade). **Emenda de 2026-12-23 (`GOV-33`, alternativa A
+  aprovada e implementada):** quando quem convidou perde a autoridade de conceder um papel, os
+  convites pendentes afetados são revogados na mesma transação, e recuperar o papel não os reativa
+  (seção "Autoridade recuperada").
 - **Data:** 2026-12-23
 - **Capacidades afetadas:** Organizations; Identity and Access Management; Tenant Isolation; Audit
 - **Prioridade:** P0
@@ -68,20 +70,20 @@ regra da criação do convite; nenhuma cópia da matriz):
 O `409` só é devolvido depois de provado que a pessoa autenticada é a destinatária e que o token é
 válido, então não revela nada a quem não foi convidado.
 
-### Autoridade recuperada (`GOV-33`, aguardando decisão)
+### Autoridade recuperada (`GOV-33`, alternativa A aceita e implementada em 2026-12-23)
 
 Preferência de produto declarada: um convite invalidado pela perda de autoridade não deve voltar a
-valer quando quem convidou recupera os privilégios. **A implementação atual não garante isso.** A
-recusa desfaz a transação inteira (atomicidade do aceite), o convite continua `PENDING` e a
-autoridade é avaliada de novo a cada tentativa. Sonda executada em 2026-12-23 contra PostgreSQL
-real (não versionada, para não fixar o comportamento indesejado):
+valer quando quem convidou recupera os privilégios. **Antes da emenda, a implementação não garantia
+isso:** a recusa do aceite desfaz a transação inteira, o convite continuava `PENDING` e a autoridade
+era avaliada de novo a cada tentativa. Sonda executada em 2026-12-23 contra PostgreSQL real (não
+versionada):
 
 | Perda | Aceite durante a perda | Convite durante a perda | Aceite depois da recuperação |
 |---|---|---|---|
 | Membership revogada e depois reativada | `409` | `PENDING` | Aceito, membership `MEMBER ACTIVE` |
 | Rebaixado a VIEWER e depois devolvido a ADMIN | `409` | `PENDING` | Aceito, membership `MEMBER ACTIVE` |
 
-Garantir a preferência exige uma invariante persistente; por isso não entra no `ACC-04` sem decisão:
+Garantir a preferência exigia uma invariante persistente; as alternativas avaliadas:
 
 | Alternativa | Como | Impacto | Avaliação |
 |---|---|---|---|
@@ -90,7 +92,51 @@ Garantir a preferência exige uma invariante persistente; por isso não entra no
 | (C) Revogar na tentativa recusada | Gravar `REVOKED` quando o aceite encontra quem convidou sem autoridade | Só invalida se alguém tentar aceitar durante a janela; se a autoridade voltar antes, nada muda. Escreve numa transação de recusa | Rejeitada: não garante |
 | (D) Manter como está | Avaliar só no aceite | Nenhum | Contraria a preferência declarada |
 
-Entrega recomendada: (A) em PR próprio, depois do `ACC-04`, com emenda a este ADR.
+**Decisão:** (A), aprovada pelo responsável em 2026-12-23 e implementada em PR próprio.
+
+#### Como a alternativa A ficou
+
+- **Onde:** `IssuedInvitationRevocation`, chamado pelos dois únicos caminhos que tiram autoridade,
+  a mudança de papel e a remoção (`ACC-02`), depois de gravar a membership e na mesma transação.
+- **O que é revogado:** convites `PENDING`, ainda válidos, deste emissor nesta organização, cujo
+  papel ele não pode mais conceder. Um único `UPDATE … RETURNING id`. Convites aceitos e revogados
+  são histórico; um convite vencido mantém o significado derivado de `EXPIRED` e não vira revogação
+  administrativa.
+- **Mesma fonte de verdade:** `InvitationAuthority` pergunta à matriz a célula `INVITATION_CREATE`
+  com o papel convidado, a mesma da criação e do aceite. Não há ordinal, hierarquia nem cópia da
+  matriz.
+- **Sem consultas inúteis:** se o papel novo concede tudo o que o anterior concedia (promoção, ou
+  troca entre papéis que não convidam), nada é lido; a remoção sempre confere.
+- **Auditoria:** um evento `invitation.revoked_on_authority_loss` por convite efetivamente
+  revogado, gravado em lote, com o ator da mudança e a correlação da requisição. Nenhum evento
+  quando nada mudou.
+
+**Divergências da proposta, e por quê:**
+
+1. **Ação de auditoria própria em vez de `invitation.revoked`.** Distingue a decisão de alguém da
+   consequência de um rebaixamento sem precisar de coluna livre.
+2. **Sem índice novo nem migration.** As medições com dados sintéticos commitados (seção 12 de
+   [convites](../architecture/INVITATIONS.md)) mostram que localizar as linhas custa poucos
+   milissegundos e que o tempo vai para a escrita de cada linha. Um índice em
+   `(tenant_id, invited_by)` não reduziria esse custo.
+
+#### Concorrência
+
+Toda operação sobre convites e memberships de uma organização trava primeiro, num único comando
+ordenado por identidade, as linhas do ator, do alvo e de todos os OWNERs ativos, e toda organização
+tem um OWNER ativo. Por isso:
+
+| Corrida | Ordens válidas, comprovadas |
+|---|---|
+| Emissão × rebaixamento do emissor | Emissão antes e revogação depois; ou rebaixamento antes e emissão recusada (`409`, papel mudou). Nenhum convite fica pendente |
+| Aceite × rebaixamento ou remoção de quem convidou | Aceite antes (fica aceito); ou mudança antes, que revoga, e aceite recusado como não pendente |
+| Revogação manual × automática | Exatamente uma revoga; um único evento, nunca dois |
+| Dois OWNERs mudando o mesmo ADMIN | Cada convite revogado uma única vez |
+| Organizações diferentes | Nenhum lock compartilhado; as duas operações concluem |
+
+Nenhum caminho segura uma linha de convite enquanto espera uma de membership, o que elimina o ciclo
+entre as duas tabelas. Isso não prova ausência absoluta de deadlock; nas execuções repetidas, não
+houve nenhum.
 
 ## Alternativas
 
@@ -113,6 +159,7 @@ Entrega recomendada: (A) em PR próprio, depois do `ACC-04`, com emenda a este A
   para caminhos futuros que não travem memberships.
 - `PermissionGuard` ganhou `decideForRole`, para conferir a autoridade de quem convidou sem montar um
   acesso falso.
-- Revogar ou rebaixar quem convidou impede o aceite dos convites pendentes dele **enquanto** a
-  autoridade estiver perdida; eles continuam `PENDING` na listagem e voltam a valer se a autoridade
-  voltar (`GOV-33`). Até a decisão, o OWNER ou ADMIN deve revogá-los manualmente.
+- Remover ou rebaixar quem convidou, pela administração de membros, revoga na hora os convites
+  pendentes que essa pessoa não pode mais conceder (`GOV-33`). A listagem os mostra `REVOKED`, e
+  recuperar o papel não os reativa. Uma mudança feita fora desses casos de uso (SQL de operador)
+  não revoga nada, mas o aceite continua recusando pela verificação de autoridade.

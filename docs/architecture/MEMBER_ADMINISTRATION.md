@@ -101,6 +101,13 @@ Cada alteração (papel ou remoção) roda numa transação da organização (`T
 7. **Auditoria, por último:** `membership.role_changed` com `previous_role` e `new_role` (colunas
    tipadas, ambas ou nenhuma, verificadas no domínio e por `CHECK`), ou `membership.removed`. Se a
    auditoria falhar, a transação inteira é desfeita.
+8. **Convites do membro (`GOV-33`).** Se o papel novo deixou de conceder algum papel que o anterior
+   concedia, ou se o membro foi removido, os convites pendentes e ainda válidos que ele emitiu e não
+   pode mais conceder são revogados por um único `UPDATE … RETURNING id`, e cada um recebe um
+   evento `invitation.revoked_on_authority_loss`, gravados em lote. A decisão usa a mesma célula da
+   matriz que autoriza criar o convite (`INVITATION_CREATE` com o papel convidado). Uma promoção, ou
+   uma troca entre papéis que não convidam, não lê nada. Falha aqui desfaz a mudança de membership
+   também. Detalhes em [convites](INVITATIONS.md), seção 12.
 
 Pedir o papel que o membro já tem não grava nem audita nada e responde `200`. Remover um membro já
 removido é `409`, para que um comando duplicado seja visível.
@@ -108,7 +115,9 @@ removido é `409`, para que um comando duplicado seja visível.
 **O que a remoção toca.** Uma linha de `memberships` desta organização, que passa a `REVOKED` e
 fica como histórico (`GET .../members?status=REVOKED`). A identidade global e as memberships da
 pessoa em outras organizações são outras linhas, fora do alcance desta transação pelo RLS. O acesso
-termina na requisição seguinte, porque o resolvedor lê a membership no banco a cada vez.
+termina na requisição seguinte, porque o resolvedor lê a membership no banco a cada vez. Os convites
+pendentes que a pessoa emitiu nesta organização são revogados na mesma transação (passo 8); os de
+outras organizações não são tocados.
 
 ## 4. O último OWNER sob concorrência
 

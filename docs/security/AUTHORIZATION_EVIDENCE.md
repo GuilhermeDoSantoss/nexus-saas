@@ -79,7 +79,8 @@ Leituras da matriz que valem decisão de produto:
 | Trocar a organização por header ou query parameter | Membro de A | Acesso horizontal | A organização é sempre a da rota | `TenantAccessHttpIntegrationTest.headersAndQueryParametersCannotRedirectTheRequestToAnotherOrganization` | HTTP (`ISO-06`) |
 | Mudança de papel entre duas requisições da mesma sessão | Qualquer | Sessão aberta | A nova regra vale na requisição seguinte | `PermissionHttpIntegrationTest.aRoleChangedBetweenRequestsAppliesToTheNextRequest`, `TenantAccessHttpIntegrationTest.aRevocationIsHonouredByTheNextRequestOfTheSameSession` | HTTP (`ACC-01`, `ISO-06`) |
 | Aceitar convite de outra pessoa, sem e-mail verificado, reutilizado, expirado, revogado; campos extras no corpo | Pessoa autenticada | Antes de ser membro | `404`, `403`, `409`; campos extras ignorados | `InvitationAcceptanceHttpIntegrationTest`, `InvitationAcceptanceIntegrationTest` | HTTP e BD (`ACC-04`) |
-| Aceite por quem convidou e perdeu a autoridade | Pessoa convidada | Quem convidou foi rebaixado ou removido | `409 invitation.inviter_not_authorized`, nada gravado | `InvitationAcceptanceIntegrationTest`, `InvitationAcceptanceConcurrencyIntegrationTest` | BD, inclusive sob concorrência (`ACC-04`, ADR-017) |
+| Aceite por quem convidou e perdeu a autoridade | Pessoa convidada | Quem convidou foi rebaixado ou removido | Pela administração de membros, o convite já foi revogado: `409 invitation.not_pending`; por mudança fora dela, `409 invitation.inviter_not_authorized`; nada gravado | `InvitationAcceptanceIntegrationTest`, `InvitationAcceptanceConcurrencyIntegrationTest` | BD, inclusive sob concorrência (`ACC-04`, `GOV-33`) |
+| Rebaixar ou remover quem emitiu convites; recuperar o papel depois | OWNER, ADMIN | Organização A | Convites que o emissor não pode mais conceder revogados na mesma transação; recuperação não os reativa | `IssuedInvitationRevocationIntegrationTest`, `IssuedInvitationRevocationConcurrencyIntegrationTest`, `MemberHttpIntegrationTest` | HTTP e BD (`GOV-33`) |
 | Rota M2M com cliente vinculado, de outra organização, sem vínculo, sem escopo, organização suspensa | Service principal | Cadeia M2M, rota de fixture | `200` só para a própria organização; `404`, `403 tenant.service_principal_not_linked`, `403` de escopo, `403 tenant.suspended` | `IntegrationAccessHttpIntegrationTest` | HTTP (`IAM-05`) |
 | Sessão na API M2M; token na API do navegador | Pessoa; service principal | Credencial na superfície errada | `401` nos dois casos | `TenantAccessHttpIntegrationTest.aSessionCookieIsNotAnIntegrationCredentialAndATokenIsNotABrowserSession` | HTTP (`IAM-05`) |
 | Leitura ou escrita direta em tabela de outra organização | Runtime do banco | RLS | Nenhuma linha visível; escrita recusada (`42501`) | `TenantRowLevelSecurityIntegrationTest`, `BusinessTablesIsolationIntegrationTest`, `MultiOrganizationIsolationScenarioIntegrationTest` | BD (`ISO-02`, `ISO-05`) |
@@ -100,5 +101,5 @@ Cada mutação foi aplicada uma de cada vez no código de produção e desfeita 
   nada sobre eles.
 - **Atributos do recurso:** nenhuma regra depende de atributos do recurso além de "o papel concedido
   é OWNER" e "o alvo é OWNER", que têm cenário próprio.
-- **Autoridade recuperada:** um convite de quem perdeu e depois recuperou a autoridade volta a valer
-  (`GOV-33`, aguardando decisão); está registrado no ADR-017, não aqui.
+- **Autoridade recuperada:** resolvida pelo `GOV-33` (convites revogados na perda, sem reativação);
+  provas na seção 3.

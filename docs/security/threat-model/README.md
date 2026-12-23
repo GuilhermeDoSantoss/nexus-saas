@@ -69,7 +69,7 @@ para o banco: por isso existe RLS.
 | T-16 | Abuso de quota por concorrência | T | Requisições simultâneas | Lock de quota | ADR-006 | Planejado |
 | T-17 | Noisy neighbor | D | Tenant com carga excessiva | Timeouts, paginação limitada, rate limiting | ADR-006, ADR-011 | Planejado; rate limiting por tenant a detalhar |
 | T-18 | Negação de serviço | D | Corpos grandes; listagens sem limite | Limites de corpo e de página; timeouts | ADR-011 | Planejado |
-| T-19 | Aceite indevido de convite | S, E | Token vazado; destinatário errado | Hash do token; expiração; uso único; verificação do destinatário | ADR-005 | Planejado |
+| T-19 | Aceite indevido de convite | S, E | Token vazado; destinatário errado; convite de quem já não pode convidar | Hash do token; expiração; uso único; verificação do destinatário pelo e-mail verificado; autoridade de quem convidou conferida no aceite; convites revogados quando o emissor perde a autoridade, sem reativação (`GOV-33`) | ADR-005, ADR-017 | Implementado (`ACC-03`, `ACC-04`, `GOV-33`) |
 | T-20 | Adulteração da auditoria | T, R | `UPDATE`/`DELETE` nos registros | Sem grants de alteração; RLS | ADR-002 | Planejado |
 | T-21 | Exposição de segredos | I | Commit, log, mensagem de erro | Gitleaks; redação; Problem Details sem detalhes internos | Estratégia de segurança | Planejado |
 | T-22 | Dependência vulnerável | T, E | Biblioteca ou imagem comprometida | Locking; Trivy; SBOM; digests | ADR-000 | Planejado |
