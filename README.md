@@ -277,6 +277,13 @@ fica. Clique duplo, timeout ou resposta perdida devolvem a mesma organização; 
 conteúdo é `409`. A partir daí, cada pedido chega à empresa pelo resolvedor de tenant, como OWNER.
 Demonstrado em laboratório com Keycloak real e duas pessoas sintéticas (`scripts/onboarding-demo.sh`).
 
+São dois caminhos diferentes, de propósito. **Criar** uma organização é o único fluxo que abre um
+contexto de organização sem membership prévia: o módulo `access` gera o identificador no servidor e
+abre uma única transação para ele, sem aceitar identificador do cliente, de modo que não serve para
+entrar em organização existente. **Usar** uma organização existente passa sempre pelo resolvedor:
+membership ativa, organização ativa, papel, matriz de permissões e Row-Level Security (visão 36,
+acima).
+
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/39-organization-onboarding.light.svg">
     <picture>
@@ -413,6 +420,8 @@ aprofundar: [estratégia de CI/CD](docs/operations/CI_CD_STRATEGY.md)
 | Topologia de execução | O que o Compose sobe e com quais limites de memória | [claro](docs/architecture/diagrams/rendered/28-deployment-topology.light.svg) · [escuro](docs/architecture/diagrams/rendered/28-deployment-topology.dark.svg) |
 | Estratégia de testes | Quais níveis de teste rodam hoje e quais estão planejados | [claro](docs/architecture/diagrams/rendered/29-test-strategy.light.svg) · [escuro](docs/architecture/diagrams/rendered/29-test-strategy.dark.svg) |
 | Integração entre sistemas (M2M) | Como um sistema parceiro obtém token com scopes mínimos e por que ainda não alcança dados de negócio | [claro](docs/architecture/diagrams/rendered/09-machine-to-machine-authentication.light.svg) · [escuro](docs/architecture/diagrams/rendered/09-machine-to-machine-authentication.dark.svg) |
+| Login com Keycloak, PKCE e BFF | Como a pessoa entra e por que o token nunca chega ao navegador | [claro](docs/architecture/diagrams/rendered/08-browser-authentication-bff.light.svg) · [escuro](docs/architecture/diagrams/rendered/08-browser-authentication-bff.dark.svg) |
+| Modelo de dados implementado | As oito tabelas migradas: globais, raiz da organização e tenant-scoped, com chaves e relações | [claro](docs/architecture/diagrams/rendered/17-entity-relationship.light.svg) · [escuro](docs/architecture/diagrams/rendered/17-entity-relationship.dark.svg) |
 | Cadeias de segurança HTTP | Como cada tipo de requisição é respondido | [claro](docs/architecture/diagrams/rendered/31-http-security-chains.light.svg) · [escuro](docs/architecture/diagrams/rendered/31-http-security-chains.dark.svg) |
 | Roles e privilégios do banco | Quem conecta com qual role e o que cada uma pode | [claro](docs/architecture/diagrams/rendered/32-database-roles-and-privileges.light.svg) · [escuro](docs/architecture/diagrams/rendered/32-database-roles-and-privileges.dark.svg) |
 
