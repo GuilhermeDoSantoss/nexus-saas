@@ -27,7 +27,7 @@ Obtido do catálogo do PostgreSQL depois das 22 migrations (`pg_class`, `pg_attr
 | `identities` | `organizations` | Global | `ENABLE` + `FORCE` | só `INSERT (id, issuer, subject)` | `SELECT (id, issuer, subject, display_name)` | `identities_runtime_registration`, `identities_lookup_read`; da role de escrita (ADR-015): `identities_profile_writer_read`, `identities_profile_writer_update` |
 | `provisioning_requests` | `organizations` | Global (`GOV-24`) | `ENABLE` + `FORCE` | só `INSERT` das cinco colunas | `SELECT` das cinco colunas | `provisioning_requests_runtime_registration`, `provisioning_requests_lookup_read` |
 | `plans` | `entitlements` | Global, exceção nominal de leitura (`GOV-24`) | `ENABLE` + `FORCE` | `SELECT (code, active_project_limit, requires_payment)` | — | `plans_catalog_read` |
-| `invitations` | `organizations` | Tenant-scoped (`ACC-03`) | `ENABLE` + `FORCE` | `SELECT` de todas as colunas **menos `token_hash`**; `INSERT (tenant_id, id, email, role, token_hash, created_at, expires_at, invited_by)`; `UPDATE (status)`; sem `DELETE` | — | `invitations_tenant_isolation`; trigger `invitations_guard_transition` (só `PENDING` muda, só para estado terminal) |
+| `invitations` | `organizations` | Tenant-scoped (`ACC-03`) | `ENABLE` + `FORCE` | `SELECT` de todas as colunas **menos `token_hash`**; `INSERT (tenant_id, id, email, role, token_hash, created_at, expires_at, invited_by)`; `UPDATE (status, accepted_by)` (`ACC-04`); sem `DELETE` | `SELECT (tenant_id, id, token_hash)`, só pela função do aceite (`ACC-04`) | `invitations_tenant_isolation`, `invitations_lookup_read`; trigger `invitations_guard_transition` (só `PENDING` muda, só para estado terminal) |
 | `service_principal_links` | `organizations` | Tenant-scoped (`IAM-05`, ADR-016) | `ENABLE` + `FORCE` | **nenhum** privilégio; só `EXECUTE` da função de lookup | `SELECT (tenant_id, issuer, subject, status)` | `service_principal_links_tenant_isolation` (canônica, sem efeito sem privilégio), `service_principal_links_lookup_read`; índice único parcial: um vínculo ativo por principal |
 | `subscriptions` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | só `INSERT (tenant_id, id, plan_code)` | — | `subscriptions_tenant_isolation` |
 | `usage` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | só `INSERT (tenant_id)` | — | `usage_tenant_isolation` |
@@ -36,7 +36,7 @@ Obtido do catálogo do PostgreSQL depois das 22 migrations (`pg_class`, `pg_attr
 | Schema `public` | — | — | — | `USAGE` | `USAGE` | — |
 | Schema `lookup` | `shared` (ADR-013) | Funções restritas | — | `USAGE` | — | — |
 | Schema `identity_profile` | `organizations` (ADR-015) | Função de escrita do nome de exibição | — | `USAGE` | — | — |
-| `lookup.identity_of_principal`, `memberships_of_principal`, `organizations_of_principal`, `provisioning_result`, `display_names`, `service_principal_link` | `organizations` | Lookup restrito (`SECURITY DEFINER`, `STABLE`, `STRICT`, `search_path` fixo) | — | `EXECUTE` | dona | — |
+| `lookup.identity_of_principal`, `memberships_of_principal`, `organizations_of_principal`, `provisioning_result`, `display_names`, `service_principal_link`, `invitation_by_token_hash` | `organizations` | Lookup restrito (`SECURITY DEFINER`, `STABLE`, `STRICT`, `search_path` fixo) | — | `EXECUTE` | dona | — |
 | `identity_profile.record_display_name` | `organizations` | Escrita restrita (`SECURITY DEFINER`, `VOLATILE`, `search_path` fixo, retorno `void`); dona `nexus_profile_writer`, que só lê `issuer`, `subject`, `display_name` e só altera `display_name` | — | `EXECUTE` | — | — |
 | `audit_events_reject_change()`, `memberships_stamp_revocation()` | `audit`, `organizations` | Funções de trigger | — | nada (`EXECUTE` só da dona) | nada | — |
 
@@ -126,6 +126,7 @@ por filtro) na tabela. Uma consulta de uma organização nunca examina linha de 
 | Convites, página depois do cursor | Limit ← Index Scan `invitations_listing` | 51 / 51 | 6 hit | 0,148 ms |
 | Convites, organização pequena | Sort ← Bitmap Heap Scan ← Bitmap Index Scan `invitations_listing` | 2 / 2 | 9 hit | 0,153 ms |
 | Liberar o endereço de um convite vencido | ModifyTable ← Index Scan `invitations_one_pending_per_email` | 1 / 0 | 94 hit | 1,422 ms |
+| Aceite: convite pelo hash do token (`ACC-04`), como `nexus_lookup` | Index Scan `invitations_token_hash_key` | 1 / 1 | 3 hit | 0,071 ms |
 
 Já medidos por testes anteriores, com o mesmo critério: lista de membros e lock da administração
 (`MemberAdministrationQueryPlanIntegrationTest`), organizações da pessoa

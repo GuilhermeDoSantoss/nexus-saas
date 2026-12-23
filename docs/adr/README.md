@@ -34,6 +34,7 @@
 | [ADR-014](ADR-014-runtime-access-to-planned-global-tables.md) | Acesso da runtime às tabelas globais planejadas (`provisioning_requests` e `plans`) | **Aceito** em 2026-12-21 (`GOV-24`); as tabelas entram com `ORG-02` e `ENT-01` | P0 |
 | [ADR-015](ADR-015-display-name-writer.md) | Escrita restrita do nome de exibição (função `SECURITY DEFINER` de role própria, escopo dedicado no realm) | **Aceito** em 2026-12-23 (`GOV-27`, alternativa W1); implementado no PR que o introduz |
 | [ADR-016](ADR-016-service-principal-links.md) | Vínculo do service principal com uma organização (tabela própria, um vínculo ativo por principal, leitura restrita, administração por runbook) | **Proposto** em 2026-12-23 (`GOV-32`, leitura literal do BP-SEC-06); implementado no PR que o introduz, aguardando confirmação |
+| [ADR-017](ADR-017-invitation-acceptance.md) | Aceite de convite: entrada no tenant pelo hash do token, prova do destinatário pelo e-mail verificado, autoridade de quem convidou conferida de novo | **Proposto** em 2026-12-23; implementado no PR que o introduz (`ACC-04`) |
 
 ## ADRs exigidos pelo Blueprint v3.1
 

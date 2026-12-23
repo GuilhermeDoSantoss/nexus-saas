@@ -1,4 +1,4 @@
-%% Nexus SaaS - lifecycle of an organization invitation (ACC-03; acceptance is ACC-04).
+%% Nexus SaaS - lifecycle of an organization invitation (ACC-03, ACC-04).
 %% Backed by: backend/src/main/resources/db/changelog/organizations/invitations.sql,
 %% backend/src/main/java/com/guilhermedosantoss/nexus/organizations/domain/invitation/Invitation.java,
 %% organizations/application/usecase/DefaultCreateInvitationUseCase.java,
@@ -6,7 +6,9 @@
 %% organizations/application/usecase/DefaultListInvitationsUseCase.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/organizations/application/usecase/InvitationIntegrationTest.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/shared/adapter/outbound/persistence/InvitationsTableIntegrationTest.java,
-%% docs/architecture/INVITATIONS.md.
+%% organizations/application/usecase/DefaultAcceptInvitationUseCase.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/organizations/application/usecase/InvitationAcceptanceConcurrencyIntegrationTest.java,
+%% docs/architecture/INVITATIONS.md, docs/adr/ADR-017-invitation-acceptance.md.
 %% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
 flowchart LR
   accTitle: Ciclo de vida de um convite
@@ -17,7 +19,8 @@ flowchart LR
     resposta 201 traz o token uma única vez, sem cache. O convite pendente vale sete dias desde a
     criação, pelo relógio da aplicação. Ele termina de três formas: revogado por OWNER, ou por ADMIN
     se não for de OWNER, enquanto válido; marcado como EXPIRED quando uma operação o encontra
-    vencido; ou aceito pela pessoa destinatária, o que é o ACC-04 e ainda não existe. Estados
+    vencido; ou aceito pela pessoa destinatária, provada pelo e-mail verificado do provedor, numa
+    transação que cria a membership com o papel do convite e audita o aceite. Estados
     terminais nunca mudam, garantido por um trigger no banco. A listagem mostra o estado efetivo e
     não grava nada.
   }
@@ -26,23 +29,23 @@ flowchart LR
   pending["`**PENDING**<br/>um por endereço e organização<br/>só o SHA-256 do token<br/>vale 168 h desde a criação`"]
   revoked["`**REVOKED**<br/>DELETE · 204<br/>OWNER · ADMIN exceto OWNER<br/>auditoria na transação`"]
   expired["`**EXPIRED**<br/>gravado quando uma operação<br/>o encontra vencido<br/>a listagem já o mostra assim`"]
-  accepted["`**ACCEPTED**<br/>aceite pelo e-mail verificado<br/>da pessoa (ACC-04)`"]
+  accepted["`**ACCEPTED**<br/>POST /invitations/accept · 200<br/>e-mail verificado = destinatário<br/>membership + auditoria na transação<br/>um vencedor sob concorrência`"]
   terminal["Estados terminais: o trigger<br/>invitations_guard_transition<br/>recusa qualquer mudança"]
 
   create -->|"201 · token uma vez · no-store"| pending
   pending -->|"revogação dentro da validade"| revoked
   pending -->|"novo convite ao mesmo endereço depois do vencimento"| expired
-  pending -.->|"planejado"| accepted
+  pending -->|"aceite pela destinatária"| accepted
   revoked ~~~ terminal
   expired ~~~ terminal
+  accepted ~~~ terminal
 
   subgraph legend["Legenda"]
     direction LR
-    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado"] ~~~ legendNote["Garantia do banco"]
+    legendImplemented["Implementado"] ~~~ legendNote["Garantia do banco"]
   end
   accepted ~~~ legend
 
-  class create,pending,revoked,expired,legendImplemented implemented
-  class accepted,legendPlanned planned
+  class create,pending,revoked,expired,accepted,legendImplemented implemented
   class terminal,legendNote note
   class legend legendBox

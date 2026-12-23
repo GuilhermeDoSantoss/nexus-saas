@@ -1,20 +1,29 @@
 #!/usr/bin/env bash
 #
-# Laboratory demonstration of organization invitations (ACC-03): Ana signs in through the real
-# identity provider, creates an organization and invites through the real browser API (session
-# and CSRF); Bruno, who belongs to no organization, is refused. The database is then inspected to
-# show that only the SHA-256 of the token was stored and that the runtime role cannot read it.
+# Laboratory demonstration of collaboration between people and organizations (ACC-03, ACC-04),
+# through the real identity provider and the real browser API (session and CSRF):
+#
+#   part 1, invitations: Ana creates an organization and invites; only the SHA-256 of the token is
+#   stored and the runtime role cannot read it; revocation is final.
+#   part 2, collaboration: Ana (the founder of company A) invites Bruno, who signs in with a
+#   verified address and accepts; roles change and apply at once; Carla creates company B and
+#   invites Bruno too; Bruno works in both with independent roles; Ana removes Bruno from A and
+#   he keeps B. Refusals: reuse, someone else's invitation, an unverified address (Davi), an
+#   expired and a revoked invitation, and the last OWNER leaving. The audit trail is read back.
 #
 # Usage (with the Compose environment running: docker compose up --detach --wait):
 #   scripts/invitation-demo.sh
 #
 # Evidence, labelled in the output:
-#   HTTP  what the browser API answered (status, headers and problem code), real endpoints only;
-#   DB    what PostgreSQL holds, read by the container's administrator or as the runtime role.
+#   HTTP     what the browser API answered (status, headers and problem code), real endpoints only;
+#   DB       what PostgreSQL holds, read by the container's administrator or as the runtime role;
+#   FIXTURE  a state the laboratory writes directly because no API produces it on demand (an
+#            invitation already past its validity); labelled, never presented as a product path.
 #
-# Acceptance does not exist yet (ACC-04), so no invitation is accepted here. Data is synthetic
-# (ana.synthetic and bruno.synthetic of the local realm; example.com addresses). Nothing secret is
-# printed: no cookie, token, hash or password; the token is only compared with what was stored.
+# Data is synthetic (ana, bruno, carla and davi .synthetic of the local realm; Davi's address is
+# not verified). No e-mail is sent: the token is passed from the creation response to the
+# acceptance, as the inviter would pass the link. Nothing secret is printed: no cookie, token,
+# hash or password.
 # Exit status 1 if any check fails.
 
 set -euo pipefail
@@ -139,6 +148,91 @@ check "DB    audit events of the invitation" "invitation.created invitation.revo
   "$(admin "select string_agg(action, ' ' order by occurred_at) from audit_events where resource_id = '$id'")"
 check "DB    no membership was created by the invitation" 1 \
   "$(admin "select count(*) from memberships where tenant_id = '$org'")"
+
+echo
+echo "== PART 2  collaboration across two organizations"
+sign_in carla carla.synthetic
+sign_in davi davi.synthetic
+identity_of() { browser "$1" "$APP/app/api/v1/session" | sed -n 's/.*"identityId":"\([^"]*\)".*/\1/p'; }
+bruno_id=$(identity_of bruno)
+ana_id=$(identity_of ana)
+create_org() { # create_org <person> <name>: prints the organization id
+  browser "$1" -sS -X POST "$APP/app/api/v1/organizations" -H "X-XSRF-TOKEN: $(csrf_of "$1")" \
+    -H "Content-Type: application/json" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
+    --data "{\"name\":\"$2\",\"slug\":\"col-$(cat /proc/sys/kernel/random/uuid | cut -c1-8)\"}" \
+    | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'
+}
+invite_to() { # invite_to <inviter> <org> <email> <role>: prints the token, never shown
+  field_of "$(call "$1" POST "/app/api/v1/organizations/$2/invitations" \
+    "{\"email\":\"$3\",\"role\":\"$4\"}")" token
+}
+accept_as() { call "$1" POST /app/api/v1/invitations/accept "{\"token\":\"$2\"}"; }
+
+echo "== HTTP  Ana creates company A and is its OWNER on the FREE plan"
+a=$(create_org ana "Empresa A")
+check "HTTP  Ana reads company A" 200 "$(status_of "$(call ana GET "/app/api/v1/organizations/$a")")"
+check "DB    Ana is OWNER of A" OWNER "$(admin "select role from memberships where tenant_id = '$a' and identity_id = '$ana_id'")"
+check "DB    company A is on FREE" FREE "$(admin "select plan_code from subscriptions where tenant_id = '$a'")"
+
+echo "== HTTP  Ana invites Bruno as MEMBER; Bruno accepts with his verified address"
+t1=$(invite_to ana "$a" bruno.synthetic@example.test MEMBER)
+accepted=$(accept_as bruno "$t1")
+check "HTTP  Bruno accepts" 200 "$(status_of "$accepted")"
+check "HTTP  with the invited role" MEMBER "$(field_of "$accepted" role)"
+check "HTTP  the response never carries the token" 0 "$(printf '%s' "${accepted% *}" | grep -c -- "$t1" || true)"
+check "HTTP  reusing the token" invitation.not_pending "$(code_of "$(accept_as bruno "$t1")")"
+check "HTTP  Ana sees Bruno among the members" true \
+  "$(printf '%s' "$(call ana GET "/app/api/v1/organizations/$a/members")" | grep -q "$bruno_id" && echo true || echo false)"
+check "HTTP  Bruno reads company A" 200 "$(status_of "$(call bruno GET "/app/api/v1/organizations/$a")")"
+check "HTTP  as MEMBER, Bruno cannot invite" 403 "$(status_of "$(call bruno POST "/app/api/v1/organizations/$a/invitations" '{"email":"x@example.com","role":"VIEWER"}')")"
+
+echo "== HTTP  Ana makes Bruno ADMIN; it applies on his next request"
+check "HTTP  role changed" 200 "$(status_of "$(call ana PATCH "/app/api/v1/organizations/$a/members/$bruno_id" '{"role":"ADMIN"}')")"
+check "HTTP  as ADMIN, Bruno lists A's invitations" 200 "$(status_of "$(call bruno GET "/app/api/v1/organizations/$a/invitations")")"
+
+echo "== HTTP  Carla creates company B; Bruno has no access until invited"
+b=$(create_org carla "Empresa B")
+check "HTTP  Bruno asks for B" 404 "$(status_of "$(call bruno GET "/app/api/v1/organizations/$b")")"
+t2=$(invite_to carla "$b" bruno.synthetic@example.test VIEWER)
+check "HTTP  Bruno accepts B as VIEWER" VIEWER "$(field_of "$(accept_as bruno "$t2")" role)"
+mine=$(call bruno GET /app/api/v1/organizations)
+check "HTTP  Bruno lists both organizations" 2 \
+  "$( (printf '%s' "$mine" | grep -o "$a"; printf '%s' "$mine" | grep -o "$b") | sort -u | wc -l | tr -d ' ')"
+check "HTTP  roles stay independent: ADMIN in A lists invitations" 200 "$(status_of "$(call bruno GET "/app/api/v1/organizations/$a/invitations")")"
+check "HTTP  roles stay independent: VIEWER in B does not" 403 "$(status_of "$(call bruno GET "/app/api/v1/organizations/$b/invitations")")"
+
+echo "== HTTP  refusals"
+t3=$(invite_to ana "$a" carla.synthetic@example.test MEMBER)
+check "HTTP  someone else's invitation" invitation.not_found "$(code_of "$(accept_as bruno "$t3")")"
+t4=$(invite_to carla "$b" davi.synthetic@example.test MEMBER)
+check "HTTP  an unverified address" invitation.recipient_unverified "$(code_of "$(accept_as davi "$t4")")"
+echo "FIXTURE moving Carla's invitation to A eight days into the past"
+admin "set session_replication_role = replica; update invitations set created_at = created_at - interval '8 days', expires_at = expires_at - interval '8 days' where tenant_id = '$a' and email = 'carla.synthetic@example.test' and status = 'PENDING'" >/dev/null
+check "HTTP  the invitations list shows it EXPIRED" true \
+  "$(printf '%s' "$(call ana GET "/app/api/v1/organizations/$a/invitations")" | grep -q '"email":"carla.synthetic@example.test","role":"MEMBER","status":"EXPIRED"' && echo true || echo false)"
+check "HTTP  Carla accepts the expired invitation" invitation.not_pending "$(code_of "$(accept_as carla "$t3")")"
+t6=$(invite_to ana "$a" carla.synthetic@example.test MEMBER)
+check "DB    the new invitation recorded the old one as EXPIRED" "EXPIRED PENDING" \
+  "$(admin "select string_agg(status, ' ' order by created_at) from invitations where tenant_id = '$a' and email = 'carla.synthetic@example.test'")"
+t6_id=$(admin "select id from invitations where tenant_id = '$a' and email = 'carla.synthetic@example.test' and status = 'PENDING'")
+check "HTTP  Ana revokes it" 204 "$(status_of "$(call ana DELETE "/app/api/v1/organizations/$a/invitations/$t6_id")")"
+check "HTTP  Carla accepts the revoked invitation" invitation.not_pending "$(code_of "$(accept_as carla "$t6")")"
+check "DB    Carla never joined A" 0 "$(admin "select count(*) from memberships m join identities i on i.id = m.identity_id where m.tenant_id = '$a' and i.id = '$(identity_of carla)'")"
+check "HTTP  the only OWNER cannot leave A" organization.last_owner \
+  "$(code_of "$(call ana DELETE "/app/api/v1/organizations/$a/members/$ana_id")")"
+
+echo "== HTTP  Ana removes Bruno from A; Bruno keeps B"
+check "HTTP  removed" 204 "$(status_of "$(call ana DELETE "/app/api/v1/organizations/$a/members/$bruno_id")")"
+check "HTTP  Bruno asks for A" 404 "$(status_of "$(call bruno GET "/app/api/v1/organizations/$a")")"
+check "HTTP  Bruno still reads B" 200 "$(status_of "$(call bruno GET "/app/api/v1/organizations/$b")")"
+
+echo "== DB    the audit trail of each organization"
+check "DB    company A" "invitation.created invitation.accepted membership.role_changed invitation.created invitation.created invitation.revoked membership.removed" \
+  "$(admin "select string_agg(action, ' ' order by occurred_at, action) from audit_events where tenant_id = '$a' and action <> 'organization.provisioned'")"
+check "DB    company B" "invitation.created invitation.accepted invitation.created" \
+  "$(admin "select string_agg(action, ' ' order by occurred_at, action) from audit_events where tenant_id = '$b' and action <> 'organization.provisioned'")"
+check "DB    no audit row carries a token or an address" 0 \
+  "$(admin "select count(*) from audit_events where tenant_id in ('$a', '$b') and (audit_events::text like '%@%' or audit_events::text like '%$t1%' or audit_events::text like '%$t2%')")"
 
 if [ "$failures" -ne 0 ]; then
   printf '%s check(s) failed\n' "$failures"
