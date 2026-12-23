@@ -15,8 +15,9 @@ import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
 import com.zaxxer.hikari.HikariDataSource;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -227,11 +228,9 @@ class InvitationsTableIntegrationTest {
     assertThat(sqlState(second.get(20, TimeUnit.SECONDS))).isEqualTo(UNIQUE_VIOLATION);
     assertThat(
             superuserCount(
-                "select count(*) from public.invitations where tenant_id = '"
-                    + a.tenantId()
-                    + "' and email = '"
-                    + address
-                    + "'"))
+                "select count(*) from public.invitations where tenant_id = ? and email = ?",
+                a.tenantId().value(),
+                address))
         .isEqualTo(1);
   }
 
@@ -253,9 +252,7 @@ class InvitationsTableIntegrationTest {
             sqlState(
                 catchThrowable(() ->
                     superuser(
-                        "update public.invitations set status = 'PENDING' where id = '"
-                            + revoked
-                            + "'"))))
+                        "update public.invitations set status = 'PENDING' where id = ?", revoked))))
         .isEqualTo(CHECK_VIOLATION);
     assertThat(statusOf(revoked)).isEqualTo("REVOKED");
     assertThat(statusOf(untouched)).isEqualTo("PENDING");
@@ -332,31 +329,43 @@ class InvitationsTableIntegrationTest {
 
   private static String statusOf(UUID invitation) {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
-        Statement statement = superuser.createStatement();
-        var rows =
-            statement.executeQuery(
-                "select status from public.invitations where id = '" + invitation + "'")) {
-      rows.next();
-      return rows.getString(1);
+        PreparedStatement statement =
+            superuser.prepareStatement("select status from public.invitations where id = ?")) {
+      statement.setObject(1, invitation);
+      try (ResultSet rows = statement.executeQuery()) {
+        rows.next();
+        return rows.getString(1);
+      }
     } catch (SQLException failure) {
       throw new IllegalStateException(failure);
     }
   }
 
-  private static long superuserCount(String sql) throws SQLException {
+  /** A count read by the superuser; values are always bound as parameters, never concatenated. */
+  private static long superuserCount(String sql, Object... parameters) throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
-        Statement statement = superuser.createStatement();
-        var rows = statement.executeQuery(sql)) {
+        PreparedStatement statement = bound(superuser, sql, parameters);
+        ResultSet rows = statement.executeQuery()) {
       rows.next();
       return rows.getLong(1);
     }
   }
 
-  private static void superuser(String sql) throws SQLException {
+  /** A change made by the superuser, to prove what even it cannot do; values are bound. */
+  private static void superuser(String sql, Object... parameters) throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
-        Statement statement = superuser.createStatement()) {
-      statement.executeUpdate(sql);
+        PreparedStatement statement = bound(superuser, sql, parameters)) {
+      statement.executeUpdate();
     }
+  }
+
+  private static PreparedStatement bound(Connection connection, String sql, Object... parameters)
+      throws SQLException {
+    PreparedStatement statement = connection.prepareStatement(sql);
+    for (int index = 0; index < parameters.length; index++) {
+      statement.setObject(index + 1, parameters[index]);
+    }
+    return statement;
   }
 
   private static void await(CountDownLatch latch) {
