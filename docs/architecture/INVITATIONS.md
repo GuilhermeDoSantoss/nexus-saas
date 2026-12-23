@@ -1,9 +1,9 @@
-# Convites de colaboradores (`ACC-03`): desenho proposto
+# Convites de colaboradores (`ACC-03`)
 
-> **English summary.** Proposed design for organization invitations, written before any code
-> because three product decisions are still open: the validity period (`GOV-28`), who may list
-> invitations (`GOV-29`) and how acceptance will prove that the signed-in person is the intended
-> recipient (`GOV-30`, needed by `ACC-04`, not by this one). An OWNER or ADMIN invites an e-mail
+> **English summary.** Organization invitations, implemented after the decisions of 2026-12-23:
+> seven-day validity (`GOV-28`), listing by OWNER and ADMIN (`GOV-29`) and, for the future
+> acceptance, the verified provider e-mail as the proof of the recipient (`GOV-30`, needed by
+> `ACC-04`, not by this one). An OWNER or ADMIN invites an e-mail
 > address with a role; the server generates a 256-bit token, stores only its SHA-256 hash, and
 > returns the token once in the creation response (the P0 delivery is "shown once to the inviter",
 > no e-mail is sent). An invitation never grants access: only a future acceptance (`ACC-04`) creates
@@ -14,8 +14,10 @@
 > administration lock. Creation and revocation are audited in the same transaction, never with
 > the token, the hash or the address.
 
-**Estado:** proposta, **sem código**. Depende das decisões `GOV-28` e `GOV-29`. A `GOV-30` só
-bloqueia o `ACC-04`.
+**Estado:** implementado e entregue para revisão (seção 10). `GOV-28` (7 dias) e `GOV-29`
+(`INVITATION_LIST` para OWNER e ADMIN) decididos em 2026-12-23. A `GOV-30` (direção A aprovada) só
+será implementada no `ACC-04`. As seções 1 a 9 guardam o desenho aprovado; onde a implementação
+diverge dele, a seção 10.1 diz como e por quê.
 
 ## 1. O que o contrato pede e o que falta decidir
 
@@ -125,16 +127,16 @@ create index ... on public.invitations (tenant_id, status, created_at, id);
 | Rota | Quem | Sucesso |
 |---|---|---|
 | `POST /app/api/v1/organizations/{tenantId}/invitations` | `INVITATION_CREATE` (OWNER; ADMIN exceto OWNER) | `201` + `Location`, corpo com o token uma vez |
-| `GET /app/api/v1/organizations/{tenantId}/invitations` | Depende do `GOV-29` | `200`, sem token nem hash, estado efetivo |
+| `GET /app/api/v1/organizations/{tenantId}/invitations?limit=&cursor=` | `INVITATION_LIST` (OWNER e ADMIN, `GOV-29`) | `200 {items: [{id, email, role, status, invitedBy, createdAt, expiresAt}], nextCursor}`, sem token nem hash, estado efetivo, mais novos primeiro |
 | `DELETE /app/api/v1/organizations/{tenantId}/invitations/{invitationId}` | `INVITATION_REVOKE` (OWNER; ADMIN exceto convite de OWNER) | `204` |
 
 Sem consulta individual, reenvio ou edição: não há requisito que os peça.
 
 | Erro | Quando | `code` |
 |---|---|---|
-| `400` | Endereço ou papel inválido | `invitation.invalid_email`, `request.validation_failed` |
+| `400` | Endereço ou papel inválido; cursor que a API não emitiu | `invitation.invalid_email`, `organization.invalid_member_role`, `request.validation_failed`, `invitation.invalid_cursor` |
 | `403` | Papel sem a ação; ADMIN com papel OWNER; organização suspensa; sem CSRF | `authorization.permission_denied`, `tenant.suspended`, `auth.csrf_rejected` |
-| `404` | Organização sem membership ativa; convite inexistente ou de outra organização | `tenant.not_found`, `invitation.not_found` |
+| `404` | Organização sem membership ativa; convite inexistente, de outra organização ou com identificador que não é UUID | `tenant.not_found`, `invitation.not_found` |
 | `409` | Já existe convite pendente para o endereço; revogar convite vencido ou terminal; papel do ator mudou durante a requisição | `invitation.already_pending`, `invitation.not_pending`, `organization.membership_changed_concurrently` |
 | `503` | Banco indisponível ou espera de lock estourada | `platform.dependency_unavailable` |
 
@@ -169,9 +171,73 @@ caixa baixa). O `ACC-03` grava o endereço já normalizado, compatível com qual
 ## 9. Desempenho e observabilidade
 
 - Criação: um lock de memberships (o mesmo do `ACC-02`), um `UPDATE` por índice, um `INSERT`, uma
-  auditoria. Listagem: pelo índice `(tenant_id, status, created_at, id)`; paginação por cursor se a
-  `GOV-29` aprovar a listagem (`API-02` ainda não existe; o `ACC-02` tem cursor próprio).
+  auditoria. Listagem: pelo índice `(tenant_id, created_at, id)`, de trás para a frente, com cursor
+  de chave (instante de criação e identificador). Medido na seção 10.3.
 - Logs estruturados sem endereço nem token. Métricas futuras (`OBS`) por resultado
   (`created`, `revoked`, `already_pending`, `denied`), nunca por identificador, endereço ou token.
   Indicadores de produto (criados, aceitos, taxa e tempo até o aceite, vencidos, revogados, tempo
   até o primeiro colaborador ativo) dependem do `ACC-04` e não têm valor medido.
+
+## 10. Implementação (2026-12-23)
+
+Migration `organizations/invitations.sql`; domínio em `organizations.domain.invitation`
+(`Invitation`, `InvitationEmail`, `InvitationToken`, `InvitationStatus`); casos de uso
+`DefaultCreateInvitationUseCase`, `DefaultRevokeInvitationUseCase` e
+`DefaultListInvitationsUseCase`; adaptador `JdbcInvitationRepository`; contrato `InvitationAPI`.
+Ciclo de vida na [visão 42](diagrams/rendered/42-invitation-lifecycle.light.svg).
+
+### 10.1 Onde a implementação difere do desenho, e por quê
+
+| Ponto | Desenho | Implementado | Motivo |
+|---|---|---|---|
+| Instante de criação | `created_at default now()` | A aplicação grava `created_at` e `expires_at` a partir do mesmo instante do relógio injetado; o `CHECK invitations_validity_is_seven_days` fixa `expires_at = created_at + 168 horas` | Uma única fonte de tempo para criação, listagem e vencimento, inclusive nos testes com relógio controlado; o banco garante o prazo do `GOV-28` seja quem for que grave |
+| Prazo no banco | — | `interval '168 hours'`, não `'7 days'` | Somar `'7 days'` a `timestamptz` soma dias de calendário no fuso da sessão e não dá 168 horas na troca de horário de verão |
+| Precisão | — | O instante é truncado para microssegundos no domínio | É a precisão do PostgreSQL: o convite devolvido é igual ao relido |
+| Índice da listagem | `(tenant_id, status, created_at, id)` | `(tenant_id, created_at, id)` | A listagem não filtra por status (mostra todos, com o estado efetivo); o índice serve à ordem e ao cursor |
+| Lock do ator | Mesma instrução do `ACC-02` | Mesma instrução, com o próprio ator como alvo | Reuso da revalidação já provada. Custo conhecido: também trava as linhas de OWNER ativas, então convites e administração de membros da mesma organização se serializam; com o volume esperado de convites, aceitável, e sem risco de deadlock (ordem `memberships` → `invitations`) |
+| Identificador inválido no `DELETE` | — | `404 invitation.not_found` | Mesmo resultado de um convite inexistente ou de outra organização: o caminho não revela nada |
+
+Limite conhecido, registrado na migration: como a runtime escolhe `created_at`, uma runtime
+comprometida poderia gravar um convite que começa no futuro e dura mais. Ela já poderia criar
+convites quando quisesse, e o aceite (`ACC-04`) ainda exigirá o e-mail verificado da pessoa.
+
+### 10.2 Garantias e provas
+
+| Garantia | Prova |
+|---|---|
+| Só o hash é gravado; a runtime não lê o hash; nenhuma linha de convite ou auditoria contém o token | `InvitationsTableIntegrationTest.theRuntimeRoleCannotReadTheTokenHashOrChooseTheStatus`; `InvitationIntegrationTest.anOwnerInvitesWithEveryRoleAndOnlyTheHashOfTheTokenIsStored`; inventário de privilégios efetivos (`token_hash` só com `INSERT`) |
+| Token com 256 bits, URL seguro, sem repetição em 10.000 | `InvitationTokenTest` |
+| Matriz: OWNER convida qualquer papel; ADMIN todos menos OWNER; MANAGER, MEMBER e VIEWER nunca; listagem só OWNER e ADMIN; ADMIN vê e não revoga convite de OWNER | `RolePermissionMatrixTest`; `InvitationIntegrationTest` (cenários 1 a 3, 13, 14, 17); `InvitationHttpIntegrationTest.permissionsHoldThroughHttp` |
+| Um pendente por endereço, também sob concorrência | Índice: `InvitationsTableIntegrationTest.theIndexDecidesBetweenTwoConcurrentInsertsOfTheSameAddress` (a segunda conexão espera e recebe `23505`); caso de uso: `twoConcurrentInvitationsToTheSameAddressEndInExactlyOne` |
+| Pendente vencido libera o endereço na mesma transação | `anExpiredPendingInvitationIsReplacedInTheSameTransaction` (recusado 1 minuto antes do fim; aceito depois; o antigo vira `EXPIRED`) |
+| Vence no instante exato | `InvitationTest.expiresAtTheExactInstantOfItsExpiry` |
+| Estados terminais imutáveis, até para o superusuário | `onlyAPendingInvitationChangesAndOnlyToATerminalState` |
+| Isolamento entre organizações (cenário 18 do mapa de isolamento) | `InvitationsTableIntegrationTest` (leitura, inserção, alteração, exclusão, sem contexto); `anInvitationOfAnotherOrganizationIsNotFound`; HTTP `aForeignUnknownOrMalformedInvitationIsNotFound` |
+| Ator relido sob lock | `anInviterDemotedOrRemovedAfterTheResolutionIsRefused` |
+| Auditoria na transação, sem token, hash ou endereço; falha da auditoria desfaz tudo | `creationIsAuditedWithoutTheTokenHashOrAddress`; `aFailingAuditLeavesNoInvitationAndNoRevocation` |
+| Revogações concorrentes: um vencedor | `twoConcurrentRevocationsHaveOneWinner` |
+| `201`, `Location`, `Cache-Control: no-store`, token só na criação, campos exatos | `InvitationHttpIntegrationTest.createdOnceWithTheTokenThenListedWithoutIt` |
+
+**Mutações.** Dez defeitos injetados, um de cada vez; nove reprovados pelos testes:
+liberação do vencido removida; revogação sem o papel do convite; MANAGER listando; vencimento um
+instante atrasado; ator não relido; runtime lendo o hash; estados terminais mutáveis; duplicidade
+sem tradução; resposta de criação com cache. O sobrevivente, **predicado `tenant_id` removido do
+`SELECT ... FOR UPDATE`**, é equivalente por desenho: a policy RLS forçada continua escondendo o
+convite de outra organização, e o predicado é a segunda linha de defesa, não a única.
+
+### 10.3 Desempenho medido
+
+`RuntimeQueryPlansIntegrationTest`, como a role de runtime, com 3.000 convites na organização
+grande, cinco em cada uma de 298 médias e dois na pequena:
+
+| Consulta | Plano | Linhas examinadas |
+|---|---|---|
+| Primeira página (51) | `Index Scan` em `invitations_listing` | 51 |
+| Página depois do cursor | `Index Scan` em `invitations_listing` | 51 |
+| Organização pequena | `Bitmap Index Scan` em `invitations_listing` | 2 |
+| Liberação do endereço vencido | `Index Scan` em `invitations_one_pending_per_email` | 1 |
+
+### 10.4 Fora do escopo
+
+Aceite (`ACC-04`), e-mail real, reenvio, edição de convite, outbox e filas. O token chega à pessoa
+pelo canal que quem convidou escolher (premissa A8).
