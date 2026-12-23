@@ -1138,11 +1138,11 @@ Leitura dos resultados:
 
 ### Nome de exibição (`GOV-27`, ADR-015)
 
-Executado em 2026-12-23 na branch `feat/identity-display-name`, criada da `main` em `f01219d`.
+Executado em 2026-12-23 na branch `feat/identity-display-name`, criada da `main` em `f01219d` e rebaseada sobre `c3db94a` (PR 52) antes de publicar.
 
 | Verificação | Comando | Resultado |
 |---|---|---|
-| Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`: 1.527 testes (1.016 unitários, 511 de integração), 0 falhas, 0 ignorados. Antes (`main` em `f01219d`): 1.497; +30 |
+| Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`: 1.545 testes (1.016 unitários, 529 de integração), 0 falhas, 0 ignorados. Antes (`main` em `c3db94a`): 1.515; +30. O inventário de privilégios efetivos do PR 52 passou a cobrir a role e o schema novos |
 | Mutações | Leitura sem filtro de organização; escrita sem o sujeito; ausência do nome não gravada | 3 de 3 reprovadas; arquivos restaurados byte a byte |
 | Atualização de um banco existente | Imagem desta branch sobre o banco do Compose na versão da `main` | Sem o passo do runbook: precondição interrompe, nada aplicado (22 changesets). Com o passo: `Run: 5`, 27 changesets |
 | Keycloak real | Login de `ana.synthetic` e `bruno.synthetic` pelo escopo novo | Nomes `Ana Synthetic` e `Bruno Synthetic` gravados; visão de colaboração mostra o nome (laboratório de membros 24/24) |

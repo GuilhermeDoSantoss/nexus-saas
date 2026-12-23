@@ -20,10 +20,11 @@ import org.junit.jupiter.api.Test;
  * RestrictedLookupCatalog}) read access control lists and compare them with declarations, rule by
  * rule. This test asks PostgreSQL the other question: through every path it knows (a direct grant,
  * a column grant, {@code PUBLIC}, membership in another role), what may {@code nexus_app}, {@code
- * nexus_lookup} and {@code PUBLIC} do with each table, column, function and schema? The answer is
- * compared, line by line and in both directions, with the inventory below. A privilege gained by
- * any route (a careless {@code GRANT ... TO PUBLIC}, a role membership, a default privilege) or
- * lost by a migration fails here, even if it slipped past a declaration.
+ * nexus_lookup}, {@code nexus_profile_writer} (ADR-015) and {@code PUBLIC} do with each table,
+ * column, function and schema of {@code public}, {@code lookup} and {@code identity_profile}? The
+ * answer is compared, line by line and in both directions, with the inventory below. A privilege
+ * gained by any route (a careless {@code GRANT ... TO PUBLIC}, a role membership, a default
+ * privilege) or lost by a migration fails here, even if it slipped past a declaration.
  *
  * <p>Row-Level Security is not part of this inventory: these are the statements a role may run;
  * which rows they reach is decided by the policies, proven by the isolation suites. Database-level
@@ -55,6 +56,8 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app identities.id INSERT
       nexus_app identities.issuer INSERT
       nexus_app identities.subject INSERT
+      nexus_app identity_profile.record_display_name EXECUTE
+      nexus_app lookup.display_names EXECUTE
       nexus_app lookup.identity_of_principal EXECUTE
       nexus_app lookup.memberships_of_principal EXECUTE
       nexus_app lookup.organizations_of_principal EXECUTE
@@ -73,6 +76,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app provisioning_requests.operation INSERT
       nexus_app provisioning_requests.organization_id INSERT
       nexus_app provisioning_requests.payload_hash INSERT
+      nexus_app schema identity_profile USAGE
       nexus_app schema lookup USAGE
       nexus_app schema public USAGE
       nexus_app subscriptions.id INSERT
@@ -85,9 +89,11 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app tenants.slug INSERT
       nexus_app tenants.version UPDATE
       nexus_app usage.tenant_id INSERT
+      nexus_lookup identities.display_name SELECT
       nexus_lookup identities.id SELECT
       nexus_lookup identities.issuer SELECT
       nexus_lookup identities.subject SELECT
+      nexus_lookup lookup.display_names EXECUTE
       nexus_lookup lookup.identity_of_principal EXECUTE
       nexus_lookup lookup.memberships_of_principal EXECUTE
       nexus_lookup lookup.organizations_of_principal EXECUTE
@@ -106,6 +112,12 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_lookup tenants.name SELECT
       nexus_lookup tenants.slug SELECT
       nexus_lookup tenants.status SELECT
+      nexus_profile_writer identities.display_name SELECT
+      nexus_profile_writer identities.display_name UPDATE
+      nexus_profile_writer identities.issuer SELECT
+      nexus_profile_writer identities.subject SELECT
+      nexus_profile_writer identity_profile.record_display_name EXECUTE
+      nexus_profile_writer schema public USAGE
       """;
 
   // has_*_privilege answers for the effective privilege: direct grants, column grants, PUBLIC and
@@ -113,12 +125,12 @@ class EffectivePrivilegeInventoryIntegrationTest {
   // schemas created by other tests and the system catalogs are out of scope.
   private static final String EFFECTIVE_PRIVILEGES =
       """
-      with roles(r) as (values ('nexus_app'), ('nexus_lookup'), ('public')),
+      with roles(r) as (values ('nexus_app'), ('nexus_lookup'), ('nexus_profile_writer'), ('public')),
            rels as (
              select c.oid, c.relname
                from pg_class c
                join pg_namespace n on n.oid = c.relnamespace
-              where n.nspname in ('public', 'lookup')
+              where n.nspname in ('public', 'lookup', 'identity_profile')
                 and c.relkind in ('r', 'v', 'm', 'S', 'p', 'f')),
            table_privileges(p) as (
              values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'),
@@ -139,11 +151,12 @@ class EffectivePrivilegeInventoryIntegrationTest {
       select r || ' ' || n.nspname || '.' || f.proname || ' EXECUTE'
         from roles, pg_proc f
         join pg_namespace n on n.oid = f.pronamespace
-       where n.nspname in ('public', 'lookup')
+       where n.nspname in ('public', 'lookup', 'identity_profile')
          and has_function_privilege(r, f.oid, 'EXECUTE')
       union all
       select r || ' schema ' || s || ' ' || p
-        from roles, (values ('public'), ('lookup')) schemas(s), (values ('USAGE'), ('CREATE')) sp(p)
+        from roles, (values ('public'), ('lookup'), ('identity_profile')) schemas(s),
+             (values ('USAGE'), ('CREATE')) sp(p)
        where has_schema_privilege(r, s, p)
       order by 1
       """;
