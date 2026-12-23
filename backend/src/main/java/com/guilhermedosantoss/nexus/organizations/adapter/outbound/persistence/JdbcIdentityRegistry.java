@@ -2,9 +2,12 @@ package com.guilhermedosantoss.nexus.organizations.adapter.outbound.persistence;
 
 import com.guilhermedosantoss.nexus.organizations.application.dto.RegisteredIdentity;
 import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegistry;
+import com.guilhermedosantoss.nexus.organizations.domain.identity.DisplayName;
 import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
+import java.sql.Types;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -62,6 +65,11 @@ final class JdbcIdentityRegistry implements IdentityRegistry {
 
   private static final String RESOLVE = "select lookup.identity_of_principal(:issuer, :subject)";
 
+  // The runtime role can neither read nor update identities; this function, owned by the writer
+  // role, changes the display name of exactly this issuer and subject and nothing else (ADR-015).
+  private static final String RECORD_DISPLAY_NAME =
+      "select identity_profile.record_display_name(:issuer, :subject, :displayName)";
+
   private final JdbcClient jdbc;
 
   JdbcIdentityRegistry(JdbcClient jdbc) {
@@ -98,5 +106,16 @@ final class JdbcIdentityRegistry implements IdentityRegistry {
       throw new IllegalStateException("Identity created but resolved to another identifier");
     }
     return new RegisteredIdentity(new IdentityId(identity), created);
+  }
+
+  @Override
+  public void recordDisplayName(
+      ExternalIdentity externalIdentity, Optional<DisplayName> displayName) {
+    jdbc.sql(RECORD_DISPLAY_NAME)
+        .param("issuer", externalIdentity.issuer())
+        .param("subject", externalIdentity.subject())
+        .param("displayName", displayName.map(DisplayName::value).orElse(null), Types.VARCHAR)
+        .query()
+        .listOfRows();
   }
 }

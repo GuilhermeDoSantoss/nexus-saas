@@ -29,6 +29,7 @@ public final class PostgresTestDatabase {
   public static final String MIGRATION_ROLE = "nexus_migrator";
   public static final String RUNTIME_ROLE = "nexus_app";
   public static final String LOOKUP_ROLE = "nexus_lookup";
+  public static final String PROFILE_WRITER_ROLE = "nexus_profile_writer";
 
   private static final String ROLE_PROVISIONING_SCRIPT =
       "infra/postgres/init/10-provision-roles.sh";

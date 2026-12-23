@@ -60,6 +60,29 @@
         "include.in.token.scope": "true",
         "display.on.consent.screen": "false"
       }
+    },
+    {
+      "name": "nexus-display-name",
+      "description": "Only the display name (GOV-27, ADR-015): the full name claim in the ID token of the browser login. No username, e-mail, picture, birthdate or other profile attribute.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "display name",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-full-name-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "defaultDefaultClientScopes": [
@@ -126,7 +149,9 @@
       "defaultClientScopes": [
         "basic"
       ],
-      "optionalClientScopes": []
+      "optionalClientScopes": [
+        "nexus-display-name"
+      ]
     },
     {
       "clientId": "nexus-integration-sample",

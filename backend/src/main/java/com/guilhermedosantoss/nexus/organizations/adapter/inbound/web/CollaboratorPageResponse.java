@@ -14,7 +14,9 @@ public record CollaboratorPageResponse(List<CollaboratorResponse> items, String 
   static CollaboratorPageResponse of(CollaboratorPage page) {
     return new CollaboratorPageResponse(
         page.collaborators().stream()
-            .map(identity -> new CollaboratorResponse(identity.toString()))
+            .map(identity ->
+                new CollaboratorResponse(
+                    identity.toString(), page.displayNameOf(identity).orElse(null)))
             .toList(),
         page.continueAfter().map(MemberCursor::encode).orElse(null));
   }

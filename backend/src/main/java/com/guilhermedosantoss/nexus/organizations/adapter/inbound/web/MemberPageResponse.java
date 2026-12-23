@@ -13,7 +13,10 @@ public record MemberPageResponse(List<MemberResponse> items, String nextCursor) 
 
   static MemberPageResponse of(MemberPage page) {
     return new MemberPageResponse(
-        page.members().stream().map(MemberResponse::of).toList(),
+        page.members().stream()
+            .map(member ->
+                MemberResponse.of(member, page.displayNameOf(member.identityId()).orElse(null)))
+            .toList(),
         page.continueAfter().map(MemberCursor::encode).orElse(null));
   }
 }

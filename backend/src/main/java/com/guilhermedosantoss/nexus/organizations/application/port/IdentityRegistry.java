@@ -1,7 +1,9 @@
 package com.guilhermedosantoss.nexus.organizations.application.port;
 
 import com.guilhermedosantoss.nexus.organizations.application.dto.RegisteredIdentity;
+import com.guilhermedosantoss.nexus.organizations.domain.identity.DisplayName;
 import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
+import java.util.Optional;
 
 /**
  * Outbound port: the store of global identities.
@@ -30,4 +32,15 @@ public interface IdentityRegistry {
    *     its integrity is broken; never a normal outcome
    */
   RegisteredIdentity register(ExternalIdentity externalIdentity);
+
+  /**
+   * Records the display name of an already registered identity, as of this sign-in ({@code
+   * GOV-27}). Empty clears it: the latest sign-in is the source, and a person who removed their
+   * name at the provider must not keep showing the old one.
+   *
+   * <p>Changes the display name and nothing else, and reveals nothing: the caller learns neither
+   * whether the identity exists nor whether the name changed. Concurrent sign-ins of the same
+   * person write the same value; the last one wins.
+   */
+  void recordDisplayName(ExternalIdentity externalIdentity, Optional<DisplayName> displayName);
 }

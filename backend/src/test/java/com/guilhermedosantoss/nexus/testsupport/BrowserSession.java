@@ -78,6 +78,19 @@ public final class BrowserSession {
     return returnFromIdentityProvider(code, authorization.get("state"));
   }
 
+  /**
+   * A complete, successful login of {@code subject} whose ID token carries {@code name}, as the
+   * display name scope of the realm issues it ({@code GOV-27}).
+   */
+  public HttpResponse<String> signIn(
+      TestIdentityProvider identityProvider, String subject, String name) {
+    Map<String, String> authorization = startLogin();
+    String code =
+        identityProvider.issueAuthorizationCode(
+            authorization, subject, claims -> claims.claim("name", name));
+    return returnFromIdentityProvider(code, authorization.get("state"));
+  }
+
   public HttpResponse<String> get(String path) {
     return send("GET", path, Map.of());
   }

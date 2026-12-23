@@ -81,29 +81,31 @@ target_version=$(q "show server_version_num")
   || die "the target server ($target_version) is older than the source ($source_version)"
 
 objects=$(q "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-              where n.nspname in ('public', 'lookup')")
+              where n.nspname in ('public', 'lookup', 'identity_profile')")
 functions=$(q "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                where n.nspname in ('public', 'lookup')")
+                where n.nspname in ('public', 'lookup', 'identity_profile')")
 [ "$objects" = 0 ] && [ "$functions" = 0 ] \
   || die "the target already holds $objects relations and $functions functions; restore only into a new, empty database"
 
 provisioned=$(q "select count(*) from pg_roles
                   where (rolname in ('nexus_migrator', 'nexus_app') and rolcanlogin
-                         or rolname = 'nexus_lookup' and not rolcanlogin)
+                         or rolname in ('nexus_lookup', 'nexus_profile_writer') and not rolcanlogin)
                     and not rolsuper and not rolbypassrls")
 lookup_owner=$(q "select coalesce(max(pg_get_userbyid(nspowner)), '') from pg_namespace where nspname = 'lookup'")
+profile_owner=$(q "select coalesce(max(pg_get_userbyid(nspowner)), '') from pg_namespace where nspname = 'identity_profile'")
 public_owner=$(q "select pg_get_userbyid(nspowner) from pg_namespace where nspname = 'public'")
-[ "$provisioned" = 3 ] && [ "$lookup_owner" = nexus_migrator ] && [ "$public_owner" = nexus_migrator ] \
-  || die "the target is not provisioned (roles: $provisioned of 3, lookup owner: ${lookup_owner:-none}, public owner: $public_owner); run the provisioning script first"
+[ "$provisioned" = 4 ] && [ "$lookup_owner" = nexus_migrator ] && [ "$profile_owner" = nexus_migrator ] \
+  && [ "$public_owner" = nexus_migrator ] \
+  || die "the target is not provisioned (roles: $provisioned of 4, lookup owner: ${lookup_owner:-none}, identity_profile owner: ${profile_owner:-none}, public owner: $public_owner); run the provisioning script first"
 
 # --- Restore, in one transaction ----------------------------------------------------------------
-# The two schemas already exist, created by provisioning with their owner: their own CREATE
+# The three schemas already exist, created by provisioning with their owner: their own CREATE
 # SCHEMA entries are left out of the list. Everything else, including ownership and grants, is
 # restored as dumped.
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 pg_tool "$backup_dir" pg_restore --list "/work/$base.dump" \
-  | grep -v -E '^[0-9]+; [0-9]+ [0-9]+ SCHEMA - (public|lookup) ' >"$work/restore.list"
+  | grep -v -E '^[0-9]+; [0-9]+ [0-9]+ SCHEMA - (public|lookup|identity_profile) ' >"$work/restore.list"
 cp "$work/restore.list" "$backup_dir/.$base.restore.list"
 trap 'rm -rf "$work"; rm -f "$backup_dir/.$base.restore.list"' EXIT
 
@@ -113,7 +115,7 @@ if ! pg_tool "$backup_dir" pg_restore --exit-on-error --single-transaction --no-
   --use-list "/work/.$base.restore.list" -h "$host" -p "$port" -U "$user" -d "$database" \
   "/work/$base.dump"; then
   left=$(q "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-             where n.nspname in ('public', 'lookup')")
+             where n.nspname in ('public', 'lookup', 'identity_profile')")
   die "restore failed and was rolled back; relations left in the target: $left"
 fi
 finished=$(date +%s)

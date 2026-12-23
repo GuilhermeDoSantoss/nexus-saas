@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.organizations.application.usecase;
 
 import com.guilhermedosantoss.nexus.organizations.application.dto.CollaboratorPage;
 import com.guilhermedosantoss.nexus.organizations.application.dto.ListCollaboratorsQuery;
+import com.guilhermedosantoss.nexus.organizations.application.port.DisplayNameDirectory;
 import com.guilhermedosantoss.nexus.organizations.application.port.MemberDirectory;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
@@ -23,12 +24,17 @@ public final class DefaultListCollaboratorsUseCase implements ListCollaboratorsU
   private final PermissionGuard guard;
   private final TenantTransactionRunner transactions;
   private final MemberDirectory directory;
+  private final DisplayNameDirectory displayNames;
 
   public DefaultListCollaboratorsUseCase(
-      PermissionGuard guard, TenantTransactionRunner transactions, MemberDirectory directory) {
+      PermissionGuard guard,
+      TenantTransactionRunner transactions,
+      MemberDirectory directory,
+      DisplayNameDirectory displayNames) {
     this.guard = Objects.requireNonNull(guard, "guard");
     this.transactions = Objects.requireNonNull(transactions, "transactions");
     this.directory = Objects.requireNonNull(directory, "directory");
+    this.displayNames = Objects.requireNonNull(displayNames, "displayNames");
   }
 
   @Override
@@ -36,17 +42,19 @@ public final class DefaultListCollaboratorsUseCase implements ListCollaboratorsU
     Objects.requireNonNull(query, "query");
     TenantAccess access = query.access();
     guard.require(access, Permission.MEMBER_LIST_COLLABORATORS, ResourceFacts.none());
-    List<IdentityId> rows =
-        transactions.read(
-            access.context(),
-            () ->
-                directory.activeMembers(
-                    access.context().tenantId(), query.page().after(), query.page().size() + 1));
     int size = query.page().size();
-    if (rows.size() <= size) {
-      return new CollaboratorPage(rows, Optional.empty());
-    }
-    List<IdentityId> page = rows.subList(0, size);
-    return new CollaboratorPage(page, Optional.of(page.get(size - 1)));
+    // The page and the names of its people are read in the same transaction of the organization:
+    // one statement for the page, one for its names (GOV-27), never one per person.
+    return transactions.read(
+        access.context(),
+        () -> {
+          List<IdentityId> rows =
+              directory.activeMembers(access.context().tenantId(), query.page().after(), size + 1);
+          List<IdentityId> page = rows.size() <= size ? rows : rows.subList(0, size);
+          Optional<IdentityId> next =
+              rows.size() <= size ? Optional.empty() : Optional.of(page.get(size - 1));
+          return new CollaboratorPage(
+              page, displayNames.namesOf(access.context().tenantId(), page), next);
+        });
   }
 }

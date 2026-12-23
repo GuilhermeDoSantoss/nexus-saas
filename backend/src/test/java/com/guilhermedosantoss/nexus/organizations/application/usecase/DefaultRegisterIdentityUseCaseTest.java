@@ -6,10 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.guilhermedosantoss.nexus.organizations.application.dto.RegisterIdentityInput;
 import com.guilhermedosantoss.nexus.organizations.application.dto.RegisteredIdentity;
 import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegistry;
+import com.guilhermedosantoss.nexus.organizations.domain.identity.DisplayName;
 import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,21 @@ class DefaultRegisterIdentityUseCaseTest {
     assertThat(result).isSameAs(registry.answer);
   }
 
+  /**
+   * The name claim is cleaned and recorded after the registration; a claim with nothing usable
+   * records the absence, so a name removed at the provider stops being shown ({@code GOV-27}).
+   */
+  @Test
+  void recordsTheCleanedNameOfEverySignInIncludingItsAbsence() {
+    useCase.execute(new RegisterIdentityInput(TRUSTED, "subject-1", "  Ana \u202EMaria  "));
+    useCase.execute(new RegisterIdentityInput(TRUSTED, "subject-1", " \t "));
+    useCase.execute(new RegisterIdentityInput(TRUSTED, "subject-1"));
+
+    assertThat(registry.names)
+        .containsExactly(
+            Optional.of(new DisplayName("Ana Maria")), Optional.empty(), Optional.empty());
+  }
+
   /** Nothing reaches the database for an issuer nobody configured, not even a failed insert. */
   @Test
   void refusesAnUntrustedIssuerWithoutTouchingTheRegistry() {
@@ -53,6 +70,7 @@ class DefaultRegisterIdentityUseCaseTest {
     assertThatThrownBy(() -> useCase.execute(new RegisterIdentityInput(TRUSTED + "/", "subject")))
         .isInstanceOf(UntrustedIdentityIssuerException.class);
     assertThat(registry.received).isEmpty();
+    assertThat(registry.names).isEmpty();
   }
 
   @Test
@@ -71,10 +89,19 @@ class DefaultRegisterIdentityUseCaseTest {
     private final RegisteredIdentity answer =
         new RegisteredIdentity(new IdentityId(UUID.randomUUID()), true);
 
+    private final List<Optional<DisplayName>> names = new ArrayList<>();
+
     @Override
     public RegisteredIdentity register(ExternalIdentity externalIdentity) {
       received.add(externalIdentity);
       return answer;
+    }
+
+    @Override
+    public void recordDisplayName(
+        ExternalIdentity externalIdentity, Optional<DisplayName> displayName) {
+      assertThat(received).as("the name follows the registration").contains(externalIdentity);
+      names.add(displayName);
     }
   }
 }
