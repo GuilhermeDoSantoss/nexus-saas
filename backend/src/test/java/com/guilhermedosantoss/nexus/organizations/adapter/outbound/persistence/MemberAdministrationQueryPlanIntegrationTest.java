@@ -6,6 +6,7 @@ import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -36,6 +37,9 @@ class MemberAdministrationQueryPlanIntegrationTest {
   private static final int ORGANIZATIONS = 20;
   private static final int MEMBERS_PER_ORGANIZATION = 500;
   private static final String ISSUER = "https://plan.test.invalid/realms/members";
+
+  /** Every statement is planned and executed, with timings left out so the plan text is stable. */
+  private static final String EXPLAIN = "explain (analyze, costs off, timing off, summary on) ";
 
   private static UUID organization;
   private static UUID ownerOfIt;
@@ -93,10 +97,10 @@ class MemberAdministrationQueryPlanIntegrationTest {
   void aPageOfMembersReadsTheOrganizationsRowsThroughThePrimaryKey() throws SQLException {
     String plan =
         planAsRuntime(
-            "select identity_id, role, status, created_at, revoked_at from public.memberships"
-                + " where tenant_id = '"
-                + organization
-                + "' and status = 'ACTIVE' order by identity_id limit 51");
+            EXPLAIN
+                + "select identity_id, role, status, created_at, revoked_at from public.memberships"
+                + " where tenant_id = ? and status = 'ACTIVE' order by identity_id limit 51",
+            organization);
 
     assertThat(plan).contains("memberships_pkey").doesNotContain("Seq Scan on memberships");
     assertThat(plan).containsPattern("rows=51 ");
@@ -106,11 +110,11 @@ class MemberAdministrationQueryPlanIntegrationTest {
   void theNextPageStartsAtTheCursorThroughThePrimaryKey() throws SQLException {
     String plan =
         planAsRuntime(
-            "select identity_id from public.memberships where tenant_id = '"
-                + organization
-                + "' and status = 'ACTIVE' and identity_id > '"
-                + memberOfIt
-                + "' order by identity_id limit 51");
+            EXPLAIN
+                + "select identity_id from public.memberships where tenant_id = ? and status = 'ACTIVE'"
+                + " and identity_id > ? order by identity_id limit 51",
+            organization,
+            memberOfIt);
 
     assertThat(plan).contains("memberships_pkey").doesNotContain("Seq Scan on memberships");
   }
@@ -119,14 +123,13 @@ class MemberAdministrationQueryPlanIntegrationTest {
   void theLockReachesOnlyTheOrganizationsRowsThroughThePrimaryKey() throws SQLException {
     String plan =
         planAsRuntime(
-            "select tenant_id, identity_id, role, status from public.memberships"
-                + " where tenant_id = '"
-                + organization
-                + "' and (identity_id in ('"
-                + ownerOfIt
-                + "', '"
-                + memberOfIt
-                + "') or (role = 'OWNER' and status = 'ACTIVE')) order by identity_id for update");
+            EXPLAIN
+                + "select tenant_id, identity_id, role, status from public.memberships"
+                + " where tenant_id = ? and (identity_id in (?, ?)"
+                + " or (role = 'OWNER' and status = 'ACTIVE')) order by identity_id for update",
+            organization,
+            ownerOfIt,
+            memberOfIt);
 
     assertThat(plan).contains("LockRows").contains("memberships_pkey");
     assertThat(plan).doesNotContain("Seq Scan on memberships");
@@ -134,27 +137,35 @@ class MemberAdministrationQueryPlanIntegrationTest {
 
   /**
    * {@code EXPLAIN ANALYZE} as the runtime role in a transaction bound to the organization, rolled
-   * back afterwards (the lock statement locks rows). Statements are built from constants and
-   * generated identifiers only.
+   * back afterwards (the lock statement locks rows). The statement text is a constant of this class
+   * and every value is a bound parameter, as in the adapters.
    */
-  private static String planAsRuntime(String sql) throws SQLException {
+  private static String planAsRuntime(String explainStatement, Object... parameters)
+      throws SQLException {
     PostgresTestDatabase database = PostgresTestDatabase.shared();
     try (Connection runtime =
-            DriverManager.getConnection(
-                database.jdbcUrl(), PostgresTestDatabase.RUNTIME_ROLE, database.runtimePassword());
-        Statement statement = runtime.createStatement()) {
+        DriverManager.getConnection(
+            database.jdbcUrl(), PostgresTestDatabase.RUNTIME_ROLE, database.runtimePassword())) {
       runtime.setAutoCommit(false);
-      statement.execute("select set_config('app.tenant_id', '" + organization + "', true)");
+      try (PreparedStatement bind =
+          runtime.prepareStatement("select set_config('app.tenant_id', ?, true)")) {
+        bind.setString(1, organization.toString());
+        bind.executeQuery().close();
+      }
       List<String> lines = new ArrayList<>();
-      try (ResultSet rows =
-          statement.executeQuery("explain (analyze, costs off, timing off, summary on) " + sql)) {
-        while (rows.next()) {
-          lines.add(rows.getString(1));
+      try (PreparedStatement explain = runtime.prepareStatement(explainStatement)) {
+        for (int index = 0; index < parameters.length; index++) {
+          explain.setObject(index + 1, parameters[index]);
+        }
+        try (ResultSet rows = explain.executeQuery()) {
+          while (rows.next()) {
+            lines.add(rows.getString(1));
+          }
         }
       }
       runtime.rollback();
       String plan = String.join("\n", lines);
-      LOGGER.info("Plan of [{}]:\n{}", sql, plan);
+      LOGGER.info("Plan of [{}]:\n{}", explainStatement, plan);
       return plan;
     }
   }
