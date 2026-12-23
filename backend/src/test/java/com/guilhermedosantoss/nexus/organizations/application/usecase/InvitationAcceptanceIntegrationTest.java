@@ -289,6 +289,25 @@ class InvitationAcceptanceIntegrationTest {
         .isEqualTo("1 true");
   }
 
+  /**
+   * A consumed invitation never restores access: after its member is removed, presenting the same
+   * token again is refused as not pending and the membership stays revoked, with its old role
+   * unused. Only a new valid invitation brings the person back (previous test).
+   */
+  @Test
+  void aConsumedInvitationDoesNotRestoreAccessAfterRemoval() throws SQLException {
+    Recipient bruno = recipient("bruno");
+    IssuedInvitation issued = invite(ana, a, bruno, MembershipRole.ADMIN);
+    accept.execute(bruno.command(issued.token()));
+    TenantAccessScenario.revoke(a, bruno.identity.identityId());
+
+    assertThatThrownBy(() -> accept.execute(bruno.command(issued.token())))
+        .isInstanceOf(InvitationNotPendingException.class);
+    assertThat(membership(a, bruno)).isEqualTo("ADMIN REVOKED");
+    assertThatThrownBy(() -> resolver.resolve(bruno.identity, a))
+        .isInstanceOf(TenantNotFoundException.class);
+  }
+
   /** Scenario 17: a suspended organization admits nobody, and nothing changes. */
   @Test
   void aSuspendedOrganizationAdmitsNobody() throws SQLException {
@@ -337,6 +356,25 @@ class InvitationAcceptanceIntegrationTest {
     assertThat(membership(a, fromDemoted)).isEqualTo("none");
     assertThat(membership(a, ownerInvite)).isEqualTo("none");
     assertThat(invitationState(ownerByBia)).isEqualTo("PENDING null");
+  }
+
+  /**
+   * Authority is judged by the matrix at acceptance, not by the inviter's role at creation
+   * (ADR-017, approved): an OWNER who became ADMIN may still grant MEMBER, so that invitation stays
+   * valid.
+   */
+  @Test
+  void anInviterWhoChangedRoleButMayStillGrantKeepsTheirInvitationValid() throws SQLException {
+    Recipient bruno = recipient("bruno");
+    AuthenticatedIdentity bia = register("bia");
+    scenario.grant(a, bia.identityId(), MembershipRole.OWNER);
+    IssuedInvitation byBia = invite(bia, a, bruno, MembershipRole.MEMBER);
+
+    TenantAccessScenario.changeRole(a, bia.identityId(), "ADMIN");
+    accept.execute(bruno.command(byBia.token()));
+
+    assertThat(membership(a, bruno)).isEqualTo("MEMBER ACTIVE");
+    assertThat(invitationState(byBia)).startsWith("ACCEPTED ");
   }
 
   /** An OWNER invitation from an OWNER who still is one makes the recipient an OWNER. */

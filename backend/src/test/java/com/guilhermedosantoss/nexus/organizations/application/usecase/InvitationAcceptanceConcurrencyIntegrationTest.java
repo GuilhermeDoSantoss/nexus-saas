@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.guilhermedosantoss.nexus.organizations.application.dto.AcceptInvitationCommand;
+import com.guilhermedosantoss.nexus.organizations.application.dto.ChangeMemberRoleCommand;
 import com.guilhermedosantoss.nexus.organizations.application.dto.CreateInvitationCommand;
 import com.guilhermedosantoss.nexus.organizations.application.dto.IssuedInvitation;
+import com.guilhermedosantoss.nexus.organizations.application.dto.RemoveMemberCommand;
 import com.guilhermedosantoss.nexus.organizations.application.dto.RevokeInvitationCommand;
 import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegistry;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
@@ -13,6 +15,7 @@ import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationR
 import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationAlreadyPendingException;
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationEmail;
+import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationInviterNotAuthorizedException;
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationNotPendingException;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
@@ -71,6 +74,8 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
   @Autowired private CreateInvitationUseCase create;
   @Autowired private RevokeInvitationUseCase revoke;
   @Autowired private AcceptInvitationUseCase accept;
+  @Autowired private ChangeMemberRoleUseCase changeRole;
+  @Autowired private RemoveMemberUseCase removeMember;
 
   private TenantAccessScenario scenario;
   private TenantId a;
@@ -246,6 +251,87 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
         .isZero();
   }
 
+  /**
+   * An acceptance and the demotion of its inviter (an ADMIN made VIEWER, who may no longer invite)
+   * at the same instant, both through the real use cases. They lock the inviter's membership row,
+   * so one waits for the other. Valid orders: the acceptance first, then the demotion (both
+   * succeed); or the demotion first, then the acceptance refused with nothing written. The demotion
+   * always succeeds.
+   */
+  @Test
+  void anAcceptanceAndTheInvitersDemotionEndInAValidOrder() throws Exception {
+    InviterRace race = anInvitationFromAnAdmin();
+
+    List<Throwable> outcomes =
+        together(
+            List.of(
+                race.acceptance(),
+                () -> {
+                  changeRole.execute(
+                      new ChangeMemberRoleCommand(
+                          resolver.resolve(ana, a),
+                          race.inviter().identityId(),
+                          MembershipRole.VIEWER));
+                  return null;
+                }));
+
+    assertThat(outcomes.get(1)).isNull();
+    race.assertAValidOrder(outcomes.get(0));
+  }
+
+  /** The same race with the inviter's removal instead of a demotion. */
+  @Test
+  void anAcceptanceAndTheInvitersRemovalEndInAValidOrder() throws Exception {
+    InviterRace race = anInvitationFromAnAdmin();
+
+    List<Throwable> outcomes =
+        together(
+            List.of(
+                race.acceptance(),
+                () -> {
+                  removeMember.execute(
+                      new RemoveMemberCommand(
+                          resolver.resolve(ana, a), race.inviter().identityId()));
+                  return null;
+                }));
+
+    assertThat(outcomes.get(1)).isNull();
+    race.assertAValidOrder(outcomes.get(0));
+  }
+
+  /**
+   * The order the races above cannot force: a change of the inviter that holds their membership row
+   * makes the acceptance wait for it (observed in pg_stat_activity); once it commits, the
+   * acceptance reads the inviter again and refuses. Shown for a demotion and for a removal.
+   */
+  @Test
+  void anAcceptanceWaitsForTheInvitersChangeAndThenRefuses() throws Exception {
+    for (String change :
+        List.of(
+            "update public.memberships set role = 'VIEWER' where tenant_id = ? and identity_id = ?",
+            "update public.memberships set status = 'REVOKED', revoked_at = now()"
+                + " where tenant_id = ? and identity_id = ?")) {
+      InviterRace race = anInvitationFromAnAdmin();
+
+      try (Connection inviterChange = PostgresTestDatabase.shared().connectAsSuperuser()) {
+        inviterChange.setAutoCommit(false);
+        try (PreparedStatement statement = inviterChange.prepareStatement(change)) {
+          statement.setObject(1, a.value());
+          statement.setObject(2, race.inviter().identityId().value());
+          statement.executeUpdate();
+        }
+        CompletableFuture<Throwable> acceptance =
+            CompletableFuture.supplyAsync(() -> catchThrowable(() -> race.acceptance().call()));
+        awaitABackendWaitingForALock();
+        assertThat(acceptance).isNotDone();
+        inviterChange.commit();
+
+        race.assertAValidOrder(acceptance.get(30, TimeUnit.SECONDS));
+        assertThat(acceptance.get()).isNotNull();
+      }
+    }
+  }
+
   /** Ten organizations, ten acceptances at once: no lock is shared, every one succeeds. */
   @Test
   void acceptancesInDifferentOrganizationsDoNotBlockEachOther() throws Exception {
@@ -275,6 +361,57 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
   }
 
   // ---------------------------------------------------------------------------------- helpers
+
+  /** A fresh ADMIN of the organization invites a fresh person as MEMBER. */
+  private InviterRace anInvitationFromAnAdmin() {
+    AuthenticatedIdentity edu = register("edu");
+    scenario.grant(a, edu.identityId(), MembershipRole.ADMIN);
+    Recipient bruno = recipient("bruno");
+    return new InviterRace(accept, edu, bruno, invite(a, edu, bruno, MembershipRole.MEMBER));
+  }
+
+  /**
+   * An invitation whose inviter changes while it is accepted, with the two outcomes that are valid,
+   * checked on the persisted rows: accepted (one ACCEPTED invitation, one membership, one
+   * acceptance audit) or refused (still PENDING, no membership, no acceptance audit).
+   */
+  private record InviterRace(
+      AcceptInvitationUseCase accept,
+      AuthenticatedIdentity inviter,
+      Recipient recipient,
+      IssuedInvitation issued) {
+
+    Callable<Void> acceptance() {
+      return () -> {
+        accept.execute(recipient.command(issued.token()));
+        return null;
+      };
+    }
+
+    void assertAValidOrder(Throwable acceptanceOutcome) throws SQLException {
+      UUID invitation = issued.invitation().id();
+      long joined =
+          count(
+              "select count(*) from public.memberships where identity_id = ?",
+              recipient.identity.identityId().value());
+      long audited =
+          count(
+              "select count(*) from public.audit_events"
+                  + " where action = 'invitation.accepted' and resource_id = ?",
+              invitation.toString());
+      String status = text("select status from public.invitations where id = ?", invitation);
+      if (acceptanceOutcome == null) {
+        assertThat(status).isEqualTo("ACCEPTED");
+        assertThat(joined).isEqualTo(1);
+        assertThat(audited).isEqualTo(1);
+      } else {
+        assertThat(acceptanceOutcome).isInstanceOf(InvitationInviterNotAuthorizedException.class);
+        assertThat(status).isEqualTo("PENDING");
+        assertThat(joined).isZero();
+        assertThat(audited).isZero();
+      }
+    }
+  }
 
   private record Recipient(AuthenticatedIdentity identity, String email) {
 
@@ -319,7 +456,7 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
       }
       Thread.onSpinWait();
     }
-    throw new AssertionError("No runtime session waited for the organization's row");
+    throw new AssertionError("No runtime session waited for a row lock");
   }
 
   private Recipient recipient(String label) {
