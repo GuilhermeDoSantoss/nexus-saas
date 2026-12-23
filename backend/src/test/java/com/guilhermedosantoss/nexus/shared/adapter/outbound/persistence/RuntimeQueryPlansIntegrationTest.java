@@ -10,6 +10,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
@@ -51,6 +52,8 @@ class RuntimeQueryPlansIntegrationTest {
   private static final int LARGE_REMOVED = 50;
   private static final int MEDIUM_ORGANIZATIONS = 298;
   private static final int MEDIUM_MEMBERS = 20;
+  private static final int LARGE_INVITATIONS = 3_000;
+  private static final int MEDIUM_INVITATIONS = 5;
 
   private static UUID large;
   private static UUID small;
@@ -108,6 +111,22 @@ class RuntimeQueryPlansIntegrationTest {
               + " payload_hash, organization_id) select m.id, 'organization.create',"
               + " gen_random_uuid()::text, repeat('0', 64), o.id"
               + " from plan_member m join plan_org o on o.n = m.org where m.n = 1");
+      // Invitations (ACC-03): many in the large organization, a few in each medium one, two in the
+      // small one; one minute apart, each sent by the organization's owner, every address distinct.
+      statement.execute(
+          "insert into public.invitations (tenant_id, id, email, role, token_hash, created_at,"
+              + " expires_at, invited_by)"
+              + " select o.id, gen_random_uuid(), 'p' || i || '-' || o.n || '@example.com', 'MEMBER',"
+              + " decode(md5(random()::text) || md5(random()::text), 'hex'),"
+              + " timestamptz '2026-01-01 00:00:00+00' + i * interval '1 minute',"
+              + " timestamptz '2026-01-01 00:00:00+00' + i * interval '1 minute'"
+              + " + interval '168 hours', m.id"
+              + " from plan_org o join plan_member m on m.org = o.n and m.n = 1,"
+              + " generate_series(1, case when o.n = 1 then "
+              + LARGE_INVITATIONS
+              + " when o.n = 2 then 2 else "
+              + MEDIUM_INVITATIONS
+              + " end) i");
       try (ResultSet row =
           statement.executeQuery(
               "select (select id from plan_org where n = 1), (select id from plan_org where n = 2),"
@@ -122,7 +141,7 @@ class RuntimeQueryPlansIntegrationTest {
         Statement statement = migrator.createStatement()) {
       statement.execute(
           "analyze public.tenants, public.memberships, public.identities,"
-              + " public.provisioning_requests");
+              + " public.provisioning_requests, public.invitations");
     }
     LOGGER.info("PostgreSQL under test: {}", serverVersion());
   }
@@ -230,6 +249,57 @@ class RuntimeQueryPlansIntegrationTest {
 
     assertThat(plan.returned()).isEqualTo(1);
     assertThat(plan.examined("provisioning_requests")).isEqualTo(1);
+  }
+
+  /**
+   * A page of invitations ({@code ACC-03}), newest first, examines only that page of its
+   * organization, on the first page and after a cursor: the statements are the repository's own.
+   */
+  @Test
+  void aPageOfInvitationsExaminesOnlyThatPageOfItsOrganization() throws SQLException {
+    String firstPage =
+        "select tenant_id, id, email, role, status, invited_by, created_at, expires_at"
+            + " from public.invitations where tenant_id = ?"
+            + " order by created_at desc, id desc limit 51";
+    String nextPage =
+        "select tenant_id, id, email, role, status, invited_by, created_at, expires_at"
+            + " from public.invitations where tenant_id = ? and (created_at, id) < (?, ?)"
+            + " order by created_at desc, id desc limit 51";
+
+    Plan ofLarge = asRuntime(large, firstPage, large);
+    Plan ofSmall = asRuntime(small, firstPage, small);
+    Plan afterCursor =
+        asRuntime(
+            large,
+            nextPage,
+            large,
+            OffsetDateTime.parse("2026-01-02T00:00:00Z"),
+            UUID.fromString("ffffffff-ffff-4fff-bfff-ffffffffffff"));
+
+    assertThat(ofLarge.returned()).isEqualTo(51);
+    assertThat(ofLarge.examined("invitations")).isLessThanOrEqualTo(51);
+    assertThat(ofSmall.returned()).isEqualTo(2);
+    assertThat(ofSmall.examined("invitations")).isEqualTo(2);
+    assertThat(afterCursor.returned()).isEqualTo(51);
+    assertThat(afterCursor.examined("invitations")).isLessThanOrEqualTo(51);
+  }
+
+  /**
+   * Freeing an address whose pending invitation expired ({@code ACC-03}) examines at most that one
+   * row, through the one-pending-per-address index, whatever the size of the organization.
+   */
+  @Test
+  void freeingAnExpiredAddressExaminesOneInvitation() throws SQLException {
+    Plan plan =
+        asRuntime(
+            large,
+            "update public.invitations set status = 'EXPIRED' where tenant_id = ? and email = ?"
+                + " and status = 'PENDING' and expires_at <= ?",
+            large,
+            "p1500-1@example.com",
+            OffsetDateTime.parse("2027-01-01T00:00:00Z"));
+
+    assertThat(plan.examined("invitations")).isLessThanOrEqualTo(1);
   }
 
   /**

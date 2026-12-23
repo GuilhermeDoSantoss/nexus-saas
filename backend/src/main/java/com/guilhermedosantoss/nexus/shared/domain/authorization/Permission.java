@@ -59,6 +59,12 @@ public enum Permission {
    */
   MEMBER_LIST_COLLABORATORS,
 
+  /**
+   * List the invitations of the organization, pending or not, including those for OWNER (GOV-29):
+   * address, role, status, validity and who invited. Never the token or its hash.
+   */
+  INVITATION_LIST,
+
   /** Invite a person with a role. Facts: the invited role. */
   INVITATION_CREATE,
 

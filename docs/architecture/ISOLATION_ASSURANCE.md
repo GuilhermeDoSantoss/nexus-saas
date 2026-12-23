@@ -27,6 +27,7 @@ Obtido do catálogo do PostgreSQL depois das 22 migrations (`pg_class`, `pg_attr
 | `identities` | `organizations` | Global | `ENABLE` + `FORCE` | só `INSERT (id, issuer, subject)` | `SELECT (id, issuer, subject, display_name)` | `identities_runtime_registration`, `identities_lookup_read`; da role de escrita (ADR-015): `identities_profile_writer_read`, `identities_profile_writer_update` |
 | `provisioning_requests` | `organizations` | Global (`GOV-24`) | `ENABLE` + `FORCE` | só `INSERT` das cinco colunas | `SELECT` das cinco colunas | `provisioning_requests_runtime_registration`, `provisioning_requests_lookup_read` |
 | `plans` | `entitlements` | Global, exceção nominal de leitura (`GOV-24`) | `ENABLE` + `FORCE` | `SELECT (code, active_project_limit, requires_payment)` | — | `plans_catalog_read` |
+| `invitations` | `organizations` | Tenant-scoped (`ACC-03`) | `ENABLE` + `FORCE` | `SELECT` de todas as colunas **menos `token_hash`**; `INSERT (tenant_id, id, email, role, token_hash, created_at, expires_at, invited_by)`; `UPDATE (status)`; sem `DELETE` | — | `invitations_tenant_isolation`; trigger `invitations_guard_transition` (só `PENDING` muda, só para estado terminal) |
 | `subscriptions` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | só `INSERT (tenant_id, id, plan_code)` | — | `subscriptions_tenant_isolation` |
 | `usage` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | só `INSERT (tenant_id)` | — | `usage_tenant_isolation` |
 | `audit_events` | `audit` | Tenant-scoped, append-only | `ENABLE` + `FORCE` | só `INSERT` das nove colunas | — | `audit_events_tenant_isolation`; trigger `audit_events_reject_change` |
@@ -60,9 +61,10 @@ próprio `id`); nenhum privilégio para `PUBLIC`; funções de lookup executáve
 dona.
 
 **Nome de exibição (`GOV-27`):** classificado acima; o inventário efetivo passou a cobrir a role
-`nexus_profile_writer` e o schema `identity_profile`. **Pendente no `ISO-04`:** objetos que ainda
-não existem, classificados quando forem criados pelas entregas donas: `invitations` (`ACC-03`), o
-vínculo de service principal (`IAM-05`), `projects` e `tasks`.
+`nexus_profile_writer` e o schema `identity_profile`. **Convites (`ACC-03`):** classificados acima;
+o inventário efetivo lista 18 privilégios novos da runtime, e `token_hash` aparece só com `INSERT`.
+**Pendente no `ISO-04`:** objetos que ainda não existem, classificados quando forem criados pelas
+entregas donas: o vínculo de service principal (`IAM-05`), `projects` e `tasks`.
 
 ## 2. Cenários de isolamento (`ISO-05`)
 
@@ -90,7 +92,7 @@ recusa tem um controle positivo da mesma pessoa em outra organização.
 | 15 | Idempotência não revela dado alheio | Cenário: `anIdempotencyKeyIsScopedToThePersonWhoSentIt`; SQL: `anIdentityReachesOnlyWhatItsMembershipsGrant` |
 | 16 | Assinatura e consumo não cruzam | Cenário: uma assinatura e um contador por organização; SQL: inserção e alteração em B recusadas |
 | 17 | Configuração não atravessa tenants | Cenário: nome de B recusado para a OWNER de A; SQL: `aRenamesNoneOfBsOrganizationWithTheSettingsPrivilege`; ORG-03: `anOrganizationSuspendedDuringTheRenameIsNotRenamed` |
-| 18 | Convites isolados | **Pendente:** entra com o `ACC-03` |
+| 18 | Convites isolados | SQL: `InvitationsTableIntegrationTest` (A não lê, não anexa, não revoga nem exclui convites de B; sem contexto, nada; o hash não é legível); caso de uso: `InvitationIntegrationTest.anInvitationOfAnotherOrganizationIsNotFound`; HTTP: `aForeignUnknownOrMalformedInvitationIsNotFound` |
 | 19 | Service principals isolados | **Pendente:** entra com o `IAM-05` |
 
 Mutação verificada: MEMBER com permissão de listar membros na matriz reprovou o cenário; arquivo
@@ -102,7 +104,8 @@ restaurado.
 transação ligada à organização medida (política de RLS incluída), desfeita no fim; o lookup de
 idempotência como `nexus_lookup`, a role que executa o corpo da função. Dataset: 1.000
 organizações; uma com 2.000 membros (50 removidos), uma com 3, 298 com 20 (7.963 memberships); 1.000
-registros de idempotência; estatísticas coletadas.
+registros de idempotência; 4.492 convites (3.000 na organização grande, 5 em cada média, 2 na
+pequena); estatísticas coletadas.
 
 As asserções não citam nós nem índices: limitam as linhas **examinadas** (produzidas mais removidas
 por filtro) na tabela. Uma consulta de uma organização nunca examina linha de outra.
@@ -116,6 +119,10 @@ por filtro) na tabela. Uma consulta de uma organização nunca examina linha de 
 | Histórico de removidos, organização grande | Sort ← Bitmap Heap Scan (status filtrado) | 2.000 / 50 | 45 hit | 0,343 ms |
 | Catálogo de planos por código (`ENT-01`) | Index Scan `plans_pkey` | 1 / 1 | 2 hit | 0,054 ms |
 | Lookup de idempotência (`ORG-02`), como `nexus_lookup` | Index Scan `provisioning_requests_pkey` | 1 / 1 | 3 hit | 0,085 ms |
+| Convites, primeira página, organização grande (`ACC-03`) | Limit ← Index Scan `invitations_listing` | 51 / 51 | 4 hit | 0,127 ms |
+| Convites, página depois do cursor | Limit ← Index Scan `invitations_listing` | 51 / 51 | 6 hit | 0,148 ms |
+| Convites, organização pequena | Sort ← Bitmap Heap Scan ← Bitmap Index Scan `invitations_listing` | 2 / 2 | 9 hit | 0,153 ms |
+| Liberar o endereço de um convite vencido | ModifyTable ← Index Scan `invitations_one_pending_per_email` | 1 / 0 | 94 hit | 1,422 ms |
 
 Já medidos por testes anteriores, com o mesmo critério: lista de membros e lock da administração
 (`MemberAdministrationQueryPlanIntegrationTest`), organizações da pessoa
@@ -131,4 +138,4 @@ justificaria com organizações muito maiores, e não foi criado. Assinatura, co
 têm leitura de runtime hoje (só inserção), por isso não há plano a medir.
 
 **Limites:** laboratório em contêiner, cache quente, sem concorrência de carga; tempos não são SLA
-nem previsão de produção. Projetos, tarefas, convites e service principals entram quando existirem.
+nem previsão de produção. Projetos, tarefas e service principals entram quando existirem.

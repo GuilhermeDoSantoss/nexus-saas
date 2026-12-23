@@ -25,3 +25,5 @@ databaseChangeLog:
       file: db/changelog/organizations/organization-workspace.sql
   - include:
       file: db/changelog/identity/display-name.sql
+  - include:
+      file: db/changelog/organizations/invitations.sql

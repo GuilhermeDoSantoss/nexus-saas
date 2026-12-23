@@ -53,6 +53,7 @@ class RolePermissionMatrixTest {
       AUDIT_READ                    Y   Y   -   -   -
       MEMBER_LIST                   Y   Y   Y   -   -
       MEMBER_LIST_COLLABORATORS     Y   Y   Y   Y   -
+      INVITATION_LIST               Y   Y   -   -   -
       INVITATION_CREATE             Y   G   -   -   -
       INVITATION_REVOKE             Y   G   -   -   -
       MEMBER_CHANGE_ROLE            Y   TG  -   -   -

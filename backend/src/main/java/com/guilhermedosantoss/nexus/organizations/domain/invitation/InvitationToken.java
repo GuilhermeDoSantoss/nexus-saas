@@ -1,0 +1,57 @@
+package com.guilhermedosantoss.nexus.organizations.domain.invitation;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.util.Base64;
+
+/**
+ * The secret that lets the recipient accept an invitation ({@code ACC-03}).
+ *
+ * <p>256 bits from {@link SecureRandom}, encoded as 43 URL-safe Base64 characters without padding.
+ * Only its SHA-256 is ever stored ({@link #hash()}): a token this random needs no slow hash (those
+ * exist for low-entropy passwords), and an exact hash is what lets acceptance find the invitation.
+ * The token itself exists in memory between creation and the creation response, and nowhere else:
+ * not in the database, logs, audit, metrics, exception messages or later responses. It cannot be
+ * recovered; a lost token means revoking the invitation and inviting again.
+ */
+public final class InvitationToken {
+
+  private static final int BYTES = 32;
+  private static final SecureRandom RANDOM = new SecureRandom();
+
+  private final String value;
+
+  private InvitationToken(String value) {
+    this.value = value;
+  }
+
+  /** A new, unpredictable token. */
+  public static InvitationToken generate() {
+    byte[] bytes = new byte[BYTES];
+    RANDOM.nextBytes(bytes);
+    return new InvitationToken(Base64.getUrlEncoder().withoutPadding().encodeToString(bytes));
+  }
+
+  /** The text given once to the inviter, to be passed to the recipient. */
+  public String value() {
+    return value;
+  }
+
+  /** SHA-256 of the token text: the only form ever stored. */
+  public byte[] hash() {
+    try {
+      return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.US_ASCII));
+    } catch (NoSuchAlgorithmException impossible) {
+      // Every Java platform must provide SHA-256.
+      throw new IllegalStateException(impossible);
+    }
+  }
+
+  /** Never prints the secret. */
+  @Override
+  public String toString() {
+    return "InvitationToken[<redacted>]";
+  }
+}

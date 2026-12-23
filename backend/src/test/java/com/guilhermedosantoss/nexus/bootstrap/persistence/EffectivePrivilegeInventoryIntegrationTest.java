@@ -57,6 +57,24 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app identities.issuer INSERT
       nexus_app identities.subject INSERT
       nexus_app identity_profile.record_display_name EXECUTE
+      nexus_app invitations.accepted_by SELECT
+      nexus_app invitations.created_at INSERT
+      nexus_app invitations.created_at SELECT
+      nexus_app invitations.email INSERT
+      nexus_app invitations.email SELECT
+      nexus_app invitations.expires_at INSERT
+      nexus_app invitations.expires_at SELECT
+      nexus_app invitations.id INSERT
+      nexus_app invitations.id SELECT
+      nexus_app invitations.invited_by INSERT
+      nexus_app invitations.invited_by SELECT
+      nexus_app invitations.role INSERT
+      nexus_app invitations.role SELECT
+      nexus_app invitations.status SELECT
+      nexus_app invitations.status UPDATE
+      nexus_app invitations.tenant_id INSERT
+      nexus_app invitations.tenant_id SELECT
+      nexus_app invitations.token_hash INSERT
       nexus_app lookup.display_names EXECUTE
       nexus_app lookup.identity_of_principal EXECUTE
       nexus_app lookup.memberships_of_principal EXECUTE

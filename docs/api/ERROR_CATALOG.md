@@ -204,6 +204,11 @@ Códigos de negócio publicados:
 | `organization.membership_changed_concurrently` | `CONFLICT` | `409` | `ChangeMemberRoleUseCase`, `RemoveMemberUseCase` (`organizations.application.usecase`) | O papel do próprio chamador mudou entre a resolução da requisição e o lock da operação. Nada foi alterado; reenviar avalia o papel atual |
 | `organization.version_mismatch` | `PRECONDITION_FAILED` | `412` | `UpdateOrganizationSettingsUseCase` (`organizations.application.usecase`) | O `If-Match` não nomeia a versão atual da organização: outra alteração foi confirmada antes, ou o valor não é exatamente uma tag forte de versão (inclusive `*` e tags fracas). Nada foi gravado; leia a organização de novo ([espaço de trabalho](../architecture/ORGANIZATION_WORKSPACE.md)) |
 | `organization.not_active` | `CONFLICT` | `409` | `Organization` (`organizations.domain.organization`) | Alteração pedida para uma organização suspensa. Normalmente inalcançável por HTTP: o resolvedor já responde `403 tenant.suspended`; existe para o agregado manter a regra sozinho |
+| `invitation.invalid_email` | `INVALID_INPUT` | `400` | `InvitationEmail` (`organizations.domain.invitation`) | O endereço do convite não tem forma de e-mail (uma `@`, domínio com ponto, sem espaço ou caractere de controle, até 254 caracteres). `detail` constante, nunca repete o endereço |
+| `invitation.already_pending` | `CONFLICT` | `409` | `JdbcInvitationRepository` (índice `invitations_one_pending_per_email`) | A organização já tem um convite pendente e válido para esse endereço. Revogue-o antes de convidar de novo |
+| `invitation.not_pending` | `CONFLICT` | `409` | `Invitation` (`organizations.domain.invitation`) | O convite já foi aceito, revogado ou venceu; estados terminais não mudam |
+| `invitation.not_found` | `NOT_FOUND` | `404` | `DefaultRevokeInvitationUseCase`, `InvitationController` | Nenhum convite com esse identificador na organização da rota; o mesmo para o de outra organização e para um identificador que não é UUID |
+| `invitation.invalid_cursor` | `INVALID_INPUT` | `400` | Borda HTTP de convites (`organizations.adapter.inbound.web`) | O `cursor` não é um que a API emitiu. Use o `nextCursor` da página anterior |
 
 `organization.invalid_name`, `organization.invalid_slug` e `organization.slug_unavailable` são
 observáveis em HTTP desde o provisionamento (`ORG-02`, `POST /app/api/v1/organizations`). Os códigos
@@ -211,8 +216,9 @@ de membros (`organization.member_not_found`, `organization.last_owner`,
 `organization.membership_already_revoked`, `organization.membership_changed_concurrently`,
 `organization.invalid_member_role`, `organization.invalid_member_cursor`) e
 `identity.invalid_identifier` são observáveis nas rotas de administração de membros (`ACC-02`).
+Os códigos `invitation.*` são observáveis nas rotas de convites (`ACC-03`).
 `organization.invalid_status_transition` e `organization.membership_already_exists` existem no
-domínio e na persistência e passam a sê-lo com a suspensão (`ORG-04`) e os convites (`ACC-03`). `organization.slug_unavailable` revela
+domínio e na persistência e passam a sê-lo com a suspensão (`ORG-04`) e o aceite (`ACC-04`). `organization.slug_unavailable` revela
 que algum slug está em uso, e nada mais; a sondagem sistemática é tratada pela limitação de taxa
 (`SEC-02`). Uma violação de qualquer outra constraint de `tenants` não é conflito: é defeito e
 responde `500` (seção 3).
