@@ -36,7 +36,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  *   <li>{@code TG} both of the above (N2).
  * </ul>
  *
- * <p>For every one of the 110 cells three questions are asked: with no facts, with facts that
+ * <p>For every one of the 115 cells three questions are asked: with no facts, with facts that
  * satisfy every condition of the code, and with facts that break each condition in turn. A cell
  * transcribed differently from the implementation fails at least one of them.
  */
@@ -45,6 +45,7 @@ class RolePermissionMatrixTest {
   //                          OWNER ADMIN MANAGER MEMBER VIEWER
   private static final String EXPECTED =
       """
+      ORGANIZATION_READ             Y   Y   Y   Y   Y
       ORGANIZATION_UPDATE_SETTINGS  Y   -   -   -   -
       PLAN_READ_USAGE               Y   Y   Y   Y   Y
       PLAN_SUBSCRIBE                Y   -   -   -   -
@@ -350,9 +351,11 @@ class RolePermissionMatrixTest {
             ResourceFacts.roleChange(TenantRole.VIEWER, TenantRole.VIEWER),
             ResourceFacts.invitation(TenantRole.VIEWER));
     for (Permission permission : Permission.values()) {
+      // The reads a VIEWER is granted; everything else is a write and must stay denied.
       if (permission == Permission.PROJECT_READ
           || permission == Permission.TASK_READ
-          || permission == Permission.PLAN_READ_USAGE) {
+          || permission == Permission.PLAN_READ_USAGE
+          || permission == Permission.ORGANIZATION_READ) {
         continue;
       }
       for (ResourceFacts facts : everyFact) {

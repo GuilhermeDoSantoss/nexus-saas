@@ -88,11 +88,13 @@ final class JdbcMembershipRepository implements MembershipRepository {
   private static final String BOUND_LOCK_WAIT = "set local lock_timeout = '" + LOCK_TIMEOUT + "'";
 
   // The rows a member change depends on, locked in one statement. ORDER BY is applied before the
-  // locks, so every transaction locks in identity order and two of them can never deadlock on
-  // these rows. In READ COMMITTED a statement that waited for a row re-reads its committed version
-  // and re-applies the WHERE: an OWNER demoted or removed by the transaction it waited for is no
-  // longer returned, which is exactly what keeps two concurrent changes from removing the last two
-  // OWNERs. The actor and the target are always returned (when they exist), whatever their role.
+  // locks and identity_id cannot change, so every transaction that locks membership rows through
+  // this statement takes them in one pass, in identity order: among such transactions no waiting
+  // cycle forms on these rows (reasoned, not testable deterministically).
+  // In READ COMMITTED a statement that waited for a row re-reads its committed version and
+  // re-applies the WHERE: an OWNER demoted or removed by the transaction it waited for is no longer
+  // returned, which is exactly what keeps two concurrent changes from removing the last two OWNERs.
+  // The actor and the target are always returned (when they exist), whatever their role.
   private static final String LOCK_FOR_ADMINISTRATION =
       """
       select tenant_id, identity_id, role, status

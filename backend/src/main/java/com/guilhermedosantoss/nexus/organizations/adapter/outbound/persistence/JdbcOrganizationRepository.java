@@ -10,7 +10,9 @@ import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGua
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.ServerErrorMessage;
@@ -28,11 +30,14 @@ import org.springframework.stereotype.Component;
  * call outside {@code TenantTransactionRunner} fails loudly instead of returning nothing. The
  * policy remains what protects the data if this check were ever skipped.
  *
- * <p><b>Privileges.</b> The runtime role holds SELECT and INSERT on {@code (id, slug, name)} only.
- * Status, version and creation time are filled by column defaults, so a new organization is active
- * at version 0 whatever this class sends. There is no UPDATE and no DELETE grant: neither operation
- * exists yet, and the build fails if a grant appears without a reviewed declaration ({@code
- * TenantIsolationCatalog}, tenant root rule).
+ * <p><b>Privileges.</b> The runtime role holds SELECT, INSERT on {@code (id, slug, name)} and
+ * UPDATE on {@code (name, version)} only ({@code ORG-03}). Status, version and creation time start
+ * from column defaults, so a new organization is active at version 0 whatever this class sends; the
+ * slug, the status and the creation time are never written after that. There is no DELETE grant.
+ *
+ * <p><b>Optimistic concurrency.</b> {@link #rename} compares the version and writes in one
+ * statement and returns the new version, so of two changes made from the same version exactly one
+ * writes; the other finds no row and writes nothing.
  *
  * <p><b>Errors.</b> Only a unique violation of {@code tenants_slug_key}, identified by the
  * constraint name the server reports, means "slug taken". Any other failure (a primary key
@@ -54,6 +59,19 @@ final class JdbcOrganizationRepository implements OrganizationRepository {
       """
       insert into public.tenants (id, slug, name)
       values (:id, :slug, :name)
+      """;
+
+  // The version check and the write are one statement; RETURNING gives the version this write
+  // produced. Zero rows means the stored version moved (or the organization is not active): the
+  // caller reports a failed precondition and nothing was changed.
+  private static final String RENAME =
+      """
+      update public.tenants
+         set name = :name, version = version + 1
+       where id = :id
+         and version = :expectedVersion
+         and status = 'ACTIVE'
+      returning version
       """;
 
   private static final String FIND_BY_ID =
@@ -89,6 +107,19 @@ final class JdbcOrganizationRepository implements OrganizationRepository {
       }
       throw duplicate;
     }
+  }
+
+  @Override
+  public OptionalLong rename(TenantId id, OrganizationName name, long expectedVersion) {
+    guard.requireActive(id);
+    List<Long> versions =
+        jdbc.sql(RENAME)
+            .param("id", id.value())
+            .param("name", name.value())
+            .param("expectedVersion", expectedVersion)
+            .query(Long.class)
+            .list();
+    return versions.isEmpty() ? OptionalLong.empty() : OptionalLong.of(versions.getFirst());
   }
 
   @Override

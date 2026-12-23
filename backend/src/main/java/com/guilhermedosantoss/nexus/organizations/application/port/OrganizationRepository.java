@@ -1,8 +1,10 @@
 package com.guilhermedosantoss.nexus.organizations.application.port;
 
 import com.guilhermedosantoss.nexus.organizations.domain.organization.Organization;
+import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationName;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.Optional;
+import java.util.OptionalLong;
 
 /**
  * Stores and reads organizations ({@code ORG-01}).
@@ -43,4 +45,21 @@ public interface OrganizationRepository {
    *     no tenant transaction for {@code id} is active
    */
   Optional<Organization> findById(TenantId id);
+
+  /**
+   * Stores a new name for the organization if, and only if, its stored version is still {@code
+   * expectedVersion} and it is active, advancing the version by one.
+   *
+   * <p>The comparison and the write are one statement ({@code update ... where version =
+   * :expected}), so two concurrent changes made from the same version can never both succeed: the
+   * second finds the version already advanced and changes nothing. A comparison made before the
+   * statement would not give that guarantee (ADR-006).
+   *
+   * @return the new version, or empty when the stored version is not {@code expectedVersion} (or
+   *     the organization is no longer active): nothing was written
+   * @throws
+   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException if
+   *     no tenant transaction for {@code id} is active
+   */
+  OptionalLong rename(TenantId id, OrganizationName name, long expectedVersion);
 }

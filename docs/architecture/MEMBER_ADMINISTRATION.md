@@ -13,7 +13,7 @@
 > with a forced interleaving of two transactions on independent connections, a negative control
 > without the lock, over real HTTP, and by 12 of 13 controlled mutations killed.
 
-**Estado:** implementado e testado (`ACC-02`), entregue para revisão; o estado de integração está no checklist. Nenhuma rota de
+**Estado:** implementado, testado, integrado na `main` (PR 49, `48ee888`, CI e CodeQL verdes) e **aceito em 2026-12-23**. Nenhuma rota de
 integração (`/api/v1`) foi exposta: um service principal não tem vínculo com organização antes do
 `IAM-05`.
 
@@ -127,10 +127,19 @@ select tenant_id, identity_id, role, status
   confirmada e reaplica o `WHERE`. Quem segura todos os OWNERs ativos faz qualquer outra alteração
   que possa remover um OWNER esperar; quando ela retoma, um OWNER rebaixado ou removido já não
   satisfaz o `WHERE` e não é contado. A segunda operação conta os OWNERs que de fato restam.
-- **Por que sem deadlock.** O `ORDER BY` é aplicado antes dos locks: toda transação de
-  administração trava na mesma ordem global (identidade), numa única passagem. Duas podem esperar
-  uma pela outra, nunca em ciclo. `memberships` é a última tabela da ordem global de locks do
-  ADR-006, que não muda.
+- **Deadlock: o que está garantido e o que não está.** O `ORDER BY` é aplicado antes dos locks, e
+  `identity_id` não pode mudar (a runtime não tem `UPDATE` nessa coluna), então toda transação que
+  trava linhas de `memberships` por esta instrução as trava numa única passagem, na mesma ordem
+  global. Entre transações que só usam esta instrução, um ciclo de espera sobre linhas de
+  `memberships` não se forma. Isso é **raciocínio, não teste**: a mutação que remove o `ORDER BY`
+  sobreviveu, porque a ausência de deadlock não é demonstrável de forma determinística com duas
+  transações. Fora desse escopo não há garantia: código futuro que trave `memberships` por outro
+  caminho, ou que trave outra tabela antes e `memberships` depois em ordem diferente, pode formar
+  ciclo. Hoje as transações que tocam as duas tabelas seguem a mesma ordem (`memberships`, depois
+  `tenants`: a alteração de nome do `ORG-03`; a inserção de auditoria só pega `KEY SHARE` em
+  `tenants`, que não conflita com a alteração do nome). Se um ciclo acontecer, o PostgreSQL o
+  detecta e aborta uma das transações (`40P01`); esse caminho não tem teste próprio e a resposta
+  esperada, `503` transitório, não foi exercitada.
 - **Espera limitada.** `SET LOCAL lock_timeout = '5s'` na mesma transação; estourado, o PostgreSQL
   cancela com `55P03`, o adapter traduz para `CannotAcquireLockException` (transitória), a transação
   é desfeita e a resposta é `503`.

@@ -371,6 +371,14 @@ class OrganizationProvisioningIntegrationTest {
               findById(TenantId id) {
             return organizations.findById(id);
           }
+
+          @Override
+          public java.util.OptionalLong rename(
+              TenantId id,
+              com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationName name,
+              long expectedVersion) {
+            throw new AssertionError("provisioning never renames an organization");
+          }
         };
     MembershipRepository failingMemberships =
         new MembershipRepository() {

@@ -125,13 +125,14 @@ PGPASSWORD=<senha do administrador> NEXUS_DB_APP_PASSWORD=<senha da role de runt
 
 Reprova o banco restaurado se qualquer item falhar:
 
-1. Catálogo idêntico ao do backup (155 fatos no laboratório, com as tabelas de planos, consumo,
-   auditoria e idempotência, as três funções de lookup e os triggers da auditoria).
+1. Catálogo idêntico ao do backup (161 fatos no laboratório, com as tabelas de planos, consumo,
+   auditoria e idempotência, as quatro funções de lookup e os triggers da auditoria).
 2. Dados idênticos: contagem e checksum por tabela, histórico do Liquibase incluído.
 3. Isolamento testado **como `nexus_app`**: sem contexto, nenhuma organização; com o contexto de
    cada organização, só ela; contexto malformado falha; `identities` ilegível diretamente; sem
-   `UPDATE` em `tenants`; a função de lookup resolve uma identidade registrada e nada para uma
-   desconhecida; sem contexto, nenhuma membership; cada organização vê exatamente as suas
+   `UPDATE` de `id`, `slug`, `status` ou `created_at` em `tenants`, e a alteração do nome (`ORG-03`)
+   alcança só a organização da transação (nenhuma sem contexto; testada com rollback); a função
+   de lookup resolve uma identidade registrada e nada para uma desconhecida; sem contexto, nenhuma membership; cada organização vê exatamente as suas
    memberships; o lookup de memberships devolve, para a pessoa com mais vínculos ativos, o mesmo
    conjunto que o administrador calcula, e nada para um principal desconhecido; o lookup de
    provisionamento responde à própria identidade e nada a outra; `provisioning_requests` ilegível
@@ -177,6 +178,7 @@ changesets), 2 identidades e 2 organizações sintéticas gravadas como `nexus_a
 | Recusas da restauração | 10 de 10 pela causa esperada: arquivo inexistente; checksum divergente; dump truncado (índice ilegível); dump cortado nos dados (a restauração começou, falhou e desfez tudo: 0 relações no destino); destino igual à origem; destino não confirmado; senha errada; servidor inacessível; destino não provisionado; segundo restore sobre banco não vazio |
 | Controles negativos da verificação | Sem `FORCE ROW LEVEL SECURITY`: reprovado; `SELECT` em `identities` para `nexus_app`: reprovado (catálogo e sonda); dado alterado: reprovado; desfeitas as mudanças de privilégio, aprovado de novo |
 | Repetição com memberships (`ORG-06`, 2026-12-21) | Origem com 8 changesets, 2 identidades, 2 organizações e 3 memberships gravadas como `nexus_app`; catálogo idêntico (81 fatos) e dados idênticos (5 tabelas); isolamento de memberships e lookup de memberships aprovados no banco restaurado; 13 recusas pela causa esperada (10 da restauração, 3 da verificação); restauração 2 s, verificação 6 s, aplicação pronta em 3 s com `Run: 0`; exercício completo em 61 s |
+| Repetição com o espaço de trabalho das organizações (`ORG-03`, 2026-12-23) | Origem com 22 changesets; catálogo idêntico (161 fatos) e dados idênticos (10 tabelas); 15 verificações de isolamento `PASS`, incluindo as duas novas sobre `tenants`; recusas esperadas mantidas. A primeira execução reprovou corretamente a verificação antiga ("a runtime não altera organizações"), que foi substituída pela garantia mais estreita |
 
 Dois defeitos encontrados pelo próprio exercício e corrigidos antes do registro:
 

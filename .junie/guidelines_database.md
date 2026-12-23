@@ -258,7 +258,8 @@ select active_projects, project_limit
 6. Commit.
 
 **Ordem global de locks (ADR-006):**
-`usage` → `subscriptions` → `payments` → `projects` → `project_members` → `tasks` → `memberships`.
+`usage` → `subscriptions` → `payments` → `projects` → `project_members` → `tasks` → `memberships`
+→ `tenants` (linha da própria organização, só na alteração de configurações do `ORG-03`).
 Todo fluxo que precise de mais de um lock (criar, arquivar, importar, ativar assinatura) os
 adquire nessa ordem para não gerar deadlock. Um lock novo exige atualizar esta linha e o ADR.
 

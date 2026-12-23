@@ -49,10 +49,13 @@ public record ApprovedLookupAccess(
    *       principal (organization, role, organization status), the only way to learn which
    *       organizations a person belongs to before a tenant context exists ({@code ORG-06}, {@code
    *       ISO-03}).
-   *   <li>{@code identities (id, issuer, subject)}: what both functions read.
-   *   <li>{@code tenants (id, status)} and {@code memberships (tenant_id, identity_id, role,
-   *       status)}: what the membership lookup reads, and nothing more: no organization name or
-   *       slug, no timestamps.
+   *   <li>{@code lookup.organizations_of_principal}: the organizations where one authenticated
+   *       principal holds an active membership, with name, slug, status and role, for the list of
+   *       the person's own organizations ({@code ORG-03}, UC-ORG-02) in one statement.
+   *   <li>{@code identities (id, issuer, subject)}: what the principal functions read.
+   *   <li>{@code tenants (id, status, name, slug)} and {@code memberships (tenant_id, identity_id,
+   *       role, status)}: what the membership and organization lookups read, and nothing more: no
+   *       version, no timestamps. Name and slug were added with the organization lookup.
    * </ul>
    */
   public static final ApprovedLookupAccess APPLICATION =
@@ -61,11 +64,13 @@ public record ApprovedLookupAccess(
               "lookup.identity_of_principal(text, text)", "uuid",
               "lookup.memberships_of_principal(text, text)",
                   "TABLE(tenant_id uuid, role text, tenant_status text)",
+              "lookup.organizations_of_principal(text, text)",
+                  "TABLE(tenant_id uuid, name text, slug text, tenant_status text, role text)",
               "lookup.provisioning_result(uuid, text, text)",
                   "TABLE(payload_hash text, organization_id uuid)"),
           Map.of(
               "identities", Set.of("id", "issuer", "subject"),
-              "tenants", Set.of("id", "status"),
+              "tenants", Set.of("id", "status", "name", "slug"),
               "memberships", Set.of("tenant_id", "identity_id", "role", "status"),
               "provisioning_requests",
                   Set.of(

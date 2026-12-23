@@ -10,7 +10,7 @@
 > concurrency, rejecting untrusted issuers. With the BFF (`IAM-02`): the identity is registered in
 > the login callback, before the session exists, and `GET /app/api/v1/session` returns it.
 
-Visão: [uma pessoa, duas empresas](diagrams/rendered/37-global-identity.light.svg)
+Visão: [uma pessoa, várias empresas](diagrams/rendered/37-global-identity.light.svg)
 ([escuro](diagrams/rendered/37-global-identity.dark.svg)). Relacionados:
 [lookup restrito](RESTRICTED_MEMBERSHIP_LOOKUP.md), [isolamento por RLS](TENANT_ROW_LEVEL_SECURITY.md),
 [ADR-004](../adr/ADR-004-oidc-bff-and-resource-server.md),
@@ -201,3 +201,48 @@ do par; `INSERT` sem `ON CONFLICT`; emissor não conferido; sujeito com `trim`.
 | Normalizar emissor ou sujeito | Duas pessoas viram uma | `ExternalIdentityTest` |
 | Identificar por e-mail | Tomada de conta entre provedores | Revisão; modelo e testes não têm e-mail |
 | Registrar emissor vindo da requisição | Identidade criada sem autenticação | Emissor conferido no caso de uso; o chamador lê só o ID token validado (`IdentityRegisteringOidcUserServiceTest`) |
+
+## 11. Proposta: nome de exibição (`GOV-27`, pendente de aprovação)
+
+**Problema.** A visão de colaboração (`ACC-02`) e a futura atribuição de tarefas mostram pessoas só
+por identificador. Um gestor não deveria reconhecer colegas por UUID. Nada aqui foi implementado.
+
+**Fatos atuais, verificados no repositório.** O login do BFF pede só o escopo `openid`
+(`BrowserLoginConfiguration`); o cliente `nexus-bff` do realm tem como escopo padrão só `basic`, que
+não entrega nome; `identities` guarda `id`, `issuer`, `subject` e `created_at`, e a runtime não pode
+lê-la (só pelas funções de lookup). Os usuários sintéticos do realm têm nome, sobrenome e e-mail
+cadastrados.
+
+**Requisitos que qualquer opção respeita.** A identidade continua sendo emissor + sujeito; o nome
+nunca autentica nem identifica; o `IdentityId` não muda; emissor e sujeito nunca vão ao navegador;
+e-mail não é pedido; nome não entra em auditoria nem em log.
+
+| Opção | Como | Custos e riscos |
+|---|---|---|
+| **A. Nome do perfil OIDC** (recomendada) | Pedir também o escopo `profile`; gravar só a claim `name` em `identities.display_name` (opcional, normalizado como o nome de organização, até 150 caracteres), atualizada a cada login; ler os nomes por uma função restrita nova (receita do ADR-013) que devolve `(identity_id, display_name)` apenas dos membros ativos da organização da transação | Um dado pessoal novo, com finalidade declarada; o escopo `profile` também traz `given_name`, `family_name` e `preferred_username`, que não são gravados. Nome alterado no Keycloak só aparece no próximo login |
+| B. Apelido escolhido no produto | A pessoa define o próprio nome de exibição numa tela do Nexus | Nada novo do provedor; exige tela, validação e moderação; nome vazio até a pessoa preencher |
+| C. Nome por organização | Cada organização define como chama o membro | Duplica o dado por organização; pede administração e escrita entre tenants no login |
+| D. Consultar o Keycloak em tempo de execução | Admin API a cada listagem | Credencial administrativa na aplicação, latência, acoplamento ao provedor; descartada |
+| E. Manter só o identificador | Nada muda | A colaboração continua pouco usável |
+
+**Detalhes da opção A.**
+
+- **Nome ausente** (claim vazia ou ausente): `display_name` nulo; a interface mostra um rótulo neutro
+  com um sufixo curto do identificador. Nunca o e-mail.
+- **Nomes iguais:** o nome não é chave. A interface diferencia por papel e por um sufixo curto do
+  identificador; toda ação (atribuir, remover) usa o `identityId`.
+- **Troca de nome:** sobrescrita no próximo login, sem histórico (não há finalidade para guardá-lo).
+- **Privacidade:** o nome só aparece para membros ativos da mesma organização, pela visão de
+  colaboração e pela administrativa; não vai para tokens no navegador, auditoria ou logs. Entra no
+  inventário de dados pessoais e no backup como qualquer coluna de `identities`.
+- **Integrações (M2M):** sem efeito; service principals não têm nome e nenhuma rota de membros é
+  exposta em `/api/v1` antes do `IAM-05`.
+- **Convites (`ACC-03`, `ACC-04`):** o convidado só tem nome depois do primeiro login; até o aceite,
+  o convite é identificado pelo destinatário que o convite já registra, não por nome.
+- **Atribuição de tarefas:** o seletor procura por nome e grava o `identityId`.
+
+**O que a opção A exigiria (não feito):** escopo `profile` no cliente `nexus-bff` e no login;
+changeset com a coluna e a função restrita; declaração em `ApprovedLookupAccess`; atualização no
+registro da identidade; campo `displayName` opcional nas duas visões de membros; testes de ausência,
+duplicidade, troca e isolamento entre organizações. Estimativa: uma microtarefa do tamanho do
+`IAM-04`.

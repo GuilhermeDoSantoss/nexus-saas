@@ -21,3 +21,5 @@ databaseChangeLog:
       file: db/changelog/organizations/membership-administration.sql
   - include:
       file: db/changelog/audit/audit-role-change.sql
+  - include:
+      file: db/changelog/organizations/organization-workspace.sql

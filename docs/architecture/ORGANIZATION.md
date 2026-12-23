@@ -112,9 +112,10 @@ transação espera a primeira e recebe a violação. O adapter reconhece **somen
 diverge do domínio, policy, conexão) é propagada sem alteração e responde como defeito ou
 indisponibilidade.
 
-**Versão.** A coluna existe para a concorrência otimista das futuras alterações (`ORG-04`). Hoje não
-há `UPDATE`, então não há conflito de versão possível; ele será tratado quando a primeira alteração
-existir.
+**Versão.** A coluna é o token de concorrência otimista. A primeira alteração, a do nome (`ORG-03`),
+compara e avança a versão no mesmo `UPDATE` (`... where version = :expected ... returning
+version`), e a borda HTTP a expõe como `ETag` e a exige em `If-Match`
+([espaço de trabalho das organizações](ORGANIZATION_WORKSPACE.md)).
 
 ## 4. Isolamento da raiz do tenant
 
@@ -130,12 +131,15 @@ CREATE POLICY tenants_tenant_isolation ON public.tenants
   WITH CHECK (id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 GRANT SELECT ON public.tenants TO nexus_app;
 GRANT INSERT (id, slug, name) ON public.tenants TO nexus_app;
+-- ORG-03 (changeset organizations/organization-workspace.sql)
+GRANT UPDATE (name, version) ON public.tenants TO nexus_app;
+GRANT SELECT (name, slug) ON public.tenants TO nexus_lookup;
 ```
 
 | Role | Pode | Não pode |
 |---|---|---|
-| `nexus_app` | Ler a própria organização; inserir `(id, slug, name)` quando a transação está ligada àquele `id` | Ver outra organização; criar outra que não a do contexto; `UPDATE`, `DELETE`, `TRUNCATE`; escolher `status`, `version` ou `created_at` |
-| `nexus_lookup` | `SELECT (id, status)`, só para a função de memberships (`ORG-06`), declarada e verificada | Qualquer outra coluna (nome, slug, versão, datas) e qualquer escrita |
+| `nexus_app` | Ler a própria organização; inserir `(id, slug, name)` quando a transação está ligada àquele `id`; alterar `name` e `version` da própria organização (`ORG-03`) | Ver ou alterar outra organização; criar outra que não a do contexto; `UPDATE` de `id`, `slug`, `status` ou `created_at`; `DELETE`, `TRUNCATE`; escolher `status`, `version` ou `created_at` ao inserir |
+| `nexus_lookup` | `SELECT (id, status, name, slug)`, só para as funções de memberships (`ORG-06`) e de organizações da pessoa (`ORG-03`), declaradas e verificadas | Qualquer outra coluna (versão, datas) e qualquer escrita |
 | `PUBLIC` | Nada | Qualquer acesso |
 
 Como uma organização nova é gravada: o chamador gera o `TenantId`, abre a transação de tenant

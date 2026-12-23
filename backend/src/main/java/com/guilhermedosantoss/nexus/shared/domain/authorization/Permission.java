@@ -20,6 +20,13 @@ public enum Permission {
 
   // Organization, plan and payments
 
+  /**
+   * Read the organization's basic data: identifier, name, slug and status, the same projection
+   * every member already receives in the list of their own organizations (UC-ORG-02). Nothing
+   * administrative or financial.
+   */
+  ORGANIZATION_READ,
+
   /** Change the settings the organization may change (display name). */
   ORGANIZATION_UPDATE_SETTINGS,
 

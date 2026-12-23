@@ -124,10 +124,32 @@ case "$(as_app "select count(*) from public.identities")" in
   *) fail "the runtime role can read identities directly" ;;
 esac
 
-case "$(as_app "update public.tenants set name = name")" in
-  *"permission denied"*) pass "the runtime role cannot update organizations" ;;
-  *) fail "the runtime role can update organizations" ;;
-esac
+# The runtime role may rename its own organization (ORG-03: UPDATE of name and version only).
+# Identity, slug, status and creation time stay out of its reach, and the rename is still confined
+# to the organization of the transaction. The probes that do write are rolled back.
+refused=0
+for column in id slug status created_at; do
+  case "$(as_app "update public.tenants set $column = $column")" in
+    *"permission denied"*) refused=$((refused + 1)) ;;
+  esac
+done
+if [ "$refused" = 4 ]; then
+  pass "the runtime role cannot change an organization's id, slug, status or creation time"
+else
+  fail "the runtime role can change $((4 - refused)) protected organization column(s)"
+fi
+without_context=$(as_app "begin; update public.tenants set name = name; rollback;" | sed -n 2p)
+first=$(admin "select id from public.tenants order by id limit 1")
+with_context=""
+if [ -n "$first" ]; then
+  with_context=$(as_app "begin; select set_config('app.tenant_id', '$first', true) is null;
+                         update public.tenants set name = name; rollback;" | sed -n 3p)
+fi
+if [ "$without_context" = "UPDATE 0" ] && { [ -z "$first" ] || [ "$with_context" = "UPDATE 1" ]; }; then
+  pass "a rename reaches only the organization of the transaction (none without context)"
+else
+  fail "rename confinement: without context '$without_context', with context '$with_context'"
+fi
 
 if [ "$(admin "select count(*) from public.identities")" -gt 0 ]; then
   expected=$(admin "select id from public.identities order by id limit 1")

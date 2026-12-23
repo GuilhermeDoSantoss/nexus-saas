@@ -24,6 +24,9 @@ import java.util.Objects;
  *       says which stored row this object was read from.
  *   <li>The slug never changes. Renaming a slug would break links and references held outside the
  *       platform; if the product ever needs it, it is a decision of its own.
+ *   <li>The name is the only setting ({@code ORG-03}, FR-ORG-06): {@link #rename} changes it, and
+ *       only while the organization is active; a suspended organization changes nothing until it is
+ *       reactivated ({@code GOV-15}).
  * </ul>
  *
  * <p><b>Not here, on purpose.</b> Who may create, suspend or reactivate an organization, and what
@@ -38,7 +41,7 @@ import java.util.Objects;
 public final class Organization {
 
   private final TenantId id;
-  private final OrganizationName name;
+  private OrganizationName name;
   private final OrganizationSlug slug;
   private OrganizationStatus status;
   private final long version;
@@ -98,6 +101,26 @@ public final class Organization {
    */
   public void reactivate() {
     transitionTo(OrganizationStatus.ACTIVE);
+  }
+
+  /**
+   * Gives the organization another display name.
+   *
+   * @return {@code false} when the name is already {@code newName}: nothing changes, so there is
+   *     nothing to store or audit
+   * @throws OrganizationNotActiveException if the organization is suspended
+   * @throws NullPointerException if {@code newName} is null
+   */
+  public boolean rename(OrganizationName newName) {
+    Objects.requireNonNull(newName, "newName");
+    if (status != OrganizationStatus.ACTIVE) {
+      throw new OrganizationNotActiveException();
+    }
+    if (name.equals(newName)) {
+      return false;
+    }
+    name = newName;
+    return true;
   }
 
   private void transitionTo(OrganizationStatus target) {

@@ -93,7 +93,10 @@ public final class RolePermissionMatrix {
 
     // Organization, plan and payments: the OWNER only (GOV-16), except the audit trail and the
     // operational plan information, which every member reads (GOV-25, decision B). Payments stay
-    // with the OWNER (GOV-25, decision E).
+    // with the OWNER (GOV-25, decision E). Every member reads the organization's basic data, the
+    // projection the list of their organizations already shows them (UC-ORG-02, ORG-03); only the
+    // OWNER changes it (FR-ORG-06).
+    row(rows, Permission.ORGANIZATION_READ, allow(), allow(), allow(), allow(), allow());
     row(rows, Permission.ORGANIZATION_UPDATE_SETTINGS, allow(), deny(), deny(), deny(), deny());
     row(rows, Permission.PLAN_READ_USAGE, allow(), allow(), allow(), allow(), allow());
     row(rows, Permission.PLAN_SUBSCRIBE, allow(), deny(), deny(), deny(), deny());

@@ -17,6 +17,11 @@ import java.util.Objects;
  * The steps every change to a member shares ({@code ACC-02}), kept in one place so that the role
  * change and the removal cannot drift apart on what they verify.
  *
+ * <p>The organization settings change ({@code ORG-03}) reuses {@link #lock} with the caller as
+ * target: it needs only the re-validation of the caller, and taking it through the same statement
+ * keeps a single lock discipline over membership rows, so an OWNER being demoted and the same OWNER
+ * renaming the organization are serialized instead of racing.
+ *
  * <p><b>Order of the checks, and why.</b>
  *
  * <ol>

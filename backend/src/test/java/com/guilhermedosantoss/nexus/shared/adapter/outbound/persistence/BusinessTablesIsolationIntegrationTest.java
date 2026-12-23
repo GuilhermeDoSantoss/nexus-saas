@@ -168,7 +168,7 @@ class BusinessTablesIsolationIntegrationTest {
   void aCannotChangeOrRemoveBsRows() {
     for (String statement :
         List.of(
-            "update public.tenants set name = 'Tomada' where id = '" + b.tenantId() + "'",
+            "update public.tenants set slug = 'tomada' where id = '" + b.tenantId() + "'",
             "delete from public.tenants where id = '" + b.tenantId() + "'",
             "update public.memberships set tenant_id = '" + a.tenantId() + "'",
             "delete from public.memberships where tenant_id = '" + b.tenantId() + "'",
@@ -181,6 +181,43 @@ class BusinessTablesIsolationIntegrationTest {
       assertThat(sqlState(failure)).as(statement).isEqualTo(INSUFFICIENT_PRIVILEGE);
     }
     assertThat(visibleOrganizations(b)).containsExactly(b.tenantId().value());
+  }
+
+  /**
+   * Organization settings ({@code ORG-03}) let the runtime role change the name and version of an
+   * organization. From A's transaction the canonical policy hides B's row: the update changes zero
+   * rows and B keeps its name and version.
+   */
+  @Test
+  void aRenamesNoneOfBsOrganizationWithTheSettingsPrivilege() {
+    String before =
+        runner.read(
+            b,
+            () ->
+                runtime
+                    .sql("select name || ' ' || version from public.tenants")
+                    .query(String.class)
+                    .single());
+    int changed =
+        runner.execute(
+            a,
+            () ->
+                runtime
+                    .sql(
+                        "update public.tenants set name = 'Tomada', version = version + 1 where id = ?")
+                    .param(b.tenantId().value())
+                    .update());
+
+    assertThat(changed).isZero();
+    assertThat(
+            runner.read(
+                b,
+                () ->
+                    runtime
+                        .sql("select name || ' ' || version from public.tenants")
+                        .query(String.class)
+                        .single()))
+        .isEqualTo(before);
   }
 
   /**
