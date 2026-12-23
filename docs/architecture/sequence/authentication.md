@@ -120,7 +120,7 @@ recusado pelo Keycloak (`400`, observado no ambiente local).
 
 ## Limites conhecidos
 
-- Sem tempo máximo absoluto de sessão; só inatividade.
+- Limites da sessão (`IAM-06`): 30 min de inatividade e 8 h desde o login, ambos com `401 auth.session_expired` ([sessão do navegador](../../security/BROWSER_SESSION.md)).
 - Sessão na memória de uma instância: reiniciar a aplicação encerra as sessões (ADR-004).
 - O destino depois do login é o endpoint de sessão; com o frontend (`WEB-01`) passa a ser a tela
   inicial, também fixa.

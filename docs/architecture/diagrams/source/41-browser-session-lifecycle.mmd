@@ -1,0 +1,59 @@
+%% Nexus SaaS - lifecycle of a browser session of the backend-for-frontend (IAM-02, IAM-06).
+%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/bootstrap/security/HttpSecurityConfiguration.java,
+%% bootstrap/security/BrowserSessionLifetimeFilter.java, bootstrap/security/BrowserSessionLifetime.java,
+%% bootstrap/security/BrowserSessionStart.java, backend/src/main/resources/application.yaml,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/security/BrowserSessionLifetimeIntegrationTest.java,
+%% docs/security/BROWSER_SESSION.md.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Ciclo de vida da sessão do navegador
+  accDescr {
+    Sem sessão, toda rota de /app/api/v1 responde 401 auth.authentication_required. O login no
+    Keycloak, sistema externo, usa Authorization Code com PKCE, state e nonce; ao concluir, o
+    identificador da sessão é trocado e o instante do login é gravado na sessão. Com a sessão
+    ativa, cada requisição renova o limite de inatividade e passa pelo resolvedor de tenant, que
+    confere a membership a cada requisição: um papel alterado vale na requisição seguinte e uma
+    membership revogada responde 404, sem encerrar a sessão. A sessão termina de três formas: 30
+    minutos sem requisição, 8 horas desde o login mesmo com atividade, ambas com 401
+    auth.session_expired, sessão invalidada e cookie apagado; ou logout com o token CSRF, que
+    responde 204. O fim da sessão no Keycloak é feito pelo navegador no endereço de logout do
+    provedor, e ainda não existe encerramento iniciado pelo provedor.
+  }
+
+  anonymous["`**Sem sessão**<br/>/app/api/v1 → 401 auth.authentication_required`"]
+  login["`**Login no BFF**<br/>Authorization Code + PKCE S256, state, nonce<br/>id da sessão trocado · instante do login gravado`"]
+  keycloak["`**Keycloak**<br/>sessão SSO própria`"]
+  active["`**Sessão ativa**<br/>cookie HttpOnly, Secure, SameSite=Lax<br/>cada requisição renova a inatividade`"]
+  resolver["`**A cada requisição**<br/>membership e papel lidos de novo<br/>papel alterado vale já · revogada → 404`"]
+  idle["`**30 min sem requisição**<br/>401 auth.session_expired`"]
+  absolute["`**8 h desde o login**<br/>401 auth.session_expired<br/>a atividade não renova`"]
+  logout["`**POST /app/logout com CSRF**<br/>204 · sessão invalidada`"]
+  ended["`**Sessão encerrada**<br/>invalidada, contexto limpo, cookie apagado<br/>o cookie antigo não autentica mais`"]
+  federated["`**Logout no Keycloak**<br/>o navegador vai ao endereço de logout do provedor`"]
+  backchannel["`**Encerramento iniciado pelo provedor**<br/>back-channel logout`"]
+
+  subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado"] ~~~ legendExternal["Sistema externo"]
+  end
+
+  anonymous --> login
+  login <-->|"redireciona"| keycloak
+  login --> active
+  active --> resolver
+  active --> idle
+  active --> absolute
+  active --> logout
+  idle --> ended
+  absolute --> ended
+  logout --> ended
+  logout -->|"opcional"| federated
+  federated --> keycloak
+  keycloak -.-> backchannel
+  backchannel -.-> ended
+  ended ~~~ legend
+
+  class anonymous,login,active,resolver,idle,absolute,logout,ended,federated,legendImplemented implemented
+  class backchannel,legendPlanned planned
+  class keycloak,legendExternal external
+  class legend legendBox

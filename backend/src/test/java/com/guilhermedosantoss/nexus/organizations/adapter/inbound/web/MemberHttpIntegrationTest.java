@@ -198,6 +198,22 @@ class MemberHttpIntegrationTest {
    * A removed member's session is still valid, and its next request to the organization is a 404;
    * removing again is a conflict, not a silent success.
    */
+  /**
+   * A role changed while the person is signed in takes effect on their next request ({@code
+   * IAM-06}): the session carries no role; every request resolves it from the membership.
+   */
+  @Test
+  void aRoleChangedDuringTheSessionAppliesToTheNextRequest() {
+    assertThat(browser("davi").get(members("")).statusCode()).as("MANAGER lists").isEqualTo(200);
+
+    assertThat(patch("ana", "davi", "{\"role\":\"VIEWER\"}").statusCode()).isEqualTo(200);
+
+    assertProblem(browser("davi").get(members("")), 403, "authorization.permission_denied");
+    assertThat(browser("davi").get(BrowserSession.SESSION_PATH).statusCode())
+        .as("the session itself is still valid")
+        .isEqualTo(200);
+  }
+
   @Test
   void aRemovedMemberLosesAccessOnTheNextRequest() throws SQLException {
     assertThat(browser("elisa").get(collaborators("")).statusCode()).isEqualTo(200);

@@ -53,9 +53,10 @@ server:
   port: ${NEXUS_HTTP_PORT:8080}
   servlet:
     session:
-      # Browser sessions only (IAM-02); every other surface is stateless. Idle timeout: a session
-      # unused for this long is gone and the next request answers 401. There is no absolute limit
-      # yet (see docs/security/HTTP_SECURITY_CHAINS.md).
+      # Browser sessions only (IAM-02); every other surface is stateless. Idle limit: a session
+      # unused for this long is over and the next request answers 401 auth.session_expired. The
+      # same value drives the container's timeout (memory backstop) and the exact check of the
+      # browser chain (IAM-06). The absolute limit is nexus.session.absolute-timeout.
       timeout: ${NEXUS_SESSION_IDLE_TIMEOUT:30m}
       # The id travels in a cookie only, never in a URL.
       tracking-modes: cookie
@@ -78,6 +79,11 @@ nexus:
     # Identity providers whose principals may be registered as identities (IAM-04). The same
     # variable that pins the `iss` of every token above, so the two cannot drift apart.
     trusted-issuers: ${NEXUS_OIDC_ISSUER_URI}
+  session:
+    # Absolute limit of a browser session (IAM-06): the session ends this long after sign-in,
+    # however active. Proposed value, pending the owner's decision (GOV-31): one working day,
+    # below the identity provider's default single sign-on lifetime (10 h).
+    absolute-timeout: ${NEXUS_SESSION_ABSOLUTE_TIMEOUT:8h}
   security:
     # Browser login of the backend-for-frontend (IAM-02). See BrowserLoginSettings for why every
     # endpoint is explicit. The browser reaches the provider at its public address; the token

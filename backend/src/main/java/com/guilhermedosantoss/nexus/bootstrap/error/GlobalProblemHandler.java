@@ -161,13 +161,15 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
    *
    * <p>A failed browser login ({@link BrowserLoginFailedException}) is neither: it is {@code
    * auth.login_failed}, whatever the step that refused it, or 503 when the identity provider could
-   * not be reached to finish it.
+   * not be reached to finish it. A browser session that reached its idle or absolute limit ({@link
+   * BrowserSessionExpiredException}) is {@code auth.session_expired}.
    */
   @ExceptionHandler(AuthenticationException.class)
   ResponseEntity<ProblemDetail> handleAuthenticationFailure(
       AuthenticationException failure, HttpServletRequest request) {
     PlatformError error =
         switch (failure) {
+          case BrowserSessionExpiredException expired -> PlatformError.SESSION_EXPIRED;
           case BrowserLoginFailedException login ->
               login.isIdentityProviderUnavailable()
                   ? PlatformError.DEPENDENCY_UNAVAILABLE
