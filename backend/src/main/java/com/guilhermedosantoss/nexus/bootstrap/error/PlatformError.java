@@ -44,6 +44,10 @@ enum PlatformError {
       ProblemType.UNAUTHENTICATED,
       "auth.login_failed",
       "The sign-in could not be completed. Start it again."),
+  SESSION_EXPIRED(
+      ProblemType.UNAUTHENTICATED,
+      "auth.session_expired",
+      "The browser session has expired. Sign in again."),
   ACCESS_DENIED(
       ProblemType.ACCESS_DENIED,
       "auth.access_denied",

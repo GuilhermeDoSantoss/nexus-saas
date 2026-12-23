@@ -1,6 +1,8 @@
 package com.guilhermedosantoss.nexus.bootstrap.security;
 
 import jakarta.servlet.DispatcherType;
+import java.time.Clock;
+import java.time.Duration;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -21,8 +23,10 @@ import org.springframework.security.oauth2.client.web.HttpSessionOAuth2Authorize
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
@@ -188,6 +192,11 @@ class HttpSecurityConfiguration {
    * the browser client decides when to start a login. No request cache either, so the target after
    * login is always {@link #AFTER_LOGIN_PATH} and never a URL a third party chose.
    *
+   * <p>Session limits ({@code IAM-06}): a signed-in session ends after the idle limit without a
+   * request or after the absolute limit since sign-in, whichever comes first; the next request
+   * answers {@code 401 auth.session_expired} and the session is invalidated ({@link
+   * BrowserSessionLifetimeFilter}).
+   *
    * <p>Logout ({@code POST /app/logout}) ends the local session only and answers {@code 204}. The
    * identity provider's own session is ended by the browser at the address the session endpoint
    * publishes, which the provider may confirm with the user.
@@ -198,11 +207,27 @@ class HttpSecurityConfiguration {
       HttpSecurity http,
       ClientRegistrationRepository clientRegistrations,
       OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> tokenResponseClient,
-      OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService)
+      OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService,
+      Clock clock,
+      @Value("${server.servlet.session.timeout}") Duration idleLimit,
+      @Value("${nexus.session.absolute-timeout}") Duration absoluteLimit)
       throws Exception {
-    SimpleUrlAuthenticationSuccessHandler afterLogin =
+    SimpleUrlAuthenticationSuccessHandler landing =
         new SimpleUrlAuthenticationSuccessHandler(AFTER_LOGIN_PATH);
-    afterLogin.setAlwaysUseDefaultTargetUrl(true);
+    landing.setAlwaysUseDefaultTargetUrl(true);
+    // The session id has already been changed when this runs (fixation protection happens before
+    // the success handler), so the sign-in instant is written into the signed-in session.
+    AuthenticationSuccessHandler afterLogin =
+        (request, response, authentication) -> {
+          BrowserSessionStart.mark(request.getSession(), clock.instant());
+          landing.onAuthenticationSuccess(request, response, authentication);
+        };
+    BrowserSessionLifetimeFilter sessionLifetime =
+        new BrowserSessionLifetimeFilter(
+            new BrowserSessionLifetime(idleLimit, absoluteLimit),
+            clock,
+            exceptionResolver,
+            sessionCookieName);
     // Readable by JavaScript (that is how the token reaches the header), so it is not HttpOnly; it
     // is Secure like the session cookie and never sent on any cross-site request.
     CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
@@ -224,6 +249,7 @@ class HttpSecurityConfiguration {
                 .accessDeniedHandler(
                     ProblemAccessDeniedHandler.withoutChallenge(exceptionResolver)))
         .requestCache(AbstractHttpConfigurer::disable)
+        .addFilterAfter(sessionLifetime, SecurityContextHolderFilter.class)
         .sessionManagement(session ->
             session
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
