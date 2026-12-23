@@ -23,12 +23,21 @@ import java.util.Set;
 public record TenantRootDeclaration(String table, Set<String> runtimeGrants) {
 
   /**
-   * The application's tenant root. Widening the runtime grants (an UPDATE for organization
-   * administration, for example) is a security decision reviewed with the change that needs it.
+   * The application's tenant root. Widening the runtime grants is a security decision reviewed with
+   * the change that needs it. The organization settings change ({@code ORG-03}) added {@code
+   * UPDATE(name)} and {@code UPDATE(version)}: the name is the only setting and the version moves
+   * with every change; slug, status and creation time stay unwritable.
    */
   public static final TenantRootDeclaration APPLICATION =
       new TenantRootDeclaration(
-          "tenants", Set.of("SELECT", "INSERT(id)", "INSERT(slug)", "INSERT(name)"));
+          "tenants",
+          Set.of(
+              "SELECT",
+              "INSERT(id)",
+              "INSERT(slug)",
+              "INSERT(name)",
+              "UPDATE(name)",
+              "UPDATE(version)"));
 
   /** For schemas that have no tenant root, such as most fixtures. */
   public static final TenantRootDeclaration NONE = new TenantRootDeclaration("", Set.of());

@@ -141,17 +141,19 @@ class TenantRootRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * No UPDATE, DELETE or TRUNCATE privilege, and INSERT only on (id, slug, name): even on its own
-   * row, the runtime role cannot change the identifier, the status or anything else.
+   * UPDATE only on (name, version), no DELETE or TRUNCATE, and INSERT only on (id, slug, name):
+   * even on its own row, the runtime role cannot change the identifier, the slug, the status or the
+   * creation time ({@code ORG-03} added only the name and its version).
    */
   @Test
   void theRuntimeRoleCannotChangeRemoveOrChooseTheStateOfAnOrganization() {
     UUID own = tenantA.tenantId().value();
     for (String statement :
         List.of(
-            "update public.tenants set name = 'renamed'",
             "update public.tenants set id = '" + UUID.randomUUID() + "'",
+            "update public.tenants set slug = 'renamed-slug'",
             "update public.tenants set status = 'SUSPENDED'",
+            "update public.tenants set created_at = now() - interval '1 year'",
             "delete from public.tenants",
             "truncate public.tenants",
             "insert into public.tenants (id, slug, name, status) values ('"
@@ -166,6 +168,51 @@ class TenantRootRowLevelSecurityIntegrationTest {
     }
     assertThat(runner.read(tenantA, TenantRootRowLevelSecurityIntegrationTest::visibleSlugs))
         .containsExactly(slugA);
+  }
+
+  /**
+   * The name and the version of the organization bound to the transaction can change ({@code
+   * ORG-03}); the same statement aimed at another organization changes nothing, because the
+   * canonical policy hides that row.
+   */
+  @Test
+  void theRuntimeRoleRenamesOnlyTheOrganizationOfItsTransaction() {
+    TenantContext tenantC = newTenant();
+    String slugC = newSlug("c");
+    runner.run(tenantC, () -> insertTenant(tenantC.tenantId().value(), slugC));
+
+    int own =
+        runner.execute(
+            tenantC,
+            () ->
+                jdbc.sql(
+                        "update public.tenants set name = 'Renomeada', version = version + 1"
+                            + " where id = ? and version = 0")
+                    .param(tenantC.tenantId().value())
+                    .update());
+    int other =
+        runner.execute(
+            tenantC,
+            () ->
+                jdbc.sql("update public.tenants set name = 'Tomada' where id = ?")
+                    .param(tenantB.tenantId().value())
+                    .update());
+
+    assertThat(own).isEqualTo(1);
+    assertThat(other).isZero();
+    assertThat(
+            runner.read(
+                tenantC,
+                () ->
+                    jdbc.sql("select name || ' ' || version from public.tenants")
+                        .query(String.class)
+                        .single()))
+        .isEqualTo("Renomeada 1");
+    assertThat(
+            runner.read(
+                tenantB,
+                () -> jdbc.sql("select name from public.tenants").query(String.class).single()))
+        .isNotEqualTo("Tomada");
   }
 
   /** The database fills the state of a new organization, whatever the application sends. */
@@ -299,7 +346,9 @@ class TenantRootRowLevelSecurityIntegrationTest {
                 """)) {
       row.next();
       assertThat(row.getBoolean(1)).as("lookup table privilege").isFalse();
-      assertThat(row.getString(2)).as("columns the lookup role may read").isEqualTo("id,status");
+      assertThat(row.getString(2))
+          .as("columns the lookup role may read")
+          .isEqualTo("id,name,slug,status");
       assertThat(row.getBoolean(3)).as("lookup column write privilege").isFalse();
       assertThat(row.getBoolean(4)).as("privilege granted to PUBLIC").isFalse();
     }

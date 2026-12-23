@@ -152,6 +152,14 @@ class DefaultCreateOrganizationUseCaseTest {
           public Optional<Organization> findById(TenantId id) {
             throw new AssertionError("provisioning never reads an organization back");
           }
+
+          @Override
+          public java.util.OptionalLong rename(
+              TenantId id,
+              com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationName name,
+              long expectedVersion) {
+            throw new AssertionError("provisioning never renames an organization");
+          }
         };
     MembershipRepository memberships =
         new MembershipRepository() {

@@ -1,9 +1,13 @@
 package com.guilhermedosantoss.nexus.organizations.adapter.inbound.web;
 
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
+import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -28,13 +32,38 @@ import org.springframework.web.bind.annotation.RequestHeader;
  *   <li>{@code 503} database unavailable; nothing is created.
  * </ul>
  *
+ * <p>The person's organizations ({@code ORG-03}):
+ *
+ * <ul>
+ *   <li>{@code GET /app/api/v1/organizations} lists the organizations of the person of the session,
+ *       with name, slug, status and the person's role; {@code 200} with an empty list when there is
+ *       none. Revoked memberships are absent; suspended organizations are present with their
+ *       status. No parameter can name another person.
+ *   <li>{@code GET /app/api/v1/organizations/{tenantId}} reads one organization through the tenant
+ *       resolver ({@code 404 tenant.not_found} without an active membership, {@code 403
+ *       tenant.suspended} when suspended), with the caller's role and an {@code ETag} that names
+ *       its version.
+ *   <li>{@code PATCH /app/api/v1/organizations/{tenantId}} with {@code {"name": "..."}} and {@code
+ *       If-Match} changes the display name: OWNER only ({@code 403 authorization.permission_denied}
+ *       otherwise); {@code 400 request.invalid_parameter} without {@code If-Match}; {@code 412
+ *       organization.version_mismatch} when {@code If-Match} does not name the current version;
+ *       {@code 409} when the caller's role changed during the request; {@code 200} with the new
+ *       {@code ETag}.
+ * </ul>
+ *
+ * <p>There is no "switch organization" operation: the organization of every request is the one in
+ * its route, authorized by the server for that request alone, so two browser tabs open on two
+ * organizations never affect each other.
+ *
  * <p>Not exposed on the integration API ({@code /api/v1}): no machine-to-machine contract for
- * provisioning has been decided, and a service principal is linked to no person.
+ * provisioning or organization settings has been decided, and a service principal is linked to no
+ * organization until {@code IAM-05}.
  */
 public interface OrganizationAPI {
 
   String PATH = "/app/api/v1/organizations";
   String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
+  String ORGANIZATION_PATH = PATH + "/{tenantId}";
 
   @PostMapping(
       path = PATH,
@@ -44,4 +73,19 @@ public interface OrganizationAPI {
       AuthenticatedIdentity creator,
       @RequestHeader(IDEMPOTENCY_KEY_HEADER) String idempotencyKey,
       @Valid @RequestBody CreateOrganizationRequest request);
+
+  @GetMapping(path = PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+  MyOrganizationsResponse listMine(AuthenticatedIdentity person);
+
+  @GetMapping(path = ORGANIZATION_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+  ResponseEntity<OrganizationDetailsResponse> get(TenantAccess access);
+
+  @PatchMapping(
+      path = ORGANIZATION_PATH,
+      consumes = MediaType.APPLICATION_JSON_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  ResponseEntity<OrganizationDetailsResponse> updateSettings(
+      TenantAccess access,
+      @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
+      @Valid @RequestBody UpdateOrganizationSettingsRequest request);
 }
