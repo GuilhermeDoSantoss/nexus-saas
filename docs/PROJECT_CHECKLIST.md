@@ -2,25 +2,26 @@
 
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
-> in every delivery. As of the last update `main` (`5db4de7`, pull requests up to 47 merged) holds,
+> in every delivery. As of the last update `main` (`48ee888`, pull requests up to 49 merged) holds,
 > besides the foundation, tenant isolation, identity, organizations, memberships and tenant
 > resolution, the permission matrix (`ACC-01`, `GOV-25`), the plan catalog (`ENT-01`), the audit
-> trail (`AUD-01`), organization provisioning (`ORG-02`) and the adversarial isolation suite
-> (`ISO-05` slice), all accepted. Its CI and CodeQL are green; the secret scan incident caused by a
+> trail (`AUD-01`), organization provisioning (`ORG-02`), member administration with the last-OWNER
+> protection (`ACC-02`) and the adversarial isolation suite (`ISO-05` slice), all accepted. Its CI and CodeQL are green; the secret scan incident caused by a
 > stale branch outside `main` is closed (`INC-01`). `main` is the default branch; its ruleset is not
 > enforced (`EXT-06`).
 
-**Última atualização:** 2026-12-23 · **Estado do repositório:** `main` em `5db4de7` (PRs até o 47
+**Última atualização:** 2026-12-23 · **Estado do repositório:** `main` em `48ee888` (PRs até o 49
 integrados pelo responsável; 30, 35, 36 e 42 fechados sem merge):
 documentação conciliada com o Blueprint v3.1, fundação executável, contrato de erros HTTP (`API-01`),
 contexto de tenant (`ISO-01`), linha de base de RLS (`ISO-02`), lookups restritos (`ISO-03`),
 identidade global (`IAM-04`), login pelo navegador (`IAM-02`), organização (`ORG-01`), memberships
 (`ORG-06`), resolução do tenant (`ISO-06`), scopes mínimos (`IAM-01`, `IAM-03`), backup e
 recuperação (`VAL-03`), matriz de permissões (`ACC-01`, com o `GOV-25`), catálogo de planos
-(`ENT-01`), auditoria (`AUD-01`), provisionamento de organizações (`ORG-02`) e a fatia adversarial do
-`ISO-05`. **CI da `main` em `5db4de7`:** todos os jobs verdes (run 51230798983, tentativa 2) e
-CodeQL verde (run 51230799017); o incidente do secret scan (`INC-01`) está encerrado. `ACC-01`,
-`GOV-25`, `ENT-01`, `AUD-01`, `ORG-02` e `ORG-05` aceitos em 2026-12-23. `main` é a branch padrão,
+(`ENT-01`), auditoria (`AUD-01`), provisionamento de organizações (`ORG-02`), administração de
+membros (`ACC-02`) e a fatia adversarial do `ISO-05`. **CI da `main` em `48ee888`:** todos os jobs
+verdes (run 51262383147) e CodeQL verde (run 51262382845); o incidente do secret scan (`INC-01`)
+segue encerrado. `ACC-01`, `GOV-25`, `ENT-01`, `AUD-01`, `ORG-02`, `ORG-05` e `ACC-02` aceitos em
+2026-12-23. `main` é a branch padrão,
 mas o ruleset `main-protection` está desativado e sem branch alvo (`EXT-06`). Nenhum frontend ou
 integração de pagamento.
 
@@ -179,7 +180,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
 | ACC-01 | Matriz de permissões | Centralizada, deny-by-default, teste que fixa todas as combinações | GOV-05, ISO-06 | `Concluído` | **Aceito em 2026-12-23** pelo responsável: conteúdo na `main` desde `7adf83d`, critérios comprovados e `main` em `5db4de7` com CI (run 51230798983, tentativa 2) e CodeQL (run 51230799017) verdes. Contrato `PermissionGuard` e `PermissionDeniedException` (`403 authorization.permission_denied`) em `shared.application.usecase`; vocabulário `Permission` (21 ações no PR 39; 22 com o `GOV-25`), `ResourceFacts` e `AuthorizationDecision` em `shared.domain.authorization`; `RolePermissionMatrix` no domínio de `access`: uma linha por ação, cinco células explícitas, sem hierarquia nem `ordinal()`, construção falha com célula faltando; quatro condições sobre o recurso (atribuído ao projeto, responsável pela tarefa, alvo não OWNER, papel concedido não OWNER) avaliadas a partir de fatos, fato ausente nega. Alcance do `GOV-16` implementado; pontos que ele deixava abertos negados no PR 39 e **decididos e aplicados no `GOV-25`** (PR empilhado `feat/access-permission-refinements`: 22 ações, listagem em duas visões, plano para todos, OWNER concede OWNER). Teste da matriz contra tabela esperada escrita à mão (105 células × 3 perguntas), integração com o resolvedor em PostgreSQL real e HTTP com login real; 9 de 9 mutações reprovadas ([autorização por papel](architecture/AUTHORIZATION.md); registro abaixo). **Fora do escopo:** fatos e invariantes de cada recurso (casos de uso de `ACC-02`, projetos, tarefas, pagamentos) |
-| ACC-02 | Memberships | Listar, alterar papel, remover; último OWNER protegido sob concorrência | ACC-01, ORG-02 | `Entregue para revisão` | **Em PR, ainda não integrado.** Rotas do BFF `GET .../members` (OWNER, ADMIN, MANAGER: papel, status, datas; `status=REVOKED` para o histórico), `GET .../collaborators` (todos menos VIEWER: só identificadores, DTO próprio), `PATCH .../members/{identityId}` e `DELETE .../members/{identityId}`, com o resolvedor de tenant e a matriz central; paginação por cursor opaco (padrão 50, máximo 100). Último OWNER: uma instrução trava, em ordem de identidade, OWNERs ativos, ator e alvo (`FOR UPDATE`, `lock_timeout` de 5 s, `55P03` vira `503`); ator relido sob lock; papel do alvo lido sob lock como fato da matriz; `OwnerContinuity`; alteração e auditoria na mesma transação. Remoção revoga e mantém a linha. Changesets novos: `UPDATE (role, status)` em `memberships`, trigger que carimba `revoked_at`, colunas tipadas `previous_role`/`new_role` em `audit_events`. Testes: 184 unitários novos (125 combinações ator × alvo × papel contra a matriz real) e 45 de integração (concorrência forçada em conexões independentes, 16 casos, e controle negativo sem lock; HTTP; planos com 20 × 500 membros); 12 de 13 mutações reprovadas. Laboratório com Keycloak real: 22 de 22 ([administração de membros](architecture/MEMBER_ADMINISTRATION.md); registro abaixo). **Fora do escopo:** convites (`ACC-03`, `ACC-04`), nome de exibição (`GOV-27`), M2M (`IAM-05`) |
+| ACC-02 | Memberships | Listar, alterar papel, remover; último OWNER protegido sob concorrência | ACC-01, ORG-02 | `Concluído` | **Aceito em 2026-12-23** pelo responsável, com os critérios de segurança, concorrência, auditoria e integração conferidos: integrado no PR 49 (`main` em `48ee888`; CI 51262383147 e CodeQL 51262382845 verdes), revisão final registrada abaixo ("Aceite do `ACC-02`"). Rotas do BFF `GET .../members` (OWNER, ADMIN, MANAGER: papel, status, datas; `status=REVOKED` para o histórico), `GET .../collaborators` (todos menos VIEWER: só identificadores, DTO próprio), `PATCH .../members/{identityId}` e `DELETE .../members/{identityId}`, com o resolvedor de tenant e a matriz central; paginação por cursor opaco (padrão 50, máximo 100). Último OWNER: uma instrução trava, em ordem de identidade, OWNERs ativos, ator e alvo (`FOR UPDATE`, `lock_timeout` de 5 s, `55P03` vira `503`); ator relido sob lock; papel do alvo lido sob lock como fato da matriz; `OwnerContinuity`; alteração e auditoria na mesma transação. Remoção revoga e mantém a linha. Changesets novos: `UPDATE (role, status)` em `memberships`, trigger que carimba `revoked_at`, colunas tipadas `previous_role`/`new_role` em `audit_events`. Testes: 184 unitários novos (125 combinações ator × alvo × papel contra a matriz real) e 45 de integração (concorrência forçada em conexões independentes, 16 casos, e controle negativo sem lock; HTTP; planos com 20 × 500 membros); 12 de 13 mutações reprovadas. Laboratório com Keycloak real: 22 de 22 ([administração de membros](architecture/MEMBER_ADMINISTRATION.md); registro abaixo). **Fora do escopo:** convites (`ACC-03`, `ACC-04`), nome de exibição (`GOV-27`), M2M (`IAM-05`) |
 | ACC-03 | Convites | Token CSPRNG com hash persistido, expiração, revogação, auditoria | ACC-02 | `Pendente` | — |
 | ACC-04 | Aceite de convite | Uso único, destinatário verificado, tenant correto, aceite concorrente com um vencedor | ACC-03 | `Pendente` | — |
 | ACC-05 | Suíte de autorização | Escalada, IDOR/BOLA, acesso horizontal e vertical | ACC-04 | `Pendente` | — |
@@ -213,7 +214,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
 | AUD-01 | Trilha append-only | Sem grants de `UPDATE`/`DELETE`; RLS; use case de registro | ISO-02 | `Concluído` | **Aceito em 2026-12-23** pelo responsável: conteúdo na `main` desde `7adf83d`, critérios comprovados e `main` em `5db4de7` com CI (run 51230798983, tentativa 2) e CodeQL (run 51230799017) verdes. `audit_events` com policy canônica, runtime só com `INSERT` (sem `SELECT`, `UPDATE`, `DELETE`, `TRUNCATE`), trigger que recusa alteração e remoção até para o dono, vocabulário fechado validado no domínio e no banco, hora do banco e correlation id da requisição. `RecordAuditEventUseCase` só grava dentro da transação da mudança: rollback não deixa evento. Sem `metadata` livre. Consulta da trilha fora do escopo ([auditoria](architecture/AUDIT.md)) |
-| AUD-02 | Eventos por capacidade | Cada ação relevante registra evento na mesma transação | Cada capacidade | `Em andamento` | `organization.provisioned` (`ORG-02`, em `main`); `membership.role_changed` com papel anterior e novo e `membership.removed` (`ACC-02`, em PR), cada um na transação da mudança, com rollback provado. As demais capacidades trazem os seus |
+| AUD-02 | Eventos por capacidade | Cada ação relevante registra evento na mesma transação | Cada capacidade | `Em andamento` | `organization.provisioned` (`ORG-02`, em `main`); `membership.role_changed` com papel anterior e novo e `membership.removed` (`ACC-02`, em `main` desde `48ee888`), cada um na transação da mudança, com rollback provado. As demais capacidades trazem os seus |
 | AUD-03 | Consulta | `GET /organizations/{tenantId}/audit` paginado e autorizado | AUD-01, API-02 | `Pendente` | — |
 | AUD-04 | Ausência de dados sensíveis | Teste que inspeciona metadados registrados | AUD-02 | `Pendente` | — |
 
@@ -942,6 +943,22 @@ Decisões e limites:
   `503`: uma chave retirada pelo provedor não continua aceita indefinidamente.
 - **Fora do escopo:** o custo de CPU de verificar assinaturas de tokens forjados (`SEC-02`) e o
   `401` sem linha de log no nível padrão (`OBS-07`).
+
+### Aceite do `ACC-02` (revisão final)
+
+Conferido em 2026-12-23 sobre a `main` em `48ee888`, antes de registrar o aceite.
+
+| Critério | Evidência |
+|---|---|
+| Listagem administrativa e de colaboradores, DTOs independentes | `MemberHttpIntegrationTest`: campos de cada visão; a de colaboração só traz `identityId`, sem papel, status ou datas (mutação M13 reprovada) |
+| Alteração de papel, revogação e histórico | `MemberAdministrationIntegrationTest`: linha gravada e evento tipado; removido em `status=REVOKED` com `revoked_at` carimbado pelo banco |
+| Último OWNER e concorrência | 16 casos em conexões independentes, intercalação forçada pelo `pg_stat_activity`: dois OWNERs, duas operações que juntas eliminariam ambos; sempre 1 OWNER ativo; auditoria com exatamente o evento confirmado; recusa sem efeito parcial. Controle negativo sem lock: organização sem OWNER |
+| Mudança concorrente do papel e revogação concorrente do ator | Família "um sobre o outro" do teste de concorrência: ator rebaixado no meio → `409 organization.membership_changed_concurrently`; ator removido → `404 tenant.not_found` |
+| `lock_timeout` | Linha travada por outra conexão além de 5 s → `CannotAcquireLockException` (transitória, `503`) e nada gravado |
+| Isolamento, elevação de privilégio, rollback de auditoria, paginação, erros, BFF e CSRF | Testes de integração e HTTP do `ACC-02`; 125 combinações ator × alvo × papel contra a matriz real |
+| Disciplina única de lock | Busca no código: o único `UPDATE` de `memberships` em produção é chamado depois de `lockForAdministration`; o `INSERT` só no provisionamento (primeiro OWNER de organização nova) |
+| Limite reconhecido | A ausência de deadlock é raciocinada, não testada (mutação do `ORDER BY` sobrevive); `40P01` não tem teste próprio ([administração de membros](architecture/MEMBER_ADMINISTRATION.md), seção 4) |
+| Contagem | 1.411 testes no aceite (946 unitários, 465 de integração), 0 falhas, 0 ignorados; 12 de 13 mutações reprovadas; smoke 34/34 |
 
 ### Administração de membros (`ACC-02`)
 
