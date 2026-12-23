@@ -1,8 +1,9 @@
 # ADR-016 — Vínculo do service principal com uma organização (`IAM-05`, `GOV-32`)
 
-- **Status:** **Proposto**, implementado no PR que o introduz. Segue a leitura literal do
-  blueprint (BP-SEC-06: "service principal vinculado a **um** tenant"); aguarda a confirmação do
-  responsável (`GOV-32`). Uma decisão diferente muda a migration e este ADR, não o contrato HTTP.
+- **Status:** **Aceito** pelo responsável pelo projeto em 2026-12-23 (`GOV-32`), depois de
+  implementado no PR 56. Segue a leitura literal do blueprint (BP-SEC-06: "service principal
+  vinculado a **um** tenant"). Cada client tem no máximo um vínculo ativo; uma organização pode
+  ter vários clients.
 - **Data:** 2026-12-23
 - **Capacidades afetadas:** Identity and Access Management; Tenant Isolation; Organizations
 - **Prioridade:** P0
@@ -81,3 +82,20 @@ membro ou dono de papel (`OWNER`, `ADMIN`); nenhum verificador de catálogo é f
   HTTP e a função não mudam.
 - O código `tenant.service_principal_not_linked` passou a significar "token de integração numa
   rota feita para pessoas"; o nome foi mantido por ser contrato publicado.
+
+## Rastreabilidade das operações do operador
+
+O contrato aprovado é o do runbook: o administrador do banco grava, revoga e revincula. O que fica
+registrado e o que não fica:
+
+- **Fica:** a linha do vínculo, com `created_at`, o estado e `revoked_at` da revogação vigente; a
+  lista de organizações a que o client já esteve vinculado (uma linha por organização).
+- **Não fica:** quem executou a operação (não há ator, porque não há pessoa autenticada na
+  aplicação) nem o histórico completo de revogações e revinculações do mesmo par: a revinculação
+  limpa `revoked_at`. Também não há evento em `audit_events`, que é por organização e tem um ator
+  pessoa.
+- **Onde isso deve mudar:** quando existir administração de integrações pela aplicação (rotas e
+  permissão próprias), cada operação ganha evento de auditoria com ator. Até lá, o registro do
+  operador é o log do PostgreSQL ou o procedimento de mudança da operação. Testado:
+  `ServicePrincipalLinkIntegrationTest.twoConcurrentLinksOfOnePrincipalEndInExactlyOne` prova que
+  duas operações simultâneas terminam com um único vínculo ativo.

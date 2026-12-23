@@ -4,7 +4,7 @@
 > session behind an `HttpOnly`, `Secure`, `SameSite=Lax` cookie; no token reaches the browser. A
 > signed-in session now has two exact limits, checked on every request by a filter of the browser
 > chain with an injected clock: 30 minutes without a request (renewed by activity) and 8 hours
-> since sign-in (never renewed; proposed value, pending `GOV-31`). Reaching either invalidates the
+> since sign-in (never renewed; both values approved in `GOV-31`). Reaching either invalidates the
 > session, clears the request's security context, drops the cookie and answers `401
 > auth.session_expired` before CSRF or any controller, so a mutation on an expired session changes
 > nothing. Roles and memberships are never cached in the session: every request resolves them, so
@@ -20,7 +20,7 @@
 | Mecanismo | O que é | Quando termina | O que o Nexus faz |
 |---|---|---|---|
 | **Sessão local, inatividade** | A sessão HTTP do BFF, na memória da instância | 30 min sem requisição (`NEXUS_SESSION_IDLE_TIMEOUT`) | Cada requisição aceita renova o prazo. No limite: `401 auth.session_expired`, sessão invalidada, cookie apagado. O timeout do contêiner (mesmo valor) fica como reserva de memória |
-| **Sessão local, limite absoluto** | O mesmo objeto, medido desde o login | 8 h depois do login (`NEXUS_SESSION_ABSOLUTE_TIMEOUT`, proposta `GOV-31`) | Nada renova. Atividade constante não mantém uma sessão roubada ou esquecida para sempre |
+| **Sessão local, limite absoluto** | O mesmo objeto, medido desde o login | 8 h depois do login (`NEXUS_SESSION_ABSOLUTE_TIMEOUT`, aprovado no `GOV-31`) | Nada renova. Atividade constante não mantém uma sessão roubada ou esquecida para sempre |
 | **Tokens do provedor** | ID token e access token obtidos no login, guardados só no servidor, na sessão | Access token: 5 min (padrão do realm) | Não são reapresentados: a superfície do navegador autentica pela sessão, não pelo token. Morrem com a sessão |
 | **Sessão SSO do Keycloak** | A sessão do provedor, independente da do Nexus | Padrões do Keycloak: 30 min de inatividade, 10 h no total | Não controlada pelo Nexus. Enquanto existir, um novo login no Nexus pode ser concluído sem digitar a senha |
 | **Logout local** | `POST /app/logout` com o token CSRF | Imediato | `204`, sessão invalidada, cookie apagado; o cookie antigo não autentica mais |
@@ -46,14 +46,23 @@
   o mesmo valor de inatividade; o filtro decide no instante exato e o contêiner limpa a memória
   depois.
 
-## 3. Proposta de tempos (`GOV-31`, aguardando decisão)
+## 3. Tempos aprovados (`GOV-31`, decidido em 2026-12-23)
 
-| Limite | Proposta | Motivo | Alternativas |
+| Limite | Valor | Motivo | Alternativas consideradas |
 |---|---|---|---|
-| Inatividade | 30 min (já em uso desde o `IAM-02`) | Igual ao padrão de inatividade do SSO do Keycloak; comum em aplicações B2B de gestão | 15 min (mais rígido, mais logins); 60 min (mais conforto, janela maior para sessão abandonada) |
-| Absoluto | 8 h | Uma jornada de trabalho, abaixo do tempo total padrão do SSO (10 h): o Nexus nunca vive mais que a sessão do provedor | 12 h (turnos longos); 24 h (menos logins, risco maior de sessão esquecida) |
+| Inatividade | **30 min**, aprovado | Igual ao padrão de inatividade do SSO do Keycloak; comum em aplicações B2B de gestão | 15 min (mais rígido, mais logins); 60 min (mais conforto, janela maior para sessão abandonada) |
+| Absoluto | **8 h**, aprovado | Uma jornada de trabalho, abaixo do tempo total padrão do SSO (10 h): o Nexus nunca vive mais que a sessão do provedor | 12 h (turnos longos); 24 h (menos logins, risco maior de sessão esquecida) |
 
-Ambos são configuráveis por variável de ambiente; nada no código depende do valor.
+Ambos são configuráveis por variável de ambiente; nada no código depende do valor. Um valor vazio,
+ilegível, zero ou negativo, ou um limite absoluto menor que o de inatividade, impede a aplicação de
+subir: nenhuma configuração desliga a expiração em silêncio (`BrowserSessionLifetimeTest`, nove
+combinações recusadas, e os padrões lidos do `application.yaml` real).
+
+**O que o fim da sessão local não promete.** Quando a sessão do Nexus termina por inatividade ou pelo
+limite absoluto, o próximo login passa pelo Keycloak. Se a sessão SSO do Keycloak ainda for válida,
+ele devolve a pessoa sem pedir a senha de novo. Pedir a senha sempre exigiria `prompt=login` ou
+`max_age` no pedido de autorização, decisão não tomada. Para encerrar também a sessão do provedor, o
+navegador visita o endereço de logout federado publicado em `GET /app/api/v1/session`.
 
 ## 4. Provas
 
