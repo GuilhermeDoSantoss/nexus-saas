@@ -108,6 +108,58 @@ class ServicePrincipalLinkIntegrationTest {
     assertThat(history).filteredOn(row -> row.contains(" ACTIVE ")).hasSize(1);
   }
 
+  /**
+   * Two operators link the same client to A and to B at the same instant, each in a transaction of
+   * its own connection: the index lets exactly one commit; the other fails with a unique violation
+   * once the first commits. Nothing in between reads first.
+   */
+  @Test
+  void twoConcurrentLinksOfOnePrincipalEndInExactlyOne() throws Exception {
+    String insert =
+        "insert into public.service_principal_links (tenant_id, issuer, subject) values (?, ?, ?)";
+    java.util.concurrent.CyclicBarrier start = new java.util.concurrent.CyclicBarrier(2);
+    java.util.concurrent.ExecutorService pool =
+        java.util.concurrent.Executors.newFixedThreadPool(2);
+    try {
+      List<java.util.concurrent.Future<Throwable>> outcomes = new java.util.ArrayList<>();
+      for (TenantId tenant : List.of(a, b)) {
+        outcomes.add(
+            pool.submit(() ->
+                catchThrowable(() -> {
+                  try (var connection =
+                          com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase.shared()
+                              .connectAsSuperuser();
+                      var statement = connection.prepareStatement(insert)) {
+                    connection.setAutoCommit(false);
+                    statement.setObject(1, tenant.value());
+                    statement.setString(2, ISSUER);
+                    statement.setString(3, subject);
+                    start.await(20, java.util.concurrent.TimeUnit.SECONDS);
+                    statement.executeUpdate();
+                    connection.commit();
+                  }
+                })));
+      }
+      List<Throwable> failures = new java.util.ArrayList<>();
+      for (java.util.concurrent.Future<Throwable> outcome : outcomes) {
+        failures.add(outcome.get(30, java.util.concurrent.TimeUnit.SECONDS));
+      }
+
+      assertThat(failures).filteredOn(failure -> failure == null).hasSize(1);
+      assertThat(failures)
+          .filteredOn(failure -> failure != null)
+          .singleElement()
+          .satisfies(failure -> assertThat(sqlState(failure)).isEqualTo(UNIQUE_VIOLATION));
+    } finally {
+      pool.shutdownNow();
+    }
+    assertThat(
+            ServicePrincipalLinkRunbook.query("list", variables(a)).stream()
+                .filter(row -> row.contains(" ACTIVE "))
+                .count())
+        .isEqualTo(1);
+  }
+
   @Test
   void aSuspendedOrganizationIsReportedAsSuspended() throws SQLException {
     ServicePrincipalLinkRunbook.run("link", variables(a));

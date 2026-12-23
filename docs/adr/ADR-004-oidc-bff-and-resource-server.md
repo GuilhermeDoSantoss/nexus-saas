@@ -131,7 +131,7 @@ provados em teste ([cadeias HTTP](../security/HTTP_SECURITY_CHAINS.md)):
   por padrão; `requireProofKey` o liga, e o teste confere `code_challenge` S256 e o verificador na
   troca do código.
 - ~~Mapeamento de scopes no Keycloak 26.8 para a API de integração~~ **Verificado no `IAM-01`/`IAM-03`** (seção "Decisões de implementação (`IAM-01`, `IAM-03`)").
-- ~~Tempo máximo absoluto de sessão~~ **Implementado no `IAM-06`**: 30 min de inatividade e 8 h desde o login, aplicados por um filtro da cadeia do navegador com relógio injetado; o valor absoluto é proposta pendente (`GOV-31`). Detalhes em [sessão do navegador](../security/BROWSER_SESSION.md).
+- ~~Tempo máximo absoluto de sessão~~ **Implementado no `IAM-06`**: 30 min de inatividade e 8 h desde o login, aplicados por um filtro da cadeia do navegador com relógio injetado; os dois valores foram aprovados no `GOV-31`. Detalhes em [sessão do navegador](../security/BROWSER_SESSION.md).
 - Página de confirmação de logout do Keycloak com sessão SSO ativa: o redirecionamento direto sem
   sessão e a recusa de `post_logout_redirect_uri` não registrado foram observados; a confirmação
   com sessão ativa não foi exercitada.

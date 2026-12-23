@@ -101,7 +101,7 @@ cadeias stateless. O tripwire passou a exigir também o lado positivo: exatament
 | Jornada real com Keycloak 26.8.3 (login, sessão, CSRF, logout) | `scripts/smoke-test.sh`, seção "Browser login" |
 
 Limites da sessão (`IAM-06`): 30 min de inatividade (`NEXUS_SESSION_IDLE_TIMEOUT`) e 8 h desde o
-login (`NEXUS_SESSION_ABSOLUTE_TIMEOUT`, proposta `GOV-31`), aplicados por
+login (`NEXUS_SESSION_ABSOLUTE_TIMEOUT`, aprovado no `GOV-31`), aplicados por
 `BrowserSessionLifetimeFilter` antes do CSRF ([sessão do navegador](BROWSER_SESSION.md)). A sessão
 fica na memória de uma instância (ADR-004, "Sessão no P0").
 
