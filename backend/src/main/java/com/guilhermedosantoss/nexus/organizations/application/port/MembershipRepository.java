@@ -17,8 +17,10 @@ import java.util.Optional;
  * job: it crosses organizations and is answered only by the restricted lookup function {@code
  * lookup.memberships_of_principal} (ADR-013), called by the tenant resolver ({@code ISO-06}).
  *
- * <p>Deliberately small: no listing, role change, revocation or removal. Those belong to member
- * administration ({@code ACC-02}) and arrive with it, together with the privileges they need.
+ * <p><b>Member administration ({@code ACC-02}).</b> A role change or a removal first {@linkplain
+ * #lockForAdministration locks} the rows it depends on, then {@linkplain #update stores} the
+ * membership. Listing belongs to the read-only {@link MemberDirectory}. A membership is never
+ * deleted: a removed member is a revoked row, kept as history.
  */
 public interface MembershipRepository {
 
@@ -46,4 +48,49 @@ public interface MembershipRepository {
    *     no tenant transaction for {@code tenantId} is active
    */
   Optional<Membership> find(TenantId tenantId, IdentityId identityId);
+
+  /**
+   * Locks, until the transaction ends, every membership a change to {@code target} depends on, and
+   * returns them as committed: the active OWNERs of the organization, the acting member and the
+   * target.
+   *
+   * <p><b>Why all OWNERs.</b> The organization must keep an active OWNER ({@code OwnerContinuity}).
+   * Holding every active OWNER row makes each change that could remove an OWNER wait for the
+   * others, and read their committed result when it resumes, so two concurrent changes can never
+   * both remove the last two. A change that cannot remove an OWNER takes the same locks: one path
+   * for every change keeps the reasoning in one place.
+   *
+   * <p><b>Order.</b> The rows are locked in one statement, in identity order. Every member
+   * administration transaction acquires its locks the same way, so two of them can wait for each
+   * other but never deadlock; {@code memberships} is the last table of the global lock order
+   * (ADR-006), so no other lock is taken after these.
+   *
+   * <p><b>Bounded wait.</b> The wait for a lock is limited; past it the operation fails as a
+   * transient error and the transaction rolls back with nothing changed.
+   *
+   * @param tenantId the organization; the transaction must be bound to it
+   * @param actor the identity performing the change
+   * @param target the member changed
+   * @return the locked rows, never {@code null}
+   * @throws
+   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException if
+   *     no tenant transaction for {@code tenantId} is active; in a read-only one the database
+   *     itself refuses the lock
+   */
+  LockedMemberships lockForAdministration(TenantId tenantId, IdentityId actor, IdentityId target);
+
+  /**
+   * Stores the role and status of an existing membership. Its organization, person and creation
+   * time never change; the database stamps when a revoked membership ended.
+   *
+   * <p>Call only with a membership returned by {@link #lockForAdministration} in the same
+   * transaction: the lock is what makes the decisions taken on it still true when it is written.
+   *
+   * @throws IllegalStateException if no row was updated, which only a defect can cause after the
+   *     lock
+   * @throws
+   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException if
+   *     no tenant transaction for {@code membership.tenantId()} is active
+   */
+  void update(Membership membership);
 }

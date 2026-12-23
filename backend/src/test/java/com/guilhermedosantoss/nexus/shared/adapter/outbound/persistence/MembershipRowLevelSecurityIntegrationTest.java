@@ -167,14 +167,20 @@ class MembershipRowLevelSecurityIntegrationTest {
         .containsExactly(key(organizationB, person1));
   }
 
-  /** No UPDATE, DELETE or TRUNCATE, and INSERT only on (tenant_id, identity_id, role). */
+  /**
+   * UPDATE only on (role, status), no DELETE or TRUNCATE, and INSERT only on (tenant_id,
+   * identity_id, role): a membership never moves to another organization or person, its creation
+   * and revocation times are the database's, and it is never deleted ({@code ACC-02}).
+   */
   @Test
-  void theRuntimeRoleCannotChangeRemoveOrChooseTheStateOfAMembership() {
+  void theRuntimeRoleCannotMoveRemoveOrChooseTheTimesOfAMembership() {
     UUID a = organizationA.tenantId().value();
     for (String statement :
         List.of(
-            "update public.memberships set role = 'OWNER'",
             "update public.memberships set tenant_id = '" + organizationB.tenantId().value() + "'",
+            "update public.memberships set identity_id = '" + person2 + "'",
+            "update public.memberships set created_at = now() - interval '1 year'",
+            "update public.memberships set revoked_at = now()",
             "update public.memberships set status = 'REVOKED', revoked_at = now()",
             "delete from public.memberships",
             "truncate public.memberships",
@@ -196,6 +202,69 @@ class MembershipRowLevelSecurityIntegrationTest {
     }
     assertThat(runner.read(organizationA, MembershipRowLevelSecurityIntegrationTest::visible))
         .containsExactlyInAnyOrder(key(organizationA, person1), key(organizationA, person2));
+  }
+
+  /**
+   * The role and status of a member of the transaction's organization can change ({@code ACC-02});
+   * the database stamps the revocation time from the status, and the same statement aimed at
+   * another organization changes nothing.
+   */
+  @Test
+  void theRuntimeRoleChangesRoleAndStatusOnlyInItsOrganizationAndTheDatabaseStampsTheEnd()
+      throws SQLException {
+    // An organization of its own, so the change cannot affect what the other tests of the class
+    // expect from A and B.
+    TenantContext organizationC = newTenant();
+    UUID member = UUID.randomUUID();
+    asSuperuser(
+        "insert into public.tenants (id, slug, name) values (?, ?, 'C')",
+        organizationC.tenantId().value(),
+        slug());
+    asSuperuser(
+        "insert into public.identities (id, issuer, subject)"
+            + " values (?, 'https://identity.test.invalid/realms/nexus', ?)",
+        member,
+        "person-" + member);
+    runner.run(organizationC, () -> insert(organizationC.tenantId().value(), member, "MEMBER"));
+
+    int inC =
+        runner.execute(
+            organizationC,
+            () ->
+                jdbc.sql(
+                        "update public.memberships set role = 'ADMIN', status = 'REVOKED'"
+                            + " where tenant_id = ? and identity_id = ?")
+                    .param(organizationC.tenantId().value())
+                    .param(member)
+                    .update());
+    int inB =
+        runner.execute(
+            organizationC,
+            () ->
+                jdbc.sql("update public.memberships set role = 'VIEWER' where tenant_id = ?")
+                    .param(organizationB.tenantId().value())
+                    .update());
+
+    assertThat(inC).isEqualTo(1);
+    assertThat(inB).isZero();
+    Boolean stamped =
+        runner.read(
+            organizationC,
+            () ->
+                jdbc.sql(
+                        "select role = 'ADMIN' and status = 'REVOKED' and revoked_at is not null"
+                            + " and revoked_at >= created_at from public.memberships"
+                            + " where tenant_id = ? and identity_id = ?")
+                    .param(organizationC.tenantId().value())
+                    .param(member)
+                    .query(Boolean.class)
+                    .single());
+    assertThat(stamped).isTrue();
+    assertThat(
+            runner.read(
+                organizationB,
+                () -> jdbc.sql("select role from public.memberships").query(String.class).list()))
+        .doesNotContain("VIEWER");
   }
 
   /** A membership must point at an identity that exists, even when written in the right tenant. */

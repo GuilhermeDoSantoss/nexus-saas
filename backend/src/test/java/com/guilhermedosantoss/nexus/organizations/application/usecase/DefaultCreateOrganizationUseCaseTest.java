@@ -164,6 +164,17 @@ class DefaultCreateOrganizationUseCaseTest {
           public Optional<Membership> find(TenantId tenantId, IdentityId identityId) {
             throw new AssertionError("provisioning never reads a membership back");
           }
+
+          @Override
+          public com.guilhermedosantoss.nexus.organizations.application.port.LockedMemberships
+              lockForAdministration(TenantId tenantId, IdentityId actor, IdentityId target) {
+            throw new AssertionError("provisioning never locks memberships");
+          }
+
+          @Override
+          public void update(Membership membership) {
+            throw new AssertionError("provisioning never updates a membership");
+          }
         };
     return new DefaultCreateOrganizationUseCase(
         provisioning,
