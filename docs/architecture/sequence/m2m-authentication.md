@@ -5,12 +5,16 @@
 > audience and scopes, then checks that the service principal is bound to the tenant in the
 > route before delegating to the same use cases used by the BFF.
 
-Status: **parcialmente implementado.** Validação de assinatura, expiração, `iss`, `aud` e scope
-na borda, com negação por padrão (`IAM-03`), e o catálogo de scopes no Keycloak (`IAM-01`). Não
-implementado: o vínculo do service principal com o tenant (`IAM-05`), representado abaixo. A
-resolução do tenant da rota existe (`ISO-06`) e recusa todo token de integração com `403
-tenant.service_principal_not_linked` até o `IAM-05`. Nenhuma operação de negócio é declarada: um
-token com todos os scopes recebe `403` em qualquer rota de `/api/v1`.
+Status: **implementado até o vínculo.** Validação de assinatura, expiração, `iss`, `aud` e scope
+na borda, com negação por padrão (`IAM-03`), o catálogo de scopes no Keycloak (`IAM-01`) e o
+vínculo do service principal com uma organização (`IAM-05`, [ADR-016](../../adr/ADR-016-service-principal-links.md)):
+um handler de integração declara um `IntegrationAccess`, resolvido a cada requisição pela função
+restrita `lookup.service_principal_link` com o `iss` e o `sub` do token e a organização da rota.
+Sem vínculo ativo: `404 tenant.not_found`; organização suspensa: `403 tenant.suspended`. Provado
+com rota de fixture (`IntegrationAccessHttpIntegrationTest`). **Não implementado:** as operações de
+negócio (`UC` do bloco abaixo); nenhuma é declarada em produção, então um token com todos os scopes
+e vinculado ainda recebe `403` em qualquer rota de `/api/v1`. Um token de integração numa rota
+feita para pessoas recebe `403 tenant.service_principal_not_linked`.
 
 ```mermaid
 sequenceDiagram
