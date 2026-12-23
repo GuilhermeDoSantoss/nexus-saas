@@ -43,8 +43,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
  * {@code 503} when the database is unavailable or a concurrent change held the rows too long, with
  * nothing changed.
  *
- * <p>Not exposed on the integration API ({@code /api/v1}): a service principal is linked to no
- * organization until {@code IAM-05}.
+ * <p>Not exposed on the integration API ({@code /api/v1}): member administration is for people; a
+ * service principal has no role (ADR-016).
  */
 public interface MemberAPI {
 

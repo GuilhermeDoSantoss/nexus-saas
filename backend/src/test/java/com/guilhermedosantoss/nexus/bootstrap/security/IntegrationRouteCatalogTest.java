@@ -14,9 +14,9 @@ class IntegrationRouteCatalogTest {
 
   /**
    * Tripwire. A business route opened by a scope alone would answer for whichever organization the
-   * caller names in the path: the scope says what, not where. The first route may only be added
-   * together with the service principal's tenant binding ({@code IAM-05}) and the tenant resolution
-   * of the route ({@code ISO-06}); change this test only in that change.
+   * caller names in the path: the scope says what, not where. The first route may only be added by
+   * a handler that resolves its organization through the service principal's link (an {@code
+   * IntegrationAccess} parameter, {@code IAM-05}); change this test only in that change.
    */
   @Test
   void productionOpensNoBusinessRouteUntilServicePrincipalsAreBoundToTenants() {

@@ -137,7 +137,11 @@ val integrationTest by tasks.registering(Test::class) {
     }
     // PostgresTestDatabase provisions the container with this script: a cached "passed" result
     // must never outlive a change to the privilege model.
-    readsRepositoryFiles("infra/postgres/init/10-provision-roles.sh")
+    readsRepositoryFiles(
+        "infra/postgres/init/10-provision-roles.sh",
+        // ServicePrincipalLinkIntegrationTest runs the SQL blocks of the runbook verbatim.
+        "docs/operations/runbooks/service-principal-link.md",
+    )
     shouldRunAfter(tasks.test)
 }
 

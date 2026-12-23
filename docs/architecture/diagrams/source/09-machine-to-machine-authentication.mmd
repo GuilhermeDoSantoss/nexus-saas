@@ -1,10 +1,14 @@
 %% Nexus SaaS - machine-to-machine authentication next to the human login, with scopes and the
-%% organization boundary that is still to come.
+%% organization boundary of service principal links (IAM-05, ADR-016).
 %% Backed by: infra/keycloak/realm/nexus-realm.json,
 %% backend/src/main/java/com/guilhermedosantoss/nexus/bootstrap/security/HttpSecurityConfiguration.java,
 %% bootstrap/security/IntegrationRouteCatalog.java, bootstrap/security/IntegrationScope.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/security/IntegrationScopeAuthorizationIntegrationTest.java,
-%% bootstrap/security/KeycloakRealmConfigurationTest.java, scripts/smoke-test.sh.
+%% bootstrap/security/KeycloakRealmConfigurationTest.java, scripts/smoke-test.sh,
+%% backend/src/main/resources/db/changelog/organizations/service-principal-links.sql,
+%% access/adapter/inbound/web/IntegrationAccessArgumentResolver.java,
+%% access/application/usecase/DefaultIntegrationAccessResolver.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/access/adapter/inbound/web/IntegrationAccessHttpIntegrationTest.java.
 %% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
 flowchart TB
   accTitle: Integração entre sistemas e acesso humano
@@ -16,9 +20,11 @@ flowchart TB
     scope não atribuído é recusado pelo provedor. O token carrega apenas a audiência nexus-api e
     os scopes pedidos. A API de integração em /api/v1 valida assinatura, expiração, emissor e
     audiência, e só abre uma operação declarada que exija um scope que o token tenha; todo o
-    resto recebe 403, e um cookie não autentica ninguém ali. Planejado: o vínculo do sistema
-    com a organização e a resolução da organização da rota; até lá nenhuma operação de negócio é
-    declarada, então mesmo um token com todos os scopes recebe 403.
+    resto recebe 403, e um cookie não autentica ninguém ali. A organização da rota é conferida,
+    a cada requisição, contra o vínculo do sistema com uma única organização, gravado pelo
+    operador; sem vínculo ativo, 404, e uma claim de tenant no token não conta. Planejado: as
+    operações de negócio; até a primeira ser declarada, mesmo um token com todos os scopes e
+    vinculado recebe 403.
   }
 
   person["`**Pessoa**<br/>navegador`"]
@@ -31,7 +37,7 @@ flowchart TB
   credentials["`**Client Credentials**<br/>client nexus-integration-sample<br/>scope pedido: projects:read tasks:read<br/>scope não atribuído: invalid_scope`"]
   token["`**Access token mínimo**<br/>aud nexus-api, azp, scope<br/>sem papéis, sem IP, sem e-mail`"]
   api["`**/api/v1 (Resource Server)**<br/>assinatura, exp, iss, aud<br/>scope exato por operação declarada<br/>resto: 403 · cookie: ignorado`"]
-  binding["`**Vínculo com a organização**<br/>service principal ↔ tenant (IAM-05)<br/>organização da rota (ISO-06)`"]
+  binding["`**Vínculo com a organização**<br/>um vínculo ativo por service principal<br/>organização da rota conferida a cada requisição<br/>sem vínculo: 404 · claim de tenant ignorada`"]
   business["`**Operações de negócio**<br/>ler projetos e tarefas<br/>de uma organização`"]
   note1["o scope diz o que o sistema pode fazer;<br/>o vínculo diz em qual organização"]
 
@@ -47,13 +53,13 @@ flowchart TB
   credentials --> keycloak
   keycloak --> token
   token --> api
-  api -.-> binding
+  api --> binding
   binding -.-> business
   business ~~~ note1
   note1 ~~~ legend
 
-  class browserLogin,browserSurface,credentials,token,api,legendImplemented implemented
-  class binding,business,legendPlanned planned
+  class browserLogin,browserSurface,credentials,token,api,binding,legendImplemented implemented
+  class business,legendPlanned planned
   class person,partner,legendPerson person
   class keycloak,legendExternal external
   class note1 note

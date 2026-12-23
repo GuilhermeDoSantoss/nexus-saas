@@ -13,8 +13,9 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
  *
  * <p>Shared by the argument resolvers of this package so the rule exists once: the identity is the
  * one registered at login and kept in the server-side session; the issuer and subject are those of
- * the validated ID token. A bearer token is a service principal, which is not linked to any
- * organization (IAM-05), so it is refused with its own code; no session at all is a 401.
+ * the validated ID token. A bearer token is a service principal, never a person: on a route for
+ * people it is refused with its own code (integration routes resolve it as an {@code
+ * IntegrationAccess}, IAM-05); no session at all is a 401.
  */
 final class BrowserSessionIdentity {
 

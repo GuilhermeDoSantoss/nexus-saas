@@ -55,6 +55,10 @@ public record ApprovedLookupAccess(
    *   <li>{@code lookup.display_names}: the display names of the given identities that are active
    *       members of the organization of the current transaction ({@code GOV-27}, ADR-015), for a
    *       page of members in one statement.
+   *   <li>{@code lookup.service_principal_link}: whether one service principal has an active link
+   *       to the one organization asked for, with that organization's status, and nothing about any
+   *       other organization ({@code IAM-05}, ADR-016). {@code service_principal_links (tenant_id,
+   *       issuer, subject, status)} is what it reads; no timestamps.
    *   <li>{@code identities (id, issuer, subject, display_name)}: what the principal functions and
    *       the display name function read.
    *   <li>{@code tenants (id, status, name, slug)} and {@code memberships (tenant_id, identity_id,
@@ -72,7 +76,8 @@ public record ApprovedLookupAccess(
                   "TABLE(tenant_id uuid, name text, slug text, tenant_status text, role text)",
               "lookup.provisioning_result(uuid, text, text)",
                   "TABLE(payload_hash text, organization_id uuid)",
-              "lookup.display_names(uuid[])", "TABLE(identity_id uuid, display_name text)"),
+              "lookup.display_names(uuid[])", "TABLE(identity_id uuid, display_name text)",
+              "lookup.service_principal_link(text, text, uuid)", "TABLE(tenant_status text)"),
           Map.of(
               "identities", Set.of("id", "issuer", "subject", "display_name"),
               "tenants", Set.of("id", "status", "name", "slug"),
@@ -83,7 +88,8 @@ public record ApprovedLookupAccess(
                       "operation",
                       "idempotency_key",
                       "payload_hash",
-                      "organization_id")));
+                      "organization_id"),
+              "service_principal_links", Set.of("tenant_id", "issuer", "subject", "status")));
 
   public ApprovedLookupAccess {
     functions = Map.copyOf(functions);

@@ -1,11 +1,14 @@
 package com.guilhermedosantoss.nexus.access.adapter.config;
 
+import com.guilhermedosantoss.nexus.access.application.usecase.DefaultIntegrationAccessResolver;
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultPermissionGuard;
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultTenantAccessResolver;
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultTenantProvisioning;
 import com.guilhermedosantoss.nexus.access.domain.authorization.RolePermissionMatrix;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.FindActiveMembershipUseCase;
+import com.guilhermedosantoss.nexus.organizations.application.usecase.FindServicePrincipalLinkUseCase;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.application.usecase.IntegrationAccessResolver;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantProvisioning;
@@ -13,9 +16,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires the two decisions of this module behind the contracts of the shared kernel: the tenant
- * access resolver ({@code ISO-06}), on the membership lookup published by {@code organizations},
- * and the permission guard ({@code ACC-01}), on the standard permission matrix.
+ * Wires the decisions of this module behind the contracts of the shared kernel: the tenant access
+ * resolver ({@code ISO-06}), on the membership lookup published by {@code organizations}, its
+ * integration counterpart ({@code IAM-05}), on the service principal links of the same module, and
+ * the permission guard ({@code ACC-01}), on the standard permission matrix.
  *
  * <p>Other modules depend on {@link TenantAccessResolver} and {@link PermissionGuard} only; none of
  * them imports this module. The HTTP edge of the resolver is registered by {@code
@@ -27,6 +31,12 @@ class TenantAccessConfiguration {
   @Bean
   TenantAccessResolver tenantAccessResolver(FindActiveMembershipUseCase findActiveMembership) {
     return new DefaultTenantAccessResolver(findActiveMembership);
+  }
+
+  /** The machine counterpart: integration requests resolved through service principal links. */
+  @Bean
+  IntegrationAccessResolver integrationAccessResolver(FindServicePrincipalLinkUseCase findLink) {
+    return new DefaultIntegrationAccessResolver(findLink);
   }
 
   /**

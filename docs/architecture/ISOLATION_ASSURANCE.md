@@ -28,6 +28,7 @@ Obtido do catálogo do PostgreSQL depois das 22 migrations (`pg_class`, `pg_attr
 | `provisioning_requests` | `organizations` | Global (`GOV-24`) | `ENABLE` + `FORCE` | só `INSERT` das cinco colunas | `SELECT` das cinco colunas | `provisioning_requests_runtime_registration`, `provisioning_requests_lookup_read` |
 | `plans` | `entitlements` | Global, exceção nominal de leitura (`GOV-24`) | `ENABLE` + `FORCE` | `SELECT (code, active_project_limit, requires_payment)` | — | `plans_catalog_read` |
 | `invitations` | `organizations` | Tenant-scoped (`ACC-03`) | `ENABLE` + `FORCE` | `SELECT` de todas as colunas **menos `token_hash`**; `INSERT (tenant_id, id, email, role, token_hash, created_at, expires_at, invited_by)`; `UPDATE (status)`; sem `DELETE` | — | `invitations_tenant_isolation`; trigger `invitations_guard_transition` (só `PENDING` muda, só para estado terminal) |
+| `service_principal_links` | `organizations` | Tenant-scoped (`IAM-05`, ADR-016) | `ENABLE` + `FORCE` | **nenhum** privilégio; só `EXECUTE` da função de lookup | `SELECT (tenant_id, issuer, subject, status)` | `service_principal_links_tenant_isolation` (canônica, sem efeito sem privilégio), `service_principal_links_lookup_read`; índice único parcial: um vínculo ativo por principal |
 | `subscriptions` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | só `INSERT (tenant_id, id, plan_code)` | — | `subscriptions_tenant_isolation` |
 | `usage` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | só `INSERT (tenant_id)` | — | `usage_tenant_isolation` |
 | `audit_events` | `audit` | Tenant-scoped, append-only | `ENABLE` + `FORCE` | só `INSERT` das nove colunas | — | `audit_events_tenant_isolation`; trigger `audit_events_reject_change` |
@@ -35,7 +36,7 @@ Obtido do catálogo do PostgreSQL depois das 22 migrations (`pg_class`, `pg_attr
 | Schema `public` | — | — | — | `USAGE` | `USAGE` | — |
 | Schema `lookup` | `shared` (ADR-013) | Funções restritas | — | `USAGE` | — | — |
 | Schema `identity_profile` | `organizations` (ADR-015) | Função de escrita do nome de exibição | — | `USAGE` | — | — |
-| `lookup.identity_of_principal`, `memberships_of_principal`, `organizations_of_principal`, `provisioning_result`, `display_names` | `organizations` | Lookup restrito (`SECURITY DEFINER`, `STABLE`, `STRICT`, `search_path` fixo) | — | `EXECUTE` | dona | — |
+| `lookup.identity_of_principal`, `memberships_of_principal`, `organizations_of_principal`, `provisioning_result`, `display_names`, `service_principal_link` | `organizations` | Lookup restrito (`SECURITY DEFINER`, `STABLE`, `STRICT`, `search_path` fixo) | — | `EXECUTE` | dona | — |
 | `identity_profile.record_display_name` | `organizations` | Escrita restrita (`SECURITY DEFINER`, `VOLATILE`, `search_path` fixo, retorno `void`); dona `nexus_profile_writer`, que só lê `issuer`, `subject`, `display_name` e só altera `display_name` | — | `EXECUTE` | — | — |
 | `audit_events_reject_change()`, `memberships_stamp_revocation()` | `audit`, `organizations` | Funções de trigger | — | nada (`EXECUTE` só da dona) | nada | — |
 
@@ -63,8 +64,10 @@ dona.
 **Nome de exibição (`GOV-27`):** classificado acima; o inventário efetivo passou a cobrir a role
 `nexus_profile_writer` e o schema `identity_profile`. **Convites (`ACC-03`):** classificados acima;
 o inventário efetivo lista 18 privilégios novos da runtime, e `token_hash` aparece só com `INSERT`.
-**Pendente no `ISO-04`:** objetos que ainda não existem, classificados quando forem criados pelas
-entregas donas: o vínculo de service principal (`IAM-05`), `projects` e `tasks`.
+**Vínculos de service principal (`IAM-05`):** classificados acima; o inventário efetivo lista só
+`EXECUTE` da função para a runtime e quatro colunas para o lookup. **Pendente no `ISO-04`:**
+objetos que ainda não existem, classificados quando forem criados pelas entregas donas: `projects`
+e `tasks`.
 
 ## 2. Cenários de isolamento (`ISO-05`)
 
@@ -93,7 +96,7 @@ recusa tem um controle positivo da mesma pessoa em outra organização.
 | 16 | Assinatura e consumo não cruzam | Cenário: uma assinatura e um contador por organização; SQL: inserção e alteração em B recusadas |
 | 17 | Configuração não atravessa tenants | Cenário: nome de B recusado para a OWNER de A; SQL: `aRenamesNoneOfBsOrganizationWithTheSettingsPrivilege`; ORG-03: `anOrganizationSuspendedDuringTheRenameIsNotRenamed` |
 | 18 | Convites isolados | SQL: `InvitationsTableIntegrationTest` (A não lê, não anexa, não revoga nem exclui convites de B; sem contexto, nada; o hash não é legível); caso de uso: `InvitationIntegrationTest.anInvitationOfAnotherOrganizationIsNotFound`; HTTP: `aForeignUnknownOrMalformedInvitationIsNotFound` |
-| 19 | Service principals isolados | **Pendente:** entra com o `IAM-05` |
+| 19 | Service principals isolados | Banco: `ServicePrincipalLinkIntegrationTest` (o vínculo responde só pela própria organização, emissor e sujeito; revogação vale na consulta seguinte; um vínculo ativo por principal; runtime sem privilégio na tabela, `42501`); HTTP: `IntegrationAccessHttpIntegrationTest` (vinculado a A não alcança B; claim de tenant ignorada, inclusive "rota B, claim A"; suspensa `403`) |
 
 Mutação verificada: MEMBER com permissão de listar membros na matriz reprovou o cenário; arquivo
 restaurado.
@@ -138,4 +141,5 @@ justificaria com organizações muito maiores, e não foi criado. Assinatura, co
 têm leitura de runtime hoje (só inserção), por isso não há plano a medir.
 
 **Limites:** laboratório em contêiner, cache quente, sem concorrência de carga; tempos não são SLA
-nem previsão de produção. Projetos, tarefas e service principals entram quando existirem.
+nem previsão de produção. Projetos e tarefas entram quando existirem. O lookup do vínculo de
+service principal é uma busca pela chave primária `(tenant_id, issuer, subject)`.

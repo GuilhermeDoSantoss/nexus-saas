@@ -36,10 +36,11 @@ import org.springframework.web.servlet.HandlerMapping;
  * </ul>
  *
  * <p><b>Surfaces.</b> A browser session (the BFF, {@code /app/api/v1}) is resolved. An integration
- * token ({@code /api/v1}) is refused with {@code 403 tenant.service_principal_not_linked} until a
- * service principal can be linked to a tenant ({@code IAM-05}). The security chains already keep
- * each credential on its own surface; this class does not rely on that and checks the principal
- * type itself. Any other caller is treated as unauthenticated.
+ * token is refused with {@code 403 tenant.service_principal_not_linked}: a service principal never
+ * receives a role; integration routes declare an {@code IntegrationAccess} instead, resolved by
+ * {@code IntegrationAccessArgumentResolver} ({@code IAM-05}). The security chains already keep each
+ * credential on its own surface; this class does not rely on that and checks the principal type
+ * itself. Any other caller is treated as unauthenticated.
  *
  * <p>A handler that declares this parameter on a route without {@code {tenantId}} is a programming
  * defect and fails as an unexpected error, never as access.

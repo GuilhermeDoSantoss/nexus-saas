@@ -56,8 +56,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
  * organizations never affect each other.
  *
  * <p>Not exposed on the integration API ({@code /api/v1}): no machine-to-machine contract for
- * provisioning or organization settings has been decided, and a service principal is linked to no
- * organization until {@code IAM-05}.
+ * provisioning or organization settings has been decided, and a service principal has no role
+ * (ADR-016).
  */
 public interface OrganizationAPI {
 
