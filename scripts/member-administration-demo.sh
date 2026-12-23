@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# Laboratory demonstration of member administration (ACC-02): two synthetic people sign in through
-# the real identity provider; Ana creates an organization and administers her team through the real
-# browser API (session and CSRF), up to handing the organization over to Bruno. The database is then
-# inspected to show what was stored.
+# Laboratory demonstration of member administration (ACC-02) and display names (GOV-27): two
+# synthetic people sign in through the real identity provider; Ana creates an organization and
+# administers her team through the real browser API (session and CSRF), up to handing the
+# organization over to Bruno. The database is then inspected to show what was stored.
 #
 # Usage (with the Compose environment running: docker compose up --detach --wait):
 #   scripts/member-administration-demo.sh
@@ -100,6 +100,8 @@ check "HTTP  two members listed" 2 "$(items_of "$list")"
 check "HTTP  MEMBER cannot read the administrative list" 403 "$(status_of "$(call bruno GET "$members")")"
 view=$(call bruno GET "$collaborators")
 check "HTTP  MEMBER reads the collaboration view" 200 "$(status_of "$view")"
+check "HTTP  collaboration view shows the name from the identity provider (GOV-27)" true \
+  "$(printf '%s' "${view% *}" | grep -q '"displayName":"Ana Synthetic"' && echo true || echo false)"
 check "HTTP  collaboration view carries no role" 0 \
   "$(printf '%s' "${view% *}" | grep -c '"role"' || true)"
 
@@ -127,6 +129,8 @@ check "DB    one active OWNER: Bruno" "$bruno" \
 check "DB    Ana revoked, end stamped by the database" "REVOKED true" \
   "$(admin "select status || ' ' || (revoked_at >= created_at) from memberships where tenant_id = '$org' and identity_id = '$ana'")"
 check "DB    Ana's global identity is kept" 1 "$(admin "select count(*) from identities where id = '$ana'")"
+check "DB    display names stored from the realm" "Ana Synthetic|Bruno Synthetic" \
+  "$(admin "select string_agg(display_name, '|' order by display_name) from identities where id in ('$ana', '$bruno')")"
 check "DB    role changes audited with both roles" "MEMBER>ADMIN,ADMIN>OWNER" \
   "$(admin "select string_agg(previous_role || '>' || new_role, ',' order by occurred_at) from audit_events where tenant_id = '$org' and action = 'membership.role_changed'")"
 check "DB    removal audited once, by Bruno" "$bruno" \

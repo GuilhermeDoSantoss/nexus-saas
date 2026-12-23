@@ -24,7 +24,7 @@ Obtido do catálogo do PostgreSQL depois das 22 migrations (`pg_class`, `pg_attr
 |---|---|---|---|---|---|---|
 | `tenants` | `organizations` | Raiz do tenant (policy pela própria chave) | `ENABLE` + `FORCE` | `SELECT`; `INSERT (id, slug, name)`; `UPDATE (name, version)` | `SELECT (id, status, name, slug)` | `tenants_tenant_isolation` (runtime), `tenants_lookup_read` |
 | `memberships` | `organizations` | Tenant-scoped | `ENABLE` + `FORCE` | `SELECT`; `INSERT (tenant_id, identity_id, role)`; `UPDATE (role, status)` | `SELECT (tenant_id, identity_id, role, status)` | `memberships_tenant_isolation`, `memberships_lookup_read` |
-| `identities` | `organizations` | Global | `ENABLE` + `FORCE` | só `INSERT (id, issuer, subject)` | `SELECT (id, issuer, subject)` | `identities_runtime_registration`, `identities_lookup_read` |
+| `identities` | `organizations` | Global | `ENABLE` + `FORCE` | só `INSERT (id, issuer, subject)` | `SELECT (id, issuer, subject, display_name)` | `identities_runtime_registration`, `identities_lookup_read`; da role de escrita (ADR-015): `identities_profile_writer_read`, `identities_profile_writer_update` |
 | `provisioning_requests` | `organizations` | Global (`GOV-24`) | `ENABLE` + `FORCE` | só `INSERT` das cinco colunas | `SELECT` das cinco colunas | `provisioning_requests_runtime_registration`, `provisioning_requests_lookup_read` |
 | `plans` | `entitlements` | Global, exceção nominal de leitura (`GOV-24`) | `ENABLE` + `FORCE` | `SELECT (code, active_project_limit, requires_payment)` | — | `plans_catalog_read` |
 | `subscriptions` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | só `INSERT (tenant_id, id, plan_code)` | — | `subscriptions_tenant_isolation` |
@@ -33,12 +33,15 @@ Obtido do catálogo do PostgreSQL depois das 22 migrations (`pg_class`, `pg_attr
 | `databasechangelog`, `databasechangeloglock` | Liquibase | Infraestrutura de migrations | — | nada | nada | — |
 | Schema `public` | — | — | — | `USAGE` | `USAGE` | — |
 | Schema `lookup` | `shared` (ADR-013) | Funções restritas | — | `USAGE` | — | — |
-| `lookup.identity_of_principal`, `memberships_of_principal`, `organizations_of_principal`, `provisioning_result` | `organizations` | Lookup restrito (`SECURITY DEFINER`, `STABLE`, `STRICT`, `search_path` fixo) | — | `EXECUTE` | dona | — |
+| Schema `identity_profile` | `organizations` (ADR-015) | Função de escrita do nome de exibição | — | `USAGE` | — | — |
+| `lookup.identity_of_principal`, `memberships_of_principal`, `organizations_of_principal`, `provisioning_result`, `display_names` | `organizations` | Lookup restrito (`SECURITY DEFINER`, `STABLE`, `STRICT`, `search_path` fixo) | — | `EXECUTE` | dona | — |
+| `identity_profile.record_display_name` | `organizations` | Escrita restrita (`SECURITY DEFINER`, `VOLATILE`, `search_path` fixo, retorno `void`); dona `nexus_profile_writer`, que só lê `issuer`, `subject`, `display_name` e só altera `display_name` | — | `EXECUTE` | — | — |
 | `audit_events_reject_change()`, `memberships_stamp_revocation()` | `audit`, `organizations` | Funções de trigger | — | nada (`EXECUTE` só da dona) | nada | — |
 
-Roles: `nexus_app` e `nexus_migrator` com login, `nexus_lookup` sem login; nenhuma com
-`SUPERUSER`, `BYPASSRLS`, `CREATEROLE` ou `CREATEDB`. Única filiação: `nexus_migrator` pode assumir
-`nexus_lookup` (`SET`, sem `INHERIT`, sem `ADMIN`), para criar funções. `PUBLIC` não tem nenhum
+Roles: `nexus_app` e `nexus_migrator` com login, `nexus_lookup` e `nexus_profile_writer` sem
+login; nenhuma com `SUPERUSER`, `BYPASSRLS`, `CREATEROLE` ou `CREATEDB`. Únicas filiações:
+`nexus_migrator` pode assumir `nexus_lookup` e `nexus_profile_writer` (`SET`, sem `INHERIT`, sem
+`ADMIN`), para criar as funções e entregá-las. `PUBLIC` não tem nenhum
 privilégio em objeto da aplicação, nem `CONNECT` no banco.
 
 **Como o build exige isso.** As regras por objeto continuam nos verificadores de catálogo
@@ -56,9 +59,10 @@ auditoria; `plans` só tem a leitura nominal aprovada; `tenants` mantém a regra
 próprio `id`); nenhum privilégio para `PUBLIC`; funções de lookup executáveis só pela runtime e pela
 dona.
 
-**Pendente no `ISO-04`:** objetos que ainda não existem, classificados quando forem criados pelas
-entregas donas: a função de escrita e a leitura do nome de exibição (`GOV-27`), `invitations`
-(`ACC-03`), o vínculo de service principal (`IAM-05`), `projects` e `tasks`.
+**Nome de exibição (`GOV-27`):** classificado acima; o inventário efetivo passou a cobrir a role
+`nexus_profile_writer` e o schema `identity_profile`. **Pendente no `ISO-04`:** objetos que ainda
+não existem, classificados quando forem criados pelas entregas donas: `invitations` (`ACC-03`), o
+vínculo de service principal (`IAM-05`), `projects` e `tasks`.
 
 ## 2. Cenários de isolamento (`ISO-05`)
 

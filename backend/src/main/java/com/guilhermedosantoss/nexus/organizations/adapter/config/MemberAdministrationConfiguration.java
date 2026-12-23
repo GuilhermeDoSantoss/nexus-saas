@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.organizations.adapter.config;
 
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
+import com.guilhermedosantoss.nexus.organizations.application.port.DisplayNameDirectory;
 import com.guilhermedosantoss.nexus.organizations.application.port.MemberDirectory;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.ChangeMemberRoleUseCase;
@@ -26,14 +27,20 @@ class MemberAdministrationConfiguration {
 
   @Bean
   ListMembersUseCase listMembersUseCase(
-      PermissionGuard guard, TenantTransactionRunner transactions, MemberDirectory directory) {
-    return new DefaultListMembersUseCase(guard, transactions, directory);
+      PermissionGuard guard,
+      TenantTransactionRunner transactions,
+      MemberDirectory directory,
+      DisplayNameDirectory displayNames) {
+    return new DefaultListMembersUseCase(guard, transactions, directory, displayNames);
   }
 
   @Bean
   ListCollaboratorsUseCase listCollaboratorsUseCase(
-      PermissionGuard guard, TenantTransactionRunner transactions, MemberDirectory directory) {
-    return new DefaultListCollaboratorsUseCase(guard, transactions, directory);
+      PermissionGuard guard,
+      TenantTransactionRunner transactions,
+      MemberDirectory directory,
+      DisplayNameDirectory displayNames) {
+    return new DefaultListCollaboratorsUseCase(guard, transactions, directory, displayNames);
   }
 
   @Bean

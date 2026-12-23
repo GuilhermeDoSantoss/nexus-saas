@@ -145,6 +145,7 @@ public final class GlobalTableCatalog {
       List<Violation> violations)
       throws SQLException {
     Set<String> granted = new HashSet<>();
+    Set<String> writerGranted = new HashSet<>();
     for (Grant grant : CatalogReader.grants(connection, oid)) {
       if (grant.grantee().equals(owner)) {
         continue;
@@ -162,6 +163,9 @@ public final class GlobalTableCatalog {
       if (grant.grantee().equals(PostgresTestDatabase.RUNTIME_ROLE)
           && declaration.runtimeGrants().contains(privilege)) {
         granted.add(privilege);
+      } else if (grant.grantee().equals(PostgresTestDatabase.PROFILE_WRITER_ROLE)
+          && declaration.writerGrants().contains(privilege)) {
+        writerGranted.add(privilege);
       } else {
         violations.add(
             new Violation(table, Rule.GLOBAL_TABLE_PRIVILEGE_NOT_DECLARED, grant.toString()));
@@ -170,6 +174,12 @@ public final class GlobalTableCatalog {
     for (String privilege : declaration.runtimeGrants()) {
       if (!granted.contains(privilege)) {
         violations.add(new Violation(table, Rule.GLOBAL_TABLE_DECLARED_ACCESS_MISSING, privilege));
+      }
+    }
+    for (String privilege : declaration.writerGrants()) {
+      if (!writerGranted.contains(privilege)) {
+        violations.add(
+            new Violation(table, Rule.GLOBAL_TABLE_DECLARED_ACCESS_MISSING, "writer " + privilege));
       }
     }
   }
@@ -183,6 +193,7 @@ public final class GlobalTableCatalog {
       List<Violation> violations)
       throws SQLException {
     Set<RuntimePolicy> present = new HashSet<>();
+    Set<RuntimePolicy> writerPresent = new HashSet<>();
     for (Policy policy : CatalogReader.policies(connection, oid)) {
       boolean approvedLookupRead =
           lookupAccess.isApprovedReadPolicy(
@@ -200,8 +211,16 @@ public final class GlobalTableCatalog {
           policy.permissive()
               && policy.roles().equals(List.of(PostgresTestDatabase.RUNTIME_ROLE))
               && declaration.runtimePolicies().contains(shape);
+      // The display name writer (ADR-015) is the only other role a global table may name, and
+      // only with the exact policies its declaration lists.
+      boolean declaredWriterPolicy =
+          policy.permissive()
+              && policy.roles().equals(List.of(PostgresTestDatabase.PROFILE_WRITER_ROLE))
+              && declaration.writerPolicies().contains(shape);
       if (declaredRuntimePolicy) {
         present.add(shape);
+      } else if (declaredWriterPolicy) {
+        writerPresent.add(shape);
       } else {
         violations.add(
             new Violation(
@@ -220,6 +239,12 @@ public final class GlobalTableCatalog {
       if (!present.contains(policy)) {
         violations.add(
             new Violation(table, Rule.GLOBAL_TABLE_DECLARED_ACCESS_MISSING, policy.toString()));
+      }
+    }
+    for (RuntimePolicy policy : declaration.writerPolicies()) {
+      if (!writerPresent.contains(policy)) {
+        violations.add(
+            new Violation(table, Rule.GLOBAL_TABLE_DECLARED_ACCESS_MISSING, "writer " + policy));
       }
     }
   }

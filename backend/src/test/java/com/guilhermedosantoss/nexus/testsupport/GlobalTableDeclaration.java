@@ -20,9 +20,22 @@ import java.util.Set;
  * @param runtimeGrants every privilege of the runtime role, as {@code PRIVILEGE} for a table-level
  *     grant or {@code PRIVILEGE(column)} for a column-level one
  * @param runtimePolicies every policy of the runtime role, permissive and for that role alone
+ * @param writerGrants every privilege of the display name writer role ({@code
+ *     nexus_profile_writer}, ADR-015), same notation; empty for every table but {@code identities}
+ * @param writerPolicies every policy of the display name writer role
  */
 public record GlobalTableDeclaration(
-    String purpose, Set<String> runtimeGrants, List<RuntimePolicy> runtimePolicies) {
+    String purpose,
+    Set<String> runtimeGrants,
+    List<RuntimePolicy> runtimePolicies,
+    Set<String> writerGrants,
+    List<RuntimePolicy> writerPolicies) {
+
+  /** A global table the display name writer does not touch. */
+  public GlobalTableDeclaration(
+      String purpose, Set<String> runtimeGrants, List<RuntimePolicy> runtimePolicies) {
+    this(purpose, runtimeGrants, runtimePolicies, Set.of(), List.of());
+  }
 
   /**
    * One policy as PostgreSQL stores it.
@@ -52,9 +65,19 @@ public record GlobalTableDeclaration(
               "One row per (issuer, subject) of the identity provider; a person who works for"
                   + " several organizations is one identity with one membership in each (IAM-04)."
                   + " The runtime role only registers: it cannot list, change or delete identities"
-                  + " and resolves one through lookup.identity_of_principal.",
+                  + " and resolves one through lookup.identity_of_principal. The display name"
+                  + " (GOV-27, ADR-015) is changed only by identity_profile.record_display_name,"
+                  + " owned by the writer role, which finds the row by issuer and subject and"
+                  + " changes nothing but the display name.",
               Set.of("INSERT(id)", "INSERT(issuer)", "INSERT(subject)"),
-              List.of(new RuntimePolicy("a", null, "true"))),
+              List.of(new RuntimePolicy("a", null, "true")),
+              Set.of(
+                  "SELECT(issuer)",
+                  "SELECT(subject)",
+                  "SELECT(display_name)",
+                  "UPDATE(display_name)"),
+              List.of(
+                  new RuntimePolicy("r", "true", null), new RuntimePolicy("w", "true", "true"))),
           NOMINAL_CATALOG_READ,
           new GlobalTableDeclaration(
               "The product's plan catalog, the same for every organization and free of customer,"
@@ -86,5 +109,7 @@ public record GlobalTableDeclaration(
   public GlobalTableDeclaration {
     runtimeGrants = Set.copyOf(runtimeGrants);
     runtimePolicies = List.copyOf(runtimePolicies);
+    writerGrants = Set.copyOf(writerGrants);
+    writerPolicies = List.copyOf(writerPolicies);
   }
 }

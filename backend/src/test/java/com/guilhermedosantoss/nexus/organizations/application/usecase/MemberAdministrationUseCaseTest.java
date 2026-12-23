@@ -76,8 +76,9 @@ class MemberAdministrationUseCaseTest {
   void wire() {
     changeRole = new DefaultChangeMemberRoleUseCase(guard, runner, store, audit::add);
     remove = new DefaultRemoveMemberUseCase(guard, runner, store, audit::add);
-    listMembers = new DefaultListMembersUseCase(guard, runner, store);
-    listCollaborators = new DefaultListCollaboratorsUseCase(guard, runner, store);
+    listMembers = new DefaultListMembersUseCase(guard, runner, store, (tenant, people) -> Map.of());
+    listCollaborators =
+        new DefaultListCollaboratorsUseCase(guard, runner, store, (tenant, people) -> Map.of());
   }
 
   // ---------------------------------------------------------------- role changes, every

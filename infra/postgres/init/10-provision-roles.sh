@@ -12,6 +12,10 @@
 #                   explicit grants issued by migrations.
 #   nexus_lookup    NOLOGIN owner of the narrow SECURITY DEFINER lookup functions in the lookup
 #                   schema (ADR-002, ADR-013). Owns nothing else and can create nothing.
+#   nexus_profile_writer
+#                   NOLOGIN owner of the single SECURITY DEFINER function that records the display
+#                   name of an identity at sign-in (ADR-015, GOV-27). It may read only the issuer
+#                   and subject of identities and change only their display name.
 set -eu
 
 : "${NEXUS_DB_MIGRATOR_PASSWORD:?NEXUS_DB_MIGRATOR_PASSWORD must be set}"
@@ -32,6 +36,9 @@ create role nexus_app login password :'app_password'
 create role nexus_lookup nologin
   nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
 
+create role nexus_profile_writer nologin
+  nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+
 -- The migration role must be able to make nexus_lookup the owner of the lookup functions, which
 -- requires membership with SET. INHERIT FALSE: it may assume the role explicitly but does not
 -- carry its privileges implicitly. ADMIN is not granted, so the migration role can never hand
@@ -41,6 +48,10 @@ create role nexus_lookup nologin
 -- (ADR-013, alternative A2).
 grant nexus_lookup to nexus_migrator with inherit false, set true;
 
+-- Same arrangement for the display name writer (ADR-015): the migration role creates the function
+-- and hands it over, without ever carrying the writer's privileges or passing the role on.
+grant nexus_profile_writer to nexus_migrator with inherit false, set true;
+
 -- Schema of the restricted lookups that run before a tenant context exists (ADR-013, ISO-03).
 -- Created here because creating a schema needs CREATE on the database, which the migration role
 -- deliberately lacks; it is owned by the migration role so that every later change (functions,
@@ -48,6 +59,10 @@ grant nexus_lookup to nexus_migrator with inherit false, set true;
 -- runtime role receives on it are granted by the changeset that relies on them. The schema only
 -- ever holds lookup functions: tables in it would escape the tenant isolation checks.
 create schema lookup authorization nexus_migrator;
+
+-- Schema of the display name writer (ADR-015). Separate from lookup because the lookup schema
+-- holds only read-only functions, a rule the build enforces. It holds exactly one function.
+create schema identity_profile authorization nexus_migrator;
 
 -- Only the two login roles may connect; PUBLIC loses CONNECT and TEMPORARY on the application
 -- database and CONNECT on the maintenance databases, so the application roles cannot open a

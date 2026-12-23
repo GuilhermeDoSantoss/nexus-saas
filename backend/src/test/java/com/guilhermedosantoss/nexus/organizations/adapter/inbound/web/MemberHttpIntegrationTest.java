@@ -84,7 +84,8 @@ class MemberHttpIntegrationTest {
     assertThat(page.get("nextCursor").isNull()).isTrue();
     JsonNode carla = item(page, "carla");
     assertThat(fieldNames(carla))
-        .containsExactlyInAnyOrder("identityId", "role", "status", "joinedAt", "revokedAt");
+        .containsExactlyInAnyOrder(
+            "identityId", "displayName", "role", "status", "joinedAt", "revokedAt");
     assertThat(carla.get("role").asString()).isEqualTo("ADMIN");
     assertThat(carla.get("status").asString()).isEqualTo("ACTIVE");
     assertThat(carla.get("revokedAt").isNull()).isTrue();
@@ -103,7 +104,8 @@ class MemberHttpIntegrationTest {
     assertThat(collaborators.statusCode()).isEqualTo(200);
     JsonNode page = JSON.readTree(collaborators.body());
     assertThat(page.get("items")).hasSize(6);
-    page.get("items").forEach(item -> assertThat(fieldNames(item)).containsExactly("identityId"));
+    page.get("items")
+        .forEach(item -> assertThat(fieldNames(item)).containsExactly("identityId", "displayName"));
     assertThat(collaborators.body())
         .doesNotContain("OWNER", "ADMIN", "ACTIVE", "joinedAt", "role", "status");
     assertNoIdentityProviderData(collaborators.body());

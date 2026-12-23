@@ -37,6 +37,9 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
  *
  * <p>What it never does: grant an organization, a membership, a role or a plan. The principal
  * carries no authority beyond being signed in.
+ *
+ * <p>The {@code name} claim of the same validated token goes along as the display name ({@code
+ * GOV-27}): shown to colleagues, never used to decide anything.
  */
 public final class IdentityRegisteringOidcUserService
     implements OAuth2UserService<OidcUserRequest, OidcUser> {
@@ -66,7 +69,8 @@ public final class IdentityRegisteringOidcUserService
     try {
       identity =
           registerIdentity.execute(
-              new RegisterIdentityInput(idToken.getIssuer().toString(), idToken.getSubject()));
+              new RegisterIdentityInput(
+                  idToken.getIssuer().toString(), idToken.getSubject(), idToken.getFullName()));
     } catch (UntrustedIdentityIssuerException | IllegalArgumentException refused) {
       throw new OAuth2AuthenticationException(
           new OAuth2Error(INVALID_IDENTITY, "The identity could not be registered.", null),

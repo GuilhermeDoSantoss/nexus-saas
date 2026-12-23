@@ -31,6 +31,7 @@ class KeycloakRealmConfigurationTest {
 
   private static final String REALM_FILE = "infra/keycloak/realm/nexus-realm.json";
   private static final String BFF = "nexus-bff";
+  private static final String DISPLAY_NAME = "nexus-display-name";
   private static final String INTEGRATION = "nexus-integration-sample";
   private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{[A-Z0-9_]+}");
 
@@ -43,12 +44,13 @@ class KeycloakRealmConfigurationTest {
 
   /**
    * Declaring the client scopes replaces Keycloak's built-in set (profile, email, roles, web
-   * origins, acr...). Only the subject scope and the integration capabilities exist, so no token of
-   * this realm can carry roles, e-mail or network data by default.
+   * origins, acr...). Only the subject scope, the display name scope of the browser login ({@code
+   * GOV-27}) and the integration capabilities exist, so no token of this realm can carry roles,
+   * e-mail or network data by default.
    */
   @Test
   void theRealmDeclaresOnlyTheSubjectScopeAndTheIntegrationCapabilities() {
-    List<String> expected = new ArrayList<>(List.of("basic"));
+    List<String> expected = new ArrayList<>(List.of("basic", DISPLAY_NAME));
     Arrays.stream(IntegrationScope.values()).map(IntegrationScope::value).forEach(expected::add);
 
     assertThat(names(realm.get("clientScopes"))).containsExactlyInAnyOrderElementsOf(expected);
@@ -62,12 +64,17 @@ class KeycloakRealmConfigurationTest {
         .noneMatch(name -> name.contains("write") || name.contains("admin"));
   }
 
-  /** The integration capabilities appear in the token's scope claim; the subject scope does not. */
+  /**
+   * The integration capabilities appear in the token's scope claim; the subject scope does not. The
+   * display name scope is checked on its own below.
+   */
   @Test
   void capabilityScopesAreIssuedInTheScopeClaim() {
     for (JsonNode scope : realm.get("clientScopes")) {
       String included = scope.get("attributes").get("include.in.token.scope").stringValue();
-      boolean capability = !"basic".equals(scope.get("name").stringValue());
+      boolean capability =
+          !"basic".equals(scope.get("name").stringValue())
+              && !DISPLAY_NAME.equals(scope.get("name").stringValue());
       assertThat(included)
           .as(scope.get("name").stringValue())
           .isEqualTo(String.valueOf(capability));
@@ -85,7 +92,37 @@ class KeycloakRealmConfigurationTest {
     assertThat(bff.get("serviceAccountsEnabled").booleanValue()).isFalse();
     assertThat(bff.get("attributes").get("pkce.code.challenge.method").stringValue())
         .isEqualTo("S256");
-    assertThat(strings(bff.get("optionalClientScopes"))).isEmpty();
+    assertThat(strings(bff.get("optionalClientScopes"))).containsExactly(DISPLAY_NAME);
+  }
+
+  /**
+   * The display name scope ({@code GOV-27}, ADR-015) adds exactly one claim, {@code name}, to the
+   * ID token of the browser login, and nothing to access tokens or the user-info endpoint. It is
+   * not the standard {@code profile} scope, which would also bring the username, given and family
+   * names, picture, birthdate and more.
+   */
+  @Test
+  void theDisplayNameScopeAddsOnlyTheNameClaimToTheIdToken() {
+    JsonNode scope = null;
+    for (JsonNode candidate : realm.get("clientScopes")) {
+      if (DISPLAY_NAME.equals(candidate.get("name").stringValue())) {
+        scope = candidate;
+      }
+    }
+    assertThat(scope).isNotNull();
+    assertThat(scope.get("protocolMappers")).hasSize(1);
+    JsonNode mapper = scope.get("protocolMappers").get(0);
+    assertThat(mapper.get("protocolMapper").stringValue()).isEqualTo("oidc-full-name-mapper");
+    assertThat(mapper.get("config").get("id.token.claim").stringValue()).isEqualTo("true");
+    assertThat(mapper.get("config").get("access.token.claim").stringValue()).isEqualTo("false");
+    assertThat(mapper.get("config").get("userinfo.token.claim").stringValue()).isEqualTo("false");
+    for (JsonNode client : realm.get("clients")) {
+      List<String> assigned = new ArrayList<>(strings(client.get("defaultClientScopes")));
+      assigned.addAll(strings(client.get("optionalClientScopes")));
+      assertThat(assigned.contains(DISPLAY_NAME))
+          .as(client.get("clientId").stringValue())
+          .isEqualTo(BFF.equals(client.get("clientId").stringValue()));
+    }
   }
 
   /** Exact addresses only: a wildcard would let a code or a logout return anywhere it matches. */
@@ -158,6 +195,7 @@ class KeycloakRealmConfigurationTest {
   void onlyServiceAccountClientsCanRequestIntegrationCapabilities() {
     Set<String> capabilities = new TreeSet<>(names(realm.get("clientScopes")));
     capabilities.remove("basic");
+    capabilities.remove(DISPLAY_NAME);
     for (JsonNode client : realm.get("clients")) {
       List<String> assigned = new ArrayList<>(strings(client.get("defaultClientScopes")));
       assigned.addAll(strings(client.get("optionalClientScopes")));

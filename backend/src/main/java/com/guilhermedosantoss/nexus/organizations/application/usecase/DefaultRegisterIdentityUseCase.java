@@ -4,6 +4,7 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.RegisterIdenti
 import com.guilhermedosantoss.nexus.organizations.application.dto.RegisteredIdentity;
 import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegistry;
 import com.guilhermedosantoss.nexus.organizations.application.port.TrustedIdentityIssuers;
+import com.guilhermedosantoss.nexus.organizations.domain.identity.DisplayName;
 import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
 import java.util.Objects;
 
@@ -33,6 +34,10 @@ public final class DefaultRegisterIdentityUseCase implements RegisterIdentityUse
     if (!trustedIssuers.trusts(externalIdentity.issuer())) {
       throw new UntrustedIdentityIssuerException(externalIdentity.issuer());
     }
-    return registry.register(externalIdentity);
+    RegisteredIdentity registered = registry.register(externalIdentity);
+    // After the registration: the writer only updates an existing row. The name is cleaned here;
+    // a claim with nothing usable clears the stored name (GOV-27).
+    registry.recordDisplayName(externalIdentity, DisplayName.fromClaim(input.displayName()));
+    return registered;
   }
 }

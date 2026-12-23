@@ -52,7 +52,11 @@ public record ApprovedLookupAccess(
    *   <li>{@code lookup.organizations_of_principal}: the organizations where one authenticated
    *       principal holds an active membership, with name, slug, status and role, for the list of
    *       the person's own organizations ({@code ORG-03}, UC-ORG-02) in one statement.
-   *   <li>{@code identities (id, issuer, subject)}: what the principal functions read.
+   *   <li>{@code lookup.display_names}: the display names of the given identities that are active
+   *       members of the organization of the current transaction ({@code GOV-27}, ADR-015), for a
+   *       page of members in one statement.
+   *   <li>{@code identities (id, issuer, subject, display_name)}: what the principal functions and
+   *       the display name function read.
    *   <li>{@code tenants (id, status, name, slug)} and {@code memberships (tenant_id, identity_id,
    *       role, status)}: what the membership and organization lookups read, and nothing more: no
    *       version, no timestamps. Name and slug were added with the organization lookup.
@@ -67,9 +71,10 @@ public record ApprovedLookupAccess(
               "lookup.organizations_of_principal(text, text)",
                   "TABLE(tenant_id uuid, name text, slug text, tenant_status text, role text)",
               "lookup.provisioning_result(uuid, text, text)",
-                  "TABLE(payload_hash text, organization_id uuid)"),
+                  "TABLE(payload_hash text, organization_id uuid)",
+              "lookup.display_names(uuid[])", "TABLE(identity_id uuid, display_name text)"),
           Map.of(
-              "identities", Set.of("id", "issuer", "subject"),
+              "identities", Set.of("id", "issuer", "subject", "display_name"),
               "tenants", Set.of("id", "status", "name", "slug"),
               "memberships", Set.of("tenant_id", "identity_id", "role", "status"),
               "provisioning_requests",
