@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultPermissionGuard;
 import com.guilhermedosantoss.nexus.access.domain.authorization.RolePermissionMatrix;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecords;
 import com.guilhermedosantoss.nexus.organizations.application.dto.ChangeMemberRoleCommand;
 import com.guilhermedosantoss.nexus.organizations.application.dto.CollaboratorPage;
 import com.guilhermedosantoss.nexus.organizations.application.dto.ListCollaboratorsQuery;
@@ -32,6 +33,7 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.TenantNotFoundExc
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -72,10 +74,18 @@ class MemberAdministrationUseCaseTest {
   private ListMembersUseCase listMembers;
   private ListCollaboratorsUseCase listCollaborators;
 
+  private final RecordingInvitationRepository invitations = new RecordingInvitationRepository();
+  private final List<AuditRecords> invitationAudits = new ArrayList<>();
+  private IssuedInvitationRevocation invitationRevocation;
+
   @BeforeEach
   void wire() {
-    changeRole = new DefaultChangeMemberRoleUseCase(guard, runner, store, audit::add);
-    remove = new DefaultRemoveMemberUseCase(guard, runner, store, audit::add);
+    invitationRevocation =
+        new IssuedInvitationRevocation(
+            guard, invitations, invitationAudits::add, Clock.systemUTC());
+    changeRole =
+        new DefaultChangeMemberRoleUseCase(guard, runner, store, audit::add, invitationRevocation);
+    remove = new DefaultRemoveMemberUseCase(guard, runner, store, audit::add, invitationRevocation);
     listMembers = new DefaultListMembersUseCase(guard, runner, store, (tenant, people) -> Map.of());
     listCollaborators =
         new DefaultListCollaboratorsUseCase(guard, runner, store, (tenant, people) -> Map.of());
@@ -322,7 +332,8 @@ class MemberAdministrationUseCaseTest {
             store,
             record -> {
               throw new IllegalStateException("audit unavailable");
-            });
+            },
+            invitationRevocation);
 
     assertThatThrownBy(() ->
             failing.execute(command(owner, MembershipRole.OWNER, target, MembershipRole.ADMIN)))
