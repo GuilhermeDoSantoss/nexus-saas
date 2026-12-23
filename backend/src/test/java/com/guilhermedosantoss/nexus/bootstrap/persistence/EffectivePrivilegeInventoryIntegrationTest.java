@@ -1,0 +1,189 @@
+package com.guilhermedosantoss.nexus.bootstrap.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The complete inventory of what each application role can <em>effectively</em> do with the
+ * persistent objects of the application schemas ({@code ISO-04}).
+ *
+ * <p>The catalog verifiers ({@code TenantIsolationCatalog}, {@code GlobalTableCatalog}, {@code
+ * RestrictedLookupCatalog}) read access control lists and compare them with declarations, rule by
+ * rule. This test asks PostgreSQL the other question: through every path it knows (a direct grant,
+ * a column grant, {@code PUBLIC}, membership in another role), what may {@code nexus_app}, {@code
+ * nexus_lookup} and {@code PUBLIC} do with each table, column, function and schema? The answer is
+ * compared, line by line and in both directions, with the inventory below. A privilege gained by
+ * any route (a careless {@code GRANT ... TO PUBLIC}, a role membership, a default privilege) or
+ * lost by a migration fails here, even if it slipped past a declaration.
+ *
+ * <p>Row-Level Security is not part of this inventory: these are the statements a role may run;
+ * which rows they reach is decided by the policies, proven by the isolation suites. Database-level
+ * privileges ({@code CONNECT}, {@code TEMPORARY}) depend on how the test container created the
+ * database and are proven by {@code DatabaseFoundationIntegrationTest} instead.
+ *
+ * <p>Changing this list is a security decision: a new line must come with the migration that grants
+ * it, its declaration in the catalog verifiers, and the reason in the architecture documentation.
+ */
+@IntegrationTest
+class EffectivePrivilegeInventoryIntegrationTest {
+
+  /**
+   * Effective privileges, one per line: {@code <role> <object> <privilege>}. A table-level
+   * privilege is listed once on the table; column lines appear only where the role has the
+   * privilege on some columns and not on the whole table.
+   */
+  private static final String EXPECTED =
+      """
+      nexus_app audit_events.action INSERT
+      nexus_app audit_events.actor_identity_id INSERT
+      nexus_app audit_events.correlation_id INSERT
+      nexus_app audit_events.id INSERT
+      nexus_app audit_events.new_role INSERT
+      nexus_app audit_events.previous_role INSERT
+      nexus_app audit_events.resource_id INSERT
+      nexus_app audit_events.resource_type INSERT
+      nexus_app audit_events.tenant_id INSERT
+      nexus_app identities.id INSERT
+      nexus_app identities.issuer INSERT
+      nexus_app identities.subject INSERT
+      nexus_app lookup.identity_of_principal EXECUTE
+      nexus_app lookup.memberships_of_principal EXECUTE
+      nexus_app lookup.organizations_of_principal EXECUTE
+      nexus_app lookup.provisioning_result EXECUTE
+      nexus_app memberships SELECT
+      nexus_app memberships.identity_id INSERT
+      nexus_app memberships.role INSERT
+      nexus_app memberships.role UPDATE
+      nexus_app memberships.status UPDATE
+      nexus_app memberships.tenant_id INSERT
+      nexus_app plans.active_project_limit SELECT
+      nexus_app plans.code SELECT
+      nexus_app plans.requires_payment SELECT
+      nexus_app provisioning_requests.idempotency_key INSERT
+      nexus_app provisioning_requests.identity_id INSERT
+      nexus_app provisioning_requests.operation INSERT
+      nexus_app provisioning_requests.organization_id INSERT
+      nexus_app provisioning_requests.payload_hash INSERT
+      nexus_app schema lookup USAGE
+      nexus_app schema public USAGE
+      nexus_app subscriptions.id INSERT
+      nexus_app subscriptions.plan_code INSERT
+      nexus_app subscriptions.tenant_id INSERT
+      nexus_app tenants SELECT
+      nexus_app tenants.id INSERT
+      nexus_app tenants.name INSERT
+      nexus_app tenants.name UPDATE
+      nexus_app tenants.slug INSERT
+      nexus_app tenants.version UPDATE
+      nexus_app usage.tenant_id INSERT
+      nexus_lookup identities.id SELECT
+      nexus_lookup identities.issuer SELECT
+      nexus_lookup identities.subject SELECT
+      nexus_lookup lookup.identity_of_principal EXECUTE
+      nexus_lookup lookup.memberships_of_principal EXECUTE
+      nexus_lookup lookup.organizations_of_principal EXECUTE
+      nexus_lookup lookup.provisioning_result EXECUTE
+      nexus_lookup memberships.identity_id SELECT
+      nexus_lookup memberships.role SELECT
+      nexus_lookup memberships.status SELECT
+      nexus_lookup memberships.tenant_id SELECT
+      nexus_lookup provisioning_requests.idempotency_key SELECT
+      nexus_lookup provisioning_requests.identity_id SELECT
+      nexus_lookup provisioning_requests.operation SELECT
+      nexus_lookup provisioning_requests.organization_id SELECT
+      nexus_lookup provisioning_requests.payload_hash SELECT
+      nexus_lookup schema public USAGE
+      nexus_lookup tenants.id SELECT
+      nexus_lookup tenants.name SELECT
+      nexus_lookup tenants.slug SELECT
+      nexus_lookup tenants.status SELECT
+      """;
+
+  // has_*_privilege answers for the effective privilege: direct grants, column grants, PUBLIC and
+  // inherited role memberships all count. Only the application schemas are inventoried; fixture
+  // schemas created by other tests and the system catalogs are out of scope.
+  private static final String EFFECTIVE_PRIVILEGES =
+      """
+      with roles(r) as (values ('nexus_app'), ('nexus_lookup'), ('public')),
+           rels as (
+             select c.oid, c.relname
+               from pg_class c
+               join pg_namespace n on n.oid = c.relnamespace
+              where n.nspname in ('public', 'lookup')
+                and c.relkind in ('r', 'v', 'm', 'S', 'p', 'f')),
+           table_privileges(p) as (
+             values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'),
+                    ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')),
+           column_privileges(p) as (
+             values ('SELECT'), ('INSERT'), ('UPDATE'), ('REFERENCES'))
+      select r || ' ' || relname || ' ' || p
+        from roles, rels, table_privileges
+       where has_table_privilege(r, oid, p)
+      union all
+      select r || ' ' || c.relname || '.' || a.attname || ' ' || p
+        from roles, rels c
+        join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped,
+             column_privileges
+       where has_column_privilege(r, c.oid, a.attnum, p)
+         and not has_table_privilege(r, c.oid, p)
+      union all
+      select r || ' ' || n.nspname || '.' || f.proname || ' EXECUTE'
+        from roles, pg_proc f
+        join pg_namespace n on n.oid = f.pronamespace
+       where n.nspname in ('public', 'lookup')
+         and has_function_privilege(r, f.oid, 'EXECUTE')
+      union all
+      select r || ' schema ' || s || ' ' || p
+        from roles, (values ('public'), ('lookup')) schemas(s), (values ('USAGE'), ('CREATE')) sp(p)
+       where has_schema_privilege(r, s, p)
+      order by 1
+      """;
+
+  @Test
+  void eachRoleCanDoExactlyWhatTheInventoryLists() throws SQLException {
+    assertThat(effectivePrivileges()).containsExactlyElementsOf(EXPECTED.lines().toList());
+  }
+
+  /** {@code PUBLIC} reaches nothing: every privilege of the application is granted by name. */
+  @Test
+  void publicHasNoPrivilegeOnAnyApplicationObject() throws SQLException {
+    assertThat(effectivePrivileges()).noneMatch(line -> line.startsWith("public "));
+  }
+
+  /**
+   * The runtime role cannot read, list or search identities, idempotency records or the audit
+   * trail: the three objects whose rows belong to every customer at once (identities, idempotency)
+   * or are written only to be read by a future, authorized capability (audit).
+   */
+  @Test
+  void theRuntimeRoleCannotReadIdentitiesIdempotencyRecordsOrTheAuditTrail() throws SQLException {
+    assertThat(effectivePrivileges())
+        .filteredOn(line -> line.startsWith("nexus_app "))
+        .noneMatch(line ->
+            line.endsWith(" SELECT")
+                && (line.contains(" identities")
+                    || line.contains(" provisioning_requests")
+                    || line.contains(" audit_events")));
+  }
+
+  private static List<String> effectivePrivileges() throws SQLException {
+    List<String> lines = new ArrayList<>();
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        Statement statement = superuser.createStatement();
+        ResultSet rows = statement.executeQuery(EFFECTIVE_PRIVILEGES)) {
+      while (rows.next()) {
+        lines.add(rows.getString(1));
+      }
+    }
+    return lines;
+  }
+}

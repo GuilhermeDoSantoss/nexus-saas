@@ -214,6 +214,40 @@ Fora da lista, de propósito:
 - Squash e rebase continuam habilitados nas configurações do repositório; o ruleset é que restringe
   `main` a merge commit. Desabilitá-los no repositório é opcional.
 
+### 6.3.1 Estado em 2026-12-23 e passo a passo (`EXT-06`)
+
+**Estado verificado:** `main` é a branch padrão; o ruleset `main-protection` (id 30183177) existe
+com `enforcement=disabled`, **sem branch alvo** e só com as regras `deletion` e `non_fast_forward`;
+`GET /repos/.../rules/branches/main` devolve **nenhuma regra efetiva**; não há proteção clássica de
+branch. Os seis checks abaixo rodam em todo PR e passaram na `main` em `8a4881f` (app
+`github-actions`, id 15368). A atualização autorizada do ruleset (`PUT /rulesets/30183177`) foi
+recusada pelo proxy desta sessão (`403 Write access to this GitHub API path is not permitted
+through this proxy`); nenhuma outra via foi tentada.
+
+**Onde:** <https://github.com/GuilhermeDoSantoss/nexus-saas/settings/rules/30183177>
+
+| Campo | Valor |
+|---|---|
+| Ruleset Name | `main-protection` |
+| Enforcement status | **Active** |
+| Bypass list | Vazia |
+| Target branches → Add target → Include by pattern | `main` |
+| Restrict deletions | Marcado |
+| Block force pushes | Marcado |
+| Require a pull request before merging | Marcado; *Required approvals* = 0; *Require conversation resolution before merging* marcado; *Allowed merge methods* = só **Merge** |
+| Require status checks to pass | Marcado; *Require branches to be up to date before merging* marcado; checks (fonte GitHub Actions): `Naming gate`, `Backend build and tests`, `Secret scan (Gitleaks)`, `Dependency and configuration scan (Trivy)`, `Container image, vulnerability scan and smoke test`, `Analyze (java-kotlin)` |
+
+**Passo a passo:** abrir o link; em *Enforcement status* escolher *Active*; em *Target branches*,
+*Add target*, *Include by pattern*, `main`; conferir as duas restrições já marcadas; marcar *Require
+a pull request before merging* com os valores da tabela; marcar *Require status checks to pass*,
+marcar *Require branches to be up to date*, clicar em *Add checks* e escolher os seis nomes acima;
+*Save changes*.
+
+**Validação depois de salvar** (a sessão confere e registra no checklist antes de marcar o
+`EXT-06`): `GET /repos/GuilhermeDoSantoss/nexus-saas/rules/branches/main` deve listar `deletion`,
+`non_fast_forward`, `pull_request` e `required_status_checks` com os seis contextos; o próximo PR
+deve mostrar os seis checks como *Required* e o botão de merge bloqueado até ficarem verdes.
+
 ### 6.4 Relato privado de vulnerabilidades
 
 **Settings** → **Advanced Security** → **Private vulnerability reporting** → **Enable**.
