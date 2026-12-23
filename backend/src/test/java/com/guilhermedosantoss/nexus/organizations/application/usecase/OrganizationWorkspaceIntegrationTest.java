@@ -15,6 +15,7 @@ import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationR
 import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.Membership;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
+import com.guilhermedosantoss.nexus.organizations.domain.organization.Organization;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationName;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationStatus;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
@@ -279,6 +280,49 @@ class OrganizationWorkspaceIntegrationTest {
   // concurrency
 
   /**
+   * The status condition of the rename statement is not redundant. Suspension has no API yet, but
+   * the operator may suspend an organization by runbook ({@code GOV-21}) at any moment. Here it
+   * happens after the use case has read the organization as ACTIVE and checked it in the domain,
+   * and before the guarded update: the update re-reads the committed row, no longer matches {@code
+   * status = 'ACTIVE'}, writes nothing, and the caller is told its precondition no longer holds.
+   * Without the condition, the suspended organization would be renamed.
+   */
+  @Test
+  void anOrganizationSuspendedDuringTheRenameIsNotRenamed() throws Exception {
+    CountDownLatch read = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    UpdateOrganizationSettingsUseCase pausing =
+        new DefaultUpdateOrganizationSettingsUseCase(
+            guard,
+            transactions,
+            new PausingBeforeRename(organizations, read, release),
+            memberships,
+            audit);
+    ExecutorService worker = Executors.newSingleThreadExecutor();
+    try {
+      Future<Throwable> rename =
+          worker.submit(
+              () -> catchThrowable(() -> pausing.execute(command(guilherme, a, "Durante", 0))));
+      assertThat(read.await(WAIT_LIMIT.toSeconds(), TimeUnit.SECONDS)).isTrue();
+      TenantAccessScenario.suspend(a);
+      release.countDown();
+
+      assertThat(rename.get(WAIT_LIMIT.toSeconds(), TimeUnit.SECONDS))
+          .isInstanceOf(StaleOrganizationVersionException.class);
+    } finally {
+      release.countDown();
+      worker.shutdownNow();
+    }
+    assertThat(stored(a)).isEqualTo("Empresa A " + a.value() + " 0");
+    assertThat(
+            text(
+                "select count(*)::text from public.audit_events where tenant_id = ?"
+                    + " and action = 'organization.renamed'",
+                a.value()))
+        .containsExactly("0");
+  }
+
+  /**
    * Scenario 14, at the store: two transactions rename from version 0. The first holds its row lock
    * until PostgreSQL shows the second waiting on it, then commits; the second's update re-reads the
    * committed row, finds version 1 and writes nothing. Exactly one rename is stored.
@@ -458,6 +502,40 @@ class OrganizationWorkspaceIntegrationTest {
         }
       }
       return values;
+    }
+  }
+
+  /**
+   * The real repository, paused just before the guarded rename statement: the organization has been
+   * read and checked, and the use case is about to write.
+   */
+  private static final class PausingBeforeRename implements OrganizationRepository {
+    private final OrganizationRepository delegate;
+    private final CountDownLatch read;
+    private final CountDownLatch release;
+
+    PausingBeforeRename(
+        OrganizationRepository delegate, CountDownLatch read, CountDownLatch release) {
+      this.delegate = delegate;
+      this.read = read;
+      this.release = release;
+    }
+
+    @Override
+    public void add(Organization organization) {
+      delegate.add(organization);
+    }
+
+    @Override
+    public Optional<Organization> findById(TenantId id) {
+      return delegate.findById(id);
+    }
+
+    @Override
+    public OptionalLong rename(TenantId id, OrganizationName name, long expectedVersion) {
+      read.countDown();
+      await(release);
+      return delegate.rename(id, name, expectedVersion);
     }
   }
 

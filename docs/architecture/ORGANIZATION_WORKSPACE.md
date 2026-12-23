@@ -161,9 +161,14 @@ Medido como a role de lookup, plano genérico, pelo `OrganizationsOfPrincipalQue
 | Isolamento com os novos privilégios | `TenantRootRowLevelSecurityIntegrationTest`, `BusinessTablesIsolationIntegrationTest`, catálogos |
 | Planos | `OrganizationsOfPrincipalQueryPlanIntegrationTest` |
 
-Mutações controladas: 10 de 11 reprovadas. A sobrevivente, `UPDATE` sem `status = 'ACTIVE'`, é
-equivalente pelo caminho público: o resolvedor e o próprio agregado recusam a organização suspensa
-antes do SQL; a condição é a terceira barreira.
+Mutações controladas: **11 de 11 reprovadas** (revisão de 2026-12-23). A última sobrevivente,
+`UPDATE` sem `status = 'ACTIVE'`, tinha sido registrada como equivalente porque o resolvedor e o
+agregado recusam a organização suspensa antes do SQL. A reanálise mostrou que não é: entre a leitura
+da organização e o `UPDATE`, um operador pode suspendê-la por runbook (`GOV-21`), e só a condição do
+`UPDATE` impede o nome de mudar numa organização já suspensa. O teste
+`anOrganizationSuspendedDuringTheRenameIsNotRenamed` força essa intercalação e reprova a mutação.
+A resposta nesse caso é `412` (a precondição do cliente não descreve mais a organização); a leitura
+seguinte mostra a suspensão (`403 tenant.suspended`). Nada é gravado nem auditado.
 
 ## 8. Alternativas consideradas
 
