@@ -58,6 +58,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app identities.subject INSERT
       nexus_app identity_profile.record_display_name EXECUTE
       nexus_app invitations.accepted_by SELECT
+      nexus_app invitations.accepted_by UPDATE
       nexus_app invitations.created_at INSERT
       nexus_app invitations.created_at SELECT
       nexus_app invitations.email INSERT
@@ -77,6 +78,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app invitations.token_hash INSERT
       nexus_app lookup.display_names EXECUTE
       nexus_app lookup.identity_of_principal EXECUTE
+      nexus_app lookup.invitation_by_token_hash EXECUTE
       nexus_app lookup.memberships_of_principal EXECUTE
       nexus_app lookup.organizations_of_principal EXECUTE
       nexus_app lookup.provisioning_result EXECUTE
@@ -112,8 +114,12 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_lookup identities.id SELECT
       nexus_lookup identities.issuer SELECT
       nexus_lookup identities.subject SELECT
+      nexus_lookup invitations.id SELECT
+      nexus_lookup invitations.tenant_id SELECT
+      nexus_lookup invitations.token_hash SELECT
       nexus_lookup lookup.display_names EXECUTE
       nexus_lookup lookup.identity_of_principal EXECUTE
+      nexus_lookup lookup.invitation_by_token_hash EXECUTE
       nexus_lookup lookup.memberships_of_principal EXECUTE
       nexus_lookup lookup.organizations_of_principal EXECUTE
       nexus_lookup lookup.provisioning_result EXECUTE

@@ -3,14 +3,17 @@ package com.guilhermedosantoss.nexus.access.adapter.config;
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultIntegrationAccessResolver;
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultPermissionGuard;
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultTenantAccessResolver;
+import com.guilhermedosantoss.nexus.access.application.usecase.DefaultTenantJoining;
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultTenantProvisioning;
 import com.guilhermedosantoss.nexus.access.domain.authorization.RolePermissionMatrix;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.FindActiveMembershipUseCase;
+import com.guilhermedosantoss.nexus.organizations.application.usecase.FindInvitationByTokenHashUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.FindServicePrincipalLinkUseCase;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.IntegrationAccessResolver;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
+import com.guilhermedosantoss.nexus.shared.application.usecase.TenantJoining;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantProvisioning;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -46,6 +49,16 @@ class TenantAccessConfiguration {
   @Bean
   TenantProvisioning tenantProvisioning(TenantTransactionRunner transactions) {
     return new DefaultTenantProvisioning(transactions);
+  }
+
+  /**
+   * The only producer of a tenant context for someone not yet a member: one transaction in the
+   * organization of the invitation whose token hash is given (ACC-04).
+   */
+  @Bean
+  TenantJoining tenantJoining(
+      FindInvitationByTokenHashUseCase findInvitation, TenantTransactionRunner transactions) {
+    return new DefaultTenantJoining(findInvitation, transactions);
   }
 
   @Bean

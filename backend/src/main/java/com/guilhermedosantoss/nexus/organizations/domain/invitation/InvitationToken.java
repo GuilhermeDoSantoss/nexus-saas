@@ -5,6 +5,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * The secret that lets the recipient accept an invitation ({@code ACC-03}).
@@ -19,6 +21,7 @@ import java.util.Base64;
 public final class InvitationToken {
 
   private static final int BYTES = 32;
+  private static final Pattern SHAPE = Pattern.compile("[A-Za-z0-9_-]{43}");
   private static final SecureRandom RANDOM = new SecureRandom();
 
   private final String value;
@@ -32,6 +35,17 @@ public final class InvitationToken {
     byte[] bytes = new byte[BYTES];
     RANDOM.nextBytes(bytes);
     return new InvitationToken(Base64.getUrlEncoder().withoutPadding().encodeToString(bytes));
+  }
+
+  /**
+   * The token a person presents to accept an invitation ({@code ACC-04}), if it has the shape of
+   * one: exactly 43 URL-safe Base64 characters. Anything else is no token at all, and the caller
+   * answers exactly as for a token no invitation carries.
+   */
+  public static Optional<InvitationToken> parse(String text) {
+    return text != null && SHAPE.matcher(text).matches()
+        ? Optional.of(new InvitationToken(text))
+        : Optional.empty();
   }
 
   /** The text given once to the inviter, to be passed to the recipient. */

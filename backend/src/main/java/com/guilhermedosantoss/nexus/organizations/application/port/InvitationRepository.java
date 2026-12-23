@@ -4,6 +4,7 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.InvitationCurs
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.Invitation;
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationEmail;
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationStatus;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.time.Instant;
 import java.util.List;
@@ -44,6 +45,19 @@ public interface InvitationRepository {
    * revocation (or a future acceptance) waits and then sees the outcome.
    */
   Optional<Invitation> lock(TenantId tenantId, UUID invitationId);
+
+  /**
+   * Reads one invitation of the organization without locking it, to learn who sent it before the
+   * locks are taken in the approved order ({@code ACC-04}). Everything decided afterwards is
+   * decided on the row read again by {@link #lock}.
+   */
+  Optional<Invitation> find(TenantId tenantId, UUID invitationId);
+
+  /**
+   * Records that a locked pending invitation was accepted by {@code acceptor} ({@code ACC-04}). The
+   * database allows it only as the PENDING to ACCEPTED transition, with the acceptor set.
+   */
+  void markAccepted(TenantId tenantId, UUID invitationId, IdentityId acceptor);
 
   /** Records the new status of a locked pending invitation. */
   void changeStatus(TenantId tenantId, UUID invitationId, InvitationStatus status);

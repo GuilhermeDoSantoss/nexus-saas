@@ -29,3 +29,5 @@ databaseChangeLog:
       file: db/changelog/organizations/invitations.sql
   - include:
       file: db/changelog/organizations/service-principal-links.sql
+  - include:
+      file: db/changelog/organizations/invitation-acceptance.sql

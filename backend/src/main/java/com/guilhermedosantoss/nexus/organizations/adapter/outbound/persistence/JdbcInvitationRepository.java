@@ -67,6 +67,19 @@ final class JdbcInvitationRepository implements InvitationRepository {
           + " from public.invitations"
           + " where tenant_id = :tenantId and id = :id for update";
 
+  private static final String FIND =
+      "select " + COLUMNS + " from public.invitations where tenant_id = :tenantId and id = :id";
+
+  // Only the PENDING to ACCEPTED transition with its acceptor; the trigger and the CHECK
+  // invitations_acceptance_consistent refuse anything else.
+  private static final String MARK_ACCEPTED =
+      """
+      update public.invitations
+         set status = 'ACCEPTED', accepted_by = :acceptor
+       where tenant_id = :tenantId
+         and id = :id
+      """;
+
   private static final String CHANGE_STATUS =
       """
       update public.invitations
@@ -139,6 +152,31 @@ final class JdbcInvitationRepository implements InvitationRepository {
         .param("id", invitationId)
         .query(JdbcInvitationRepository::toInvitation)
         .optional();
+  }
+
+  @Override
+  public Optional<Invitation> find(TenantId tenantId, UUID invitationId) {
+    guard.requireActive(tenantId);
+    return jdbc.sql(FIND)
+        .param("tenantId", tenantId.value())
+        .param("id", invitationId)
+        .query(JdbcInvitationRepository::toInvitation)
+        .optional();
+  }
+
+  @Override
+  public void markAccepted(TenantId tenantId, UUID invitationId, IdentityId acceptor) {
+    guard.requireActive(tenantId);
+    int changed =
+        jdbc.sql(MARK_ACCEPTED)
+            .param("tenantId", tenantId.value())
+            .param("id", invitationId)
+            .param("acceptor", acceptor.value())
+            .update();
+    if (changed != 1) {
+      // Only called on a row locked in this transaction: anything else is a programming error.
+      throw new IllegalStateException("The locked invitation was not accepted");
+    }
   }
 
   @Override

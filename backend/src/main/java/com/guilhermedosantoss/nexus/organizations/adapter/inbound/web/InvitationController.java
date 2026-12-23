@@ -1,17 +1,21 @@
 package com.guilhermedosantoss.nexus.organizations.adapter.inbound.web;
 
+import com.guilhermedosantoss.nexus.organizations.application.dto.AcceptInvitationCommand;
 import com.guilhermedosantoss.nexus.organizations.application.dto.CreateInvitationCommand;
 import com.guilhermedosantoss.nexus.organizations.application.dto.InvitationCursor;
 import com.guilhermedosantoss.nexus.organizations.application.dto.InvitationPageRequest;
 import com.guilhermedosantoss.nexus.organizations.application.dto.IssuedInvitation;
 import com.guilhermedosantoss.nexus.organizations.application.dto.ListInvitationsQuery;
 import com.guilhermedosantoss.nexus.organizations.application.dto.RevokeInvitationCommand;
+import com.guilhermedosantoss.nexus.organizations.application.usecase.AcceptInvitationUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.CreateInvitationUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.ListInvitationsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.RevokeInvitationUseCase;
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationEmail;
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationNotFoundException;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
+import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
+import com.guilhermedosantoss.nexus.shared.application.dto.ProviderEmail;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import java.net.URI;
 import java.util.Objects;
@@ -34,12 +38,24 @@ class InvitationController implements InvitationAPI {
   private final CreateInvitationUseCase create;
   private final ListInvitationsUseCase list;
   private final RevokeInvitationUseCase revoke;
+  private final AcceptInvitationUseCase accept;
 
   InvitationController(
-      CreateInvitationUseCase create, ListInvitationsUseCase list, RevokeInvitationUseCase revoke) {
+      CreateInvitationUseCase create,
+      ListInvitationsUseCase list,
+      RevokeInvitationUseCase revoke,
+      AcceptInvitationUseCase accept) {
     this.create = Objects.requireNonNull(create, "create");
     this.list = Objects.requireNonNull(list, "list");
     this.revoke = Objects.requireNonNull(revoke, "revoke");
+    this.accept = Objects.requireNonNull(accept, "accept");
+  }
+
+  @Override
+  public AcceptedInvitationResponse accept(
+      AuthenticatedIdentity acceptor, ProviderEmail email, AcceptInvitationRequest request) {
+    return AcceptedInvitationResponse.of(
+        accept.execute(new AcceptInvitationCommand(acceptor, email, request.token())));
   }
 
   @Override

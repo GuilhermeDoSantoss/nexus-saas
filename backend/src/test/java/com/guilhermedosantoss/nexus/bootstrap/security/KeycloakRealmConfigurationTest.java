@@ -32,6 +32,7 @@ class KeycloakRealmConfigurationTest {
   private static final String REALM_FILE = "infra/keycloak/realm/nexus-realm.json";
   private static final String BFF = "nexus-bff";
   private static final String DISPLAY_NAME = "nexus-display-name";
+  private static final String VERIFIED_EMAIL = "nexus-verified-email";
   private static final String INTEGRATION = "nexus-integration-sample";
   private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{[A-Z0-9_]+}");
 
@@ -50,7 +51,7 @@ class KeycloakRealmConfigurationTest {
    */
   @Test
   void theRealmDeclaresOnlyTheSubjectScopeAndTheIntegrationCapabilities() {
-    List<String> expected = new ArrayList<>(List.of("basic", DISPLAY_NAME));
+    List<String> expected = new ArrayList<>(List.of("basic", DISPLAY_NAME, VERIFIED_EMAIL));
     Arrays.stream(IntegrationScope.values()).map(IntegrationScope::value).forEach(expected::add);
 
     assertThat(names(realm.get("clientScopes"))).containsExactlyInAnyOrderElementsOf(expected);
@@ -74,7 +75,8 @@ class KeycloakRealmConfigurationTest {
       String included = scope.get("attributes").get("include.in.token.scope").stringValue();
       boolean capability =
           !"basic".equals(scope.get("name").stringValue())
-              && !DISPLAY_NAME.equals(scope.get("name").stringValue());
+              && !DISPLAY_NAME.equals(scope.get("name").stringValue())
+              && !VERIFIED_EMAIL.equals(scope.get("name").stringValue());
       assertThat(included)
           .as(scope.get("name").stringValue())
           .isEqualTo(String.valueOf(capability));
@@ -92,7 +94,8 @@ class KeycloakRealmConfigurationTest {
     assertThat(bff.get("serviceAccountsEnabled").booleanValue()).isFalse();
     assertThat(bff.get("attributes").get("pkce.code.challenge.method").stringValue())
         .isEqualTo("S256");
-    assertThat(strings(bff.get("optionalClientScopes"))).containsExactly(DISPLAY_NAME);
+    assertThat(strings(bff.get("optionalClientScopes")))
+        .containsExactly(DISPLAY_NAME, VERIFIED_EMAIL);
   }
 
   /**
@@ -120,6 +123,39 @@ class KeycloakRealmConfigurationTest {
       List<String> assigned = new ArrayList<>(strings(client.get("defaultClientScopes")));
       assigned.addAll(strings(client.get("optionalClientScopes")));
       assertThat(assigned.contains(DISPLAY_NAME))
+          .as(client.get("clientId").stringValue())
+          .isEqualTo(BFF.equals(client.get("clientId").stringValue()));
+    }
+  }
+
+  /**
+   * The verified e-mail scope ({@code GOV-30}, {@code ACC-04}) adds exactly two claims, {@code
+   * email} and {@code email_verified}, to the ID token only, never to access tokens, user-info or
+   * introspection, and only the browser client may request it.
+   */
+  @Test
+  void theVerifiedEmailScopeAddsOnlyTheAddressAndItsVerificationToTheIdToken() {
+    JsonNode scope = null;
+    for (JsonNode candidate : realm.get("clientScopes")) {
+      if (VERIFIED_EMAIL.equals(candidate.get("name").stringValue())) {
+        scope = candidate;
+      }
+    }
+    assertThat(scope).isNotNull();
+    List<String> claims = new ArrayList<>();
+    for (JsonNode mapper : scope.get("protocolMappers")) {
+      JsonNode config = mapper.get("config");
+      claims.add(config.get("claim.name").stringValue());
+      assertThat(config.get("id.token.claim").stringValue()).isEqualTo("true");
+      assertThat(config.get("access.token.claim").stringValue()).isEqualTo("false");
+      assertThat(config.get("userinfo.token.claim").stringValue()).isEqualTo("false");
+      assertThat(config.get("introspection.token.claim").stringValue()).isEqualTo("false");
+    }
+    assertThat(claims).containsExactlyInAnyOrder("email", "email_verified");
+    for (JsonNode client : realm.get("clients")) {
+      List<String> assigned = new ArrayList<>(strings(client.get("defaultClientScopes")));
+      assigned.addAll(strings(client.get("optionalClientScopes")));
+      assertThat(assigned.contains(VERIFIED_EMAIL))
           .as(client.get("clientId").stringValue())
           .isEqualTo(BFF.equals(client.get("clientId").stringValue()));
     }
@@ -196,6 +232,7 @@ class KeycloakRealmConfigurationTest {
     Set<String> capabilities = new TreeSet<>(names(realm.get("clientScopes")));
     capabilities.remove("basic");
     capabilities.remove(DISPLAY_NAME);
+    capabilities.remove(VERIFIED_EMAIL);
     for (JsonNode client : realm.get("clients")) {
       List<String> assigned = new ArrayList<>(strings(client.get("defaultClientScopes")));
       assigned.addAll(strings(client.get("optionalClientScopes")));

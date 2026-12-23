@@ -43,27 +43,36 @@ class BrowserLoginConfiguration {
   static final String REGISTRATION_ID = "keycloak";
 
   /**
-   * The single client registration of the BFF.
-   *
-   * <ul>
-   *   <li>Authorization Code with PKCE ({@code requireProofKey}): the framework sends the challenge
-   *       and the verifier even though the client is confidential, so a stolen code is useless.
-   *   <li>Scopes {@code openid} and {@link #DISPLAY_NAME_SCOPE} only: the platform stores no e-mail
-   *       and only the display name, so it asks for nothing else.
-   *   <li>{@code issuerUri} set: the ID token validator rejects a token whose {@code iss} differs.
-   *       Without it the framework silently skips that check.
-   *   <li>No user-info endpoint: everything needed ({@code iss}, {@code sub}, {@code name}) is in
-   *       the ID token.
-   *   <li>Redirect URI from the configured public base URL, never from the request's {@code Host}.
-   * </ul>
-   */
-  /**
    * The realm's dedicated scope that adds only the {@code name} claim to the ID token ({@code
    * GOV-27}, ADR-015). Requested instead of the standard {@code profile} scope, which would also
    * bring the username, given and family names, picture, birthdate and more.
    */
   static final String DISPLAY_NAME_SCOPE = "nexus-display-name";
 
+  /**
+   * The realm's dedicated scope that adds only {@code email} and {@code email_verified} to the ID
+   * token ({@code GOV-30}, {@code ACC-04}). Requested instead of the standard {@code email} scope,
+   * which also puts them in access tokens and the user-info response. Used only to prove that the
+   * person accepting an invitation is its recipient.
+   */
+  static final String VERIFIED_EMAIL_SCOPE = "nexus-verified-email";
+
+  /**
+   * The single client registration of the BFF.
+   *
+   * <ul>
+   *   <li>Authorization Code with PKCE ({@code requireProofKey}): the framework sends the challenge
+   *       and the verifier even though the client is confidential, so a stolen code is useless.
+   *   <li>Scopes {@code openid}, {@link #DISPLAY_NAME_SCOPE} and {@link #VERIFIED_EMAIL_SCOPE}
+   *       only: the display name is stored; the verified address is kept in the session, only to
+   *       prove who may accept an invitation, and never stored.
+   *   <li>{@code issuerUri} set: the ID token validator rejects a token whose {@code iss} differs.
+   *       Without it the framework silently skips that check.
+   *   <li>No user-info endpoint: everything needed ({@code iss}, {@code sub}, {@code name}, {@code
+   *       email}, {@code email_verified}) is in the ID token.
+   *   <li>Redirect URI from the configured public base URL, never from the request's {@code Host}.
+   * </ul>
+   */
   @Bean
   ClientRegistrationRepository clientRegistrationRepository(BrowserLoginSettings settings) {
     ClientRegistration registration =
@@ -73,7 +82,7 @@ class BrowserLoginConfiguration {
             .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
             .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
             .redirectUri(settings.redirectUri(REGISTRATION_ID))
-            .scope(OidcScopes.OPENID, DISPLAY_NAME_SCOPE)
+            .scope(OidcScopes.OPENID, DISPLAY_NAME_SCOPE, VERIFIED_EMAIL_SCOPE)
             .authorizationUri(settings.authorizationUri().toString())
             .tokenUri(settings.tokenUri().toString())
             .issuerUri(settings.issuerUri().toString())

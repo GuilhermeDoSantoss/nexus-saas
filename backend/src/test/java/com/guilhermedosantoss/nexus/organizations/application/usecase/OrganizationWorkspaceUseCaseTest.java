@@ -176,12 +176,7 @@ class OrganizationWorkspaceUseCaseTest {
   void theReadIsDecidedByThePermissionGuard() {
     IdentityId owner = memberships.member(MembershipRole.OWNER);
     GetOrganizationUseCase guarded =
-        new DefaultGetOrganizationUseCase(
-            (access, permission, facts) ->
-                com.guilhermedosantoss.nexus.shared.domain.authorization.AuthorizationDecision
-                    .DENIED_FOR_ROLE,
-            runner,
-            organizations);
+        new DefaultGetOrganizationUseCase(new RefusingGuard(), runner, organizations);
 
     assertThatThrownBy(() -> guarded.execute(access(owner, MembershipRole.OWNER)))
         .isInstanceOf(PermissionDeniedException.class);
@@ -380,6 +375,29 @@ class OrganizationWorkspaceUseCaseTest {
     @Override
     public void update(Membership membership) {
       throw new AssertionError("a settings change never writes a membership");
+    }
+  }
+
+  /** A guard that refuses every decision, to prove the read asks it before anything else. */
+  private static final class RefusingGuard implements PermissionGuard {
+
+    @Override
+    public com.guilhermedosantoss.nexus.shared.domain.authorization.AuthorizationDecision decide(
+        com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess access,
+        com.guilhermedosantoss.nexus.shared.domain.authorization.Permission permission,
+        com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts facts) {
+      return com.guilhermedosantoss.nexus.shared.domain.authorization.AuthorizationDecision
+          .DENIED_FOR_ROLE;
+    }
+
+    @Override
+    public com.guilhermedosantoss.nexus.shared.domain.authorization.AuthorizationDecision
+        decideForRole(
+            com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole role,
+            com.guilhermedosantoss.nexus.shared.domain.authorization.Permission permission,
+            com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts facts) {
+      return com.guilhermedosantoss.nexus.shared.domain.authorization.AuthorizationDecision
+          .DENIED_FOR_ROLE;
     }
   }
 }

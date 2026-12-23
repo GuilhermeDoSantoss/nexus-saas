@@ -4,6 +4,7 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.AuthorizationDecision;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.Permission;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 
 /**
  * Decides whether the member behind a resolved tenant access may perform an action ({@code
@@ -49,4 +50,12 @@ public interface PermissionGuard {
       throw new PermissionDeniedException();
     }
   }
+
+  /**
+   * The decision the matrix gives to a member holding {@code role}, outside any request. Used to
+   * re-check, at the moment it is exercised, an authority granted earlier by someone else: the
+   * acceptance of an invitation asks whether its inviter may still grant the invited role ({@code
+   * ACC-04}). Never a substitute for {@link #decide} on the caller's own access.
+   */
+  AuthorizationDecision decideForRole(TenantRole role, Permission permission, ResourceFacts facts);
 }
