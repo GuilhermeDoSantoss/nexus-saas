@@ -7,13 +7,15 @@
 > policy in `USING` and `WITH CHECK`); the runtime role reads its own organization's rows and
 > inserts three columns, nothing else. The same delivery replaces the fixture-only membership
 > lookup with the production function `lookup.memberships_of_principal`, owned by `nexus_lookup`
-> per ADR-013 (A2), which returns only the active memberships of one validated principal. No use
-> case, endpoint, role change or revocation flow exists yet; deciding what a role may do is the
-> permission matrix (`ACC-01`), and choosing the tenant from the route is the resolver (`ISO-06`).
+> per ADR-013 (A2), which returns only the active memberships of one validated principal. Listing,
+> role changes and removal are member administration (`ACC-02`, see MEMBER_ADMINISTRATION.md);
+> deciding what a role may do is the permission matrix (`ACC-01`), and choosing the tenant from the
+> route is the resolver (`ISO-06`).
 
 **Estado:** implementado, testado e **integrado** na `main` (PR 34, `f4c0640`, CI e CodeQL verdes);
-aceito pelo responsável em 2026-12-22. Não há use case, endpoint nem tela: o código
-concede e lê memberships apenas pelo repositório, dentro de uma transação de tenant.
+aceito pelo responsável em 2026-12-22. Listar, trocar papel e remover membros são a
+[administração de membros](MEMBER_ADMINISTRATION.md) (`ACC-02`), que acrescentou o
+privilégio de `UPDATE (role, status)` e o carimbo de `revoked_at` pelo banco descritos na seção 4.
 
 <p align="center">
   <a href="diagrams/rendered/37-global-identity.light.svg">
@@ -84,7 +86,7 @@ que é a pergunta do lookup, e a verificação da chave estrangeira para `identi
 
 | Role | Pode | Não pode |
 |---|---|---|
-| `nexus_app` | `SELECT` das linhas da organização ligada à transação; `INSERT (tenant_id, identity_id, role)` na própria organização | `UPDATE`, `DELETE`, `TRUNCATE`; inserir `status` ou `created_at`; ver ou criar linha de outra organização; ler qualquer linha sem contexto |
+| `nexus_app` | `SELECT` das linhas da organização ligada à transação; `INSERT (tenant_id, identity_id, role)` na própria organização; `UPDATE (role, status)` nas linhas da própria organização (`ACC-02`) | `DELETE`, `TRUNCATE`; `UPDATE` de `tenant_id`, `identity_id`, `created_at` ou `revoked_at`; inserir `status` ou `created_at`; ver, criar ou alterar linha de outra organização; ler qualquer linha sem contexto |
 | `nexus_lookup` | `SELECT (tenant_id, identity_id, role, status)` em `memberships` e `(id, status)` em `tenants`, por policies só de leitura | Qualquer outra coluna (nome, slug, datas), escrita, login |
 | `PUBLIC` | Nada | Tudo |
 
@@ -94,8 +96,11 @@ de linhas está no `WHERE` da função, que é o único código executado com es
 nominal `ApprovedLookupAccess.APPLICATION` lista exatamente essas colunas, e qualquer coluna, função
 ou privilégio a mais reprova o build.
 
-Revogar e trocar papel exigem `UPDATE`, que a runtime não tem: entram com a administração de
-membros, cada uma com o privilégio mínimo que precisar.
+Revogar e trocar papel usam `UPDATE (role, status)`, concedido pela administração de membros
+(`ACC-02`, changeset `organizations/membership-administration.sql`). `revoked_at` não é gravável
+pela runtime: a trigger `memberships_stamp_revocation` o carimba pela transição de status
+(`ACTIVE` → `REVOKED`: agora; volta a `ACTIVE`: limpo; demais casos: mantido). O mesmo privilégio é
+o que permite o lock das linhas (`FOR UPDATE`) que protege o último OWNER.
 
 ## 5. Lookup de memberships antes do contexto (`ISO-03`)
 
@@ -140,16 +145,18 @@ tenant](TENANT_ACCESS_RESOLUTION.md)).
 | Papel global na identidade | Contradiz o requisito central: o papel vale em uma organização |
 | Lookup por view ou leitura direta pela runtime | Daria à runtime todas as memberships de todos os clientes; rejeitado no ADR-013 |
 | Filtrar organizações suspensas na função | Esconderia a diferença entre "suspensa" e "sem acesso", que o resolvedor precisa responder de forma distinta (`GOV-15`) |
-| `UPDATE` para a runtime já agora | Privilégio sem uso concreto; revogar, trocar papel e reativar por convite ainda não têm caso de uso implementado |
+| `UPDATE` para a runtime já no `ORG-06` | Privilégio sem uso concreto naquele momento; concedido no `ACC-02`, só em `role` e `status`, junto com os casos de uso que o usam |
 
 ## 8. Trade-offs e riscos residuais
 
 - Reconvidar uma pessoa revogada reativa a mesma linha (desenho aprovado, D-04 da
-  rastreabilidade). Isso exigirá `UPDATE` de `status` e `revoked_at` pela runtime, concedido só
-  com os convites; até lá uma pessoa revogada não volta, e uma nova concessão para o mesmo par é
-  recusada como duplicidade.
-- A unicidade de um `OWNER` por organização, ou a proibição de remover o último, não está no banco:
-  pertence às regras de administração de membros e ao provisionamento (`ORG-02`).
+  rastreabilidade). O `UPDATE (role, status)` e a trigger de `revoked_at` já cobrem a volta a
+  `ACTIVE`; o caso de uso chega com os convites (`ACC-04`). Até lá uma pessoa revogada não volta, e
+  uma nova concessão para o mesmo par é recusada como duplicidade.
+- A proibição de remover ou rebaixar o último OWNER não é uma constraint: é a regra
+  `OwnerContinuity`, aplicada sob o lock ordenado das linhas de OWNER
+  ([administração de membros](MEMBER_ADMINISTRATION.md), seção 4). Uma constraint ou trigger que
+  contasse OWNERs não veria, em `READ COMMITTED`, a alteração concorrente ainda não confirmada.
 - O lookup devolve organizações suspensas; um resolvedor que esqueça o estado concederia contexto
   a uma organização suspensa. O `ISO-06` tem esse teste em três níveis (unitário, banco e HTTP), e a
   mutação que ignora o estado é reprovada.
@@ -159,7 +166,7 @@ tenant](TENANT_ACCESS_RESOLUTION.md)).
 | Mudança | Consequência | O que detecta |
 |---|---|---|
 | Remover `FORCE` ou tornar a policy permissiva | Vazamento entre organizações | `TenantIsolationCatalog` e testes de RLS |
-| Conceder `UPDATE`/`DELETE` à runtime | Membership alterada ou apagada sem trilha | Verificador de privilégios e testes de operações negadas |
+| Conceder `DELETE`, ou `UPDATE` além de `role` e `status`, à runtime | Membership apagada, movida ou com fim forjado | `MembershipRowLevelSecurityIntegrationTest` (operações negadas e carimbo de `revoked_at`) |
 | Devolver mais colunas no lookup | Exposição de dados antes do contexto | `RestrictedLookupCatalog` e teste de colunas |
 | Trocar a chave primária por um UUID | Dois vínculos para a mesma pessoa | Testes de duplicidade e de concorrência |
 | Traduzir qualquer violação de unicidade como duplicidade | Erro mascarado se outra constraint única surgir | Revisão (mutante hoje equivalente, seção 6) |

@@ -7,9 +7,11 @@
 > `provisioning_requests`) and are protected by minimal grants and narrow access paths.
 
 Status: Proposta — conciliada com o modelo de dados do Blueprint v3.1 em 2026-12-20. Implementada
-até agora: `identities` (`IAM-04`, 2026-12-21), `tenants` (`ORG-01`) e `memberships` (`ORG-06`, PR
-34), cujas fontes de verdade passaram a ser os changesets `identity/global-identities.sql`,
-`organizations/tenants.sql` e `organizations/memberships.sql`; as demais tabelas ainda não existem.
+até agora: `identities` (`IAM-04`), `tenants` (`ORG-01`), `memberships` (`ORG-06`, com a
+administração do `ACC-02`), `plans`, `subscriptions` e `usage` (`ENT-01`), `audit_events`
+(`AUD-01`, com os papéis de troca do `ACC-02`) e `provisioning_requests` (`ORG-02`). Para essas
+tabelas a fonte de verdade são os changesets em `backend/src/main/resources/db/changelog/` e a
+visão 17 dos diagramas; as demais ainda não existem.
 
 Tudo neste documento é **proposta**. Nomes, tipos, constraints e índices serão finalizados nos
 changesets Liquibase e revisados nas microtarefas de Tenant Isolation. Depois disso, as
@@ -156,6 +158,8 @@ erDiagram
         text resource_id
         timestamptz occurred_at
         text correlation_id
+        text previous_role
+        text new_role
     }
 
     identities ||--o{ memberships : "participa"
@@ -231,7 +235,7 @@ seção 2 e FK `tenant_id → tenants(id)`. A tabela `tenants` guarda a organiza
 | Tabela | Módulo | Chave primária | Foreign keys compostas | Unicidade e checks |
 |---|---|---|---|---|
 | `tenants` | `organizations` | `id` | — | **Implementada** (`ORG-01`). `UNIQUE (slug)` global; `CHECK` de UUID v4, formato do slug (3 a 63), nome (NFC, 1 a 150, sem controle nem direção de texto), `status IN ('ACTIVE','SUSPENDED')` e `version >= 0`. Policy usa `id`; runtime só `SELECT` e `INSERT (id, slug, name)` ([organização](../ORGANIZATION.md)) |
-| `memberships` | `organizations` | `(tenant_id, identity_id)` | `tenant_id → tenants(id)`; `identity_id → identities(id)` | **Implementada** (`ORG-06`, PR 34). `CHECK` de `role` (`OWNER`, `ADMIN`, `MANAGER`, `MEMBER`, `VIEWER`) e `status` (`ACTIVE`, `REVOKED`); `revoked_at` presente se e só se revogada, e não anterior a `created_at`; índice `(identity_id)` para o lookup. Runtime só `SELECT` e `INSERT (tenant_id, identity_id, role)` ([memberships](../MEMBERSHIPS.md)) |
+| `memberships` | `organizations` | `(tenant_id, identity_id)` | `tenant_id → tenants(id)`; `identity_id → identities(id)` | **Implementada** (`ORG-06`, PR 34). `CHECK` de `role` (`OWNER`, `ADMIN`, `MANAGER`, `MEMBER`, `VIEWER`) e `status` (`ACTIVE`, `REVOKED`); `revoked_at` presente se e só se revogada, e não anterior a `created_at`; índice `(identity_id)` para o lookup. Runtime com `SELECT`, `INSERT (tenant_id, identity_id, role)` e `UPDATE (role, status)` (`ACC-02`); `revoked_at` carimbado pela trigger `memberships_stamp_revocation`; sem `DELETE` ([memberships](../MEMBERSHIPS.md), [administração de membros](../MEMBER_ADMINISTRATION.md)) |
 | `invitations` | `organizations` | `(tenant_id, id)` | `(tenant_id, invited_by) → memberships(tenant_id, identity_id)`; `accepted_by → identities(id)` | `UNIQUE (token_hash)`; `CHECK` de `status`; índice único parcial `(tenant_id, lower(email)) WHERE status = 'PENDING'` |
 | `subscriptions` | `entitlements` | `(tenant_id, id)` | `plan_code → plans(code)`; `(tenant_id, payment_id) → payments(tenant_id, id)` | `CHECK (status IN ('ACTIVE','SUSPENDED'))`; índice único parcial `(tenant_id) WHERE status = 'ACTIVE'` (ver ponto 7); índice único parcial `(tenant_id, payment_id) WHERE payment_id IS NOT NULL`; `CHECK (ends_at IS NULL OR ends_at > starts_at)` |
 | `usage` | `entitlements` | `tenant_id` | — | `CHECK (active_projects >= 0)` |
@@ -240,7 +244,7 @@ seção 2 e FK `tenant_id → tenants(id)`. A tabela `tenants` guarda a organiza
 | `tasks` | `projects` | `(tenant_id, id)` | `(tenant_id, project_id) → projects(tenant_id, id)`; `(tenant_id, assignee_identity_id) → memberships(tenant_id, identity_id)` | `CHECK` de `status`; `CHECK (version >= 0)` |
 | `payments` | `payments` | `(tenant_id, id)` | `(tenant_id, requested_by) → memberships(tenant_id, identity_id)`; `plan_code → plans(code)` | `UNIQUE (tenant_id, idempotency_key)`; índice único parcial `(provider, provider_reference) WHERE provider_reference IS NOT NULL`; `CHECK (amount_cents > 0)`; `CHECK (currency = 'BRL')`; `CHECK` de `method` e `status` |
 | `payment_events` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | `UNIQUE (provider, provider_event_id)` |
-| `audit_events` | `audit` | `(tenant_id, id)` | `tenant_id → tenants(id)`; ator referenciado por valor, para a trilha sobreviver a mudanças de membership | Append-only: runtime só com `INSERT` (o `SELECT` entra com a consulta da trilha); sem `UPDATE`/`DELETE`/`TRUNCATE`; trigger de rejeição até para o dono; `CHECK` de formato em `action`, `resource_type`, `resource_id` e `correlation_id`; sem `metadata` livre (`AUD-01`) |
+| `audit_events` | `audit` | `(tenant_id, id)` | `tenant_id → tenants(id)`; ator referenciado por valor, para a trilha sobreviver a mudanças de membership | Append-only: runtime só com `INSERT` (o `SELECT` entra com a consulta da trilha); sem `UPDATE`/`DELETE`/`TRUNCATE`; trigger de rejeição até para o dono; `CHECK` de formato em `action`, `resource_type`, `resource_id` e `correlation_id`; sem `metadata` livre (`AUD-01`) Troca de papel com `previous_role` e `new_role` tipados, ambos ou nenhum (`ACC-02`) |
 
 Por que as foreign keys são compostas: com `(tenant_id, project_id) → projects(tenant_id, id)`
 o próprio banco rejeita uma tarefa do tenant A apontando para um projeto do tenant B, mesmo que

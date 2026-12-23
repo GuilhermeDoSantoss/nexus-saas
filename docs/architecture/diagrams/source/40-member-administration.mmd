@@ -1,0 +1,68 @@
+%% Nexus SaaS - member administration and the protection of the last OWNER (ACC-02).
+%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/organizations/adapter/inbound/web/MemberAPI.java,
+%% organizations/application/usecase/MemberAdministration.java,
+%% organizations/application/usecase/DefaultChangeMemberRoleUseCase.java,
+%% organizations/application/usecase/DefaultRemoveMemberUseCase.java,
+%% organizations/domain/membership/OwnerContinuity.java,
+%% organizations/adapter/outbound/persistence/JdbcMembershipRepository.java,
+%% backend/src/main/resources/db/changelog/organizations/membership-administration.sql,
+%% backend/src/main/resources/db/changelog/audit/audit-role-change.sql,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/organizations/application/usecase/MemberAdministrationIntegrationTest.java,
+%% docs/architecture/MEMBER_ADMINISTRATION.md.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Administração de membros e a proteção do último OWNER
+  accDescr {
+    Um OWNER ou ADMIN envia PATCH ou DELETE em /app/api/v1/organizations/(organização)/members/(membro)
+    com a sessão do BFF e o token CSRF. O resolvedor de tenant confirma a membership ativa em
+    organização ativa e entrega o papel. Antes de abrir transação, papéis que nunca administram
+    membros, MANAGER, MEMBER e VIEWER, recebem 403. Na transação da organização, uma única
+    instrução trava, em ordem de identidade, as linhas de todos os OWNERs ativos, do ator e do
+    alvo, com espera limitada. O ator é relido da linha travada: revogado é 404, papel mudado é
+    409. A matriz de permissões decide com o papel do alvo lido sob lock: ADMIN nunca atua sobre
+    OWNER nem concede OWNER, o que é 403. A regra do último OWNER recusa remover ou rebaixar o
+    único OWNER ativo com 409. Depois, a membership é atualizada e o evento de auditoria é gravado,
+    com o papel anterior e o novo quando é troca de papel, na mesma transação. Uma segunda
+    operação concorrente espera os locks, relê as linhas confirmadas e é recusada se deixaria a
+    organização sem OWNER. A listagem administrativa e a visão de colaboração são leituras
+    paginadas separadas, com DTOs separados.
+  }
+
+  person(["OWNER ou ADMIN"])
+  request["`**PATCH ou DELETE**<br/>/organizations/{tenantId}/members/{identityId}<br/>sessão do BFF · CSRF`"]
+  resolver["`**TenantAccessResolver**<br/>membership ativa · organização ativa<br/>sem membership → 404`"]
+  precheck["`**Papel que nunca administra**<br/>MANAGER · MEMBER · VIEWER → 403<br/>antes de qualquer acesso ao banco`"]
+
+  subgraph tx["Uma transação PostgreSQL da organização · tudo ou nada · Row-Level Security"]
+    direction TB
+    lock["`**1. Lock ordenado**<br/>OWNERs ativos + ator + alvo<br/>FOR UPDATE · ordem de identidade · lock_timeout`"]
+    actor["`**2. Ator relido sob lock**<br/>revogado → 404 · papel mudou → 409`"]
+    matrix["`**3. Matriz de permissões**<br/>papel do alvo lido sob lock<br/>ADMIN sobre OWNER ou concedendo OWNER → 403`"]
+    continuity["`**4. Último OWNER**<br/>único OWNER ativo sairia → 409`"]
+    write["`**5. memberships**<br/>papel ou status REVOKED<br/>revoked_at carimbado pelo banco`"]
+    audit["`**6. audit_events**<br/>membership.role_changed com papel anterior e novo<br/>membership.removed · por último`"]
+    lock --> actor --> matrix --> continuity --> write --> audit
+  end
+
+  concurrent["`**Operação concorrente**<br/>espera os locks · relê o que foi confirmado<br/>recusada se não restaria OWNER`"]
+  done["`**200 ou 204**<br/>acesso do removido termina<br/>na próxima requisição`"]
+  rollback["Falha em qualquer passo:<br/>ROLLBACK, nada muda"]
+  reads["`**Leituras paginadas, pela matriz**<br/>GET /members: OWNER · ADMIN · MANAGER<br/>papel, status, datas<br/>GET /collaborators: todos menos VIEWER<br/>só identificadores`"]
+
+  subgraph legend["Legenda"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendNote["Caminho alternativo"]
+  end
+
+  person --> request --> resolver --> precheck --> tx
+  concurrent -.->|"espera"| lock
+  audit -->|"COMMIT"| done
+  tx -.-> rollback
+  resolver -.-> reads
+  done ~~~ legend
+
+  class request,resolver,precheck,lock,actor,matrix,continuity,write,audit,done,reads,legendImplemented implemented
+  class concurrent,rollback,legendNote note
+  class person person
+  class tx boundary
+  class legend legendBox

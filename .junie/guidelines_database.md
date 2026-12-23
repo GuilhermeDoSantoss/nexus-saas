@@ -262,6 +262,26 @@ select active_projects, project_limit
 Todo fluxo que precise de mais de um lock (criar, arquivar, importar, ativar assinatura) os
 adquire nessa ordem para não gerar deadlock. Um lock novo exige atualizar esta linha e o ADR.
 
+### Último OWNER (lock pessimista em `memberships`, `ACC-02`)
+
+```sql
+select tenant_id, identity_id, role, status
+  from public.memberships
+ where tenant_id = :tenantId
+   and (identity_id in (:actor, :target) or (role = 'OWNER' and status = 'ACTIVE'))
+ order by identity_id
+   for update;
+```
+
+1. `set local lock_timeout` na mesma transação (espera limitada; `55P03` vira erro transitório).
+2. Uma única instrução trava OWNERs ativos, ator e alvo **em ordem de identidade**: nunca travar
+   essas linhas em instruções separadas, que podem adquirir em ordens diferentes.
+3. Reler o ator da linha travada e decidir com os fatos travados; só então escrever e auditar.
+
+`memberships` já é a última tabela da ordem global; o lock não muda a ordem. Toda escrita nova em
+`memberships` que possa remover um OWNER passa por esse lock
+([administração de membros](../docs/architecture/MEMBER_ADMINISTRATION.md)).
+
 ### Lost update (lock otimista)
 
 ```sql
