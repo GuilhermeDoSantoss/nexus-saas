@@ -2,6 +2,9 @@
 %% Backed by: backend/src/main/resources/db/changelog/identity/global-identities.sql,
 %% backend/src/main/resources/db/changelog/organizations/tenants.sql,
 %% backend/src/main/resources/db/changelog/organizations/memberships.sql,
+%% backend/src/main/resources/db/changelog/entitlements/plan-catalog-and-entitlements.sql,
+%% backend/src/main/resources/db/changelog/audit/audit-events.sql,
+%% backend/src/main/resources/db/changelog/organizations/provisioning-requests.sql,
 %% docs/architecture/data/relational-model.md (the full planned model).
 %% Entity-relationship diagrams take their colours from theme/<theme>.json. Only implemented tables
 %% are drawn: the planned ones live in the relational model, so nothing here looks functional
@@ -9,14 +12,16 @@
 erDiagram
   accTitle: Modelo entidade-relacionamento implementado
   accDescr {
-    As três tabelas que existem no schema migrado. identities guarda a identidade global, com
-    identificador UUID versão 4 e o par único emissor e sujeito. tenants guarda a organização,
-    com slug único global, nome, estado ACTIVE ou SUSPENDED e versão, isolada por Row-Level
-    Security sobre o próprio identificador. memberships liga as duas: chave composta por
-    organização e identidade, papel, estado ACTIVE ou REVOKED e datas de criação e revogação,
-    isolada pela policy canônica sobre tenant_id. Uma identidade participa de várias
-    organizações, uma organização tem vários membros. As demais tabelas do produto são
-    planejadas e aparecem só no modelo relacional.
+    As oito tabelas que existem no schema migrado. Três são globais: identities, a identidade
+    global com o par único emissor e sujeito; plans, o catálogo FREE e PRO com o limite de
+    projetos ativos, lido pela aplicação e alterado só por migration; e provisioning_requests,
+    o registro de idempotência da criação de organizações, por identidade, operação e chave,
+    com a organização criada, que a aplicação só insere. tenants é a organização, isolada por
+    Row-Level Security sobre o próprio identificador. As tenant-scoped, isoladas pela policy
+    canônica sobre tenant_id, são memberships, que liga identidade e organização com papel e
+    estado; subscriptions, com um período base FREE sem fim por organização; usage, o contador
+    de projetos ativos; e audit_events, a trilha de auditoria que só aceita inserção. As demais
+    tabelas do produto são planejadas e aparecem só no modelo relacional.
   }
 
   identities {
@@ -41,5 +46,47 @@ erDiagram
     timestamptz created_at "default now()"
     timestamptz revoked_at "só quando REVOKED"
   }
+  plans {
+    text code PK "FREE ou PRO; global"
+    int active_project_limit "FREE 5, PRO 50"
+    boolean requires_payment "PRO só com pagamento"
+  }
+  subscriptions {
+    uuid tenant_id PK, FK "RLS: policy canônica"
+    uuid id PK "UUID v4"
+    text plan_code FK "um FREE sem fim por organização"
+    text status "ACTIVE ou SUSPENDED"
+    timestamptz starts_at "default now()"
+    timestamptz ends_at "nulo no FREE"
+  }
+  usage {
+    uuid tenant_id PK, FK "RLS: policy canônica"
+    int active_projects "default 0, nunca negativo"
+    timestamptz updated_at "default now()"
+  }
+  audit_events {
+    uuid tenant_id PK, FK "RLS; só INSERT, trigger recusa o resto"
+    uuid id PK "UUID v4"
+    uuid actor_identity_id "por valor, sem FK"
+    text action "vocabulário fechado"
+    text resource_type "uma palavra"
+    text resource_id "token sem espaços"
+    timestamptz occurred_at "default now()"
+    text correlation_id "formato do filtro, opcional"
+  }
+  provisioning_requests {
+    uuid identity_id PK, FK "global; só INSERT"
+    text operation PK "organization.create"
+    text idempotency_key PK "16 a 128, sem texto livre"
+    text payload_hash "SHA-256, sem nome nem slug"
+    uuid organization_id FK, UK "adiada para o commit"
+    timestamptz created_at "default now()"
+  }
   identities ||--o{ memberships : "participa"
   tenants ||--o{ memberships : "possui"
+  tenants ||--|{ subscriptions : "tem período"
+  plans ||--o{ subscriptions : "define"
+  tenants ||--|| usage : "consome"
+  tenants ||--o{ audit_events : "registra"
+  identities ||--o{ provisioning_requests : "solicita"
+  tenants ||--o| provisioning_requests : "resulta de"
