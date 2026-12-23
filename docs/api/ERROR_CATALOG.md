@@ -186,7 +186,7 @@ Códigos de negócio publicados:
 | `tenant.invalid_identifier` | `INVALID_INPUT` | `400` | `TenantId` (`shared.domain.tenant`) | O identificador de organização recebido não é um UUID versão 4 na forma canônica. O `detail` é constante e não repete o valor recebido |
 | `tenant.not_found` | `NOT_FOUND` | `404` | `TenantAccessResolver` (`shared.application.usecase`) | A pessoa não tem membership ativa na organização da rota: nenhuma membership, membership revogada, organização inexistente ou de terceiros. Uma só resposta para todos os casos; `detail` constante, sem o identificador |
 | `tenant.suspended` | `ACCESS_DENIED` | `403` | `TenantAccessResolver` (`shared.application.usecase`) | A pessoa é membro ativo, mas a organização está suspensa (`GOV-15`): toda operação de negócio é negada, leitura ou escrita. Só membros ativos recebem esta resposta |
-| `tenant.service_principal_not_linked` | `ACCESS_DENIED` | `403` | Borda HTTP do resolvedor (`access.adapter.inbound.web`) | Um token de integração pediu o contexto de uma organização; nenhum service principal é vinculado a organização até o `IAM-05`. A resposta não depende da organização pedida |
+| `tenant.service_principal_not_linked` | `ACCESS_DENIED` | `403` | Borda HTTP do resolvedor (`access.adapter.inbound.web`) | Um token de integração chegou a uma rota feita para pessoas (membro com papel). Um service principal nunca tem papel: atua só pelo próprio vínculo, nas rotas de integração (`IAM-05`, [ADR-016](../adr/ADR-016-service-principal-links.md)). A resposta não depende da organização pedida nem do vínculo. O código manteve o nome publicado |
 | `authorization.permission_denied` | `ACCESS_DENIED` | `403` | `PermissionGuard` (`shared.application.usecase`) | O membro está ativo numa organização ativa, mas o seu papel não permite a ação, ou a permite só num recurso a que o membro não está ligado. `detail` constante: não cita ação, papel nem identificador ([autorização por papel](../architecture/AUTHORIZATION.md)) |
 | `organization.invalid_name` | `INVALID_INPUT` | `400` | `OrganizationName` (`organizations.domain.organization`) | Nome vazio depois da normalização, com mais de 150 caracteres, ou com caractere de controle ou de direção de texto. `detail` constante |
 | `organization.invalid_slug` | `INVALID_INPUT` | `400` | `OrganizationSlug` (`organizations.domain.organization`) | Slug fora do formato: 3 a 63 letras minúsculas, dígitos ou hífens isolados. `detail` constante |
@@ -229,8 +229,10 @@ formado de uma organização que não existe, ou à qual o chamador não pertenc
 revelada. Os quatro códigos `tenant.*` são produzidos pelo resolvedor de tenant (`ISO-06`,
 [resolução do tenant](../architecture/TENANT_ACCESS_RESOLUTION.md)). São observáveis em produção
 nas rotas de membros (`ACC-02`), as primeiras rotas tenant-scoped de uma capacidade de negócio;
-`tenant.service_principal_not_linked` segue provado por uma rota de teste, porque nenhuma rota de
-negócio é exposta à API de integração antes do `IAM-05`.
+`tenant.service_principal_not_linked` segue provado por uma rota de teste. Nas rotas de integração,
+um token sem vínculo ativo com a organização da rota recebe `404 tenant.not_found` e uma organização
+suspensa `403 tenant.suspended`, como para pessoas (`IAM-05`); nenhuma operação de integração de
+produção existe ainda.
 
 ## 5. Extensão `details`
 

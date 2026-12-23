@@ -137,9 +137,9 @@ class HttpSecurityIntegrationTest {
   }
 
   /**
-   * Business access stays closed until service principals are bound to tenants ({@code IAM-05}):
-   * the production catalog declares no operation, so even a token holding every capability reaches
-   * nothing, whatever organization or resource the path names.
+   * Business access stays closed until the first integration operation is declared: the production
+   * catalog declares none, so even a token holding every capability, and linked to an organization
+   * ({@code IAM-05}), reaches nothing, whatever organization or resource the path names.
    */
   @ParameterizedTest
   @ValueSource(

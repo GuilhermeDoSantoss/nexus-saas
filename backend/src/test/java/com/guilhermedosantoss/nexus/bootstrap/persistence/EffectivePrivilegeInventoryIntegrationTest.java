@@ -80,6 +80,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app lookup.memberships_of_principal EXECUTE
       nexus_app lookup.organizations_of_principal EXECUTE
       nexus_app lookup.provisioning_result EXECUTE
+      nexus_app lookup.service_principal_link EXECUTE
       nexus_app memberships SELECT
       nexus_app memberships.identity_id INSERT
       nexus_app memberships.role INSERT
@@ -116,6 +117,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_lookup lookup.memberships_of_principal EXECUTE
       nexus_lookup lookup.organizations_of_principal EXECUTE
       nexus_lookup lookup.provisioning_result EXECUTE
+      nexus_lookup lookup.service_principal_link EXECUTE
       nexus_lookup memberships.identity_id SELECT
       nexus_lookup memberships.role SELECT
       nexus_lookup memberships.status SELECT
@@ -126,6 +128,10 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_lookup provisioning_requests.organization_id SELECT
       nexus_lookup provisioning_requests.payload_hash SELECT
       nexus_lookup schema public USAGE
+      nexus_lookup service_principal_links.issuer SELECT
+      nexus_lookup service_principal_links.status SELECT
+      nexus_lookup service_principal_links.subject SELECT
+      nexus_lookup service_principal_links.tenant_id SELECT
       nexus_lookup tenants.id SELECT
       nexus_lookup tenants.name SELECT
       nexus_lookup tenants.slug SELECT

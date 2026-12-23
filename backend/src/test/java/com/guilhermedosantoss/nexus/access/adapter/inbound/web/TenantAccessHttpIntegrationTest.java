@@ -335,9 +335,9 @@ class TenantAccessHttpIntegrationTest {
   }
 
   /**
-   * An integration token with the right scope reaches the route and is refused there: no service
-   * principal is linked to an organization yet ({@code IAM-05}). The refusal is the same for any
-   * organization, real or not.
+   * An integration token with the right scope reaches a route for people and is refused there: a
+   * service principal never has a role, linked or not ({@code IAM-05}). The refusal is the same for
+   * any organization, real or not.
    */
   @Test
   void anIntegrationTokenWithTheRightScopeIsNotLinkedToAnyOrganization() {
