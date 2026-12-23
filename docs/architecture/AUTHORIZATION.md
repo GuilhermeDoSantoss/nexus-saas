@@ -13,7 +13,7 @@
 > The matrix reads nothing from the database and keeps no state.
 
 **Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**, com as decisões do `GOV-25`;
-aceite pendente do CI verde da `main` (bloqueado pelo `Secret scan`, ver `INC-01` no checklist). O primeiro caso de uso de
+**aceito em 2026-12-23**, com a `main` em `5db4de7` e CI e CodeQL verdes. O primeiro caso de uso de
 negócio que usa a matriz é a [administração de membros](MEMBER_ADMINISTRATION.md) (`ACC-02`);
 projetos, tarefas e pagamentos trarão os seus. Rotas de teste continuam provando as células
 que nenhuma rota de negócio exercita ainda.

@@ -12,7 +12,8 @@
 > concurrency, privacy of the idempotency records), over real HTTP, and in a laboratory run with
 > Keycloak.
 
-**Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**; aceite pendente do CI verde da `main`. Demonstrado em laboratório (Compose, Keycloak real,
+**Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**;
+**aceito em 2026-12-23**, com a `main` em `5db4de7` e CI e CodeQL verdes. Demonstrado em laboratório (Compose, Keycloak real,
 duas pessoas sintéticas). Não há leitura de organização por HTTP ainda (`ORG-03`): o `Location` da
 resposta identifica o recurso que essa leitura servirá.
 
