@@ -152,6 +152,20 @@ public final class TestIdentityProvider {
             .build());
   }
 
+  /**
+   * Token of the service principal {@code subject}, with the scope claim {@code scopeClaim} and any
+   * {@code extraClaims}, such as a tenant claim that must carry no weight ({@code IAM-05}).
+   */
+  public String tokenForServicePrincipal(
+      String subject, String scopeClaim, Map<String, Object> extraClaims) {
+    JWTClaimsSet.Builder claims =
+        new JWTClaimsSet.Builder(claims(ISSUER, AUDIENCE, Instant.now().plusSeconds(300)))
+            .subject(subject)
+            .claim("scope", scopeClaim);
+    extraClaims.forEach(claims::claim);
+    return sign(trustedKey, claims.build());
+  }
+
   /** Like {@link #tokenWithScope(String)}, but already expired. */
   public String expiredTokenWithScope(String scopeClaim) {
     return sign(
