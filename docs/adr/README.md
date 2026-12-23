@@ -32,6 +32,7 @@
 | [ADR-012](ADR-012-subscription-expiration-and-reversals.md) | Expiração de assinatura, estornos e chargebacks | Proposto | P0 |
 | [ADR-013](ADR-013-lookup-function-ownership.md) | Propriedade e privilégios das funções de lookup anteriores ao contexto de tenant | **Aceito** em 2026-12-21 (`GOV-23`). Mecanismo em `main` e validado com fixtures (`ISO-03`); primeira função de produção (`IAM-04`); função de memberships e Tenant Resolver pendentes (`ORG-02`, `ISO-06`) | P0 |
 | [ADR-014](ADR-014-runtime-access-to-planned-global-tables.md) | Acesso da runtime às tabelas globais planejadas (`provisioning_requests` e `plans`) | **Aceito** em 2026-12-21 (`GOV-24`); as tabelas entram com `ORG-02` e `ENT-01` | P0 |
+| [ADR-015](ADR-015-display-name-writer.md) | Escrita restrita do nome de exibição (função `SECURITY DEFINER` de role própria, escopo dedicado no realm) | **Aceito** em 2026-12-23 (`GOV-27`, alternativa W1); implementado no PR que o introduz |
 
 ## ADRs exigidos pelo Blueprint v3.1
 

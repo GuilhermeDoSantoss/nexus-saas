@@ -202,7 +202,7 @@ do par; `INSERT` sem `ON CONFLICT`; emissor não conferido; sujeito com `trim`.
 | Identificar por e-mail | Tomada de conta entre provedores | Revisão; modelo e testes não têm e-mail |
 | Registrar emissor vindo da requisição | Identidade criada sem autenticação | Emissor conferido no caso de uso; o chamador lê só o ID token validado (`IdentityRegisteringOidcUserServiceTest`) |
 
-## 11. Proposta: nome de exibição (`GOV-27`, pendente de aprovação)
+## 11. Nome de exibição (`GOV-27`): proposta original
 
 **Problema.** A visão de colaboração (`ACC-02`) e a futura atribuição de tarefas mostram pessoas só
 por identificador. Um gestor não deveria reconhecer colegas por UUID. Nada aqui foi implementado.
@@ -286,3 +286,22 @@ texto; colapsar espaços; aparar; vazio vira ausente; acima de 150 caracteres é
 ausente) em vez de truncado. Logins simultâneos da mesma pessoa escrevem o mesmo valor (vence o
 último). Identidades antigas ficam sem nome até o próximo login; a interface mostra um rótulo neutro
 com um sufixo curto do identificador, nunca o e-mail. O frontend escapa o nome como texto.
+
+### 11.2 Decisão e implementação (2026-12-23)
+
+Aprovada a alternativa **W1** com o [ADR-015](../adr/ADR-015-display-name-writer.md). Implementado:
+
+- Escopo `nexus-display-name` no realm, com um único mapper de nome completo, só no ID token; o BFF
+  pede `openid` e esse escopo.
+- Coluna `identities.display_name`, opcional, com `CHECK` igual às regras do valor `DisplayName`.
+- Escrita por `identity_profile.record_display_name`, de `nexus_profile_writer`, chamada pelo caso
+  de uso de registro em todo login, depois do registro; nome ausente ou inválido limpa o valor.
+- Leitura por `lookup.display_names`, numa chamada por página das listas de membros.
+- A runtime continua sem ler nem alterar `identities` diretamente (provado em
+  `DisplayNameStoreIntegrationTest` e no catálogo de tabelas globais).
+
+Provas: `DisplayNameTest` (limpeza, Unicode, limites), `DefaultRegisterIdentityUseCaseTest`,
+`DisplayNameStoreIntegrationTest` (catálogo da role, do schema e da função; escrita; leitura isolada
+por organização; concorrência), `DisplayNameHttpIntegrationTest`, `KeycloakRealmConfigurationTest`
+(escopo emite só `name`), laboratório de membros contra o Keycloak real. Mutações: leitura sem
+filtro de organização, escrita sem o sujeito e ausência não gravada, todas reprovadas.

@@ -36,8 +36,8 @@ resolvedor de tenant ([resolução do tenant](TENANT_ACCESS_RESOLUTION.md)): sem
 
 | Rota | Permissão (`ACC-01`) | Resposta de sucesso |
 |---|---|---|
-| `GET /app/api/v1/organizations/{tenantId}/members?status=&limit=&cursor=` | `MEMBER_LIST`: OWNER, ADMIN, MANAGER | `200 {items: [{identityId, role, status, joinedAt, revokedAt}], nextCursor}` |
-| `GET /app/api/v1/organizations/{tenantId}/collaborators?limit=&cursor=` | `MEMBER_LIST_COLLABORATORS`: todos menos VIEWER | `200 {items: [{identityId}], nextCursor}` |
+| `GET /app/api/v1/organizations/{tenantId}/members?status=&limit=&cursor=` | `MEMBER_LIST`: OWNER, ADMIN, MANAGER | `200 {items: [{identityId, displayName, role, status, joinedAt, revokedAt}], nextCursor}` |
+| `GET /app/api/v1/organizations/{tenantId}/collaborators?limit=&cursor=` | `MEMBER_LIST_COLLABORATORS`: todos menos VIEWER | `200 {items: [{identityId, displayName}], nextCursor}` |
 | `PATCH /app/api/v1/organizations/{tenantId}/members/{identityId}` com `{"role": "..."}` | `MEMBER_CHANGE_ROLE`: OWNER; ADMIN com as condições T e G | `200 {identityId, role}`, também quando o papel já era o pedido |
 | `DELETE /app/api/v1/organizations/{tenantId}/members/{identityId}` | `MEMBER_REMOVE`: OWNER; ADMIN com a condição T | `204` |
 
@@ -74,11 +74,13 @@ não comparam papéis: entregam fatos lidos sob lock e a matriz decide.
 Em todos os casos vale a regra do último OWNER (seção 4). "Ninguém eleva o próprio papel" (ADR-005)
 decorre da matriz: o ADMIN nunca concede OWNER e o OWNER já está no topo.
 
-**Privacidade.** A visão administrativa traz identificador, papel, status e datas; a de colaboração
-só o identificador, num DTO próprio e numa consulta que seleciona só essa coluna. Nenhuma das duas
-traz emissor, sujeito, e-mail ou nome. **O nome de exibição que o `GOV-25` A prevê para a visão de
-colaboração não existe no sistema**: o `IAM-02` decidiu não pedir nem gravar nome ou e-mail. A
-decisão de como obtê-lo está registrada no checklist (`GOV-27`).
+**Privacidade.** A visão administrativa traz identificador, nome de exibição, papel, status e
+datas; a de colaboração só o identificador e o nome de exibição, num DTO próprio. Nenhuma das duas
+traz emissor, sujeito ou e-mail. O nome de exibição (`GOV-27`, [ADR-015](../adr/ADR-015-display-name-writer.md))
+vem do último login da pessoa, é lido numa única chamada por página pela função restrita
+`lookup.display_names`, que só responde por membros ativos da organização da transação, e é `null`
+quando a pessoa não tem nome e para membros removidos. O cliente mostra um rótulo neutro com um
+sufixo curto do identificador quando o nome falta, e escapa o nome como texto.
 
 ## 3. Transação, ordem e auditoria
 

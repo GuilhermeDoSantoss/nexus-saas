@@ -293,6 +293,20 @@ grant nexus_lookup to nexus_migrator with inherit false, set true;
 SQL
 ```
 
+**Atualização para o nome de exibição (ADR-015).** Um banco criado antes do `GOV-27` não tem a role
+`nexus_profile_writer` nem o schema `identity_profile`; a precondição do changeset
+`identity-display-name-preconditions` interrompe a migração sem aplicar nada. Provisionar uma vez,
+com as mesmas instruções do script de infraestrutura, e iniciar a aplicação de novo:
+
+```bash
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 --username postgres --dbname nexus <<'SQL'
+create role nexus_profile_writer nologin
+  nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+grant nexus_profile_writer to nexus_migrator with inherit false, set true;
+create schema identity_profile authorization nexus_migrator;
+SQL
+```
+
 Saída observada: `CREATE ROLE` e `GRANT ROLE`. Como a falha aconteceu antes de qualquer alteração
 (`databasechangelog` com zero linhas, lock livre), a tentativa seguinte aplicou o changeset
 inteiro. No ambiente local, quando o volume não tem nada a preservar, apagar o volume
