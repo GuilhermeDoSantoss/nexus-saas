@@ -102,8 +102,9 @@ class GlobalIdentityTableIntegrationTest {
   }
 
   /**
-   * Data minimization: the table holds the blueprint's columns and nothing else. E-mail and name
-   * arrive, if ever, with the feature that needs them and a visible change here.
+   * Data minimization: the table holds the blueprint's columns and, since GOV-27, the display name,
+   * and nothing else. E-mail is not stored; any further personal data needs its own decision and a
+   * visible change here.
    */
   @Test
   void theTableHoldsOnlyTheColumnsTheBlueprintRequires() throws SQLException {
@@ -122,7 +123,7 @@ class GlobalIdentityTableIntegrationTest {
         columns.add(rows.getString(1));
       }
     }
-    assertThat(columns).containsExactly("id", "issuer", "subject", "created_at");
+    assertThat(columns).containsExactly("id", "issuer", "subject", "created_at", "display_name");
   }
 
   private static String insert(Connection connection, UUID id, String issuer, String subject)
