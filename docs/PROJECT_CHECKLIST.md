@@ -2,15 +2,16 @@
 
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
-> in every delivery. As of the last update `main` (`48ee888`, pull requests up to 49 merged) holds,
+> in every delivery. As of the last update `main` (`ba64eb1`, pull requests up to 50 merged) holds,
 > besides the foundation, tenant isolation, identity, organizations, memberships and tenant
 > resolution, the permission matrix (`ACC-01`, `GOV-25`), the plan catalog (`ENT-01`), the audit
 > trail (`AUD-01`), organization provisioning (`ORG-02`), member administration with the last-OWNER
-> protection (`ACC-02`) and the adversarial isolation suite (`ISO-05` slice), all accepted. Its CI and CodeQL are green; the secret scan incident caused by a
+> protection (`ACC-02`), the person's organizations (`ORG-03`) and the adversarial isolation suite
+> (`ISO-05` slice), all accepted. Its CI and CodeQL are green; the secret scan incident caused by a
 > stale branch outside `main` is closed (`INC-01`). `main` is the default branch; its ruleset is not
 > enforced (`EXT-06`).
 
-**Última atualização:** 2026-12-23 · **Estado do repositório:** `main` em `48ee888` (PRs até o 49
+**Última atualização:** 2026-12-23 · **Estado do repositório:** `main` em `ba64eb1` (PRs até o 50
 integrados pelo responsável; 30, 35, 36 e 42 fechados sem merge):
 documentação conciliada com o Blueprint v3.1, fundação executável, contrato de erros HTTP (`API-01`),
 contexto de tenant (`ISO-01`), linha de base de RLS (`ISO-02`), lookups restritos (`ISO-03`),
@@ -18,10 +19,10 @@ identidade global (`IAM-04`), login pelo navegador (`IAM-02`), organização (`O
 (`ORG-06`), resolução do tenant (`ISO-06`), scopes mínimos (`IAM-01`, `IAM-03`), backup e
 recuperação (`VAL-03`), matriz de permissões (`ACC-01`, com o `GOV-25`), catálogo de planos
 (`ENT-01`), auditoria (`AUD-01`), provisionamento de organizações (`ORG-02`), administração de
-membros (`ACC-02`) e a fatia adversarial do `ISO-05`. **CI da `main` em `48ee888`:** todos os jobs
-verdes (run 51262383147) e CodeQL verde (run 51262382845); o incidente do secret scan (`INC-01`)
-segue encerrado. `ACC-01`, `GOV-25`, `ENT-01`, `AUD-01`, `ORG-02`, `ORG-05` e `ACC-02` aceitos em
-2026-12-23. O espaço de trabalho das organizações (`ORG-03`) está entregue para revisão, em PR. `main` é a branch padrão,
+membros (`ACC-02`), organizações da pessoa (`ORG-03`) e a fatia adversarial do `ISO-05`. **CI da
+`main` em `ba64eb1`:** todos os jobs verdes (run 51287537646) e CodeQL verde (run 51287537563); o
+incidente do secret scan (`INC-01`) segue encerrado. `ACC-01`, `GOV-25`, `ENT-01`, `AUD-01`,
+`ORG-02`, `ORG-05`, `ACC-02` e `ORG-03` aceitos em 2026-12-23. `main` é a branch padrão,
 mas o ruleset `main-protection` está desativado e sem branch alvo (`EXT-06`). Nenhum frontend ou
 integração de pagamento.
 
@@ -136,9 +137,9 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
 | API-01 | Problem Details (RFC 9457) e correlation id | `type`, `title`, `status`, `detail`, `instance`, `code`, `correlationId`; nenhum stack trace ou SQL na resposta | FND-02 | `Concluído` | **Aceito pelo responsável em 2026-12-21**, dentro dos critérios demonstrados. [Catálogo de erros](api/ERROR_CATALOG.md). Um handler global (`bootstrap.error`) responde `application/problem+json` também para falhas anteriores aos controllers (cadeias de segurança e dispatch de erro do container); vocabulário sem HTTP em `shared.domain.error`. Provado por 128 testes novos (unitários, integração e contrato), entre eles: mensagem de exceção e SQL nunca chegam à resposta (teste confirmado por mutação), provedor de identidade fora do ar responde `503` e não `401`, catálogo publicado igual ao código. Uma revisão independente apontou 13 achados (1 alto, 6 médios, 6 baixos); 12 corrigidos com teste e 1 registrado como `API-06` (ver registro de testes). Smoke test na imagem empacotada: 18 de 18. Limites: `429` fica com `SEC-02`; `400` do próprio container não segue o contrato; `details` de Bean Validation testado só no handler, porque a dependência entra com o primeiro contrato REST |
-| API-02 | Paginação por cursor | Ordenação determinística, limite padrão e máximo, cursor opaco e validado, sem vazamento entre tenants | API-01 | `Pendente` | — |
+| API-02 | Paginação por cursor | Ordenação determinística, limite padrão e máximo, cursor opaco e validado, sem vazamento entre tenants | API-01 | `Pendente` | A listagem das organizações da pessoa (`ORG-03`) é deliberadamente sem paginação: limitada às memberships ativas da própria pessoa, ordem total por slug, medida com 50 itens em 0,32 ms. Critérios para paginar: contrato público ou de integração que a exponha, pessoas com centenas de memberships, ou resposta acima de algumas dezenas de KB. Membros (`ACC-02`) já usam cursor próprio |
 | API-03 | OpenAPI 3.1 e verificação de deriva | Contrato versionado em `openapi/`; gate que compara o gerado com o versionado | PRJ, TSK, AUD | `Pendente` | — |
-| API-04 | `ETag`/`If-Match` e `Idempotency-Key` | Suporte compartilhado; `412` em versão divergente; comportamento de chave repetida conforme ADR-006 | API-01 | `Pendente` | — |
+| API-04 | `ETag`/`If-Match` e `Idempotency-Key` | Suporte compartilhado; `412` em versão divergente; comportamento de chave repetida conforme ADR-006 | API-01 | `Pendente` | Primeiro uso no `ORG-03` (alteração do nome da organização): `ETag` forte com a versão, `If-Match` obrigatório, `412 organization.version_mismatch` para versão divergente, `*` ou tag fraca. **Contrato temporário:** `If-Match` ausente responde `400 request.invalid_parameter`. **Decisão do `API-04`:** adotar `428 Precondition Required` (RFC 6585) com código próprio, o que cria uma categoria de erro nova no contrato público; até lá, clientes tratam ausência do cabeçalho como erro de requisição. `Idempotency-Key` já existe no provisionamento (`ORG-02`) |
 | API-06 | Resposta já iniciada e desconexão do cliente | Falha depois que a resposta começou a ser enviada não gera segundo corpo; desconexão do cliente não é registrada como `500` nem conta na taxa de erro de servidor; teste que provoca a desconexão | Primeiro endpoint de resposta longa ou em partes | `Pendente` | Achado baixo da revisão de `API-01`. Hoje não há endpoint que transmita em partes; o filtro de tradução já devolve ao container a exceção de resposta iniciada e a `IOException` ([catálogo de erros](api/ERROR_CATALOG.md), limites conhecidos) |
 | API-05 | Auditoria de consistência dos contratos | Códigos HTTP, erros e paginação coerentes entre BFF e API de integração | Jornadas completas | `Pendente` | — |
 
@@ -170,7 +171,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 |---|---|---|---|---|---|
 | ORG-01 | Aggregate e ciclo de vida | Tenant id UUID v4, slug único, `ACTIVE`/`SUSPENDED` | ISO-02 | `Concluído` | **Aceito pelo responsável em 2026-12-21**, depois do CI verde da `main` em `69dbf07` (CI e CodeQL, 7 checks). **Integrado** (PRs 28 e 29). Agregado `Organization` identificado por `TenantId`; `OrganizationName`, `OrganizationSlug`, `OrganizationStatus`; tabela `tenants` com `CHECK` espelhando o domínio (paridade provada com 51 valores), `UNIQUE (slug)`, RLS `ENABLE` + `FORCE` com a policy canônica sobre `id`; runtime só `SELECT` e `INSERT (id, slug, name)`; nada para `nexus_lookup` e `PUBLIC`; regra nominal no verificador; porta `OrganizationRepository` e adapter JDBC. 56 testes unitários e 28 de integração novos, 9 mutações reprovadas; upgrade, reexecução e falha atômica verificados em runtime ([organização](architecture/ORGANIZATION.md)). **Fora do escopo:** caso de uso, endpoint e contexto de provisionamento (`ORG-02`); alteração de estado e concorrência de versão (`ORG-04`) |
 | ORG-02 | Provisionamento atômico | Organização, identidade, membership OWNER, plano FREE, consumo e auditoria em uma transação; `Idempotency-Key`. A primeira organização é criada pela identidade autenticada, sem membership prévia; o OWNER inicial é a identidade da sessão. Herdado do ADR-014: idempotência por identidade, operação e chave, lida por função restrita | ORG-01, ORG-06, AUD-01, ENT-01, GOV-24 | `Concluído` | **Aceito em 2026-12-23** pelo responsável: conteúdo na `main` desde `7adf83d`, critérios comprovados e `main` em `5db4de7` com CI (run 51230798983, tentativa 2) e CodeQL (run 51230799017) verdes. Demonstrado em laboratório. `POST /app/api/v1/organizations` (sessão, CSRF, `Idempotency-Key`, Bean Validation); contexto de provisionamento sem identificador de tenant (`TenantProvisioning` no `shared`, implementado em `access`); uma transação com registro de idempotência, organização, OWNER, FREE e consumo, auditoria por último; replay sem abrir a organização existente; `409` para chave reutilizada e slug ocupado. Provas: 15 cenários em PostgreSQL real (concorrência, 5 pontos de falha, privacidade), 8 HTTP, 16 unitários, 3 mutações, laboratório com Keycloak (24 verificações), migrations em banco vazio, upgrade e reexecução. **Pendente:** retenção das chaves (`GOV-26`); OpenAPI gerado (`API-03`); limite de criação por identidade (`SEC-02`) ([provisionamento](architecture/ORGANIZATION_PROVISIONING.md)) |
-| ORG-03 | Consultas e configurações | Listar organizações da identidade; ler; alterar configurações permitidas | ACC-02, ISO-06 | `Entregue para revisão` | **Em PR, ainda não integrado.** Rotas do BFF `GET /app/api/v1/organizations` (lista da pessoa autenticada, com nome, slug, status e papel, por `lookup.organizations_of_principal`: uma instrução, só memberships ativas, suspensas mantidas com o status), `GET .../organizations/{tenantId}` (resolvedor + `ORGANIZATION_READ`, `ETag` com a versão) e `PATCH .../organizations/{tenantId}` (só OWNER, só o nome, CSRF, `If-Match` obrigatório; versão comparada e avançada no mesmo `UPDATE`, `412 organization.version_mismatch`; ator revalidado pelo lock do `ACC-02`; auditoria `organization.renamed` na mesma transação). Sem endpoint de troca de organização: a rota escolhe, a cada requisição. Changeset `organizations/organization-workspace.sql` (3 changesets). Provas: unitários, `OrganizationWorkspaceIntegrationTest` (12), `OrganizationWorkspaceHttpIntegrationTest` (12), planos medidos (2), catálogos e isolamento atualizados; 10 de 11 mutações reprovadas; laboratório `scripts/organization-workspace-demo.sh` 23/23 com Keycloak real. `ORGANIZATION_READ` e o `400` para `If-Match` ausente são extensões pendentes de aprovação ([rastreabilidade](BLUEPRINT_TRACEABILITY.md), seção 3.3). [Espaço de trabalho](architecture/ORGANIZATION_WORKSPACE.md) |
+| ORG-03 | Consultas e configurações | Listar organizações da identidade; ler; alterar configurações permitidas | ACC-02, ISO-06 | `Concluído` | **Aceito em 2026-12-23** pelo responsável, com integração conferida: PR 50, `main` em `ba64eb1` (conteúdo idêntico ao head `f4e52c6`), CI 51287537646 e CodeQL 51287537563 verdes no commit de merge. Revisão final em "Aceite do `ORG-03`". Rotas do BFF `GET /app/api/v1/organizations` (lista da pessoa autenticada, com nome, slug, status e papel, por `lookup.organizations_of_principal`: uma instrução, só memberships ativas, suspensas mantidas com o status), `GET .../organizations/{tenantId}` (resolvedor + `ORGANIZATION_READ`, `ETag` com a versão) e `PATCH .../organizations/{tenantId}` (só OWNER, só o nome, CSRF, `If-Match` obrigatório; versão comparada e avançada no mesmo `UPDATE`, `412 organization.version_mismatch`; ator revalidado pelo lock do `ACC-02`; auditoria `organization.renamed` na mesma transação). Sem endpoint de troca de organização: a rota escolhe, a cada requisição. Changeset `organizations/organization-workspace.sql` (3 changesets). Provas: unitários, `OrganizationWorkspaceIntegrationTest` (12), `OrganizationWorkspaceHttpIntegrationTest` (12), planos medidos (2), catálogos e isolamento atualizados; 10 de 11 mutações reprovadas; laboratório `scripts/organization-workspace-demo.sh` 23/23 com Keycloak real. `ORGANIZATION_READ` aprovada; o `400` para `If-Match` ausente é contrato temporário até o `API-04` ([rastreabilidade](BLUEPRINT_TRACEABILITY.md), seção 3.3). [Espaço de trabalho](architecture/ORGANIZATION_WORKSPACE.md) |
 | ORG-04 | Suspensão | Organização suspensa nega operações conforme regra definida | ORG-03 | `Pendente` | — |
 | ORG-05 | Testes de concorrência e rollback | Duplicada, concorrente, falha parcial com rollback, idempotência | ORG-02 | `Concluído` | **Aceito em 2026-12-23** pelo responsável: conteúdo na `main` desde `7adf83d`, critérios comprovados e `main` em `5db4de7` com CI (run 51230798983, tentativa 2) e CodeQL (run 51230799017) verdes. **Coberto pelos testes do `ORG-02`, em `main` desde `7adf83d`:** `OrganizationProvisioningIntegrationTest` em PostgreSQL real prova a requisição duplicada (replay sem segunda organização), 8 requisições concorrentes com a mesma chave (uma organização, uma execução), 6 concorrentes com o mesmo slug (uma vence, sem resíduo), falha parcial em 5 pontos com rollback total e retry com a mesma chave; `OrganizationProvisioningHttpIntegrationTest` prova o replay e os `409` por HTTP. |
 | ORG-06 | Persistência de memberships | Tabela `memberships` tenant-scoped (PK `(tenant_id, identity_id)`, papel e status com `CHECK`, FKs para `tenants` e `identities`, policy canônica); função de produção `lookup.memberships_of_principal` criada no mesmo changeset pela receita do ADR-013 e declarada em `ApprovedLookupAccess`. Sem caso de uso e sem rota: a gestão de membros é do `ACC-02` | ORG-01, IAM-04 | `Concluído` | **Aceito pelo responsável em 2026-12-22.** Integrado no PR 34 (`main` em `f4c0640`; CI 50903380851 e CodeQL 50903380805 verdes). Agregado `Membership` (chave `(TenantId, IdentityId)`, `grant`/`restore`/`revoke`, `REVOKED` terminal), `MembershipRole` e `MembershipStatus`; porta `MembershipRepository` (`add`, `find`) e `JdbcMembershipRepository`, que traduz só `memberships_pkey` em `organization.membership_already_exists`. Changelog `organizations/memberships.sql`, três changesets: tabela com PK `(tenant_id, identity_id)`, FKs para `tenants` e `identities`, 4 `CHECK`, índice `(identity_id)`, `ENABLE` + `FORCE`, policy canônica, runtime com `SELECT` e `INSERT (tenant_id, identity_id, role)`; leituras do `nexus_lookup` por coluna; a função de lookup. 40 testes novos (11 de domínio, 11 de persistência com concorrência, 9 de RLS, 9 do lookup); 7 de 8 mutações reprovadas (a sobrevivente é equivalente hoje); upgrade, reexecução, falha no meio e recuperação exercitados ([memberships](architecture/MEMBERSHIPS.md); registro abaixo). **Fora do escopo:** caso de uso, endpoint, troca de papel e revogação persistida (`ACC-02`), resolvedor (`ISO-06`) |
@@ -1130,6 +1131,35 @@ Leitura dos resultados:
 | Função de lookup de memberships no schema real | As tabelas que ela lê ainda não existem (`identities` e `tenants` já existem) | `ORG-06` |
 | Chamadas ao sandbox do PagBank | Sem credencial e sem autorização | `PAY-00`, `PAY-11` |
 | Backup e restore, carga, E2E de navegador | Não há funcionalidade para exercitar | `VAL-01` a `VAL-03` |
+
+### Aceite do `ORG-03` (revisão final)
+
+Conferido em 2026-12-23 sobre a `main` em `ba64eb1` (merge do PR 50; árvore idêntica ao head
+`f4e52c6`; CI 51287537646 com os seis jobs verdes, inclusive Gitleaks e smoke da imagem; CodeQL
+51287537563 verde; nenhum comentário ou revisão no PR). Proteção efetiva da `main`: nenhuma regra
+ativa (ruleset `main-protection` desativado, `EXT-06`).
+
+| Critério aceito | Evidência no código |
+|---|---|
+| Pessoa sem organizações: lista vazia | `aPersonWithoutOrganizationsGetsAnEmptyListAndNobodySeesAnotherPersonsList`; HTTP `aNewcomerGetsAnEmptyList` |
+| Várias organizações, papel em cada uma | `theListShowsEachActiveMembershipWithItsRoleAndTheSuspendedOneWithItsStatus`; HTTP `theListCarriesEachOrganizationWithTheRoleAndNothingAboutOtherPeople` |
+| Suspensa listada com status, não abre | Mesmo teste; HTTP `aSuspendedOrganizationIsListedWithItsStatusAndCannotBeOpened` (`403 tenant.suspended`) |
+| Membership revogada ausente | Empresa D ausente da lista; mutação O5 reprovada |
+| A → B → A e duas abas | `oneSessionMovesBetweenOrganizationsByRouteOnly`; `twoTabsOfTheSameSessionReadDifferentOrganizationsAtTheSameTime` (30 rodadas) |
+| Sem N+1 | Uma chamada à função por listagem; plano medido (`OrganizationsOfPrincipalQueryPlanIntegrationTest`) |
+| Acesso cruzado | `unknownForeignOrManipulatedOrganizationsAreNotFound` (inclui `X-Tenant-ID`); `eachOrganizationIsReadWithItsOwnRoleAndNothingElseIsReachable` |
+| Concorrência no nome | `twoRenamesFromTheSameVersionStoreExactlyOne`; `twoOwnersRenamingAtOnceGetOneSuccessAndOneFailedPrecondition` |
+| `ETag` desatualizado, `If-Match` ausente, CSRF | `anOlderVersionIsRefusedAndWritesNothing`, `aStaleVersionIsReportedEvenForTheCurrentName`; HTTP `refusalsAndInvalidRequestsChangeNothing` e `withoutASessionTheTokenOrWithAnIntegrationTokenNothingChanges` |
+| Ator rebaixado ou revogado antes da alteração | `anOwnerWhoLostTheRoleAfterResolutionCannotRename` (`409` e `404`) |
+| Auditoria com rollback | `aFailingAuditRollsTheRenameBack` |
+| Privilégios mínimos | `TenantRootRowLevelSecurityIntegrationTest`, `BusinessTablesIsolationIntegrationTest`, catálogos; verificação pós-restauração |
+
+Decisões aprovadas pelo responsável: listagem da identidade autenticada, organização pela rota,
+sem estado global de seleção, abas independentes, lookup restrito de organizações,
+`ORGANIZATION_READ` para os cinco papéis, nome só pelo OWNER, slug imutável, concorrência otimista
+com `ETag`/`If-Match`, auditoria transacional. O `400` para `If-Match` ausente **não** foi aprovado
+como contrato definitivo: está registrado no `API-04` como temporário. Limites conhecidos da
+listagem sem paginação estão no `API-02`.
 
 ### Espaço de trabalho das organizações (`ORG-03`)
 
