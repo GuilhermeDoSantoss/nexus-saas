@@ -22,6 +22,9 @@ import org.springframework.test.context.ContextConfiguration;
  *
  * <p>What it does not start: Keycloak or any external provider.
  *
+ * <p>The application clock is a {@link MutableClock} ({@link TestClockConfiguration}): it tells the
+ * real time until a test moves it, and a test that moves it resets it afterwards.
+ *
  * <p>Tests are tagged {@code integration} and run in the {@code integrationTest} Gradle task. The
  * database container is shared by the whole test JVM; tests must isolate themselves through their
  * own data, never by assuming an empty database.
@@ -31,7 +34,7 @@ import org.springframework.test.context.ContextConfiguration;
 @Documented
 @Tag("integration")
 @SpringBootTest(
-    classes = NexusApplication.class,
+    classes = {NexusApplication.class, TestClockConfiguration.class},
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("integration")
 @ContextConfiguration(initializers = IntegrationTestEnvironment.class)
