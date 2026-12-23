@@ -46,4 +46,26 @@ class InvitationTokenTest {
 
     assertThat(token.toString()).doesNotContain(token.value()).contains("redacted");
   }
+
+  /** Only the shape of a generated token parses ({@code ACC-04}); anything else is no token. */
+  @Test
+  void parsesOnlyTheShapeOfAGeneratedToken() {
+    InvitationToken generated = InvitationToken.generate();
+
+    assertThat(InvitationToken.parse(generated.value()))
+        .hasValueSatisfying(parsed -> assertThat(parsed.hash()).isEqualTo(generated.hash()));
+    for (String text :
+        new String[] {
+          null,
+          "",
+          generated.value().substring(1),
+          generated.value() + "A",
+          "+".repeat(43),
+          "=".repeat(43),
+          " " + generated.value().substring(1),
+          generated.value().substring(0, 42) + "\n"
+        }) {
+      assertThat(InvitationToken.parse(text)).as(String.valueOf(text)).isEmpty();
+    }
+  }
 }

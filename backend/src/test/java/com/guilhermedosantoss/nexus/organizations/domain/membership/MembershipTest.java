@@ -154,4 +154,23 @@ class MembershipTest {
           .hasFieldOrPropertyWithValue("code", InvalidMembershipRoleException.CODE);
     }
   }
+
+  /** A former member comes back through a new invitation with its role ({@code ACC-04}). */
+  @Test
+  void onlyARevokedMembershipRejoinsAndItTakesTheNewRole() {
+    Membership membership =
+        Membership.grant(
+            TenantId.parse("7a1f6d2e-4b3c-4d5e-8f60-718293a4b5c6"),
+            IdentityId.parse("1b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b"),
+            MembershipRole.ADMIN);
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> membership.rejoin(MembershipRole.VIEWER))
+        .isInstanceOf(IllegalStateException.class);
+    membership.revoke();
+    membership.rejoin(MembershipRole.VIEWER);
+
+    org.assertj.core.api.Assertions.assertThat(membership.role()).isEqualTo(MembershipRole.VIEWER);
+    org.assertj.core.api.Assertions.assertThat(membership.grantsAccess()).isTrue();
+  }
 }
