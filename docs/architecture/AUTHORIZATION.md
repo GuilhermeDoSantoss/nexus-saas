@@ -13,7 +13,7 @@
 > The matrix reads nothing from the database and keeps no state.
 
 **Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**, com as decisões do `GOV-25`;
-aceite pendente do CI verde da `main` (bloqueado pelo `Secret scan`, ver `INC-01` no checklist). Nenhum caso de uso de negócio usa a matriz ainda:
+**aceito em 2026-12-23**, com a `main` em `5db4de7` e CI e CodeQL verdes. Nenhum caso de uso de negócio usa a matriz ainda:
 projetos, tarefas, membros e pagamentos trarão os seus. A prova HTTP usa rotas que existem só no
 contexto de teste.
 
