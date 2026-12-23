@@ -113,4 +113,29 @@ class OrganizationTest {
 
     assertThat(organization.toString()).doesNotContain("Lume").doesNotContain("agencia");
   }
+
+  /** The name is the only setting: it changes while active, and a repeat changes nothing. */
+  @Test
+  void anActiveOrganizationIsRenamedAndARepeatChangesNothing() {
+    Organization organization = Organization.create(new TenantId(UUID.randomUUID()), NAME, SLUG);
+    OrganizationName other = OrganizationName.of("Lume Estúdio");
+
+    assertThat(organization.rename(other)).isTrue();
+    assertThat(organization.name()).isEqualTo(other);
+    assertThat(organization.rename(other)).isFalse();
+    assertThat(organization.slug()).isEqualTo(SLUG);
+    assertThat(organization.version()).as("the store advances the version").isZero();
+  }
+
+  /** A suspended organization changes nothing until it is reactivated (GOV-15). */
+  @Test
+  void aSuspendedOrganizationCannotBeRenamed() {
+    Organization organization = Organization.create(new TenantId(UUID.randomUUID()), NAME, SLUG);
+    organization.suspend();
+
+    assertThatThrownBy(() -> organization.rename(OrganizationName.of("Outro nome")))
+        .isInstanceOf(OrganizationNotActiveException.class)
+        .hasFieldOrPropertyWithValue("code", OrganizationNotActiveException.CODE);
+    assertThat(organization.name()).isEqualTo(NAME);
+  }
 }
