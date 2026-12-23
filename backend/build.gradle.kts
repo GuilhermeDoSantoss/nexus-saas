@@ -123,6 +123,8 @@ tasks.test {
         "docs/api/ERROR_CATALOG.md",
         // KeycloakRealmConfigurationTest: the identity provider grants each client the least.
         "infra/keycloak/realm/nexus-realm.json",
+        // AuthorizationEvidenceDocumentTest: the published matrix is the oracle the HTTP suite proves.
+        "docs/security/AUTHORIZATION_EVIDENCE.md",
     )
 }
 
