@@ -1,7 +1,9 @@
 package com.guilhermedosantoss.nexus.organizations.adapter.config;
 
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
+import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.port.DisplayNameDirectory;
+import com.guilhermedosantoss.nexus.organizations.application.port.InvitationRepository;
 import com.guilhermedosantoss.nexus.organizations.application.port.MemberDirectory;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.ChangeMemberRoleUseCase;
@@ -9,11 +11,13 @@ import com.guilhermedosantoss.nexus.organizations.application.usecase.DefaultCha
 import com.guilhermedosantoss.nexus.organizations.application.usecase.DefaultListCollaboratorsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.DefaultListMembersUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.DefaultRemoveMemberUseCase;
+import com.guilhermedosantoss.nexus.organizations.application.usecase.IssuedInvitationRevocation;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.ListCollaboratorsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.ListMembersUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.RemoveMemberUseCase;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
+import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -48,8 +52,10 @@ class MemberAdministrationConfiguration {
       PermissionGuard guard,
       TenantTransactionRunner transactions,
       MembershipRepository memberships,
-      RecordAuditEventUseCase audit) {
-    return new DefaultChangeMemberRoleUseCase(guard, transactions, memberships, audit);
+      RecordAuditEventUseCase audit,
+      IssuedInvitationRevocation invitationRevocation) {
+    return new DefaultChangeMemberRoleUseCase(
+        guard, transactions, memberships, audit, invitationRevocation);
   }
 
   @Bean
@@ -57,7 +63,22 @@ class MemberAdministrationConfiguration {
       PermissionGuard guard,
       TenantTransactionRunner transactions,
       MembershipRepository memberships,
-      RecordAuditEventUseCase audit) {
-    return new DefaultRemoveMemberUseCase(guard, transactions, memberships, audit);
+      RecordAuditEventUseCase audit,
+      IssuedInvitationRevocation invitationRevocation) {
+    return new DefaultRemoveMemberUseCase(
+        guard, transactions, memberships, audit, invitationRevocation);
+  }
+
+  /**
+   * The revocation of invitations an issuer may no longer grant ({@code GOV-33}), shared by the two
+   * operations that can take authority away.
+   */
+  @Bean
+  IssuedInvitationRevocation issuedInvitationRevocation(
+      PermissionGuard guard,
+      InvitationRepository invitations,
+      RecordAuditEventsUseCase audit,
+      Clock clock) {
+    return new IssuedInvitationRevocation(guard, invitations, audit, clock);
   }
 }

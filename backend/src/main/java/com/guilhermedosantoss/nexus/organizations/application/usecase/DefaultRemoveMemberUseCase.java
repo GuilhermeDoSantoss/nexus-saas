@@ -35,17 +35,21 @@ public final class DefaultRemoveMemberUseCase implements RemoveMemberUseCase {
   private final MembershipRepository memberships;
   private final RecordAuditEventUseCase audit;
   private final MemberAdministration administration;
+  private final IssuedInvitationRevocation invitationRevocation;
 
   public DefaultRemoveMemberUseCase(
       PermissionGuard guard,
       TenantTransactionRunner transactions,
       MembershipRepository memberships,
-      RecordAuditEventUseCase audit) {
+      RecordAuditEventUseCase audit,
+      IssuedInvitationRevocation invitationRevocation) {
     this.guard = Objects.requireNonNull(guard, "guard");
     this.transactions = Objects.requireNonNull(transactions, "transactions");
     this.memberships = Objects.requireNonNull(memberships, "memberships");
     this.audit = Objects.requireNonNull(audit, "audit");
     this.administration = new MemberAdministration(guard, memberships);
+    this.invitationRevocation =
+        Objects.requireNonNull(invitationRevocation, "invitationRevocation");
   }
 
   @Override
@@ -68,6 +72,8 @@ public final class DefaultRemoveMemberUseCase implements RemoveMemberUseCase {
           audit.execute(
               new AuditRecord(
                   access.context(), REMOVED_ACTION, RESOURCE_TYPE, member.identityId().toString()));
+          // GOV-33: a removed member grants nothing; every pending invitation it issued goes.
+          invitationRevocation.afterAuthorityChange(access.context(), member);
         });
   }
 }

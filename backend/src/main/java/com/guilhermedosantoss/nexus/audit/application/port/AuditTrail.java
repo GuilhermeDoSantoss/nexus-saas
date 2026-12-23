@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.audit.application.port;
 
 import com.guilhermedosantoss.nexus.audit.domain.event.AuditEvent;
+import java.util.List;
 
 /**
  * Append-only storage of audit events.
@@ -13,4 +14,12 @@ import com.guilhermedosantoss.nexus.audit.domain.event.AuditEvent;
 public interface AuditTrail {
 
   void append(AuditEvent event);
+
+  /**
+   * Appends the events of one operation with a single statement. They share the organization, the
+   * actor, the action and the resource type; only the identifiers and the resources differ.
+   *
+   * @throws IllegalArgumentException if the list is empty or the events do not share those values
+   */
+  void appendAll(List<AuditEvent> events);
 }

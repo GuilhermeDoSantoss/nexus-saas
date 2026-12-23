@@ -23,9 +23,6 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantJoining;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantNotFoundException;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantSuspendedException;
-import com.guilhermedosantoss.nexus.shared.domain.authorization.AuthorizationDecision;
-import com.guilhermedosantoss.nexus.shared.domain.authorization.Permission;
-import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.time.Clock;
@@ -74,7 +71,7 @@ public final class DefaultAcceptInvitationUseCase implements AcceptInvitationUse
   private final MembershipRepository memberships;
   private final InvitationRepository invitations;
   private final OrganizationStatusLock organizations;
-  private final PermissionGuard guard;
+  private final InvitationAuthority authority;
   private final RecordAuditEventUseCase audit;
   private final Clock clock;
 
@@ -90,7 +87,7 @@ public final class DefaultAcceptInvitationUseCase implements AcceptInvitationUse
     this.memberships = Objects.requireNonNull(memberships, "memberships");
     this.invitations = Objects.requireNonNull(invitations, "invitations");
     this.organizations = Objects.requireNonNull(organizations, "organizations");
-    this.guard = Objects.requireNonNull(guard, "guard");
+    this.authority = new InvitationAuthority(guard);
     this.audit = Objects.requireNonNull(audit, "audit");
     this.clock = Objects.requireNonNull(clock, "clock");
   }
@@ -157,20 +154,13 @@ public final class DefaultAcceptInvitationUseCase implements AcceptInvitationUse
 
   /**
    * The inviter must still be an active member whose role may grant the invited role, read on the
-   * locked row. Denied otherwise, so removing or demoting an administrator also stops the
-   * invitations they sent.
+   * locked row ({@link InvitationAuthority}). Removing or demoting the inviter through member
+   * administration already revoked such an invitation ({@code GOV-33}), so it fails earlier as not
+   * pending; this check stays as the defense for a change that bypassed those use cases.
    */
   private void requireInviterMayStillGrant(LockedMemberships rows, Invitation invitation) {
-    Membership inviter =
-        rows.actor()
-            .filter(Membership::grantsAccess)
-            .orElseThrow(InvitationInviterNotAuthorizedException::new);
-    AuthorizationDecision decision =
-        guard.decideForRole(
-            MemberRoles.toTenantRole(inviter.role()),
-            Permission.INVITATION_CREATE,
-            ResourceFacts.invitation(MemberRoles.toTenantRole(invitation.role())));
-    if (decision != AuthorizationDecision.ALLOWED) {
+    Membership inviter = rows.actor().orElseThrow(InvitationInviterNotAuthorizedException::new);
+    if (!authority.mayGrant(inviter, invitation.role())) {
       throw new InvitationInviterNotAuthorizedException();
     }
   }

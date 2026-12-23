@@ -37,17 +37,21 @@ public final class DefaultChangeMemberRoleUseCase implements ChangeMemberRoleUse
   private final MembershipRepository memberships;
   private final RecordAuditEventUseCase audit;
   private final MemberAdministration administration;
+  private final IssuedInvitationRevocation invitationRevocation;
 
   public DefaultChangeMemberRoleUseCase(
       PermissionGuard guard,
       TenantTransactionRunner transactions,
       MembershipRepository memberships,
-      RecordAuditEventUseCase audit) {
+      RecordAuditEventUseCase audit,
+      IssuedInvitationRevocation invitationRevocation) {
     this.guard = Objects.requireNonNull(guard, "guard");
     this.transactions = Objects.requireNonNull(transactions, "transactions");
     this.memberships = Objects.requireNonNull(memberships, "memberships");
     this.audit = Objects.requireNonNull(audit, "audit");
     this.administration = new MemberAdministration(guard, memberships);
+    this.invitationRevocation =
+        Objects.requireNonNull(invitationRevocation, "invitationRevocation");
   }
 
   @Override
@@ -79,6 +83,9 @@ public final class DefaultChangeMemberRoleUseCase implements ChangeMemberRoleUse
                     member.identityId().toString(),
                     MemberRoles.toTenantRole(previous),
                     MemberRoles.toTenantRole(requested)));
+            // GOV-33: the new role may no longer grant some of the member's pending invitations;
+            // they are revoked in this transaction, under the lock already held.
+            invitationRevocation.afterRoleChange(access.context(), member, previous);
           }
           return new ChangedMember(member.identityId(), member.role(), changed);
         });
