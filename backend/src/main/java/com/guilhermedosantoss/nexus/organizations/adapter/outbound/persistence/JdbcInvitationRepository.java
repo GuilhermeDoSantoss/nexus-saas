@@ -1,0 +1,207 @@
+package com.guilhermedosantoss.nexus.organizations.adapter.outbound.persistence;
+
+import com.guilhermedosantoss.nexus.organizations.application.dto.InvitationCursor;
+import com.guilhermedosantoss.nexus.organizations.application.port.InvitationRepository;
+import com.guilhermedosantoss.nexus.organizations.domain.invitation.Invitation;
+import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationAlreadyPendingException;
+import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationEmail;
+import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationStatus;
+import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
+import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * {@link InvitationRepository} on PostgreSQL ({@code ACC-03}).
+ *
+ * <p>Every statement first asserts that the transaction carries the organization's context, then
+ * runs under the {@code invitations_tenant_isolation} policy, so the {@code tenant_id} predicates
+ * are a second line, never the only one. No statement selects {@code token_hash}: the runtime role
+ * has no privilege on that column, and the hash leaves the application only in the insert.
+ *
+ * <p>Duplicates are decided by the partial unique index {@code invitations_one_pending_per_email}
+ * and translated here; there is no "read, then insert".
+ */
+@Component
+final class JdbcInvitationRepository implements InvitationRepository {
+
+  /** The partial unique index that allows one pending invitation per address. */
+  static final String ONE_PENDING_PER_EMAIL = "invitations_one_pending_per_email";
+
+  private static final String COLUMNS =
+      "tenant_id, id, email, role, status, invited_by, created_at, expires_at";
+
+  private static final String EXPIRE_PENDING =
+      """
+      update public.invitations
+         set status = 'EXPIRED'
+       where tenant_id = :tenantId
+         and email = :email
+         and status = 'PENDING'
+         and expires_at <= :now
+      """;
+
+  private static final String INSERT =
+      """
+      insert into public.invitations
+             (tenant_id, id, email, role, token_hash, created_at, expires_at, invited_by)
+      values (:tenantId, :id, :email, :role, :tokenHash, :createdAt, :expiresAt, :invitedBy)
+      """;
+
+  private static final String LOCK =
+      "select "
+          + COLUMNS
+          + " from public.invitations"
+          + " where tenant_id = :tenantId and id = :id for update";
+
+  private static final String CHANGE_STATUS =
+      """
+      update public.invitations
+         set status = :status
+       where tenant_id = :tenantId
+         and id = :id
+      """;
+
+  private static final String FIRST_PAGE =
+      "select "
+          + COLUMNS
+          + " from public.invitations"
+          + " where tenant_id = :tenantId"
+          + " order by created_at desc, id desc limit :limit";
+
+  // Row comparison keeps the keyset exact for invitations created in the same instant, and lets the
+  // planner walk the (tenant_id, created_at, id) index backwards from the cursor.
+  private static final String NEXT_PAGE =
+      "select "
+          + COLUMNS
+          + " from public.invitations"
+          + " where tenant_id = :tenantId and (created_at, id) < (:createdAt, :id)"
+          + " order by created_at desc, id desc limit :limit";
+
+  private final JdbcClient jdbc;
+  private final TenantTransactionGuard guard;
+
+  JdbcInvitationRepository(JdbcClient jdbc, TenantTransactionGuard guard) {
+    this.jdbc = jdbc;
+    this.guard = guard;
+  }
+
+  @Override
+  public int expirePending(TenantId tenantId, InvitationEmail email, Instant now) {
+    guard.requireActive(tenantId);
+    return jdbc.sql(EXPIRE_PENDING)
+        .param("tenantId", tenantId.value())
+        .param("email", email.value())
+        .param("now", utc(now))
+        .update();
+  }
+
+  @Override
+  public void add(Invitation invitation, byte[] tokenHash) {
+    guard.requireActive(invitation.tenantId());
+    try {
+      jdbc.sql(INSERT)
+          .param("tenantId", invitation.tenantId().value())
+          .param("id", invitation.id())
+          .param("email", invitation.email().value())
+          .param("role", invitation.role().name())
+          .param("tokenHash", tokenHash)
+          .param("createdAt", utc(invitation.createdAt()))
+          .param("expiresAt", utc(invitation.expiresAt()))
+          .param("invitedBy", invitation.invitedBy().value())
+          .update();
+    } catch (DuplicateKeyException duplicate) {
+      if (ONE_PENDING_PER_EMAIL.equals(violatedConstraint(duplicate))) {
+        throw new InvitationAlreadyPendingException();
+      }
+      throw duplicate;
+    }
+  }
+
+  @Override
+  public Optional<Invitation> lock(TenantId tenantId, UUID invitationId) {
+    guard.requireActive(tenantId);
+    return jdbc.sql(LOCK)
+        .param("tenantId", tenantId.value())
+        .param("id", invitationId)
+        .query(JdbcInvitationRepository::toInvitation)
+        .optional();
+  }
+
+  @Override
+  public void changeStatus(TenantId tenantId, UUID invitationId, InvitationStatus status) {
+    guard.requireActive(tenantId);
+    int changed =
+        jdbc.sql(CHANGE_STATUS)
+            .param("tenantId", tenantId.value())
+            .param("id", invitationId)
+            .param("status", status.name())
+            .update();
+    if (changed != 1) {
+      // Only called on a row locked in this transaction: anything else is a programming error.
+      throw new IllegalStateException("The locked invitation was not updated");
+    }
+  }
+
+  @Override
+  public List<Invitation> page(TenantId tenantId, Optional<InvitationCursor> after, int limit) {
+    guard.requireActive(tenantId);
+    if (after.isEmpty()) {
+      return jdbc.sql(FIRST_PAGE)
+          .param("tenantId", tenantId.value())
+          .param("limit", limit)
+          .query(JdbcInvitationRepository::toInvitation)
+          .list();
+    }
+    return jdbc.sql(NEXT_PAGE)
+        .param("tenantId", tenantId.value())
+        .param("createdAt", utc(after.get().createdAt()))
+        .param("id", after.get().id())
+        .param("limit", limit)
+        .query(JdbcInvitationRepository::toInvitation)
+        .list();
+  }
+
+  private static OffsetDateTime utc(Instant instant) {
+    return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
+  }
+
+  private static Invitation toInvitation(ResultSet row, int rowNumber) throws SQLException {
+    return Invitation.restore(
+        new TenantId(row.getObject("tenant_id", UUID.class)),
+        row.getObject("id", UUID.class),
+        new InvitationEmail(row.getString("email")),
+        MembershipRole.valueOf(row.getString("role")),
+        new IdentityId(row.getObject("invited_by", UUID.class)),
+        row.getObject("created_at", OffsetDateTime.class).toInstant(),
+        row.getObject("expires_at", OffsetDateTime.class).toInstant(),
+        InvitationStatus.valueOf(row.getString("status")));
+  }
+
+  /**
+   * The constraint named by the server in the error, or null. Read from the server's own message
+   * (field {@code n}), never parsed from the localized text.
+   */
+  private static String violatedConstraint(DuplicateKeyException duplicate) {
+    for (Throwable cause = duplicate; cause != null; cause = cause.getCause()) {
+      if (cause instanceof PSQLException psql) {
+        ServerErrorMessage message = psql.getServerErrorMessage();
+        return message == null ? null : message.getConstraint();
+      }
+    }
+    return null;
+  }
+}

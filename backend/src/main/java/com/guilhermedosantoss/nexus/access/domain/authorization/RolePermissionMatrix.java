@@ -110,6 +110,10 @@ public final class RolePermissionMatrix {
     // and status, the MEMBER only the collaboration view, the VIEWER neither (decision A).
     row(rows, Permission.MEMBER_LIST, allow(), allow(), allow(), deny(), deny());
     row(rows, Permission.MEMBER_LIST_COLLABORATORS, allow(), allow(), allow(), allow(), deny());
+    // Those who invite see every invitation, OWNER ones included, so an ADMIN knows an address is
+    // already invited; seeing is not revoking: an ADMIN still cannot revoke an OWNER invitation
+    // (GOV-29, decided on 2026-12-23).
+    row(rows, Permission.INVITATION_LIST, allow(), allow(), deny(), deny(), deny());
     row(
         rows,
         Permission.INVITATION_CREATE,
