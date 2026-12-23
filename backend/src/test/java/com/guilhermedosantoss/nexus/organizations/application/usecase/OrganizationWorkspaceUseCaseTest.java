@@ -157,6 +157,37 @@ class OrganizationWorkspaceUseCaseTest {
     assertThat(audit).isEmpty();
   }
 
+  /**
+   * A stale precondition is reported even when the name would not change: the caller decided on an
+   * outdated organization and must read it again, instead of being told "done".
+   */
+  @Test
+  void aStaleVersionIsReportedEvenForTheCurrentName() {
+    IdentityId owner = memberships.member(MembershipRole.OWNER);
+
+    assertThatThrownBy(
+            () -> update.execute(command(owner, MembershipRole.OWNER, "Agência Lume", 2)))
+        .isInstanceOf(StaleOrganizationVersionException.class);
+    assertThat(audit).isEmpty();
+  }
+
+  /** The read asks the permission matrix; a matrix that refused would stop it before any read. */
+  @Test
+  void theReadIsDecidedByThePermissionGuard() {
+    IdentityId owner = memberships.member(MembershipRole.OWNER);
+    GetOrganizationUseCase guarded =
+        new DefaultGetOrganizationUseCase(
+            (access, permission, facts) ->
+                com.guilhermedosantoss.nexus.shared.domain.authorization.AuthorizationDecision
+                    .DENIED_FOR_ROLE,
+            runner,
+            organizations);
+
+    assertThatThrownBy(() -> guarded.execute(access(owner, MembershipRole.OWNER)))
+        .isInstanceOf(PermissionDeniedException.class);
+    assertThat(transactions).isEmpty();
+  }
+
   @Test
   void anInvalidNameIsRefusedBeforeTheDatabase() {
     IdentityId owner = memberships.member(MembershipRole.OWNER);
