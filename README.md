@@ -78,7 +78,8 @@ distingue cores.
 | Resolução do tenant: a organização da rota só vira contexto com membership ativa em organização ativa; `404`, `403` e `503` sem revelar nada | Implementado e provado por HTTP com rota de teste; nenhuma rota de produção o usa ainda (cada capacidade de negócio trará as suas) | [resolução do tenant](docs/architecture/TENANT_ACCESS_RESOLUTION.md) |
 | Autorização por papel: matriz central papel × ação (22 ações, 5 papéis), negação por padrão, condições sobre o recurso; `403` sem revelar nada | Implementado e provado por HTTP com rotas de teste; os casos de uso de negócio trarão os fatos de cada recurso; as decisões de produto do `GOV-25` estão aplicadas | [autorização por papel](docs/architecture/AUTHORIZATION.md) |
 | Criação de organização pelo usuário: a pessoa vira OWNER, recebe o plano FREE e o consumo zerado, com auditoria e idempotência, tudo numa transação | Implementado e demonstrado em laboratório (Keycloak real, duas pessoas sintéticas); sem tela ainda | [provisionamento](docs/architecture/ORGANIZATION_PROVISIONING.md), [planos](docs/architecture/ENTITLEMENTS.md), [auditoria](docs/architecture/AUDIT.md) |
-| Administração de membros, convites e troca de papéis | Planejado (P0) | [PRD](docs/product/PRD.md), [matriz de acesso](docs/product/ACCESS_CONTROL_MATRIX.md) |
+| Administração de membros: listagem administrativa e visão de colaboração, troca de papel, remoção com histórico; o último OWNER nunca sai, nem sob concorrência; tudo auditado | Implementado (`ACC-02`): PostgreSQL real com concorrência forçada e HTTP | [administração de membros](docs/architecture/MEMBER_ADMINISTRATION.md), [visão 40](docs/architecture/diagrams/rendered/40-member-administration.light.svg) |
+| Convites e aceite de convites | Planejado (P0) | [PRD](docs/product/PRD.md), [matriz de acesso](docs/product/ACCESS_CONTROL_MATRIX.md) |
 | Projetos, tarefas e quotas por plano | Planejado (P0) | [ADR-006](docs/adr/ADR-006-transactions-and-quota-enforcement.md) |
 | Planos FREE e PRO, checkout e confirmação financeira | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
 | PagBank (sandbox) | Em validação: nenhuma chamada ao provedor foi feita | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md) |
@@ -339,6 +340,29 @@ Ampliar: [claro](docs/architecture/diagrams/rendered/36-restricted-membership-lo
 [fonte](docs/architecture/diagrams/source/36-restricted-membership-lookup.mmd) ·
 aprofundar: [resolução do tenant: fluxo, respostas, consistência e desempenho](docs/architecture/TENANT_ACCESS_RESOLUTION.md),
 [autorização por papel: matriz, condições e alternativas](docs/architecture/AUTHORIZATION.md)
+
+### A equipe: administrar membros sem perder o dono
+
+Com a organização criada, quem a administra monta a equipe: lista os membros (OWNER, ADMIN e
+MANAGER veem papel, status e datas; o MEMBER vê só quem são os colegas; o VIEWER não lista), troca
+papéis e remove pessoas, sempre pela matriz de permissões. O ADMIN administra quem não é OWNER e
+nunca concede OWNER. A organização nunca fica sem OWNER: cada alteração trava, numa instrução e em
+ordem fixa, as linhas dos OWNERs, de quem age e de quem é alterado, relê tudo sob o lock e grava a
+mudança e a auditoria juntas. Duas pessoas tentando sair ao mesmo tempo resultam numa saída e numa
+recusa `409`, provado com duas transações concorrentes no PostgreSQL. Quem é removido perde o
+acesso na próxima requisição e mantém a identidade e as outras organizações. Demonstrado em
+laboratório com Keycloak real (`scripts/member-administration-demo.sh`).
+
+<p align="center">
+  <a href="docs/architecture/diagrams/rendered/40-member-administration.light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/40-member-administration.dark.svg">
+      <img src="docs/architecture/diagrams/rendered/40-member-administration.light.svg" width="560" alt="Administração de membros: PATCH ou DELETE com sessão e CSRF; resolvedor de tenant; papéis que nunca administram recebem 403 antes do banco; na transação, lock ordenado dos OWNERs, do ator e do alvo; ator relido sob lock; matriz com o papel do alvo; regra do último OWNER; escrita e auditoria por último; operação concorrente espera e é recusada se não restaria OWNER; leituras paginadas separadas.">
+    </picture>
+  </a>
+</p>
+
+Detalhes, alternativas e evidências: [administração de membros](docs/architecture/MEMBER_ADMINISTRATION.md).
 
 ### 5. Um erro, um formato
 

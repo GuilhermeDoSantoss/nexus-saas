@@ -170,9 +170,7 @@ class BusinessTablesIsolationIntegrationTest {
         List.of(
             "update public.tenants set name = 'Tomada' where id = '" + b.tenantId() + "'",
             "delete from public.tenants where id = '" + b.tenantId() + "'",
-            "update public.memberships set role = 'VIEWER' where tenant_id = '"
-                + b.tenantId()
-                + "'",
+            "update public.memberships set tenant_id = '" + a.tenantId() + "'",
             "delete from public.memberships where tenant_id = '" + b.tenantId() + "'",
             "update public.subscriptions set plan_code = 'PRO'",
             "delete from public.usage",
@@ -183,6 +181,40 @@ class BusinessTablesIsolationIntegrationTest {
       assertThat(sqlState(failure)).as(statement).isEqualTo(INSUFFICIENT_PRIVILEGE);
     }
     assertThat(visibleOrganizations(b)).containsExactly(b.tenantId().value());
+  }
+
+  /**
+   * Member administration ({@code ACC-02}) lets the runtime role change the role and status of a
+   * membership. That privilege never reaches B: from A's transaction the canonical policy hides B's
+   * rows, so an update aimed at them changes zero rows, and B's members keep their roles.
+   */
+  @Test
+  void aChangesNoneOfBsMembershipsWithTheRoleAndStatusPrivilege() {
+    List<UUID> membersOfB = visibleMemberships(b);
+    int changed =
+        runner.execute(
+            a,
+            () ->
+                runtime
+                    .sql(
+                        "update public.memberships set role = 'VIEWER', status = 'REVOKED'"
+                            + " where tenant_id = ?")
+                    .param(b.tenantId().value())
+                    .update());
+
+    assertThat(changed).isZero();
+    assertThat(visibleMemberships(b)).containsExactlyElementsOf(membersOfB);
+    assertThat(
+            runner.read(
+                b,
+                () ->
+                    runtime
+                        .sql(
+                            "select count(*) from public.memberships"
+                                + " where role = 'OWNER' and status = 'ACTIVE'")
+                        .query(Long.class)
+                        .single()))
+        .isEqualTo(1);
   }
 
   /** A → B → A on the same connection: no context, row or setting carries over. */

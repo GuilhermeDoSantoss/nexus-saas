@@ -194,12 +194,22 @@ Códigos de negócio publicados:
 | `provisioning.idempotency_key_reused` | `CONFLICT` | `409` | `CreateOrganizationUseCase` (`organizations.application.usecase`) | A mesma pessoa enviou a mesma chave com outro nome ou slug. A primeira requisição vale; a resposta não revela o que ela criou ([provisionamento](../architecture/ORGANIZATION_PROVISIONING.md)) |
 | `organization.invalid_status_transition` | `CONFLICT` | `409` | `Organization` (`organizations.domain.organization`) | Suspender uma organização suspensa ou reativar uma ativa |
 | `organization.membership_already_exists` | `CONFLICT` | `409` | `MembershipRepository` (`organizations.application.port`) | A pessoa já tem membership nesta organização, ativa ou revogada. Detectado só pela chave primária `memberships_pkey`. `detail` constante, sem identificadores |
-| `organization.membership_already_revoked` | `CONFLICT` | `409` | `Membership` (`organizations.domain.membership`) | Revogar uma membership já revogada |
+| `organization.membership_already_revoked` | `CONFLICT` | `409` | `Membership` (`organizations.domain.membership`) | Remover um membro já removido, ou alterar o papel de uma membership revogada: o papel de uma membership revogada é histórico e não muda |
+| `identity.invalid_identifier` | `INVALID_INPUT` | `400` | `IdentityId` (`shared.domain.tenant`) | O identificador de membro da rota (`/members/{identityId}`) não é um UUID versão 4 na forma canônica. `detail` constante, sem o valor recebido |
+| `organization.invalid_member_role` | `INVALID_INPUT` | `400` | `MembershipRole` (`organizations.domain.membership`) | O papel pedido não é exatamente `OWNER`, `ADMIN`, `MANAGER`, `MEMBER` ou `VIEWER`. `detail` lista os nomes aceitos, nunca repete o recebido |
+| `organization.invalid_member_cursor` | `INVALID_INPUT` | `400` | Borda HTTP de membros (`organizations.adapter.inbound.web`) | O `cursor` não é um que a API emitiu. Use o `nextCursor` da página anterior |
+| `organization.member_not_found` | `NOT_FOUND` | `404` | `ChangeMemberRoleUseCase`, `RemoveMemberUseCase` (`organizations.application.usecase`) | A pessoa não tem membership, ativa ou revogada, nesta organização. Só OWNER e ADMIN chegam a esta resposta (os outros papéis recebem `403` antes); um membro de outra organização é indistinguível de quem não existe |
+| `organization.last_owner` | `CONFLICT` | `409` | `OwnerContinuity` (`organizations.domain.membership`) | Remover ou rebaixar o único OWNER ativo deixaria a organização sem OWNER, inclusive quando duas requisições concorrentes tentam isso juntas. Promova outro membro a OWNER antes ([administração de membros](../architecture/MEMBER_ADMINISTRATION.md)) |
+| `organization.membership_changed_concurrently` | `CONFLICT` | `409` | `ChangeMemberRoleUseCase`, `RemoveMemberUseCase` (`organizations.application.usecase`) | O papel do próprio chamador mudou entre a resolução da requisição e o lock da operação. Nada foi alterado; reenviar avalia o papel atual |
 
 `organization.invalid_name`, `organization.invalid_slug` e `organization.slug_unavailable` são
-observáveis em HTTP desde o provisionamento (`ORG-02`, `POST /app/api/v1/organizations`); os demais
-códigos `organization.*` existem no domínio e na persistência e passam a sê-lo com a administração
-(`ORG-04`, `ACC-02`). `organization.slug_unavailable` revela
+observáveis em HTTP desde o provisionamento (`ORG-02`, `POST /app/api/v1/organizations`). Os códigos
+de membros (`organization.member_not_found`, `organization.last_owner`,
+`organization.membership_already_revoked`, `organization.membership_changed_concurrently`,
+`organization.invalid_member_role`, `organization.invalid_member_cursor`) e
+`identity.invalid_identifier` são observáveis nas rotas de administração de membros (`ACC-02`).
+`organization.invalid_status_transition` e `organization.membership_already_exists` existem no
+domínio e na persistência e passam a sê-lo com a suspensão (`ORG-04`) e os convites (`ACC-03`). `organization.slug_unavailable` revela
 que algum slug está em uso, e nada mais; a sondagem sistemática é tratada pela limitação de taxa
 (`SEC-02`). Uma violação de qualquer outra constraint de `tenants` não é conflito: é defeito e
 responde `500` (seção 3).
@@ -208,9 +218,10 @@ responde `500` (seção 3).
 formado de uma organização que não existe, ou à qual o chamador não pertence, responde `404`
 `tenant.not_found` (regra da seção 3): a diferença entre "não existe" e "não é sua" nunca é
 revelada. Os quatro códigos `tenant.*` são produzidos pelo resolvedor de tenant (`ISO-06`,
-[resolução do tenant](../architecture/TENANT_ACCESS_RESOLUTION.md)) e provados em HTTP por uma
-rota que existe só nos testes; passam a ser observáveis em produção com a primeira rota
-tenant-scoped de uma capacidade de negócio.
+[resolução do tenant](../architecture/TENANT_ACCESS_RESOLUTION.md)). São observáveis em produção
+nas rotas de membros (`ACC-02`), as primeiras rotas tenant-scoped de uma capacidade de negócio;
+`tenant.service_principal_not_linked` segue provado por uma rota de teste, porque nenhuma rota de
+negócio é exposta à API de integração antes do `IAM-05`.
 
 ## 5. Extensão `details`
 

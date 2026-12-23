@@ -5,6 +5,8 @@
 %% backend/src/main/resources/db/changelog/entitlements/plan-catalog-and-entitlements.sql,
 %% backend/src/main/resources/db/changelog/audit/audit-events.sql,
 %% backend/src/main/resources/db/changelog/organizations/provisioning-requests.sql,
+%% backend/src/main/resources/db/changelog/organizations/membership-administration.sql,
+%% backend/src/main/resources/db/changelog/audit/audit-role-change.sql,
 %% docs/architecture/data/relational-model.md (the full planned model).
 %% Entity-relationship diagrams take their colours from theme/<theme>.json. Only implemented tables
 %% are drawn: the planned ones live in the relational model, so nothing here looks functional
@@ -20,7 +22,8 @@ erDiagram
     Row-Level Security sobre o próprio identificador. As tenant-scoped, isoladas pela policy
     canônica sobre tenant_id, são memberships, que liga identidade e organização com papel e
     estado; subscriptions, com um período base FREE sem fim por organização; usage, o contador
-    de projetos ativos; e audit_events, a trilha de auditoria que só aceita inserção. As demais
+    de projetos ativos; e audit_events, a trilha de auditoria que só aceita inserção e, numa troca
+    de papel, guarda o papel anterior e o novo. As demais
     tabelas do produto são planejadas e aparecem só no modelo relacional.
   }
 
@@ -73,6 +76,8 @@ erDiagram
     text resource_id "token sem espaços"
     timestamptz occurred_at "default now()"
     text correlation_id "formato do filtro, opcional"
+    text previous_role "troca de papel: anterior"
+    text new_role "troca de papel: novo"
   }
   provisioning_requests {
     uuid identity_id PK, FK "global; só INSERT"

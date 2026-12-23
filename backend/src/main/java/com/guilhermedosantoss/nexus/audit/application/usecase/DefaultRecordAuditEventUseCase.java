@@ -29,6 +29,8 @@ public final class DefaultRecordAuditEventUseCase implements RecordAuditEventUse
             record.context().identityId(),
             record.action(),
             record.resourceType(),
-            record.resourceId()));
+            record.resourceId(),
+            record.previousRole(),
+            record.newRole()));
   }
 }

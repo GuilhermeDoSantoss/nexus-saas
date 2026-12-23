@@ -3,6 +3,8 @@ package com.guilhermedosantoss.nexus.audit.adapter.outbound.persistence;
 import com.guilhermedosantoss.nexus.audit.application.port.AuditTrail;
 import com.guilhermedosantoss.nexus.audit.domain.event.AuditEvent;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
+import java.sql.Types;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import org.slf4j.MDC;
@@ -17,7 +19,9 @@ import org.springframework.stereotype.Component;
  * context the correlation filter fills for every HTTP request ({@code correlationId}), so the
  * business record and the technical logs of one request can be joined without threading the id
  * through every use case; outside a request it is absent. Only a value of the format the filter
- * accepts is stored, so nothing else can be smuggled into the column through the logging context.
+ * accepts is stored, so nothing else can be smuggled into the column through the logging context. A
+ * role change also stores the previous and the new role ({@code ACC-02}); other events store
+ * neither.
  */
 @Component
 final class JdbcAuditTrail implements AuditTrail {
@@ -29,9 +33,11 @@ final class JdbcAuditTrail implements AuditTrail {
   private static final String APPEND =
       """
       insert into public.audit_events
-        (tenant_id, id, actor_identity_id, action, resource_type, resource_id, correlation_id)
+        (tenant_id, id, actor_identity_id, action, resource_type, resource_id, correlation_id,
+         previous_role, new_role)
       values
-        (:tenantId, :id, :actor, :action, :resourceType, :resourceId, :correlationId)
+        (:tenantId, :id, :actor, :action, :resourceType, :resourceId, :correlationId,
+         :previousRole, :newRole)
       """;
 
   private final JdbcClient jdbc;
@@ -54,7 +60,24 @@ final class JdbcAuditTrail implements AuditTrail {
         .param("resourceType", event.resourceType())
         .param("resourceId", event.resourceId())
         .param("correlationId", currentCorrelationId())
+        .param("previousRole", roleName(event.previousRole()), Types.VARCHAR)
+        .param("newRole", roleName(event.newRole()), Types.VARCHAR)
         .update();
+  }
+
+  // Stored as the names the database checks (audit_events_role_change_valid); explicit, so renaming
+  // a constant can never change what the trail says.
+  private static String roleName(TenantRole role) {
+    if (role == null) {
+      return null;
+    }
+    return switch (role) {
+      case OWNER -> "OWNER";
+      case ADMIN -> "ADMIN";
+      case MANAGER -> "MANAGER";
+      case MEMBER -> "MEMBER";
+      case VIEWER -> "VIEWER";
+    };
   }
 
   private static String currentCorrelationId() {

@@ -1,0 +1,27 @@
+package com.guilhermedosantoss.nexus.organizations.application.dto;
+
+import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * One page of the collaboration view ({@code ACC-02}, {@code GOV-25} A): the people with an active
+ * membership, by public identifier only.
+ *
+ * <p>A separate type from {@link MemberPage} on purpose: the collaboration view is what a MEMBER
+ * receives, and it must not be able to grow role, status or dates by reusing the administrative
+ * type. The display name the decision mentions is not stored anywhere yet; it is a pending
+ * decision, not an omission of this type.
+ *
+ * @param collaborators the active members of this page, in identity order
+ * @param continueAfter where the next page starts, or empty when this is the last page
+ */
+public record CollaboratorPage(List<IdentityId> collaborators, Optional<IdentityId> continueAfter) {
+
+  /** Freezes the list. */
+  public CollaboratorPage {
+    collaborators = List.copyOf(Objects.requireNonNull(collaborators, "collaborators"));
+    Objects.requireNonNull(continueAfter, "continueAfter");
+  }
+}

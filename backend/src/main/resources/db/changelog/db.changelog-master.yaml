@@ -17,3 +17,7 @@ databaseChangeLog:
       file: db/changelog/audit/audit-events.sql
   - include:
       file: db/changelog/organizations/provisioning-requests.sql
+  - include:
+      file: db/changelog/organizations/membership-administration.sql
+  - include:
+      file: db/changelog/audit/audit-role-change.sql

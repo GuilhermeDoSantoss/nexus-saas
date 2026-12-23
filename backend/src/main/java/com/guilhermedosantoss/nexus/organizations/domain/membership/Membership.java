@@ -26,17 +26,20 @@ import java.util.Objects;
  *       offers no other.
  *   <li>Only an active membership {@linkplain #grantsAccess() grants access}; the role of a revoked
  *       membership is history, not authority.
+ *   <li>{@link #changeRole(MembershipRole)} applies only to an active membership: the role of a
+ *       revoked membership is history and never changes.
  * </ul>
  *
- * <p><b>Not here, on purpose.</b> Who may add, revoke or change a member, the protection of the
- * last OWNER and invitations belong to the member administration capability ({@code ACC-*}). Role
- * changes have no method yet for the same reason. The revocation time is kept by the database.
+ * <p><b>Not here, on purpose.</b> Who may revoke or change a member is the permission matrix
+ * ({@code ACC-01}); that the organization keeps an OWNER is {@link OwnerContinuity}, which needs
+ * the other OWNER rows of the organization, read under lock ({@code ACC-02}); invitations are
+ * {@code ACC-03}. The revocation time is kept by the database.
  */
 public final class Membership {
 
   private final TenantId tenantId;
   private final IdentityId identityId;
-  private final MembershipRole role;
+  private MembershipRole role;
   private MembershipStatus status;
 
   private Membership(
@@ -70,6 +73,31 @@ public final class Membership {
       throw new MembershipAlreadyRevokedException();
     }
     status = MembershipStatus.REVOKED;
+  }
+
+  /**
+   * Gives the member another role in this organization.
+   *
+   * @return {@code false} when the member already has {@code newRole}: nothing changes, so there is
+   *     nothing to store or audit
+   * @throws MembershipAlreadyRevokedException if the membership is revoked
+   * @throws NullPointerException if {@code newRole} is null
+   */
+  public boolean changeRole(MembershipRole newRole) {
+    Objects.requireNonNull(newRole, "newRole");
+    if (status == MembershipStatus.REVOKED) {
+      throw new MembershipAlreadyRevokedException();
+    }
+    if (role == newRole) {
+      return false;
+    }
+    role = newRole;
+    return true;
+  }
+
+  /** {@code true} only for an active OWNER: what {@link OwnerContinuity} counts. */
+  public boolean isActiveOwner() {
+    return status == MembershipStatus.ACTIVE && role == MembershipRole.OWNER;
   }
 
   /** {@code true} only for an active membership: a revoked one grants nothing. */

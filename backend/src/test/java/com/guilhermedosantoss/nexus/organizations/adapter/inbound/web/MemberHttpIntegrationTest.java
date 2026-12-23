@@ -1,0 +1,425 @@
+package com.guilhermedosantoss.nexus.organizations.adapter.inbound.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
+import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationRepository;
+import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
+import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import com.guilhermedosantoss.nexus.testsupport.BrowserSession;
+import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
+import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
+import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
+import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
+import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
+import java.net.http.HttpResponse;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Member administration over real HTTP ({@code ACC-02}): the BFF login, the session cookie, the
+ * CSRF token, the tenant resolver, the permission matrix and the database, status by status, with
+ * the stored rows behind each answer and the fields each view may and may not carry.
+ */
+@IntegrationTest
+class MemberHttpIntegrationTest {
+
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+
+  private final int port;
+  private final TestIdentityProvider identityProvider = TestIdentityProvider.shared();
+
+  @Autowired private OrganizationRepository organizations;
+  @Autowired private MembershipRepository memberships;
+  @Autowired private TenantTransactionRunner transactions;
+
+  private TenantAccessScenario scenario;
+  private TenantId organization;
+  private final Map<String, BrowserSession> browsers = new HashMap<>();
+  private final Map<String, IdentityId> people = new HashMap<>();
+  private final Map<String, String> subjects = new HashMap<>();
+
+  MemberHttpIntegrationTest(@Value("${local.server.port}") int port) {
+    this.port = port;
+  }
+
+  /** One organization with two OWNERs and one member of each other role, each signed in. */
+  @BeforeEach
+  void organizationWithEverySignedInRole() {
+    scenario = new TenantAccessScenario(organizations, memberships, transactions);
+    organization = scenario.organization("Equipe");
+    join("ana", MembershipRole.OWNER);
+    join("bruno", MembershipRole.OWNER);
+    join("carla", MembershipRole.ADMIN);
+    join("davi", MembershipRole.MANAGER);
+    join("elisa", MembershipRole.MEMBER);
+    join("fabio", MembershipRole.VIEWER);
+  }
+
+  // ------------------------------------------------------------------------------------ listing
+
+  @Test
+  void theAdministrativeListCarriesRoleStatusAndDatesAndNothingAboutTheIdentityProvider() {
+    HttpResponse<String> response = browser("ana").get(members(""));
+
+    assertThat(response.statusCode()).isEqualTo(200);
+    JsonNode page = JSON.readTree(response.body());
+    assertThat(page.get("items")).hasSize(6);
+    assertThat(page.get("nextCursor").isNull()).isTrue();
+    JsonNode carla = item(page, "carla");
+    assertThat(fieldNames(carla))
+        .containsExactlyInAnyOrder("identityId", "role", "status", "joinedAt", "revokedAt");
+    assertThat(carla.get("role").asString()).isEqualTo("ADMIN");
+    assertThat(carla.get("status").asString()).isEqualTo("ACTIVE");
+    assertThat(carla.get("revokedAt").isNull()).isTrue();
+    assertThat(carla.get("joinedAt").asString()).matches("\\d{4}-\\d{2}-\\d{2}T.*Z");
+    assertNoIdentityProviderData(response.body());
+
+    assertThat(browser("carla").get(members("")).statusCode()).isEqualTo(200);
+    assertThat(browser("davi").get(members("")).statusCode()).isEqualTo(200);
+  }
+
+  @Test
+  void aMemberReadsOnlyCollaboratorIdentifiersAndAViewerReadsNeitherList() {
+    assertProblem(browser("elisa").get(members("")), 403, "authorization.permission_denied");
+
+    HttpResponse<String> collaborators = browser("elisa").get(collaborators(""));
+    assertThat(collaborators.statusCode()).isEqualTo(200);
+    JsonNode page = JSON.readTree(collaborators.body());
+    assertThat(page.get("items")).hasSize(6);
+    page.get("items").forEach(item -> assertThat(fieldNames(item)).containsExactly("identityId"));
+    assertThat(collaborators.body())
+        .doesNotContain("OWNER", "ADMIN", "ACTIVE", "joinedAt", "role", "status");
+    assertNoIdentityProviderData(collaborators.body());
+
+    assertProblem(browser("fabio").get(members("")), 403, "authorization.permission_denied");
+    assertProblem(browser("fabio").get(collaborators("")), 403, "authorization.permission_denied");
+  }
+
+  @Test
+  void pagesAreBoundedAndChainedByAnOpaqueCursor() {
+    List<String> seen = new ArrayList<>();
+    String cursor = null;
+    do {
+      HttpResponse<String> response =
+          browser("davi").get(members("?limit=4" + (cursor == null ? "" : "&cursor=" + cursor)));
+      assertThat(response.statusCode()).isEqualTo(200);
+      JsonNode page = JSON.readTree(response.body());
+      assertThat(page.get("items").size()).isLessThanOrEqualTo(4);
+      page.get("items").forEach(item -> seen.add(item.get("identityId").asString()));
+      cursor = page.get("nextCursor").isNull() ? null : page.get("nextCursor").asString();
+    } while (cursor != null);
+    assertThat(seen).hasSize(6).doesNotHaveDuplicates();
+
+    assertProblem(
+        browser("davi").get(members("?cursor=" + seen.getFirst())),
+        400,
+        "organization.invalid_member_cursor");
+    assertProblem(browser("davi").get(members("?limit=0")), 400, "request.validation_failed");
+    assertProblem(browser("davi").get(members("?limit=101")), 400, "request.validation_failed");
+    assertProblem(
+        browser("davi").get(members("?status=DELETED")), 400, "request.invalid_parameter");
+  }
+
+  // ------------------------------------------------------------------------------------ changes
+
+  @Test
+  void anOwnerChangesARoleAndTheAnswerAndTheStoreAgree() throws SQLException {
+    HttpResponse<String> response = patch("ana", "davi", "{\"role\":\"ADMIN\"}");
+
+    assertThat(response.statusCode()).isEqualTo(200);
+    JsonNode body = JSON.readTree(response.body());
+    assertThat(body.get("identityId").asString()).isEqualTo(people.get("davi").toString());
+    assertThat(body.get("role").asString()).isEqualTo("ADMIN");
+    assertThat(storedRole("davi")).isEqualTo("ADMIN");
+    assertThat(
+            count(
+                "select count(*) from public.audit_events where tenant_id = ? and action ="
+                    + " 'membership.role_changed' and previous_role = 'MANAGER' and new_role = 'ADMIN'",
+                organization.value()))
+        .isEqualTo(1);
+  }
+
+  @Test
+  void escalationAndInvalidRequestsAreRefusedWithTheirCodes() throws SQLException {
+    assertProblem(
+        patch("carla", "ana", "{\"role\":\"MEMBER\"}"), 403, "authorization.permission_denied");
+    assertProblem(
+        patch("carla", "elisa", "{\"role\":\"OWNER\"}"), 403, "authorization.permission_denied");
+    assertProblem(
+        patch("elisa", "elisa", "{\"role\":\"OWNER\"}"), 403, "authorization.permission_denied");
+    assertProblem(
+        patch("davi", "fabio", "{\"role\":\"MEMBER\"}"), 403, "authorization.permission_denied");
+    assertProblem(
+        patch("ana", "elisa", "{\"role\":\"owner\"}"), 400, "organization.invalid_member_role");
+    assertProblem(patch("ana", "elisa", "{}"), 400, "request.validation_failed");
+    assertProblem(
+        patchPath("ana", MemberAPI.MEMBERS_PATH + "/not-an-identifier", "{\"role\":\"MEMBER\"}"),
+        400,
+        "identity.invalid_identifier");
+    assertProblem(
+        patchPath("ana", memberPath(new IdentityId(UUID.randomUUID())), "{\"role\":\"MEMBER\"}"),
+        404,
+        "organization.member_not_found");
+
+    assertThat(storedRole("ana")).isEqualTo("OWNER");
+    assertThat(storedRole("elisa")).isEqualTo("MEMBER");
+    assertThat(storedRole("fabio")).isEqualTo("VIEWER");
+  }
+
+  /** The last OWNER is protected over HTTP too: 409, nothing changed. */
+  @Test
+  void theLastOwnerCannotBeRemovedOrDemoted() throws SQLException {
+    assertThat(delete("ana", "bruno").statusCode()).isEqualTo(204);
+
+    assertProblem(patch("ana", "ana", "{\"role\":\"ADMIN\"}"), 409, "organization.last_owner");
+    assertProblem(delete("ana", "ana"), 409, "organization.last_owner");
+    assertThat(storedRole("ana")).isEqualTo("OWNER");
+    assertThat(storedStatus("ana")).isEqualTo("ACTIVE");
+  }
+
+  /**
+   * A removed member's session is still valid, and its next request to the organization is a 404;
+   * removing again is a conflict, not a silent success.
+   */
+  @Test
+  void aRemovedMemberLosesAccessOnTheNextRequest() throws SQLException {
+    assertThat(browser("elisa").get(collaborators("")).statusCode()).isEqualTo(200);
+
+    HttpResponse<String> removed = delete("carla", "elisa");
+
+    assertThat(removed.statusCode()).isEqualTo(204);
+    assertThat(removed.body()).isEmpty();
+    assertThat(storedStatus("elisa")).isEqualTo("REVOKED");
+    assertProblem(browser("elisa").get(collaborators("")), 404, "tenant.not_found");
+    assertThat(browser("elisa").get(BrowserSession.SESSION_PATH).statusCode()).isEqualTo(200);
+    assertProblem(delete("carla", "elisa"), 409, "organization.membership_already_revoked");
+    JsonNode history = JSON.readTree(browser("carla").get(members("?status=REVOKED")).body());
+    assertThat(history.get("items"))
+        .singleElement()
+        .satisfies(item -> {
+          assertThat(item.get("identityId").asString()).isEqualTo(people.get("elisa").toString());
+          assertThat(item.get("revokedAt").isNull()).isFalse();
+        });
+  }
+
+  @Test
+  void anotherOrganizationIsNotFoundAndItsMembersAreNotFoundHere() throws SQLException {
+    TenantId other = scenario.organization("Outra");
+    IdentityId stranger = signIn("gil");
+    scenario.grant(other, stranger, MembershipRole.OWNER);
+
+    assertProblem(
+        browser("ana").get(MemberAPI.MEMBERS_PATH.replace("{tenantId}", other.toString())),
+        404,
+        "tenant.not_found");
+    assertProblem(
+        patchPath("ana", memberPath(stranger), "{\"role\":\"VIEWER\"}"),
+        404,
+        "organization.member_not_found");
+    assertThat(
+            count(
+                "select count(*) from public.memberships where tenant_id = ? and role = 'OWNER'",
+                other.value()))
+        .isEqualTo(1);
+  }
+
+  /** Scenarios 19 and 20: without a session, and without the CSRF token, nothing changes. */
+  @Test
+  void withoutASessionOrTheCsrfTokenNothingChanges() throws SQLException {
+    BrowserSession anonymous = new BrowserSession(port);
+    assertProblem(anonymous.get(members("")), 401, "auth.authentication_required");
+    anonymous.get(BrowserSession.SESSION_PATH);
+    assertProblem(
+        anonymous.send(
+            "DELETE",
+            memberPath(people.get("elisa")),
+            Map.of(
+                BrowserSession.CSRF_HEADER,
+                anonymous.cookie(BrowserSession.CSRF_COOKIE).orElseThrow())),
+        401,
+        "auth.authentication_required");
+    assertProblem(
+        browser("ana").send("DELETE", memberPath(people.get("elisa")), Map.of()),
+        403,
+        "auth.csrf_rejected");
+    assertProblem(
+        browser("ana")
+            .send(
+                "PATCH",
+                memberPath(people.get("elisa")),
+                Map.of("Content-Type", "application/json"),
+                "{\"role\":\"ADMIN\"}"),
+        403,
+        "auth.csrf_rejected");
+
+    assertThat(storedStatus("elisa")).isEqualTo("ACTIVE");
+    assertThat(storedRole("elisa")).isEqualTo("MEMBER");
+  }
+
+  /** An integration token never reaches member administration: no service principal is linked. */
+  @Test
+  void anIntegrationTokenReachesNoMemberData() {
+    String token = identityProvider.tokenWithScope("projects:read");
+    HttpProbe probe = new HttpProbe(port);
+
+    HttpResponse<String> browserRoute = probe.getWithBearerToken(members(""), token);
+    HttpResponse<String> integrationRoute =
+        probe.getWithBearerToken("/api/v1/organizations/" + organization + "/members", token);
+
+    for (HttpResponse<String> response : List.of(browserRoute, integrationRoute)) {
+      assertThat(response.statusCode()).isBetween(400, 499);
+      people.values().forEach(id -> assertThat(response.body()).doesNotContain(id.toString()));
+    }
+  }
+
+  // ------------------------------------------------------------------------------------ helpers
+
+  private void join(String label, MembershipRole role) {
+    scenario.grant(organization, signIn(label), role);
+  }
+
+  private IdentityId signIn(String label) {
+    BrowserSession browser = new BrowserSession(port);
+    String subject = label + "-" + UUID.randomUUID();
+    assertThat(browser.signIn(identityProvider, subject).statusCode()).isEqualTo(302);
+    IdentityId identity =
+        new IdentityId(
+            UUID.fromString(
+                JSON.readTree(browser.get(BrowserSession.SESSION_PATH).body())
+                    .get("identityId")
+                    .asString()));
+    browsers.put(label, browser);
+    people.put(label, identity);
+    subjects.put(label, subject);
+    return identity;
+  }
+
+  private BrowserSession browser(String label) {
+    return browsers.get(label);
+  }
+
+  private String members(String query) {
+    return MemberAPI.MEMBERS_PATH.replace("{tenantId}", organization.toString()) + query;
+  }
+
+  private String collaborators(String query) {
+    return MemberAPI.COLLABORATORS_PATH.replace("{tenantId}", organization.toString()) + query;
+  }
+
+  private String memberPath(IdentityId member) {
+    return MemberAPI.MEMBER_PATH
+        .replace("{tenantId}", organization.toString())
+        .replace("{identityId}", member.toString());
+  }
+
+  private HttpResponse<String> patch(String actor, String target, String body) {
+    return patchPath(actor, memberPath(people.get(target)), body);
+  }
+
+  private HttpResponse<String> patchPath(String actor, String path, String body) {
+    BrowserSession browser = browser(actor);
+    browser.get(BrowserSession.SESSION_PATH);
+    return browser.send(
+        "PATCH",
+        path.replace("{tenantId}", organization.toString()),
+        Map.of(
+            BrowserSession.CSRF_HEADER,
+            browser.cookie(BrowserSession.CSRF_COOKIE).orElseThrow(),
+            "Content-Type",
+            "application/json"),
+        body);
+  }
+
+  private HttpResponse<String> delete(String actor, String target) {
+    BrowserSession browser = browser(actor);
+    browser.get(BrowserSession.SESSION_PATH);
+    return browser.send(
+        "DELETE",
+        memberPath(people.get(target)),
+        Map.of(
+            BrowserSession.CSRF_HEADER, browser.cookie(BrowserSession.CSRF_COOKIE).orElseThrow()));
+  }
+
+  private JsonNode item(JsonNode page, String label) {
+    for (JsonNode item : page.get("items")) {
+      if (item.get("identityId").asString().equals(people.get(label).toString())) {
+        return item;
+      }
+    }
+    throw new AssertionError(label + " is not in the page");
+  }
+
+  private static List<String> fieldNames(JsonNode node) {
+    List<String> names = new ArrayList<>();
+    node.propertyNames().forEach(names::add);
+    return names;
+  }
+
+  private void assertNoIdentityProviderData(String body) {
+    assertThat(body).doesNotContain(TestIdentityProvider.ISSUER, "issuer", "subject", "email");
+    subjects.values().forEach(subject -> assertThat(body).doesNotContain(subject));
+  }
+
+  private static ProblemDocument assertProblem(
+      HttpResponse<String> response, int status, String code) {
+    ProblemDocument problem = ProblemDocument.of(response);
+    assertThat(problem.status()).as(response.body()).isEqualTo(status);
+    assertThat(problem.code()).as(response.body()).isEqualTo(code);
+    assertThat(problem.rawBody()).doesNotContainIgnoringCase("sql").doesNotContain("memberships");
+    return problem;
+  }
+
+  private String storedRole(String label) throws SQLException {
+    return text("role", label);
+  }
+
+  private String storedStatus(String label) throws SQLException {
+    return text("status", label);
+  }
+
+  private String text(String column, String label) throws SQLException {
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            superuser.prepareStatement(
+                "select "
+                    + column
+                    + " from public.memberships where tenant_id = ? and identity_id = ?")) {
+      statement.setObject(1, organization.value());
+      statement.setObject(2, people.get(label).value());
+      try (ResultSet row = statement.executeQuery()) {
+        row.next();
+        return row.getString(1);
+      }
+    }
+  }
+
+  private static long count(String sql, Object... parameters) throws SQLException {
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement = superuser.prepareStatement(sql)) {
+      for (int index = 0; index < parameters.length; index++) {
+        statement.setObject(index + 1, parameters[index]);
+      }
+      try (ResultSet row = statement.executeQuery()) {
+        row.next();
+        return row.getLong(1);
+      }
+    }
+  }
+}

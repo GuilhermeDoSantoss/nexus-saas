@@ -387,6 +387,18 @@ class OrganizationProvisioningIntegrationTest {
               find(TenantId tenantId, IdentityId identityId) {
             return memberships.find(tenantId, identityId);
           }
+
+          @Override
+          public com.guilhermedosantoss.nexus.organizations.application.port.LockedMemberships
+              lockForAdministration(TenantId tenantId, IdentityId actor, IdentityId target) {
+            throw new AssertionError("provisioning never locks memberships");
+          }
+
+          @Override
+          public void update(
+              com.guilhermedosantoss.nexus.organizations.domain.membership.Membership membership) {
+            throw new AssertionError("provisioning never updates a membership");
+          }
         };
     StartFreePlanUseCase failingPlan =
         context -> {

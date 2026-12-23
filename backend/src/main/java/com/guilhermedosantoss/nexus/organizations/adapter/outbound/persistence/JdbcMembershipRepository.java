@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.organizations.adapter.outbound.persistence;
 
+import com.guilhermedosantoss.nexus.organizations.application.port.LockedMemberships;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipAlreadyExistsException;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.Membership;
@@ -10,10 +11,15 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.ServerErrorMessage;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -28,10 +34,16 @@ import org.springframework.stereotype.Component;
  * instead of reading nothing. The statements still filter by {@code tenant_id}: the policy is the
  * last barrier, not the only one (ISO-02).
  *
- * <p><b>Privileges.</b> The runtime role holds SELECT and INSERT on {@code (tenant_id, identity_id,
- * role)} only: status, creation and revocation time start from the column defaults, so a new
- * membership is always active. No UPDATE or DELETE: revocation and role changes arrive with member
- * administration.
+ * <p><b>Privileges.</b> The runtime role holds SELECT, INSERT on {@code (tenant_id, identity_id,
+ * role)} and UPDATE on {@code (role, status)} only: a new membership starts from the column
+ * defaults, so it is always active; a membership never moves to another organization or person; the
+ * database stamps when it ended (trigger {@code memberships_stamp_revocation}). No DELETE: a
+ * removed member is a revoked row.
+ *
+ * <p><b>Locks ({@code ACC-02}).</b> {@link #lockForAdministration} is the only statement of the
+ * application that locks membership rows. It bounds its wait with a transaction-local {@code
+ * lock_timeout}; a wait past it fails as {@code CannotAcquireLockException}, a transient error the
+ * HTTP edge answers with {@code 503}, after the transaction rolled back with nothing changed.
  *
  * <p><b>Errors.</b> Only a unique violation of {@code memberships_pkey} means "already a member". A
  * missing identity or organization (foreign keys), a check constraint or a policy refusal is a
@@ -56,6 +68,45 @@ final class JdbcMembershipRepository implements MembershipRepository {
       """
       select tenant_id, identity_id, role, status
         from public.memberships
+       where tenant_id = :tenantId
+         and identity_id = :identityId
+      """;
+
+  /**
+   * How long a member administration change waits for the rows another one holds. Changes are short
+   * (a few statements, no external call), so a wait this long means something is stuck; the caller
+   * gets a retryable error instead of holding a connection indefinitely.
+   */
+  static final String LOCK_TIMEOUT = "5s";
+
+  /** SQLSTATE of a lock wait cut by {@code lock_timeout}. */
+  private static final String LOCK_NOT_AVAILABLE = "55P03";
+
+  // SET LOCAL: the bound lasts until the end of this transaction and never leaks to the pooled
+  // connection. Not set_config: only the tenant transaction runner names session settings through
+  // it (TenantSettingOwnershipTest). A literal, because SET takes no bind parameter.
+  private static final String BOUND_LOCK_WAIT = "set local lock_timeout = '" + LOCK_TIMEOUT + "'";
+
+  // The rows a member change depends on, locked in one statement. ORDER BY is applied before the
+  // locks, so every transaction locks in identity order and two of them can never deadlock on
+  // these rows. In READ COMMITTED a statement that waited for a row re-reads its committed version
+  // and re-applies the WHERE: an OWNER demoted or removed by the transaction it waited for is no
+  // longer returned, which is exactly what keeps two concurrent changes from removing the last two
+  // OWNERs. The actor and the target are always returned (when they exist), whatever their role.
+  private static final String LOCK_FOR_ADMINISTRATION =
+      """
+      select tenant_id, identity_id, role, status
+        from public.memberships
+       where tenant_id = :tenantId
+         and (identity_id in (:actor, :target) or (role = 'OWNER' and status = 'ACTIVE'))
+       order by identity_id
+         for update
+      """;
+
+  private static final String UPDATE =
+      """
+      update public.memberships
+         set role = :role, status = :status
        where tenant_id = :tenantId
          and identity_id = :identityId
       """;
@@ -98,6 +149,75 @@ final class JdbcMembershipRepository implements MembershipRepository {
         .optional();
   }
 
+  @Override
+  public LockedMemberships lockForAdministration(
+      TenantId tenantId, IdentityId actor, IdentityId target) {
+    guard.requireActive(tenantId);
+    jdbc.sql(BOUND_LOCK_WAIT).update();
+    List<Membership> rows;
+    try {
+      rows =
+          jdbc.sql(LOCK_FOR_ADMINISTRATION)
+              .param("tenantId", tenantId.value())
+              .param("actor", actor.value())
+              .param("target", target.value())
+              .query(JdbcMembershipRepository::toMembership)
+              .list();
+    } catch (DataAccessException failure) {
+      throw lockTimeoutAsTransient(failure);
+    }
+    Set<IdentityId> owners = new HashSet<>();
+    Optional<Membership> actorRow = Optional.empty();
+    Optional<Membership> targetRow = Optional.empty();
+    for (Membership row : rows) {
+      if (row.isActiveOwner()) {
+        owners.add(row.identityId());
+      }
+      if (row.identityId().equals(actor)) {
+        actorRow = Optional.of(row);
+      }
+      if (row.identityId().equals(target)) {
+        // A separate instance when the actor acts on itself, so changing the target can never
+        // alter the actor value the caller already checked.
+        targetRow = Optional.of(copyOf(row));
+      }
+    }
+    return new LockedMemberships(actorRow, targetRow, owners);
+  }
+
+  @Override
+  public void update(Membership membership) {
+    guard.requireActive(membership.tenantId());
+    int updated =
+        jdbc.sql(UPDATE)
+            .param("tenantId", membership.tenantId().value())
+            .param("identityId", membership.identityId().value())
+            .param("role", membership.role().name())
+            .param("status", membership.status().name())
+            .update();
+    if (updated != 1) {
+      throw new IllegalStateException("A locked membership was not updated");
+    }
+  }
+
+  /**
+   * A lock wait cut by {@code lock_timeout} (SQLSTATE {@code 55P03}) is transient: the transaction
+   * rolls back with nothing changed and the same request can succeed later. The JDBC translator
+   * does not classify that state, so it is named here; any other failure propagates unchanged.
+   */
+  private static DataAccessException lockTimeoutAsTransient(DataAccessException failure) {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+      if (cause instanceof SQLException sql && LOCK_NOT_AVAILABLE.equals(sql.getSQLState())) {
+        return new CannotAcquireLockException("Membership rows held by another change", failure);
+      }
+    }
+    return failure;
+  }
+
+  private static Membership copyOf(Membership row) {
+    return Membership.restore(row.tenantId(), row.identityId(), row.role(), row.status());
+  }
+
   private static Membership toMembership(ResultSet row, int rowNumber) throws SQLException {
     return Membership.restore(
         new TenantId(row.getObject("tenant_id", UUID.class)),
@@ -107,8 +227,9 @@ final class JdbcMembershipRepository implements MembershipRepository {
   }
 
   // Unreachable defaults while the memberships_role_valid and memberships_status_valid
-  // constraints hold; failing is the safe answer if they ever do not.
-  private static MembershipRole role(String stored) {
+  // constraints hold; failing is the safe answer if they ever do not. Package-private: the member
+  // directory reads the same columns and must map them the same way.
+  static MembershipRole role(String stored) {
     return switch (stored) {
       case "OWNER" -> MembershipRole.OWNER;
       case "ADMIN" -> MembershipRole.ADMIN;
@@ -119,7 +240,7 @@ final class JdbcMembershipRepository implements MembershipRepository {
     };
   }
 
-  private static MembershipStatus status(String stored) {
+  static MembershipStatus status(String stored) {
     return switch (stored) {
       case "ACTIVE" -> MembershipStatus.ACTIVE;
       case "REVOKED" -> MembershipStatus.REVOKED;

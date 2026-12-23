@@ -33,10 +33,14 @@ microtarefa: a runtime ainda não tem `SELECT` na tabela.
 | `resource_type`, `resource_id` | Capacidade que registra | Uma palavra; identificador sem espaços, até 128 |
 | `occurred_at` | `now()` do banco | A runtime não pode escolher (`42501`) |
 | `correlation_id` | Contexto de log da requisição (`correlationId`) | Só o formato do filtro de correlação; ausente fora de HTTP |
+| `previous_role`, `new_role` | Troca de papel de um membro (`ACC-02`, `membership.role_changed`) | Ambas ou nenhuma; papéis válidos e diferentes. Verificado por `AuditEvent` e pelo `CHECK` `audit_events_role_change_valid` (com `IS NOT NULL` explícito: um par pela metade não passa) |
 
 Ficou fora a coluna `metadata jsonb` do modelo planejado: nada precisa dela, e uma coluna livre é
 por onde dado pessoal entra por acidente. Se um evento precisar de mais contexto, entra como coluna
-tipada com a capacidade que precisar.
+tipada com a capacidade que precisar; foi o que a administração de membros fez com `previous_role`
+e `new_role` (changeset `audit/audit-role-change.sql`). Eventos gravados hoje:
+`organization.provisioned` (`ORG-02`), `membership.role_changed` e `membership.removed`
+(`ACC-02`).
 
 ## 3. Garantias
 

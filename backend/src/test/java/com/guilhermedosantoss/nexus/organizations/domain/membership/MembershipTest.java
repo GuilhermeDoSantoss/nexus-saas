@@ -104,4 +104,54 @@ class MembershipTest {
     assertThat(owner).isEqualTo(sameLinkLaterRead).hasSameHashCodeAs(sameLinkLaterRead);
     assertThat(owner).isNotEqualTo(otherOrganization).isNotEqualTo(otherPerson);
   }
+
+  /** Role changes apply to active memberships only, and report whether anything changed. */
+  @Test
+  void anActiveMemberChangesRoleAndARepeatChangesNothing() {
+    Membership membership = Membership.grant(ORGANIZATION, PERSON, MembershipRole.MEMBER);
+
+    assertThat(membership.changeRole(MembershipRole.ADMIN)).isTrue();
+    assertThat(membership.role()).isEqualTo(MembershipRole.ADMIN);
+    assertThat(membership.changeRole(MembershipRole.ADMIN)).isFalse();
+    assertThat(membership.role()).isEqualTo(MembershipRole.ADMIN);
+    assertThat(membership.status()).isEqualTo(MembershipStatus.ACTIVE);
+  }
+
+  /** The role of a revoked membership is history: it never changes, not even to itself. */
+  @ParameterizedTest
+  @EnumSource(MembershipRole.class)
+  void aRevokedMembershipNeverChangesRole(MembershipRole newRole) {
+    Membership membership = Membership.grant(ORGANIZATION, PERSON, MembershipRole.MEMBER);
+    membership.revoke();
+
+    assertThatThrownBy(() -> membership.changeRole(newRole))
+        .isInstanceOf(MembershipAlreadyRevokedException.class);
+    assertThat(membership.role()).isEqualTo(MembershipRole.MEMBER);
+  }
+
+  @Test
+  void onlyAnActiveOwnerCountsAsAnActiveOwner() {
+    Membership owner = Membership.grant(ORGANIZATION, PERSON, MembershipRole.OWNER);
+    Membership admin = Membership.grant(ORGANIZATION, PERSON, MembershipRole.ADMIN);
+
+    assertThat(owner.isActiveOwner()).isTrue();
+    assertThat(admin.isActiveOwner()).isFalse();
+    owner.revoke();
+    assertThat(owner.isActiveOwner()).isFalse();
+  }
+
+  /** Client input names a role by its exact constant name only. */
+  @Test
+  void aRoleIsReadFromItsExactNameOnly() {
+    for (MembershipRole role : MembershipRole.values()) {
+      assertThat(MembershipRole.parse(role.name())).isEqualTo(role);
+    }
+    for (String invalid :
+        new String[] {null, "", "owner", "Owner", " OWNER", "ROOT", "SUPERUSER"}) {
+      assertThatThrownBy(() -> MembershipRole.parse(invalid))
+          .as(String.valueOf(invalid))
+          .isInstanceOf(InvalidMembershipRoleException.class)
+          .hasFieldOrPropertyWithValue("code", InvalidMembershipRoleException.CODE);
+    }
+  }
 }

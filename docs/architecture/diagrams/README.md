@@ -4,7 +4,7 @@
 > Mermaid source in `source/` and four generated images in `rendered/` (light and dark, SVG and
 > 2x PNG), produced by `scripts/render-diagrams.sh` with a pinned Mermaid CLI. Delivery status is
 > encoded by border style, never by colour alone, and planned work is never drawn as implemented.
-> Seventeen views exist today; the index below lists all planned views and what will deliver each.
+> Twenty-four views exist today; the index below lists all planned views and what will deliver each.
 
 Estes diagramas descrevem o que **existe no repositório** e deixam visível o que ainda é plano.
 A fonte de verdade continua sendo o código: quando um diagrama e o código divergem, o diagrama
@@ -233,7 +233,7 @@ mostra está implementado: cada elemento carrega o próprio status.
 | 10 | Provisionamento de uma organização | `Disponível` | Desenhado na [visão 39](rendered/39-organization-onboarding.light.svg) (`ORG-02`); sem diagrama separado, para não haver duas fontes do mesmo fluxo |
 | 11 | Resolução do tenant | `Disponível` | Desenhada na [visão 36](rendered/36-restricted-membership-lookup.light.svg) (`ISO-06`), com o contexto por transação na visão 34 |
 | 12 | Isolamento das organizações A e B com PostgreSQL RLS | `Disponível` | [fonte](source/12-tenant-isolation-row-level-security.mmd) · [claro](rendered/12-tenant-isolation-row-level-security.light.svg) · [escuro](rendered/12-tenant-isolation-row-level-security.dark.svg) |
-| 13 | RBAC e autorização contextual | `Disponível` | A matriz papel × ação está na [visão 36](rendered/36-restricted-membership-lookup.light.svg) e, célula a célula, em [autorização por papel](../AUTHORIZATION.md#2-matriz-implementada) (`ACC-01`, `GOV-25`); administração de membros com convites (`ACC-02`, `INV`) ainda prevista na visão 14 |
+| 13 | RBAC e autorização contextual | `Disponível` | A matriz papel × ação está na [visão 36](rendered/36-restricted-membership-lookup.light.svg) e, célula a célula, em [autorização por papel](../AUTHORIZATION.md#2-matriz-implementada) (`ACC-01`, `GOV-25`); a administração de membros está na [visão 40](rendered/40-member-administration.light.svg) (`ACC-02`); convites ainda previstos na visão 14 (`ACC-03`, `ACC-04`) |
 | 14 | Convite e aceite de membros | `Previsto` | Memberships, Roles & Invitations (`ACC`) |
 | 15 | Gestão de projetos e tarefas | `Previsto` | Project Management (`PRJ`) e Task Management (`TSK`) |
 | 16 | Controle transacional de quotas | `Previsto` | Plans, Subscriptions & Quotas (`ENT`) |
@@ -265,6 +265,7 @@ Visões adicionais, fora da lista original, que documentam o que já está imple
 | 37 | Uma pessoa, três organizações: identidade global, memberships e um papel em cada | `Disponível` | [fonte](source/37-global-identity.mmd) · [claro](rendered/37-global-identity.light.svg) · [escuro](rendered/37-global-identity.dark.svg) |
 | 38 | Organização, identidade, membership, permissão e plano | `Disponível` | [fonte](source/38-organization-concepts.mmd) · [claro](rendered/38-organization-concepts.light.svg) · [escuro](rendered/38-organization-concepts.dark.svg) |
 | 39 | Onboarding: do login à organização criada | `Disponível` | [fonte](source/39-organization-onboarding.mmd) · [claro](rendered/39-organization-onboarding.light.svg) · [escuro](rendered/39-organization-onboarding.dark.svg) |
+| 40 | Administração de membros e a proteção do último OWNER | `Disponível` | [fonte](source/40-member-administration.mmd) · [claro](rendered/40-member-administration.light.svg) · [escuro](rendered/40-member-administration.dark.svg) |
 
 Cada visão disponível também tem PNG em escala 2x (`rendered/NN-nome.light.png` e `.dark.png`),
 para uso fora do GitHub.
@@ -281,7 +282,7 @@ para uso fora do GitHub.
 | 06 | As regras do ArchUnit de cada camada. | Os subpacotes de `adapter`, `application` e `domain` dos módulos de negócio. Só o `shared` tem código nas três camadas, e a visão diz isso em nota. |
 | 09 | Login humano pelo BFF; Client Credentials no Keycloak com os scopes `projects:read` e `tasks:read`; token mínimo (audiência `nexus-api`, sem papéis nem IP); API de integração com assinatura, expiração, emissor, audiência e scope exato; `403` para o resto. | Vínculo do service principal com a organização (`IAM-05`), resolução da organização da rota (`ISO-06`) e as operações de negócio. |
 | 12 | Requisição autenticada, `TenantTransactionRunner`, `set_config` local à transação, JdbcClient, pool `nexus-runtime` com a role `nexus_app`, policy canônica `USING`/`WITH CHECK` e a verificação de catálogo no build; os resultados de acesso próprio, cruzado e sem contexto, provados com tabelas de teste. | Tenant Resolver, autorização do use case e as tabelas de negócio com `tenant_id`. |
-| 17 | As oito tabelas migradas: as globais `identities`, `plans` e `provisioning_requests`, a raiz `tenants` e as tenant-scoped `memberships`, `subscriptions`, `usage` e `audit_events`, com chaves, unicidades e chaves estrangeiras como migradas. | Projetos, tarefas, convites, pagamentos e as demais tabelas planejadas; o modelo completo está no [modelo relacional](../data/relational-model.md). |
+| 17 | As oito tabelas migradas: as globais `identities`, `plans` e `provisioning_requests`, a raiz `tenants` e as tenant-scoped `memberships`, `subscriptions`, `usage` e `audit_events`, com chaves, unicidades e chaves estrangeiras como migradas, incluindo o papel anterior e o novo de uma troca de papel em `audit_events`. | Projetos, tarefas, convites, pagamentos e as demais tabelas planejadas; o modelo completo está no [modelo relacional](../data/relational-model.md). |
 | 27 | Os cinco jobs do workflow `CI` e o job do `CodeQL`, com seus gatilhos. | Jobs `contract`, `frontend` e `e2e`; não há deploy. |
 | 28 | Conjunto core do Compose: `app`, `postgres`, `keycloak` e o volume `postgres-data`. | Profile `observability`; profile `integration` e produção futuros (nenhum ambiente provisionado). |
 | 29 | Regras de arquitetura, guarda da infraestrutura, unitários, integração com PostgreSQL real, contexto de tenant e contrato de erros, smoke HTTP. | Unitários de domínio de negócio, isolamento adversarial, concorrência de quota e pagamento, contrato OpenAPI, E2E, carga; sandbox do PagBank em validação. |
@@ -295,3 +296,4 @@ para uso fora do GitHub.
 | 37 | O token validado, o login do BFF que registra a identidade, a tabela `identities`, três memberships independentes da mesma pessoa sintética (OWNER, MANAGER, VIEWER), o isolamento delas por Row-Level Security e a função de lookup restrita. | Ainda não há API para conceder ou revogar membership. O resolvedor de tenant (`ISO-06`) e a matriz de permissões (`ACC-01`) aparecem implementados. |
 | 38 | A identidade global, a membership (tabela `memberships`, papel e estado), a organização (tabela `tenants` isolada por Row-Level Security sobre `id`), a permissão, o plano e a criação pelo usuário, todos implementados. | Convites e administração de membros. |
 | 39 | O primeiro fluxo de negócio: login, `POST /app/api/v1/organizations` com CSRF e `Idempotency-Key`, a transação de uma organização nova com identificador gerado no servidor, as cinco escritas em ordem, o replay, o rollback e o acesso seguinte pelo resolvedor. | Interface do navegador, leitura da organização (`ORG-03`), retenção das chaves (`GOV-26`). |
+| 40 | As rotas de membros com sessão e CSRF, o resolvedor de tenant, a recusa antecipada dos papéis que nunca administram, a transação com o lock ordenado de OWNERs, ator e alvo, a revalidação do ator, a matriz com o papel do alvo lido sob lock, a regra do último OWNER, a escrita, a auditoria tipada, a operação concorrente que espera e é recusada, o rollback e as duas leituras paginadas. | Convites e aceite (`ACC-03`, `ACC-04`), nome de exibição na visão de colaboração (decisão aberta) e a administração por integração M2M (`IAM-05`). |

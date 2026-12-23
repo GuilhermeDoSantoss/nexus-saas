@@ -3,6 +3,7 @@ package com.guilhermedosantoss.nexus.shared.domain.tenant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -41,5 +42,31 @@ class IdentityIdTest {
     UUID shared = UUID.randomUUID();
 
     assertThat((Object) new IdentityId(shared)).isNotEqualTo(new TenantId(shared));
+  }
+
+  /** A route that names a member reads it like the tenant segment: canonical version 4 only. */
+  @Test
+  void parsesOnlyTheCanonicalVersion4Text() {
+    UUID value = UUID.randomUUID();
+
+    assertThat(IdentityId.parse(value.toString()).value()).isEqualTo(value);
+    assertThat(IdentityId.parse(value.toString().toUpperCase()).value()).isEqualTo(value);
+    for (String invalid :
+        new String[] {
+          null,
+          "",
+          "1-1-1-1-1",
+          "not-an-identifier",
+          "00000000-0000-1000-8000-000000000000",
+          value + " ",
+          value.toString().replace("-", "")
+        }) {
+      assertThatThrownBy(() -> IdentityId.parse(invalid))
+          .as(String.valueOf(invalid))
+          .isInstanceOf(InvalidIdentityIdException.class)
+          .hasFieldOrPropertyWithValue("code", InvalidIdentityIdException.CODE)
+          // Constant detail: the rejected text is never echoed.
+          .hasMessage("The identity identifier must be a UUID version 4.");
+    }
   }
 }

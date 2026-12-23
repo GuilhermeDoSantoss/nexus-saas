@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -57,5 +59,45 @@ class AuditEventTest {
 
   private static AuditEvent event(String action, String type, String id) {
     return new AuditEvent(TENANT, UUID.randomUUID(), ACTOR, action, type, id);
+  }
+
+  /** A role change carries both roles, never one, never the same twice; other events carry none. */
+  @Test
+  void aRoleChangeCarriesTwoDifferentRolesOrNone() {
+    assertThatCode(() ->
+            new AuditEvent(
+                TENANT,
+                UUID.randomUUID(),
+                ACTOR,
+                "membership.role_changed",
+                "membership",
+                ACTOR.toString(),
+                TenantRole.MEMBER,
+                TenantRole.ADMIN))
+        .doesNotThrowAnyException();
+    assertThatCode(() -> event("membership.removed", "membership", ACTOR.toString()))
+        .doesNotThrowAnyException();
+    assertThatThrownBy(() ->
+            new AuditEvent(
+                TENANT,
+                UUID.randomUUID(),
+                ACTOR,
+                "membership.role_changed",
+                "membership",
+                ACTOR.toString(),
+                TenantRole.MEMBER,
+                null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new AuditEvent(
+                TENANT,
+                UUID.randomUUID(),
+                ACTOR,
+                "membership.role_changed",
+                "membership",
+                ACTOR.toString(),
+                TenantRole.OWNER,
+                TenantRole.OWNER))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }

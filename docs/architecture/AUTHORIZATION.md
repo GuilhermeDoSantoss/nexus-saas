@@ -13,9 +13,10 @@
 > The matrix reads nothing from the database and keeps no state.
 
 **Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**, com as decisões do `GOV-25`;
-**aceito em 2026-12-23**, com a `main` em `5db4de7` e CI e CodeQL verdes. Nenhum caso de uso de negócio usa a matriz ainda:
-projetos, tarefas, membros e pagamentos trarão os seus. A prova HTTP usa rotas que existem só no
-contexto de teste.
+**aceito em 2026-12-23**, com a `main` em `5db4de7` e CI e CodeQL verdes. O primeiro caso de uso de
+negócio que usa a matriz é a [administração de membros](MEMBER_ADMINISTRATION.md) (`ACC-02`);
+projetos, tarefas e pagamentos trarão os seus. Rotas de teste continuam provando as células
+que nenhuma rota de negócio exercita ainda.
 
 <p align="center">
   <a href="diagrams/rendered/36-restricted-membership-lookup.light.svg">
@@ -34,9 +35,9 @@ Fonte e variantes: [índice dos diagramas](diagrams/README.md), visão 36.
 |---|---|---|
 | Quem é a pessoa? | Login do BFF, sessão no servidor | Implementado (`IAM-02`) |
 | Ela é membro ativo desta organização ativa, com que papel? | `TenantAccessResolver` | Implementado (`ISO-06`) |
-| **Este papel permite esta ação?** | **`PermissionGuard` e `RolePermissionMatrix`** | **Este PR** (`ACC-01`) |
-| Neste recurso específico? | Matriz, com os fatos que o caso de uso verificou | Este PR (avaliação); fatos com cada capacidade |
-| As invariantes do negócio continuam válidas? | O caso de uso, na própria transação | Com cada capacidade (`ACC-02`, projetos, tarefas) |
+| **Este papel permite esta ação?** | **`PermissionGuard` e `RolePermissionMatrix`** | **Implementado** (`ACC-01`) |
+| Neste recurso específico? | Matriz, com os fatos que o caso de uso verificou | Implementado; fatos de membros no `ACC-02`, de projetos e tarefas com essas capacidades |
+| As invariantes do negócio continuam válidas? | O caso de uso, na própria transação | Último OWNER no `ACC-02`; projetos e tarefas com as suas capacidades |
 | Que linhas a transação enxerga? | `TenantTransactionRunner` + RLS | Implementado (`ISO-01`, `ISO-02`) |
 
 **A matriz decide papel × ação, e as condições sobre o recurso a partir de fatos.** Ela não lê o
@@ -100,9 +101,10 @@ seção 1). D: MEMBER não cria tarefa. E: ADMIN não lê pagamentos. Detalhe na
 ## 3. Como um caso de uso usa a matriz
 
 ```java
-// Inside a future use case, after the controller received a resolved TenantAccess.
+// DefaultChangeMemberRoleUseCase (ACC-02): the target's role was read under the lock, in the
+// tenant transaction; the requested role is the command's.
 guard.require(access, Permission.MEMBER_CHANGE_ROLE,
-    ResourceFacts.roleChange(targetMembership.role(), requestedRole));   // facts read in the transaction
+    ResourceFacts.roleChange(toTenantRole(previous), toTenantRole(requested)));
 ```
 
 - **Fatos, nunca conclusões.** O caso de uso informa o que verificou no banco ("o alvo é ADMIN",
@@ -170,9 +172,9 @@ integração) continuam pendentes.
 
 | Decisão | Questão | Na matriz | O que fica fora da matriz |
 |---|---|---|---|
-| A | Q2: quem lista membros | `MEMBER_LIST` para OWNER, ADMIN e MANAGER; `MEMBER_LIST_COLLABORATORS` também para o MEMBER; VIEWER sem as duas | A projeção de dados de cada visão é do caso de uso de listagem (`ACC-02`); a identidade hoje não tem nome de exibição, que chega com esse caso de uso |
+| A | Q2: quem lista membros | `MEMBER_LIST` para OWNER, ADMIN e MANAGER; `MEMBER_LIST_COLLABORATORS` também para o MEMBER; VIEWER sem as duas | A projeção de dados de cada visão é dos casos de uso de listagem (`ACC-02`, DTOs separados). A identidade não tem nome de exibição: o `IAM-02` não pede nem grava nome, e a forma de obtê-lo é a decisão aberta `GOV-27`; a visão de colaboração traz só o identificador |
 | B | Leitura de plano e consumo | `PLAN_READ_USAGE` para os cinco papéis | Só informação operacional (plano, limite, usado, disponível); pagamentos são `PAYMENT_READ` |
-| C | Q4: mais de um OWNER | OWNER concede OWNER em `INVITATION_CREATE` e `MEMBER_CHANGE_ROLE`; ADMIN continua com a condição G | "Nunca menos de um OWNER ativo" sob concorrência: lock e verificação na transação do caso de uso de membros (`ACC-02`), com auditoria da alteração |
+| C | Q4: mais de um OWNER | OWNER concede OWNER em `INVITATION_CREATE` e `MEMBER_CHANGE_ROLE`; ADMIN continua com a condição G | "Nunca menos de um OWNER ativo" sob concorrência: lock ordenado e `OwnerContinuity` na transação dos casos de uso de membros (`ACC-02`), com auditoria tipada da alteração ([administração de membros](MEMBER_ADMINISTRATION.md), seção 4) |
 | D | Q3: MEMBER cria tarefa | Continua negado | MEMBER atualiza só o progresso das tarefas pelas quais responde (P + R) |
 | E | Q5: ADMIN lê pagamentos | Continua negado | Tudo o que é financeiro é do OWNER |
 
