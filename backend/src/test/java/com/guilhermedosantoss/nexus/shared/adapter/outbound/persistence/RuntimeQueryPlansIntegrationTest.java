@@ -303,6 +303,33 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
+   * The acceptance lookup ({@code ACC-04}) finds one invitation by the SHA-256 of its token through
+   * the unique index, as the role that runs the function's body, among all the invitations of all
+   * organizations.
+   */
+  @Test
+  void theAcceptanceLookupExaminesOneInvitation() throws SQLException {
+    byte[] hash;
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            superuser.prepareStatement(
+                "select token_hash from public.invitations where tenant_id = ? limit 1")) {
+      statement.setObject(1, large);
+      try (ResultSet row = statement.executeQuery()) {
+        row.next();
+        hash = row.getBytes(1);
+      }
+    }
+
+    Plan plan =
+        asLookupRole(
+            "select i.tenant_id, i.id from public.invitations i where i.token_hash = ?", hash);
+
+    assertThat(plan.returned()).isEqualTo(1);
+    assertThat(plan.examined("invitations")).isEqualTo(1);
+  }
+
+  /**
    * {@code EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)} as the runtime role, in a transaction bound to
    * {@code organization} and rolled back: the update measured above changes nothing.
    */

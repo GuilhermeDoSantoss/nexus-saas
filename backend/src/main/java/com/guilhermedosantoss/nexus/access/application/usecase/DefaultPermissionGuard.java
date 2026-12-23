@@ -6,6 +6,7 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.AuthorizationDecision;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.Permission;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import java.util.Objects;
 
 /**
@@ -30,5 +31,11 @@ public final class DefaultPermissionGuard implements PermissionGuard {
       TenantAccess access, Permission permission, ResourceFacts facts) {
     Objects.requireNonNull(access, "access");
     return matrix.decide(access.role(), permission, facts);
+  }
+
+  @Override
+  public AuthorizationDecision decideForRole(
+      TenantRole role, Permission permission, ResourceFacts facts) {
+    return matrix.decide(role, permission, facts);
   }
 }

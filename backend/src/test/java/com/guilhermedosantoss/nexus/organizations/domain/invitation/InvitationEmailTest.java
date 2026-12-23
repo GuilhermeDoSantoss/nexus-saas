@@ -64,4 +64,35 @@ class InvitationEmailTest {
   void neverPrintsTheAddress() {
     assertThat(InvitationEmail.of("pessoa@example.com").toString()).doesNotContain("pessoa");
   }
+
+  /**
+   * Inputs built to make a backtracking expression slow are answered at once ({@code ACC-04},
+   * CodeQL java/polynomial-redos): the shape is checked in one linear pass.
+   */
+  @Test
+  void adversarialAddressesAreAnsweredInLinearTime() {
+    String bounded = "!@!." + "!.".repeat(125);
+    String huge = "!@!." + "!.".repeat(1_000_000);
+
+    long started = System.nanoTime();
+    assertThat(InvitationEmail.of(bounded).value()).isEqualTo(bounded);
+    assertThatThrownBy(() -> InvitationEmail.of(huge))
+        .isInstanceOf(InvalidInvitationEmailException.class);
+    assertThatThrownBy(() -> InvitationEmail.of("a@b." + "c".repeat(251)))
+        .isInstanceOf(InvalidInvitationEmailException.class);
+    assertThat(java.time.Duration.ofNanos(System.nanoTime() - started))
+        .isLessThan(java.time.Duration.ofSeconds(1));
+  }
+
+  /** A domain needs a dot that is neither its first nor its last character. */
+  @Test
+  void theDomainNeedsAnInnerDot() {
+    assertThat(InvitationEmail.of("pessoa@a.b").value()).isEqualTo("pessoa@a.b");
+    assertThat(InvitationEmail.of("pessoa@.a.b").value()).isEqualTo("pessoa@.a.b");
+    for (String text : new String[] {"pessoa@.ab", "pessoa@ab.", "pessoa@ab", "pessoa@.."}) {
+      assertThatThrownBy(() -> InvitationEmail.of(text))
+          .as(text)
+          .isInstanceOf(InvalidInvitationEmailException.class);
+    }
+  }
 }

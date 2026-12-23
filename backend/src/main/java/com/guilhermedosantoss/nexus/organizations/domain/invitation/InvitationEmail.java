@@ -1,7 +1,6 @@
 package com.guilhermedosantoss.nexus.organizations.domain.invitation;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * The intended recipient of an invitation ({@code ACC-03}), normalized once so that creation, the
@@ -19,8 +18,7 @@ import java.util.regex.Pattern;
  */
 public record InvitationEmail(String value) {
 
-  private static final Pattern SHAPE =
-      Pattern.compile("[^@\\s\\p{Cntrl}]{1,64}@[^@\\s\\p{Cntrl}]+\\.[^@\\s\\p{Cntrl}]+");
+  private static final int MAXIMUM_LOCAL_PART = 64;
 
   /**
    * Accepts only an already normalized, valid address; use {@link #of(String)} for input.
@@ -32,9 +30,35 @@ public record InvitationEmail(String value) {
         || value.length() < 6
         || value.length() > 254
         || !value.equals(value.strip().toLowerCase(Locale.ROOT))
-        || !SHAPE.matcher(value).matches()) {
+        || !hasAddressShape(value)) {
       throw new InvalidInvitationEmailException();
     }
+  }
+
+  /**
+   * One {@code @} after a local part of 1 to 64 characters, no whitespace or control character
+   * anywhere, and a domain with a dot that is neither its first nor its last character. The same
+   * rule as the former expression {@code [^@\s\p{Cntrl}]{1,64}@[^@\s\p{Cntrl}]+\.[^@\s\p{Cntrl}]+}
+   * and as the {@code invitations_email_valid} constraint, checked in one linear pass: that
+   * expression could split the domain at any of its dots and backtrack polynomially on input such
+   * as {@code !@!.!.!.…}, and the address now also comes from the identity provider ({@code
+   * ACC-04}).
+   */
+  private static boolean hasAddressShape(String value) {
+    int at = value.indexOf('@');
+    if (at < 1 || at > MAXIMUM_LOCAL_PART || at != value.lastIndexOf('@')) {
+      return false;
+    }
+    for (int index = 0; index < value.length(); index++) {
+      char character = value.charAt(index);
+      // \s and \p{Cntrl} together are exactly U+0000 to U+0020 and U+007F.
+      if (character <= ' ' || character == '\u007f') {
+        return false;
+      }
+    }
+    String domain = value.substring(at + 1);
+    int firstInnerDot = domain.indexOf('.', 1);
+    return firstInnerDot > 0 && firstInnerDot < domain.length() - 1;
   }
 
   /** Normalizes and validates an address supplied by the inviter. */

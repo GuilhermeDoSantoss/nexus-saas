@@ -1,4 +1,4 @@
-# Convites de colaboradores (`ACC-03`)
+# Convites de colaboradores (`ACC-03`, `ACC-04`)
 
 > **English summary.** Organization invitations, implemented after the decisions of 2026-12-23:
 > seven-day validity (`GOV-28`), listing by OWNER and ADMIN (`GOV-29`) and, for the future
@@ -12,11 +12,13 @@
 > one pending invitation per address is enforced by a partial unique index; revocation and the
 > lazy expiry are single guarded `UPDATE`s; the inviter is re-validated under the member
 > administration lock. Creation and revocation are audited in the same transaction, never with
-> the token, the hash or the address.
+> the token, the hash or the address. Acceptance (`ACC-04`, section 11, ADR-017) lets the signed-in
+> recipient, proved by the verified provider address, join with the invited role in one transaction
+> with the consumption and the audit, while the inviter still holds the authority to grant it.
 
-**Estado:** implementado e entregue para revisão (seção 10). `GOV-28` (7 dias) e `GOV-29`
-(`INVITATION_LIST` para OWNER e ADMIN) decididos em 2026-12-23. A `GOV-30` (direção A aprovada) só
-será implementada no `ACC-04`. As seções 1 a 9 guardam o desenho aprovado; onde a implementação
+**Estado:** criação, listagem e revogação integradas (`ACC-03`, seção 10); aceite implementado
+(`ACC-04`, seção 11). `GOV-28` (7 dias) e `GOV-29` (`INVITATION_LIST` para OWNER e ADMIN) decididos
+em 2026-12-23. A `GOV-30` (direção A) está implementada no aceite. As seções 1 a 9 guardam o desenho aprovado; onde a implementação
 diverge dele, a seção 10.1 diz como e por quê.
 
 ## 1. O que o contrato pede e o que falta decidir
@@ -241,3 +243,48 @@ grande, cinco em cada uma de 298 médias e dois na pequena:
 
 Aceite (`ACC-04`), e-mail real, reenvio, edição de convite, outbox e filas. O token chega à pessoa
 pelo canal que quem convidou escolher (premissa A8).
+
+## 11. Aceite (`ACC-04`, 2026-12-23)
+
+`POST /app/api/v1/invitations/accept` com `{"token": "..."}`, na cadeia do navegador (sessão e
+CSRF); `200 {organizationId, role}`. Decisões, alternativas e consequências no
+[ADR-017](../adr/ADR-017-invitation-acceptance.md); ciclo de vida na
+[visão 42](diagrams/rendered/42-invitation-lifecycle.light.svg).
+
+| Etapa | O que acontece | Recusa |
+|---|---|---|
+| Prova do destinatário | `email` e `email_verified` do ID token guardado na sessão (escopo `nexus-verified-email`); endereço normalizado | `403 invitation.recipient_unverified`, antes de olhar o token |
+| Token | Forma de token (43 caracteres URL-safe), SHA-256 | Malformado ou desconhecido: `404 invitation.not_found` |
+| Entrada no tenant | `TenantJoining` acha o convite pelo hash (`lookup.invitation_by_token_hash`) e abre uma transação no tenant dele | — |
+| Destinatário | Endereço do convite igual ao verificado | `404 invitation.not_found` |
+| Locks | Memberships (quem convidou, quem aceita, OWNERs), convite `FOR UPDATE`, organização `FOR SHARE` | — |
+| Regras | Pendente e dentro da validade; organização ativa; quem convidou ainda pode conceder o papel; quem aceita não é membro ativo | `409 invitation.not_pending`, `403 tenant.suspended`, `409 invitation.inviter_not_authorized`, `409 invitation.already_member` |
+| Escrita | Membership nova (ou revogada reativada) com o papel do convite; convite `ACCEPTED` com `accepted_by`; auditoria `invitation.accepted` | Qualquer falha desfaz tudo |
+
+### 11.1 Casos de domínio decididos
+
+| Caso | Comportamento | Fonte |
+|---|---|---|
+| Quem convidou foi removido ou perdeu a permissão de conceder o papel | Convite não pode ser aceito (`409`), nada gravado | ADR-017, regra aprovada em 2026-12-23 |
+| Quem convidou mudou de papel e ainda pode conceder o papel convidado | Aceito, conforme a matriz | Idem |
+| Convite de OWNER criado por OWNER rebaixado depois | Não pode ser aceito (ADMIN não concede OWNER) | Idem |
+| Quem convidou perdeu e depois recuperou a autoridade | **Hoje o convite volta a valer** (sonda contra PostgreSQL); a preferência de produto é que não volte | `GOV-33`, aguardando decisão; até lá, revogar manualmente |
+| Organização suspensa | `403 tenant.suspended`, nada muda | `GOV-15` |
+| Já é membro ativo | `409`, convite segue pendente, papel intacto | Sequência de convite |
+| Membership revogada | Volta só por um convite novo e válido, com o papel desse convite; o papel antigo não é recuperado | Modelo relacional, ponto 3 |
+| Convite já consumido, depois de a pessoa ser removida | `409 invitation.not_pending`; a membership continua revogada | Uso único |
+| E-mail alterado no provedor depois do aceite | Sem efeito: a membership é da identidade (emissor + sujeito) | `GOV-30` |
+| Novo convite para o mesmo endereço | Só depois do vencimento ou da revogação do pendente (índice único); o aceite e a reemissão concorrentes terminam numa ordem válida | `ACC-03` |
+| Aceite repetido | `409 invitation.not_pending`; a organização já está na lista da pessoa | Sequência de convite |
+
+### 11.2 Provas
+
+`InvitationAcceptanceIntegrationTest` (16), `InvitationAcceptanceConcurrencyIntegrationTest` (8, pool
+de 24 conexões só nessa classe: 20 aceites simultâneos com um vencedor, aceite contra revogação,
+contra reemissão, contra suspensão, contra o rebaixamento e contra a remoção de quem convidou,
+com a espera observada em `pg_stat_activity`, e dez organizações em paralelo),
+`InvitationAcceptanceHttpIntegrationTest` (4, inclusive o token ausente da saída do processo),
+unitários de token, membership e lookup, plano do lookup (1 linha pelo índice único) e o
+laboratório `scripts/invitation-demo.sh` contra o Keycloak real. **Mutações:** 10 injetadas, 9
+reprovadas; a sobrevivente, o convite lido sem `FOR UPDATE`, é equivalente hoje porque as três
+operações sobre convites já se serializam pelas linhas de OWNER (ADR-017, consequências).

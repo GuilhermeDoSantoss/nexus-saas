@@ -5,7 +5,7 @@
 > by token hash, checks the intended recipient, and consumes the invitation under a row lock so
 > that concurrent accepts produce exactly one membership.
 
-Status: Proposta inicial — sem código implementado.
+Status: **implementado** — criação, listagem e revogação no `ACC-03`; aceite no `ACC-04` ([ADR-017](../../adr/ADR-017-invitation-acceptance.md)). Diferenças do desenho acima: a expiração é avaliada pelo relógio da aplicação, não pelo do banco; o lookup devolve `tenant_id` e `invitation_id`; o aceite entra no tenant por `TenantJoining`; a autoridade de quem convidou é conferida de novo; os códigos são os do [catálogo de erros](../../api/ERROR_CATALOG.md) (`invitation.not_pending` cobre vencido, revogado e consumido).
 
 ## 1. Criação do convite
 

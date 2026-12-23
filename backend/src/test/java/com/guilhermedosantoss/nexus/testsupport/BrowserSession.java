@@ -91,6 +91,25 @@ public final class BrowserSession {
     return returnFromIdentityProvider(code, authorization.get("state"));
   }
 
+  /**
+   * A complete, successful login of {@code subject} whose ID token carries {@code email} and {@code
+   * email_verified}, as the verified e-mail scope of the realm issues them ({@code ACC-04}). A null
+   * {@code email} leaves both claims out, like a session opened before the scope existed.
+   */
+  public HttpResponse<String> signInWithEmail(
+      TestIdentityProvider identityProvider, String subject, String email, boolean verified) {
+    Map<String, String> authorization = startLogin();
+    String code =
+        identityProvider.issueAuthorizationCode(
+            authorization,
+            subject,
+            claims ->
+                email == null
+                    ? claims
+                    : claims.claim("email", email).claim("email_verified", verified));
+    return returnFromIdentityProvider(code, authorization.get("state"));
+  }
+
   public HttpResponse<String> get(String path) {
     return send("GET", path, Map.of());
   }

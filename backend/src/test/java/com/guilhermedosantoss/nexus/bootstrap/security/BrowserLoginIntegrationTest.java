@@ -71,7 +71,7 @@ class BrowserLoginIntegrationTest {
     assertThat(parameters)
         .containsEntry("response_type", "code")
         .containsEntry("client_id", TestIdentityProvider.BFF_CLIENT_ID)
-        .containsEntry("scope", "openid nexus-display-name")
+        .containsEntry("scope", "openid nexus-display-name nexus-verified-email")
         .containsEntry("code_challenge_method", "S256")
         .containsEntry(
             "redirect_uri", BrowserSession.PUBLIC_BASE_URL + BrowserSession.CALLBACK_PATH);

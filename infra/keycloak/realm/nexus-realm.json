@@ -83,6 +83,47 @@
           }
         }
       ]
+    },
+    {
+      "name": "nexus-verified-email",
+      "description": "Only the e-mail address and whether the provider verified it (GOV-30, ACC-04): the email and email_verified claims in the ID token of the browser login, used to prove who may accept an invitation. Not in access tokens, user-info or introspection.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "email",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "email",
+            "claim.name": "email",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "false"
+          }
+        },
+        {
+          "name": "email verified",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "emailVerified",
+            "claim.name": "email_verified",
+            "jsonType.label": "boolean",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "defaultDefaultClientScopes": [
@@ -121,6 +162,38 @@
         }
       ],
       "requiredActions": []
+    },
+    {
+      "username": "carla.synthetic",
+      "enabled": true,
+      "email": "carla.synthetic@example.test",
+      "emailVerified": true,
+      "firstName": "Carla",
+      "lastName": "Synthetic",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${NEXUS_SYNTHETIC_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "requiredActions": []
+    },
+    {
+      "username": "davi.synthetic",
+      "enabled": true,
+      "email": "davi.synthetic@example.test",
+      "emailVerified": false,
+      "firstName": "Davi",
+      "lastName": "Synthetic",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${NEXUS_SYNTHETIC_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "requiredActions": []
     }
   ],
   "clients": [
@@ -150,7 +223,8 @@
         "basic"
       ],
       "optionalClientScopes": [
-        "nexus-display-name"
+        "nexus-display-name",
+        "nexus-verified-email"
       ]
     },
     {

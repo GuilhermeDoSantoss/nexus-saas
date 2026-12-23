@@ -113,6 +113,16 @@ public final class Invitation {
     }
   }
 
+  /**
+   * Checks that it can be accepted at {@code now}: pending and not expired ({@code ACC-04}); the
+   * same condition as revocation, from the exact instant of expiry on.
+   *
+   * @throws InvitationNotPendingException otherwise
+   */
+  public void requireAcceptableAt(Instant now) {
+    requireRevocableAt(now);
+  }
+
   public TenantId tenantId() {
     return tenantId;
   }

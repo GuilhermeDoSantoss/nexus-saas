@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.organizations.adapter.outbound.persistence;
 
 import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationRepository;
 import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationSlugUnavailableException;
+import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationStatusLock;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.Organization;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationName;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationSlug;
@@ -50,7 +51,7 @@ import org.springframework.stereotype.Component;
  * mapped explicitly, so renaming an enum constant can never change what is stored or read.
  */
 @Component
-final class JdbcOrganizationRepository implements OrganizationRepository {
+final class JdbcOrganizationRepository implements OrganizationRepository, OrganizationStatusLock {
 
   /** Name of the unique constraint on the slug, as declared in the changeset. */
   static final String SLUG_CONSTRAINT = "tenants_slug_key";
@@ -79,6 +80,16 @@ final class JdbcOrganizationRepository implements OrganizationRepository {
       select id, slug, name, status, version
         from public.tenants
        where id = :id
+      """;
+
+  // FOR SHARE: a concurrent suspension (an UPDATE of this row) waits until the transaction that
+  // read the organization as active ends; concurrent readers do not block each other.
+  private static final String LOCK_STATUS =
+      """
+      select status
+        from public.tenants
+       where id = :id
+         for share
       """;
 
   private final JdbcClient jdbc;
@@ -120,6 +131,16 @@ final class JdbcOrganizationRepository implements OrganizationRepository {
             .query(Long.class)
             .list();
     return versions.isEmpty() ? OptionalLong.empty() : OptionalLong.of(versions.getFirst());
+  }
+
+  @Override
+  public Optional<OrganizationStatus> lockStatus(TenantId tenantId) {
+    guard.requireActive(tenantId);
+    return jdbc.sql(LOCK_STATUS)
+        .param("id", tenantId.value())
+        .query(String.class)
+        .optional()
+        .map(OrganizationStatus::valueOf);
   }
 
   @Override

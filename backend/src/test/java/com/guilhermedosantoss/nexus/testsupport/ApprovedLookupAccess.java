@@ -59,6 +59,10 @@ public record ApprovedLookupAccess(
    *       to the one organization asked for, with that organization's status, and nothing about any
    *       other organization ({@code IAM-05}, ADR-016). {@code service_principal_links (tenant_id,
    *       issuer, subject, status)} is what it reads; no timestamps.
+   *   <li>{@code lookup.invitation_by_token_hash}: the organization and identifier of the one
+   *       invitation that carries exactly the given SHA-256, for the acceptance of an invitation by
+   *       someone who is not a member yet ({@code ACC-04}); never the hash, the address or the
+   *       status. {@code invitations (tenant_id, id, token_hash)} is what it reads.
    *   <li>{@code identities (id, issuer, subject, display_name)}: what the principal functions and
    *       the display name function read.
    *   <li>{@code tenants (id, status, name, slug)} and {@code memberships (tenant_id, identity_id,
@@ -77,7 +81,9 @@ public record ApprovedLookupAccess(
               "lookup.provisioning_result(uuid, text, text)",
                   "TABLE(payload_hash text, organization_id uuid)",
               "lookup.display_names(uuid[])", "TABLE(identity_id uuid, display_name text)",
-              "lookup.service_principal_link(text, text, uuid)", "TABLE(tenant_status text)"),
+              "lookup.service_principal_link(text, text, uuid)", "TABLE(tenant_status text)",
+              "lookup.invitation_by_token_hash(bytea)",
+                  "TABLE(tenant_id uuid, invitation_id uuid)"),
           Map.of(
               "identities", Set.of("id", "issuer", "subject", "display_name"),
               "tenants", Set.of("id", "status", "name", "slug"),
@@ -89,7 +95,8 @@ public record ApprovedLookupAccess(
                       "idempotency_key",
                       "payload_hash",
                       "organization_id"),
-              "service_principal_links", Set.of("tenant_id", "issuer", "subject", "status")));
+              "service_principal_links", Set.of("tenant_id", "issuer", "subject", "status"),
+              "invitations", Set.of("tenant_id", "id", "token_hash")));
 
   public ApprovedLookupAccess {
     functions = Map.copyOf(functions);

@@ -96,6 +96,24 @@ public final class Membership {
   }
 
   /** {@code true} only for an active OWNER: what {@link OwnerContinuity} counts. */
+  /**
+   * Brings a revoked membership back with {@code role}: the return of a former member through the
+   * acceptance of a new invitation ({@code ACC-04}; relational model, point 3: one row per person
+   * and organization, reactivated, never duplicated). The trigger {@code
+   * memberships_stamp_revocation} clears the end of the previous membership.
+   *
+   * @throws IllegalStateException if the membership is active: an active member is not re-invited
+   *     into the organization, the caller must refuse first
+   */
+  public void rejoin(MembershipRole newRole) {
+    Objects.requireNonNull(newRole, "newRole");
+    if (status != MembershipStatus.REVOKED) {
+      throw new IllegalStateException("Only a revoked membership can be rejoined");
+    }
+    role = newRole;
+    status = MembershipStatus.ACTIVE;
+  }
+
   public boolean isActiveOwner() {
     return status == MembershipStatus.ACTIVE && role == MembershipRole.OWNER;
   }
