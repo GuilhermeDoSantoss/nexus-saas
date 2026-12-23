@@ -186,7 +186,11 @@ sem filtro devolve só as linhas da empresa de quem pede.
 Provado com PostgreSQL real, a role da aplicação e tabelas de teste: cada organização vê e grava
 só o que é seu; leitura, alteração e exclusão dirigidas à outra não alcançam nenhuma linha;
 gravar para a outra falha; sem contexto nada é visível. Toda tabela com `tenant_id` precisa ter a
-forma canônica, ou o build falha. As tabelas de negócio ainda não existem.
+forma canônica, ou o build falha. Sobre as tabelas reais, um cenário com três organizações e quatro
+pessoas prova pelos casos de uso que o dono de uma empresa é só membro na outra, que removidos e
+organizações suspensas não abrem nada, e cada recusa tem um controle positivo; o build também fixa o
+privilégio efetivo de cada role do banco e mede os planos de execução com a política de RLS
+([garantia de isolamento](docs/architecture/ISOLATION_ASSURANCE.md)).
 
 Ver de ponta a ponta: [isolamento de A e B com RLS](docs/architecture/diagrams/rendered/12-tenant-isolation-row-level-security.light.svg)
 ([escuro](docs/architecture/diagrams/rendered/12-tenant-isolation-row-level-security.dark.svg)) ·
@@ -518,7 +522,7 @@ um check vermelho impeça a integração está na pendência `EXT-06` do
 | Como dois clientes fictícios seriam atendidos | [`docs/fde/`](docs/fde/README.md) |
 | A arquitetura | [`ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md), [diagramas](docs/architecture/diagrams/README.md), [C4](docs/architecture/C4/README.md), [fluxos de sequência](docs/architecture/sequence/README.md) |
 | As decisões e seus trade-offs | [índice dos ADRs](docs/adr/README.md) |
-| Como o isolamento entre organizações funciona | [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md), [contexto de tenant por transação](docs/architecture/TENANT_TRANSACTION_CONTEXT.md), [lookup restrito de memberships](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md), [identidade global](docs/architecture/GLOBAL_IDENTITY.md), [organização](docs/architecture/ORGANIZATION.md), [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md), [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md), [fluxo de isolamento](docs/architecture/sequence/tenant-isolation-flow.md), [resolução do tenant](docs/architecture/TENANT_ACCESS_RESOLUTION.md), [autorização por papel](docs/architecture/AUTHORIZATION.md) |
+| Como o isolamento entre organizações funciona | [garantia de isolamento: inventário, cenários e planos](docs/architecture/ISOLATION_ASSURANCE.md), [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md), [contexto de tenant por transação](docs/architecture/TENANT_TRANSACTION_CONTEXT.md), [lookup restrito de memberships](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md), [identidade global](docs/architecture/GLOBAL_IDENTITY.md), [organização](docs/architecture/ORGANIZATION.md), [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md), [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md), [fluxo de isolamento](docs/architecture/sequence/tenant-isolation-flow.md), [resolução do tenant](docs/architecture/TENANT_ACCESS_RESOLUTION.md), [autorização por papel](docs/architecture/AUTHORIZATION.md) |
 | O contrato de erros da API | [catálogo de erros](docs/api/ERROR_CATALOG.md) |
 | Segurança | [`SECURITY.md`](SECURITY.md), [estratégia](docs/security/SECURITY_STRATEGY.md), [cadeias HTTP e CSRF](docs/security/HTTP_SECURITY_CHAINS.md), [modelo de ameaças](docs/security/threat-model/README.md), [investigação das funções de lookup](docs/security/investigations/lookup-function-ownership/README.md) |
 | Como a qualidade é comprovada | [`TEST_STRATEGY.md`](docs/testing/TEST_STRATEGY.md), [`CI_CD_STRATEGY.md`](docs/operations/CI_CD_STRATEGY.md) |

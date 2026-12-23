@@ -153,3 +153,47 @@ máximo absoluto de sessão; a sessão fica na memória de uma instância (ADR-0
   evidência em docs/security/HTTP_SECURITY_CHAINS.md e CrossSiteRequestExposureIntegrationTest.
   Reavaliar quando a cadeia do BFF (IAM-02) existir." Depois que `main` virar o branch padrão,
   a análise de `main` pode reabrir os mesmos alertas no novo caminho; a dispensa vale por alerta.
+
+### 5.1 Revisão de 2026-12-23 (`EXT-07`), refeita do zero
+
+Revisão sobre a `main` em `8a4881f`, sem reaproveitar a conclusão anterior: as cadeias foram
+relidas no código e cada rota acrescentada desde a análise original foi conferida.
+
+**Configuração atual.** As quatro cadeias continuam as da seção 1, na mesma ordem e com os mesmos
+matchers. CORS não é configurado (nenhum `CorsFilter`, nenhuma origem liberada): uma página de outro
+site não consegue um preflight concedido para enviar `Authorization` nem `X-XSRF-TOKEN`.
+`RequestCache` desligado nas quatro. A API de integração tem catálogo de rotas vazio em produção
+(`IntegrationRouteCatalog.production()`): todo token, com qualquer scope, recebe `403` até o `IAM-05`.
+
+**Rotas de mutação acrescentadas depois da análise original**, todas na cadeia do BFF (`/app/**`),
+com CSRF exigido e provado por teste de regressão:
+
+| Rota | Capacidade | Prova de CSRF |
+|---|---|---|
+| `POST /app/api/v1/organizations` | Provisionamento (`ORG-02`) | `OrganizationProvisioningHttpIntegrationTest` (`auth.csrf_rejected`) |
+| `PATCH /app/api/v1/organizations/{tenantId}` | Nome da organização (`ORG-03`) | `OrganizationWorkspaceHttpIntegrationTest` |
+| `PATCH` e `DELETE /app/api/v1/organizations/{tenantId}/members/{identityId}` | Papel e remoção (`ACC-02`) | `MemberHttpIntegrationTest` |
+| `POST /app/logout` | Encerramento da sessão (`IAM-02`) | `logoutRequiresTheCsrfTokenAndEndsTheLocalSessionOnly` |
+
+Os convites (`ACC-03`) entrarão na mesma cadeia, com o mesmo tipo de prova.
+
+**Separação de credenciais**, conferida: Bearer não autentica a superfície do navegador
+(`aBearerTokenDoesNotOpenTheBrowserSurface`); a sessão do navegador não autentica a API de
+integração (`aBrowserSessionDoesNotOpenTheIntegrationApi`); o tripwire
+`everyChainThatAcceptsBrowserCredentialsHasCsrfProtection` continua no build. Nenhuma rota
+administrativa existe; `/actuator/**` só responde aos três probes de saúde.
+
+**API de code scanning:** `GET /repos/{owner}/{repo}/code-scanning/alerts` respondeu `403 Resource
+not accessible by integration` em 2026-12-23. Identificador, estado e commit dos alertas **não foram
+lidos**; a lista abaixo é a dos alertas conhecidos pela origem (PR 1) e não afirma que estejam
+abertos, fechados ou que não existam outros.
+
+| Alerta conhecido | Arquivo e linha (`8a4881f`) | Cadeia | Autenticação | Impacto de CSRF | Evidência | Recomendação |
+|---|---|---|---|---|---|---|
+| "Disabled Spring CSRF protection" | `HttpSecurityConfiguration.java`, linha 115 | `managementSecurityFilterChain` (`/actuator/**`) | Nenhuma | Nenhum: só `GET` dos probes; o resto é negado; sem sessão e sem cookie | `HttpSecurityIntegrationTest`, `CrossSiteRequestExposureIntegrationTest` | Encerrar como **Won't fix** |
+| "Disabled Spring CSRF protection" | Mesma classe, linha 164 | `integrationApiSecurityFilterChain` (`/api/v1/**`) | JWT só no cabeçalho `Authorization` | Nenhum: o navegador não envia esse cabeçalho sozinho; sem sessão, sem cookie, sem CORS | `CrossSiteRequestExposureIntegrationTest`, `IntegrationScopeAuthorizationIntegrationTest`, smoke | Encerrar como **Won't fix**; reavaliar no `IAM-05` (continua stateless) |
+| "Disabled Spring CSRF protection" | Mesma classe, linha 264 | `defaultSecurityFilterChain` (demais rotas) | Nenhuma | Nenhum: tudo é negado antes de qualquer handler | `HttpSecurityIntegrationTest` | Encerrar como **Won't fix** |
+
+**Conclusão:** nenhuma vulnerabilidade encontrada; nenhuma correção de código necessária. O
+encerramento dos alertas é decisão do responsável, alerta por alerta, com o texto da seção 5. Não
+houve supressão, exclusão de consulta nem alteração do CodeQL.
