@@ -13,7 +13,6 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.CollaboratorPa
 import com.guilhermedosantoss.nexus.organizations.application.dto.ListCollaboratorsQuery;
 import com.guilhermedosantoss.nexus.organizations.application.dto.ListMembersQuery;
 import com.guilhermedosantoss.nexus.organizations.application.dto.MemberPage;
-import com.guilhermedosantoss.nexus.organizations.application.dto.MemberPageRequest;
 import com.guilhermedosantoss.nexus.organizations.application.dto.MemberSummary;
 import com.guilhermedosantoss.nexus.organizations.application.dto.RemoveMemberCommand;
 import com.guilhermedosantoss.nexus.organizations.application.port.LockedMemberships;
@@ -24,6 +23,7 @@ import com.guilhermedosantoss.nexus.organizations.domain.membership.Membership;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipAlreadyRevokedException;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipStatus;
+import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
@@ -370,7 +370,7 @@ class MemberAdministrationUseCaseTest {
         catchThrowable(() ->
             listCollaborators.execute(
                 new ListCollaboratorsQuery(
-                    access(reader, role), new MemberPageRequest(Optional.empty(), 10))));
+                    access(reader, role), new PageRequest<>(Optional.empty(), 10))));
 
     assertThat(failure == null).isEqualTo(role != MembershipRole.VIEWER);
   }
@@ -388,13 +388,13 @@ class MemberAdministrationUseCaseTest {
             new ListMembersQuery(
                 access(owner, MembershipRole.OWNER),
                 MembershipStatus.ACTIVE,
-                new MemberPageRequest(first.continueAfter(), 2)));
+                new PageRequest<>(first.continueAfter(), 2)));
     MemberPage third =
         listMembers.execute(
             new ListMembersQuery(
                 access(owner, MembershipRole.OWNER),
                 MembershipStatus.ACTIVE,
-                new MemberPageRequest(second.continueAfter(), 2)));
+                new PageRequest<>(second.continueAfter(), 2)));
 
     List<IdentityId> seen = new ArrayList<>();
     Stream.of(first, second, third)
@@ -406,7 +406,7 @@ class MemberAdministrationUseCaseTest {
     CollaboratorPage collaborators =
         listCollaborators.execute(
             new ListCollaboratorsQuery(
-                access(owner, MembershipRole.OWNER), new MemberPageRequest(Optional.empty(), 10)));
+                access(owner, MembershipRole.OWNER), new PageRequest<>(Optional.empty(), 10)));
     assertThat(collaborators.collaborators()).containsExactlyElementsOf(seen);
   }
 
@@ -435,9 +435,7 @@ class MemberAdministrationUseCaseTest {
 
   private static ListMembersQuery membersQuery(IdentityId reader, MembershipRole role, int size) {
     return new ListMembersQuery(
-        access(reader, role),
-        MembershipStatus.ACTIVE,
-        new MemberPageRequest(Optional.empty(), size));
+        access(reader, role), MembershipStatus.ACTIVE, new PageRequest<>(Optional.empty(), size));
   }
 
   /** Runs the work, recording whether it committed or rolled back. */

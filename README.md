@@ -63,6 +63,7 @@ distingue cores.
 | Regras de arquitetura verificadas no build (ArchUnit) | Implementado | [módulos](#3-os-módulos-do-monólito), [`ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) |
 | Segurança HTTP deny-by-default e validação de JWT emitido pelo Keycloak | Implementado | [cadeias de segurança](docs/architecture/diagrams/rendered/31-http-security-chains.light.svg) |
 | Contrato de erros RFC 9457 com `code` estável e `correlationId` | Implementado | [catálogo de erros](docs/api/ERROR_CATALOG.md) |
+| Paginação por cursor compartilhada: limite de 1 a 100, cursor opaco vinculado à lista e ao filtro, autorização a cada página, sem `OFFSET` nem contagem | Implementado para membros, colaboradores e convites (`API-02`, integrado em 2026-12-24) | [paginação](docs/api/PAGINATION.md) |
 | Concorrência otimista: `ETag` forte, `If-Match` obrigatório (`428` se ausente, `412` se desatualizado), versão comparada no próprio `UPDATE` | Implementado na configuração da organização (`API-04`, em revisão) | [precondições](docs/api/CONDITIONAL_REQUESTS.md) |
 | Contexto de tenant por transação, com falha fechada | Implementado | [contexto de tenant](docs/architecture/TENANT_TRANSACTION_CONTEXT.md) |
 | Roles separadas no PostgreSQL (migrations, runtime, lookup) e migration de base | Implementado | [roles e privilégios](docs/architecture/diagrams/rendered/32-database-roles-and-privileges.light.svg) |

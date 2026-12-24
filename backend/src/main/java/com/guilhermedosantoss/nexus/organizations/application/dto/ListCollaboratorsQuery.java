@@ -1,6 +1,8 @@
 package com.guilhermedosantoss.nexus.organizations.application.dto;
 
+import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.util.Objects;
 
 /**
@@ -9,7 +11,7 @@ import java.util.Objects;
  * @param access the caller's resolved access; the organization is its tenant, never a parameter
  * @param page which page
  */
-public record ListCollaboratorsQuery(TenantAccess access, MemberPageRequest page) {
+public record ListCollaboratorsQuery(TenantAccess access, PageRequest<IdentityId> page) {
 
   /** Rejects an incomplete query. */
   public ListCollaboratorsQuery {

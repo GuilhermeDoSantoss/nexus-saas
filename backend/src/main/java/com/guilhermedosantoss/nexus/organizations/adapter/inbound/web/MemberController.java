@@ -3,13 +3,13 @@ package com.guilhermedosantoss.nexus.organizations.adapter.inbound.web;
 import com.guilhermedosantoss.nexus.organizations.application.dto.ChangeMemberRoleCommand;
 import com.guilhermedosantoss.nexus.organizations.application.dto.ListCollaboratorsQuery;
 import com.guilhermedosantoss.nexus.organizations.application.dto.ListMembersQuery;
-import com.guilhermedosantoss.nexus.organizations.application.dto.MemberPageRequest;
 import com.guilhermedosantoss.nexus.organizations.application.dto.RemoveMemberCommand;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.ChangeMemberRoleUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.ListCollaboratorsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.ListMembersUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.RemoveMemberUseCase;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
+import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.util.Objects;
@@ -46,13 +46,29 @@ class MemberController implements MemberAPI {
   public MemberPageResponse listMembers(
       TenantAccess access, MemberStatusParameter status, int limit, String cursor) {
     return MemberPageResponse.of(
-        listMembers.execute(new ListMembersQuery(access, status.toStatus(), page(limit, cursor))));
+        status.toStatus(),
+        listMembers.execute(
+            new ListMembersQuery(
+                access,
+                status.toStatus(),
+                new PageRequest<>(
+                    cursor == null
+                        ? Optional.empty()
+                        : Optional.of(MemberCursor.decodeMember(status.toStatus(), cursor)),
+                    limit))));
   }
 
   @Override
   public CollaboratorPageResponse listCollaborators(TenantAccess access, int limit, String cursor) {
     return CollaboratorPageResponse.of(
-        listCollaborators.execute(new ListCollaboratorsQuery(access, page(limit, cursor))));
+        listCollaborators.execute(
+            new ListCollaboratorsQuery(
+                access,
+                new PageRequest<>(
+                    cursor == null
+                        ? Optional.empty()
+                        : Optional.of(MemberCursor.decodeCollaborator(cursor)),
+                    limit))));
   }
 
   @Override
@@ -67,11 +83,5 @@ class MemberController implements MemberAPI {
   @Override
   public void remove(TenantAccess access, String identityId) {
     remove.execute(new RemoveMemberCommand(access, IdentityId.parse(identityId)));
-  }
-
-  private static MemberPageRequest page(int limit, String cursor) {
-    Optional<IdentityId> after =
-        cursor == null ? Optional.empty() : Optional.of(MemberCursor.decode(cursor));
-    return new MemberPageRequest(after, limit);
   }
 }

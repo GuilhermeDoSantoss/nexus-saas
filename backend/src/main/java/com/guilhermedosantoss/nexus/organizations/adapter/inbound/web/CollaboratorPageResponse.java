@@ -18,6 +18,6 @@ public record CollaboratorPageResponse(List<CollaboratorResponse> items, String 
                 new CollaboratorResponse(
                     identity.toString(), page.displayNameOf(identity).orElse(null)))
             .toList(),
-        page.continueAfter().map(MemberCursor::encode).orElse(null));
+        page.continueAfter().map(MemberCursor::encodeCollaborator).orElse(null));
   }
 }

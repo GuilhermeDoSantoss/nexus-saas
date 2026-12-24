@@ -3,7 +3,6 @@ package com.guilhermedosantoss.nexus.organizations.adapter.inbound.web;
 import com.guilhermedosantoss.nexus.organizations.application.dto.AcceptInvitationCommand;
 import com.guilhermedosantoss.nexus.organizations.application.dto.CreateInvitationCommand;
 import com.guilhermedosantoss.nexus.organizations.application.dto.InvitationCursor;
-import com.guilhermedosantoss.nexus.organizations.application.dto.InvitationPageRequest;
 import com.guilhermedosantoss.nexus.organizations.application.dto.IssuedInvitation;
 import com.guilhermedosantoss.nexus.organizations.application.dto.ListInvitationsQuery;
 import com.guilhermedosantoss.nexus.organizations.application.dto.RevokeInvitationCommand;
@@ -15,6 +14,7 @@ import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationEm
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationNotFoundException;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
+import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
 import com.guilhermedosantoss.nexus.shared.application.dto.ProviderEmail;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import java.net.URI;
@@ -81,7 +81,7 @@ class InvitationController implements InvitationAPI {
     Optional<InvitationCursor> after =
         cursor == null ? Optional.empty() : Optional.of(InvitationCursorCodec.decode(cursor));
     return InvitationPageResponse.of(
-        list.execute(new ListInvitationsQuery(access, new InvitationPageRequest(after, limit))));
+        list.execute(new ListInvitationsQuery(access, new PageRequest<>(after, limit))));
   }
 
   @Override
