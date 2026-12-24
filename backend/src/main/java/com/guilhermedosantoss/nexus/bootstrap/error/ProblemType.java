@@ -31,6 +31,8 @@ enum ProblemType {
   NOT_ACCEPTABLE("not-acceptable", "Not acceptable", HttpStatus.NOT_ACCEPTABLE),
   CONFLICT("conflict", "Conflict", HttpStatus.CONFLICT),
   PRECONDITION_FAILED("precondition-failed", "Precondition failed", HttpStatus.PRECONDITION_FAILED),
+  PRECONDITION_REQUIRED(
+      "precondition-required", "Precondition required", HttpStatus.PRECONDITION_REQUIRED),
   UNSUPPORTED_MEDIA_TYPE(
       "unsupported-media-type", "Unsupported media type", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
   RULE_VIOLATION(
@@ -61,6 +63,7 @@ enum ProblemType {
       case NOT_FOUND -> NOT_FOUND;
       case CONFLICT -> CONFLICT;
       case PRECONDITION_FAILED -> PRECONDITION_FAILED;
+      case PRECONDITION_REQUIRED -> PRECONDITION_REQUIRED;
       case RULE_VIOLATION -> RULE_VIOLATION;
       case DEPENDENCY_UNAVAILABLE -> SERVICE_UNAVAILABLE;
     };

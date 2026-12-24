@@ -43,6 +43,12 @@ public enum ErrorCategory {
   PRECONDITION_FAILED,
 
   /**
+   * A change that requires a precondition naming the version it was based on arrived without one
+   * ({@code API-04}, RFC 6585). The caller must read the resource and send its version back.
+   */
+  PRECONDITION_REQUIRED,
+
+  /**
    * A business rule rejects a well-formed request for a reason that is not a state conflict. Used
    * only where the API contract documents it.
    */

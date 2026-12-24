@@ -31,6 +31,7 @@ class ProblemCatalogTest {
           ErrorCategory.NOT_FOUND, HttpStatus.NOT_FOUND,
           ErrorCategory.CONFLICT, HttpStatus.CONFLICT,
           ErrorCategory.PRECONDITION_FAILED, HttpStatus.PRECONDITION_FAILED,
+          ErrorCategory.PRECONDITION_REQUIRED, HttpStatus.PRECONDITION_REQUIRED,
           ErrorCategory.RULE_VIOLATION, HttpStatus.UNPROCESSABLE_CONTENT,
           ErrorCategory.DEPENDENCY_UNAVAILABLE, HttpStatus.SERVICE_UNAVAILABLE);
 

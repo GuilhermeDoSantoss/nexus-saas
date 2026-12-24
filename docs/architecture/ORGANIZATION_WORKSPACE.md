@@ -14,7 +14,10 @@
 > over real HTTP, with measured query plans and 10 of 11 controlled mutations killed.
 
 **Estado:** implementado, testado, integrado na `main` (PR 50, `ba64eb1`, CI e CodeQL verdes) e
-**aceito em 2026-12-23**. O `400` para `If-Match` ausente é contrato temporário até o `API-04`.
+**aceito em 2026-12-23**. Desde o `API-04` (2026-12-24), o `ETag` nomeia a versão e o papel de quem lê
+(`"3.owner"`), o `If-Match` é avaliado depois da permissão e da associação, uma lista é avaliada como a
+RFC 9110 define, ausência ou `*` responde `428` e sintaxe inválida responde `400
+request.invalid_precondition` ([precondições](../api/CONDITIONAL_REQUESTS.md)).
 
 <p align="center">
   <a href="diagrams/rendered/37-global-identity.light.svg">
@@ -43,26 +46,26 @@ um service principal não tem vínculo com organização antes do `IAM-05`.
 | Rota | Quem | Sucesso |
 |---|---|---|
 | `GET /app/api/v1/organizations` | Qualquer pessoa autenticada; a pessoa vem só da sessão | `200 {items: [{id, name, slug, status, role}]}`, em ordem de slug; vazio para quem não tem organização |
-| `GET /app/api/v1/organizations/{tenantId}` | Membro ativo (`ORGANIZATION_READ`, os cinco papéis) | `200 {id, name, slug, status, role}` + `ETag: "<versão>"` |
+| `GET /app/api/v1/organizations/{tenantId}` | Membro ativo (`ORGANIZATION_READ`, os cinco papéis) | `200 {id, name, slug, status, role}` + `ETag: "<versão>.<papel>"` (o corpo mostra o papel, então a tag o nomeia) |
 | `PATCH /app/api/v1/organizations/{tenantId}` com `{"name": "..."}` e `If-Match` | OWNER (`ORGANIZATION_UPDATE_SETTINGS`) | `200` com o corpo atualizado e o novo `ETag` |
 
 | Erro | Quando | `code` |
 |---|---|---|
 | `400` | Identificador de organização malformado | `tenant.invalid_identifier` |
-| `400` | `If-Match` ausente | `request.invalid_parameter` |
+| `428` | `If-Match` ausente ou `*` | `request.precondition_required` |
+| `400` | `If-Match` que não é `*` nem lista de tags de entidade, ou lista com mais de 16 elementos | `request.invalid_precondition` |
 | `400` | Nome inválido; corpo sem `name` | `organization.invalid_name`, `request.validation_failed` |
 | `401` / `403` | Sem sessão; sem token CSRF | `auth.authentication_required`, `auth.csrf_rejected` |
 | `403` | Papel sem a ação; organização suspensa | `authorization.permission_denied`, `tenant.suspended` |
 | `404` | Sem membership ativa (inexistente, de terceiros ou revogada) | `tenant.not_found` |
 | `409` | O papel do próprio chamador mudou durante a requisição | `organization.membership_changed_concurrently` |
-| `412` | `If-Match` não nomeia a versão atual (inclusive `*` e tags fracas) | `organization.version_mismatch` |
+| `412` | Nenhuma tag do `If-Match` corresponde à atual (versão antiga, tag fraca, de outro papel, sem papel ou que não é versão) | `organization.version_mismatch` |
 | `503` | Banco indisponível, ou a revalidação esperou demais por outra alteração | `platform.dependency_unavailable` |
 
-**`If-Match` ausente: `400`, não `428` (contrato temporário).** O ADR-006 deixou o `428` "a
-confirmar na padronização REST", e ele exige uma categoria de erro nova, que muda o contrato
-público: é decisão do `API-04`, registrada no checklist. Até lá a ausência do cabeçalho é um
-parâmetro obrigatório faltando, como qualquer outro; o comportamento seguro é o mesmo (nada é
-gravado sem a versão), muda só o código.
+**`If-Match` ausente: `428` desde o `API-04`.** Até 2026-12-24 a ausência respondia `400
+request.invalid_parameter`, contrato temporário registrado aqui. A decisão do responsável adotou
+`428 Precondition Required` (RFC 6585) com o código `request.precondition_required`, também para
+`If-Match: *`, que não nomeia versão. Em todos os casos nada é gravado sem a versão.
 
 ## 3. A listagem
 
@@ -105,10 +108,11 @@ ou financeiro. Registrada como **extensão proposta, pendente de aprovação**.
 2. A membership do chamador é travada e relida pela mesma instrução da administração de membros: um
    OWNER rebaixado ou removido depois da resolução é recusado (`409`, `404`) e não pode ser rebaixado
    até o fim desta transação.
-3. A organização é lida; versão diferente da enviada é `412` na hora, inclusive quando o nome não
-   mudaria (o chamador decidiu sobre um estado antigo). Nome igual ao atual termina aqui, sem
-   gravar nem auditar.
-4. `update ... set name, version = version + 1 where id and version = :expected and status =
+3. A organização é lida e só então a precondição é avaliada, depois da permissão e da associação
+   (RFC 9110, seção 13.2.1): ausente ou `*` é `428`, sintaxe inválida é `400`, versão que o
+   `If-Match` não aceita é `412`, inclusive quando o nome não mudaria (o chamador decidiu sobre um
+   estado antigo). Nome igual ao atual termina aqui, sem gravar nem auditar.
+4. `update ... set name, version = version + 1 where id and version = :lida and status =
    'ACTIVE' returning version`. Se outra alteração confirmou antes, zero linhas: `412`, nada gravado.
    **Esta instrução, não a leitura anterior, é a garantia contra atualização perdida.**
 5. Auditoria `organization.renamed`, por último, com a organização como recurso. O nome não entra na
@@ -154,7 +158,7 @@ Medido como a role de lookup, plano genérico, pelo `OrganizationsOfPrincipalQue
 
 | Prova | Onde |
 |---|---|
-| Regra do nome, tag de entidade, casos de uso contra a matriz real | `OrganizationTest`, `OrganizationVersionTagTest`, `OrganizationWorkspaceUseCaseTest` |
+| Regra do nome, tag de entidade, casos de uso contra a matriz real | `OrganizationTest`, `VersionPreconditionTest` (compartilhado, `API-04`), `OrganizationWorkspaceUseCaseTest` |
 | PostgreSQL: A (OWNER), B (MANAGER), C (MEMBER), D revogada, E suspensa; leituras por papel; recusas; versão vencida; rollback de auditoria; OWNER rebaixado ou removido depois da resolução; leituras simultâneas de organizações diferentes | `OrganizationWorkspaceIntegrationTest` |
 | Concorrência: duas alterações da mesma versão, no repositório e de ponta a ponta, com intercalação forçada pelo `pg_stat_activity` | Idem |
 | HTTP: lista, `ETag`/`If-Match`, tenant e cabeçalho manipulados, A → B → A na mesma sessão, duas abas ao mesmo tempo, revogação na próxima requisição, CSRF, anônimo, token de integração | `OrganizationWorkspaceHttpIntegrationTest` |
@@ -178,7 +182,7 @@ seguinte mostra a suspensão (`403 tenant.suspended`). Nada é gravado nem audit
 | Alargar `lookup.memberships_of_principal` | A função da resolução passaria a carregar colunas que nunca usa; a declaração fixada mudaria |
 | Endpoint ou sessão com "organização atual" | Estado no servidor, abas que interferem entre si e autorização que sobrevive à escolha; a rota já resolve |
 | Leitura da organização sem passar pela matriz | Exceção implícita ao "negar por padrão"; a ação explícita mantém a matriz como única autoridade |
-| `428` para `If-Match` ausente agora | Nova categoria de erro e mudança de contrato público: pertence ao `API-04` |
+| `428` para `If-Match` ausente já no `ORG-03` | Nova categoria de erro e mudança de contrato público; adotado no `API-04` |
 | Comparar a versão só na leitura | Duas alterações simultâneas passariam pela comparação e uma sobrescreveria a outra (mutação O1 reprovada) |
 
 ## 9. O que quebra se alguém mudar
@@ -186,7 +190,7 @@ seguinte mostra a suspensão (`403 tenant.suspended`). Nada é gravado nem audit
 | Mudança | Consequência | Proteção |
 |---|---|---|
 | Tirar `and version = :expected` do `UPDATE` | Atualização perdida sob concorrência | `twoRenamesFromTheSameVersionStoreExactlyOne` (O1) |
-| Aceitar `If-Match: *` | Qualquer cliente sobrescreve sem ler | `OrganizationVersionTagTest` (O7) |
+| Aceitar `If-Match: *` | Qualquer cliente sobrescreve sem ler | `VersionPreconditionTest`, `OrganizationWorkspaceHttpIntegrationTest` (O7) |
 | Filtrar suspensas na função ou devolver revogadas | Lista que esconde o motivo, ou que mostra o que não se pode abrir | `OrganizationWorkspaceIntegrationTest` (O5, O6) |
 | Usar o identificador da sessão como chave do lookup | Lista desacoplada do principal validado | O11 |
 | Pular a revalidação do OWNER | Ex-OWNER renomeia a organização | `anOwnerWhoLostTheRoleAfterResolutionCannotRename` (O4) |

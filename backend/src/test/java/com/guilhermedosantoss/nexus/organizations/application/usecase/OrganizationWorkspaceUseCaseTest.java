@@ -24,9 +24,12 @@ import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.application.usecase.InvalidPreconditionException;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionDeniedException;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
+import com.guilhermedosantoss.nexus.shared.application.usecase.PreconditionRequiredException;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantNotFoundException;
+import com.guilhermedosantoss.nexus.shared.application.usecase.VersionCondition;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
@@ -131,6 +134,64 @@ class OrganizationWorkspaceUseCaseTest {
         .isInstanceOf(StaleOrganizationVersionException.class);
     assertThat(organizations.renames).isZero();
     assertThat(audit).isEmpty();
+  }
+
+  /**
+   * {@code API-04}: a precondition listing several tags passes when any of them is the current
+   * version, and the write is bound to the version read, not to another listed one.
+   */
+  @Test
+  void aListContainingTheCurrentVersionRenamesFromTheVersionRead() {
+    IdentityId owner = memberships.member(MembershipRole.OWNER);
+
+    OrganizationDetails details =
+        update.execute(
+            command(owner, MembershipRole.OWNER, "Outro", VersionCondition.anyOf(Set.of(1L, 3L))));
+
+    assertThat(details.version()).isEqualTo(4);
+    assertThat(organizations.lastExpectedVersion).isEqualTo(3);
+    assertThat(audit).hasSize(1);
+  }
+
+  /**
+   * {@code API-04}: absent, wildcard and invalid preconditions are evaluated after the membership
+   * lock, and each stops the change before anything is written or audited.
+   */
+  @Test
+  void aMissingWildcardOrInvalidPreconditionWritesNothing() {
+    IdentityId owner = memberships.member(MembershipRole.OWNER);
+
+    assertThatThrownBy(() ->
+            update.execute(
+                command(owner, MembershipRole.OWNER, "Outro", VersionCondition.absent())))
+        .isInstanceOf(PreconditionRequiredException.class);
+    assertThatThrownBy(() ->
+            update.execute(
+                command(owner, MembershipRole.OWNER, "Outro", VersionCondition.wildcard())))
+        .isInstanceOf(PreconditionRequiredException.class);
+    assertThatThrownBy(() ->
+            update.execute(
+                command(owner, MembershipRole.OWNER, "Outro", VersionCondition.invalid())))
+        .isInstanceOf(InvalidPreconditionException.class);
+    assertThat(memberships.locks).isEqualTo(3);
+    assertThat(organizations.renames).isZero();
+    assertThat(audit).isEmpty();
+  }
+
+  /**
+   * RFC 9110 section 13.2.1: a request the permission matrix refuses is refused the same way with
+   * or without a precondition. A member without the permission and without {@code If-Match} gets
+   * the denial, not {@code 428}, and never reaches the database.
+   */
+  @Test
+  void aRefusedPermissionWinsOverAMissingPrecondition() {
+    IdentityId member = memberships.member(MembershipRole.MEMBER);
+
+    assertThatThrownBy(() ->
+            update.execute(
+                command(member, MembershipRole.MEMBER, "Outro", VersionCondition.absent())))
+        .isInstanceOf(PermissionDeniedException.class);
+    assertThat(transactions).isEmpty();
   }
 
   /** The store's atomic check is the guarantee: a change committed after the read still wins. */
@@ -261,7 +322,12 @@ class OrganizationWorkspaceUseCaseTest {
 
   private static UpdateOrganizationSettingsCommand command(
       IdentityId caller, MembershipRole role, String name, long version) {
-    return new UpdateOrganizationSettingsCommand(access(caller, role), name, version);
+    return command(caller, role, name, VersionCondition.anyOf(Set.of(version)));
+  }
+
+  private static UpdateOrganizationSettingsCommand command(
+      IdentityId caller, MembershipRole role, String name, VersionCondition condition) {
+    return new UpdateOrganizationSettingsCommand(access(caller, role), name, condition);
   }
 
   /** Runs the work and restores the stores when it fails, as a rolled-back transaction would. */
@@ -291,6 +357,7 @@ class OrganizationWorkspaceUseCaseTest {
   private static final class InMemoryOrganizations implements OrganizationRepository {
     private Organization stored;
     private int renames;
+    private long lastExpectedVersion = -1;
     private boolean moveVersionOnNextRename;
 
     Organization current() {
@@ -313,6 +380,7 @@ class OrganizationWorkspaceUseCaseTest {
 
     @Override
     public OptionalLong rename(TenantId id, OrganizationName name, long expectedVersion) {
+      lastExpectedVersion = expectedVersion;
       if (moveVersionOnNextRename) {
         stored = copy(stored, stored.name(), stored.version() + 1);
         moveVersionOnNextRename = false;

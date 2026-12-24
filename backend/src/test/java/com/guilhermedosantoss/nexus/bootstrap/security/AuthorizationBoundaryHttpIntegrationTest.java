@@ -36,8 +36,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -210,11 +212,24 @@ class AuthorizationBoundaryHttpIntegrationTest {
           new Request(
               "PATCH",
               organization(tenant),
+              // The tag of the caller's own representation, as its GET would answer: the
+              // version and its role (API-04). Callers without a role send the OWNER's tag; they
+              // are refused before any precondition is evaluated.
               Map.of(
                   "If-Match",
                   "\""
                       + text(
                           "select version::text from public.tenants where id = ?", tenant.value())
+                      + "."
+                      + (EnumSet.of(
+                                  Caller.OWNER,
+                                  Caller.ADMIN,
+                                  Caller.MANAGER,
+                                  Caller.MEMBER,
+                                  Caller.VIEWER)
+                              .contains(caller)
+                          ? caller.name().toLowerCase(Locale.ROOT)
+                          : "owner")
                       + "\""),
               "{\"name\":\"Limites " + UUID.randomUUID().toString().substring(0, 8) + "\"}",
               () ->

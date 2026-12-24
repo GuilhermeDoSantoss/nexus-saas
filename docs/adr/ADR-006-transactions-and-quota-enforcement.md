@@ -60,7 +60,11 @@ com a alteração de configurações da organização (`ORG-03`), que trava as m
 Coluna `version` inteira; resposta com `ETag`; mutação exige `If-Match`. A persistência executa
 `UPDATE ... WHERE tenant_id = ? AND id = ? AND version = ?`. Zero linhas afetadas com o recurso
 existente → `412 Precondition Failed`. `If-Match` ausente em mutação → `428 Precondition
-Required` (proposta; alternativa: `400`).
+Required` (**decidido em 2026-12-24**, `API-04`; formas aceitas e respostas em
+[precondições](../api/CONDITIONAL_REQUESTS.md)). Na implementação, o `If-Match` segue a RFC 9110: uma
+lista é verdadeira quando qualquer tag corresponde, a precondição é avaliada depois das verificações
+normais do caso de uso, e a escrita fica presa à versão lida. Quando o corpo varia por chamador, a
+tag nomeia também essa variação (`"3.owner"`).
 
 ### 5. Idempotência persistida
 
@@ -118,4 +122,6 @@ O teste de concorrência de quota é um **critério de aceite**, não um resulta
 ## Itens não verificados
 
 - Valores de `lock_timeout` e `statement_timeout`: a definir com medição.
-- Uso de `428` para `If-Match` ausente: decisão de contrato a confirmar na padronização REST.
+- ~~Uso de `428` para `If-Match` ausente~~: decidido pelo responsável em 2026-12-24 e implementado no
+  `API-04` (`428 request.precondition_required`, também para `*`; `400
+  request.invalid_precondition` para valor fora da sintaxe ou lista).
