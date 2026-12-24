@@ -27,6 +27,7 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantNotFoundException;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantSuspendedException;
+import com.guilhermedosantoss.nexus.shared.application.usecase.VersionCondition;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
@@ -43,8 +44,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -230,6 +233,59 @@ class OrganizationWorkspaceIntegrationTest {
     assertThat(stored(a)).isEqualTo("Primeira 1");
   }
 
+  /**
+   * {@code API-04}, many writers: ten changes from version 0 start together at a barrier, each on
+   * its own transaction and connection. The version comparison inside the update statement lets
+   * exactly one commit; the nine others are failed preconditions that write nothing. The trail
+   * holds exactly the one confirmed change, and a client that reads the new version changes it
+   * normally.
+   */
+  @Test
+  void tenChangesFromTheSameVersionConfirmExactlyOneAndTheNextReaderContinues() throws Exception {
+    int writers = 10;
+    CyclicBarrier start = new CyclicBarrier(writers);
+    ExecutorService pool = Executors.newFixedThreadPool(writers);
+    List<Future<Throwable>> outcomes = new ArrayList<>();
+    try {
+      for (int index = 0; index < writers; index++) {
+        String name = "Concorrente " + index;
+        outcomes.add(
+            pool.submit(() -> {
+              start.await(WAIT_LIMIT.toSeconds(), TimeUnit.SECONDS);
+              try {
+                update.execute(command(guilherme, a, name, 0));
+                return null;
+              } catch (RuntimeException refused) {
+                return refused;
+              }
+            }));
+      }
+      List<Throwable> results = new ArrayList<>();
+      for (Future<Throwable> outcome : outcomes) {
+        results.add(outcome.get(WAIT_LIMIT.toSeconds(), TimeUnit.SECONDS));
+      }
+
+      assertThat(results).filteredOn(result -> result == null).hasSize(1);
+      assertThat(results)
+          .filteredOn(result -> result != null)
+          .hasSize(writers - 1)
+          .allSatisfy(
+              result -> assertThat(result).isInstanceOf(StaleOrganizationVersionException.class));
+    } finally {
+      pool.shutdownNow();
+    }
+    assertThat(stored(a)).startsWith("Concorrente ").endsWith(" 1");
+    assertThat(
+            text(
+                "select count(*)::text from public.audit_events where tenant_id = ?"
+                    + " and action = 'organization.renamed'",
+                a.value()))
+        .containsExactly("1");
+
+    update.execute(command(guilherme, a, "Depois da disputa", 1));
+    assertThat(stored(a)).isEqualTo("Depois da disputa 2");
+  }
+
   /** Scenario 15: the audit insert happens, then fails; the rename is rolled back with it. */
   @Test
   void aFailingAuditRollsTheRenameBack() throws SQLException {
@@ -265,13 +321,17 @@ class OrganizationWorkspaceIntegrationTest {
     TenantAccessScenario.changeRole(a, guilherme.identityId(), "ADMIN");
 
     assertThatThrownBy(() ->
-            update.execute(new UpdateOrganizationSettingsCommand(resolvedAsOwner, "Tomada", 0)))
+            update.execute(
+                new UpdateOrganizationSettingsCommand(
+                    resolvedAsOwner, "Tomada", VersionCondition.absent())))
         .isInstanceOf(MembershipChangedConcurrentlyException.class);
 
     TenantAccess outsiderAsOwner = resolver.resolve(outsider, a);
     TenantAccessScenario.revoke(a, outsider.identityId());
     assertThatThrownBy(() ->
-            update.execute(new UpdateOrganizationSettingsCommand(outsiderAsOwner, "Tomada", 0)))
+            update.execute(
+                new UpdateOrganizationSettingsCommand(
+                    outsiderAsOwner, "Tomada", VersionCondition.wildcard())))
         .isInstanceOf(TenantNotFoundException.class);
     assertThat(stored(a)).endsWith(" 0");
   }
@@ -444,7 +504,7 @@ class OrganizationWorkspaceIntegrationTest {
   private UpdateOrganizationSettingsCommand command(
       AuthenticatedIdentity person, TenantId organization, String name, long version) {
     return new UpdateOrganizationSettingsCommand(
-        resolver.resolve(person, organization), name, version);
+        resolver.resolve(person, organization), name, VersionCondition.anyOf(Set.of(version)));
   }
 
   private static TenantRole role(List<MyOrganization> mine, TenantId organization) {

@@ -28,6 +28,7 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionDeniedE
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantNotFoundException;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantSuspendedException;
+import com.guilhermedosantoss.nexus.shared.application.usecase.VersionCondition;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
@@ -181,7 +182,8 @@ class MultiOrganizationIsolationScenarioIntegrationTest {
     assertThat(
             catchThrowable(() ->
                 updateSettings.execute(
-                    new UpdateOrganizationSettingsCommand(anaInB, "Tomada por Ana", 0))))
+                    new UpdateOrganizationSettingsCommand(
+                        anaInB, "Tomada por Ana", VersionCondition.anyOf(Set.of(0L))))))
         .isInstanceOf(PermissionDeniedException.class);
 
     // B is unchanged: Bruno is still its only OWNER and its name is its own.
