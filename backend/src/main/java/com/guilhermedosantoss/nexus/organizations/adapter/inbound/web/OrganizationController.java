@@ -7,7 +7,9 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.UpdateOrganiza
 import com.guilhermedosantoss.nexus.organizations.application.usecase.CreateOrganizationUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.GetOrganizationUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.ListMyOrganizationsUseCase;
+import com.guilhermedosantoss.nexus.organizations.application.usecase.StaleOrganizationVersionException;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.UpdateOrganizationSettingsUseCase;
+import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.VersionPrecondition;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import java.net.URI;
@@ -20,7 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Thin controller of {@link OrganizationAPI}: converts, delegates, translates. The version of an
  * organization travels as an {@code ETag} on reads and as {@code If-Match} on changes; the
- * conversion is {@link OrganizationVersionTag}'s, and the comparison is the use case's.
+ * conversion and the 428 and 400 answers are {@link VersionPrecondition}'s ({@code API-04}), and
+ * the comparison is the update statement's, through the use case.
  *
  * <p>The creator comes from the session through {@code access}; nothing in the body or headers can
  * name another person or an organization identifier. A replay is logged at INFO with the
@@ -73,7 +76,8 @@ class OrganizationController implements OrganizationAPI {
   @Override
   public ResponseEntity<OrganizationDetailsResponse> updateSettings(
       TenantAccess access, String ifMatch, UpdateOrganizationSettingsRequest request) {
-    long expected = OrganizationVersionTag.expectedVersion(ifMatch);
+    long expected =
+        VersionPrecondition.expectedVersion(ifMatch, StaleOrganizationVersionException::new);
     return withVersion(
         updateSettings.execute(
             new UpdateOrganizationSettingsCommand(access, request.name(), expected)));
@@ -82,7 +86,7 @@ class OrganizationController implements OrganizationAPI {
   private static ResponseEntity<OrganizationDetailsResponse> withVersion(
       OrganizationDetails organization) {
     return ResponseEntity.ok()
-        .eTag(OrganizationVersionTag.of(organization.version()))
+        .eTag(VersionPrecondition.entityTag(organization.version()))
         .body(OrganizationDetailsResponse.of(organization));
   }
 }

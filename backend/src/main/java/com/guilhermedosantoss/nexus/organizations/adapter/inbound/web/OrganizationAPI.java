@@ -45,10 +45,11 @@ import org.springframework.web.bind.annotation.RequestHeader;
  *       its version.
  *   <li>{@code PATCH /app/api/v1/organizations/{tenantId}} with {@code {"name": "..."}} and {@code
  *       If-Match} changes the display name: OWNER only ({@code 403 authorization.permission_denied}
- *       otherwise); {@code 400 request.invalid_parameter} without {@code If-Match}; {@code 412
- *       organization.version_mismatch} when {@code If-Match} does not name the current version;
- *       {@code 409} when the caller's role changed during the request; {@code 200} with the new
- *       {@code ETag}.
+ *       otherwise); {@code 428 request.precondition_required} without {@code If-Match} or with
+ *       {@code *}; {@code 400 request.invalid_precondition} when it is not exactly one entity tag;
+ *       {@code 412 organization.version_mismatch} when it does not name the current version; {@code
+ *       409} when the caller's role changed during the request; {@code 200} with the new {@code
+ *       ETag}.
  * </ul>
  *
  * <p>There is no "switch organization" operation: the organization of every request is the one in
@@ -86,6 +87,8 @@ public interface OrganizationAPI {
       produces = MediaType.APPLICATION_JSON_VALUE)
   ResponseEntity<OrganizationDetailsResponse> updateSettings(
       TenantAccess access,
-      @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
+      // Optional at binding on purpose: its absence is answered 428 by the shared precondition
+      // support, not 400 by the framework.
+      @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
       @Valid @RequestBody UpdateOrganizationSettingsRequest request);
 }
