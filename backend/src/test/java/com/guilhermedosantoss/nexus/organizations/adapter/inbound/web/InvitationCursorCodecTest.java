@@ -24,6 +24,27 @@ class InvitationCursorCodecTest {
         .isEqualTo(cursor);
   }
 
+  /**
+   * {@code API-02} kept the invitation cursor format: a cursor issued before the shared support
+   * existed, built here exactly as the former codec built it (unpadded URL-safe Base64 of {@code
+   * invitation:<microseconds>:<uuid>}), still continues the list, and the codec issues the same
+   * text today. Member cursors, by contrast, changed format on purpose (see {@code
+   * MemberCursorTest}).
+   */
+  @Test
+  void aCursorIssuedBeforeTheSharedSupportStillContinuesTheList() {
+    UUID id = UUID.fromString("1b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b");
+    Instant createdAt = Instant.parse("2026-12-23T10:15:30.123456Z");
+    String former =
+        Base64.getUrlEncoder()
+            .withoutPadding()
+            .encodeToString(
+                ("invitation:1798020930123456:" + id).getBytes(StandardCharsets.US_ASCII));
+
+    assertThat(InvitationCursorCodec.decode(former)).isEqualTo(new InvitationCursor(createdAt, id));
+    assertThat(InvitationCursorCodec.encode(new InvitationCursor(createdAt, id))).isEqualTo(former);
+  }
+
   @ParameterizedTest
   @ValueSource(
       strings = {

@@ -26,8 +26,20 @@ no checklist.
 **Vínculo do cursor.** Cada cursor vale só para a lista e o filtro em que foi emitido:
 `status=ACTIVE` e `status=REVOKED` da lista de membros, a visão de colaboradores e a lista de
 convites têm cursores distintos. Usar um cursor em outra lista ou sob outro filtro responde `400`,
-como qualquer cursor inválido. Cursores de membros emitidos antes dessa separação também respondem
-`400`; o cliente recomeça a lista. Os de convites mantiveram o formato e continuam válidos.
+como qualquer cursor inválido.
+
+**Incompatibilidade deliberada: cursores de membros emitidos antes do `API-02`.** O formato antigo
+(`member:<identidade>`) não dizia a que lista nem a que filtro pertencia, e por isso servia na lista
+de membros ativos, na de revogados e na visão de colaboradores. Desde o `API-02` esses cursores
+respondem `400 organization.invalid_member_cursor`. Aceitá-los manteria exatamente o defeito
+corrigido. A recusa não revela nada e não afeta dados: um cursor é só uma posição, e cada página é
+autorizada de novo. Os cursores de convites mantiveram o formato e continuam válidos; um teste
+monta um cursor como o codec antigo montava e confirma que ele continua a lista.
+
+**Como o cliente se recupera.** Um `400` de cursor significa que a posição guardada não serve mais:
+o cliente descarta o cursor e pede a primeira página, sem `cursor`, com o mesmo filtro. Não deve
+repetir o mesmo cursor nem tentar corrigi-lo. Como o frontend ainda não existe, nenhum cliente real
+guarda cursores antigos hoje. Um cursor nunca deve ser persistido além da navegação em curso.
 
 ## 2. Exemplos
 
@@ -92,16 +104,74 @@ SQL.
 
 ## 5. Medições
 
-`EXPLAIN (ANALYZE, BUFFERS)` como `nexus_app`, com o contexto da organização. Dados sintéticos
-commitados numa organização do banco descartável do laboratório, medição em transação desfeita e
-limpeza no fim. São números de laboratório, não SLA de produção.
+**Como foi medido (2026-12-24).**
 
-| Linhas na organização | Membros, 1ª página | Membros, página do meio | Convites, 1ª página | Convites, página do meio |
-|---|---|---|---|---|
-| 100 | 0,07 ms (varredura, tabela pequena) | 0,05 ms | 0,05 ms | 0,07 ms |
-| 1.000 | 0,05 ms (`memberships_identity_id_idx`) | 0,05 ms | 0,30 ms (top-N) | 0,22 ms |
-| 10.000 | 0,10 ms (`memberships_pkey`) | 0,10 ms | 0,10 ms (`invitations_listing`, de trás para frente) | 0,10 ms |
+- `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` como `nexus_app`, com `app.tenant_id` da organização
+  medida, numa transação desfeita.
+- PostgreSQL 17.12 do laboratório (Docker, máquina de desenvolvimento em nuvem).
+- **Três organizações** recebem o mesmo volume de membros e convites sintéticos ao mesmo tempo: uma é
+  medida, as outras duas competem na mesma tabela. O banco do laboratório tinha mais 107
+  organizações pequenas.
+- Consultas exatamente como os repositórios as executam: todas as colunas, `limit` 51 (página padrão
+  de 50 mais a linha que indica a próxima).
+- Página intermediária: o cursor na metade da lista. Página profunda: o cursor a 30 itens do fim.
+- Cada consulta roda uma vez para aquecer e três vezes medida; os tempos são a mediana.
+- Os dados sintéticos são apagados no fim (contagem final: 0).
 
-Em 10 mil linhas, as duas consultas descem pelo índice existente a partir da posição e leem 51
-linhas. Não foi criado índice. A medição de convites selecionou só o identificador; a consulta real
-lê as demais colunas na tabela, com o mesmo acesso pelo índice.
+São números de laboratório, não SLA de produção.
+
+| Recurso | Linhas por organização | Página | Plano (índice) | Linhas examinadas | Linhas retornadas | Buffers (hit/read) | Planejamento (ms) | Execução (ms) |
+|---|---|---|---|---|---|---|---|---|
+| Membros (ativos) | 100 | primeira | varredura sequencial `memberships` | 458 | 51 | 8/0 | 0,529 | 0,156 |
+| Membros (ativos) | 100 | intermediária | varredura sequencial `memberships` | 458 | 51 | 8/0 | 0,571 | 0,124 |
+| Membros (ativos) | 100 | profunda | varredura sequencial `memberships` | 458 | 31 | 8/0 | 0,551 | 0,112 |
+| Colaboradores | 100 | primeira | varredura sequencial `memberships` | 458 | 51 | 8/0 | 0,500 | 0,130 |
+| Colaboradores | 100 | intermediária | varredura sequencial `memberships` | 458 | 51 | 8/0 | 0,519 | 0,112 |
+| Colaboradores | 100 | profunda | varredura sequencial `memberships` | 458 | 31 | 8/0 | 0,513 | 0,112 |
+| Convites | 100 | primeira | varredura sequencial `invitations` | 360 | 51 | 15/0 | 0,657 | 0,208 |
+| Convites | 100 | intermediária | varredura sequencial `invitations` | 360 | 49 | 15/0 | 0,638 | 0,229 |
+| Convites | 100 | profunda | varredura sequencial `invitations` | 360 | 29 | 15/0 | 0,647 | 0,233 |
+| Nomes da página (lote de 50) | 100 | primeira | Function Scan `display_names` | 50 | 1 | 500/0 | 0,081 | 2,075 |
+| Membros (ativos) | 1.000 | primeira | Index Scan `memberships_pkey` | 51 | 51 | 50/0 | 0,553 | 0,097 |
+| Membros (ativos) | 1.000 | intermediária | Index Scan `memberships_pkey` | 51 | 51 | 50/0 | 0,627 | 0,100 |
+| Membros (ativos) | 1.000 | profunda | Bitmap Heap Scan `memberships`, Bitmap Index Scan `memberships_pkey` | 67 | 31 | 17/0 | 0,633 | 0,127 |
+| Colaboradores | 1.000 | primeira | Index Scan `memberships_pkey` | 51 | 51 | 50/0 | 0,515 | 0,097 |
+| Colaboradores | 1.000 | intermediária | Index Scan `memberships_pkey` | 51 | 51 | 50/0 | 0,547 | 0,096 |
+| Colaboradores | 1.000 | profunda | Bitmap Heap Scan `memberships`, Bitmap Index Scan `memberships_pkey` | 67 | 31 | 17/0 | 0,551 | 0,118 |
+| Convites | 1.000 | primeira | Index Scan `invitations_listing` | 51 | 51 | 7/0 | 0,607 | 0,132 |
+| Convites | 1.000 | intermediária | Index Scan `invitations_listing` | 51 | 51 | 7/0 | 0,648 | 0,156 |
+| Convites | 1.000 | profunda | Bitmap Heap Scan `invitations`, Bitmap Index Scan `invitations_listing` | 58 | 29 | 11/0 | 0,652 | 0,219 |
+| Nomes da página (lote de 50) | 1.000 | primeira | Function Scan `display_names` | 50 | 0 | 689/0 | 0,084 | 2,078 |
+| Membros (ativos) | 10.000 | primeira | Index Scan `memberships_pkey` | 51 | 51 | 54/0 | 0,559 | 0,159 |
+| Membros (ativos) | 10.000 | intermediária | Index Scan `memberships_pkey` | 51 | 51 | 54/0 | 0,568 | 0,143 |
+| Membros (ativos) | 10.000 | profunda | Index Scan `memberships_pkey` | 31 | 31 | 33/0 | 0,605 | 0,119 |
+| Colaboradores | 10.000 | primeira | Index Scan `memberships_pkey` | 51 | 51 | 54/0 | 0,523 | 0,148 |
+| Colaboradores | 10.000 | intermediária | Index Scan `memberships_pkey` | 51 | 51 | 54/0 | 0,539 | 0,144 |
+| Colaboradores | 10.000 | profunda | Index Scan `memberships_pkey` | 31 | 31 | 33/0 | 0,559 | 0,117 |
+| Convites | 10.000 | primeira | Index Scan `invitations_listing` | 51 | 51 | 7/0 | 0,620 | 0,142 |
+| Convites | 10.000 | intermediária | Index Scan `invitations_listing` | 51 | 51 | 5/0 | 0,642 | 0,147 |
+| Convites | 10.000 | profunda | Index Scan `invitations_listing` | 29 | 29 | 5/0 | 0,663 | 0,139 |
+| Nomes da página (lote de 50) | 10.000 | primeira | Function Scan `display_names` | 50 | 0 | 693/0 | 0,080 | 2,185 |
+
+**O que os números mostram.**
+
+- **100 linhas por organização:** o planejador prefere varrer a tabela inteira (cerca de 458 linhas
+  de membros no total, de todas as organizações), mais barato que o índice nesse tamanho. Row-Level
+  Security e o filtro de tenant descartam o que não é da organização.
+- **1.000 e 10.000 linhas:** as consultas descem pelos índices existentes (`memberships_pkey` e
+  `invitations_listing`) a partir da posição e examinam a página mais uma linha. O custo não cresce
+  com a profundidade: a página profunda de 10 mil custa o mesmo que a primeira. Em 1.000 linhas, a
+  página profunda usou leitura por bitmap, porque restam poucas linhas.
+- **Nomes de exibição:** uma única instrução por página (`lookup.display_names` com as 50
+  identidades), não uma por pessoa. Leva cerca de 2 ms em qualquer volume. As identidades
+  sintéticas não têm nome de exibição, por isso a coluna de linhas retornadas fica em 0 ou 1; o
+  custo é o da busca, que acontece de qualquer forma.
+- Nenhuma consulta usa `OFFSET` ou `COUNT`. Nenhum índice foi criado.
+
+**Correção da medição anterior.** A rodada anterior selecionava só o identificador nos convites e
+media uma única organização; por isso registrou, em 1.000 linhas, um "top-N" de 0,30 ms. Com as
+colunas reais e três organizações, o plano é o índice `invitations_listing`.
+
+**Hipóteses, não medidas.** Comportamento com cache frio de disco, sob concorrência de muitas
+requisições e com centenas de milhares de membros numa organização. O produto não tem hoje lista que
+chegue a esse volume.
