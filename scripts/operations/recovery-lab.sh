@@ -153,7 +153,30 @@ provisioned() { # provisioned <organization n> <creator n>
 }
 provisioned 1 1
 provisioned 2 2
-record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.subscriptions") plan periods, $(as_admin $source_port "select count(*) from public.audit_events") audit events, $(as_admin $source_port "select count(*) from public.provisioning_requests") idempotency records, $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
+# Projects (PRJ-01, ENT-02): what one creation writes, by the runtime role in one organization's
+# transaction: the counter advanced, the project, the creator's assignment and the audit event.
+# Organization 1 gets two projects, created by its OWNER, and organization 2 none, so the restore has
+# to bring back different counters per organization, each matching its own projects.
+project() { # project <organization n> <creator n> <project n>
+  local org person id
+  org=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-$1'")
+  person=$(as_admin $source_port "select id from public.identities where subject = 'synthetic-person-$2'")
+  id=$(as_admin $source_port "select gen_random_uuid()")
+  as_app $source_port "begin; select set_config('app.tenant_id', '$org', true);
+                       update public.usage set active_projects = active_projects + 1, updated_at = now()
+                        where tenant_id = '$org';
+                       insert into public.projects (tenant_id, id, name, description, created_by)
+                       values ('$org', '$id', 'Projeto Sintético $3', null, '$person');
+                       insert into public.project_members (tenant_id, project_id, identity_id)
+                       values ('$org', '$id', '$person');
+                       insert into public.audit_events
+                         (tenant_id, id, actor_identity_id, action, resource_type, resource_id)
+                       values ('$org', gen_random_uuid(), '$person', 'project.created', 'project', '$id');
+                       commit;" >/dev/null
+}
+project 1 1 1
+project 1 1 2
+record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.projects") projects, $(as_admin $source_port "select count(*) from public.subscriptions") plan periods, $(as_admin $source_port "select count(*) from public.audit_events") audit events, $(as_admin $source_port "select count(*) from public.provisioning_requests") idempotency records, $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
 
 log "== 6-8. Backup and integrity"
 t=$(date +%s)
