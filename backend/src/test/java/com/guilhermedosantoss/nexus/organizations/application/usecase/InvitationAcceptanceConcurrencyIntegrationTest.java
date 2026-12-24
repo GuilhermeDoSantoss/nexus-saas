@@ -255,8 +255,9 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
    * An acceptance and the demotion of its inviter (an ADMIN made VIEWER, who may no longer invite)
    * at the same instant, both through the real use cases. They lock the inviter's membership row,
    * so one waits for the other. Valid orders: the acceptance first, then the demotion (both
-   * succeed); or the demotion first, then the acceptance refused with nothing written. The demotion
-   * always succeeds.
+   * succeed, the accepted invitation stays accepted); or the demotion first, which revokes the
+   * invitation ({@code GOV-33}), then the acceptance refused as not pending. The demotion always
+   * succeeds.
    */
   @Test
   void anAcceptanceAndTheInvitersDemotionEndInAValidOrder() throws Exception {
@@ -276,7 +277,7 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
                 }));
 
     assertThat(outcomes.get(1)).isNull();
-    race.assertAValidOrder(outcomes.get(0));
+    race.assertAValidOrder(outcomes.get(0), Refusal.REVOKED_ON_AUTHORITY_LOSS);
   }
 
   /** The same race with the inviter's removal instead of a demotion. */
@@ -296,13 +297,16 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
                 }));
 
     assertThat(outcomes.get(1)).isNull();
-    race.assertAValidOrder(outcomes.get(0));
+    race.assertAValidOrder(outcomes.get(0), Refusal.REVOKED_ON_AUTHORITY_LOSS);
   }
 
   /**
    * The order the races above cannot force: a change of the inviter that holds their membership row
    * makes the acceptance wait for it (observed in pg_stat_activity); once it commits, the
-   * acceptance reads the inviter again and refuses. Shown for a demotion and for a removal.
+   * acceptance reads the inviter again and refuses. The change is made directly in SQL, bypassing
+   * member administration and so the revocation of {@code GOV-33}: what refuses is the inviter
+   * check of the acceptance itself, the defense kept for such changes. Shown for a demotion and for
+   * a removal.
    */
   @Test
   void anAcceptanceWaitsForTheInvitersChangeAndThenRefuses() throws Exception {
@@ -326,7 +330,7 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
         assertThat(acceptance).isNotDone();
         inviterChange.commit();
 
-        race.assertAValidOrder(acceptance.get(30, TimeUnit.SECONDS));
+        race.assertAValidOrder(acceptance.get(30, TimeUnit.SECONDS), Refusal.INVITER_CHECK);
         assertThat(acceptance.get()).isNotNull();
       }
     }
@@ -362,6 +366,14 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
 
   // ---------------------------------------------------------------------------------- helpers
 
+  /** Why a refused acceptance was refused, and what the invitation must then look like. */
+  private enum Refusal {
+    /** Member administration revoked the invitation first ({@code GOV-33}). */
+    REVOKED_ON_AUTHORITY_LOSS,
+    /** The inviter changed outside member administration; the acceptance's own check refused. */
+    INVITER_CHECK
+  }
+
   /** A fresh ADMIN of the organization invites a fresh person as MEMBER. */
   private InviterRace anInvitationFromAnAdmin() {
     AuthenticatedIdentity edu = register("edu");
@@ -373,7 +385,8 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
   /**
    * An invitation whose inviter changes while it is accepted, with the two outcomes that are valid,
    * checked on the persisted rows: accepted (one ACCEPTED invitation, one membership, one
-   * acceptance audit) or refused (still PENDING, no membership, no acceptance audit).
+   * acceptance audit, no revocation) or refused (no membership, no acceptance audit, and the
+   * invitation as the refusal requires).
    */
   private record InviterRace(
       AcceptInvitationUseCase accept,
@@ -388,7 +401,7 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
       };
     }
 
-    void assertAValidOrder(Throwable acceptanceOutcome) throws SQLException {
+    void assertAValidOrder(Throwable acceptanceOutcome, Refusal refusal) throws SQLException {
       UUID invitation = issued.invitation().id();
       long joined =
           count(
@@ -399,16 +412,29 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
               "select count(*) from public.audit_events"
                   + " where action = 'invitation.accepted' and resource_id = ?",
               invitation.toString());
+      long revokedOnLoss =
+          count(
+              "select count(*) from public.audit_events"
+                  + " where action = 'invitation.revoked_on_authority_loss' and resource_id = ?",
+              invitation.toString());
       String status = text("select status from public.invitations where id = ?", invitation);
       if (acceptanceOutcome == null) {
         assertThat(status).isEqualTo("ACCEPTED");
         assertThat(joined).isEqualTo(1);
         assertThat(audited).isEqualTo(1);
+        assertThat(revokedOnLoss).isZero();
+        return;
+      }
+      assertThat(joined).isZero();
+      assertThat(audited).isZero();
+      if (refusal == Refusal.REVOKED_ON_AUTHORITY_LOSS) {
+        assertThat(acceptanceOutcome).isInstanceOf(InvitationNotPendingException.class);
+        assertThat(status).isEqualTo("REVOKED");
+        assertThat(revokedOnLoss).isEqualTo(1);
       } else {
         assertThat(acceptanceOutcome).isInstanceOf(InvitationInviterNotAuthorizedException.class);
         assertThat(status).isEqualTo("PENDING");
-        assertThat(joined).isZero();
-        assertThat(audited).isZero();
+        assertThat(revokedOnLoss).isZero();
       }
     }
   }

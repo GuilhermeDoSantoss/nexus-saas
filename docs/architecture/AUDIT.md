@@ -39,14 +39,23 @@ Ficou fora a coluna `metadata jsonb` do modelo planejado: nada precisa dela, e u
 por onde dado pessoal entra por acidente. Se um evento precisar de mais contexto, entra como coluna
 tipada com a capacidade que precisar; foi o que a administração de membros fez com `previous_role`
 e `new_role` (changeset `audit/audit-role-change.sql`). Eventos gravados hoje:
-`organization.provisioned` (`ORG-02`), `membership.role_changed` e `membership.removed`
-(`ACC-02`).
+`organization.provisioned` (`ORG-02`); `membership.role_changed` e `membership.removed`
+(`ACC-02`); `invitation.created` e `invitation.revoked`, a revogação manual (`ACC-03`);
+`invitation.accepted` (`ACC-04`); `invitation.revoked_on_authority_loss`, a revogação automática de
+um convite cujo emissor perdeu a autoridade de concedê-lo (`GOV-33`).
+
+**Por que uma ação própria para a revogação automática.** O motivo fica no vocabulário fechado, sem
+coluna livre: quem lê a trilha distingue a decisão de alguém revogar um convite da consequência de
+um membro ter sido rebaixado ou removido. O ator é quem fez a mudança de membership; o
+`correlation_id` da requisição liga a revogação ao `membership.role_changed` ou ao
+`membership.removed` que a causou. Não há evento quando nenhum convite mudou.
 
 ## 3. Garantias
 
 | Garantia | Como |
 |---|---|
 | Atomicidade com a mudança | `RecordAuditEventUseCase` não tem executor de transação; `JdbcAuditTrail` exige a transação ativa da mesma organização (`TenantTransactionGuard`) antes do `INSERT` |
+| Lote sem N inserts | `RecordAuditEventsUseCase` (`GOV-33`): um evento por recurso, cada um validado como um registro avulso, gravados por um único `INSERT … SELECT … FROM unnest(...)` parametrizado; mesmo ator, ação, transação e correlação; lote vazio não grava nada |
 | Isolamento | Policy canônica `FOR ALL` em `tenant_id`; a runtime não grava evento de outra organização (`42501`) |
 | Append-only | Runtime só com `INSERT` das colunas, sem `SELECT`, `UPDATE`, `DELETE`, `TRUNCATE`; trigger `BEFORE UPDATE OR DELETE` e `BEFORE TRUNCATE` recusa até o dono |
 | Vocabulário fechado | `AuditEvent` valida; `CHECK` no banco valida de novo |

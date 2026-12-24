@@ -63,6 +63,19 @@ Correção feita depois dos testes exige nova execução dos testes impactados. 
 infraestrutura indisponível: registrar exatamente quais validações ficaram pendentes; item não
 executado permanece pendente no checklist.
 
+### 3.1 Edições feitas por script
+
+Um script de edição já esvaziou um documento inteiro sem que nenhum gate percebesse (o arquivo
+continuou existindo e os links resolviam). Toda edição automatizada segue esta ordem:
+
+1. Ler o arquivo inteiro e fechar a leitura **antes** de abrir o destino para escrita; nunca
+   `open(p, 'w')` na mesma expressão que lê `p`.
+2. Confirmar que cada trecho a substituir existe exatamente onde se espera (contagem = 1) e montar
+   o resultado em memória.
+3. Gravar o resultado completo de uma vez e reler o arquivo do disco.
+4. Antes do commit, conferir `git diff --numstat origin/main...HEAD`: remoção que não foi pedida é
+   defeito a investigar, não ruído.
+
 ## 4. Nomenclatura
 
 - Organizar tudo por **capacidade de negócio**, funcionalidade, componente e microtarefa

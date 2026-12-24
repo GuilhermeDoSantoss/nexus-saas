@@ -89,6 +89,7 @@ class MemberAdministrationIntegrationTest {
   @Autowired private OrganizationRepository organizations;
   @Autowired private IdentityRegistry identities;
   @Autowired private RecordAuditEventUseCase audit;
+  @Autowired private IssuedInvitationRevocation invitationRevocation;
   @Autowired private ChangeMemberRoleUseCase changeRole;
   @Autowired private RemoveMemberUseCase remove;
   @Autowired private ListMembersUseCase listMembers;
@@ -319,9 +320,11 @@ class MemberAdministrationIntegrationTest {
           throw new IllegalStateException("audit failure injected after the insert");
         };
     ChangeMemberRoleUseCase failingChange =
-        new DefaultChangeMemberRoleUseCase(guard, transactions, memberships, failing);
+        new DefaultChangeMemberRoleUseCase(
+            guard, transactions, memberships, failing, invitationRevocation);
     RemoveMemberUseCase failingRemoval =
-        new DefaultRemoveMemberUseCase(guard, transactions, memberships, failing);
+        new DefaultRemoveMemberUseCase(
+            guard, transactions, memberships, failing, invitationRevocation);
 
     assertThatThrownBy(() -> failingChange.execute(command(ana, elisa, MembershipRole.ADMIN)))
         .isInstanceOf(IllegalStateException.class);
@@ -561,10 +564,11 @@ class MemberAdministrationIntegrationTest {
       AuthenticatedIdentity target) {
     TenantAccess access = access(actor);
     if (change == Change.REMOVE) {
-      new DefaultRemoveMemberUseCase(guard, transactions, repository, audit)
+      new DefaultRemoveMemberUseCase(guard, transactions, repository, audit, invitationRevocation)
           .execute(new RemoveMemberCommand(access, target.identityId()));
     } else {
-      new DefaultChangeMemberRoleUseCase(guard, transactions, repository, audit)
+      new DefaultChangeMemberRoleUseCase(
+              guard, transactions, repository, audit, invitationRevocation)
           .execute(new ChangeMemberRoleCommand(access, target.identityId(), MembershipRole.ADMIN));
     }
   }

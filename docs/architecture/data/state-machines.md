@@ -148,7 +148,7 @@ da plataforma não tem acesso implícito — ver pontos a confirmar.
 stateDiagram-v2
     [*] --> PENDING : criado
     PENDING --> ACCEPTED : aceito pelo destinatário pretendido
-    PENDING --> REVOKED : revogado por OWNER ou ADMIN
+    PENDING --> REVOKED : revogado por OWNER ou ADMIN, ou emissor perdeu a autoridade
     PENDING --> EXPIRED : prazo vencido
     ACCEPTED --> [*]
     REVOKED --> [*]
@@ -158,6 +158,9 @@ stateDiagram-v2
 Regras adicionais:
 
 - Os três estados finais são terminais; um novo acesso exige novo convite.
+- `PENDING → REVOKED` também ocorre automaticamente quando quem emitiu o convite é removido ou
+  rebaixado a um papel que não pode concedê-lo, na mesma transação da mudança (`GOV-33`); recuperar
+  o papel depois não reativa o convite. Um convite vencido não é transformado em revogação.
 - O aceite é de uso único: a transição `PENDING → ACCEPTED` ocorre sob lock de linha; em
   aceites concorrentes exatamente um vence.
 - A expiração é avaliada no momento do aceite (`expires_at` contra o relógio do banco), mesmo

@@ -17,6 +17,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.ServerErrorMessage;
@@ -78,6 +79,32 @@ final class JdbcInvitationRepository implements InvitationRepository {
          set status = 'ACCEPTED', accepted_by = :acceptor
        where tenant_id = :tenantId
          and id = :id
+      """;
+
+  // GOV-33: the pending, still valid invitations of one issuer, revoked by one statement. RETURNING
+  // yields exactly the rows this statement changed, so a row revoked or accepted meanwhile is
+  // neither changed nor audited twice. The second form keeps the roles the issuer may still grant.
+  private static final String REVOKE_ISSUED_BY =
+      """
+      update public.invitations
+         set status = 'REVOKED'
+       where tenant_id = :tenantId
+         and invited_by = :issuer
+         and status = 'PENDING'
+         and expires_at > :now
+      returning id
+      """;
+
+  private static final String REVOKE_ISSUED_BY_EXCEPT_ROLES =
+      """
+      update public.invitations
+         set status = 'REVOKED'
+       where tenant_id = :tenantId
+         and invited_by = :issuer
+         and status = 'PENDING'
+         and expires_at > :now
+         and role not in (:grantable)
+      returning id
       """;
 
   private static final String CHANGE_STATUS =
@@ -211,6 +238,28 @@ final class JdbcInvitationRepository implements InvitationRepository {
         .param("limit", limit)
         .query(JdbcInvitationRepository::toInvitation)
         .list();
+  }
+
+  @Override
+  public List<UUID> revokePendingIssuedBy(
+      TenantId tenantId, IdentityId issuer, Set<MembershipRole> stillGrantable, Instant now) {
+    guard.requireActive(tenantId);
+    JdbcClient.StatementSpec statement =
+        stillGrantable.isEmpty()
+            ? jdbc.sql(REVOKE_ISSUED_BY)
+            : jdbc.sql(REVOKE_ISSUED_BY_EXCEPT_ROLES)
+                .param(
+                    "grantable",
+                    stillGrantable.stream().map(MembershipRole::name).sorted().toList());
+    return statement
+        .param("tenantId", tenantId.value())
+        .param("issuer", issuer.value())
+        .param("now", utc(now))
+        .query((row, rowNumber) -> row.getObject("id", UUID.class))
+        .list()
+        .stream()
+        .sorted()
+        .toList();
   }
 
   private static OffsetDateTime utc(Instant instant) {

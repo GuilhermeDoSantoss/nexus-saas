@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecords;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
+import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
 import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationRepository;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
@@ -44,6 +46,7 @@ class AuditTrailIntegrationTest {
   private static final String CHECK_VIOLATION = "23514";
 
   @Autowired private RecordAuditEventUseCase record;
+  @Autowired private RecordAuditEventsUseCase recordAll;
   @Autowired private TenantTransactionRunner transactions;
   @Autowired private JdbcClient runtime;
   @Autowired private OrganizationRepository organizations;
@@ -216,6 +219,48 @@ class AuditTrailIntegrationTest {
         .containsExactly(
             organizationA.identityId().value()
                 + " organization.provisioned organization x4 - stamped");
+  }
+
+  /**
+   * A batch ({@code GOV-33}) is one row per resource, each with the actor, the action, the
+   * correlation identifier and the time of the transaction, written by one statement.
+   */
+  @Test
+  void aBatchIsOneStampedEventPerResource() throws SQLException {
+    MDC.put(JdbcAuditTrail.CORRELATION_ID_LOGGING_KEY, "batch-correlation-id");
+
+    transactions.run(
+        organizationA,
+        () ->
+            recordAll.execute(
+                new AuditRecords(
+                    organizationA,
+                    "invitation.revoked_on_authority_loss",
+                    "invitation",
+                    List.of("b1", "b2", "b3"))));
+
+    assertThat(events(organizationA.tenantId()))
+        .containsExactlyInAnyOrder(
+            organizationA.identityId().value()
+                + " invitation.revoked_on_authority_loss invitation b1 batch-correlation-id stamped",
+            organizationA.identityId().value()
+                + " invitation.revoked_on_authority_loss invitation b2 batch-correlation-id stamped",
+            organizationA.identityId().value()
+                + " invitation.revoked_on_authority_loss invitation b3 batch-correlation-id stamped");
+    assertThat(events(organizationB.tenantId())).isEmpty();
+  }
+
+  /** A batch outside the organization's transaction is refused before anything is written. */
+  @Test
+  void aBatchOutsideTheOrganizationsTransactionIsRefused() throws SQLException {
+    AuditRecords batch =
+        new AuditRecords(organizationA, "invitation.revoked", "invitation", List.of("c1"));
+
+    assertThatThrownBy(() -> recordAll.execute(batch))
+        .isInstanceOf(TenantTransactionViolationException.class);
+    assertThatThrownBy(() -> transactions.run(organizationB, () -> recordAll.execute(batch)))
+        .isInstanceOf(TenantTransactionViolationException.class);
+    assertThat(events(organizationA.tenantId())).isEmpty();
   }
 
   private static TenantContext context(TenantId tenant) {

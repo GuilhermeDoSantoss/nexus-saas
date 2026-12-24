@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
+import com.guilhermedosantoss.nexus.audit.application.port.AuditTrail;
 import com.guilhermedosantoss.nexus.audit.domain.event.AuditEvent;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
@@ -17,7 +18,19 @@ import org.junit.jupiter.api.Test;
 class DefaultRecordAuditEventUseCaseTest {
 
   private final List<AuditEvent> appended = new ArrayList<>();
-  private final RecordAuditEventUseCase useCase = new DefaultRecordAuditEventUseCase(appended::add);
+  private final RecordAuditEventUseCase useCase =
+      new DefaultRecordAuditEventUseCase(
+          new AuditTrail() {
+            @Override
+            public void append(AuditEvent event) {
+              appended.add(event);
+            }
+
+            @Override
+            public void appendAll(List<AuditEvent> events) {
+              throw new AssertionError("a single record is never appended as a batch");
+            }
+          });
 
   @Test
   void theEventBelongsToTheContextsOrganizationAndActor() {

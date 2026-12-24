@@ -5,7 +5,9 @@ import com.guilhermedosantoss.nexus.audit.domain.event.AuditEvent;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import java.sql.Types;
+import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import org.slf4j.MDC;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,6 +42,16 @@ final class JdbcAuditTrail implements AuditTrail {
          :previousRole, :newRole)
       """;
 
+  // One row per element of the two arrays, in their order; every other value is shared by the
+  // batch. The arrays are parameters, so the statement text never depends on the data.
+  private static final String APPEND_ALL =
+      """
+      insert into public.audit_events
+        (tenant_id, id, actor_identity_id, action, resource_type, resource_id, correlation_id)
+      select :tenantId, batch.id, :actor, :action, :resourceType, batch.resource_id, :correlationId
+        from unnest(:ids, :resourceIds) as batch (id, resource_id)
+      """;
+
   private final JdbcClient jdbc;
   private final TenantTransactionGuard guard;
 
@@ -62,6 +74,34 @@ final class JdbcAuditTrail implements AuditTrail {
         .param("correlationId", currentCorrelationId())
         .param("previousRole", roleName(event.previousRole()), Types.VARCHAR)
         .param("newRole", roleName(event.newRole()), Types.VARCHAR)
+        .update();
+  }
+
+  @Override
+  public void appendAll(List<AuditEvent> events) {
+    Objects.requireNonNull(events, "events");
+    if (events.isEmpty()) {
+      throw new IllegalArgumentException("An empty batch has nothing to append");
+    }
+    AuditEvent first = events.getFirst();
+    for (AuditEvent event : events) {
+      if (!event.tenantId().equals(first.tenantId())
+          || !event.actor().equals(first.actor())
+          || !event.action().equals(first.action())
+          || !event.resourceType().equals(first.resourceType())
+          || event.previousRole() != null) {
+        throw new IllegalArgumentException("A batch holds one action of one actor");
+      }
+    }
+    guard.requireActive(first.tenantId());
+    jdbc.sql(APPEND_ALL)
+        .param("tenantId", first.tenantId().value())
+        .param("actor", first.actor().value())
+        .param("action", first.action())
+        .param("resourceType", first.resourceType())
+        .param("correlationId", currentCorrelationId())
+        .param("ids", events.stream().map(AuditEvent::id).toArray(UUID[]::new))
+        .param("resourceIds", events.stream().map(AuditEvent::resourceId).toArray(String[]::new))
         .update();
   }
 

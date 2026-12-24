@@ -10,6 +10,10 @@
 #   invites Bruno too; Bruno works in both with independent roles; Ana removes Bruno from A and
 #   he keeps B. Refusals: reuse, someone else's invitation, an unverified address (Davi), an
 #   expired and a revoked invitation, and the last OWNER leaving. The audit trail is read back.
+#   part 3, authority loss (GOV-33): Carla makes Bruno ADMIN of company B and he invites Ana;
+#   Carla demotes him and the invitation is revoked in the same request; he gets the role back and
+#   the old invitation stays revoked, so Ana's old link is refused; a new invitation works; company
+#   A is untouched.
 #
 # Usage (with the Compose environment running: docker compose up --detach --wait):
 #   scripts/invitation-demo.sh
@@ -233,6 +237,42 @@ check "DB    company B" "invitation.created invitation.accepted invitation.creat
   "$(admin "select string_agg(action, ' ' order by occurred_at, action) from audit_events where tenant_id = '$b' and action <> 'organization.provisioned'")"
 check "DB    no audit row carries a token or an address" 0 \
   "$(admin "select count(*) from audit_events where tenant_id in ('$a', '$b') and (audit_events::text like '%@%' or audit_events::text like '%$t1%' or audit_events::text like '%$t2%')")"
+
+echo "== PART 3  invitations of someone who loses the authority to grant them (GOV-33)"
+carla_id=$(identity_of carla)
+echo "== HTTP  Carla makes Bruno ADMIN of B; Bruno invites Ana as MEMBER"
+check "HTTP  Bruno is ADMIN of B" 200 "$(status_of "$(call carla PATCH "/app/api/v1/organizations/$b/members/$bruno_id" '{"role":"ADMIN"}')")"
+t7=$(invite_to bruno "$b" ana.synthetic@example.test MEMBER)
+t7_id=$(admin "select id from invitations where tenant_id = '$b' and email = 'ana.synthetic@example.test' and status = 'PENDING'")
+check "DB    Bruno's invitation is pending" PENDING "$(admin "select status from invitations where id = '$t7_id'")"
+
+echo "== HTTP  Carla demotes Bruno to MEMBER: the invitation he can no longer grant is revoked"
+correlation="lab-gov33-$(cat /proc/sys/kernel/random/uuid | cut -c1-8)"
+demoted=$(browser carla -w ' %{http_code}' -X PATCH "$APP/app/api/v1/organizations/$b/members/$bruno_id" \
+  -H "X-XSRF-TOKEN: $(csrf_of carla)" -H "Content-Type: application/json" \
+  -H "X-Correlation-Id: $correlation" --data '{"role":"MEMBER"}')
+check "HTTP  role change answered" 200 "$(status_of "$demoted")"
+check "HTTP  the response still names the new role" MEMBER "$(field_of "$demoted" role)"
+check "HTTP  Carla's listing shows the invitation REVOKED" true \
+  "$(printf '%s' "$(call carla GET "/app/api/v1/organizations/$b/invitations")" | grep -q "\"id\":\"$t7_id\"[^}]*\"status\":\"REVOKED\"" && echo true || echo false)"
+check "DB    one change, two events, same correlation, by Carla" \
+  "invitation.revoked_on_authority_loss:$carla_id membership.role_changed:$carla_id" \
+  "$(admin "select string_agg(action || ':' || actor_identity_id, ' ' order by action) from audit_events where tenant_id = '$b' and correlation_id = '$correlation'")"
+
+echo "== HTTP  Bruno gets ADMIN back; the old invitation stays revoked"
+check "HTTP  Bruno is ADMIN again" 200 "$(status_of "$(call carla PATCH "/app/api/v1/organizations/$b/members/$bruno_id" '{"role":"ADMIN"}')")"
+check "DB    still revoked" REVOKED "$(admin "select status from invitations where id = '$t7_id'")"
+check "HTTP  Ana's old link is refused" invitation.not_pending "$(code_of "$(accept_as ana "$t7")")"
+t8=$(invite_to bruno "$b" ana.synthetic@example.test MEMBER)
+joined=$(accept_as ana "$t8")
+check "HTTP  a new invitation works" 200 "$(status_of "$joined")"
+check "HTTP  Ana joins B as MEMBER" MEMBER "$(field_of "$joined" role)"
+
+echo "== DB    company A is untouched"
+check "DB    Ana is still OWNER of A" "OWNER ACTIVE" "$(admin "select role || ' ' || status from memberships where tenant_id = '$a' and identity_id = '$ana_id'")"
+check "DB    no revocation on authority loss in A" 0 "$(admin "select count(*) from audit_events where tenant_id = '$a' and action = 'invitation.revoked_on_authority_loss'")"
+check "DB    no audit row of B carries a token or an address" 0 \
+  "$(admin "select count(*) from audit_events where tenant_id = '$b' and (audit_events::text like '%@%' or audit_events::text like '%$t7%' or audit_events::text like '%$t8%')")"
 
 if [ "$failures" -ne 0 ]; then
   printf '%s check(s) failed\n' "$failures"

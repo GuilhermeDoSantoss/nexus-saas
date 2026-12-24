@@ -307,7 +307,81 @@ class MemberHttpIntegrationTest {
     }
   }
 
+  // ---------------------------------------------------------------- invitations on authority loss
+
+  /**
+   * Over HTTP ({@code GOV-33}): demoting an ADMIN who issued an invitation revokes it in the same
+   * request. The response of the role change is unchanged; the invitation listing shows the
+   * invitation revoked; the role change and the revocation are two events of the same correlation
+   * identifier, attributed to the OWNER who made the change.
+   */
+  @Test
+  void demotingAnAdminRevokesTheInvitationTheyCanNoLongerGrant() throws SQLException {
+    BrowserSession carla = browser("carla");
+    carla.get(BrowserSession.SESSION_PATH);
+    HttpResponse<String> created =
+        carla.send(
+            "POST",
+            InvitationAPI.INVITATIONS_PATH.replace("{tenantId}", organization.toString()),
+            Map.of(
+                BrowserSession.CSRF_HEADER, carla.cookie(BrowserSession.CSRF_COOKIE).orElseThrow()),
+            "{\"email\":\"gov33-"
+                + UUID.randomUUID().toString().substring(0, 8)
+                + "@example.com\",\"role\":\"MEMBER\"}");
+    assertThat(created.statusCode()).isEqualTo(201);
+    String invitation = JSON.readTree(created.body()).get("id").asString();
+    String correlation = "gov33-" + UUID.randomUUID();
+    BrowserSession ana = browser("ana");
+    ana.get(BrowserSession.SESSION_PATH);
+
+    HttpResponse<String> changed =
+        ana.send(
+            "PATCH",
+            memberPath(people.get("carla")),
+            Map.of(
+                BrowserSession.CSRF_HEADER,
+                ana.cookie(BrowserSession.CSRF_COOKIE).orElseThrow(),
+                "X-Correlation-Id",
+                correlation),
+            "{\"role\":\"MEMBER\"}");
+
+    assertThat(changed.statusCode()).isEqualTo(200);
+    assertThat(JSON.readTree(changed.body()).get("role").asString()).isEqualTo("MEMBER");
+    HttpResponse<String> listing =
+        ana.get(InvitationAPI.INVITATIONS_PATH.replace("{tenantId}", organization.toString()));
+    JsonNode revoked = null;
+    for (JsonNode item : JSON.readTree(listing.body()).get("items")) {
+      if (item.get("id").asString().equals(invitation)) {
+        revoked = item;
+      }
+    }
+    assertThat(revoked).isNotNull();
+    assertThat(revoked.get("status").asString()).isEqualTo("REVOKED");
+    assertThat(correlatedEvents(correlation))
+        .containsExactlyInAnyOrder(
+            people.get("ana") + " membership.role_changed " + people.get("carla"),
+            people.get("ana") + " invitation.revoked_on_authority_loss " + invitation);
+  }
+
   // ------------------------------------------------------------------------------------ helpers
+
+  private List<String> correlatedEvents(String correlation) throws SQLException {
+    List<String> rows = new ArrayList<>();
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            superuser.prepareStatement(
+                "select actor_identity_id || ' ' || action || ' ' || resource_id"
+                    + " from public.audit_events where tenant_id = ? and correlation_id = ?")) {
+      statement.setObject(1, organization.value());
+      statement.setString(2, correlation);
+      try (ResultSet result = statement.executeQuery()) {
+        while (result.next()) {
+          rows.add(result.getString(1));
+        }
+      }
+    }
+    return rows;
+  }
 
   private void join(String label, MembershipRole role) {
     scenario.grant(organization, signIn(label), role);

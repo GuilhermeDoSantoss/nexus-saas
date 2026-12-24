@@ -4,11 +4,13 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.InvitationCurs
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.Invitation;
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationEmail;
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationStatus;
+import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -68,4 +70,19 @@ public interface InvitationRepository {
    * @param limit how many to read; the caller asks for one more than it shows
    */
   List<Invitation> page(TenantId tenantId, Optional<InvitationCursor> after, int limit);
+
+  /**
+   * Revokes, in one statement, the pending invitations issued by {@code issuer} whose role is not
+   * in {@code stillGrantable} ({@code GOV-33}). Only invitations still valid at {@code now} are
+   * touched: an invitation whose validity has ended keeps its derived EXPIRED meaning and is never
+   * turned into an administrative revocation; accepted, revoked and expired rows are never touched.
+   *
+   * <p>Must run in the transaction that removed the authority, after the issuer's membership row is
+   * locked, so no acceptance, revocation or creation of this organization interleaves.
+   *
+   * @param stillGrantable the roles the issuer may still grant; empty revokes every pending one
+   * @return the identifiers actually revoked, in ascending order; empty when none was
+   */
+  List<UUID> revokePendingIssuedBy(
+      TenantId tenantId, IdentityId issuer, Set<MembershipRole> stillGrantable, Instant now);
 }

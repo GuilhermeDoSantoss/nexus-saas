@@ -18,8 +18,8 @@
 
 **Estado:** criação, listagem e revogação integradas (`ACC-03`, seção 10); aceite implementado
 (`ACC-04`, seção 11). `GOV-28` (7 dias) e `GOV-29` (`INVITATION_LIST` para OWNER e ADMIN) decididos
-em 2026-12-23. A `GOV-30` (direção A) está implementada no aceite. As seções 1 a 9 guardam o desenho aprovado; onde a implementação
-diverge dele, a seção 10.1 diz como e por quê.
+em 2026-12-23. A `GOV-30` (direção A) está implementada no aceite. As seções 1 a 9 guardam o
+desenho aprovado; onde a implementação diverge dele, a seção 10.1 diz como e por quê.
 
 ## 1. O que o contrato pede e o que falta decidir
 
@@ -268,7 +268,7 @@ CSRF); `200 {organizationId, role}`. Decisões, alternativas e consequências no
 | Quem convidou foi removido ou perdeu a permissão de conceder o papel | Convite não pode ser aceito (`409`), nada gravado | ADR-017, regra aprovada em 2026-12-23 |
 | Quem convidou mudou de papel e ainda pode conceder o papel convidado | Aceito, conforme a matriz | Idem |
 | Convite de OWNER criado por OWNER rebaixado depois | Não pode ser aceito (ADMIN não concede OWNER) | Idem |
-| Quem convidou perdeu e depois recuperou a autoridade | **Hoje o convite volta a valer** (sonda contra PostgreSQL); a preferência de produto é que não volte | `GOV-33`, aguardando decisão; até lá, revogar manualmente |
+| Quem convidou perdeu e depois recuperou a autoridade | O convite foi revogado no momento da perda e continua revogado; é preciso um convite novo | `GOV-33` (seção 12) |
 | Organização suspensa | `403 tenant.suspended`, nada muda | `GOV-15` |
 | Já é membro ativo | `409`, convite segue pendente, papel intacto | Sequência de convite |
 | Membership revogada | Volta só por um convite novo e válido, com o papel desse convite; o papel antigo não é recuperado | Modelo relacional, ponto 3 |
@@ -288,3 +288,52 @@ unitários de token, membership e lookup, plano do lookup (1 linha pelo índice 
 laboratório `scripts/invitation-demo.sh` contra o Keycloak real. **Mutações:** 10 injetadas, 9
 reprovadas; a sobrevivente, o convite lido sem `FOR UPDATE`, é equivalente hoje porque as três
 operações sobre convites já se serializam pelas linhas de OWNER (ADR-017, consequências).
+
+## 12. Revogação por perda de autoridade (`GOV-33`, 2026-12-23)
+
+Quando quem emitiu um convite perde a autoridade de conceder aquele papel, o convite pendente é
+revogado na mesma transação que tirou a autoridade. Recuperar o papel ou a membership depois não o
+reativa: `REVOKED` é terminal (trigger `invitations_guard_transition`).
+
+| Mudança em quem convidou | Convites pendentes dele | Por quê |
+|---|---|---|
+| Removido da organização | Todos revogados | Membership revogada não concede nada |
+| ADMIN rebaixado a MANAGER, MEMBER ou VIEWER | Todos revogados | Esses papéis não convidam |
+| OWNER rebaixado a ADMIN | Só os de OWNER são revogados | A matriz deixa o ADMIN conceder os demais |
+| ADMIN promovido a OWNER | Nenhum muda | O OWNER concede todos; nada é lido |
+| Troca entre papéis que não convidam | Nenhum muda | Nada podia deixar de ser concedível; nada é lido |
+| Recupera o papel depois | Os revogados continuam revogados | É preciso um convite novo |
+
+Nunca mudam: convites aceitos (histórico), já revogados (sem segundo evento), vencidos (mantêm o
+significado de `EXPIRED`, derivado do tempo, e seguem inúteis para o aceite), convites de outros
+emissores e de outras organizações.
+
+**Auditoria.** Um evento `invitation.revoked_on_authority_loss` por convite efetivamente revogado,
+atribuído a quem fez a mudança de membership e com o mesmo `correlation_id` do evento de membership.
+Nenhum token, hash ou endereço.
+
+**Desempenho.** `EXPLAIN ANALYZE` como `nexus_app`, com dados sintéticos commitados, medição dentro
+de uma transação desfeita e limpeza no fim, no banco descartável do laboratório. São números de
+laboratório, não SLA de produção:
+
+| Convites pendentes do emissor (mais o mesmo número de outro emissor) | Rebaixamento OWNER → ADMIN | Remoção |
+|---|---|---|
+| 10 | 1 revogado, 0,65 ms | 9 revogados, 0,49 ms |
+| 1.000 | 100 revogados, 4,8 ms | 900 revogados, 27 ms |
+| 10.000 | 1.000 revogados, 41 ms | 9.000 revogados, 281 ms |
+
+Localizar as linhas custa cerca de 4 ms mesmo com 20 mil convites na organização; o resto é a escrita
+de cada linha e de seus índices. Por isso não foi criado índice. Numa primeira medição, as linhas
+inseridas na mesma transação faziam o PostgreSQL reconferir as chaves estrangeiras em cada
+`UPDATE`, o que dobrava o tempo. Esse efeito não existe em produção, e a medição foi refeita.
+
+**Provas.**
+
+- `IssuedInvitationRevocationIntegrationTest` (11): pool de uma conexão para alternar entre
+  organizações na mesma conexão física.
+- `IssuedInvitationRevocationConcurrencyIntegrationTest` (4).
+- `IssuedInvitationRevocationTest` (8, unitário, matriz real).
+- Revogação por HTTP com correlação em `MemberHttpIntegrationTest`; corridas do aceite em
+  `InvitationAcceptanceConcurrencyIntegrationTest`.
+- **Mutações:** 9 de 9 reprovadas.
+- **Laboratório com Keycloak real** (`scripts/invitation-demo.sh`, parte 3).
