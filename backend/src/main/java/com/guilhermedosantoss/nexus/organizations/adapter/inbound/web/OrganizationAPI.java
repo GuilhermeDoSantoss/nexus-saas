@@ -41,15 +41,18 @@ import org.springframework.web.bind.annotation.RequestHeader;
  *       status. No parameter can name another person.
  *   <li>{@code GET /app/api/v1/organizations/{tenantId}} reads one organization through the tenant
  *       resolver ({@code 404 tenant.not_found} without an active membership, {@code 403
- *       tenant.suspended} when suspended), with the caller's role and an {@code ETag} that names
- *       its version.
+ *       tenant.suspended} when suspended), with the caller's role and a strong {@code ETag} that
+ *       names its version and that role ({@code "3.owner"}): the role is in the body, so a change
+ *       of role changes the tag.
  *   <li>{@code PATCH /app/api/v1/organizations/{tenantId}} with {@code {"name": "..."}} and {@code
- *       If-Match} changes the display name: OWNER only ({@code 403 authorization.permission_denied}
- *       otherwise); {@code 428 request.precondition_required} without {@code If-Match} or with
- *       {@code *}; {@code 400 request.invalid_precondition} when it is not exactly one entity tag;
- *       {@code 412 organization.version_mismatch} when it does not name the current version; {@code
- *       409} when the caller's role changed during the request; {@code 200} with the new {@code
- *       ETag}.
+ *       If-Match} changes the display name. Refusals that do not depend on {@code If-Match} come
+ *       first and ignore it (RFC 9110 section 13.2.1): OWNER only ({@code 403
+ *       authorization.permission_denied}), {@code 409} or {@code 404} when the caller's role or
+ *       membership changed during the request. Then the precondition: {@code 428
+ *       request.precondition_required} without {@code If-Match} or with {@code *}; {@code 400
+ *       request.invalid_precondition} when it is not valid {@code If-Match} syntax; {@code 412
+ *       organization.version_mismatch} when no listed tag matches the current one; {@code 200} with
+ *       the new {@code ETag}.
  * </ul>
  *
  * <p>There is no "switch organization" operation: the organization of every request is the one in
@@ -87,8 +90,8 @@ public interface OrganizationAPI {
       produces = MediaType.APPLICATION_JSON_VALUE)
   ResponseEntity<OrganizationDetailsResponse> updateSettings(
       TenantAccess access,
-      // Optional at binding on purpose: its absence is answered 428 by the shared precondition
-      // support, not 400 by the framework.
+      // Optional at binding on purpose: the use case answers its absence with 428, after the
+      // checks that come first, instead of the framework answering 400 before any of them.
       @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
       @Valid @RequestBody UpdateOrganizationSettingsRequest request);
 }

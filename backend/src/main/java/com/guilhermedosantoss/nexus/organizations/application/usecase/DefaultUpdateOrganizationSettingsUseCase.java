@@ -29,11 +29,15 @@ import java.util.Objects;
  *       with the same statement member administration uses ({@link MemberAdministration}): an OWNER
  *       demoted or removed after the request was resolved is refused ({@code 409} or {@code 404}),
  *       and cannot be demoted until this transaction ends.
- *   <li>The organization is read; a version different from the one the caller sent is refused at
- *       once ({@code 412}). A name equal to the current one ends here: nothing to store or audit.
- *   <li>The name is written with {@code update ... where version = :expected}: if another change
- *       committed in between, nothing is written and the answer is {@code 412}. This statement, not
- *       the read before it, is what guarantees that no change is silently lost.
+ *   <li>The organization is read and the precondition evaluated, only now, after the permission and
+ *       the membership: a request refused without it is refused the same way with it (RFC 9110
+ *       section 13.2.1). Absent or {@code *}: {@code 428}; invalid: {@code 400}; a version it does
+ *       not accept: {@code 412}. A name equal to the current one ends here: nothing to store or
+ *       audit.
+ *   <li>The name is written with {@code update ... where version = :read}, the version just read
+ *       and accepted: if another change committed in between, nothing is written and the answer is
+ *       {@code 412}. This statement, not the read before it, is what guarantees that no change is
+ *       silently lost.
  *   <li>The audit event {@code organization.renamed}, last. It names the organization, never the
  *       old or the new name. Any failure rolls the whole transaction back.
  * </ol>
@@ -82,15 +86,15 @@ public final class DefaultUpdateOrganizationSettingsUseCase
               organizations
                   .findById(access.context().tenantId())
                   .orElseThrow(TenantNotFoundException::new);
-          if (organization.version() != command.expectedVersion()) {
-            throw new StaleOrganizationVersionException();
-          }
+          command
+              .condition()
+              .requireMatch(organization.version(), StaleOrganizationVersionException::new);
           if (!organization.rename(requested)) {
             return OrganizationViews.details(organization, organization.version(), access.role());
           }
           long version =
               organizations
-                  .rename(organization.id(), requested, command.expectedVersion())
+                  .rename(organization.id(), requested, organization.version())
                   .orElseThrow(StaleOrganizationVersionException::new);
           audit.execute(
               new AuditRecord(
