@@ -125,28 +125,43 @@ check "HTTP  an X-Tenant-ID header changes nothing" "$alpha" "$(field_of "$spoof
 
 echo "== HTTP  Ana renames Alpha under optimistic concurrency"
 path="/app/api/v1/organizations/$alpha"
-check "HTTP  ETag of the new organization" '"0"' "$(etag_of ana "$path")"
+check "HTTP  ETag names the version and Ana's role (API-04)" '"0.owner"' "$(etag_of ana "$path")"
 check "HTTP  If-Match is required (API-04)" 428 "$(status_of "$(rename ana "$path" "Alpha Renomeada")")"
 check "HTTP  If-Match: * names no version (API-04)" 428 "$(status_of "$(rename ana "$path" "Alpha Renomeada" '*')")"
-check "HTTP  If-Match that is not one entity tag (API-04)" 400 "$(status_of "$(rename ana "$path" "Alpha Renomeada" '"1", "2"')")"
-check "HTTP  Bruno (MEMBER) cannot rename" 403 "$(status_of "$(rename bruno "$path" "Alpha Bruno" '"0"')")"
-renamed=$(rename ana "$path" "Alpha Renomeada" '"0"')
-check "HTTP  Ana renames with the current version" 200 "$(status_of "$renamed")"
+check "HTTP  If-Match that is not valid syntax (API-04)" 400 "$(status_of "$(rename ana "$path" "Alpha Renomeada" '"0.owner" "1.owner"')")"
+check "HTTP  a list without the current tag (API-04)" 412 "$(status_of "$(rename ana "$path" "Alpha Renomeada" 'W/"0.owner", "7.owner"')")"
+check "HTTP  Bruno (MEMBER) cannot rename, whatever If-Match says" 403 "$(status_of "$(rename bruno "$path" "Alpha Bruno")")"
+renamed=$(rename ana "$path" "Alpha Renomeada" '"7.owner", "0.owner"')
+check "HTTP  Ana renames with a list holding the current tag" 200 "$(status_of "$renamed")"
 check "HTTP  the new name is answered" "Alpha Renomeada" "$(field_of "$renamed" name)"
-check "HTTP  ETag advanced" '"1"' "$(etag_of ana "$path")"
-stale=$(rename ana "$path" "Alpha Antiga" '"0"')
+check "HTTP  ETag advanced" '"1.owner"' "$(etag_of ana "$path")"
+stale=$(rename ana "$path" "Alpha Antiga" '"0.owner"')
 check "HTTP  a second change from the old version" 412 "$(status_of "$stale")"
 check "HTTP  problem code" organization.version_mismatch "$(code_of "$stale")"
+
+echo "== HTTP  eight renames from the same tag at once (API-04)"
+# Each request reads a copy of Ana's cookie jar and writes none, so the parallel requests cannot
+# corrupt it. PostgreSQL decides: the update compares the version and writes in one statement.
+cp "$jars/ana" "$jars/ana-race"
+for i in 1 2 3 4 5 6 7 8; do
+  curl -sS --noproxy '*' --max-time 30 -b "$jars/ana-race" -o /dev/null -w '%{http_code}' \
+    -X PATCH "$APP$path" -H "X-XSRF-TOKEN: $(csrf_of ana)" -H "Content-Type: application/json" \
+    -H 'If-Match: "1.owner"' --data "{\"name\":\"Alpha Corrida $i\"}" > "$jars/race.$i" &
+done
+wait
+race=$(cat "$jars"/race.* | fold -w3 | sort | uniq -c | awk '{ printf "%s×%s ", $1, $2 }')
+check "HTTP  exactly one confirmed, seven failed preconditions" "1×200 7×412 " "$race"
+check "HTTP  the next reader gets the new tag" '"2.owner"' "$(etag_of ana "$path")"
 check "HTTP  without the CSRF token" 403 "$(browser ana -o /dev/null -w '%{http_code}' -X PATCH "$APP$path" \
-  -H "Content-Type: application/json" -H 'If-Match: "1"' --data '{"name":"Sem CSRF"}')"
+  -H "Content-Type: application/json" -H 'If-Match: "1.owner"' --data '{"name":"Sem CSRF"}')"
 
 echo "== DB    what was stored"
-check "DB    name and version" "Alpha Renomeada 1" \
-  "$(admin "select name || ' ' || version from tenants where id = '$alpha'")"
+check "DB    one rename per confirmed change: version 2, a name from the race" "2 true" \
+  "$(admin "select version || ' ' || (name like 'Alpha Corrida %') from tenants where id = '$alpha'")"
 check "DB    slug unchanged" "alpha-demo" \
   "$(admin "select regexp_replace(slug, '-[0-9]+$', '') from tenants where id = '$alpha'")"
-check "DB    one rename audited, by Ana" "$ana" \
-  "$(admin "select string_agg(actor_identity_id::text, ',') from audit_events where tenant_id = '$alpha' and action = 'organization.renamed'")"
+check "DB    two renames audited, both by Ana, none for the refused requests" "2 $ana" \
+  "$(admin "select count(*) || ' ' || string_agg(distinct actor_identity_id::text, ',') from audit_events where tenant_id = '$alpha' and action = 'organization.renamed'")"
 check "DB    Beta untouched" "Beta Demo 0" "$(admin "select name || ' ' || version from tenants where id = '$beta'")"
 
 echo

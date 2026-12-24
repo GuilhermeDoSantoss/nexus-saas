@@ -27,6 +27,7 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantNotFoundException;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantSuspendedException;
+import com.guilhermedosantoss.nexus.shared.application.usecase.VersionCondition;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
@@ -43,6 +44,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
@@ -319,13 +321,17 @@ class OrganizationWorkspaceIntegrationTest {
     TenantAccessScenario.changeRole(a, guilherme.identityId(), "ADMIN");
 
     assertThatThrownBy(() ->
-            update.execute(new UpdateOrganizationSettingsCommand(resolvedAsOwner, "Tomada", 0)))
+            update.execute(
+                new UpdateOrganizationSettingsCommand(
+                    resolvedAsOwner, "Tomada", VersionCondition.absent())))
         .isInstanceOf(MembershipChangedConcurrentlyException.class);
 
     TenantAccess outsiderAsOwner = resolver.resolve(outsider, a);
     TenantAccessScenario.revoke(a, outsider.identityId());
     assertThatThrownBy(() ->
-            update.execute(new UpdateOrganizationSettingsCommand(outsiderAsOwner, "Tomada", 0)))
+            update.execute(
+                new UpdateOrganizationSettingsCommand(
+                    outsiderAsOwner, "Tomada", VersionCondition.wildcard())))
         .isInstanceOf(TenantNotFoundException.class);
     assertThat(stored(a)).endsWith(" 0");
   }
@@ -498,7 +504,7 @@ class OrganizationWorkspaceIntegrationTest {
   private UpdateOrganizationSettingsCommand command(
       AuthenticatedIdentity person, TenantId organization, String name, long version) {
     return new UpdateOrganizationSettingsCommand(
-        resolver.resolve(person, organization), name, version);
+        resolver.resolve(person, organization), name, VersionCondition.anyOf(Set.of(version)));
   }
 
   private static TenantRole role(List<MyOrganization> mine, TenantId organization) {
