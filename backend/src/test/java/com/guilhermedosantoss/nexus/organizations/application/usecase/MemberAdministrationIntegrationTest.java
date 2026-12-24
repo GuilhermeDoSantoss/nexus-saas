@@ -9,7 +9,6 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.ChangeMemberRo
 import com.guilhermedosantoss.nexus.organizations.application.dto.ListCollaboratorsQuery;
 import com.guilhermedosantoss.nexus.organizations.application.dto.ListMembersQuery;
 import com.guilhermedosantoss.nexus.organizations.application.dto.MemberPage;
-import com.guilhermedosantoss.nexus.organizations.application.dto.MemberPageRequest;
 import com.guilhermedosantoss.nexus.organizations.application.dto.MemberSummary;
 import com.guilhermedosantoss.nexus.organizations.application.dto.RemoveMemberCommand;
 import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegistry;
@@ -23,6 +22,7 @@ import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipAl
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipStatus;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
+import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
@@ -170,7 +170,7 @@ class MemberAdministrationIntegrationTest {
       MemberPage page =
           listMembers.execute(
               new ListMembersQuery(
-                  access(ana), MembershipStatus.ACTIVE, new MemberPageRequest(after, 4)));
+                  access(ana), MembershipStatus.ACTIVE, new PageRequest<>(after, 4)));
       page.members().forEach(summary -> seen.add(summary.identityId()));
       after = page.continueAfter();
     } while (after.isPresent());
@@ -619,8 +619,8 @@ class MemberAdministrationIntegrationTest {
     return new ListMembersQuery(access(reader), status, firstPage(size));
   }
 
-  private static MemberPageRequest firstPage(int size) {
-    return new MemberPageRequest(Optional.empty(), size);
+  private static PageRequest<IdentityId> firstPage(int size) {
+    return new PageRequest<>(Optional.empty(), size);
   }
 
   private static IdentityId[] ids(AuthenticatedIdentity... people) {

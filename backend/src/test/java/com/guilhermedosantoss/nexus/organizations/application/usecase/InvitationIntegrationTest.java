@@ -7,7 +7,6 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.dto.CreateInvitationCommand;
 import com.guilhermedosantoss.nexus.organizations.application.dto.InvitationPage;
-import com.guilhermedosantoss.nexus.organizations.application.dto.InvitationPageRequest;
 import com.guilhermedosantoss.nexus.organizations.application.dto.IssuedInvitation;
 import com.guilhermedosantoss.nexus.organizations.application.dto.ListInvitationsQuery;
 import com.guilhermedosantoss.nexus.organizations.application.dto.RevokeInvitationCommand;
@@ -24,6 +23,7 @@ import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationNo
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationStatus;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
+import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionDeniedException;
@@ -462,7 +462,7 @@ class InvitationIntegrationTest {
     int pages = 0;
     do {
       InvitationPage page =
-          list.execute(new ListInvitationsQuery(access(ana), new InvitationPageRequest(after, 2)));
+          list.execute(new ListInvitationsQuery(access(ana), new PageRequest<>(after, 2)));
       page.invitations().forEach(invitation -> seen.add(invitation.id()));
       after = page.continueAfter();
       pages++;
@@ -565,8 +565,7 @@ class InvitationIntegrationTest {
   private InvitationPage firstPage(AuthenticatedIdentity reader) {
     return list.execute(
         new ListInvitationsQuery(
-            access(reader),
-            new InvitationPageRequest(Optional.empty(), InvitationPageRequest.MAX_SIZE)));
+            access(reader), new PageRequest<>(Optional.empty(), PageRequest.MAX_SIZE)));
   }
 
   private AuthenticatedIdentity person(String label, MembershipRole role) {
