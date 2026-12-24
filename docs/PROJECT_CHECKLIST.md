@@ -1164,8 +1164,8 @@ Executado em 2026-12-24 na branch `feat/http-conditional-requests`, criada da `m
 | Catálogo | `ProblemCatalogTest` | Categoria `PRECONDITION_REQUIRED` → `/problems/precondition-required`, `428`, e os dois códigos novos publicados |
 | Matriz de autorização | `AuthorizationBoundaryHttpIntegrationTest` (148) | Inalterada |
 | Mutações | Três defeitos, um de cada vez | 3 de 3 reprovadas (`*` aceito como precondição, tag fraca aceita, `UPDATE` sem a condição de versão) |
-| Runtime e scanners | Imagem da branch, laboratórios com Keycloak real | Smoke passou; `organization-workspace-demo.sh` 24/24 (as duas verificações do contrato antigo, `400` sem `If-Match` e `412` para `*`, passaram a `428`, e uma nova prova o `400` de lista); demais 71/71, 24/24, 24/24, 13/13; Trivy da imagem: 0 HIGH/CRITICAL |
-| Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`: 1.895 testes (1.114 unitários, 781 de integração), 0 falhas, 0 ignorados. A `main` em `2237b8f` tem 1.882: +13 (os 20 casos de formato substituem os 10 do teste removido do `ORG-03`; +1 no catálogo; +2 de integração) |
+| Runtime e scanners | Imagem da branch, laboratórios com Keycloak real | Smoke passou; `organization-workspace-demo.sh` 24/24 (as duas verificações do contrato antigo, `400` sem `If-Match` e `412` para `*`, passaram a `428`, e uma nova prova o `400` de lista); demais 71/71, 24/24, 24/24, 13/13; Trivy da imagem: 0 HIGH/CRITICAL. Repetido na imagem com a `main` em `1fdc7a3` incorporada: smoke e os cinco laboratórios com os mesmos resultados, Trivy 0 |
+| Gate completo | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`: 1.895 testes (1.114 unitários, 781 de integração), 0 falhas, 0 ignorados. A `main` em `2237b8f` tem 1.882: +13 (os 20 casos de formato substituem os 10 do teste removido do `ORG-03`; +1 no catálogo; +2 de integração). Depois de trazer a `main` em `1fdc7a3` (com o `API-02`) por merge: 1.932 testes (1.135 unitários, 797 de integração), 0 falhas, 0 ignorados, os 1.919 da `main` mais os mesmos 13 |
 
 ### Revogação de convites na perda de autoridade (`GOV-33`, alternativa A)
 
