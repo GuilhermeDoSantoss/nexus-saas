@@ -80,6 +80,7 @@ o campo de decisão é `code`.
 | `/problems/not-acceptable` | Not acceptable | `406` | Nenhuma representação pedida em `Accept` pode ser produzida |
 | `/problems/conflict` | Conflict | `409` | Conflito com o estado atual: duplicidade, quota esgotada, transição inválida, chave de idempotência reutilizada com outro payload |
 | `/problems/precondition-failed` | Precondition failed | `412` | Versão desatualizada do recurso (`If-Match` divergente) |
+| `/problems/precondition-required` | Precondition required | `428` | Alteração que exige `If-Match` chegou sem ele, ou com `*` (RFC 6585) |
 | `/problems/unsupported-media-type` | Unsupported media type | `415` | `Content-Type` não suportado |
 | `/problems/business-rule-violation` | Business rule violation | `422` | Regra de negócio rejeita uma requisição bem formada, quando o contrato da operação documentar |
 | `/problems/internal-error` | Internal server error | `500` | Defeito. O corpo traz apenas um texto fixo e o `correlationId` |
@@ -172,6 +173,7 @@ em status:
 | `NOT_FOUND` | `/problems/not-found` | `404` |
 | `CONFLICT` | `/problems/conflict` | `409` |
 | `PRECONDITION_FAILED` | `/problems/precondition-failed` | `412` |
+| `PRECONDITION_REQUIRED` | `/problems/precondition-required` | `428` |
 | `RULE_VIOLATION` | `/problems/business-rule-violation` | `422` |
 | `DEPENDENCY_UNAVAILABLE` | `/problems/service-unavailable` | `503` |
 
@@ -202,7 +204,9 @@ Códigos de negócio publicados:
 | `organization.member_not_found` | `NOT_FOUND` | `404` | `ChangeMemberRoleUseCase`, `RemoveMemberUseCase` (`organizations.application.usecase`) | A pessoa não tem membership, ativa ou revogada, nesta organização. Só OWNER e ADMIN chegam a esta resposta (os outros papéis recebem `403` antes); um membro de outra organização é indistinguível de quem não existe |
 | `organization.last_owner` | `CONFLICT` | `409` | `OwnerContinuity` (`organizations.domain.membership`) | Remover ou rebaixar o único OWNER ativo deixaria a organização sem OWNER, inclusive quando duas requisições concorrentes tentam isso juntas. Promova outro membro a OWNER antes ([administração de membros](../architecture/MEMBER_ADMINISTRATION.md)) |
 | `organization.membership_changed_concurrently` | `CONFLICT` | `409` | `ChangeMemberRoleUseCase`, `RemoveMemberUseCase` (`organizations.application.usecase`) | O papel do próprio chamador mudou entre a resolução da requisição e o lock da operação. Nada foi alterado; reenviar avalia o papel atual |
-| `organization.version_mismatch` | `PRECONDITION_FAILED` | `412` | `UpdateOrganizationSettingsUseCase` (`organizations.application.usecase`) | O `If-Match` não nomeia a versão atual da organização: outra alteração foi confirmada antes, ou o valor não é exatamente uma tag forte de versão (inclusive `*` e tags fracas). Nada foi gravado; leia a organização de novo ([espaço de trabalho](../architecture/ORGANIZATION_WORKSPACE.md)) |
+| `organization.version_mismatch` | `PRECONDITION_FAILED` | `412` | `UpdateOrganizationSettingsUseCase` (`organizations.application.usecase`) | O `If-Match` não nomeia a versão atual da organização: outra alteração foi confirmada antes, ou o valor é uma tag que não pode corresponder (tag fraca, valor que não é versão). Ausência ou `*` é `428 request.precondition_required`; valor fora da sintaxe ou lista, `400 request.invalid_precondition` ([precondições](CONDITIONAL_REQUESTS.md)). Nada foi gravado; leia a organização de novo ([espaço de trabalho](../architecture/ORGANIZATION_WORKSPACE.md)) |
+| `request.precondition_required` | `PRECONDITION_REQUIRED` | `428` | `VersionPrecondition` (`shared.adapter.inbound.web`) | A alteração exige `If-Match` com o `ETag` da versão lida, e ele não veio, ou veio `*`, que não nomeia versão. Nada foi gravado ([precondições](CONDITIONAL_REQUESTS.md)) |
+| `request.invalid_precondition` | `INVALID_INPUT` | `400` | `VersionPrecondition` (`shared.adapter.inbound.web`) | O `If-Match` não é exatamente uma tag de entidade: sintaxe inválida ou lista de tags (inclusive cabeçalho repetido). O valor não é ecoado ([precondições](CONDITIONAL_REQUESTS.md)) |
 | `organization.not_active` | `CONFLICT` | `409` | `Organization` (`organizations.domain.organization`) | Alteração pedida para uma organização suspensa. Normalmente inalcançável por HTTP: o resolvedor já responde `403 tenant.suspended`; existe para o agregado manter a regra sozinho |
 | `invitation.invalid_email` | `INVALID_INPUT` | `400` | `InvitationEmail` (`organizations.domain.invitation`) | O endereço do convite não tem forma de e-mail (uma `@`, domínio com ponto, sem espaço ou caractere de controle, até 254 caracteres). `detail` constante, nunca repete o endereço |
 | `invitation.already_pending` | `CONFLICT` | `409` | `JdbcInvitationRepository` (índice `invitations_one_pending_per_email`) | A organização já tem um convite pendente e válido para esse endereço. Revogue-o antes de convidar de novo |
