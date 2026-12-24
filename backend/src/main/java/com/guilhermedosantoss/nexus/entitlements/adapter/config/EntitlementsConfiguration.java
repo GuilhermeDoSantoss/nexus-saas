@@ -1,9 +1,12 @@
 package com.guilhermedosantoss.nexus.entitlements.adapter.config;
 
 import com.guilhermedosantoss.nexus.entitlements.application.port.PlanCatalog;
+import com.guilhermedosantoss.nexus.entitlements.application.port.ProjectQuotaRepository;
 import com.guilhermedosantoss.nexus.entitlements.application.port.SubscriptionRepository;
 import com.guilhermedosantoss.nexus.entitlements.application.port.UsageRepository;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultReserveProjectSlotUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultStartFreePlanUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.ReserveProjectSlotUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import org.springframework.context.annotation.Bean;
@@ -23,5 +26,10 @@ class EntitlementsConfiguration {
       SubscriptionRepository subscriptions,
       UsageRepository usage) {
     return new DefaultStartFreePlanUseCase(transactions, catalog, subscriptions, usage);
+  }
+
+  @Bean
+  ReserveProjectSlotUseCase reserveProjectSlotUseCase(ProjectQuotaRepository quota) {
+    return new DefaultReserveProjectSlotUseCase(quota);
   }
 }
