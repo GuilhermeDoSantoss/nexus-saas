@@ -5,7 +5,11 @@
 > so the plan limit can never be exceeded. The lock on `usage` is always taken before any lock
 > on `projects`.
 
-Status: Proposta inicial — sem código implementado.
+Status: **Implementada em 2026-12-24** (`PRJ-01`, `ENT-02`, `ENT-03`, em revisão). O desenho
+abaixo foi seguido com um passo a mais: depois de reservar a vaga, a transação trava a membership de
+quem cria (`FOR SHARE`) e reconfere o papel na matriz, e a atribuição de quem cria ao projeto é
+gravada antes da auditoria. Descrição completa, decisões e provas em
+[criação de projetos](../PROJECTS.md).
 
 ```mermaid
 sequenceDiagram
@@ -91,16 +95,16 @@ concorrência, não um resultado já obtido.
 | Assinatura `PRO` expirada ou `SUSPENDED`, com projetos ativos acima do limite `FREE` | Novas criações rejeitadas com `409` e `code` `entitlements.quota_exceeded` até o consumo ficar abaixo do limite (arquivando projetos) ou o PRO ser renovado; nenhum projeto ou tarefa é excluído ou arquivado, e os existentes continuam legíveis e editáveis (`GOV-15`) |
 | Organização `SUSPENDED` | `403` com `code` específico na resolução do contexto, antes da transação; nada é criado (`GOV-15`) |
 
-## Pontos a confirmar
+## Pontos confirmados na implementação
 
-- **Código HTTP da quota excedida:** `409`, definido pelo Blueprint v3.1 ("409 (quota/estado)").
-  O `code` `entitlements.quota_exceeded` segue o formato do
-  [catálogo de erros](../../api/ERROR_CATALOG.md) e entra nele quando `ENT-02` for implementado.
-- **Idempotência da criação de projeto:** não desenhada. Um `Idempotency-Key` opcional
-  evitaria duplicidade em retry do cliente.
-- **Atribuição automática do criador** como membro do projeto, na mesma transação.
-- **Liberação de quota no arquivamento** e eventual consumo ao desarquivar (se o
-  desarquivamento existir).
+- **Código HTTP da quota excedida:** `409 entitlements.quota_exceeded`, no
+  [catálogo de erros](../../api/ERROR_CATALOG.md).
+- **Idempotência da criação de projeto:** não implementada nem exigida por contrato; alternativas
+  registradas em [criação de projetos](../PROJECTS.md), seção 8.
+- **Atribuição automática do criador:** implementada na mesma transação, para qualquer papel
+  (FR-PRJ-02).
+- **Liberação de quota no arquivamento:** fica com o `PRJ-04`, pela mesma linha de `usage` e na
+  mesma ordem de locks.
 
 ## ADRs relacionados
 

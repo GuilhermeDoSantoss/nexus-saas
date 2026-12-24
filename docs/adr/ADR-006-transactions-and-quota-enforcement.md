@@ -53,7 +53,12 @@ usage → subscriptions → payments → projects → project_members → tasks 
 Todo use case que precise de mais de um lock os adquire nessa ordem. A tabela é mantida em
 `.junie/guidelines_database.md` e revisada a cada lock novo. `tenants` entrou no fim em 2026-12-23
 com a alteração de configurações da organização (`ORG-03`), que trava as memberships do chamador
-(revalidação, `ACC-02`) e depois a linha da própria organização pelo `UPDATE` com versão.
+(revalidação, `ACC-02`) e depois a linha da própria organização pelo `UPDATE` com versão. A criação
+de projeto (`PRJ-01`, `ENT-02`, 2026-12-24) segue a ordem: trava `usage` com `FOR UPDATE` e depois a
+membership de quem cria com `FOR SHARE`, para reconferir o papel; projeto e atribuição são linhas
+novas. O `lock_timeout` de 5 s é aplicado localmente pela reserva de quota, como na administração de
+membros; o `statement_timeout` por transação e a aplicação dos dois pelo executor de transação
+continuam pendentes ([criação de projetos](../architecture/PROJECTS.md)).
 
 ### 4. Concorrência otimista em projetos e tarefas
 

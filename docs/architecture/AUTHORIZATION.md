@@ -119,6 +119,11 @@ guard.require(access, Permission.MEMBER_CHANGE_ROLE,
 - **O papel vem só do `TenantAccess`.** O resolvedor lê o papel da membership desta organização,
   nesta requisição. Não existe outra entrada de papel: nada do JSON, de cabeçalho, de claim ou do
   navegador.
+- **Reconferir na transação, quando o efeito precisa valer no commit.** A criação de projeto
+  (`PRJ-01`) decide primeiro com o papel da resolução e, já dentro da transação, trava a membership
+  de quem cria (`LockMembershipRoleUseCase`, `FOR SHARE`) e pergunta de novo à matriz com o papel
+  que ela tem agora (`decideForRole`). Revogada no meio da requisição: `404`; rebaixada para um papel
+  sem permissão: `403`. O papel continua vindo do banco, nunca do cliente.
 
 ## 4. Desenho
 
