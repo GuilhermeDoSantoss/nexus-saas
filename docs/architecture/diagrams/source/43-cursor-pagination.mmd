@@ -1,0 +1,42 @@
+%% Nexus SaaS - cursor pagination of the browser API (API-02).
+%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/shared/adapter/inbound/web/OpaqueCursor.java,
+%% shared/application/dto/PageRequest.java, shared/application/dto/KeysetSlice.java,
+%% organizations/adapter/inbound/web/MemberCursor.java, organizations/adapter/inbound/web/InvitationCursorCodec.java,
+%% organizations/adapter/outbound/persistence/JdbcMemberDirectory.java,
+%% organizations/adapter/outbound/persistence/JdbcInvitationRepository.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/organizations/adapter/inbound/web/CursorPaginationHttpIntegrationTest.java,
+%% docs/api/PAGINATION.md.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Paginação por cursor
+  accDescr {
+    Cada página é uma requisição nova. Primeiro a sessão, o resolvedor de tenant e a matriz de
+    permissões autorizam a pessoa na organização da rota; um membro removido entre duas páginas
+    recebe 404 na seguinte. Depois o limite é validado, de 1 a 100 com padrão 50, e o cursor, se
+    houver, é decodificado de forma estrita: tamanho, Base64, tipo da lista e do filtro e campos;
+    qualquer outra coisa responde 400 com o código da lista. O banco lê, sob Row-Level Security,
+    uma linha a mais do que a página, a partir da posição do cursor e na ordem total da lista. Se a
+    linha extra veio, a resposta traz nextCursor com a posição do último item mantido; senão,
+    nextCursor é nulo. O cursor não carrega organização nem permissão.
+  }
+
+  request["`**GET …/members · …/collaborators · …/invitations**<br/>limit · cursor opcional`"]
+  authorize["`**Sessão, resolvedor e matriz**<br/>a cada página, na organização da rota<br/>membro removido → 404`"]
+  validate["`**Limite e cursor**<br/>limit de 1 a 100, padrão 50<br/>cursor: tamanho, Base64, tipo da lista e do filtro<br/>inválido → 400 com o código da lista`"]
+  query["`**PostgreSQL, sob RLS**<br/>depois do cursor na ordem total<br/>membros: identidade · convites: criação e id, decrescente<br/>lê limit + 1 linhas, sem COUNT`"]
+  slice["`**Corte da página**<br/>linha extra veio → nextCursor = último mantido<br/>não veio → nextCursor nulo`"]
+  response["`**200 {items, nextCursor}**`"]
+  cursorNote["O cursor diz só onde a lista continua:<br/>não traz organização, papel nem filtro<br/>que valha fora da sua lista"]
+
+  request --> authorize --> validate --> query --> slice --> response
+  slice ~~~ cursorNote
+
+  subgraph legend["Legenda"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendNote["Garantia"]
+  end
+  response ~~~ legend
+
+  class request,authorize,validate,query,slice,response,legendImplemented implemented
+  class cursorNote,legendNote note
+  class legend legendBox

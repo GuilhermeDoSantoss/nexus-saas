@@ -9,7 +9,6 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.CreateOrganiza
 import com.guilhermedosantoss.nexus.organizations.application.dto.CreatedOrganization;
 import com.guilhermedosantoss.nexus.organizations.application.dto.ListCollaboratorsQuery;
 import com.guilhermedosantoss.nexus.organizations.application.dto.ListMembersQuery;
-import com.guilhermedosantoss.nexus.organizations.application.dto.MemberPageRequest;
 import com.guilhermedosantoss.nexus.organizations.application.dto.MemberSummary;
 import com.guilhermedosantoss.nexus.organizations.application.dto.MyOrganization;
 import com.guilhermedosantoss.nexus.organizations.application.dto.RemoveMemberCommand;
@@ -22,6 +21,7 @@ import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRo
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipStatus;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationStatus;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
+import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionDeniedException;
@@ -77,8 +77,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 @IntegrationTest
 class MultiOrganizationIsolationScenarioIntegrationTest {
 
-  private static final MemberPageRequest FIRST_PAGE =
-      new MemberPageRequest(Optional.empty(), MemberPageRequest.MAX_SIZE);
+  private static final PageRequest<IdentityId> FIRST_PAGE =
+      new PageRequest<>(Optional.empty(), PageRequest.MAX_SIZE);
 
   private static AuthenticatedIdentity ana;
   private static AuthenticatedIdentity bruno;
