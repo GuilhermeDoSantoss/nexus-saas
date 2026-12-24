@@ -171,12 +171,42 @@ class OrganizationWorkspaceHttpIntegrationTest {
         412,
         "organization.version_mismatch");
     assertProblem(
-        patch("guilherme", a, "*", "{\"name\":\"Tomada\"}"), 412, "organization.version_mismatch");
+        patch("guilherme", a, "*", "{\"name\":\"Tomada\"}"), 428, "request.precondition_required");
     assertProblem(
-        patch("guilherme", a, null, "{\"name\":\"Tomada\"}"), 400, "request.invalid_parameter");
+        patch("guilherme", a, null, "{\"name\":\"Tomada\"}"), 428, "request.precondition_required");
     assertProblem(
         patch("guilherme", a, "\"0\"", "{\"name\":\"   \"}"), 400, "organization.invalid_name");
     assertProblem(patch("guilherme", a, "\"0\"", "{}"), 400, "request.validation_failed");
+
+    assertThat(stored(a)).isEqualTo(before);
+  }
+
+  /**
+   * Every form of {@code If-Match} over HTTP ({@code API-04}): absent or {@code *} is {@code 428};
+   * broken syntax, a list or two header lines is {@code 400}; a weak tag, a value that is not a
+   * version, or a version that is no longer current is {@code 412}. Each answer is a problem
+   * document with its correlation identifier that does not echo the header, and nothing changes.
+   */
+  @Test
+  void everyFormOfIfMatchHasItsAnswerAndChangesNothing() throws Exception {
+    String before = stored(a);
+    String body = "{\"name\":\"Tomada\"}";
+
+    for (String missing : new String[] {null, "*"}) {
+      assertProblem(patch("guilherme", a, missing, body), 428, "request.precondition_required");
+    }
+    for (String invalid : new String[] {"0", "\"0", "\"0\", \"1\"", "W/0", "\"a b\""}) {
+      HttpResponse<String> response = patch("guilherme", a, invalid, body);
+      assertProblem(response, 400, "request.invalid_precondition");
+      assertThat(response.body()).doesNotContain("a b");
+    }
+    for (String stale :
+        new String[] {"W/\"0\"", "\"-1\"", "\"abc\"", "\"1234567890123456789\"", "\"9\""}) {
+      assertProblem(patch("guilherme", a, stale, body), 412, "organization.version_mismatch");
+    }
+    assertProblem(twoIfMatchLines("guilherme", a, body), 400, "request.invalid_precondition");
+    ProblemDocument required = ProblemDocument.of(patch("guilherme", a, null, body));
+    assertThat(required.rawBody()).contains("\"correlationId\"", "/problems/precondition-required");
 
     assertThat(stored(a)).isEqualTo(before);
   }
@@ -313,6 +343,39 @@ class OrganizationWorkspaceHttpIntegrationTest {
 
   private static String organization(TenantId organization) {
     return OrganizationAPI.ORGANIZATION_PATH.replace("{tenantId}", organization.toString());
+  }
+
+  /**
+   * A PATCH with two {@code If-Match} header lines, each a valid current tag. The framework joins
+   * repeated lines into one list, which the contract refuses: a change names one version.
+   */
+  private HttpResponse<String> twoIfMatchLines(String person, TenantId organization, String body)
+      throws Exception {
+    BrowserSession browser = browser(person);
+    browser.get(BrowserSession.SESSION_PATH);
+    String cookies =
+        BrowserSession.SESSION_COOKIE
+            + "="
+            + browser.cookie(BrowserSession.SESSION_COOKIE).orElseThrow()
+            + "; "
+            + BrowserSession.CSRF_COOKIE
+            + "="
+            + browser.cookie(BrowserSession.CSRF_COOKIE).orElseThrow();
+    java.net.http.HttpRequest request =
+        java.net.http.HttpRequest.newBuilder(
+                java.net.URI.create("http://127.0.0.1:" + port + organization(organization)))
+            .method("PATCH", java.net.http.HttpRequest.BodyPublishers.ofString(body))
+            .header("Content-Type", "application/json")
+            .header("Cookie", cookies)
+            .header(
+                BrowserSession.CSRF_HEADER,
+                browser.cookie(BrowserSession.CSRF_COOKIE).orElseThrow())
+            .header("If-Match", "\"0\"")
+            .header("If-Match", "\"0\"")
+            .build();
+    try (java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient()) {
+      return client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+    }
   }
 
   private HttpResponse<String> patch(
