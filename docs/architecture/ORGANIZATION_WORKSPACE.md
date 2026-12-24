@@ -14,8 +14,10 @@
 > over real HTTP, with measured query plans and 10 of 11 controlled mutations killed.
 
 **Estado:** implementado, testado, integrado na `main` (PR 50, `ba64eb1`, CI e CodeQL verdes) e
-**aceito em 2026-12-23**. Desde o `API-04` (2026-12-24), `If-Match` ausente ou `*` responde `428` e
-valor malformado responde `400 request.invalid_precondition` ([precondições](../api/CONDITIONAL_REQUESTS.md)).
+**aceito em 2026-12-23**. Desde o `API-04` (2026-12-24), o `ETag` nomeia a versão e o papel de quem lê
+(`"3.owner"`), o `If-Match` é avaliado depois da permissão e da associação, uma lista é avaliada como a
+RFC 9110 define, ausência ou `*` responde `428` e sintaxe inválida responde `400
+request.invalid_precondition` ([precondições](../api/CONDITIONAL_REQUESTS.md)).
 
 <p align="center">
   <a href="diagrams/rendered/37-global-identity.light.svg">
@@ -44,20 +46,20 @@ um service principal não tem vínculo com organização antes do `IAM-05`.
 | Rota | Quem | Sucesso |
 |---|---|---|
 | `GET /app/api/v1/organizations` | Qualquer pessoa autenticada; a pessoa vem só da sessão | `200 {items: [{id, name, slug, status, role}]}`, em ordem de slug; vazio para quem não tem organização |
-| `GET /app/api/v1/organizations/{tenantId}` | Membro ativo (`ORGANIZATION_READ`, os cinco papéis) | `200 {id, name, slug, status, role}` + `ETag: "<versão>"` |
+| `GET /app/api/v1/organizations/{tenantId}` | Membro ativo (`ORGANIZATION_READ`, os cinco papéis) | `200 {id, name, slug, status, role}` + `ETag: "<versão>.<papel>"` (o corpo mostra o papel, então a tag o nomeia) |
 | `PATCH /app/api/v1/organizations/{tenantId}` com `{"name": "..."}` e `If-Match` | OWNER (`ORGANIZATION_UPDATE_SETTINGS`) | `200` com o corpo atualizado e o novo `ETag` |
 
 | Erro | Quando | `code` |
 |---|---|---|
 | `400` | Identificador de organização malformado | `tenant.invalid_identifier` |
 | `428` | `If-Match` ausente ou `*` | `request.precondition_required` |
-| `400` | `If-Match` fora da sintaxe de tag de entidade, ou lista de tags | `request.invalid_precondition` |
+| `400` | `If-Match` que não é `*` nem lista de tags de entidade, ou lista com mais de 16 elementos | `request.invalid_precondition` |
 | `400` | Nome inválido; corpo sem `name` | `organization.invalid_name`, `request.validation_failed` |
 | `401` / `403` | Sem sessão; sem token CSRF | `auth.authentication_required`, `auth.csrf_rejected` |
 | `403` | Papel sem a ação; organização suspensa | `authorization.permission_denied`, `tenant.suspended` |
 | `404` | Sem membership ativa (inexistente, de terceiros ou revogada) | `tenant.not_found` |
 | `409` | O papel do próprio chamador mudou durante a requisição | `organization.membership_changed_concurrently` |
-| `412` | `If-Match` não nomeia a versão atual (inclusive tags fracas e valores que não são versão) | `organization.version_mismatch` |
+| `412` | Nenhuma tag do `If-Match` corresponde à atual (versão antiga, tag fraca, de outro papel, sem papel ou que não é versão) | `organization.version_mismatch` |
 | `503` | Banco indisponível, ou a revalidação esperou demais por outra alteração | `platform.dependency_unavailable` |
 
 **`If-Match` ausente: `428` desde o `API-04`.** Até 2026-12-24 a ausência respondia `400
@@ -106,10 +108,11 @@ ou financeiro. Registrada como **extensão proposta, pendente de aprovação**.
 2. A membership do chamador é travada e relida pela mesma instrução da administração de membros: um
    OWNER rebaixado ou removido depois da resolução é recusado (`409`, `404`) e não pode ser rebaixado
    até o fim desta transação.
-3. A organização é lida; versão diferente da enviada é `412` na hora, inclusive quando o nome não
-   mudaria (o chamador decidiu sobre um estado antigo). Nome igual ao atual termina aqui, sem
-   gravar nem auditar.
-4. `update ... set name, version = version + 1 where id and version = :expected and status =
+3. A organização é lida e só então a precondição é avaliada, depois da permissão e da associação
+   (RFC 9110, seção 13.2.1): ausente ou `*` é `428`, sintaxe inválida é `400`, versão que o
+   `If-Match` não aceita é `412`, inclusive quando o nome não mudaria (o chamador decidiu sobre um
+   estado antigo). Nome igual ao atual termina aqui, sem gravar nem auditar.
+4. `update ... set name, version = version + 1 where id and version = :lida and status =
    'ACTIVE' returning version`. Se outra alteração confirmou antes, zero linhas: `412`, nada gravado.
    **Esta instrução, não a leitura anterior, é a garantia contra atualização perdida.**
 5. Auditoria `organization.renamed`, por último, com a organização como recurso. O nome não entra na

@@ -61,7 +61,10 @@ Coluna `version` inteira; resposta com `ETag`; mutação exige `If-Match`. A per
 `UPDATE ... WHERE tenant_id = ? AND id = ? AND version = ?`. Zero linhas afetadas com o recurso
 existente → `412 Precondition Failed`. `If-Match` ausente em mutação → `428 Precondition
 Required` (**decidido em 2026-12-24**, `API-04`; formas aceitas e respostas em
-[precondições](../api/CONDITIONAL_REQUESTS.md)).
+[precondições](../api/CONDITIONAL_REQUESTS.md)). Na implementação, o `If-Match` segue a RFC 9110: uma
+lista é verdadeira quando qualquer tag corresponde, a precondição é avaliada depois das verificações
+normais do caso de uso, e a escrita fica presa à versão lida. Quando o corpo varia por chamador, a
+tag nomeia também essa variação (`"3.owner"`).
 
 ### 5. Idempotência persistida
 

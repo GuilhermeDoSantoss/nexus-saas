@@ -9,23 +9,25 @@
 flowchart TB
   accTitle: Concorrência otimista com ETag e If-Match
   accDescr {
-    Ana e Bruno leem a mesma organização e recebem ETag "3". Ana envia a alteração com If-Match
-    "3": depois da sessão, do CSRF, da organização da rota e da permissão, o PostgreSQL executa um
-    único UPDATE que só grava se a versão ainda for 3, incrementa para 4, e a auditoria é gravada
-    na mesma transação; a resposta é 200 com ETag "4". Bruno envia depois com If-Match "3": o
-    mesmo UPDATE não encontra a versão 3 e não grava nada, nem auditoria, e a resposta é 412. Bruno
-    recarrega, recebe "4" e reaplica. Sem If-Match ou com asterisco a resposta é 428; um valor que
-    não é uma tag de entidade, ou uma lista, é 400.
+    Ana e Bruno, ambos OWNER, leem a mesma organização e recebem ETag "3.owner", que nomeia a versão
+    e o papel mostrado no corpo. Ana envia a alteração com If-Match "3.owner": primeiro sessão,
+    CSRF, organização da rota, permissão e associação; só então o caso de uso avalia a precondição,
+    e o PostgreSQL executa um único UPDATE que só grava se a versão ainda for 3, incrementa para 4,
+    com a auditoria na mesma transação; a resposta é 200 com ETag "4.owner". Bruno envia depois
+    com If-Match "3.owner": o mesmo UPDATE não encontra a versão 3 e não grava nada, nem auditoria,
+    e a resposta é 412. Bruno recarrega, recebe "4.owner" e reaplica. Uma lista é aceita quando
+    qualquer tag corresponde. Sem If-Match ou com asterisco a resposta é 428; sintaxe inválida é
+    400; quem não tem permissão recebe 403 com qualquer If-Match.
   }
 
-  read["`**Ana e Bruno leem**<br/>GET → 200 · ETag: &quot;3&quot;`"]
-  anaPatch["`**Ana: PATCH · If-Match &quot;3&quot;**<br/>sessão · CSRF · organização da rota · permissão`"]
+  read["`**Ana e Bruno leem**<br/>GET → 200 · ETag: &quot;3.owner&quot;<br/>versão e papel mostrado no corpo`"]
+  anaPatch["`**Ana: PATCH · If-Match &quot;3.owner&quot;**<br/>sessão · CSRF · rota · permissão · associação<br/>depois, a precondição`"]
   update["`**PostgreSQL: um único UPDATE**<br/>where id = … and version = 3<br/>version = version + 1 · returning version`"]
-  anaOk["`**200 · ETag &quot;4&quot;**<br/>auditoria na mesma transação`"]
-  brunoPatch["`**Bruno: PATCH · If-Match &quot;3&quot;**<br/>a versão já é 4`"]
+  anaOk["`**200 · ETag &quot;4.owner&quot;**<br/>auditoria na mesma transação`"]
+  brunoPatch["`**Bruno: PATCH · If-Match &quot;3.owner&quot;**<br/>a versão já é 4`"]
   stale["`**412 organization.version_mismatch**<br/>zero linhas · nada gravado · nenhuma auditoria`"]
-  reload["`**Bruno recarrega**<br/>GET → ETag &quot;4&quot; · reaplica com If-Match &quot;4&quot;`"]
-  missing["`**Sem If-Match, ou com o curinga**<br/>428 request.precondition_required<br/>fora da sintaxe ou lista → 400`"]
+  reload["`**Bruno recarrega**<br/>GET → &quot;4.owner&quot; · reaplica com If-Match &quot;4.owner&quot;`"]
+  missing["`**Sem If-Match, ou com o curinga → 428**<br/>sintaxe inválida → 400<br/>lista: basta uma tag corresponder<br/>sem permissão → 403, com qualquer If-Match`"]
   guarantee["A comparação e a escrita são uma instrução só:<br/>de duas alterações da mesma versão,<br/>exatamente uma é confirmada"]
 
   read --> anaPatch --> update --> anaOk
