@@ -92,6 +92,19 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app plans.active_project_limit SELECT
       nexus_app plans.code SELECT
       nexus_app plans.requires_payment SELECT
+      nexus_app project_members.identity_id INSERT
+      nexus_app project_members.project_id INSERT
+      nexus_app project_members.tenant_id INSERT
+      nexus_app projects.created_at SELECT
+      nexus_app projects.created_by INSERT
+      nexus_app projects.description INSERT
+      nexus_app projects.id INSERT
+      nexus_app projects.id SELECT
+      nexus_app projects.name INSERT
+      nexus_app projects.status SELECT
+      nexus_app projects.tenant_id INSERT
+      nexus_app projects.tenant_id SELECT
+      nexus_app projects.version SELECT
       nexus_app provisioning_requests.idempotency_key INSERT
       nexus_app provisioning_requests.identity_id INSERT
       nexus_app provisioning_requests.operation INSERT
@@ -100,16 +113,25 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app schema identity_profile USAGE
       nexus_app schema lookup USAGE
       nexus_app schema public USAGE
+      nexus_app subscriptions.ends_at SELECT
       nexus_app subscriptions.id INSERT
       nexus_app subscriptions.plan_code INSERT
+      nexus_app subscriptions.plan_code SELECT
+      nexus_app subscriptions.starts_at SELECT
+      nexus_app subscriptions.status SELECT
       nexus_app subscriptions.tenant_id INSERT
+      nexus_app subscriptions.tenant_id SELECT
       nexus_app tenants SELECT
       nexus_app tenants.id INSERT
       nexus_app tenants.name INSERT
       nexus_app tenants.name UPDATE
       nexus_app tenants.slug INSERT
       nexus_app tenants.version UPDATE
+      nexus_app usage.active_projects SELECT
+      nexus_app usage.active_projects UPDATE
       nexus_app usage.tenant_id INSERT
+      nexus_app usage.tenant_id SELECT
+      nexus_app usage.updated_at UPDATE
       nexus_lookup identities.display_name SELECT
       nexus_lookup identities.id SELECT
       nexus_lookup identities.issuer SELECT

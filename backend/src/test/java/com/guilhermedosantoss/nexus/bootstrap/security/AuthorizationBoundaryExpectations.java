@@ -17,8 +17,9 @@ import java.util.Map;
  * the suite agree with any bug.
  *
  * <p>Every write is aimed at a target an ADMIN may act on (a VIEWER member made MEMBER, a VIEWER
- * removed, a MEMBER invited or uninvited), so the rows measure the matrix and not the special rules
- * about OWNERs, which the escalation scenarios of the same suite cover one by one.
+ * removed, a MEMBER invited or uninvited, a project created well within the plan's quota), so the
+ * rows measure the matrix and not the special rules about OWNERs or quotas, which the escalation
+ * scenarios of the same suite and the project creation suites cover one by one.
  */
 final class AuthorizationBoundaryExpectations {
 
@@ -69,7 +70,8 @@ final class AuthorizationBoundaryExpectations {
     MEMBER_REMOVE("DELETE …/{tenantId}/members/{identityId}", true, true),
     INVITATION_CREATE("POST …/{tenantId}/invitations", true, true),
     INVITATION_LIST("GET …/{tenantId}/invitations", false, true),
-    INVITATION_REVOKE("DELETE …/{tenantId}/invitations/{invitationId}", true, true);
+    INVITATION_REVOKE("DELETE …/{tenantId}/invitations/{invitationId}", true, true),
+    PROJECT_CREATE("POST …/{tenantId}/projects", true, true);
 
     private final String route;
     private final boolean write;
@@ -167,6 +169,9 @@ final class AuthorizationBoundaryExpectations {
     roles(rows, Action.INVITATION_CREATE, created, created, no, no, no);
     roles(rows, Action.INVITATION_LIST, ok, ok, no, no, no); // GOV-29
     roles(rows, Action.INVITATION_REVOKE, gone, gone, no, no, no);
+
+    // FR-PRJ-01 and PRJ-01: OWNER, ADMIN and MANAGER create projects; MEMBER and VIEWER do not.
+    roles(rows, Action.PROJECT_CREATE, created, created, created, no, no);
 
     for (Action action : Action.values()) {
       Map<Caller, Outcome> row = rows.get(action);

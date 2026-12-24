@@ -7,6 +7,9 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.CreateOrganiza
 import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegistry;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.CreateOrganizationUseCase;
 import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
+import com.guilhermedosantoss.nexus.projects.application.dto.CreateProjectCommand;
+import com.guilhermedosantoss.nexus.projects.application.dto.CreatedProject;
+import com.guilhermedosantoss.nexus.projects.application.usecase.CreateProjectUseCase;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
@@ -33,13 +36,15 @@ import org.springframework.jdbc.support.JdbcTransactionManager;
  * transaction reuses the connection of the previous one.
  *
  * <p>Tables covered: {@code tenants}, {@code memberships}, {@code subscriptions}, {@code usage},
- * {@code audit_events}, {@code provisioning_requests}. Projects and tasks do not exist yet; their
- * scenarios join this suite with them, which is why {@code ISO-05} stays partial.
+ * {@code audit_events}, {@code provisioning_requests}, and since {@code PRJ-01} {@code projects}
+ * and {@code project_members}. Tasks do not exist yet; their scenarios join this suite with them,
+ * which is why {@code ISO-05} stays partial.
  */
 @IntegrationTest
 class BusinessTablesIsolationIntegrationTest {
 
   private static final String INSUFFICIENT_PRIVILEGE = "42501";
+  private static final String FOREIGN_KEY_VIOLATION = "23503";
 
   private static HikariDataSource pool;
   private static JdbcClient runtime;
@@ -161,6 +166,115 @@ class BusinessTablesIsolationIntegrationTest {
       assertThat(sqlState(failure)).as(statement).isEqualTo(INSUFFICIENT_PRIVILEGE);
     }
     assertThat(visibleMemberships(b)).containsExactly(bruno.identityId().value());
+  }
+
+  /**
+   * Projects ({@code PRJ-01}, {@code ENT-02}): from A's transaction, B's projects, assignments and
+   * quota are invisible and unchangeable, even with the new counter privilege; a project cannot be
+   * created in B; and the composite foreign keys refuse what the policy alone would not, a creator
+   * or member from B and a project of B attached to A. Without a context nothing is written.
+   */
+  @Test
+  void aReachesNoneOfBsProjectsAndCannotMixThemWithItsOwn(
+      @Autowired CreateProjectUseCase create, @Autowired TenantAccessResolver resolver) {
+    CreatedProject ofB =
+        create.execute(
+            new CreateProjectCommand(resolver.resolve(bruno, b.tenantId()), "Projeto de B", null));
+    CreatedProject ofA =
+        create.execute(
+            new CreateProjectCommand(resolver.resolve(ana, a.tenantId()), "Projeto de A", null));
+    int counterOfB = runner.read(b, () -> counterHere());
+
+    assertThat(
+            runner.read(
+                a,
+                () ->
+                    runtime
+                        .sql("select id from public.projects where tenant_id = :b")
+                        .param("b", b.tenantId().value())
+                        .query(UUID.class)
+                        .list()))
+        .isEmpty();
+    assertThat(
+            runner.read(
+                a, () -> runtime.sql("select id from public.projects").query(UUID.class).list()))
+        .contains(ofA.id().value())
+        .doesNotContain(ofB.id().value());
+    assertThat(
+            runner.execute(
+                a,
+                () ->
+                    runtime
+                        .sql("update public.usage set active_projects = 0 where tenant_id = :b")
+                        .param("b", b.tenantId().value())
+                        .update()))
+        .as("the counter privilege reaches no row of B")
+        .isZero();
+
+    UUID other = b.tenantId().value();
+    for (String statement :
+        List.of(
+            "insert into public.projects (tenant_id, id, name, created_by) values ('"
+                + other
+                + "', gen_random_uuid(), 'Intruso', '"
+                + bruno.identityId()
+                + "')",
+            "update public.projects set name = 'Tomado'",
+            "delete from public.projects",
+            "insert into public.project_members (tenant_id, project_id, identity_id) values ('"
+                + other
+                + "', '"
+                + ofB.id()
+                + "', '"
+                + ana.identityId()
+                + "')",
+            "delete from public.project_members")) {
+      Throwable failure =
+          catchThrowable(() -> runner.run(a, () -> runtime.sql(statement).update()));
+      assertThat(sqlState(failure)).as(statement).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    }
+    UUID own = a.tenantId().value();
+    for (String statement :
+        List.of(
+            "insert into public.projects (tenant_id, id, name, created_by) values ('"
+                + own
+                + "', gen_random_uuid(), 'Criador de B', '"
+                + bruno.identityId()
+                + "')",
+            "insert into public.project_members (tenant_id, project_id, identity_id) values ('"
+                + own
+                + "', '"
+                + ofA.id()
+                + "', '"
+                + bruno.identityId()
+                + "')",
+            "insert into public.project_members (tenant_id, project_id, identity_id) values ('"
+                + own
+                + "', '"
+                + ofB.id()
+                + "', '"
+                + ana.identityId()
+                + "')")) {
+      Throwable failure =
+          catchThrowable(() -> runner.run(a, () -> runtime.sql(statement).update()));
+      assertThat(sqlState(failure)).as(statement).isEqualTo(FOREIGN_KEY_VIOLATION);
+    }
+    Throwable withoutContext =
+        catchThrowable(() ->
+            runtime
+                .sql(
+                    "insert into public.projects (tenant_id, id, name, created_by) values ('"
+                        + own
+                        + "', gen_random_uuid(), 'Sem contexto', '"
+                        + ana.identityId()
+                        + "')")
+                .update());
+    assertThat(sqlState(withoutContext)).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    assertThat(runner.read(b, () -> counterHere())).isEqualTo(counterOfB);
+  }
+
+  private static int counterHere() {
+    return runtime.sql("select active_projects from public.usage").query(Integer.class).single();
   }
 
   /** Changing or removing B's rows is impossible from A, and for most tables from anywhere. */
