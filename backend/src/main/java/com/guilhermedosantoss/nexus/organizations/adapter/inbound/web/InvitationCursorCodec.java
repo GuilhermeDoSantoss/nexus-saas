@@ -1,52 +1,43 @@
 package com.guilhermedosantoss.nexus.organizations.adapter.inbound.web;
 
 import com.guilhermedosantoss.nexus.organizations.application.dto.InvitationCursor;
-import java.nio.charset.StandardCharsets;
+import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.OpaqueCursor;
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 
 /**
- * Opaque text form of an {@link InvitationCursor}: URL-safe Base64 of {@code invitation:<epoch
- * microseconds>:<uuid>}. The prefix keeps a member cursor from being accepted here. Anything else
- * is refused with {@code 400 invitation.invalid_cursor}. Opaque is not secret: the cursor only says
- * where a page of the caller's own organization ends.
+ * The opaque cursor of the invitation list ({@code ACC-03}, {@code API-02}): the creation instant,
+ * in epoch microseconds (the database's precision), and the identifier of the last invitation of
+ * the previous page, the list's total order. Kind {@code invitation}, the format cursors already
+ * had, so cursors issued before stay valid. Anything else answers {@code 400
+ * invitation.invalid_cursor}.
  */
 final class InvitationCursorCodec {
 
-  private static final String PREFIX = "invitation:";
-  private static final int MAX_LENGTH = 96;
+  private static final String KIND = "invitation";
 
   private InvitationCursorCodec() {}
 
   static String encode(InvitationCursor cursor) {
     long micros = ChronoUnit.MICROS.between(Instant.EPOCH, cursor.createdAt());
-    return Base64.getUrlEncoder()
-        .withoutPadding()
-        .encodeToString((PREFIX + micros + ":" + cursor.id()).getBytes(StandardCharsets.US_ASCII));
+    return OpaqueCursor.encode(KIND, List.of(Long.toString(micros), cursor.id().toString()));
   }
 
   static InvitationCursor decode(String cursor) {
-    if (cursor.isEmpty() || cursor.length() > MAX_LENGTH) {
-      throw new InvalidInvitationCursorException();
-    }
+    List<String> fields =
+        OpaqueCursor.decode(cursor, KIND, 2).orElseThrow(InvalidInvitationCursorException::new);
     try {
-      String text = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.US_ASCII);
-      if (!text.startsWith(PREFIX)) {
-        throw new InvalidInvitationCursorException();
-      }
-      String[] parts = text.substring(PREFIX.length()).split(":", -1);
-      if (parts.length != 2) {
-        throw new InvalidInvitationCursorException();
-      }
-      Instant createdAt = Instant.EPOCH.plus(Long.parseLong(parts[0]), ChronoUnit.MICROS);
-      UUID id = UUID.fromString(parts[1]);
-      if (!id.toString().equals(parts[1])) {
+      Instant createdAt = Instant.EPOCH.plus(Long.parseLong(fields.get(0)), ChronoUnit.MICROS);
+      UUID id = UUID.fromString(fields.get(1));
+      // UUID.fromString accepts shortened groups; only the canonical form is a cursor we issued.
+      if (!id.toString().equals(fields.get(1))) {
         throw new InvalidInvitationCursorException();
       }
       return new InvitationCursor(createdAt, id);
-    } catch (IllegalArgumentException | ArithmeticException | java.time.DateTimeException bad) {
+    } catch (IllegalArgumentException | ArithmeticException | DateTimeException notAPosition) {
       throw new InvalidInvitationCursorException();
     }
   }

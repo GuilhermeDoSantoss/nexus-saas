@@ -5,15 +5,14 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.InvitationPage
 import com.guilhermedosantoss.nexus.organizations.application.dto.ListInvitationsQuery;
 import com.guilhermedosantoss.nexus.organizations.application.port.InvitationRepository;
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.Invitation;
+import com.guilhermedosantoss.nexus.shared.application.dto.KeysetSlice;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.Permission;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
 import java.time.Clock;
-import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Lists the invitations of an organization, newest first ({@code ACC-03}, {@code GOV-29}).
@@ -46,20 +45,18 @@ public final class DefaultListInvitationsUseCase implements ListInvitationsUseCa
     Objects.requireNonNull(query, "query");
     TenantAccess access = query.access();
     guard.require(access, Permission.INVITATION_LIST, ResourceFacts.none());
-    int size = query.page().size();
     return transactions.read(
         access.context(),
         () -> {
-          List<Invitation> rows =
-              invitations.page(access.context().tenantId(), query.page().after(), size + 1);
-          List<Invitation> page = rows.size() <= size ? rows : rows.subList(0, size);
-          Optional<InvitationCursor> next =
-              rows.size() <= size
-                  ? Optional.empty()
-                  : Optional.of(
-                      new InvitationCursor(
-                          page.get(size - 1).createdAt(), page.get(size - 1).id()));
-          return new InvitationPage(page, clock.instant(), next);
+          KeysetSlice<Invitation> slice =
+              KeysetSlice.of(
+                  invitations.page(
+                      access.context().tenantId(), query.page().after(), query.page().rowsToRead()),
+                  query.page());
+          return new InvitationPage(
+              slice.items(),
+              clock.instant(),
+              slice.continueAfter(last -> new InvitationCursor(last.createdAt(), last.id())));
         });
   }
 }
