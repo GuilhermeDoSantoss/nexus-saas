@@ -126,8 +126,9 @@ check "HTTP  an X-Tenant-ID header changes nothing" "$alpha" "$(field_of "$spoof
 echo "== HTTP  Ana renames Alpha under optimistic concurrency"
 path="/app/api/v1/organizations/$alpha"
 check "HTTP  ETag of the new organization" '"0"' "$(etag_of ana "$path")"
-check "HTTP  If-Match is required" 400 "$(status_of "$(rename ana "$path" "Alpha Renomeada")")"
-check "HTTP  If-Match: * is refused" 412 "$(status_of "$(rename ana "$path" "Alpha Renomeada" '*')")"
+check "HTTP  If-Match is required (API-04)" 428 "$(status_of "$(rename ana "$path" "Alpha Renomeada")")"
+check "HTTP  If-Match: * names no version (API-04)" 428 "$(status_of "$(rename ana "$path" "Alpha Renomeada" '*')")"
+check "HTTP  If-Match that is not one entity tag (API-04)" 400 "$(status_of "$(rename ana "$path" "Alpha Renomeada" '"1", "2"')")"
 check "HTTP  Bruno (MEMBER) cannot rename" 403 "$(status_of "$(rename bruno "$path" "Alpha Bruno" '"0"')")"
 renamed=$(rename ana "$path" "Alpha Renomeada" '"0"')
 check "HTTP  Ana renames with the current version" 200 "$(status_of "$renamed")"
