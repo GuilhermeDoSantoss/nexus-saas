@@ -1,0 +1,33 @@
+package com.guilhermedosantoss.nexus.projects.adapter.config;
+
+import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.ReserveProjectSlotUseCase;
+import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
+import com.guilhermedosantoss.nexus.projects.application.port.ProjectRepository;
+import com.guilhermedosantoss.nexus.projects.application.usecase.CreateProjectUseCase;
+import com.guilhermedosantoss.nexus.projects.application.usecase.DefaultCreateProjectUseCase;
+import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * Wires project creation (PRJ-01). It depends on other modules only through their use cases: the
+ * quota of {@code entitlements}, the membership check of {@code organizations} and the trail of
+ * {@code audit}.
+ */
+@Configuration(proxyBeanMethods = false)
+class ProjectsConfiguration {
+
+  @Bean
+  CreateProjectUseCase createProjectUseCase(
+      PermissionGuard guard,
+      TenantTransactionRunner transactions,
+      ReserveProjectSlotUseCase quota,
+      LockMembershipRoleUseCase membershipRole,
+      ProjectRepository projects,
+      RecordAuditEventUseCase audit) {
+    return new DefaultCreateProjectUseCase(
+        guard, transactions, quota, membershipRole, projects, audit);
+  }
+}
