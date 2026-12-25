@@ -80,7 +80,10 @@ final class AuthorizationBoundaryExpectations {
     PROJECT_MEMBER_LIST("GET …/{tenantId}/projects/{projectId}/members", false, true),
     PROJECT_MEMBER_ASSIGN("PUT …/{tenantId}/projects/{projectId}/members/{identityId}", true, true),
     PROJECT_MEMBER_UNASSIGN(
-        "DELETE …/{tenantId}/projects/{projectId}/members/{identityId}", true, true);
+        "DELETE …/{tenantId}/projects/{projectId}/members/{identityId}", true, true),
+    TASK_CREATE("POST …/{tenantId}/projects/{projectId}/tasks", true, true),
+    TASK_LIST("GET …/{tenantId}/projects/{projectId}/tasks", false, true),
+    TASK_READ("GET …/{tenantId}/projects/{projectId}/tasks/{taskId}", false, true);
 
     private final String route;
     private final boolean write;
@@ -196,6 +199,12 @@ final class AuthorizationBoundaryExpectations {
     roles(rows, Action.PROJECT_MEMBER_LIST, ok, ok, hidden, hidden, hidden);
     roles(rows, Action.PROJECT_MEMBER_ASSIGN, gone, gone, hidden, no, no);
     roles(rows, Action.PROJECT_MEMBER_UNASSIGN, gone, gone, hidden, no, no);
+    // FR-TSK-01 and FR-TSK-02, TSK-02: in a project nobody is assigned to, OWNER and ADMIN create,
+    // list and read tasks; for MANAGER, MEMBER and VIEWER the project does not exist; MEMBER and
+    // VIEWER create no task anywhere, so they are refused before looking.
+    roles(rows, Action.TASK_CREATE, created, created, hidden, no, no);
+    roles(rows, Action.TASK_LIST, ok, ok, hidden, hidden, hidden);
+    roles(rows, Action.TASK_READ, ok, ok, hidden, hidden, hidden);
 
     for (Action action : Action.values()) {
       Map<Caller, Outcome> row = rows.get(action);

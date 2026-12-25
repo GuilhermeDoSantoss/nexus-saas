@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Laboratory demonstration of reading and changing projects (PRJ-02, PRJ-03) and of their
-# participants (PRJ-05) in a company with several people: who sees which project, how an
+# participants (PRJ-05) and of tasks (TSK-02) in a company with several people: who sees which project, how an
 # assignment opens a project, how a change is protected by its version, how two companies stay
 # apart, and how a member who leaves and returns gets no old project back. Real identity provider, real browser API with session and CSRF, real
 # PostgreSQL behind the Compose environment.
@@ -133,6 +133,18 @@ check "HTTP  assigning again changes nothing" 204 "$(status_of "$(call ana PUT "
 check "HTTP  Carla sees the site's participants: Ana and herself" 2 \
   "$(printf '%s' "$(call carla GET "$members_site")" | grep -o '"identityId"' | wc -l | tr -d ' ')"
 
+echo "== HTTP  Ana creates a task on the site project for Carla (TSK-02)"
+tasks_site="/app/api/v1/organizations/$a/projects/$site/tasks"
+task_answer=$(call ana POST "$tasks_site" "{\"title\":\"Revisar textos\",\"assigneeId\":\"$carla_id\",\"dueDate\":\"2027-03-31\"}")
+check "HTTP  task created" 201 "$(status_of "$task_answer")"
+task_id=$(field_of "$task_answer" id)
+check "HTTP  the task is born TODO" TODO "$(field_of "$task_answer" status)"
+check "HTTP  Carla (MEMBER) cannot create tasks" 403 "$(status_of "$(call carla POST "$tasks_site" '{"title":"Minha"}')")"
+check "HTTP  Carla lists the site's tasks and finds hers" "$task_id" \
+  "$(ids_of "$(call carla GET "$tasks_site?assigneeId=$carla_id")")"
+check "HTTP  a status filter that is not a status" task.invalid_filter \
+  "$(code_of "$(call carla GET "$tasks_site?status=feito")")"
+
 echo "== HTTP  each person lists what they may read"
 check "HTTP  Ana (OWNER) sees all three, newest first" "$bruno_project $app $site" \
   "$(ids_of "$(call ana GET "/app/api/v1/organizations/$a/projects")")"
@@ -209,6 +221,10 @@ check "HTTP  Ana removes Carla from Empresa A" 204 \
   "$(status_of "$(call ana DELETE "/app/api/v1/organizations/$a/members/$carla_id")")"
 check "DB    no assignment of Carla is left in A" 0 \
   "$(admin "select count(*) from project_members where tenant_id = '$a' and identity_id = '$carla_id'")"
+check "DB    Carla's task stays, without assignee (GOV-05)" "TODO -" \
+  "$(admin "select status || ' ' || coalesce(assignee_identity_id::text, '-') from tasks where id = '$task_id'")"
+check "DB    the unassignment is audited with Ana as actor" 1 \
+  "$(admin "select count(*) from audit_events where tenant_id = '$a' and action = 'task.unassigned' and resource_id = '$task_id' and actor_identity_id = '$(identity_of ana)'")"
 check "DB    each removed assignment is audited with Ana as actor" 2 \
   "$(admin "select count(*) from audit_events where tenant_id = '$a' and action = 'project.member_unassigned' and actor_identity_id = '$(identity_of ana)'")"
 check "HTTP  Carla accepts a new invitation, now as MANAGER" MANAGER \
@@ -218,7 +234,7 @@ check "HTTP  back in A, Carla lists no old project" "" \
 check "HTTP  and the site project does not exist for her" project.not_found \
   "$(code_of "$(call carla GET "/app/api/v1/organizations/$a/projects/$site")")"
 
-echo "== NOT YET tasks (TSK) are not part of this lab"
+echo "== NOT YET changing a task, its status and its assignee (TSK-03) are not part of this lab"
 
 echo
 if [ "$failures" -eq 0 ]; then echo "All checks passed."; else echo "$failures check(s) failed."; exit 1; fi
