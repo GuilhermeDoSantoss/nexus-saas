@@ -27,6 +27,27 @@ permitida.
 
 ## 2. Revisão de Tech Lead
 
+### 2.1 Revisão obrigatória antes de cada commit (regra permanente)
+
+Vale para todo commit, inclusive de documentação, e sobrevive a qualquer compactação de contexto
+(`CLAUDE.md`, seção 3.2). A revisão é feita sobre o disco:
+
+| Passo | O que fazer |
+|---|---|
+| 1 | Reler do disco cada arquivo modificado ou criado (nunca confiar no que a ferramenta de edição devolveu) |
+| 2 | Revisar `git diff` e `git diff --staged`: só o escopo pedido, nenhuma remoção não pedida (`git diff --numstat`) |
+| 3 | Conferir os requisitos e os critérios de aceite da microtarefa no checklist |
+| 4 | Verificar camadas, fronteiras de módulo, SOLID, DDD e Clean Architecture |
+| 5 | Procurar bugs, duplicação, código morto, complexidade desnecessária e comentários que deixaram de ser verdadeiros |
+| 6 | Revisar segurança, isolamento multi-tenant, concorrência, ordem de locks, transações e performance |
+| 7 | Procurar regressões e alterações acidentais em arquivos vizinhos |
+| 8 | Executar os testes relevantes ao que mudou |
+| 9 | Corrigir os achados e repetir a revisão sobre o resultado (segunda revisão) |
+
+Só então o commit. **Antes do push:** gate completo sem cache e nova revisão do conjunto da
+entrega. **No relatório:** tabela de achados com severidade (seção abaixo), descrição e correção
+aplicada, inclusive "nenhum achado" quando for o caso.
+
 ### O que procurar
 
 | Tema | Verificar |

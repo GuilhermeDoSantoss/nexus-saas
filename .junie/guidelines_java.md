@@ -182,6 +182,12 @@ Usage usage = usageRepository.lockByTenant(tenantId);
 - Comentário que contradiz o código é defeito: na revisão é finding `HIGH` quando descreve
   segurança, transação, lock, idempotência ou isolamento, e `MEDIUM` nos demais casos.
 - Componente novo das categorias da seção 8.2 sem Javadoc não passa na revisão.
+- **Regra permanente:** todo código novo ou alterado é comentado acima das classes, métodos e
+  blocos relevantes, em inglês, explicando responsabilidade, regras de negócio, decisões
+  arquiteturais, invariantes, concorrência e transação, controles de segurança e o motivo das
+  escolhas técnicas, principalmente o **porquê**. Sem comentário que só traduz a sintaxe.
+- A cada alteração, reler os comentários existentes do código tocado e corrigir os que deixaram de
+  ser verdadeiros, no mesmo commit.
 
 ## 9. Dependências e APIs
 
