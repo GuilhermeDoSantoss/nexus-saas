@@ -190,7 +190,11 @@ class ProjectCreationIntegrationTest {
     assertThat(counter(a)).isEqualTo(5);
     assertThat(activeProjects(a)).isEqualTo(5);
     assertThat(audited(a, CREATED)).isEqualTo(1);
-    assertThat(text("select count(*)::text from public.projects where name = 'Sexto'"))
+    // Scoped to the organization: other tests of the shared database create their own "Sexto".
+    assertThat(
+            text(
+                "select count(*)::text from public.projects where tenant_id = ? and name = 'Sexto'",
+                a.value()))
         .containsExactly("0");
   }
 
@@ -275,6 +279,11 @@ class ProjectCreationIntegrationTest {
           public void addActiveProject(TenantId tenantId) {
             quotaStore.addActiveProject(tenantId);
             throw new IllegalStateException("counter failure injected after the update");
+          }
+
+          @Override
+          public boolean removeActiveProject(TenantId tenantId) {
+            throw new AssertionError("A creation never releases a slot");
           }
         };
     CreateProjectUseCase failing =

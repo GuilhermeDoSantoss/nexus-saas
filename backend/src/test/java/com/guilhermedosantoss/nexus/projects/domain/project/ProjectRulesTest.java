@@ -126,6 +126,24 @@ class ProjectRulesTest {
             refused -> assertThat(refused.code().value()).isEqualTo("project.archived"));
   }
 
+  @Test
+  void archivingAnActiveProjectChangesOnlyItsStatus() {
+    Project active = stored(ProjectStatus.ACTIVE);
+
+    Project archived = active.archive().orElseThrow();
+
+    assertThat(archived.status()).isEqualTo(ProjectStatus.ARCHIVED);
+    assertThat(archived.id()).isEqualTo(active.id());
+    assertThat(archived.name()).isEqualTo(active.name());
+    assertThat(archived.description()).isEqualTo(active.description());
+    assertThat(archived.createdBy()).isEqualTo(active.createdBy());
+  }
+
+  @Test
+  void archivingAnArchivedProjectIsNoChange() {
+    assertThat(stored(ProjectStatus.ARCHIVED).archive()).isEmpty();
+  }
+
   @ParameterizedTest
   @ValueSource(
       strings = {

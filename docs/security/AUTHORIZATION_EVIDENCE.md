@@ -3,7 +3,7 @@
 > **English summary.** The authorization boundary of the whole browser API, proved over HTTP against
 > the real application, PostgreSQL and the test identity provider. Every route of the product is
 > called by every kind of caller (the five roles, a member of another organization only, a revoked
-> member, a member of a suspended organization, nobody, and three service principals): 192 cells,
+> member, a member of a suspended organization, nobody, and three service principals): 204 cells,
 > each a test of its own, each refused cell also proving that the persisted state did not change.
 > Scenarios cover what a matrix cannot express: an ADMIN creating or touching an OWNER, a role
 > raising itself, the last OWNER leaving, and identifiers of one organization used through another
@@ -11,7 +11,8 @@
 > cannot drift from what is proved.
 
 **Estado:** implementado em 2026-12-23 (`ACC-05`); estendido com a criação de projetos (`PRJ-01`) e
-com a listagem, a leitura e a alteração de projetos (`PRJ-02`, `PRJ-03`, em revisão). Cobre as rotas
+com a listagem, a leitura e a alteração de projetos (`PRJ-02`, `PRJ-03`) e com o arquivamento
+(`PRJ-04`, em revisão). Cobre as rotas
 que existem: sessão, organizações, membros, convites e projetos. **Não cobre tarefas**, que não têm
 rota; as permissões delas existem só na matriz e são provadas no nível de unidade
 (`RolePermissionMatrixTest`).
@@ -30,7 +31,8 @@ rota; as permissões delas existem só na matriz e são provadas no nível de un
   - **Isolamento:** em todo sucesso de listagem, nenhum dado da organização B aparece.
 - **Alvos:** toda escrita age sobre um alvo novo que um ADMIN pode administrar (um VIEWER promovido
   a MEMBER, um VIEWER removido, um MEMBER convidado ou desconvidado, um projeto criado bem dentro da
-  quota). Leitura e alteração de projeto agem sobre um projeto novo **sem ninguém atribuído**, para
+  quota). Leitura, alteração e arquivamento de projeto agem sobre um projeto novo **sem ninguém
+  atribuído** (no arquivamento, ocupando sua vaga no contador, como uma criação real deixaria), para
   que a condição de atribuição (N4) apareça na própria matriz: MANAGER, MEMBER e VIEWER não o veem.
   Assim as linhas medem a matriz; as regras sobre OWNER e sobre atribuição ficam nos cenários da
   seção 3 e nas suítes de projetos.
@@ -63,6 +65,7 @@ vínculo; **SP s/ escopo** = vinculado a A sem escopo. `…` abrevia `/app/api/v
 | `GET …/{tenantId}/projects` | 200 | 200 | 200 | 200 | 200 | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `GET …/{tenantId}/projects/{projectId}` | 200 | 200 | 404 project.not_found | 404 project.not_found | 404 project.not_found | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `PATCH …/{tenantId}/projects/{projectId}` | 200 | 200 | 404 project.not_found | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 403 CSRF | 403 CSRF | 403 CSRF |
+| `DELETE …/{tenantId}/projects/{projectId}` | 204 | 204 | 404 project.not_found | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 403 CSRF | 403 CSRF | 403 CSRF |
 <!-- authorization-matrix:end -->
 
 Leituras da matriz que valem decisão de produto:

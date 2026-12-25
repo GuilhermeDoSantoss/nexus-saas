@@ -66,7 +66,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p><b>The matrix.</b> Every route of the product is called by every kind of caller: the five
  * roles of organization A; a member of B only; a revoked ADMIN of A; the OWNER of a suspended
  * organization; nobody; and three service principals (linked to A, unlinked, linked without the
- * scope). Each of the 192 cells is a test of its own, named after the expected answer, which comes
+ * scope). Each of the 204 cells is a test of its own, named after the expected answer, which comes
  * from {@link AuthorizationBoundaryExpectations}, written by hand from the approved decisions.
  * Every write acts on a fresh target, so a cell never depends on another; every refused cell reads
  * the target's persisted state before and after and requires it unchanged.
@@ -161,7 +161,7 @@ class AuthorizationBoundaryHttpIntegrationTest {
 
   // -------------------------------------------------------------------------------- the matrix
 
-  /** One test per route and caller: 16 routes × 12 callers. */
+  /** One test per route and caller: 17 routes × 12 callers. */
   @TestFactory
   Stream<DynamicTest> everyRouteAnswersEveryCallerAsTheApprovedMatrixSays() {
     return Arrays.stream(Action.values())
@@ -314,6 +314,26 @@ class AuthorizationBoundaryHttpIntegrationTest {
             () ->
                 text(
                     "select name || ' ' || version from public.projects where id = ?",
+                    target.value()),
+            Request.NO_CHECK);
+      }
+      case PROJECT_ARCHIVE -> {
+        // A project that holds its slot, as a real creation leaves it, so a release has a slot to
+        // return; assigned to nobody, like the other project cells. The suspended organization has
+        // no counter and is refused before any statement, so its target need not hold a slot.
+        ProjectId target =
+            tenant.equals(suspended)
+                ? unassignedProject(tenant)
+                : ProjectFixture.counted(
+                    tenant, owners.get(tenant).identityId(), "Limites arquivo");
+        yield new Request(
+            "DELETE",
+            path(ProjectAPI.PROJECT_PATH, tenant).replace("{projectId}", target.toString()),
+            Map.of("If-Match", "\"0\""),
+            null,
+            () ->
+                text(
+                    "select status || ' ' || version from public.projects where id = ?",
                     target.value()),
             Request.NO_CHECK);
       }

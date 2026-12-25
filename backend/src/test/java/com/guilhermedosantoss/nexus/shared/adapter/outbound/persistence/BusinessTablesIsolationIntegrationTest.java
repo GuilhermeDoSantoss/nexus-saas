@@ -223,6 +223,16 @@ class BusinessTablesIsolationIntegrationTest {
         .as("the name privilege reaches no row of B")
         .isZero();
     assertThat(
+            runner.execute(
+                a,
+                () ->
+                    runtime
+                        .sql("update public.projects set status = 'ARCHIVED' where id = :b")
+                        .param("b", ofB.id().value())
+                        .update()))
+        .as("the status privilege reaches no row of B")
+        .isZero();
+    assertThat(
             runner.read(
                 a,
                 () ->

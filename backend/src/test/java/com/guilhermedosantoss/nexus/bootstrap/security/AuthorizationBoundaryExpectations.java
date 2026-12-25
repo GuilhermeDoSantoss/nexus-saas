@@ -18,9 +18,9 @@ import java.util.Map;
  *
  * <p>Every write is aimed at a target an ADMIN may act on (a VIEWER member made MEMBER, a VIEWER
  * removed, a MEMBER invited or uninvited, a project created well within the plan's quota, a project
- * nobody is assigned to read or renamed), so the rows measure the matrix and not the special rules
- * about OWNERs, quotas or assignments, which the escalation scenarios of the same suite and the
- * project suites cover one by one.
+ * nobody is assigned to read, rename or archive), so the rows measure the matrix and not the
+ * special rules about OWNERs, quotas or assignments, which the escalation scenarios of the same
+ * suite and the project suites cover one by one.
  */
 final class AuthorizationBoundaryExpectations {
 
@@ -75,7 +75,8 @@ final class AuthorizationBoundaryExpectations {
     PROJECT_CREATE("POST …/{tenantId}/projects", true, true),
     PROJECT_LIST("GET …/{tenantId}/projects", false, true),
     PROJECT_READ("GET …/{tenantId}/projects/{projectId}", false, true),
-    PROJECT_UPDATE("PATCH …/{tenantId}/projects/{projectId}", true, true);
+    PROJECT_UPDATE("PATCH …/{tenantId}/projects/{projectId}", true, true),
+    PROJECT_ARCHIVE("DELETE …/{tenantId}/projects/{projectId}", true, true);
 
     private final String route;
     private final boolean write;
@@ -184,6 +185,8 @@ final class AuthorizationBoundaryExpectations {
     roles(rows, Action.PROJECT_LIST, ok, ok, ok, ok, ok);
     roles(rows, Action.PROJECT_READ, ok, ok, hidden, hidden, hidden);
     roles(rows, Action.PROJECT_UPDATE, ok, ok, hidden, no, no);
+    // FR-PRJ-07, PRJ-04: archiving follows changing.
+    roles(rows, Action.PROJECT_ARCHIVE, gone, gone, hidden, no, no);
 
     for (Action action : Action.values()) {
       Map<Caller, Outcome> row = rows.get(action);

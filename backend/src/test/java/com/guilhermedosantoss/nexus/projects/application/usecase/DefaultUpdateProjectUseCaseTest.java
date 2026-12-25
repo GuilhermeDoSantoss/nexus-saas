@@ -252,5 +252,10 @@ class DefaultUpdateProjectUseCaseTest {
       revisedProject = revised;
       return Optional.of(new Revision(readVersion + 1, REVISED_AT));
     }
+
+    @Override
+    public Optional<Revision> archive(Project archived, long readVersion) {
+      throw new AssertionError("A change of name or description never archives");
+    }
   }
 }
