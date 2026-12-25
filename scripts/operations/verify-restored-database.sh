@@ -27,7 +27,8 @@
 #      exactly its own projects and every usage counter equals its active projects (PRJ-01,
 #      ENT-02); a project change moves its version by one and its archiving time cannot be written
 #      (PRJ-03, PRJ-04); an archived project cannot be reactivated, even by the administrator
-#      (PRJ-04); the audit trail still refuses changes, even from the administrator (AUD-01).
+#      (PRJ-04); no project assignment belongs to a revoked membership (PRJ-05); the audit
+#      trail still refuses changes, even from the administrator (AUD-01).
 #   4. Constraints still reject invalid data (checked inside a transaction that is rolled back).
 # Output names tables and counts only: no row, identifier or secret is printed.
 
@@ -277,6 +278,17 @@ if [ "$projects" -gt 0 ]; then
     pass "a project change moves its version by one and its archiving time stays out of reach"
   else
     fail "the project revision trigger or the column privileges did not come back as before"
+  fi
+  # PRJ-05, GOV-05 Q6: a revoked membership keeps no project assignment, so a member who returns
+  # through a new invitation gets no old project back.
+  stale=$(admin "select count(*) from public.project_members pm
+                   join public.memberships m
+                     on m.tenant_id = pm.tenant_id and m.identity_id = pm.identity_id
+                  where m.status <> 'ACTIVE'")
+  if [ "$stale" = "0" ]; then
+    pass "no project assignment belongs to a revoked membership"
+  else
+    fail "$stale project assignment(s) belong to revoked memberships"
   fi
   # PRJ-04: an archived project restored as archived never goes back to ACTIVE, not even from the
   # administrator: the archive trigger came back with the restore. Skipped when nothing is archived.
