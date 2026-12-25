@@ -12,8 +12,8 @@
 
 **Estado:** implementado em 2026-12-23 (`ACC-05`); estendido com a criação de projetos (`PRJ-01`) e
 com a listagem, a leitura e a alteração de projetos (`PRJ-02`, `PRJ-03`), com o arquivamento
-(`PRJ-04`), com os participantes de projeto (`PRJ-05`) e com criar, listar e ler tarefas (`TSK-02`) e com
-alterar tarefas (`TSK-03`, em revisão). Cobre as rotas
+(`PRJ-04`), com os participantes de projeto (`PRJ-05`) e com criar, listar e ler tarefas (`TSK-02`), com
+alterar tarefas (`TSK-03`) e com o cenário IDOR/BOLA de tarefas (`TSK-04`, em revisão). Cobre as rotas
 que existem: sessão, organizações, membros, convites e projetos. **Não cobre tarefas**, que não têm
 rota; as permissões delas existem só na matriz e são provadas no nível de unidade
 (`RolePermissionMatrixTest`).
@@ -96,6 +96,7 @@ Leituras da matriz que valem decisão de produto:
 | Rebaixar ou remover a si mesmo sendo o único OWNER | OWNER | Organização com um só OWNER | `409 organization.last_owner` | `theLastOwnerCannotLeaveTheOrganizationWithoutOne` | HTTP; BD: segue `OWNER ACTIVE` |
 | Alterar ou remover um membro de B pela rota de A; revogar um convite de B pela rota de A | OWNER de A | IDOR/BOLA | `404 organization.member_not_found`, `404 invitation.not_found` | `objectsOfAnotherOrganizationAreNotFoundThroughThisOne` | HTTP; BD: B inalterada |
 | Ler, alterar ou revogar pelas rotas de B, inclusive com um membro de A no caminho | OWNER de A | Acesso horizontal | `404 tenant.not_found` | Idem | HTTP; BD: B inalterada |
+| Ler ou alterar uma tarefa de B, ou de outro projeto de A, pela rota de um projeto de A; listar tarefas de um projeto de B pela rota de A; ler, alterar ou criar tarefas pelas rotas de B; atribuir a tarefa de A a um membro de B | OWNER de A | IDOR/BOLA e acesso horizontal (`TSK-04`) | `404 task.not_found`, `404 project.not_found`, `404 tenant.not_found`, `422 task.assignee_not_participant` | `tasksOfAnotherOrganizationOrProjectAreNotFoundThroughThisOne` | HTTP; BD: tarefas de A e B inalteradas |
 | Trocar a organização por header ou query parameter | Membro de A | Acesso horizontal | A organização é sempre a da rota | `TenantAccessHttpIntegrationTest.headersAndQueryParametersCannotRedirectTheRequestToAnotherOrganization` | HTTP (`ISO-06`) |
 | Mudança de papel entre duas requisições da mesma sessão | Qualquer | Sessão aberta | A nova regra vale na requisição seguinte | `PermissionHttpIntegrationTest.aRoleChangedBetweenRequestsAppliesToTheNextRequest`, `TenantAccessHttpIntegrationTest.aRevocationIsHonouredByTheNextRequestOfTheSameSession` | HTTP (`ACC-01`, `ISO-06`) |
 | Aceitar convite de outra pessoa, sem e-mail verificado, reutilizado, expirado, revogado; campos extras no corpo | Pessoa autenticada | Antes de ser membro | `404`, `403`, `409`; campos extras ignorados | `InvitationAcceptanceHttpIntegrationTest`, `InvitationAcceptanceIntegrationTest` | HTTP e BD (`ACC-04`) |

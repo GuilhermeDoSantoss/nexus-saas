@@ -88,6 +88,18 @@ todo run novo, inclusive o da `main`. Daí duas regras:
   a branch não apaga o commit do GitHub). Enquanto ela existir, o CI de todo o repositório continua
   vermelho. Exceção em `.gitleaksignore` exige autorização específica.
 
+### 2.3 Antes de criar uma branch (regra permanente)
+
+1. Consultar as branches locais e remotas (`git fetch --prune`, `git branch -a`) e os PRs abertos
+   com seus escopos (`gh api 'repos/{owner}/{repo}/pulls?state=open'`).
+2. Se já existe branch ativa tratando do mesmo assunto, **continuar nela** e atualizar o PR
+   existente. Correção, complemento ou documentação de uma entrega ainda aberta nunca ganha branch
+   nem PR próprios.
+3. Criar branch nova só quando a entrega anterior estiver integrada ou quando a funcionalidade for
+   realmente independente e autorizada.
+4. Um PR funcional por vez; sempre partir de `origin/main` atualizada.
+5. Preservar o histórico: sem force push, sem excluir branches, sem merge automático.
+
 ## 3. Commits — Conventional Commits
 
 ```
@@ -138,6 +150,8 @@ git diff --staged
 - Conferir que não há arquivo inesperado, segredo, arquivo temporário ou mudança fora do
   escopo.
 - Rodar a verificação de nomenclatura da seção 1.
+- Antes de cada commit, a revisão obrigatória de `guidelines_code_review.md`, seção 2.1; antes do
+  push, o gate completo (`./gradlew clean check --no-build-cache`) e nova revisão do conjunto.
 
 ## 5. Autorizações
 

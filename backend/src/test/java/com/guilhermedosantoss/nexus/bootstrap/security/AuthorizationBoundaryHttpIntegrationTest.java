@@ -569,6 +569,80 @@ class AuthorizationBoundaryHttpIntegrationTest {
     assertThat(organizationState(b) + invitationsOf(b)).isEqualTo(before);
   }
 
+  /**
+   * Task identifiers used through the wrong route by A's OWNER ({@code TSK-04}): a task of B
+   * through A's project, a task of A's other project through this one, and B's own routes. Each
+   * answer is the not-found of the task, of the project or of the organization; assigning B's
+   * member to A's task is refused as a non-participant; no task of A or B changes.
+   */
+  @Test
+  void tasksOfAnotherOrganizationOrProjectAreNotFoundThroughThisOne() throws SQLException {
+    ProjectId projectOfA = unassignedProject(a);
+    ProjectId otherProjectOfA = unassignedProject(a);
+    ProjectId projectOfB = unassignedProject(b);
+    UUID taskOfA = taskOf(a, projectOfA);
+    UUID taskOfOtherProject = taskOf(a, otherProjectOfA);
+    UUID taskOfB = taskOf(b, projectOfB);
+    String before = tasksState(taskOfA, taskOfOtherProject, taskOfB);
+
+    for (UUID wrong : List.of(taskOfB, taskOfOtherProject)) {
+      String path = task(a, projectOfA, wrong);
+      assertRefused(send(Caller.OWNER, Request.read(path)), 404, "task.not_found");
+      assertRefused(
+          send(Caller.OWNER, patchTask(path, "{\"title\":\"Tomada\"}")), 404, "task.not_found");
+    }
+    assertRefused(
+        send(
+            Caller.OWNER,
+            Request.read(
+                path(TaskAPI.TASKS_PATH, a).replace("{projectId}", projectOfB.toString()))),
+        404,
+        "project.not_found");
+    for (Request attempt :
+        List.of(
+            Request.read(task(b, projectOfB, taskOfB)),
+            patchTask(task(b, projectOfB, taskOfB), "{\"title\":\"Tomada\"}"),
+            write(
+                "POST",
+                path(TaskAPI.TASKS_PATH, b).replace("{projectId}", projectOfB.toString()),
+                "{\"title\":\"Intrusa\"}"))) {
+      assertRefused(send(Caller.OWNER, attempt), 404, "tenant.not_found");
+    }
+    assertRefused(
+        send(
+            Caller.OWNER,
+            patchTask(
+                task(a, projectOfA, taskOfA),
+                "{\"assigneeId\":\"" + people.get(Caller.OUTSIDER).identityId() + "\"}")),
+        422,
+        "task.assignee_not_participant");
+
+    assertThat(tasksState(taskOfA, taskOfOtherProject, taskOfB)).isEqualTo(before);
+  }
+
+  private String task(TenantId tenant, ProjectId project, UUID task) {
+    return path(TaskAPI.TASK_PATH, tenant)
+        .replace("{projectId}", project.toString())
+        .replace("{taskId}", task.toString());
+  }
+
+  private static Request patchTask(String path, String body) {
+    return new Request(
+        "PATCH", path, Map.of("If-Match", "\"0\""), body, () -> "", Request.NO_CHECK);
+  }
+
+  private String tasksState(UUID... tasks) throws SQLException {
+    StringBuilder state = new StringBuilder();
+    for (UUID one : tasks) {
+      state.append(
+          text(
+              "select title || ' ' || version || ' ' || coalesce(assignee_identity_id::text, '-')"
+                  + " from public.tasks where id = ?",
+              one));
+    }
+    return state.toString();
+  }
+
   // ------------------------------------------------------------------------------------- helpers
 
   /** One HTTP request of the suite and how to read what it may change. */

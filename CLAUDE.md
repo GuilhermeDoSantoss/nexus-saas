@@ -76,6 +76,22 @@ continuou existindo e os links resolviam). Toda edição automatizada segue esta
 4. Antes do commit, conferir `git diff --numstat origin/main...HEAD`: remoção que não foi pedida é
    defeito a investigar, não ruído.
 
+### 3.2 Code Review obrigatório antes de cada commit (regra permanente)
+
+Nenhum commit sem esta revisão, feita sobre o disco e não sobre a memória da conversa (checklist
+completo em `.junie/guidelines_code_review.md`, seção 2.1):
+
+1. Reler do disco todos os arquivos modificados e revisar `git diff` e `git diff --staged`.
+2. Conferir requisitos e critérios de aceite da microtarefa.
+3. Verificar arquitetura (camadas, módulos), SOLID, DDD e Clean Architecture.
+4. Procurar bugs, duplicação, código morto, complexidade desnecessária e comentários falsos.
+5. Revisar segurança, isolamento multi-tenant, concorrência, transações e performance.
+6. Procurar regressões e alterações acidentais.
+7. Executar os testes relevantes; corrigir os achados e fazer uma segunda revisão.
+
+Antes do push, executar o gate completo (`./gradlew clean check --no-build-cache`) e revisar de
+novo o conjunto da entrega. O relatório lista os achados do Code Review com severidade e correção.
+
 ## 4. Nomenclatura
 
 - Organizar tudo por **capacidade de negócio**, funcionalidade, componente e microtarefa
@@ -108,6 +124,11 @@ por área nas guidelines de backend, banco, frontend, testes e Code Review.
   desenvolvimento, rótulo cronológico, código comentado e `TODO` sem item no checklist.
 - Mudou o comportamento, muda o comentário no mesmo commit. Comentário que contradiz o código
   é defeito de revisão.
+- **Regra permanente:** todo código novo ou alterado sai comentado acima de classes, métodos e
+  blocos relevantes, explicando sobretudo o **porquê**: responsabilidade, regras de negócio,
+  decisões arquiteturais, invariantes, estratégia de concorrência e transação, controles de
+  segurança e motivo das escolhas técnicas. A cada alteração, os comentários existentes do código
+  tocado são relidos e corrigidos se deixaram de ser verdadeiros.
 
 ## 5. Guidelines obrigatórias por tipo de trabalho
 
@@ -202,6 +223,13 @@ evidências, alternativas, impactos e recomendação, e aguarda decisão.
   sincronização com a branch histórica `claude/quirky-gauss-50f6dz` nem PR duplicado. Uma entrega
   só é integrada depois de conferir o conteúdo em `main` e o CI e o CodeQL do commit de merge
   (regra completa em `.junie/guidelines_git.md`, seção 2.1).
+- **Governança de branches (regra permanente, `.junie/guidelines_git.md`, seção 2.3):** antes de
+  criar uma branch, consultar branches locais e remotas e os PRs abertos com seus escopos. Se já
+  existe branch ativa do mesmo assunto, continuar nela e atualizar o PR existente; nunca abrir
+  branch ou PR duplicado para corrigir, complementar ou documentar uma entrega ainda aberta. Nova
+  branch só depois da integração da anterior ou para funcionalidade independente e autorizada. Um
+  PR funcional por vez, sempre a partir de `origin/main` atualizada; sem force push, sem excluir
+  branches, sem merge automático.
 - Inspecionar `git status` e `git diff` antes de finalizar; nunca `git add .` indiscriminado.
 - Commit, push e abertura de PR respeitam a autorização dada na conversa. Merge e criação de tag
   de release exigem autorização explícita.
