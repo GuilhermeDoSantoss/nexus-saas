@@ -43,9 +43,10 @@ import java.util.Optional;
  *       404}, one who reads it but may not create tasks {@code 403}, one whose membership ended
  *       {@code 404 tenant.not_found}.
  *   <li>An archived project refuses ({@code 409}).
- *   <li>The assignee, if any, must hold an active membership and take part in the project ({@code
- *       422 task.assignee_not_participant}); the database checks the participation again ({@code
- *       tasks_assignee_fkey}).
+ *   <li>The assignee, if any, must be eligible ({@link TaskAssigneeEligibility}): an active
+ *       membership and a participation in the project ({@code 422 task.assignee_not_participant}),
+ *       and a role that may hold tasks ({@code 422 task.assignee_not_eligible} for a VIEWER,
+ *       TSK-03); the database checks the participation again ({@code tasks_assignee_fkey}).
  *   <li>The task is inserted, born {@code TODO} at version 0, and {@code task.created} is recorded,
  *       last. Any failure rolls the whole transaction back.
  * </ol>
@@ -57,7 +58,7 @@ public final class DefaultCreateTaskUseCase implements CreateTaskUseCase {
   private final PermissionGuard guard;
   private final TenantTransactionRunner transactions;
   private final ProjectRevisions projects;
-  private final ProjectAssignments assignments;
+  private final TaskAssigneeEligibility eligibility;
   private final TaskStore tasks;
   private final LockMemberPairUseCase memberPair;
   private final ProjectChangeAuthority authority;
@@ -75,7 +76,7 @@ public final class DefaultCreateTaskUseCase implements CreateTaskUseCase {
     this.guard = Objects.requireNonNull(guard, "guard");
     this.transactions = Objects.requireNonNull(transactions, "transactions");
     this.projects = Objects.requireNonNull(projects, "projects");
-    this.assignments = Objects.requireNonNull(assignments, "assignments");
+    this.eligibility = new TaskAssigneeEligibility(guard, assignments);
     this.tasks = Objects.requireNonNull(tasks, "tasks");
     this.memberPair = Objects.requireNonNull(memberPair, "memberPair");
     this.authority = new ProjectChangeAuthority(guard, membershipRole);
@@ -104,13 +105,9 @@ public final class DefaultCreateTaskUseCase implements CreateTaskUseCase {
           locked.project().requireActive();
           command
               .assignee()
-              .ifPresent(assignee -> {
-                if (roles.other().isEmpty()
-                    || !assignments.isParticipant(
-                        context.tenantId(), command.projectId(), assignee)) {
-                  throw new TaskAssigneeNotParticipantException();
-                }
-              });
+              .ifPresent(assignee ->
+                  eligibility.require(
+                      context.tenantId(), command.projectId(), assignee, roles.other()));
           Task task =
               Task.create(
                   context.tenantId(),

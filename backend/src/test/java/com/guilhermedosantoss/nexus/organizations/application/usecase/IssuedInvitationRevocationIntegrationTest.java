@@ -24,6 +24,7 @@ import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRo
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
 import com.guilhermedosantoss.nexus.shared.application.dto.ProviderEmail;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.application.usecase.MembershipRoleChangedHandler;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
@@ -74,6 +75,7 @@ class IssuedInvitationRevocationIntegrationTest {
   @Autowired private InvitationRepository invitations;
   @Autowired private RecordAuditEventUseCase audit;
   @Autowired private RecordAuditEventsUseCase auditBatch;
+  @Autowired private MembershipRoleChangedHandler roleChanged;
   @Autowired private CreateInvitationUseCase create;
   @Autowired private RevokeInvitationUseCase revoke;
   @Autowired private AcceptInvitationUseCase accept;
@@ -296,7 +298,8 @@ class IssuedInvitationRevocationIntegrationTest {
             transactions,
             memberships,
             audit,
-            new IssuedInvitationRevocation(guard, invitations, failing, clock));
+            new IssuedInvitationRevocation(guard, invitations, failing, clock),
+            roleChanged);
 
     assertThatThrownBy(() ->
             failingChange.execute(

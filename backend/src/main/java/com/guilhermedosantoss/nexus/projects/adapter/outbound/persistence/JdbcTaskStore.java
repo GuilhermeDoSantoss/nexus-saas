@@ -13,6 +13,7 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -80,6 +81,24 @@ final class JdbcTaskStore implements TaskStore {
       select id from unassigned order by id
       """;
 
+  // Served by tasks_by_assignee, then the project's primary key. The open statuses come from the
+  // domain (TaskStatus.isOpen) and are bound as text, never written into the statement.
+  private static final String UNASSIGN_OPEN_IN_ACTIVE_PROJECTS =
+      """
+      with unassigned as (
+        update public.tasks t set assignee_identity_id = null
+          from public.projects p
+         where t.tenant_id = :tenantId and t.assignee_identity_id = :member
+           and t.status in (:openStatuses)
+           and p.tenant_id = t.tenant_id and p.id = t.project_id and p.status = 'ACTIVE'
+        returning t.id
+      )
+      select id from unassigned order by id
+      """;
+
+  private static final List<String> OPEN_STATUSES =
+      Arrays.stream(TaskStatus.values()).filter(TaskStatus::isOpen).map(Enum::name).toList();
+
   private final JdbcClient jdbc;
   private final TenantTransactionGuard guard;
 
@@ -141,6 +160,21 @@ final class JdbcTaskStore implements TaskStore {
         .param("tenantId", tenantId.value())
         .param("projectId", projectId.value())
         .param("member", member.value())
+        .query(UUID.class)
+        .list()
+        .stream()
+        .map(TaskId::new)
+        .toList();
+  }
+
+  @Override
+  public List<TaskId> unassignOpenInActiveProjects(TenantId tenantId, IdentityId member) {
+    guard.requireActive(tenantId);
+    return jdbc
+        .sql(UNASSIGN_OPEN_IN_ACTIVE_PROJECTS)
+        .param("tenantId", tenantId.value())
+        .param("member", member.value())
+        .param("openStatuses", OPEN_STATUSES)
         .query(UUID.class)
         .list()
         .stream()

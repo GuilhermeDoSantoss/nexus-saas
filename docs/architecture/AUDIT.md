@@ -54,8 +54,11 @@ uma falha da trilha desfaz o arquivamento e a devolução da vaga. `project.memb
 grava um `project.member_unassigned` por projeto, com o administrador como autor.
 `task.created` (`TSK-02`), recurso `task`, com o identificador e nunca o título; uma criação
 recusada ou desfeita não deixa evento. `task.unassigned` (`TSK-01`), recurso `task`: a tarefa ficou sem responsável porque ele deixou o
-projeto ou a organização; um evento por tarefa, na mesma transação, com quem causou a remoção como
-autor.
+projeto ou a organização, foi rebaixado a VIEWER (só tarefas abertas de projetos ativos, `TSK-03`)
+ou foi removido por um `PATCH`; um evento por tarefa, na mesma transação, com quem causou a remoção
+como autor. Do `PATCH` de tarefas (`TSK-03`), um evento por tipo de mudança: `task.updated`
+(título, descrição ou prazo), `task.status_changed`, `task.completed`, `task.canceled`,
+`task.reopened`, `task.assigned`; uma alteração sem efeito ou desfeita não deixa evento.
 
 **Por que uma ação própria para a revogação automática.** O motivo fica no vocabulário fechado, sem
 coluna livre: quem lê a trilha distingue a decisão de alguém revogar um convite da consequência de

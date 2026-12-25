@@ -191,8 +191,8 @@ public final class RolePermissionMatrix {
         deny(),
         deny());
 
-    // Tasks (N4, N5). A MEMBER changes only the progress of tasks it is responsible for; creating
-    // tasks waits for Q3. A VIEWER never writes.
+    // Tasks (N4, N5, N6). A MEMBER changes only the status, its progress, of tasks it is
+    // responsible for, and creates none (Q3). A VIEWER never writes and never holds a task.
     row(
         rows,
         Permission.TASK_READ,
@@ -232,6 +232,16 @@ public final class RolePermissionMatrix {
         allow(),
         allowIf(ASSIGNED_TO_PROJECT),
         allowIf(ASSIGNED_TO_PROJECT, RESPONSIBLE_FOR_TASK),
+        deny());
+    // Every role but VIEWER may hold a task of a project it takes part in; even an OWNER must take
+    // part, since the assignee is a participant of the project (tasks_assignee_fkey).
+    row(
+        rows,
+        Permission.TASK_HOLD_ASSIGNMENT,
+        allowIf(ASSIGNED_TO_PROJECT),
+        allowIf(ASSIGNED_TO_PROJECT),
+        allowIf(ASSIGNED_TO_PROJECT),
+        allowIf(ASSIGNED_TO_PROJECT),
         deny());
 
     return new RolePermissionMatrix(rows);

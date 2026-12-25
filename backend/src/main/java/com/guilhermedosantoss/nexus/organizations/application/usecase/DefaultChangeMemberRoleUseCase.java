@@ -9,6 +9,7 @@ import com.guilhermedosantoss.nexus.organizations.domain.membership.Membership;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.application.usecase.MembershipRoleChangedHandler;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.Permission;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
@@ -20,9 +21,11 @@ import java.util.Objects;
  * <p>In one read-write tenant transaction: lock and re-validate ({@link MemberAdministration}); ask
  * the permission matrix with the target's locked role and the requested role, so an ADMIN can
  * neither act on an OWNER nor grant OWNER; check that an OWNER remains; change the role; store it;
- * record the audit event with the previous and the new role, last, so it exists only if the change
- * does. Any failure rolls the whole transaction back. A request for the role the member already has
- * stores and records nothing.
+ * record the audit event with the previous and the new role; then the consequences of the new role,
+ * under the same lock: pending invitations it can no longer grant are revoked (GOV-33) and, when it
+ * can no longer hold tasks, its open tasks are unassigned ({@link MembershipRoleChangedHandler},
+ * TSK-03). Any failure rolls the whole transaction back. A request for the role the member already
+ * has stores and records nothing.
  *
  * <p>No call leaves the database while the transaction is open, and no decision uses a value read
  * outside it.
@@ -38,13 +41,15 @@ public final class DefaultChangeMemberRoleUseCase implements ChangeMemberRoleUse
   private final RecordAuditEventUseCase audit;
   private final MemberAdministration administration;
   private final IssuedInvitationRevocation invitationRevocation;
+  private final MembershipRoleChangedHandler roleChanged;
 
   public DefaultChangeMemberRoleUseCase(
       PermissionGuard guard,
       TenantTransactionRunner transactions,
       MembershipRepository memberships,
       RecordAuditEventUseCase audit,
-      IssuedInvitationRevocation invitationRevocation) {
+      IssuedInvitationRevocation invitationRevocation,
+      MembershipRoleChangedHandler roleChanged) {
     this.guard = Objects.requireNonNull(guard, "guard");
     this.transactions = Objects.requireNonNull(transactions, "transactions");
     this.memberships = Objects.requireNonNull(memberships, "memberships");
@@ -52,6 +57,7 @@ public final class DefaultChangeMemberRoleUseCase implements ChangeMemberRoleUse
     this.administration = new MemberAdministration(guard, memberships);
     this.invitationRevocation =
         Objects.requireNonNull(invitationRevocation, "invitationRevocation");
+    this.roleChanged = Objects.requireNonNull(roleChanged, "roleChanged");
   }
 
   @Override
@@ -86,6 +92,13 @@ public final class DefaultChangeMemberRoleUseCase implements ChangeMemberRoleUse
             // GOV-33: the new role may no longer grant some of the member's pending invitations;
             // they are revoked in this transaction, under the lock already held.
             invitationRevocation.afterRoleChange(access.context(), member, previous);
+            // TSK-03: a role that can no longer hold tasks (VIEWER) leaves its open tasks, in this
+            // transaction, under the membership lock already held.
+            roleChanged.roleChanged(
+                access.context(),
+                member.identityId(),
+                MemberRoles.toTenantRole(previous),
+                MemberRoles.toTenantRole(requested));
           }
           return new ChangedMember(member.identityId(), member.role(), changed);
         });

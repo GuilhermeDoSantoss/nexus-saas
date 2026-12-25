@@ -26,10 +26,12 @@ import com.guilhermedosantoss.nexus.projects.application.usecase.GetProjectUseCa
 import com.guilhermedosantoss.nexus.projects.application.usecase.ListProjectMembersUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ListProjectsUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ReleaseAssignmentsOnMembershipEnd;
+import com.guilhermedosantoss.nexus.projects.application.usecase.ReleaseTasksOnRoleChange;
 import com.guilhermedosantoss.nexus.projects.application.usecase.UnassignProjectMemberUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.UpdateProjectUseCase;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.MembershipEndedHandler;
+import com.guilhermedosantoss.nexus.shared.application.usecase.MembershipRoleChangedHandler;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -123,6 +125,12 @@ class ProjectsConfiguration {
   MembershipEndedHandler membershipEndedHandler(
       ProjectAssignments assignments, TaskStore tasks, RecordAuditEventUseCase audit) {
     return new ReleaseAssignmentsOnMembershipEnd(assignments, tasks, audit);
+  }
+
+  @Bean
+  MembershipRoleChangedHandler membershipRoleChangedHandler(
+      PermissionGuard guard, TaskStore tasks, RecordAuditEventUseCase audit) {
+    return new ReleaseTasksOnRoleChange(guard, tasks, audit);
   }
 
   @Bean

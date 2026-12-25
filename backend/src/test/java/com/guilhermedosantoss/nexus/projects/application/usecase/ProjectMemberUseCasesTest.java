@@ -340,5 +340,10 @@ class ProjectMemberUseCasesTest {
     public List<TaskId> unassignEverywhere(TenantId tenantId, IdentityId member) {
       return tasksOfTarget;
     }
+
+    @Override
+    public List<TaskId> unassignOpenInActiveProjects(TenantId tenantId, IdentityId member) {
+      throw new AssertionError("Member administration changes no role");
+    }
   }
 }

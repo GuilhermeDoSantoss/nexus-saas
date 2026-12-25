@@ -17,6 +17,7 @@ import com.guilhermedosantoss.nexus.organizations.application.usecase.ListMember
 import com.guilhermedosantoss.nexus.organizations.application.usecase.RemoveMemberUseCase;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.MembershipEndedHandler;
+import com.guilhermedosantoss.nexus.shared.application.usecase.MembershipRoleChangedHandler;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
@@ -54,9 +55,10 @@ class MemberAdministrationConfiguration {
       TenantTransactionRunner transactions,
       MembershipRepository memberships,
       RecordAuditEventUseCase audit,
-      IssuedInvitationRevocation invitationRevocation) {
+      IssuedInvitationRevocation invitationRevocation,
+      MembershipRoleChangedHandler roleChanged) {
     return new DefaultChangeMemberRoleUseCase(
-        guard, transactions, memberships, audit, invitationRevocation);
+        guard, transactions, memberships, audit, invitationRevocation, roleChanged);
   }
 
   @Bean

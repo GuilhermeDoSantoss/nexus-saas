@@ -47,6 +47,11 @@ final class TaskUnassignment {
     record(context, tasks.unassignEverywhere(context.tenantId(), member));
   }
 
+  /** {@code member} can no longer hold tasks: its open tasks in active projects only (TSK-03). */
+  void openInActiveProjects(TenantContext context, IdentityId member) {
+    record(context, tasks.unassignOpenInActiveProjects(context.tenantId(), member));
+  }
+
   private void record(TenantContext context, List<TaskId> unassigned) {
     for (TaskId task : unassigned) {
       audit.execute(new AuditRecord(context, UNASSIGNED_ACTION, RESOURCE_TYPE, task.toString()));

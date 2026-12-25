@@ -89,6 +89,11 @@ tudo negado antes da matriz (`403 tenant.suspended`, `ISO-06`).
 | `TASK_UPDATE` | ✅ | ✅ | 🔸 P | ❌ | ❌ |
 | `TASK_ASSIGN` | ✅ | ✅ | 🔸 P | ❌ | ❌ |
 | `TASK_UPDATE_PROGRESS` | ✅ | ✅ | 🔸 P | 🔸 P + R | ❌ |
+| `TASK_HOLD_ASSIGNMENT` | 🔸 P | 🔸 P | 🔸 P | 🔸 P | ❌ |
+
+`TASK_HOLD_ASSIGNMENT` (`TSK-03`, N6) não é uma ação pedida por quem chama: o caso de uso que
+atribui ou reabre uma tarefa pergunta à matriz sobre o papel do responsável, e a mudança de papel
+pergunta sobre o papel novo. Assim "quem pode ter tarefas" tem uma só definição.
 
 **Condições.** **P**: o membro está atribuído ao projeto (N4). **R**: o membro é o responsável pela
 tarefa (N5). **T**: o membro alvo não é OWNER (N2). **G**: o papel concedido não é OWNER (N1, N2).

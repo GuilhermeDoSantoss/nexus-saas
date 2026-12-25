@@ -197,6 +197,17 @@ class DefaultCreateTaskUseCaseTest {
     assertThat(events).doesNotContain("insert");
   }
 
+  /** A participant whose role cannot hold tasks (VIEWER) is refused as assignee (TSK-03). */
+  @Test
+  void aViewerParticipantCannotBeTheAssignee() {
+    assigneeAtCommit = Optional.of(TenantRole.VIEWER);
+
+    assertThatThrownBy(() ->
+            create.execute(command(TenantRole.OWNER, Optional.of(ASSIGNEE), Optional.empty())))
+        .isInstanceOf(TaskAssigneeNotEligibleException.class);
+    assertThat(events).contains("is participant").doesNotContain("insert");
+  }
+
   private static TenantAccess access(TenantRole role) {
     return new TenantAccess(new TenantContext(TENANT, CALLER), role);
   }
@@ -312,6 +323,11 @@ class DefaultCreateTaskUseCaseTest {
 
     @Override
     public List<TaskId> unassignEverywhere(TenantId tenantId, IdentityId member) {
+      throw new AssertionError("Creating a task unassigns none");
+    }
+
+    @Override
+    public List<TaskId> unassignOpenInActiveProjects(TenantId tenantId, IdentityId member) {
       throw new AssertionError("Creating a task unassigns none");
     }
   }

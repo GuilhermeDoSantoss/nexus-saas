@@ -27,6 +27,7 @@ import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.application.usecase.MembershipRoleChangedHandler;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionDeniedException;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantNotFoundException;
@@ -66,6 +67,11 @@ class MemberAdministrationUseCaseTest {
   private final PermissionGuard guard = new DefaultPermissionGuard(RolePermissionMatrix.standard());
   private final InMemoryMemberships store = new InMemoryMemberships();
   private final List<AuditRecord> audit = new ArrayList<>();
+  private final List<String> roleChangeLog = new ArrayList<>();
+  private final MembershipRoleChangedHandler roleChanges =
+      (context, member, previous, current) ->
+          roleChangeLog.add(
+              member + " " + previous + " -> " + current + " after audit " + audit.size());
   private final List<String> transactions = new ArrayList<>();
   private final TenantTransactionRunner runner = new RecordingRunner();
 
@@ -86,7 +92,8 @@ class MemberAdministrationUseCaseTest {
         new IssuedInvitationRevocation(
             guard, invitations, invitationAudits::add, Clock.systemUTC());
     changeRole =
-        new DefaultChangeMemberRoleUseCase(guard, runner, store, audit::add, invitationRevocation);
+        new DefaultChangeMemberRoleUseCase(
+            guard, runner, store, audit::add, invitationRevocation, roleChanges);
     remove =
         new DefaultRemoveMemberUseCase(
             guard,
@@ -331,6 +338,21 @@ class MemberAdministrationUseCaseTest {
     assertThat(audit).isEmpty();
   }
 
+  /**
+   * An effective role change hands the previous and the new role to the task side once, after its
+   * audit event (TSK-03); a request for the role the member already has hands nothing.
+   */
+  @Test
+  void anEffectiveRoleChangeIsHandedToTheRoleChangedHandler() {
+    IdentityId owner = member(MembershipRole.OWNER);
+    IdentityId target = member(MembershipRole.MEMBER);
+
+    changeRole.execute(command(owner, MembershipRole.OWNER, target, MembershipRole.VIEWER));
+    changeRole.execute(command(owner, MembershipRole.OWNER, target, MembershipRole.VIEWER));
+
+    assertThat(roleChangeLog).containsExactly(target + " MEMBER -> VIEWER after audit 1");
+  }
+
   /** If the audit cannot be recorded, nothing is stored either (the runner rolls back). */
   @Test
   void anAuditFailureFailsTheWholeChange() {
@@ -344,7 +366,8 @@ class MemberAdministrationUseCaseTest {
             record -> {
               throw new IllegalStateException("audit unavailable");
             },
-            invitationRevocation);
+            invitationRevocation,
+            roleChanges);
 
     assertThatThrownBy(() ->
             failing.execute(command(owner, MembershipRole.OWNER, target, MembershipRole.ADMIN)))

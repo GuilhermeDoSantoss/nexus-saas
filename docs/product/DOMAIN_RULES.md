@@ -76,7 +76,12 @@ Regras:
    estado: nunca título, descrição, prazo ou responsável.
 6. Tarefas de projeto arquivado ficam somente leitura, qualquer que seja o estado.
 7. Tarefa sempre pertence ao projeto e ao tenant indicados na rota; o responsável precisa ser
-   membro do projeto com membership ativa na organização.
+   membro do projeto com membership ativa na organização, num papel que pode ter tarefas: VIEWER
+   nunca é responsável (`TSK-03`, decidido em 2026-12-25). Quem é rebaixado a VIEWER perde, na
+   mesma transação e com auditoria, as tarefas `TODO`, `IN_PROGRESS` e `BLOCKED` de projetos ativos;
+   as `DONE` e `CANCELED` guardam o histórico; reabrir uma tarefa (`DONE → IN_PROGRESS`) revalida o
+   responsável; uma promoção posterior não restaura atribuições; tarefas de projetos arquivados não
+   mudam.
 8. Transições relevantes (conclusão, cancelamento, reabertura, troca de responsável) são auditadas.
 9. Atualizações usam `ETag` / `If-Match`.
 10. O prazo (`due_date`) é opcional, uma data de calendário sem hora, sem notificação nem

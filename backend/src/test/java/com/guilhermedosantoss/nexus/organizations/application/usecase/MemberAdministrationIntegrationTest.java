@@ -28,6 +28,7 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException;
 import com.guilhermedosantoss.nexus.shared.application.usecase.MembershipEndedHandler;
+import com.guilhermedosantoss.nexus.shared.application.usecase.MembershipRoleChangedHandler;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionDeniedException;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
@@ -92,6 +93,7 @@ class MemberAdministrationIntegrationTest {
   @Autowired private RecordAuditEventUseCase audit;
   @Autowired private IssuedInvitationRevocation invitationRevocation;
   @Autowired private MembershipEndedHandler membershipEnded;
+  @Autowired private MembershipRoleChangedHandler roleChanged;
   @Autowired private ChangeMemberRoleUseCase changeRole;
   @Autowired private RemoveMemberUseCase remove;
   @Autowired private ListMembersUseCase listMembers;
@@ -323,7 +325,7 @@ class MemberAdministrationIntegrationTest {
         };
     ChangeMemberRoleUseCase failingChange =
         new DefaultChangeMemberRoleUseCase(
-            guard, transactions, memberships, failing, invitationRevocation);
+            guard, transactions, memberships, failing, invitationRevocation, roleChanged);
     RemoveMemberUseCase failingRemoval =
         new DefaultRemoveMemberUseCase(
             guard, transactions, memberships, failing, invitationRevocation, membershipEnded);
@@ -571,7 +573,7 @@ class MemberAdministrationIntegrationTest {
           .execute(new RemoveMemberCommand(access, target.identityId()));
     } else {
       new DefaultChangeMemberRoleUseCase(
-              guard, transactions, repository, audit, invitationRevocation)
+              guard, transactions, repository, audit, invitationRevocation, roleChanged)
           .execute(new ChangeMemberRoleCommand(access, target.identityId(), MembershipRole.ADMIN));
     }
   }

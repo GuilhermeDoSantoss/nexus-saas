@@ -1,0 +1,54 @@
+%% Nexus SaaS - changing a task and the VIEWER rule (TSK-03).
+%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/projects/application/usecase/DefaultUpdateTaskUseCase.java,
+%% projects/application/usecase/TaskAssigneeEligibility.java,
+%% projects/application/usecase/ReleaseTasksOnRoleChange.java,
+%% organizations/application/usecase/DefaultChangeMemberRoleUseCase.java,
+%% access/domain/authorization/RolePermissionMatrix.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/projects/application/usecase/TaskUpdateConcurrencyIntegrationTest.java,
+%% docs/architecture/TASKS.md.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart LR
+  accTitle: Alteração de tarefa e regra do VIEWER
+  accDescr {
+    PATCH: cada parte pede a sua permissão, detalhes TASK_UPDATE, responsável TASK_ASSIGN, estado
+    TASK_UPDATE_PROGRESS; quem nunca pode é recusado antes do banco. Na transação: projeto em
+    leitura compartilhada, tarefa lida, associações de quem chama e do responsável julgado, matriz de
+    novo, arquivado 409, transição 409, responsável elegível 422, If-Match 428 e 412, uma versão e
+    um evento por tipo de mudança. Rebaixamento a VIEWER: na mesma transação da mudança de papel, as
+    tarefas abertas de projetos ativos ficam sem responsável, auditadas.
+  }
+
+  subgraph patchFlow["PATCH …/tasks/{t}"]
+    direction TB
+    p0["`**Antes do banco**<br/>detalhes: TASK_UPDATE<br/>responsável: TASK_ASSIGN<br/>estado: TASK_UPDATE_PROGRESS`"]
+    p1["`**1. Projeto FOR SHARE**<br/>tarefa lida`"]
+    p2["`**2. Associações FOR SHARE**<br/>quem chama + responsável julgado`"]
+    p3["`**3. Matriz de novo**<br/>404 / 403<br/>responsável = fato da tarefa`"]
+    p4["`**4. Arquivado 409**<br/>transição 409<br/>responsável 422`"]
+    p5["`**5. If-Match**<br/>428 / 412`"]
+    p6["`**6. Uma versão**<br/>um evento por tipo`"]
+    p0 --> p1 --> p2 --> p3 --> p4 --> p5 --> p6
+  end
+
+  subgraph demotion["Rebaixamento a VIEWER"]
+    direction TB
+    d1["`**Mudança de papel**<br/>associação FOR UPDATE`"]
+    d2["`**Matriz:** o novo papel<br/>pode ter tarefas?`"]
+    d3["`**Não:** abertas de projetos<br/>ativos sem responsável<br/>task.unassigned`"]
+    d1 --> d2 --> d3
+  end
+
+  eligibility["Elegível: associação ativa,<br/>participa do projeto,<br/>TASK_HOLD_ASSIGNMENT"]
+  p4 -.- eligibility
+  d2 -.- eligibility
+
+  subgraph legend["Legenda"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendNote["Garantia"]
+  end
+  d3 ~~~ legend
+
+  class p0,p1,p2,p3,p4,p5,p6,d1,d2,d3,legendImplemented implemented
+  class eligibility,legendNote note
+  class patchFlow,demotion boundary
+  class legend legendBox
