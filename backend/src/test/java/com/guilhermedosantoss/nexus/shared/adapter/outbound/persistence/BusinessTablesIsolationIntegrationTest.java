@@ -8,9 +8,14 @@ import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegis
 import com.guilhermedosantoss.nexus.organizations.application.usecase.CreateOrganizationUseCase;
 import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
 import com.guilhermedosantoss.nexus.projects.application.dto.CreateProjectCommand;
+import com.guilhermedosantoss.nexus.projects.application.dto.CreateTaskCommand;
 import com.guilhermedosantoss.nexus.projects.application.dto.CreatedProject;
 import com.guilhermedosantoss.nexus.projects.application.usecase.CreateProjectUseCase;
+import com.guilhermedosantoss.nexus.projects.application.usecase.CreateTaskUseCase;
+import com.guilhermedosantoss.nexus.projects.domain.project.ProjectId;
+import com.guilhermedosantoss.nexus.projects.domain.task.TaskId;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
+import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantNotFoundException;
@@ -20,6 +25,8 @@ import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
 import com.zaxxer.hikari.HikariDataSource;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterAll;
@@ -37,8 +44,7 @@ import org.springframework.jdbc.support.JdbcTransactionManager;
  *
  * <p>Tables covered: {@code tenants}, {@code memberships}, {@code subscriptions}, {@code usage},
  * {@code audit_events}, {@code provisioning_requests}, and since {@code PRJ-01} {@code projects}
- * and {@code project_members}. Tasks do not exist yet; their scenarios join this suite with them,
- * which is why {@code ISO-05} stays partial.
+ * and {@code project_members}, and since {@code TSK-04} {@code tasks}.
  */
 @IntegrationTest
 class BusinessTablesIsolationIntegrationTest {
@@ -317,6 +323,125 @@ class BusinessTablesIsolationIntegrationTest {
                 .update());
     assertThat(sqlState(withoutContext)).isEqualTo(INSUFFICIENT_PRIVILEGE);
     assertThat(runner.read(b, () -> counterHere())).isEqualTo(counterOfB);
+  }
+
+  /**
+   * Tasks ({@code TSK-04}): from A's transaction, B's tasks are invisible and unreachable by every
+   * privilege the runtime role has on {@code tasks}; the columns it may not write (organization,
+   * project, creator, version, dates) and {@code DELETE} are refused outright; an insert for B is
+   * refused by the policy; and A cannot point its own task at B's project, at a creator or an
+   * assignee from B. Every statement is constant with its identifiers bound as parameters.
+   */
+  @Test
+  void aReachesNoneOfBsTasksAndCannotMixThemWithItsOwn(
+      @Autowired CreateProjectUseCase createProject,
+      @Autowired CreateTaskUseCase createTask,
+      @Autowired TenantAccessResolver resolver) {
+    TenantAccess inA = resolver.resolve(ana, a.tenantId());
+    TenantAccess inB = resolver.resolve(bruno, b.tenantId());
+    ProjectId projectOfA =
+        createProject.execute(new CreateProjectCommand(inA, "Tarefas de A", null)).id();
+    ProjectId projectOfB =
+        createProject.execute(new CreateProjectCommand(inB, "Tarefas de B", null)).id();
+    TaskId taskOfA =
+        createTask
+            .execute(
+                new CreateTaskCommand(
+                    inA, projectOfA, "De A", null, Optional.of(ana.identityId()), Optional.empty()))
+            .id();
+    TaskId taskOfB =
+        createTask
+            .execute(
+                new CreateTaskCommand(
+                    inB,
+                    projectOfB,
+                    "De B",
+                    null,
+                    Optional.of(bruno.identityId()),
+                    Optional.empty()))
+            .id();
+    String stateOfB = runner.read(b, () -> taskState(taskOfB));
+    Map<String, Object> ids =
+        Map.of(
+            "a", a.tenantId().value(),
+            "b", b.tenantId().value(),
+            "taskOfA", taskOfA.value(),
+            "taskOfB", taskOfB.value(),
+            "projectOfA", projectOfA.value(),
+            "projectOfB", projectOfB.value(),
+            "ana", ana.identityId().value(),
+            "bruno", bruno.identityId().value());
+
+    assertThat(
+            runner.read(
+                a,
+                () ->
+                    runtime
+                        .sql("select id from public.tasks where tenant_id = :b")
+                        .params(ids)
+                        .query(UUID.class)
+                        .list()))
+        .isEmpty();
+    assertThat(
+            runner.read(
+                a, () -> runtime.sql("select id from public.tasks").query(UUID.class).list()))
+        .contains(taskOfA.value())
+        .doesNotContain(taskOfB.value());
+    for (String reaching :
+        List.of(
+            "update public.tasks set title = 'Tomada' where id = :taskOfB",
+            "update public.tasks set status = 'CANCELED' where tenant_id = :b",
+            "update public.tasks set assignee_identity_id = null where tenant_id = :b",
+            "update public.tasks set due_date = null, description = null where id = :taskOfB")) {
+      assertThat(runner.execute(a, () -> runtime.sql(reaching).params(ids).update()))
+          .as(reaching)
+          .isZero();
+    }
+    for (String refused :
+        List.of(
+            "insert into public.tasks (tenant_id, id, project_id, title, created_by)"
+                + " values (:b, gen_random_uuid(), :projectOfB, 'Intrusa', :bruno)",
+            "update public.tasks set tenant_id = :b where id = :taskOfA",
+            "update public.tasks set project_id = :projectOfB where id = :taskOfA",
+            "update public.tasks set created_by = :bruno where id = :taskOfA",
+            "update public.tasks set version = 0, updated_at = now() where id = :taskOfA",
+            "delete from public.tasks where id = :taskOfA",
+            "delete from public.tasks where id = :taskOfB")) {
+      Throwable failure =
+          catchThrowable(() -> runner.run(a, () -> runtime.sql(refused).params(ids).update()));
+      assertThat(sqlState(failure)).as(refused).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    }
+    for (String dangling :
+        List.of(
+            "insert into public.tasks (tenant_id, id, project_id, title, created_by)"
+                + " values (:a, gen_random_uuid(), :projectOfB, 'Projeto de B', :ana)",
+            "insert into public.tasks (tenant_id, id, project_id, title, created_by)"
+                + " values (:a, gen_random_uuid(), :projectOfA, 'Criador de B', :bruno)",
+            "update public.tasks set assignee_identity_id = :bruno where id = :taskOfA")) {
+      Throwable failure =
+          catchThrowable(() -> runner.run(a, () -> runtime.sql(dangling).params(ids).update()));
+      assertThat(sqlState(failure)).as(dangling).isEqualTo(FOREIGN_KEY_VIOLATION);
+    }
+    Throwable withoutContext =
+        catchThrowable(() ->
+            runtime
+                .sql(
+                    "insert into public.tasks (tenant_id, id, project_id, title, created_by)"
+                        + " values (:a, gen_random_uuid(), :projectOfA, 'Sem contexto', :ana)")
+                .params(ids)
+                .update());
+    assertThat(sqlState(withoutContext)).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    assertThat(runner.read(b, () -> taskState(taskOfB))).isEqualTo(stateOfB);
+  }
+
+  private static String taskState(TaskId task) {
+    return runtime
+        .sql(
+            "select title || '|' || status || '|' || coalesce(assignee_identity_id::text, '-')"
+                + " || '|' || version from public.tasks where id = :id")
+        .param("id", task.value())
+        .query(String.class)
+        .single();
   }
 
   private static int counterHere() {
