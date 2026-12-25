@@ -1,5 +1,8 @@
 package com.guilhermedosantoss.nexus.projects.application.dto;
 
+import java.util.Objects;
+import java.util.function.Function;
+
 /**
  * One field of a partial update (PRJ-03): left as it is, or replaced by a value that may be {@code
  * null}. Two states a plain nullable field cannot tell apart: a field the client did not send must
@@ -20,5 +23,17 @@ public record FieldChange<T>(boolean requested, T value) {
   /** The field was sent with {@code value}, possibly {@code null}. */
   public static <T> FieldChange<T> to(T value) {
     return new FieldChange<>(true, value);
+  }
+
+  /**
+   * The same change with its value converted: a field not sent stays not sent, a {@code null} stays
+   * {@code null}, any other value goes through {@code mapper}, which may refuse it by throwing.
+   */
+  public <R> FieldChange<R> map(Function<? super T, ? extends R> mapper) {
+    Objects.requireNonNull(mapper, "mapper");
+    if (!requested) {
+      return keep();
+    }
+    return to(value == null ? null : mapper.apply(value));
   }
 }

@@ -1,17 +1,20 @@
 package com.guilhermedosantoss.nexus.projects.adapter.inbound.web;
 
 import com.guilhermedosantoss.nexus.projects.application.dto.CreateTaskCommand;
+import com.guilhermedosantoss.nexus.projects.application.dto.FieldChange;
 import com.guilhermedosantoss.nexus.projects.application.dto.GetTaskQuery;
 import com.guilhermedosantoss.nexus.projects.application.dto.ListTasksQuery;
 import com.guilhermedosantoss.nexus.projects.application.dto.TaskCursor;
 import com.guilhermedosantoss.nexus.projects.application.dto.TaskDetails;
 import com.guilhermedosantoss.nexus.projects.application.dto.TaskFilter;
+import com.guilhermedosantoss.nexus.projects.application.dto.UpdateTaskCommand;
 import com.guilhermedosantoss.nexus.projects.application.usecase.CreateTaskUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.GetTaskUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ListTasksUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ProjectNotFoundException;
 import com.guilhermedosantoss.nexus.projects.application.usecase.TaskAssigneeNotParticipantException;
 import com.guilhermedosantoss.nexus.projects.application.usecase.TaskNotFoundException;
+import com.guilhermedosantoss.nexus.projects.application.usecase.UpdateTaskUseCase;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectId;
 import com.guilhermedosantoss.nexus.projects.domain.task.TaskId;
 import com.guilhermedosantoss.nexus.projects.domain.task.TaskStatus;
@@ -29,6 +32,7 @@ import java.util.Objects;
 import java.util.Optional;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Thin controller of {@link TaskAPI}: converts the route and the body, delegates, translates.
@@ -43,11 +47,17 @@ class TaskController implements TaskAPI {
   private final CreateTaskUseCase create;
   private final ListTasksUseCase list;
   private final GetTaskUseCase get;
+  private final UpdateTaskUseCase update;
 
-  TaskController(CreateTaskUseCase create, ListTasksUseCase list, GetTaskUseCase get) {
+  TaskController(
+      CreateTaskUseCase create,
+      ListTasksUseCase list,
+      GetTaskUseCase get,
+      UpdateTaskUseCase update) {
     this.create = Objects.requireNonNull(create, "create");
     this.list = Objects.requireNonNull(list, "list");
     this.get = Objects.requireNonNull(get, "get");
+    this.update = Objects.requireNonNull(update, "update");
   }
 
   @Override
@@ -110,6 +120,49 @@ class TaskController implements TaskAPI {
     return ResponseEntity.ok()
         .eTag(VersionPrecondition.entityTag(task.version()))
         .body(TaskResponse.of(task));
+  }
+
+  @Override
+  public ResponseEntity<TaskResponse> update(
+      TenantAccess access,
+      String projectId,
+      String taskId,
+      String ifMatch,
+      UpdateTaskRequest request) {
+    TaskDetails task =
+        update.execute(
+            new UpdateTaskCommand(
+                access,
+                project(projectId),
+                TaskId.parse(taskId).orElseThrow(TaskNotFoundException::new),
+                text(request.title()),
+                text(request.description()),
+                Optional.ofNullable(request.status()).map(TaskController::requestedStatus),
+                text(request.assigneeId()).map(TaskController::assignee),
+                text(request.dueDate()).map(TaskController::dueDate),
+                VersionPrecondition.condition(ifMatch)));
+    return ResponseEntity.ok()
+        .eTag(VersionPrecondition.entityTag(task.version()))
+        .body(TaskResponse.of(task));
+  }
+
+  // Absent stays "keep"; null and text become a requested value (null allowed).
+  private static FieldChange<String> text(JsonNode node) {
+    if (node == null) {
+      return FieldChange.keep();
+    }
+    return FieldChange.to(node.isNull() ? null : node.stringValue());
+  }
+
+  // A status sent as null or as anything but an exact state name is refused.
+  private static TaskStatus requestedStatus(JsonNode node) {
+    if (node.isNull()) {
+      throw new InvalidTaskStatusException();
+    }
+    return Arrays.stream(TaskStatus.values())
+        .filter(candidate -> candidate.name().equals(node.stringValue()))
+        .findFirst()
+        .orElseThrow(InvalidTaskStatusException::new);
   }
 
   private static ProjectId project(String projectId) {

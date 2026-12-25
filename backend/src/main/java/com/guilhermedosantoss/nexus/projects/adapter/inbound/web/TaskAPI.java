@@ -4,12 +4,15 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
@@ -34,6 +37,18 @@ import org.springframework.web.bind.annotation.RequestParam;
  * <p><b>Read</b>: {@code GET .../projects/{projectId}/tasks/{taskId}}: the task with {@code ETag}
  * set to its version; {@code 404 task.not_found} for a task of another project or one that does not
  * exist.
+ *
+ * <p><b>Change</b> (TSK-03): {@code PATCH .../tasks/{taskId}} with {@code If-Match}, CSRF token
+ * required, and any of {@code title}, {@code description}, {@code status}, {@code assigneeId},
+ * {@code dueDate} ({@link UpdateTaskRequest}). Each part needs its permission: details {@code
+ * TASK_UPDATE}, assignee {@code TASK_ASSIGN}, status {@code TASK_UPDATE_PROGRESS}; a responsible
+ * MEMBER moves only the status of its own task. {@code 200} with the task and its new {@code ETag},
+ * or the task as it was when nothing changes; {@code 403} for a part the caller may not change;
+ * {@code 404 project.not_found} or {@code task.not_found}; {@code 409 project.archived} or {@code
+ * task.invalid_transition}; {@code 422 task.assignee_not_participant} or {@code
+ * task.assignee_not_eligible} (a VIEWER, also when reopening a finished task it holds); {@code 400
+ * task.invalid_status}, {@code task.invalid_title}, {@code task.invalid_due_date}; {@code 412
+ * task.version_mismatch}; {@code 428 request.precondition_required}.
  *
  * <p>Not exposed on the integration API: no machine-to-machine contract for tasks has been decided
  * (GOV-05 Q7).
@@ -67,4 +82,15 @@ public interface TaskAPI {
       TenantAccess access,
       @PathVariable("projectId") String projectId,
       @PathVariable("taskId") String taskId);
+
+  @PatchMapping(
+      path = TASK_PATH,
+      consumes = MediaType.APPLICATION_JSON_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  ResponseEntity<TaskResponse> update(
+      TenantAccess access,
+      @PathVariable("projectId") String projectId,
+      @PathVariable("taskId") String taskId,
+      @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+      @Valid @RequestBody UpdateTaskRequest request);
 }

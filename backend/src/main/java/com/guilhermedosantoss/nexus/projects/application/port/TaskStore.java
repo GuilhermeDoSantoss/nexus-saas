@@ -52,6 +52,16 @@ public interface TaskStore {
   List<TaskId> unassignEverywhere(TenantId tenantId, IdentityId member);
 
   /**
+   * Removes {@code member} as assignee of its open tasks ({@code TODO}, {@code IN_PROGRESS}, {@code
+   * BLOCKED}) in the organization's active projects, for a member whose new role can no longer hold
+   * tasks (TSK-03). Finished and canceled tasks, and tasks of archived projects, keep their
+   * assignee. Each changed task moves one version.
+   *
+   * @return the tasks unassigned, in identifier order; empty when there were none
+   */
+  List<TaskId> unassignOpenInActiveProjects(TenantId tenantId, IdentityId member);
+
+  /**
    * A task as stored.
    *
    * @param task the task

@@ -112,8 +112,16 @@ public enum Permission {
   TASK_ASSIGN,
 
   /**
-   * Update the state and the description or progress of a task, nothing else. Facts: project
+   * Update the status of a task, which is its progress (GOV-05), nothing else. Facts: project
    * assignment and whether the member is the person responsible for the task.
    */
-  TASK_UPDATE_PROGRESS
+  TASK_UPDATE_PROGRESS,
+
+  /**
+   * Be the person responsible for a task (TSK-03). Not an action the member asks for: the use case
+   * that assigns a task, or reopens one, asks it about the assignee's role, so who may hold tasks
+   * is decided by this matrix like everything else. Facts: whether the assignee takes part in the
+   * task's project. A VIEWER reads and never holds a task: it could never move it.
+   */
+  TASK_HOLD_ASSIGNMENT
 }

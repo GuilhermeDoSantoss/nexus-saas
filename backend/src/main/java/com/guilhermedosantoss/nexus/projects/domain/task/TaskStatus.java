@@ -47,6 +47,15 @@ public enum TaskStatus {
     return NEXT.get(this).contains(next);
   }
 
+  /**
+   * Whether work on a task in this status is still open: {@link #TODO}, {@link #IN_PROGRESS} and
+   * {@link #BLOCKED}. A member who can no longer hold tasks is unassigned from open tasks only; a
+   * finished or canceled task keeps who did it (TSK-03).
+   */
+  public boolean isOpen() {
+    return this == TODO || this == IN_PROGRESS || this == BLOCKED;
+  }
+
   /** Whether no transition leaves this status. */
   public boolean isTerminal() {
     return NEXT.get(this).isEmpty();

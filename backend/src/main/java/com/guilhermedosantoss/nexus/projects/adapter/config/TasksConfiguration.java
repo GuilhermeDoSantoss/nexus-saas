@@ -12,16 +12,18 @@ import com.guilhermedosantoss.nexus.projects.application.usecase.CreateTaskUseCa
 import com.guilhermedosantoss.nexus.projects.application.usecase.DefaultCreateTaskUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.DefaultGetTaskUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.DefaultListTasksUseCase;
+import com.guilhermedosantoss.nexus.projects.application.usecase.DefaultUpdateTaskUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.GetTaskUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ListTasksUseCase;
+import com.guilhermedosantoss.nexus.projects.application.usecase.UpdateTaskUseCase;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires the task use cases (TSK-02). They depend on other modules only through their use cases: the
- * membership locks of {@code organizations} and the trail of {@code audit}.
+ * Wires the task use cases (TSK-02, TSK-03). They depend on other modules only through their use
+ * cases: the membership locks of {@code organizations} and the trail of {@code audit}.
  */
 @Configuration(proxyBeanMethods = false)
 class TasksConfiguration {
@@ -38,6 +40,19 @@ class TasksConfiguration {
       RecordAuditEventUseCase audit) {
     return new DefaultCreateTaskUseCase(
         guard, transactions, projects, assignments, tasks, memberPair, membershipRole, audit);
+  }
+
+  @Bean
+  UpdateTaskUseCase updateTaskUseCase(
+      PermissionGuard guard,
+      TenantTransactionRunner transactions,
+      ProjectRevisions projects,
+      ProjectAssignments assignments,
+      TaskStore tasks,
+      LockMemberPairUseCase memberPair,
+      RecordAuditEventUseCase audit) {
+    return new DefaultUpdateTaskUseCase(
+        guard, transactions, projects, assignments, tasks, memberPair, audit);
   }
 
   @Bean
