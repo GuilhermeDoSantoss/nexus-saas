@@ -3,6 +3,7 @@ package com.guilhermedosantoss.nexus.projects.application.usecase;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.dto.RemoveMemberCommand;
@@ -68,8 +69,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 @IntegrationTest
 class ProjectParticipantsIntegrationTest {
 
-  private static final String ASSIGNED = ProjectMemberAdministration.ASSIGNED_ACTION;
-  private static final String UNASSIGNED = ProjectMemberAdministration.UNASSIGNED_ACTION;
+  private static final String ASSIGNED = AuditAction.PROJECT_MEMBER_ASSIGNED.code();
+  private static final String UNASSIGNED = AuditAction.PROJECT_MEMBER_UNASSIGNED.code();
 
   @Autowired private AssignProjectMemberUseCase assign;
   @Autowired private UnassignProjectMemberUseCase unassign;

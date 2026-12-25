@@ -3,6 +3,7 @@ package com.guilhermedosantoss.nexus.audit.application.usecase;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.port.AuditTrail;
 import com.guilhermedosantoss.nexus.audit.domain.event.AuditEvent;
@@ -37,8 +38,8 @@ class DefaultRecordAuditEventUseCaseTest {
     TenantContext context =
         new TenantContext(new TenantId(UUID.randomUUID()), new IdentityId(UUID.randomUUID()));
 
-    useCase.execute(
-        new AuditRecord(context, "organization.provisioned", "organization", "abc-123"));
+    String resource = UUID.randomUUID().toString();
+    useCase.execute(new AuditRecord(context, AuditAction.ORGANIZATION_PROVISIONED, resource));
 
     assertThat(appended).hasSize(1);
     AuditEvent event = appended.get(0);
@@ -46,7 +47,7 @@ class DefaultRecordAuditEventUseCaseTest {
     assertThat(event.actor()).isEqualTo(context.identityId());
     assertThat(event.action()).isEqualTo("organization.provisioned");
     assertThat(event.resourceType()).isEqualTo("organization");
-    assertThat(event.resourceId()).isEqualTo("abc-123");
+    assertThat(event.resourceId()).isEqualTo(resource);
   }
 
   @Test
@@ -54,10 +55,13 @@ class DefaultRecordAuditEventUseCaseTest {
     TenantContext context =
         new TenantContext(new TenantId(UUID.randomUUID()), new IdentityId(UUID.randomUUID()));
 
-    assertThatThrownBy(
-            () -> useCase.execute(new AuditRecord(context, "free text", "organization", "x")))
+    assertThatThrownBy(() ->
+            useCase.execute(
+                new AuditRecord(context, AuditAction.ORGANIZATION_PROVISIONED, "free text")))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new AuditRecord(null, "a.b", "c", "d"))
+    assertThatThrownBy(() ->
+            new AuditRecord(
+                null, AuditAction.ORGANIZATION_PROVISIONED, UUID.randomUUID().toString()))
         .isInstanceOf(NullPointerException.class);
     assertThat(appended).isEmpty();
   }

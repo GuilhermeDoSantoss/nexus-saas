@@ -3,6 +3,7 @@ package com.guilhermedosantoss.nexus.projects.application.usecase;
 import static com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario.counter;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegistry;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
@@ -141,8 +142,7 @@ class ProjectUpdateConcurrencyIntegrationTest {
 
     String stored = ProjectFixture.stored(a, ofA);
     assertThat(stored).matches("Versao [0-9]\\|-\\|1\\|ACTIVE");
-    assertThat(ProjectFixture.audited(a, ofA, DefaultUpdateProjectUseCase.UPDATED_ACTION))
-        .isEqualTo(1);
+    assertThat(ProjectFixture.audited(a, ofA, AuditAction.PROJECT_UPDATED.code())).isEqualTo(1);
     assertThat(ProjectFixture.stored(b, ofB)).isEqualTo("Mudanca de B|-|1|ACTIVE");
     assertThat(counter(a)).isEqualTo(1);
     assertThat(counter(b)).isEqualTo(1);

@@ -67,7 +67,7 @@ class ProjectMemberUseCasesTest {
 
   private final PermissionGuard guard = new DefaultPermissionGuard(RolePermissionMatrix.standard());
   private final RecordAuditEventUseCase audit =
-      record -> events.add("audit " + record.action() + " " + record.resourceId());
+      record -> events.add("audit " + record.action().code() + " " + record.resourceId());
   private final LockMemberPairUseCase memberPair =
       query -> {
         events.add("lock memberships");

@@ -74,7 +74,7 @@ class DefaultCreateProjectUseCaseTest {
           new RecordingProjects(),
           (RecordAuditEventUseCase)
               record -> {
-                events.add("audit " + record.action() + " " + record.resourceType());
+                events.add("audit " + record.action().code() + " " + record.resourceType());
                 if (auditFailure != null) {
                   throw auditFailure;
                 }

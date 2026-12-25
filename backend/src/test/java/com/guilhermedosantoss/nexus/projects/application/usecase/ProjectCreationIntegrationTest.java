@@ -7,6 +7,7 @@ import static com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario.coun
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.port.ProjectQuotaRepository;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultReserveProjectSlotUseCase;
@@ -76,7 +77,7 @@ import org.springframework.dao.CannotAcquireLockException;
 @IntegrationTest
 class ProjectCreationIntegrationTest {
 
-  private static final String CREATED = DefaultCreateProjectUseCase.CREATED_ACTION;
+  private static final String CREATED = AuditAction.PROJECT_CREATED.code();
   private static final Duration WAIT_LIMIT = Duration.ofSeconds(20);
 
   @Autowired private CreateProjectUseCase create;

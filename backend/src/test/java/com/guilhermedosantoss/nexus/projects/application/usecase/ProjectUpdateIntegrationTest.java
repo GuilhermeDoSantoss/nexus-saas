@@ -5,6 +5,7 @@ import static com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario.coun
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegistry;
@@ -71,7 +72,7 @@ import org.springframework.dao.CannotAcquireLockException;
 @IntegrationTest
 class ProjectUpdateIntegrationTest {
 
-  private static final String UPDATED = DefaultUpdateProjectUseCase.UPDATED_ACTION;
+  private static final String UPDATED = AuditAction.PROJECT_UPDATED.code();
 
   @Autowired private UpdateProjectUseCase update;
   @Autowired private GetProjectUseCase get;

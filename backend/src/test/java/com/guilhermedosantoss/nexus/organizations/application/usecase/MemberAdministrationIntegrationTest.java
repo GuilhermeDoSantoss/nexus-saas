@@ -381,12 +381,14 @@ class MemberAdministrationIntegrationTest {
                               "insert into public.audit_events (tenant_id, id, actor_identity_id,"
                                   + " action, resource_type, resource_id, previous_role, new_role)"
                                   + " values (?, ?, ?, 'membership.role_changed', 'membership',"
-                                  + " 'x', "
+                                  + " ?, "
                                   + pair
                                   + ")")
                           .param(organization.value())
                           .param(UUID.randomUUID())
                           .param(ana.identityId().value())
+                          // A well-shaped identifier, so only the role pair can be refused.
+                          .param(ana.identityId().toString())
                           .update()));
       assertThat(sqlState(failure)).as(pair).isEqualTo("23514");
     }

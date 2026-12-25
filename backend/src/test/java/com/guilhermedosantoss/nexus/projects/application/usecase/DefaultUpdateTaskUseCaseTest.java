@@ -84,7 +84,7 @@ class DefaultUpdateTaskUseCaseTest {
                 return new LockedMemberPair(
                     callerAtCommit, query.other().equals(CALLER) ? callerAtCommit : otherAtCommit);
               },
-          (RecordAuditEventUseCase) record -> events.add("audit " + record.action()));
+          (RecordAuditEventUseCase) record -> events.add("audit " + record.action().code()));
 
   /**
    * A MEMBER sending a title, and a VIEWER sending anything, are refused before any transaction.

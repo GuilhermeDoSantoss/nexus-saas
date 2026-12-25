@@ -6,6 +6,7 @@ import static com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario.audi
 import static com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario.counter;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
 import com.guilhermedosantoss.nexus.entitlements.domain.quota.ProjectQuotaExceededException;
 import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegistry;
@@ -104,7 +105,7 @@ class ProjectQuotaConcurrencyIntegrationTest {
     assertThat(counter(tenant)).isEqualTo(5);
     assertThat(activeProjects(tenant)).isEqualTo(5);
     assertThat(assignments(tenant)).isEqualTo(5);
-    assertThat(audited(tenant, DefaultCreateProjectUseCase.CREATED_ACTION)).isEqualTo(5);
+    assertThat(audited(tenant, AuditAction.PROJECT_CREATED.code())).isEqualTo(5);
     assertThat(
             number(
                 "select count(distinct name) from public.projects where tenant_id = ?",

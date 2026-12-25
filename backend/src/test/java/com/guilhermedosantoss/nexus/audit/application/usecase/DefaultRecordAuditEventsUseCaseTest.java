@@ -3,6 +3,7 @@ package com.guilhermedosantoss.nexus.audit.application.usecase;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecords;
 import com.guilhermedosantoss.nexus.audit.application.port.AuditTrail;
 import com.guilhermedosantoss.nexus.audit.domain.event.AuditEvent;
@@ -39,12 +40,13 @@ class DefaultRecordAuditEventsUseCaseTest {
 
   @Test
   void everyResourceIsOneEventOfTheSameActorAndActionInOneCall() {
+    String a = UUID.randomUUID().toString();
+    String b = UUID.randomUUID().toString();
     useCase.execute(
-        new AuditRecords(
-            context, "invitation.revoked_on_authority_loss", "invitation", List.of("a", "b")));
+        new AuditRecords(context, AuditAction.INVITATION_REVOKED_ON_AUTHORITY_LOSS, List.of(a, b)));
 
     assertThat(batches).hasSize(1);
-    assertThat(batches.getFirst()).extracting(AuditEvent::resourceId).containsExactly("a", "b");
+    assertThat(batches.getFirst()).extracting(AuditEvent::resourceId).containsExactly(a, b);
     assertThat(batches.getFirst())
         .allSatisfy(event -> {
           assertThat(event.tenantId()).isEqualTo(context.tenantId());
@@ -56,7 +58,7 @@ class DefaultRecordAuditEventsUseCaseTest {
 
   @Test
   void anEmptyBatchWritesNothing() {
-    useCase.execute(new AuditRecords(context, "invitation.revoked", "invitation", List.of()));
+    useCase.execute(new AuditRecords(context, AuditAction.INVITATION_REVOKED, List.of()));
 
     assertThat(batches).isEmpty();
   }
@@ -67,7 +69,9 @@ class DefaultRecordAuditEventsUseCaseTest {
     assertThatThrownBy(() ->
             useCase.execute(
                 new AuditRecords(
-                    context, "invitation.revoked", "invitation", List.of("ok", "not ok"))))
+                    context,
+                    AuditAction.INVITATION_REVOKED,
+                    List.of(UUID.randomUUID().toString(), "not ok"))))
         .isInstanceOf(IllegalArgumentException.class);
     assertThat(batches).isEmpty();
   }

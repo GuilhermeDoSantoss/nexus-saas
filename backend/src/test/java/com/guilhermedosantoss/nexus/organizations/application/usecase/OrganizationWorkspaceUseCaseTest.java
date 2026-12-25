@@ -113,7 +113,7 @@ class OrganizationWorkspaceUseCaseTest {
       assertThat(audit)
           .singleElement()
           .satisfies(record -> {
-            assertThat(record.action()).isEqualTo("organization.renamed");
+            assertThat(record.action().code()).isEqualTo("organization.renamed");
             assertThat(record.resourceType()).isEqualTo("organization");
             assertThat(record.resourceId()).isEqualTo(ORGANIZATION.toString());
             assertThat(record.previousRole()).isNull();

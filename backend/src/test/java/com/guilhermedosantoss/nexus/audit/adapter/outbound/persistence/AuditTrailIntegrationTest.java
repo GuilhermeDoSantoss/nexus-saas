@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecords;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
@@ -42,6 +43,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @IntegrationTest
 class AuditTrailIntegrationTest {
 
+  // Resource identifiers of the shape the catalog demands (AUD-04): generated UUIDs.
+  private static final String R1 = "00000000-0000-4000-8000-000000000001";
+  private static final String R2 = "00000000-0000-4000-8000-000000000002";
+  private static final String R3 = "00000000-0000-4000-8000-000000000003";
+  private static final String R4 = "00000000-0000-4000-8000-000000000004";
+
   private static final String INSUFFICIENT_PRIVILEGE = "42501";
   private static final String CHECK_VIOLATION = "23514";
 
@@ -77,12 +84,14 @@ class AuditTrailIntegrationTest {
         organizationA,
         () ->
             record.execute(
-                new AuditRecord(organizationA, "organization.provisioned", "organization", "x1")));
+                new AuditRecord(organizationA, AuditAction.ORGANIZATION_PROVISIONED, R1)));
 
     assertThat(events(organizationA.tenantId()))
         .containsExactly(
             organizationA.identityId().value()
-                + " organization.provisioned organization x1 test-correlation-id stamped");
+                + " organization.provisioned organization "
+                + R1
+                + " test-correlation-id stamped");
     assertThat(events(organizationB.tenantId())).isEmpty();
   }
 
@@ -95,8 +104,7 @@ class AuditTrailIntegrationTest {
                 organizationA,
                 () -> {
                   record.execute(
-                      new AuditRecord(
-                          organizationA, "organization.provisioned", "organization", "x2"));
+                      new AuditRecord(organizationA, AuditAction.ORGANIZATION_PROVISIONED, R2));
                   throw new IllegalStateException("the business change failed afterwards");
                 }));
 
@@ -109,15 +117,14 @@ class AuditTrailIntegrationTest {
   void recordingOutsideTheOrganizationsTransactionIsRefused() throws SQLException {
     assertThatThrownBy(() ->
             record.execute(
-                new AuditRecord(organizationA, "organization.provisioned", "organization", "x")))
+                new AuditRecord(organizationA, AuditAction.ORGANIZATION_PROVISIONED, R1)))
         .isInstanceOf(TenantTransactionViolationException.class);
     assertThatThrownBy(() ->
             transactions.run(
                 organizationB,
                 () ->
                     record.execute(
-                        new AuditRecord(
-                            organizationA, "organization.provisioned", "organization", "x"))))
+                        new AuditRecord(organizationA, AuditAction.ORGANIZATION_PROVISIONED, R1))))
         .isInstanceOf(TenantTransactionViolationException.class);
     assertThat(events(organizationA.tenantId())).isEmpty();
   }
@@ -163,7 +170,7 @@ class AuditTrailIntegrationTest {
         organizationA,
         () ->
             record.execute(
-                new AuditRecord(organizationA, "organization.provisioned", "organization", "x3")));
+                new AuditRecord(organizationA, AuditAction.ORGANIZATION_PROVISIONED, R3)));
 
     for (String statement :
         List.of(
@@ -213,12 +220,14 @@ class AuditTrailIntegrationTest {
         organizationA,
         () ->
             record.execute(
-                new AuditRecord(organizationA, "organization.provisioned", "organization", "x4")));
+                new AuditRecord(organizationA, AuditAction.ORGANIZATION_PROVISIONED, R4)));
 
     assertThat(events(organizationA.tenantId()))
         .containsExactly(
             organizationA.identityId().value()
-                + " organization.provisioned organization x4 - stamped");
+                + " organization.provisioned organization "
+                + R4
+                + " - stamped");
   }
 
   /**
@@ -235,18 +244,23 @@ class AuditTrailIntegrationTest {
             recordAll.execute(
                 new AuditRecords(
                     organizationA,
-                    "invitation.revoked_on_authority_loss",
-                    "invitation",
-                    List.of("b1", "b2", "b3"))));
+                    AuditAction.INVITATION_REVOKED_ON_AUTHORITY_LOSS,
+                    List.of(R1, R2, R3))));
 
     assertThat(events(organizationA.tenantId()))
         .containsExactlyInAnyOrder(
             organizationA.identityId().value()
-                + " invitation.revoked_on_authority_loss invitation b1 batch-correlation-id stamped",
+                + " invitation.revoked_on_authority_loss invitation "
+                + R1
+                + " batch-correlation-id stamped",
             organizationA.identityId().value()
-                + " invitation.revoked_on_authority_loss invitation b2 batch-correlation-id stamped",
+                + " invitation.revoked_on_authority_loss invitation "
+                + R2
+                + " batch-correlation-id stamped",
             organizationA.identityId().value()
-                + " invitation.revoked_on_authority_loss invitation b3 batch-correlation-id stamped");
+                + " invitation.revoked_on_authority_loss invitation "
+                + R3
+                + " batch-correlation-id stamped");
     assertThat(events(organizationB.tenantId())).isEmpty();
   }
 
@@ -254,7 +268,7 @@ class AuditTrailIntegrationTest {
   @Test
   void aBatchOutsideTheOrganizationsTransactionIsRefused() throws SQLException {
     AuditRecords batch =
-        new AuditRecords(organizationA, "invitation.revoked", "invitation", List.of("c1"));
+        new AuditRecords(organizationA, AuditAction.INVITATION_REVOKED, List.of(R1));
 
     assertThatThrownBy(() -> recordAll.execute(batch))
         .isInstanceOf(TenantTransactionViolationException.class);

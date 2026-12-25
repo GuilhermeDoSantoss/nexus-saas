@@ -3,6 +3,7 @@ package com.guilhermedosantoss.nexus.audit.application.usecase;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditCursor;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditEntry;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditFilter;
@@ -95,7 +96,7 @@ class AuditTrailQueryIntegrationTest {
             String resource = UUID.randomUUID().toString();
             written.add(resource);
             record.execute(
-                new AuditRecord(context(a, owner), "project.created", "project", resource));
+                new AuditRecord(context(a, owner), AuditAction.PROJECT_CREATED, resource));
           }
           return null;
         });
@@ -123,12 +124,12 @@ class AuditTrailQueryIntegrationTest {
   @Test
   void filtersNarrowAndAnotherOrganizationIsNeverVisible() throws SQLException {
     String project = UUID.randomUUID().toString();
-    write(a, owner, "project.created", "project", project);
-    write(a, owner, "project.updated", "project", project);
-    write(a, admin, "task.created", "task", UUID.randomUUID().toString());
-    write(b, ownerOfB, "project.created", "project", project);
+    write(a, owner, AuditAction.PROJECT_CREATED, project);
+    write(a, owner, AuditAction.PROJECT_UPDATED, project);
+    write(a, admin, AuditAction.TASK_CREATED, UUID.randomUUID().toString());
+    write(b, ownerOfB, AuditAction.PROJECT_CREATED, project);
     Instant middle = databaseNow();
-    write(a, owner, "project.archived", "project", project);
+    write(a, owner, AuditAction.PROJECT_ARCHIVED, project);
 
     assertThat(actions(AuditFilter.none()))
         .contains("project.created", "task.created", "project.archived");
@@ -152,7 +153,7 @@ class AuditTrailQueryIntegrationTest {
    */
   @Test
   void thePeriodIncludesItsStartAndExcludesItsEnd() {
-    write(a, owner, "project.created", "project", UUID.randomUUID().toString());
+    write(a, owner, AuditAction.PROJECT_CREATED, UUID.randomUUID().toString());
     AuditEntry event =
         page(owner, filter("project.created", null, null, null, null), PageRequest.first(1))
             .items()
@@ -177,17 +178,16 @@ class AuditTrailQueryIntegrationTest {
    */
   @Test
   void authorsShowTheirCurrentNameOrNothingAndRoleChangesBothRoles() throws SQLException {
-    write(a, owner, "project.created", "project", UUID.randomUUID().toString());
-    write(a, admin, "project.created", "project", UUID.randomUUID().toString());
-    write(a, departing, "task.created", "task", UUID.randomUUID().toString());
+    write(a, owner, AuditAction.PROJECT_CREATED, UUID.randomUUID().toString());
+    write(a, admin, AuditAction.PROJECT_CREATED, UUID.randomUUID().toString());
+    write(a, departing, AuditAction.TASK_CREATED, UUID.randomUUID().toString());
     transactions.execute(
         context(a, owner),
         () -> {
           record.execute(
               AuditRecord.roleChange(
                   context(a, owner),
-                  "membership.role_changed",
-                  "membership",
+                  AuditAction.MEMBERSHIP_ROLE_CHANGED,
                   departing.identityId().toString(),
                   TenantRole.MEMBER,
                   TenantRole.VIEWER));
@@ -215,7 +215,7 @@ class AuditTrailQueryIntegrationTest {
    */
   @Test
   void theTrailStaysImmutableAndItsCorrelationIdHidden() {
-    write(a, owner, "project.created", "project", UUID.randomUUID().toString());
+    write(a, owner, AuditAction.PROJECT_CREATED, UUID.randomUUID().toString());
     JdbcClient runtime = JdbcClient.create(dataSource);
 
     for (String forbidden :
@@ -265,11 +265,11 @@ class AuditTrailQueryIntegrationTest {
 
   // One event in its own transaction, so consecutive writes get increasing instants.
   private void write(
-      TenantId tenant, AuthenticatedIdentity actor, String action, String type, String resource) {
+      TenantId tenant, AuthenticatedIdentity actor, AuditAction action, String resource) {
     transactions.execute(
         context(tenant, actor),
         () -> {
-          record.execute(new AuditRecord(context(tenant, actor), action, type, resource));
+          record.execute(new AuditRecord(context(tenant, actor), action, resource));
           return null;
         });
   }

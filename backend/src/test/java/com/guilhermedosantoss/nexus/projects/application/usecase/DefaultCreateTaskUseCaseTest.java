@@ -81,7 +81,7 @@ class DefaultCreateTaskUseCaseTest {
               context -> {
                 throw new AssertionError("Task creation locks the pair, not the caller alone");
               },
-          (RecordAuditEventUseCase) record -> events.add("audit " + record.action()));
+          (RecordAuditEventUseCase) record -> events.add("audit " + record.action().code()));
 
   @ParameterizedTest
   @EnumSource(

@@ -68,7 +68,7 @@ class DefaultArchiveProjectUseCaseTest {
                 return roleAtCommit;
               },
           (RecordAuditEventUseCase)
-              record -> events.add("audit " + record.action() + " " + record.resourceId()));
+              record -> events.add("audit " + record.action().code() + " " + record.resourceId()));
 
   @ParameterizedTest
   @EnumSource(
