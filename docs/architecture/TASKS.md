@@ -9,10 +9,12 @@
 > organization, and an assignee who does not take part in the project; removing a participant, or a
 > member leaving the organization, first unassigns its tasks in the same transaction, each audited
 > as `task.unassigned`. `TSK-01` delivers the domain, the table and its store; creating, listing,
-> changing and assigning through the API come with `TSK-02` and `TSK-03`.
+> changing and assigning through the API came with `TSK-02` and `TSK-03`; a VIEWER never holds a
+> task.
 
-**Estado:** `TSK-01` (domínio e persistência) integrado na `main` em `8a34abe`. `TSK-02` (criar,
-listar e ler) implementado em 2026-12-25, em revisão. `TSK-03` e `TSK-04` planejados.
+**Estado:** `TSK-01` (domínio e persistência) integrado na `main` em `8a34abe` e `TSK-02` (criar,
+listar e ler) em `b890f6a`. `TSK-03` (alterar, transições, atribuir e a regra do VIEWER)
+implementado em 2026-12-25, em revisão. `TSK-04` planejado.
 
 ## 1. O que o cliente ganha
 
@@ -81,9 +83,10 @@ responsável), para a desatribuição e para a conferência da FK a cada remoç�
 A tarefa mantém título, estado e histórico; a versão avança uma vez. Uma falha da trilha desfaz a
 desatribuição e a remoção juntas.
 
-**Projetos arquivados.** Operações de negócio sobre as tarefas (criar, alterar, atribuir) serão
-recusadas com `409` a partir do `TSK-02`/`TSK-03`. A desatribuição por saída da organização é a
-única escrita permitida ali: ela preserva a integridade referencial e é auditada.
+**Projetos arquivados.** Operações de negócio sobre as tarefas (criar, alterar, atribuir) são
+recusadas com `409 project.archived` (`TSK-02`, `TSK-03`). A desatribuição por saída da organização
+é a única escrita permitida ali: ela preserva a integridade referencial e é auditada. O
+rebaixamento a VIEWER não toca tarefas de projetos arquivados.
 
 ## 5. Ordem de locks (ADR-006, emenda de 2026-12-25)
 
@@ -92,8 +95,10 @@ usage → subscriptions → payments → projects → memberships → project_me
 ```
 
 A saída de um membro trava a associação `FOR UPDATE` e só então escreve tarefas e participações;
-a remoção de participante trava o projeto, depois as associações, depois escreve. Quem alterar
-tarefas (`TSK-03`) seguirá `projects (FOR SHARE) → memberships (FOR SHARE) → tasks (FOR UPDATE)`.
+a remoção de participante trava o projeto, depois as associações, depois escreve. Quem altera
+tarefas (`TSK-02`, `TSK-03`) segue `projects (FOR SHARE) → memberships (FOR SHARE) → tasks`, com a
+versão comparada no `UPDATE`; o rebaixamento a VIEWER trava a associação `FOR UPDATE` e só então
+escreve tarefas, sem travar projetos.
 Comprovado por `TaskLockOrderConcurrencyIntegrationTest` (saída × remoção de participante e saída ×
 arquivamento, cada uma 3 vezes, sem deadlock) e pelas suítes concorrentes existentes de projetos,
 participantes, arquivamento, criação e administração de membros, todas verdes.
@@ -157,12 +162,9 @@ página de tarefas com `limit + 1`, sem consulta por tarefa. Os filtros fazem pa
 consulta, então uma página filtrada nunca vem curta. O cursor guarda a última posição e uma
 impressão digital da organização, do projeto e dos filtros.
 
-**Questão de produto em aberto (não implementada).** A regra 7 do
-[`DOMAIN_RULES.md`](../product/DOMAIN_RULES.md) exige do responsável só participação no projeto com
-membership ativa, e o `TSK-02` segue essa regra: um VIEWER participante pode ser responsável. Pela
-matriz, porém, VIEWER não tem `TASK_UPDATE_PROGRESS`, então um VIEWER responsável nunca muda o
-estado da própria tarefa. Recusar VIEWER como responsável seria regra nova; fica para decisão do
-responsável pelo produto antes do `TSK-03`.
+**Responsável VIEWER.** O `TSK-02` foi entregue aceitando qualquer participante como responsável;
+a regra do VIEWER (seção 9) foi decidida depois e passou a valer também na criação
+(`422 task.assignee_not_eligible`).
 
 **Desempenho medido** (`EXPLAIN (ANALYZE, BUFFERS)` como `nexus_app`, laboratório, projeto com
 5.002 tarefas, 1 em cada 5 `DONE`):
@@ -179,9 +181,77 @@ O filtro por estado lê, no pior caso, todas as tarefas de um projeto quando o e
 fica limitado ao projeto, nunca à organização. Um índice por estado só entra com medição que o
 justifique. Números de laboratório, não de produção.
 
-## 9. Próximas entregas (planejadas)
+## 9. Alterar, transicionar e atribuir (`TSK-03`)
+
+![Alteração de tarefa e regra do VIEWER](diagrams/rendered/51-task-change-and-assignment.light.svg)
+
+Visão 51 ([fonte](diagrams/source/51-task-change-and-assignment.mmd), [escuro](diagrams/rendered/51-task-change-and-assignment.dark.svg)).
+
+`PATCH …/projects/{p}/tasks/{t}` com `If-Match` e qualquer de `title`, `description`, `status`,
+`assigneeId`, `dueDate`, como num merge JSON: campo ausente fica como está, `null` remove a
+descrição, o responsável ou o prazo e é recusado para o título e o estado.
+
+**Cada parte pede a sua permissão.**
+
+| Parte | Permissão | Quem |
+|---|---|---|
+| Título, descrição, prazo | `TASK_UPDATE` | OWNER, ADMIN, MANAGER atribuído |
+| Responsável | `TASK_ASSIGN` | OWNER, ADMIN, MANAGER atribuído |
+| Estado (o progresso) | `TASK_UPDATE_PROGRESS` | OWNER, ADMIN, MANAGER atribuído, MEMBER responsável |
+
+Pedido sem campo nenhum pede a mais fraca (`TASK_UPDATE_PROGRESS`). O MEMBER responsável conclui e
+reabre a própria tarefa e não muda mais nada; VIEWER não altera nada.
+
+**Ordem.** Antes do banco, cada permissão pedida com os fatos mais favoráveis (VIEWER e MEMBER
+mandando título recusados sem conexão) e título e descrição validados. Na transação: projeto `FOR
+SHARE`; a tarefa lida; as associações de quem chama e do responsável a julgar `FOR SHARE`; a matriz
+de novo com o papel travado (`404 project.not_found`, `404 task.not_found`, `403`; "é o
+responsável" vem da tarefa gravada); arquivado `409`; transição `409 task.invalid_transition`;
+responsável `422`; `If-Match` `428`/`412`. Sem mudança efetiva, a resposta é a tarefa como está, sem
+versão nem evento. Com mudança, o `UPDATE` compara a versão de novo e grava um evento por tipo de
+mudança, por último.
+
+**Eventos de auditoria.** `task.updated` (título, descrição ou prazo), `task.status_changed`,
+`task.completed` (→ `DONE`), `task.canceled` (→ `CANCELED`), `task.reopened` (`DONE → IN_PROGRESS`),
+`task.assigned` e `task.unassigned`; recurso `task`, nunca o título.
+
+### Regra do VIEWER (decidida em 2026-12-25)
+
+| Situação | Comportamento |
+|---|---|
+| Atribuir a um VIEWER (criação ou `PATCH`) | `422 task.assignee_not_eligible` |
+| Membro rebaixado a VIEWER | Na mesma transação da mudança de papel: `TODO`, `IN_PROGRESS` e `BLOCKED` de projetos ativos ficam sem responsável, cada uma com `task.unassigned` e o administrador como autor |
+| Tarefas `DONE` e `CANCELED` do rebaixado | Guardam o responsável: histórico |
+| Tarefas de projetos arquivados | Não mudam (somente leitura) |
+| Reabrir `DONE → IN_PROGRESS` com responsável VIEWER | `422 task.assignee_not_eligible`; o mesmo pedido pode trocar ou remover o responsável |
+| Promoção posterior | Não restaura atribuições |
+
+**Onde a regra mora.** Na matriz central, como permissão `TASK_HOLD_ASSIGNMENT` (N6), perguntada
+sobre o papel do responsável e sobre o papel novo na mudança de papel: nenhum `VIEWER` escrito no
+código de tarefas. O banco garante a participação (FK); o papel ele não vê, por isso a regra vale
+com travas: atribuir trava a associação do responsável `FOR SHARE`, e rebaixar a trava `FOR UPDATE`.
+Quem chega primeiro decide; quem chega depois enxerga o estado já gravado.
+
+**Atribuições anteriores incompatíveis.** A regra chegou depois do `TSK-02`, que aceitava VIEWER.
+Verificado em 2026-12-25 no banco do laboratório: 0 tarefas com VIEWER responsável, em qualquer
+estado, entre 25.001. Não há ambiente de produção. Proposta de regularização, para quando houver
+dados reais: (1) detectar, por organização e com o contexto de tenant da aplicação, as tarefas
+abertas de projetos ativos com responsável VIEWER (a consulta acima); (2) desatribuí-las pela mesma
+operação do rebaixamento, com auditoria, num procedimento revisado e executado por operador; (3)
+acrescentar a verificação ao laboratório de recuperação (`VAL-03`, com o `TSK-04`), para que um
+banco restaurado com o desvio seja apontado. Uma migration não serve: a role de migrations não
+escreve linhas sob RLS forçada, e não deve.
+
+**Desempenho medido** (`EXPLAIN (ANALYZE, BUFFERS)` como `nexus_app`, laboratório):
+
+| Operação | Plano | Tempo |
+|---|---|---|
+| Ler a tarefa no `PATCH` | Chave primária | 0,15 ms |
+| `UPDATE` com versão comparada | Chave primária | 1,28 ms |
+| Rebaixamento: 600 tarefas abertas de 5 projetos ativos (mais 200 `DONE`, 200 `CANCELED` e 400 de arquivados intocadas) | `tasks_by_assignee` em laço com os projetos ativos | 8,93 ms |
+
+## 10. Próximas entregas (planejadas)
 
 | Microtarefa | Escopo |
 |---|---|
-| `TSK-03` | `PATCH` com `If-Match` (campos por papel: MEMBER responsável só o estado), transições, atribuição e remoção do responsável, reconferência na transação, disputas |
 | `TSK-04` | Arquivados, concorrência, rollback, autorização (`ACC-05`), isolamento (`ISO-04`, `ISO-05`) e laboratório de recuperação (`VAL-03`) |
