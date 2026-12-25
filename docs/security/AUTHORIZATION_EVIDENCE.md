@@ -13,7 +13,7 @@
 **Estado:** implementado em 2026-12-23 (`ACC-05`); estendido com a criação de projetos (`PRJ-01`) e
 com a listagem, a leitura e a alteração de projetos (`PRJ-02`, `PRJ-03`), com o arquivamento
 (`PRJ-04`), com os participantes de projeto (`PRJ-05`) e com criar, listar e ler tarefas (`TSK-02`), com
-alterar tarefas (`TSK-03`) e com o cenário IDOR/BOLA de tarefas (`TSK-04`, em revisão). Cobre as rotas
+alterar tarefas (`TSK-03`) e com o cenário IDOR/BOLA de tarefas (`TSK-04`). Cobre as rotas
 que existem: sessão, organizações, membros, convites e projetos. **Não cobre tarefas**, que não têm
 rota; as permissões delas existem só na matriz e são provadas no nível de unidade
 (`RolePermissionMatrixTest`).

@@ -85,6 +85,21 @@ class ProjectQuotaRulesTest {
         .isInstanceOf(ProjectQuotaExceededException.class);
   }
 
+  /**
+   * ENT-04, ADR-012: over the limit means more active projects than the plan allows, never at the
+   * limit; slots left never go negative, so an organization above FREE after a PRO period shows
+   * zero, not a debt.
+   */
+  @Test
+  void overTheLimitIsStrictlyAboveItAndSlotsLeftNeverGoNegative() {
+    assertThat(new ProjectQuota(4, 5).isOverLimit()).isFalse();
+    assertThat(new ProjectQuota(5, 5).isOverLimit()).isFalse();
+    assertThat(new ProjectQuota(12, 5).isOverLimit()).isTrue();
+    assertThat(new ProjectQuota(3, 5).slotsLeft()).isEqualTo(2);
+    assertThat(new ProjectQuota(5, 5).slotsLeft()).isZero();
+    assertThat(new ProjectQuota(12, 5).slotsLeft()).isZero();
+  }
+
   @Test
   void impossibleCountsAndLimitsAreRefused() {
     assertThatThrownBy(() -> new ProjectQuota(-1, 5)).isInstanceOf(IllegalArgumentException.class);

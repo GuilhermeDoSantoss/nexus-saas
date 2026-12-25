@@ -41,14 +41,22 @@ final class JdbcProjectQuotaRepository implements ProjectQuotaRepository {
   private static final String BOUND_LOCK_WAIT = "set local lock_timeout = '" + LOCK_TIMEOUT + "'";
 
   // In READ COMMITTED a transaction that waited here reads the count the previous holder committed,
-  // never a stale one. now() is the transaction's start time, the same for every statement in it.
+  // never a stale one.
   private static final String LOCK_USAGE =
       """
-      select active_projects, now() as now
+      select active_projects
         from public.usage
        where tenant_id = :tenantId
          for update
       """;
+
+  // The instant the plan in force is decided at (ENT-04, decision D1): the database's wall clock,
+  // read once, in its own statement, after the lock above is held. Not now(): that is the
+  // transaction's start time, and a transaction that began before a PRO period ended but waited
+  // here until after its end would still see PRO. Not clock_timestamp() inside the locking
+  // statement either: its value there may be computed before the wait. One clock for every
+  // instance of the application, under the same lock that serializes the decision.
+  private static final String CLOCK_AFTER_LOCK = "select clock_timestamp()";
 
   private static final String PLAN_PERIODS =
       """
@@ -85,17 +93,19 @@ final class JdbcProjectQuotaRepository implements ProjectQuotaRepository {
   public Optional<LockedUsage> lockUsage(TenantId tenantId) {
     guard.requireActive(tenantId);
     jdbc.sql(BOUND_LOCK_WAIT).update();
+    Optional<Integer> activeProjects;
     try {
-      return jdbc.sql(LOCK_USAGE)
-          .param("tenantId", tenantId.value())
-          .query((row, number) ->
-              new LockedUsage(
-                  row.getInt("active_projects"),
-                  row.getObject("now", OffsetDateTime.class).toInstant()))
-          .optional();
+      activeProjects =
+          jdbc.sql(LOCK_USAGE)
+              .param("tenantId", tenantId.value())
+              .query((row, number) -> row.getInt("active_projects"))
+              .optional();
     } catch (DataAccessException failure) {
       throw LockWaitTimeouts.asTransient(failure, "The usage counter");
     }
+    return activeProjects.map(count ->
+        new LockedUsage(
+            count, jdbc.sql(CLOCK_AFTER_LOCK).query(OffsetDateTime.class).single().toInstant()));
   }
 
   @Override

@@ -13,7 +13,7 @@
 > task.
 
 **Estado:** `TSK-01` integrado na `main` em `8a34abe`, `TSK-02` em `b890f6a` e `TSK-03` em
-`6863c0d`. `TSK-04` (regressão e isolamento) implementado em 2026-12-25, em revisão.
+`6863c0d` e `TSK-04` (regressão e isolamento) em `7c1d5ae`.
 
 ## 1. O que o cliente ganha
 
@@ -229,7 +229,8 @@ mudança, por último.
 VIEWER é recusado com `422`, e o mesmo pedido pode corrigir a atribuição; tarefas de projetos já
 arquivados são preservadas no rebaixamento. **Corrida entre arquivamento e rebaixamento:** evidência
 apresentada (`TaskDemotionArchiveOrderIntegrationTest`, 4 ordens fixadas por travas seguradas, cada
-uma 3 vezes), aceite pendente do responsável:
+uma 3 vezes), **exceção aprovada pelo responsável em 2026-12-25**, com a auditoria e a ordem de locks
+do ADR-006 preservadas:
 
 | Ordem | Resultado |
 |---|---|

@@ -22,8 +22,9 @@ public interface ProjectQuotaRepository {
    * organization locks its own row and never waits for this one. The wait is bounded; past the
    * bound the call fails as a transient error.
    *
-   * @return the counter and the database's time of the transaction, or empty if the organization
-   *     has no counter (a broken provisioning, which the caller fails closed on)
+   * @return the counter and the database clock read right after the lock was acquired (never the
+   *     transaction's start time, which a long wait would leave behind), or empty if the
+   *     organization has no counter (a broken provisioning, which the caller fails closed on)
    */
   Optional<LockedUsage> lockUsage(TenantId tenantId);
 
@@ -56,5 +57,11 @@ public interface ProjectQuotaRepository {
    * @param activeProjects active projects of the organization
    * @param now the database's time of the transaction, the instant of the plan decision
    */
-  record LockedUsage(int activeProjects, Instant now) {}
+  /**
+   * The locked counter and the instant the plan in force is decided at.
+   *
+   * @param activeProjects active projects as committed by the previous holder of the lock
+   * @param lockedAt the database's wall clock read after the lock was acquired (ENT-04, D1)
+   */
+  record LockedUsage(int activeProjects, Instant lockedAt) {}
 }

@@ -80,6 +80,33 @@ passos, usados na transação de quem arquiva: `LockProjectQuotaUseCase` trava o
 consistência e desfaz a transação, nunca sucesso silencioso. A porta `ProjectQuotaRepository` ganhou
 `removeActiveProject`. Detalhes e provas em [arquivamento de projetos](PROJECT_ARCHIVING.md).
 
+## 3.3 Plano vigente e expiração (`ENT-04`)
+
+O plano vigente é **calculado, não agendado** (ADR-012): PRO se existir período PRO `ACTIVE` com
+`starts_at <= instante < ends_at`, senão FREE. O início conta, o fim não; período `SUSPENDED` vale
+como FREE; períodos sobrepostos escolhem o que começou por último.
+
+**De onde vem o instante (decisão D1, 2026-12-25).** Da hora do PostgreSQL, lida com
+`clock_timestamp()` numa instrução própria, **depois** de obtida a trava de `usage`:
+
+| Alternativa | Por que não |
+|---|---|
+| `now()` | É o início da transação: uma reserva que começou antes do fim do PRO e esperou a trava até depois dele ainda decidiria como PRO |
+| `clock_timestamp()` dentro do `SELECT … FOR UPDATE` | O valor pode ser calculado antes da espera |
+| Relógio da aplicação | Cada instância com o seu relógio; a decisão deixaria de ter uma única fonte de hora sob a trava |
+
+O requisito de "relógio injetável" fica atendido pela forma equivalente aprovada: o domínio
+(`EffectivePlan.at(períodos, instante)`) recebe o instante de fora e é testado com instantes
+fixos; a fonte em produção é o banco. Os testes de integração tomam o instante do mesmo relógio do
+banco, nunca do relógio da JVM.
+
+**Expiração sem destruir nada.** Uma organização acima do FREE depois do PRO mantém todos os
+projetos, que seguem editáveis e arquiváveis; a criação fica recusada (`409
+entitlements.quota_exceeded`) enquanto `active_projects >= 5`, e cada arquivamento devolve
+exatamente uma vaga. `ProjectQuota.isOverLimit()` (estritamente acima do limite) e `slotsLeft()`
+(nunca negativo) descrevem essa situação para a consulta do `ENT-05`. A auditoria automática do
+vencimento fica para os pagamentos (decisão D2).
+
 ## 4. Decisão: o FREE como período base permanente
 
 O ponto 7 do [modelo relacional](data/relational-model.md) deixou para o `ENT-01` como representar o
@@ -103,3 +130,4 @@ do período PRO por pagamento entra com a coluna de pagamento (`PAY-02`).
 | Ordem dentro da transação; catálogo sem FREE ou FREE pago não grava nada | `DefaultStartFreePlanUseCaseTest` (4), `PlanTest` (3) |
 | Regra nominal de leitura com fixture | `GlobalTableCatalogIntegrationTest` |
 | Mutações: FREE pago aceito; regra nominal removida | Reprovadas (registro no checklist) |
+| `ENT-04`: PRO futuro não vale; depois do PRO, 8 projetos ficam, um é renomeado, arquivar devolve uma vaga cada, criação recusada até 4 ativos; **criação cuja transação começou antes do fim do PRO e só obteve a trava depois decide como FREE**; controle sem vencimento passa; suspensão não para o período | `PlanValidityIntegrationTest` (6), `ProjectQuotaRulesTest` (+1) |

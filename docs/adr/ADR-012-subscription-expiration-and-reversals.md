@@ -28,14 +28,24 @@ elimina cobrança duplicada: dois checkouts abertos antes da primeira confirmaç
 que chega atrasada, ainda podem gerar dois pagamentos confirmados; o `PAY` precisa de idempotência
 por pagamento e de uma regra explícita para o segundo período.
 
+## Emenda de 2026-12-25 (`ENT-04`, decisões D1 e D2)
+
+- **D1:** o instante da vigência é a hora do PostgreSQL lida com `clock_timestamp()` numa instrução
+  própria, logo depois de obtida a trava de quota, e não o `now()`, que é o início da transação e
+  ficaria para trás numa espera por trava. O domínio recebe o instante de fora, o que mantém a
+  lógica testável com instantes fixos (forma equivalente ao relógio injetável, aprovada). Provado
+  por uma transação iniciada antes do fim do PRO que só obtém a trava depois dele e decide como FREE
+  (`PlanValidityIntegrationTest`).
+- **D2:** a rotina que audita o vencimento (item 5 abaixo) fica para os pagamentos (`PAY`).
+
 ## Decisão proposta
 
 ### Expiração do PRO
 
 1. **O plano vigente é calculado, não agendado.** Plano efetivo = PRO se existir assinatura PRO
    com status `ACTIVE` e `starts_at <= agora < ends_at`; caso contrário, FREE. A verificação
-   ocorre sob o lock de quota (ADR-006), portanto a expiração vale no instante exato, sem
-   depender de job.
+   ocorre sob o lock de quota (ADR-006), com o instante lido depois de obtido o lock (emenda D1),
+   portanto a expiração vale no instante exato, sem depender de job.
 2. **Nenhum dado é excluído ou arquivado automaticamente.** Projetos e tarefas existentes
    continuam legíveis e editáveis. A organização preserva seus dados e volta às restrições do
    FREE.
