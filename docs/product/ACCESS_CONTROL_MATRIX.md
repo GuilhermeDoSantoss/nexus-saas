@@ -124,11 +124,19 @@ para qualquer papel, na resolução do contexto de tenant (invariante I9).
 | Atualizar tarefa (qualquer campo) | ✅ | ✅ | 🔸 N4 | ❌ | ❌ |
 | Atribuir / reatribuir responsável | ✅ | ✅ | 🔸 N4 | ❌ | ❌ |
 | Atualizar tarefa atribuída a si | ✅ | ✅ | 🔸 N4 | 🔸 N5 | ❌ |
+| Ser responsável por tarefa | 🔸 N6 | 🔸 N6 | 🔸 N6 | 🔸 N6 | ❌ |
 
 - **N5** — MEMBER altera somente tarefas das quais é o responsável, e apenas o estado. **Decidido em
   2026-12-25 (`GOV-05`):** o progresso é o próprio estado; MEMBER não edita título, descrição,
   prazo nem responsável, não reatribui e não move a tarefa de projeto. Antes da decisão, o texto
   admitia também "campos de descrição/progresso".
+- **N6** — Responsável por tarefa precisa participar do projeto, qualquer que seja o papel, e o
+  papel precisa poder ter tarefas: VIEWER nunca é responsável. **Decidido em 2026-12-25
+  (`TSK-03`):** VIEWER não recebe novas atribuições; quem é rebaixado a VIEWER perde, na mesma
+  transação e com auditoria, as tarefas `TODO`, `IN_PROGRESS` e `BLOCKED` de projetos ativos; as
+  `DONE` e `CANCELED` guardam o histórico; reabrir uma tarefa revalida o responsável; uma promoção
+  posterior não restaura atribuições; tarefas de projetos arquivados não mudam. Permissão
+  `TASK_HOLD_ASSIGNMENT`, perguntada sobre o papel do responsável, não de quem chama.
 
 ### 3.5 API de integração (service principal)
 
@@ -164,7 +172,7 @@ da organização somente se restar outro OWNER.
 | I4 | Convite expirado, revogado ou já usado não gera membership | Estado e validade verificados na mesma transação do aceite; unicidade no banco | FR-ACC-05, FR-ACC-06 |
 | I5 | Convite só é aceito pelo destinatário pretendido e só gera membership no tenant do convite | Comparação da identidade autenticada com o destinatário; tenant obtido do convite, nunca da requisição | FR-ACC-05 |
 | I6 | Membership revogada perde acesso na requisição seguinte | Membership ativa consultada no PostgreSQL a cada operação; cache nunca é autoridade | FR-ISO-08 |
-| I7 | Responsável por tarefa e membro de projeto têm membership ativa na mesma organização | Chaves estrangeiras compostas por tenant e validação no caso de uso | FR-PRJ-06, FR-TSK-03 |
+| I7 | Responsável por tarefa e membro de projeto têm membership ativa na mesma organização; responsável por tarefa aberta de projeto ativo nunca é VIEWER (N6) | Chaves estrangeiras compostas por tenant (participação), validação no caso de uso com a associação travada (papel) e desatribuição no rebaixamento | FR-PRJ-06, FR-TSK-03 |
 | I8 | Somente OWNER inicia contratação e vê pagamentos | Verificação central; teste por papel | FR-PAY-01, FR-PAY-11 |
 | I9 | Organização suspensa não aceita operações de negócio — leituras e mutações — de nenhum papel; os dados são preservados | Status verificado na resolução do contexto de tenant; `403` com `code` específico (`GOV-15`) | FR-ORG-05 |
 | I10 | Operador da plataforma não tem acesso implícito a dados de tenant | Não existe papel de plataforma; acesso só por membership; teste de que nenhuma rota ignora a resolução de contexto | FR-ISO-01 |
@@ -190,7 +198,8 @@ na tabela como registro da decisão e da alternativa descartada. Q6 e Q7 continu
 
 - Uma verificação por célula da matriz (papel × ação), positiva ou negativa.
 - Testes de escalada: ADMIN tentando conceder OWNER; ADMIN atuando sobre OWNER; qualquer papel
-  tentando elevar o próprio papel; MEMBER alterando tarefa alheia ou reatribuindo.
+  tentando elevar o próprio papel; MEMBER alterando tarefa alheia ou reatribuindo; VIEWER recebendo
+  tarefa por atribuição ou por reabertura (N6).
 - Casos positivos do ADMIN, para fixar o limite exato: ADMIN convida e promove a ADMIN; ADMIN
   altera o papel de outro ADMIN e o remove.
 - Organização `SUSPENDED`: leitura e mutação de cada papel recebem `403` com o `code` específico.
