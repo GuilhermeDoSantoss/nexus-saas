@@ -13,11 +13,14 @@ import com.guilhermedosantoss.nexus.projects.application.dto.ProjectMember;
 import com.guilhermedosantoss.nexus.projects.application.dto.ProjectMemberCommand;
 import com.guilhermedosantoss.nexus.projects.application.port.ProjectAssignments;
 import com.guilhermedosantoss.nexus.projects.application.port.ProjectRevisions;
+import com.guilhermedosantoss.nexus.projects.application.port.TaskStore;
 import com.guilhermedosantoss.nexus.projects.domain.project.Project;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectArchivedException;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectId;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectName;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectStatus;
+import com.guilhermedosantoss.nexus.projects.domain.task.Task;
+import com.guilhermedosantoss.nexus.projects.domain.task.TaskId;
 import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
@@ -51,6 +54,7 @@ class ProjectMemberUseCasesTest {
   private static final IdentityId CALLER = new IdentityId(UUID.randomUUID());
   private static final IdentityId TARGET = new IdentityId(UUID.randomUUID());
   private static final ProjectId PROJECT = ProjectId.generate();
+  private static final TaskId TASK = TaskId.generate();
   private static final Instant AT = Instant.parse("2026-12-25T12:00:00Z");
 
   private final List<String> events = new ArrayList<>();
@@ -59,6 +63,7 @@ class ProjectMemberUseCasesTest {
   private boolean callerAssigned = true;
   private ProjectStatus status = ProjectStatus.ACTIVE;
   private boolean rowChanges = true;
+  private List<TaskId> tasksOfTarget = List.of();
 
   private final PermissionGuard guard = new DefaultPermissionGuard(RolePermissionMatrix.standard());
   private final RecordAuditEventUseCase audit =
@@ -88,6 +93,7 @@ class ProjectMemberUseCasesTest {
           new RecordingRunner(),
           new RecordingRevisions(),
           new RecordingAssignments(),
+          new RecordingTasks(),
           memberPair,
           unusedRole,
           audit);
@@ -108,6 +114,28 @@ class ProjectMemberUseCasesTest {
             "lock memberships",
             "assign",
             "audit project.member_assigned " + PROJECT + ":" + TARGET,
+            "commit");
+  }
+
+  /**
+   * GOV-05: the participant's tasks lose their assignee first, each audited, then the participation
+   * goes; the foreign key to project_members would refuse the other order.
+   */
+  @Test
+  void unassigningAParticipantUnassignsItsTasksFirstAndAuditsEach() {
+    tasksOfTarget = List.of(TASK);
+
+    unassign.execute(command(TenantRole.OWNER));
+
+    assertThat(events)
+        .containsExactly(
+            "begin",
+            "lock project",
+            "lock memberships",
+            "unassign tasks",
+            "audit task.unassigned " + TASK,
+            "unassign",
+            "audit project.member_unassigned " + PROJECT + ":" + TARGET,
             "commit");
   }
 
@@ -186,10 +214,15 @@ class ProjectMemberUseCasesTest {
           }
         };
 
-    new ReleaseAssignmentsOnMembershipEnd(everywhere, record -> audited.add(record.resourceId()))
+    tasksOfTarget = List.of(TASK);
+
+    new ReleaseAssignmentsOnMembershipEnd(
+            everywhere, new RecordingTasks(), record -> audited.add(record.resourceId()))
         .membershipEnded(new TenantContext(TENANT, CALLER), TARGET);
 
-    assertThat(audited).containsExactly(PROJECT + ":" + TARGET, other + ":" + TARGET);
+    // The tasks first: the foreign key to project_members refuses the removal otherwise.
+    assertThat(audited)
+        .containsExactly(TASK.toString(), PROJECT + ":" + TARGET, other + ":" + TARGET);
   }
 
   private static ProjectMemberCommand command(TenantRole role) {
@@ -264,6 +297,37 @@ class ProjectMemberUseCasesTest {
     public List<ProjectMember> members(
         TenantId tenantId, ProjectId projectId, PageRequest<IdentityId> page) {
       throw new AssertionError("Changing members lists nothing");
+    }
+  }
+
+  // Unassigns the target's tasks, as the store would, and records the step.
+  private final class RecordingTasks implements TaskStore {
+
+    @Override
+    public StoredTask insert(Task task) {
+      throw new AssertionError("Member administration creates no task");
+    }
+
+    @Override
+    public Optional<StoredTask> find(TenantId tenantId, TaskId taskId) {
+      throw new AssertionError("Member administration reads no task");
+    }
+
+    @Override
+    public Optional<Revision> update(Task changed, long readVersion) {
+      throw new AssertionError("Member administration changes no task directly");
+    }
+
+    @Override
+    public List<TaskId> unassignInProject(
+        TenantId tenantId, ProjectId projectId, IdentityId member) {
+      events.add("unassign tasks");
+      return tasksOfTarget;
+    }
+
+    @Override
+    public List<TaskId> unassignEverywhere(TenantId tenantId, IdentityId member) {
+      return tasksOfTarget;
     }
   }
 }
