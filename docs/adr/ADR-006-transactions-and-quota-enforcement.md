@@ -47,8 +47,19 @@ porque depende do plano vigente no tempo.
 ### 3. Ordem global de aquisição de locks
 
 ```
-usage → subscriptions → payments → projects → project_members → tasks → memberships → tenants
+usage → subscriptions → payments → projects → memberships → project_members → tasks → tenants
 ```
+
+**Emenda aprovada em 2026-12-25** (antes: `… → projects → project_members → tasks → memberships →
+tenants`). `memberships` passou para antes de `project_members` e `tasks`. Motivo: a saída de um
+membro (`ACC-02`) trava a associação `FOR UPDATE` e, na mesma transação, remove atribuições e
+desatribui tarefas; quem atribui participantes (`PRJ-05`) e quem altera tarefas (`TSK`) trava as
+associações antes de escrever. Com a ordem antiga, um escritor de tarefa que travasse a tarefa e
+depois esperasse a associação formaria ciclo com a saída. A ordem relativa das demais operações não
+mudou (`usage` antes de `projects`, `tenants` por último), e todos os fluxos existentes já seguiam a
+nova ordem: criação (`usage` → `memberships`), arquivamento (`usage` → `projects` → `memberships`),
+alteração de projeto (`projects` → `memberships`), participantes (`projects` → `memberships` →
+`project_members`), administração de membros (`memberships` → `tenants`).
 
 Todo use case que precise de mais de um lock os adquire nessa ordem. A tabela é mantida em
 `.junie/guidelines_database.md` e revisada a cada lock novo. `tenants` entrou no fim em 2026-12-23

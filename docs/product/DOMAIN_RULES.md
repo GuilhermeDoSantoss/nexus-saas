@@ -37,7 +37,8 @@ Regras:
 
 ## 2. Máquina de estados de tarefas
 
-Estados: `TODO`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `CANCELED`.
+Estados: `TODO`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `CANCELED`. **Decidido em 2026-12-25
+(`GOV-05`)**, com `BLOCKED → DONE` acrescentada; o progresso de uma tarefa é o próprio estado.
 
 ```mermaid
 stateDiagram-v2
@@ -47,6 +48,7 @@ stateDiagram-v2
     IN_PROGRESS --> DONE
     IN_PROGRESS --> TODO
     BLOCKED --> IN_PROGRESS
+    BLOCKED --> DONE
     DONE --> IN_PROGRESS: reabrir
     TODO --> CANCELED
     IN_PROGRESS --> CANCELED
@@ -58,7 +60,7 @@ stateDiagram-v2
 |---|:-:|:-:|:-:|:-:|:-:|
 | **TODO** | — | ✅ | ❌ | ❌ | ✅ |
 | **IN_PROGRESS** | ✅ | — | ✅ | ✅ | ✅ |
-| **BLOCKED** | ❌ | ✅ | — | ❌ | ✅ |
+| **BLOCKED** | ❌ | ✅ | — | ✅ | ✅ |
 | **DONE** | ❌ | ✅ (reabrir) | ❌ | — | ❌ |
 | **CANCELED** | ❌ | ❌ | ❌ | ❌ | — (terminal) |
 
@@ -70,12 +72,15 @@ Regras:
 4. Transição para o mesmo estado não é uma transição: é tratada como atualização sem mudança de
    estado.
 5. Quem pode transicionar segue a [matriz](ACCESS_CONTROL_MATRIX.md): OWNER, ADMIN, MANAGER
-   atribuído ao projeto e MEMBER responsável pela tarefa.
+   atribuído ao projeto e MEMBER responsável pela tarefa. O MEMBER responsável altera somente o
+   estado: nunca título, descrição, prazo ou responsável.
 6. Tarefas de projeto arquivado ficam somente leitura, qualquer que seja o estado.
 7. Tarefa sempre pertence ao projeto e ao tenant indicados na rota; o responsável precisa ser
    membro do projeto com membership ativa na organização.
 8. Transições relevantes (conclusão, cancelamento, reabertura, troca de responsável) são auditadas.
 9. Atualizações usam `ETag` / `If-Match`.
+10. O prazo (`due_date`) é opcional, uma data de calendário sem hora, sem notificação nem
+    lembrete (`GOV-13`).
 
 Contagens do dashboard (proposta): "concluídas" = `DONE`; "pendentes" = `TODO` + `IN_PROGRESS` +
 `BLOCKED`; `CANCELED` não entra em nenhuma das duas.

@@ -11,7 +11,8 @@
 > a contract in `shared` implemented by `projects` (GOV-05 Q6): before this, a member who left and
 > returned through a new invitation got its old projects back.
 
-**Estado:** implementado em 2026-12-25, em revisão.
+**Estado:** **concluído** (aceito em 2026-12-25; integrado na `main` em `4c83c23`, CI e CodeQL
+verdes).
 
 ## 1. O que o cliente ganha
 

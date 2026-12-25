@@ -8,7 +8,8 @@
 > states are internal; their mapping to the provider's official statuses is in ADR-007, validated
 > against the official documentation and not yet proven in the sandbox.
 
-Status: sem código implementado. As máquinas abaixo são **propostas pendentes de aprovação**,
+Status: a máquina de tarefas (seção 1) foi **decidida em 2026-12-25** (`GOV-05`, com `BLOCKED →
+DONE`) e é implementada pelo `TSK-01`. As demais máquinas abaixo são **propostas pendentes de aprovação**,
 exceto o que foi **decidido em 2026-12-20**: o efeito da organização suspensa e o significado
 dos status da assinatura (`GOV-15`, seções 3, 6 e 7) e o alcance dos papéis nas regras de
 membership (`GOV-16`, seção 5).
@@ -27,6 +28,7 @@ stateDiagram-v2
     IN_PROGRESS --> DONE : concluir
     IN_PROGRESS --> TODO : devolver
     BLOCKED --> IN_PROGRESS : desbloquear
+    BLOCKED --> DONE : concluir
     DONE --> IN_PROGRESS : reabrir
     TODO --> CANCELED : cancelar
     IN_PROGRESS --> CANCELED : cancelar
