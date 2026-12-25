@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.projects.domain.project;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -15,6 +16,26 @@ public record ProjectId(UUID value) {
     Objects.requireNonNull(value, "value");
     if (value.version() != 4) {
       throw new IllegalArgumentException("A project identifier is a UUID version 4");
+    }
+  }
+
+  /**
+   * The identifier named by {@code text}, when it is one this API could have issued: a canonical,
+   * lower-case UUID version 4. Anything else names no project, so callers answer it as a project
+   * that does not exist instead of as a malformed request.
+   */
+  public static Optional<ProjectId> parse(String text) {
+    if (text == null) {
+      return Optional.empty();
+    }
+    try {
+      UUID value = UUID.fromString(text);
+      // UUID.fromString accepts shortened groups and upper case; only the canonical form is ours.
+      return value.version() == 4 && value.toString().equals(text)
+          ? Optional.of(new ProjectId(value))
+          : Optional.empty();
+    } catch (IllegalArgumentException notAUuid) {
+      return Optional.empty();
     }
   }
 

@@ -76,6 +76,17 @@ public final class VersionPrecondition {
   }
 
   /**
+   * What an {@code If-Match} value means for a representation that is the same for every caller (a
+   * project, PRJ-03): the versions of the listed strong tags {@link #entityTag(long)} could have
+   * issued. A tag issued with a variant never matches here.
+   *
+   * @param ifMatch the header value, repeated lines joined by commas, or {@code null} when absent
+   */
+  public static VersionCondition condition(String ifMatch) {
+    return parse(ifMatch, null);
+  }
+
+  /**
    * What an {@code If-Match} value means in the representation named by {@code variant}: the
    * versions of the listed strong tags this API could have issued for that variant.
    *
@@ -148,9 +159,12 @@ public final class VersionPrecondition {
     return next;
   }
 
-  // The version an opaque value names in this variant, or null when it is not a tag this API
-  // could have issued for it: those tags never match under strong comparison.
+  // The version an opaque value names in this variant (none: the bare version), or null when it is
+  // not a tag this API could have issued for it: those tags never match under strong comparison.
   private static Long versionOf(String opaque, String variant) {
+    if (variant == null) {
+      return VERSION.matcher(opaque).matches() ? Long.valueOf(opaque) : null;
+    }
     String suffix = VARIANT_SEPARATOR + variant;
     if (!opaque.endsWith(suffix)) {
       return null;

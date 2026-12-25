@@ -35,3 +35,5 @@ databaseChangeLog:
       file: db/changelog/entitlements/project-quota.sql
   - include:
       file: db/changelog/projects/projects.sql
+  - include:
+      file: db/changelog/projects/project-read-and-update.sql
