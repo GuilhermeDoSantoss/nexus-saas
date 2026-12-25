@@ -18,9 +18,9 @@ no checklist.
 | Elemento | Regra |
 |---|---|
 | `limit` | Inteiro de 1 a 100; padrão 50. Fora da faixa: `400 request.validation_failed`; não numérico: `400 request.invalid_parameter` |
-| `cursor` | Opcional; o valor exato de `nextCursor` da página anterior, codificado na URL. Inválido: `400` com o código da lista (`organization.invalid_member_cursor` em membros e colaboradores, `invitation.invalid_cursor` em convites) |
+| `cursor` | Opcional; o valor exato de `nextCursor` da página anterior, codificado na URL. Inválido: `400` com o código da lista (`organization.invalid_member_cursor` em membros e colaboradores, `invitation.invalid_cursor` em convites, `project.invalid_cursor` em projetos) |
 | Resposta | `200 {"items": [...], "nextCursor": "..." \| null}` |
-| Ordem | Total, com o identificador como desempate. Membros e colaboradores: identidade, crescente. Convites: instante de criação e identificador, decrescente |
+| Ordem | Total, com o identificador como desempate. Membros e colaboradores: identidade, crescente. Convites e projetos: instante de criação e identificador, decrescente |
 | Fim | `nextCursor: null`; a lista vazia é uma página vazia com `nextCursor: null` |
 
 **Vínculo do cursor.** Cada cursor vale só para a lista e o filtro em que foi emitido:
@@ -80,7 +80,8 @@ Cursor inválido (o valor enviado não aparece na resposta):
 | Item novo antes da posição atual | Não aparece nesta navegação; aparece na próxima, a partir do início |
 | Campo de ordenação muda durante a navegação | Hoje nenhuma lista ordena por campo mutável (identidade e instante de criação não mudam). Uma lista futura que ordene por campo mutável pode repetir ou omitir esse item; a garantia vale para a posição, não para um retrato |
 | Membro removido entre páginas | A página seguinte responde `404 tenant.not_found`: cada página é autorizada de novo |
-| Cursor de outra organização | Só posiciona a lista da organização da rota; nada da outra aparece (Row-Level Security e o predicado de tenant) |
+| Cursor de outra organização | Membros, colaboradores e convites: só posiciona a lista da organização da rota; nada da outra aparece (Row-Level Security e o predicado de tenant). Projetos (`PRJ-02`): `400 project.invalid_cursor`, porque o cursor leva uma impressão digital da organização, como pede o FR-API-04 para a lista de projetos ([consulta de projetos](../architecture/PROJECT_ACCESS.md), seção 3) |
+| Visibilidade por papel (projetos) | O escopo (organização ou projetos atribuídos) vem da matriz em toda página e é predicado da mesma consulta que pagina: projetos invisíveis nunca encurtam uma página |
 
 Não há retrato transacional entre requisições: cada página é uma transação curta de leitura. Uma
 transação aberta entre requisições HTTP seguraria uma conexão e locks pelo tempo do usuário.

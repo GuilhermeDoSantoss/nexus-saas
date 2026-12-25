@@ -266,7 +266,10 @@ Implementado no `ENT-02` (`JdbcProjectQuotaRepository`), na transação da cria�
 `usage` → `subscriptions` → `payments` → `projects` → `project_members` → `tasks` → `memberships`
 → `tenants` (linha da própria organização, só na alteração de configurações do `ORG-03`).
 A criação de projeto trava `usage` e depois a membership de quem cria (`FOR SHARE`); projeto e
-atribuição são linhas novas, pelas quais nenhuma outra transação espera.
+atribuição são linhas novas, pelas quais nenhuma outra transação espera. A alteração de projeto trava
+a linha do projeto e depois a membership de quem altera (`FOR SHARE`). Quem mudar atribuições de
+projeto trava antes a linha do projeto; a aplicação não trava linhas de `project_members` (não tem
+`UPDATE` nelas).
 Todo fluxo que precise de mais de um lock (criar, arquivar, importar, ativar assinatura) os
 adquire nessa ordem para não gerar deadlock. Um lock novo exige atualizar esta linha e o ADR.
 

@@ -18,6 +18,7 @@ import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdenti
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationEmail;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
 import com.guilhermedosantoss.nexus.projects.adapter.inbound.web.ProjectAPI;
+import com.guilhermedosantoss.nexus.projects.domain.project.ProjectId;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
@@ -29,6 +30,7 @@ import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
+import com.guilhermedosantoss.nexus.testsupport.ProjectFixture;
 import com.guilhermedosantoss.nexus.testsupport.ServicePrincipalLinkRunbook;
 import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
@@ -37,6 +39,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -63,7 +66,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p><b>The matrix.</b> Every route of the product is called by every kind of caller: the five
  * roles of organization A; a member of B only; a revoked ADMIN of A; the OWNER of a suspended
  * organization; nobody; and three service principals (linked to A, unlinked, linked without the
- * scope). Each of the 156 cells is a test of its own, named after the expected answer, which comes
+ * scope). Each of the 192 cells is a test of its own, named after the expected answer, which comes
  * from {@link AuthorizationBoundaryExpectations}, written by hand from the approved decisions.
  * Every write acts on a fresh target, so a cell never depends on another; every refused cell reads
  * the target's persisted state before and after and requires it unchanged.
@@ -158,7 +161,7 @@ class AuthorizationBoundaryHttpIntegrationTest {
 
   // -------------------------------------------------------------------------------- the matrix
 
-  /** One test per route and caller: 13 routes × 12 callers. */
+  /** One test per route and caller: 16 routes × 12 callers. */
   @TestFactory
   Stream<DynamicTest> everyRouteAnswersEveryCallerAsTheApprovedMatrixSays() {
     return Arrays.stream(Action.values())
@@ -296,6 +299,24 @@ class AuthorizationBoundaryHttpIntegrationTest {
                     name),
             Request.NO_CHECK);
       }
+      case PROJECT_LIST -> Request.read(path(ProjectAPI.PROJECTS_PATH, tenant));
+      case PROJECT_READ ->
+          Request.read(
+              path(ProjectAPI.PROJECT_PATH, tenant)
+                  .replace("{projectId}", unassignedProject(tenant).toString()));
+      case PROJECT_UPDATE -> {
+        ProjectId target = unassignedProject(tenant);
+        yield new Request(
+            "PATCH",
+            path(ProjectAPI.PROJECT_PATH, tenant).replace("{projectId}", target.toString()),
+            Map.of("If-Match", "\"0\""),
+            "{\"name\":\"Limites " + UUID.randomUUID().toString().substring(0, 8) + "\"}",
+            () ->
+                text(
+                    "select name || ' ' || version from public.projects where id = ?",
+                    target.value()),
+            Request.NO_CHECK);
+      }
       case INVITATION_LIST ->
           Request.read(path(InvitationAPI.INVITATIONS_PATH, tenant))
               .whenSucceeded((who, body) ->
@@ -315,6 +336,16 @@ class AuthorizationBoundaryHttpIntegrationTest {
             Request.NO_CHECK);
       }
     };
+  }
+
+  /**
+   * A fresh project of {@code tenant}, created by its OWNER and assigned to nobody (a fixture:
+   * assigning participants is PRJ-05), so the matrix decides by role alone: OWNER and ADMIN reach
+   * it, MANAGER, MEMBER and VIEWER do not.
+   */
+  private ProjectId unassignedProject(TenantId tenant) throws SQLException {
+    return ProjectFixture.project(
+        tenant, owners.get(tenant).identityId(), "Limites projeto", Instant.now());
   }
 
   /** A listing of A never shows the member of B. */

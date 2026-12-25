@@ -93,17 +93,26 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app plans.code SELECT
       nexus_app plans.requires_payment SELECT
       nexus_app project_members.identity_id INSERT
+      nexus_app project_members.identity_id SELECT
       nexus_app project_members.project_id INSERT
+      nexus_app project_members.project_id SELECT
       nexus_app project_members.tenant_id INSERT
+      nexus_app project_members.tenant_id SELECT
       nexus_app projects.created_at SELECT
       nexus_app projects.created_by INSERT
+      nexus_app projects.created_by SELECT
       nexus_app projects.description INSERT
+      nexus_app projects.description SELECT
+      nexus_app projects.description UPDATE
       nexus_app projects.id INSERT
       nexus_app projects.id SELECT
       nexus_app projects.name INSERT
+      nexus_app projects.name SELECT
+      nexus_app projects.name UPDATE
       nexus_app projects.status SELECT
       nexus_app projects.tenant_id INSERT
       nexus_app projects.tenant_id SELECT
+      nexus_app projects.updated_at SELECT
       nexus_app projects.version SELECT
       nexus_app provisioning_requests.idempotency_key INSERT
       nexus_app provisioning_requests.identity_id INSERT

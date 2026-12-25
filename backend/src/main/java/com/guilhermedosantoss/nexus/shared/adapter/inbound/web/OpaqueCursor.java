@@ -29,7 +29,10 @@ import java.util.regex.Pattern;
  */
 public final class OpaqueCursor {
 
-  /** The longest cursor accepted; the longest one encoded today is well under half of it. */
+  /**
+   * The longest cursor accepted. The longest one encoded today is the project list's (kind, time,
+   * identifier and organization fingerprint): 104 characters.
+   */
   public static final int MAX_LENGTH = 128;
 
   private static final Pattern KIND = Pattern.compile("[a-z][a-z-]{0,31}");

@@ -90,6 +90,73 @@ class ProjectRulesTest {
   }
 
   @Test
+  void aRevisionChangesOnlyTheNameAndTheDescription() {
+    Project stored = stored(ProjectStatus.ACTIVE);
+
+    Project revised =
+        stored.revise(ProjectName.of("Novo"), ProjectDescription.of("Outra")).orElseThrow();
+
+    assertThat(revised.name().value()).isEqualTo("Novo");
+    assertThat(revised.description()).map(ProjectDescription::value).contains("Outra");
+    assertThat(revised.id()).isEqualTo(stored.id());
+    assertThat(revised.tenantId()).isEqualTo(stored.tenantId());
+    assertThat(revised.createdBy()).isEqualTo(stored.createdBy());
+    assertThat(revised.status()).isEqualTo(ProjectStatus.ACTIVE);
+    assertThat(stored.revise(ProjectName.of("Atual"), Optional.empty()))
+        .as("removing the description is a revision")
+        .isPresent();
+  }
+
+  @Test
+  void aRevisionToTheCurrentValuesIsNoRevision() {
+    Project stored = stored(ProjectStatus.ACTIVE);
+
+    assertThat(stored.revise(ProjectName.of("  Atual "), ProjectDescription.of(" Antiga ")))
+        .isEmpty();
+  }
+
+  @Test
+  void anArchivedProjectRefusesEveryRevision() {
+    Project archived = stored(ProjectStatus.ARCHIVED);
+
+    assertThatThrownBy(
+            () -> archived.revise(ProjectName.of("Atual"), ProjectDescription.of("Antiga")))
+        .isInstanceOfSatisfying(
+            ProjectArchivedException.class,
+            refused -> assertThat(refused.code().value()).isEqualTo("project.archived"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "not-a-uuid",
+        "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+        "0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9",
+        "f1e2d3c-4b5a-4978-8695-a4b3c2d1e0f9",
+        ""
+      })
+  @NullSource
+  void onlyACanonicalVersion4TextNamesAProject(String text) {
+    assertThat(ProjectId.parse(text)).isEmpty();
+  }
+
+  @Test
+  void aCanonicalVersion4TextNamesAProject() {
+    ProjectId id = ProjectId.generate();
+    assertThat(ProjectId.parse(id.toString())).contains(id);
+  }
+
+  private static Project stored(ProjectStatus status) {
+    return Project.stored(
+        new TenantId(UUID.randomUUID()),
+        ProjectId.generate(),
+        ProjectName.of("Atual"),
+        ProjectDescription.of("Antiga"),
+        status,
+        new IdentityId(UUID.randomUUID()));
+  }
+
+  @Test
   void anIdentifierThatIsNotVersion4IsRefused() {
     UUID timeBased = UUID.fromString("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
     assertThatThrownBy(() -> new ProjectId(timeBased)).isInstanceOf(IllegalArgumentException.class);

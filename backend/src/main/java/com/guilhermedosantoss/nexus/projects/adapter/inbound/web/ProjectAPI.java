@@ -2,40 +2,76 @@ package com.guilhermedosantoss.nexus.projects.adapter.inbound.web;
 
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * Projects of an organization, browser API ({@code PRJ-01}).
+ * Projects of an organization, browser API ({@code PRJ-01}, {@code PRJ-02}, {@code PRJ-03}).
+ * Session required; the organization comes from the route through the tenant resolver. Answers
+ * common to every route: {@code 401} without a session; {@code 403 tenant.suspended}; {@code 404
+ * tenant.not_found} without an active membership; a bearer token is not a session.
  *
- * <p>{@code POST /app/api/v1/organizations/{tenantId}/projects} with {@code {"name": "...",
- * "description": "..."}} creates a project within the plan's quota. Session and CSRF token are
- * required; the organization comes from the route through the tenant resolver.
+ * <p><b>Create</b>: {@code POST .../projects} with {@code {"name": "...", "description": "..."}},
+ * CSRF token required.
  *
  * <ul>
  *   <li>{@code 201} with the project, a {@code Location} naming it and an {@code ETag} naming its
- *       version. The route of that location answers when reading a project exists ({@code PRJ-02});
- *       until then it is the stable address of the new project, not a readable resource.
+ *       version;
  *   <li>{@code 400 project.invalid_name}, {@code project.invalid_description} or {@code
- *       request.validation_failed};
- *   <li>{@code 401} without a session; {@code 403} without a valid CSRF token or with a bearer
- *       token; {@code 403 authorization.permission_denied} for MEMBER and VIEWER, or a role lost
- *       during the request; {@code 403 tenant.suspended}; {@code 404 tenant.not_found} without an
- *       active membership, including one revoked during the request;
+ *       request.validation_failed}; {@code 403} without a valid CSRF token; {@code 403
+ *       authorization.permission_denied} for MEMBER and VIEWER, or a role lost during the request;
+ *       {@code 404 tenant.not_found} also for a membership revoked during the request;
  *   <li>{@code 409 entitlements.quota_exceeded} at the plan's limit of active projects; nothing is
  *       created;
  *   <li>{@code 503} when the organization's quota stays locked past the bound, or the database is
  *       unavailable; nothing is created and the request can be repeated.
  * </ul>
  *
+ * <p><b>List</b>: {@code GET .../projects?limit=50&cursor=...}, newest first, ties by identifier.
+ * OWNER and ADMIN see every project; MANAGER, MEMBER and VIEWER see the projects they are assigned
+ * to (FR-PRJ-03). {@code limit} 1 to 100 (default 50), otherwise {@code 400
+ * request.validation_failed}; a cursor this API did not issue for this organization: {@code 400
+ * project.invalid_cursor}.
+ *
+ * <p><b>Read</b>: {@code GET .../projects/{projectId}}: {@code 200} with the project and its {@code
+ * ETag}. A project that does not exist, is of another organization, or is not visible to the caller
+ * answers {@code 404 project.not_found}, the same in the three cases (FR-PRJ-04).
+ *
+ * <p><b>Change</b>: {@code PATCH .../projects/{projectId}} with {@code If-Match} and any of {@code
+ * {"name": "...", "description": "..."}} (see {@link UpdateProjectRequest}), CSRF token required.
+ * OWNER and ADMIN change any project, a MANAGER the projects it is assigned to (FR-PRJ-05).
+ *
+ * <ul>
+ *   <li>{@code 200} with the project as stored and its new {@code ETag}; a change that alters
+ *       nothing answers the current project and moves no version;
+ *   <li>{@code 400} as for create, or {@code request.invalid_precondition} for malformed {@code
+ *       If-Match}; {@code 403 authorization.permission_denied} for MEMBER and VIEWER, or for a
+ *       member who may read the project but not change it after a role change; {@code 404
+ *       project.not_found} as for read, including a MANAGER not assigned to it;
+ *   <li>{@code 409 project.archived}; {@code 412 project.version_mismatch} when {@code If-Match}
+ *       names no current version; {@code 428 request.precondition_required} without {@code
+ *       If-Match} or with {@code *};
+ *   <li>{@code 503} when the project stays locked by another change past the bound.
+ * </ul>
+ *
  * <p>Not exposed on the integration API ({@code /api/v1}): no machine-to-machine contract or scope
- * for projects has been decided (GOV-05 Q7), so a service principal creates nothing.
+ * for projects has been decided (GOV-05 Q7).
  */
 public interface ProjectAPI {
 
   String PROJECTS_PATH = "/app/api/v1/organizations/{tenantId}/projects";
+
+  String PROJECT_PATH = PROJECTS_PATH + "/{projectId}";
 
   @PostMapping(
       path = PROJECTS_PATH,
@@ -43,4 +79,24 @@ public interface ProjectAPI {
       produces = MediaType.APPLICATION_JSON_VALUE)
   ResponseEntity<ProjectResponse> create(
       TenantAccess access, @Valid @RequestBody CreateProjectRequest request);
+
+  @GetMapping(path = PROJECTS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+  ProjectPageResponse list(
+      TenantAccess access,
+      @RequestParam(name = "limit", defaultValue = "50") @Min(1) @Max(100) int limit,
+      @RequestParam(name = "cursor", required = false) String cursor);
+
+  @GetMapping(path = PROJECT_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+  ResponseEntity<ProjectResponse> get(
+      TenantAccess access, @PathVariable("projectId") String projectId);
+
+  @PatchMapping(
+      path = PROJECT_PATH,
+      consumes = MediaType.APPLICATION_JSON_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  ResponseEntity<ProjectResponse> update(
+      TenantAccess access,
+      @PathVariable("projectId") String projectId,
+      @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+      @Valid @RequestBody UpdateProjectRequest request);
 }
