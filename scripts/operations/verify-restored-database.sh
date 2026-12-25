@@ -290,6 +290,53 @@ if [ "$projects" -gt 0 ]; then
   else
     fail "$stale project assignment(s) belong to revoked memberships"
   fi
+  # Tasks (TSK-01 to TSK-04): each organization sees exactly its own tasks; a change of a task, as
+  # the runtime role in its organization, moves its version by one and no task can be deleted (both
+  # rolled back); and no open task of an active project is held by a VIEWER (N6), the invariant the
+  # role change keeps. Skipped when there are no tasks.
+  tasks=$(admin "select count(*) from public.tasks")
+  if [ "$tasks" -gt 0 ]; then
+    isolated_tasks=0
+    for tenant in $(admin "select distinct tenant_id from public.tasks order by 1"); do
+      expected=$(admin "select count(*) from public.tasks where tenant_id = '$tenant'")
+      seen=$(as_app "begin; select set_config('app.tenant_id', '$tenant', true) is null;
+                     select count(*) || ':' || count(*) filter (where tenant_id <> '$tenant')
+                       from public.tasks;
+                     commit;" | sed -n 3p)
+      [ "$seen" = "$expected:0" ] && isolated_tasks=$((isolated_tasks + expected))
+    done
+    if [ "$isolated_tasks" = "$tasks" ]; then
+      pass "each organization sees exactly its own tasks ($tasks in total)"
+    else
+      fail "only $isolated_tasks of $tasks tasks are visible to exactly their organization"
+    fi
+    set -- $(admin "select tenant_id || ' ' || id || ' ' || version from public.tasks
+                     order by tenant_id, id limit 1")
+    bumped=$(as_app "begin; select set_config('app.tenant_id', '$1', true) is null;
+                     update public.tasks set title = title where tenant_id = '$1' and id = '$2'
+                     returning version;
+                     rollback;" | sed -n 3p)
+    removal=$(as_app "begin; select set_config('app.tenant_id', '$1', true);
+                      delete from public.tasks where id = '$2';
+                      rollback;")
+    if [ "$bumped" = "$(($3 + 1))" ] && case "$removal" in *"permission denied"*) true ;; *) false ;; esac; then
+      pass "a task change moves its version by one and no task can be deleted"
+    else
+      fail "the task revision trigger or the task privileges did not come back as before"
+    fi
+  fi
+  viewer_held=$(admin "select count(*) from public.tasks t
+                         join public.memberships m
+                           on m.tenant_id = t.tenant_id and m.identity_id = t.assignee_identity_id
+                         join public.projects p
+                           on p.tenant_id = t.tenant_id and p.id = t.project_id
+                        where m.role = 'VIEWER' and t.status in ('TODO', 'IN_PROGRESS', 'BLOCKED')
+                          and p.status = 'ACTIVE'")
+  if [ "$viewer_held" = "0" ]; then
+    pass "no open task of an active project is held by a VIEWER"
+  else
+    fail "$viewer_held open task(s) of active projects are held by a VIEWER: regularize before use"
+  fi
   # PRJ-04: an archived project restored as archived never goes back to ACTIVE, not even from the
   # administrator: the archive trigger came back with the restore. Skipped when nothing is archived.
   archived=$(admin "select id from public.projects where status = 'ARCHIVED' order by id limit 1")

@@ -176,6 +176,30 @@ project() { # project <organization n> <creator n> <project n>
 }
 project 1 1 1
 project 1 1 2
+# Tasks (TSK-01 to TSK-03), as the runtime role in organization 1: an open task of the active
+# project held by its creator, a finished one, and an open one of the project archived next, so the
+# restore brings back statuses, an assignee that must still be a participant, and a task of an
+# archived project. The database stamps version and dates; status is set by an update, as the
+# application does.
+task() { # task <project n> <title> <status>
+  local org person project id
+  org=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-1'")
+  person=$(as_admin $source_port "select id from public.identities where subject = 'synthetic-person-1'")
+  project=$(as_admin $source_port "select id from public.projects where tenant_id = '$org' and name = 'Projeto Sintético $1'")
+  id=$(as_admin $source_port "select gen_random_uuid()")
+  as_app $source_port "begin; select set_config('app.tenant_id', '$org', true);
+                       insert into public.tasks
+                         (tenant_id, id, project_id, title, assignee_identity_id, due_date, created_by)
+                       values ('$org', '$id', '$project', '$2', '$person', date '2027-03-31', '$person');
+                       update public.tasks set status = '$3' where tenant_id = '$org' and id = '$id' and '$3' <> 'TODO';
+                       insert into public.audit_events
+                         (tenant_id, id, actor_identity_id, action, resource_type, resource_id)
+                       values ('$org', gen_random_uuid(), '$person', 'task.created', 'task', '$id');
+                       commit;" >/dev/null
+}
+task 1 'Tarefa Sintética aberta' IN_PROGRESS
+task 1 'Tarefa Sintética concluída' DONE
+task 2 'Tarefa Sintética do arquivado' TODO
 # Archiving (PRJ-04), as the runtime role in one transaction: the status (the database stamps when),
 # one slot back on the counter, and the audit event. The restore must bring back an archived project
 # whose counter still equals the active projects.
@@ -190,7 +214,7 @@ as_app $source_port "begin; select set_config('app.tenant_id', '$org1', true);
                        (tenant_id, id, actor_identity_id, action, resource_type, resource_id)
                      values ('$org1', gen_random_uuid(), '$creator', 'project.archived', 'project', '$archived');
                      commit;" >/dev/null
-record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.projects") projects, $(as_admin $source_port "select count(*) from public.subscriptions") plan periods, $(as_admin $source_port "select count(*) from public.audit_events") audit events, $(as_admin $source_port "select count(*) from public.provisioning_requests") idempotency records, $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
+record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.projects") projects, $(as_admin $source_port "select count(*) from public.tasks") tasks, $(as_admin $source_port "select count(*) from public.subscriptions") plan periods, $(as_admin $source_port "select count(*) from public.audit_events") audit events, $(as_admin $source_port "select count(*) from public.provisioning_requests") idempotency records, $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
 
 log "== 6-8. Backup and integrity"
 t=$(date +%s)
