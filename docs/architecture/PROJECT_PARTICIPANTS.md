@@ -80,14 +80,24 @@ nenhuma migration apaga atribuições velhas de associações já revogadas. Nã
 verificador de restauração passou a recusar um banco com qualquer atribuição de associação
 revogada.
 
-## 5. Decisão pendente de aprovação: remover o criador ou a si mesmo
+## 5. Decisão: remover o criador ou a si mesmo
 
-O contrato não diz se o criador do projeto, ou quem chama, pode ser removido. **Extensão proposta,
-pendente de aprovação**, implementada como a alternativa A:
+O contrato não dizia se o criador do projeto, ou quem chama, pode ser removido. **Aprovada pelo
+responsável em 2026-12-25 a alternativa A**, com as condições:
+
+- preservar o histórico e o `created_by`: a remoção não toca a linha do projeto nem a trilha;
+- remover somente a participação: uma linha de `project_members`;
+- preservar as permissões organizacionais de OWNER e ADMIN, que continuam lendo e administrando o
+  projeto;
+- revogar na requisição seguinte os acessos que dependiam da participação;
+- impedir que uma associação reativada recupere participações antigas (seção 4);
+- auditoria na mesma transação, isolamento por organização e segurança sob concorrência.
+
+Cada condição tem prova na seção 8. Alternativas avaliadas:
 
 | Alternativa | Comportamento | Prós | Contras |
 |---|---|---|---|
-| **A (implementada)** | Nenhuma atribuição é protegida | `created_by` é histórico, não autoridade; OWNER e ADMIN sempre veem todos os projetos, então nenhum fica órfão; regra simples | Um MANAGER pode se remover por engano e perder o projeto |
+| **A (aprovada e implementada)** | Nenhuma atribuição é protegida | `created_by` é histórico, não autoridade; OWNER e ADMIN sempre veem todos os projetos, então nenhum fica órfão; regra simples | Um MANAGER pode se remover por engano e perder o projeto |
 | B | Proteger o criador | Mantém o criador por padrão | Criador que mudou de função fica preso ao projeto; não há base no PRD |
 | C | Impedir que o último MANAGER atribuído saia | Projeto sempre tem um gestor de equipe | Regra nova com lock adicional; OWNER e ADMIN já cobrem a gestão |
 

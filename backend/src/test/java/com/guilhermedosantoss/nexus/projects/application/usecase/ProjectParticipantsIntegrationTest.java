@@ -238,8 +238,10 @@ class ProjectParticipantsIntegrationTest {
   }
 
   /**
-   * No assignment is protected: the creator can be removed, and a MANAGER can remove itself, losing
-   * the project at its next request. OWNER and ADMIN keep reading it, so it is never orphaned.
+   * No assignment is protected (approved on 2026-12-25): the creator can be removed, and a MANAGER
+   * can remove itself, losing the project at its next request. Only the participation goes:
+   * created_by and the audit history stay, and OWNER and ADMIN keep reading the project, so it is
+   * never orphaned.
    */
   @Test
   void theCreatorAndTheCallerItselfCanBeRemoved() throws SQLException {
@@ -253,6 +255,18 @@ class ProjectParticipantsIntegrationTest {
     assertThat(readAs(owner)).isTrue();
     assertThat(readAs(admin)).isTrue();
     assertThat(ProjectFixture.stored(a, project)).isEqualTo("Equipe|-|0|ACTIVE");
+    // Only the participation goes: the creator and the history stay as they were.
+    assertThat(text("select created_by::text from public.projects where id = ?", project.value()))
+        .containsExactly(owner.identityId().toString());
+    assertThat(
+            text(
+                "select string_agg(action, ' ' order by occurred_at, id) from public.audit_events"
+                    + " where tenant_id = ? and resource_id in (?, ?, ?)",
+                a.value(),
+                project.toString(),
+                project + ":" + owner.identityId(),
+                project + ":" + manager.identityId()))
+        .containsExactly("project.created project.member_unassigned project.member_unassigned");
   }
 
   // ------------------------------------------------------------------------------ re-checks
