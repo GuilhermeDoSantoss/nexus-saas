@@ -264,6 +264,12 @@ class ProjectMemberUseCasesTest {
     }
 
     @Override
+    public Optional<LockedProject> lockAgainstArchive(
+        TenantId tenantId, ProjectId projectId, IdentityId writer) {
+      throw new AssertionError("Member administration never locks the project for share");
+    }
+
+    @Override
     public Optional<Revision> revise(Project revised, long readVersion) {
       throw new AssertionError("Member administration never revises the project");
     }
@@ -291,6 +297,11 @@ class ProjectMemberUseCasesTest {
     @Override
     public List<ProjectId> unassignEverywhere(TenantId tenantId, IdentityId member) {
       throw new AssertionError("Only a departure removes every assignment");
+    }
+
+    @Override
+    public boolean isParticipant(TenantId tenantId, ProjectId projectId, IdentityId member) {
+      throw new AssertionError("Member administration asks no participation directly");
     }
 
     @Override

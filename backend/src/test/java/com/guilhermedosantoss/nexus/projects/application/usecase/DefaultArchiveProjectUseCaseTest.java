@@ -190,6 +190,12 @@ class DefaultArchiveProjectUseCaseTest {
     }
 
     @Override
+    public Optional<LockedProject> lockAgainstArchive(
+        TenantId tenantId, ProjectId projectId, IdentityId writer) {
+      throw new AssertionError("Archiving never locks the project for share");
+    }
+
+    @Override
     public Optional<Revision> revise(Project revised, long readVersion) {
       throw new AssertionError("Archiving never revises name or description");
     }

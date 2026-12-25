@@ -11,8 +11,8 @@
 > as `task.unassigned`. `TSK-01` delivers the domain, the table and its store; creating, listing,
 > changing and assigning through the API come with `TSK-02` and `TSK-03`.
 
-**Estado:** `TSK-01` (domínio e persistência) implementado em 2026-12-25, em revisão. `TSK-02` a
-`TSK-04` planejados.
+**Estado:** `TSK-01` (domínio e persistência) integrado na `main` em `8a34abe`. `TSK-02` (criar,
+listar e ler) implementado em 2026-12-25, em revisão. `TSK-03` e `TSK-04` planejados.
 
 ## 1. O que o cliente ganha
 
@@ -126,10 +126,62 @@ organização para conferir a FK. Números de laboratório, não de produção.
 | Desatribuição auditada na remoção e na saída, arquivados incluídos, recusa em arquivado, rollback | `TaskUnassignmentIntegrationTest`, `ProjectMemberUseCasesTest` |
 | Ordem de locks emendada sob concorrência | `TaskLockOrderConcurrencyIntegrationTest` |
 
-## 8. Próximas entregas (planejadas)
+## 8. Criar, listar e ler (`TSK-02`)
+
+![Criação, listagem e leitura de tarefas](diagrams/rendered/50-task-creation-and-reading.light.svg)
+
+Visão 50 ([fonte](diagrams/source/50-task-creation-and-reading.mmd), [escuro](diagrams/rendered/50-task-creation-and-reading.dark.svg)).
+
+| Rota | Quem | Respostas |
+|---|---|---|
+| `POST …/projects/{p}/tasks` `{title, description?, assigneeId?, dueDate?}` | OWNER, ADMIN, MANAGER atribuído | `201` com `Location`, `ETag "0"` e a tarefa em `TODO`; `403` MEMBER e VIEWER; `404 project.not_found`; `409 project.archived`; `400 task.invalid_title`, `task.invalid_description`, `task.invalid_due_date`; `422 task.assignee_not_participant` |
+| `GET …/projects/{p}/tasks?status=&assigneeId=&limit=&cursor=` | Quem lê o projeto | `200` `{items, nextCursor}`, mais recentes primeiro, desempate por identificador; `400 task.invalid_filter`, `task.invalid_cursor`; `404 project.not_found` |
+| `GET …/projects/{p}/tasks/{t}` | Quem lê o projeto | `200` com `ETag` da versão; `404 task.not_found` (inclusive tarefa de outro projeto) |
+
+**Criação, na ordem do ADR-006.** Antes do banco, a matriz recusa MEMBER e VIEWER e o domínio
+valida título e descrição. Na transação:
+
+1. O projeto `FOR SHARE`: bloqueia o arquivamento (que usa `FOR UPDATE`) sem bloquear outras
+   tarefas do mesmo projeto.
+2. As associações de quem cria e do responsável, juntas, `FOR SHARE`.
+3. A matriz de novo com o papel travado.
+4. Projeto arquivado é recusado; o responsável precisa ter associação ativa e participar do
+   projeto (o banco confere a participação de novo pela FK).
+5. A tarefa nasce `TODO` na versão 0, e `task.created` é auditado por último.
+
+O corpo não escolhe estado, versão, criador nem projeto.
+
+**Leitura.** Quem lê o projeto lê as tarefas (`TASK_READ`, as mesmas células de `PROJECT_READ`).
+Uma transação de leitura com duas instruções por página: o projeto com o fato de atribuição, e uma
+página de tarefas com `limit + 1`, sem consulta por tarefa. Os filtros fazem parte da mesma
+consulta, então uma página filtrada nunca vem curta. O cursor guarda a última posição e uma
+impressão digital da organização, do projeto e dos filtros.
+
+**Questão de produto em aberto (não implementada).** A regra 7 do
+[`DOMAIN_RULES.md`](../product/DOMAIN_RULES.md) exige do responsável só participação no projeto com
+membership ativa, e o `TSK-02` segue essa regra: um VIEWER participante pode ser responsável. Pela
+matriz, porém, VIEWER não tem `TASK_UPDATE_PROGRESS`, então um VIEWER responsável nunca muda o
+estado da própria tarefa. Recusar VIEWER como responsável seria regra nova; fica para decisão do
+responsável pelo produto antes do `TSK-03`.
+
+**Desempenho medido** (`EXPLAIN (ANALYZE, BUFFERS)` como `nexus_app`, laboratório, projeto com
+5.002 tarefas, 1 em cada 5 `DONE`):
+
+| Consulta | Plano | Tempo | Buffers |
+|---|---|---|---|
+| 1ª página sem filtro | `Index Scan` em `tasks_listing`, para em 51 linhas | 0,23 ms | 53 |
+| Página do meio (keyset) | O mesmo, a partir da posição | 0,24 ms | 55 |
+| Filtro `status=DONE` | `tasks_listing` com filtro: lê ~255 linhas para achar 51 | 1,58 ms | 217 |
+| Filtro por responsável | `tasks_by_assignee` | 0,15 ms | 8 |
+| Ler uma tarefa do projeto | Chave primária | 0,17 ms | 6 |
+
+O filtro por estado lê, no pior caso, todas as tarefas de um projeto quando o estado é raro: o custo
+fica limitado ao projeto, nunca à organização. Um índice por estado só entra com medição que o
+justifique. Números de laboratório, não de produção.
+
+## 9. Próximas entregas (planejadas)
 
 | Microtarefa | Escopo |
 |---|---|
-| `TSK-02` | `POST` e `GET …/projects/{p}/tasks` (cursor, filtros, ordem determinística), `GET …/tasks/{t}` com `ETag`; matriz central; auditoria `task.created`; projeto arquivado `409` |
 | `TSK-03` | `PATCH` com `If-Match` (campos por papel: MEMBER responsável só o estado), transições, atribuição e remoção do responsável, reconferência na transação, disputas |
 | `TSK-04` | Arquivados, concorrência, rollback, autorização (`ACC-05`), isolamento (`ISO-04`, `ISO-05`) e laboratório de recuperação (`VAL-03`) |

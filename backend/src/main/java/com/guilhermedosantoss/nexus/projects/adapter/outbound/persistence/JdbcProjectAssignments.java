@@ -53,6 +53,13 @@ final class JdbcProjectAssignments implements ProjectAssignments {
       select project_id from removed order by project_id
       """;
 
+  private static final String IS_PARTICIPANT =
+      """
+      select exists (
+        select 1 from public.project_members
+         where tenant_id = :tenantId and project_id = :projectId and identity_id = :identityId)
+      """;
+
   private static final String FIRST_PAGE =
       """
       select identity_id, assigned_at
@@ -115,6 +122,17 @@ final class JdbcProjectAssignments implements ProjectAssignments {
         .stream()
         .map(ProjectId::new)
         .toList();
+  }
+
+  @Override
+  public boolean isParticipant(TenantId tenantId, ProjectId projectId, IdentityId member) {
+    guard.requireActive(tenantId);
+    return jdbc.sql(IS_PARTICIPANT)
+        .param("tenantId", tenantId.value())
+        .param("projectId", projectId.value())
+        .param("identityId", member.value())
+        .query(Boolean.class)
+        .single();
   }
 
   @Override

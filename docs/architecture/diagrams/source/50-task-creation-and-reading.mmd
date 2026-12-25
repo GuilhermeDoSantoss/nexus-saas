@@ -1,0 +1,52 @@
+%% Nexus SaaS - creating, listing and reading tasks (TSK-02).
+%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/projects/application/usecase/DefaultCreateTaskUseCase.java,
+%% projects/application/usecase/DefaultListTasksUseCase.java,
+%% projects/application/usecase/DefaultGetTaskUseCase.java,
+%% projects/adapter/outbound/persistence/JdbcTaskQueries.java,
+%% projects/adapter/inbound/web/TaskAPI.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/projects/application/usecase/TaskCreationConcurrencyIntegrationTest.java,
+%% docs/architecture/TASKS.md.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart LR
+  accTitle: Criação, listagem e leitura de tarefas
+  accDescr {
+    Criar: a matriz recusa MEMBER e VIEWER antes do banco; o título é validado; numa transação, o
+    projeto é travado para leitura compartilhada, o que bloqueia o arquivamento mas não outras
+    tarefas; as associações de quem cria e do responsável são travadas; a matriz decide de novo;
+    projeto arquivado é recusado; o responsável precisa participar do projeto; a tarefa nasce TODO
+    na versão 0 e task.created é auditado. Listar e ler: quem lê o projeto lê as tarefas; uma página
+    por consulta, com filtros e cursor preso ao projeto e aos filtros.
+  }
+
+  subgraph createFlow["POST …/tasks"]
+    direction TB
+    c0["`**Antes do banco**<br/>matriz: MEMBER e VIEWER 403<br/>título e prazo validados`"]
+    c1["`**1. Projeto FOR SHARE**<br/>bloqueia o arquivamento,<br/>não outras tarefas`"]
+    c2["`**2. Associações FOR SHARE**<br/>quem cria + responsável`"]
+    c3["`**3. Matriz de novo**<br/>404 / 403`"]
+    c4["`**4. Arquivado 409**<br/>responsável fora 422`"]
+    c5["`**5. INSERT TODO v0**<br/>task.created`"]
+    c0 --> c1 --> c2 --> c3 --> c4 --> c5
+  end
+
+  subgraph readFlow["GET …/tasks e …/tasks/{id}"]
+    direction TB
+    r1["`**Quem lê o projeto**<br/>senão 404 project.not_found`"]
+    r2["`**Uma consulta por página**<br/>filtros de estado e responsável<br/>keyset created_at, id`"]
+    r3["`**Cursor**<br/>preso a organização,<br/>projeto e filtros`"]
+    r1 --> r2 --> r3
+  end
+
+  order["Ordem de locks ADR-006:<br/>projects → memberships → tasks"]
+  c2 -.- order
+
+  subgraph legend["Legenda"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendNote["Garantia"]
+  end
+  r3 ~~~ legend
+
+  class c0,c1,c2,c3,c4,c5,r1,r2,r3,legendImplemented implemented
+  class order,legendNote note
+  class createFlow,readFlow boundary
+  class legend legendBox

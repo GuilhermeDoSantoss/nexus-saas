@@ -247,6 +247,12 @@ class DefaultUpdateProjectUseCaseTest {
     }
 
     @Override
+    public Optional<LockedProject> lockAgainstArchive(
+        TenantId tenantId, ProjectId projectId, IdentityId writer) {
+      throw new AssertionError("A change of name or description never locks the project for share");
+    }
+
+    @Override
     public Optional<Revision> revise(Project revised, long readVersion) {
       events.add("revise from " + readVersion);
       revisedProject = revised;

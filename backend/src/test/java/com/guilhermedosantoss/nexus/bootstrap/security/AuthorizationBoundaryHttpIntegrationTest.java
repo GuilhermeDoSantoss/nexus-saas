@@ -18,6 +18,7 @@ import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdenti
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationEmail;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
 import com.guilhermedosantoss.nexus.projects.adapter.inbound.web.ProjectAPI;
+import com.guilhermedosantoss.nexus.projects.adapter.inbound.web.TaskAPI;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectId;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
@@ -66,7 +67,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p><b>The matrix.</b> Every route of the product is called by every kind of caller: the five
  * roles of organization A; a member of B only; a revoked ADMIN of A; the OWNER of a suspended
  * organization; nobody; and three service principals (linked to A, unlinked, linked without the
- * scope). Each of the 240 cells is a test of its own, named after the expected answer, which comes
+ * scope). Each of the 276 cells is a test of its own, named after the expected answer, which comes
  * from {@link AuthorizationBoundaryExpectations}, written by hand from the approved decisions.
  * Every write acts on a fresh target, so a cell never depends on another; every refused cell reads
  * the target's persisted state before and after and requires it unchanged.
@@ -161,7 +162,7 @@ class AuthorizationBoundaryHttpIntegrationTest {
 
   // -------------------------------------------------------------------------------- the matrix
 
-  /** One test per route and caller: 20 routes × 12 callers. */
+  /** One test per route and caller: 23 routes × 12 callers. */
   @TestFactory
   Stream<DynamicTest> everyRouteAnswersEveryCallerAsTheApprovedMatrixSays() {
     return Arrays.stream(Action.values())
@@ -363,6 +364,30 @@ class AuthorizationBoundaryHttpIntegrationTest {
                     target.value()),
             Request.NO_CHECK);
       }
+      case TASK_CREATE -> {
+        ProjectId target = unassignedProject(tenant);
+        yield new Request(
+            "POST",
+            path(TaskAPI.TASKS_PATH, tenant).replace("{projectId}", target.toString()),
+            Map.of(),
+            "{\"title\":\"Limites tarefa\"}",
+            () ->
+                text(
+                    "select count(*)::text from public.tasks where project_id = ?", target.value()),
+            Request.NO_CHECK);
+      }
+      case TASK_LIST ->
+          Request.read(
+              path(TaskAPI.TASKS_PATH, tenant)
+                  .replace("{projectId}", unassignedProject(tenant).toString()));
+      case TASK_READ -> {
+        ProjectId target = unassignedProject(tenant);
+        UUID task = taskOf(tenant, target);
+        yield Request.read(
+            path(TaskAPI.TASK_PATH, tenant)
+                .replace("{projectId}", target.toString())
+                .replace("{taskId}", task.toString()));
+      }
       case INVITATION_LIST ->
           Request.read(path(InvitationAPI.INVITATIONS_PATH, tenant))
               .whenSucceeded((who, body) ->
@@ -392,6 +417,23 @@ class AuthorizationBoundaryHttpIntegrationTest {
   private ProjectId unassignedProject(TenantId tenant) throws SQLException {
     return ProjectFixture.project(
         tenant, owners.get(tenant).identityId(), "Limites projeto", Instant.now());
+  }
+
+  /** A task of {@code target}, created by the organization's OWNER, assigned to nobody. */
+  private UUID taskOf(TenantId tenant, ProjectId target) throws SQLException {
+    UUID task = UUID.randomUUID();
+    try (Connection connection = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            connection.prepareStatement(
+                "insert into public.tasks (tenant_id, id, project_id, title, created_by)"
+                    + " values (?, ?, ?, 'Limites leitura', ?)")) {
+      statement.setObject(1, tenant.value());
+      statement.setObject(2, task);
+      statement.setObject(3, target.value());
+      statement.setObject(4, owners.get(tenant).identityId().value());
+      statement.executeUpdate();
+    }
+    return task;
   }
 
   /** A listing of A never shows the member of B. */

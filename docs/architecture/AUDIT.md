@@ -52,7 +52,8 @@ uma falha da trilha desfaz o arquivamento e a devolução da vaga. `project.memb
 `project.member_unassigned` (`PRJ-05`), recurso `project_member` com o par
 `<projeto>:<identidade>`, gravados só quando a atribuição muda; a saída de um membro da organização
 grava um `project.member_unassigned` por projeto, com o administrador como autor.
-`task.unassigned` (`TSK-01`), recurso `task`: a tarefa ficou sem responsável porque ele deixou o
+`task.created` (`TSK-02`), recurso `task`, com o identificador e nunca o título; uma criação
+recusada ou desfeita não deixa evento. `task.unassigned` (`TSK-01`), recurso `task`: a tarefa ficou sem responsável porque ele deixou o
 projeto ou a organização; um evento por tarefa, na mesma transação, com quem causou a remoção como
 autor.
 
