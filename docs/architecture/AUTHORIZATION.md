@@ -123,7 +123,13 @@ guard.require(access, Permission.MEMBER_CHANGE_ROLE,
   (`PRJ-01`) decide primeiro com o papel da resolução e, já dentro da transação, trava a membership
   de quem cria (`LockMembershipRoleUseCase`, `FOR SHARE`) e pergunta de novo à matriz com o papel
   que ela tem agora (`decideForRole`). Revogada no meio da requisição: `404`; rebaixada para um papel
-  sem permissão: `403`. O papel continua vindo do banco, nunca do cliente.
+  sem permissão: `403`. O papel continua vindo do banco, nunca do cliente. A alteração de projeto
+  (`PRJ-03`) faz o mesmo, decidindo primeiro se ainda **lê** o projeto (não lê: `404`) e depois se
+  o **altera** (não altera: `403`).
+- **Escopo de lista perguntado à matriz.** A lista de projetos (`PRJ-02`) não tem uma consulta por
+  papel: `ProjectReadScopes` pergunta à matriz se o papel lê um projeto sem estar atribuído (escopo:
+  a organização) ou só atribuído (escopo: os atribuídos), e o adaptador traduz o escopo num
+  predicado da consulta que pagina. Nenhum nome de papel aparece no módulo de projetos nem no SQL.
 
 ## 4. Desenho
 

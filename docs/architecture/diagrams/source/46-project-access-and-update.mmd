@@ -1,0 +1,79 @@
+%% Nexus SaaS - reading and changing projects (PRJ-02, PRJ-03).
+%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/projects/application/usecase/ProjectReadScopes.java,
+%% projects/application/usecase/DefaultListProjectsUseCase.java,
+%% projects/application/usecase/DefaultGetProjectUseCase.java,
+%% projects/application/usecase/DefaultUpdateProjectUseCase.java,
+%% projects/adapter/outbound/persistence/JdbcProjectQueries.java,
+%% projects/adapter/outbound/persistence/JdbcProjectRepository.java,
+%% projects/adapter/inbound/web/ProjectCursorCodec.java,
+%% backend/src/main/resources/db/changelog/projects/project-read-and-update.sql,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/projects/application/usecase/ProjectListingIntegrationTest.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/projects/application/usecase/ProjectUpdateConcurrencyIntegrationTest.java,
+%% docs/architecture/PROJECT_ACCESS.md.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Consulta e alteração de projetos
+  accDescr {
+    Listar: a matriz de permissões decide o escopo de quem chama, toda a organização para OWNER e
+    ADMIN, só os projetos atribuídos para MANAGER, MEMBER e VIEWER. O escopo vira um predicado
+    EXISTS da mesma consulta que pagina por created_at e id, lendo limite mais um, com RLS e
+    predicado de tenant; projetos invisíveis nunca encurtam a página. O cursor é opaco, leva a
+    posição e uma impressão digital da organização, e outra organização recebe 400. Alterar:
+    ETag forte com a versão, If-Match obrigatório. Na transação, o projeto é travado, o papel é
+    relido sob FOR SHARE, a matriz decide ler e depois alterar, arquivado recebe 409, a
+    precondição é avaliada, o UPDATE compara a versão e o trigger grava versão mais um; a
+    auditoria project.updated fecha a transação. Duas pessoas com a mesma versão: uma grava e
+    recebe ETag 1, a outra recebe 412, relê e repete. Empresa A e Empresa B nunca veem os
+    projetos uma da outra.
+  }
+
+  subgraph read["Listar e ler"]
+    direction TB
+    scope["`**Escopo pela matriz**<br/>OWNER, ADMIN: organização<br/>MANAGER, MEMBER, VIEWER: atribuídos`"]
+    query["`**Uma consulta por página**<br/>EXISTS em project_members · RLS<br/>ordem created_at, id · limite + 1`"]
+    cursor["`**Cursor opaco**<br/>posição + impressão da organização<br/>outra organização → 400`"]
+    hidden["`**Projeto oculto ou alheio**<br/>404 project.not_found`"]
+    scope --> query --> cursor
+    query ~~~ hidden
+  end
+
+  subgraph change["Alterar com If-Match"]
+    direction TB
+    lock["`**Trava o projeto**<br/>FOR UPDATE · atribuição no mesmo comando`"]
+    role["`**Papel atual**<br/>membership FOR SHARE<br/>lê? senão 404 · altera? senão 403`"]
+    guards["`**Arquivado → 409**<br/>sem If-Match → 428 · versão velha → 412`"]
+    write["`**UPDATE … and version = :lida**<br/>trigger grava versão + 1<br/>audit project.updated`"]
+    lock --> role --> guards --> write
+  end
+
+  subgraph conflict["Duas pessoas, mesma versão"]
+    direction TB
+    first["`**Clara grava**<br/>ETag &quot;0&quot; → &quot;1&quot;`"]
+    second["`**Guilherme com &quot;0&quot;**<br/>412 · relê &quot;1&quot; · repete`"]
+    first --> second
+  end
+
+  subgraph tenants["Empresas isoladas"]
+    direction LR
+    orgA["`**Empresa A**<br/>seus projetos`"]
+    orgB["`**Empresa B**<br/>seus projetos`"]
+    orgA ~~~ orgB
+  end
+
+  quota["Nenhuma dessas operações<br/>toca a quota do plano"]
+
+  read ~~~ change
+  change ~~~ conflict
+  conflict ~~~ tenants
+  tenants ~~~ quota
+
+  subgraph legend["Legenda"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendNote["Garantia"]
+  end
+  quota ~~~ legend
+
+  class scope,query,cursor,hidden,lock,role,guards,write,first,second,orgA,orgB,legendImplemented implemented
+  class quota,legendNote note
+  class read,change,conflict,tenants boundary
+  class legend legendBox

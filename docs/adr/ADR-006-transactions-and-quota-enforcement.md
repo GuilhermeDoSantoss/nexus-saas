@@ -58,7 +58,11 @@ de projeto (`PRJ-01`, `ENT-02`, 2026-12-24) segue a ordem: trava `usage` com `FO
 membership de quem cria com `FOR SHARE`, para reconferir o papel; projeto e atribuição são linhas
 novas. O `lock_timeout` de 5 s é aplicado localmente pela reserva de quota, como na administração de
 membros; o `statement_timeout` por transação e a aplicação dos dois pelo executor de transação
-continuam pendentes ([criação de projetos](../architecture/PROJECTS.md)).
+continuam pendentes ([criação de projetos](../architecture/PROJECTS.md)). A alteração de projeto
+(`PRJ-03`, 2026-12-25) trava a linha do projeto (`FOR UPDATE`, `lock_timeout` de 5 s) e depois a
+membership de quem altera (`FOR SHARE`), `projects` antes de `memberships`, na ordem acima; todo
+fluxo futuro que mude atribuições de projeto (`PRJ-05`) deve travar antes a linha do projeto
+([consulta e alteração de projetos](../architecture/PROJECT_ACCESS.md)).
 
 ### 4. Concorrência otimista em projetos e tarefas
 

@@ -58,6 +58,15 @@ As outras partes do corpo (nome, slug e status) só mudam junto com a versão ou
 - o status só muda pela suspensão (`ORG-04`), ainda não implementada. Ela terá de incrementar a
   versão, e isso está registrado como critério dela.
 
+**Projetos (`PRJ-01` a `PRJ-03`): a versão sozinha.** O corpo de um projeto é igual para todo membro
+que pode lê-lo: nenhum papel, permissão ou atribuição de quem lê aparece nele. A tag é só a versão
+(`"0"`, `"1"`), emitida por `VersionPrecondition.entityTag(long)` e lida por
+`VersionPrecondition.condition(String)`, sem variante; uma tag com variante (`"1.owner"`) nunca
+corresponde a um projeto. Toda alteração de projeto passa pelo trigger `projects_stamp_revision`,
+que grava a versão anterior mais um e o horário da transação: a aplicação não tem permissão de
+escrever a versão, então nenhuma alteração pode manter a tag com um corpo diferente
+([consulta e alteração de projetos](../architecture/PROJECT_ACCESS.md)).
+
 ## 3. A política para `*`
 
 Pela RFC 9110, `If-Match: *` é verdadeiro sempre que o recurso existe, então não diz de qual versão

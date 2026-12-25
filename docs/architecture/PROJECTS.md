@@ -9,8 +9,10 @@
 > concurrent creations for five free slots create exactly five, proven on PostgreSQL with all twenty
 > waiting on the same lock. Organizations never wait for each other.
 
-**Estado:** implementado em 2026-12-24, em revisão. Listar, ler, atualizar, arquivar e administrar
-participantes de projetos são `PRJ-02` a `PRJ-05`, ainda não implementados.
+**Estado:** **concluído** (aceito em 2026-12-25; integrado na `main` em `60beaa7`, CI e CodeQL
+verdes). Listar, ler e alterar projetos (`PRJ-02`, `PRJ-03`) estão em
+[consulta e alteração de projetos](PROJECT_ACCESS.md); arquivar e administrar participantes
+(`PRJ-04`, `PRJ-05`) ainda não existem.
 
 ## 1. O que o cliente ganha
 
@@ -62,11 +64,10 @@ sessão; identificador, status, versão, plano, quota e datas, do servidor. Camp
 `id`, `status`, `version`, `createdBy` ou `activeProjectLimit` no corpo são ignorados, e um teste
 HTTP prova isso.
 
-**`Location` e `ETag`.** O `Location` é o endereço estável do projeto criado. A rota de leitura que
-responde nele chega com o `PRJ-02`; até lá, segui-lo responde `404`. O `ETag` é a versão (`"0"` na
-criação). O corpo de um projeto é o mesmo para todos que podem lê-lo, então a versão sozinha é um
-validador forte correto (`API-04`). Se o `PRJ-02` acrescentar um campo que varie por quem lê, a tag
-terá de incluí-lo.
+**`Location` e `ETag`.** O `Location` é o endereço do projeto criado, onde a leitura (`PRJ-02`)
+responde com o mesmo corpo e o mesmo `ETag`. O `ETag` é a versão (`"0"` na criação). O corpo de um
+projeto é o mesmo para todos que podem lê-lo, então a versão sozinha é um validador forte correto
+(`API-04`). Se um campo que varie por quem lê for acrescentado, a tag terá de incluí-lo.
 
 **Idempotência.** A criação **não** é idempotente: dois pedidos iguais criam dois projetos e
 consomem duas vagas. Nenhum contrato pede chave de idempotência aqui, e nomes iguais são permitidos.
@@ -154,9 +155,10 @@ deverá entrar nesta análise de ordem de locks.
 | `usage` | Contador da organização (`ENT-01`) | `SELECT` de `tenant_id`, `active_projects`; `UPDATE` de `active_projects`, `updated_at` |
 | `subscriptions` | Períodos de plano (`ENT-01`) | `SELECT` de `tenant_id`, `plan_code`, `status`, `starts_at`, `ends_at` |
 
-Status, versão e datas do projeto são padrões das colunas: a aplicação não pode escolhê-los.
-Não há `UPDATE` nem `DELETE` em projetos ou atribuições, e nenhum índice novo; ler, listar e
-arquivar trazem as suas permissões e índices com o `PRJ-02` a `PRJ-04`. A revogação de uma
+Status, versão e datas do projeto são padrões das colunas: a aplicação não pode escolhê-los. Esta
+tabela mostra as permissões que a criação trouxe; ler, listar e alterar trouxeram as suas com o
+`PRJ-02` e o `PRJ-03` ([consulta e alteração](PROJECT_ACCESS.md), seção 6). Não há `DELETE` em
+projetos nem escrita da aplicação em atribuições depois da criação. A revogação de uma
 associação é uma mudança de status, então o criador de um projeto continua referenciável depois de
 sair. Nomes de projeto não são únicos.
 
