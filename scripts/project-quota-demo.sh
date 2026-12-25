@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 #
-# Laboratory demonstration of project creation within the plan's quota (PRJ-01, ENT-02, ENT-03):
+# Laboratory demonstration of project creation within the plan's quota (PRJ-01, ENT-02, ENT-03)
+# and of archiving, which gives a slot back (PRJ-04):
 # two synthetic people sign in through the real identity provider, each creates an organization
 # (FREE plan, 5 active projects), and then creates projects through the real browser API, with
-# session and CSRF. Ana fills Empresa A's five slots and is refused the sixth; Bruno's Empresa B
+# session and CSRF. Ana fills Empresa A's five slots and is refused the sixth, archives one project
+# and creates the sixth in the slot it freed; Bruno's Empresa B
 # keeps its own quota, cannot be reached from A, and resolves a burst of parallel creations
 # without passing its limit. The database is inspected to show what was stored.
 #
@@ -124,6 +126,29 @@ check "DB    A: one project.created per project" 5 \
 check "DB    A: nothing named Projeto 6" 0 \
   "$(admin "select count(*) from projects where tenant_id = '$org_a' and name = 'Projeto 6'")"
 
+echo "== HTTP  Ana archives one project and the slot comes back (PRJ-04)"
+archive() { # archive <person> <organization> <project> <if-match>: prints the status
+  curl -sS --noproxy '*' --max-time 30 -b "$jars/$1" -o /dev/null -w '%{http_code}' \
+    -X DELETE "$APP/app/api/v1/organizations/$2/projects/$3" \
+    -H "X-XSRF-TOKEN: $(csrf_of "$1")" -H "If-Match: $4"
+}
+browser ana -D "$headers" -o /dev/null "$APP/app/api/v1/organizations/$org_a/projects/$project_id"
+check "HTTP  the project to archive is at version 0" '"0"' "$(header_of "$headers" ETag)"
+check "HTTP  archive accepted" 204 "$(archive ana "$org_a" "$project_id" '"0"')"
+check "DB    A: usage counter down to 4" 4 "$(admin "select active_projects from usage where tenant_id = '$org_a'")"
+check "DB    A: the archived project is kept, ARCHIVED, with its archiving time" "ARCHIVED true" \
+  "$(admin "select status || ' ' || (archived_at is not null) from projects where id = '$project_id'")"
+check "HTTP  the archived project stays readable" ARCHIVED \
+  "$(field_of "$(browser ana -w ' %{http_code}' "$APP/app/api/v1/organizations/$org_a/projects/$project_id")" status)"
+check "HTTP  archiving again with the old tag" 412 "$(archive ana "$org_a" "$project_id" '"0"')"
+check "DB    A: still 4, no slot freed twice" 4 "$(admin "select active_projects from usage where tenant_id = '$org_a'")"
+check "HTTP  a new project now fits" 201 "$(status_of "$(project ana "$org_a" "Projeto 6" "$headers")")"
+check "DB    A: usage counter back to 5, equal to the active projects" "5 5" \
+  "$(admin "select (select active_projects from usage where tenant_id = '$org_a') || ' ' || (select count(*) from projects where tenant_id = '$org_a' and status = 'ACTIVE')")"
+check "DB    A: the archived project's history" "project.created project.archived" \
+  "$(admin "select string_agg(action, ' ' order by occurred_at, id) from audit_events where tenant_id = '$org_a' and resource_id = '$project_id'")"
+check "HTTP  and the plan's limit still holds" 409 "$(status_of "$(project ana "$org_a" "Projeto 7" "$headers")")"
+
 echo "== HTTP  Bruno signs in and creates Empresa B, with its own quota"
 sign_in bruno bruno.synthetic
 org_b=$(organization bruno "Empresa B" "empresa-b-$suffix")
@@ -164,7 +189,7 @@ check "DB    A untouched by B's activity" 5 \
   "$(admin "select active_projects from usage where tenant_id = '$org_a'")"
 check "DB    in A, B's projects are invisible" 0 \
   "$(as_runtime "$org_a" "select count(*) from projects where tenant_id = '$org_b'")"
-check "DB    in A, A's own projects are visible" 5 \
+check "DB    in A, A's own projects are visible (5 active, 1 archived)" 6 \
   "$(as_runtime "$org_a" "select count(*) from projects")"
 denied=$(as_runtime "$org_a" "update usage set active_projects = 0 where tenant_id = '$org_b' returning tenant_id")
 check "DB    from A, B's counter cannot be reached" "" "$denied"

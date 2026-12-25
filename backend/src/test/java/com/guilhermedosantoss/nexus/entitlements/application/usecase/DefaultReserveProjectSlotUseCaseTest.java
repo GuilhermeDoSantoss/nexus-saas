@@ -122,5 +122,10 @@ class DefaultReserveProjectSlotUseCaseTest {
     public void addActiveProject(TenantId tenantId) {
       events.add("add one");
     }
+
+    @Override
+    public boolean removeActiveProject(TenantId tenantId) {
+      throw new AssertionError("A reservation never releases a slot");
+    }
   }
 }

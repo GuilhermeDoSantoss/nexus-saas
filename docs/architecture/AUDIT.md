@@ -46,7 +46,9 @@ um convite cujo emissor perdeu a autoridade de concedê-lo (`GOV-33`); `project.
 `project`, com o identificador do projeto e nunca o nome ou a descrição (`PRJ-01`). Uma criação
 recusada por quota ou desfeita por falha não deixa evento. `project.updated`, a alteração do nome ou
 da descrição de um projeto (`PRJ-03`), também só com o identificador; uma edição que não muda nada,
-uma recusa ou um rollback não deixam evento.
+uma recusa ou um rollback não deixam evento. `project.archived`, o arquivamento (`PRJ-04`), na mesma
+transação do status e da vaga devolvida; arquivar de novo um projeto arquivado não deixa evento, e
+uma falha da trilha desfaz o arquivamento e a devolução da vaga.
 
 **Por que uma ação própria para a revogação automática.** O motivo fica no vocabulário fechado, sem
 coluna livre: quem lê a trilha distingue a decisão de alguém revogar um convite da consequência de

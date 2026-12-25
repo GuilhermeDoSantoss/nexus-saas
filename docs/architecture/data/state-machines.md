@@ -46,7 +46,9 @@ Regras adicionais:
 
 - `DONE` não vai direto para `CANCELED`: é preciso reabrir primeiro, para que o histórico
   registre a intenção.
-- Tarefa de projeto `ARCHIVED` não aceita transição nem alteração.
+- Tarefa de projeto `ARCHIVED` não aceita transição nem alteração. O projeto em si só vai de
+  `ACTIVE` para `ARCHIVED`, nunca de volta: o banco recusa (`PRJ-04`,
+  [arquivamento](../PROJECT_ARCHIVING.md)).
 - A transição usa a versão da tarefa (`If-Match`); versão divergente resulta em `412`.
 - Quem pode executar cada transição é definido pela matriz RBAC (ADR-005), não por este
   diagrama.

@@ -110,6 +110,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app projects.name SELECT
       nexus_app projects.name UPDATE
       nexus_app projects.status SELECT
+      nexus_app projects.status UPDATE
       nexus_app projects.tenant_id INSERT
       nexus_app projects.tenant_id SELECT
       nexus_app projects.updated_at SELECT

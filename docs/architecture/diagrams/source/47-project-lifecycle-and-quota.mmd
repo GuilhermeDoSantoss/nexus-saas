@@ -1,0 +1,57 @@
+%% Nexus SaaS - lifecycle of a project and its slot of the plan's quota (PRJ-01, PRJ-03, PRJ-04).
+%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/projects/domain/project/Project.java,
+%% projects/application/usecase/DefaultCreateProjectUseCase.java,
+%% projects/application/usecase/DefaultArchiveProjectUseCase.java,
+%% entitlements/application/usecase/DefaultReserveProjectSlotUseCase.java,
+%% entitlements/application/usecase/DefaultReleaseProjectSlotUseCase.java,
+%% backend/src/main/resources/db/changelog/projects/project-archiving.sql,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/projects/application/usecase/ProjectArchivingIntegrationTest.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/projects/application/usecase/ProjectArchivingConcurrencyIntegrationTest.java,
+%% docs/architecture/PROJECT_ARCHIVING.md.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart LR
+  accTitle: Ciclo de vida do projeto e quota do plano
+  accDescr {
+    Criar reserva uma vaga e o projeto nasce ACTIVE na versão 0. Alterar nome e descrição move a
+    versão e não toca a quota. Arquivar, com DELETE e If-Match, trava o contador, depois o projeto,
+    depois a associação, grava ARCHIVED, devolve exatamente uma vaga e audita project.archived, tudo
+    numa transação. O projeto arquivado continua legível, recusa alterações com 409 e nunca volta a
+    ACTIVE: o banco recusa. No limite do FREE, arquivar um projeto libera a vaga que a próxima
+    criação ocupa, e o contador é sempre igual aos projetos ativos.
+  }
+
+  create["`**Criar**<br/>reserva 1 vaga<br/>consumo + 1`"]
+  active["`**ACTIVE**<br/>versão 0, 1, 2…<br/>conta na quota`"]
+  change["`**Alterar**<br/>If-Match · versão + 1<br/>quota intacta`"]
+  archive["`**Arquivar (DELETE)**<br/>usage → projeto → associação<br/>If-Match · devolve 1 vaga`"]
+  archived["`**ARCHIVED**<br/>legível e listado<br/>não conta na quota`"]
+  refused["`**Recusado**<br/>alterar → 409<br/>voltar a ACTIVE → banco recusa`"]
+
+  create --> active
+  active --> change --> active
+  active --> archive --> archived
+  archived -.-> refused
+
+  subgraph limit["No limite do FREE"]
+    direction TB
+    full["`**5 de 5**<br/>sexta criação → 409`"]
+    freed["`**Arquivar 1**<br/>consumo 4`"]
+    again["`**Nova criação**<br/>consumo 5`"]
+    full --> freed --> again
+  end
+
+  invariant["Contador = projetos ativos<br/>em toda transação, também sob concorrência"]
+
+  archived ~~~ limit
+  limit ~~~ invariant
+
+  subgraph legend["Legenda"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendNote["Garantia"]
+  end
+  invariant ~~~ legend
+
+  class create,active,change,archive,archived,refused,full,freed,again,legendImplemented implemented
+  class invariant,legendNote note
+  class limit boundary
+  class legend legendBox

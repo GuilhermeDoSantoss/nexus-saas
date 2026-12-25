@@ -103,8 +103,8 @@ concorrência, não um resultado já obtido.
   registradas em [criação de projetos](../PROJECTS.md), seção 8.
 - **Atribuição automática do criador:** implementada na mesma transação, para qualquer papel
   (FR-PRJ-02).
-- **Liberação de quota no arquivamento:** fica com o `PRJ-04`, pela mesma linha de `usage` e na
-  mesma ordem de locks.
+- **Liberação de quota no arquivamento:** implementada pelo `PRJ-04`, pela mesma linha de `usage` e
+  na mesma ordem de locks ([arquivamento](../PROJECT_ARCHIVING.md)).
 
 ## ADRs relacionados
 

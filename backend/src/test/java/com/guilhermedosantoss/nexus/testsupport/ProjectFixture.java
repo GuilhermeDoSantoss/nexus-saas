@@ -26,8 +26,8 @@ import java.util.UUID;
  *       on known positions, which the database clock never produces on demand.
  * </ul>
  *
- * <p>Nothing here touches the usage counter: these projects are fixtures of visibility, not of
- * quota. None of these writes is reachable by the runtime role.
+ * <p>Only {@link #counted} touches the usage counter; the other projects are fixtures of
+ * visibility, not of quota. None of these writes is reachable by the runtime role.
  */
 public final class ProjectFixture {
 
@@ -46,6 +46,19 @@ public final class ProjectFixture {
         creator.value(),
         Timestamp.from(createdAt),
         Timestamp.from(createdAt));
+    return id;
+  }
+
+  /**
+   * A new active project that also holds its slot of the quota, as if it had been created through
+   * the real creation: the usage counter goes up by one with it. For tests that release slots.
+   */
+  public static ProjectId counted(TenantId tenant, IdentityId creator, String name)
+      throws SQLException {
+    ProjectId id = project(tenant, creator, name, Instant.now());
+    update(
+        "update public.usage set active_projects = active_projects + 1 where tenant_id = ?",
+        tenant.value());
     return id;
   }
 

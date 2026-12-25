@@ -65,6 +65,14 @@ final class JdbcProjectQuotaRepository implements ProjectQuotaRepository {
        where tenant_id = :tenantId
       """;
 
+  // The floor is in the statement: a counter at zero is left alone and reported, never decremented.
+  private static final String REMOVE_ACTIVE_PROJECT =
+      """
+      update public.usage
+         set active_projects = active_projects - 1, updated_at = now()
+       where tenant_id = :tenantId and active_projects > 0
+      """;
+
   private final JdbcClient jdbc;
   private final TenantTransactionGuard guard;
 
@@ -114,5 +122,11 @@ final class JdbcProjectQuotaRepository implements ProjectQuotaRepository {
     if (updated != 1) {
       throw new IllegalStateException("The usage counter of the organization was not updated");
     }
+  }
+
+  @Override
+  public boolean removeActiveProject(TenantId tenantId) {
+    guard.requireActive(tenantId);
+    return jdbc.sql(REMOVE_ACTIVE_PROJECT).param("tenantId", tenantId.value()).update() == 1;
   }
 }

@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * What a project quota reservation reads and writes (ENT-02, ADR-006): the organization's usage
- * counter, under a row lock, and its plan periods with their catalog limits.
+ * What a project quota reservation or release reads and writes (ENT-02, PRJ-04, ADR-006): the
+ * organization's usage counter, under a row lock, and its plan periods with their catalog limits.
  *
  * <p>Every method runs inside the read-write tenant transaction of {@code tenantId}; called outside
  * it, it fails before touching the database. A lock taken outside that transaction would end with
@@ -41,6 +41,14 @@ public interface ProjectQuotaRepository {
    * @throws IllegalStateException if no counter was updated
    */
   void addActiveProject(TenantId tenantId);
+
+  /**
+   * Takes one active project off the locked counter, never below zero: the floor is part of the
+   * same statement. Called only after {@link #lockUsage} in the same transaction.
+   *
+   * @return {@code true} if the counter went down by one; {@code false} if it was missing or zero
+   */
+  boolean removeActiveProject(TenantId tenantId);
 
   /**
    * The counter as locked.
