@@ -9,7 +9,8 @@
 Status: Proposta — conciliada com o modelo de dados do Blueprint v3.1 em 2026-12-20. Implementada
 até agora: `identities` (`IAM-04`), `tenants` (`ORG-01`), `memberships` (`ORG-06`, com a
 administração do `ACC-02`), `plans`, `subscriptions` e `usage` (`ENT-01`), `audit_events`
-(`AUD-01`, com os papéis de troca do `ACC-02`) e `provisioning_requests` (`ORG-02`). Para essas
+(`AUD-01`, com os papéis de troca do `ACC-02`), `provisioning_requests` (`ORG-02`), e `projects` e
+`project_members` (`PRJ-01`, só a criação). Para essas
 tabelas a fonte de verdade são os changesets em `backend/src/main/resources/db/changelog/` e a
 visão 17 dos diagramas; as demais ainda não existem.
 
@@ -239,8 +240,8 @@ seção 2 e FK `tenant_id → tenants(id)`. A tabela `tenants` guarda a organiza
 | `invitations` | `organizations` | `(tenant_id, id)` | `(tenant_id, invited_by) → memberships(tenant_id, identity_id)`; `accepted_by → identities(id)` | `UNIQUE (token_hash)`; `CHECK` de `status`; índice único parcial `(tenant_id, lower(email)) WHERE status = 'PENDING'` |
 | `subscriptions` | `entitlements` | `(tenant_id, id)` | `plan_code → plans(code)`; `(tenant_id, payment_id) → payments(tenant_id, id)` | `CHECK (status IN ('ACTIVE','SUSPENDED'))`; índice único parcial `(tenant_id) WHERE status = 'ACTIVE'` (ver ponto 7); índice único parcial `(tenant_id, payment_id) WHERE payment_id IS NOT NULL`; `CHECK (ends_at IS NULL OR ends_at > starts_at)` |
 | `usage` | `entitlements` | `tenant_id` | — | `CHECK (active_projects >= 0)` |
-| `projects` | `projects` | `(tenant_id, id)` | `(tenant_id, created_by) → memberships(tenant_id, identity_id)` | `CHECK (status IN ('ACTIVE','ARCHIVED'))`; `CHECK (version >= 0)` |
-| `project_members` | `projects` | `(tenant_id, project_id, identity_id)` | `(tenant_id, project_id) → projects(tenant_id, id)`; `(tenant_id, identity_id) → memberships(tenant_id, identity_id)` | A própria PK impede atribuição duplicada |
+| `projects` | `projects` | `(tenant_id, id)` | `tenant_id → tenants(id)`; `(tenant_id, created_by) → memberships(tenant_id, identity_id)` | **Implementada** (`PRJ-01`). `CHECK` de UUID v4, nome (NFC, 1 a 150, sem controle nem direção de texto), descrição (NFC, 1 a 2000, só quebra de linha como controle), `status IN ('ACTIVE','ARCHIVED')`, `archived_at` coerente com o status, `version >= 0`, `updated_at >= created_at`. Runtime: `INSERT` sem status, versão nem datas; `SELECT` só do que a criação lê de volta ([criação de projetos](../PROJECTS.md)) |
+| `project_members` | `projects` | `(tenant_id, project_id, identity_id)` | `(tenant_id, project_id) → projects(tenant_id, id)`; `(tenant_id, identity_id) → memberships(tenant_id, identity_id)` | **Implementada** (`PRJ-01`, só a atribuição de quem cria). A própria PK impede atribuição duplicada. Runtime: `INSERT` apenas; administrar participantes é o `PRJ-05` |
 | `tasks` | `projects` | `(tenant_id, id)` | `(tenant_id, project_id) → projects(tenant_id, id)`; `(tenant_id, assignee_identity_id) → memberships(tenant_id, identity_id)` | `CHECK` de `status`; `CHECK (version >= 0)` |
 | `payments` | `payments` | `(tenant_id, id)` | `(tenant_id, requested_by) → memberships(tenant_id, identity_id)`; `plan_code → plans(code)` | `UNIQUE (tenant_id, idempotency_key)`; índice único parcial `(provider, provider_reference) WHERE provider_reference IS NOT NULL`; `CHECK (amount_cents > 0)`; `CHECK (currency = 'BRL')`; `CHECK` de `method` e `status` |
 | `payment_events` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | `UNIQUE (provider, provider_event_id)` |

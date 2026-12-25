@@ -53,11 +53,21 @@ a escrita e `FORCE` de novo; como DDL é transacional, nenhuma outra sessão vê
 | Tabela | Pode | Não pode |
 |---|---|---|
 | `plans` | `SELECT (code, active_project_limit, requires_payment)`, policy `FOR SELECT USING (true)` | Qualquer escrita. Exceção **nominal** do ADR-014: o verificador de tabelas globais reprova qualquer outra tabela global que declare leitura da runtime (regra `GLOBAL_TABLE_RUNTIME_READ_NOT_NOMINAL`, com fixture) |
-| `subscriptions` | `INSERT (tenant_id, id, plan_code)` da organização da transação | Ler, alterar, excluir; escolher `status` ou `starts_at` |
-| `usage` | `INSERT (tenant_id)` da organização da transação, com zero | Ler, alterar, excluir; escolher o valor inicial |
+| `subscriptions` | `INSERT (tenant_id, id, plan_code)` da organização da transação; desde o `ENT-02`, `SELECT (tenant_id, plan_code, status, starts_at, ends_at)` | Alterar, excluir; escolher `status` ou `starts_at`; ler `id` |
+| `usage` | `INSERT (tenant_id)` da organização da transação, com zero; desde o `ENT-02`, `SELECT (tenant_id, active_projects)` e `UPDATE (active_projects, updated_at)` | Excluir; mover o contador para outra organização (`tenant_id` não é alterável); escolher o valor inicial |
 
-Leitura do plano e do consumo (permissão `PLAN_READ_USAGE`, todos os papéis, `GOV-25`) e reserva de
-quota com lock (`ENT-02`) recebem os grants de que precisam quando existirem.
+Leitura do plano e do consumo para a interface (permissão `PLAN_READ_USAGE`, todos os papéis,
+`GOV-25`) recebe o que precisar com o `ENT-05`.
+
+## 3.1 Reserva de quota de projetos (`ENT-02`)
+
+`ReserveProjectSlotUseCase` é o único meio de outro módulo consumir quota de projetos. Ele entra na
+transação de quem cria o projeto, trava a linha de `usage` com `FOR UPDATE` (`lock_timeout` de 5 s),
+lê os períodos com os limites do catálogo, decide o plano vigente no domínio (`EffectivePlan`,
+`GOV-15`) e recusa com `409 entitlements.quota_exceeded` no limite (`ProjectQuota`); havendo vaga,
+incrementa o contador. Sem contador ou sem linha FREE, falha fechada. A porta é própria
+(`ProjectQuotaRepository`), separada das portas de provisionamento. Detalhes, concorrência e provas
+em [criação de projetos](PROJECTS.md).
 
 ## 4. Decisão: o FREE como período base permanente
 

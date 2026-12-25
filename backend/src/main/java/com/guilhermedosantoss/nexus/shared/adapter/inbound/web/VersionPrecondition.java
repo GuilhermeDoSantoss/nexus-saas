@@ -15,12 +15,12 @@ import java.util.regex.Pattern;
  * case evaluates after its normal checks (RFC 9110 section 13.2.1), so a refused permission or a
  * revoked membership wins over any precondition. The tag is not a secret and grants nothing.
  *
- * <p><b>The tag.</b> A strong entity tag built from the version and a variant naming what makes the
- * caller's representation differ: {@code "7.owner"}. The only resource using it today shows the
- * caller's role; a resource whose body is the same for everyone would add a variant-free form when
- * it exists. RFC 9110 section 8.8.1 requires a strong validator to change whenever anything
- * observable in the body of a {@code 200} to {@code GET} changes; a body that shows the caller's
- * role must therefore carry the role in its tag, or a change of role would leave the tag unchanged.
+ * <p><b>The tag.</b> A strong entity tag built from the version and, when the representation of a
+ * resource differs by caller, a variant naming that difference: {@code "7"} for a project, {@code
+ * "7.owner"} for an organization, whose body shows the caller's role. RFC 9110 section 8.8.1
+ * requires a strong validator to change whenever anything observable in the body of a {@code 200}
+ * to {@code GET} changes; a body that shows the caller's role must therefore carry the role in its
+ * tag, or a change of role would leave the tag unchanged.
  *
  * <p><b>Forms of {@code If-Match}</b> (RFC 9110 sections 13.1.1, 5.3, 5.6.1.2, 8.8.3; RFC 6585
  * section 3), and the answer once evaluated:
@@ -57,6 +57,14 @@ public final class VersionPrecondition {
   private static final Pattern VERSION = Pattern.compile("\\d{1,18}");
 
   private VersionPrecondition() {}
+
+  /**
+   * The strong {@code ETag} of {@code version}, for a representation that is the same for every
+   * caller who may read it (a project, PRJ-01).
+   */
+  public static String entityTag(long version) {
+    return "\"" + opaque(version, null) + "\"";
+  }
 
   /**
    * The strong {@code ETag} of {@code version} in the representation named by {@code variant}.
@@ -155,7 +163,7 @@ public final class VersionPrecondition {
     if (version < 0) {
       throw new IllegalArgumentException("A version is never negative");
     }
-    return version + VARIANT_SEPARATOR + variant;
+    return variant == null ? Long.toString(version) : version + VARIANT_SEPARATOR + variant;
   }
 
   private static String checkedVariant(String variant) {

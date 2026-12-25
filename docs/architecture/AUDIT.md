@@ -42,7 +42,9 @@ e `new_role` (changeset `audit/audit-role-change.sql`). Eventos gravados hoje:
 `organization.provisioned` (`ORG-02`); `membership.role_changed` e `membership.removed`
 (`ACC-02`); `invitation.created` e `invitation.revoked`, a revogação manual (`ACC-03`);
 `invitation.accepted` (`ACC-04`); `invitation.revoked_on_authority_loss`, a revogação automática de
-um convite cujo emissor perdeu a autoridade de concedê-lo (`GOV-33`).
+um convite cujo emissor perdeu a autoridade de concedê-lo (`GOV-33`); `project.created`, recurso
+`project`, com o identificador do projeto e nunca o nome ou a descrição (`PRJ-01`). Uma criação
+recusada por quota ou desfeita por falha não deixa evento.
 
 **Por que uma ação própria para a revogação automática.** O motivo fica no vocabulário fechado, sem
 coluna livre: quem lê a trilha distingue a decisão de alguém revogar um convite da consequência de

@@ -1,0 +1,69 @@
+%% Nexus SaaS - project creation with transactional quota (PRJ-01, ENT-02, ENT-03).
+%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/projects/application/usecase/DefaultCreateProjectUseCase.java,
+%% entitlements/application/usecase/DefaultReserveProjectSlotUseCase.java,
+%% entitlements/adapter/outbound/persistence/JdbcProjectQuotaRepository.java,
+%% organizations/application/usecase/DefaultLockMembershipRoleUseCase.java,
+%% projects/adapter/outbound/persistence/JdbcProjectRepository.java,
+%% backend/src/main/resources/db/changelog/projects/projects.sql,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/projects/application/usecase/ProjectCreationIntegrationTest.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/projects/application/usecase/ProjectQuotaConcurrencyIntegrationTest.java,
+%% docs/architecture/PROJECTS.md.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart TB
+  accTitle: Criação de projeto com quota transacional
+  accDescr {
+    Um OWNER, ADMIN ou MANAGER envia POST de projeto com sessão e CSRF. Antes do banco, a matriz de
+    permissões e as regras de nome e descrição; MEMBER e VIEWER recebem 403. Numa única transação do
+    tenant: entitlements trava a linha de usage da organização com FOR UPDATE, decide o plano vigente
+    pelo catálogo e recusa com 409 entitlements.quota_exceeded no limite, ou incrementa o contador;
+    organizations trava a membership de quem cria com FOR SHARE e a matriz decide de novo com o papel
+    atual; o projeto é inserido ACTIVE na versão 0 com a atribuição de quem cria; project.created é
+    gravado na auditoria; o commit libera os locks e a resposta é 201 com Location e ETag. Qualquer
+    falha desfaz tudo, inclusive o incremento. Vinte criações simultâneas para cinco vagas esperam
+    na mesma linha e são atendidas uma a uma: cinco criadas, quinze recusadas por quota. Duas
+    organizações travam linhas diferentes e não esperam uma pela outra.
+  }
+
+  subgraph flow["Uma criação"]
+    direction TB
+    request["`**POST /app/api/v1/organizations/{tenantId}/projects**<br/>sessão · CSRF · organização da rota`"]
+    before["`**Antes do banco**<br/>matriz PROJECT_CREATE · nome e descrição<br/>MEMBER e VIEWER → 403`"]
+    reserve["`**entitlements: reservar vaga**<br/>usage FOR UPDATE · plano vigente pelo catálogo<br/>no limite → 409 · senão contador + 1`"]
+    recheck["`**organizations: papel atual**<br/>membership FOR SHARE · matriz de novo<br/>revogada → 404 · sem permissão → 403`"]
+    insert["`**projects**<br/>projeto ACTIVE, versão 0<br/>atribuição de quem cria`"]
+    audit["`**audit**<br/>project.created`"]
+    commit["`**commit → 201**<br/>Location · ETag &quot;0&quot;`"]
+    request --> before --> reserve --> recheck --> insert --> audit --> commit
+  end
+
+  rollback["Qualquer falha dentro da transação<br/>desfaz projeto, atribuição, auditoria<br/>e o incremento do contador"]
+  insert ~~~ rollback
+
+  subgraph race["20 criações, 5 vagas (ENT-03)"]
+    direction TB
+    queue["`**20 transações esperam**<br/>na mesma linha de usage`"]
+    served["`**Atendidas uma a uma**<br/>cada uma relê o contador confirmado`"]
+    outcome["`**5 criadas · 15 recusadas (409)**<br/>contador 5 · 5 projetos ativos · 5 eventos`"]
+    queue --> served --> outcome
+  end
+
+  subgraph tenants["Organizações independentes"]
+    direction LR
+    orgA["`**Empresa A**<br/>sua linha de usage`"]
+    orgB["`**Empresa B**<br/>sua linha de usage`"]
+    orgA ~~~ orgB
+  end
+
+  reserve -.-> queue
+  race ~~~ tenants
+
+  subgraph legend["Legenda"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendNote["Garantia"]
+  end
+  tenants ~~~ legend
+
+  class request,before,reserve,recheck,insert,audit,commit,queue,served,outcome,orgA,orgB,legendImplemented implemented
+  class rollback,legendNote note
+  class flow,race,tenants boundary
+  class legend legendBox

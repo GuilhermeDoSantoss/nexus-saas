@@ -74,17 +74,18 @@ distingue cores.
 | Linha de base de Row-Level Security: forma obrigatória exigida no build e isolamento entre organizações provado com tabelas de teste | Implementado | [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md) |
 | Organização como raiz do tenant: agregado, tabela `tenants` isolada pelo próprio `id`, slug único decidido pelo banco | Implementado: domínio e persistência, sem caso de uso nem endpoint (a criação pelo usuário é o `ORG-02`) | [organização](docs/architecture/ORGANIZATION.md) |
 | Memberships: uma linha por organização e pessoa, papel independente em cada uma, isolada por Row-Level Security | Implementado: domínio e persistência, sem caso de uso nem endpoint (conceder e revogar é administração de membros) | [memberships](docs/architecture/MEMBERSHIPS.md) |
-| Tabelas de negócio por tenant (projetos, tarefas) sob essa linha de base | Planejado (P0) | [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md) |
+| Tabelas de negócio por tenant (projetos, tarefas) sob essa linha de base | Em andamento: `projects` e `project_members` implementadas (`PRJ-01`, em revisão); tarefas planejadas (P0) | [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md) |
 | Identidade global por emissor e sujeito, registro idempotente sob concorrência | Implementado: registrada no login do navegador, antes de a sessão existir | [identidade global](docs/architecture/GLOBAL_IDENTITY.md) |
 | Lookup restrito de membership antes do contexto de tenant | Implementado: funções de identidade e de memberships em produção, verificadas no build | [lookup restrito](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md) |
 | Resolução do tenant: a organização da rota só vira contexto com membership ativa em organização ativa; `404`, `403` e `503` sem revelar nada | Implementado e provado por HTTP com rota de teste; nenhuma rota de produção o usa ainda (cada capacidade de negócio trará as suas) | [resolução do tenant](docs/architecture/TENANT_ACCESS_RESOLUTION.md) |
-| Autorização por papel: matriz central papel × ação (24 ações, 5 papéis), negação por padrão, condições sobre o recurso; `403` sem revelar nada | Implementado; provado por HTTP em todas as rotas reais (12 rotas × 12 chamadores, mais escalada vertical e IDOR/BOLA, `ACC-05`, em revisão); as decisões de produto do `GOV-25` estão aplicadas | [autorização por papel](docs/architecture/AUTHORIZATION.md), [evidência de autorização](docs/security/AUTHORIZATION_EVIDENCE.md) |
+| Autorização por papel: matriz central papel × ação (24 ações, 5 papéis), negação por padrão, condições sobre o recurso; `403` sem revelar nada | Implementado; provado por HTTP em todas as rotas reais (13 rotas × 12 chamadores, mais escalada vertical e IDOR/BOLA, `ACC-05`; a criação de projeto entrou com o `PRJ-01`); as decisões de produto do `GOV-25` estão aplicadas | [autorização por papel](docs/architecture/AUTHORIZATION.md), [evidência de autorização](docs/security/AUTHORIZATION_EVIDENCE.md) |
 | Criação de organização pelo usuário: a pessoa vira OWNER, recebe o plano FREE e o consumo zerado, com auditoria e idempotência, tudo numa transação | Implementado e demonstrado em laboratório (Keycloak real, duas pessoas sintéticas); sem tela ainda | [provisionamento](docs/architecture/ORGANIZATION_PROVISIONING.md), [planos](docs/architecture/ENTITLEMENTS.md), [auditoria](docs/architecture/AUDIT.md) |
 | Organizações da pessoa: listagem com o papel em cada uma, leitura pela rota e alteração do nome só pelo OWNER, com controle de versão e auditoria | Implementado (`ORG-03`): PostgreSQL real, concorrência forçada e HTTP | [espaço de trabalho](docs/architecture/ORGANIZATION_WORKSPACE.md), [visão 37](docs/architecture/diagrams/rendered/37-global-identity.light.svg) |
 | Administração de membros: listagem administrativa e visão de colaboração, troca de papel, remoção com histórico; o último OWNER nunca sai, nem sob concorrência; tudo auditado | Implementado (`ACC-02`): PostgreSQL real com concorrência forçada e HTTP | [administração de membros](docs/architecture/MEMBER_ADMINISTRATION.md), [visão 40](docs/architecture/diagrams/rendered/40-member-administration.light.svg) |
 | Convites de colaboradores: criar com token mostrado uma vez (só o SHA-256 gravado), listar com estado efetivo, revogar; 7 dias de validade; um pendente por endereço, também sob concorrência | Implementado e provado em PostgreSQL real e HTTP (`ACC-03`, em revisão) | [convites](docs/architecture/INVITATIONS.md) |
 | Aceite de convites: a destinatária, provada pelo e-mail verificado do provedor, entra com o papel do convite; um vencedor sob concorrência; quem convidou precisa ainda poder convidar | Implementado e integrado na `main` (`ACC-04`); provado em PostgreSQL real, HTTP e laboratório com Keycloak real. Quem perde a autoridade de convidar tem os convites pendentes revogados na hora, sem reativação ao recuperar o papel (`GOV-33`, em revisão) | [convites](docs/architecture/INVITATIONS.md), [ADR-017](docs/adr/ADR-017-invitation-acceptance.md) |
-| Projetos, tarefas e quotas por plano | Planejado (P0) | [ADR-006](docs/adr/ADR-006-transactions-and-quota-enforcement.md) |
+| Criação de projetos dentro da quota do plano (FREE 5, PRO 50): OWNER, ADMIN e MANAGER criam; o limite nunca é ultrapassado, nem com 20 pedidos simultâneos; projeto, vaga, responsável e auditoria numa transação | Implementado (`PRJ-01`, `ENT-02`, `ENT-03`, em revisão): PostgreSQL real com concorrência forçada, HTTP e laboratório com Keycloak real | [criação de projetos](docs/architecture/PROJECTS.md), [visão 45](docs/architecture/diagrams/rendered/45-project-creation-with-quota.light.svg) |
+| Listar, ler, atualizar e arquivar projetos; tarefas | Planejado (P0) | [ADR-006](docs/adr/ADR-006-transactions-and-quota-enforcement.md) |
 | Planos FREE e PRO, checkout e confirmação financeira | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
 | PagBank (sandbox) | Em validação: nenhuma chamada ao provedor foi feita | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md) |
 | Login pelo navegador (BFF, OIDC com PKCE), sessão no servidor, CSRF e logout | Implementado, provado contra o Keycloak real no smoke test | [sequência de autenticação](docs/architecture/sequence/authentication.md), [cadeias HTTP](docs/security/HTTP_SECURITY_CHAINS.md), [ADR-004](docs/adr/ADR-004-oidc-bff-and-resource-server.md) |
@@ -290,6 +291,17 @@ como OWNER, o plano FREE com o consumo zerado e o evento de auditoria. Falhou qu
 fica. Clique duplo, timeout ou resposta perdida devolvem a mesma organização; a mesma chave com outro
 conteúdo é `409`. A partir daí, cada pedido chega à empresa pelo resolvedor de tenant, como OWNER.
 Demonstrado em laboratório com Keycloak real e duas pessoas sintéticas (`scripts/onboarding-demo.sh`).
+
+### Projetos dentro do limite do plano
+
+Dentro da organização, OWNER, ADMIN e MANAGER criam projetos. Cada organização tem o seu limite de
+projetos ativos, lido do catálogo de planos (FREE 5, PRO 50), e o limite vale mesmo com várias
+pessoas criando ao mesmo tempo: a transação trava a linha de consumo da organização, decide o plano
+vigente, reconfere o papel de quem cria, grava o projeto com o responsável e o evento de auditoria.
+No limite, a resposta é `409 entitlements.quota_exceeded`; qualquer falha desfaz tudo, inclusive a
+vaga. Vinte criações simultâneas para cinco vagas criam exatamente cinco. Demonstrado com Keycloak
+real (`scripts/project-quota-demo.sh`): Empresa A preenche as cinco vagas e tem a sexta recusada,
+Empresa B mantém a sua quota e não alcança A ([criação de projetos](docs/architecture/PROJECTS.md)).
 
 São dois caminhos diferentes, de propósito. **Criar** uma organização é o único fluxo que abre um
 contexto de organização sem membership prévia: o módulo `access` gera o identificador no servidor e

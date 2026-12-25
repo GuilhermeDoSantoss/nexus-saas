@@ -23,8 +23,9 @@
 #      each organization sees exactly its own memberships, and the membership lookup returns
 #      exactly the active memberships of a principal (ORG-06); the idempotency records cannot be
 #      read directly and the provisioning lookup answers only their own identity (ORG-02); a
-#      plan period cannot be written for another organization (ENT-01); the audit trail still
-#      refuses changes, even from the administrator (AUD-01).
+#      plan period cannot be written for another organization (ENT-01); each organization sees
+#      exactly its own projects and every usage counter equals its active projects (PRJ-01,
+#      ENT-02); the audit trail still refuses changes, even from the administrator (AUD-01).
 #   4. Constraints still reject invalid data (checked inside a transaction that is rolled back).
 # Output names tables and counts only: no row, identifier or secret is printed.
 
@@ -231,6 +232,33 @@ if [ -n "$request" ]; then
     *"row-level security"*) pass "a plan period cannot be written for another organization" ;;
     *) fail "a plan period was accepted for another organization" ;;
   esac
+fi
+# Projects (PRJ-01, ENT-02): each organization sees exactly its own projects, and its usage counter
+# still equals its active projects, the invariant the quota lock keeps.
+projects=$(admin "select count(*) from public.projects")
+if [ "$projects" -gt 0 ]; then
+  isolated_projects=0
+  for tenant in $(admin "select distinct tenant_id from public.projects order by 1"); do
+    expected=$(admin "select count(*) from public.projects where tenant_id = '$tenant'")
+    seen=$(as_app "begin; select set_config('app.tenant_id', '$tenant', true) is null;
+                   select count(*) || ':' || count(*) filter (where tenant_id <> '$tenant')
+                     from public.projects;
+                   commit;" | sed -n 3p)
+    [ "$seen" = "$expected:0" ] && isolated_projects=$((isolated_projects + expected))
+  done
+  if [ "$isolated_projects" = "$projects" ]; then
+    pass "each organization sees exactly its own projects ($projects in total)"
+  else
+    fail "only $isolated_projects of $projects projects are visible to exactly their organization"
+  fi
+  drift=$(admin "select count(*) from public.usage u
+                  where u.active_projects <> (select count(*) from public.projects p
+                                               where p.tenant_id = u.tenant_id and p.status = 'ACTIVE')")
+  if [ "$drift" = 0 ]; then
+    pass "every usage counter equals its organization's active projects"
+  else
+    fail "$drift usage counter(s) differ from the active projects of their organization"
+  fi
 fi
 case "$(admin_expecting_error "begin; delete from public.audit_events; rollback;")" in
   *append-only*) pass "the audit trail still refuses changes, even from the administrator" ;;

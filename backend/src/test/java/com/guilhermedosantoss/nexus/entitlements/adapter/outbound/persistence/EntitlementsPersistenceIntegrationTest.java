@@ -127,8 +127,9 @@ class EntitlementsPersistenceIntegrationTest {
   }
 
   /**
-   * Provisioning only inserts. Reading the plan, writing a paid period, backdating, suspending and
-   * moving the counter belong to later capabilities, so the runtime role cannot do any of it yet.
+   * Provisioning inserts; quota reservation (ENT-02) reads the plan periods and advances the
+   * counter of its own organization. Writing or ending a paid period, backdating, suspending,
+   * deleting, and moving a counter to another organization stay out of the runtime role's reach.
    */
   @Test
   void theRuntimeRoleCanOnlyOpenTheBaselineAndTheCounter() throws SQLException {
@@ -139,7 +140,8 @@ class EntitlementsPersistenceIntegrationTest {
             "select * from public.subscriptions",
             "select * from public.usage",
             "update public.subscriptions set plan_code = 'PRO'",
-            "update public.usage set active_projects = 1",
+            "update public.usage set tenant_id = '" + UUID.randomUUID() + "'",
+            "update public.subscriptions set ends_at = now() + interval '1 day'",
             "delete from public.subscriptions",
             "delete from public.usage",
             "insert into public.subscriptions (tenant_id, id, plan_code, status)"

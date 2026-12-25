@@ -244,22 +244,29 @@ revoke create on schema lookup from nexus_lookup;
 ### Quota de projetos (lock pessimista)
 
 ```sql
-select active_projects, project_limit
-  from usage
+set local lock_timeout = '5s';
+select active_projects, now() as now
+  from public.usage
  where tenant_id = :tenantId
    for update;
 ```
 
-1. Lock na linha de `usage` do tenant.
-2. Verificar plano vigente e quota.
-3. Inserir o projeto.
-4. Atualizar o consumo.
-5. Registrar auditoria.
-6. Commit.
+Implementado no `ENT-02` (`JdbcProjectQuotaRepository`), na transação da criação de projeto:
+
+1. Lock na linha de `usage` do tenant (espera limitada; `55P03` vira erro transitório).
+2. Ler os períodos de `subscriptions` com o limite de `plans` e decidir o plano vigente no domínio,
+   pelo horário da transação. O limite nunca é coluna de `usage` nem constante de código.
+3. Recusar no limite (`409 entitlements.quota_exceeded`) ou incrementar o consumo.
+4. Travar a membership de quem cria com `FOR SHARE` e reconferir o papel (`PRJ-01`).
+5. Inserir o projeto e a atribuição de quem cria.
+6. Registrar auditoria.
+7. Commit.
 
 **Ordem global de locks (ADR-006):**
 `usage` → `subscriptions` → `payments` → `projects` → `project_members` → `tasks` → `memberships`
 → `tenants` (linha da própria organização, só na alteração de configurações do `ORG-03`).
+A criação de projeto trava `usage` e depois a membership de quem cria (`FOR SHARE`); projeto e
+atribuição são linhas novas, pelas quais nenhuma outra transação espera.
 Todo fluxo que precise de mais de um lock (criar, arquivar, importar, ativar assinatura) os
 adquire nessa ordem para não gerar deadlock. Um lock novo exige atualizar esta linha e o ADR.
 

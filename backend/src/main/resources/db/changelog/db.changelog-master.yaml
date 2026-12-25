@@ -31,3 +31,7 @@ databaseChangeLog:
       file: db/changelog/organizations/service-principal-links.sql
   - include:
       file: db/changelog/organizations/invitation-acceptance.sql
+  - include:
+      file: db/changelog/entitlements/project-quota.sql
+  - include:
+      file: db/changelog/projects/projects.sql

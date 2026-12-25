@@ -2,10 +2,12 @@ package com.guilhermedosantoss.nexus.organizations.adapter.outbound.persistence;
 
 import com.guilhermedosantoss.nexus.organizations.application.port.LockedMemberships;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipAlreadyExistsException;
+import com.guilhermedosantoss.nexus.organizations.application.port.MembershipLock;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.Membership;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipStatus;
+import com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence.LockWaitTimeouts;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
@@ -18,7 +20,6 @@ import java.util.Set;
 import java.util.UUID;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.ServerErrorMessage;
-import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,10 +41,12 @@ import org.springframework.stereotype.Component;
  * database stamps when it ended (trigger {@code memberships_stamp_revocation}). No DELETE: a
  * removed member is a revoked row.
  *
- * <p><b>Locks ({@code ACC-02}).</b> {@link #lockForAdministration} is the only statement of the
- * application that locks membership rows. It bounds its wait with a transaction-local {@code
- * lock_timeout}; a wait past it fails as {@code CannotAcquireLockException}, a transient error the
- * HTTP edge answers with {@code 503}, after the transaction rolled back with nothing changed.
+ * <p><b>Locks ({@code ACC-02}, {@code PRJ-01}).</b> Two statements lock membership rows: {@link
+ * #lockForAdministration} for update, for member administration, and {@link #lockAgainstChange} for
+ * share, for a capability that must act with the role the member still holds at commit (project
+ * creation). Both bound their wait with a transaction-local {@code lock_timeout}; a wait past it
+ * fails as {@code CannotAcquireLockException}, a transient error the HTTP edge answers with {@code
+ * 503}, after the transaction rolled back with nothing changed.
  *
  * <p><b>Errors.</b> Only a unique violation of {@code memberships_pkey} means "already a member". A
  * missing identity or organization (foreign keys), a check constraint or a policy refusal is a
@@ -53,7 +56,7 @@ import org.springframework.stereotype.Component;
  * an enum constant can never change what is stored or read.
  */
 @Component
-final class JdbcMembershipRepository implements MembershipRepository {
+final class JdbcMembershipRepository implements MembershipRepository, MembershipLock {
 
   /** The primary key (tenant_id, identity_id), as declared in the changeset. */
   static final String PRIMARY_KEY = "memberships_pkey";
@@ -62,6 +65,18 @@ final class JdbcMembershipRepository implements MembershipRepository {
       """
       insert into public.memberships (tenant_id, identity_id, role)
       values (:tenantId, :identityId, :role)
+      """;
+
+  // FOR SHARE: blocks a role change or a revocation (UPDATE) until this transaction ends, without
+  // blocking another share lock. In READ COMMITTED, waiting for a change in progress returns the
+  // row as that change committed it.
+  private static final String LOCK_AGAINST_CHANGE =
+      """
+      select tenant_id, identity_id, role, status
+        from public.memberships
+       where tenant_id = :tenantId
+         and identity_id = :identityId
+         for share
       """;
 
   private static final String FIND =
@@ -78,9 +93,6 @@ final class JdbcMembershipRepository implements MembershipRepository {
    * gets a retryable error instead of holding a connection indefinitely.
    */
   static final String LOCK_TIMEOUT = "5s";
-
-  /** SQLSTATE of a lock wait cut by {@code lock_timeout}. */
-  private static final String LOCK_NOT_AVAILABLE = "55P03";
 
   // SET LOCAL: the bound lasts until the end of this transaction and never leaks to the pooled
   // connection. Not set_config: only the tenant transaction runner names session settings through
@@ -166,7 +178,7 @@ final class JdbcMembershipRepository implements MembershipRepository {
               .query(JdbcMembershipRepository::toMembership)
               .list();
     } catch (DataAccessException failure) {
-      throw lockTimeoutAsTransient(failure);
+      throw LockWaitTimeouts.asTransient(failure, "Membership rows");
     }
     Set<IdentityId> owners = new HashSet<>();
     Optional<Membership> actorRow = Optional.empty();
@@ -188,6 +200,21 @@ final class JdbcMembershipRepository implements MembershipRepository {
   }
 
   @Override
+  public Optional<Membership> lockAgainstChange(TenantId tenantId, IdentityId identityId) {
+    guard.requireActive(tenantId);
+    jdbc.sql(BOUND_LOCK_WAIT).update();
+    try {
+      return jdbc.sql(LOCK_AGAINST_CHANGE)
+          .param("tenantId", tenantId.value())
+          .param("identityId", identityId.value())
+          .query(JdbcMembershipRepository::toMembership)
+          .optional();
+    } catch (DataAccessException failure) {
+      throw LockWaitTimeouts.asTransient(failure, "A membership row");
+    }
+  }
+
+  @Override
   public void update(Membership membership) {
     guard.requireActive(membership.tenantId());
     int updated =
@@ -200,20 +227,6 @@ final class JdbcMembershipRepository implements MembershipRepository {
     if (updated != 1) {
       throw new IllegalStateException("A locked membership was not updated");
     }
-  }
-
-  /**
-   * A lock wait cut by {@code lock_timeout} (SQLSTATE {@code 55P03}) is transient: the transaction
-   * rolls back with nothing changed and the same request can succeed later. The JDBC translator
-   * does not classify that state, so it is named here; any other failure propagates unchanged.
-   */
-  private static DataAccessException lockTimeoutAsTransient(DataAccessException failure) {
-    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-      if (cause instanceof SQLException sql && LOCK_NOT_AVAILABLE.equals(sql.getSQLState())) {
-        return new CannotAcquireLockException("Membership rows held by another change", failure);
-      }
-    }
-    return failure;
   }
 
   private static Membership copyOf(Membership row) {

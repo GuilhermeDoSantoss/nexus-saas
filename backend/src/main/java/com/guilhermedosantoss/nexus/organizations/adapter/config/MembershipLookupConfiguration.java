@@ -1,16 +1,21 @@
 package com.guilhermedosantoss.nexus.organizations.adapter.config;
 
 import com.guilhermedosantoss.nexus.organizations.application.port.ActiveMembershipLookup;
+import com.guilhermedosantoss.nexus.organizations.application.port.MembershipLock;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.DefaultFindActiveMembershipUseCase;
+import com.guilhermedosantoss.nexus.organizations.application.usecase.DefaultLockMembershipRoleUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.FindActiveMembershipUseCase;
+import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires the membership lookup that the tenant access resolver relies on ({@code ISO-06}).
+ * Wires what other modules ask about memberships: the lookup the tenant access resolver relies on
+ * ({@code ISO-06}), and the in-transaction role check of capabilities that must act with the role
+ * still held at commit ({@code PRJ-01}).
  *
- * <p>Only the use case is meant for other modules, through {@link FindActiveMembershipUseCase}. No
- * HTTP route exposes it.
+ * <p>Only the use cases are meant for other modules, through {@link FindActiveMembershipUseCase}
+ * and {@link LockMembershipRoleUseCase}. No HTTP route exposes them.
  */
 @Configuration(proxyBeanMethods = false)
 class MembershipLookupConfiguration {
@@ -18,5 +23,10 @@ class MembershipLookupConfiguration {
   @Bean
   FindActiveMembershipUseCase findActiveMembershipUseCase(ActiveMembershipLookup lookup) {
     return new DefaultFindActiveMembershipUseCase(lookup);
+  }
+
+  @Bean
+  LockMembershipRoleUseCase lockMembershipRoleUseCase(MembershipLock memberships) {
+    return new DefaultLockMembershipRoleUseCase(memberships);
   }
 }
