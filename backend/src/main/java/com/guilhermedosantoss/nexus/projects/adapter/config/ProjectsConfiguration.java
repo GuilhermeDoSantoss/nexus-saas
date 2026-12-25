@@ -10,6 +10,7 @@ import com.guilhermedosantoss.nexus.projects.application.port.ProjectAssignments
 import com.guilhermedosantoss.nexus.projects.application.port.ProjectQueries;
 import com.guilhermedosantoss.nexus.projects.application.port.ProjectRepository;
 import com.guilhermedosantoss.nexus.projects.application.port.ProjectRevisions;
+import com.guilhermedosantoss.nexus.projects.application.port.TaskStore;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ArchiveProjectUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.AssignProjectMemberUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.CreateProjectUseCase;
@@ -106,11 +107,12 @@ class ProjectsConfiguration {
       TenantTransactionRunner transactions,
       ProjectRevisions revisions,
       ProjectAssignments assignments,
+      TaskStore tasks,
       LockMemberPairUseCase memberPair,
       LockMembershipRoleUseCase membershipRole,
       RecordAuditEventUseCase audit) {
     return new DefaultUnassignProjectMemberUseCase(
-        guard, transactions, revisions, assignments, memberPair, membershipRole, audit);
+        guard, transactions, revisions, assignments, tasks, memberPair, membershipRole, audit);
   }
 
   /**
@@ -119,8 +121,8 @@ class ProjectsConfiguration {
    */
   @Bean
   MembershipEndedHandler membershipEndedHandler(
-      ProjectAssignments assignments, RecordAuditEventUseCase audit) {
-    return new ReleaseAssignmentsOnMembershipEnd(assignments, audit);
+      ProjectAssignments assignments, TaskStore tasks, RecordAuditEventUseCase audit) {
+    return new ReleaseAssignmentsOnMembershipEnd(assignments, tasks, audit);
   }
 
   @Bean

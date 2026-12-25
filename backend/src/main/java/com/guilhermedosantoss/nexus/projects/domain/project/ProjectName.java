@@ -1,7 +1,6 @@
 package com.guilhermedosantoss.nexus.projects.domain.project;
 
-import java.text.Normalizer;
-import java.util.regex.Pattern;
+import com.guilhermedosantoss.nexus.projects.domain.text.BoundedText;
 
 /**
  * Display name of a project: Unicode NFC, one space between words, no control or text direction
@@ -18,15 +17,6 @@ public record ProjectName(String value) {
 
   /** Upper bound in code points, mirrored by the {@code projects_name_valid} constraint. */
   public static final int MAXIMUM_LENGTH = 150;
-
-  // Control characters, and the bidirectional formatting characters that can make text read
-  // differently than it is stored. Mirrored by the constraint.
-  private static final Pattern FORBIDDEN =
-      Pattern.compile("[\\x00-\\x1F\\x7F-\\x9F\\u202A-\\u202E\\u2066-\\u2069]");
-
-  // UNICODE_CHARACTER_CLASS makes \s the Unicode White_Space property, not only ASCII whitespace.
-  private static final Pattern WHITESPACE_RUN =
-      Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
 
   /**
    * Accepts only an already normalized, valid value; use {@link #of(String)} for input.
@@ -52,12 +42,10 @@ public record ProjectName(String value) {
   }
 
   private static String normalize(String text) {
-    String composed = Normalizer.normalize(text, Normalizer.Form.NFC);
-    return WHITESPACE_RUN.matcher(composed).replaceAll(" ").strip();
+    return BoundedText.normalizeOneLine(text);
   }
 
   private static boolean isValid(String normalized) {
-    int length = normalized.codePointCount(0, normalized.length());
-    return length >= 1 && length <= MAXIMUM_LENGTH && !FORBIDDEN.matcher(normalized).find();
+    return BoundedText.isValidOneLine(normalized, MAXIMUM_LENGTH);
   }
 }
