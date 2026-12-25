@@ -225,6 +225,23 @@ mudança, por último.
 | Reabrir `DONE → IN_PROGRESS` com responsável VIEWER | `422 task.assignee_not_eligible`; o mesmo pedido pode trocar ou remover o responsável |
 | Promoção posterior | Não restaura atribuições |
 
+**Decisões de interpretação.** Aprovadas pelo responsável em 2026-12-25: reabrir com responsável
+VIEWER é recusado com `422`, e o mesmo pedido pode corrigir a atribuição; tarefas de projetos já
+arquivados são preservadas no rebaixamento. **Corrida entre arquivamento e rebaixamento:** evidência
+apresentada (`TaskDemotionArchiveOrderIntegrationTest`, 4 ordens fixadas por travas seguradas, cada
+uma 3 vezes), aceite pendente do responsável:
+
+| Ordem | Resultado |
+|---|---|
+| Arquivamento confirmado antes do rebaixamento | Tarefa do projeto arquivado mantém o responsável; nenhum `task.unassigned` |
+| Rebaixamento confirmado antes do arquivamento | Tarefa sem responsável, um `task.unassigned`; o arquivamento acontece depois |
+| Arquivamento (por MANAGER) confirmado enquanto o rebaixamento espera na linha da tarefa | O arquivamento não espera nada; o rebaixamento termina e desatribui, auditado, porque o PostgreSQL relê a linha da tarefa, não o projeto lido no snapshot do comando |
+| Arquivamento por OWNER enquanto o rebaixamento segura as associações | O arquivamento espera a associação do OWNER, atrás do rebaixamento; os dois terminam, sem deadlock |
+
+Em todas as ordens: as duas operações terminam, cada mudança é auditada, nenhuma tarefa aberta de
+projeto ativo fica com VIEWER, e a única espera possível é a do arquivamento atrás do rebaixamento,
+como permite a ordem do ADR-006 (o rebaixamento nunca espera algo que o arquivamento segura).
+
 **Onde a regra mora.** Na matriz central, como permissão `TASK_HOLD_ASSIGNMENT` (N6), perguntada
 sobre o papel do responsável e sobre o papel novo na mudança de papel: nenhum `VIEWER` escrito no
 código de tarefas. O banco garante a participação (FK); o papel ele não vê, por isso a regra vale
