@@ -41,6 +41,13 @@ public interface ProjectAssignments {
   List<ProjectId> unassignEverywhere(TenantId tenantId, IdentityId member);
 
   /**
+   * Whether {@code member} takes part in the project. Stable until commit when the caller holds the
+   * project's lock and the member's membership lock, as every writer of assignments takes them
+   * (ADR-006).
+   */
+  boolean isParticipant(TenantId tenantId, ProjectId projectId, IdentityId member);
+
+  /**
    * Up to {@link PageRequest#rowsToRead()} members of the project, in identity order, strictly
    * after the page's position.
    */

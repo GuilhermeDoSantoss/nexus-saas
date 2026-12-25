@@ -45,15 +45,20 @@ final class JdbcProjectRepository implements ProjectRepository, ProjectRevisions
   // connection.
   private static final String BOUND_LOCK_WAIT = "set local lock_timeout = '" + LOCK_TIMEOUT + "'";
 
-  private static final String LOCK_FOR_CHANGE =
+  private static final String LOCKED_PROJECT =
       "select "
           + ProjectRows.COLUMNS
           + ", p.created_by"
           + ", exists (select 1 from public.project_members pm"
           + " where pm.tenant_id = p.tenant_id and pm.project_id = p.id"
           + " and pm.identity_id = :changer) as changer_assigned"
-          + " from public.projects p where p.tenant_id = :tenantId and p.id = :id"
-          + " for update of p";
+          + " from public.projects p where p.tenant_id = :tenantId and p.id = :id";
+
+  private static final String LOCK_FOR_CHANGE = LOCKED_PROJECT + " for update of p";
+
+  // FOR SHARE: other writers of the project's tasks pass; a change or an archive of the project,
+  // which lock it for update, wait, and this waits for one in progress (TSK-02).
+  private static final String LOCK_AGAINST_ARCHIVE = LOCKED_PROJECT + " for share of p";
 
   private static final String REVISE =
       """
@@ -125,12 +130,23 @@ final class JdbcProjectRepository implements ProjectRepository, ProjectRevisions
   @Override
   public Optional<LockedProject> lockForChange(
       TenantId tenantId, ProjectId projectId, IdentityId changer) {
+    return lock(LOCK_FOR_CHANGE, tenantId, projectId, changer);
+  }
+
+  @Override
+  public Optional<LockedProject> lockAgainstArchive(
+      TenantId tenantId, ProjectId projectId, IdentityId writer) {
+    return lock(LOCK_AGAINST_ARCHIVE, tenantId, projectId, writer);
+  }
+
+  private Optional<LockedProject> lock(
+      String statement, TenantId tenantId, ProjectId projectId, IdentityId changer) {
     Objects.requireNonNull(projectId, "projectId");
     Objects.requireNonNull(changer, "changer");
     guard.requireActive(tenantId);
     jdbc.sql(BOUND_LOCK_WAIT).update();
     try {
-      return jdbc.sql(LOCK_FOR_CHANGE)
+      return jdbc.sql(statement)
           .param("tenantId", tenantId.value())
           .param("id", projectId.value())
           .param("changer", changer.value())

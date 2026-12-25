@@ -37,6 +37,18 @@ public interface ProjectRevisions {
   Optional<Revision> revise(Project revised, long readVersion);
 
   /**
+   * The project locked for share with the writer's assignment, for a change of its tasks ({@code
+   * TSK-02}): other task writers of the same project pass, while a change or an archive of the
+   * project (which lock it for update) waits until this transaction ends. That is what keeps a task
+   * from being written into a project archived in the meantime. Same bound on the wait as {@link
+   * #lockForChange}.
+   *
+   * @return empty when no project of the organization has that identifier
+   */
+  Optional<LockedProject> lockAgainstArchive(
+      TenantId tenantId, ProjectId projectId, IdentityId writer);
+
+  /**
    * Stores the archiving of a project, only if the stored version is still {@code readVersion}. The
    * database stamps when it was archived and moves the version and the change time.
    *
