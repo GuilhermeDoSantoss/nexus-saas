@@ -98,15 +98,18 @@ class TaskCreationConcurrencyIntegrationTest {
   }
 
   /**
-   * A creation and the project's archive, both waiting on the project: the archive first refuses
-   * the creation (409); the creation first lands before the archive, which then succeeds. A task is
-   * never created after its project was archived.
+   * A creation and the project's archive, both waiting on the project, in either order: the archive
+   * first refuses the creation (409, no task); the creation first commits before the archive, which
+   * then succeeds (one task). Nothing stored shows which committed first: {@code created_at} and
+   * {@code archived_at} are both {@code now()}, the start of each transaction, not its commit, so
+   * they are not compared. The order itself is proven by {@link
+   * #aCreationQueuedBehindTheArchiveIsRefused()}.
    */
   @RepeatedTest(3)
   void aTaskIsNeverCreatedInAnAlreadyArchivedProject() throws Exception {
     Map<String, Long> outcomes =
         race(
-            "select 1 from public.projects where id = '" + project.value() + "' for update",
+            projectRow(),
             List.of(
                 () -> run(() -> create.execute(command(Optional.empty()))),
                 () ->
@@ -125,14 +128,6 @@ class TaskCreationConcurrencyIntegrationTest {
       assertThat(outcomes).containsExactlyEntriesOf(Map.of(DONE, 2L));
       assertThat(tasks()).isEqualTo(1);
     }
-    assertThat(
-            number(
-                "select count(*) from public.tasks t join public.projects p"
-                    + " on p.tenant_id = t.tenant_id and p.id = t.project_id"
-                    + " where t.project_id = ? and t.created_at > p.archived_at",
-                project.value()))
-        .as("no task created after the archive")
-        .isZero();
   }
 
   /**
@@ -144,11 +139,7 @@ class TaskCreationConcurrencyIntegrationTest {
   void aDepartedMemberIsNeverLeftAsAssignee() throws Exception {
     Map<String, Long> outcomes =
         race(
-            "select 1 from public.memberships where tenant_id = '"
-                + a.value()
-                + "' and identity_id = '"
-                + member.identityId().value()
-                + "' for update",
+            membershipRow(member.identityId()),
             List.of(
                 () -> run(() -> create.execute(command(Optional.of(member.identityId())))),
                 () ->
@@ -188,11 +179,7 @@ class TaskCreationConcurrencyIntegrationTest {
     ExecutorService pool = Executors.newFixedThreadPool(2);
     try (Connection holder = PostgresTestDatabase.shared().connectAsSuperuser()) {
       holder.setAutoCommit(false);
-      try (PreparedStatement statement =
-          holder.prepareStatement(
-              "select 1 from public.projects where id = '" + project.value() + "' for update")) {
-        statement.executeQuery().close();
-      }
+      projectRow().hold(holder);
       Future<String> archiving =
           pool.submit(() ->
               run(() ->
@@ -238,11 +225,7 @@ class TaskCreationConcurrencyIntegrationTest {
       contenders.add(() -> run(() -> create.execute(command(Optional.empty()))));
     }
 
-    Map<String, Long> outcomes =
-        race(
-            "select 1 from public.projects where id = '" + project.value() + "' for update",
-            contenders,
-            "%from public.projects p%");
+    Map<String, Long> outcomes = race(projectRow(), contenders, "%from public.projects p%");
 
     assertThat(outcomes).containsExactlyEntriesOf(Map.of(DONE, 10L));
     assertThat(tasks()).isEqualTo(10);
@@ -272,15 +255,13 @@ class TaskCreationConcurrencyIntegrationTest {
     }
   }
 
-  private Map<String, Long> race(String lock, List<Callable<String>> contenders, String waiting)
-      throws Exception {
+  private Map<String, Long> race(
+      ContestedRow lock, List<Callable<String>> contenders, String waiting) throws Exception {
     ExecutorService pool = Executors.newFixedThreadPool(contenders.size());
     List<Future<String>> results = new ArrayList<>();
     try (Connection holder = PostgresTestDatabase.shared().connectAsSuperuser()) {
       holder.setAutoCommit(false);
-      try (PreparedStatement statement = holder.prepareStatement(lock)) {
-        statement.executeQuery().close();
-      }
+      lock.hold(holder);
       for (Callable<String> contender : contenders) {
         results.add(pool.submit(contender));
       }
@@ -304,6 +285,36 @@ class TaskCreationConcurrencyIntegrationTest {
           .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
     } finally {
       pool.shutdownNow();
+    }
+  }
+
+  private ContestedRow projectRow() {
+    return new ContestedRow(
+        "select 1 from public.projects where tenant_id = ? and id = ? for update",
+        a.value(),
+        project.value());
+  }
+
+  private ContestedRow membershipRow(IdentityId identity) {
+    return new ContestedRow(
+        "select 1 from public.memberships where tenant_id = ? and identity_id = ? for update",
+        a.value(),
+        identity.value());
+  }
+
+  /**
+   * The row every contender needs first, held {@code FOR UPDATE} by a separate connection until the
+   * test releases it. The statement is constant and the identifiers are bound parameters.
+   */
+  private record ContestedRow(String sql, Object... parameters) {
+
+    void hold(Connection holder) throws SQLException {
+      try (PreparedStatement statement = holder.prepareStatement(sql)) {
+        for (int index = 0; index < parameters.length; index++) {
+          statement.setObject(index + 1, parameters[index]);
+        }
+        statement.executeQuery().close();
+      }
     }
   }
 
