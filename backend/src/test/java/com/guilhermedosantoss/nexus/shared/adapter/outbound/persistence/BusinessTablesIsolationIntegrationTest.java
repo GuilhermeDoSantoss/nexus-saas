@@ -233,6 +233,16 @@ class BusinessTablesIsolationIntegrationTest {
         .as("the status privilege reaches no row of B")
         .isZero();
     assertThat(
+            runner.execute(
+                a,
+                () ->
+                    runtime
+                        .sql("delete from public.project_members where tenant_id = :b")
+                        .param("b", b.tenantId().value())
+                        .update()))
+        .as("the assignment delete privilege (PRJ-05) reaches no row of B")
+        .isZero();
+    assertThat(
             runner.read(
                 a,
                 () ->
@@ -264,8 +274,7 @@ class BusinessTablesIsolationIntegrationTest {
                 + ofB.id()
                 + "', '"
                 + ana.identityId()
-                + "')",
-            "delete from public.project_members")) {
+                + "')")) {
       Throwable failure =
           catchThrowable(() -> runner.run(a, () -> runtime.sql(statement).update()));
       assertThat(sqlState(failure)).as(statement).isEqualTo(INSUFFICIENT_PRIVILEGE);

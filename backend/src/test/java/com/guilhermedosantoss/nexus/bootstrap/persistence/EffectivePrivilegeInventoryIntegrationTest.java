@@ -92,6 +92,8 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app plans.active_project_limit SELECT
       nexus_app plans.code SELECT
       nexus_app plans.requires_payment SELECT
+      nexus_app project_members DELETE
+      nexus_app project_members.assigned_at SELECT
       nexus_app project_members.identity_id INSERT
       nexus_app project_members.identity_id SELECT
       nexus_app project_members.project_id INSERT

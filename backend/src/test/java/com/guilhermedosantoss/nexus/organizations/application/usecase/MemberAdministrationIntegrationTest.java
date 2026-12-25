@@ -27,6 +27,7 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException;
+import com.guilhermedosantoss.nexus.shared.application.usecase.MembershipEndedHandler;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionDeniedException;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
@@ -90,6 +91,7 @@ class MemberAdministrationIntegrationTest {
   @Autowired private IdentityRegistry identities;
   @Autowired private RecordAuditEventUseCase audit;
   @Autowired private IssuedInvitationRevocation invitationRevocation;
+  @Autowired private MembershipEndedHandler membershipEnded;
   @Autowired private ChangeMemberRoleUseCase changeRole;
   @Autowired private RemoveMemberUseCase remove;
   @Autowired private ListMembersUseCase listMembers;
@@ -324,7 +326,7 @@ class MemberAdministrationIntegrationTest {
             guard, transactions, memberships, failing, invitationRevocation);
     RemoveMemberUseCase failingRemoval =
         new DefaultRemoveMemberUseCase(
-            guard, transactions, memberships, failing, invitationRevocation);
+            guard, transactions, memberships, failing, invitationRevocation, membershipEnded);
 
     assertThatThrownBy(() -> failingChange.execute(command(ana, elisa, MembershipRole.ADMIN)))
         .isInstanceOf(IllegalStateException.class);
@@ -564,7 +566,8 @@ class MemberAdministrationIntegrationTest {
       AuthenticatedIdentity target) {
     TenantAccess access = access(actor);
     if (change == Change.REMOVE) {
-      new DefaultRemoveMemberUseCase(guard, transactions, repository, audit, invitationRevocation)
+      new DefaultRemoveMemberUseCase(
+              guard, transactions, repository, audit, invitationRevocation, membershipEnded)
           .execute(new RemoveMemberCommand(access, target.identityId()));
     } else {
       new DefaultChangeMemberRoleUseCase(
