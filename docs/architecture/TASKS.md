@@ -12,9 +12,8 @@
 > changing and assigning through the API came with `TSK-02` and `TSK-03`; a VIEWER never holds a
 > task.
 
-**Estado:** `TSK-01` (domínio e persistência) integrado na `main` em `8a34abe` e `TSK-02` (criar,
-listar e ler) em `b890f6a`. `TSK-03` (alterar, transições, atribuir e a regra do VIEWER)
-implementado em 2026-12-25, em revisão. `TSK-04` planejado.
+**Estado:** `TSK-01` integrado na `main` em `8a34abe`, `TSK-02` em `b890f6a` e `TSK-03` em
+`6863c0d`. `TSK-04` (regressão e isolamento) implementado em 2026-12-25, em revisão.
 
 ## 1. O que o cliente ganha
 
@@ -237,9 +236,9 @@ Verificado em 2026-12-25 no banco do laboratório: 0 tarefas com VIEWER respons�
 estado, entre 25.001. Não há ambiente de produção. Proposta de regularização, para quando houver
 dados reais: (1) detectar, por organização e com o contexto de tenant da aplicação, as tarefas
 abertas de projetos ativos com responsável VIEWER (a consulta acima); (2) desatribuí-las pela mesma
-operação do rebaixamento, com auditoria, num procedimento revisado e executado por operador; (3)
-acrescentar a verificação ao laboratório de recuperação (`VAL-03`, com o `TSK-04`), para que um
-banco restaurado com o desvio seja apontado. Uma migration não serve: a role de migrations não
+operação do rebaixamento, com auditoria, num procedimento revisado e executado por operador; (3) a
+verificação já roda no laboratório de recuperação (`VAL-03`, desde o `TSK-04`): um banco restaurado
+com o desvio é apontado e não deve ser usado. Uma migration não serve: a role de migrations não
 escreve linhas sob RLS forçada, e não deve.
 
 **Desempenho medido** (`EXPLAIN (ANALYZE, BUFFERS)` como `nexus_app`, laboratório):
@@ -250,8 +249,20 @@ escreve linhas sob RLS forçada, e não deve.
 | `UPDATE` com versão comparada | Chave primária | 1,28 ms |
 | Rebaixamento: 600 tarefas abertas de 5 projetos ativos (mais 200 `DONE`, 200 `CANCELED` e 400 de arquivados intocadas) | `tasks_by_assignee` em laço com os projetos ativos | 8,93 ms |
 
-## 10. Próximas entregas (planejadas)
+## 10. Regressão e isolamento (`TSK-04`)
 
-| Microtarefa | Escopo |
+Sem código de produção novo: o `TSK-04` prova, em conjunto, o que o `TSK-01` ao `TSK-03` prometem.
+
+| Garantia | Prova |
 |---|---|
-| `TSK-04` | Arquivados, concorrência, rollback, autorização (`ACC-05`), isolamento (`ISO-04`, `ISO-05`) e laboratório de recuperação (`VAL-03`) |
+| Projeto arquivado: tarefas só leitura | `TaskArchivedProjectIntegrationTest`: leitura funciona; criar, as seis alterações e remover participante `409`, sem efeito nem evento; rebaixamento não toca; a saída do responsável é a única escrita, forçada pela FK e auditada |
+| Nada de tarefas cruza organizações | `BusinessTablesIsolationIntegrationTest`: invisíveis, inalcançáveis por `UPDATE`, colunas protegidas e `DELETE` `42501`, FK `23503` para projeto, criador e responsável de outra organização |
+| Policy RLS sem custo escondido | `Index Only Scan` com a policy no `Index Cond` (0,41 ms por página) |
+| Identificador na rota errada não revela nada | Suíte `ACC-05`: tarefa de outra organização ou de outro projeto `404 task.not_found`; rotas de outra organização `404 tenant.not_found` |
+| Banco restaurado íntegro | `VAL-03`: tarefas idênticas, isolamento, versão e proibição de exclusão, e o invariante do VIEWER conferidos no banco restaurado |
+
+## 11. Fora do que foi entregue
+
+O módulo de tarefas previsto no checklist (`TSK-01` a `TSK-04`) está completo. Continuam fora, por
+decisão: notificação de prazo (`GOV-13`), contrato M2M de tarefas (`GOV-05` Q7) e consulta do
+histórico de uma tarefa pela API (eventos já gravados; a consulta da auditoria é `AUD-03`).
