@@ -5,9 +5,10 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The {@code cursor} of a project list is not one the API issued for this organization (PRJ-02,
- * FR-API-04): malformed, edited, of another list, or issued while listing another organization.
- * Constant detail; the rejected value is never echoed.
+ * The {@code cursor} of a project list, or of a project's member list, is not one the API issued
+ * for this organization and list (PRJ-02, PRJ-05, FR-API-04): malformed, edited, of another list,
+ * or issued while listing another organization or project. Constant detail; the rejected value is
+ * never echoed.
  */
 final class InvalidProjectCursorException extends NexusException {
 

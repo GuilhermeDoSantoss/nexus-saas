@@ -13,13 +13,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 /**
- * Projects of an organization, browser API ({@code PRJ-01} to {@code PRJ-04}). Session required;
+ * Projects of an organization, browser API ({@code PRJ-01} to {@code PRJ-05}). Session required;
  * the organization comes from the route through the tenant resolver. Answers common to every route:
  * {@code 401} without a session; {@code 403 tenant.suspended}; {@code 404 tenant.not_found} without
  * an active membership; a bearer token is not a session.
@@ -80,6 +81,18 @@ import org.springframework.web.bind.annotation.ResponseStatus;
  *   <li>{@code 503} when the organization's quota or the project stays locked past the bound.
  * </ul>
  *
+ * <p><b>Members</b> (PRJ-05). {@code GET .../projects/{projectId}/members?limit=50&cursor=...}: the
+ * assigned members in identity order, for whoever reads the project ({@code 404 project.not_found}
+ * otherwise, as for reading it); an archived project lists its members. {@code PUT
+ * .../members/{identityId}} assigns and {@code DELETE .../members/{identityId}} removes, both with
+ * the CSRF token, both idempotent and answering {@code 204}: assigning someone already assigned or
+ * removing an assignment that does not exist changes nothing. OWNER, ADMIN and an assigned MANAGER
+ * manage members (FR-PRJ-06); MEMBER and VIEWER get {@code 403}; an unassigned MANAGER {@code 404
+ * project.not_found}; an archived project {@code 409 project.archived}; assigning an identity with
+ * no active membership in this organization {@code 404 project.member_not_found}. No {@code
+ * If-Match}: an assignment is a member of a set, recorded or removed, never versioned, and changing
+ * it does not change the project's version or {@code ETag}.
+ *
  * <p>Not exposed on the integration API ({@code /api/v1}): no machine-to-machine contract or scope
  * for projects has been decided (GOV-05 Q7).
  */
@@ -88,6 +101,10 @@ public interface ProjectAPI {
   String PROJECTS_PATH = "/app/api/v1/organizations/{tenantId}/projects";
 
   String PROJECT_PATH = PROJECTS_PATH + "/{projectId}";
+
+  String MEMBERS_PATH = PROJECT_PATH + "/members";
+
+  String MEMBER_PATH = MEMBERS_PATH + "/{identityId}";
 
   @PostMapping(
       path = PROJECTS_PATH,
@@ -122,4 +139,25 @@ public interface ProjectAPI {
       TenantAccess access,
       @PathVariable("projectId") String projectId,
       @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch);
+
+  @GetMapping(path = MEMBERS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+  ProjectMemberPageResponse listMembers(
+      TenantAccess access,
+      @PathVariable("projectId") String projectId,
+      @RequestParam(name = "limit", defaultValue = "50") @Min(1) @Max(100) int limit,
+      @RequestParam(name = "cursor", required = false) String cursor);
+
+  @PutMapping(path = MEMBER_PATH)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void assignMember(
+      TenantAccess access,
+      @PathVariable("projectId") String projectId,
+      @PathVariable("identityId") String identityId);
+
+  @DeleteMapping(path = MEMBER_PATH)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void unassignMember(
+      TenantAccess access,
+      @PathVariable("projectId") String projectId,
+      @PathVariable("identityId") String identityId);
 }
