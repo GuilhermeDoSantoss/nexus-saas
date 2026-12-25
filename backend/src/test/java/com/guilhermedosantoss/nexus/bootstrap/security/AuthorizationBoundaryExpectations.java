@@ -86,7 +86,8 @@ final class AuthorizationBoundaryExpectations {
     TASK_READ("GET …/{tenantId}/projects/{projectId}/tasks/{taskId}", false, true),
     TASK_UPDATE("PATCH …/{tenantId}/projects/{projectId}/tasks/{taskId}", true, true),
     USAGE_READ("GET …/{tenantId}/usage", false, true),
-    SUBSCRIPTION_READ("GET …/{tenantId}/subscription", false, true);
+    SUBSCRIPTION_READ("GET …/{tenantId}/subscription", false, true),
+    AUDIT_LIST("GET …/{tenantId}/audit", false, true);
 
     private final String route;
     private final boolean write;
@@ -214,6 +215,8 @@ final class AuthorizationBoundaryExpectations {
     // ENT-05, decision D3: every member reads the plan, limits, usage and period dates.
     roles(rows, Action.USAGE_READ, ok, ok, ok, ok, ok);
     roles(rows, Action.SUBSCRIPTION_READ, ok, ok, ok, ok, ok);
+    // AUD-03, decision D7: OWNER and ADMIN read the trail (AUDIT_READ); everyone else is refused.
+    roles(rows, Action.AUDIT_LIST, ok, ok, no, no, no);
 
     for (Action action : Action.values()) {
       Map<Caller, Outcome> row = rows.get(action);

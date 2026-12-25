@@ -5,7 +5,6 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 /**
  * One event of the audit trail, before it is stored.
@@ -40,19 +39,13 @@ public record AuditEvent(
     TenantRole previousRole,
     TenantRole newRole) {
 
-  private static final Pattern ACTION = Pattern.compile("[a-z][a-z_]*(\\.[a-z][a-z_]*)+");
-  private static final Pattern RESOURCE_TYPE = Pattern.compile("[a-z][a-z_]*");
-  private static final Pattern RESOURCE_ID = Pattern.compile("[A-Za-z0-9._:-]+");
-  private static final int MAX_NAME = 64;
-  private static final int MAX_RESOURCE_ID = 128;
-
   public AuditEvent {
     Objects.requireNonNull(tenantId, "tenantId");
     Objects.requireNonNull(id, "id");
     Objects.requireNonNull(actor, "actor");
-    require(action, ACTION, MAX_NAME, "action");
-    require(resourceType, RESOURCE_TYPE, MAX_NAME, "resourceType");
-    require(resourceId, RESOURCE_ID, MAX_RESOURCE_ID, "resourceId");
+    require(action, AuditShapes.isAction(action), "action");
+    require(resourceType, AuditShapes.isResourceType(resourceType), "resourceType");
+    require(resourceId, AuditShapes.isResourceId(resourceId), "resourceId");
     if ((previousRole == null) != (newRole == null)) {
       throw new IllegalArgumentException("A role change needs both the previous and the new role");
     }
@@ -72,9 +65,10 @@ public record AuditEvent(
     this(tenantId, id, actor, action, resourceType, resourceId, null, null);
   }
 
-  private static void require(String value, Pattern shape, int maxLength, String name) {
+  // The shapes are AuditShapes', shared with the query filters and mirrored by the constraints.
+  private static void require(String value, boolean wellShaped, String name) {
     Objects.requireNonNull(value, name);
-    if (value.length() > maxLength || !shape.matcher(value).matches()) {
+    if (!wellShaped) {
       throw new IllegalArgumentException("Invalid audit " + name + ": " + value);
     }
   }

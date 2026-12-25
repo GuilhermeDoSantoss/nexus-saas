@@ -43,3 +43,5 @@ databaseChangeLog:
       file: db/changelog/projects/project-participants.sql
   - include:
       file: db/changelog/tasks/tasks.sql
+  - include:
+      file: db/changelog/audit/audit-events-read.sql

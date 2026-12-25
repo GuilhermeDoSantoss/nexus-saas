@@ -235,6 +235,8 @@ Códigos de negócio publicados:
 | `task.invalid_due_date` | `INVALID_INPUT` | `400` | Borda HTTP de tarefas (`projects.adapter.inbound.web`) | O prazo não é uma data no formato `AAAA-MM-DD` (`GOV-13`). O valor não é ecoado |
 | `task.invalid_filter` | `INVALID_INPUT` | `400` | Borda HTTP de tarefas (`projects.adapter.inbound.web`) | Um filtro da lista não é um estado da tarefa (nome exato) nem um identificador canônico de membro. O valor não é ecoado |
 | `task.invalid_cursor` | `INVALID_INPUT` | `400` | Borda HTTP de tarefas (`projects.adapter.inbound.web`) | O `cursor` não é um que a API emitiu para esta lista de tarefas: malformado, editado, de outro projeto, de outros filtros ou de outra organização (FR-API-04). O valor não é ecoado |
+| `audit.invalid_filter` | `INVALID_INPUT` | `400` | Borda HTTP da auditoria (`audit.adapter.inbound.web`) | Um filtro da trilha não está nos formatos fechados que a trilha grava (ação, tipo de recurso, identificador de recurso), ou o período não é de instantes ISO-8601 com o fim depois do início (`AUD-03`, D6). O valor não é ecoado |
+| `audit.invalid_cursor` | `INVALID_INPUT` | `400` | Borda HTTP da auditoria (`audit.adapter.inbound.web`) | O `cursor` não é um que a API emitiu para a trilha desta organização com estes filtros: malformado, editado, de outros filtros ou de outra organização (FR-API-04, `AUD-03`). O valor não é ecoado |
 
 `organization.invalid_name`, `organization.invalid_slug` e `organization.slug_unavailable` são
 observáveis em HTTP desde o provisionamento (`ORG-02`, `POST /app/api/v1/organizations`). Os códigos

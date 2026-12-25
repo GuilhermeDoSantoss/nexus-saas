@@ -45,14 +45,23 @@ class EffectivePrivilegeInventoryIntegrationTest {
   private static final String EXPECTED =
       """
       nexus_app audit_events.action INSERT
+      nexus_app audit_events.action SELECT
       nexus_app audit_events.actor_identity_id INSERT
+      nexus_app audit_events.actor_identity_id SELECT
       nexus_app audit_events.correlation_id INSERT
       nexus_app audit_events.id INSERT
+      nexus_app audit_events.id SELECT
       nexus_app audit_events.new_role INSERT
+      nexus_app audit_events.new_role SELECT
+      nexus_app audit_events.occurred_at SELECT
       nexus_app audit_events.previous_role INSERT
+      nexus_app audit_events.previous_role SELECT
       nexus_app audit_events.resource_id INSERT
+      nexus_app audit_events.resource_id SELECT
       nexus_app audit_events.resource_type INSERT
+      nexus_app audit_events.resource_type SELECT
       nexus_app audit_events.tenant_id INSERT
+      nexus_app audit_events.tenant_id SELECT
       nexus_app identities.id INSERT
       nexus_app identities.issuer INSERT
       nexus_app identities.subject INSERT
@@ -262,19 +271,38 @@ class EffectivePrivilegeInventoryIntegrationTest {
   }
 
   /**
-   * The runtime role cannot read, list or search identities, idempotency records or the audit
-   * trail: the three objects whose rows belong to every customer at once (identities, idempotency)
-   * or are written only to be read by a future, authorized capability (audit).
+   * The runtime role cannot read, list or search identities or idempotency records, whose rows
+   * belong to every customer at once. Of the audit trail it reads exactly the columns the trail
+   * query shows (AUD-03, decision D4), never the correlation id, and it still cannot change or
+   * remove any event: no UPDATE, DELETE or TRUNCATE on {@code audit_events}.
    */
   @Test
-  void theRuntimeRoleCannotReadIdentitiesIdempotencyRecordsOrTheAuditTrail() throws SQLException {
-    assertThat(effectivePrivileges())
-        .filteredOn(line -> line.startsWith("nexus_app "))
+  void theRuntimeRoleReadsNoIdentityOrIdempotencyRecordAndOnlyTheShownAuditColumns()
+      throws SQLException {
+    List<String> runtime =
+        effectivePrivileges().stream().filter(line -> line.startsWith("nexus_app ")).toList();
+    assertThat(runtime)
         .noneMatch(line ->
             line.endsWith(" SELECT")
-                && (line.contains(" identities")
-                    || line.contains(" provisioning_requests")
-                    || line.contains(" audit_events")));
+                && (line.contains(" identities") || line.contains(" provisioning_requests")));
+    assertThat(runtime)
+        .filteredOn(line -> line.contains(" audit_events") && line.endsWith(" SELECT"))
+        .containsExactlyInAnyOrder(
+            "nexus_app audit_events.action SELECT",
+            "nexus_app audit_events.actor_identity_id SELECT",
+            "nexus_app audit_events.id SELECT",
+            "nexus_app audit_events.new_role SELECT",
+            "nexus_app audit_events.occurred_at SELECT",
+            "nexus_app audit_events.previous_role SELECT",
+            "nexus_app audit_events.resource_id SELECT",
+            "nexus_app audit_events.resource_type SELECT",
+            "nexus_app audit_events.tenant_id SELECT");
+    assertThat(runtime)
+        .noneMatch(line ->
+            line.contains(" audit_events")
+                && (line.endsWith(" UPDATE")
+                    || line.endsWith(" DELETE")
+                    || line.endsWith(" TRUNCATE")));
   }
 
   private static List<String> effectivePrivileges() throws SQLException {
