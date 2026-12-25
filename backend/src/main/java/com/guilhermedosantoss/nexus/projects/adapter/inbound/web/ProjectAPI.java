@@ -5,8 +5,10 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -14,12 +16,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 
 /**
- * Projects of an organization, browser API ({@code PRJ-01}, {@code PRJ-02}, {@code PRJ-03}).
- * Session required; the organization comes from the route through the tenant resolver. Answers
- * common to every route: {@code 401} without a session; {@code 403 tenant.suspended}; {@code 404
- * tenant.not_found} without an active membership; a bearer token is not a session.
+ * Projects of an organization, browser API ({@code PRJ-01} to {@code PRJ-04}). Session required;
+ * the organization comes from the route through the tenant resolver. Answers common to every route:
+ * {@code 401} without a session; {@code 403 tenant.suspended}; {@code 404 tenant.not_found} without
+ * an active membership; a bearer token is not a session.
  *
  * <p><b>Create</b>: {@code POST .../projects} with {@code {"name": "...", "description": "..."}},
  * CSRF token required.
@@ -64,6 +67,19 @@ import org.springframework.web.bind.annotation.RequestParam;
  *   <li>{@code 503} when the project stays locked by another change past the bound.
  * </ul>
  *
+ * <p><b>Archive</b>: {@code DELETE .../projects/{projectId}} with {@code If-Match}, CSRF token
+ * required. Nothing is deleted: the project becomes {@code ARCHIVED}, stays readable and listed,
+ * accepts no further change, and its slot of the plan's quota is returned, in one transaction. Same
+ * callers as a change (FR-PRJ-07).
+ *
+ * <ul>
+ *   <li>{@code 204} archived, or already archived and the tag current: nothing more happens, no
+ *       slot is returned twice;
+ *   <li>{@code 403}, {@code 404}, {@code 428}, {@code 400} and {@code 412} as for a change; a
+ *       repetition with the tag of the version before the archiving answers {@code 412};
+ *   <li>{@code 503} when the organization's quota or the project stays locked past the bound.
+ * </ul>
+ *
  * <p>Not exposed on the integration API ({@code /api/v1}): no machine-to-machine contract or scope
  * for projects has been decided (GOV-05 Q7).
  */
@@ -99,4 +115,11 @@ public interface ProjectAPI {
       @PathVariable("projectId") String projectId,
       @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
       @Valid @RequestBody UpdateProjectRequest request);
+
+  @DeleteMapping(path = PROJECT_PATH)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void archive(
+      TenantAccess access,
+      @PathVariable("projectId") String projectId,
+      @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch);
 }

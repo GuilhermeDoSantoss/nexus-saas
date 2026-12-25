@@ -15,12 +15,9 @@ import com.guilhermedosantoss.nexus.projects.domain.project.ProjectName;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
-import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionDeniedException;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
-import com.guilhermedosantoss.nexus.shared.application.usecase.TenantNotFoundException;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.Permission;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
-import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -63,7 +60,7 @@ public final class DefaultUpdateProjectUseCase implements UpdateProjectUseCase {
   private final PermissionGuard guard;
   private final TenantTransactionRunner transactions;
   private final ProjectRevisions revisions;
-  private final LockMembershipRoleUseCase membershipRole;
+  private final ProjectChangeAuthority authority;
   private final RecordAuditEventUseCase audit;
 
   public DefaultUpdateProjectUseCase(
@@ -75,7 +72,7 @@ public final class DefaultUpdateProjectUseCase implements UpdateProjectUseCase {
     this.guard = Objects.requireNonNull(guard, "guard");
     this.transactions = Objects.requireNonNull(transactions, "transactions");
     this.revisions = Objects.requireNonNull(revisions, "revisions");
-    this.membershipRole = Objects.requireNonNull(membershipRole, "membershipRole");
+    this.authority = new ProjectChangeAuthority(guard, membershipRole);
     this.audit = Objects.requireNonNull(audit, "audit");
   }
 
@@ -94,7 +91,8 @@ public final class DefaultUpdateProjectUseCase implements UpdateProjectUseCase {
               revisions
                   .lockForChange(context.tenantId(), command.projectId(), context.identityId())
                   .orElseThrow(ProjectNotFoundException::new);
-          requireStillAllowed(context, locked.changerAssigned());
+          authority.requireStillAllowed(
+              context, locked.changerAssigned(), Permission.PROJECT_UPDATE);
           Project stored = locked.project();
           Optional<Project> revised =
               stored.revise(
@@ -121,22 +119,6 @@ public final class DefaultUpdateProjectUseCase implements UpdateProjectUseCase {
               locked.createdAt(),
               revision.updatedAt());
         });
-  }
-
-  /**
-   * The matrix again, with the role the membership has now (locked) and the assignment read under
-   * the project's lock. Reading comes first: a project the caller may not read answers as absent,
-   * even to a role that could change it if it were assigned.
-   */
-  private void requireStillAllowed(TenantContext context, boolean assigned) {
-    TenantRole role = membershipRole.execute(context).orElseThrow(TenantNotFoundException::new);
-    ResourceFacts facts = ResourceFacts.project(assigned);
-    if (!guard.decideForRole(role, Permission.PROJECT_READ, facts).allowed()) {
-      throw new ProjectNotFoundException();
-    }
-    if (!guard.decideForRole(role, Permission.PROJECT_UPDATE, facts).allowed()) {
-      throw new PermissionDeniedException();
-    }
   }
 
   // A name sent must be a valid name: null, blank or invalid all answer project.invalid_name.

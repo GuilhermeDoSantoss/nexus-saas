@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * Revision of a project's name and description (PRJ-03).
+ * Revision of a project's name and description (PRJ-03) and its archiving (PRJ-04).
  *
  * <p>Every method runs inside the read-write tenant transaction of the project's organization and
  * fails outside one.
@@ -35,6 +35,14 @@ public interface ProjectRevisions {
    * @return the new version and change time, or empty when the version no longer matched
    */
   Optional<Revision> revise(Project revised, long readVersion);
+
+  /**
+   * Stores the archiving of a project, only if the stored version is still {@code readVersion}. The
+   * database stamps when it was archived and moves the version and the change time.
+   *
+   * @return the new version and change time, or empty when the version no longer matched
+   */
+  Optional<Revision> archive(Project archived, long readVersion);
 
   /**
    * A project read for change.

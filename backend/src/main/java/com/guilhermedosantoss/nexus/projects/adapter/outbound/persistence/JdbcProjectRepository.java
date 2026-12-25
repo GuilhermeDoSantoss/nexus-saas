@@ -33,7 +33,8 @@ import org.springframework.stereotype.Component;
  * and reads the changer's assignment in the same statement. {@link #revise} writes only the name
  * and the description, the two columns the runtime role may update, and compares the version read:
  * the trigger {@code projects_stamp_revision} moves the version and the change time, so neither is
- * ever written by the application.
+ * ever written by the application. {@link #archive} writes only the status, again comparing the
+ * version; {@code projects_stamp_archive} stamps when, and refuses any way back.
  */
 @Component
 final class JdbcProjectRepository implements ProjectRepository, ProjectRevisions {
@@ -59,6 +60,15 @@ final class JdbcProjectRepository implements ProjectRepository, ProjectRevisions
       update public.projects
          set name = :name, description = :description
        where tenant_id = :tenantId and id = :id and version = :version
+      returning version, updated_at
+      """;
+
+  // Only the status is written; archived_at, version and updated_at are the triggers'.
+  private static final String ARCHIVE =
+      """
+      update public.projects
+         set status = 'ARCHIVED'
+       where tenant_id = :tenantId and id = :id and version = :version and status = 'ACTIVE'
       returning version, updated_at
       """;
 
@@ -153,6 +163,19 @@ final class JdbcProjectRepository implements ProjectRepository, ProjectRevisions
         .param("id", revised.id().value())
         .param("name", revised.name().value())
         .param("description", revised.description().map(ProjectDescription::value).orElse(null))
+        .param("version", readVersion)
+        .query((row, number) ->
+            new Revision(row.getLong("version"), ProjectRows.instant(row, "updated_at")))
+        .optional();
+  }
+
+  @Override
+  public Optional<Revision> archive(Project archived, long readVersion) {
+    Objects.requireNonNull(archived, "archived");
+    guard.requireActive(archived.tenantId());
+    return jdbc.sql(ARCHIVE)
+        .param("tenantId", archived.tenantId().value())
+        .param("id", archived.id().value())
         .param("version", readVersion)
         .query((row, number) ->
             new Revision(row.getLong("version"), ProjectRows.instant(row, "updated_at")))

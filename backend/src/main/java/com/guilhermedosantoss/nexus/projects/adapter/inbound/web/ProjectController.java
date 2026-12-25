@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.projects.adapter.inbound.web;
 
+import com.guilhermedosantoss.nexus.projects.application.dto.ArchiveProjectCommand;
 import com.guilhermedosantoss.nexus.projects.application.dto.CreateProjectCommand;
 import com.guilhermedosantoss.nexus.projects.application.dto.CreatedProject;
 import com.guilhermedosantoss.nexus.projects.application.dto.GetProjectQuery;
@@ -7,6 +8,7 @@ import com.guilhermedosantoss.nexus.projects.application.dto.ListProjectsQuery;
 import com.guilhermedosantoss.nexus.projects.application.dto.ProjectCursor;
 import com.guilhermedosantoss.nexus.projects.application.dto.ProjectDetails;
 import com.guilhermedosantoss.nexus.projects.application.dto.UpdateProjectCommand;
+import com.guilhermedosantoss.nexus.projects.application.usecase.ArchiveProjectUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.CreateProjectUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.GetProjectUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ListProjectsUseCase;
@@ -38,16 +40,19 @@ class ProjectController implements ProjectAPI {
   private final ListProjectsUseCase list;
   private final GetProjectUseCase get;
   private final UpdateProjectUseCase update;
+  private final ArchiveProjectUseCase archive;
 
   ProjectController(
       CreateProjectUseCase create,
       ListProjectsUseCase list,
       GetProjectUseCase get,
-      UpdateProjectUseCase update) {
+      UpdateProjectUseCase update,
+      ArchiveProjectUseCase archive) {
     this.create = Objects.requireNonNull(create, "create");
     this.list = Objects.requireNonNull(list, "list");
     this.get = Objects.requireNonNull(get, "get");
     this.update = Objects.requireNonNull(update, "update");
+    this.archive = Objects.requireNonNull(archive, "archive");
   }
 
   @Override
@@ -91,6 +96,13 @@ class ProjectController implements ProjectAPI {
                 request.nameChange(),
                 request.descriptionChange(),
                 VersionPrecondition.condition(ifMatch))));
+  }
+
+  @Override
+  public void archive(TenantAccess access, String projectId, String ifMatch) {
+    archive.execute(
+        new ArchiveProjectCommand(
+            access, project(projectId), VersionPrecondition.condition(ifMatch)));
   }
 
   private static ProjectId project(String projectId) {

@@ -4,8 +4,12 @@ import com.guilhermedosantoss.nexus.entitlements.application.port.PlanCatalog;
 import com.guilhermedosantoss.nexus.entitlements.application.port.ProjectQuotaRepository;
 import com.guilhermedosantoss.nexus.entitlements.application.port.SubscriptionRepository;
 import com.guilhermedosantoss.nexus.entitlements.application.port.UsageRepository;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultLockProjectQuotaUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultReleaseProjectSlotUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultReserveProjectSlotUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultStartFreePlanUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProjectQuotaUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.ReleaseProjectSlotUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.ReserveProjectSlotUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
@@ -31,5 +35,15 @@ class EntitlementsConfiguration {
   @Bean
   ReserveProjectSlotUseCase reserveProjectSlotUseCase(ProjectQuotaRepository quota) {
     return new DefaultReserveProjectSlotUseCase(quota);
+  }
+
+  @Bean
+  LockProjectQuotaUseCase lockProjectQuotaUseCase(ProjectQuotaRepository quota) {
+    return new DefaultLockProjectQuotaUseCase(quota);
+  }
+
+  @Bean
+  ReleaseProjectSlotUseCase releaseProjectSlotUseCase(ProjectQuotaRepository quota) {
+    return new DefaultReleaseProjectSlotUseCase(quota);
   }
 }
