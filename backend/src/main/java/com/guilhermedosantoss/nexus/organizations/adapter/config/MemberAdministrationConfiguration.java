@@ -7,6 +7,7 @@ import com.guilhermedosantoss.nexus.organizations.application.port.InvitationRep
 import com.guilhermedosantoss.nexus.organizations.application.port.MemberDirectory;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.ChangeMemberRoleUseCase;
+import com.guilhermedosantoss.nexus.organizations.application.usecase.CurrentMemberDisplayNames;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.DefaultChangeMemberRoleUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.DefaultListCollaboratorsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.DefaultListMembersUseCase;
@@ -16,6 +17,7 @@ import com.guilhermedosantoss.nexus.organizations.application.usecase.ListCollab
 import com.guilhermedosantoss.nexus.organizations.application.usecase.ListMembersUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.RemoveMemberUseCase;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.application.usecase.MemberDisplayNames;
 import com.guilhermedosantoss.nexus.shared.application.usecase.MembershipEndedHandler;
 import com.guilhermedosantoss.nexus.shared.application.usecase.MembershipRoleChangedHandler;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
@@ -47,6 +49,14 @@ class MemberAdministrationConfiguration {
       MemberDirectory directory,
       DisplayNameDirectory displayNames) {
     return new DefaultListCollaboratorsUseCase(guard, transactions, directory, displayNames);
+  }
+
+  /**
+   * The batch of current display names other modules show (AUD-03), through the shared contract.
+   */
+  @Bean
+  MemberDisplayNames memberDisplayNames(DisplayNameDirectory displayNames) {
+    return new CurrentMemberDisplayNames(displayNames);
   }
 
   @Bean
