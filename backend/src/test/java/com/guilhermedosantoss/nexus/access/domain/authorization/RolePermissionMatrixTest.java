@@ -23,8 +23,9 @@ import org.junit.jupiter.params.provider.MethodSource;
  * ACC-01}).
  *
  * <p>The expected table below is transcribed by hand from the access matrix of the product ({@code
- * docs/product/ACCESS_CONTROL_MATRIX.md}) and decisions {@code GOV-16} and {@code GOV-25}; it is
- * not read from the implementation. Each cell is a code:
+ * docs/product/ACCESS_CONTROL_MATRIX.md}) and decisions {@code GOV-16}, {@code GOV-25} and the
+ * VIEWER restriction of {@code TSK-03}; it is not read from the implementation. Each cell is a
+ * code:
  *
  * <ul>
  *   <li>{@code Y} allowed on any resource; {@code -} denied for the role;
@@ -36,7 +37,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  *   <li>{@code TG} both of the above (N2).
  * </ul>
  *
- * <p>For every one of the 115 cells three questions are asked: with no facts, with facts that
+ * <p>For every one of the 120 cells three questions are asked: with no facts, with facts that
  * satisfy every condition of the code, and with facts that break each condition in turn. A cell
  * transcribed differently from the implementation fails at least one of them.
  */
@@ -69,6 +70,7 @@ class RolePermissionMatrixTest {
       TASK_UPDATE                   Y   Y   P   -   -
       TASK_ASSIGN                   Y   Y   P   -   -
       TASK_UPDATE_PROGRESS          Y   Y   P   PR  -
+      TASK_HOLD_ASSIGNMENT          P   P   P   P   -
       """;
 
   private static final List<TenantRole> COLUMNS =

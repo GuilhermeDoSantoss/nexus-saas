@@ -67,10 +67,12 @@ class TaskHttpIntegrationTest {
     scenario.grant(a, signIn("guilherme"), MembershipRole.OWNER);
     scenario.grant(a, signIn("marcos"), MembershipRole.MANAGER);
     scenario.grant(a, signIn("mirela"), MembershipRole.MEMBER);
+    scenario.grant(a, signIn("vitoria"), MembershipRole.VIEWER);
     scenario.grant(b, signIn("estranho"), MembershipRole.OWNER);
     project = ProjectFixture.project(a, people.get("guilherme"), "Portal", Instant.now());
     hidden = ProjectFixture.project(a, people.get("guilherme"), "Oculto", Instant.now());
     ProjectFixture.assign(a, project, people.get("mirela"));
+    ProjectFixture.assign(a, project, people.get("vitoria"));
   }
 
   /**
@@ -203,6 +205,97 @@ class TaskHttpIntegrationTest {
         browsers.get("guilherme").get(tasks(project) + "?limit=2&cursor=" + cursor),
         400,
         "task.invalid_cursor");
+  }
+
+  /**
+   * TSK-03 over HTTP: {@code If-Match} required ({@code 428}), the new {@code ETag} after a change,
+   * a stale tag ({@code 412}), {@code null} removing the due date (GOV-13), the codes of invalid
+   * status, title and date, the VIEWER refused as assignee, and the responsible MEMBER moving the
+   * status of its task and nothing else.
+   */
+  @Test
+  void aTaskChangesWithItsVersionAndTheContractCodes() {
+    HttpResponse<String> created =
+        post("guilherme", tasks(project), "{\"title\":\"Publicar\",\"dueDate\":\"2027-03-31\"}");
+    String task = tasks(project) + "/" + JSON.readTree(created.body()).get("id").asString();
+    assertThat(JSON.readTree(browsers.get("guilherme").get(task).body()).get("dueDate").asString())
+        .as("GOV-13: a calendar date, returned as sent")
+        .isEqualTo("2027-03-31");
+
+    assertProblem(
+        patch("guilherme", task, null, "{\"status\":\"IN_PROGRESS\"}"),
+        428,
+        "request.precondition_required");
+    HttpResponse<String> changed =
+        patch("guilherme", task, "\"0\"", "{\"status\":\"IN_PROGRESS\",\"dueDate\":null}");
+    assertThat(changed.statusCode()).as(changed.body()).isEqualTo(200);
+    assertThat(changed.headers().firstValue("ETag")).contains("\"1\"");
+    assertThat(JSON.readTree(changed.body()).get("dueDate").isNull()).isTrue();
+    assertThat(JSON.readTree(changed.body()).get("status").asString()).isEqualTo("IN_PROGRESS");
+
+    assertProblem(
+        patch("guilherme", task, "\"0\"", "{\"title\":\"Velha\"}"), 412, "task.version_mismatch");
+    assertProblem(
+        patch("guilherme", task, "\"1\"", "{\"status\":\"feito\"}"), 400, "task.invalid_status");
+    assertProblem(
+        patch("guilherme", task, "\"1\"", "{\"status\":null}"), 400, "task.invalid_status");
+    assertProblem(patch("guilherme", task, "\"1\"", "{\"title\":null}"), 400, "task.invalid_title");
+    for (String date : new String[] {"2027-02-30", "2027-3-1", "31/03/2027", "2027-03-31T10:00"}) {
+      assertProblem(
+          patch("guilherme", task, "\"1\"", "{\"dueDate\":\"" + date + "\"}"),
+          400,
+          "task.invalid_due_date");
+    }
+    assertProblem(
+        patch("guilherme", task, "\"1\"", "{\"assigneeId\":\"" + people.get("vitoria") + "\"}"),
+        422,
+        "task.assignee_not_eligible");
+    assertProblem(
+        patch("mirela", task, "\"1\"", "{\"status\":\"BLOCKED\"}"),
+        403,
+        "authorization.permission_denied");
+    assertProblem(
+        patch("vitoria", task, "\"1\"", "{\"status\":\"BLOCKED\"}"),
+        403,
+        "authorization.permission_denied");
+
+    assertThat(
+            patch("guilherme", task, "\"1\"", "{\"assigneeId\":\"" + people.get("mirela") + "\"}")
+                .statusCode())
+        .isEqualTo(200);
+    assertProblem(
+        patch("mirela", task, "\"2\"", "{\"title\":\"Meu título\"}"),
+        403,
+        "authorization.permission_denied");
+    HttpResponse<String> done = patch("mirela", task, "\"2\"", "{\"status\":\"DONE\"}");
+    assertThat(done.statusCode()).as(done.body()).isEqualTo(200);
+    assertProblem(
+        patch("guilherme", task, "\"3\"", "{\"status\":\"BLOCKED\"}"),
+        409,
+        "task.invalid_transition");
+    assertProblem(
+        browsers
+            .get("guilherme")
+            .send(
+                "PATCH",
+                task,
+                Map.of("Content-Type", "application/json", "If-Match", "\"3\""),
+                "{\"title\":\"Sem token\"}"),
+        403,
+        "auth.csrf_rejected");
+  }
+
+  private HttpResponse<String> patch(String person, String path, String ifMatch, String body) {
+    BrowserSession browser = browsers.get(person);
+    browser.get(BrowserSession.SESSION_PATH);
+    Map<String, String> headers = new HashMap<>();
+    headers.put(
+        BrowserSession.CSRF_HEADER, browser.cookie(BrowserSession.CSRF_COOKIE).orElseThrow());
+    headers.put("Content-Type", "application/json");
+    if (ifMatch != null) {
+      headers.put("If-Match", ifMatch);
+    }
+    return browser.send("PATCH", path, headers, body);
   }
 
   private HttpResponse<String> post(String person, String path, String body) {

@@ -145,6 +145,19 @@ check "HTTP  Carla lists the site's tasks and finds hers" "$task_id" \
 check "HTTP  a status filter that is not a status" task.invalid_filter \
   "$(code_of "$(call carla GET "$tasks_site?status=feito")")"
 
+echo "== HTTP  Carla, the responsible MEMBER, moves the status of her task (TSK-03)"
+task_path="$tasks_site/$task_id"
+moved=$(patch_as carla "$task_path" '"0"' '{"status":"IN_PROGRESS"}' "$jars/task-headers")
+check "HTTP  Carla starts her task" 200 "$(status_of "$moved")"
+check "HTTP  the task moved to IN_PROGRESS" IN_PROGRESS "$(field_of "$moved" status)"
+check "HTTP  its ETag moved to version 1" '"1"' "$(header_of "$jars/task-headers" ETag)"
+check "HTTP  Carla cannot rename it" 403 \
+  "$(status_of "$(patch_as carla "$task_path" '"1"' '{"title":"Meu"}' "$jars/task-headers")")"
+check "HTTP  a stale ETag is refused" task.version_mismatch \
+  "$(code_of "$(patch_as ana "$task_path" '"0"' '{"title":"Velha"}' "$jars/task-headers")")"
+check "DB    the move is audited with Carla as actor" 1 \
+  "$(admin "select count(*) from audit_events where tenant_id = '$a' and action = 'task.status_changed' and resource_id = '$task_id' and actor_identity_id = '$(identity_of carla)'")"
+
 echo "== HTTP  each person lists what they may read"
 check "HTTP  Ana (OWNER) sees all three, newest first" "$bruno_project $app $site" \
   "$(ids_of "$(call ana GET "/app/api/v1/organizations/$a/projects")")"
@@ -221,7 +234,7 @@ check "HTTP  Ana removes Carla from Empresa A" 204 \
   "$(status_of "$(call ana DELETE "/app/api/v1/organizations/$a/members/$carla_id")")"
 check "DB    no assignment of Carla is left in A" 0 \
   "$(admin "select count(*) from project_members where tenant_id = '$a' and identity_id = '$carla_id'")"
-check "DB    Carla's task stays, without assignee (GOV-05)" "TODO -" \
+check "DB    Carla's task stays, without assignee (GOV-05)" "IN_PROGRESS -" \
   "$(admin "select status || ' ' || coalesce(assignee_identity_id::text, '-') from tasks where id = '$task_id'")"
 check "DB    the unassignment is audited with Ana as actor" 1 \
   "$(admin "select count(*) from audit_events where tenant_id = '$a' and action = 'task.unassigned' and resource_id = '$task_id' and actor_identity_id = '$(identity_of ana)'")"
@@ -234,7 +247,7 @@ check "HTTP  back in A, Carla lists no old project" "" \
 check "HTTP  and the site project does not exist for her" project.not_found \
   "$(code_of "$(call carla GET "/app/api/v1/organizations/$a/projects/$site")")"
 
-echo "== NOT YET changing a task, its status and its assignee (TSK-03) are not part of this lab"
+echo "== NOT YET the regression and isolation suite of tasks (TSK-04) is not part of this lab"
 
 echo
 if [ "$failures" -eq 0 ]; then echo "All checks passed."; else echo "$failures check(s) failed."; exit 1; fi
