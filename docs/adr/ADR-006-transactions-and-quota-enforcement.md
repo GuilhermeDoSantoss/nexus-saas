@@ -62,7 +62,11 @@ continuam pendentes ([criação de projetos](../architecture/PROJECTS.md)). A al
 (`PRJ-03`, 2026-12-25) trava a linha do projeto (`FOR UPDATE`, `lock_timeout` de 5 s) e depois a
 membership de quem altera (`FOR SHARE`), `projects` antes de `memberships`, na ordem acima; todo
 fluxo futuro que mude atribuições de projeto (`PRJ-05`) deve travar antes a linha do projeto
-([consulta e alteração de projetos](../architecture/PROJECT_ACCESS.md)).
+([consulta e alteração de projetos](../architecture/PROJECT_ACCESS.md)). O arquivamento (`PRJ-04`,
+2026-12-25) trava `usage` antes do projeto mesmo sem saber ainda se devolverá uma vaga: travar o
+contador depois do projeto inverteria a ordem desta seção. Trava `usage`, depois o projeto
+(`FOR UPDATE`), depois a membership de quem arquiva (`FOR SHARE`), e devolve a vaga com o piso na
+própria instrução; nenhum lock novo ([arquivamento de projetos](../architecture/PROJECT_ARCHIVING.md)).
 
 ### 4. Concorrência otimista em projetos e tarefas
 

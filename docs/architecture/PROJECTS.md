@@ -11,8 +11,9 @@
 
 **Estado:** **concluído** (aceito em 2026-12-25; integrado na `main` em `60beaa7`, CI e CodeQL
 verdes). Listar, ler e alterar projetos (`PRJ-02`, `PRJ-03`) estão em
-[consulta e alteração de projetos](PROJECT_ACCESS.md); arquivar e administrar participantes
-(`PRJ-04`, `PRJ-05`) ainda não existem.
+[consulta e alteração de projetos](PROJECT_ACCESS.md); arquivar (`PRJ-04`) está em
+[arquivamento de projetos](PROJECT_ARCHIVING.md); administrar participantes (`PRJ-05`) ainda não
+existe.
 
 ## 1. O que o cliente ganha
 
@@ -139,8 +140,8 @@ deverá entrar nesta análise de ordem de locks.
 - Falha fechada: organização sem contador ou sem a linha FREE é erro interno, nunca criação sem
   limite.
 - Acima do limite (PRO vencido com 12 projetos ativos), a criação é recusada e nada existente é
-  tocado (FR-ENT-07). Quando o `PRJ-04` existir, arquivar libera a vaga na mesma transação, pela
-  mesma linha de `usage` e na mesma ordem de locks; o contrato mínimo já está na porta de quota.
+  tocado (FR-ENT-07). Arquivar (`PRJ-04`) libera a vaga na mesma transação, pela mesma linha de
+  `usage` e na mesma ordem de locks ([arquivamento](PROJECT_ARCHIVING.md)).
 - Downgrade de PRO para FREE: só documentado. As regras de nova contratação e de reativação de
   projeto arquivado dependem do `GOV-14`.
 - Não há rota que ative o PRO: só um pagamento confirmado criará esse período (`PAY`). Os testes

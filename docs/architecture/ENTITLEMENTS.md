@@ -69,6 +69,17 @@ incrementa o contador. Sem contador ou sem linha FREE, falha fechada. A porta é
 (`ProjectQuotaRepository`), separada das portas de provisionamento. Detalhes, concorrência e provas
 em [criação de projetos](PROJECTS.md).
 
+## 3.2 Devolução de vaga no arquivamento (`PRJ-04`)
+
+O arquivamento precisa da linha de `usage` antes do projeto (ordem do ADR-006), mas só sabe se
+devolverá uma vaga depois de travar e conferir o projeto. Por isso `entitlements` publica dois
+passos, usados na transação de quem arquiva: `LockProjectQuotaUseCase` trava o contador no início
+(mesmo `FOR UPDATE` e mesmo `lock_timeout` da reserva; sem contador, falha fechada), e
+`ReleaseProjectSlotUseCase` devolve exatamente uma vaga no fim, com o piso na própria instrução
+(`active_projects - 1 … and active_projects > 0`). Devolver com o contador em zero é defeito de
+consistência e desfaz a transação, nunca sucesso silencioso. A porta `ProjectQuotaRepository` ganhou
+`removeActiveProject`. Detalhes e provas em [arquivamento de projetos](PROJECT_ARCHIVING.md).
+
 ## 4. Decisão: o FREE como período base permanente
 
 O ponto 7 do [modelo relacional](data/relational-model.md) deixou para o `ENT-01` como representar o

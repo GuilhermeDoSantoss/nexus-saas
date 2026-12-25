@@ -13,8 +13,9 @@
 > None of this touches the plan's quota.
 
 **Estado:** **concluído** (aceito em 2026-12-25; integrado na `main` em `31d16b6`, CI e CodeQL
-verdes). Arquivar (`PRJ-04`) e administrar participantes
-(`PRJ-05`) ainda não existem; enquanto o `PRJ-05` não existir, só o criador de um projeto é
+verdes). Arquivar (`PRJ-04`) está em [arquivamento de projetos](PROJECT_ARCHIVING.md); um projeto
+arquivado continua na lista e na leitura. Administrar participantes (`PRJ-05`) ainda não existe;
+enquanto o `PRJ-05` não existir, só o criador de um projeto é
 atribuído a ele pela aplicação, e as demais atribuições dos testes e laboratórios são fixtures.
 
 ## 1. O que o cliente ganha
@@ -157,7 +158,7 @@ alteração trava o projeto e depois a associação `FOR SHARE`, na ordem do ADR
 Listar, ler e alterar nunca chamam a reserva de vaga nem tocam `usage`, `subscriptions` ou o plano.
 Provado: o contador não muda em leituras, páginas, alterações, conflitos de versão nem rollbacks, e
 uma organização no limite do FREE altera seus projetos normalmente. Liberar vaga ao arquivar é o
-`PRJ-04`.
+[`PRJ-04`](PROJECT_ARCHIVING.md).
 
 ## 6. Dados e permissões
 
