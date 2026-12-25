@@ -3,7 +3,7 @@
 > **English summary.** The authorization boundary of the whole browser API, proved over HTTP against
 > the real application, PostgreSQL and the test identity provider. Every route of the product is
 > called by every kind of caller (the five roles, a member of another organization only, a revoked
-> member, a member of a suspended organization, nobody, and three service principals): 240 cells,
+> member, a member of a suspended organization, nobody, and three service principals): 276 cells,
 > each a test of its own, each refused cell also proving that the persisted state did not change.
 > Scenarios cover what a matrix cannot express: an ADMIN creating or touching an OWNER, a role
 > raising itself, the last OWNER leaving, and identifiers of one organization used through another
@@ -12,7 +12,8 @@
 
 **Estado:** implementado em 2026-12-23 (`ACC-05`); estendido com a criação de projetos (`PRJ-01`) e
 com a listagem, a leitura e a alteração de projetos (`PRJ-02`, `PRJ-03`), com o arquivamento
-(`PRJ-04`) e com os participantes de projeto (`PRJ-05`, em revisão). Cobre as rotas
+(`PRJ-04`), com os participantes de projeto (`PRJ-05`) e com criar, listar e ler tarefas (`TSK-02`,
+em revisão). Cobre as rotas
 que existem: sessão, organizações, membros, convites e projetos. **Não cobre tarefas**, que não têm
 rota; as permissões delas existem só na matriz e são provadas no nível de unidade
 (`RolePermissionMatrixTest`).
@@ -69,6 +70,9 @@ vínculo; **SP s/ escopo** = vinculado a A sem escopo. `…` abrevia `/app/api/v
 | `GET …/{tenantId}/projects/{projectId}/members` | 200 | 200 | 404 project.not_found | 404 project.not_found | 404 project.not_found | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `PUT …/{tenantId}/projects/{projectId}/members/{identityId}` | 204 | 204 | 404 project.not_found | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 403 CSRF | 403 CSRF | 403 CSRF |
 | `DELETE …/{tenantId}/projects/{projectId}/members/{identityId}` | 204 | 204 | 404 project.not_found | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 403 CSRF | 403 CSRF | 403 CSRF |
+| `POST …/{tenantId}/projects/{projectId}/tasks` | 201 | 201 | 404 project.not_found | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 403 CSRF | 403 CSRF | 403 CSRF |
+| `GET …/{tenantId}/projects/{projectId}/tasks` | 200 | 200 | 404 project.not_found | 404 project.not_found | 404 project.not_found | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
+| `GET …/{tenantId}/projects/{projectId}/tasks/{taskId}` | 200 | 200 | 404 project.not_found | 404 project.not_found | 404 project.not_found | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 <!-- authorization-matrix:end -->
 
 Leituras da matriz que valem decisão de produto:

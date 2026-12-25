@@ -227,6 +227,11 @@ Códigos de negócio publicados:
 | `task.invalid_title` | `INVALID_INPUT` | `400` | `InvalidTaskTitleException` (`projects.domain.task`) | O título da tarefa tem de ter 1 a 150 caracteres, numa linha, sem caracteres de controle nem de direção de texto ([tarefas](../architecture/TASKS.md)). Exposto a partir do `TSK-02` |
 | `task.invalid_description` | `INVALID_INPUT` | `400` | `InvalidTaskDescriptionException` (`projects.domain.task`) | A descrição da tarefa tem de ter 1 a 2000 caracteres, com a quebra de linha como único controle. Exposto a partir do `TSK-02` |
 | `task.invalid_transition` | `CONFLICT` | `409` | `InvalidTaskTransitionException` (`projects.domain.task`) | A máquina de estados (`GOV-05`) não permite ir do estado atual ao pedido, qualquer que seja o papel; nada muda. Exposto a partir do `TSK-03` |
+| `task.not_found` | `NOT_FOUND` | `404` | `TaskNotFoundException` (`projects.application.usecase`) | Nenhuma tarefa deste projeto tem esse identificador: não existe, é de outro projeto ou de outra organização; um identificador que não é UUID v4 canônico também ([tarefas](../architecture/TASKS.md)) |
+| `task.assignee_not_participant` | `RULE_VIOLATION` | `422` | `TaskAssigneeNotParticipantException` (`projects.application.usecase`) | O responsável indicado não participa do projeto com associação ativa (FR-TSK-03): fora do projeto, revogado, desconhecido ou malformado. Os casos respondem igual |
+| `task.invalid_due_date` | `INVALID_INPUT` | `400` | Borda HTTP de tarefas (`projects.adapter.inbound.web`) | O prazo não é uma data no formato `AAAA-MM-DD` (`GOV-13`). O valor não é ecoado |
+| `task.invalid_filter` | `INVALID_INPUT` | `400` | Borda HTTP de tarefas (`projects.adapter.inbound.web`) | Um filtro da lista não é um estado da tarefa (nome exato) nem um identificador canônico de membro. O valor não é ecoado |
+| `task.invalid_cursor` | `INVALID_INPUT` | `400` | Borda HTTP de tarefas (`projects.adapter.inbound.web`) | O `cursor` não é um que a API emitiu para esta lista de tarefas: malformado, editado, de outro projeto, de outros filtros ou de outra organização (FR-API-04). O valor não é ecoado |
 
 `organization.invalid_name`, `organization.invalid_slug` e `organization.slug_unavailable` são
 observáveis em HTTP desde o provisionamento (`ORG-02`, `POST /app/api/v1/organizations`). Os códigos
