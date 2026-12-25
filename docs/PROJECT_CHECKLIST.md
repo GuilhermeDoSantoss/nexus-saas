@@ -1152,6 +1152,9 @@ Executado em 2026-12-25 na branch `feat/plan-and-usage-query`, criada da `main` 
 | Suíte de autorização | `AuthorizationBoundaryHttpIntegrationTest`, `AuthorizationEvidenceDocumentTest` | 26 rotas × 12 chamadores = 312 células, mais 5 cenários (317); duas linhas novas publicadas |
 | Mutações | Cinco defeitos, um de cada vez | 4 de 4 reprovadas ("acima do limite" como "zero vagas", pego pelo caso do plano cheio, acrescentado depois que esta mutação sobreviveu à primeira bateria; período mostrado no FREE; vagas negativas; período omitido no PRO). A remoção do `no-store` é mutante equivalente: o Spring Security já envia `no-store` em toda resposta; o cabeçalho explícito fica como defesa documentada |
 | Desempenho | `EXPLAIN (ANALYZE, BUFFERS)` como `nexus_app` | 0,26 ms, índice da chave de `subscriptions` |
+| Runtime | Imagem da branch, Compose | Smoke passou; `scripts/project-quota-demo.sh` 45/45 (as duas rotas com o contador real e FREE sem período); demais laboratórios 54/54, 24/24, 27/27, 24/24, 71/71, 13/13 |
+| Recuperação e scanners | `recovery-lab.sh`, Trivy, Gitleaks | 25 `PASS`, 0 `FAIL`; 0 HIGH/CRITICAL corrigível; sem vazamento |
+| Gate completo | `./gradlew clean check --no-build-cache` | 2.529 testes (1.347 unitários, 1.182 de integração), 0 falhas, 0 ignorados. A `main` em `3fcfff3` tem 2.494: +35 (8 unitários; 27 de integração, dos quais 24 células da suíte de autorização), nenhum removido |
 
 ### Plano vigente e expiração (`ENT-04`)
 
