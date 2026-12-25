@@ -149,6 +149,16 @@ check "DB    A: the archived project's history" "project.created project.archive
   "$(admin "select string_agg(action, ' ' order by occurred_at, id) from audit_events where tenant_id = '$org_a' and resource_id = '$project_id'")"
 check "HTTP  and the plan's limit still holds" 409 "$(status_of "$(project ana "$org_a" "Projeto 7" "$headers")")"
 
+echo "== HTTP  Ana reads A's usage and subscription (ENT-05)"
+usage_a=$(browser ana -w ' %{http_code}' "$APP/app/api/v1/organizations/$org_a/usage")
+check "HTTP  usage answered" 200 "$(status_of "$usage_a")"
+check "HTTP  usage, limit and slots as the counter says" '"activeProjectLimit":5,"activeProjects":5,"slotsLeft":0,"overLimit":false' \
+  "$(printf '%s' "${usage_a% *}" | grep -o '"activeProjectLimit":[0-9]*,"activeProjects":[0-9]*,"slotsLeft":[0-9]*,"overLimit":[a-z]*')"
+subscription_a=$(browser ana -w ' %{http_code}' "$APP/app/api/v1/organizations/$org_a/subscription")
+check "HTTP  subscription answered" 200 "$(status_of "$subscription_a")"
+check "HTTP  A is on FREE, with no paid period" '"plan":"FREE","period":null' \
+  "$(printf '%s' "${subscription_a% *}" | grep -o '"plan":"FREE","period":null')"
+
 echo "== HTTP  Bruno signs in and creates Empresa B, with its own quota"
 sign_in bruno bruno.synthetic
 org_b=$(organization bruno "Empresa B" "empresa-b-$suffix")

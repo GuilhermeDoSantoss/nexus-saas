@@ -84,7 +84,9 @@ final class AuthorizationBoundaryExpectations {
     TASK_CREATE("POST …/{tenantId}/projects/{projectId}/tasks", true, true),
     TASK_LIST("GET …/{tenantId}/projects/{projectId}/tasks", false, true),
     TASK_READ("GET …/{tenantId}/projects/{projectId}/tasks/{taskId}", false, true),
-    TASK_UPDATE("PATCH …/{tenantId}/projects/{projectId}/tasks/{taskId}", true, true);
+    TASK_UPDATE("PATCH …/{tenantId}/projects/{projectId}/tasks/{taskId}", true, true),
+    USAGE_READ("GET …/{tenantId}/usage", false, true),
+    SUBSCRIPTION_READ("GET …/{tenantId}/subscription", false, true);
 
     private final String route;
     private final boolean write;
@@ -209,6 +211,9 @@ final class AuthorizationBoundaryExpectations {
     // TSK-03: changing the title of a task in a project nobody is assigned to. MEMBER and VIEWER
     // never change details, so they are refused before looking; MANAGER does not see the project.
     roles(rows, Action.TASK_UPDATE, ok, ok, hidden, no, no);
+    // ENT-05, decision D3: every member reads the plan, limits, usage and period dates.
+    roles(rows, Action.USAGE_READ, ok, ok, ok, ok, ok);
+    roles(rows, Action.SUBSCRIPTION_READ, ok, ok, ok, ok, ok);
 
     for (Action action : Action.values()) {
       Map<Caller, Outcome> row = rows.get(action);
