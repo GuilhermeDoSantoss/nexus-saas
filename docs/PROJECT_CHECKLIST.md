@@ -1150,6 +1150,11 @@ Executado em 2026-12-25 na branch `feat/plan-validity`, criada da `main` em `7c1
 | Domínio | `ProjectQuotaRulesTest` (+1) | "Acima do limite" só estritamente acima; vagas livres nunca negativas; fronteiras do período (início conta, fim não), suspenso, futuro e sobreposto já cobertos |
 | PostgreSQL real | `PlanValidityIntegrationTest` (6), papel de runtime, instantes do relógio do banco | PRO que ainda não começou deixa FREE; depois do PRO, 8 projetos ficam, um é renomeado, arquivar devolve uma vaga cada, criação recusada no limite e aceita com 4 ativos, contador igual aos ativos; **criação cuja transação começou antes do fim do PRO (conferido em `pg_stat_activity`) e só obteve a trava depois decide como FREE e é recusada**, 2 repetições; controle com a mesma espera sem vencimento passa; suspensão e reativação não mudam o fim do período |
 | Mutações | Três defeitos, um de cada vez | 3 de 3 reprovadas: instante de volta ao `now()` (o caso obrigatório falha nas duas repetições); "acima do limite" incluindo o limite; vagas livres negativas |
+| Regressão | Criação, arquivamento e concorrência de quota | 122 testes afetados pela mudança da trava, 0 falhas |
+| Runtime | Imagem da branch, Compose | Smoke passou; laboratórios 54/54, 41/41, 24/24, 27/27, 24/24, 71/71, 13/13 |
+| Recuperação (`VAL-03`) | `scripts/operations/recovery-lab.sh` | 25 `PASS`, 0 `FAIL` |
+| Scanners | Trivy, Gitleaks | 0 HIGH/CRITICAL corrigível; sem vazamento |
+| Gate completo | `./gradlew clean check --no-build-cache` | 2.494 testes (1.339 unitários, 1.155 de integração), 0 falhas, 0 ignorados. A `main` em `7c1d5ae` tem 2.487: +7 (1 unitário, 6 de integração), nenhum removido; alterados: dublês de `LockedUsage` (componente renomeado para `lockedAt`) |
 
 ### Regressão e isolamento de tarefas (`TSK-04`)
 
