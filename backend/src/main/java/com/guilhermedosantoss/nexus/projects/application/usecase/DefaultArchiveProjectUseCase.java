@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.projects.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProjectQuotaUseCase;
@@ -46,9 +47,6 @@ import java.util.Optional;
  * </ol>
  */
 public final class DefaultArchiveProjectUseCase implements ArchiveProjectUseCase {
-
-  static final String ARCHIVED_ACTION = "project.archived";
-  static final String RESOURCE_TYPE = "project";
 
   private final PermissionGuard guard;
   private final TenantTransactionRunner transactions;
@@ -101,7 +99,7 @@ public final class DefaultArchiveProjectUseCase implements ArchiveProjectUseCase
           releaseSlot.execute(context);
           audit.execute(
               new AuditRecord(
-                  context, ARCHIVED_ACTION, RESOURCE_TYPE, command.projectId().toString()));
+                  context, AuditAction.PROJECT_ARCHIVED, command.projectId().toString()));
           return null;
         });
   }

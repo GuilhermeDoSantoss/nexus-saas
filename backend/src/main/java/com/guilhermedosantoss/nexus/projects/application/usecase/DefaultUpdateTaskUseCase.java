@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.projects.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.dto.LockedMemberPair;
@@ -73,14 +74,6 @@ import java.util.Set;
  * </ol>
  */
 public final class DefaultUpdateTaskUseCase implements UpdateTaskUseCase {
-
-  static final String UPDATED_ACTION = "task.updated";
-  static final String ASSIGNED_ACTION = "task.assigned";
-  static final String UNASSIGNED_ACTION = TaskUnassignment.UNASSIGNED_ACTION;
-  static final String COMPLETED_ACTION = "task.completed";
-  static final String CANCELED_ACTION = "task.canceled";
-  static final String REOPENED_ACTION = "task.reopened";
-  static final String STATUS_CHANGED_ACTION = "task.status_changed";
 
   private final PermissionGuard guard;
   private final TenantTransactionRunner transactions;
@@ -171,8 +164,8 @@ public final class DefaultUpdateTaskUseCase implements UpdateTaskUseCase {
               tasks
                   .update(change.result(), stored.version())
                   .orElseThrow(StaleTaskVersionException::new);
-          for (String action : change.actions()) {
-            audit.execute(new AuditRecord(context, action, "task", current.id().toString()));
+          for (AuditAction action : change.actions()) {
+            audit.execute(new AuditRecord(context, action, current.id().toString()));
           }
           return TaskViews.details(
               new StoredTask(
@@ -258,18 +251,21 @@ public final class DefaultUpdateTaskUseCase implements UpdateTaskUseCase {
     }
 
     /** One audit action per kind of change, in a fixed order: details, status, assignee. */
-    List<String> actions() {
-      List<String> actions = new ArrayList<>();
+    List<AuditAction> actions() {
+      List<AuditAction> actions = new ArrayList<>();
       if (!result.title().equals(before.title())
           || !result.description().equals(before.description())
           || !result.dueDate().equals(before.dueDate())) {
-        actions.add(UPDATED_ACTION);
+        actions.add(AuditAction.TASK_UPDATED);
       }
       if (result.status() != before.status()) {
         actions.add(statusAction(before.status(), result.status()));
       }
       if (assigneeChanged()) {
-        actions.add(result.assignee().isPresent() ? ASSIGNED_ACTION : UNASSIGNED_ACTION);
+        actions.add(
+            result.assignee().isPresent()
+                ? AuditAction.TASK_ASSIGNED
+                : AuditAction.TASK_UNASSIGNED);
       }
       return actions;
     }
@@ -278,17 +274,17 @@ public final class DefaultUpdateTaskUseCase implements UpdateTaskUseCase {
       return !result.assignee().equals(before.assignee());
     }
 
-    private static String statusAction(TaskStatus from, TaskStatus to) {
+    private static AuditAction statusAction(TaskStatus from, TaskStatus to) {
       if (to == TaskStatus.DONE) {
-        return COMPLETED_ACTION;
+        return AuditAction.TASK_COMPLETED;
       }
       if (to == TaskStatus.CANCELED) {
-        return CANCELED_ACTION;
+        return AuditAction.TASK_CANCELED;
       }
       if (from == TaskStatus.DONE) {
-        return REOPENED_ACTION;
+        return AuditAction.TASK_REOPENED;
       }
-      return STATUS_CHANGED_ACTION;
+      return AuditAction.TASK_STATUS_CHANGED;
     }
   }
 }

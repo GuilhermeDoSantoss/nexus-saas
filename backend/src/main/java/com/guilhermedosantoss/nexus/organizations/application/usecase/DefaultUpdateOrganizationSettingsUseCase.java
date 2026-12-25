@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.organizations.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.dto.OrganizationDetails;
@@ -50,9 +51,6 @@ import java.util.Objects;
 public final class DefaultUpdateOrganizationSettingsUseCase
     implements UpdateOrganizationSettingsUseCase {
 
-  static final String RENAMED_ACTION = "organization.renamed";
-  static final String RESOURCE_TYPE = "organization";
-
   private final PermissionGuard guard;
   private final TenantTransactionRunner transactions;
   private final OrganizationRepository organizations;
@@ -98,7 +96,9 @@ public final class DefaultUpdateOrganizationSettingsUseCase
                   .orElseThrow(StaleOrganizationVersionException::new);
           audit.execute(
               new AuditRecord(
-                  access.context(), RENAMED_ACTION, RESOURCE_TYPE, organization.id().toString()));
+                  access.context(),
+                  AuditAction.ORGANIZATION_RENAMED,
+                  organization.id().toString()));
           return OrganizationViews.details(organization, version, access.role());
         });
   }

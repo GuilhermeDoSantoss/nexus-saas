@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.projects.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
@@ -54,9 +55,6 @@ import java.util.Optional;
  */
 public final class DefaultUpdateProjectUseCase implements UpdateProjectUseCase {
 
-  static final String UPDATED_ACTION = "project.updated";
-  static final String RESOURCE_TYPE = "project";
-
   private final PermissionGuard guard;
   private final TenantTransactionRunner transactions;
   private final ProjectRevisions revisions;
@@ -109,7 +107,7 @@ public final class DefaultUpdateProjectUseCase implements UpdateProjectUseCase {
                   .revise(revised.get(), locked.version())
                   .orElseThrow(StaleProjectVersionException::new);
           audit.execute(
-              new AuditRecord(context, UPDATED_ACTION, RESOURCE_TYPE, stored.id().toString()));
+              new AuditRecord(context, AuditAction.PROJECT_UPDATED, stored.id().toString()));
           return new ProjectDetails(
               stored.id(),
               revised.get().name().value(),

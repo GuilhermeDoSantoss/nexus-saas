@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.projects.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.projects.application.port.TaskStore;
@@ -26,9 +27,6 @@ import java.util.Objects;
  */
 final class TaskUnassignment {
 
-  static final String UNASSIGNED_ACTION = "task.unassigned";
-  static final String RESOURCE_TYPE = "task";
-
   private final TaskStore tasks;
   private final RecordAuditEventUseCase audit;
 
@@ -54,7 +52,7 @@ final class TaskUnassignment {
 
   private void record(TenantContext context, List<TaskId> unassigned) {
     for (TaskId task : unassigned) {
-      audit.execute(new AuditRecord(context, UNASSIGNED_ACTION, RESOURCE_TYPE, task.toString()));
+      audit.execute(new AuditRecord(context, AuditAction.TASK_UNASSIGNED, task.toString()));
     }
   }
 }

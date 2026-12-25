@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.organizations.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecords;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.port.InvitationRepository;
@@ -42,8 +43,6 @@ import java.util.UUID;
  * changed. A failure anywhere rolls back the membership change too.
  */
 public final class IssuedInvitationRevocation {
-
-  static final String REVOKED_ON_AUTHORITY_LOSS_ACTION = "invitation.revoked_on_authority_loss";
 
   private final InvitationAuthority authority;
   private final InvitationRepository invitations;
@@ -102,8 +101,7 @@ public final class IssuedInvitationRevocation {
     audit.execute(
         new AuditRecords(
             context,
-            REVOKED_ON_AUTHORITY_LOSS_ACTION,
-            DefaultCreateInvitationUseCase.RESOURCE_TYPE,
+            AuditAction.INVITATION_REVOKED_ON_AUTHORITY_LOSS,
             revoked.stream().map(UUID::toString).toList()));
     return revoked;
   }

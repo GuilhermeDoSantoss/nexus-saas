@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.projects.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.projects.application.port.ProjectAssignments;
@@ -50,8 +51,7 @@ public final class ReleaseAssignmentsOnMembershipEnd implements MembershipEndedH
       audit.execute(
           new AuditRecord(
               context,
-              ProjectMemberAdministration.UNASSIGNED_ACTION,
-              ProjectMemberAdministration.RESOURCE_TYPE,
+              AuditAction.PROJECT_MEMBER_UNASSIGNED,
               ProjectMemberAdministration.resourceId(project, member)));
     }
   }

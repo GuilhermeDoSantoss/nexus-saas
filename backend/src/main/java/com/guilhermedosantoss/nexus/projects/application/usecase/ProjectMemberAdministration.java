@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.projects.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.dto.LockedMemberPair;
@@ -42,10 +43,6 @@ import java.util.Objects;
  * deletes what was just recorded.
  */
 final class ProjectMemberAdministration {
-
-  static final String ASSIGNED_ACTION = "project.member_assigned";
-  static final String UNASSIGNED_ACTION = "project.member_unassigned";
-  static final String RESOURCE_TYPE = "project_member";
 
   private final PermissionGuard guard;
   private final ProjectRevisions revisions;
@@ -92,11 +89,12 @@ final class ProjectMemberAdministration {
     return roles.other().isPresent();
   }
 
-  void record(TenantContext context, String action, ProjectId project, IdentityId member) {
-    audit.execute(new AuditRecord(context, action, RESOURCE_TYPE, resourceId(project, member)));
+  void record(TenantContext context, AuditAction action, ProjectId project, IdentityId member) {
+    audit.execute(new AuditRecord(context, action, resourceId(project, member)));
   }
 
-  // The pair names the assignment; resource_id accepts ':' and fits both UUIDs (73 of 128).
+  // The pair names the assignment, which has no identifier of its own: the catalog's UUID_PAIR
+  // shape (AuditAction.IdentifierFormat), 73 characters of the 128 the column allows.
   static String resourceId(ProjectId project, IdentityId member) {
     return project + ":" + member;
   }

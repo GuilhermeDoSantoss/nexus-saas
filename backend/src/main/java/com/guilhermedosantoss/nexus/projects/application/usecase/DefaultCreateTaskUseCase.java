@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.projects.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.dto.LockedMemberPair;
@@ -52,8 +53,6 @@ import java.util.Optional;
  * </ol>
  */
 public final class DefaultCreateTaskUseCase implements CreateTaskUseCase {
-
-  static final String CREATED_ACTION = "task.created";
 
   private final PermissionGuard guard;
   private final TenantTransactionRunner transactions;
@@ -118,7 +117,7 @@ public final class DefaultCreateTaskUseCase implements CreateTaskUseCase {
                   command.dueDate(),
                   caller);
           StoredTask stored = tasks.insert(task);
-          audit.execute(new AuditRecord(context, CREATED_ACTION, "task", task.id().toString()));
+          audit.execute(new AuditRecord(context, AuditAction.TASK_CREATED, task.id().toString()));
           return TaskViews.details(stored);
         });
   }
