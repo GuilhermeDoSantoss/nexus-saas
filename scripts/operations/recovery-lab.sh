@@ -156,7 +156,7 @@ provisioned 2 2
 # Projects (PRJ-01, ENT-02): what one creation writes, by the runtime role in one organization's
 # transaction: the counter advanced, the project, the creator's assignment and the audit event.
 # Organization 1 gets two projects, created by its OWNER, and organization 2 none, so the restore has
-# to bring back different counters per organization, each matching its own projects.
+# to bring back different counters per organization, each matching its own active projects.
 project() { # project <organization n> <creator n> <project n>
   local org person id
   org=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-$1'")
@@ -176,6 +176,20 @@ project() { # project <organization n> <creator n> <project n>
 }
 project 1 1 1
 project 1 1 2
+# Archiving (PRJ-04), as the runtime role in one transaction: the status (the database stamps when),
+# one slot back on the counter, and the audit event. The restore must bring back an archived project
+# whose counter still equals the active projects.
+org1=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-1'")
+archived=$(as_admin $source_port "select id from public.projects where tenant_id = '$org1' and name = 'Projeto Sintético 2'")
+creator=$(as_admin $source_port "select id from public.identities where subject = 'synthetic-person-1'")
+as_app $source_port "begin; select set_config('app.tenant_id', '$org1', true);
+                     update public.projects set status = 'ARCHIVED' where tenant_id = '$org1' and id = '$archived';
+                     update public.usage set active_projects = active_projects - 1, updated_at = now()
+                      where tenant_id = '$org1';
+                     insert into public.audit_events
+                       (tenant_id, id, actor_identity_id, action, resource_type, resource_id)
+                     values ('$org1', gen_random_uuid(), '$creator', 'project.archived', 'project', '$archived');
+                     commit;" >/dev/null
 record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.projects") projects, $(as_admin $source_port "select count(*) from public.subscriptions") plan periods, $(as_admin $source_port "select count(*) from public.audit_events") audit events, $(as_admin $source_port "select count(*) from public.provisioning_requests") idempotency records, $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
 
 log "== 6-8. Backup and integrity"

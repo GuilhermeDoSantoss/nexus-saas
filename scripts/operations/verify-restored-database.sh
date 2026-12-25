@@ -25,8 +25,9 @@
 #      read directly and the provisioning lookup answers only their own identity (ORG-02); a
 #      plan period cannot be written for another organization (ENT-01); each organization sees
 #      exactly its own projects and every usage counter equals its active projects (PRJ-01,
-#      ENT-02); a project change moves its version by one and its status cannot be changed
-#      (PRJ-03); the audit trail still refuses changes, even from the administrator (AUD-01).
+#      ENT-02); a project change moves its version by one and its archiving time cannot be written
+#      (PRJ-03, PRJ-04); an archived project cannot be reactivated, even by the administrator
+#      (PRJ-04); the audit trail still refuses changes, even from the administrator (AUD-01).
 #   4. Constraints still reject invalid data (checked inside a transaction that is rolled back).
 # Output names tables and counts only: no row, identifier or secret is printed.
 
@@ -260,21 +261,31 @@ if [ "$projects" -gt 0 ]; then
   else
     fail "$drift usage counter(s) differ from the active projects of their organization"
   fi
-  # PRJ-03: a change of a project, as the runtime role in its organization, moves the version by one
-  # (the trigger came back with the restore); its status cannot be changed. Both rolled back.
+  # PRJ-03, PRJ-04: a change of a project, as the runtime role in its organization, moves the version
+  # by one (the trigger came back with the restore); when it was archived is never the application's
+  # to write. Both rolled back.
   set -- $(admin "select tenant_id || ' ' || id || ' ' || version from public.projects
                    order by tenant_id, id limit 1")
   bumped=$(as_app "begin; select set_config('app.tenant_id', '$1', true) is null;
                    update public.projects set name = name where tenant_id = '$1' and id = '$2'
                    returning version;
                    rollback;" | sed -n 3p)
-  status_change=$(as_app "begin; select set_config('app.tenant_id', '$1', true) is null;
-                          update public.projects set status = 'ARCHIVED' where id = '$2';
+  archive_stamp=$(as_app "begin; select set_config('app.tenant_id', '$1', true) is null;
+                          update public.projects set archived_at = now() where id = '$2';
                           rollback;")
-  if [ "$bumped" = "$(($3 + 1))" ] && case "$status_change" in *"permission denied"*) true ;; *) false ;; esac; then
-    pass "a project change moves its version by one and its status stays out of reach"
+  if [ "$bumped" = "$(($3 + 1))" ] && case "$archive_stamp" in *"permission denied"*) true ;; *) false ;; esac; then
+    pass "a project change moves its version by one and its archiving time stays out of reach"
   else
     fail "the project revision trigger or the column privileges did not come back as before"
+  fi
+  # PRJ-04: an archived project restored as archived never goes back to ACTIVE, not even from the
+  # administrator: the archive trigger came back with the restore. Skipped when nothing is archived.
+  archived=$(admin "select id from public.projects where status = 'ARCHIVED' order by id limit 1")
+  if [ -n "$archived" ]; then
+    case "$(admin_expecting_error "begin; update public.projects set status = 'ACTIVE' where id = '$archived'; rollback;")" in
+      *"cannot be reactivated"*) pass "an archived project stays archived; the database refuses to reactivate it" ;;
+      *) fail "an archived project could be reactivated after the restore" ;;
+    esac
   fi
 fi
 case "$(admin_expecting_error "begin; delete from public.audit_events; rollback;")" in
