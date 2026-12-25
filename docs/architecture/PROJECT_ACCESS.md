@@ -12,7 +12,8 @@
 > trigger moves the version and the change time, so the application can never reset or skip one.
 > None of this touches the plan's quota.
 
-**Estado:** implementado em 2026-12-25, em revisão. Arquivar (`PRJ-04`) e administrar participantes
+**Estado:** **concluído** (aceito em 2026-12-25; integrado na `main` em `31d16b6`, CI e CodeQL
+verdes). Arquivar (`PRJ-04`) e administrar participantes
 (`PRJ-05`) ainda não existem; enquanto o `PRJ-05` não existir, só o criador de um projeto é
 atribuído a ele pela aplicação, e as demais atribuições dos testes e laboratórios são fixtures.
 
