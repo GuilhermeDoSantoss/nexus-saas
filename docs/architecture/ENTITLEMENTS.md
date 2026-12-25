@@ -107,6 +107,27 @@ exatamente uma vaga. `ProjectQuota.isOverLimit()` (estritamente acima do limite)
 (nunca negativo) descrevem essa situação para a consulta do `ENT-05`. A auditoria automática do
 vencimento fica para os pagamentos (decisão D2).
 
+## 3.4 Consulta de consumo e de assinatura (`ENT-05`)
+
+As duas leituras que o Blueprint nomeia (BP-API-06), servidas pelo mesmo caso de uso
+(`GetEntitlementSummaryUseCase`, UC-ENT-01), para que nunca discordem:
+
+| Rota | Resposta |
+|---|---|
+| `GET /app/api/v1/organizations/{t}/usage` | `{plan, activeProjectLimit, activeProjects, slotsLeft, overLimit, asOf}` |
+| `GET /app/api/v1/organizations/{t}/subscription` | `{plan, period: {startsAt, endsAt} \| null, asOf}`; `period` nulo no FREE |
+
+**Quem lê:** todos os papéis (`PLAN_READ_USAGE`, decisão D3); sem preço, pagamento ou referência
+do provedor. `401` sem sessão, `404 tenant.not_found` sem associação ativa, `403
+tenant.suspended`. Sem cache (`no-store`).
+
+**Como lê.** Uma transação somente leitura com **uma** instrução sobre `usage`, `subscriptions` e
+`plans` (`JdbcPlanUsageReader`): um único snapshot, e `statement_timestamp()` é o instante desse
+snapshot. Não toma a trava de quota: ler não entra na fila de criações e arquivamentos. O plano
+vigente e o "acima do limite" saem das mesmas regras de domínio da reserva (`EffectivePlan`,
+`ProjectQuota`), então a tela nunca contradiz o que uma criação faria naquele instante. Sem
+contador ou sem linha FREE, falha fechada. Plano medido: 0,26 ms (laboratório).
+
 ## 4. Decisão: o FREE como período base permanente
 
 O ponto 7 do [modelo relacional](data/relational-model.md) deixou para o `ENT-01` como representar o
@@ -130,4 +151,5 @@ do período PRO por pagamento entra com a coluna de pagamento (`PAY-02`).
 | Ordem dentro da transação; catálogo sem FREE ou FREE pago não grava nada | `DefaultStartFreePlanUseCaseTest` (4), `PlanTest` (3) |
 | Regra nominal de leitura com fixture | `GlobalTableCatalogIntegrationTest` |
 | Mutações: FREE pago aceito; regra nominal removida | Reprovadas (registro no checklist) |
+| `ENT-05`: FREE de organização nova (0 de 5), PRO vigente com datas e 50, plano cheio que não está acima do limite, depois do PRO 8 ativos acima do FREE, B nunca somado em A, `no-store` | `EntitlementHttpIntegrationTest` (3), `DefaultGetEntitlementSummaryUseCaseTest` (8), suíte de autorização (2 rotas × 12 chamadores) |
 | `ENT-04`: PRO futuro não vale; depois do PRO, 8 projetos ficam, um é renomeado, arquivar devolve uma vaga cada, criação recusada até 4 ativos; **criação cuja transação começou antes do fim do PRO e só obteve a trava depois decide como FREE**; controle sem vencimento passa; suspensão não para o período | `PlanValidityIntegrationTest` (6), `ProjectQuotaRulesTest` (+1) |
