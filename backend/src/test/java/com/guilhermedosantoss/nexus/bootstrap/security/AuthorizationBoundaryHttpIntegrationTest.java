@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.guilhermedosantoss.nexus.bootstrap.security.AuthorizationBoundaryExpectations.Action;
 import com.guilhermedosantoss.nexus.bootstrap.security.AuthorizationBoundaryExpectations.Caller;
 import com.guilhermedosantoss.nexus.bootstrap.security.AuthorizationBoundaryExpectations.Outcome;
+import com.guilhermedosantoss.nexus.entitlements.adapter.inbound.web.EntitlementAPI;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
 import com.guilhermedosantoss.nexus.organizations.adapter.inbound.web.InvitationAPI;
 import com.guilhermedosantoss.nexus.organizations.adapter.inbound.web.MemberAPI;
@@ -67,7 +68,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p><b>The matrix.</b> Every route of the product is called by every kind of caller: the five
  * roles of organization A; a member of B only; a revoked ADMIN of A; the OWNER of a suspended
  * organization; nobody; and three service principals (linked to A, unlinked, linked without the
- * scope). Each of the 288 cells is a test of its own, named after the expected answer, which comes
+ * scope). Each of the 312 cells is a test of its own, named after the expected answer, which comes
  * from {@link AuthorizationBoundaryExpectations}, written by hand from the approved decisions.
  * Every write acts on a fresh target, so a cell never depends on another; every refused cell reads
  * the target's persisted state before and after and requires it unchanged.
@@ -162,7 +163,7 @@ class AuthorizationBoundaryHttpIntegrationTest {
 
   // -------------------------------------------------------------------------------- the matrix
 
-  /** One test per route and caller: 24 routes × 12 callers. */
+  /** One test per route and caller: 26 routes × 12 callers. */
   @TestFactory
   Stream<DynamicTest> everyRouteAnswersEveryCallerAsTheApprovedMatrixSays() {
     return Arrays.stream(Action.values())
@@ -401,6 +402,8 @@ class AuthorizationBoundaryHttpIntegrationTest {
             () -> text("select title || ' ' || version from public.tasks where id = ?", task),
             Request.NO_CHECK);
       }
+      case USAGE_READ -> Request.read(path(EntitlementAPI.USAGE_PATH, tenant));
+      case SUBSCRIPTION_READ -> Request.read(path(EntitlementAPI.SUBSCRIPTION_PATH, tenant));
       case INVITATION_LIST ->
           Request.read(path(InvitationAPI.INVITATIONS_PATH, tenant))
               .whenSucceeded((who, body) ->
