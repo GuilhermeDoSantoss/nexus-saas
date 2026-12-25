@@ -1,18 +1,22 @@
 package com.guilhermedosantoss.nexus.entitlements.adapter.config;
 
 import com.guilhermedosantoss.nexus.entitlements.application.port.PlanCatalog;
+import com.guilhermedosantoss.nexus.entitlements.application.port.PlanUsageReader;
 import com.guilhermedosantoss.nexus.entitlements.application.port.ProjectQuotaRepository;
 import com.guilhermedosantoss.nexus.entitlements.application.port.SubscriptionRepository;
 import com.guilhermedosantoss.nexus.entitlements.application.port.UsageRepository;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultGetEntitlementSummaryUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultLockProjectQuotaUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultReleaseProjectSlotUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultReserveProjectSlotUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultStartFreePlanUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.GetEntitlementSummaryUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProjectQuotaUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.ReleaseProjectSlotUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.ReserveProjectSlotUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -45,5 +49,11 @@ class EntitlementsConfiguration {
   @Bean
   ReleaseProjectSlotUseCase releaseProjectSlotUseCase(ProjectQuotaRepository quota) {
     return new DefaultReleaseProjectSlotUseCase(quota);
+  }
+
+  @Bean
+  GetEntitlementSummaryUseCase getEntitlementSummaryUseCase(
+      PermissionGuard guard, TenantTransactionRunner transactions, PlanUsageReader reader) {
+    return new DefaultGetEntitlementSummaryUseCase(guard, transactions, reader);
   }
 }

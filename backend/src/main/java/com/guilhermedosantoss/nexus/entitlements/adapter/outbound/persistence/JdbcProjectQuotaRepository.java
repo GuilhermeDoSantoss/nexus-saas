@@ -1,7 +1,6 @@
 package com.guilhermedosantoss.nexus.entitlements.adapter.outbound.persistence;
 
 import com.guilhermedosantoss.nexus.entitlements.application.port.ProjectQuotaRepository;
-import com.guilhermedosantoss.nexus.entitlements.domain.plan.PlanCode;
 import com.guilhermedosantoss.nexus.entitlements.domain.quota.PlanPeriod;
 import com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence.LockWaitTimeouts;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
@@ -113,15 +112,7 @@ final class JdbcProjectQuotaRepository implements ProjectQuotaRepository {
     guard.requireActive(tenantId);
     return jdbc.sql(PLAN_PERIODS)
         .param("tenantId", tenantId.value())
-        .query((row, number) -> {
-          OffsetDateTime endsAt = row.getObject("ends_at", OffsetDateTime.class);
-          return new PlanPeriod(
-              PlanCode.valueOf(row.getString("plan_code")),
-              "SUSPENDED".equals(row.getString("status")),
-              row.getObject("starts_at", OffsetDateTime.class).toInstant(),
-              endsAt == null ? null : endsAt.toInstant(),
-              row.getInt("active_project_limit"));
-        })
+        .query((row, number) -> PlanPeriodRows.period(row))
         .list();
   }
 
