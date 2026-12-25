@@ -89,6 +89,7 @@ check "HTTP  organization created" 201 "$(status_of "$created")"
 org=$(printf '%s' "${created% *}" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
 members="/app/api/v1/organizations/$org/members"
 collaborators="/app/api/v1/organizations/$org/collaborators"
+audit="/app/api/v1/organizations/$org/audit"
 
 echo "== SETUP Bruno joins as MEMBER (invitations arrive with ACC-03)"
 admin "insert into memberships (tenant_id, identity_id, role) values ('$org', '$bruno', 'MEMBER')" >/dev/null
@@ -122,6 +123,25 @@ check "HTTP  Ana's session is still valid" 200 \
   "$(browser ana -o /dev/null -w '%{http_code}' "$APP/app/api/v1/session")"
 check "HTTP  Bruno, now the only OWNER, cannot leave" 409 \
   "$(status_of "$(call bruno DELETE "$members/$bruno")")"
+
+echo "== HTTP  the audit trail (AUD-03)"
+# Bruno is the OWNER now and reads the trail; the role changes come with both roles, newest
+# first. Ana left: her events keep her identifier and show no current name (decision D5).
+changes=$(call bruno GET "$audit?action=membership.role_changed")
+check "HTTP  OWNER reads the trail" 200 "$(status_of "$changes")"
+check "HTTP  role changes, newest first, with both roles" "ADMIN>OWNER,MEMBER>ADMIN" \
+  "$(printf '%s' "${changes% *}" | grep -o '"previousRole":"[A-Z]*","newRole":"[A-Z]*"' \
+     | sed 's/"previousRole":"\([A-Z]*\)","newRole":"\([A-Z]*\)"/\1>\2/' | paste -sd, -)"
+check "HTTP  Ana left: identifier kept, no current name" 1 \
+  "$(printf '%s' "${changes% *}" | grep -o "\"identityId\":\"$ana\",\"currentDisplayName\":null" | sort -u | wc -l | tr -d ' ')"
+removal=$(call bruno GET "$audit?action=membership.removed")
+check "HTTP  the removal names Bruno by his current name" 1 \
+  "$(printf '%s' "${removal% *}" | grep -c '"currentDisplayName":"Bruno Synthetic"')"
+check "HTTP  no e-mail and no correlation id in the trail" 0 \
+  "$(printf '%s' "${changes% *}${removal% *}" | grep -c -e '@' -e 'correlation')"
+bad=$(call bruno GET "$audit?resourceId=ana%40example.com")
+check "HTTP  a malformed filter is refused, not an empty page" 400 "$(status_of "$bad")"
+check "HTTP  problem code" audit.invalid_filter "$(code_of "$bad")"
 
 echo "== DB    what was stored"
 check "DB    one active OWNER: Bruno" "$bruno" \

@@ -128,6 +128,37 @@ case "$(as_app "select count(*) from public.identities")" in
   *) fail "the runtime role can read identities directly" ;;
 esac
 
+# AUD-03 (decision D4): the runtime role reads the audit trail of the organization of its
+# transaction only, never the correlation id, and still cannot change an event. Each organization
+# must see exactly its own events, compared with the administrator's count.
+trail_ok=0
+for tenant in $(admin "select id from public.tenants order by id"); do
+  expected=$(admin "select count(*) from public.audit_events where tenant_id = '$tenant'")
+  seen=$(as_app "begin; select set_config('app.tenant_id', '$tenant', true) is null;
+                 select count(*) || ':' || count(*) filter (where tenant_id = '$tenant')
+                   from public.audit_events;
+                 commit;" | sed -n 3p)
+  [ "$seen" = "$expected:$expected" ] && trail_ok=$((trail_ok + 1))
+done
+if [ "$tenants" -gt 0 ] && [ "$trail_ok" = "$tenants" ]; then
+  pass "each organization reads exactly its own audit events"
+else
+  fail "only $trail_ok of $tenants organizations read exactly their own audit events"
+fi
+hidden_or_refused=0
+for probe in "select correlation_id from public.audit_events" \
+             "update public.audit_events set action = action" \
+             "delete from public.audit_events"; do
+  case "$(as_app "$probe")" in
+    *"permission denied"*) hidden_or_refused=$((hidden_or_refused + 1)) ;;
+  esac
+done
+if [ "$hidden_or_refused" = 3 ]; then
+  pass "the runtime role cannot read the correlation id nor change or delete audit events"
+else
+  fail "the runtime role reached audit columns or changes it must not ($hidden_or_refused of 3 refused)"
+fi
+
 # The runtime role may rename its own organization (ORG-03: UPDATE of name and version only).
 # Identity, slug, status and creation time stay out of its reach, and the rename is still confined
 # to the organization of the transaction. The probes that do write are rolled back.

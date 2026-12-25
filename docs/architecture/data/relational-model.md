@@ -249,7 +249,7 @@ seção 2 e FK `tenant_id → tenants(id)`. A tabela `tenants` guarda a organiza
 | `tasks` | `projects` | `(tenant_id, id)` | `(tenant_id, project_id) → projects(tenant_id, id)`; `(tenant_id, created_by) → memberships(tenant_id, identity_id)`; `(tenant_id, project_id, assignee_identity_id) → project_members(tenant_id, project_id, identity_id)`, `NO ACTION` | **Implementada** (`TSK-01`). `CHECK` de UUID v4, título (regra do nome de projeto), descrição (regra da descrição de projeto), `status` nos cinco estados do `GOV-05`, `version >= 0`, `updated_at >= created_at`; `due_date` opcional (`GOV-13`). Runtime: `INSERT` sem status, versão nem datas; `UPDATE` só de título, descrição, status, responsável e prazo; sem `DELETE`. Trigger `tasks_stamp_revision`. Índices `tasks_listing` e `tasks_by_assignee` (parcial) ([tarefas](../TASKS.md)) |
 | `payments` | `payments` | `(tenant_id, id)` | `(tenant_id, requested_by) → memberships(tenant_id, identity_id)`; `plan_code → plans(code)` | `UNIQUE (tenant_id, idempotency_key)`; índice único parcial `(provider, provider_reference) WHERE provider_reference IS NOT NULL`; `CHECK (amount_cents > 0)`; `CHECK (currency = 'BRL')`; `CHECK` de `method` e `status` |
 | `payment_events` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | `UNIQUE (provider, provider_event_id)` |
-| `audit_events` | `audit` | `(tenant_id, id)` | `tenant_id → tenants(id)`; ator referenciado por valor, para a trilha sobreviver a mudanças de membership | Append-only: runtime só com `INSERT` (o `SELECT` entra com a consulta da trilha); sem `UPDATE`/`DELETE`/`TRUNCATE`; trigger de rejeição até para o dono; `CHECK` de formato em `action`, `resource_type`, `resource_id` e `correlation_id`; sem `metadata` livre (`AUD-01`) Troca de papel com `previous_role` e `new_role` tipados, ambos ou nenhum (`ACC-02`) |
+| `audit_events` | `audit` | `(tenant_id, id)` | `tenant_id → tenants(id)`; ator referenciado por valor, para a trilha sobreviver a mudanças de membership | Append-only: runtime com `INSERT` das colunas gravadas e `SELECT` só das exibidas pela consulta, nunca de `correlation_id` (`AUD-03`); sem `UPDATE`/`DELETE`/`TRUNCATE`; trigger de rejeição até para o dono; `CHECK` de formato em `action`, `resource_type`, `resource_id` e `correlation_id`; sem `metadata` livre (`AUD-01`) Troca de papel com `previous_role` e `new_role` tipados, ambos ou nenhum (`ACC-02`) |
 
 Por que as foreign keys são compostas: com `(tenant_id, project_id) → projects(tenant_id, id)`
 o próprio banco rejeita uma tarefa do tenant A apontando para um projeto do tenant B, mesmo que
@@ -271,7 +271,9 @@ presença de `tenant_id` na chave é o que impede a referência cruzada.
 | `tasks (tenant_id, status)` | Indicadores do dashboard (concluídas e pendentes) |
 | `payments (tenant_id, created_at, id)` | Histórico de pagamentos paginado |
 | `payment_events (tenant_id, payment_id)` | Histórico de notificações de uma cobrança |
-| `audit_events (tenant_id, occurred_at, id)` | Consulta paginada da auditoria, mais recentes primeiro |
+| `audit_events (tenant_id, occurred_at, id)` | Consulta paginada da auditoria, mais recentes primeiro, e filtro por período |
+| `audit_events (tenant_id, resource_type, resource_id, occurred_at, id)` | Histórico de um recurso (`AUD-03`); medido: 546 → 5 buffers em 20 mil eventos |
+| `audit_events (tenant_id, action, occurred_at, id)` | Filtro por ação (`AUD-03`); medido: pior caso 546 → 3 buffers |
 
 Índices implícitos de PK e `UNIQUE` não foram repetidos. Cada índice deve ser confirmado com
 `EXPLAIN ANALYZE` sobre dados representativos antes de ser mantido; índice sem uso comprovado

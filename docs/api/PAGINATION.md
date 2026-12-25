@@ -8,8 +8,9 @@
 > or any permission, which are resolved again on every page. An invalid cursor is a `400` problem
 > document with the list's code that never echoes the value.
 
-**Estado:** implementado para membros, colaboradores e convites (2026-12-24). Projetos, tarefas e
-a consulta da auditoria usarão o mesmo suporte quando existirem (`PRJ-02`, `TSK-02`, `AUD-03`). A
+**Estado:** implementado para membros, colaboradores e convites (2026-12-24), projetos e
+participantes (`PRJ-02`, `PRJ-05`), tarefas (`TSK-02`) e a trilha de auditoria (`AUD-03`, cursor
+do tipo `audit` amarrado à organização e a todos os filtros). A
 lista das organizações da própria pessoa (`ORG-03`) continua sem paginação, por decisão registrada
 no checklist.
 
