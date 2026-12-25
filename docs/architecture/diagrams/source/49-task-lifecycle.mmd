@@ -1,0 +1,54 @@
+%% Nexus SaaS - the task state machine and who changes a task (TSK-01, GOV-05, GOV-13).
+%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/projects/domain/task/TaskStatus.java,
+%% projects/domain/task/Task.java,
+%% projects/application/usecase/TaskUnassignment.java,
+%% backend/src/main/resources/db/changelog/tasks/tasks.sql,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/projects/domain/task/TaskRulesTest.java,
+%% docs/architecture/TASKS.md.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart LR
+  accTitle: Ciclo de vida da tarefa
+  accDescr {
+    A tarefa nasce TODO. TODO vai para IN_PROGRESS ou CANCELED. IN_PROGRESS volta para TODO, vai
+    para BLOCKED, DONE ou CANCELED. BLOCKED volta para IN_PROGRESS ou vai para DONE ou CANCELED.
+    DONE só reabre para IN_PROGRESS. CANCELED é terminal. Qualquer outra mudança é recusada pelo
+    domínio com 409, qualquer que seja o papel. O progresso é o próprio estado. O MEMBER
+    responsável muda só o estado. Prazo opcional, sem lembrete. Quem sai do projeto ou da
+    organização deixa as tarefas sem responsável, com auditoria. Projeto arquivado: tarefas só
+    leitura.
+  }
+
+  start(["criar"])
+  todo["`**TODO**`"]
+  doing["`**IN_PROGRESS**`"]
+  blocked["`**BLOCKED**`"]
+  done["`**DONE**`"]
+  canceled["`**CANCELED**<br/>terminal`"]
+
+  start --> todo
+  todo -->|iniciar| doing
+  doing -->|devolver| todo
+  doing -->|bloquear| blocked
+  blocked -->|desbloquear| doing
+  doing -->|concluir| done
+  blocked -->|concluir| done
+  done -->|reabrir| doing
+  todo -->|cancelar| canceled
+  doing -->|cancelar| canceled
+  blocked -->|cancelar| canceled
+
+  rules["`**Regras**<br/>outra mudança → 409 task.invalid_transition<br/>MEMBER responsável: só o estado<br/>prazo opcional, sem lembrete<br/>projeto arquivado: só leitura`"]
+  leave["`**Saída do participante**<br/>responsável removido na mesma transação<br/>task.unassigned por tarefa`"]
+
+  canceled ~~~ rules
+  rules ~~~ leave
+
+  subgraph legend["Legenda"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendNote["Garantia"]
+  end
+  leave ~~~ legend
+
+  class todo,doing,blocked,done,canceled,start,legendImplemented implemented
+  class rules,leave,legendNote note
+  class legend legendBox

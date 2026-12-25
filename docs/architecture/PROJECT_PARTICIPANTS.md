@@ -145,5 +145,6 @@ Os testes acharam dois defeitos antes do commit:
 - um MANAGER removendo a si mesmo derrubava a trava em par (identidade repetida);
 - a segunda página da lista respondia `500` (`kind` do cursor inválido).
 
-Os dois foram corrigidos. A tarefa sem responsável na saída (Q6) depende das tarefas (`TSK`), que
-ainda não existem: quando existirem, a mesma transação deve limpar o responsável.
+Os dois foram corrigidos. Desde o `TSK-01`, a remoção de um participante e a saída da organização
+deixam as tarefas dele sem responsável na mesma transação, cada uma auditada como
+`task.unassigned` ([tarefas](TASKS.md), seção 4).
