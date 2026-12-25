@@ -278,8 +278,16 @@ class CursorPaginationHttpIntegrationTest {
   void changesBetweenPagesNeverRepeatAnItem() throws SQLException {
     JsonNode first = page("/members?status=ACTIVE&limit=3", a);
     String position = first.get("items").get(2).get("identityId").asString();
+    String requester = anaIdentity.identityId().toString();
+    // The member revoked is one not yet seen, and never Ana, who walks the list: identifiers are
+    // random, and revoking her would end the walk with 404 (every page is authorized again), which
+    // aMemberRemovedBetweenPagesCannotReadTheNext proves on its own. This scenario is about the
+    // list changing under a reader who keeps her access.
     List<String> unseen =
-        ids(membersOfA).stream().filter(id -> id.compareTo(position) > 0).toList();
+        ids(membersOfA).stream()
+            .filter(id -> id.compareTo(position) > 0)
+            .filter(id -> !id.equals(requester))
+            .toList();
     IdentityId removed = IdentityId.parse(unseen.getFirst());
     TenantAccessScenario.revoke(a, removed);
     IdentityId added = member(a, MembershipRole.VIEWER);
