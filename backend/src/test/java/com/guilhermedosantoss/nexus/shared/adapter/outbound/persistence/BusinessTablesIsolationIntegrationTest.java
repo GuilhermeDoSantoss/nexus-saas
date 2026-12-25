@@ -169,10 +169,12 @@ class BusinessTablesIsolationIntegrationTest {
   }
 
   /**
-   * Projects ({@code PRJ-01}, {@code ENT-02}): from A's transaction, B's projects, assignments and
-   * quota are invisible and unchangeable, even with the new counter privilege; a project cannot be
-   * created in B; and the composite foreign keys refuse what the policy alone would not, a creator
-   * or member from B and a project of B attached to A. Without a context nothing is written.
+   * Projects ({@code PRJ-01} to {@code PRJ-03}, {@code ENT-02}): from A's transaction, B's
+   * projects, assignments and quota are invisible and unchangeable, even with the counter, name and
+   * description privileges; a project cannot be created in B; the columns that are not editable
+   * (status, creator, organization, version, dates) refuse any update; and the composite foreign
+   * keys refuse what the policy alone would not, a creator or member from B and a project of B
+   * attached to A. Without a context nothing is written.
    */
   @Test
   void aReachesNoneOfBsProjectsAndCannotMixThemWithItsOwn(
@@ -210,6 +212,27 @@ class BusinessTablesIsolationIntegrationTest {
                         .update()))
         .as("the counter privilege reaches no row of B")
         .isZero();
+    assertThat(
+            runner.execute(
+                a,
+                () ->
+                    runtime
+                        .sql("update public.projects set name = 'Tomado' where id = :b")
+                        .param("b", ofB.id().value())
+                        .update()))
+        .as("the name privilege reaches no row of B")
+        .isZero();
+    assertThat(
+            runner.read(
+                a,
+                () ->
+                    runtime
+                        .sql("select project_id from public.project_members where tenant_id = :b")
+                        .param("b", b.tenantId().value())
+                        .query(UUID.class)
+                        .list()))
+        .as("B's assignments are invisible from A")
+        .isEmpty();
 
     UUID other = b.tenantId().value();
     for (String statement :
@@ -219,7 +242,11 @@ class BusinessTablesIsolationIntegrationTest {
                 + "', gen_random_uuid(), 'Intruso', '"
                 + bruno.identityId()
                 + "')",
-            "update public.projects set name = 'Tomado'",
+            "update public.projects set status = 'ARCHIVED', archived_at = now()",
+            "update public.projects set created_by = '" + bruno.identityId() + "'",
+            "update public.projects set tenant_id = '" + other + "'",
+            "update public.projects set version = 0, updated_at = now()",
+            "update public.project_members set identity_id = identity_id",
             "delete from public.projects",
             "insert into public.project_members (tenant_id, project_id, identity_id) values ('"
                 + other

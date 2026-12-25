@@ -17,9 +17,10 @@ import java.util.Map;
  * the suite agree with any bug.
  *
  * <p>Every write is aimed at a target an ADMIN may act on (a VIEWER member made MEMBER, a VIEWER
- * removed, a MEMBER invited or uninvited, a project created well within the plan's quota), so the
- * rows measure the matrix and not the special rules about OWNERs or quotas, which the escalation
- * scenarios of the same suite and the project creation suites cover one by one.
+ * removed, a MEMBER invited or uninvited, a project created well within the plan's quota, a project
+ * nobody is assigned to read or renamed), so the rows measure the matrix and not the special rules
+ * about OWNERs, quotas or assignments, which the escalation scenarios of the same suite and the
+ * project suites cover one by one.
  */
 final class AuthorizationBoundaryExpectations {
 
@@ -71,7 +72,10 @@ final class AuthorizationBoundaryExpectations {
     INVITATION_CREATE("POST …/{tenantId}/invitations", true, true),
     INVITATION_LIST("GET …/{tenantId}/invitations", false, true),
     INVITATION_REVOKE("DELETE …/{tenantId}/invitations/{invitationId}", true, true),
-    PROJECT_CREATE("POST …/{tenantId}/projects", true, true);
+    PROJECT_CREATE("POST …/{tenantId}/projects", true, true),
+    PROJECT_LIST("GET …/{tenantId}/projects", false, true),
+    PROJECT_READ("GET …/{tenantId}/projects/{projectId}", false, true),
+    PROJECT_UPDATE("PATCH …/{tenantId}/projects/{projectId}", true, true);
 
     private final String route;
     private final boolean write;
@@ -105,7 +109,8 @@ final class AuthorizationBoundaryExpectations {
     CSRF_REFUSED(403, null, "403 CSRF"),
     PERMISSION_DENIED(403, "authorization.permission_denied", "403 permission_denied"),
     TENANT_SUSPENDED(403, "tenant.suspended", "403 tenant.suspended"),
-    TENANT_NOT_FOUND(404, "tenant.not_found", "404 tenant.not_found");
+    TENANT_NOT_FOUND(404, "tenant.not_found", "404 tenant.not_found"),
+    PROJECT_NOT_FOUND(404, "project.not_found", "404 project.not_found");
 
     private final int status;
     private final String code;
@@ -172,6 +177,13 @@ final class AuthorizationBoundaryExpectations {
 
     // FR-PRJ-01 and PRJ-01: OWNER, ADMIN and MANAGER create projects; MEMBER and VIEWER do not.
     roles(rows, Action.PROJECT_CREATE, created, created, created, no, no);
+    // FR-PRJ-03 to FR-PRJ-05 and N4, on a project nobody is assigned to: every role lists (its own
+    // scope); only OWNER and ADMIN read or change it. For MANAGER, MEMBER and VIEWER it does not
+    // exist; MEMBER and VIEWER change no project at all, so they are refused before looking.
+    Outcome hidden = Outcome.PROJECT_NOT_FOUND;
+    roles(rows, Action.PROJECT_LIST, ok, ok, ok, ok, ok);
+    roles(rows, Action.PROJECT_READ, ok, ok, hidden, hidden, hidden);
+    roles(rows, Action.PROJECT_UPDATE, ok, ok, hidden, no, no);
 
     for (Action action : Action.values()) {
       Map<Caller, Outcome> row = rows.get(action);

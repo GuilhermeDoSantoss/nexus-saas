@@ -116,6 +116,26 @@ class VersionPreconditionTest {
   }
 
   @Test
+  void aRepresentationWithoutVariantIsTaggedAndReadBackByItsVersionAlone() {
+    assertThat(VersionPrecondition.entityTag(7)).isEqualTo("\"7\"");
+    assertThat(VersionPrecondition.condition("\"7\""))
+        .isEqualTo(VersionCondition.anyOf(Set.of(7L)));
+    assertThat(VersionPrecondition.condition("\"2\", \"7\""))
+        .isEqualTo(VersionCondition.anyOf(Set.of(2L, 7L)));
+  }
+
+  @Test
+  void withoutVariantATagIssuedWithOneNeverMatches() {
+    assertThat(VersionPrecondition.condition("\"7.owner\""))
+        .isEqualTo(VersionCondition.anyOf(Set.of()));
+    assertThat(VersionPrecondition.condition("W/\"7\""))
+        .isEqualTo(VersionCondition.anyOf(Set.of()));
+    assertThat(VersionPrecondition.condition(null)).isEqualTo(VersionCondition.absent());
+    assertThat(VersionPrecondition.condition("*")).isEqualTo(VersionCondition.wildcard());
+    assertThat(VersionPrecondition.condition("7")).isEqualTo(VersionCondition.invalid());
+  }
+
+  @Test
   void neitherANegativeVersionNorAMalformedVariantIsTagged() {
     assertThatThrownBy(() -> VersionPrecondition.entityTag(-1, "owner"))
         .isInstanceOf(IllegalArgumentException.class);

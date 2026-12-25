@@ -3,16 +3,18 @@
 > **English summary.** The authorization boundary of the whole browser API, proved over HTTP against
 > the real application, PostgreSQL and the test identity provider. Every route of the product is
 > called by every kind of caller (the five roles, a member of another organization only, a revoked
-> member, a member of a suspended organization, nobody, and three service principals): 156 cells,
+> member, a member of a suspended organization, nobody, and three service principals): 192 cells,
 > each a test of its own, each refused cell also proving that the persisted state did not change.
 > Scenarios cover what a matrix cannot express: an ADMIN creating or touching an OWNER, a role
 > raising itself, the last OWNER leaving, and identifiers of one organization used through another
 > (IDOR/BOLA). The grid below is checked against the test's oracle by a unit test, so this document
 > cannot drift from what is proved.
 
-**Estado:** implementado em 2026-12-23 (`ACC-05`), em revisão. Cobre as rotas que existem: sessão,
-organizações, membros e convites. **Não cobre projetos nem tarefas**, que não têm rota; as
-permissões deles existem só na matriz e são provadas no nível de unidade (`RolePermissionMatrixTest`).
+**Estado:** implementado em 2026-12-23 (`ACC-05`); estendido com a criação de projetos (`PRJ-01`) e
+com a listagem, a leitura e a alteração de projetos (`PRJ-02`, `PRJ-03`, em revisão). Cobre as rotas
+que existem: sessão, organizações, membros, convites e projetos. **Não cobre tarefas**, que não têm
+rota; as permissões delas existem só na matriz e são provadas no nível de unidade
+(`RolePermissionMatrixTest`).
 
 ## 1. Como ler
 
@@ -27,8 +29,11 @@ permissões deles existem só na matriz e são provadas no nível de unidade (`R
   - **BD:** em toda recusa, o estado persistido do alvo é lido antes e depois e precisa ser igual.
   - **Isolamento:** em todo sucesso de listagem, nenhum dado da organização B aparece.
 - **Alvos:** toda escrita age sobre um alvo novo que um ADMIN pode administrar (um VIEWER promovido
-  a MEMBER, um VIEWER removido, um MEMBER convidado ou desconvidado). Assim as linhas medem a matriz;
-  as regras sobre OWNER ficam nos cenários da seção 3.
+  a MEMBER, um VIEWER removido, um MEMBER convidado ou desconvidado, um projeto criado bem dentro da
+  quota). Leitura e alteração de projeto agem sobre um projeto novo **sem ninguém atribuído**, para
+  que a condição de atribuição (N4) apareça na própria matriz: MANAGER, MEMBER e VIEWER não o veem.
+  Assim as linhas medem a matriz; as regras sobre OWNER e sobre atribuição ficam nos cenários da
+  seção 3 e nas suítes de projetos.
 - **Fixtures:** organizações, memberships e o vínculo do service principal são criados só no teste,
   pelos repositórios e pelo runbook do operador. Nenhum código de produção as conhece.
 
@@ -55,6 +60,9 @@ vínculo; **SP s/ escopo** = vinculado a A sem escopo. `…` abrevia `/app/api/v
 | `GET …/{tenantId}/invitations` | 200 | 200 | 403 permission_denied | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `DELETE …/{tenantId}/invitations/{invitationId}` | 204 | 204 | 403 permission_denied | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 403 CSRF | 403 CSRF | 403 CSRF |
 | `POST …/{tenantId}/projects` | 201 | 201 | 201 | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 403 CSRF | 403 CSRF | 403 CSRF |
+| `GET …/{tenantId}/projects` | 200 | 200 | 200 | 200 | 200 | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
+| `GET …/{tenantId}/projects/{projectId}` | 200 | 200 | 404 project.not_found | 404 project.not_found | 404 project.not_found | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
+| `PATCH …/{tenantId}/projects/{projectId}` | 200 | 200 | 404 project.not_found | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 403 CSRF | 403 CSRF | 403 CSRF |
 <!-- authorization-matrix:end -->
 
 Leituras da matriz que valem decisão de produto:
