@@ -15,8 +15,8 @@ name, looked up in one batch per page; the trail stores no name, so no historica
 
 **Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**;
 **aceito em 2026-12-23**, com a `main` em `5db4de7` e CI e CodeQL verdes. O primeiro evento de produção é o do provisionamento (`ORG-02`).
-A consulta paginada da trilha (`AUD-03`) está na seção 5: implementada e testada, aguardando
-integração.
+A consulta paginada da trilha (`AUD-03`, aceita) está na seção 5; o catálogo de ações e a segurança da
+trilha (`AUD-04`), na seção 6.
 
 ## 1. Auditoria de negócio não é log técnico
 
@@ -62,7 +62,10 @@ projeto ou a organização, foi rebaixado a VIEWER (só tarefas abertas de proje
 ou foi removido por um `PATCH`; um evento por tarefa, na mesma transação, com quem causou a remoção
 como autor. Do `PATCH` de tarefas (`TSK-03`), um evento por tipo de mudança: `task.updated`
 (título, descrição ou prazo), `task.status_changed`, `task.completed`, `task.canceled`,
-`task.reopened`, `task.assigned`; uma alteração sem efeito ou desfeita não deixa evento.
+`task.reopened`, `task.assigned`; uma alteração sem efeito ou desfeita não deixa evento. `organization.renamed`
+(`ORG-03`), a alteração do nome da organização pelo OWNER, só com o identificador. A lista completa,
+com o tipo de recurso e o formato de cada identificador, é o catálogo da seção 6, verificado contra o
+código.
 
 **Por que uma ação própria para a revogação automática.** O motivo fica no vocabulário fechado, sem
 coluna livre: quem lê a trilha distingue a decisão de alguém revogar um convite da consequência de
@@ -96,7 +99,8 @@ ambiente.
 
 ## 5. Consulta da trilha (`AUD-03`)
 
-**Estado:** implementado e testado; aguarda integração e aceite.
+**Estado:** **aceito em 2026-12-25**, com a `main` em `ece1ad5` (PR 75), CI 51863977030 e CodeQL
+51863977020 verdes.
 
 ### 5.1 Contrato
 
@@ -180,3 +184,93 @@ então esses índices nunca sofrem atualização.
 | Runtime: trilha lida pelo OWNER, trocas de papel com os dois papéis, autor que saiu sem nome, filtro malformado recusado | `scripts/member-administration-demo.sh` |
 | Recuperação: cada organização lê só os próprios eventos; runtime sem `correlation_id`, sem alteração e sem exclusão | `scripts/operations/verify-restored-database.sh` |
 | Mutações: filtro de ação removido, desempate invertido, fim do período inclusivo, nomes não buscados, permissão removida, formato do recurso não validado, impressão digital do cursor ignorada, `correlation_id` concedido | 8 de 8 reprovadas (registro no checklist) |
+
+## 6. Catálogo de ações e segurança da trilha (`AUD-04`)
+
+**Estado:** implementado e testado; aguarda integração e aceite.
+
+### 6.1 Catálogo
+
+As ações formam um catálogo fechado no código, `AuditAction` (DTO público do módulo `audit`). Cada
+entrada define a ação, o tipo de recurso e o formato do identificador. Uma capacidade só grava um
+evento citando uma constante do catálogo: `AuditRecord` não aceita texto livre. Ação nova, erro de
+digitação ou tipo de recurso trocado não compilam, e uma ação nova exige também uma linha nesta
+tabela. `AuditActionCatalogDocumentTest` compara a tabela com o código nos dois sentidos, e o build
+reexecuta esse teste sempre que este documento muda.
+
+<!-- audit-action-catalog:start -->
+| Ação | Tipo de recurso | Identificador | Origem | Quando |
+|---|---|---|---|---|
+| `organization.provisioned` | `organization` | UUID | `ORG-02` | Organização criada; identificador da organização |
+| `organization.renamed` | `organization` | UUID | `ORG-03` | Nome da organização alterado pelo OWNER; nunca o nome em si |
+| `membership.role_changed` | `membership` | UUID | `ACC-02` | Papel de um membro trocado; identificador da identidade e os dois papéis |
+| `membership.removed` | `membership` | UUID | `ACC-02` | Membro removido; identificador da identidade |
+| `invitation.created` | `invitation` | UUID | `ACC-03` | Convite emitido; identificador do convite, nunca o e-mail nem o token |
+| `invitation.revoked` | `invitation` | UUID | `ACC-03` | Convite revogado por quem pode emiti-lo |
+| `invitation.revoked_on_authority_loss` | `invitation` | UUID | `GOV-33` | Convite pendente revogado porque o emissor perdeu a autoridade; em lote |
+| `invitation.accepted` | `invitation` | UUID | `ACC-04` | Convite aceito; o autor é quem aceitou |
+| `project.created` | `project` | UUID | `PRJ-01` | Projeto criado dentro da quota; nunca o nome nem a descrição |
+| `project.updated` | `project` | UUID | `PRJ-03` | Nome ou descrição alterados; edição sem efeito não grava |
+| `project.archived` | `project` | UUID | `PRJ-04` | Projeto arquivado, na transação da vaga devolvida |
+| `project.member_assigned` | `project_member` | UUID:UUID | `PRJ-05` | Participante atribuído; par `<projeto>:<identidade>` |
+| `project.member_unassigned` | `project_member` | UUID:UUID | `PRJ-05` | Participante removido, também pela saída da organização |
+| `task.created` | `task` | UUID | `TSK-02` | Tarefa criada; nunca o título |
+| `task.updated` | `task` | UUID | `TSK-03` | Título, descrição ou prazo alterados |
+| `task.status_changed` | `task` | UUID | `TSK-03` | Estado alterado, exceto conclusão, cancelamento e reabertura |
+| `task.completed` | `task` | UUID | `TSK-03` | Tarefa concluída |
+| `task.canceled` | `task` | UUID | `TSK-03` | Tarefa cancelada |
+| `task.reopened` | `task` | UUID | `TSK-03` | Tarefa concluída reaberta |
+| `task.assigned` | `task` | UUID | `TSK-03` | Responsável definido ou trocado |
+| `task.unassigned` | `task` | UUID | `TSK-01`, `TSK-03` | Tarefa sem responsável: saída do projeto ou da organização, rebaixamento a VIEWER ou `PATCH` |
+<!-- audit-action-catalog:end -->
+
+Uma ação gravada nunca é removida nem renomeada: os eventos já armazenados ficariam órfãos.
+
+### 6.2 Por que só UUIDs
+
+A trilha é imutável: um dado pessoal que entre nela não sai mais. Por isso todo identificador é um
+UUID gerado, em minúsculas e na forma canônica, ou um par de UUIDs para a atribuição a um
+projeto, que não tem identificador próprio. Nome, e-mail, token, JWT, número de cartão ou documento
+e qualquer texto livre ficam de fora pela forma do identificador, não por revisão.
+
+| Barreira | Onde | Recusa |
+|---|---|---|
+| Catálogo | `AuditAction.requireIdentifier` e os construtores de `AuditRecord` e `AuditRecords` | Formato diferente do da ação; troca de papel sem os dois papéis; papéis em outra ação; troca de papel em lote. A mensagem de erro não repete o valor recusado, que pode ser exatamente o dado sensível, e mensagens chegam aos logs |
+| Domínio | `AuditEvent`, com os formatos de `AuditShapes` | Ação, tipo e identificador fora dos formatos fechados |
+| Banco | `audit_events_resource_id_identifier` (changeset `audit/audit-events-identifier-shape.sql`) e as constraints do `AUD-01` | Identificador que não seja UUID ou par de UUIDs, mesmo de um caminho que ignore o catálogo. A constraint anterior limitava só os caracteres e ainda aceitava tokens curtos e números de cartão |
+
+### 6.3 Garantias verificadas
+
+| Garantia | Prova |
+|---|---|
+| Nenhum dado sensível nos eventos | Fluxo HTTP completo com nome de organização, e-mails, token de convite, nome e descrição de projeto e título de tarefa contendo dados pessoais: nenhum desses valores aparece em nenhuma coluna da trilha nem na resposta da consulta (`AuditTrailSecurityIntegrationTest`) |
+| Banco recusa identificador sensível | E-mail, token, JWT, número de cartão, nome e UUID em maiúsculas recusados pela constraint, como `nexus_app` (`23514`) |
+| Toda trilha gravada segue o catálogo | Varredura de todos os eventos do banco de testes: ação do catálogo, tipo da ação, identificador no formato |
+| Imutabilidade | Runtime sem `UPDATE`, `DELETE` e `TRUNCATE`; dono recusado pelo trigger (`AuditTrailIntegrationTest`); verificador de recuperação |
+| Isolamento | Runtime não grava para outra organização (`AuditTrailIntegrationTest`), não lê de outra (`AuditTrailQueryIntegrationTest`, verificador de recuperação) |
+| Privilégios mínimos | `EffectivePrivilegeInventoryIntegrationTest`: `INSERT` das colunas gravadas, `SELECT` só das exibidas, nunca `correlation_id` |
+| Código e documento | `AuditActionCatalogDocumentTest` |
+
+### 6.4 Confirmação dos índices do `AUD-03`
+
+Medição repetida no `AUD-04`, com antes e depois reproduzíveis no mesmo banco: em cada caso, uma
+transação do administrador remove os dois índices seletivos, assume `nexus_app` com o tenant
+fixado, executa `EXPLAIN (ANALYZE, BUFFERS)` e termina em `ROLLBACK`, que devolve os índices. Mesmos
+200 mil eventos do `AUD-03`, melhor de três execuções por caso.
+
+| Caso | Sem os índices seletivos | Com eles | Índice escolhido |
+|---|---|---|---|
+| Primeira página, sem filtro | 0,16 ms · 54 buffers | 0,15 ms · 54 | `tenant_occurred` nos dois |
+| Ação frequente (30 %) | 0,25 ms · 179 | 0,18 ms · 55 | `tenant_occurred` → `tenant_action` |
+| Ação rara (10 %) | 0,44 ms · 544 | 0,20 ms · 56 | `tenant_occurred` → `tenant_action` |
+| Período de 30 dias + ação rara | 0,42 ms · 481 | 0,26 ms · 53 | `tenant_occurred` → `tenant_action` |
+| Um recurso (histórico de um projeto) | 2,68 ms · 546 | 0,11 ms · 5 | `pkey` → `tenant_resource` |
+| Ação sem nenhum evento | 2,42 ms · 546 | 0,10 ms · 3 | `pkey` → `tenant_action` |
+| Recurso inexistente | 2,76 ms · 546 | 0,11 ms · 3 | `pkey` → `tenant_resource` |
+
+O resultado do `AUD-03` se confirma: sem os índices, um filtro seletivo lê a trilha inteira da
+organização (546 buffers); com eles, lê só as linhas que devolve. Custo na escrita, medido da mesma
+forma com 10 mil inserções por transação (mediana de seis execuções): 21,0 µs por evento sem os
+índices e 27,3 µs com eles, ou seja, +6,3 µs. Uma transação de negócio grava um ou dois eventos.
+Ao ser aplicada sobre os 201.149 eventos do banco de laboratório, a constraint nova não recusou
+nenhum.
