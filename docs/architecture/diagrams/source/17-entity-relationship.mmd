@@ -7,6 +7,10 @@
 %% backend/src/main/resources/db/changelog/organizations/provisioning-requests.sql,
 %% backend/src/main/resources/db/changelog/organizations/membership-administration.sql,
 %% backend/src/main/resources/db/changelog/audit/audit-role-change.sql,
+%% backend/src/main/resources/db/changelog/projects/projects.sql,
+%% backend/src/main/resources/db/changelog/projects/project-archiving.sql,
+%% backend/src/main/resources/db/changelog/projects/project-participants.sql,
+%% backend/src/main/resources/db/changelog/tasks/tasks.sql,
 %% docs/architecture/data/relational-model.md (the full planned model).
 %% Entity-relationship diagrams take their colours from theme/<theme>.json. Only implemented tables
 %% are drawn: the planned ones live in the relational model, so nothing here looks functional
@@ -14,7 +18,7 @@
 erDiagram
   accTitle: Modelo entidade-relacionamento implementado
   accDescr {
-    As oito tabelas que existem no schema migrado. Três são globais: identities, a identidade
+    As onze tabelas que existem no schema migrado. Três são globais: identities, a identidade
     global com o par único emissor e sujeito; plans, o catálogo FREE e PRO com o limite de
     projetos ativos, lido pela aplicação e alterado só por migration; e provisioning_requests,
     o registro de idempotência da criação de organizações, por identidade, operação e chave,
@@ -23,8 +27,10 @@ erDiagram
     canônica sobre tenant_id, são memberships, que liga identidade e organização com papel e
     estado; subscriptions, com um período base FREE sem fim por organização; usage, o contador
     de projetos ativos; e audit_events, a trilha de auditoria que só aceita inserção e, numa troca
-    de papel, guarda o papel anterior e o novo. As demais
-    tabelas do produto são planejadas e aparecem só no modelo relacional.
+    de papel, guarda o papel anterior e o novo; projects, os projetos com status, versão e quem
+    criou; project_members, quem participa de cada projeto; e tasks, as tarefas do projeto com
+    status, prazo opcional, criador e responsável, que precisa participar do próprio projeto. As
+    demais tabelas do produto são planejadas e aparecem só no modelo relacional.
   }
 
   identities {
@@ -87,6 +93,32 @@ erDiagram
     uuid organization_id FK, UK "adiada para o commit"
     timestamptz created_at "default now()"
   }
+  projects {
+    uuid tenant_id PK, FK "RLS: policy canônica"
+    uuid id PK "UUID v4"
+    text name "NFC, 1 a 150"
+    text status "ACTIVE ou ARCHIVED, sem volta"
+    uuid created_by FK "membership da organização"
+    bigint version "movida pelo trigger"
+    timestamptz archived_at "só quando ARCHIVED"
+  }
+  project_members {
+    uuid tenant_id PK, FK "RLS: policy canônica"
+    uuid project_id PK, FK "projeto da organização"
+    uuid identity_id PK, FK "membership da organização"
+    timestamptz assigned_at "default now()"
+  }
+  tasks {
+    uuid tenant_id PK, FK "RLS: policy canônica"
+    uuid id PK "UUID v4"
+    uuid project_id FK "projeto da organização"
+    text title "NFC, 1 a 150"
+    text status "TODO IN_PROGRESS BLOCKED DONE CANCELED"
+    uuid assignee_identity_id FK "participante do projeto"
+    date due_date "opcional, sem lembrete"
+    uuid created_by FK "membership da organização"
+    bigint version "movida pelo trigger"
+  }
   identities ||--o{ memberships : "participa"
   tenants ||--o{ memberships : "possui"
   tenants ||--|{ subscriptions : "tem período"
@@ -95,3 +127,9 @@ erDiagram
   tenants ||--o{ audit_events : "registra"
   identities ||--o{ provisioning_requests : "solicita"
   tenants ||--o| provisioning_requests : "resulta de"
+  tenants ||--o{ projects : "possui"
+  memberships ||--o{ projects : "cria"
+  projects ||--o{ project_members : "tem equipe"
+  memberships ||--o{ project_members : "participa"
+  projects ||--o{ tasks : "contém"
+  project_members |o--o{ tasks : "responsável"

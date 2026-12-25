@@ -263,8 +263,9 @@ Implementado no `ENT-02` (`JdbcProjectQuotaRepository`), na transação da cria�
 7. Commit.
 
 **Ordem global de locks (ADR-006):**
-`usage` → `subscriptions` → `payments` → `projects` → `project_members` → `tasks` → `memberships`
-→ `tenants` (linha da própria organização, só na alteração de configurações do `ORG-03`).
+`usage` → `subscriptions` → `payments` → `projects` → `memberships` → `project_members` → `tasks`
+→ `tenants` (linha da própria organização, só na alteração de configurações do `ORG-03`). Emenda
+aprovada em 2026-12-25: `memberships` antes de `project_members` e `tasks` (ADR-006, seção 3).
 A criação de projeto trava `usage` e depois a membership de quem cria (`FOR SHARE`); projeto e
 atribuição são linhas novas, pelas quais nenhuma outra transação espera. A alteração de projeto trava
 a linha do projeto e depois a membership de quem altera (`FOR SHARE`). O arquivamento (`PRJ-04`)

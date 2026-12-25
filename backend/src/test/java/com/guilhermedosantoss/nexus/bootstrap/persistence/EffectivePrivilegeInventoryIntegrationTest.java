@@ -133,6 +133,31 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app subscriptions.status SELECT
       nexus_app subscriptions.tenant_id INSERT
       nexus_app subscriptions.tenant_id SELECT
+      nexus_app tasks.assignee_identity_id INSERT
+      nexus_app tasks.assignee_identity_id SELECT
+      nexus_app tasks.assignee_identity_id UPDATE
+      nexus_app tasks.created_at SELECT
+      nexus_app tasks.created_by INSERT
+      nexus_app tasks.created_by SELECT
+      nexus_app tasks.description INSERT
+      nexus_app tasks.description SELECT
+      nexus_app tasks.description UPDATE
+      nexus_app tasks.due_date INSERT
+      nexus_app tasks.due_date SELECT
+      nexus_app tasks.due_date UPDATE
+      nexus_app tasks.id INSERT
+      nexus_app tasks.id SELECT
+      nexus_app tasks.project_id INSERT
+      nexus_app tasks.project_id SELECT
+      nexus_app tasks.status SELECT
+      nexus_app tasks.status UPDATE
+      nexus_app tasks.tenant_id INSERT
+      nexus_app tasks.tenant_id SELECT
+      nexus_app tasks.title INSERT
+      nexus_app tasks.title SELECT
+      nexus_app tasks.title UPDATE
+      nexus_app tasks.updated_at SELECT
+      nexus_app tasks.version SELECT
       nexus_app tenants SELECT
       nexus_app tenants.id INSERT
       nexus_app tenants.name INSERT

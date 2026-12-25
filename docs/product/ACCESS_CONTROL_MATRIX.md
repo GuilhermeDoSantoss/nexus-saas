@@ -125,8 +125,10 @@ para qualquer papel, na resolução do contexto de tenant (invariante I9).
 | Atribuir / reatribuir responsável | ✅ | ✅ | 🔸 N4 | ❌ | ❌ |
 | Atualizar tarefa atribuída a si | ✅ | ✅ | 🔸 N4 | 🔸 N5 | ❌ |
 
-- **N5** — MEMBER altera somente tarefas das quais é o responsável, e apenas o estado e os campos
-  de descrição/progresso. Não reatribui, não altera título nem move a tarefa de projeto.
+- **N5** — MEMBER altera somente tarefas das quais é o responsável, e apenas o estado. **Decidido em
+  2026-12-25 (`GOV-05`):** o progresso é o próprio estado; MEMBER não edita título, descrição,
+  prazo nem responsável, não reatribui e não move a tarefa de projeto. Antes da decisão, o texto
+  admitia também "campos de descrição/progresso".
 
 ### 3.5 API de integração (service principal)
 

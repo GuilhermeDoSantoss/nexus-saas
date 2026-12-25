@@ -147,7 +147,7 @@ sandbox.
 | FR-TSK-03 | Atribuição de responsável restrita a membros autorizados do projeto | OWNER, ADMIN, MANAGER (atribuído) | **Dado** uma identidade que não é membro do projeto, **quando** é indicada como responsável, **então** a operação é recusada |
 | FR-TSK-04 | Atualização de tarefa com `ETag` / `If-Match` | OWNER, ADMIN, MANAGER (atribuído), MEMBER (responsável) | **Dado** duas atualizações concorrentes com o mesmo `If-Match`, **quando** processadas, **então** uma tem sucesso e a outra recebe `412` |
 | FR-TSK-05 | Transições de estado conforme a máquina de estados ([regras](DOMAIN_RULES.md)) | Idem FR-TSK-04 | **Dado** uma tarefa em `TODO`, **quando** se tenta levá-la diretamente a `DONE`, **então** a transição é recusada |
-| FR-TSK-06 | MEMBER altera apenas tarefas atribuídas a si, e apenas estado e campos de descrição/progresso | MEMBER | **Dado** um MEMBER, **quando** tenta alterar tarefa de outra pessoa ou reatribuir uma tarefa, **então** recebe `403` |
+| FR-TSK-06 | MEMBER altera apenas tarefas atribuídas a si, e apenas o estado (o progresso é o próprio estado; `GOV-05`, 2026-12-25) | MEMBER | **Dado** um MEMBER, **quando** tenta alterar tarefa de outra pessoa ou reatribuir uma tarefa, **então** recebe `403` |
 | FR-TSK-07 | Tarefas de projeto arquivado são somente leitura | Todas | **Dado** um projeto arquivado, **quando** se tenta alterar uma tarefa, **então** a resposta é `409` |
 
 ### 4.7 ENT — Plans, Subscriptions & Quotas

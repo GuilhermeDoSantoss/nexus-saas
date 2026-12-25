@@ -10,8 +10,8 @@ Status: Proposta — conciliada com o modelo de dados do Blueprint v3.1 em 2026-
 até agora: `identities` (`IAM-04`), `tenants` (`ORG-01`), `memberships` (`ORG-06`, com a
 administração do `ACC-02`), `plans`, `subscriptions` e `usage` (`ENT-01`), `audit_events`
 (`AUD-01`, com os papéis de troca do `ACC-02`), `provisioning_requests` (`ORG-02`), e `projects` e
-`project_members` (`PRJ-01` a `PRJ-04`: criação, leitura, alteração de nome e descrição e
-arquivamento). Para essas
+`project_members` (`PRJ-01` a `PRJ-05`: criação, leitura, alteração, arquivamento e participantes),
+e `tasks` (`TSK-01`: domínio e persistência). Para essas
 tabelas a fonte de verdade são os changesets em `backend/src/main/resources/db/changelog/` e a
 visão 17 dos diagramas; as demais ainda não existem.
 
@@ -120,6 +120,8 @@ erDiagram
         text description
         text status
         uuid assignee_identity_id FK "nullable"
+        date due_date "nullable"
+        uuid created_by FK
         timestamptz created_at
         timestamptz updated_at
         bigint version
@@ -179,7 +181,8 @@ erDiagram
     projects ||--o{ project_members : "atribui"
     memberships ||--o{ project_members : "participa"
     projects ||--o{ tasks : "contem"
-    memberships |o--o{ tasks : "responsavel"
+    project_members |o--o{ tasks : "responsavel"
+    memberships ||--o{ tasks : "cria"
     tenants ||--o{ payments : "paga"
     memberships ||--o{ payments : "solicita"
     plans ||--o{ payments : "contratado"
@@ -243,7 +246,7 @@ seção 2 e FK `tenant_id → tenants(id)`. A tabela `tenants` guarda a organiza
 | `usage` | `entitlements` | `tenant_id` | — | `CHECK (active_projects >= 0)` |
 | `projects` | `projects` | `(tenant_id, id)` | `tenant_id → tenants(id)`; `(tenant_id, created_by) → memberships(tenant_id, identity_id)` | **Implementada** (`PRJ-01`). `CHECK` de UUID v4, nome (NFC, 1 a 150, sem controle nem direção de texto), descrição (NFC, 1 a 2000, só quebra de linha como controle), `status IN ('ACTIVE','ARCHIVED')`, `archived_at` coerente com o status, `version >= 0`, `updated_at >= created_at`. Índice `projects_listing (tenant_id, created_at desc, id desc)` para a lista (`PRJ-02`, medido). Runtime: `INSERT` sem status, versão nem datas; `SELECT` das colunas da representação e do criador; `UPDATE` só de `name`, `description` e `status`. O trigger `projects_stamp_revision` grava versão + 1 e `updated_at` em toda alteração; `projects_stamp_archive` grava `archived_at` ao arquivar e recusa voltar de `ARCHIVED` (`PRJ-04`) ([criação](../PROJECTS.md), [consulta e alteração](../PROJECT_ACCESS.md), [arquivamento](../PROJECT_ARCHIVING.md)) |
 | `project_members` | `projects` | `(tenant_id, project_id, identity_id)` | `(tenant_id, project_id) → projects(tenant_id, id)`; `(tenant_id, identity_id) → memberships(tenant_id, identity_id)` | **Implementada** (`PRJ-01` e `PRJ-05`). A própria PK impede atribuição duplicada. Runtime: `INSERT`, `SELECT` (escopo da lista, fato de atribuição e lista de participantes com `assigned_at`) e `DELETE` (remoção de uma atribuição e de todas as de quem sai da organização); sem `UPDATE`. Índice `project_members_by_identity (tenant_id, identity_id)` para a saída ([participantes](../PROJECT_PARTICIPANTS.md)) |
-| `tasks` | `projects` | `(tenant_id, id)` | `(tenant_id, project_id) → projects(tenant_id, id)`; `(tenant_id, assignee_identity_id) → memberships(tenant_id, identity_id)` | `CHECK` de `status`; `CHECK (version >= 0)` |
+| `tasks` | `projects` | `(tenant_id, id)` | `(tenant_id, project_id) → projects(tenant_id, id)`; `(tenant_id, created_by) → memberships(tenant_id, identity_id)`; `(tenant_id, project_id, assignee_identity_id) → project_members(tenant_id, project_id, identity_id)`, `NO ACTION` | **Implementada** (`TSK-01`). `CHECK` de UUID v4, título (regra do nome de projeto), descrição (regra da descrição de projeto), `status` nos cinco estados do `GOV-05`, `version >= 0`, `updated_at >= created_at`; `due_date` opcional (`GOV-13`). Runtime: `INSERT` sem status, versão nem datas; `UPDATE` só de título, descrição, status, responsável e prazo; sem `DELETE`. Trigger `tasks_stamp_revision`. Índices `tasks_listing` e `tasks_by_assignee` (parcial) ([tarefas](../TASKS.md)) |
 | `payments` | `payments` | `(tenant_id, id)` | `(tenant_id, requested_by) → memberships(tenant_id, identity_id)`; `plan_code → plans(code)` | `UNIQUE (tenant_id, idempotency_key)`; índice único parcial `(provider, provider_reference) WHERE provider_reference IS NOT NULL`; `CHECK (amount_cents > 0)`; `CHECK (currency = 'BRL')`; `CHECK` de `method` e `status` |
 | `payment_events` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | `UNIQUE (provider, provider_event_id)` |
 | `audit_events` | `audit` | `(tenant_id, id)` | `tenant_id → tenants(id)`; ator referenciado por valor, para a trilha sobreviver a mudanças de membership | Append-only: runtime só com `INSERT` (o `SELECT` entra com a consulta da trilha); sem `UPDATE`/`DELETE`/`TRUNCATE`; trigger de rejeição até para o dono; `CHECK` de formato em `action`, `resource_type`, `resource_id` e `correlation_id`; sem `metadata` livre (`AUD-01`) Troca de papel com `previous_role` e `new_role` tipados, ambos ou nenhum (`ACC-02`) |

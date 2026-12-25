@@ -1,6 +1,7 @@
 # ADR-012 — Expiração de assinatura, estornos e chargebacks
 
-- **Status:** Proposto (regras de negócio pendentes de aprovação de produto)
+- **Status:** Aceito para o P0 em 2026-12-25 (`GOV-14`); reversões financeiras e as pendências
+  de pagamentos listadas em "Decisão de 2026-12-25" continuam abertas
 - **Data:** 2026-12-20
 - **Capacidades afetadas:** Plans, Subscriptions & Quotas; Payment Processing; Project Management
 - **Prioridade:** P0 (expiração) · posterior ao P0 (reversões financeiras)
@@ -11,6 +12,21 @@ O PRO é contratado por período, com pagamento único e sem renovação automá
 período a organização pode ter até 50 projetos ativos, acima do limite FREE de 5. É preciso
 definir o que acontece sem destruir dados do cliente. Também é preciso definir o tratamento de
 reversões financeiras antes de considerar o sistema pronto para produção.
+
+## Decisão de 2026-12-25 (`GOV-14`)
+
+Aprovado pelo responsável para o P0: PRO de 30 dias, sem renovação automática; vigência iniciada na
+confirmação do pagamento; sem contratação antecipada enquanto houver PRO vigente; a expiração
+preserva todos os projetos, que continuam editáveis e arquiváveis; novas criações respeitam a quota
+vigente; reativar projeto arquivado fica fora do P0 (o item 4 abaixo não se aplica no P0); o período
+contratado **continua correndo** durante a suspensão da organização.
+
+Pendências registradas para o `PAY`, sem implementação agora: confirmação tardia (pagamento
+confirmado depois do vencimento da cobrança ou do período), pagamentos simultâneos, sobreposição de
+períodos, chargeback e reativação de assinatura suspensa. Recusar o checkout com PRO vigente **não**
+elimina cobrança duplicada: dois checkouts abertos antes da primeira confirmação, ou uma confirmação
+que chega atrasada, ainda podem gerar dois pagamentos confirmados; o `PAY` precisa de idempotência
+por pagamento e de uma regra explícita para o segundo período.
 
 ## Decisão proposta
 

@@ -41,3 +41,5 @@ databaseChangeLog:
       file: db/changelog/projects/project-archiving.sql
   - include:
       file: db/changelog/projects/project-participants.sql
+  - include:
+      file: db/changelog/tasks/tasks.sql
