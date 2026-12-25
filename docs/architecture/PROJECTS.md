@@ -12,8 +12,8 @@
 **Estado:** **concluído** (aceito em 2026-12-25; integrado na `main` em `60beaa7`, CI e CodeQL
 verdes). Listar, ler e alterar projetos (`PRJ-02`, `PRJ-03`) estão em
 [consulta e alteração de projetos](PROJECT_ACCESS.md); arquivar (`PRJ-04`) está em
-[arquivamento de projetos](PROJECT_ARCHIVING.md); administrar participantes (`PRJ-05`) ainda não
-existe.
+[arquivamento de projetos](PROJECT_ARCHIVING.md); administrar participantes (`PRJ-05`) em
+[participantes de projetos](PROJECT_PARTICIPANTS.md).
 
 ## 1. O que o cliente ganha
 
@@ -167,7 +167,8 @@ sair. Nomes de projeto não são únicos.
 leitura (`PRJ-02`) decide a visibilidade por atribuição. Por isso a criação grava a atribuição de
 quem cria, de qualquer papel, na mesma transação. Atribuir também OWNER e ADMIN não muda o que eles
 veem (veem tudo) e mantém o acesso se o papel deles mudar depois. É uma escolha técnica dentro do
-`PRJ-01`, registrada no checklist para confirmação. Administrar participantes continua no `PRJ-05`.
+`PRJ-01`, registrada no checklist para confirmação. Administrar participantes é o
+[`PRJ-05`](PROJECT_PARTICIPANTS.md).
 
 ## 7. Evidências
 

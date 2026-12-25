@@ -108,6 +108,12 @@ Cada alteração (papel ou remoção) roda numa transação da organização (`T
    matriz que autoriza criar o convite (`INVITATION_CREATE` com o papel convidado). Uma promoção, ou
    uma troca entre papéis que não convidam, não lê nada. Falha aqui desfaz a mudança de membership
    também. Detalhes em [convites](INVITATIONS.md), seção 12.
+9. **Atribuições a projetos (GOV-05 Q6, `PRJ-05`).** Numa remoção, o contrato
+   `MembershipEndedHandler` (em `shared`, implementado por `projects`) apaga todas as atribuições do
+   membro nesta organização, inclusive em projetos arquivados, com um `project.member_unassigned`
+   por projeto. Sem isso, a mesma linha reativada por um convite novo (`ACC-04`) devolveria os
+   projetos antigos. Falha aqui desfaz a remoção. Detalhes em
+   [participantes de projetos](PROJECT_PARTICIPANTS.md), seção 4.
 
 Pedir o papel que o membro já tem não grava nem audita nada e responde `200`. Remover um membro já
 removido é `409`, para que um comando duplicado seja visível.
@@ -116,8 +122,9 @@ removido é `409`, para que um comando duplicado seja visível.
 fica como histórico (`GET .../members?status=REVOKED`). A identidade global e as memberships da
 pessoa em outras organizações são outras linhas, fora do alcance desta transação pelo RLS. O acesso
 termina na requisição seguinte, porque o resolvedor lê a membership no banco a cada vez. Os convites
-pendentes que a pessoa emitiu nesta organização são revogados na mesma transação (passo 8); os de
-outras organizações não são tocados.
+pendentes que a pessoa emitiu nesta organização são revogados na mesma transação (passo 8), e as
+atribuições dela a projetos desta organização são apagadas (passo 9); as de outras organizações não
+são tocadas.
 
 ## 4. O último OWNER sob concorrência
 

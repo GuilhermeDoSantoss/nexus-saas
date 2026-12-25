@@ -67,6 +67,12 @@ fluxo futuro que mude atribuições de projeto (`PRJ-05`) deve travar antes a li
 contador depois do projeto inverteria a ordem desta seção. Trava `usage`, depois o projeto
 (`FOR UPDATE`), depois a membership de quem arquiva (`FOR SHARE`), e devolve a vaga com o piso na
 própria instrução; nenhum lock novo ([arquivamento de projetos](../architecture/PROJECT_ARCHIVING.md)).
+A administração de participantes (`PRJ-05`, 2026-12-25) trava o projeto (`FOR UPDATE`) e depois as
+associações de quem chama e do alvo juntas (`FOR SHARE`, em ordem de identidade), na ordem acima. A
+saída de um membro da organização (`ACC-02`) apaga as atribuições dele segurando a associação
+`FOR UPDATE`, sem travar projetos: é a única escrita em `project_members` depois de `memberships`, e
+não forma ciclo porque todo outro escritor dessas linhas trava antes a associação do alvo
+([participantes de projetos](../architecture/PROJECT_PARTICIPANTS.md)).
 
 ### 4. Concorrência otimista em projetos e tarefas
 

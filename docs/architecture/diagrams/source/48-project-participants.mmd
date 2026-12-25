@@ -1,0 +1,56 @@
+%% Nexus SaaS - project participants and the end of a membership (PRJ-05, GOV-05 Q6).
+%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/projects/application/usecase/ProjectMemberAdministration.java,
+%% projects/application/usecase/ReleaseAssignmentsOnMembershipEnd.java,
+%% organizations/application/usecase/DefaultRemoveMemberUseCase.java,
+%% organizations/application/usecase/DefaultLockMemberPairUseCase.java,
+%% shared/application/usecase/MembershipEndedHandler.java,
+%% backend/src/main/resources/db/changelog/projects/project-participants.sql,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/projects/application/usecase/ProjectParticipantsIntegrationTest.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/projects/application/usecase/ProjectParticipantsConcurrencyIntegrationTest.java,
+%% docs/architecture/PROJECT_PARTICIPANTS.md.
+%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+flowchart LR
+  accTitle: Participantes de projeto e saída da organização
+  accDescr {
+    Atribuir ou remover um participante trava o projeto, depois as associações de quem chama e do
+    alvo, decide de novo pela matriz, recusa projeto arquivado e alvo sem associação ativa, grava e
+    audita só quando muda. Remover um membro da organização revoga a associação e, na mesma
+    transação, por um contrato em shared implementado por projects, apaga todas as atribuições
+    dele e audita cada uma. Quem volta por um novo convite não vê projeto antigo.
+  }
+
+  subgraph manage["Atribuir / remover (PUT, DELETE)"]
+    direction TB
+    m1["`**1. Projeto**<br/>FOR UPDATE`"]
+    m2["`**2. Associações**<br/>quem chama + alvo<br/>FOR SHARE, por identidade`"]
+    m3["`**3. Matriz de novo**<br/>404 / 403`"]
+    m4["`**4. Arquivado → 409**<br/>alvo inativo → 404`"]
+    m5["`**5. Grava e audita**<br/>só se mudou`"]
+    m1 --> m2 --> m3 --> m4 --> m5
+  end
+
+  subgraph leave["Saída da organização (ACC-02)"]
+    direction TB
+    l1["`**Associação**<br/>FOR UPDATE → REVOKED`"]
+    l2["`**MembershipEndedHandler**<br/>contrato em shared`"]
+    l3["`**projects apaga**<br/>todas as atribuições<br/>auditoria por projeto`"]
+    l1 --> l2 --> l3
+  end
+
+  back["`**Volta por convite**<br/>mesma linha ACTIVE<br/>nenhum projeto antigo`"]
+  rule["A trava da associação do alvo decide:<br/>nenhuma atribuição sobrevive à saída"]
+
+  l3 --> back
+  m2 -.- rule
+  l1 -.- rule
+
+  subgraph legend["Legenda"]
+    direction LR
+    legendImplemented["Implementado"] ~~~ legendNote["Garantia"]
+  end
+  back ~~~ legend
+
+  class m1,m2,m3,m4,m5,l1,l2,l3,back,legendImplemented implemented
+  class rule,legendNote note
+  class manage,leave boundary
+  class legend legendBox
