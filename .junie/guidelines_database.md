@@ -269,7 +269,10 @@ A criação de projeto trava `usage` e depois a membership de quem cria (`FOR SH
 atribuição são linhas novas, pelas quais nenhuma outra transação espera. A alteração de projeto trava
 a linha do projeto e depois a membership de quem altera (`FOR SHARE`). O arquivamento (`PRJ-04`)
 trava `usage` (`LockProjectQuotaUseCase`), depois o projeto, depois a membership de quem arquiva, e
-devolve a vaga no fim (`ReleaseProjectSlotUseCase`). Quem mudar atribuições de
+devolve a vaga no fim (`ReleaseProjectSlotUseCase`). Os participantes (`PRJ-05`) travam o projeto e
+depois as associações de quem chama e do alvo (`FOR SHARE`, por identidade); a saída da organização
+apaga as atribuições segurando a associação `FOR UPDATE`, e por isso todo escritor de
+`project_members` trava antes a associação do alvo. Quem mudar atribuições de
 projeto trava antes a linha do projeto; a aplicação não trava linhas de `project_members` (não tem
 `UPDATE` nelas).
 Todo fluxo que precise de mais de um lock (criar, arquivar, importar, ativar assinatura) os

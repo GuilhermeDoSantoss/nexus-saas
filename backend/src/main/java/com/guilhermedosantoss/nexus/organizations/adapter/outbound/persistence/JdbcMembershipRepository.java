@@ -79,6 +79,17 @@ final class JdbcMembershipRepository implements MembershipRepository, Membership
          for share
       """;
 
+  // The same share lock over several rows, taken in identity order in one pass (PRJ-05).
+  private static final String LOCK_ALL_AGAINST_CHANGE =
+      """
+      select tenant_id, identity_id, role, status
+        from public.memberships
+       where tenant_id = :tenantId
+         and identity_id in (:identityIds)
+       order by identity_id
+         for share
+      """;
+
   private static final String FIND =
       """
       select tenant_id, identity_id, role, status
@@ -209,6 +220,24 @@ final class JdbcMembershipRepository implements MembershipRepository, Membership
           .param("identityId", identityId.value())
           .query(JdbcMembershipRepository::toMembership)
           .optional();
+    } catch (DataAccessException failure) {
+      throw LockWaitTimeouts.asTransient(failure, "A membership row");
+    }
+  }
+
+  @Override
+  public List<Membership> lockAllAgainstChange(TenantId tenantId, Set<IdentityId> identityIds) {
+    guard.requireActive(tenantId);
+    if (identityIds.isEmpty()) {
+      return List.of();
+    }
+    jdbc.sql(BOUND_LOCK_WAIT).update();
+    try {
+      return jdbc.sql(LOCK_ALL_AGAINST_CHANGE)
+          .param("tenantId", tenantId.value())
+          .param("identityIds", identityIds.stream().map(IdentityId::value).toList())
+          .query(JdbcMembershipRepository::toMembership)
+          .list();
     } catch (DataAccessException failure) {
       throw LockWaitTimeouts.asTransient(failure, "A membership row");
     }

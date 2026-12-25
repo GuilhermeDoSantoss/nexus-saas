@@ -3,7 +3,9 @@ package com.guilhermedosantoss.nexus.organizations.application.port;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.Membership;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Locks one membership against change for the rest of the current transaction ({@code PRJ-01}).
@@ -22,4 +24,12 @@ public interface MembershipLock {
    * @return the membership as locked, whatever its status, or empty if there is none
    */
   Optional<Membership> lockAgainstChange(TenantId tenantId, IdentityId identityId);
+
+  /**
+   * Locks several memberships against changes, like {@link #lockAgainstChange}, in one statement
+   * and in identity order ({@code PRJ-05}).
+   *
+   * @return the memberships found, whatever their status; an identity without one is absent
+   */
+  List<Membership> lockAllAgainstChange(TenantId tenantId, Set<IdentityId> identityIds);
 }

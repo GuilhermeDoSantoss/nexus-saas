@@ -14,9 +14,8 @@
 
 **Estado:** **concluído** (aceito em 2026-12-25; integrado na `main` em `31d16b6`, CI e CodeQL
 verdes). Arquivar (`PRJ-04`) está em [arquivamento de projetos](PROJECT_ARCHIVING.md); um projeto
-arquivado continua na lista e na leitura. Administrar participantes (`PRJ-05`) ainda não existe;
-enquanto o `PRJ-05` não existir, só o criador de um projeto é
-atribuído a ele pela aplicação, e as demais atribuições dos testes e laboratórios são fixtures.
+arquivado continua na lista e na leitura. Administrar participantes (`PRJ-05`) está em
+[participantes de projetos](PROJECT_PARTICIPANTS.md).
 
 ## 1. O que o cliente ganha
 
@@ -146,8 +145,10 @@ Há teste para cada uma em separado.
 
 **Atribuição válida até o commit sem travar a atribuição.** Travar uma linha de `project_members`
 exigiria `UPDATE` nela, que a aplicação não tem. Em vez disso, o contrato da porta exige que todo
-fluxo que mude atribuições (o futuro `PRJ-05`) trave antes a linha do projeto; como a alteração já a
-segura, a atribuição lida continua válida até o commit.
+fluxo que mude atribuições trave antes a linha do projeto, como o `PRJ-05` faz; como a alteração já
+a segura, a atribuição lida continua válida até o commit. A única exceção é a saída da organização,
+que apaga atribuições segurando a associação `FOR UPDATE` ([participantes](PROJECT_PARTICIPANTS.md),
+seção 4).
 
 **Sem ciclo com os fluxos existentes.** A criação trava `usage` e a associação de quem cria, e insere
 linhas novas; a administração de membros trava associações `FOR UPDATE` e nunca projetos. A

@@ -77,6 +77,8 @@ class MemberAdministrationUseCaseTest {
   private final RecordingInvitationRepository invitations = new RecordingInvitationRepository();
   private final List<AuditRecords> invitationAudits = new ArrayList<>();
   private IssuedInvitationRevocation invitationRevocation;
+  // Departures handed to the shared contract that projects implements (GOV-05 Q6, PRJ-05).
+  private final List<IdentityId> departures = new ArrayList<>();
 
   @BeforeEach
   void wire() {
@@ -85,7 +87,14 @@ class MemberAdministrationUseCaseTest {
             guard, invitations, invitationAudits::add, Clock.systemUTC());
     changeRole =
         new DefaultChangeMemberRoleUseCase(guard, runner, store, audit::add, invitationRevocation);
-    remove = new DefaultRemoveMemberUseCase(guard, runner, store, audit::add, invitationRevocation);
+    remove =
+        new DefaultRemoveMemberUseCase(
+            guard,
+            runner,
+            store,
+            audit::add,
+            invitationRevocation,
+            (context, member) -> departures.add(member));
     listMembers = new DefaultListMembersUseCase(guard, runner, store, (tenant, people) -> Map.of());
     listCollaborators =
         new DefaultListCollaboratorsUseCase(guard, runner, store, (tenant, people) -> Map.of());
@@ -228,6 +237,7 @@ class MemberAdministrationUseCaseTest {
     remove.execute(removal(ana, MembershipRole.OWNER, bruno));
 
     assertThat(store.statusOf(bruno)).isEqualTo(MembershipStatus.REVOKED);
+    assertThat(departures).containsExactly(bruno);
     assertThat(audit)
         .singleElement()
         .satisfies(record -> {
@@ -254,6 +264,7 @@ class MemberAdministrationUseCaseTest {
     if (targetRole == MembershipRole.OWNER) {
       assertThat(failure).isInstanceOf(PermissionDeniedException.class);
       assertThat(store.statusOf(target)).isEqualTo(MembershipStatus.ACTIVE);
+      assertThat(departures).as("a refused removal ends no membership").isEmpty();
     } else {
       assertThat(failure).isNull();
       assertThat(store.statusOf(target)).isEqualTo(MembershipStatus.REVOKED);

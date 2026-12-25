@@ -9,7 +9,8 @@
 > and refuses any way back to `ACTIVE`, so a project can never re-enter the quota outside the quota's
 > own transaction. The archived project stays readable and listed, and refuses every change (`409`).
 
-**Estado:** implementado em 2026-12-25, em revisão. Desarquivar não faz parte do escopo
+**Estado:** **concluído** (aceito em 2026-12-25; integrado na `main` em `d587439`, CI e CodeQL
+verdes). Desarquivar não faz parte do escopo
 (`DOMAIN_RULES`, seção 1, regra 5).
 
 ## 1. O que o cliente ganha

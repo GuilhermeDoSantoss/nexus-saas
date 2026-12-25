@@ -4,20 +4,27 @@ import com.guilhermedosantoss.nexus.projects.application.dto.ArchiveProjectComma
 import com.guilhermedosantoss.nexus.projects.application.dto.CreateProjectCommand;
 import com.guilhermedosantoss.nexus.projects.application.dto.CreatedProject;
 import com.guilhermedosantoss.nexus.projects.application.dto.GetProjectQuery;
+import com.guilhermedosantoss.nexus.projects.application.dto.ListProjectMembersQuery;
 import com.guilhermedosantoss.nexus.projects.application.dto.ListProjectsQuery;
 import com.guilhermedosantoss.nexus.projects.application.dto.ProjectCursor;
 import com.guilhermedosantoss.nexus.projects.application.dto.ProjectDetails;
+import com.guilhermedosantoss.nexus.projects.application.dto.ProjectMemberCommand;
 import com.guilhermedosantoss.nexus.projects.application.dto.UpdateProjectCommand;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ArchiveProjectUseCase;
+import com.guilhermedosantoss.nexus.projects.application.usecase.AssignProjectMemberUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.CreateProjectUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.GetProjectUseCase;
+import com.guilhermedosantoss.nexus.projects.application.usecase.ListProjectMembersUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ListProjectsUseCase;
+import com.guilhermedosantoss.nexus.projects.application.usecase.ProjectMemberNotFoundException;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ProjectNotFoundException;
+import com.guilhermedosantoss.nexus.projects.application.usecase.UnassignProjectMemberUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.UpdateProjectUseCase;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectId;
 import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.VersionPrecondition;
 import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.net.URI;
 import java.util.Objects;
@@ -41,18 +48,27 @@ class ProjectController implements ProjectAPI {
   private final GetProjectUseCase get;
   private final UpdateProjectUseCase update;
   private final ArchiveProjectUseCase archive;
+  private final ListProjectMembersUseCase listMembers;
+  private final AssignProjectMemberUseCase assignMember;
+  private final UnassignProjectMemberUseCase unassignMember;
 
   ProjectController(
       CreateProjectUseCase create,
       ListProjectsUseCase list,
       GetProjectUseCase get,
       UpdateProjectUseCase update,
-      ArchiveProjectUseCase archive) {
+      ArchiveProjectUseCase archive,
+      ListProjectMembersUseCase listMembers,
+      AssignProjectMemberUseCase assignMember,
+      UnassignProjectMemberUseCase unassignMember) {
     this.create = Objects.requireNonNull(create, "create");
     this.list = Objects.requireNonNull(list, "list");
     this.get = Objects.requireNonNull(get, "get");
     this.update = Objects.requireNonNull(update, "update");
     this.archive = Objects.requireNonNull(archive, "archive");
+    this.listMembers = Objects.requireNonNull(listMembers, "listMembers");
+    this.assignMember = Objects.requireNonNull(assignMember, "assignMember");
+    this.unassignMember = Objects.requireNonNull(unassignMember, "unassignMember");
   }
 
   @Override
@@ -103,6 +119,42 @@ class ProjectController implements ProjectAPI {
     archive.execute(
         new ArchiveProjectCommand(
             access, project(projectId), VersionPrecondition.condition(ifMatch)));
+  }
+
+  @Override
+  public ProjectMemberPageResponse listMembers(
+      TenantAccess access, String projectId, int limit, String cursor) {
+    TenantId tenantId = access.context().tenantId();
+    ProjectId project = project(projectId);
+    Optional<IdentityId> after =
+        cursor == null
+            ? Optional.empty()
+            : Optional.of(ProjectMemberCursorCodec.decode(cursor, tenantId, project));
+    return ProjectMemberPageResponse.of(
+        listMembers.execute(
+            new ListProjectMembersQuery(access, project, new PageRequest<>(after, limit))),
+        tenantId,
+        project);
+  }
+
+  @Override
+  public void assignMember(TenantAccess access, String projectId, String identityId) {
+    assignMember.execute(memberCommand(access, projectId, identityId));
+  }
+
+  @Override
+  public void unassignMember(TenantAccess access, String projectId, String identityId) {
+    unassignMember.execute(memberCommand(access, projectId, identityId));
+  }
+
+  // A route identity that is not a canonical UUID v4 names no member of the organization.
+  private static ProjectMemberCommand memberCommand(
+      TenantAccess access, String projectId, String identityId) {
+    return new ProjectMemberCommand(
+        access,
+        project(projectId),
+        ProjectMemberCursorCodec.ProjectMemberPaths.identity(identityId)
+            .orElseThrow(ProjectMemberNotFoundException::new));
   }
 
   private static ProjectId project(String projectId) {

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
-# Laboratory demonstration of reading and changing projects (PRJ-02, PRJ-03) in a company with
-# several people: who sees which project, how a change is protected by its version, and how two
-# companies stay apart. Real identity provider, real browser API with session and CSRF, real
+# Laboratory demonstration of reading and changing projects (PRJ-02, PRJ-03) and of their
+# participants (PRJ-05) in a company with several people: who sees which project, how an
+# assignment opens a project, how a change is protected by its version, how two companies stay
+# apart, and how a member who leaves and returns gets no old project back. Real identity provider, real browser API with session and CSRF, real
 # PostgreSQL behind the Compose environment.
 #
 # Usage (with the Compose environment running: docker compose up --detach --wait):
@@ -13,8 +14,6 @@
 #
 # Four kinds of evidence, labelled in the output:
 #   HTTP     what the browser API answered, through real endpoints only;
-#   FIXTURE  data written directly in PostgreSQL because no route exists for it yet: assigning a
-#            member to a project is PRJ-05, so Carla's assignment is a fixture;
 #   DB       what PostgreSQL holds, read by the container's administrator;
 #   NOT YET  what the product does not do yet, stated instead of simulated.
 #
@@ -122,8 +121,17 @@ app=$(create_project ana "$a" "Aplicativo")
 bruno_project=$(create_project bruno "$a" "Campanha do Bruno")
 check "HTTP  three projects created" "36 36 36" "${#site} ${#app} ${#bruno_project}"
 
-echo "== FIXTURE Carla is assigned to the site project (assigning participants is PRJ-05)"
-admin "insert into project_members (tenant_id, project_id, identity_id) values ('$a', '$site', '$(identity_of carla)')" >/dev/null
+echo "== HTTP  Ana assigns Carla to the site project (PRJ-05)"
+carla_id=$(identity_of carla)
+members_site="/app/api/v1/organizations/$a/projects/$site/members"
+check "HTTP  Carla cannot assign herself: MEMBER manages no participants" 403 \
+  "$(status_of "$(call carla PUT "$members_site/$carla_id")")"
+check "HTTP  Bruno cannot assign to a project he is not on" project.not_found \
+  "$(code_of "$(call bruno PUT "$members_site/$carla_id")")"
+check "HTTP  Ana assigns Carla" 204 "$(status_of "$(call ana PUT "$members_site/$carla_id")")"
+check "HTTP  assigning again changes nothing" 204 "$(status_of "$(call ana PUT "$members_site/$carla_id")")"
+check "HTTP  Carla sees the site's participants: Ana and herself" 2 \
+  "$(printf '%s' "$(call carla GET "$members_site")" | grep -o '"identityId"' | wc -l | tr -d ' ')"
 
 echo "== HTTP  each person lists what they may read"
 check "HTTP  Ana (OWNER) sees all three, newest first" "$bruno_project $app $site" \
@@ -192,7 +200,25 @@ check "DB    one project.updated per applied change in A" 4 \
 check "DB    no audit row carries a project name" 0 \
   "$(admin "select count(*) from audit_events where tenant_id = '$a' and audit_events::text like '%Site institucional%'")"
 
-echo "== NOT YET archiving (PRJ-04), administering participants (PRJ-05) and tasks are not part of this lab"
+echo "== HTTP  Bruno brings Carla into his own project, then Carla leaves Empresa A and returns"
+check "HTTP  Bruno (assigned MANAGER) assigns Carla to his project" 204 \
+  "$(status_of "$(call bruno PUT "/app/api/v1/organizations/$a/projects/$bruno_project/members/$carla_id")")"
+check "HTTP  Carla now lists two projects" 2 \
+  "$(ids_of "$(call carla GET "/app/api/v1/organizations/$a/projects")" | wc -w | tr -d ' ')"
+check "HTTP  Ana removes Carla from Empresa A" 204 \
+  "$(status_of "$(call ana DELETE "/app/api/v1/organizations/$a/members/$carla_id")")"
+check "DB    no assignment of Carla is left in A" 0 \
+  "$(admin "select count(*) from project_members where tenant_id = '$a' and identity_id = '$carla_id'")"
+check "DB    each removed assignment is audited with Ana as actor" 2 \
+  "$(admin "select count(*) from audit_events where tenant_id = '$a' and action = 'project.member_unassigned' and actor_identity_id = '$(identity_of ana)'")"
+check "HTTP  Carla accepts a new invitation, now as MANAGER" MANAGER \
+  "$(field_of "$(accept_as carla "$(invite_to ana "$a" carla.synthetic@example.test MANAGER)")" role)"
+check "HTTP  back in A, Carla lists no old project" "" \
+  "$(ids_of "$(call carla GET "/app/api/v1/organizations/$a/projects")")"
+check "HTTP  and the site project does not exist for her" project.not_found \
+  "$(code_of "$(call carla GET "/app/api/v1/organizations/$a/projects/$site")")"
+
+echo "== NOT YET tasks (TSK) are not part of this lab"
 
 echo
 if [ "$failures" -eq 0 ]; then echo "All checks passed."; else echo "$failures check(s) failed."; exit 1; fi

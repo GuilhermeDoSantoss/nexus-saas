@@ -9,6 +9,7 @@ import com.guilhermedosantoss.nexus.shared.domain.authorization.Permission;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * The re-check every change of an existing project makes inside its transaction (PRJ-03, PRJ-04):
@@ -41,7 +42,17 @@ final class ProjectChangeAuthority {
    * @param assigned whether the caller takes part in the project, read under the project's lock
    */
   void requireStillAllowed(TenantContext context, boolean assigned, Permission change) {
-    TenantRole role = membershipRole.execute(context).orElseThrow(TenantNotFoundException::new);
+    requireAllowed(membershipRole.execute(context), assigned, change);
+  }
+
+  /**
+   * The same decision with a role the caller already locked, for a change that locks more than the
+   * caller's membership in one statement (PRJ-05).
+   *
+   * @param role the caller's role as locked; empty when its membership is revoked or gone
+   */
+  void requireAllowed(Optional<TenantRole> lockedRole, boolean assigned, Permission change) {
+    TenantRole role = lockedRole.orElseThrow(TenantNotFoundException::new);
     ResourceFacts facts = ResourceFacts.project(assigned);
     if (!guard.decideForRole(role, Permission.PROJECT_READ, facts).allowed()) {
       throw new ProjectNotFoundException();

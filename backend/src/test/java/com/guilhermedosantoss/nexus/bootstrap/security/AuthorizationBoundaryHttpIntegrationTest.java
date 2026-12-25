@@ -66,7 +66,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p><b>The matrix.</b> Every route of the product is called by every kind of caller: the five
  * roles of organization A; a member of B only; a revoked ADMIN of A; the OWNER of a suspended
  * organization; nobody; and three service principals (linked to A, unlinked, linked without the
- * scope). Each of the 204 cells is a test of its own, named after the expected answer, which comes
+ * scope). Each of the 240 cells is a test of its own, named after the expected answer, which comes
  * from {@link AuthorizationBoundaryExpectations}, written by hand from the approved decisions.
  * Every write acts on a fresh target, so a cell never depends on another; every refused cell reads
  * the target's persisted state before and after and requires it unchanged.
@@ -161,7 +161,7 @@ class AuthorizationBoundaryHttpIntegrationTest {
 
   // -------------------------------------------------------------------------------- the matrix
 
-  /** One test per route and caller: 17 routes × 12 callers. */
+  /** One test per route and caller: 20 routes × 12 callers. */
   @TestFactory
   Stream<DynamicTest> everyRouteAnswersEveryCallerAsTheApprovedMatrixSays() {
     return Arrays.stream(Action.values())
@@ -334,6 +334,32 @@ class AuthorizationBoundaryHttpIntegrationTest {
             () ->
                 text(
                     "select status || ' ' || version from public.projects where id = ?",
+                    target.value()),
+            Request.NO_CHECK);
+      }
+      case PROJECT_MEMBER_LIST ->
+          Request.read(
+              path(ProjectAPI.MEMBERS_PATH, tenant)
+                  .replace("{projectId}", unassignedProject(tenant).toString()));
+      case PROJECT_MEMBER_ASSIGN, PROJECT_MEMBER_UNASSIGN -> {
+        // The organization's OWNER, always an active member, on a project nobody is assigned to;
+        // for the removal it is assigned first, so a success really removes a row.
+        ProjectId target = unassignedProject(tenant);
+        IdentityId assignee = owners.get(tenant).identityId();
+        boolean removal = action == Action.PROJECT_MEMBER_UNASSIGN;
+        if (removal) {
+          ProjectFixture.assign(tenant, target, assignee);
+        }
+        yield new Request(
+            removal ? "DELETE" : "PUT",
+            path(ProjectAPI.MEMBER_PATH, tenant)
+                .replace("{projectId}", target.toString())
+                .replace("{identityId}", assignee.toString()),
+            Map.of(),
+            null,
+            () ->
+                text(
+                    "select count(*)::text from public.project_members where project_id = ?",
                     target.value()),
             Request.NO_CHECK);
       }

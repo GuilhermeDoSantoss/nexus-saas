@@ -48,7 +48,10 @@ recusada por quota ou desfeita por falha não deixa evento. `project.updated`, a
 da descrição de um projeto (`PRJ-03`), também só com o identificador; uma edição que não muda nada,
 uma recusa ou um rollback não deixam evento. `project.archived`, o arquivamento (`PRJ-04`), na mesma
 transação do status e da vaga devolvida; arquivar de novo um projeto arquivado não deixa evento, e
-uma falha da trilha desfaz o arquivamento e a devolução da vaga.
+uma falha da trilha desfaz o arquivamento e a devolução da vaga. `project.member_assigned` e
+`project.member_unassigned` (`PRJ-05`), recurso `project_member` com o par
+`<projeto>:<identidade>`, gravados só quando a atribuição muda; a saída de um membro da organização
+grava um `project.member_unassigned` por projeto, com o administrador como autor.
 
 **Por que uma ação própria para a revogação automática.** O motivo fica no vocabulário fechado, sem
 coluna livre: quem lê a trilha distingue a decisão de alguém revogar um convite da consequência de

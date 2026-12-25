@@ -76,7 +76,11 @@ final class AuthorizationBoundaryExpectations {
     PROJECT_LIST("GET …/{tenantId}/projects", false, true),
     PROJECT_READ("GET …/{tenantId}/projects/{projectId}", false, true),
     PROJECT_UPDATE("PATCH …/{tenantId}/projects/{projectId}", true, true),
-    PROJECT_ARCHIVE("DELETE …/{tenantId}/projects/{projectId}", true, true);
+    PROJECT_ARCHIVE("DELETE …/{tenantId}/projects/{projectId}", true, true),
+    PROJECT_MEMBER_LIST("GET …/{tenantId}/projects/{projectId}/members", false, true),
+    PROJECT_MEMBER_ASSIGN("PUT …/{tenantId}/projects/{projectId}/members/{identityId}", true, true),
+    PROJECT_MEMBER_UNASSIGN(
+        "DELETE …/{tenantId}/projects/{projectId}/members/{identityId}", true, true);
 
     private final String route;
     private final boolean write;
@@ -187,6 +191,11 @@ final class AuthorizationBoundaryExpectations {
     roles(rows, Action.PROJECT_UPDATE, ok, ok, hidden, no, no);
     // FR-PRJ-07, PRJ-04: archiving follows changing.
     roles(rows, Action.PROJECT_ARCHIVE, gone, gone, hidden, no, no);
+    // FR-PRJ-06, PRJ-05: whoever reads the project lists its members; managing them follows
+    // changing the project.
+    roles(rows, Action.PROJECT_MEMBER_LIST, ok, ok, hidden, hidden, hidden);
+    roles(rows, Action.PROJECT_MEMBER_ASSIGN, gone, gone, hidden, no, no);
+    roles(rows, Action.PROJECT_MEMBER_UNASSIGN, gone, gone, hidden, no, no);
 
     for (Action action : Action.values()) {
       Map<Caller, Outcome> row = rows.get(action);
