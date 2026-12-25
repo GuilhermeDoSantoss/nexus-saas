@@ -1156,7 +1156,7 @@ Executado em 2026-12-25 na branch `test/task-regression-and-isolation`, criada d
 | Mutações | Cinco defeitos, um de cada vez | 5 de 5 reprovadas, cada uma pelo teste novo que a mira: policy de `tasks` aberta; `DELETE` concedido; alteração aceita em arquivado; rebaixamento alcançando arquivados; leitura sem filtrar o projeto |
 | Recuperação (`VAL-03`) | `scripts/operations/recovery-lab.sh` | Origem com 3 tarefas; catálogo (286 fatos) e dados (15 tabelas, 52 changesets) idênticos; 25 `PASS`, 0 `FAIL`, três novos de tarefas; controle negativo do invariante do VIEWER feito à parte (600 desvios apontados, rebaixamento desfeito) |
 | Runtime | Imagem da `main`, Compose | Smoke passou; laboratórios 54/54, 41/41, 24/24, 27/27, 24/24, 71/71, 13/13 |
-| Gate completo | `./gradlew clean check --no-build-cache` | 2.475 testes (1.338 unitários, 1.137 de integração), 0 falhas, 0 ignorados. A `main` em `6863c0d` tem 2.469: +6 de integração, nenhum removido; alterados: suíte de isolamento e suíte de autorização (um cenário cada) |
+| Gate completo | `./gradlew clean check --no-build-cache` | 2.487 testes (1.338 unitários, 1.149 de integração), 0 falhas, 0 ignorados. A `main` em `6863c0d` tem 2.469: +18 de integração (4 de projeto arquivado, 12 da corrida arquivamento × rebaixamento, 1 de isolamento, 1 cenário IDOR), nenhum removido; alterados: suíte de isolamento e suíte de autorização (um cenário cada) |
 
 ### Alterar, transicionar e atribuir tarefas (`TSK-03`)
 
