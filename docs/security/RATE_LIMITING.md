@@ -90,9 +90,10 @@ Content-Type: application/problem+json
 
 ## 4. Limite de corpo
 
-- **64 KB** (`nexus.security.request-body-limit`). O maior corpo legítimo é uma tarefa ou um projeto
-  com descrição de 8.000 caracteres: até 32 KB em UTF-8, até 48 KB se todos os caracteres
-  precisassem de escape em JSON.
+- **64 KB** (`nexus.security.request-body-limit`). O maior corpo que a API ainda lê é uma tarefa ou
+  um projeto com descrição de 8.000 caracteres: o limite bruto antes da normalização, para que o
+  domínio responda com o próprio código (o domínio aceita 2.000). São até 32 KB em UTF-8, até 48 KB
+  se todos os caracteres precisassem de escape em JSON.
 - Com `Content-Length` declarado acima do limite, a recusa (`413 request.body_too_large`) acontece
   antes das cadeias de segurança, até para um anônimo.
 - Sem tamanho declarado (chunked), o corpo é lido por um stream que conta os bytes e falha ao passar

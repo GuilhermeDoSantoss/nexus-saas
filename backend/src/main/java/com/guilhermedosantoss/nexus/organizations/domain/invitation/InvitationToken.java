@@ -21,7 +21,11 @@ import java.util.regex.Pattern;
 public final class InvitationToken {
 
   private static final int BYTES = 32;
-  private static final Pattern SHAPE = Pattern.compile("[A-Za-z0-9_-]{43}");
+
+  /** Shape of a token as it travels: 256 random bits, base64url without padding (43 characters). */
+  public static final String SHAPE_PATTERN = "[A-Za-z0-9_-]{43}";
+
+  private static final Pattern SHAPE = Pattern.compile(SHAPE_PATTERN);
   private static final SecureRandom RANDOM = new SecureRandom();
 
   private final String value;

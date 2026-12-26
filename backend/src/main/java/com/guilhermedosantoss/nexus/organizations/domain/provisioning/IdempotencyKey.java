@@ -13,7 +13,10 @@ import java.util.regex.Pattern;
  */
 public record IdempotencyKey(String value) {
 
-  private static final Pattern FORMAT = Pattern.compile("[A-Za-z0-9_-]{16,128}");
+  /** Accepted shape of the key (a UUID fits); published by the API for the header. */
+  public static final String FORMAT_PATTERN = "[A-Za-z0-9_-]{16,128}";
+
+  private static final Pattern FORMAT = Pattern.compile(FORMAT_PATTERN);
 
   public IdempotencyKey {
     if (value == null || !FORMAT.matcher(value).matches()) {

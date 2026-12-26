@@ -30,6 +30,8 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
@@ -106,6 +108,7 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
             ? clientProblem(exception, status, request)
             : problems.forStatus(status, request);
     problemLogger.record(problem, request, exception);
+    passThroughIfCommitted(exception);
     return super.handleExceptionInternal(
         exception, problem, headers, HttpStatusCode.valueOf(problem.getStatus()), webRequest);
   }
@@ -226,6 +229,7 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
       RequestRateLimitedException failure, HttpServletRequest request) {
     ProblemDetail problem = problems.create(PlatformError.RATE_LIMITED, request);
     problemLogger.record(problem, request, failure);
+    passThroughIfCommitted(failure);
     return ResponseEntity.status(problem.getStatus())
         .header(HttpHeaders.RETRY_AFTER, Long.toString(failure.retryAfterSeconds()))
         .body(problem);
@@ -284,7 +288,35 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
   private ResponseEntity<ProblemDetail> respond(
       ProblemDetail problem, HttpServletRequest request, Exception cause) {
     problemLogger.record(problem, request, cause);
+    passThroughIfCommitted(cause);
     return ResponseEntity.status(problem.getStatus()).body(problem);
+  }
+
+  /**
+   * A failure after the response started (API-06): part of the body is already on the wire, so an
+   * error document can only be appended to it, which would leave the client with unreadable JSON
+   * that looks complete. The failure is logged like any other (above), and then given back
+   * unchanged: rethrowing the very exception the handler received is how Spring MVC is told that
+   * the handler declined it, so the dispatcher hands it to the container, which closes the
+   * connection without finishing the body and the client sees the truncation.
+   *
+   * <p>A client that disconnects does not reach this handler at all: Spring MVC leaves the failure
+   * to write to a closed connection to the container, and nothing is logged or counted as a server
+   * error (proved by {@code ResponseInterruptionIntegrationTest}).
+   */
+  private static void passThroughIfCommitted(Exception cause) {
+    if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
+        && attributes.getResponse() != null
+        && attributes.getResponse().isCommitted()) {
+      throw GlobalProblemHandler.<RuntimeException>unchecked(cause);
+    }
+  }
+
+  // Rethrows a checked exception without wrapping it: the dispatcher recognizes the handler's
+  // refusal only when it receives the original exception object back.
+  @SuppressWarnings("unchecked")
+  private static <T extends Throwable> T unchecked(Throwable failure) throws T {
+    throw (T) failure;
   }
 
   // Walks the cause chain: the converter and the JSON parser each wrap the failure of the stream.

@@ -41,6 +41,10 @@ recusa nela qualquer método que não seja `GET`.
 | Concorrência otimista | Cabeçalho `ETag` nas respostas versionadas, `If-Match` nas alterações, `412` e `428` |
 | Idempotência | Cabeçalho `Idempotency-Key` na criação de organização, `409 provisioning.idempotency_key_reused` |
 | Exemplos | Identificadores e nomes sintéticos e coerentes entre as operações; o `detail` dos problemas é descrito, não citado, porque cada código tem uma frase fixa no código |
+| Forma das respostas (`API-05`) | Todo campo de resposta é obrigatório: a aplicação serializa todos, inclusive `null`. Os campos que podem ser `null` são declarados `[tipo, "null"]` (ou `anyOf` com `null`, para um objeto), e nenhum outro o é: `nextCursor` na última página, descrição de projeto e tarefa, responsável e prazo da tarefa, nome de exibição, data de remoção de membro, papéis e autor de evento de auditoria, período da assinatura FREE |
+| Formatos e valores (`API-05`) | Identificadores `uuid`, instantes `date-time`, prazo `date`, e-mail `email`, URL `uri`; todo campo enumerado (papel, estado, plano, ação e tipo de recurso de auditoria, tipo de autor) com os valores dos enums do domínio |
+| Limites das requisições (`API-05`) | Os do domínio, lidos das constantes do código: nome de organização, projeto e título 1 a 150, slug 3 a 63 com o padrão, descrição até 2.000, e-mail 6 a 254, token de convite 43, chave de idempotência 16 a 128. O servidor aceita até 4 vezes isso antes de normalizar (espaços nas pontas), para responder com o código do domínio, mas o contrato publica a regra real |
+| Ausência e `null` nas alterações | `PATCH` de projeto e tarefa segue JSON merge: campo ausente mantém o valor, campo enviado substitui, `null` remove a descrição, o responsável ou o prazo e é recusado no nome, no título e no estado |
 
 ## 3. Por que versionado e não servido
 
@@ -82,6 +86,14 @@ Executado em todo `./gradlew check`, logo também no CI, como parte de `integrat
 | Qualidade | Operação sem `operationId` único, sem resumo, sem exatamente uma tag conhecida, sem resposta de sucesso ou sem `401`; requisito de CSRF diferente do método |
 | Erros | Um código citado não existe no catálogo de erros com o mesmo status, ou um exemplo não traz o próprio código e status |
 | Vazamento | Um tipo resolvido pelo servidor (`TenantAccess`, `AuthenticatedIdentity`, `ProviderEmail`, `JsonNode`) ou um método de validação aparece no contrato |
+
+`OpenApiResponseConformanceIntegrationTest` (`API-05`) percorre um cenário real (organização,
+projetos e tarefas com e sem os campos opcionais, convite e aceite, membros, plano, consumo,
+auditoria e as quatro leituras da API de integração) e valida cada resposta de sucesso contra o
+contrato publicado: campos obrigatórios presentes, `null` só onde é permitido, nenhum campo não
+declarado, valores dentro do enum e do formato. O teste falha também se alguma rota com resposta
+JSON de sucesso não foi exercitada. Cinco mutações do contrato (campo anulável sem `null`, enum
+reduzido, formato errado, campo não declarado, cursor não anulável) foram reprovadas.
 
 `OpenApiExamplesConformanceTest` (unitário) cobra os exemplos: cada corpo de requisição é remontado
 a partir dos exemplos do esquema, lido pelo Jackson 3 no DTO real e validado pelo Bean Validation e
