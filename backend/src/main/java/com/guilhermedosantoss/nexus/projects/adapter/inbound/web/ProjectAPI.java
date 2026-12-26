@@ -1,6 +1,15 @@
 package com.guilhermedosantoss.nexus.projects.adapter.inbound.web;
 
+import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.ProblemResponse;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -106,6 +115,41 @@ public interface ProjectAPI {
 
   String MEMBER_PATH = MEMBERS_PATH + "/{identityId}";
 
+  @Tag(name = "Projetos")
+  @Operation(
+      operationId = "createProject",
+      summary = "Criar projeto",
+      description =
+          "OWNER, ADMIN e MANAGER criam dentro da quota do plano (FREE 5, PRO 50 ativos). A vaga,"
+              + " o projeto, o criador como participante e a auditoria entram numa transação; o"
+              + " limite nunca é ultrapassado, nem com pedidos simultâneos.")
+  @ApiResponse(
+      responseCode = "201",
+      description = "Projeto criado",
+      headers = {
+        @Header(
+            name = "Location",
+            description = "URL do recurso criado",
+            schema = @Schema(type = "string")),
+        @Header(
+            name = "ETag",
+            description = "Versão atual, para o próximo `If-Match`",
+            schema = @Schema(type = "string"))
+      },
+      content =
+          @Content(
+              schema = @Schema(implementation = ProjectResponse.class),
+              examples =
+                  @ExampleObject(
+                      value =
+                          """
+                          {"id": "4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d", "name": "Lançamento do site", "description": "Nova versão do site institucional", "status": "ACTIVE", "createdAt": "2026-12-22T11:30:00Z", "updatedAt": "2026-12-24T16:02:11Z"}
+                          """)))
+  @ProblemResponse(
+      status = 400,
+      codes = {"project.invalid_name", "project.invalid_description"})
+  @ProblemResponse(status = 403, codes = "authorization.permission_denied")
+  @ProblemResponse(status = 409, codes = "entitlements.quota_exceeded")
   @PostMapping(
       path = PROJECTS_PATH,
       consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -113,16 +157,103 @@ public interface ProjectAPI {
   ResponseEntity<ProjectResponse> create(
       TenantAccess access, @Valid @RequestBody CreateProjectRequest request);
 
+  @Tag(name = "Projetos")
+  @Operation(
+      operationId = "listProjects",
+      summary = "Listar projetos",
+      description =
+          "Mais recentes primeiro. OWNER e ADMIN veem todos; os demais papéis, os projetos de que"
+              + " participam.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "Uma página de projetos",
+      content =
+          @Content(
+              schema = @Schema(implementation = ProjectPageResponse.class),
+              examples =
+                  @ExampleObject(
+                      value =
+                          """
+                          {"items": [{"id": "4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d", "name": "Lançamento do site", "description": "Nova versão do site institucional", "status": "ACTIVE", "createdAt": "2026-12-22T11:30:00Z", "updatedAt": "2026-12-24T16:02:11Z"}], "nextCursor": null}
+                          """)))
+  @ProblemResponse(status = 400, codes = "project.invalid_cursor")
   @GetMapping(path = PROJECTS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
   ProjectPageResponse list(
       TenantAccess access,
-      @RequestParam(name = "limit", defaultValue = "50") @Min(1) @Max(100) int limit,
-      @RequestParam(name = "cursor", required = false) String cursor);
+      @Parameter(description = "Itens por página, de 1 a 100.")
+          @RequestParam(name = "limit", defaultValue = "50")
+          @Min(1)
+          @Max(100)
+          int limit,
+      @Parameter(description = "Cursor opaco do `nextCursor` da página anterior.")
+          @RequestParam(name = "cursor", required = false)
+          String cursor);
 
+  @Tag(name = "Projetos")
+  @Operation(
+      operationId = "getProject",
+      summary = "Ler projeto",
+      description =
+          "Um projeto inexistente, de outra organização ou invisível para o papel responde o"
+              + " mesmo `404 project.not_found`.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "O projeto",
+      headers =
+          @Header(
+              name = "ETag",
+              description = "Versão atual, para o próximo `If-Match`",
+              schema = @Schema(type = "string")),
+      content =
+          @Content(
+              schema = @Schema(implementation = ProjectResponse.class),
+              examples =
+                  @ExampleObject(
+                      value =
+                          """
+                          {"id": "4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d", "name": "Lançamento do site", "description": "Nova versão do site institucional", "status": "ACTIVE", "createdAt": "2026-12-22T11:30:00Z", "updatedAt": "2026-12-24T16:02:11Z"}
+                          """)))
+  @ProblemResponse(status = 404, codes = "project.not_found")
   @GetMapping(path = PROJECT_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
   ResponseEntity<ProjectResponse> get(
       TenantAccess access, @PathVariable("projectId") String projectId);
 
+  @Tag(name = "Projetos")
+  @Operation(
+      operationId = "updateProject",
+      summary = "Alterar projeto",
+      description =
+          "Nome e descrição, com `If-Match`. OWNER e ADMIN alteram qualquer projeto; MANAGER, os"
+              + " de que participa. Uma alteração sem efeito devolve o projeto e não move a versão.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "Projeto como gravado",
+      headers =
+          @Header(
+              name = "ETag",
+              description = "Versão atual, para o próximo `If-Match`",
+              schema = @Schema(type = "string")),
+      content =
+          @Content(
+              schema = @Schema(implementation = ProjectResponse.class),
+              examples =
+                  @ExampleObject(
+                      value =
+                          """
+                          {"id": "4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d", "name": "Lançamento do site", "description": "Nova versão do site institucional", "status": "ACTIVE", "createdAt": "2026-12-22T11:30:00Z", "updatedAt": "2026-12-24T16:02:11Z"}
+                          """)))
+  @ProblemResponse(
+      status = 400,
+      codes = {
+        "project.invalid_name",
+        "project.invalid_description",
+        "request.invalid_precondition"
+      })
+  @ProblemResponse(status = 403, codes = "authorization.permission_denied")
+  @ProblemResponse(status = 404, codes = "project.not_found")
+  @ProblemResponse(status = 409, codes = "project.archived")
+  @ProblemResponse(status = 412, codes = "project.version_mismatch")
+  @ProblemResponse(status = 428, codes = "request.precondition_required")
   @PatchMapping(
       path = PROJECT_PATH,
       consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -130,23 +261,81 @@ public interface ProjectAPI {
   ResponseEntity<ProjectResponse> update(
       TenantAccess access,
       @PathVariable("projectId") String projectId,
-      @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+      @Parameter(
+              description = "A `ETag` da última leitura. Obrigatório: sem ele ou com `*`, `428`.")
+          @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+          String ifMatch,
       @Valid @RequestBody UpdateProjectRequest request);
 
+  @Tag(name = "Projetos")
+  @Operation(
+      operationId = "archiveProject",
+      summary = "Arquivar projeto",
+      description =
+          "Nada é apagado: o projeto fica `ARCHIVED`, legível e listado, não aceita mais"
+              + " alterações e devolve exatamente uma vaga da quota, na mesma transação. Repetir com"
+              + " a tag atual não devolve a vaga duas vezes.")
+  @ApiResponse(responseCode = "204", description = "Projeto arquivado")
+  @ProblemResponse(status = 400, codes = "request.invalid_precondition")
+  @ProblemResponse(status = 403, codes = "authorization.permission_denied")
+  @ProblemResponse(status = 404, codes = "project.not_found")
+  @ProblemResponse(status = 412, codes = "project.version_mismatch")
+  @ProblemResponse(status = 428, codes = "request.precondition_required")
   @DeleteMapping(path = PROJECT_PATH)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void archive(
       TenantAccess access,
       @PathVariable("projectId") String projectId,
-      @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch);
+      @Parameter(
+              description = "A `ETag` da última leitura. Obrigatório: sem ele ou com `*`, `428`.")
+          @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+          String ifMatch);
 
+  @Tag(name = "Participantes")
+  @Operation(
+      operationId = "listProjectMembers",
+      summary = "Listar participantes",
+      description = "Os participantes do projeto, para quem lê o projeto; também de um arquivado.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "Uma página de participantes",
+      content =
+          @Content(
+              schema = @Schema(implementation = ProjectMemberPageResponse.class),
+              examples =
+                  @ExampleObject(
+                      value =
+                          """
+                          {"items": [{"identityId": "2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a", "assignedAt": "2026-12-22T11:30:00Z"}], "nextCursor": null}
+                          """)))
+  @ProblemResponse(status = 400, codes = "project.invalid_cursor")
+  @ProblemResponse(status = 404, codes = "project.not_found")
   @GetMapping(path = MEMBERS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
   ProjectMemberPageResponse listMembers(
       TenantAccess access,
       @PathVariable("projectId") String projectId,
-      @RequestParam(name = "limit", defaultValue = "50") @Min(1) @Max(100) int limit,
-      @RequestParam(name = "cursor", required = false) String cursor);
+      @Parameter(description = "Itens por página, de 1 a 100.")
+          @RequestParam(name = "limit", defaultValue = "50")
+          @Min(1)
+          @Max(100)
+          int limit,
+      @Parameter(description = "Cursor opaco do `nextCursor` da página anterior.")
+          @RequestParam(name = "cursor", required = false)
+          String cursor);
 
+  @Tag(name = "Participantes")
+  @Operation(
+      operationId = "assignProjectMember",
+      summary = "Atribuir participante",
+      description =
+          "OWNER, ADMIN e MANAGER participante. Idempotente: atribuir quem já participa não muda"
+              + " nada. Sem `If-Match`: a atribuição não muda a versão do projeto.")
+  @ApiResponse(responseCode = "204", description = "Participante atribuído")
+  @ProblemResponse(status = 403, codes = "authorization.permission_denied")
+  @ProblemResponse(
+      status = 404,
+      codes = {"project.not_found", "project.member_not_found"})
+  @ProblemResponse(status = 409, codes = "project.archived")
   @PutMapping(path = MEMBER_PATH)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void assignMember(
@@ -154,6 +343,17 @@ public interface ProjectAPI {
       @PathVariable("projectId") String projectId,
       @PathVariable("identityId") String identityId);
 
+  @Tag(name = "Participantes")
+  @Operation(
+      operationId = "unassignProjectMember",
+      summary = "Remover participante",
+      description =
+          "Idempotente. As tarefas que o participante tinha no projeto ficam sem responsável, na"
+              + " mesma transação.")
+  @ApiResponse(responseCode = "204", description = "Participante removido")
+  @ProblemResponse(status = 403, codes = "authorization.permission_denied")
+  @ProblemResponse(status = 404, codes = "project.not_found")
+  @ProblemResponse(status = 409, codes = "project.archived")
   @DeleteMapping(path = MEMBER_PATH)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void unassignMember(

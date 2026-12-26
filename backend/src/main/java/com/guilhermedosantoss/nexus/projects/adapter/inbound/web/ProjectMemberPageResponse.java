@@ -4,6 +4,7 @@ import com.guilhermedosantoss.nexus.projects.application.dto.ProjectMember;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectId;
 import com.guilhermedosantoss.nexus.shared.application.dto.KeysetSlice;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 
@@ -14,6 +15,8 @@ import java.util.List;
 public record ProjectMemberPageResponse(List<Item> items, String nextCursor) {
 
   /** One assigned member: who and since when. */
+  /** One participant of the project. */
+  @Schema(name = "ProjectMember")
   public record Item(String identityId, Instant assignedAt) {}
 
   static ProjectMemberPageResponse of(

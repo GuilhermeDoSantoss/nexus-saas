@@ -1,0 +1,44 @@
+package com.guilhermedosantoss.nexus.bootstrap.openapi;
+
+/**
+ * How the contract names each error status in a response description and what its example {@code
+ * detail} says (API-03). The real {@code type} and {@code title} come from {@code ProblemTypes};
+ * this is only the wording of the documentation.
+ */
+enum ProblemStatus {
+  BAD_REQUEST(400, "Requisição inválida"),
+  UNAUTHORIZED(401, "Sem sessão válida"),
+  FORBIDDEN(403, "Recusado"),
+  NOT_FOUND(404, "Não encontrado"),
+  CONFLICT(409, "Conflito com o estado atual"),
+  PRECONDITION_FAILED(412, "Versão desatualizada"),
+  UNPROCESSABLE(422, "Regra de negócio violada"),
+  PRECONDITION_REQUIRED(428, "If-Match obrigatório"),
+  UNAVAILABLE(503, "Indisponível; nada foi alterado e o pedido pode ser repetido");
+
+  private final int status;
+  private final String title;
+
+  ProblemStatus(int status, String title) {
+    this.status = status;
+    this.title = title;
+  }
+
+  static ProblemStatus of(int status) {
+    for (ProblemStatus candidate : values()) {
+      if (candidate.status == status) {
+        return candidate;
+      }
+    }
+    throw new IllegalArgumentException("No documented problem status " + status);
+  }
+
+  String title() {
+    return title;
+  }
+
+  /** The example's detail: a fixed sentence per code in the real API, described here. */
+  String exampleDetail() {
+    return "Frase fixa por código; o significado de cada código está no catálogo de erros.";
+  }
+}

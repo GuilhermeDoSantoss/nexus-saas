@@ -60,6 +60,9 @@ dependencies {
     // Compile scope, not runtime only: the tenant transaction runner asks the driver for the state
     // of the transaction (org.postgresql.core) to refuse committing one the server already aborted.
     implementation(libs.postgresql)
+    // API-03: generates the OpenAPI 3.1 contract from the *API interfaces; the endpoint is off at
+    // runtime and the contract is versioned in openapi/ (see the drift test).
+    implementation(libs.springdoc.openapi.webmvc.api)
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.testcontainers.postgresql)
@@ -145,7 +148,14 @@ val integrationTest by tasks.registering(Test::class) {
         "infra/postgres/init/10-provision-roles.sh",
         // ServicePrincipalLinkIntegrationTest runs the SQL blocks of the runbook verbatim.
         "docs/operations/runbooks/service-principal-link.md",
+        // OpenApiContractIntegrationTest: the versioned contract must be the one the code generates,
+        // and every error code it names must be in the catalogue.
+        "openapi/nexus-api.yaml",
+        "docs/api/ERROR_CATALOG.md",
     )
+    // -PupdateOpenApi makes OpenApiContractIntegrationTest write openapi/nexus-api.yaml instead of
+    // comparing it (API-03); the result is reviewed in the pull request like any other change.
+    systemProperty("nexus.openapi.update", providers.gradleProperty("updateOpenApi").isPresent.toString())
     shouldRunAfter(tasks.test)
 }
 

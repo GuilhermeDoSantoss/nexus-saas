@@ -13,6 +13,8 @@ archunit = "1.5.1"
 spotless = "8.12.0"
 google-java-format = "2.0.0"
 cyclonedx = "3.6.1"
+# Follows the Spring Boot minor (ADR-000): 3.2.0 is the last springdoc built on Boot 4.1.x.
+springdoc = "3.2.0"
 
 [libraries]
 spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -26,6 +28,8 @@ spring-boot-starter-security = { module = "org.springframework.boot:spring-boot-
 spring-boot-starter-security-oauth2-resource-server = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server" }
 spring-boot-starter-security-oauth2-client = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-client" }
 postgresql = { module = "org.postgresql:postgresql" }
+# The OpenAPI model and generator only, no UI (API-03): the contract is a versioned file.
+springdoc-openapi-webmvc-api = { module = "org.springdoc:springdoc-openapi-starter-webmvc-api", version.ref = "springdoc" }
 
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
