@@ -8,9 +8,10 @@ import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
  * The identity already has a membership in this organization (active or revoked).
  *
  * <p>Part of the {@link MembershipRepository} contract: only the store can know it, through the
- * primary key {@code (tenant_id, identity_id)}. A revoked membership also counts: bringing someone
- * back is not an approved behaviour, and silently creating a second link would erase the history of
- * the first. The detail never names the person or the organization.
+ * primary key {@code (tenant_id, identity_id)}. A revoked membership also counts: the only approved
+ * way back is accepting a new invitation, which reactivates the same row ({@code ACC-04}) instead
+ * of adding one, and silently creating a second link would erase the history of the first. The
+ * detail never names the person or the organization.
  */
 public final class MembershipAlreadyExistsException extends NexusException {
 

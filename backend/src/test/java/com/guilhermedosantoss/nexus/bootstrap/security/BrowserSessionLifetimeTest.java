@@ -91,6 +91,22 @@ class BrowserSessionLifetimeTest {
   }
 
   /**
+   * The container must hold a session at least until the absolute limit: a container that dropped
+   * it first would turn every idle expiry into {@code auth.authentication_required}, without the
+   * expiry answer and without clearing the cookie. Startup refuses such a configuration.
+   */
+  @Test
+  void aContainerTimeoutShorterThanTheAbsoluteLimitIsRefused() {
+    BrowserSessionLifetime lifetime =
+        new BrowserSessionLifetime(Duration.ofMinutes(30), Duration.ofHours(8));
+
+    assertThatThrownBy(() -> lifetime.requireContainerTimeoutCovers(Duration.ofMinutes(30)))
+        .isInstanceOf(IllegalStateException.class);
+    lifetime.requireContainerTimeoutCovers(Duration.ofHours(8));
+    lifetime.requireContainerTimeoutCovers(Duration.ofHours(9));
+  }
+
+  /**
    * The approved values ({@code GOV-31}: 30 minutes idle, 8 hours absolute) are the defaults the
    * shipped configuration resolves to when no environment variable overrides them.
    */
@@ -102,8 +118,10 @@ class BrowserSessionLifetimeTest {
     }
 
     assertThat(configuration)
-        .contains("timeout: ${NEXUS_SESSION_IDLE_TIMEOUT:30m}")
-        .contains("absolute-timeout: ${NEXUS_SESSION_ABSOLUTE_TIMEOUT:8h}");
+        .contains("idle-timeout: ${NEXUS_SESSION_IDLE_TIMEOUT:30m}")
+        .contains("absolute-timeout: ${NEXUS_SESSION_ABSOLUTE_TIMEOUT:8h}")
+        // The container keeps a session at least as long as the absolute limit (memory backstop).
+        .contains("      timeout: ${NEXUS_SESSION_ABSOLUTE_TIMEOUT:8h}");
     ConversionService conversion = ApplicationConversionService.getSharedInstance();
     BrowserSessionLifetime shipped =
         new BrowserSessionLifetime(

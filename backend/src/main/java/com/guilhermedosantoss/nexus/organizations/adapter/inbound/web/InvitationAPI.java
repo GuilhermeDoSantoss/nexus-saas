@@ -80,7 +80,9 @@ public interface InvitationAPI {
       status = 400,
       codes = {"invitation.invalid_email", "organization.invalid_member_role"})
   @ProblemResponse(status = 403, codes = "authorization.permission_denied")
-  @ProblemResponse(status = 409, codes = "invitation.already_pending")
+  @ProblemResponse(
+      status = 409,
+      codes = {"invitation.already_pending", "organization.membership_changed_concurrently"})
   @PostMapping(
       path = INVITATIONS_PATH,
       consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -141,14 +143,17 @@ public interface InvitationAPI {
                           """
                           {"organizationId": "7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d", "role": "MEMBER"}
                           """)))
-  @ProblemResponse(status = 403, codes = "invitation.recipient_unverified")
+  @ProblemResponse(
+      status = 403,
+      codes = {"invitation.recipient_unverified", "tenant.suspended"})
   @ProblemResponse(status = 404, codes = "invitation.not_found")
   @ProblemResponse(
       status = 409,
       codes = {
         "invitation.not_pending",
         "invitation.already_member",
-        "invitation.inviter_not_authorized"
+        "invitation.inviter_not_authorized",
+        "organization.membership_already_exists"
       })
   @PostMapping(
       path = ACCEPT_PATH,
@@ -167,7 +172,9 @@ public interface InvitationAPI {
   @ApiResponse(responseCode = "204", description = "Convite revogado")
   @ProblemResponse(status = 403, codes = "authorization.permission_denied")
   @ProblemResponse(status = 404, codes = "invitation.not_found")
-  @ProblemResponse(status = 409, codes = "invitation.not_pending")
+  @ProblemResponse(
+      status = 409,
+      codes = {"invitation.not_pending", "organization.membership_changed_concurrently"})
   @DeleteMapping(path = INVITATION_PATH)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void revoke(TenantAccess access, @PathVariable("invitationId") String invitationId);

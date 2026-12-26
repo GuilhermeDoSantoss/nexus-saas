@@ -108,11 +108,16 @@ class AuditTrailSensitiveDataHttpIntegrationTest {
             "Ana Souza",
             INVITEE_EMAIL,
             token,
-            "4111",
+            // Fragments chosen so that they cannot occur by chance in the identifiers and instants
+            // the trail legitimately holds: a short digit run such as "4111" or "99999" also
+            // appears inside random UUIDs (about one run in a hundred), a space or a 16-digit run
+            // never does.
+            "4111 1111",
+            "4111111111111111",
             PROJECT_DESCRIPTION,
             "carla.dias",
             TASK_TITLE,
-            "99999",
+            "99999-0000",
             "Segredo",
             "@")) {
       assertThat(trail).as("the trail must not contain %s", sensitive).doesNotContain(sensitive);

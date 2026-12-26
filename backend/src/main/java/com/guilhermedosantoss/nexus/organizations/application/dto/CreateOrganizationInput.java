@@ -16,8 +16,10 @@ public record CreateOrganizationInput(
     Objects.requireNonNull(creator, "creator");
   }
 
+  // Creator only: the name and the slug are customer data and stay out of logs, the same rule as
+  // Organization#toString; the raw idempotency key is not printed either.
   @Override
   public String toString() {
-    return "CreateOrganizationInput[creator=" + creator + ", slug=" + slug + "]";
+    return "CreateOrganizationInput[creator=" + creator + "]";
   }
 }

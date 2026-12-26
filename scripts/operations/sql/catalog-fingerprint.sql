@@ -12,11 +12,12 @@
 -- (acldefault), so an explicit ACL that grants exactly the defaults compares equal to it, as it
 -- behaves.
 --
--- Scope: the application roles (nexus_*), the two application schemas (public, lookup) and
+-- Scope: the application roles (nexus_*), the three application schemas (public, lookup and
+-- identity_profile, which holds the SECURITY DEFINER function that records display names) and
 -- everything in them. Must run as a role that can read every catalog row (the cluster
 -- administrator in the recovery procedure). Read only.
 with app_schemas as (
-  select oid, nspname from pg_namespace where nspname in ('public', 'lookup')
+  select oid, nspname from pg_namespace where nspname in ('public', 'lookup', 'identity_profile')
 ),
 lines as (
   -- Roles: attributes that decide whether a role can bypass isolation.
@@ -70,13 +71,13 @@ lines as (
     join app_schemas s on s.oid = c.relnamespace
   union all
   select 'index|' || i.schemaname || '.' || i.indexname || '|' || i.indexdef
-    from pg_indexes i where i.schemaname in ('public', 'lookup')
+    from pg_indexes i where i.schemaname in ('public', 'lookup', 'identity_profile')
   union all
   select 'policy|' || p.schemaname || '.' || p.tablename || '.' || p.policyname
          || '|cmd=' || p.cmd || '|permissive=' || p.permissive
          || '|roles=' || array_to_string(p.roles, ',')
          || '|using=' || coalesce(p.qual, '') || '|check=' || coalesce(p.with_check, '')
-    from pg_policies p where p.schemaname in ('public', 'lookup')
+    from pg_policies p where p.schemaname in ('public', 'lookup', 'identity_profile')
   union all
   -- Lookup functions: the body is hashed, the security attributes are spelled out.
   select 'function|' || s.nspname || '.' || p.oid::regprocedure::text

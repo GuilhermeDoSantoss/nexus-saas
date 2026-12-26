@@ -1146,6 +1146,20 @@ Leitura dos resultados:
 | Chamadas ao sandbox do PagBank | Sem credencial e sem autorização | `PAY-00`, `PAY-11` |
 | Backup e restore, carga, E2E de navegador | Não há funcionalidade para exercitar | `VAL-01` a `VAL-03` |
 
+### Revisão independente do backend e correções (2026-12-26)
+
+Branch `fix/backend-review-findings`, criada da `main` em `32e3744` (merge do PR 84). Revisão e
+achados em [auditoria do backend](BACKEND_AUDIT.md), seção 9.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Cobertura da revisão | Seis revisores independentes | 527 de 527 arquivos Java de produção, 27 migrations, infraestrutura, CI, realm e scripts lidos por inteiro; nenhum defeito crítico ou alto |
+| Expiração por inatividade no Tomcat real | Compose com `NEXUS_SESSION_IDLE_TIMEOUT=1m`, login, 75 s sem requisição | Imagem da `main`: `401 auth.authentication_required`, cookie mantido (defeito reproduzido). Imagem corrigida: `401 auth.session_expired`, cookie apagado, `nosniff` presente |
+| Unitários | `./gradlew :backend:test` | 1.415 testes, 0 falhas (regra do timeout do contêiner, formato do identificador da trilha, leitura de projetos em transação somente leitura) |
+| Gate completo | `./gradlew clean check --no-build-cache` | 2.666 testes (1.415 + 1.251), 0 falhas, 0 ignorados. A primeira execução falhou em `AuditTrailSensitiveDataHttpIntegrationTest`: o trecho `4111` apareceu num UUID aleatório; corrigido e reexecutado |
+| Runtime | Imagem `review2` | Smoke 34/34; laboratórios 54, 45, 24, 27, 31, 71, 14 e 27 sem falha; recuperação 29 PASS com saída `0` e a nova conferência de falhas; Trivy sem HIGH/CRITICAL corrigível |
+| Documentação | `linkcheck`, `check-naming.sh` | 0 links quebrados; nomenclatura limpa |
+
 ### Suspensão e reativação de organizações (`ORG-04`) e fechamento do `R-17`
 
 Executado em 2026-12-26 na branch `feat/organization-suspension`, criada da `main` em `59db978`.

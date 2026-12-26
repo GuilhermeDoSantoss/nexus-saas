@@ -22,8 +22,8 @@ import java.util.Objects;
  *
  * <p>A role that never revokes is refused before any database access. Then, in one transaction of
  * the organization: the actor is locked and re-validated ({@code ACC-02}); the invitation is read
- * with {@code FOR UPDATE}, so a concurrent revocation (or a future acceptance) waits and then sees
- * a terminal state; the matrix decides with the invitation's role as the fact (an ADMIN never
+ * with {@code FOR UPDATE}, so a concurrent revocation or acceptance ({@code ACC-04}) waits and then
+ * sees a terminal state; the matrix decides with the invitation's role as the fact (an ADMIN never
  * revokes an OWNER invitation, though it may list it, GOV-29); only a pending invitation still
  * within its validity becomes {@code REVOKED}; the audit event is inserted in the same transaction.
  *

@@ -330,42 +330,46 @@ sequenceDiagram
 
 ## J8 — Integrador chamando a API
 
-**Objetivo:** criar e consultar projetos a partir de um sistema externo, com segurança.
+**Objetivo:** consultar projetos e tarefas a partir de um sistema externo, com segurança.
 
-Exemplo sintético: o sistema de contratos da Vértice Serviços Empresariais abre um projeto para
-cada contrato novo.
+Exemplo sintético: o sistema de contratos da Vértice Serviços Empresariais acompanha o andamento
+dos projetos e das tarefas abertos para cada contrato.
+
+No P0 a API de integração é **somente leitura** (decisão `GOV-34`, entregue no `API-07`): quatro
+rotas `GET` de projetos e tarefas, com os scopes `projects:read` e `tasks:read`. Criar ou alterar
+dados pela integração, com `Idempotency-Key`, `If-Match` e quota, está fora do P0 e exige nova
+decisão.
 
 ```mermaid
 sequenceDiagram
     participant S as Sistema do cliente
     participant K as Keycloak
     participant N as Nexus SaaS /api/v1
-    S->>K: Client Credentials (client vinculado ao tenant)
+    S->>K: Client Credentials
     K-->>S: Access token com scopes
-    S->>N: POST projeto com Bearer + Idempotency-Key
-    N->>N: Valida assinatura, exp, iss, aud, scope e vínculo com o tenant
-    N-->>S: 201 + ETag
-    S->>N: GET projetos (cursor)
+    S->>N: GET projetos com Bearer (cursor)
+    N->>N: Valida assinatura, exp, iss, aud, scope da rota e vínculo ativo com a organização
+    N-->>S: 200 + próxima página
+    S->>N: GET tarefas do projeto com Bearer
     N-->>S: 200 + próxima página
 ```
 
 | Passo | Ação | Resposta esperada |
 |---|---|---|
 | 1 | Obtém token por Client Credentials | Token de curta duração com os scopes concedidos |
-| 2 | Chama `/api/v1` com Bearer | Mesmo caso de uso do BFF; mesmas regras de negócio e quota |
-| 3 | Pagina resultados | Cursor opaco, ordenação determinística |
-| 4 | Repete uma criação após timeout | Idempotência evita duplicata |
+| 2 | Chama `GET /api/v1/organizations/{tenantId}/projects` com Bearer e `projects:read` | Página de projetos da organização vinculada, lida numa transação somente leitura; mesmos corpos e cursores da API do navegador |
+| 3 | Lê um projeto e suas tarefas (`tasks:read` para as tarefas) | O projeto; página de tarefas com filtros `status` e `assigneeId`; sem `ETag`, porque nada se altera por aqui |
+| 4 | Pagina resultados | Cursor opaco, ordenação determinística |
 
 **Caminhos negativos**
 
 | Situação | Comportamento esperado |
 |---|---|
-| Token expirado, assinatura inválida, issuer ou audience incorretos | `401` |
-| Scope insuficiente | `403` |
-| Service principal chama tenant ao qual não está vinculado | `404` |
+| Token ausente, expirado, assinatura inválida, issuer ou audience incorretos | `401` |
+| Scope insuficiente para a rota, ou qualquer método que não seja `GET` sob `/api/v1` | `403 auth.access_denied` |
+| Service principal chama organização à qual não está vinculado (ou vínculo revogado) | `404 tenant.not_found` |
+| Organização vinculada suspensa | `403 tenant.suspended` |
 | Cursor adulterado | `400` |
-| `If-Match` desatualizado | `412` |
-| Quota esgotada | Erro de quota em Problem Details, com `code` específico |
 | Qualquer erro | Problem Details (RFC 9457) com `correlationId`; sem stack trace nem SQL |
 
 ## Lacunas conhecidas nas jornadas

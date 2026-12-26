@@ -27,6 +27,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
@@ -167,8 +168,16 @@ class TaskController implements TaskAPI {
     }
   }
 
-  // ISO-8601 calendar date only (YYYY-MM-DD), GOV-13.
+  // ISO-8601 calendar date only (YYYY-MM-DD), GOV-13, with a four-digit year from 1000 to 9999.
+  // LocalDate.parse alone also accepts the extended form with a signed year ("+1000000-01-01"):
+  // such a date would be stored as is, and the largest ones fall outside PostgreSQL's date range
+  // and would end in a 500. The pattern keeps every due date an ordinary calendar date.
+  private static final Pattern DUE_DATE = Pattern.compile("[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}");
+
   private static LocalDate dueDate(String text) {
+    if (!DUE_DATE.matcher(text).matches()) {
+      throw new InvalidTaskDueDateException();
+    }
     try {
       return LocalDate.parse(text);
     } catch (DateTimeException notADate) {

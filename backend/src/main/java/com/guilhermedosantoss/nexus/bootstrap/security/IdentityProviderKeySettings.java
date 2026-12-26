@@ -55,7 +55,13 @@ record IdentityProviderKeySettings(
     }
   }
 
-  /** Longest a single fetch can take: the time a caller may wait for someone else's refresh. */
+  /**
+   * Connect timeout plus read timeout: the expected length of one fetch, and the base of how long a
+   * caller waits for someone else's refresh. Not a hard cap on the fetch itself: the read timeout
+   * applies to each read rather than to the whole response, and DNS resolution is not covered.
+   * Waiters stay bounded anyway: they wait for the attempt lock only this long (plus a margin) and
+   * then fail as unavailable.
+   */
   Duration attemptBudget() {
     return attemptBudget(connectTimeout, readTimeout);
   }

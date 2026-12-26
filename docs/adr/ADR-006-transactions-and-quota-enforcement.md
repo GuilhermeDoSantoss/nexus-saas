@@ -54,8 +54,20 @@ porque depende do plano vigente no tempo.
 ### 3. Ordem global de aquisição de locks
 
 ```
-usage → subscriptions → payments → projects → memberships → project_members → tasks → tenants
+usage → subscriptions → payments → projects → memberships → invitations → project_members → tasks → tenants
 ```
+
+**Correção de registro em 2026-12-26** (revisão independente do backend). A ordem acima já era a
+seguida pelo código, mas `invitations` não estava escrita: a criação e a revogação de convites
+(`ACC-03`), o aceite (`ACC-04`) e a revogação de convites pendentes por perda de autoridade
+(`GOV-33`) travam as memberships primeiro e só então as linhas de convite; o aceite trava por fim a
+linha da organização (`tenants`). Nenhum fluxo trava convites antes de memberships, nem convites e
+participações na ordem inversa. **Exceção registrada:** a remoção de um participante (`PRJ-05`) e a
+saída da organização (`ACC-02`) escrevem `tasks` antes de `project_members`, porque
+`tasks_assignee_fkey` recusa apagar uma participação para a qual uma tarefa ainda aponta. Não forma
+ciclo: as duas já seguram a linha que serializa todo escritor dessas linhas (a membership do alvo
+`FOR UPDATE`, e o projeto `FOR UPDATE` na remoção de participante), e nenhum outro fluxo trava
+`tasks` e depois espera `project_members`.
 
 **Emenda aprovada em 2026-12-25** (antes: `… → projects → project_members → tasks → memberships →
 tenants`). `memberships` passou para antes de `project_members` e `tasks`. Motivo: a saída de um

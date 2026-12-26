@@ -37,7 +37,7 @@ public final class DefaultGetProjectUseCase implements GetProjectUseCase {
     TenantContext context = query.access().context();
     VisibleProject found =
         transactions
-            .execute(
+            .read(
                 context,
                 () -> queries.find(context.tenantId(), query.projectId(), context.identityId()))
             .orElseThrow(ProjectNotFoundException::new);

@@ -24,9 +24,10 @@ import org.springframework.context.annotation.Configuration;
  * integration counterpart ({@code IAM-05}), on the service principal links of the same module, and
  * the permission guard ({@code ACC-01}), on the standard permission matrix.
  *
- * <p>Other modules depend on {@link TenantAccessResolver} and {@link PermissionGuard} only; none of
- * them imports this module. The HTTP edge of the resolver is registered by {@code
- * TenantAccessWebConfiguration}.
+ * <p>Other modules depend only on the shared contracts wired here ({@link TenantAccessResolver},
+ * {@link IntegrationAccessResolver}, {@link PermissionGuard}, {@link TenantProvisioning} and {@link
+ * TenantJoining}); none of them imports this module. The HTTP edge of the resolver is registered by
+ * {@code TenantAccessWebConfiguration}.
  */
 @Configuration(proxyBeanMethods = false)
 class TenantAccessConfiguration {

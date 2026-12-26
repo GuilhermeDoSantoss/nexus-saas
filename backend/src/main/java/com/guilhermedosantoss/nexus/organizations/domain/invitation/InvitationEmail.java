@@ -4,8 +4,8 @@ import java.util.Locale;
 
 /**
  * The intended recipient of an invitation ({@code ACC-03}), normalized once so that creation, the
- * duplicate check, the listing and the future acceptance ({@code ACC-04}, {@code GOV-30}) all
- * compare the same value.
+ * duplicate check, the listing and the acceptance ({@code ACC-04}, {@code GOV-30}) all compare the
+ * same value.
  *
  * <p>Normalization: surrounding whitespace trimmed, the whole address in lower case (the identity
  * provider stores addresses in lower case, so the comparison at acceptance stays exact). No

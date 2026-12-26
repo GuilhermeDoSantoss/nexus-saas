@@ -22,8 +22,8 @@ import java.util.Objects;
  *       Security), so a membership can never point across organizations.
  *   <li>A new membership is {@link MembershipStatus#ACTIVE}.
  *   <li>{@link #revoke()} moves an active membership to revoked; revoking twice is a conflict. The
- *       only approved way back, accepting a new invitation, arrives with invitations; this type
- *       offers no other.
+ *       only approved way back is accepting a new invitation ({@code ACC-04}), which calls {@link
+ *       #rejoin(MembershipRole)} on the same row; this type offers no other.
  *   <li>Only an active membership {@linkplain #grantsAccess() grants access}; the role of a revoked
  *       membership is history, not authority.
  *   <li>{@link #changeRole(MembershipRole)} applies only to an active membership: the role of a
@@ -95,7 +95,6 @@ public final class Membership {
     return true;
   }
 
-  /** {@code true} only for an active OWNER: what {@link OwnerContinuity} counts. */
   /**
    * Brings a revoked membership back with {@code role}: the return of a former member through the
    * acceptance of a new invitation ({@code ACC-04}; relational model, point 3: one row per person
@@ -114,6 +113,7 @@ public final class Membership {
     status = MembershipStatus.ACTIVE;
   }
 
+  /** {@code true} only for an active OWNER: what {@link OwnerContinuity} counts. */
   public boolean isActiveOwner() {
     return status == MembershipStatus.ACTIVE && role == MembershipRole.OWNER;
   }

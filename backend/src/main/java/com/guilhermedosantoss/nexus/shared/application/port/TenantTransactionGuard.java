@@ -19,7 +19,9 @@ public interface TenantTransactionGuard {
 
   /**
    * Verifies that the calling thread is inside a transaction opened by {@link
-   * TenantTransactionRunner} for exactly this tenant.
+   * TenantTransactionRunner} for exactly this tenant. A read-only transaction opened by {@link
+   * IntegrationTransactionRunner} for the same organization satisfies it too: it binds the
+   * organization the same way, so the integration reads reuse the tenant-scoped repositories.
    *
    * <p>The check is made in memory and costs no database round trip. When it fails inside an active
    * transaction, that transaction can only roll back.

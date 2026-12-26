@@ -87,11 +87,15 @@ recusadas com `409 project.archived` (`TSK-02`, `TSK-03`). A desatribuição por
 é a única escrita permitida ali: ela preserva a integridade referencial e é auditada. O
 rebaixamento a VIEWER não toca tarefas de projetos arquivados.
 
-## 5. Ordem de locks (ADR-006, emenda de 2026-12-25)
+## 5. Ordem de locks (ADR-006, emenda de 2026-12-25 e correção de 2026-12-26)
 
 ```
-usage → subscriptions → payments → projects → memberships → project_members → tasks → tenants
+usage → subscriptions → payments → projects → memberships → invitations → project_members → tasks → tenants
 ```
+
+Na remoção de participante e na saída da organização, as tarefas são desatribuídas **antes** de
+apagar a participação (a chave estrangeira exige), segurando a linha que serializa esses escritores;
+a exceção está registrada no ADR-006.
 
 A saída de um membro trava a associação `FOR UPDATE` e só então escreve tarefas e participações;
 a remoção de participante trava o projeto, depois as associações, depois escreve. Quem altera

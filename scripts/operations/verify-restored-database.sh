@@ -261,7 +261,10 @@ if [ -n "$request" ]; then
     *"permission denied"*) pass "idempotency records cannot be read directly by the runtime role" ;;
     *) fail "the runtime role can read the idempotency records" ;;
   esac
-  other=$(admin "select id from public.tenants where id <> '$3' order by id limit 1")
+  # Any organization identifier other than the one bound works: when the backup holds a single
+  # organization, a random one stands in, and the policy must still refuse the row.
+  other=$(admin "select coalesce((select id::text from public.tenants where id <> '$3' order by id limit 1),
+                                 gen_random_uuid()::text)")
   case "$(as_app "begin; select set_config('app.tenant_id', '$3', true);
                   insert into public.subscriptions (tenant_id, id, plan_code)
                   values ('$other', gen_random_uuid(), 'FREE'); rollback;")" in

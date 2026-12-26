@@ -19,7 +19,7 @@
 
 | Mecanismo | O que é | Quando termina | O que o Nexus faz |
 |---|---|---|---|
-| **Sessão local, inatividade** | A sessão HTTP do BFF, na memória da instância | 30 min sem requisição (`NEXUS_SESSION_IDLE_TIMEOUT`) | Cada requisição aceita renova o prazo. No limite: `401 auth.session_expired`, sessão invalidada, cookie apagado. O timeout do contêiner (mesmo valor) fica como reserva de memória |
+| **Sessão local, inatividade** | A sessão HTTP do BFF, na memória da instância | 30 min sem requisição (`NEXUS_SESSION_IDLE_TIMEOUT`) | Cada requisição aceita renova o prazo. No limite: `401 auth.session_expired`, sessão invalidada, cookie apagado. O timeout do contêiner é só reserva de memória e vale o limite absoluto (8 h), nunca o de inatividade |
 | **Sessão local, limite absoluto** | O mesmo objeto, medido desde o login | 8 h depois do login (`NEXUS_SESSION_ABSOLUTE_TIMEOUT`, aprovado no `GOV-31`) | Nada renova. Atividade constante não mantém uma sessão roubada ou esquecida para sempre |
 | **Tokens do provedor** | ID token e access token obtidos no login, guardados só no servidor, na sessão | Access token: 5 min (padrão do realm) | Não são reapresentados: a superfície do navegador autentica pela sessão, não pelo token. Morrem com a sessão |
 | **Sessão SSO do Keycloak** | A sessão do provedor, independente da do Nexus | Padrões do Keycloak: 30 min de inatividade, 10 h no total | Não controlada pelo Nexus. Enquanto existir, um novo login no Nexus pode ser concluído sem digitar a senha |
@@ -42,9 +42,13 @@
   máquina, e testados no instante exato do limite sem esperar.
 - **Por que um filtro, além do timeout do contêiner:** o timeout do Tomcat não tem limite absoluto,
   tem granularidade de minutos inteiros (o Spring Boot arredonda para minutos, no mínimo 1), só é
-  observável esperando o tempo real e não diferencia "sem sessão" de "sessão vencida". Os dois usam
-  o mesmo valor de inatividade; o filtro decide no instante exato e o contêiner limpa a memória
-  depois.
+  observável esperando o tempo real e não diferencia "sem sessão" de "sessão vencida". O contêiner
+  conta a inatividade a partir do **fim** da última requisição e descarta a sessão sozinho: com o
+  mesmo prazo do filtro, a requisição seguinte chegava sem sessão e recebia
+  `auth.authentication_required`, sem apagar o cookie (reproduzido no Tomcat real, revisão de
+  2026-12-26). Por isso o timeout do contêiner é o limite absoluto, e a subida recusa um valor menor:
+  o contêiner guarda toda sessão que o filtro possa precisar encerrar, e o filtro decide os dois
+  limites no instante exato.
 
 ## 3. Tempos aprovados (`GOV-31`, decidido em 2026-12-23)
 

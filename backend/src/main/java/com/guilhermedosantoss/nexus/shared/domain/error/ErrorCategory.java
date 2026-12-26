@@ -18,9 +18,11 @@ public enum ErrorCategory {
   INVALID_INPUT,
 
   /**
-   * The caller is authenticated and is a member of the tenant, but its role does not allow the
-   * operation. Never used for a resource of another tenant: that case is {@link #NOT_FOUND}, so the
-   * existence of the resource is not confirmed.
+   * The caller is authenticated but may not perform the operation: its role does not allow it, the
+   * organization is suspended (answered to its active members and linked service principals), or
+   * the caller lacks what the operation requires (a service principal on a route for people, an
+   * unverified e-mail address at invitation acceptance). Never used for a resource of another
+   * tenant: that case is {@link #NOT_FOUND}, so the existence of the resource is not confirmed.
    */
   ACCESS_DENIED,
 

@@ -37,19 +37,30 @@ class AuditEventTest {
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbb"
       })
   void anythingElseAsActionIsRefused(String action) {
-    assertThatThrownBy(() -> event(action, "organization", "id"))
+    assertThatThrownBy(() -> event(action, "organization", UUID.randomUUID().toString()))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"", "Organization", "organization.member", "org anization"})
   void theResourceTypeIsOneLowerCaseWord(String type) {
-    assertThatThrownBy(() -> event("organization.provisioned", type, "id"))
+    assertThatThrownBy(() -> event("organization.provisioned", type, UUID.randomUUID().toString()))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"", "two words", "name=<script>", "line\nbreak"})
+  @ValueSource(
+      strings = {
+        "",
+        "two words",
+        "name=<script>",
+        "line\nbreak",
+        "id",
+        "ana@example.com",
+        "A2B3C4D5-0000-4000-8000-000000000000",
+        "a2b3c4d5-0000-4000-8000-000000000000:",
+        "a2b3c4d5-0000-4000-8000-000000000000:x"
+      })
   void theResourceIdIsABoundedTokenWithoutSpaces(String id) {
     assertThatThrownBy(() -> event("organization.provisioned", "organization", id))
         .isInstanceOf(IllegalArgumentException.class);

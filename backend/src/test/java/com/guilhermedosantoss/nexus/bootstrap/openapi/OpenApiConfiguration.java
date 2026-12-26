@@ -456,10 +456,18 @@ class OpenApiConfiguration {
                     .types(Set.of("array"))
                     .items(
                         new ObjectSchema()
-                            .addProperty("field", new StringSchema().description("Campo recusado"))
                             .addProperty(
-                                "code",
-                                new StringSchema().description("Regra violada, ex. `Size`")))
+                                "field",
+                                new StringSchema()
+                                    .description("Campo recusado; ausente numa regra do objeto"))
+                            .addProperty(
+                                "code", new StringSchema().description("Regra violada, ex. `Size`"))
+                            .addProperty(
+                                "message",
+                                new StringSchema()
+                                    .description(
+                                        "Explicação legível da regra; nunca repete o valor"
+                                            + " enviado")))
                     .description(
                         "Só em `request.validation_failed`: os campos recusados, sem os valores"));
     problem.setRequired(List.of("type", "title", "status", "detail", "instance", "code"));

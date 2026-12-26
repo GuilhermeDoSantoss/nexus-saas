@@ -44,7 +44,7 @@ public final class DefaultListProjectsUseCase implements ListProjectsUseCase {
         ProjectReadScopes.of(guard, query.access()).orElseThrow(PermissionDeniedException::new);
     TenantContext context = query.access().context();
     List<ProjectDetails> read =
-        transactions.execute(
+        transactions.read(
             context,
             () -> queries.page(context.tenantId(), context.identityId(), scope, query.page()));
     KeysetSlice<ProjectDetails> slice = KeysetSlice.of(read, query.page());

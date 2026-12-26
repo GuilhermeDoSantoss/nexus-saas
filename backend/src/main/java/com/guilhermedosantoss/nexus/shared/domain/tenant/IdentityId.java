@@ -4,7 +4,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Internal identifier of whoever acts: a person or a service principal registered in the platform.
+ * Internal identifier of a person registered in the platform. A service principal has no platform
+ * identity (see {@code ServicePrincipal}) and never carries one.
  *
  * <p>It is not the {@code sub} claim of a token. The pair issuer and subject identifies a principal
  * at the identity provider; this value identifies the corresponding row owned by the platform and

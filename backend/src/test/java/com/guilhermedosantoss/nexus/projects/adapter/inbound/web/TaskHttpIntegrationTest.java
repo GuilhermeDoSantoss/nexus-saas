@@ -240,7 +240,20 @@ class TaskHttpIntegrationTest {
     assertProblem(
         patch("guilherme", task, "\"1\"", "{\"status\":null}"), 400, "task.invalid_status");
     assertProblem(patch("guilherme", task, "\"1\"", "{\"title\":null}"), 400, "task.invalid_title");
-    for (String date : new String[] {"2027-02-30", "2027-3-1", "31/03/2027", "2027-03-31T10:00"}) {
+    // Calendar dates only, with a four-digit year: the extended ISO form with a signed year is
+    // refused, including years beyond PostgreSQL's date range, which once ended in a 500.
+    for (String date :
+        new String[] {
+          "2027-02-30",
+          "2027-3-1",
+          "31/03/2027",
+          "2027-03-31T10:00",
+          "+1000000-01-01",
+          "+100000000-01-01",
+          "+999999999-12-31",
+          "-2027-03-31",
+          "0999-12-31"
+        }) {
       assertProblem(
           patch("guilherme", task, "\"1\"", "{\"dueDate\":\"" + date + "\"}"),
           400,

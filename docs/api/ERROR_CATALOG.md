@@ -232,7 +232,7 @@ Códigos de negócio publicados:
 | `task.assignee_not_eligible` | `RULE_VIOLATION` | `422` | `TaskAssigneeNotEligibleException` (`projects.application.usecase`) | O responsável participa do projeto, mas o papel não pode ter tarefas: VIEWER (`TSK-03`, N6). Também ao reabrir uma tarefa concluída cujo responsável virou VIEWER; o mesmo pedido pode trocar ou remover o responsável |
 | `task.version_mismatch` | `PRECONDITION_FAILED` | `412` | `StaleTaskVersionException` (`projects.application.usecase`) | O `If-Match` não nomeia a versão atual da tarefa: outra alteração, ou uma desatribuição por saída ou rebaixamento, veio antes. Nada foi gravado |
 | `task.invalid_status` | `INVALID_INPUT` | `400` | Borda HTTP de tarefas (`projects.adapter.inbound.web`) | O `status` enviado num `PATCH` não é um dos cinco estados, escrito exatamente, ou veio `null`. O valor não é ecoado |
-| `task.invalid_due_date` | `INVALID_INPUT` | `400` | Borda HTTP de tarefas (`projects.adapter.inbound.web`) | O prazo não é uma data no formato `AAAA-MM-DD` (`GOV-13`). O valor não é ecoado |
+| `task.invalid_due_date` | `INVALID_INPUT` | `400` | Borda HTTP de tarefas (`projects.adapter.inbound.web`) | O prazo não é uma data de calendário no formato `AAAA-MM-DD`, com ano de quatro dígitos (1000 a 9999) (`GOV-13`). O valor não é ecoado |
 | `task.invalid_filter` | `INVALID_INPUT` | `400` | Borda HTTP de tarefas (`projects.adapter.inbound.web`) | Um filtro da lista não é um estado da tarefa (nome exato) nem um identificador canônico de membro. O valor não é ecoado |
 | `task.invalid_cursor` | `INVALID_INPUT` | `400` | Borda HTTP de tarefas (`projects.adapter.inbound.web`) | O `cursor` não é um que a API emitiu para esta lista de tarefas: malformado, editado, de outro projeto, de outros filtros ou de outra organização (FR-API-04). O valor não é ecoado |
 | `audit.invalid_filter` | `INVALID_INPUT` | `400` | Borda HTTP da auditoria (`audit.adapter.inbound.web`) | Um filtro da trilha não está nos formatos fechados que a trilha grava (ação, tipo de recurso, identificador de recurso), ou o período não é de instantes ISO-8601 com o fim depois do início (`AUD-03`, D6). O valor não é ecoado |
@@ -261,8 +261,8 @@ revelada. Os quatro códigos `tenant.*` são produzidos pelo resolvedor de tenan
 nas rotas de membros (`ACC-02`), as primeiras rotas tenant-scoped de uma capacidade de negócio;
 `tenant.service_principal_not_linked` segue provado por uma rota de teste. Nas rotas de integração,
 um token sem vínculo ativo com a organização da rota recebe `404 tenant.not_found` e uma organização
-suspensa `403 tenant.suspended`, como para pessoas (`IAM-05`); nenhuma operação de integração de
-produção existe ainda.
+suspensa `403 tenant.suspended`, como para pessoas (`IAM-05`); são observáveis em produção nas
+quatro leituras `GET` de projetos e tarefas da API de integração (`API-07`).
 
 ## 5. Extensão `details`
 
@@ -292,8 +292,9 @@ Há duas origens de `message`, tratadas de forma diferente:
 | Falha de conversão (o texto enviado não cabe no tipo do campo ou do parâmetro) | `typeMismatch` | Sempre `has an invalid format`. A mensagem do framework cita o valor enviado e os tipos Java, e nunca é publicada |
 
 A tradução das exceções de Bean Validation está implementada e coberta por teste
-(`GlobalProblemHandlerValidationTest`), mas ainda não há endpoint que valide entrada: o starter de
-validação entra como dependência junto com o primeiro DTO validado.
+(`GlobalProblemHandlerValidationTest`) e é usada pelos corpos de requisição validados com `@Valid`:
+criação e alteração de organização, projeto e tarefa, convite e aceite de convite e troca de papel
+de membro. O starter de validação é dependência da aplicação.
 
 ## 6. Correlation ID
 
@@ -317,10 +318,11 @@ identidade**: não é garantidamente único e não prova quem enviou a requisiç
   e uma página HTML genérica; não segue este contrato nem recebe `X-Correlation-Id`, porque nenhum
   filtro da aplicação chega a executar. O que se garante, por teste, é que a resposta não revela
   versão do servidor nem stack trace.
-- **`401` sem `WWW-Authenticate` fora da API de integração.** As rotas negadas por padrão e os
-  endpoints operacionais não oferecem esquema de autenticação e respondem `401` sem desafio. A
-  RFC 9110 pede um desafio em todo `401`; o desvio será tratado quando a superfície de navegador
-  (login OIDC) existir.
+- **`401` sem `WWW-Authenticate` fora da API de integração.** As rotas negadas por padrão, os
+  endpoints operacionais e a superfície do navegador (`/app/**`, sessão por cookie criada pelo login
+  OIDC) não oferecem esquema de autenticação HTTP e respondem `401` sem desafio. A RFC 9110 pede um
+  desafio em todo `401`; o desvio continua em aberto, agora que a superfície do navegador existe, e
+  não tem item próprio no checklist.
 - **Metadados de recurso protegido (RFC 9728) não publicados.** O desafio não anuncia
   `resource_metadata` e `/.well-known/oauth-protected-resource` cai na negação padrão (`401`).
   Publicar o documento, com URL de configuração e nunca derivada do cabeçalho `Host`, é item do
@@ -330,8 +332,10 @@ identidade**: não é garantidamente único e não prova quem enviou a requisiç
   atual transmite resposta em partes. A classificação de desconexão do cliente (que hoje seria
   registrada como `500`) entra com o primeiro endpoint de resposta longa (`API-06`).
 - **Sem `Retry-After` no `503`.** Não há base medida para sugerir um intervalo.
-- **Documento ainda não servido em `/problems/<slug>`.** A publicação acompanha o contrato OpenAPI
-  (`API-03`).
+- **Documento ainda não servido em `/problems/<slug>`.** O contrato OpenAPI (`API-03`, concluído)
+  é versionado no repositório e não é servido ([contrato OpenAPI](OPENAPI.md), seção 3), e nenhuma
+  rota da aplicação responde em `/problems/<slug>`: a referência segue apenas como identificador
+  estável do tipo de problema (seção 1).
 
 ## 8. Onde está no código
 

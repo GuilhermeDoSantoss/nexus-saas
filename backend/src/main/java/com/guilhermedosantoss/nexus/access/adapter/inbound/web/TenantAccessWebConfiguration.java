@@ -10,9 +10,10 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 /**
  * Registers {@link TenantAccessArgumentResolver}, so that any controller method may declare a
  * {@code TenantAccess} parameter ({@code ISO-06}), and {@link IntegrationAccessArgumentResolver},
- * for an {@code IntegrationAccess} parameter on integration routes ({@code IAM-05}), and {@link
- * ProviderEmailArgumentResolver}, for the verified address of the signed-in person ({@code
- * ACC-04}).
+ * for an {@code IntegrationAccess} parameter on integration routes ({@code IAM-05}), {@link
+ * AuthenticatedIdentityArgumentResolver}, for the {@code AuthenticatedIdentity} of the session
+ * before any organization is chosen ({@code ORG-02}), and {@link ProviderEmailArgumentResolver},
+ * for the verified address of the signed-in person ({@code ACC-04}).
  *
  * <p>Lives next to the argument resolver, which stays package-private: nothing else in the
  * application can build it or call it around the resolver.

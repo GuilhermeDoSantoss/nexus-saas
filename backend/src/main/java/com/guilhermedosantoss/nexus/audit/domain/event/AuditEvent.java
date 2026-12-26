@@ -11,10 +11,10 @@ import java.util.UUID;
  *
  * <p>Invariants, the same the database checks: the action is lower-case words separated by dots
  * ({@code organization.provisioned}), the resource type one lower-case word, the resource
- * identifier a bounded token without spaces. Checking here first gives the caller a clear
- * programming error instead of a constraint violation in the middle of its transaction; the
- * database checks again because it is the last barrier. The time of the event is not here: the
- * database stamps it, so no caller can backdate one.
+ * identifier a canonical UUID or a pair of them ({@link AuditShapes}). Checking here first gives
+ * the caller a clear programming error instead of a constraint violation in the middle of its
+ * transaction; the database checks again because it is the last barrier. The time of the event is
+ * not here: the database stamps it, so no caller can backdate one.
  *
  * <p>A role change carries the member's previous and new role ({@code ACC-02}), both or neither,
  * and never the same role twice: two closed values, not free-form metadata, so no personal data can
