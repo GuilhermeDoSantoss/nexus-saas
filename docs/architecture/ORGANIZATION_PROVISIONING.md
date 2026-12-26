@@ -49,9 +49,9 @@ de negócio adicional. Identificador, dono e plano nunca vêm do cliente: campos
 ignorados, provado por teste. Não há rota equivalente na API de integração (`/api/v1`): nenhum
 contrato máquina a máquina de provisionamento foi decidido, e um service principal não é uma pessoa.
 
-**OpenAPI.** O contrato está nesta seção e no Javadoc de `OrganizationAPI`. A geração do documento
-OpenAPI 3.1 com verificação de deriva é o `API-03` (springdoc 3.2.0, fixado no STACK), fora desta
-autorização; servir `/v3/api-docs` exige uma decisão de exposição.
+**OpenAPI.** O contrato está nesta seção, no Javadoc de `OrganizationAPI` e no documento OpenAPI
+3.1 versionado em `openapi/nexus-api.yaml`, gerado e conferido contra o código pelo `API-03`.
+`/v3/api-docs` não é servido ([contrato OpenAPI](../api/OPENAPI.md)).
 
 ## 2. O contexto de provisionamento
 

@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.projects.adapter.inbound.web;
 
 import com.guilhermedosantoss.nexus.projects.application.dto.FieldChange;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import tools.jackson.databind.JsonNode;
 
@@ -20,7 +21,19 @@ import tools.jackson.databind.JsonNode;
  * @param name the requested name, or {@code null} when not sent
  * @param description the requested description, or {@code null} when not sent
  */
-public record UpdateProjectRequest(JsonNode name, JsonNode description) {
+public record UpdateProjectRequest(
+    @Schema(
+            implementation = String.class,
+            types = "string",
+            description = "Novo nome; ausente mantém o atual",
+            example = "Lançamento do site")
+        JsonNode name,
+    @Schema(
+            implementation = String.class,
+            types = {"string", "null"},
+            description = "Nova descrição; `null` remove, ausente mantém",
+            example = "Nova versão do site institucional")
+        JsonNode description) {
 
   /** The raw bounds of {@link CreateProjectRequest}, so both routes accept the same input. */
   static final int NAME_RAW_LIMIT = 600;
@@ -30,6 +43,8 @@ public record UpdateProjectRequest(JsonNode name, JsonNode description) {
   /**
    * A name, when sent, is text or {@code null}; {@code null} reaches the name rule and fails it.
    */
+  // A validation rule, not a field of the JSON body: kept out of the OpenAPI schema.
+  @Schema(hidden = true)
   @AssertTrue(message = "name must be a string of at most 600 characters")
   public boolean isNameTextOrNull() {
     return name == null
@@ -38,6 +53,8 @@ public record UpdateProjectRequest(JsonNode name, JsonNode description) {
   }
 
   /** A description, when sent, is text, or {@code null} to remove it. */
+  // A validation rule, not a field of the JSON body: kept out of the OpenAPI schema.
+  @Schema(hidden = true)
   @AssertTrue(message = "description must be a string of at most 8000 characters, or null")
   public boolean isDescriptionTextOrNull() {
     return description == null

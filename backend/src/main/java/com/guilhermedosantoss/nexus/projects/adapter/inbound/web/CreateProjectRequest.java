@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.projects.adapter.inbound.web;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -15,4 +16,5 @@ import jakarta.validation.constraints.Size;
  * @param description the requested description, or {@code null} for none
  */
 public record CreateProjectRequest(
-    @NotNull @Size(max = 600) String name, @Size(max = 8000) String description) {}
+    @Schema(example = "Lançamento do site") @NotNull @Size(max = 600) String name,
+    @Schema(example = "Nova versão do site institucional") @Size(max = 8000) String description) {}
