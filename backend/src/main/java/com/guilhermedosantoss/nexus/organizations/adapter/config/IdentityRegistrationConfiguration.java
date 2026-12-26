@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Configuration;
  *
  * <p>Only the use case is meant for other modules; they reach it through {@link
  * RegisterIdentityUseCase}. No HTTP route exposes it: the first access happens in the BFF login of
- * {@code IAM-02}, which will call it.
+ * {@code IAM-02}, where {@code IdentityRegisteringOidcUserService} in {@code access} calls it.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(TrustedIdentityIssuerSettings.class)

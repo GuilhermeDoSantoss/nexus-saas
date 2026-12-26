@@ -15,9 +15,10 @@ import java.util.OptionalLong;
  * identifier first, and the row is accepted only because its {@code id} equals the bound tenant.
  * Outside such a transaction, or bound to another tenant, an organization does not exist.
  *
- * <p>Deliberately small. There is no listing, search, update or deletion: the runtime role cannot
- * list organizations by design, and changing or suspending one belongs to the organization
- * administration capability, which will add exactly the operation it needs, with its grant.
+ * <p>Deliberately small. There is no listing, search or deletion: the runtime role cannot list
+ * organizations by design. The only change is {@link #rename}, the one update the organization
+ * settings need ({@code ORG-03}), backed by a grant on {@code (name, version)} only; suspending one
+ * goes through the database lifecycle procedure ({@code ORG-04}), never through this port.
  */
 public interface OrganizationRepository {
 

@@ -19,7 +19,8 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
  * a token Spring Security already validated (see {@link RegisterIdentityInput}).
  *
  * <p>Idempotent and safe under concurrency: see {@code IdentityRegistry}. The caller is the BFF
- * login of {@code IAM-02}; until it exists, nothing in production calls this use case.
+ * login of {@code IAM-02}: {@code IdentityRegisteringOidcUserService} in {@code access} calls it
+ * when a browser session is established.
  */
 public interface RegisterIdentityUseCase
     extends UseCase<RegisterIdentityInput, RegisteredIdentity> {

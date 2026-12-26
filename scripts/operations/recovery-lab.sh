@@ -251,6 +251,7 @@ refused() { # refused <description> <command...>: the command must fail; its rea
   local reason
   if reason=$("${@:2}" 2>&1 >/dev/null); then
     record "NOT REFUSED: $1"
+    lab_failures=$((lab_failures + 1))
   else
     record "refused as expected: $1 -> $(printf '%s\n' "$reason" | sed -n 's/.*ERROR: //p' | tail -n 1)"
   fi
@@ -259,6 +260,11 @@ verify() {
   PGPASSWORD="$POSTGRES_SUPERUSER_PASSWORD" "$OPERATIONS_DIR/verify-restored-database.sh" \
     --backup "$dump" --host 127.0.0.1 --port $target_port --database nexus --user postgres
 }
+
+# Every check of the exercise that did not behave as required: a refusal that did not happen or a
+# verification that failed. Counted, shown in the summary and turned into the exit status, so the
+# exercise cannot report success while one of its checks failed.
+lab_failures=0
 
 log "== Failure scenarios (before the real restore, against the same empty target)"
 refused "missing backup file" restore $target_port "$backup_root/does-not-exist.dump"
@@ -297,6 +303,7 @@ if verify; then
   record "verification passed: $(elapsed "$t") s"
 else
   record "VERIFICATION FAILED: $(elapsed "$t") s"
+  lab_failures=$((lab_failures + 1))
 fi
 
 log "== 19-20. Application against the restored database"
@@ -318,7 +325,7 @@ as_admin $target_port "revoke select on public.identities from nexus_app" >/dev/
 as_admin $target_port "alter table public.audit_events disable trigger audit_events_reject_update_delete" >/dev/null
 refused "verification of a restore where the audit trail trigger is disabled" verify
 as_admin $target_port "alter table public.audit_events enable trigger audit_events_reject_update_delete" >/dev/null
-if verify >/dev/null 2>&1; then record "verification passes again once both changes are undone"; else record "VERIFICATION STILL FAILING after undoing the changes"; fi
+if verify >/dev/null 2>&1; then record "verification passes again once both changes are undone"; else record "VERIFICATION STILL FAILING after undoing the changes"; lab_failures=$((lab_failures + 1)); fi
 as_admin $target_port "update public.tenants set name = name || ' (changed)' where slug = 'synthetic-org-1'" >/dev/null
 refused "verification of a restore whose data differs from the backup" verify
 
@@ -327,3 +334,8 @@ printf '%s\n' "${results[@]}"
 printf 'backup kept in %s (%s.*)\n' "$backup_root" "$base"
 printf 'environment: %s, %s CPUs, %s MiB of memory\n' "$(uname -sr)" "$(nproc 2>/dev/null || echo ?)" \
   "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo ?)"
+if [ "$lab_failures" -ne 0 ]; then
+  printf 'RECOVERY EXERCISE FAILED: %s check(s) did not behave as required\n' "$lab_failures"
+  exit 1
+fi
+printf 'recovery exercise passed: every refusal happened and every verification passed\n'

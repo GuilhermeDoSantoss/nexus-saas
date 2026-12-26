@@ -8,7 +8,8 @@ import java.util.UUID;
  * <p>A transport type of its own, never a framework object: the principal of the session holds the
  * ID token and its claims, and none of them is part of this contract. No e-mail and no name either,
  * because the platform does not store them (see the identity documentation). The organizations of
- * the identity are not listed yet: they arrive with organization selection ({@code ORG-03}).
+ * the identity are deliberately not listed here: the browser reads them from {@code GET
+ * /app/api/v1/organizations} ({@code OrganizationAPI}, {@code ORG-03}).
  *
  * @param identityId the platform identity of the signed-in person
  * @param firstAccess true when the login of this session registered the identity

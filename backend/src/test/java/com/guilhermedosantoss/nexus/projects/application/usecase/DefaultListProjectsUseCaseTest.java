@@ -86,15 +86,17 @@ class DefaultListProjectsUseCaseTest {
 
   private final TenantTransactionRunner runner =
       new TenantTransactionRunner() {
+        // A read never opens a read-write transaction: the database itself enforces that the
+        // listing writes nothing.
         @Override
         public <T> T execute(TenantContext context, Supplier<T> work) {
-          calls.add("begin");
-          return work.get();
+          throw new AssertionError("a listing must run in a read-only transaction");
         }
 
         @Override
         public <T> T read(TenantContext context, Supplier<T> work) {
-          throw new AssertionError("not used");
+          calls.add("begin");
+          return work.get();
         }
       };
 

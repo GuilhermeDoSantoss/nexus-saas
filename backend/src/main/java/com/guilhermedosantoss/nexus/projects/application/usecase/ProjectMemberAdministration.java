@@ -22,8 +22,9 @@ import java.util.Objects;
  * What assigning and unassigning a project member share (PRJ-05): the refusal before any
  * transaction, the locks and re-checks inside it, and the audit record.
  *
- * <p><b>Inside the transaction, in the global lock order of ADR-006</b> ({@code projects} before
- * {@code project_members} before {@code memberships}):
+ * <p><b>Inside the transaction, in the global lock order of ADR-006</b> ({@code projects}, then
+ * {@code memberships}, then the writes to {@code tasks} and {@code project_members}; a removal
+ * writes tasks first because the foreign key requires it, the exception ADR-006 records):
  *
  * <ol>
  *   <li>the project row, {@code FOR UPDATE}, with the caller's assignment: every change of a

@@ -29,8 +29,10 @@ import org.springframework.stereotype.Component;
  * insert names only the columns the runtime role may write, so a task is born {@code TODO} at
  * version 0 with the database's time; the update writes the five changeable columns and compares
  * the version read, while the trigger {@code tasks_stamp_revision} moves the version and the change
- * time. Statuses are stored as the names the state machine uses and mapped explicitly, so renaming
- * an enum constant can never change what is stored or read.
+ * time. Statuses are stored as the {@code TaskStatus} constant names: writes use {@code name()},
+ * and reads map the stored text back and fail on an unknown value. Renaming a constant therefore
+ * changes what is written, and needs a migration of the stored rows and of {@code
+ * tasks_status_valid} in the same change.
  */
 @Component
 final class JdbcTaskStore implements TaskStore {

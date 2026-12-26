@@ -14,10 +14,10 @@ import java.util.Optional;
  * fails outside one.
  *
  * <p><b>Lock order.</b> {@link #lockForChange} takes the project row first, before the caller locks
- * its membership: the global order of ADR-006 puts {@code projects} and {@code project_members}
- * before {@code memberships}. Any flow that changes a project's assignments (PRJ-05) must lock the
- * project row first as well; that is what keeps the assignment read here valid until commit without
- * locking the assignment row itself.
+ * its membership: the global order of ADR-006 puts {@code projects} before {@code memberships}, and
+ * {@code memberships} before {@code project_members} and {@code tasks}. Any flow that changes a
+ * project's assignments (PRJ-05) must lock the project row first as well; that is what keeps the
+ * assignment read here valid until commit without locking the assignment row itself.
  */
 public interface ProjectRevisions {
 

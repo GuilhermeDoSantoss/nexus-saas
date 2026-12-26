@@ -41,12 +41,14 @@ import org.springframework.stereotype.Component;
  * database stamps when it ended (trigger {@code memberships_stamp_revocation}). No DELETE: a
  * removed member is a revoked row.
  *
- * <p><b>Locks ({@code ACC-02}, {@code PRJ-01}).</b> Two statements lock membership rows: {@link
- * #lockForAdministration} for update, for member administration, and {@link #lockAgainstChange} for
- * share, for a capability that must act with the role the member still holds at commit (project
- * creation). Both bound their wait with a transaction-local {@code lock_timeout}; a wait past it
- * fails as {@code CannotAcquireLockException}, a transient error the HTTP edge answers with {@code
- * 503}, after the transaction rolled back with nothing changed.
+ * <p><b>Locks ({@code ACC-02}, {@code PRJ-01}, {@code PRJ-05}).</b> Three statements lock
+ * membership rows: {@link #lockForAdministration} for update, for member administration; {@link
+ * #lockAgainstChange} for share, for a capability that must act with the role the member still
+ * holds at commit (project creation); and {@link #lockAllAgainstChange} for share, the same for
+ * several members at once in identity order (project participants). Both bound their wait with a
+ * transaction-local {@code lock_timeout}; a wait past it fails as {@code
+ * CannotAcquireLockException}, a transient error the HTTP edge answers with {@code 503}, after the
+ * transaction rolled back with nothing changed.
  *
  * <p><b>Errors.</b> Only a unique violation of {@code memberships_pkey} means "already a member". A
  * missing identity or organization (foreign keys), a check constraint or a policy refusal is a

@@ -22,11 +22,6 @@ public record ProjectQuota(int activeProjects, int limit) {
   }
 
   /**
-   * Proceeds only if one more active project fits.
-   *
-   * @throws ProjectQuotaExceededException if the organization is at or above its limit
-   */
-  /**
    * Whether the organization holds more active projects than its plan allows (ADR-012): what a PRO
    * period that ended leaves behind. Nothing is archived or removed because of it; it only means
    * creation stays refused until archiving brings the count below the limit, or a new period raises
@@ -41,6 +36,11 @@ public record ProjectQuota(int activeProjects, int limit) {
     return Math.max(0, limit - activeProjects);
   }
 
+  /**
+   * Proceeds only if one more active project fits.
+   *
+   * @throws ProjectQuotaExceededException if the organization is at or above its limit
+   */
   public void requireRoomForOneMore() {
     if (activeProjects >= limit) {
       throw new ProjectQuotaExceededException();

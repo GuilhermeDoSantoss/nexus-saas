@@ -102,11 +102,6 @@ public final class Project {
   }
 
   /**
-   * This project archived, or nothing when it already is: archiving twice is the same outcome as
-   * archiving once (UC-PRJ-06, A1), so the second time changes nothing, frees no slot of the quota
-   * and leaves no audit event. Everything else stays as it is.
-   */
-  /**
    * Proceeds only while the project is active: an archived project is read-only and takes no new
    * assignment and loses none by request (FR-PRJ-08, PRJ-05).
    *
@@ -118,6 +113,11 @@ public final class Project {
     }
   }
 
+  /**
+   * This project archived, or nothing when it already is: archiving twice is the same outcome as
+   * archiving once (UC-PRJ-06, A1), so the second time changes nothing, frees no slot of the quota
+   * and leaves no audit event. Everything else stays as it is.
+   */
   public Optional<Project> archive() {
     if (status == ProjectStatus.ARCHIVED) {
       return Optional.empty();

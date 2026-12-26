@@ -12,8 +12,7 @@ import java.util.List;
  */
 public record MyOrganizationsResponse(List<Item> items) {
 
-  /** One organization: identifier, name, slug, status and the person's role there. */
-  /** One organization of the person, with the person's role in it. */
+  /** One organization of the person: identifier, name, slug, status and the person's role there. */
   @Schema(name = "MyOrganization")
   public record Item(String id, String name, String slug, String status, String role) {}
 

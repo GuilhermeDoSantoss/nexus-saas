@@ -12,7 +12,7 @@ import java.util.Optional;
  * field that varies by reader (the caller's permissions, for example) would have to join the tag.
  *
  * <p>Deliberately absent: the creator and the assignments (participants are PRJ-05), and any count
- * or progress of tasks, which do not exist yet.
+ * or progress of tasks: tasks are read through their own routes (TSK-02).
  *
  * @param id the project's identifier
  * @param name the normalized name

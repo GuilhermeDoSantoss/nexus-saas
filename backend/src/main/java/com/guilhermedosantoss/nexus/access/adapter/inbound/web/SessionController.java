@@ -10,8 +10,9 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>No use case behind it on purpose: there is nothing to decide or to read. The identity was
  * registered when the session was established, and the principal already carries it. The controller
- * only converts that principal into the transport type. When the session starts to list
- * organizations ({@code ORG-03}), that read goes through a use case of the owning module.
+ * only converts that principal into the transport type. The session deliberately does not list
+ * organizations: that read belongs to the owning module, behind {@code GET
+ * /app/api/v1/organizations} ({@code OrganizationAPI}, {@code ORG-03}).
  */
 @RestController
 class SessionController implements SessionAPI {

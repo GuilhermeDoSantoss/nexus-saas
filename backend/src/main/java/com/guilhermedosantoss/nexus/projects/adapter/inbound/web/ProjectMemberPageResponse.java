@@ -14,8 +14,7 @@ import java.util.List;
  */
 public record ProjectMemberPageResponse(List<Item> items, String nextCursor) {
 
-  /** One assigned member: who and since when. */
-  /** One participant of the project. */
+  /** One participant of the project: who and since when they are assigned. */
   @Schema(name = "ProjectMember")
   public record Item(String identityId, Instant assignedAt) {}
 

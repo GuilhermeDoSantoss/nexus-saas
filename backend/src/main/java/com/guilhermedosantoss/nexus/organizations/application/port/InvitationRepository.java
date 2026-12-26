@@ -19,7 +19,7 @@ import java.util.UUID;
  * <p>Every method runs inside the tenant transaction of {@code tenantId} and is bound by the {@code
  * invitations} row-level security policy: an invitation of another organization is never seen,
  * locked or changed. The token hash is written once and never read back by this port; only the
- * acceptance lookup ({@code ACC-04}) will reach it.
+ * acceptance lookup ({@code ACC-04}, {@link InvitationTokenLookup}) reaches it.
  */
 public interface InvitationRepository {
 
@@ -44,7 +44,7 @@ public interface InvitationRepository {
 
   /**
    * Reads and locks ({@code FOR UPDATE}) one invitation of the organization, so a concurrent
-   * revocation (or a future acceptance) waits and then sees the outcome.
+   * revocation or acceptance ({@code ACC-04}) waits and then sees the outcome.
    */
   Optional<Invitation> lock(TenantId tenantId, UUID invitationId);
 

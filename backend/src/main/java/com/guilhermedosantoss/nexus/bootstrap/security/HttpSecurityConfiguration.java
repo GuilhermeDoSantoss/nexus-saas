@@ -26,8 +26,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
-import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.header.HeaderWriterFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
@@ -131,8 +131,9 @@ class HttpSecurityConfiguration {
    * resource server derives from the {@code scope} claim; any other request is denied. A request
    * without a valid token is answered {@code 401}; a valid token without the scope of the
    * operation, or aimed at an undeclared operation, {@code 403} with the {@code insufficient_scope}
-   * challenge. The scope never selects the organization: see the catalog for why production
-   * declares no route until service principals are bound to tenants.
+   * challenge. The scope never selects the organization: production declares the four {@code GET}
+   * reads of projects and tasks ({@code API-07}), and each one takes its organization from the
+   * service principal's link, checked at every request ({@code IAM-05}; see the catalog).
    *
    * <p>CSRF protection is disabled on purpose: this surface is stateless and authenticates with a
    * bearer token sent explicitly by the client, never with a cookie the browser attaches on its
@@ -209,8 +210,9 @@ class HttpSecurityConfiguration {
       OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> tokenResponseClient,
       OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService,
       Clock clock,
-      @Value("${server.servlet.session.timeout}") Duration idleLimit,
-      @Value("${nexus.session.absolute-timeout}") Duration absoluteLimit)
+      @Value("${nexus.session.idle-timeout}") Duration idleLimit,
+      @Value("${nexus.session.absolute-timeout}") Duration absoluteLimit,
+      @Value("${server.servlet.session.timeout}") Duration containerTimeout)
       throws Exception {
     SimpleUrlAuthenticationSuccessHandler landing =
         new SimpleUrlAuthenticationSuccessHandler(AFTER_LOGIN_PATH);
@@ -222,12 +224,10 @@ class HttpSecurityConfiguration {
           BrowserSessionStart.mark(request.getSession(), clock.instant());
           landing.onAuthenticationSuccess(request, response, authentication);
         };
+    BrowserSessionLifetime lifetime = new BrowserSessionLifetime(idleLimit, absoluteLimit);
+    lifetime.requireContainerTimeoutCovers(containerTimeout);
     BrowserSessionLifetimeFilter sessionLifetime =
-        new BrowserSessionLifetimeFilter(
-            new BrowserSessionLifetime(idleLimit, absoluteLimit),
-            clock,
-            exceptionResolver,
-            sessionCookieName);
+        new BrowserSessionLifetimeFilter(lifetime, clock, exceptionResolver, sessionCookieName);
     // Readable by JavaScript (that is how the token reaches the header), so it is not HttpOnly; it
     // is Secure like the session cookie and never sent on any cross-site request.
     CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
@@ -249,7 +249,9 @@ class HttpSecurityConfiguration {
                 .accessDeniedHandler(
                     ProblemAccessDeniedHandler.withoutChallenge(exceptionResolver)))
         .requestCache(AbstractHttpConfigurer::disable)
-        .addFilterAfter(sessionLifetime, SecurityContextHolderFilter.class)
+        // After the header writer (and still before CSRF and logout): the 401 this filter writes
+        // itself for an expired session carries the same security headers as every other answer.
+        .addFilterAfter(sessionLifetime, HeaderWriterFilter.class)
         .sessionManagement(session ->
             session
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)

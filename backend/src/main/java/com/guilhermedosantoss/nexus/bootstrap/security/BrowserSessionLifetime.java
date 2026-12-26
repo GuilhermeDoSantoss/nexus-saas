@@ -34,6 +34,24 @@ record BrowserSessionLifetime(Duration idle, Duration absolute) {
   }
 
   /**
+   * Refuses a container session timeout shorter than the absolute limit. The container drops a
+   * session once its own timeout passes without a request; if that came before the limits of this
+   * class, the request after it would carry no session at all, answer {@code
+   * auth.authentication_required} instead of {@code auth.session_expired}, and leave the stale
+   * cookie in the browser. With the container holding every session at least until the absolute
+   * limit, the browser chain is always the one that ends it.
+   *
+   * @throws IllegalStateException if {@code containerTimeout} is shorter than {@link #absolute()}
+   */
+  void requireContainerTimeoutCovers(Duration containerTimeout) {
+    Objects.requireNonNull(containerTimeout, "containerTimeout");
+    if (containerTimeout.compareTo(absolute) < 0) {
+      throw new IllegalStateException(
+          "The container session timeout must be at least the absolute session limit");
+    }
+  }
+
+  /**
    * Whether a session signed in at {@code start}, last used at {@code lastUsed}, is over at {@code
    * now}.
    */

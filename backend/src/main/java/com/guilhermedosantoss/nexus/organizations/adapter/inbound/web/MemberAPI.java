@@ -156,7 +156,11 @@ public interface MemberAPI {
   @ProblemResponse(status = 404, codes = "organization.member_not_found")
   @ProblemResponse(
       status = 409,
-      codes = {"organization.last_owner", "organization.membership_changed_concurrently"})
+      codes = {
+        "organization.last_owner",
+        "organization.membership_already_revoked",
+        "organization.membership_changed_concurrently"
+      })
   @PatchMapping(
       path = MEMBER_PATH,
       consumes = MediaType.APPLICATION_JSON_VALUE,

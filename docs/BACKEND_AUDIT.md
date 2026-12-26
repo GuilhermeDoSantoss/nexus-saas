@@ -11,8 +11,10 @@
 > **Depois desta auditoria:** `R-17` resolvido e aceite em lote `D-B` (10 itens concluídos, `FND-08`
 > e `FND-09` bloqueados por `EXT-06` e `EXT-07`), ambos registrados no
 > [checklist](PROJECT_CHECKLIST.md); `D-A` decidido (`GOV-34`) e implementado no `API-07`
-> ([API de integração](architecture/INTEGRATION_API.md)). Percentuais e seções serão revisados na revisão final das
-> entregas autorizadas em 2026-12-26.
+> ([API de integração](architecture/INTEGRATION_API.md)); `D-C` implementado no `ORG-04`
+> ([suspensão](architecture/ORGANIZATION_SUSPENSION.md)). A revisão independente de todo o código do
+> backend, feita depois disso, está na [seção 9](#9-revisão-independente-do-código-2026-12-26), e
+> os percentuais atualizados na seção 1.2.
 
 **Base:** `main` em `06b8f2c` (merge do PR 80), CI 51908908696 e CodeQL 51908908838 verdes.
 Blueprint lido integralmente nesta auditoria (SHA-256 conferido com o `CLAUDE.md`). Cada achado
@@ -41,6 +43,19 @@ Leitura correta dos números:
 - **O que falta é concentrado:** 11 das 26 pendências do backend são o módulo de pagamentos
   (`PAY-01` a `PAY-11`), e 11 são operação e segurança (`OBS`, `SEC`, `VAL`).
 - O percentual mede microtarefas, não esforço: `PAY` e `WEB` são as maiores fatias restantes.
+
+### 1.2 Percentuais atualizados (2026-12-26, depois do `ORG-04`)
+
+Mesmo critério (só `Concluído` conta), contado no checklist da `main` em `32e3744`:
+
+| Escopo | Concluído / total | % | Também em revisão |
+|---|---|---|---|
+| Backend funcional (`ORG`, `ACC`, `IAM`, `ISO`, `ENT`, `PRJ`, `TSK`, `AUD`, `API`) | 41 / 48 | 85,4% | `ORG-04`, `API-07` |
+| Infraestrutura e segurança (`FND`, `SEC`, `OBS`, `VAL`, `REL`) | 11 / 34 | 32,4% | `FND-08` e `FND-09` bloqueados |
+| P0 completo (seção "Microtarefas por capacidade") | 52 / 115 | 45,2% | 8 |
+| Projeto inteiro (P0 + 6 evoluções P1 + 5 P2) | 52 / 126 | 41,3% | 8 |
+
+Quantidade de testes, commits ou linhas não entra no percentual.
 
 ### 1.1 Itens parciais do backend
 
@@ -199,8 +214,8 @@ conciliado (`PAY-00`), sem prova em sandbox.
 |---|---|---|---|
 | D-A | Rotas de negócio M2M em `/api/v1` | O Blueprint desenha parceiros usando os mesmos use cases; hoje são zero rotas e nenhuma microtarefa as agenda | Decidir o escopo P0 mínimo (proposta: leitura de projetos e tarefas, com os scopes `projects:read` e `tasks:read` que o realm já emite) e criar a microtarefa. Extensão proposta, pendente de aprovação |
 | D-B | Aceite das 12 entregas do backend em `Entregue para revisão` | Status desatualizado distorce o percentual e o risco | Aceite em lote, ou indicação do que falta em cada uma |
-| D-C | `ORG-04` (suspensão) | O modelo e a resolução de acesso já tratam organização suspensa, mas não há como suspender | Implementar antes do checkout, porque estorno e chargeback suspendem assinatura (ADR-012) |
-| D-D | `R-17` `statement_timeout` | Pagamentos vão introduzir transações com mais etapas | Implementar antes de `PAY-02` |
+| D-C | `ORG-04` (suspensão) | O modelo e a resolução de acesso já tratam organização suspensa, mas não há como suspender | **Feito**: `ORG-04` integrado (PR 84); privilégio do operador em decisão (`GOV-35`) |
+| D-D | `R-17` `statement_timeout` | Pagamentos vão introduzir transações com mais etapas | **Feito**: 8 s no pool de runtime, aceito em 2026-12-26 |
 | D-E | Teste de upgrade de migration no CI | Exigido pelo Blueprint para a `main`; protege dados existentes | Job que aplica as migrations da última tag sobre a `main` |
 | D-F | `ISO-04`/`ISO-05`/`AUD-02` | Fecham só quando as tabelas de pagamento existirem | Manter em andamento e fechar junto com `PAY-02` |
 | `EXT-06`, `EXT-07` | Ação administrativa do responsável | Ver seção 3 | Passo a passo já documentado no checklist |
@@ -214,7 +229,8 @@ o que bloqueia de fato o início do `WEB-01` é pouco; o restante bloqueia telas
 |---|---|---|
 | `EXT-06` (proteger a `main`) | Todo o frontend | Um novo pipeline (npm, lint, Playwright) entra no gate; sem proteção ele não bloqueia nada |
 | `SEC-02` (headers, limite de corpo, `429`) | `WEB-11` e publicação | CSP e headers do mesmo origin são desenhados juntos |
-| `ORG-04` (suspensão) | Tela de organização e estados de erro (`WEB-10`) | A UI precisa do estado real de organização suspensa |
+| `ORG-04` (suspensão) | Nada mais | Integrado; a UI recebe `403 tenant.suspended` e o estado `SUSPENDED` na listagem |
+| Destino depois do login e arquivos estáticos (seção 9, C1 e C2) | `WEB-01` | Hoje o login termina num JSON e `/app/**` exige sessão para tudo; o `WEB-01` define a rota fixa de chegada e a liberação só dos estáticos |
 | `PAY-01` a `PAY-10` | `WEB-09` (checkout) | As demais telas não dependem |
 | D-A (decisão) | Nada no frontend | Bloqueia só a demonstração de parceiros |
 
@@ -229,5 +245,64 @@ migration.
 | `EXT-07` | API de code scanning responde `403 Resource not accessible by integration`; triagem feita em documento | Responsável fecha os três alertas como intencionais na interface |
 | `ISO-04` | Em andamento: tabelas globais existentes classificadas e verificadas | Fecha com a tabela global de pagamentos, se houver |
 | `ISO-05` | Em andamento: todas as tabelas de negócio existentes cobertas | Fecha com as tabelas de pagamento |
-| `VAL-03` | Concluído; reexecutado nesta sequência de entregas (27 PASS) | Repetir com as tabelas de pagamento |
-| `R-17` | Aberto: nenhum `statement_timeout` no código nem no Compose | D-D |
+| `VAL-03` | Concluído; reexecutado com a suspensão (29 PASS) e agora com saída de erro quando alguma verificação falha | Repetir com as tabelas de pagamento |
+| `R-17` | **Fechado** em 2026-12-26: 8 s no pool de runtime, cobertura confirmada (leitura, escrita, M2M, fora do executor; administrador e migrations sem limite) | Nenhum |
+
+## 9. Revisão independente do código (2026-12-26)
+
+**Cobertura.** Seis revisores independentes, cada um sem as conclusões dos outros, leram **por
+inteiro** e listaram, arquivo por arquivo:
+
+| Escopo | Arquivos |
+|---|---|
+| `bootstrap` e `shared` | 92 classes + `application.yaml` |
+| `access`, `entitlements`, `audit`, `integrations`, `payments` | 113 |
+| `organizations` | 182 |
+| `projects` (projetos, participantes, tarefas, API de integração) | 140 |
+| Migrations (27 arquivos), provisionamento de roles, Compose, Dockerfile, CI, CodeQL, realm do Keycloak, scripts de operação | 43 |
+| Contratos HTTP: as 9 interfaces `*API`, seus DTOs, o OpenAPI versionado, catálogo de erros, PRD e jornadas | — |
+
+Total do código de produção Java: **527 de 527 arquivos**. Os testes (280 arquivos) não foram lidos
+linha a linha: foram cobertos pela execução completa e pelas mutações de cada entrega.
+
+**Resultado:** nenhum defeito crítico ou alto. Autorização deny-by-default reconferida sob lock, RLS
+`ENABLE` + `FORCE` com política idêntica em `USING` e `WITH CHECK` nas 15 tabelas, toda função
+`SECURITY DEFINER` com `search_path` fixo, SQL sempre parametrizado, sem N+1, sem chamada externa em
+transação, imagens e actions fixadas por digest, tokens de convite só como hash.
+
+### 9.1 Corrigidos
+
+| ID | Severidade | Achado | Correção | Prova |
+|---|---|---|---|---|
+| R1 | Média | No Tomcat real, a inatividade respondia `401 auth.authentication_required`, sem `auth.session_expired` e sem apagar o cookie: o contêiner descartava a sessão antes do filtro (mesmo prazo, contado do fim da requisição) | Timeout do contêiner = limite absoluto; inatividade só no filtro (`nexus.session.idle-timeout`); a subida recusa contêiner abaixo do limite absoluto | Teste unitário; reprodução no Compose com 1 min de inatividade, antes e depois |
+| R2 | Baixa | O `401` de sessão expirada saía sem os headers de segurança (filtro antes do `HeaderWriterFilter`) | Filtro depois do `HeaderWriterFilter`, ainda antes de CSRF e logout | `BrowserSessionLifetimeIntegrationTest` confere `nosniff` e `no-store` |
+| R3 | Média | Prazo de tarefa aceitava ano estendido (`+1000000-01-01`), gravado como veio; os maiores davam `500` | Só `AAAA-MM-DD` com ano de 1000 a 9999 | `TaskHttpIntegrationTest` com 5 formas novas |
+| R4 | Média | Filtro `resourceId` da trilha mais largo que o banco: `abc` respondia `200` vazio em vez de `400` | Formato do domínio igual à restrição do banco (UUID ou par) | `AuditEventTest`, `AuditHttpIntegrationTest` |
+| R5 | Média | Ordem de locks escrita sem `invitations`, e exceção de tarefas antes de participações não registrada | ADR-006, guideline, `TASKS.md` e 4 comentários corrigidos; o código já seguia a ordem | Revisão do fluxo de cada lock |
+| R6 | Baixa | Códigos devolvidos e ausentes do contrato: aceite (`tenant.suspended`, `organization.membership_already_exists`), convites (`organization.membership_changed_concurrently`), troca de papel (`organization.membership_already_revoked`), remoção de participante (`project.member_not_found`) | Declarados; contrato regenerado | `OpenApiContractTest` |
+| R7 | Baixa | Item de `details` do Problem sem `message` no contrato | Declarado | Contrato regenerado |
+| R8 | Baixa | Duas leituras de projetos em transação de escrita | `read`: o banco garante que nada é gravado | Teste unitário exige a transação somente leitura |
+| R9 | Baixa | Recuperação: impressão digital sem o schema `identity_profile`; laboratório saía com `0` com verificação falha; sonda de RLS quebrava com uma organização | Schema incluído; saída `1` com a contagem; identificador substituto | `recovery-lab.sh` |
+| R10 | Baixa | `toString` de `CreateOrganizationInput` imprimia o slug, dado do cliente | Removido | Revisão |
+| R11 | Baixa | Cerca de 40 comentários e trechos de documentação falsos ou desatualizados | Corrigidos | Revisão do diff |
+| R12 | Média | `ORG-04`: autor da auditoria e regras do procedimento | Corrigido antes do merge (PR 84) | [Suspensão](architecture/ORGANIZATION_SUSPENSION.md) |
+| R13 | Baixa | Encontrado na execução do gate: o teste de dados sensíveis da trilha procurava `4111` e `99999`, trechos que aparecem por acaso em UUIDs aleatórios (cerca de 1 execução em 100 falharia sem defeito) | Sentinelas que não ocorrem em identificadores nem instantes (`4111 1111`, o número completo, `99999-0000`), sem perder a detecção de vazamento | `AuditTrailSensitiveDataHttpIntegrationTest` |
+
+### 9.2 Pendentes, com dono
+
+| ID | Severidade | Achado | Por que não foi corrigido aqui | Próximo passo |
+|---|---|---|---|---|
+| P1 | Média | O runbook de suspensão roda como superusuário e o operador é declarado por argumento | Decisão de arquitetura | `GOV-35` |
+| P2 | Média | O processo da aplicação recebe a senha da role de migrations (dona das tabelas) para rodar o Liquibase na subida | Muda o modelo de implantação | Decidir: job de migração separado ou risco aceito em ADR |
+| C1 | Alta para o frontend | Depois do login o navegador cai num JSON (`/app/api/v1/session`) | Destino depende do frontend | `WEB-01` |
+| C2 | Média | `/app/**` exige sessão para tudo: nem estáticos nem página pública | Idem | `WEB-01` |
+| C3 | Média | Schemas de resposta sem `required` nem nulidade; limites de formulário do contrato diferentes do domínio | Mudança ampla no contrato | `API-05` |
+| C4 | Média | Sessão sem nome de exibição; tarefas e participantes só com identificadores; listas sem versão por item | Decisão de produto | Antes das telas correspondentes |
+| L1 | Baixa | Fingerprints do backup e o dump em snapshots diferentes (falso negativo em sistema vivo) | Sem impacto no laboratório | `VAL-02` |
+| L2 | Baixa | A runtime pode escrever qualquer valor em `tenants.version` | Precisa de trigger e migração nova | Próxima mudança em `tenants` |
+| L3 | Baixa | Endurecimento do realm (reuso de refresh token, política de senha) nos padrões do Keycloak | Mitigado pelo BFF | `SEC-03` |
+| L4 | Baixa | Trivy não varre as imagens de PostgreSQL e Keycloak | Mudança de CI | `SEC-04` |
+| L5 | Baixa | Senhas das roles passam por argumento do `psql` na inicialização do cluster | Só dentro do contêiner, na criação | `SEC-04` |
+| L6 | Baixa | Teste automatizado de upgrade de migration | Provado em runtime a cada entrega | D-E |
+| L7 | Baixa | Duplicações pequenas (extração do tenant da rota, `lock_timeout` em três adaptadores, mapeamentos de enum) e código morto de teste | Refatoração sem defeito | Quando o código for tocado |
+

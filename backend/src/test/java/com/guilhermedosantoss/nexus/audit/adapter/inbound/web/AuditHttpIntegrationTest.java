@@ -130,6 +130,8 @@ class AuditHttpIntegrationTest {
             "?action=project",
             "?resourceType=" + encode("project.created"),
             "?resourceId=" + encode("ana@example.com"),
+            // A token the database could never hold: refused, not an empty page.
+            "?resourceId=abc",
             "?from=yesterday",
             "?from=2026-12-25T10:00:00Z&to=2026-12-25T10:00:00Z")) {
       ProblemDocument problem = ProblemDocument.of(owner.get(audit(filter)));

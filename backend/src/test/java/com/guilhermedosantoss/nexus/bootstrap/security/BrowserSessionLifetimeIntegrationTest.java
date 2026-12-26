@@ -68,6 +68,10 @@ class BrowserSessionLifetimeIntegrationTest {
     assertThat(expired.statusCode()).isEqualTo(401);
     assertThat(ProblemDocument.of(expired).code()).isEqualTo("auth.session_expired");
     assertThat(expired.body()).doesNotContain("identityId");
+    // The expiry answer is written by the lifetime filter itself; it still carries the security
+    // headers of every other answer (the filter runs after the header writer).
+    assertThat(expired.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
+    assertThat(expired.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
     assertThat(browser.cookie(BrowserSession.SESSION_COOKIE)).as("cookie dropped").isEmpty();
     BrowserSession replay = new BrowserSession(port);
     replay.setCookie(BrowserSession.SESSION_COOKIE, cookie);

@@ -5,8 +5,9 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 /**
  * Persistence of an organization's usage counter.
  *
- * <p>Tenant-scoped like {@link SubscriptionRepository}. Only opening the counter exists for now;
- * reserving and releasing quota under a lock arrive with {@code ENT-02}.
+ * <p>Tenant-scoped like {@link SubscriptionRepository}. This port only opens the counter, when the
+ * organization is provisioned; reserving and releasing quota under a lock go through {@link
+ * ProjectQuotaRepository} ({@code ENT-02}).
  */
 public interface UsageRepository {
 

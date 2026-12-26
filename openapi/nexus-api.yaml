@@ -145,6 +145,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects
                     status: 400
                     title: Validation failed
@@ -564,6 +565,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
                     status: 400
                     title: Validation failed
@@ -993,6 +995,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/invitations/accept
                     status: 400
                     title: Validation failed
@@ -1063,13 +1066,25 @@ paths:
                     status: 403
                     title: Access denied
                     type: /problems/access-denied
+                tenant.suspended:
+                  summary: tenant.suspended
+                  value:
+                    code: tenant.suspended
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/invitations/accept
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
               schema:
                 $ref: "#/components/schemas/Problem"
-          description: "Recusado. Códigos: `auth.csrf_rejected` `invitation.recipient_unverified`.\
-            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          description: "Recusado. Códigos: `auth.csrf_rejected` `invitation.recipient_unverified`\
+            \ `tenant.suspended`. Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
           x-problem-codes:
           - auth.csrf_rejected
           - invitation.recipient_unverified
+          - tenant.suspended
         "404":
           content:
             application/problem+json:
@@ -1128,15 +1143,27 @@ paths:
                     status: 409
                     title: Conflict
                     type: /problems/conflict
+                organization.membership_already_exists:
+                  summary: organization.membership_already_exists
+                  value:
+                    code: organization.membership_already_exists
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/invitations/accept
+                    status: 409
+                    title: Conflict
+                    type: /problems/conflict
               schema:
                 $ref: "#/components/schemas/Problem"
           description: "Conflito com o estado atual. Códigos: `invitation.already_member`\
-            \ `invitation.inviter_not_authorized` `invitation.not_pending`. Significado\
-            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+            \ `invitation.inviter_not_authorized` `invitation.not_pending` `organization.membership_already_exists`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
           x-problem-codes:
           - invitation.already_member
           - invitation.inviter_not_authorized
           - invitation.not_pending
+          - organization.membership_already_exists
         "503":
           content:
             application/problem+json:
@@ -1350,6 +1377,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/organizations
                     status: 400
                     title: Validation failed
@@ -1745,6 +1773,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d
                     status: 400
                     title: Validation failed
@@ -2092,6 +2121,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/audit
                     status: 400
                     title: Validation failed
@@ -2311,6 +2341,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/collaborators
                     status: 400
                     title: Validation failed
@@ -2534,6 +2565,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/invitations
                     status: 400
                     title: Validation failed
@@ -2762,6 +2794,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/invitations
                     status: 400
                     title: Validation failed
@@ -2902,12 +2935,25 @@ paths:
                     status: 409
                     title: Conflict
                     type: /problems/conflict
+                organization.membership_changed_concurrently:
+                  summary: organization.membership_changed_concurrently
+                  value:
+                    code: organization.membership_changed_concurrently
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/invitations
+                    status: 409
+                    title: Conflict
+                    type: /problems/conflict
               schema:
                 $ref: "#/components/schemas/Problem"
-          description: "Conflito com o estado atual. Códigos: `invitation.already_pending`.\
-            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          description: "Conflito com o estado atual. Códigos: `invitation.already_pending`\
+            \ `organization.membership_changed_concurrently`. Significado de cada\
+            \ código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
           x-problem-codes:
           - invitation.already_pending
+          - organization.membership_changed_concurrently
         "503":
           content:
             application/problem+json:
@@ -3108,12 +3154,25 @@ paths:
                     status: 409
                     title: Conflict
                     type: /problems/conflict
+                organization.membership_changed_concurrently:
+                  summary: organization.membership_changed_concurrently
+                  value:
+                    code: organization.membership_changed_concurrently
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/invitations/6e7f8a9b-0c1d-4e2f-9a3b-4c5d6e7f8a9b
+                    status: 409
+                    title: Conflict
+                    type: /problems/conflict
               schema:
                 $ref: "#/components/schemas/Problem"
-          description: "Conflito com o estado atual. Códigos: `invitation.not_pending`.\
-            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          description: "Conflito com o estado atual. Códigos: `invitation.not_pending`\
+            \ `organization.membership_changed_concurrently`. Significado de cada\
+            \ código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
           x-problem-codes:
           - invitation.not_pending
+          - organization.membership_changed_concurrently
         "503":
           content:
             application/problem+json:
@@ -3235,6 +3294,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/members
                     status: 400
                     title: Validation failed
@@ -3704,6 +3764,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/members/2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a
                     status: 400
                     title: Validation failed
@@ -3857,6 +3918,17 @@ paths:
                     status: 409
                     title: Conflict
                     type: /problems/conflict
+                organization.membership_already_revoked:
+                  summary: organization.membership_already_revoked
+                  value:
+                    code: organization.membership_already_revoked
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/members/2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a
+                    status: 409
+                    title: Conflict
+                    type: /problems/conflict
                 organization.membership_changed_concurrently:
                   summary: organization.membership_changed_concurrently
                   value:
@@ -3871,10 +3943,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
           description: "Conflito com o estado atual. Códigos: `organization.last_owner`\
-            \ `organization.membership_changed_concurrently`. Significado de cada\
-            \ código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+            \ `organization.membership_already_revoked` `organization.membership_changed_concurrently`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
           x-problem-codes:
           - organization.last_owner
+          - organization.membership_already_revoked
           - organization.membership_changed_concurrently
         "503":
           content:
@@ -3987,6 +4060,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects
                     status: 400
                     title: Validation failed
@@ -4208,6 +4282,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects
                     status: 400
                     title: Validation failed
@@ -4920,6 +4995,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
                     status: 400
                     title: Validation failed
@@ -5236,6 +5312,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/members
                     status: 400
                     title: Validation failed
@@ -5510,6 +5587,17 @@ paths:
           content:
             application/problem+json:
               examples:
+                project.member_not_found:
+                  summary: project.member_not_found
+                  value:
+                    code: project.member_not_found
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/members/2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a
+                    status: 404
+                    title: Resource not found
+                    type: /problems/not-found
                 project.not_found:
                   summary: project.not_found
                   value:
@@ -5534,9 +5622,10 @@ paths:
                     type: /problems/not-found
               schema:
                 $ref: "#/components/schemas/Problem"
-          description: "Não encontrado. Códigos: `project.not_found` `tenant.not_found`.\
-            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          description: "Não encontrado. Códigos: `project.member_not_found` `project.not_found`\
+            \ `tenant.not_found`. Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
           x-problem-codes:
+          - project.member_not_found
           - project.not_found
           - tenant.not_found
         "409":
@@ -5908,6 +5997,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
                     status: 400
                     title: Validation failed
@@ -6152,6 +6242,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
                     status: 400
                     title: Validation failed
@@ -6710,6 +6801,7 @@ paths:
                     details:
                     - code: Size
                       field: name
+                      message: size must be between 1 and 150
                     instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks/9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f
                     status: 400
                     title: Validation failed
@@ -7809,7 +7901,10 @@ components:
                 description: "Regra violada, ex. `Size`"
               field:
                 type: string
-                description: Campo recusado
+                description: Campo recusado; ausente numa regra do objeto
+              message:
+                type: string
+                description: Explicação legível da regra; nunca repete o valor enviado
         instance:
           type: string
           description: "Caminho da requisição, sem query"

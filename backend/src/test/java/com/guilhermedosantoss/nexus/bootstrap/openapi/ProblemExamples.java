@@ -28,7 +28,12 @@ final class ProblemExamples {
     body.put("code", code);
     body.put("correlationId", CORRELATION_ID);
     if ("request.validation_failed".equals(code)) {
-      body.put("details", List.of(Map.of("field", "name", "code", "Size")));
+      // A generic example of the shape: the field shown stands for any field of the request.
+      Map<String, Object> detail = new LinkedHashMap<>();
+      detail.put("field", "name");
+      detail.put("code", "Size");
+      detail.put("message", "size must be between 1 and 150");
+      body.put("details", List.of(detail));
     }
     return body;
   }

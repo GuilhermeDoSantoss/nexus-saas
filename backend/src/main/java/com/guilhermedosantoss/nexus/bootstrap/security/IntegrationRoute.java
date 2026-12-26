@@ -11,7 +11,8 @@ import org.springframework.http.HttpMethod;
  * rules; a pattern elsewhere would silently protect nothing.
  *
  * @param method the HTTP method of the operation
- * @param pathPattern an Ant-style pattern under {@code /api/v1/}
+ * @param pathPattern a Spring {@code PathPattern} (the syntax Spring Security 7 request matchers
+ *     use, such as {@code /api/v1/organizations/{tenantId}/projects}) under {@code /api/v1/}
  * @param requiredScope the capability the token must carry
  */
 public record IntegrationRoute(

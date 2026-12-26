@@ -352,7 +352,10 @@ public interface ProjectAPI {
               + " mesma transação.")
   @ApiResponse(responseCode = "204", description = "Participante removido")
   @ProblemResponse(status = 403, codes = "authorization.permission_denied")
-  @ProblemResponse(status = 404, codes = "project.not_found")
+  // A route identity that is not a canonical identifier names no member of the organization.
+  @ProblemResponse(
+      status = 404,
+      codes = {"project.not_found", "project.member_not_found"})
   @ProblemResponse(status = 409, codes = "project.archived")
   @DeleteMapping(path = MEMBER_PATH)
   @ResponseStatus(HttpStatus.NO_CONTENT)

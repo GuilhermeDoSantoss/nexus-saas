@@ -52,12 +52,6 @@ public interface ProjectQuotaRepository {
   boolean removeActiveProject(TenantId tenantId);
 
   /**
-   * The counter as locked.
-   *
-   * @param activeProjects active projects of the organization
-   * @param now the database's time of the transaction, the instant of the plan decision
-   */
-  /**
    * The locked counter and the instant the plan in force is decided at.
    *
    * @param activeProjects active projects as committed by the previous holder of the lock

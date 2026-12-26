@@ -263,9 +263,11 @@ Implementado no `ENT-02` (`JdbcProjectQuotaRepository`), na transação da cria�
 7. Commit.
 
 **Ordem global de locks (ADR-006):**
-`usage` → `subscriptions` → `payments` → `projects` → `memberships` → `project_members` → `tasks`
-→ `tenants` (linha da própria organização, só na alteração de configurações do `ORG-03`). Emenda
-aprovada em 2026-12-25: `memberships` antes de `project_members` e `tasks` (ADR-006, seção 3).
+`usage` → `subscriptions` → `payments` → `projects` → `memberships` → `invitations` →
+`project_members` → `tasks` → `tenants` (linha da própria organização: alteração de configurações,
+aceite de convite, suspensão). Emenda aprovada em 2026-12-25: `memberships` antes de
+`project_members` e `tasks`; correção de registro em 2026-12-26: `invitations` logo depois de
+`memberships`, e a exceção de tarefas antes de participações na remoção (ADR-006, seção 3).
 A criação de projeto trava `usage` e depois a membership de quem cria (`FOR SHARE`); projeto e
 atribuição são linhas novas, pelas quais nenhuma outra transação espera. A alteração de projeto trava
 a linha do projeto e depois a membership de quem altera (`FOR SHARE`). O arquivamento (`PRJ-04`)
@@ -295,7 +297,8 @@ select tenant_id, identity_id, role, status
    essas linhas em instruções separadas, que podem adquirir em ordens diferentes.
 3. Reler o ator da linha travada e decidir com os fatos travados; só então escrever e auditar.
 
-`memberships` já é a última tabela da ordem global; o lock não muda a ordem. Toda escrita nova em
+Esse lock vem depois de `usage` e `projects` e antes de `invitations`, `project_members`, `tasks` e
+`tenants`, como na ordem global; não a altera. Toda escrita nova em
 `memberships` que possa remover um OWNER passa por esse lock
 ([administração de membros](../docs/architecture/MEMBER_ADMINISTRATION.md)).
 

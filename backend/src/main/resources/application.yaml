@@ -65,11 +65,14 @@ server:
   port: ${NEXUS_HTTP_PORT:8080}
   servlet:
     session:
-      # Browser sessions only (IAM-02); every other surface is stateless. Idle limit: a session
-      # unused for this long is over and the next request answers 401 auth.session_expired. The
-      # same value drives the container's timeout (memory backstop) and the exact check of the
-      # browser chain (IAM-06). The absolute limit is nexus.session.absolute-timeout.
-      timeout: ${NEXUS_SESSION_IDLE_TIMEOUT:30m}
+      # Browser sessions only (IAM-02); every other surface is stateless. This is the container's
+      # own timeout, a memory backstop only: it is the absolute limit (nexus.session), never the
+      # idle limit. The container drops an idle session on its own and the next request would then
+      # arrive with no session at all and answer 401 auth.authentication_required, without the
+      # session_expired answer and without clearing the cookie. Kept at the absolute limit, the
+      # container still holds every session the browser chain may have to expire, and the chain
+      # decides both limits exactly (IAM-06). The startup refuses a container timeout below it.
+      timeout: ${NEXUS_SESSION_ABSOLUTE_TIMEOUT:8h}
       # The id travels in a cookie only, never in a URL.
       tracking-modes: cookie
       cookie:
@@ -92,9 +95,13 @@ nexus:
     # variable that pins the `iss` of every token above, so the two cannot drift apart.
     trusted-issuers: ${NEXUS_OIDC_ISSUER_URI}
   session:
+    # Idle limit of a browser session (IAM-06): a session unused for this long is over and the next
+    # request answers 401 auth.session_expired. Approved value (GOV-31): 30 minutes, the identity
+    # provider's default single sign-on idle time.
+    idle-timeout: ${NEXUS_SESSION_IDLE_TIMEOUT:30m}
     # Absolute limit of a browser session (IAM-06): the session ends this long after sign-in,
-    # however active. Proposed value, pending the owner's decision (GOV-31): one working day,
-    # below the identity provider's default single sign-on lifetime (10 h).
+    # however active. Approved value (GOV-31): one working day, below the identity provider's
+    # default single sign-on lifetime (10 h).
     absolute-timeout: ${NEXUS_SESSION_ABSOLUTE_TIMEOUT:8h}
   security:
     # Browser login of the backend-for-frontend (IAM-02). See BrowserLoginSettings for why every
