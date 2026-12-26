@@ -32,7 +32,11 @@ class RateLimitPolicyTest {
   private static final String ISSUER = "https://idp.example/realms/nexus";
   private static final RateLimit LIMIT = new RateLimit(5, 5, Duration.ofMinutes(1));
 
-  private final RateLimitPolicy policy = new RateLimitPolicy(settings(true), fixedClock());
+  private final RateLimitPolicy policy =
+      new RateLimitPolicy(
+          settings(true),
+          fixedClock(),
+          new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
 
   @AfterEach
   void clearContext() {
@@ -155,7 +159,11 @@ class RateLimitPolicyTest {
 
   @Test
   void nothingIsChargedWhenLimitsAreDisabled() {
-    RateLimitPolicy disabled = new RateLimitPolicy(settings(false), fixedClock());
+    RateLimitPolicy disabled =
+        new RateLimitPolicy(
+            settings(false),
+            fixedClock(),
+            new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
 
     assertThat(disabled.charges(Stage.BEFORE_AUTHENTICATION, request("GET", "/"))).isEmpty();
     assertThat(disabled.charges(Stage.AFTER_AUTHENTICATION, request("GET", "/"))).isEmpty();

@@ -1,0 +1,76 @@
+# OpenTelemetry Collector of the observability profile (OBS-03).
+#
+# What comes in, and where it goes:
+#   metrics: OTLP from the application (Micrometer OTLP registry) -> exposed for Prometheus to scrape
+#   traces:  OTLP from the application (Micrometer tracing, OpenTelemetry bridge) -> Tempo
+#   logs:    the application's structured JSON file (shared volume, read-only) -> Loki (OTLP)
+#
+# The application opens no metrics endpoint: it pushes to this collector inside the Compose network,
+# and only Prometheus reads what the collector exposes. Logs are read from the file the application
+# writes with the same redacted JSON as its standard output (OBS-01), so nothing reaches Loki that
+# was not redacted first, and no host path or root user is needed.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+  filelog:
+    include: [/var/log/nexus/app.log]
+    # Only what is written after the collector starts; a restart does not resend old lines.
+    start_at: end
+    operators:
+      # One ECS JSON document per line (Spring Boot structured logging).
+      - type: json_parser
+        timestamp:
+          parse_from: attributes["@timestamp"]
+          layout_type: gotime
+          layout: "2006-01-02T15:04:05.999999999Z07:00"
+        # The ECS file writer nests the level: {"log": {"level": "INFO", "logger": "..."}}.
+        severity:
+          parse_from: attributes.log.level
+      - type: move
+        from: attributes.message
+        to: body
+
+processors:
+  # Below the container limit (160 MiB), so the collector sheds load instead of being killed.
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 120
+    spike_limit_mib: 30
+  batch: {}
+  resource/logs:
+    attributes:
+      - key: service.name
+        value: nexus-backend
+        action: upsert
+
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    # Resource attributes (service.name, host) stay out of every series: they are constant here and
+    # would only multiply labels.
+    resource_to_telemetry_conversion:
+      enabled: false
+  otlphttp/tempo:
+    endpoint: http://tempo:4318
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+
+service:
+  telemetry:
+    logs:
+      level: warn
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus]
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/tempo]
+    logs:
+      receivers: [filelog]
+      processors: [memory_limiter, resource/logs, batch]
+      exporters: [otlphttp/loki]

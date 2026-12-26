@@ -349,6 +349,23 @@ com o `app` (que só inicia depois que o job termina com sucesso), então o maio
 de limites continua sendo esse. Imagem do backend: 492 MB (base Ubuntu 403 MB). Medições em repouso,
 logo após a subida, sem carga; não são benchmark.
 
+**Profile `observability` (`OBS-03`)**, opcional, medido em 2026-12-26 neste ambiente, com a pilha
+inteira em execução depois dos laboratórios (não é a medição no notebook de 4 GB, `FND-10`):
+
+| Container | Imagem | Limite | Uso medido |
+|---|---|---|---|
+| `otel-collector` | `otel/opentelemetry-collector-contrib:0.142.0` | 160 MiB | 66 MiB |
+| `prometheus` | `prom/prometheus:v3.8.1` | 256 MiB | 56 MiB |
+| `tempo` | `grafana/tempo:2.9.0` | 256 MiB | 141 MiB |
+| `loki` | `grafana/loki:3.6.3` | 256 MiB | 87 MiB |
+| `grafana` | `grafana/grafana:12.3.1` | 192 MiB | 78 MiB |
+
+Soma dos limites do profile: 1.120 MiB; com o core, 2.784 MiB. Uso medido da pilha inteira: 1.382
+MiB. Imagens fixadas por tag e digest (`versions.lock`). Dependência nova da aplicação:
+`spring-boot-starter-opentelemetry` (gerenciada pelo BOM do Spring Boot), que traz o registro OTLP
+do Micrometer, a ponte de tracing e o exportador OTLP (31 artefatos no lockfile, entre eles okhttp,
+protobuf e kotlin-stdlib). Detalhes em [observabilidade](../operations/OBSERVABILITY.md).
+
 ### 7.6 Análise de dependências, imagem e segredos
 
 | Verificação | Resultado |

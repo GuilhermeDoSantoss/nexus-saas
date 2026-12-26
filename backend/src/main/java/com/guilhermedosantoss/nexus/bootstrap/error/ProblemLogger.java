@@ -1,7 +1,9 @@
 package com.guilhermedosantoss.nexus.bootstrap.error;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ProblemDetail;
@@ -22,6 +24,12 @@ import org.springframework.web.servlet.HandlerMapping;
  *
  * <p>The raw request path is never logged: paths can embed secrets such as invitation tokens. The
  * route pattern is logged instead when a handler was matched.
+ *
+ * <p>Every problem is also counted ({@code nexus_http_problems_total}, OBS-02) by status and code.
+ * Both are closed sets fixed by the code (the error catalogue), so the counter's cardinality is
+ * bounded whatever the traffic; no route, tenant or identity is a label. This is what the security
+ * dashboard and the alerts read: authentication and authorization refusals by reason, quota
+ * rejections, rate-limit refusals and server errors, all from one place.
  */
 @Component
 class ProblemLogger {
@@ -29,6 +37,13 @@ class ProblemLogger {
   private static final Logger LOGGER = LoggerFactory.getLogger(ProblemLogger.class);
   private static final String FORMAT = "HTTP problem status={} code={} method={} route={}";
   private static final String UNMATCHED_ROUTE = "-";
+  private static final String PROBLEMS_METER = "nexus.http.problems";
+
+  private final MeterRegistry meters;
+
+  ProblemLogger(MeterRegistry meters) {
+    this.meters = Objects.requireNonNull(meters, "meters");
+  }
 
   /**
    * Records the problem.
@@ -41,6 +56,9 @@ class ProblemLogger {
     Object code = problem.getProperties() == null ? null : problem.getProperties().get("code");
     String method = request.getMethod();
     String route = routeOf(request);
+    meters
+        .counter(PROBLEMS_METER, "status", Integer.toString(status), "code", String.valueOf(code))
+        .increment();
 
     if (status >= 500) {
       LOGGER.error(FORMAT, status, code, method, route, cause);

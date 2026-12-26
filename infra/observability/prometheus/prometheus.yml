@@ -1,0 +1,13 @@
+# Prometheus of the observability profile (OBS-03). Reads the application's metrics from the
+# collector (the application pushes them there over OTLP) and evaluates the alert rules (OBS-07).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: nexus-backend
+    static_configs:
+      - targets: ["otel-collector:8889"]

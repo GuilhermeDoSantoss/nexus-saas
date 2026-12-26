@@ -107,6 +107,9 @@ expirados por método · ativações do PRO.
 - Liveness: o processo está vivo (sem dependências externas).
 - Readiness: pronto para tráfego (inclui PostgreSQL; Keycloak não derruba readiness — degrada
   o login).
+- Métricas e traces saem por OTLP para o collector do profile `observability` (`OBS-03`), e a
+  aplicação não expõe `/actuator/prometheus`; logs saem do arquivo JSON já redigido, lido pelo
+  collector. Detalhes em `docs/operations/OBSERVABILITY.md`.
 - Público: apenas `health` sem detalhes e `info`. `prometheus` e demais em porta de gestão ou
   rede restrita. `env`, `heapdump`, `configprops`, `beans` não expostos.
 

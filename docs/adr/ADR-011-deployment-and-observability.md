@@ -63,6 +63,12 @@ Toda entrega declara o que rodou em cada lugar e o que ficou pendente.
 - **Ampliada:** Micrometer e logs exportados por OTLP ao OpenTelemetry Collector, que encaminha
   para Prometheus (métricas), Tempo (traces) e Loki (logs); dashboards Grafana versionados no
   repositório.
+  *Nota de implementação (2026-12-26, `OBS-03`):* métricas e traces saem por OTLP, como decidido.
+  Os **logs** chegam ao Loki por outro caminho: o collector lê o arquivo JSON que a aplicação já
+  escreve redigido, num volume compartilhado só para leitura, em vez de um appender OTLP. Assim a
+  redação acontece num único ponto, que vale para o console e para o Loki, sem dependência *alpha*
+  nova e sem caminho de host nem usuário root. O destino e a topologia não mudam. Detalhes em
+  [observabilidade](../operations/OBSERVABILITY.md).
 - **Cardinalidade:** nenhum label com identificador bruto de tenant, usuário ou recurso. Análise
   por tenant é feita por logs e traces, não por métricas.
 - **Auditoria de negócio** (ADR e tabela próprios) é distinta de logs técnicos e de segurança.

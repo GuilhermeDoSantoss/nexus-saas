@@ -1,0 +1,88 @@
+# Alert rules of the observability profile (OBS-07). Symptom based (guidelines_observability.md,
+# section 8): error rate, latency, saturation, refusals and restarts, never a guessed cause. Every
+# rule names the runbook that handles it (annotation runbook_url); ObservabilityAlertRulesTest
+# fails the build when a rule has no runbook or the runbook file does not exist.
+#
+# Thresholds are starting hypotheses, as the rate limits are: they come from the project's targets
+# (p95 of reads 200 ms, Blueprint) and from the measured baseline of the laboratories, and are
+# recalibrated with the load test (VAL-02). Labels are only the closed sets of the meters (route
+# template, status, code, limit); no tenant or identity.
+groups:
+  - name: nexus-backend
+    rules:
+      - alert: NexusTelemetryMissing
+        # The application stopped pushing metrics: down, restarting, or the collector unreachable.
+        expr: absent_over_time(process_uptime_seconds[2m])
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: No metric from the backend for two minutes
+          runbook_url: docs/operations/runbooks/environment-startup.md
+
+      - alert: NexusRestartLoop
+        # More than two process starts in fifteen minutes: a restart loop (OBS-07, item e), visible
+        # without reading the container's restart count.
+        expr: changes(process_start_time_seconds[15m]) > 2
+        labels:
+          severity: critical
+        annotations:
+          summary: The backend restarted more than twice in fifteen minutes
+          runbook_url: docs/operations/runbooks/development-environment-recovery.md
+
+      - alert: NexusServerErrors
+        # More than 5% of the requests answered with 5xx over five minutes. The dominant cause is
+        # the database (503 platform.dependency_unavailable); the runbook starts there.
+        expr: |
+          sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Server error rate above 5%
+          runbook_url: docs/operations/runbooks/postgresql-connection-failure.md
+
+      - alert: NexusReadLatencyHigh
+        # p95 of GET requests above the project's target (200 ms) for ten minutes.
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_server_requests_seconds_bucket{method="GET"}[5m]))) > 0.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: p95 of reads above 200 ms
+          runbook_url: docs/operations/runbooks/noisy-neighbor.md
+
+      - alert: NexusConnectionPoolSaturated
+        # Requests waiting for a database connection for two minutes: the pool (8) is exhausted.
+        expr: max(hikaricp_connections_pending) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Requests waiting for a database connection
+          runbook_url: docs/operations/runbooks/noisy-neighbor.md
+
+      - alert: NexusRateLimitRefusals
+        # Sustained refusals by a rate limit: one caller (or one address) above its budget.
+        expr: sum by (limit) (rate(nexus_rate_limit_refused_total[5m])) > 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Sustained refusals by the {{ $labels.limit }} rate limit"
+          runbook_url: docs/operations/runbooks/noisy-neighbor.md
+
+      - alert: NexusAuthenticationFailures
+        # Refused tokens and failed sign-ins above one per second for five minutes: a credential
+        # problem at an integrator, or someone trying tokens.
+        expr: |
+          sum(rate(nexus_http_problems_total{code=~"auth.invalid_token|auth.login_failed"}[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Authentication failures above one per second
+          runbook_url: docs/operations/runbooks/authentication-diagnosis.md

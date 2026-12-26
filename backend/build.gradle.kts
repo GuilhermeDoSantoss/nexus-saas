@@ -48,6 +48,9 @@ dependencies {
 
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.actuator)
+    // OBS-02/OBS-03: metrics and traces leave the application over OTLP, to the collector of the
+    // observability profile; no metrics endpoint is opened on the application itself.
+    implementation(libs.spring.boot.starter.opentelemetry)
     implementation(libs.spring.boot.starter.jdbc)
     // Bean Validation of request bodies at the HTTP edge (first validated contract: ORG-02).
     implementation(libs.spring.boot.starter.validation)
@@ -136,6 +139,18 @@ tasks.test {
         "backend/gradle.lockfile",
         // OpenApiExamplesConformanceTest: every example of the contract passes the real validation.
         "openapi/nexus-api.yaml",
+        // ObservabilityConfigurationFilesTest: every alert names an existing runbook, and no
+        // dashboard or alert query uses a high-cardinality label (OBS-04, OBS-07).
+        "infra/observability/prometheus/alerts.yml",
+        "infra/observability/grafana/dashboards/nexus-overview.json",
+        "infra/observability/grafana/dashboards/nexus-security.json",
+        "infra/observability/grafana/dashboards/nexus-database-jvm.json",
+        "infra/observability/grafana/dashboards/nexus-business.json",
+        "docs/operations/runbooks/environment-startup.md",
+        "docs/operations/runbooks/development-environment-recovery.md",
+        "docs/operations/runbooks/postgresql-connection-failure.md",
+        "docs/operations/runbooks/noisy-neighbor.md",
+        "docs/operations/runbooks/authentication-diagnosis.md",
     )
 }
 

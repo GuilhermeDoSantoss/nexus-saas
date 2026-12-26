@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.bootstrap.security;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.DispatcherType;
 import java.time.Clock;
 import java.time.Duration;
@@ -128,8 +129,8 @@ class HttpSecurityConfiguration {
    * whatever surface it calls (SEC-02, ADR-019).
    */
   @Bean
-  RateLimitPolicy rateLimitPolicy(RateLimitSettings settings, Clock clock) {
-    return new RateLimitPolicy(settings, clock);
+  RateLimitPolicy rateLimitPolicy(RateLimitSettings settings, Clock clock, MeterRegistry meters) {
+    return new RateLimitPolicy(settings, clock, meters);
   }
 
   /**

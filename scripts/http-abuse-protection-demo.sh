@@ -4,8 +4,13 @@
 # Compose environment, with the production limits of application.yaml and the real identity
 # provider: security headers on every surface, the request body limit (413), and the rate limits
 # (429 with Retry-After) per person, per service principal, per client address, for anonymous
-# callers and for starts of a sign-in. Requests are sent in parallel where a limit can only be
-# reached faster than one client sends sequentially.
+# callers and for starts of a sign-in.
+#
+# Each flood runs at a controlled rate (curl --rate) chosen so that only the limit under test can
+# refuse: a person's flood at 60 requests per second stays below the client-address limit (100 per
+# second), so every 429 it gets comes from the person's own limit (20 per second after a burst of
+# 300). Without the rate control the address limit, charged first, would refuse first and the
+# check would pass for the wrong reason (found through the per-limit refusal metric, OBS-02).
 #
 # Usage (with the Compose environment running: docker compose up --detach --wait):
 #   scripts/http-abuse-protection-demo.sh
@@ -63,11 +68,25 @@ header_of() { # header_of <header> <curl args...>: the value of one response hea
     | awk -v n="$(printf '%s' "$name" | tr 'A-Z' 'a-z')" -F': ' 'tolower($1) == n { print $2 }'
 }
 
-flood() { # flood <count> <parallelism> <curl args...>: prints "<n200>×200 <n429>×429 <other>"
+flood() { # flood <count> <parallelism> <curl args...>: prints "<n200> <n429> <other>"
   local count=$1 parallel=$2
   shift 2
   seq "$count" | xargs -P "$parallel" -I{} curl -sS --noproxy '*' --max-time 30 -o /dev/null \
     -w '%{http_code}\n' "$@" > "$jars/flood"
+  counts
+}
+
+paced() { # paced <count> <rate per second> <url> <curl args...>: one curl, one request after the
+  # other on a reused connection, started at the given rate; prints "<n200> <n429> <other>".
+  # Sequential on purpose: curl ignores --rate together with --parallel.
+  local count=$1 rate=$2 url=$3
+  shift 3
+  curl -sS --noproxy '*' --max-time 120 --rate "$rate/s" \
+    -o /dev/null -w '%{http_code}\n' "$@" "$url?n=[1-$count]" > "$jars/flood"
+  counts
+}
+
+counts() {
   printf '%s %s %s' "$(grep -c '^200$' "$jars/flood" || true)" \
     "$(grep -c '^429$' "$jars/flood" || true)" \
     "$(grep -vc '^200$\|^429$' "$jars/flood" || true)"
@@ -105,12 +124,14 @@ echo "== HTTP  a person is limited by identity: Ana floods, Bruno is unaffected"
 sign_in ana ana.synthetic
 sign_in bruno bruno.synthetic
 cp "$jars/ana" "$jars/ana-flood"
-read -r admitted refused other <<< "$(flood 600 50 -b "$jars/ana-flood" "$APP/app/api/v1/session")"
-check "HTTP  Ana's flood: some refused with 429" true "$([ "$refused" -gt 0 ] && echo true || echo false)"
+# 600 requests at 60 per second: under the address limit, over the person's sustained 20 per second.
+read -r admitted refused other <<< "$(paced 600 60 "$APP/app/api/v1/session" -b "$jars/ana-flood")"
+check "HTTP  Ana's flood: some refused with 429 (by her own limit)" true \
+  "$([ "$refused" -gt 0 ] && echo true || echo false)"
 check "HTTP  Ana's flood: at least the burst (300) admitted" true \
   "$([ "$admitted" -ge 300 ] && echo true || echo false)"
 check "HTTP  Ana's flood: nothing but 200 or 429" 0 "$other"
-echo "      (600 requests: $admitted admitted, $refused refused)"
+echo "      (600 requests at 60/s: $admitted admitted, $refused refused)"
 refusal=$(curl -sS --noproxy '*' --max-time 15 -D - -b "$jars/ana-flood" "$APP/app/api/v1/session" | tr -d '\r')
 if printf '%s' "$refusal" | grep -q '^HTTP/1.1 429'; then
   check "HTTP  the refusal says how long to wait" true \
@@ -128,27 +149,38 @@ check "HTTP  Ana is admitted again after the wait" 200 \
 
 echo "== HTTP  a service principal is limited by identity"
 token=$(token_for projects:read)
-read -r admitted refused other <<< "$(flood 600 50 -H "Authorization: Bearer $token" \
-  "$APP/api/v1/organizations/$(cat /proc/sys/kernel/random/uuid)/projects")"
-check "HTTP  the client's flood: some refused with 429" true \
+# 1,200 requests at 90 per second: under the address limit (100/s), over the client's 50/s.
+read -r admitted refused other <<< "$(paced 1200 90 \
+  "$APP/api/v1/organizations/$(cat /proc/sys/kernel/random/uuid)/projects" \
+  -H "Authorization: Bearer $token")"
+check "HTTP  the client's flood: some refused with 429 (by its own limit)" true \
   "$([ "$refused" -gt 0 ] && echo true || echo false)"
-echo "      (600 requests: $refused refused; the others answered by the API, here 404 for an unlinked organization)"
+echo "      (1200 requests at 90/s: $refused refused; the others answered by the API, here 404 for an unlinked organization)"
 
 echo "== HTTP  anonymous callers are limited per address"
-read -r admitted refused other <<< "$(flood 150 30 "$APP/actuator/health/liveness")"
-check "HTTP  probe flood from one address: some refused with 429" true \
+# 150 requests at 50 per second: far under the address limit, over the anonymous 2/s after 60.
+read -r admitted refused other <<< "$(paced 150 50 "$APP/actuator/health/liveness")"
+check "HTTP  probe flood from one address: some refused with 429 (anonymous limit)" true \
   "$([ "$refused" -gt 0 ] && echo true || echo false)"
-echo "      (150 requests: $admitted admitted, $refused refused)"
+echo "      (150 requests at 50/s: $admitted admitted, $refused refused)"
 
 echo "== HTTP  starts of a sign-in are limited per address, and a refused start creates no session"
-starts=""
-for _ in $(seq 35); do
-  starts="$starts$(curl -sS --noproxy '*' --max-time 15 -o /dev/null -w '%{http_code} ' "$APP/oauth2/authorization/keycloak")"
+# Each start is also charged to the anonymous limit, which the probe flood above emptied; waiting
+# for it to refill (60 at 2 per second) leaves the sign-in limit (30) as the only one that can refuse.
+sleep 35
+# The headers of the refused start itself are kept: checking a later request would race the refill.
+refused_start=""
+for _ in $(seq 40); do
+  curl -sS --noproxy '*' --max-time 15 -o /dev/null -D "$jars/start" "$APP/oauth2/authorization/keycloak"
+  if head -1 "$jars/start" | grep -q ' 429'; then
+    refused_start=$(tr -d '\r' < "$jars/start")
+    break
+  fi
 done
-check "HTTP  35 starts in a row: some refused" true \
-  "$(printf '%s' "$starts" | grep -q 429 && echo true || echo false)"
-check "HTTP  the refused start sets no cookie" "" \
-  "$(header_of Set-Cookie "$APP/oauth2/authorization/keycloak")"
+check "HTTP  40 starts in a row: one refused with 429" true \
+  "$([ -n "$refused_start" ] && echo true || echo false)"
+check "HTTP  the refused start sets no cookie (no session created)" 0 \
+  "$(printf '%s\n' "$refused_start" | grep -ci '^set-cookie:' || true)"
 
 echo "== HTTP  forged tokens are charged to the address before their signature is checked"
 read -r admitted refused other <<< "$(flood 1500 100 -H "Authorization: Bearer forged" \
