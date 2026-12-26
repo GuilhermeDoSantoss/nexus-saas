@@ -162,6 +162,41 @@ fica na memória de uma instância (ADR-004, "Sessão no P0").
   Reavaliar quando a cadeia do BFF (IAM-02) existir." Depois que `main` virar o branch padrão,
   a análise de `main` pode reabrir os mesmos alertas no novo caminho; a dispensa vale por alerta.
 
+### 5.2 Revisão de 2026-12-26 (`EXT-07`), sobre a `main` em `0c24a6f`
+
+Revisão refeita no código atual, alerta por alerta, sem reaproveitar a conclusão anterior.
+
+**As três chamadas, hoje.** `csrf(AbstractHttpConfigurer::disable)` está em
+`HttpSecurityConfiguration.java` nas linhas 150 (`managementSecurityFilterChain`), 207
+(`integrationApiSecurityFilterChain`) e 355 (`defaultSecurityFilterChain`). As três cadeias
+continuam `STATELESS` e não configuram login por formulário, Basic, remember-me nem certificado. A
+cadeia do BFF (linha 321) usa `csrf.spa()` com o cookie `XSRF-TOKEN` `Secure` e `SameSite=Strict`.
+
+**O que mudou desde 2026-12-23, conferido:**
+
+- As 15 operações de mutação do contrato estão todas sob `/app/**`, na cadeia do BFF com CSRF, sem
+  exceção (consulta sobre `openapi/nexus-api.yaml`): projetos, participantes, tarefas e convites
+  entraram depois e seguem a regra.
+- A API de integração deixou de ter catálogo vazio. Hoje tem 4 operações, todas `GET` de leitura
+  (`API-07`), nenhuma que altere estado.
+- A [campanha adversarial](ADVERSARIAL_CAMPAIGN.md) provou contra a pilha real e o Keycloak:
+  - o cookie de sessão não autentica a API de integração (ADV-19);
+  - um Bearer não autentica o BFF (ADV-20);
+  - mutação sem CSRF ou com o CSRF de outra sessão é recusada (ADV-24, ADV-25);
+  - preflight de outra origem não recebe CORS (ADV-26).
+
+**Conclusão por alerta:** os três continuam sem vulnerabilidade no contexto atual. O texto de
+triagem da seção 5 vale, com as linhas novas:
+
+| Alerta | Linha | Motivo na aba Security | Comentário |
+|---|---|---|---|
+| `managementSecurityFilterChain` | 150 | **Won't fix** | "Cadeia de /actuator/**: só GET dos probes, sem sessão, sem cookie e sem credencial; nenhuma mutação existe. Evidência: docs/security/HTTP_SECURITY_CHAINS.md, seção 5.2." |
+| `integrationApiSecurityFilterChain` | 207 | **Won't fix** | "API M2M stateless: só JWT no cabeçalho Authorization; 4 operações GET; sem sessão, sem cookie, sem CORS. Evidência: HTTP_SECURITY_CHAINS.md 5.2, ADVERSARIAL_CAMPAIGN.md ADV-19/20." |
+| `defaultSecurityFilterChain` | 355 | **Won't fix** | "Cadeia catch-all que nega toda requisição; sem sessão e sem credencial. Evidência: HTTP_SECURITY_CHAINS.md 5.2, HttpSecurityIntegrationTest." |
+
+A API de code scanning continua respondendo `403` a esta integração (consultada em 2026-12-26).
+Número, identificador e estado de cada alerta só são legíveis pelo responsável, na aba Security.
+
 ### 5.1 Revisão de 2026-12-23 (`EXT-07`), refeita do zero
 
 Revisão sobre a `main` em `8a4881f`, sem reaproveitar a conclusão anterior: as cadeias foram

@@ -18,9 +18,26 @@ storage:
     wal:
       path: /var/tempo/wal
 
+# Memory, measured under the load of VAL-02 (50 requests per second, every request traced):
+#   - With the defaults, the ingester keeps its head block in memory for up to 30 minutes or 500 MB.
+#     Cutting a block that large went past the container limit about 38 minutes after start, and
+#     every restart replayed the same block from the write-ahead log and was killed again (66
+#     restarts). Blocks of at most 5 minutes or 16 MiB keep each cut small.
+#   - Compacting three of those blocks (about 10 MB each on disk, much more decoded) still went
+#     past 256 MiB. The compactor now reads fewer traces ahead and writes through a smaller buffer,
+#     and the container has 384 MiB with the Go heap capped below it (compose.yaml).
+ingester:
+  max_block_duration: 5m
+  max_block_bytes: 16777216
+  trace_idle_period: 10s
+
 compactor:
   compaction:
     block_retention: 48h
+    max_block_bytes: 67108864
+    max_compaction_objects: 1000000
+    v2_prefetch_traces_count: 100
+    v2_out_buffer_bytes: 5242880
 
 usage_report:
   reporting_enabled: false

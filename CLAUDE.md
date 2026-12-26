@@ -269,6 +269,7 @@ registro de testes). Rodar a partir da raiz do repositório.
 | Subir PostgreSQL, Keycloak, o job de migração e a aplicação (a aplicação só inicia depois do job terminar com sucesso; ADR-018) | `docker compose up --detach --build --wait` | Sim |
 | Aplicar as migrations no host, antes do `bootRun` (o mesmo job do Compose) | `./gradlew :backend:migrateDatabase` | Sim |
 | Smoke test HTTP do ambiente em execução | `scripts/smoke-test.sh` | Sim |
+| Medição de carga (k6, 50 req/s por 10 min; ambiente em execução) | `scripts/performance/load-test.sh` | Sim |
 | Subir também a observabilidade (collector, Prometheus, Tempo, Loki, Grafana; `NEXUS_OTLP_ENABLED=true` no `.env`) | `docker compose --profile observability up --detach --wait` | Sim |
 | Derrubar o ambiente e apagar o volume | `docker compose down --volumes` | Sim |
 
@@ -290,6 +291,7 @@ Regras de uso:
 - No notebook de 4 GB, o ciclo normal é `:backend:test`. Os limites de memória dos serviços que
   ficam em execução no conjunto core somam 1.664 MiB; o job de migração (limite de 384 MiB) roda
   alguns segundos antes da aplicação e termina. O consumo real na máquina alvo ainda não foi medido
-  (`FND-10`); suítes pesadas ficam para o CI.
+  (`FND-10`). Uma simulação com limite de cgroup coube em 4 GiB e em 2,75 GiB (pico residente de
+  2,1 GiB, sem OOM; `docs/testing/PERFORMANCE.md`). Suítes pesadas ficam para o CI.
 - O `.env` nunca é versionado. Se ele for recriado, o volume do PostgreSQL precisa ser apagado
   junto, porque guarda as senhas com que foi inicializado.

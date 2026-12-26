@@ -23,7 +23,7 @@ flowchart TB
     keycloak["`**keycloak**<br/>keycloak/keycloak:26.8.4, start-dev<br/>127.0.0.1:8081 · mem_limit 768m<br/>healthcheck: /health/ready`"]
     migrate["`**migrate**<br/>mesma imagem, role de migração<br/>aplica o changelog e termina<br/>mem_limit 384m`"]
     volume["`**postgres-data**<br/>volume nomeado`"]
-    observability["`**profile observability** (opcional)<br/>OTel Collector, Prometheus, Tempo,<br/>Loki, Grafana · 127.0.0.1:3000 e :9090<br/>mem_limit somado 1.120m`"]
+    observability["`**profile observability** (opcional)<br/>OTel Collector, Prometheus, Tempo,<br/>Loki, Grafana · 127.0.0.1:3000 e :9090<br/>mem_limit somado 1.248m`"]
     migrate -->|"Liquibase"| postgres
     app -->|"JDBC · depends_on:<br/>migrate concluído"| postgres
     app -->|"JWKS:<br/>valida JWT"| keycloak

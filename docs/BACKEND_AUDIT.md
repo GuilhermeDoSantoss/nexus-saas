@@ -140,7 +140,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Teste: convite concorrente → um consumo | Atendido | `ACC-04` |
 | Integração PG: A não lê/altera B, insert falso, FK cruzada, sem contexto, pool A/B, sem bypass | Atendido | `ISO-02`, `ISO-05` |
 | E2E: onboarding A/B, troca de contexto, revogação, IDOR, CSRF, JWT inválido, ETag | Parcial | Provado em HTTP de integração (`ACC-05`, laboratórios); E2E de navegador depende de `WEB-12` |
-| Carga 50 req/s por 10 min, p95 | Ausente | `VAL-02` |
+| Carga 50 req/s por 10 min, p95 | Atendido em laboratório (em revisão): p95 de leitura de 3,5 a 3,8 ms, 0 falhas ([performance](testing/PERFORMANCE.md)) | `VAL-02` |
 | Recuperação: banco fora, restore isolado | Atendido | `VAL-03` (27 verificações); runbooks de indisponibilidade |
 
 ### 2.5 Seção 06: qualidade, operação e release
@@ -152,7 +152,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Main: repetir gates, imagem por SHA, smoke HTTP | Atendido | Job de imagem e smoke |
 | Main: E2E com serviços reais e **teste de upgrade de migration** | Ausente | Nenhum passo de upgrade de migration nem E2E no `ci.yml` |
 | Release tag | Ausente | `REL-04` |
-| Compose core limitado, profiles, secrets externos, `.env.example`, healthchecks, backup/restore | Atendido | `FND-06`, `VAL-03`; medição na máquina de 4 GB pendente (`FND-10`) |
+| Compose core limitado, profiles, secrets externos, `.env.example`, healthchecks, backup/restore | Atendido | `FND-06`, `VAL-03`; medição na máquina de 4 GB pendente (`FND-10`); simulada com limite de cgroup: pico residente de 2,1 GiB dentro de 4 GiB e de 2,75 GiB, sem OOM |
 | Entregáveis do repositório | Parcial | Existem README, C4, sequências, STACK, ADRs, PRD, threat model, testing, runbooks, checklist, `SECURITY.md`, `compose.yaml`, workflows, scripts, `openapi/`. Nomes diferentes do Blueprint: discovery e métricas em `docs/fde/DISCOVERY_BRIEF_*` e `docs/product/HYPOTHESES_AND_METRICS.md`; onboarding em `docs/fde/ONBOARDING_PLAN.md`. **Sem documento de handoff** (`DOC-02`) |
 | Dashboard RED por rota, rejeições de autorização, pool, quota, backlog | Ausente | `OBS-02` a `OBS-04` |
 | Runbooks: cross-tenant, noisy neighbor, quota, migração, restauração; RTO/RPO | Parcial | Cross-tenant, migração e restauração existem; **noisy neighbor e quota não**; RTO/RPO medidos só no laboratório de restauração |
@@ -192,7 +192,7 @@ conciliado (`PAY-00`), sem prova em sandbox.
 | Tema | Estado | Evidência ou lacuna |
 |---|---|---|
 | Consultas com `EXPLAIN ANALYZE` | Medido por capacidade | Planos de listagens, policies, auditoria (índices: de 481–546 para 3–56 buffers) |
-| Carga | Não medido | `VAL-02` (k6, 50 req/s); metas do Blueprint são hipóteses |
+| Carga | Medido em laboratório: 50 req/s por 10 min, p95 de leitura de 3,5 a 3,8 ms, 0 falhas; capacidade máxima não medida | `VAL-02` ([performance](testing/PERFORMANCE.md)) |
 | Métricas técnicas e de negócio | Ausente | Só o padrão do Actuator; nenhum contador de quota, rejeição ou pool exposto como métrica de negócio |
 | Tracing e logs centralizados | Ausente | Sem OpenTelemetry Collector, Tempo ou Loki |
 | Timeouts | Parcial | Provedor de identidade com limites (`SEC-06`); `lock_timeout` na quota; sem `statement_timeout` nem timeout de transação |

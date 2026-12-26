@@ -250,6 +250,34 @@ marcar *Require branches to be up to date*, clicar em *Add checks* e escolher os
 `non_fast_forward`, `pull_request` e `required_status_checks` com os seis contextos; o próximo PR
 deve mostrar os seis checks como *Required* e o botão de merge bloqueado até ficarem verdes.
 
+### 6.3.2 Estado em 2026-12-26 e o que mudou no passo a passo
+
+**Reconferido pela API em 2026-12-26:**
+
+- `main` é a branch padrão; o repositório é público;
+- o ruleset `main-protection` (id 30183177) continua com `enforcement=disabled`;
+- `GET /repos/.../branches/main/protection` responde `404 Branch not protected`;
+- a API de code scanning responde `403` a esta integração.
+
+O passo a passo da seção 6.3.1 continua valendo, com uma diferença: o CI ganhou o job
+`Infrastructure image scan (PostgreSQL, Keycloak)` (`L4`), que roda em todo PR, sem filtro de
+caminho, e passou na `main` em `0c24a6f`. Recomendação: incluí-lo em *Add checks* junto com os seis
+nomes da tabela, que passam a ser sete.
+
+**Validação depois de salvar:** a mesma da seção 6.3.1, com os sete contextos. A sessão confere
+pela API e registra no checklist antes de marcar o `EXT-06`.
+
+**Alertas do CodeQL (`EXT-07`):** a revisão por alerta, com as linhas atuais (150, 207 e 355) e o
+texto de dispensa de cada um, está em [cadeias HTTP, seção 5.2](../security/HTTP_SECURITY_CHAINS.md#52-revisão-de-2026-12-26-ext-07-sobre-a-main-em-0c24a6f).
+
+Passo a passo na aba Security:
+
+1. Abrir *Security* → *Code scanning*, filtrar por `is:open` e pela regra "Disabled Spring CSRF
+   protection".
+2. Em cada alerta, conferir que o arquivo e a linha batem com a tabela da seção 5.2. Um alerta em
+   outra linha ou em outro arquivo **não** deve ser dispensado: avise a sessão para reanalisá-lo.
+3. *Dismiss alert* → **Won't fix**, com o comentário correspondente da tabela.
+
 ### 6.4 Relato privado de vulnerabilidades
 
 **Settings** → **Advanced Security** → **Private vulnerability reporting** → **Enable**.

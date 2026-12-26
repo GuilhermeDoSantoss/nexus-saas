@@ -356,11 +356,13 @@ inteira em execução depois dos laboratórios (não é a medição no notebook 
 |---|---|---|---|
 | `otel-collector` | `otel/opentelemetry-collector-contrib:0.167.0` | 160 MiB | 66 MiB |
 | `prometheus` | `prom/prometheus:v3.17.0` | 256 MiB | 56 MiB |
-| `tempo` | `grafana/tempo:2.10.11` | 256 MiB | 141 MiB |
+| `tempo` | `grafana/tempo:2.10.11` | 384 MiB (era 256; ver abaixo) | 141 MiB em repouso; 302 MiB de pico sob carga |
 | `loki` | `grafana/loki:3.7.11` | 256 MiB | 87 MiB |
 | `grafana` | `grafana/grafana:12.4.18` | 192 MiB | 78 MiB |
 
-Soma dos limites do profile: 1.120 MiB; com o core, 2.784 MiB. Uso medido da pilha inteira: 1.382
+**Tempo, 256 → 384 MiB (`VAL-02`).** Sob 50 req/s, com toda requisição rastreada, o Tempo entrou em ciclo de mortes por memória, no corte e na compactação de blocos ([performance](../testing/PERFORMANCE.md), seção 4). Os blocos ficaram menores e a compactação mais leve, mas compactar continua passando de 256 MiB; com 384 MiB e `GOMEMLIMIT` de 300 MiB, 13 min de carga terminaram com 6 compactações, nenhum reinício e pico de 302 MiB.
+
+Soma dos limites do profile: 1.248 MiB; com o core, 2.912 MiB. Uso medido da pilha inteira: 1.382
 MiB. Imagens fixadas por tag e digest (`versions.lock`). Dependência nova da aplicação:
 `spring-boot-starter-opentelemetry` (gerenciada pelo BOM do Spring Boot), que traz o registro OTLP
 do Micrometer, a ponte de tracing e o exportador OTLP (31 artefatos no lockfile, entre eles okhttp,

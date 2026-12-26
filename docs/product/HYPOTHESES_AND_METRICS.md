@@ -31,7 +31,7 @@ validadas**.
 | H10 | Bloquear apenas a criação (sem apagar dados) na expiração do PRO preserva a confiança e incentiva a recontratação | Comportamento pós-expiração em piloto | Usuários arquivam projetos em massa ou abandonam | Não validada |
 | H11 | A trilha de auditoria é usada por OWNER e ADMIN | Frequência de consulta à auditoria | Tela praticamente sem acessos | Não validada |
 | H12 | Integradores conseguem integrar lendo apenas o OpenAPI | Teste com um desenvolvedor externo; número de dúvidas | Necessidade de suporte para concluir a integração | Não validada |
-| H13 | **Hipótese técnica de laboratório:** a aplicação sustenta 50 requisições por segundo por 10 minutos com p95 de leitura ≤ 200 ms | Teste k6 documentado (hardware, dataset, warm-up, commit) | Medição acima da meta ou taxa de erro relevante | Não validada |
+| H13 | **Hipótese técnica de laboratório:** a aplicação sustenta 50 requisições por segundo por 10 minutos com p95 de leitura ≤ 200 ms | Teste k6 documentado (hardware, dataset, warm-up, commit) | Medição acima da meta ou taxa de erro relevante | **Validada em laboratório (2026-12-26):** p95 de leitura de 3,5 a 3,8 ms, 0 falhas ([performance](../testing/PERFORMANCE.md)); não é SLA de produção |
 
 O que **não** conta como validação: revisão interna de produto, testes automatizados passando ou
 simulações com as organizações fictícias. Validação exige dados de uso ou pesquisa com pessoas
