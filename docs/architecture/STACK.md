@@ -443,6 +443,20 @@ Valor de laboratório, não de produção: muda com o volume real e deve ser rev
 Mutação: sem o parâmetro, 4 dos 5 testes reprovam (o de `lock_timeout` independe dele, por
 desenho).
 
+**Cobertura confirmada (`R-17`, aceito em 2026-12-26):** transações de leitura e de escrita do
+executor de tenant, as transações somente leitura da API de integração (`API-07`) e as instruções
+fora do executor (resolução de acesso, lookups) usam o mesmo pool e recebem o mesmo limite. O
+administrador do banco, que executa os runbooks de operação (vínculos de service principal,
+suspensão de organização), e a role de migrations não recebem o limite (`StatementTimeoutIntegrationTest`).
+
+**Limite por instrução, não por transação.** O `statement_timeout` corta **cada instrução** que passa
+de 8 s, incluindo o tempo em que ela esperou um lock; não limita o **tempo total** de uma transação.
+Uma transação com várias instruções rápidas pode durar mais que 8 s no total, e uma transação aberta
+sem instrução em execução não é cortada por ele. Isso é aceitável porque nenhuma transação da
+aplicação espera algo externo (nenhuma chamada HTTP dentro de transação) e todas são curtas; um teto
+de tempo total, se for preciso, é `idle_in_transaction_session_timeout` ou um limite no executor, a
+decidir com os pagamentos.
+
 **Fora do escopo:** `idle_in_transaction_session_timeout` não é necessário hoje, porque nenhuma
 transação da aplicação fica aberta à espera de algo externo (regra: nenhuma chamada HTTP dentro de
 transação).

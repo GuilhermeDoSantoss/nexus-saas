@@ -74,7 +74,10 @@ class MembershipLookupIntegrationTest {
             "lookup-" + organization.toString().substring(0, 13));
       }
       execute(
-          superuser, "update public.tenants set status = 'SUSPENDED' where id = ?", organizationC);
+          superuser,
+          "update public.tenants set status = 'SUSPENDED', suspended_at = now(),"
+              + " suspension_reason = 'TERMS_VIOLATION' where id = ?",
+          organizationC);
       for (int person = 1; person <= 4; person++) {
         people[person] = UUID.randomUUID();
         subjects[person] = "lookup-person-" + person + "-" + people[person];

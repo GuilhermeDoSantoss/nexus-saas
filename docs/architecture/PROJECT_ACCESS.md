@@ -234,7 +234,8 @@ plano; fica para quando houver atribuições em volume (`PRJ-05`), com nova medi
 ## 10. Limites conhecidos
 
 - A suspensão da organização é verificada na resolução da requisição, não de novo na transação
-  (como na criação); nenhuma rota suspende organizações hoje (`ORG-04`).
+  (como na criação); uma requisição já resolvida pode terminar ([suspensão](ORGANIZATION_SUSPENSION.md),
+  seção 4).
 - Cursores de membros e convites continuam só posicionando a lista quando vêm de outra organização;
   a vinculação à organização é dos projetos, por causa do FR-API-04.
 - Sem idempotência na alteração: repetir o mesmo `PATCH` com o `ETag` já consumido responde `412`,

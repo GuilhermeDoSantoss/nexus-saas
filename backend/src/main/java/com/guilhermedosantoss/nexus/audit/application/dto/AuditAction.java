@@ -25,6 +25,11 @@ import java.util.regex.Pattern;
 public enum AuditAction {
   ORGANIZATION_PROVISIONED("organization.provisioned", "organization", IdentifierFormat.UUID),
   ORGANIZATION_RENAMED("organization.renamed", "organization", IdentifierFormat.UUID),
+  // Written by the operator procedure public.change_organization_status (ORG-04), not by Java code:
+  // listed so the catalog, the document and the trail's readers know every action that exists.
+  // The actor is the platform operator's identifier, not a member.
+  ORGANIZATION_SUSPENDED("organization.suspended", "organization", IdentifierFormat.UUID),
+  ORGANIZATION_REACTIVATED("organization.reactivated", "organization", IdentifierFormat.UUID),
   MEMBERSHIP_ROLE_CHANGED("membership.role_changed", "membership", IdentifierFormat.UUID, true),
   MEMBERSHIP_REMOVED("membership.removed", "membership", IdentifierFormat.UUID),
   INVITATION_CREATED("invitation.created", "invitation", IdentifierFormat.UUID),

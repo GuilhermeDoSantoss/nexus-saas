@@ -1,0 +1,358 @@
+package com.guilhermedosantoss.nexus.organizations.adapter.outbound.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
+import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationRepository;
+import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.OperatorRunbook;
+import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
+import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+/**
+ * Suspension and reactivation of an organization ({@code ORG-04}, {@code GOV-21}) through the
+ * operator runbook, executed verbatim against PostgreSQL as the database administrator.
+ *
+ * <p>What it proves: each change writes state, history and audit in one transaction; a repetition,
+ * an unknown organization or operator, a wrong reason or a failing audit insert changes nothing; no
+ * other row of the organization is touched; the runtime role has no power over any of it; another
+ * organization is unaffected; a business transaction holding the organization row serializes with
+ * the suspension instead of deadlocking.
+ */
+@IntegrationTest
+class OrganizationSuspensionIntegrationTest {
+
+  private static final OperatorRunbook RUNBOOK =
+      new OperatorRunbook("docs/operations/runbooks/organization-suspension.md");
+
+  @Autowired private OrganizationRepository organizations;
+  @Autowired private MembershipRepository memberships;
+  @Autowired private TenantTransactionRunner transactions;
+
+  private TenantId a;
+  private TenantId b;
+  private UUID operator;
+
+  @BeforeEach
+  void twoOrganizationsAndAnOperator() throws SQLException {
+    TenantAccessScenario scenario =
+        new TenantAccessScenario(organizations, memberships, transactions);
+    a = scenario.organization("Suspensão A");
+    b = scenario.organization("Suspensão B");
+    operator = register("op-" + UUID.randomUUID().toString().substring(0, 8));
+  }
+
+  @Test
+  void suspensionAndReactivationWriteStateHistoryAndAuditTogether() throws SQLException {
+    assertThat(suspend(a, "SECURITY_INCIDENT").getFirst()).contains("SUSPENDED 1");
+    assertThat(status(a)).startsWith("SUSPENDED SECURITY_INCIDENT ").endsWith(" 1");
+    assertThat(history(a)).hasSize(1);
+    assertThat(history(a).getFirst())
+        .contains("ACTIVE SUSPENDED SECURITY_INCIDENT", "OPS-TEST-0001");
+    assertThat(audit(a))
+        .containsExactly("organization.suspended " + operator + " " + a + " OPS-TEST-0001");
+
+    assertThat(reactivate(a, "ISSUE_RESOLVED").getFirst()).contains("ACTIVE 2");
+    assertThat(status(a)).isEqualTo("ACTIVE null null 2");
+    assertThat(history(a)).hasSize(2);
+    assertThat(history(a).getLast()).contains("SUSPENDED ACTIVE ISSUE_RESOLVED");
+    assertThat(audit(a))
+        .containsExactly(
+            "organization.suspended " + operator + " " + a + " OPS-TEST-0001",
+            "organization.reactivated " + operator + " " + a + " OPS-TEST-0001");
+  }
+
+  /** The domain rule: changing to the state it already has is a conflict, not a no-op. */
+  @Test
+  void aRepetitionIsRefusedAndChangesNothing() throws SQLException {
+    suspend(a, "CUSTOMER_REQUEST");
+
+    assertRefused(() -> suspend(a, "CUSTOMER_REQUEST"), "NXO03");
+    assertThat(status(a)).endsWith(" 1");
+    assertThat(history(a)).hasSize(1);
+
+    reactivate(a, "CUSTOMER_REQUEST");
+    assertRefused(() -> reactivate(a, "CUSTOMER_REQUEST"), "NXO03");
+    assertThat(status(a)).isEqualTo("ACTIVE null null 2");
+    assertThat(history(a)).hasSize(2);
+    assertThat(audit(a)).hasSize(2);
+  }
+
+  @Test
+  void anUnknownOrganizationOperatorReasonOrReferenceChangesNothing() throws SQLException {
+    TenantId unknown = new TenantId(UUID.randomUUID());
+    assertRefused(() -> suspend(unknown, "TERMS_VIOLATION"), "NXO02");
+
+    assertRefused(
+        () -> RUNBOOK.query("suspend", variables(UUID.randomUUID(), a, "TERMS_VIOLATION")),
+        "NXO01");
+    RUNBOOK.run("disable-operator", Map.of("handle", handleOf(operator)));
+    assertRefused(() -> suspend(a, "TERMS_VIOLATION"), "NXO01");
+
+    UUID active = register("op-" + UUID.randomUUID().toString().substring(0, 8));
+    // A reactivation reason for a suspension, and an unknown reason.
+    assertRefused(() -> RUNBOOK.query("suspend", variables(active, a, "ISSUE_RESOLVED")), "NXO04");
+    assertRefused(() -> RUNBOOK.query("suspend", variables(active, a, "BECAUSE")), "NXO04");
+    Map<String, Object> badReference = new HashMap<>(variables(active, a, "LEGAL_REQUEST"));
+    badReference.put("reference", "x");
+    assertRefused(() -> RUNBOOK.query("suspend", badReference), "23514");
+
+    assertThat(status(a)).isEqualTo("ACTIVE null null 0");
+    assertThat(history(a)).isEmpty();
+    assertThat(audit(a)).isEmpty();
+  }
+
+  /** No state change without its audit event: a failing audit insert undoes everything. */
+  @Test
+  void aFailingAuditInsertRollsBackTheWholeChange() throws SQLException {
+    // A fault injected for this organization only: the audit insert of the procedure fails.
+    String fault = "test_audit_fault_" + a.value().toString().replace("-", "");
+    try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser();
+        Statement statement = admin.createStatement()) {
+      statement.execute(
+          "create function public."
+              + fault
+              + "() returns trigger language plpgsql as $$ begin if new.tenant_id = '"
+              + a
+              + "' then raise exception 'audit unavailable'; end if; return new; end $$");
+      statement.execute(
+          "create trigger "
+              + fault
+              + " before insert on public.audit_events for each row execute function public."
+              + fault
+              + "()");
+    }
+    try {
+      assertThatThrownBy(() -> suspend(a, "TERMS_VIOLATION"))
+          .hasMessageContaining("audit unavailable");
+    } finally {
+      try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser();
+          Statement statement = admin.createStatement()) {
+        statement.execute("drop trigger " + fault + " on public.audit_events");
+        statement.execute("drop function public." + fault + "()");
+      }
+    }
+
+    assertThat(status(a)).isEqualTo("ACTIVE null null 0");
+    assertThat(history(a)).isEmpty();
+    assertThat(audit(a)).isEmpty();
+  }
+
+  /** Nothing of the organization is deleted or changed by a suspension and a reactivation. */
+  @Test
+  void suspensionAndReactivationTouchNothingElse() throws SQLException {
+    Map<String, Long> before = footprint(a);
+
+    suspend(a, "TERMS_VIOLATION");
+    assertThat(footprint(a)).isEqualTo(before);
+    reactivate(a, "SUSPENDED_IN_ERROR");
+
+    assertThat(footprint(a)).isEqualTo(before);
+  }
+
+  @Test
+  void anotherOrganizationIsUnaffected() throws SQLException {
+    suspend(a, "TERMS_VIOLATION");
+
+    assertThat(status(b)).isEqualTo("ACTIVE null null 0");
+    assertThat(history(b)).isEmpty();
+    assertThat(audit(b)).isEmpty();
+  }
+
+  /** The application can neither run the procedure nor read or write what it changes. */
+  @Test
+  void theRuntimeRoleHasNoPowerOverTheLifecycle() throws SQLException {
+    try (Connection runtime =
+        DriverManager.getConnection(
+            PostgresTestDatabase.shared().jdbcUrl(),
+            PostgresTestDatabase.RUNTIME_ROLE,
+            PostgresTestDatabase.shared().runtimePassword())) {
+      List<String> statements =
+          List.of(
+              "select * from public.change_organization_status('"
+                  + operator
+                  + "', '"
+                  + a
+                  + "', 'SUSPENDED', 'TERMS_VIOLATION', 'OPS-TEST-0001')",
+              "select count(*) from public.platform_operators",
+              "select count(*) from public.organization_status_changes",
+              "update public.tenants set status = 'SUSPENDED' where id = '" + a + "'");
+      for (String sql : statements) {
+        try (Statement statement = runtime.createStatement()) {
+          assertThatThrownBy(() -> statement.execute(sql))
+              .as(sql)
+              .hasMessageContaining("permission denied");
+        }
+      }
+    }
+    assertThat(status(a)).isEqualTo("ACTIVE null null 0");
+  }
+
+  /**
+   * A business transaction that holds the organization row (the settings change locks it) makes the
+   * suspension wait, then the suspension applies: serialized, no deadlock, no lost change.
+   */
+  @Test
+  void aTransactionHoldingTheOrganizationRowSerializesWithTheSuspension() throws Exception {
+    try (Connection holder = PostgresTestDatabase.shared().connectAsSuperuser()) {
+      holder.setAutoCommit(false);
+      try (PreparedStatement lock =
+          holder.prepareStatement("update public.tenants set version = version + 1 where id = ?")) {
+        lock.setObject(1, a.value());
+        lock.executeUpdate();
+      }
+
+      CompletableFuture<List<String>> suspension =
+          CompletableFuture.supplyAsync(() -> {
+            try {
+              return suspend(a, "TERMS_VIOLATION");
+            } catch (SQLException failure) {
+              throw new IllegalStateException(failure);
+            }
+          });
+      Thread.sleep(500);
+      assertThat(suspension).as("waits for the row lock").isNotDone();
+
+      holder.commit();
+      assertThat(suspension.get(10, TimeUnit.SECONDS).getFirst()).contains("SUSPENDED 2");
+    }
+    assertThat(status(a)).startsWith("SUSPENDED TERMS_VIOLATION").endsWith(" 2");
+  }
+
+  private UUID register(String handle) throws SQLException {
+    String row = RUNBOOK.query("register-operator", Map.of("handle", handle)).getFirst();
+    return UUID.fromString(row.substring(0, row.indexOf(' ')));
+  }
+
+  private String handleOf(UUID id) throws SQLException {
+    try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            admin.prepareStatement("select handle from public.platform_operators where id = ?")) {
+      statement.setObject(1, id);
+      try (ResultSet row = statement.executeQuery()) {
+        row.next();
+        return row.getString(1);
+      }
+    }
+  }
+
+  private List<String> suspend(TenantId tenant, String reason) throws SQLException {
+    return RUNBOOK.query("suspend", variables(operator, tenant, reason));
+  }
+
+  private List<String> reactivate(TenantId tenant, String reason) throws SQLException {
+    return RUNBOOK.query("reactivate", variables(operator, tenant, reason));
+  }
+
+  private static Map<String, Object> variables(UUID operatorId, TenantId tenant, String reason) {
+    return Map.of(
+        "operator_id",
+        operatorId,
+        "tenant_id",
+        tenant.value(),
+        "reason",
+        reason,
+        "reference",
+        "OPS-TEST-0001");
+  }
+
+  // status reason suspended-at-present version
+  private static String status(TenantId tenant) throws SQLException {
+    String row = RUNBOOK.query("status", Map.of("tenant_id", tenant.value())).getFirst();
+    String[] parts = row.split(" ");
+    String suspendedAt = parts.length > 4 ? "present" : parts[2];
+    return parts[0] + " " + parts[1] + " " + suspendedAt + " " + parts[parts.length - 1];
+  }
+
+  private static List<String> history(TenantId tenant) throws SQLException {
+    return RUNBOOK.query("history", Map.of("tenant_id", tenant.value()));
+  }
+
+  private static List<String> audit(TenantId tenant) throws SQLException {
+    List<String> rows = new ArrayList<>();
+    try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            admin.prepareStatement(
+                "select action, actor_identity_id, resource_id, correlation_id"
+                    + " from public.audit_events where tenant_id = ?"
+                    + " and action in ('organization.suspended', 'organization.reactivated')"
+                    + " order by occurred_at, id")) {
+      statement.setObject(1, tenant.value());
+      try (ResultSet row = statement.executeQuery()) {
+        while (row.next()) {
+          rows.add(
+              row.getString(1)
+                  + " "
+                  + row.getString(2)
+                  + " "
+                  + row.getString(3)
+                  + " "
+                  + row.getString(4));
+        }
+      }
+    }
+    return rows;
+  }
+
+  private static Map<String, Long> footprint(TenantId tenant) throws SQLException {
+    Map<String, Long> counts = new TreeMap<>();
+    try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser()) {
+      for (String table :
+          List.of(
+              "memberships",
+              "invitations",
+              "projects",
+              "project_members",
+              "tasks",
+              "subscriptions",
+              "usage",
+              "service_principal_links")) {
+        try (PreparedStatement statement =
+            admin.prepareStatement(
+                "select count(*), coalesce(sum(hashtext(t::text)), 0) from public."
+                    + table
+                    + " t where t.tenant_id = ?")) {
+          statement.setObject(1, tenant.value());
+          try (ResultSet row = statement.executeQuery()) {
+            row.next();
+            counts.put(table + ".rows", row.getLong(1));
+            counts.put(table + ".content", row.getLong(2));
+          }
+        }
+      }
+    }
+    return counts;
+  }
+
+  private static void assertRefused(ThrowingCall call, String sqlState) {
+    assertThatThrownBy(call::run)
+        .isInstanceOf(SQLException.class)
+        .satisfies(
+            failure -> assertThat(((SQLException) failure).getSQLState()).isEqualTo(sqlState));
+  }
+
+  @FunctionalInterface
+  private interface ThrowingCall {
+    void run() throws Exception;
+  }
+}

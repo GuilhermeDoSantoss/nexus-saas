@@ -245,8 +245,10 @@ de membros (`organization.member_not_found`, `organization.last_owner`,
 `organization.invalid_member_role`, `organization.invalid_member_cursor`) e
 `identity.invalid_identifier` são observáveis nas rotas de administração de membros (`ACC-02`).
 Os códigos `invitation.*` são observáveis nas rotas de convites (`ACC-03`).
-`organization.invalid_status_transition` e `organization.membership_already_exists` existem no
-domínio e na persistência e passam a sê-lo com a suspensão (`ORG-04`) e o aceite (`ACC-04`). `organization.slug_unavailable` revela
+`organization.membership_already_exists` é observável no aceite (`ACC-04`).
+`organization.invalid_status_transition` existe no domínio; a suspensão (`ORG-04`) não tem rota HTTP,
+e a repetição de uma suspensão ou reativação é recusada pelo procedimento do banco com o SQLSTATE
+`NXO03` ([runbook](../operations/runbooks/organization-suspension.md)). `organization.slug_unavailable` revela
 que algum slug está em uso, e nada mais; a sondagem sistemática é tratada pela limitação de taxa
 (`SEC-02`). Uma violação de qualquer outra constraint de `tenants` não é conflito: é defeito e
 responde `500` (seção 3).

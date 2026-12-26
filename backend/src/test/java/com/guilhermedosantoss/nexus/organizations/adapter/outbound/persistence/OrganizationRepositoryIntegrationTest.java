@@ -250,7 +250,8 @@ class OrganizationRepositoryIntegrationTest {
     Organization organization = newOrganization("To suspend", newSlug());
     transactions.run(contextOf(organization), () -> organizations.add(organization));
     asSuperuser(
-        "update public.tenants set status = 'SUSPENDED', version = 1 where id = ?",
+        "update public.tenants set status = 'SUSPENDED', suspended_at = now(),"
+            + " suspension_reason = 'TERMS_VIOLATION', version = 1 where id = ?",
         organization.id().value());
 
     Organization read =

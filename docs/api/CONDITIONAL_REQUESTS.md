@@ -55,8 +55,8 @@ As outras partes do corpo (nome, slug e status) só mudam junto com a versão ou
 
 - o nome muda pelo `UPDATE` que incrementa a versão;
 - o slug é imutável;
-- o status só muda pela suspensão (`ORG-04`), ainda não implementada. Ela terá de incrementar a
-  versão, e isso está registrado como critério dela.
+- o status só muda pela suspensão e pela reativação (`ORG-04`), que incrementam a versão
+  (`OrganizationSuspensionIntegrationTest`).
 
 **Projetos (`PRJ-01` a `PRJ-03`): a versão sozinha.** O corpo de um projeto é igual para todo membro
 que pode lê-lo: nenhum papel, permissão ou atribuição de quem lê aparece nele. A tag é só a versão

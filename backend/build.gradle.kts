@@ -154,6 +154,8 @@ val integrationTest by tasks.registering(Test::class) {
         "infra/postgres/init/10-provision-roles.sh",
         // ServicePrincipalLinkIntegrationTest runs the SQL blocks of the runbook verbatim.
         "docs/operations/runbooks/service-principal-link.md",
+        // OrganizationSuspensionIntegrationTest: the operator runbook of ORG-04, executed verbatim.
+        "docs/operations/runbooks/organization-suspension.md",
         // OpenApiContractIntegrationTest: the versioned contract must be the one the code generates,
         // and every error code it names must be in the catalogue.
         "openapi/nexus-api.yaml",

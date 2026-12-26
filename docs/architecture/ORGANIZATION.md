@@ -70,7 +70,7 @@ Decisões e por quê:
   principal (Blueprint); o slug é só um rótulo.
 - **Estados separados (`GOV-15`)**: organização suspensa não é assinatura suspensa ou expirada,
   nem membership revogada, nem identidade desativada. Quem suspende e o que a suspensão bloqueia é
-  o `GOV-21`, com a administração da organização (`ORG-04`). Este PR só nomeia os estados.
+  o `GOV-21`, implementado no `ORG-04` ([suspensão](ORGANIZATION_SUSPENSION.md)).
 
 Erros publicados (nenhum é observável em HTTP ainda; ver o [catálogo de erros](../api/ERROR_CATALOG.md)):
 

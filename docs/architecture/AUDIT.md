@@ -204,6 +204,8 @@ reexecuta esse teste sempre que este documento muda.
 |---|---|---|---|---|
 | `organization.provisioned` | `organization` | UUID | `ORG-02` | Organização criada; identificador da organização |
 | `organization.renamed` | `organization` | UUID | `ORG-03` | Nome da organização alterado pelo OWNER; nunca o nome em si |
+| `organization.suspended` | `organization` | UUID | `ORG-04` | Organização suspensa pelo operador da plataforma (runbook); ator é o identificador do operador; `correlation_id` é a referência da mudança |
+| `organization.reactivated` | `organization` | UUID | `ORG-04` | Organização reativada pelo operador da plataforma (runbook); mesmo formato da suspensão |
 | `membership.role_changed` | `membership` | UUID | `ACC-02` | Papel de um membro trocado; identificador da identidade e os dois papéis |
 | `membership.removed` | `membership` | UUID | `ACC-02` | Membro removido; identificador da identidade |
 | `invitation.created` | `invitation` | UUID | `ACC-03` | Convite emitido; identificador do convite, nunca o e-mail nem o token |

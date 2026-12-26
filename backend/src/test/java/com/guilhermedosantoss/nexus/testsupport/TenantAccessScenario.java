@@ -77,17 +77,23 @@ public final class TenantAccessScenario {
         person.value());
   }
 
-  /** Suspends an active organization, as organization administration will. */
+  /**
+   * Suspends an active organization, writing the state the operator procedure writes ({@code
+   * ORG-04}) without its history and audit event: for tests about the effect of a suspension, not
+   * about the procedure itself ({@code OrganizationSuspensionIntegrationTest}).
+   */
   public static void suspend(TenantId tenant) throws SQLException {
     superuserUpdate(
-        "update public.tenants set status = 'SUSPENDED' where id = ? and status = 'ACTIVE'",
+        "update public.tenants set status = 'SUSPENDED', suspended_at = now(),"
+            + " suspension_reason = 'TERMS_VIOLATION' where id = ? and status = 'ACTIVE'",
         tenant.value());
   }
 
   /** Reactivates a suspended organization. */
   public static void reactivate(TenantId tenant) throws SQLException {
     superuserUpdate(
-        "update public.tenants set status = 'ACTIVE' where id = ? and status = 'SUSPENDED'",
+        "update public.tenants set status = 'ACTIVE', suspended_at = null, suspension_reason = null"
+            + " where id = ? and status = 'SUSPENDED'",
         tenant.value());
   }
 

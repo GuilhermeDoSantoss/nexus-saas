@@ -254,7 +254,7 @@ Cinco situações parecidas no nome e diferentes no efeito (decisão `GOV-15`, 2
 
 | Conceito | Onde vive | Gatilho | Efeito no acesso | Efeito no plano e na quota | Efeito nos dados | Como se sai |
 |---|---|---|---|---|---|---|
-| **Organização suspensa** | Aggregate `Organization`; `tenants.status = 'SUSPENDED'`; **armazenado**; módulo `organizations` | Ação de suspender. Ator e contrato em aberto | Toda operação de negócio da organização negada com `403` e `code` específico. Restam a autenticação e a lista de organizações da identidade | Nenhum: a assinatura não muda e o período segue o calendário (ponto a confirmar 6) | Preservados; nada é excluído ou arquivado | Reativação: `SUSPENDED → ACTIVE` |
+| **Organização suspensa** | Aggregate `Organization`; `tenants.status = 'SUSPENDED'`; **armazenado**; módulo `organizations` | Procedimento `change_organization_status`, executado pelo operador da plataforma por runbook (`GOV-21`, `ORG-04`) | Toda operação de negócio da organização negada com `403` e `code` específico. Restam a autenticação e a lista de organizações da identidade | Nenhum: a assinatura não muda e o período segue o calendário (`GOV-21`) | Preservados; nada é excluído ou arquivado | Reativação: `SUSPENDED → ACTIVE` |
 | **Assinatura suspensa** | Aggregate `Subscription`; `subscriptions.status = 'SUSPENDED'`; **armazenado**; módulo `entitlements` | Estorno ou chargeback confirmado por consulta autenticada ao provedor (posterior ao P0) | Nenhum bloqueio: a organização continua `ACTIVE` | Plano efetivo FREE (5). Criação de projeto bloqueada enquanto os ativos forem 5 ou mais | Preservados; projetos e tarefas continuam legíveis e editáveis | Não definido se a mesma assinatura volta a `ACTIVE`; pela regra atual, uma nova contratação confirmada cria outro período (ponto a confirmar 7) |
 | **Assinatura expirada** | **Derivado, não armazenado**: a linha continua `ACTIVE` com `ends_at` no passado; calculado por `entitlements` | Passagem do tempo: `agora >= ends_at`. Sem rotina | Nenhum bloqueio | Plano efetivo FREE (5). Criação de projeto bloqueada enquanto os ativos forem 5 ou mais | Preservados; nada é excluído ou arquivado; o vencimento é registrado na auditoria | Nova contratação confirmada: o período começa na confirmação. Arquivar projetos libera a criação dentro do FREE |
 | **Pagamento pendente** | Aggregate `Payment`; `payments.status` em `CREATED`, `AWAITING_PAYMENT` ou `PROCESSING`; **armazenado**; módulo `payments` | Cobrança criada e ainda sem resultado final | Nenhum | Plano vigente preservado; o PRO não é ativado. Uma cobrança em aberto por organização (ADR-007) | Nenhum | Confirmação verificada no provedor, recusa, expiração ou cancelamento |
@@ -271,9 +271,9 @@ recusado.
 2. Se `CANCELED` de `Task` deve permanecer terminal.
 3. Transições diretas de `Payment` (em especial `PROCESSING → AWAITING_PAYMENT` e
    `CREATED → CANCELED`).
-4. **Ator e contrato da suspensão e da reativação de organização.** O efeito da suspensão foi
-   decidido (`GOV-15`); quem executa a ação, por qual contrato e com qual auditoria, não. O
-   blueprint diz que o operador da plataforma não tem acesso implícito.
+4. ~~Ator e contrato da suspensão e da reativação de organização~~: decidido no `GOV-21`
+   (operador da plataforma, por runbook, com histórico e auditoria na mesma transação) e
+   implementado no `ORG-04` ([suspensão](../ORGANIZATION_SUSPENSION.md)).
 5. **Acesso somente leitura durante a suspensão.** Foi considerado e não adotado: a decisão
    fala em bloquear as operações de negócio, e a política única adotada nega leituras e
    mutações. É a alternativa a aplicar se o responsável preferir que os membros continuem

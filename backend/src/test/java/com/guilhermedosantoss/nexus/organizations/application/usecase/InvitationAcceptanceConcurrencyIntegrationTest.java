@@ -228,7 +228,8 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
       suspension.setAutoCommit(false);
       try (PreparedStatement statement =
           suspension.prepareStatement(
-              "update public.tenants set status = 'SUSPENDED' where id = ?")) {
+              "update public.tenants set status = 'SUSPENDED', suspended_at = now(),"
+                  + " suspension_reason = 'TERMS_VIOLATION' where id = ?")) {
         statement.setObject(1, a.value());
         statement.executeUpdate();
       }

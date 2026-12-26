@@ -86,6 +86,14 @@ public record GlobalTableDeclaration(
                   + " catalog changes only by migration.",
               Set.of("SELECT(code)", "SELECT(active_project_limit)", "SELECT(requires_payment)"),
               List.of(new RuntimePolicy("r", "true", null))),
+          "platform_operators",
+          new GlobalTableDeclaration(
+              "The platform operators allowed to suspend and reactivate organizations (ORG-04,"
+                  + " GOV-21). Written and read only by the database administrator through the"
+                  + " runbook; the runtime role has no privilege and no policy on it, so the"
+                  + " application can neither list operators nor make one.",
+              Set.of(),
+              List.of()),
           "provisioning_requests",
           new GlobalTableDeclaration(
               "The idempotency record of organization provisioning (ORG-02, ADR-014): it exists"

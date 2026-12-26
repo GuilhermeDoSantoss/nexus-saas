@@ -181,8 +181,9 @@ independentes; nenhum altera o outro.
 
 Detalhe por estado (onde vive, gatilho, como se sai) em
 [máquinas de estado](../architecture/data/state-machines.md#7-estados-que-não-se-confundem).
-Ainda sem decisão: quem pode suspender e reativar uma organização, e se o período do PRO corre
-durante a suspensão (padrão documentado: corre; o período é de calendário).
+Decidido no `GOV-21` (2026-12-26): somente um operador da plataforma suspende e reativa, por runbook,
+sem rota HTTP; o período do PRO corre pelo calendário durante a suspensão; nada é apagado; a
+reativação não devolve permissão revogada ([suspensão](../architecture/ORGANIZATION_SUSPENSION.md)).
 
 ## 4. Máquina de estados de pagamentos
 

@@ -383,6 +383,41 @@ case "$(admin_expecting_error "begin; delete from public.audit_events; rollback;
   *) fail "the audit trail accepted a change after the restore" ;;
 esac
 
+# ORG-04: every suspended organization came back with its reason, its history and its audit event,
+# the procedure still works on the restored database (inside a transaction that is rolled back), and
+# the runtime role still cannot run it. Skipped when no organization is suspended.
+suspended_org=$(admin "select id from public.tenants where status = 'SUSPENDED' order by id limit 1")
+if [ -n "$suspended_org" ]; then
+  incomplete=$(admin "select count(*) from public.tenants t
+                       where t.status = 'SUSPENDED'
+                         and (t.suspension_reason is null
+                              or not exists (select 1 from public.organization_status_changes c
+                                              where c.tenant_id = t.id and c.to_status = 'SUSPENDED')
+                              or not exists (select 1 from public.audit_events e
+                                              where e.tenant_id = t.id and e.action = 'organization.suspended'))
+                         and t.suspension_reason <> 'UNRECORDED'")
+  if [ "$incomplete" = "0" ]; then
+    pass "every suspended organization came back with its reason, history and audit event"
+  else
+    fail "$incomplete suspended organization(s) lost their reason, history or audit event"
+  fi
+  operator=$(admin "select operator_id from public.organization_status_changes
+                     where tenant_id = '$suspended_org' order by changed_at desc limit 1")
+  reactivated=$(admin "begin;
+                       select status from public.change_organization_status(
+                         '$operator', '$suspended_org', 'ACTIVE', 'ISSUE_RESOLVED', 'RESTORE-CHECK-0001');
+                       rollback;" | sed -n 2p)
+  runtime_call=$(as_app "select status from public.change_organization_status(
+                           '$operator', '$suspended_org', 'ACTIVE', 'ISSUE_RESOLVED', 'RESTORE-CHECK-0001');" 2>&1 || true)
+  if [ "$reactivated" = "ACTIVE" ] \
+      && [ "$(admin "select status from public.tenants where id = '$suspended_org'")" = "SUSPENDED" ] \
+      && case "$runtime_call" in *"permission denied"*) true ;; *) false ;; esac; then
+    pass "the suspension procedure works on the restored database and the runtime role cannot run it"
+  else
+    fail "the suspension procedure or its privileges did not come back as before"
+  fi
+fi
+
 # 4. Constraints
 case "$(admin_expecting_error "begin; insert into public.tenants (id, slug, name)
                 values (gen_random_uuid(), 'Not A Slug', 'Probe'); rollback;")" in
