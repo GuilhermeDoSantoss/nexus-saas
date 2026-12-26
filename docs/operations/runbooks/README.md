@@ -43,9 +43,11 @@ Ferramentas usadas nos comandos, além de Docker e Compose: `curl`, `jq` e `pyth
 | [Readiness não está `UP`](readiness-failure.md) | `/actuator/health/readiness` responde `503` e é preciso achar o componente | 2026-12-20; recusa por `readinessState` não observada |
 | [Diagnóstico de autenticação](authentication-diagnosis.md) | Uma requisição recebe `401`, `403` ou `503` | 2026-12-20; `403` não é alcançável hoje |
 | [Recuperação do ambiente de desenvolvimento](development-environment-recovery.md) | Ambiente local quebrado: containers, volume, `.env` | 2026-12-20: todos os níveis, inclusive apagar o volume, recriar o `.env` e porta ocupada; troca das portas no `.env` não foi exercitada |
-| [Backup e recuperação do PostgreSQL](database-recovery.md) | Perda do banco; restaurar um backup num banco novo sem perder o isolamento | 2026-12-21: exercício completo em laboratório descartável, com 10 recusas, falha no meio desfeita e 3 restaurações adulteradas reprovadas; volume real e PITR não exercitados |
+| [Backup e recuperação do PostgreSQL](database-recovery.md) | Perda do banco; restaurar um backup num banco novo sem perder o isolamento | 2026-12-21: exercício completo em laboratório descartável, com 10 recusas, falha no meio desfeita e 3 restaurações adulteradas reprovadas; volume real e PITR não exercitados. Cobre os itens Backup e Restore da lista obrigatória. Reexecutado em 2026-12-26 com a imagem da `main` em `1ca7125`: 29 verificações aprovadas |
 | [Suspensão de organização](organization-suspension.md) | Suspender ou reativar uma organização, com motivo e referência (`ORG-04`, `GOV-21`) | Blocos executados por `OrganizationSuspensionIntegrationTest`, pela suíte de autorização e pelo laboratório de recuperação |
 | [Vínculo de service principal](service-principal-link.md) | Vincular, revogar ou revincular um client de integração a uma organização (`IAM-05`) | Ver a seção "Validação em runtime" do próprio runbook |
+| [Problemas de autorização](authorization-problems.md) | `403` ou `404` numa organização: papel insuficiente, fora do projeto, removido, organização suspensa, integração na rota errada (`ACC-01`, `ISO-06`) | 2026-12-26: `403 authorization.permission_denied` e `404 tenant.not_found` provocados e diagnosticados pelo correlation id, pela membership e pelo estado; recuperação por troca de papel pela API |
+| [Falha de quota](quota-failure.md) | `409 entitlements.quota_exceeded` na criação de projeto (`ENT-02`) | 2026-12-26: limite FREE atingido; contador, contagem e plano conferidos; verificação de deriva em todo o banco sem linhas |
 | [Vizinho barulhento](noisy-neighbor.md) | Recusas `429` sustentadas, pool saturado ou p95 alto: um chamador acima da sua parte (`SEC-02`, `OBS-02`) | 2026-12-26: laboratório de abuso com o profile de observabilidade, recusas por limite conferidas com a métrica e alerta em `firing`; saturação do pool não reproduzida |
 | [Investigação de vazamento de contexto de tenant](tenant-context-leak-investigation.md) | Suspeita de acesso entre tenants | 2026-12-20: diagnósticos executados no estado saudável e com defeitos provocados no banco; o que ele ainda não cobre está na seção 6 do próprio runbook |
 
@@ -58,6 +60,8 @@ Ferramentas usadas nos comandos, além de Docker e Compose: `curl`, `jq` e `pyth
 | Liveness `200` e readiness `503` | [Readiness](readiness-failure.md) |
 | `503` com `code` `platform.dependency_unavailable` em `/api/v1/**` | [Keycloak](keycloak-unavailable.md) |
 | `401` em `/api/v1/**` | [Autenticação](authentication-diagnosis.md) |
+| `403 authorization.permission_denied`, `403 tenant.suspended` ou `404 tenant.not_found` | [Problemas de autorização](authorization-problems.md) |
+| `409 entitlements.quota_exceeded` | [Falha de quota](quota-failure.md) |
 | `429 request.rate_limited`, alerta `NexusRateLimitRefusals`, `NexusConnectionPoolSaturated` ou `NexusReadLatencyHigh` | [Vizinho barulhento](noisy-neighbor.md) |
 | Nada funciona depois de mexer no `.env` | [Recuperação do ambiente](development-environment-recovery.md) |
 | `docker compose` termina com `required variable ... is missing a value` ou `address already in use` | [Recuperação do ambiente](development-environment-recovery.md) |
@@ -71,16 +75,12 @@ identificadores são do [checklist do projeto](../../PROJECT_CHECKLIST.md).
 
 | Runbook pendente | Depende de |
 |---|---|
-| Problemas de autorização | Matriz de permissões e resolução de tenant (`ACC-01`, `ISO-06`) |
-| Falha de quota | Reserva e liberação de quota (`ENT-02`) |
 | Pagamento não confirmado | Confirmação e reconciliação de pagamentos (`PAY-04`, `PAY-06`) |
 | Webhook indisponível | Notificações financeiras (`PAY-05`); webhooks de integração (`WHK`, P1) |
 | Redis indisponível | Cache Redis tenant-scoped (`CCH`, P1) |
 | RabbitMQ indisponível | Transactional Outbox e mensageria (`MSG`, P1) |
 | Backlog elevado | Transactional Outbox e mensageria (`MSG`, P1) |
 | DLQ | Transactional Outbox e mensageria (`MSG`, P1) |
-| Backup | Backup e restore em ambiente isolado (`VAL-03`) |
-| Restore | Backup e restore em ambiente isolado (`VAL-03`) |
 | Rollback e recuperação | Upgrade de migrations em CI e processo de release (`REL-04`) |
 
 Da mesma lista, já cobertos: falha do PostgreSQL, falha de migration e suspeita de vazamento

@@ -14,7 +14,9 @@
 > ([API de integração](architecture/INTEGRATION_API.md)); `D-C` implementado no `ORG-04`
 > ([suspensão](architecture/ORGANIZATION_SUSPENSION.md)). A revisão independente de todo o código do
 > backend, feita depois disso, está na [seção 9](#9-revisão-independente-do-código-2026-12-26), e
-> os percentuais atualizados na seção 1.2.
+> os percentuais atualizados na seção 1.2. A **revisão final do backend**, com verificação refeita
+> do zero, percentuais recalculados, o que falta por dependência e o parecer, está na
+> [seção 10](#10-revisão-final-do-backend-2026-12-26-main-em-1ca7125).
 
 **Base:** `main` em `06b8f2c` (merge do PR 80), CI 51908908696 e CodeQL 51908908838 verdes.
 Blueprint lido integralmente nesta auditoria (SHA-256 conferido com o `CLAUDE.md`). Cada achado
@@ -65,10 +67,10 @@ Quantidade de testes, commits ou linhas não entra no percentual.
 | `ISO-04` | Tabelas globais classificadas e verificadas | Fechar quando a última tabela global (pagamentos) existir |
 | `ISO-05` | Cenários adversariais de todas as tabelas de negócio existentes | Tabelas de pagamento |
 | `PAY-00` | Contrato do PagBank lido e conciliado em documento | Prova em sandbox (`EXT-03`, `EXT-04`) |
-| `OBS-01` | Actuator com probes de liveness e readiness (provadas derrubando o banco), logs JSON no formato ECS, `correlationId` | Redação de dados sensíveis nos logs |
-| `OBS-05` | 10 runbooks executados contra o Compose local | Da lista obrigatória, 12 dependem de capacidades futuras (`OBS-06`), entre eles noisy neighbor, quota e pagamentos |
+| `OBS-01` | Actuator com probes, logs JSON no formato ECS, `correlationId` e, desde 2026-12-26, redação de dados sensíveis em todo valor de log | Aceite (entregue para revisão) |
+| `OBS-05` | 14 runbooks executados contra o Compose, cobrindo todas as capacidades existentes (revisão final, seção 10) | Os de pagamentos, webhooks, Redis, RabbitMQ e rollback de release (`OBS-06`) |
 | `SEC-01` | Modelo de ameaças | Revisão com pagamentos e frontend |
-| `SEC-04` | Trivy, Gitleaks e CodeQL no CI; achados da imagem e do build triados | Acompanhamento de `commons-lang3` (MEDIUM, classpath de build) e fechamento dos alertas do CodeQL (`EXT-07`) |
+| `SEC-04` | Trivy, Gitleaks e CodeQL no CI; desde 2026-12-26 também as imagens de PostgreSQL e Keycloak, com VEX | Acompanhamento de `commons-lang3` (MEDIUM, classpath de build), dos achados residuais das imagens de observabilidade e fechamento dos alertas do CodeQL (`EXT-07`) |
 
 ## 2. Conformidade por seção do Blueprint
 
@@ -98,7 +100,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Domínio sem Spring, use cases e portas na aplicação, adapters, controllers finos | Atendido | ArchUnit em todo build |
 | Nenhum módulo lê tabela de outro | Atendido | ArchUnit; comunicação por `application.usecase`/`dto` e `shared` |
 | Fluxo navegador → BFF → tenant resolver → módulos | Atendido | `IAM-02`, `ISO-06` |
-| Fluxo parceiro M2M → `/api/v1` com JWT → **mesmos use cases** | **Divergência** | Resource Server, scopes exatos e vínculo do service principal existem (`IAM-03`, `IAM-05`), mas `IntegrationRouteCatalog.production()` declara **zero rotas**, e nenhuma microtarefa do checklist agenda as rotas de negócio M2M. Ver decisão D-A, seção 6 |
+| Fluxo parceiro M2M → `/api/v1` com JWT → **mesmos use cases** | Atendido para leitura | Desde o `API-07` (PR 83): 4 rotas `GET` de projetos e tarefas em `/api/v1`, com scope exato e vínculo do service principal; escrita não foi autorizada (`D-A`) |
 | Módulo `payments` com porta `PaymentGateway` | Ausente | `PAY-01` em diante |
 | ADRs: monólito, shared schema/RLS, autorização, quotas/cache/assíncrono | Atendido | `docs/adr/` (ADR-000 a ADR-017) |
 
@@ -106,7 +108,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 
 | Requisito | Situação | Evidência |
 |---|---|---|
-| `tenants`: UUID, slug único, `ACTIVE`/`SUSPENDED` | Parcial | Tabela, slug e status existem; **não há caso de uso de suspensão nem de reativação** (`ORG-04`) |
+| `tenants`: UUID, slug único, `ACTIVE`/`SUSPENDED` | Atendido (em revisão) | Suspensão e reativação pelo operador da plataforma no `ORG-04` (PR 84) e `GOV-35` (PR 86); os 7 motivos aguardam aprovação |
 | `identities`: `UNIQUE(issuer, subject)` | Atendido | `IAM-04` |
 | `memberships` PK composta e papel; convites com hash, expiração e consumo único | Atendido | `ORG-06`, `ACC-03`, `ACC-04` |
 | `projects`/`tasks`: PK composta, FK composta, `version` para ETag | Atendido | `PRJ-01`, `TSK-01`, `API-04` |
@@ -121,7 +123,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | `POST`/`GET /payments` | Ausente | `PAY-03`, `PAY-10` |
 | Erros 400/401/403/404/409/412 | Atendido | Catálogo de erros e contrato |
 | Erro **429** (limite) | Atendido (em revisão) | `SEC-02`, ADR-019: limitação por chamador, `429 request.rate_limited` com `Retry-After`; branch `feat/http-abuse-protection` |
-| Rotas equivalentes em `/api/v1` para parceiros | **Ausente** | Ver D-A |
+| Rotas equivalentes em `/api/v1` para parceiros | Atendido para leitura | `API-07` (PR 83); escrita não autorizada (`D-A`) |
 
 ### 2.4 Seção 05: segurança, isolamento e testes
 
@@ -131,7 +133,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Lookup restrito com role mínima, sem superusuário | Atendido | `ISO-03` (ADR-013) |
 | `set_config` parametrizado na mesma conexão, RLS `USING`/`WITH CHECK`, `FORCE`, runtime sem `BYPASSRLS`, role de migrations separada, sem contexto nega, FKs compostas | Atendido | `ISO-01`, `ISO-02`, verificador de catálogo |
 | BFF com PKCE, cookie HttpOnly/Secure/SameSite=Lax, CSRF, sem JWT em cookie | Atendido | `IAM-02`, `IAM-06` |
-| M2M com client credentials, scopes e vínculo a tenant | Parcial | Mecanismo pronto, sem rota de negócio (D-A) |
+| M2M com client credentials, scopes e vínculo a tenant | Atendido | Mecanismo e 4 rotas de leitura (`API-07`) |
 | RBAC de 5 papéis, operador sem acesso implícito, revogação a cada operação | Atendido | `ACC-01`, `ISO-06` |
 | Último OWNER protegido | Atendido | `ACC-02`, inclusive sob concorrência |
 | Quota com lock na mesma transação | Atendido | `ENT-03`, `ENT-04` (relógio lido depois do lock) |
@@ -154,8 +156,8 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Release tag | Ausente | `REL-04` |
 | Compose core limitado, profiles, secrets externos, `.env.example`, healthchecks, backup/restore | Atendido | `FND-06`, `VAL-03`; medição na máquina de 4 GB pendente (`FND-10`); simulada com limite de cgroup: pico residente de 2,1 GiB dentro de 4 GiB e de 2,75 GiB, sem OOM |
 | Entregáveis do repositório | Parcial | Existem README, C4, sequências, STACK, ADRs, PRD, threat model, testing, runbooks, checklist, `SECURITY.md`, `compose.yaml`, workflows, scripts, `openapi/`. Nomes diferentes do Blueprint: discovery e métricas em `docs/fde/DISCOVERY_BRIEF_*` e `docs/product/HYPOTHESES_AND_METRICS.md`; onboarding em `docs/fde/ONBOARDING_PLAN.md`. **Sem documento de handoff** (`DOC-02`) |
-| Dashboard RED por rota, rejeições de autorização, pool, quota, backlog | Ausente | `OBS-02` a `OBS-04` |
-| Runbooks: cross-tenant, noisy neighbor, quota, migração, restauração; RTO/RPO | Parcial | Cross-tenant, migração e restauração existem; **noisy neighbor e quota não**; RTO/RPO medidos só no laboratório de restauração |
+| Dashboard RED por rota, rejeições de autorização, pool, quota, backlog | Atendido (em revisão) | 4 dashboards e 7 alertas (`OBS-02` a `OBS-04`, PR 90); o painel de backlog depende de mensageria (P1) |
+| Runbooks: cross-tenant, noisy neighbor, quota, migração, restauração; RTO/RPO | Atendido para as capacidades existentes | Cross-tenant, noisy neighbor, quota, migração e restauração escritos e validados; RTO e RPO medidos só no laboratório de restauração |
 
 ### 2.6 Seção 08: checkout PRO
 
@@ -303,6 +305,123 @@ transação, imagens e actions fixadas por digest, tokens de convite só como ha
 | L3 | Baixa | Endurecimento do realm (reuso de refresh token, política de senha) nos padrões do Keycloak | **Resolvido em 2026-12-26** ([endurecimento do provedor](security/IDENTITY_PROVIDER_HARDENING.md)), em revisão | `SEC-03` |
 | L4 | Baixa | Trivy não varre as imagens de PostgreSQL e Keycloak | **Resolvido em 2026-12-26**: job `Infrastructure image scan`, Keycloak 26.8.4, VEX do PostgreSQL ([triagem](architecture/STACK.md), seção 7.6), em revisão | `SEC-04` |
 | L5 | Baixa | Senhas das roles passam por argumento do `psql` na inicialização do cluster | Só dentro do contêiner, na criação | `SEC-04` |
-| L6 | Baixa | Teste automatizado de upgrade de migration | Provado em runtime a cada entrega | D-E |
+| L6 | Média | Teste automatizado de upgrade de migration | Provado à mão nas entregas que mudaram o schema; exigido no CI pelo Blueprint | D-E, condição do GO (seção 10.6) |
 | L7 | Baixa | Duplicações pequenas (extração do tenant da rota, `lock_timeout` em três adaptadores, mapeamentos de enum) e código morto de teste | Refatoração sem defeito | Quando o código for tocado |
 
+## 10. Revisão final do backend (2026-12-26, `main` em `1ca7125`)
+
+Revisão de encerramento pedida antes de frontend, pagamentos e processamento assíncrono. Foi feita
+sobre o código integrado, com o ambiente recriado do zero, e não sobre os relatórios das entregas.
+
+### 10.1 O que mudou desde a auditoria
+
+Doze PRs integrados desde a base `06b8f2c` (311 arquivos):
+
+| PR | Entrega | Estado |
+|---|---|---|
+| 81 | Esta auditoria | Integrado |
+| 82 | `R-17`: `statement_timeout` de 8 s | Concluído |
+| 83 | `API-07`: leitura M2M de projetos e tarefas | Concluído |
+| 84 | `ORG-04`: suspensão e reativação | Em revisão; motivos aguardam aprovação |
+| 85 | Correções da revisão independente (seção 9) | Integrado |
+| 86 | `GOV-35`: operador identificado pelo login | Integrado |
+| 87 | `GOV-36`: job de migração separado ([ADR-018](adr/ADR-018-separate-migration-job.md)) | Integrado |
+| 88 | `SEC-02`: limites de taxa, corpo e cabeçalhos | Em revisão; ADR-019 aguarda aprovação |
+| 89 | `API-05` e `API-06`: contrato para o frontend, resposta interrompida | Em revisão |
+| 90 | `OBS-01` a `OBS-07`: observabilidade | Em revisão |
+| 91 | `SEC-03` (parte do backend), `SEC-05`, `L3`, `L4` | Em revisão; VEX do PostgreSQL aguarda aprovação |
+| 92 | `VAL-02` e `FND-10` (simulação) | Em revisão |
+
+**Migrations:** 4 arquivos novos (operadores da plataforma, suspensão, leitura do histórico de
+migração e o registro no master), com 553 linhas acrescentadas e **nenhuma alterada ou removida**:
+nenhum changeset aplicado foi editado.
+
+### 10.2 Verificação refeita
+
+| Verificação | Como | Resultado |
+|---|---|---|
+| Gate completo | `./gradlew clean check --no-build-cache` nesta branch (`main` mais os documentos e a correção do laboratório) | 2.738 testes (1.444 unitários e de arquitetura, 1.294 de integração com PostgreSQL real), 0 falhas, 0 ignorados |
+| CI e CodeQL da `main` | Execuções do merge do PR 92 | Verdes: os 7 jobs do CI (inclusive a varredura das imagens de infraestrutura) e a análise do CodeQL |
+| Ambiente do zero | `docker compose --profile observability down --volumes` e subida | Job de migração aplicou **70 changesets** e terminou com 0; 8 serviços em execução |
+| Laboratórios | Os 12, nesta ordem, contra o mesmo ambiente | Smoke 34, onboarding 24, organização 27, membros 31, convites 71, quota 45, projetos e tarefas 54, integração 27, vínculo de service principal 14, observabilidade 16, campanha adversarial 63, abuso 28. Total: **434 verificações, 0 falhas** |
+| Recuperação (`VAL-03`) | `recovery-lab.sh` com a imagem da `main` | 29 verificações; restore em 3 s, verificação em 14 s; os 14 cenários de recusa (backup corrompido, truncado ou cortado, destino errado ou não provisionado, restauração adulterada) recusaram |
+| Segredos | Gitleaks sobre um clone novo do GitHub, histórico inteiro (313 commits) | Nenhum vazamento |
+| Imagens e dependências | Trivy: imagem da aplicação, PostgreSQL com VEX, Keycloak, repositório | 0 achados HIGH/CRITICAL corrigíveis em todos |
+| Contrato HTTP | `OpenApiResponseConformanceIntegrationTest` e geração do contrato no gate; campanha ADV-43 e ADV-44 | Contrato gerado igual ao versionado; respostas reais conformes; erros do próprio Tomcat no formato do contrato |
+| Carga | `VAL-02`, três execuções | p95 de leitura de 2,7 a 3,8 ms a 50 req/s; 0 falhas |
+
+### 10.3 Achados desta revisão
+
+| ID | Severidade | Achado | Tratamento |
+|---|---|---|---|
+| F-R1 | Média | Duas verificações do laboratório de abuso (`Retry-After` e código na recusa por pessoa) só rodavam se a requisição de conferência encontrasse o balde vazio. Nesta revisão não rodaram (25 de 27), e o laboratório terminou verde sem provar a garantia | Corrigido: o laboratório envia requisições seguidas até observar uma recusa (no máximo 40) e verifica os cabeçalhos dela. 28 verificações, sempre executadas. Nenhum outro laboratório tem verificação condicional |
+| F-R2 | Média | Os runbooks de problemas de autorização e de falha de quota estavam marcados como "dependem de capacidades futuras", mas as capacidades (`ACC-01`, `ISO-06`, `ENT-02`) existiam havia dias | Escritos e validados com `403`, `404` e `409` reais; `OBS-05` coberto para as capacidades existentes |
+| F-R3 | Baixa | O índice de runbooks listava backup e restore como pendentes, embora o runbook de recuperação os cubra e esteja validado | Corrigido no índice |
+| F-R4 | Baixa | A seção 1.1 desta auditoria ainda dava como faltantes a redação de logs (`OBS-01`) e o scan das imagens de infraestrutura, e seis linhas da seção 2 ainda davam como ausentes ou parciais entregas já integradas (M2M, suspensão, dashboards, runbooks) | Atualizadas |
+| F-R5 | Alta para o parecer | O teste automatizado de upgrade de migrations, exigido pelo Blueprint na `main`, não existe e nenhuma microtarefa o agenda. A primeira versão deste parecer afirmava que não faltava trabalho técnico | Parecer corrigido; vira a primeira condição do GO (seção 10.6) |
+
+### 10.4 Percentuais (mesmo critério da seção 1: só `Concluído` conta)
+
+Contados no checklist desta branch:
+
+| Escopo | Concluído / total | % | Se as entregas em revisão forem aceitas |
+|---|---|---|---|
+| Backend funcional (`ORG`, `ACC`, `IAM`, `ISO`, `ENT`, `PRJ`, `TSK`, `AUD`, `API`) | 42 / 48 | 87,5% | 45 / 48 (93,8%) |
+| Infraestrutura e segurança (`FND`, `SEC`, `OBS`, `VAL`, `REL`) | 11 / 34 | 32,4% | 20 / 34 (58,8%) |
+| Backend do P0 (sem `WEB`, `DOC`, `REL` e documentos de discovery) | 53 / 89 | 59,6% | 65 / 89 (73,0%) |
+| P0 completo | 53 / 115 | 46,1% | 71 / 115 (61,7%) |
+| Projeto inteiro (P0 mais 11 evoluções P1 e P2) | 53 / 126 | 42,1% | 71 / 126 (56,3%) |
+
+O salto entre a coluna atual e a da direita é aceite, não trabalho: 12 itens do backend (18 do P0)
+estão implementados, validados e integrados à espera do aceite do responsável.
+
+### 10.5 O que falta no backend, por nome e pelo que depende
+
+Os 36 itens do backend do P0 que não estão `Concluído`:
+
+| Depende de | Itens | Observação |
+|---|---|---|
+| **Só do aceite do responsável** (implementados, validados, integrados) | `API-05`, `API-06`, `OBS-01`, `OBS-02`, `OBS-03`, `OBS-04`, `OBS-05`, `OBS-07`, `SEC-05`, `VAL-02` | Prontos para decisão. O `OBS-07` tem duas lacunas declaradas: lock preso da tabela do Liquibase sem alerta próprio, e a pilha de observabilidade sem vigilância de si mesma |
+| **Aceite e uma decisão do responsável** | `ORG-04` (os 7 motivos), `SEC-02` (ADR-019) | Os dois funcionam; a decisão pode pedir ajuste |
+| **Ação administrativa do responsável no GitHub** | `FND-08` (`EXT-06`: ativar o ruleset), `FND-09` (`EXT-07`: dispensar os 3 alertas do CodeQL) | Passo a passo em [CI/CD](operations/CI_CD_STRATEGY.md), seção 6.3.2; a API recusa a sessão |
+| **Pagamentos (`PAY`)** | `PAY-00` (prova em sandbox, `EXT-03` e `EXT-04`), `PAY-01` a `PAY-11`, `ISO-04` e `ISO-05` (fecham com as tabelas de pagamento), `AUD-02` (eventos de assinatura e pagamento), `SEC-01` (revisão do modelo de ameaças com pagamentos e frontend) | 16 itens; o módulo não começou, por decisão |
+| **Frontend (`WEB`)** | `SEC-03` (ataques às páginas, `WEB-12`), `VAL-01` (homologação E2E: `WEB-12`, `SEC-03`, `PAY-11`), `VAL-04` (UAT, depende do `VAL-01`) | 3 itens |
+| **Ambiente externo** | `FND-10` (medição no notebook de 4 GB; a simulação passou) | Só o responsável tem a máquina |
+| **Capacidades futuras e acompanhamento contínuo** | `OBS-06` (runbooks de `PAY`, `WHK`, `CCH`, `MSG`, `REL-04`), `SEC-04` (triagem contínua: alertas do CodeQL, achados residuais das imagens de observabilidade, `commons-lang3`) | Andam com as capacidades |
+
+Nenhum desses 36 itens é trabalho técnico que o backend atual possa concluir sozinho. **Mas a lista
+por microtarefa não mostra tudo:** um requisito do Blueprint para o backend atual não está em
+microtarefa nenhuma e **falta implementar**.
+
+| Requisito em falta | Situação | O que fazer |
+|---|---|---|
+| Teste automatizado de upgrade de migrations na `main` (`BP-QLT-04`, D-E, L6) | O upgrade foi provado à mão nas entregas que mudaram o schema (registros no checklist, o último de 69 para 70 changesets no `GOV-36`). Nada no CI repete essa prova, e esta revisão só exercitou banco vazio e banco restaurado, nunca um schema anterior com dados | Criar a microtarefa e o job: aplicar o changelog da versão anterior, gravar dados, aplicar o atual e conferir dados, isolamento e checksums |
+
+Dívidas registradas, que não bloqueiam (seções 6 e 9.2):
+
+| Dívida | O que é |
+|---|---|
+| L2 | Escrita livre de `tenants.version` |
+| L5 | Senhas das roles como argumento do `psql` na inicialização |
+| L7 | Duplicações pequenas |
+| C4 | Nome de exibição em tarefas e participantes |
+| O-04 da campanha | `Idempotency-Key` só na criação de organização |
+| Autovigilância da observabilidade | Pendência do `OBS-07`: a queda do Tempo não dispara alerta |
+
+### 10.6 Parecer
+
+**CONDITIONAL GO** para encerrar o backend atual e iniciar a próxima grande entrega.
+
+O critério do responsável é não declarar GO com requisito obrigatório do backend atual sem
+implementação ou validação. **Esse critério ainda não está atendido:** falta o teste automatizado de
+upgrade de migrations (seção 10.5). Todo o resto do backend atual está implementado e validado.
+
+Condições para o GO, a primeira técnica e as demais do responsável:
+
+1. Implementar o teste automatizado de upgrade de migrations na `main`.
+2. Aceitar as 12 entregas em revisão e decidir os 7 motivos do `ORG-04`, o ADR-019 e o VEX do
+   PostgreSQL.
+3. Ativar o ruleset da `main` (`EXT-06`) antes que o pipeline do frontend entre no gate. Sem ele,
+   nenhum check bloqueia merge.
+4. Dispensar os 3 alertas do CodeQL (`EXT-07`) pela aba Security, com o texto da revisão de
+   2026-12-26.
