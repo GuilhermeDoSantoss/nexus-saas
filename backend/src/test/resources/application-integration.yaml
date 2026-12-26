@@ -5,6 +5,21 @@ spring:
     hikari:
       maximum-pool-size: 4
 
+# Rate limits stay enabled, so every integration test runs through the filters, but far above what
+# a suite sends: the suites share one application and a handful of identities, which no production
+# caller resembles. The limits themselves are proved with small values in their own contexts
+# (RateLimitHttpIntegrationTest).
+nexus:
+  rate-limit:
+    client-address: {burst: 1000000, requests: 1000000, per: 1s}
+    anonymous: {burst: 1000000, requests: 1000000, per: 1s}
+    sign-in: {burst: 1000000, requests: 1000000, per: 1s}
+    person: {burst: 1000000, requests: 1000000, per: 1s}
+    service-principal: {burst: 1000000, requests: 1000000, per: 1s}
+    organization-creation: {burst: 1000000, requests: 1000000, per: 1s}
+    invitation-creation: {burst: 1000000, requests: 1000000, per: 1s}
+    invitation-acceptance: {burst: 1000000, requests: 1000000, per: 1s}
+
 management:
   endpoint:
     health:

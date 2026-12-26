@@ -176,7 +176,7 @@ sequenceDiagram
 | Correlação | O SGC registra o `correlationId` de cada erro | Previsto |
 | Ator na auditoria | O service principal aparece como ator das ações da integração | Previsto |
 | Segredo | Guardado no cofre do SGC; nunca em repositório, e-mail ou planilha; rotação periódica | Responsabilidade da Vértice |
-| Limite de requisições | Valor a definir; o SGC trata `429` | **Pendente** |
+| Limite de requisições | Por service principal: rajada de 300 e 50 req/s sustentados (valor inicial, `SEC-02`); o SGC trata `429` esperando os segundos de `Retry-After` | Definido; recalibração com o teste de carga (`VAL-02`) |
 
 **Mapeamento de dados (proposta):**
 

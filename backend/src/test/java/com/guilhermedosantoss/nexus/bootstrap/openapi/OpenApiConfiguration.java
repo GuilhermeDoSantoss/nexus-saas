@@ -75,6 +75,8 @@ import org.springframework.web.method.HandlerMethod;
  *       the route runs (for the integration API, against the service principal's link);
  *   <li>{@code 400} only where the route can produce it: a JSON body (malformed or invalid), a
  *       constrained parameter ({@code limit}), a required or typed parameter or header;
+ *   <li>{@code 413 request.body_too_large} for a route with a body and {@code 429
+ *       request.rate_limited}, with {@code Retry-After}, for every route (SEC-02);
  *   <li>{@code 503} when the database is unavailable;
  *   <li>the codes the route declares with {@link ProblemResponse}.
  * </ul>
@@ -221,6 +223,7 @@ class OpenApiConfiguration {
       Map<Integer, Set<String>> codes = new TreeMap<>();
       if (hasBody(handler)) {
         add(codes, 400, "request.malformed_body", "request.validation_failed");
+        add(codes, 413, "request.body_too_large");
       }
       if (hasConstrainedParameter(handler)) {
         add(codes, 400, "request.validation_failed");
@@ -247,6 +250,7 @@ class OpenApiConfiguration {
               handler.getMethod(), ProblemResponse.class)) {
         add(codes, declared.status(), declared.codes());
       }
+      add(codes, 429, "request.rate_limited");
       add(codes, 503, "platform.dependency_unavailable");
 
       ApiResponses responses =
@@ -287,7 +291,11 @@ class OpenApiConfiguration {
                                   "Location",
                                   new io.swagger.v3.oas.models.headers.Header()
                                       .description("Endereço de autorização do provedor")
-                                      .schema(new StringSchema()))));
+                                      .schema(new StringSchema())))
+                      .addApiResponse(
+                          "429",
+                          problemResponse(
+                              429, new TreeSet<>(List.of("request.rate_limited")), LOGIN)));
       Operation logout =
           new Operation()
               .operationId("logout")
@@ -308,7 +316,11 @@ class OpenApiConfiguration {
                       .addApiResponse(
                           "403",
                           problemResponse(
-                              403, new TreeSet<>(List.of("auth.csrf_rejected")), LOGOUT)));
+                              403, new TreeSet<>(List.of("auth.csrf_rejected")), LOGOUT))
+                      .addApiResponse(
+                          "429",
+                          problemResponse(
+                              429, new TreeSet<>(List.of("request.rate_limited")), LOGOUT)));
       openApi.path(LOGIN, new PathItem().get(login));
       openApi.path(LOGOUT, new PathItem().post(logout));
     };
@@ -425,6 +437,15 @@ class OpenApiConfiguration {
             .description(description.toString())
             .content(new Content().addMediaType(PROBLEM_MEDIA_TYPE, media));
     response.addExtension(PROBLEM_CODES_EXTENSION, List.copyOf(codes));
+    if (status == 429) {
+      response.addHeaderObject(
+          "Retry-After",
+          new io.swagger.v3.oas.models.headers.Header()
+              .description(
+                  "Segundos inteiros a esperar; quem espera esse tempo é admitido (RFC 9110,"
+                      + " seção 10.2.3)")
+              .schema(new IntegerSchema().minimum(java.math.BigDecimal.ONE)));
+    }
     return response;
   }
 

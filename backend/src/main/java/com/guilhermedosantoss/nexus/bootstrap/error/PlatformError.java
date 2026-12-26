@@ -70,6 +70,14 @@ enum PlatformError {
       ProblemType.UNSUPPORTED_MEDIA_TYPE,
       "request.unsupported_media_type",
       "The Content-Type of the request is not supported."),
+  BODY_TOO_LARGE(
+      ProblemType.CONTENT_TOO_LARGE,
+      "request.body_too_large",
+      "The request body is larger than this API accepts."),
+  RATE_LIMITED(
+      ProblemType.TOO_MANY_REQUESTS,
+      "request.rate_limited",
+      "Too many requests. Retry after the number of seconds in the Retry-After header."),
   INTERNAL_ERROR(
       ProblemType.INTERNAL_ERROR,
       "platform.internal_error",
@@ -104,6 +112,7 @@ enum PlatformError {
       case 404 -> ROUTE_NOT_FOUND;
       case 405 -> METHOD_NOT_ALLOWED;
       case 406 -> NOT_ACCEPTABLE;
+      case 413 -> BODY_TOO_LARGE;
       case 415 -> UNSUPPORTED_MEDIA_TYPE;
       case 503 -> DEPENDENCY_UNAVAILABLE;
       default -> status.is5xxServerError() ? INTERNAL_ERROR : REQUEST_REJECTED;

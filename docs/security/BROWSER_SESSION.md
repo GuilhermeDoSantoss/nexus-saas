@@ -35,7 +35,10 @@
   pertencem à sessão autenticada, nunca à anônima que carregou o pedido de login.
 - **Filtro** (`BrowserSessionLifetimeFilter`), logo depois de a cadeia carregar o contexto de
   segurança e antes de CSRF, logout e autorização. Sessão sem marca (sem login ou login em
-  andamento) passa intacta. Com marca: se `agora >= login + absoluto` ou `agora >= última + inatividade`,
+  andamento) passa intacta. A sessão de um login em andamento tem timeout próprio de 30 min no
+  container, em vez das 8 h da sessão autenticada, e o login bem-sucedido restaura as 8 h
+  (`PendingLoginRequestRepository`, `SEC-02`; ver [proteção da borda HTTP](RATE_LIMITING.md),
+  seção 6). Com marca: se `agora >= login + absoluto` ou `agora >= última + inatividade`,
   invalida a sessão, limpa o contexto, apaga o cookie e responde `401 auth.session_expired`; senão,
   renova a última requisição e segue.
 - **Relógio injetado** (`Clock`, UTC): os limites são comparados como instantes, sem fuso horário da

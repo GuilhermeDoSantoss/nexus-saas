@@ -3,8 +3,10 @@ package com.guilhermedosantoss.nexus.bootstrap.security;
 import jakarta.servlet.DispatcherType;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -13,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
@@ -21,13 +24,17 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.header.HeaderWriterFilter;
+import org.springframework.security.web.header.writers.CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
@@ -59,13 +66,32 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * CrossSiteRequestExposureIntegrationTest}; the review is in {@code
  * docs/security/HTTP_SECURITY_CHAINS.md}.
  *
+ * <p>Abuse protection on every chain (SEC-02, ADR-019): rate limits per client address before
+ * authentication and per caller after it ({@link RateLimitFilter}, {@code 429} with {@code
+ * Retry-After}), and the security headers of a JSON API ({@link #apiHeaders}). The request body
+ * limit applies before any chain ({@link RequestBodyLimitFilter}).
+ *
  * <p>A request refused by any chain is answered with the application's error document (RFC 9457).
  * The refusal happens before Spring MVC, so each chain delegates to the MVC exception resolver
  * through {@link ProblemAuthenticationEntryPoint} and {@link ProblemAccessDeniedHandler} instead of
  * writing a body of its own; the format is defined in one place only.
  */
 @Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(RateLimitSettings.class)
 class HttpSecurityConfiguration {
+
+  /**
+   * Content Security Policy of every answer of this application today: JSON documents, redirects
+   * and errors, none of which is a page. Nothing may load, run, frame or submit from them, so a
+   * response a browser is tricked into rendering as HTML still executes nothing. The pages of the
+   * frontend get their own policy with the static resources (WEB-11).
+   */
+  static final String API_CONTENT_SECURITY_POLICY =
+      "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+  private static final List<RateLimitPolicy.Stage> BOTH_STAGES =
+      List.of(
+          RateLimitPolicy.Stage.BEFORE_AUTHENTICATION, RateLimitPolicy.Stage.AFTER_AUTHENTICATION);
 
   private static final String[] PUBLIC_HEALTH_PROBES = {
     "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"
@@ -98,13 +124,25 @@ class HttpSecurityConfiguration {
   }
 
   /**
+   * Admission decisions of the rate limits, shared by every chain so each caller has one budget
+   * whatever surface it calls (SEC-02, ADR-019).
+   */
+  @Bean
+  RateLimitPolicy rateLimitPolicy(RateLimitSettings settings, Clock clock) {
+    return new RateLimitPolicy(settings, clock);
+  }
+
+  /**
    * Operational endpoints. Orchestrators call the probes without credentials, so they are the only
    * public routes of the application; any other actuator path is denied even if a future
-   * configuration change exposes it by mistake.
+   * configuration change exposes it by mistake. The probes are rate limited like any anonymous
+   * request: an orchestrator calls them every few seconds, far below the anonymous limit, while a
+   * flood of readiness checks (each one asks the database) from one address is refused.
    */
   @Bean
   @Order(1)
-  SecurityFilterChain managementSecurityFilterChain(HttpSecurity http) throws Exception {
+  SecurityFilterChain managementSecurityFilterChain(HttpSecurity http, RateLimitPolicy rateLimits)
+      throws Exception {
     http.securityMatcher("/actuator/**")
         .authorizeHttpRequests(authorize ->
             authorize
@@ -117,6 +155,8 @@ class HttpSecurityConfiguration {
         .requestCache(AbstractHttpConfigurer::disable)
         // Only GET probes are permitted; there is no state-changing route to protect.
         .csrf(AbstractHttpConfigurer::disable)
+        .headers(HttpSecurityConfiguration::apiHeaders)
+        .addFilterAfter(rateLimitFilter(rateLimits, BOTH_STAGES), HeaderWriterFilter.class)
         .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPointWithoutChallenge()));
     return http.build();
   }
@@ -143,11 +183,16 @@ class HttpSecurityConfiguration {
    * <p>Refusals carry the fixed RFC 6750 challenges of {@link BearerChallenge} and the error
    * document as body. Spring Security's own bearer entry point is not used: its challenge explains
    * why the token was refused and reflects the {@code Host} header.
+   *
+   * <p>Rate limits: the client address is charged before the token is validated, so signature
+   * checks of a flood of forged tokens are bounded per address; the service principal is charged
+   * once the token is valid. A request without a token is charged as anonymous.
    */
   @Bean
   @Order(2)
   SecurityFilterChain integrationApiSecurityFilterChain(
-      HttpSecurity http, IntegrationRouteCatalog catalog) throws Exception {
+      HttpSecurity http, IntegrationRouteCatalog catalog, RateLimitPolicy rateLimits)
+      throws Exception {
     http.securityMatcher("/api/v1/**")
         .authorizeHttpRequests(authorize -> {
           for (IntegrationRoute route : catalog.routes()) {
@@ -166,7 +211,14 @@ class HttpSecurityConfiguration {
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .requestCache(AbstractHttpConfigurer::disable)
-        .csrf(AbstractHttpConfigurer::disable);
+        .csrf(AbstractHttpConfigurer::disable)
+        .headers(HttpSecurityConfiguration::apiHeaders)
+        .addFilterBefore(
+            rateLimitFilter(rateLimits, List.of(RateLimitPolicy.Stage.BEFORE_AUTHENTICATION)),
+            BearerTokenAuthenticationFilter.class)
+        .addFilterAfter(
+            rateLimitFilter(rateLimits, List.of(RateLimitPolicy.Stage.AFTER_AUTHENTICATION)),
+            BearerTokenAuthenticationFilter.class);
     return http.build();
   }
 
@@ -201,11 +253,18 @@ class HttpSecurityConfiguration {
    * <p>Logout ({@code POST /app/logout}) ends the local session only and answers {@code 204}. The
    * identity provider's own session is ended by the browser at the address the session endpoint
    * publishes, which the provider may confirm with the user.
+   *
+   * <p>Rate limits: charged before CSRF, logout and the login filters, once the session (if any)
+   * has been read, so the start of a sign-in is limited per address before it creates a session,
+   * and a signed-in person is charged by identity. A refused change spends no CSRF work. A session
+   * that only holds a pending sign-in expires after the idle limit, not the container timeout
+   * ({@link PendingLoginRequestRepository}).
    */
   @Bean
   @Order(3)
   SecurityFilterChain browserSecurityFilterChain(
       HttpSecurity http,
+      RateLimitPolicy rateLimits,
       ClientRegistrationRepository clientRegistrations,
       OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> tokenResponseClient,
       OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService,
@@ -218,9 +277,14 @@ class HttpSecurityConfiguration {
         new SimpleUrlAuthenticationSuccessHandler(AFTER_LOGIN_PATH);
     landing.setAlwaysUseDefaultTargetUrl(true);
     // The session id has already been changed when this runs (fixation protection happens before
-    // the success handler), so the sign-in instant is written into the signed-in session.
+    // the success handler), so the sign-in instant is written into the signed-in session. The
+    // session held a pending sign-in with the short timeout of PendingLoginRequestRepository; once
+    // signed in it gets the container timeout back, within which the lifetime filter enforces the
+    // idle and absolute limits.
+    int signedInTimeoutSeconds = Math.toIntExact(containerTimeout.toSeconds());
     AuthenticationSuccessHandler afterLogin =
         (request, response, authentication) -> {
+          request.getSession().setMaxInactiveInterval(signedInTimeoutSeconds);
           BrowserSessionStart.mark(request.getSession(), clock.instant());
           landing.onAuthenticationSuccess(request, response, authentication);
         };
@@ -238,6 +302,9 @@ class HttpSecurityConfiguration {
         .oauth2Login(login ->
             login
                 .clientRegistrationRepository(clientRegistrations)
+                .authorizationEndpoint(endpoint ->
+                    endpoint.authorizationRequestRepository(
+                        new PendingLoginRequestRepository(idleLimit)))
                 .authorizedClientRepository(new HttpSessionOAuth2AuthorizedClientRepository())
                 .tokenEndpoint(token -> token.accessTokenResponseClient(tokenResponseClient))
                 .userInfoEndpoint(user -> user.oidcUserService(oidcUserService))
@@ -252,6 +319,8 @@ class HttpSecurityConfiguration {
         // After the header writer (and still before CSRF and logout): the 401 this filter writes
         // itself for an expired session carries the same security headers as every other answer.
         .addFilterAfter(sessionLifetime, HeaderWriterFilter.class)
+        .addFilterBefore(rateLimitFilter(rateLimits, BOTH_STAGES), CsrfFilter.class)
+        .headers(HttpSecurityConfiguration::apiHeaders)
         .sessionManagement(session ->
             session
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
@@ -278,7 +347,8 @@ class HttpSecurityConfiguration {
    */
   @Bean
   @Order(4)
-  SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http) throws Exception {
+  SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http, RateLimitPolicy rateLimits)
+      throws Exception {
     http.authorizeHttpRequests(authorize ->
             authorize
                 .dispatcherTypeMatchers(DispatcherType.ERROR)
@@ -290,8 +360,36 @@ class HttpSecurityConfiguration {
         .requestCache(AbstractHttpConfigurer::disable)
         // Every request is denied before reaching a handler; see the class comment on CSRF.
         .csrf(AbstractHttpConfigurer::disable)
+        .headers(HttpSecurityConfiguration::apiHeaders)
+        .addFilterAfter(rateLimitFilter(rateLimits, BOTH_STAGES), HeaderWriterFilter.class)
         .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPointWithoutChallenge()));
     return http.build();
+  }
+
+  /**
+   * Security headers of every answer, added to the framework defaults ({@code
+   * X-Content-Type-Options: nosniff}, {@code X-Frame-Options: DENY}, {@code Cache-Control:
+   * no-store} and HSTS on requests that arrived over HTTPS):
+   *
+   * <ul>
+   *   <li>{@code Content-Security-Policy}: {@link #API_CONTENT_SECURITY_POLICY};
+   *   <li>{@code Referrer-Policy: no-referrer}: no address of this application, which can carry an
+   *       organization or project id, leaks to another site;
+   *   <li>{@code Cross-Origin-Resource-Policy: same-origin}: another site cannot load these JSON
+   *       documents as a resource of its own page (cross-origin read leaks such as Spectre).
+   * </ul>
+   */
+  private static void apiHeaders(HeadersConfigurer<HttpSecurity> headers) {
+    headers
+        .contentSecurityPolicy(csp -> csp.policyDirectives(API_CONTENT_SECURITY_POLICY))
+        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
+        .crossOriginResourcePolicy(
+            resource -> resource.policy(CrossOriginResourcePolicy.SAME_ORIGIN));
+  }
+
+  private RateLimitFilter rateLimitFilter(
+      RateLimitPolicy rateLimits, List<RateLimitPolicy.Stage> stages) {
+    return new RateLimitFilter(rateLimits, stages, exceptionResolver);
   }
 
   /**

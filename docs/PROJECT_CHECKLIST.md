@@ -244,7 +244,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | WEB-08 | Planos, consumo e limites | Comparação FREE × PRO; consumo real | WEB-04, ENT-05 | `Pendente` | — |
 | WEB-09 | Checkout, acompanhamento e histórico | Três meios; retomada após recarga; sem envio duplicado | WEB-08, PAY-10 | `Pendente` | — |
 | WEB-10 | Auditoria, configurações e estados de erro | Acesso negado e erros compreensíveis | WEB-04, AUD-03 | `Pendente` | — |
-| WEB-11 | CSP, headers e acessibilidade | CSP sem inline; revisão de acessibilidade | WEB-10 | `Pendente` | — |
+| WEB-11 | CSP, headers e acessibilidade | CSP sem inline; revisão de acessibilidade | WEB-10 | `Pendente` | Sobra do `SEC-02`, que depende das páginas: CSP das páginas e política da rota de checkout (`GOV-20`), `Permissions-Policy` e `Cross-Origin-Opener-Policy`, cache dos estáticos ([proteção da borda HTTP](security/RATE_LIMITING.md), seção 7) |
 | WEB-12 | E2E Playwright | Desktop e mobile; jornadas principais e negativas | WEB-09 | `Pendente` | — |
 
 ### Payment Processing (`PAY`) — P0
@@ -276,7 +276,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | OBS-06 | Runbooks das capacidades futuras | Cada runbook da lista obrigatória entra na mesma entrega da capacidade de que depende, executado em ambiente de teste: problemas de autorização (`ACC-01`, `ISO-06`), noisy neighbor (`SEC-02`, `OBS-02`), falha de quota (`ENT-02`), pagamento não confirmado (`PAY-04`, `PAY-06`), webhook indisponível (`PAY-05`, `WHK`), Redis indisponível (`CCH`), RabbitMQ indisponível, backlog elevado e DLQ (`MSG`), backup e restore (`VAL-03`), rollback e recuperação (`REL-04`) | As capacidades citadas | `Pendente` | Lista em [runbooks](operations/runbooks/README.md#runbooks-ainda-não-escritos) |
 | OBS-07 | Sinais de operação que faltam | (a) rejeição `401` localizável pelo correlation id sem mudar o nível de log, por métrica ou linha resumida; (b) motivo da falha do Liquibase no evento `ERROR`, com o changeset; (c) lock de changelog preso detectável; (d) credencial de runtime errada detectada na subida local, que hoje termina verde com readiness `503`; (e) ciclo de reinício visível sem consultar `restartCount` | OBS-02 | `Pendente` | Achados da validação dos runbooks (registro abaixo) |
 | SEC-01 | Modelo de ameaças mantido | Atualizado a cada capacidade | — | `Em andamento` | Versão inicial em [`security/threat-model/`](security/threat-model/README.md) |
-| SEC-02 | Headers, limites de corpo e rate limiting | Verificados por teste | WEB-10 | `Pendente` | — |
+| SEC-02 | Headers, limites de corpo e rate limiting | Verificados por teste | WEB-10 | `Entregue para revisão` | **Implementado em 2026-12-26** (branch `feat/http-abuse-protection`; dependência de `WEB-10` reduzida ao que é de página, que fica no `WEB-11`). Limitação por chamador em dois estágios, chaves por identidade e nunca por organização, `429 request.rate_limited` com `Retry-After` ([ADR-019](adr/ADR-019-http-rate-limiting.md), proposto); limite de corpo de 64 KB com `413 request.body_too_large`, declarado ou chunked; CSP de API, `Referrer-Policy` e `Cross-Origin-Resource-Policy` em todas as cadeias; sessão de login não concluído com 30 min em vez de 8 h. Provas: 19 testes unitários, 13 de integração novos, 4 superfícies de headers, 5 mutações reprovadas, laboratório `scripts/http-abuse-protection-demo.sh` com o Keycloak real. [Proteção da borda HTTP](security/RATE_LIMITING.md) |
 | SEC-03 | Campanha adversarial | Findings classificados e corrigidos | WEB-12 | `Pendente` | — |
 | SEC-04 | Triagem de scanners | Sem achado alto ou crítico aberto sem justificativa | FND-09 | `Em andamento` | Primeira triagem registrada em [STACK](architecture/STACK.md) 7.6: Guava no classpath de build (corrigido) e pacotes de sistema da imagem base (corrigido trocando a base e aplicando patches). Em acompanhamento: `commons-lang3` 3.16.0 MEDIUM no classpath de build |
 | SEC-05 | Metadados de recurso protegido (RFC 9728) | Decidir se a API de integração publica `/.well-known/oauth-protected-resource`. Se publicar: URL vinda de configuração, nunca do cabeçalho `Host`; desafio passa a anunciar `resource_metadata`; teste que fixa a escolha | IAM-03 | `Pendente` | Estado atual, decidido na revisão de `API-01`: o desafio é fixo e **não** anuncia `resource_metadata`; o endereço cai na negação padrão (`401`). O desafio padrão do framework anunciava uma URL montada a partir do `Host` da requisição para um documento inexistente (observado em runtime em 2026-12-20) |
@@ -1146,6 +1146,21 @@ Leitura dos resultados:
 | Função de lookup de memberships no schema real | As tabelas que ela lê ainda não existem (`identities` e `tenants` já existem) | `ORG-06` |
 | Chamadas ao sandbox do PagBank | Sem credencial e sem autorização | `PAY-00`, `PAY-11` |
 | Backup e restore, carga, E2E de navegador | Não há funcionalidade para exercitar | `VAL-01` a `VAL-03` |
+
+### Proteção da borda HTTP (`SEC-02`, ADR-019)
+
+Branch `feat/http-abuse-protection`, criada da `main` em `60e03b6` (merge do PR 87).
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Unitários | `./gradlew :backend:test` | 1.434 (+19: `TokenBucketTest` 5, `RateLimiterTest` 4, `RateLimitPolicyTest` 9, `RequestRateLimitedExceptionTest` 1), 0 falhas |
+| Integração nova | `RateLimitHttpIntegrationTest` (7), `RequestBodyLimitHttpIntegrationTest` (5), `PendingLoginSessionIntegrationTest` (1); `HttpSecurityIntegrationTest` com headers em 4 superfícies | 0 falhas |
+| Mutações | Cinco, cada uma revertida | Marcador compartilhado entre os dois filtros da cadeia de integração (o segundo pularia a requisição); pessoa contada por endereço; orçamento geral antes do sensível; corpo chunked sem contagem; sessão pendente sem timeout curto. Todas reprovadas |
+| Contrato | `-PupdateOpenApi` e comparação estrutural com a versão anterior | `429` com `Retry-After` nas 34 operações, `413` nas 9 com corpo, nenhuma resposta existente alterada, componentes idênticos |
+| Runtime, limites de produção | Compose, smoke e os 9 laboratórios | Smoke 34/34; os 9 laboratórios passam. Primeira rodada: 3 laboratórios falharam porque `organization-creation` (10/h) foi esgotado pela pessoa de demonstração comum a todos; valor recalibrado para 30 de rajada e 60/h, com justificativa |
+| Laboratório do `SEC-02` | `scripts/http-abuse-protection-demo.sh` | Todas as verificações passam: headers, `413` anônimo, 600 requisições de uma pessoa (304 admitidas, 296 recusadas) com outra pessoa admitida no mesmo instante, service principal limitado, probes limitados, início de login recusado sem cookie, 1.500 tokens forjados com 1.252 recusados antes da verificação, aplicação saudável |
+| Gate completo | `./gradlew clean check --no-build-cache` | 2.715 testes (1.434 + 1.281; +35 em relação aos 2.680 do PR 87), 0 falhas, 0 ignorados |
+| Trivy | Imagem `sec02` | Sem HIGH/CRITICAL corrigível |
 
 ### Job de migração separado (`GOV-36`, ADR-018) e aceite do `API-07`
 

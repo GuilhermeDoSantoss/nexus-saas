@@ -66,8 +66,11 @@ class ProblemCatalogTest {
         .isEqualTo(PlatformError.ROUTE_NOT_FOUND);
     assertThat(PlatformError.ofStatus(HttpStatus.BAD_REQUEST))
         .isEqualTo(PlatformError.REQUEST_REJECTED);
-    assertThat(PlatformError.ofStatus(HttpStatus.CONTENT_TOO_LARGE))
+    assertThat(PlatformError.ofStatus(HttpStatus.REQUEST_HEADER_FIELDS_TOO_LARGE))
         .isEqualTo(PlatformError.REQUEST_REJECTED);
+    // The container's own 413 (a form post above its limit) means the same as the application's.
+    assertThat(PlatformError.ofStatus(HttpStatus.CONTENT_TOO_LARGE))
+        .isEqualTo(PlatformError.BODY_TOO_LARGE);
     assertThat(PlatformError.ofStatus(HttpStatus.BAD_GATEWAY))
         .isEqualTo(PlatformError.INTERNAL_ERROR);
     assertThat(PlatformError.ofStatus(HttpStatus.SERVICE_UNAVAILABLE))

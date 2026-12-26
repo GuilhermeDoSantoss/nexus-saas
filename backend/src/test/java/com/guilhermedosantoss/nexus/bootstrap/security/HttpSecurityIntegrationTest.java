@@ -202,14 +202,28 @@ class HttpSecurityIntegrationTest {
     assertRejected("not-a-jwt");
   }
 
-  @Test
-  void responsesCarryDefensiveHeaders() {
-    HttpResponse<String> response = http.get("/actuator/health");
+  /**
+   * Every surface answers with the security headers of a JSON API (SEC-02), success and refusal
+   * alike: one route per filter chain (health probe, integration API, browser API, catch-all).
+   */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"/actuator/health", INTEGRATION_API_ROUTE, "/app/api/v1/session", "/index.html"})
+  void everySurfaceCarriesTheSecurityHeadersOfAJsonApi(String path) {
+    HttpResponse<String> response = http.get(path);
 
     assertThat(response.headers().firstValue("X-Content-Type-Options")).hasValue("nosniff");
     assertThat(response.headers().firstValue("X-Frame-Options")).hasValue("DENY");
     assertThat(response.headers().firstValue("Cache-Control"))
         .hasValueSatisfying(cacheControl -> assertThat(cacheControl).contains("no-store"));
+    assertThat(response.headers().firstValue("Content-Security-Policy"))
+        .hasValue(
+            "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    assertThat(response.headers().firstValue("Referrer-Policy")).hasValue("no-referrer");
+    assertThat(response.headers().firstValue("Cross-Origin-Resource-Policy"))
+        .hasValue("same-origin");
+    // HSTS is written only on a request that arrived over HTTPS; TLS ends before the application.
+    assertThat(response.headers().firstValue("Strict-Transport-Security")).isEmpty();
   }
 
   /**

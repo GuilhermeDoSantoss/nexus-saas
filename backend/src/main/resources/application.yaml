@@ -119,6 +119,11 @@ nexus:
     # Bounds on fetching the identity provider's signing keys (SEC-06). The key id that selects a
     # key comes from the token header, so these limits are what an anonymous client can make the
     # application spend on the provider. See IdentityProviderKeySettings for the invariants.
+    # Largest request body accepted (SEC-02); above it, 413 request.body_too_large. The largest
+    # legitimate body is a task or project with an 8,000-character description: at most 32 KB in
+    # UTF-8, up to 48 KB if every character had to be escaped in JSON. 64 KB covers it with margin
+    # and keeps what one request can make the application buffer small.
+    request-body-limit: 64KB
     identity-provider-keys:
       # A healthy provider answers the key set in milliseconds; a request thread never waits more
       # than connect + read for it.
@@ -133,6 +138,63 @@ nexus:
       # While the provider is down, keys this old are still trusted; then tokens get 503.
       maximum-staleness: 1h
 
+  # Rate limits of the HTTP surfaces (SEC-02, ADR-019): burst = requests admitted at once, then
+  # `requests` per `per` on average. Initial values, hypotheses to be recalibrated with the load
+  # test (VAL-02) and the metrics (OBS-02); the reasoning for each one is in
+  # docs/security/RATE_LIMITING.md. Exceeding one answers 429 request.rate_limited with Retry-After.
+  rate-limit:
+    enabled: true
+    # Callers held in memory per limit (about 100 bytes each, so a few MB at most).
+    max-tracked-keys: 50000
+    # Every request, per client address, before authentication. Generous: many people may share
+    # one address behind a NAT, and the load target of the project (50 req/s) may come from one.
+    client-address:
+      burst: 200
+      requests: 100
+      per: 1s
+    # Requests with no authenticated caller (probes, sign-in, refusals), per client address. An
+    # orchestrator probes every few seconds; a person signs in a few times a day.
+    anonymous:
+      burst: 60
+      requests: 120
+      per: 1m
+    # Starts of a browser sign-in, per client address. Each start creates a server session; 30 per
+    # minute still lets an office behind one address sign in at the start of the day.
+    sign-in:
+      burst: 30
+      requests: 30
+      per: 1m
+    # A signed-in person. A page load fires a handful of requests together; 20 per second sustained
+    # is about twenty times what a person produces while using the product.
+    person:
+      burst: 300
+      requests: 1200
+      per: 1m
+    # An integration client. Batch jobs send steady streams (a monthly synchronization, for
+    # instance), so the sustained rate is higher than a person's.
+    service-principal:
+      burst: 300
+      requests: 3000
+      per: 1m
+    # Organizations created by one person: nothing else bounds how many a person may create, and
+    # each creation also probes the global slug namespace. A customer creates one or a few; a
+    # consultant setting up pilots or a demonstration creates a dozen or so in minutes (the runtime
+    # laboratories create about 15 with one person). One per minute sustained still stops bulk
+    # creation and slug enumeration.
+    organization-creation:
+      burst: 30
+      requests: 60
+      per: 1h
+    # Invitations created by one person, across all their organizations.
+    invitation-creation:
+      burst: 30
+      requests: 100
+      per: 1h
+    # Invitation acceptances attempted by one person; a person accepts one invitation at a time.
+    invitation-acceptance:
+      burst: 10
+      requests: 20
+      per: 1m
 
 management:
   endpoints:

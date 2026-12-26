@@ -81,13 +81,15 @@ o campo de decisão é `code`.
 | `/problems/conflict` | Conflict | `409` | Conflito com o estado atual: duplicidade, quota esgotada, transição inválida, chave de idempotência reutilizada com outro payload |
 | `/problems/precondition-failed` | Precondition failed | `412` | Versão desatualizada do recurso (`If-Match` divergente) |
 | `/problems/precondition-required` | Precondition required | `428` | Alteração que exige `If-Match` com uma versão chegou sem ele, ou com `*` (RFC 6585) |
+| `/problems/content-too-large` | Content too large | `413` | Corpo da requisição acima do limite aceito pela API (64 KB; `SEC-02`) |
 | `/problems/unsupported-media-type` | Unsupported media type | `415` | `Content-Type` não suportado |
+| `/problems/too-many-requests` | Too many requests | `429` | Limite de requisições do chamador esgotado; o cabeçalho `Retry-After` diz quantos segundos esperar ([limitação de taxa](../security/RATE_LIMITING.md)) |
 | `/problems/business-rule-violation` | Business rule violation | `422` | Regra de negócio rejeita uma requisição bem formada, quando o contrato da operação documentar |
 | `/problems/internal-error` | Internal server error | `500` | Defeito. O corpo traz apenas um texto fixo e o `correlationId` |
 | `/problems/service-unavailable` | Service unavailable | `503` | Dependência temporariamente indisponível; repetir a requisição é adequado |
 
-Status `4xx` sem linha própria, informado pelo container ou pelo framework (por exemplo `413` e
-`431`), mantém o status original e usa o tipo padrão da RFC: `about:blank`, com `title` igual à
+Status `4xx` sem linha própria, informado pelo container ou pelo framework (por exemplo `431`,
+cabeçalhos grandes demais), mantém o status original e usa o tipo padrão da RFC: `about:blank`, com `title` igual à
 frase do status (`Client error` quando o código não tem frase registrada) e `code`
 `request.rejected`. `type` e `title` são escritos explicitamente: o documento tem os mesmos membros
 em todo erro.
@@ -96,9 +98,10 @@ Um status `5xx` informado pelo framework nunca é rebaixado para erro do cliente
 classe da exceção costuma significar `400`: variável de caminho ausente e valor de retorno reprovado
 são defeitos da aplicação e respondem `500`.
 
-**`429 Too Many Requests` está reservado e ainda não é produzido.** Entra neste catálogo com a
-microtarefa de limitação de taxa (`SEC-02`), que definirá também `Retry-After`. Nenhuma exceção foi
-criada apenas para preencher a lista.
+**`429 Too Many Requests`** é produzido pela limitação de taxa (`SEC-02`, ADR-019), sempre com
+`Retry-After` em segundos inteiros: o cliente que espera esse tempo é admitido. A resposta não diz
+qual limite se esgotou nem qual chave foi contada. O cliente repete com espera exponencial e jitter
+a partir do valor recebido ([limitação de taxa](../security/RATE_LIMITING.md)).
 
 ## 3. Erros da plataforma
 
@@ -121,6 +124,8 @@ aplicação; mensagens do framework nunca são repassadas.
 | `request.method_not_allowed` | `/problems/method-not-allowed` | `405` | Transporte | Método não suportado |
 | `request.not_acceptable` | `/problems/not-acceptable` | `406` | Transporte | `Accept` não atendível. O erro é entregue como `application/problem+json` mesmo assim |
 | `request.unsupported_media_type` | `/problems/unsupported-media-type` | `415` | Transporte | `Content-Type` não suportado |
+| `request.body_too_large` | `/problems/content-too-large` | `413` | Transporte | Corpo acima de 64 KB: recusado pelo `Content-Length` declarado, antes de qualquer outro filtro, ou durante a leitura, quando o corpo chega sem tamanho declarado |
+| `request.rate_limited` | `/problems/too-many-requests` | `429` | Limitação de taxa | Limite do chamador esgotado (por endereço, pessoa, service principal ou fluxo sensível); `Retry-After` em segundos |
 | `platform.internal_error` | `/problems/internal-error` | `500` | Infraestrutura | Falha inesperada |
 | `platform.dependency_unavailable` | `/problems/service-unavailable` | `503` | Infraestrutura | Banco inacessível ou saturado, transação que não pôde ser aberta, condição transitória de banco, chaves do provedor de identidade indisponíveis |
 
