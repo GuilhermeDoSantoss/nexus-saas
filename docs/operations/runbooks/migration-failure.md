@@ -293,6 +293,25 @@ grant nexus_lookup to nexus_migrator with inherit false, set true;
 SQL
 ```
 
+**Atualização para o ciclo de vida das organizações (`GOV-35`).** Um banco criado antes do
+`GOV-35` não tem as roles `nexus_lifecycle` e `nexus_platform_operator`; a precondição do changeset
+`organizations-lifecycle-roles-preconditions` interrompe a migração sem aplicar nada. Provisionar uma
+vez, com as mesmas instruções do script de infraestrutura, e iniciar a aplicação de novo:
+
+```bash
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 --username postgres --dbname nexus <<'SQL'
+create role nexus_lifecycle nologin
+  nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+grant nexus_lifecycle to nexus_migrator with inherit false, set true;
+create role nexus_platform_operator nologin
+  nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+grant connect on database nexus to nexus_platform_operator;
+SQL
+```
+
+Operadores cadastrados antes do `GOV-35` não têm login e não conseguem agir: cadastrar cada um de
+novo pelo [runbook de suspensão](organization-suspension.md) e desativar o registro antigo.
+
 **Atualização para o nome de exibição (ADR-015).** Um banco criado antes do `GOV-27` não tem a role
 `nexus_profile_writer` nem o schema `identity_profile`; a precondição do changeset
 `identity-display-name-preconditions` interrompe a migração sem aplicar nada. Provisionar uma vez,

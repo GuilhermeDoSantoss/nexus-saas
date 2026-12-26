@@ -214,15 +214,19 @@ as_app $source_port "begin; select set_config('app.tenant_id', '$org1', true);
                        (tenant_id, id, actor_identity_id, action, resource_type, resource_id)
                      values ('$org1', gen_random_uuid(), '$creator', 'project.archived', 'project', '$archived');
                      commit;" >/dev/null
-# Suspension (ORG-04), by the operator procedure as the administrator, the way the runbook runs it:
-# organization 2 is suspended with a reason, a history row and an audit event. The restore must bring
-# it back suspended, with its history and trail, and the procedure must still work on the target.
-operator=$(as_admin $source_port "select gen_random_uuid()")
-as_admin $source_port "insert into public.platform_operators (id, handle)
-                       values ('$operator', 'recovery-lab-operator')" >/dev/null
+# Suspension (ORG-04, GOV-35), by the operator procedure, the way the runbook runs it: an operator
+# is registered with an individual role in nexus_platform_operator, and the change runs with that role
+# as the session's user (the administrator switches the session authorization instead of logging in
+# with a password, so no credential exists in this script). Organization 2 is suspended with a reason,
+# a history row and an audit event. The restore must bring it back suspended, with its history and
+# trail, and the procedure must still work on the target.
+as_admin $source_port "create role recovery_lab_operator nologin in role nexus_platform_operator" >/dev/null
+as_admin $source_port "insert into public.platform_operators (id, handle, db_login)
+                       values (gen_random_uuid(), 'recovery-lab-operator', 'recovery_lab_operator')" >/dev/null
 org2=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-2'")
-as_admin $source_port "select status from public.change_organization_status(
-                         '$operator', '$org2', 'SUSPENDED', 'CUSTOMER_REQUEST', 'RECOVERY-LAB-0001')" >/dev/null
+as_admin $source_port "set session authorization recovery_lab_operator;
+                       select status from public.change_organization_status(
+                         '$org2', 'SUSPENDED', 'CUSTOMER_REQUEST', 'RECOVERY-LAB-0001')" >/dev/null
 record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.projects") projects, $(as_admin $source_port "select count(*) from public.tasks") tasks, $(as_admin $source_port "select count(*) from public.subscriptions") plan periods, $(as_admin $source_port "select count(*) from public.audit_events") audit events, $(as_admin $source_port "select count(*) from public.provisioning_requests") idempotency records, $(as_admin $source_port "select count(*) from public.tenants where status = 'SUSPENDED'") suspended organization(s), $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
 
 log "== 6-8. Backup and integrity"

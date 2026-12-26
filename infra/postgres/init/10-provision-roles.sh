@@ -16,6 +16,15 @@
 #                   NOLOGIN owner of the single SECURITY DEFINER function that records the display
 #                   name of an identity at sign-in (ADR-015, GOV-27). It may read only the issuer
 #                   and subject of identities and change only their display name.
+#   nexus_lifecycle NOLOGIN owner of the SECURITY DEFINER functions that suspend, reactivate and
+#                   inspect an organization (ORG-04, GOV-35). It may change only the state columns
+#                   of the organization its transaction binds, insert the history and the audit
+#                   event, and read the operator registry.
+#   nexus_platform_operator
+#                   NOLOGIN group of the platform operators: EXECUTE on those functions and nothing
+#                   else. Each operator has an individual login role, member of this group, created
+#                   by the administrator through the runbook; the functions identify the operator
+#                   by that login (session_user), never by an argument.
 set -eu
 
 : "${NEXUS_DB_MIGRATOR_PASSWORD:?NEXUS_DB_MIGRATOR_PASSWORD must be set}"
@@ -52,6 +61,17 @@ grant nexus_lookup to nexus_migrator with inherit false, set true;
 -- and hands it over, without ever carrying the writer's privileges or passing the role on.
 grant nexus_profile_writer to nexus_migrator with inherit false, set true;
 
+-- Lifecycle of organizations (ORG-04, GOV-35): the owner of the functions, handed over by the
+-- migration role the same way, and the operators' group, which only executes them. Neither can log
+-- in; neither bypasses Row-Level Security. The group gets CONNECT below so that its members (the
+-- operators' own logins) can open a session.
+create role nexus_lifecycle nologin
+  nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+grant nexus_lifecycle to nexus_migrator with inherit false, set true;
+
+create role nexus_platform_operator nologin
+  nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+
 -- Schema of the restricted lookups that run before a tenant context exists (ADR-013, ISO-03).
 -- Created here because creating a schema needs CREATE on the database, which the migration role
 -- deliberately lacks; it is owned by the migration role so that every later change (functions,
@@ -64,13 +84,15 @@ create schema lookup authorization nexus_migrator;
 -- holds only read-only functions, a rule the build enforces. It holds exactly one function.
 create schema identity_profile authorization nexus_migrator;
 
--- Only the two login roles may connect; PUBLIC loses CONNECT and TEMPORARY on the application
--- database and CONNECT on the maintenance databases, so the application roles cannot open a
--- session anywhere else in the cluster. Superusers are not affected.
+-- Only the two login roles and the operators' group may connect; PUBLIC loses CONNECT and
+-- TEMPORARY on the application database and CONNECT on the maintenance databases, so the
+-- application roles cannot open a session anywhere else in the cluster. Superusers are not
+-- affected.
 select format('revoke all on database %I from public', current_database()) \gexec
 revoke connect on database postgres from public;
 revoke connect on database template1 from public;
-select format('grant connect on database %I to nexus_migrator, nexus_app', current_database()) \gexec
+select format('grant connect on database %I to nexus_migrator, nexus_app, nexus_platform_operator',
+              current_database()) \gexec
 
 -- Migrations own the schema so they can create objects and manage its privileges.
 alter schema public owner to nexus_migrator;

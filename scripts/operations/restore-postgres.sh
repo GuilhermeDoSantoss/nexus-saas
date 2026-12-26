@@ -89,14 +89,15 @@ functions=$(q "select count(*) from pg_proc p join pg_namespace n on n.oid = p.p
 
 provisioned=$(q "select count(*) from pg_roles
                   where (rolname in ('nexus_migrator', 'nexus_app') and rolcanlogin
-                         or rolname in ('nexus_lookup', 'nexus_profile_writer') and not rolcanlogin)
+                         or rolname in ('nexus_lookup', 'nexus_profile_writer', 'nexus_lifecycle',
+                                        'nexus_platform_operator') and not rolcanlogin)
                     and not rolsuper and not rolbypassrls")
 lookup_owner=$(q "select coalesce(max(pg_get_userbyid(nspowner)), '') from pg_namespace where nspname = 'lookup'")
 profile_owner=$(q "select coalesce(max(pg_get_userbyid(nspowner)), '') from pg_namespace where nspname = 'identity_profile'")
 public_owner=$(q "select pg_get_userbyid(nspowner) from pg_namespace where nspname = 'public'")
-[ "$provisioned" = 4 ] && [ "$lookup_owner" = nexus_migrator ] && [ "$profile_owner" = nexus_migrator ] \
+[ "$provisioned" = 6 ] && [ "$lookup_owner" = nexus_migrator ] && [ "$profile_owner" = nexus_migrator ] \
   && [ "$public_owner" = nexus_migrator ] \
-  || die "the target is not provisioned (roles: $provisioned of 4, lookup owner: ${lookup_owner:-none}, identity_profile owner: ${profile_owner:-none}, public owner: $public_owner); run the provisioning script first"
+  || die "the target is not provisioned (roles: $provisioned of 6, lookup owner: ${lookup_owner:-none}, identity_profile owner: ${profile_owner:-none}, public owner: $public_owner); run the provisioning script first"
 
 # --- Restore, in one transaction ----------------------------------------------------------------
 # The three schemas already exist, created by provisioning with their owner: their own CREATE

@@ -38,12 +38,16 @@ Obtido do catálogo do PostgreSQL depois das 22 migrations (`pg_class`, `pg_attr
 | Schema `identity_profile` | `organizations` (ADR-015) | Função de escrita do nome de exibição | — | `USAGE` | — | — |
 | `lookup.identity_of_principal`, `memberships_of_principal`, `organizations_of_principal`, `provisioning_result`, `display_names`, `service_principal_link`, `invitation_by_token_hash` | `organizations` | Lookup restrito (`SECURITY DEFINER`, `STABLE`, `STRICT`, `search_path` fixo) | — | `EXECUTE` | dona | — |
 | `identity_profile.record_display_name` | `organizations` | Escrita restrita (`SECURITY DEFINER`, `VOLATILE`, `search_path` fixo, retorno `void`); dona `nexus_profile_writer`, que só lê `issuer`, `subject`, `display_name` e só altera `display_name` | — | `EXECUTE` | — | — |
+| `change_organization_status`, `organization_lifecycle_status`, `organization_lifecycle_history` | `organizations` (`ORG-04`, `GOV-35`) | Ciclo de vida (`SECURITY DEFINER`, `search_path` fixo); dona `nexus_lifecycle`, com privilégios por coluna e políticas presas a `app.tenant_id`; o operador é o login da sessão (`session_user`) | — | nada | nada | — |
 | `audit_events_reject_change()`, `memberships_stamp_revocation()` | `audit`, `organizations` | Funções de trigger | — | nada (`EXECUTE` só da dona) | nada | — |
 
-Roles: `nexus_app` e `nexus_migrator` com login, `nexus_lookup` e `nexus_profile_writer` sem
-login; nenhuma com `SUPERUSER`, `BYPASSRLS`, `CREATEROLE` ou `CREATEDB`. Únicas filiações:
-`nexus_migrator` pode assumir `nexus_lookup` e `nexus_profile_writer` (`SET`, sem `INHERIT`, sem
-`ADMIN`), para criar as funções e entregá-las. `PUBLIC` não tem nenhum
+Roles: `nexus_app` e `nexus_migrator` com login; `nexus_lookup`, `nexus_profile_writer`,
+`nexus_lifecycle` e `nexus_platform_operator` sem login; nenhuma com `SUPERUSER`, `BYPASSRLS`,
+`CREATEROLE` ou `CREATEDB`. Filiações: `nexus_migrator` pode assumir `nexus_lookup`,
+`nexus_profile_writer` e `nexus_lifecycle` (`SET`, sem `INHERIT`, sem `ADMIN`), para criar as
+funções e entregá-las; o login individual de cada operador da plataforma pertence a
+`nexus_platform_operator`, único com `EXECUTE` nas funções de ciclo de vida (`GOV-35`,
+`LifecycleAccessCatalogIntegrationTest`). `PUBLIC` não tem nenhum
 privilégio em objeto da aplicação, nem `CONNECT` no banco.
 
 **Como o build exige isso.** As regras por objeto continuam nos verificadores de catálogo

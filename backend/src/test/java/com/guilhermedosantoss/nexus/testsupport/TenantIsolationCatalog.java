@@ -415,6 +415,17 @@ public final class TenantIsolationCatalog {
       if (approvedLookupRead) {
         continue;
       }
+      // The owner of the lifecycle functions (GOV-35): only its declared policies, each bound to
+      // the organization of the transaction.
+      if (ApprovedLifecycleAccess.allowsPolicy(
+          table.name(),
+          policy.command(),
+          policy.permissive(),
+          policy.roles(),
+          policy.using(),
+          policy.check())) {
+        continue;
+      }
       if (!reachesRuntime) {
         add(violations, table, Rule.POLICY_FOR_UNEXPECTED_ROLE, policy.name());
         continue;
@@ -448,7 +459,9 @@ public final class TenantIsolationCatalog {
       List<Violation> violations) {
     for (Grant grant : grants) {
       if (grant.grantee().equals(table.owner())
-          || isApprovedLookupRead(table, grant, lookupAccess)) {
+          || isApprovedLookupRead(table, grant, lookupAccess)
+          || (grant.grantee().equals(ApprovedLifecycleAccess.ROLE)
+              && ApprovedLifecycleAccess.allowsGrant(table.name(), runtimeGrant(grant)))) {
         continue;
       }
       if (grant.grantee().equals("public")) {

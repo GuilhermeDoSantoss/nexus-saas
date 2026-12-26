@@ -56,8 +56,6 @@ check_connection target "$host" "$port" "$database" "$user"
 
 failures=0
 pass() { log "PASS  $*"; }
-# A check that could not apply to this backup: said, never counted as a pass or a failure.
-note() { log "NOTE  $*"; }
 fail() {
   log "FAIL  $*"
   failures=$((failures + 1))
@@ -388,14 +386,15 @@ case "$(admin_expecting_error "begin; delete from public.audit_events; rollback;
   *) fail "the audit trail accepted a change after the restore" ;;
 esac
 
-# ORG-04: every suspended organization came back with its reason, its history and its audit event,
-# the procedure still works on the restored database (inside a transaction that is rolled back), and
-# the runtime role still cannot run it. Skipped when no organization is suspended. A suspension
-# recorded before the procedure existed (reason UNRECORDED) has no history by definition, so it is
-# only required to keep its reason; the procedure check uses a suspension that has a history and an
-# operator still active, and is skipped, with a note, when there is none.
-suspended_count=$(admin "select count(*) from public.tenants where status = 'SUSPENDED'")
-if [ "$suspended_count" != "0" ]; then
+# ORG-04, GOV-35: every suspended organization came back with its reason, its history and its audit
+# event; the procedure still works on the restored database for an operator identified by the
+# session's role (a temporary operator created inside a transaction that is rolled back: roles are
+# cluster objects, so the operators' own logins are not in the dump, and nothing created here
+# survives the check); and the runtime role still cannot run it. Skipped when no organization is
+# suspended. A suspension recorded before the procedure existed (reason UNRECORDED) has no history by
+# definition, so it is only required to keep its reason.
+suspended_org=$(admin "select id from public.tenants where status = 'SUSPENDED' order by id limit 1")
+if [ -n "$suspended_org" ]; then
   incomplete=$(admin "select count(*) from public.tenants t
                        where t.status = 'SUSPENDED'
                          and (t.suspension_reason is null
@@ -408,31 +407,24 @@ if [ "$suspended_count" != "0" ]; then
   else
     fail "$incomplete suspended organization(s) lost their reason, history or audit event"
   fi
-  candidate=$(admin "select t.id || ' ' || c.operator_id
-                        from public.tenants t
-                        join lateral (select operator_id from public.organization_status_changes c
-                                       where c.tenant_id = t.id and c.to_status = 'SUSPENDED'
-                                       order by c.changed_at desc limit 1) c on true
-                        join public.platform_operators o on o.id = c.operator_id and o.status = 'ACTIVE'
-                       where t.status = 'SUSPENDED' order by t.id limit 1")
-  if [ -z "$candidate" ]; then
-    note "no suspension with a history and an active operator: the procedure check was skipped"
-  else
-  suspended_org=${candidate%% *}
-  operator=${candidate##* }
   reactivated=$(admin "begin;
+                       create role restore_check_operator nologin in role nexus_platform_operator;
+                       insert into public.platform_operators (id, handle, db_login)
+                       values (gen_random_uuid(), 'restore-check', 'restore_check_operator');
+                       set session authorization restore_check_operator;
                        select status from public.change_organization_status(
-                         '$operator', '$suspended_org', 'ACTIVE', 'ISSUE_RESOLVED', 'RESTORE-CHECK-0001');
-                       rollback;" | sed -n 2p)
+                         '$suspended_org', 'ACTIVE', 'ISSUE_RESOLVED', 'RESTORE-CHECK-0001');
+                       reset session authorization;
+                       rollback;" | grep -cx ACTIVE || true)
   runtime_call=$(as_app "select status from public.change_organization_status(
-                           '$operator', '$suspended_org', 'ACTIVE', 'ISSUE_RESOLVED', 'RESTORE-CHECK-0001');" 2>&1 || true)
-  if [ "$reactivated" = "ACTIVE" ] \
+                           '$suspended_org', 'ACTIVE', 'ISSUE_RESOLVED', 'RESTORE-CHECK-0001');" 2>&1 || true)
+  if [ "$reactivated" = "1" ] \
       && [ "$(admin "select status from public.tenants where id = '$suspended_org'")" = "SUSPENDED" ] \
+      && [ "$(admin "select count(*) from pg_roles where rolname = 'restore_check_operator'")" = "0" ] \
       && case "$runtime_call" in *"permission denied"*) true ;; *) false ;; esac; then
-    pass "the suspension procedure works on the restored database and the runtime role cannot run it"
+    pass "the suspension procedure works on the restored database for an operator and the runtime role cannot run it"
   else
     fail "the suspension procedure or its privileges did not come back as before"
-  fi
   fi
 fi
 

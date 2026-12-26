@@ -160,6 +160,12 @@ public final class GlobalTableCatalog {
       }
       String privilege =
           grant.privilege() + (grant.column().isEmpty() ? "" : "(" + grant.column() + ")");
+      // The owner of the lifecycle functions (GOV-35) reads the operator registry; its exact
+      // privileges are declared in ApprovedLifecycleAccess.
+      if (grant.grantee().equals(ApprovedLifecycleAccess.ROLE)
+          && ApprovedLifecycleAccess.allowsGrant(table, privilege)) {
+        continue;
+      }
       if (grant.grantee().equals(PostgresTestDatabase.RUNTIME_ROLE)
           && declaration.runtimeGrants().contains(privilege)) {
         granted.add(privilege);
@@ -203,7 +209,14 @@ public final class GlobalTableCatalog {
               policy.roles(),
               policy.using(),
               policy.check());
-      if (approvedLookupRead) {
+      if (approvedLookupRead
+          || ApprovedLifecycleAccess.allowsPolicy(
+              table,
+              policy.command(),
+              policy.permissive(),
+              policy.roles(),
+              policy.using(),
+              policy.check())) {
         continue;
       }
       RuntimePolicy shape = new RuntimePolicy(policy.command(), policy.using(), policy.check());

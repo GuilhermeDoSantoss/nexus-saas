@@ -26,12 +26,18 @@ lines as (
          || '|createdb=' || rolcreatedb || '|inherit=' || rolinherit as line
     from pg_roles where rolname like 'nexus\_%'
   union all
-  -- Role memberships with their options (ADR-013: SET without INHERIT, never ADMIN).
+  -- Role memberships with their options (ADR-013: SET without INHERIT, never ADMIN): every
+  -- membership that involves an application role, so a grant of one to any other login is seen.
+  -- One exception: the individual logins of platform operators (GOV-35), members of
+  -- nexus_platform_operator, belong to the cluster, not to the dump; after a restore they are
+  -- registered again (organization suspension runbook), so only they are left out.
   select 'membership|' || pg_get_userbyid(m.roleid) || '>' || pg_get_userbyid(m.member)
          || '|admin=' || m.admin_option || '|inherit=' || m.inherit_option
          || '|set=' || m.set_option
     from pg_auth_members m
-   where pg_get_userbyid(m.roleid) like 'nexus\_%' or pg_get_userbyid(m.member) like 'nexus\_%'
+   where (pg_get_userbyid(m.roleid) like 'nexus\_%' or pg_get_userbyid(m.member) like 'nexus\_%')
+     and not (pg_get_userbyid(m.roleid) = 'nexus_platform_operator'
+              and pg_get_userbyid(m.member) not like 'nexus\_%')
   union all
   select 'schema|' || n.nspname || '|owner=' || pg_get_userbyid(n.nspowner)
          || '|acl=' || coalesce((select string_agg(a::text, ',' order by a::text)
