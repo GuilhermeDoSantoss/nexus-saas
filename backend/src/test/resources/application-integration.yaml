@@ -18,3 +18,9 @@ logging:
   structured:
     format:
       console: ""
+
+# The generator test (OpenApiContractIntegrationTest) reads the document from springdoc's bean,
+# never over HTTP: the route still has no security rule and stays denied to every caller.
+springdoc:
+  api-docs:
+    enabled: true
