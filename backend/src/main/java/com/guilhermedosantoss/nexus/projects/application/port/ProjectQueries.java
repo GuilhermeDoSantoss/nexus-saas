@@ -41,6 +41,19 @@ public interface ProjectQueries {
   Optional<VisibleProject> find(TenantId tenantId, ProjectId projectId, IdentityId reader);
 
   /**
+   * Up to {@link PageRequest#rowsToRead()} projects of the whole organization, newest first,
+   * strictly after the page's position: the read of an integration ({@code API-07}), which acts for
+   * the organization and has no assignment to filter by.
+   */
+  List<ProjectDetails> organizationPage(TenantId tenantId, PageRequest<ProjectCursor> page);
+
+  /**
+   * The project of the organization with that identifier, whatever its assignments; empty when the
+   * organization has none. The read of an integration ({@code API-07}).
+   */
+  Optional<ProjectDetails> findInOrganization(TenantId tenantId, ProjectId projectId);
+
+  /**
    * A project and the one fact the permission matrix needs about it for this reader.
    *
    * @param details the project

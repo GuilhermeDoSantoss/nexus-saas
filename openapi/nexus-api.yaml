@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   description: |
-    API REST do Nexus SaaS para a aplicação web, servida pelo BFF na mesma origem. Plataforma B2B multi-tenant de organizações, equipes, projetos e tarefas.
+    API REST do Nexus SaaS para a aplicação web, servida pelo BFF na mesma origem, e API de integração para sistemas parceiros. Plataforma B2B multi-tenant de organizações, equipes, projetos e tarefas.
 
     ## Autenticação e sessão
     O navegador inicia o login em `GET /oauth2/authorization/keycloak` (OIDC com PKCE). O retorno cria a sessão no servidor, no cookie `NEXUS_SESSION` (`HttpOnly`, `Secure`, `SameSite=Lax`); nenhum token chega ao JavaScript. A sessão expira após 30 minutos sem uso ou 8 horas desde o login (`401 auth.session_expired`). `POST /app/logout`, com o cabeçalho CSRF, encerra a sessão local e responde `204`. Um token bearer não abre sessão nesta API.
@@ -29,7 +29,10 @@ info:
 
     ## Cache
     Respostas com dados da organização trazem `Cache-Control: no-store`.
-  title: Nexus SaaS — API do navegador
+
+    ## API de integração (`/api/v1`)
+    Para sistemas parceiros, sem sessão nem CSRF: token bearer obtido do provedor de identidade pelo fluxo Client Credentials. Cada rota exige exatamente um scope (`projects:read` ou `tasks:read`); qualquer outra rota ou método é `403 auth.access_denied`. A organização da rota precisa ser a vinculada ao client pelo operador, conferida no banco a cada requisição: sem vínculo, vínculo revogado ou outra organização, `404 tenant.not_found`; organização suspensa, `403 tenant.suspended`. Nenhum claim do token escolhe a organização. Só leitura: a integração lê a organização inteira, com os mesmos corpos, cursores e filtros da API do navegador.
+  title: Nexus SaaS — API do navegador e de integração
   version: v1
 servers:
 - description: "Mesma origem da aplicação web: a API é servida pelo BFF, junto da\
@@ -55,7 +58,894 @@ tags:
   name: Plano e consumo
 - description: "Trilha de auditoria da organização, só para OWNER e ADMIN."
   name: Auditoria
+- description: "API de integração (`/api/v1`) para sistemas parceiros: leitura de\
+    \ projetos e tarefas da organização vinculada ao client, por token de Client Credentials."
+  name: Integração
 paths:
+  /api/v1/organizations/{tenantId}/projects:
+    get:
+      description: "Todos os projetos da organização vinculada ao client, ativos e\
+        \ arquivados, mais recentes primeiro. Exige o scope `projects:read`."
+      operationId: integrationListProjects
+      parameters:
+      - description: "Itens por página, de 1 a 100."
+        in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      - description: Cursor opaco do `nextCursor` da página anterior.
+        in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              example:
+                items:
+                - id: 4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                  name: Lançamento do site
+                  description: Nova versão do site institucional
+                  status: ACTIVE
+                  createdAt: 2026-12-22T11:30:00Z
+                  updatedAt: 2026-12-24T16:02:11Z
+                nextCursor: null
+              schema:
+                $ref: "#/components/schemas/ProjectPageResponse"
+          description: Uma página de projetos
+        "400":
+          content:
+            application/problem+json:
+              examples:
+                project.invalid_cursor:
+                  summary: project.invalid_cursor
+                  value:
+                    code: project.invalid_cursor
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+                request.invalid_parameter:
+                  summary: request.invalid_parameter
+                  value:
+                    code: request.invalid_parameter
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+                request.validation_failed:
+                  summary: request.validation_failed
+                  value:
+                    code: request.validation_failed
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    details:
+                    - code: Size
+                      field: name
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects
+                    status: 400
+                    title: Validation failed
+                    type: /problems/validation-failed
+                tenant.invalid_identifier:
+                  summary: tenant.invalid_identifier
+                  value:
+                    code: tenant.invalid_identifier
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Requisição inválida. Códigos: `project.invalid_cursor` `request.invalid_parameter`\
+            \ `request.validation_failed` `tenant.invalid_identifier`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - project.invalid_cursor
+          - request.invalid_parameter
+          - request.validation_failed
+          - tenant.invalid_identifier
+        "401":
+          content:
+            application/problem+json:
+              examples:
+                auth.authentication_required:
+                  summary: auth.authentication_required
+                  value:
+                    code: auth.authentication_required
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+                auth.invalid_token:
+                  summary: auth.invalid_token
+                  value:
+                    code: auth.invalid_token
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Sem sessão válida. Códigos: `auth.authentication_required`\
+            \ `auth.invalid_token`. Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - auth.authentication_required
+          - auth.invalid_token
+        "403":
+          content:
+            application/problem+json:
+              examples:
+                auth.access_denied:
+                  summary: auth.access_denied
+                  value:
+                    code: auth.access_denied
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+                tenant.suspended:
+                  summary: tenant.suspended
+                  value:
+                    code: tenant.suspended
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Recusado. Códigos: `auth.access_denied` `tenant.suspended`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - auth.access_denied
+          - tenant.suspended
+        "404":
+          content:
+            application/problem+json:
+              examples:
+                tenant.not_found:
+                  summary: tenant.not_found
+                  value:
+                    code: tenant.not_found
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects
+                    status: 404
+                    title: Resource not found
+                    type: /problems/not-found
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Não encontrado. Códigos: `tenant.not_found`. Significado de\
+            \ cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - tenant.not_found
+        "503":
+          content:
+            application/problem+json:
+              examples:
+                platform.dependency_unavailable:
+                  summary: platform.dependency_unavailable
+                  value:
+                    code: platform.dependency_unavailable
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects
+                    status: 503
+                    title: Service unavailable
+                    type: /problems/service-unavailable
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Indisponível; nada foi alterado e o pedido pode ser repetido.\
+            \ Códigos: `platform.dependency_unavailable`. Significado de cada código\
+            \ no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.dependency_unavailable
+      security:
+      - integrationToken:
+        - projects:read
+      summary: Listar projetos (integração)
+      tags:
+      - Integração
+  /api/v1/organizations/{tenantId}/projects/{projectId}:
+    get:
+      description: Um projeto inexistente ou de outra organização responde o mesmo
+        `404 project.not_found`. Exige o scope `projects:read`.
+      operationId: integrationGetProject
+      parameters:
+      - description: Projeto da organização.
+        in: path
+        name: projectId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              example:
+                id: 4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                name: Lançamento do site
+                description: Nova versão do site institucional
+                status: ACTIVE
+                createdAt: 2026-12-22T11:30:00Z
+                updatedAt: 2026-12-24T16:02:11Z
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+          description: O projeto
+        "400":
+          content:
+            application/problem+json:
+              examples:
+                tenant.invalid_identifier:
+                  summary: tenant.invalid_identifier
+                  value:
+                    code: tenant.invalid_identifier
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Requisição inválida. Códigos: `tenant.invalid_identifier`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - tenant.invalid_identifier
+        "401":
+          content:
+            application/problem+json:
+              examples:
+                auth.authentication_required:
+                  summary: auth.authentication_required
+                  value:
+                    code: auth.authentication_required
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+                auth.invalid_token:
+                  summary: auth.invalid_token
+                  value:
+                    code: auth.invalid_token
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Sem sessão válida. Códigos: `auth.authentication_required`\
+            \ `auth.invalid_token`. Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - auth.authentication_required
+          - auth.invalid_token
+        "403":
+          content:
+            application/problem+json:
+              examples:
+                auth.access_denied:
+                  summary: auth.access_denied
+                  value:
+                    code: auth.access_denied
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+                tenant.suspended:
+                  summary: tenant.suspended
+                  value:
+                    code: tenant.suspended
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Recusado. Códigos: `auth.access_denied` `tenant.suspended`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - auth.access_denied
+          - tenant.suspended
+        "404":
+          content:
+            application/problem+json:
+              examples:
+                project.not_found:
+                  summary: project.not_found
+                  value:
+                    code: project.not_found
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                    status: 404
+                    title: Resource not found
+                    type: /problems/not-found
+                tenant.not_found:
+                  summary: tenant.not_found
+                  value:
+                    code: tenant.not_found
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                    status: 404
+                    title: Resource not found
+                    type: /problems/not-found
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Não encontrado. Códigos: `project.not_found` `tenant.not_found`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - project.not_found
+          - tenant.not_found
+        "503":
+          content:
+            application/problem+json:
+              examples:
+                platform.dependency_unavailable:
+                  summary: platform.dependency_unavailable
+                  value:
+                    code: platform.dependency_unavailable
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                    status: 503
+                    title: Service unavailable
+                    type: /problems/service-unavailable
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Indisponível; nada foi alterado e o pedido pode ser repetido.\
+            \ Códigos: `platform.dependency_unavailable`. Significado de cada código\
+            \ no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.dependency_unavailable
+      security:
+      - integrationToken:
+        - projects:read
+      summary: Ler projeto (integração)
+      tags:
+      - Integração
+  /api/v1/organizations/{tenantId}/projects/{projectId}/tasks:
+    get:
+      description: "Tarefas do projeto, mais recentes primeiro, com os filtros opcionais\
+        \ por estado e responsável. Exige o scope `tasks:read`."
+      operationId: integrationListTasks
+      parameters:
+      - description: Projeto da organização.
+        in: path
+        name: projectId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: "Estado exato: TODO, IN_PROGRESS, BLOCKED, DONE ou CANCELED."
+        in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - description: Identificador canônico do responsável.
+        in: query
+        name: assigneeId
+        required: false
+        schema:
+          type: string
+      - description: "Itens por página, de 1 a 100."
+        in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      - description: Cursor opaco do `nextCursor` da página anterior.
+        in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              example:
+                items:
+                - id: 9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f
+                  projectId: 4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                  title: Revisar textos da home
+                  description: null
+                  status: TODO
+                  assigneeId: 2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a
+                  dueDate: 2027-01-15
+                  createdBy: 8e1d2c3b-4a59-4687-9a0b-1c2d3e4f5a6b
+                  createdAt: 2026-12-26T10:00:00Z
+                  updatedAt: 2026-12-26T10:00:00Z
+                nextCursor: null
+              schema:
+                $ref: "#/components/schemas/TaskPageResponse"
+          description: Uma página de tarefas
+        "400":
+          content:
+            application/problem+json:
+              examples:
+                request.invalid_parameter:
+                  summary: request.invalid_parameter
+                  value:
+                    code: request.invalid_parameter
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+                request.validation_failed:
+                  summary: request.validation_failed
+                  value:
+                    code: request.validation_failed
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    details:
+                    - code: Size
+                      field: name
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
+                    status: 400
+                    title: Validation failed
+                    type: /problems/validation-failed
+                task.invalid_cursor:
+                  summary: task.invalid_cursor
+                  value:
+                    code: task.invalid_cursor
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+                task.invalid_filter:
+                  summary: task.invalid_filter
+                  value:
+                    code: task.invalid_filter
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+                tenant.invalid_identifier:
+                  summary: tenant.invalid_identifier
+                  value:
+                    code: tenant.invalid_identifier
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Requisição inválida. Códigos: `request.invalid_parameter`\
+            \ `request.validation_failed` `task.invalid_cursor` `task.invalid_filter`\
+            \ `tenant.invalid_identifier`. Significado de cada código no [catálogo\
+            \ de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - request.invalid_parameter
+          - request.validation_failed
+          - task.invalid_cursor
+          - task.invalid_filter
+          - tenant.invalid_identifier
+        "401":
+          content:
+            application/problem+json:
+              examples:
+                auth.authentication_required:
+                  summary: auth.authentication_required
+                  value:
+                    code: auth.authentication_required
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+                auth.invalid_token:
+                  summary: auth.invalid_token
+                  value:
+                    code: auth.invalid_token
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Sem sessão válida. Códigos: `auth.authentication_required`\
+            \ `auth.invalid_token`. Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - auth.authentication_required
+          - auth.invalid_token
+        "403":
+          content:
+            application/problem+json:
+              examples:
+                auth.access_denied:
+                  summary: auth.access_denied
+                  value:
+                    code: auth.access_denied
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+                tenant.suspended:
+                  summary: tenant.suspended
+                  value:
+                    code: tenant.suspended
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Recusado. Códigos: `auth.access_denied` `tenant.suspended`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - auth.access_denied
+          - tenant.suspended
+        "404":
+          content:
+            application/problem+json:
+              examples:
+                project.not_found:
+                  summary: project.not_found
+                  value:
+                    code: project.not_found
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
+                    status: 404
+                    title: Resource not found
+                    type: /problems/not-found
+                tenant.not_found:
+                  summary: tenant.not_found
+                  value:
+                    code: tenant.not_found
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
+                    status: 404
+                    title: Resource not found
+                    type: /problems/not-found
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Não encontrado. Códigos: `project.not_found` `tenant.not_found`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - project.not_found
+          - tenant.not_found
+        "503":
+          content:
+            application/problem+json:
+              examples:
+                platform.dependency_unavailable:
+                  summary: platform.dependency_unavailable
+                  value:
+                    code: platform.dependency_unavailable
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
+                    status: 503
+                    title: Service unavailable
+                    type: /problems/service-unavailable
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Indisponível; nada foi alterado e o pedido pode ser repetido.\
+            \ Códigos: `platform.dependency_unavailable`. Significado de cada código\
+            \ no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.dependency_unavailable
+      security:
+      - integrationToken:
+        - tasks:read
+      summary: Listar tarefas (integração)
+      tags:
+      - Integração
+  /api/v1/organizations/{tenantId}/projects/{projectId}/tasks/{taskId}:
+    get:
+      description: A tarefa do projeto. Exige o scope `tasks:read`.
+      operationId: integrationGetTask
+      parameters:
+      - description: Projeto da organização.
+        in: path
+        name: projectId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: Tarefa do projeto.
+        in: path
+        name: taskId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              example:
+                id: 9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f
+                projectId: 4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                title: Revisar textos da home
+                description: null
+                status: TODO
+                assigneeId: 2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a
+                dueDate: 2027-01-15
+                createdBy: 8e1d2c3b-4a59-4687-9a0b-1c2d3e4f5a6b
+                createdAt: 2026-12-26T10:00:00Z
+                updatedAt: 2026-12-26T10:00:00Z
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+          description: A tarefa
+        "400":
+          content:
+            application/problem+json:
+              examples:
+                tenant.invalid_identifier:
+                  summary: tenant.invalid_identifier
+                  value:
+                    code: tenant.invalid_identifier
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks/9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Requisição inválida. Códigos: `tenant.invalid_identifier`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - tenant.invalid_identifier
+        "401":
+          content:
+            application/problem+json:
+              examples:
+                auth.authentication_required:
+                  summary: auth.authentication_required
+                  value:
+                    code: auth.authentication_required
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks/9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+                auth.invalid_token:
+                  summary: auth.invalid_token
+                  value:
+                    code: auth.invalid_token
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks/9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Sem sessão válida. Códigos: `auth.authentication_required`\
+            \ `auth.invalid_token`. Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - auth.authentication_required
+          - auth.invalid_token
+        "403":
+          content:
+            application/problem+json:
+              examples:
+                auth.access_denied:
+                  summary: auth.access_denied
+                  value:
+                    code: auth.access_denied
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks/9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+                tenant.suspended:
+                  summary: tenant.suspended
+                  value:
+                    code: tenant.suspended
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks/9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Recusado. Códigos: `auth.access_denied` `tenant.suspended`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - auth.access_denied
+          - tenant.suspended
+        "404":
+          content:
+            application/problem+json:
+              examples:
+                project.not_found:
+                  summary: project.not_found
+                  value:
+                    code: project.not_found
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks/9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f
+                    status: 404
+                    title: Resource not found
+                    type: /problems/not-found
+                task.not_found:
+                  summary: task.not_found
+                  value:
+                    code: task.not_found
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks/9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f
+                    status: 404
+                    title: Resource not found
+                    type: /problems/not-found
+                tenant.not_found:
+                  summary: tenant.not_found
+                  value:
+                    code: tenant.not_found
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks/9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f
+                    status: 404
+                    title: Resource not found
+                    type: /problems/not-found
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Não encontrado. Códigos: `project.not_found` `task.not_found`\
+            \ `tenant.not_found`. Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - project.not_found
+          - task.not_found
+          - tenant.not_found
+        "503":
+          content:
+            application/problem+json:
+              examples:
+                platform.dependency_unavailable:
+                  summary: platform.dependency_unavailable
+                  value:
+                    code: platform.dependency_unavailable
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks/9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f
+                    status: 503
+                    title: Service unavailable
+                    type: /problems/service-unavailable
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Indisponível; nada foi alterado e o pedido pode ser repetido.\
+            \ Códigos: `platform.dependency_unavailable`. Significado de cada código\
+            \ no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.dependency_unavailable
+      security:
+      - integrationToken:
+        - tasks:read
+      summary: Ler tarefa (integração)
+      tags:
+      - Integração
   /app/api/v1/invitations/accept:
     post:
       description: "A pessoa da sessão aceita com o token no corpo, provada pelo e-mail\
@@ -611,8 +1501,9 @@ paths:
         \ combina a versão e o papel (`\"3.owner\"`): trocar de papel troca a tag."
       operationId: getOrganization
       parameters:
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -773,8 +1664,9 @@ paths:
         required: false
         schema:
           type: string
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -1124,8 +2016,9 @@ paths:
         required: false
         schema:
           type: string
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -1361,8 +2254,9 @@ paths:
         required: false
         schema:
           type: string
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -1578,8 +2472,9 @@ paths:
         required: false
         schema:
           type: string
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -1784,8 +2679,9 @@ paths:
         é mostrado.
       operationId: createInvitation
       parameters:
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -2053,8 +2949,9 @@ paths:
         schema:
           type: string
           format: uuid
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -2277,8 +3174,9 @@ paths:
         required: false
         schema:
           type: string
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -2490,8 +3388,9 @@ paths:
         schema:
           type: string
           format: uuid
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -2733,8 +3632,9 @@ paths:
         schema:
           type: string
           format: uuid
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -3026,8 +3926,9 @@ paths:
         required: false
         schema:
           type: string
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -3220,8 +4121,9 @@ paths:
         neos."
       operationId: createProject
       parameters:
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -3502,8 +4404,9 @@ paths:
         required: false
         schema:
           type: string
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -3740,8 +4643,9 @@ paths:
         schema:
           type: string
           format: uuid
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -3923,8 +4827,9 @@ paths:
         required: false
         schema:
           type: string
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -4274,8 +5179,9 @@ paths:
         required: false
         schema:
           type: string
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -4489,8 +5395,9 @@ paths:
         schema:
           type: string
           format: uuid
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -4701,8 +5608,9 @@ paths:
         schema:
           type: string
           format: uuid
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -4946,8 +5854,9 @@ paths:
         required: false
         schema:
           type: string
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -5174,8 +6083,9 @@ paths:
         schema:
           type: string
           format: uuid
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -5516,8 +6426,9 @@ paths:
         schema:
           type: string
           format: uuid
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -5724,8 +6635,9 @@ paths:
         required: false
         schema:
           type: string
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -6138,8 +7050,9 @@ paths:
         \ é `null` no FREE."
       operationId: getSubscription
       parameters:
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -6290,8 +7203,9 @@ paths:
         \ financeiro."
       operationId: getUsage
       parameters:
-      - description: Organização. Resolvida contra a membership ativa da pessoa da
-          sessão.
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
         in: path
         name: tenantId
         required: true
@@ -7089,3 +8003,11 @@ components:
       in: header
       name: X-XSRF-TOKEN
       type: apiKey
+    integrationToken:
+      bearerFormat: JWT
+      description: "API de integração (`/api/v1`): token de acesso do provedor de\
+        \ identidade, obtido pelo fluxo Client Credentials do client do parceiro.\
+        \ Cada operação lista o único scope que exige. A organização vem do vínculo\
+        \ do client, nunca de um claim."
+      scheme: bearer
+      type: http

@@ -82,23 +82,30 @@ class OpenApiContractIntegrationTest {
   }
 
   @Test
-  void everyBrowserRouteIsDocumentedOnce() throws IOException {
+  void everyBrowserAndIntegrationRouteIsDocumentedOnce() throws IOException {
+    Set<String> browser = implementedUnder("/app/api/");
+    Set<String> integration = implementedUnder("/api/v1/");
+    Set<String> documented = new TreeSet<>();
+    operations(contract()).forEach((key, operation) -> documented.add(key));
+
+    assertThat(documented).containsAll(browser).containsAll(integration);
+    assertThat(documented).contains("GET /oauth2/authorization/keycloak", "POST /app/logout");
+    assertThat(browser).hasSize(28);
+    assertThat(integration).hasSize(4);
+  }
+
+  private Set<String> implementedUnder(String prefix) {
     Set<String> implemented = new TreeSet<>();
     for (RequestMappingInfo info : mappings.getHandlerMethods().keySet()) {
       for (String path : info.getPatternValues()) {
-        if (path.startsWith("/app/api/")) {
+        if (path.startsWith(prefix)) {
           info.getMethodsCondition()
               .getMethods()
               .forEach(method -> implemented.add(method.name() + " " + path));
         }
       }
     }
-    Set<String> documented = new TreeSet<>();
-    operations(contract()).forEach((key, operation) -> documented.add(key));
-
-    assertThat(documented).containsAll(implemented);
-    assertThat(documented).contains("GET /oauth2/authorization/keycloak", "POST /app/logout");
-    assertThat(implemented).hasSize(28);
+    return implemented;
   }
 
   @Test
@@ -133,6 +140,27 @@ class OpenApiContractIntegrationTest {
               operation.getSecurity() == null || operation.getSecurity().isEmpty()
                   ? List.of()
                   : List.copyOf(operation.getSecurity().getFirst().keySet());
+          if (key.contains(" /api/v1/")) {
+            // Integration API: the bearer token with exactly one scope, never the session or CSRF.
+            List<String> scopes =
+                schemes.equals(List.of(OpenApiConfiguration.INTEGRATION_SCHEME))
+                    ? operation
+                        .getSecurity()
+                        .getFirst()
+                        .get(OpenApiConfiguration.INTEGRATION_SCHEME)
+                    : List.of();
+            if (scopes.size() != 1) {
+              defects.add(key + ": not secured by the integration token with exactly one scope");
+            }
+            if (!method.equals("GET")) {
+              defects.add(key + ": the integration API reads only");
+            }
+            if (!operation.getResponses().containsKey("401")
+                || !operation.getResponses().containsKey("403")) {
+              defects.add(key + ": no 401 or 403");
+            }
+            return;
+          }
           if (!schemes.contains(OpenApiConfiguration.SESSION_SCHEME)) {
             defects.add(key + ": not secured by the session");
           }

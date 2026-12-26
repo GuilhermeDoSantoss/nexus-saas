@@ -60,8 +60,8 @@ import org.springframework.web.bind.annotation.RequestParam;
  * task.invalid_status}, {@code task.invalid_title}, {@code task.invalid_due_date}; {@code 412
  * task.version_mismatch}; {@code 428 request.precondition_required}.
  *
- * <p>Not exposed on the integration API: no machine-to-machine contract for tasks has been decided
- * (GOV-05 Q7).
+ * <p>The integration API ({@code /api/v1}) reads tasks with the same bodies, filters and cursors,
+ * and writes none: {@link IntegrationProjectAPI} ({@code API-07}).
  */
 public interface TaskAPI {
 

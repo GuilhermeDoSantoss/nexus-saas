@@ -10,7 +10,8 @@
 
 > **Depois desta auditoria:** `R-17` resolvido e aceite em lote `D-B` (10 itens concluídos, `FND-08`
 > e `FND-09` bloqueados por `EXT-06` e `EXT-07`), ambos registrados no
-> [checklist](PROJECT_CHECKLIST.md). Percentuais e seções serão revisados na revisão final das
+> [checklist](PROJECT_CHECKLIST.md); `D-A` decidido (`GOV-34`) e implementado no `API-07`
+> ([API de integração](architecture/INTEGRATION_API.md)). Percentuais e seções serão revisados na revisão final das
 > entregas autorizadas em 2026-12-26.
 
 **Base:** `main` em `06b8f2c` (merge do PR 80), CI 51908908696 e CodeQL 51908908838 verdes.

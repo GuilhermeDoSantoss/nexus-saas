@@ -81,10 +81,11 @@ provados em teste ([cadeias HTTP](../security/HTTP_SECURITY_CHAINS.md)):
   `sub`, `aud` (`nexus-api`), `azp`, `scope`, `typ`, `iat`, `exp` e `jti`.
 - **Autorização na borda:** a cadeia `/api/v1/**` aplica uma lista fechada de operações
   (`IntegrationRouteCatalog`); cada uma exige exatamente um scope, e o que não está na lista é
-  negado (`403`, `insufficient_scope`). A produção não declara nenhuma operação até o vínculo do
-  service principal com o tenant (`IAM-05`) e a resolução do tenant da rota (`ISO-06`): o scope diz
-  o que o client pode fazer, nunca em qual organização. Um teste reprova a primeira rota adicionada
-  sem rever essa regra.
+  negado (`403`, `insufficient_scope`). O scope diz o que o client pode fazer, nunca em qual
+  organização: esta vem do vínculo do service principal (`IAM-05`). Desde o `API-07` a produção
+  declara as quatro leituras de projetos e tarefas (`projects:read`, `tasks:read`), todas `GET`,
+  em transações somente leitura; um teste fixa a lista exata, então uma rota nova ou uma escrita
+  exige revisão explícita ([API de integração](../architecture/INTEGRATION_API.md)).
 - **Distinção entre tokens:** só clients com service account e sem fluxo de navegador podem pedir
   os scopes de integração (verificado no arquivo do realm por teste); o token do BFF não tem a
   audiência `nexus-api` e é recusado com `401`; o Bearer é ignorado pela superfície do navegador.

@@ -137,24 +137,39 @@ class HttpSecurityIntegrationTest {
   }
 
   /**
-   * Business access stays closed until the first integration operation is declared: the production
-   * catalog declares none, so even a token holding every capability, and linked to an organization
-   * ({@code IAM-05}), reaches nothing, whatever organization or resource the path names.
+   * Only the declared operations exist ({@code API-07}: four reads under {@code
+   * /organizations/{tenantId}/projects}); any other path stays denied, even for a token holding
+   * every capability, whatever organization or resource the path names.
    */
   @ParameterizedTest
   @ValueSource(
       strings = {
-        "/api/v1/organizations/6f1c2a43-8a8e-4d3b-9a50-3c0b9e2f4a11/projects",
         "/api/v1/organizations/6f1c2a43-8a8e-4d3b-9a50-3c0b9e2f4a11/tasks",
+        "/api/v1/organizations/6f1c2a43-8a8e-4d3b-9a50-3c0b9e2f4a11",
         "/api/v1/projects",
         "/api/v1/tasks"
       })
-  void aFullyScopedTokenReachesNoBusinessRouteBeforeTenantBinding(String path) {
+  void aFullyScopedTokenReachesNoUndeclaredRoute(String path) {
     HttpResponse<String> response =
         http.getWithBearerToken(path, identityProvider.tokenWithScope("projects:read tasks:read"));
 
     assertThat(response.statusCode()).isEqualTo(403);
     assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.access_denied");
+  }
+
+  /**
+   * A declared read with every capability still reaches no organization the client is not linked to
+   * ({@code IAM-05}): the scope says what, the link says where.
+   */
+  @Test
+  void aFullyScopedTokenReachesNoOrganizationItIsNotLinkedTo() {
+    HttpResponse<String> response =
+        http.getWithBearerToken(
+            "/api/v1/organizations/6f1c2a43-8a8e-4d3b-9a50-3c0b9e2f4a11/projects",
+            identityProvider.tokenWithScope("projects:read tasks:read"));
+
+    assertThat(response.statusCode()).isEqualTo(404);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("tenant.not_found");
   }
 
   @Test

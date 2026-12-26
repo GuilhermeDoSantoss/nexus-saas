@@ -223,7 +223,7 @@ class ProjectCreationHttpIntegrationTest {
 
   /**
    * Scenario 24: an integration token creates nothing, neither on the browser route nor on the
-   * integration API, where no project route exists (GOV-05 Q7).
+   * integration API, which reads projects and writes none ({@code API-07}).
    */
   @Test
   void anIntegrationTokenCreatesNothing() throws Exception {

@@ -56,6 +56,8 @@ final class JdbcProjectQueries implements ProjectQueries {
           + " and pm.identity_id = :reader) as reader_assigned"
           + " from public.projects p where p.tenant_id = :tenantId and p.id = :id";
 
+  private static final String FIND_IN_ORGANIZATION = FROM_ORGANIZATION + " and p.id = :id";
+
   private final JdbcClient jdbc;
   private final TenantTransactionGuard guard;
 
@@ -72,17 +74,29 @@ final class JdbcProjectQueries implements ProjectQueries {
       PageRequest<ProjectCursor> page) {
     Objects.requireNonNull(reader, "reader");
     Objects.requireNonNull(scope, "scope");
+    return keysetPage(tenantId, scope == ProjectReadScope.ASSIGNED ? reader : null, page);
+  }
+
+  @Override
+  public List<ProjectDetails> organizationPage(TenantId tenantId, PageRequest<ProjectCursor> page) {
+    return keysetPage(tenantId, null, page);
+  }
+
+  // One keyset statement for both readers: a member restricted to its assignments (reader given)
+  // and the whole organization (reader null: a member that reads everything, or an integration).
+  private List<ProjectDetails> keysetPage(
+      TenantId tenantId, IdentityId assignedReader, PageRequest<ProjectCursor> page) {
     Objects.requireNonNull(page, "page");
     guard.requireActive(tenantId);
     String sql =
         FROM_ORGANIZATION
-            + (scope == ProjectReadScope.ASSIGNED ? ASSIGNED_TO_READER : "")
+            + (assignedReader != null ? ASSIGNED_TO_READER : "")
             + (page.after().isPresent() ? AFTER_POSITION : "")
             + NEWEST_FIRST;
     JdbcClient.StatementSpec statement =
         jdbc.sql(sql).param("tenantId", tenantId.value()).param("rows", page.rowsToRead());
-    if (scope == ProjectReadScope.ASSIGNED) {
-      statement = statement.param("reader", reader.value());
+    if (assignedReader != null) {
+      statement = statement.param("reader", assignedReader.value());
     }
     if (page.after().isPresent()) {
       ProjectCursor after = page.after().get();
@@ -105,6 +119,17 @@ final class JdbcProjectQueries implements ProjectQueries {
         .param("reader", reader.value())
         .query((row, number) ->
             new VisibleProject(ProjectRows.details(row), row.getBoolean("reader_assigned")))
+        .optional();
+  }
+
+  @Override
+  public Optional<ProjectDetails> findInOrganization(TenantId tenantId, ProjectId projectId) {
+    Objects.requireNonNull(projectId, "projectId");
+    guard.requireActive(tenantId);
+    return jdbc.sql(FIND_IN_ORGANIZATION)
+        .param("tenantId", tenantId.value())
+        .param("id", projectId.value())
+        .query((row, number) -> ProjectRows.details(row))
         .optional();
   }
 }

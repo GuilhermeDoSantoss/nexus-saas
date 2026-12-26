@@ -39,9 +39,9 @@ import org.springframework.web.bind.annotation.RestController;
  * of the route resolved against the link in PostgreSQL, problem details on refusal.
  *
  * <p>The route is a fixture declared only in this test, as in {@code
- * IntegrationScopeAuthorizationIntegrationTest}: production still declares no integration operation
- * ({@code IntegrationRouteCatalogTest}). It echoes the organization it was given, so each test sees
- * exactly which organization a request reached.
+ * IntegrationScopeAuthorizationIntegrationTest}: it echoes the organization it was given, so each
+ * test sees exactly which organization a request reached, independently of the production reads of
+ * {@code API-07} ({@code IntegrationProjectApiHttpIntegrationTest}).
  */
 @IntegrationTest
 @Import(IntegrationAccessHttpIntegrationTest.FixtureRoutes.class)

@@ -1,6 +1,8 @@
 package com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence;
 
+import com.guilhermedosantoss.nexus.shared.application.dto.IntegrationAccess;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
+import com.guilhermedosantoss.nexus.shared.application.port.IntegrationTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException;
@@ -66,11 +68,17 @@ import org.springframework.transaction.support.TransactionTemplate;
  * thread. Work started on another thread sees neither and must open its own transaction with a
  * tenant taken from its own payload.
  *
+ * <p><strong>Integrations.</strong> The same class implements {@link IntegrationTransactionRunner}:
+ * an integration request has an organization and no person, and gets only read-only transactions.
+ * Keeping it here leaves one place in the application that binds an organization to a connection.
+ *
  * <p>This class never authorizes. It trusts that the {@link TenantContext} was produced by the
- * tenant access resolver; an architecture rule restricts who may construct one.
+ * tenant access resolver, and the {@link IntegrationAccess} by the integration access resolver; an
+ * architecture rule restricts who may construct a context.
  */
 @Component
-final class JdbcTenantTransactionRunner implements TenantTransactionRunner, TenantTransactionGuard {
+final class JdbcTenantTransactionRunner
+    implements TenantTransactionRunner, TenantTransactionGuard, IntegrationTransactionRunner {
 
   /**
    * Binds the tenant to the current transaction. The value is always a bind parameter: this is the
@@ -135,6 +143,16 @@ final class JdbcTenantTransactionRunner implements TenantTransactionRunner, Tena
     return inTransaction(context, true, work);
   }
 
+  /** Read-only by construction: there is no read-write counterpart for integrations. */
+  @Override
+  public <T> T read(IntegrationAccess access, Supplier<T> work) {
+    Objects.requireNonNull(work, "work");
+    if (access == null) {
+      throw violation("An integration transaction was requested without an integration access");
+    }
+    return inTransaction(access.tenantId(), true, work);
+  }
+
   @Override
   public void requireActive(TenantId tenantId) {
     Objects.requireNonNull(tenantId, "tenantId");
@@ -155,10 +173,14 @@ final class JdbcTenantTransactionRunner implements TenantTransactionRunner, Tena
       // Fail closed before a connection is taken: there is no "default tenant" to fall back to.
       throw violation("A tenant transaction was requested without a tenant context");
     }
+    return inTransaction(context.tenantId(), readOnlyWork, work);
+  }
+
+  private <T> T inTransaction(TenantId tenantId, boolean readOnlyWork, Supplier<T> work) {
     if (TransactionSynchronizationManager.isActualTransactionActive()) {
-      return join(context.tenantId(), readOnlyWork, work);
+      return join(tenantId, readOnlyWork, work);
     }
-    return open(context.tenantId(), readOnlyWork, work);
+    return open(tenantId, readOnlyWork, work);
   }
 
   private <T> T open(TenantId tenantId, boolean readOnlyWork, Supplier<T> work) {

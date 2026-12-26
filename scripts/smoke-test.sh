@@ -185,15 +185,16 @@ else
     *) report fail "requested read scopes are issued" "scope claim does not hold both" ;;
   esac
 
-  # 403 (not 401): the token is accepted, but no operation of the integration API is declared
-  # (IAM-03, deny by default). Business access stays closed until service principals are bound
-  # to tenants (IAM-05), even for a token holding every read scope.
+  # 403 (not 401): the token is accepted, but this operation of the integration API is not
+  # declared (IAM-03, deny by default).
   expect_problem "valid token without scope reaches nothing" 403 \
     "auth.access_denied" -H "Authorization: Bearer $token" "$APP_URL/api/v1/smoke"
   expect_challenge "missing capability is challenged as insufficient scope" \
     'Bearer error="insufficient_scope"' -H "Authorization: Bearer $token" "$APP_URL/api/v1/smoke"
-  expect_problem "fully scoped token reaches no business route before tenant binding" 403 \
-    "auth.access_denied" -H "Authorization: Bearer $scoped_token" \
+  # The project reads are declared (API-07), but the organization comes from the client's link
+  # (IAM-05): a token holding every read scope reaches no organization it is not linked to.
+  expect_problem "fully scoped token reaches no organization it is not linked to" 404 \
+    "tenant.not_found" -H "Authorization: Bearer $scoped_token" \
     "$APP_URL/api/v1/organizations/6f1c2a43-8a8e-4d3b-9a50-3c0b9e2f4a11/projects"
   expect_problem "token with a tampered signature is rejected" 401 \
     "auth.invalid_token" -H "Authorization: Bearer ${token}tampered" "$APP_URL/api/v1/smoke"

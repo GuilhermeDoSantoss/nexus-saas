@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.bootstrap.openapi;
 
+import com.guilhermedosantoss.nexus.bootstrap.security.IntegrationRouteCatalog;
 import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.ProblemResponse;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
 import com.guilhermedosantoss.nexus.shared.application.dto.IntegrationAccess;
@@ -47,8 +48,9 @@ import org.springframework.web.bind.annotation.ValueConstants;
 import org.springframework.web.method.HandlerMethod;
 
 /**
- * The OpenAPI 3.1 contract of the browser API (API-03): what is common to every route, added once
- * here, so each {@code *API} interface declares only what is its own.
+ * The OpenAPI 3.1 contract of the browser API (API-03) and of the integration API ({@code API-07}):
+ * what is common to every route, added once here, so each {@code *API} interface declares only what
+ * is its own.
  *
  * <p>Why the contract is generated and then versioned instead of served: the document describes
  * every route, error code and security rule, which is useful to an attacker probing the API and
@@ -62,10 +64,15 @@ import org.springframework.web.method.HandlerMethod;
  * <p>What every operation receives from {@link #commonAnswers()}, decided from the route itself:
  *
  * <ul>
- *   <li>the browser session as security requirement, plus the CSRF header for a change;
- *   <li>{@code 401} (no session, or one that expired), {@code 403 auth.csrf_rejected} for a change;
- *   <li>for a route of an organization (a {@link TenantAccess} parameter): {@code 404
- *       tenant.not_found} and {@code 403 tenant.suspended}, resolved before the route runs;
+ *   <li>the browser session as security requirement, plus the CSRF header for a change; for a route
+ *       of the integration API (an {@link IntegrationAccess} parameter), the bearer token with the
+ *       exact scope the production route catalog requires for it, and no CSRF;
+ *   <li>{@code 401} (no session, or one that expired; for the integration API, no token or one
+ *       refused), {@code 403 auth.csrf_rejected} for a change of the browser API, {@code 403
+ *       auth.access_denied} for the integration API (wrong scope, undeclared operation);
+ *   <li>for a route of an organization (a {@link TenantAccess} or {@link IntegrationAccess}
+ *       parameter): {@code 404 tenant.not_found} and {@code 403 tenant.suspended}, resolved before
+ *       the route runs (for the integration API, against the service principal's link);
  *   <li>{@code 400} only where the route can produce it: a JSON body (malformed or invalid), a
  *       constrained parameter ({@code limit}), a required or typed parameter or header;
  *   <li>{@code 503} when the database is unavailable;
@@ -82,6 +89,7 @@ class OpenApiConfiguration {
 
   static final String SESSION_SCHEME = "browserSession";
   static final String CSRF_SCHEME = "csrfToken";
+  static final String INTEGRATION_SCHEME = "integrationToken";
   static final String PROBLEM_SCHEMA = "Problem";
   static final String PROBLEM_CODES_EXTENSION = "x-problem-codes";
 
@@ -90,11 +98,17 @@ class OpenApiConfiguration {
   private static final String LOGOUT = "/app/logout";
   private static final Map<String, String> PATH_IDENTIFIERS =
       Map.of(
-          "tenantId", "Organização. Resolvida contra a membership ativa da pessoa da sessão.",
-          "projectId", "Projeto da organização.",
-          "taskId", "Tarefa do projeto.",
-          "identityId", "Identidade do membro.",
-          "invitationId", "Convite da organização.");
+          "tenantId",
+          "Organização. Na API do navegador, resolvida contra a membership ativa da pessoa da"
+              + " sessão; na de integração, contra o vínculo ativo do client.",
+          "projectId",
+          "Projeto da organização.",
+          "taskId",
+          "Tarefa do projeto.",
+          "identityId",
+          "Identidade do membro.",
+          "invitationId",
+          "Convite da organização.");
   private static final String CATALOG =
       "https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md";
 
@@ -115,7 +129,7 @@ class OpenApiConfiguration {
     return new OpenAPI()
         .info(
             new Info()
-                .title("Nexus SaaS — API do navegador")
+                .title("Nexus SaaS — API do navegador e de integração")
                 .version("v1")
                 .description(ApiDescription.TEXT))
         .servers(
@@ -149,6 +163,17 @@ class OpenApiConfiguration {
                             "Toda alteração (`POST`, `PUT`, `PATCH`, `DELETE`) repete neste"
                                 + " cabeçalho o valor do cookie `XSRF-TOKEN`. Sem ele, `403"
                                 + " auth.csrf_rejected`."))
+                .addSecuritySchemes(
+                    INTEGRATION_SCHEME,
+                    new SecurityScheme()
+                        .type(SecurityScheme.Type.HTTP)
+                        .scheme("bearer")
+                        .bearerFormat("JWT")
+                        .description(
+                            "API de integração (`/api/v1`): token de acesso do provedor de"
+                                + " identidade, obtido pelo fluxo Client Credentials do client do"
+                                + " parceiro. Cada operação lista o único scope que exige. A"
+                                + " organização vem do vínculo do client, nunca de um claim."))
                 .addSchemas(PROBLEM_SCHEMA, problemSchema()));
   }
 
@@ -160,13 +185,22 @@ class OpenApiConfiguration {
       boolean change =
           methods.stream()
               .anyMatch(method -> method != RequestMethod.GET && method != RequestMethod.HEAD);
-      boolean tenantScoped =
+      boolean integration =
           Arrays.stream(handler.getMethod().getParameterTypes())
-              .anyMatch(TenantAccess.class::equals);
+              .anyMatch(IntegrationAccess.class::equals);
+      boolean tenantScoped =
+          integration
+              || Arrays.stream(handler.getMethod().getParameterTypes())
+                  .anyMatch(TenantAccess.class::equals);
 
-      SecurityRequirement requirement = new SecurityRequirement().addList(SESSION_SCHEME);
-      if (change) {
-        requirement.addList(CSRF_SCHEME);
+      SecurityRequirement requirement;
+      if (integration) {
+        requirement = new SecurityRequirement().addList(INTEGRATION_SCHEME, requiredScope(handler));
+      } else {
+        requirement = new SecurityRequirement().addList(SESSION_SCHEME);
+        if (change) {
+          requirement.addList(CSRF_SCHEME);
+        }
       }
       operation.setSecurity(List.of(requirement));
 
@@ -194,9 +228,14 @@ class OpenApiConfiguration {
       if (hasBindableParameter(handler)) {
         add(codes, 400, "request.invalid_parameter");
       }
-      add(codes, 401, "auth.authentication_required", "auth.session_expired");
-      if (change) {
-        add(codes, 403, "auth.csrf_rejected");
+      if (integration) {
+        add(codes, 401, "auth.authentication_required", "auth.invalid_token");
+        add(codes, 403, "auth.access_denied");
+      } else {
+        add(codes, 401, "auth.authentication_required", "auth.session_expired");
+        if (change) {
+          add(codes, 403, "auth.csrf_rejected");
+        }
       }
       if (tenantScoped) {
         add(codes, 400, "tenant.invalid_identifier");
@@ -273,6 +312,23 @@ class OpenApiConfiguration {
       openApi.path(LOGIN, new PathItem().get(login));
       openApi.path(LOGOUT, new PathItem().post(logout));
     };
+  }
+
+  // The one scope the production catalog requires for this route; a route of the integration API
+  // missing from the catalog would be unreachable, so it fails the generation instead.
+  private static String requiredScope(HandlerMethod handler) {
+    RequestMapping mapping =
+        AnnotatedElementUtils.findMergedAnnotation(handler.getMethod(), RequestMapping.class);
+    String path = mapping == null || mapping.path().length == 0 ? "" : mapping.path()[0];
+    Set<String> methods = new TreeSet<>();
+    methods(handler.getMethod()).forEach(method -> methods.add(method.name()));
+    return IntegrationRouteCatalog.production().routes().stream()
+        .filter(route -> route.pathPattern().equals(path))
+        .filter(route -> methods.contains(route.method().name()))
+        .map(route -> route.requiredScope().value())
+        .findFirst()
+        .orElseThrow(() ->
+            new IllegalStateException("Integration route not in the production catalog: " + path));
   }
 
   private static void addPathParameter(Operation operation, String name) {

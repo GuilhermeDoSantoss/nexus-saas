@@ -109,7 +109,7 @@ se comportaram como descrito. 13 de 13 verificações, também na segunda execu�
 
 ## Não validado em runtime
 
-- Nenhuma operação de negócio da API de integração existe ainda: o catálogo de produção não declara
-  rotas, e todo token recebe `403` em `/api/v1`. O vínculo passa a valer para a primeira operação
-  declarada (projetos e tarefas).
+- Com o vínculo ativo, o client lê projetos e tarefas da organização vinculada pela API de
+  integração (`API-07`, [API de integração](../../architecture/INTEGRATION_API.md)); revogar
+  interrompe a leitura na requisição seguinte, provado por `scripts/integration-api-demo.sh`.
 - Rotação de segredo e desativação do client no Keycloak não fazem parte deste runbook.
