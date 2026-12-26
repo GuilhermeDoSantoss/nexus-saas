@@ -1,14 +1,16 @@
 %% Nexus SaaS - C4 Container.
 %% Backed by: docs/architecture/C4/02-container.md, compose.yaml, Dockerfile,
 %% backend/src/main/resources/application.yaml, HttpSecurityConfiguration.java,
-%% docs/PROJECT_CHECKLIST.md (status of each capability).
+%% docs/PROJECT_CHECKLIST.md (status of each capability), docs/adr/ADR-018-separate-migration-job.md.
 %% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
 flowchart TB
   accTitle: C4 Container do Nexus SaaS
   accDescr {
-    Uma única aplicação Spring Boot é o artefato implantável. Hoje ela expõe a API de
-    integração protegida por JWT e as probes de health, grava no PostgreSQL 17 e valida
-    tokens com as chaves do Keycloak. O frontend web, a observabilidade e a cobrança
+    Uma única aplicação Spring Boot é o artefato implantável. Hoje ela expõe a API do
+    navegador (BFF com sessão e CSRF), a API de integração protegida por JWT e as probes de
+    health, grava no PostgreSQL 17 com Row-Level Security forçada e valida tokens com as
+    chaves do Keycloak. Um job de migração, com a mesma imagem, aplica as migrations antes de
+    a aplicação iniciar; só ele recebe a credencial de migrations. O frontend web, a observabilidade e a cobrança
     pelo PagBank estão planejados; a integração com o PagBank está em validação.
     Worker, RabbitMQ e Redis são evoluções futuras de prioridade P1.
   }
@@ -17,8 +19,9 @@ flowchart TB
   integrator[["`**Integrador**<br/>sistema parceiro (M2M)`"]]
 
   frontend["`**Frontend web**<br/>HTML, CSS, JavaScript, Vite<br/>servido pela aplicação`"]
-  app["`**Aplicação Spring Boot**<br/>Java 21, monólito modular<br/>hoje: /api/v1 (JWT) e probes`"]
-  db[("`**PostgreSQL 17**<br/>roles separadas<br/>RLS: planejado`")]
+  app["`**Aplicação Spring Boot**<br/>Java 21, monólito modular<br/>/app/api/v1 (sessão), /api/v1 (JWT), probes`"]
+  migrate["`**Job de migração**<br/>mesma imagem, roda e termina<br/>antes da aplicação (ADR-018)`"]
+  db[("`**PostgreSQL 17**<br/>roles separadas<br/>RLS forçada`")]
   keycloak[["`**Keycloak 26**<br/>realm nexus`"]]
   pagbank[["`**PagBank**<br/>sandbox`"]]
   observability["`**Observabilidade**<br/>OTel Collector, Prometheus,<br/>Tempo, Loki, Grafana`"]
@@ -36,7 +39,8 @@ flowchart TB
   people -.->|"HTTPS"| frontend
   frontend -.->|"BFF /app/api/v1<br/>sessão + CSRF"| app
   integrator -->|"JWT Bearer<br/>/api/v1"| app
-  app -->|"JDBC<br/>Liquibase ao iniciar"| db
+  app -->|"JDBC<br/>só nexus_app"| db
+  migrate -->|"Liquibase<br/>nexus_migrator"| db
   app -->|"JWKS:<br/>valida JWT"| keycloak
   app -.->|"cobrança<br/>e consulta"| pagbank
   app -.->|"telemetria OTLP"| observability
@@ -47,7 +51,7 @@ flowchart TB
 
   class people,legendPerson person
   class integrator,keycloak,legendExternal external
-  class app,db,legendImplemented implemented
+  class app,migrate,db,legendImplemented implemented
   class frontend,observability,legendPlanned planned
   class pagbank,legendValidation validation
   class worker,rabbit,redis,legendFuture future

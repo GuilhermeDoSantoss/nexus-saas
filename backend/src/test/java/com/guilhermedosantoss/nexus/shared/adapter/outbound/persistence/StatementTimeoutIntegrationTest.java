@@ -11,7 +11,6 @@ import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRun
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
@@ -27,7 +26,6 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.liquibase.autoconfigure.LiquibaseProperties;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -61,20 +59,17 @@ class StatementTimeoutIntegrationTest {
   private final IntegrationTransactionRunner integration;
   private final JdbcClient jdbc;
   private final DataSource dataSource;
-  private final LiquibaseProperties liquibase;
 
   @Autowired
   StatementTimeoutIntegrationTest(
       TenantTransactionRunner runner,
       IntegrationTransactionRunner integration,
       JdbcClient jdbc,
-      DataSource dataSource,
-      LiquibaseProperties liquibase) {
+      DataSource dataSource) {
     this.runner = runner;
     this.integration = integration;
     this.jdbc = jdbc;
     this.dataSource = dataSource;
-    this.liquibase = liquibase;
   }
 
   @BeforeAll
@@ -88,9 +83,8 @@ class StatementTimeoutIntegrationTest {
 
     assertThat(runner.read(tenant, this::statementTimeout)).isEqualTo(CEILING);
     assertThat(statementTimeout()).as("outside a tenant transaction").isEqualTo(CEILING);
-    try (Connection migrator =
-            DriverManager.getConnection(
-                liquibase.getUrl(), liquibase.getUser(), liquibase.getPassword());
+    // The migration job's own connection, outside the runtime pool (GOV-36).
+    try (Connection migrator = PostgresTestDatabase.shared().connectAsMigrationRole();
         Statement statement = migrator.createStatement();
         ResultSet result = statement.executeQuery("show statement_timeout")) {
       result.next();

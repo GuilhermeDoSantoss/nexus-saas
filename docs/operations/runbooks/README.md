@@ -36,9 +36,9 @@ Ferramentas usadas nos comandos, além de Docker e Compose: `curl`, `jq` e `pyth
 
 | Runbook | Quando usar | Validado em |
 |---|---|---|
-| [Subida do ambiente local](environment-startup.md) | Subir PostgreSQL, Keycloak e a aplicação e confirmar que estão saudáveis | 2026-12-20: subida a partir do zero (sem containers, sem volume e sem `.env`) e sobre volume existente; o build da imagem pelo Compose (`--build`) não foi exercitado |
+| [Subida do ambiente local](environment-startup.md) | Subir PostgreSQL, Keycloak, o job de migrations e a aplicação e confirmar que estão saudáveis | 2026-12-20: subida a partir do zero (sem containers, sem volume e sem `.env`) e sobre volume existente; o build da imagem pelo Compose (`--build`) não foi exercitado |
 | [A aplicação não alcança o PostgreSQL](postgresql-connection-failure.md) | Readiness `503` ou aplicação em ciclo de reinício por banco parado, banco travado ou credencial errada | 2026-12-20; saturação real do pool não reproduzida |
-| [Falha de migration](migration-failure.md) | O Liquibase falha na inicialização | 2026-12-20: falha de conexão, credencial da role de migration, checksum divergente, precondição reprovada e lock preso; erro de SQL em changeset novo não foi injetado |
+| [Falha de migration](migration-failure.md) | O job de migrations (`migrate`, Liquibase) termina com erro, ou a aplicação recusa iniciar sobre um schema atrasado (`GOV-36`) | 2026-12-20, com o Liquibase ainda dentro da aplicação: falha de conexão, credencial da role de migration, checksum divergente, precondição reprovada e lock preso. 2026-12-26, com o job: senha da role de migration errada, schema atrasado, changeset com falha no meio e três jobs concorrentes sobre banco vazio (registro no próprio runbook) |
 | [Keycloak indisponível](keycloak-unavailable.md) | Provedor de identidade parado, travado ou reiniciado; `503` na API de integração | 2026-12-20 |
 | [Readiness não está `UP`](readiness-failure.md) | `/actuator/health/readiness` responde `503` e é preciso achar o componente | 2026-12-20; recusa por `readinessState` não observada |
 | [Diagnóstico de autenticação](authentication-diagnosis.md) | Uma requisição recebe `401`, `403` ou `503` | 2026-12-20; `403` não é alcançável hoje |
@@ -53,6 +53,7 @@ Ferramentas usadas nos comandos, além de Docker e Compose: `curl`, `jq` e `pyth
 | O que se observa | Runbook |
 |---|---|
 | A porta 8080 não responde | [PostgreSQL](postgresql-connection-failure.md), depois [migration](migration-failure.md) |
+| `service "migrate" didn't complete successfully` ou a aplicação parada em `Created` | [Migration](migration-failure.md) |
 | Liveness `200` e readiness `503` | [Readiness](readiness-failure.md) |
 | `503` com `code` `platform.dependency_unavailable` em `/api/v1/**` | [Keycloak](keycloak-unavailable.md) |
 | `401` em `/api/v1/**` | [Autenticação](authentication-diagnosis.md) |

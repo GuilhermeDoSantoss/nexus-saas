@@ -1,39 +1,49 @@
-# Runbook: falha de migration (Liquibase na inicialização)
+# Runbook: falha de migration (job de migração)
 
-> **Summary (EN):** Liquibase runs at application startup with the migration role
-> (`nexus_migrator`); if it fails, the application context does not start and the container
-> crash-loops, and if it waits for the changelog lock the application stays down without
-> restarting. Injected and recovered on 2026-12-20: database unreachable at startup, wrong
-> migration password, checksum mismatch of an applied changeset, a failing changeset precondition
-> (missing database role), and a changelog lock left held; on 2026-12-21, a volume provisioned
-> before the `lookup` schema existed (`ISO-03`). Three things are easy to miss:
-> Liquibase writes the reason of a validation failure at `INFO` level (logger `liquibase.ui`), the
-> expected and actual values of a failed precondition appear only inside the stack trace, and a
-> held lock does not block startup when there is nothing to migrate.
+> **Summary (EN):** Migrations run in a separate job (`GOV-36`, ADR-018): the `migrate` service of
+> Compose applies the changelog with the migration role (`nexus_migrator`) and exits; the backend
+> starts only after it exits with status 0, and refuses by itself to start on a schema behind its
+> code. A failed job therefore keeps the backend down instead of crash-looping it. Re-observed on
+> 2026-12-26 with the job: wrong migration password, schema behind the code, a changeset failing
+> halfway, three concurrent jobs on an empty database. The detailed Liquibase diagnostics below
+> were first observed on 2026-12-20/21, when Liquibase still ran inside the application; with the
+> job, the same Liquibase lines appear in `docker compose logs migrate`, as plain text.
 
 Regras das migrations: Liquibase forward-only, changeset aplicado é imutável (`CLAUDE.md`, seção
-9). Relacionados: [a aplicação não alcança o PostgreSQL](postgresql-connection-failure.md),
+9). Relacionados: [ADR-018](../../adr/ADR-018-separate-migration-job.md),
+[a aplicação não alcança o PostgreSQL](postgresql-connection-failure.md),
 [recuperação do ambiente de desenvolvimento](development-environment-recovery.md).
 
 ## Sintoma
 
-Dois quadros diferentes:
-
-| Quadro | O que se vê |
+| Quadro | O que se vê (observado em 2026-12-26) |
 |---|---|
-| **Falha** (conexão, credencial, checksum, precondição) | Aplicação em ciclo de reinício: `restartCount` crescendo, `ERROR SpringApplication  Application run failed` com `Error creating bean with name 'liquibase'`; `docker compose up --wait` termina com `container nexus-saas-app-1 is unhealthy` |
-| **Espera** (lock do changelog preso, com changeset pendente) | Aplicação parada na inicialização, **sem reiniciar**: `restartCount=0`, `Up N seconds (health: starting)`, e no log `Waiting for changelog lock....` a cada 10 s |
-
-Nos dois, a porta 8080 não atende: `curl: (56) Recv failure: Connection reset by peer` ou
-`curl: (7) Failed to connect`.
+| **Job falhou** (conexão, credencial, checksum, precondição, changeset com erro) | `docker compose up` termina com código 1 e `service "migrate" didn't complete successfully: exit 1`; a aplicação fica `Created`, **sem iniciar**: `Container nexus-saas-app-1 not started: condition "service_completed_successfully" of service "migrate" not met`. A última linha do job diz o motivo, por exemplo `migration job: The database migration did not complete: PSQLException: FATAL: password authentication failed for user "nexus_migrator"` |
+| **Schema atrasado** (a aplicação subiu sem o job ou depois de um job que aplicou outro changelog) | A aplicação termina na inicialização, antes de abrir a porta, com `The database schema is behind the application: 1 changeset(s) not applied, for example [platform-missing-changesets-lookup::nexus]. Run the migration job first.` |
+| **Job esperando** (outro job em andamento, ou lock do Liquibase preso com changeset pendente) | `migrate` em `running` sem terminar; a aplicação ainda não criada ou em `Created` |
 
 ## Impacto
 
-A aplicação inteira fica fora do ar: o Liquibase roda antes de a porta HTTP abrir, então não há
-liveness, readiness nem API. PostgreSQL e Keycloak não são afetados. Na falha, a política
-`unless-stopped` faz o container tentar de novo indefinidamente.
+A versão nova da aplicação não sobe enquanto as migrations não estiverem aplicadas. A versão em
+execução, se houver, não é afetada pelo job. PostgreSQL e Keycloak não são afetados. Nenhuma
+política de reinício entra em ciclo: o job tem `restart: "no"` e a aplicação nem chega a iniciar.
+
+**Reação primária:** ler a última linha do job, corrigir a causa (tabela de causas abaixo) e rodar o
+job de novo. Ele só aplica o que falta e é seguro repetir:
+
+```bash
+docker compose up --detach --wait migrate app
+docker compose logs migrate | grep 'migration job'
+```
+
+No host, o equivalente é `./gradlew :backend:migrateDatabase` antes do `bootRun`.
 
 ## Diagnóstico
+
+> Os comandos e as saídas desta seção foram observados quando o Liquibase rodava dentro da
+> aplicação (antes do `GOV-36`). As linhas do Liquibase são as mesmas no job; troque
+> `docker compose logs ... app` por `docker compose logs migrate`, que é texto simples (sem JSON).
+> A contagem de reinícios não se aplica ao job.
 
 1. Falha ou espera? `docker compose ps` mostra `running` nos dois casos; o que distingue é
    `restartCount`.
@@ -296,7 +306,7 @@ SQL
 **Atualização para o ciclo de vida das organizações (`GOV-35`).** Um banco criado antes do
 `GOV-35` não tem as roles `nexus_lifecycle` e `nexus_platform_operator`; a precondição do changeset
 `organizations-lifecycle-roles-preconditions` interrompe a migração sem aplicar nada. Provisionar uma
-vez, com as mesmas instruções do script de infraestrutura, e iniciar a aplicação de novo:
+vez, com as mesmas instruções do script de infraestrutura, e rodar o job de migração de novo:
 
 ```bash
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 --username postgres --dbname nexus <<'SQL'
@@ -315,7 +325,7 @@ novo pelo [runbook de suspensão](organization-suspension.md) e desativar o regi
 **Atualização para o nome de exibição (ADR-015).** Um banco criado antes do `GOV-27` não tem a role
 `nexus_profile_writer` nem o schema `identity_profile`; a precondição do changeset
 `identity-display-name-preconditions` interrompe a migração sem aplicar nada. Provisionar uma vez,
-com as mesmas instruções do script de infraestrutura, e iniciar a aplicação de novo:
+com as mesmas instruções do script de infraestrutura, e rodar o job de migração de novo:
 
 ```bash
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 --username postgres --dbname nexus <<'SQL'

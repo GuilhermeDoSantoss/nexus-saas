@@ -32,7 +32,7 @@ de anotações de teste do Spring Boot 4: confirmar na documentação da versão
 | Unitário | JUnit puro | Nada além da classe sob teste e dublês | Spring, banco, rede | Local e CI |
 | Arquitetural | `@ArchTest` (ArchUnit) | Bytecode importado | Spring, banco | Local e CI |
 | `@GatewayTest` | Anotação composta | Fatia de persistência **ou** gateway: `DataSource` + `JdbcClient` + Liquibase contra PostgreSQL Testcontainer, **ou** cliente HTTP contra stub local | Camada web, segurança HTTP, Keycloak | Local e CI |
-| `@IntegrationTest` | Anotação composta | Contexto Spring da aplicação + PostgreSQL Testcontainer + Liquibase, conectando como **role de runtime** | Keycloak real, provedores externos (substituídos por stubs/dublês de porta) | Local (quando couber em 4 GB) e CI |
+| `@IntegrationTest` | Anotação composta | Contexto Spring da aplicação, conectando como **role de runtime** e sem a credencial de migrations, + PostgreSQL Testcontainer migrado antes de qualquer contexto pelo código do job de migrations (`DatabaseMigrations`, `GOV-36`) | Keycloak real, provedores externos (substituídos por stubs/dublês de porta) | Local (quando couber em 4 GB) e CI |
 | `@E2ETest` | Anotação composta | Aplicação completa em porta aleatória + PostgreSQL + Keycloak em containers | Provedores externos reais | **CI** (pesado para a máquina de 4 GB) |
 | E2E de navegador | Playwright | Conjunto core do Compose em execução + browser | — | CI; local sob demanda |
 | Homologação sandbox | Tag/tarefa dedicada, opt-in | Chamadas reais ao sandbox do provedor | — | Manual/autorizada; **nunca** na suíte normal |
@@ -43,7 +43,10 @@ Regras das anotações compostas:
   mudar a anotação exige atualizar esta tabela no mesmo PR.
 - Containers são compartilhados por JVM de teste (singleton) para caber em memória; o
   isolamento entre testes é por dados (tenants novos a cada teste), não por container novo.
-- Liquibase roda com a credencial de migrations; **os testes conectam como a role de runtime**.
+- Liquibase roda com a credencial de migrations, fora do contexto Spring: `PostgresTestDatabase`
+  aplica o changelog uma vez por JVM com `DatabaseMigrations`, como o job de migrations
+  (`GOV-36`); a aplicação de teste recebe só a credencial de runtime. **Os testes conectam como a
+  role de runtime**.
   Teste que conecta como dona das tabelas não exercita RLS e não vale como evidência.
 - Tags JUnit (`unit`, `integration`, `e2e`, `sandbox`) permitem tarefas Gradle separadas.
   Hoje: `./gradlew test` executa unitários e arquiteturais (sem Docker); `./gradlew

@@ -181,8 +181,12 @@ Regras:
   grupo de configuração; proibido `@Value` espalhado.
 - Secrets **somente** por variável de ambiente; `.env.example` sem valores reais. Nenhum secret
   em YAML versionado, log, mensagem de erro ou Actuator.
-- Dois `DataSource` distintos por credencial: runtime (role sem `BYPASSRLS`, sem propriedade de
-  tabela) e migrations (Liquibase). A aplicação em runtime nunca usa a credencial de migrations.
+- A aplicação tem um único `DataSource`, o de runtime (role sem `BYPASSRLS`, sem propriedade de
+  tabela). As migrations (Liquibase) rodam em processo separado, o job de migrations
+  (`DatabaseMigrationJob`, `GOV-36`, [ADR-018](../docs/adr/ADR-018-separate-migration-job.md)),
+  com conexão própria e a credencial de migrations; `spring.liquibase.enabled=false`. A aplicação
+  em runtime nunca recebe nem usa a credencial de migrations e recusa iniciar sobre um schema
+  atrasado em relação ao seu changelog (`SchemaCurrencyCheck`).
 - HikariCP: pool pequeno e explícito (a máquina de referência tem 4 GB), `connectionTimeout`
   curto, `maxLifetime` menor que o timeout do banco. Não configurar `connectionInitSql` para
   contexto de tenant.

@@ -25,8 +25,8 @@ spring:
         ApplicationName: nexus-backend
         # Ceiling on every statement of the runtime pool (R-17), sent as a startup parameter so it
         # is the session default of each pooled connection: no statement runs without it, nothing
-        # has to be restored when a connection returns to the pool, and the migration datasource
-        # (its own URL and credential) is untouched. It is a ceiling against runaway statements,
+        # has to be restored when a connection returns to the pool, and the migration job (its own
+        # process and connection, GOV-36) is untouched. It is a ceiling against runaway statements,
         # not a lock policy: adapters that expect contention set a transaction-local lock_timeout
         # (5 s) below it, so a lock wait fails first as 55P03 and keeps its meaning. Why 8 s: above
         # the 5 s lock budget with room for the statement's own work, and about 11 times the
@@ -36,13 +36,11 @@ spring:
         # which rolls back whole and answers 503 platform.dependency_unavailable.
         options: "-c statement_timeout=${NEXUS_DB_STATEMENT_TIMEOUT:8s}"
   liquibase:
-    change-log: classpath:db/changelog/db.changelog-master.yaml
-    # Migrations use their own credential (object owner). The runtime pool above never uses it.
-    url: ${NEXUS_DB_URL}
-    user: ${NEXUS_DB_MIGRATOR_USERNAME:nexus_migrator}
-    password: ${NEXUS_DB_MIGRATOR_PASSWORD}
-    # Liquibase would otherwise send usage analytics to its vendor on startup.
-    analytics-enabled: false
+    # Migrations never run inside the application (GOV-36): a separate job applies them with the
+    # migration role before the application starts (DatabaseMigrationJob, the migrate service of
+    # Compose). The application holds the runtime credential only, and refuses to start on a
+    # schema that is behind its code (SchemaCurrencyCheck).
+    enabled: false
   security:
     oauth2:
       resourceserver:

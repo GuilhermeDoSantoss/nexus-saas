@@ -47,7 +47,9 @@ transação. Ler junto com `guidelines_security.md`.
 - Estratégia de recuperação documentada no PR: o que fazer se o changeset falhar no meio
   (DDL transacional do PostgreSQL ajuda; `CREATE INDEX CONCURRENTLY` não é transacional e
   precisa de changeset próprio com `runInTransaction:false`).
-- Liquibase roda com a credencial de migrations; a aplicação em runtime usa `nexus_app`.
+- Liquibase roda com a credencial de migrations, no job de migrations, antes de a aplicação
+  iniciar (`GOV-36`, [ADR-018](../docs/adr/ADR-018-separate-migration-job.md)); a aplicação em
+  runtime usa `nexus_app`, nunca executa migrations e não recebe a credencial de migrations.
 - Liquibase 5.x é distribuído sob Functional Source License: registrar em `STACK.md`; não
   redistribuir o Liquibase como produto concorrente.
 

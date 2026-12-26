@@ -91,6 +91,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app lookup.identity_of_principal EXECUTE
       nexus_app lookup.invitation_by_token_hash EXECUTE
       nexus_app lookup.memberships_of_principal EXECUTE
+      nexus_app lookup.missing_changesets EXECUTE
       nexus_app lookup.organizations_of_principal EXECUTE
       nexus_app lookup.provisioning_result EXECUTE
       nexus_app lookup.service_principal_link EXECUTE
@@ -223,6 +224,8 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_lifecycle tenants.suspension_reason UPDATE
       nexus_lifecycle tenants.version SELECT
       nexus_lifecycle tenants.version UPDATE
+      nexus_lookup databasechangelog.author SELECT
+      nexus_lookup databasechangelog.id SELECT
       nexus_lookup identities.display_name SELECT
       nexus_lookup identities.id SELECT
       nexus_lookup identities.issuer SELECT
@@ -234,6 +237,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_lookup lookup.identity_of_principal EXECUTE
       nexus_lookup lookup.invitation_by_token_hash EXECUTE
       nexus_lookup lookup.memberships_of_principal EXECUTE
+      nexus_lookup lookup.missing_changesets EXECUTE
       nexus_lookup lookup.organizations_of_principal EXECUTE
       nexus_lookup lookup.provisioning_result EXECUTE
       nexus_lookup lookup.service_principal_link EXECUTE

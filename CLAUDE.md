@@ -199,7 +199,8 @@ evidências, alternativas, impactos e recomendação, e aguarda decisão.
   confiar apenas em header, slug, claim, query parameter ou dado enviado pelo JavaScript.
 - Toda transação tenant-scoped executa `set_config('app.tenant_id', ?, true)` na mesma conexão,
   antes de qualquer consulta de negócio. Contexto ausente ou inválido falha fechado.
-- Role de runtime sem `BYPASSRLS` e sem propriedade das tabelas; role de migrations separada.
+- Role de runtime sem `BYPASSRLS` e sem propriedade das tabelas; role de migrations separada, usada
+  só pelo job de migração: a aplicação nunca recebe essa credencial (ADR-018).
 - Autorização centralizada, deny-by-default, sempre no backend.
 - Nenhum secret, token, cookie, CVV ou número completo de cartão em repositório, log ou auditoria.
 - PostgreSQL é a fonte de verdade de autorização, membership, quota e confirmação financeira.
@@ -265,15 +266,18 @@ registro de testes). Rodar a partir da raiz do repositório.
 | Instalar o gate pré-push (Gitleaks, nomenclatura e gate completo antes de todo push; uma vez por clone) | `scripts/install-git-hooks.sh` | Sim |
 | Autoteste do gate pré-push (repositório e remoto descartáveis) | `scripts/git-hooks/test-pre-push.sh` | Sim |
 | Criar `.env` local com valores aleatórios (uma vez) | `scripts/generate-local-env.sh` | Não |
-| Subir PostgreSQL, Keycloak e a aplicação | `docker compose up --detach --build --wait` | Sim |
+| Subir PostgreSQL, Keycloak, o job de migração e a aplicação (a aplicação só inicia depois do job terminar com sucesso; ADR-018) | `docker compose up --detach --build --wait` | Sim |
+| Aplicar as migrations no host, antes do `bootRun` (o mesmo job do Compose) | `./gradlew :backend:migrateDatabase` | Sim |
 | Smoke test HTTP do ambiente em execução | `scripts/smoke-test.sh` | Sim |
 | Derrubar o ambiente e apagar o volume | `docker compose down --volumes` | Sim |
 
 Aplicação no host, com a infraestrutura do Compose (`docker compose up --detach --wait postgres
-keycloak`):
+keycloak`). A aplicação não aplica migrations e recusa subir com o schema atrasado (ADR-018), então
+o job roda antes:
 
 ```bash
 set -a; . ./.env; set +a
+./gradlew :backend:migrateDatabase
 SPRING_PROFILES_ACTIVE=dev ./gradlew :backend:bootRun
 ```
 
@@ -282,8 +286,9 @@ Regras de uso:
 - Alterar `gradle/libs.versions.toml` exige regenerar os lockfiles na mesma mudança; o modo
   estrito falha o build caso contrário. Alterar imagem, versão do Gradle ou do Spring Boot exige
   atualizar `versions.lock` (o teste `InfrastructureImagePinningTest` cobra).
-- No notebook de 4 GB, o ciclo normal é `:backend:test`. Os limites de memória do conjunto core
-  somam 1.664 MiB, mas o consumo real na máquina alvo ainda não foi medido (`FND-10`); suítes
-  pesadas ficam para o CI.
+- No notebook de 4 GB, o ciclo normal é `:backend:test`. Os limites de memória dos serviços que
+  ficam em execução no conjunto core somam 1.664 MiB; o job de migração (limite de 384 MiB) roda
+  alguns segundos antes da aplicação e termina. O consumo real na máquina alvo ainda não foi medido
+  (`FND-10`); suítes pesadas ficam para o CI.
 - O `.env` nunca é versionado. Se ele for recriado, o volume do PostgreSQL precisa ser apagado
   junto, porque guarda as senhas com que foi inicializado.

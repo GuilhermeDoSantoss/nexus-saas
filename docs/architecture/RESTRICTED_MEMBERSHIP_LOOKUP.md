@@ -239,7 +239,8 @@ Atributos e memberships de roles não entram na verificação porque nenhum chan
 ## 9. Provas
 
 PostgreSQL 17.12 real (Testcontainers), provisionado pelo script do projeto, migrations aplicadas
-pela aplicação como `nexus_migrator`, função chamada como `nexus_app`.
+como `nexus_migrator` pelo código do job de migrations (`DatabaseMigrations`), antes de qualquer
+contexto Spring (`GOV-36`), função chamada como `nexus_app`.
 
 | Cenário pedido | Teste | Situação |
 |---|---|---|

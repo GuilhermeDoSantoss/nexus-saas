@@ -188,8 +188,9 @@ jobs:
         with:
           driver-opts: image=${{ env.BUILDKIT_IMAGE }}
       # The image is identified by the commit it was built from. It is not pushed to any registry:
-      # publishing requires explicit authorization. `nexus-saas-app` is the name Compose gives the
-      # app service, so the next steps start exactly this image (--no-build).
+      # publishing requires explicit authorization. `nexus-saas-app` and `nexus-saas-migrate` are the
+      # names Compose gives the app and migrate services (one image, two entry points), so the next
+      # steps start exactly this image (--no-build).
       #
       # The Dockerfile's `build` stage is replaced by the jar the backend job built and tested
       # (named build context): no Gradle and no Maven Central inside the image build, so a rate
@@ -216,6 +217,7 @@ jobs:
           sbom: false
           tags: |
             nexus-saas-app
+            nexus-saas-migrate
             nexus-saas/backend:${{ github.sha }}
           cache-from: type=gha,scope=backend-image
           cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=backend-image,mode=max' || '' }}

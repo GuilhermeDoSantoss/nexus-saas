@@ -7,7 +7,9 @@ import org.springframework.context.ConfigurableApplicationContext;
 /**
  * Supplies the environment an integration test context needs, using the same variable names an
  * operator sets in a real deployment. Nothing in the production configuration is bypassed: the
- * application resolves its placeholders exactly as it does outside the tests.
+ * application resolves its placeholders exactly as it does outside the tests. As in production, the
+ * application receives the runtime credential only: the shared database was migrated beforehand by
+ * the migration job's own code ({@link PostgresTestDatabase}), never by the application (GOV-36).
  */
 final class IntegrationTestEnvironment
     implements ApplicationContextInitializer<ConfigurableApplicationContext> {
@@ -21,8 +23,6 @@ final class IntegrationTestEnvironment
             "NEXUS_DB_URL=" + database.jdbcUrl(),
             "NEXUS_DB_APP_USERNAME=" + PostgresTestDatabase.RUNTIME_ROLE,
             "NEXUS_DB_APP_PASSWORD=" + database.runtimePassword(),
-            "NEXUS_DB_MIGRATOR_USERNAME=" + PostgresTestDatabase.MIGRATION_ROLE,
-            "NEXUS_DB_MIGRATOR_PASSWORD=" + database.migrationPassword(),
             "NEXUS_OIDC_ISSUER_URI=" + TestIdentityProvider.ISSUER,
             "NEXUS_OIDC_JWK_SET_URI=" + identityProvider.jwkSetUri(),
             "NEXUS_OIDC_TOKEN_URI=" + identityProvider.tokenUri(),

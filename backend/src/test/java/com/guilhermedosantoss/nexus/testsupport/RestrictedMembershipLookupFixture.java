@@ -85,7 +85,7 @@ public final class RestrictedMembershipLookupFixture {
           Map.of(
               Scope.Attr.resourceAccessor.name(),
               new ClassLoaderResourceAccessor(),
-              // The application disables this too (spring.liquibase.analytics-enabled): Liquibase
+              // The migration job disables this too (DatabaseMigrations): Liquibase
               // would otherwise send usage data to its vendor, an external call no test may make.
               ANALYTICS_ENABLED,
               false),
