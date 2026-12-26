@@ -52,10 +52,12 @@ import org.springframework.web.method.HandlerMethod;
  *
  * <p>Why the contract is generated and then versioned instead of served: the document describes
  * every route, error code and security rule, which is useful to an attacker probing the API and
- * gives a portfolio reader nothing a file does not. The endpoint is off ({@code
- * springdoc.api-docs.enabled=false}); {@code OpenApiContractIntegrationTest} generates the document
- * from this configuration and the {@code *API} interfaces and compares it with {@code
- * openapi/nexus-api.yaml} byte for byte, so the code and the published contract cannot drift.
+ * gives a portfolio reader nothing a file does not. So springdoc and this configuration live on the
+ * test classpath only: production carries the OpenAPI annotations of the {@code *API} interfaces
+ * and nothing that could serve them (no springdoc, no swagger-core, no Jackson 2; {@code
+ * ProductionClasspathTest} checks the lockfile). {@code OpenApiContractIntegrationTest} generates
+ * the document and compares it with {@code openapi/nexus-api.yaml} byte for byte, so the code and
+ * the published contract cannot drift.
  *
  * <p>What every operation receives from {@link #commonAnswers()}, decided from the route itself:
  *

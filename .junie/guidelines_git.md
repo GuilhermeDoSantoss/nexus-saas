@@ -80,7 +80,11 @@ histórico da branch do PR (`.github/workflows/ci.yml`). Um achado em qualquer b
 todo run novo, inclusive o da `main`. Daí duas regras:
 
 - Antes de cada push, rodar o Gitleaks no mesmo modo do CI (`git`, histórico completo, `--redact`)
-  sobre a branch que será publicada. Nunca depender só da varredura de diretório.
+  sobre a branch que será publicada. Nunca depender só da varredura de diretório. Desde o `INC-02`,
+  o hook versionado `scripts/git-hooks/pre-push` faz isso e bloqueia pelo código de saída, junto com
+  o gate de nomenclatura e o gate completo; instale com `scripts/install-git-hooks.sh`
+  ([gate pré-push](../docs/operations/PRE_PUSH_GATE.md)). Nunca decidir pela leitura da saída de um
+  scanner.
 - Quando uma branch publicada for substituída por outra (por exemplo, para trocar um valor que o
   scanner reporta), a antiga é retirada do remote assim que o conteúdo estiver preservado na
   substituta, com autorização, depois de comprovar: PR fechado sem merge, nenhum PR dependente,

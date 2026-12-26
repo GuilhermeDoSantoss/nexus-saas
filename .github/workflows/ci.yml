@@ -131,6 +131,21 @@ jobs:
           docker run --rm --volume "$PWD:/repository:ro" "$GITLEAKS_IMAGE" \
             git /repository --redact --verbose --no-banner --exit-code 1
 
+  pre-push-gate:
+    name: Pre-push gate self-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prove the local pre-push gate blocks and allows as documented
+        # The hook in scripts/git-hooks only protects a clone that installed it; this job keeps the
+        # hook itself honest. A disposable repository and bare remote, a credential generated at
+        # run time, and the real Gitleaks image: a clean push passes, a credential (also one removed
+        # in a later commit) and a scanner failure are refused (INC-02).
+        run: scripts/git-hooks/test-pre-push.sh
+
   dependencies:
     name: Dependency and configuration scan (Trivy)
     runs-on: ubuntu-24.04

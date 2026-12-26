@@ -60,13 +60,15 @@ dependencies {
     // Compile scope, not runtime only: the tenant transaction runner asks the driver for the state
     // of the transaction (org.postgresql.core) to refuse committing one the server already aborted.
     implementation(libs.postgresql)
-    // API-03: generates the OpenAPI 3.1 contract from the *API interfaces; the endpoint is off at
-    // runtime and the contract is versioned in openapi/ (see the drift test).
-    implementation(libs.springdoc.openapi.webmvc.api)
+    // API-03: the *API interfaces carry OpenAPI annotations; the annotations jar has no dependency.
+    implementation(libs.swagger.annotations)
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.archunit)
+    // API-03: the contract generator runs only in OpenApiContractIntegrationTest, so springdoc,
+    // swagger-core and the Jackson 2 they bring never reach the production classpath.
+    testImplementation(libs.springdoc.openapi.webmvc.api)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
@@ -130,6 +132,10 @@ tasks.test {
         "docs/security/AUTHORIZATION_EVIDENCE.md",
         // AuditActionCatalogDocumentTest: the published action catalog must match the code's.
         "docs/architecture/AUDIT.md",
+        // ProductionClasspathTest: the contract generator and Jackson 2 stay test-only.
+        "backend/gradle.lockfile",
+        // OpenApiExamplesConformanceTest: every example of the contract passes the real validation.
+        "openapi/nexus-api.yaml",
     )
 }
 
