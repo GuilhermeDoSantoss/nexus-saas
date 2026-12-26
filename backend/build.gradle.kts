@@ -127,6 +127,7 @@ tasks.test {
         ".github/workflows/ci.yml",
         ".github/workflows/codeql.yml",
         "versions.lock",
+        "scripts/performance/load-test.sh",
         // ProblemCatalogTest: the catalogue integrators read must match the code.
         "docs/api/ERROR_CATALOG.md",
         // KeycloakRealmConfigurationTest: the identity provider grants each client the least.
