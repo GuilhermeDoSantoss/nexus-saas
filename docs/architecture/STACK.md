@@ -52,7 +52,7 @@ Limites, declarados para não superestimar a evidência:
 | Liquibase | — | 5.0.4 / 5.0.5 | Gerenciado pelo BOM; ver nota de licença (4.1) |
 | Driver PostgreSQL | — | 42.7.14 / 42.7.15 | Gerenciado pelo BOM |
 | Jackson | — | 3.1.8 / 3.1.9 (BOM do Jackson 2.21.x também gerenciado) | Atenção: Jackson 3 é o padrão do Boot 4 |
-| Springdoc OpenAPI | 3.x | 3.2.0 é a última versão construída sobre Boot 4.1.x (parent 4.1.2); 3.2.1 e 3.3.0 usam parent 4.2.0 | Usar **3.2.0** com Boot 4.1.x. **Ainda não é dependência**: entra com o primeiro contrato REST (`API-03`), para não haver dependência sem uso |
+| Springdoc OpenAPI | 3.x | 3.2.0 é a última versão construída sobre Boot 4.1.x (parent 4.1.2); 3.2.1 e 3.3.0 usam parent 4.2.0 | **3.2.0, dependência desde o `API-03`**: só `springdoc-openapi-starter-webmvc-api`, sem UI; gera o contrato versionado e o endpoint fica desligado em runtime. Traz `swagger-core` 2.2.55 e, com ele, Jackson 2 (2.21.9) ao lado do Jackson 3 da aplicação |
 | Spotless (plugin Gradle) | — | 8.12.0 (2026-11-21) | Fixado no catálogo; confirmado no build |
 | google-java-format | — | 2.0.0 (2026-10-30) é o padrão do Spotless desde 8.11.0; 1.37.0 é a última 1.x | **2.0.0 fixado explicitamente**; confirmado no build (ver 4.3) |
 | Plugin Spring Boot | — | Mesma versão do Spring Boot | — |
@@ -266,7 +266,7 @@ estão no registro de testes do [checklist](../PROJECT_CHECKLIST.md).
 | Dependency locking `STRICT` em todas as configurações, incluindo o classpath dos plugins | Lock só de `runtimeClasspath` | Um plugin de build também executa código; deriva silenciosa nele é risco de supply chain |
 | `test` (unitário + arquitetura, sem Docker) separado de `integrationTest` (tag `integration`, Testcontainers); `check` executa os dois | Uma única task | O ciclo rápido roda no notebook de 4 GB sem subir containers; o gate completo é o mesmo comando do CI |
 | SBOM CycloneDX gerado pelo build e embutido no jar | Gerar só no CI | O artefato carrega a própria lista de componentes; o CI publica o mesmo arquivo |
-| Bean Validation (`spring-boot-starter-validation`, Hibernate Validator 9.1.6, a implementação de referência de Jakarta Validation, não o ORM) entrou com o primeiro corpo validado (`ORG-02`); Springdoc continua **fora** até o `API-03`; OAuth2 Client entrou com o BFF (`IAM-02`) | Declarar toda a stack do blueprint já | "Nenhuma dependência sem uso concreto": cada uma entra com a capacidade que a usa (primeiro contrato REST, `API-03`) |
+| Bean Validation (`spring-boot-starter-validation`, Hibernate Validator 9.1.6, a implementação de referência de Jakarta Validation, não o ORM) entrou com o primeiro corpo validado (`ORG-02`); Springdoc entrou com o `API-03`, sem UI e sem endpoint em runtime; OAuth2 Client entrou com o BFF (`IAM-02`) | Declarar toda a stack do blueprint já | "Nenhuma dependência sem uso concreto": cada uma entra com a capacidade que a usa (primeiro contrato REST, `API-03`) |
 
 ### 7.2 Versões resolvidas (de `backend/gradle.lockfile`)
 
