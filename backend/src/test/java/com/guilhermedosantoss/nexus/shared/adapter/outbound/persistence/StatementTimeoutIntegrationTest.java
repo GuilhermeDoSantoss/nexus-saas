@@ -3,9 +3,13 @@ package com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.guilhermedosantoss.nexus.shared.application.dto.IntegrationAccess;
+import com.guilhermedosantoss.nexus.shared.application.dto.ServicePrincipal;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
+import com.guilhermedosantoss.nexus.shared.application.port.IntegrationTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -31,8 +35,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * The statement ceiling of the runtime pool (R-17) as the running application configures it.
  *
  * <ul>
- *   <li>Every runtime connection starts with the ceiling, inside and outside tenant transactions;
- *       the migration role does not get it.
+ *   <li>Every runtime connection starts with the ceiling, inside and outside tenant transactions
+ *       and in the integration API's read-only transactions; the migration role and the database
+ *       administrator, who runs the operator runbooks, do not get it.
  *   <li>A statement that runs past it is cancelled, its transaction rolls back whole, and the
  *       failure is a transient data access failure, which the HTTP edge answers 503.
  *   <li>A lock wait in an adapter that bounds it with {@code lock_timeout} still fails as a lock
@@ -53,6 +58,7 @@ class StatementTimeoutIntegrationTest {
   private static final double PAST_THE_CEILING_SECONDS = 8.5;
 
   private final TenantTransactionRunner runner;
+  private final IntegrationTransactionRunner integration;
   private final JdbcClient jdbc;
   private final DataSource dataSource;
   private final LiquibaseProperties liquibase;
@@ -60,10 +66,12 @@ class StatementTimeoutIntegrationTest {
   @Autowired
   StatementTimeoutIntegrationTest(
       TenantTransactionRunner runner,
+      IntegrationTransactionRunner integration,
       JdbcClient jdbc,
       DataSource dataSource,
       LiquibaseProperties liquibase) {
     this.runner = runner;
+    this.integration = integration;
     this.jdbc = jdbc;
     this.dataSource = dataSource;
     this.liquibase = liquibase;
@@ -88,6 +96,30 @@ class StatementTimeoutIntegrationTest {
       result.next();
       assertThat(result.getString(1)).as("migration role").isEqualTo("0");
     }
+    // The operator runbooks (service principal links, organization suspension) run as the database
+    // administrator, outside the runtime pool: no ceiling cuts an administrative procedure.
+    try (Connection administrator = PostgresTestDatabase.shared().connectAsSuperuser();
+        Statement statement = administrator.createStatement();
+        ResultSet result = statement.executeQuery("show statement_timeout")) {
+      result.next();
+      assertThat(result.getString(1)).as("database administrator").isEqualTo("0");
+    }
+  }
+
+  /** The integration API's read-only transactions (API-07) run on the same pool and ceiling. */
+  @Test
+  void aRunawayStatementOfAnIntegrationReadIsCancelledToo() {
+    TenantContext tenant = TenantIsolationProbe.newTenant();
+    IntegrationAccess access =
+        new IntegrationAccess(
+            tenant.tenantId(),
+            new ServicePrincipal("https://id.example.test/realms/nexus", "client"));
+
+    assertThat(integration.read(access, this::statementTimeout)).isEqualTo(CEILING);
+    assertThatThrownBy(() -> integration.read(access, () -> sleep(PAST_THE_CEILING_SECONDS)))
+        .isInstanceOf(TransientDataAccessException.class)
+        .rootCause()
+        .hasMessageContaining("canceling statement due to statement timeout");
   }
 
   @Test

@@ -1,90 +1,35 @@
 package com.guilhermedosantoss.nexus.testsupport;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * The SQL of the operator runbook for service principal links ({@code IAM-05}), read from the
- * runbook itself and executed as the database administrator, the way the operator runs it.
- *
- * <p>Each block follows a {@code <!-- runbook:name -->} marker. Its {@code psql} variables ({@code
- * :'name'}) become bound parameters, in order, so a value is never pasted into the statement. A
- * change to the runbook is therefore a change to what the tests execute; the file is a declared
- * input of the integration test task.
+ * runbook itself and executed as the database administrator, the way the operator runs it. See
+ * {@link OperatorRunbook} for how blocks are found and bound.
  */
 public final class ServicePrincipalLinkRunbook {
 
   /** Path of the runbook, relative to the repository root. */
   public static final String PATH = "docs/operations/runbooks/service-principal-link.md";
 
-  private static final Pattern VARIABLE = Pattern.compile(":'([a-z_]+)'");
+  private static final OperatorRunbook RUNBOOK = new OperatorRunbook(PATH);
 
   private ServicePrincipalLinkRunbook() {}
 
   /** The SQL of the block named {@code name}, as written in the runbook. */
   public static String block(String name) {
-    String runbook = RepositoryFiles.read(PATH);
-    String marker = "<!-- runbook:" + name + " -->";
-    int at = runbook.indexOf(marker);
-    if (at < 0 || runbook.indexOf(marker, at + 1) >= 0) {
-      throw new IllegalStateException("The runbook must hold exactly one block " + name);
-    }
-    int start = runbook.indexOf("```sql\n", at) + "```sql\n".length();
-    int end = runbook.indexOf("```", start);
-    return runbook.substring(start, end).strip();
+    return RUNBOOK.block(name);
   }
 
   /** Runs a changing block; returns the number of rows it changed. */
   public static int run(String name, Map<String, Object> variables) throws SQLException {
-    try (Connection administrator = PostgresTestDatabase.shared().connectAsSuperuser();
-        PreparedStatement statement = bind(administrator, block(name), variables)) {
-      return statement.executeUpdate();
-    }
+    return RUNBOOK.run(name, variables);
   }
 
   /** Runs a query block; returns each row as the text of its columns joined by a space. */
   public static List<String> query(String name, Map<String, Object> variables) throws SQLException {
-    try (Connection administrator = PostgresTestDatabase.shared().connectAsSuperuser();
-        PreparedStatement statement = bind(administrator, block(name), variables);
-        ResultSet rows = statement.executeQuery()) {
-      List<String> result = new ArrayList<>();
-      int columns = rows.getMetaData().getColumnCount();
-      while (rows.next()) {
-        List<String> values = new ArrayList<>();
-        for (int column = 1; column <= columns; column++) {
-          values.add(String.valueOf(rows.getObject(column)));
-        }
-        result.add(String.join(" ", values));
-      }
-      return result;
-    }
-  }
-
-  private static PreparedStatement bind(
-      Connection connection, String sql, Map<String, Object> variables) throws SQLException {
-    Matcher matcher = VARIABLE.matcher(sql.replace(";", ""));
-    List<Object> values = new ArrayList<>();
-    StringBuilder statement = new StringBuilder();
-    while (matcher.find()) {
-      String name = matcher.group(1);
-      if (!variables.containsKey(name)) {
-        throw new IllegalArgumentException("No value for the runbook variable " + name);
-      }
-      values.add(variables.get(name));
-      matcher.appendReplacement(statement, "?");
-    }
-    matcher.appendTail(statement);
-    PreparedStatement prepared = connection.prepareStatement(statement.toString());
-    for (int index = 0; index < values.size(); index++) {
-      prepared.setObject(index + 1, values.get(index));
-    }
-    return prepared;
+    return RUNBOOK.query(name, variables);
   }
 }

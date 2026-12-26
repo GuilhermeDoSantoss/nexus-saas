@@ -33,6 +33,7 @@ trilha (`AUD-04`), na seção 6.
 |---|---|---|
 | `tenant_id`, `id` | Contexto da transação; UUID gerado | PK `(tenant_id, id)`; FK para `tenants` |
 | `actor_identity_id` | A identidade do `TenantContext`, nunca um argumento separado | Por valor, sem FK: a trilha sobrevive a mudanças de membership |
+| `actor_kind` | `IDENTITY` para toda ação da aplicação (padrão; fora do `INSERT` da runtime) | `PLATFORM_OPERATOR` só pelo procedimento de ciclo de vida (`ORG-04`): então `actor_identity_id` é o operador, de outro espaço de identificadores, e a consulta não o expõe |
 | `action` | Capacidade que registra | `organization.provisioned`: palavras minúsculas separadas por ponto, até 64 |
 | `resource_type`, `resource_id` | Capacidade que registra | Uma palavra; identificador sem espaços, até 128 |
 | `occurred_at` | `now()` do banco | A runtime não pode escolher (`42501`) |
@@ -112,7 +113,7 @@ ambiente.
 | Ordem | Mais recentes primeiro (`occurred_at desc`), desempate por `id desc`: determinística mesmo com vários eventos no mesmo instante (todos os eventos de uma transação compartilham o instante) |
 | Paginação | Cursor opaco do `API-02` (tipo `audit`): instante em microssegundos, identificador e uma impressão digital da organização e de **todos** os filtros. Cursor de outros filtros ou de outra organização: `400 audit.invalid_cursor` |
 | Filtros (D6) | Exatos e combinados por E: `action` e `resourceType` nos formatos fechados da trilha; `resourceId` como gravado; `from` inclusivo e `to` exclusivo, instantes ISO-8601. Formato inválido ou período invertido: `400 audit.invalid_filter`, sem ecoar o valor. Assim, um erro de digitação não se confunde com uma página vazia |
-| Resposta | `{items: [{id, occurredAt, action, resourceType, resourceId, actor: {identityId, currentDisplayName}, previousRole, newRole}], nextCursor}`; `previousRole` e `newRole` só em troca de papel |
+| Resposta | `{items: [{id, occurredAt, action, resourceType, resourceId, actor: {kind, identityId, currentDisplayName}, previousRole, newRole}], nextCursor}`; `previousRole` e `newRole` só em troca de papel; `kind` é `IDENTITY` ou `PLATFORM_OPERATOR` (`ORG-04`), e um operador vem sem `identityId` nem nome |
 | Cache | `Cache-Control: no-store` |
 | API de integração | Não exposta |
 | Ordem das verificações | Formato dos filtros e do cursor é conferido na borda HTTP, antes da permissão: um pedido malformado recebe `400` mesmo de quem não lê a trilha. Isso não revela dado (só o formato é julgado), e é o mesmo comportamento das listas de tarefas e projetos |
@@ -136,7 +137,7 @@ responde por membros ativos da organização da transação.
 
 | Garantia | Como |
 |---|---|
-| Privilégio mínimo | `grant select (tenant_id, id, actor_identity_id, action, resource_type, resource_id, occurred_at, previous_role, new_role)`: o `correlation_id`, referência interna da requisição, fica fora |
+| Privilégio mínimo | `grant select (tenant_id, id, actor_identity_id, actor_kind, action, resource_type, resource_id, occurred_at, previous_role, new_role)`: o `correlation_id`, referência interna da requisição, fica fora |
 | Isolamento | A mesma policy `audit_events_tenant_isolation`; cada organização lê só os próprios eventos (teste e verificador de recuperação) |
 | Imutabilidade | Nenhum `UPDATE`, `DELETE` ou `TRUNCATE` concedido; os triggers seguem recusando até o dono. O caso de uso de leitura não tem porta de escrita |
 | Sem N+1 | Duas consultas de negócio por página, depois do vínculo do tenant, qualquer que seja o tamanho: a página filtrada e um lote de nomes dos autores distintos |
@@ -204,6 +205,8 @@ reexecuta esse teste sempre que este documento muda.
 |---|---|---|---|---|
 | `organization.provisioned` | `organization` | UUID | `ORG-02` | Organização criada; identificador da organização |
 | `organization.renamed` | `organization` | UUID | `ORG-03` | Nome da organização alterado pelo OWNER; nunca o nome em si |
+| `organization.suspended` | `organization` | UUID | `ORG-04` | Organização suspensa pelo operador da plataforma (runbook); ator é o identificador do operador; `correlation_id` é a referência da mudança |
+| `organization.reactivated` | `organization` | UUID | `ORG-04` | Organização reativada pelo operador da plataforma (runbook); mesmo formato da suspensão |
 | `membership.role_changed` | `membership` | UUID | `ACC-02` | Papel de um membro trocado; identificador da identidade e os dois papéis |
 | `membership.removed` | `membership` | UUID | `ACC-02` | Membro removido; identificador da identidade |
 | `invitation.created` | `invitation` | UUID | `ACC-03` | Convite emitido; identificador do convite, nunca o e-mail nem o token |

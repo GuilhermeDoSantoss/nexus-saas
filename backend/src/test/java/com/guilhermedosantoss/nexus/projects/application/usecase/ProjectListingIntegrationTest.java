@@ -357,7 +357,10 @@ class ProjectListingIntegrationTest {
   }
 
   private static void suspend(TenantId tenant) throws SQLException {
-    superuser("update public.tenants set status = 'SUSPENDED' where id = ?", tenant.value());
+    superuser(
+        "update public.tenants set status = 'SUSPENDED', suspended_at = now(),"
+            + " suspension_reason = 'TERMS_VIOLATION' where id = ?",
+        tenant.value());
   }
 
   private static void superuser(String sql, Object... parameters) throws SQLException {

@@ -34,7 +34,9 @@ import org.springframework.stereotype.Component;
  * <p><b>Privileges.</b> The runtime role holds SELECT, INSERT on {@code (id, slug, name)} and
  * UPDATE on {@code (name, version)} only ({@code ORG-03}). Status, version and creation time start
  * from column defaults, so a new organization is active at version 0 whatever this class sends; the
- * slug, the status and the creation time are never written after that. There is no DELETE grant.
+ * application never writes the slug, the status or the creation time after that. The status changes
+ * only through the lifecycle procedure {@code change_organization_status} (ORG-04), run by the
+ * database administrator, never by this role. There is no DELETE grant.
  *
  * <p><b>Optimistic concurrency.</b> {@link #rename} compares the version and writes in one
  * statement and returns the new version, so of two changes made from the same version exactly one

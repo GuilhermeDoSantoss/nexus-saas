@@ -53,3 +53,5 @@ databaseChangeLog:
       file: db/changelog/projects/project-revision-clock.sql
   - include:
       file: db/changelog/organizations/membership-revocation-clock.sql
+  - include:
+      file: db/changelog/organizations/organization-suspension.sql

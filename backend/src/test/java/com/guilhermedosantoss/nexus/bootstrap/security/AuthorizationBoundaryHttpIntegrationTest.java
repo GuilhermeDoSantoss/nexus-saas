@@ -31,6 +31,7 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.testsupport.BrowserSession;
 import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.OperatorRunbook;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
 import com.guilhermedosantoss.nexus.testsupport.ProjectFixture;
@@ -104,6 +105,9 @@ class AuthorizationBoundaryHttpIntegrationTest {
   private TenantId a;
   private TenantId b;
   private TenantId suspended;
+
+  private static final OperatorRunbook SUSPENSION_RUNBOOK =
+      new OperatorRunbook("docs/operations/runbooks/organization-suspension.md");
   private IdentityId memberOfSuspended;
   private UUID invitationOfSuspended;
   private UUID invitationOfB;
@@ -143,7 +147,25 @@ class AuthorizationBoundaryHttpIntegrationTest {
     owners.put(suspended, people.get(Caller.SUSPENDED));
     memberOfSuspended = viewer(suspended);
     invitationOfSuspended = invite(suspended, MembershipRole.MEMBER);
-    TenantAccessScenario.suspend(suspended);
+    // Suspended by the operator procedure itself (ORG-04), as in production: state, history and
+    // audit in one transaction. The suite then proves every route refuses the organization.
+    String operator =
+        SUSPENSION_RUNBOOK
+            .query(
+                "register-operator",
+                Map.of("handle", "op-" + UUID.randomUUID().toString().substring(0, 8)))
+            .getFirst();
+    SUSPENSION_RUNBOOK.query(
+        "suspend",
+        Map.of(
+            "operator_id",
+            UUID.fromString(operator.substring(0, operator.indexOf(' '))),
+            "tenant_id",
+            suspended.value(),
+            "reason",
+            "TERMS_VIOLATION",
+            "reference",
+            "OPS-ACC05-0001"));
     browsers.put(Caller.ANONYMOUS, new BrowserSession(port));
 
     String linked = "acc05-linked-" + UUID.randomUUID();

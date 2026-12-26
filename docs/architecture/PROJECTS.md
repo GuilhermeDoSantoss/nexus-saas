@@ -127,9 +127,11 @@ decisão e a escrita (a prova do rebaixamento em voo falha). Inverter a ordem `u
 `memberships`, ou travar o contador em outra operação depois de travar associações, abre espaço
 para deadlock com a criação.
 
-**Limite conhecido.** A suspensão da organização é verificada na resolução da requisição, não de novo
-na transação. Hoje nenhuma rota da aplicação suspende organizações (`ORG-04`); quando existir, ela
-deverá entrar nesta análise de ordem de locks.
+**Suspensão (`ORG-04`).** A suspensão da organização é verificada na resolução da requisição, não de
+novo na transação. O procedimento de suspensão trava só a linha de `tenants`, a última da ordem, e
+nenhuma outra, então não forma ciclo com a criação; uma criação que já passou pela resolução pode
+terminar, e o contador continua igual aos projetos ativos ([suspensão](ORGANIZATION_SUSPENSION.md),
+seção 4).
 
 ## 5. Plano vigente e quota
 

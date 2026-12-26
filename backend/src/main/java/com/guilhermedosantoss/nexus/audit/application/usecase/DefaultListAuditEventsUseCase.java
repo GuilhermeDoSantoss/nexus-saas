@@ -14,7 +14,6 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Default {@link ListAuditEventsUseCase}.
@@ -57,11 +56,11 @@ public final class DefaultListAuditEventsUseCase implements ListAuditEventsUseCa
           List<AuditEntry> read = trail.page(context.tenantId(), query.filter(), query.page());
           Map<IdentityId, String> current =
               names.currentNamesOf(
-                  context.tenantId(), read.stream().map(AuditEntry::actor).toList());
+                  context.tenantId(),
+                  read.stream().flatMap(entry -> entry.actor().stream()).toList());
           List<AuditEntry> named =
               read.stream()
-                  .map(entry ->
-                      entry.withActorCurrentName(Optional.ofNullable(current.get(entry.actor()))))
+                  .map(entry -> entry.withActorCurrentName(entry.actor().map(current::get)))
                   .toList();
           return KeysetSlice.of(named, query.page());
         });

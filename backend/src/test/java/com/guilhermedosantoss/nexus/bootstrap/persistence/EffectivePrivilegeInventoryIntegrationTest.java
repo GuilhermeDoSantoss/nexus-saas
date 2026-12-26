@@ -48,6 +48,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app audit_events.action SELECT
       nexus_app audit_events.actor_identity_id INSERT
       nexus_app audit_events.actor_identity_id SELECT
+      nexus_app audit_events.actor_kind SELECT
       nexus_app audit_events.correlation_id INSERT
       nexus_app audit_events.id INSERT
       nexus_app audit_events.id SELECT
@@ -290,6 +291,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
         .containsExactlyInAnyOrder(
             "nexus_app audit_events.action SELECT",
             "nexus_app audit_events.actor_identity_id SELECT",
+            "nexus_app audit_events.actor_kind SELECT",
             "nexus_app audit_events.id SELECT",
             "nexus_app audit_events.new_role SELECT",
             "nexus_app audit_events.occurred_at SELECT",

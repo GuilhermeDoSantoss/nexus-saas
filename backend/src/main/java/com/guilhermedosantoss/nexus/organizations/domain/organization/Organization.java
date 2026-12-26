@@ -86,7 +86,10 @@ public final class Organization {
   }
 
   /**
-   * Stops the organization as a whole.
+   * Stops the organization as a whole. The rule (a change to the current state is refused) is the
+   * same the lifecycle procedure applies in the database (ORG-04): the application has no write
+   * path for the status, so the procedure is what runs in production, and this method states the
+   * domain rule it mirrors.
    *
    * @throws InvalidOrganizationStatusTransitionException if it is already suspended
    */
