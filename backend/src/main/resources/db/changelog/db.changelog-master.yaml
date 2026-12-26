@@ -47,3 +47,9 @@ databaseChangeLog:
       file: db/changelog/audit/audit-events-read.sql
   - include:
       file: db/changelog/audit/audit-events-identifier-shape.sql
+  - include:
+      file: db/changelog/tasks/task-revision-clock.sql
+  - include:
+      file: db/changelog/projects/project-revision-clock.sql
+  - include:
+      file: db/changelog/organizations/membership-revocation-clock.sql
