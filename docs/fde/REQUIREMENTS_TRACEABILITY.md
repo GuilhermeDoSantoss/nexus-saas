@@ -70,7 +70,7 @@
 | VERT-NFR-03 Persistência e recuperação | OBS | Backup e restore validados em ambiente isolado | P0 | HML-23, HML-24 |
 | VERT-NFR-04 Sem armazenar dados de cartão | PAY | Captura protegida pelo mecanismo oficial do provedor, a validar na documentação do PagBank | P0 | HML-15 (inspeção) |
 | VERT-NFR-05 Erros padronizados | API | Problem Details (RFC 9457) | P0 | UAT-VERT-07, UAT-VERT-08 |
-| VERT-NFR-06 Limites de requisição previsíveis | API | Limite documentado e resposta `429` | P0 (valor a definir) | UAT-VERT-07 |
+| VERT-NFR-06 Limites de requisição previsíveis | API | Limite documentado e resposta `429` | P0 (valor inicial definido no `SEC-02`: [limitação de taxa](../security/RATE_LIMITING.md)) | UAT-VERT-07 |
 
 ## 4. Necessidades não atendidas no P0
 

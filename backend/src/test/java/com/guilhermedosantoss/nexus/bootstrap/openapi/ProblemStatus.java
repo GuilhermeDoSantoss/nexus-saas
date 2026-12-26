@@ -12,8 +12,10 @@ enum ProblemStatus {
   NOT_FOUND(404, "Não encontrado"),
   CONFLICT(409, "Conflito com o estado atual"),
   PRECONDITION_FAILED(412, "Versão desatualizada"),
+  CONTENT_TOO_LARGE(413, "Corpo acima de 64 KB"),
   UNPROCESSABLE(422, "Regra de negócio violada"),
   PRECONDITION_REQUIRED(428, "If-Match obrigatório"),
+  TOO_MANY_REQUESTS(429, "Limite de requisições esgotado; esperar os segundos de Retry-After"),
   UNAVAILABLE(503, "Indisponível; nada foi alterado e o pedido pode ser repetido");
 
   private final int status;

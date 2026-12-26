@@ -120,7 +120,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | `GET /usage`, `/audit`, `/subscription` | Atendido | `ENT-05`, `AUD-03` |
 | `POST`/`GET /payments` | Ausente | `PAY-03`, `PAY-10` |
 | Erros 400/401/403/404/409/412 | Atendido | Catálogo de erros e contrato |
-| Erro **429** (limite) | **Ausente** | Nenhum rate limiting no código (`SEC-02`) |
+| Erro **429** (limite) | Atendido (em revisão) | `SEC-02`, ADR-019: limitação por chamador, `429 request.rate_limited` com `Retry-After`; branch `feat/http-abuse-protection` |
 | Rotas equivalentes em `/api/v1` para parceiros | **Ausente** | Ver D-A |
 
 ### 2.4 Seção 05: segurança, isolamento e testes

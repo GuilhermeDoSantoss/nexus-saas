@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+#
+# Laboratory demonstration of the HTTP abuse protection (SEC-02, ADR-019) against the running
+# Compose environment, with the production limits of application.yaml and the real identity
+# provider: security headers on every surface, the request body limit (413), and the rate limits
+# (429 with Retry-After) per person, per service principal, per client address, for anonymous
+# callers and for starts of a sign-in. Requests are sent in parallel where a limit can only be
+# reached faster than one client sends sequentially.
+#
+# Usage (with the Compose environment running: docker compose up --detach --wait):
+#   scripts/http-abuse-protection-demo.sh
+#
+# Run it last, or wait one minute before another laboratory: it spends the sign-in and anonymous
+# budgets of this machine's address on purpose, and they refill within a minute.
+#
+# Evidence, labelled in the output: HTTP, what the application answered. Data is synthetic
+# (ana.synthetic and bruno.synthetic of the local realm, the sample integration client). Nothing
+# secret is printed: no cookie, token or password. Exit status 1 if any check fails.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+set -a
+# shellcheck disable=SC1091
+. ./.env
+set +a
+
+APP="http://localhost:${NEXUS_HTTP_PORT:-8080}"
+REALM_URL="http://localhost:${NEXUS_KEYCLOAK_PORT:-8081}/realms/nexus"
+jars=$(mktemp -d)
+trap 'rm -rf "$jars"' EXIT
+failures=0
+
+check() { # check <label> <expected> <actual>
+  if [ "$2" = "$3" ]; then
+    printf 'PASS  %s\n' "$1"
+  else
+    printf 'FAIL  %s (expected %s, got %s)\n' "$1" "$2" "$3"
+    failures=$((failures + 1))
+  fi
+}
+
+browser() { # browser <person> <curl args...>: one cookie jar per person, redirects not followed
+  local person=$1
+  shift
+  curl -sS --noproxy '*' --max-time 15 -c "$jars/$person" -b "$jars/$person" "$@"
+}
+
+sign_in() { # sign_in <person> <username>
+  local authorization page action callback
+  authorization=$(browser "$1" -o /dev/null -w '%{redirect_url}' "$APP/oauth2/authorization/keycloak")
+  page=$(browser "$1" "$authorization")
+  action=$(printf '%s' "$page" | tr -d '\n' \
+    | sed -n 's/.*<form[^>]*id="kc-form-login"[^>]*action="\([^"]*\)".*/\1/p' | sed 's/&amp;/\&/g')
+  callback=$(browser "$1" -o /dev/null -w '%{redirect_url}' --data-urlencode "username=$2" \
+    --data-urlencode "password=$NEXUS_SYNTHETIC_USER_PASSWORD" --data-urlencode "credentialId=" \
+    "$action")
+  browser "$1" -o /dev/null "$callback"
+}
+
+header_of() { # header_of <header> <curl args...>: the value of one response header
+  local name=$1
+  shift
+  curl -sS --noproxy '*' --max-time 15 -o /dev/null -D - "$@" | tr -d '\r' \
+    | awk -v n="$(printf '%s' "$name" | tr 'A-Z' 'a-z')" -F': ' 'tolower($1) == n { print $2 }'
+}
+
+flood() { # flood <count> <parallelism> <curl args...>: prints "<n200>×200 <n429>×429 <other>"
+  local count=$1 parallel=$2
+  shift 2
+  seq "$count" | xargs -P "$parallel" -I{} curl -sS --noproxy '*' --max-time 30 -o /dev/null \
+    -w '%{http_code}\n' "$@" > "$jars/flood"
+  printf '%s %s %s' "$(grep -c '^200$' "$jars/flood" || true)" \
+    "$(grep -c '^429$' "$jars/flood" || true)" \
+    "$(grep -vc '^200$\|^429$' "$jars/flood" || true)"
+}
+
+token_for() { # token_for <scope>: a Client Credentials token of the sample integration client
+  curl -sS --noproxy '*' --max-time 10 \
+    --data-urlencode "grant_type=client_credentials" \
+    --data-urlencode "client_id=nexus-integration-sample" \
+    --data-urlencode "client_secret=$NEXUS_M2M_CLIENT_SECRET" \
+    --data-urlencode "scope=$1" \
+    "$REALM_URL/protocol/openid-connect/token" | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p'
+}
+
+echo "== HTTP  security headers of a JSON API on every surface"
+for path in /actuator/health /api/v1/organizations /app/api/v1/session /index.html; do
+  check "HTTP  $path Content-Security-Policy" \
+    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" \
+    "$(header_of Content-Security-Policy "$APP$path")"
+  check "HTTP  $path Referrer-Policy" no-referrer "$(header_of Referrer-Policy "$APP$path")"
+  check "HTTP  $path Cross-Origin-Resource-Policy" same-origin \
+    "$(header_of Cross-Origin-Resource-Policy "$APP$path")"
+done
+
+echo "== HTTP  a body above 64 KB is refused before authentication"
+head -c 70000 /dev/zero | tr '\0' 'x' > "$jars/large-body"
+large=$(curl -sS --noproxy '*' --max-time 15 -w ' %{http_code}' -X POST \
+  -H "Content-Type: application/json" --data-binary @"$jars/large-body" \
+  "$APP/app/api/v1/organizations")
+check "HTTP  413 for an anonymous caller (not 401)" 413 "${large##* }"
+check "HTTP  problem code" request.body_too_large \
+  "$(printf '%s' "${large% *}" | sed -n 's/.*"code":"\([^"]*\)".*/\1/p')"
+
+echo "== HTTP  a person is limited by identity: Ana floods, Bruno is unaffected"
+sign_in ana ana.synthetic
+sign_in bruno bruno.synthetic
+cp "$jars/ana" "$jars/ana-flood"
+read -r admitted refused other <<< "$(flood 600 50 -b "$jars/ana-flood" "$APP/app/api/v1/session")"
+check "HTTP  Ana's flood: some refused with 429" true "$([ "$refused" -gt 0 ] && echo true || echo false)"
+check "HTTP  Ana's flood: at least the burst (300) admitted" true \
+  "$([ "$admitted" -ge 300 ] && echo true || echo false)"
+check "HTTP  Ana's flood: nothing but 200 or 429" 0 "$other"
+echo "      (600 requests: $admitted admitted, $refused refused)"
+refusal=$(curl -sS --noproxy '*' --max-time 15 -D - -b "$jars/ana-flood" "$APP/app/api/v1/session" | tr -d '\r')
+if printf '%s' "$refusal" | grep -q '^HTTP/1.1 429'; then
+  check "HTTP  the refusal says how long to wait" true \
+    "$(printf '%s' "$refusal" | grep -qi '^retry-after: [1-9]' && echo true || echo false)"
+  check "HTTP  and carries the problem code" true \
+    "$(printf '%s' "$refusal" | grep -q '"code":"request.rate_limited"' && echo true || echo false)"
+else
+  echo "      (the bucket refilled before this request; Retry-After shown by the flood counts)"
+fi
+check "HTTP  Bruno, in the same instant, is admitted" 200 \
+  "$(browser bruno -o /dev/null -w '%{http_code}' "$APP/app/api/v1/session")"
+sleep 2
+check "HTTP  Ana is admitted again after the wait" 200 \
+  "$(curl -sS --noproxy '*' --max-time 15 -o /dev/null -w '%{http_code}' -b "$jars/ana-flood" "$APP/app/api/v1/session")"
+
+echo "== HTTP  a service principal is limited by identity"
+token=$(token_for projects:read)
+read -r admitted refused other <<< "$(flood 600 50 -H "Authorization: Bearer $token" \
+  "$APP/api/v1/organizations/$(cat /proc/sys/kernel/random/uuid)/projects")"
+check "HTTP  the client's flood: some refused with 429" true \
+  "$([ "$refused" -gt 0 ] && echo true || echo false)"
+echo "      (600 requests: $refused refused; the others answered by the API, here 404 for an unlinked organization)"
+
+echo "== HTTP  anonymous callers are limited per address"
+read -r admitted refused other <<< "$(flood 150 30 "$APP/actuator/health/liveness")"
+check "HTTP  probe flood from one address: some refused with 429" true \
+  "$([ "$refused" -gt 0 ] && echo true || echo false)"
+echo "      (150 requests: $admitted admitted, $refused refused)"
+
+echo "== HTTP  starts of a sign-in are limited per address, and a refused start creates no session"
+starts=""
+for _ in $(seq 35); do
+  starts="$starts$(curl -sS --noproxy '*' --max-time 15 -o /dev/null -w '%{http_code} ' "$APP/oauth2/authorization/keycloak")"
+done
+check "HTTP  35 starts in a row: some refused" true \
+  "$(printf '%s' "$starts" | grep -q 429 && echo true || echo false)"
+check "HTTP  the refused start sets no cookie" "" \
+  "$(header_of Set-Cookie "$APP/oauth2/authorization/keycloak")"
+
+echo "== HTTP  forged tokens are charged to the address before their signature is checked"
+read -r admitted refused other <<< "$(flood 1500 100 -H "Authorization: Bearer forged" \
+  "$APP/api/v1/organizations/$(cat /proc/sys/kernel/random/uuid)/projects")"
+check "HTTP  forged-token flood: some refused with 429 instead of 401" true \
+  "$([ "$refused" -gt 0 ] && echo true || echo false)"
+echo "      (1500 requests: $refused refused before validation, $other refused as invalid tokens)"
+
+echo "== HTTP  the application stays healthy"
+sleep 2
+check "HTTP  readiness from the orchestrator's side" healthy \
+  "$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q app)")"
+
+echo
+if [ "$failures" -eq 0 ]; then echo "All checks passed."; else echo "$failures check(s) failed."; exit 1; fi

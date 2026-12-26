@@ -67,7 +67,7 @@ para o banco: por isso existe RLS.
 | T-14 | Manipulação de valor | T | Preço enviado pelo cliente | Catálogo no backend; comparação de valor e moeda | ADR-007 | Planejado |
 | T-15 | Cobrança ou ativação duplicada | T | Clique duplo; retry; notificação repetida | Idempotência; cobrança única em aberto; estados terminais | ADR-006, ADR-007 | Planejado |
 | T-16 | Abuso de quota por concorrência | T | Requisições simultâneas | Lock de quota | ADR-006 | Planejado |
-| T-17 | Noisy neighbor | D | Tenant com carga excessiva | Timeouts, paginação limitada, rate limiting | ADR-006, ADR-011 | Planejado; rate limiting por tenant a detalhar |
+| T-17 | Noisy neighbor | D | Tenant com carga excessiva | Timeouts, paginação limitada, rate limiting por chamador (endereço, pessoa, service principal), limite de corpo | ADR-006, ADR-011, ADR-019 | Rate limiting implementado no `SEC-02`. Deliberadamente **não** por tenant: a chave por organização deixaria um estranho gastar o orçamento da vítima. Métricas por limite e runbook com o `OBS-02` |
 | T-18 | Negação de serviço | D | Corpos grandes; listagens sem limite | Limites de corpo e de página; timeouts | ADR-011 | Planejado |
 | T-19 | Aceite indevido de convite | S, E | Token vazado; destinatário errado; convite de quem já não pode convidar | Hash do token; expiração; uso único; verificação do destinatário pelo e-mail verificado; autoridade de quem convidou conferida no aceite; convites revogados quando o emissor perde a autoridade, sem reativação (`GOV-33`) | ADR-005, ADR-017 | Implementado (`ACC-03`, `ACC-04`, `GOV-33`) |
 | T-20 | Adulteração da auditoria | T, R | `UPDATE`/`DELETE` nos registros | Sem grants de alteração; RLS | ADR-002 | Planejado |

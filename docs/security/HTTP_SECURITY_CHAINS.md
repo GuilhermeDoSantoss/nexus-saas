@@ -31,12 +31,18 @@ Visão gráfica: [diagrama 31](../architecture/diagrams/README.md) e, para o log
 | CSRF | `csrf(AbstractHttpConfigurer::disable)` | `csrf(AbstractHttpConfigurer::disable)` | **Habilitado** (`csrf.spa()`): token no header `X-XSRF-TOKEN` em toda mutação; ausente ou errado `403` `auth.csrf_rejected` | `csrf(AbstractHttpConfigurer::disable)` |
 | Requisição anônima | Probes: `200`. Demais rotas e métodos: `401` `auth.authentication_required` | `401` `auth.authentication_required` com `WWW-Authenticate: Bearer` | `GET`: `401` `auth.authentication_required`, sem redirecionamento e sem sessão. Mutação: `403` `auth.csrf_rejected` | `401` `auth.authentication_required` |
 | Requisição autenticada | Não se aplica | Token válido com o scope da operação declarada segue para o controller; sem o scope, ou operação não declarada: `403` `auth.access_denied` com `Bearer error="insufficient_scope"`; token inválido `401` `auth.invalid_token`; provedor sem chave utilizável `503` (`SEC-06`) | Sessão válida segue para o controller. Login recusado `401` `auth.login_failed`; provedor inacessível no login `503` | Não se aplica: nenhuma credencial é reconhecida |
+| Limitação de taxa (`SEC-02`, ADR-019) | Endereço antes da autenticação; anônimo por endereço depois | Endereço **antes** da validação do token (limita a verificação de tokens forjados); service principal depois | Endereço; pessoa por issuer e subject; início de login, criação de organização, criação e aceite de convite com limites próprios | Endereço; anônimo por endereço |
+| Headers (`SEC-02`) | CSP de API, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`, além dos padrões | Idem | Idem | Idem |
 | Por que a escolha de CSRF está correta | Só há `GET` permitido, sem efeito colateral; nenhuma credencial | Nenhuma credencial automática; o cabeçalho `Authorization` exige preflight CORS, nunca concedido | O cookie de sessão é credencial automática: sem o token, um site terceiro poderia agir em nome da vítima | Tudo é negado antes de qualquer handler |
 
 As notificações financeiras, quando existirem, terão cadeia própria **sem sessão e sem CSRF**, com
 autenticidade verificada pelo mecanismo oficial do provedor
 ([`guidelines_springboot.md`](../../.junie/guidelines_springboot.md), seção 6). Endpoints
 administrativos não existem e não têm cadeia.
+
+O limite de corpo (64 KB, `413`) vale antes de qualquer cadeia, num filtro do servlet
+(`RequestBodyLimitFilter`). Limites, chaves e justificativas: [proteção da borda
+HTTP](RATE_LIMITING.md).
 
 ## 2. O que uma falsificação entre sites precisaria
 

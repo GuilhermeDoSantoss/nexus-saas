@@ -118,6 +118,11 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
           problems.create(PlatformError.VALIDATION_FAILED, violationsOf(invalid), request);
       case HandlerMethodValidationException invalid ->
           problems.create(PlatformError.VALIDATION_FAILED, violationsOf(invalid), request);
+      // A body without a declared length that grew past the limit fails inside the converter's
+      // read; the converter wraps the failure, which is still a body too large, not a malformed
+      // one.
+      case HttpMessageNotReadableException unreadable when isBodyTooLarge(unreadable) ->
+          problems.create(PlatformError.BODY_TOO_LARGE, request);
       case HttpMessageNotReadableException unreadable ->
           problems.create(PlatformError.MALFORMED_BODY, request);
       case MethodArgumentTypeMismatchException mismatch ->
@@ -203,6 +208,30 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
   }
 
   /**
+   * The request body is larger than the API accepts (SEC-02), detected before the request reached a
+   * controller (declared length) or while a converter read it. Same answer either way.
+   */
+  @ExceptionHandler(RequestBodyTooLargeException.class)
+  ResponseEntity<ProblemDetail> handleBodyTooLarge(
+      RequestBodyTooLargeException failure, HttpServletRequest request) {
+    return respond(problems.create(PlatformError.BODY_TOO_LARGE, request), request, failure);
+  }
+
+  /**
+   * The caller exhausted a rate limit (SEC-02, ADR-019). {@code Retry-After} tells it how many
+   * seconds to wait (RFC 9110, section 10.2.3); a client that waits that long is admitted.
+   */
+  @ExceptionHandler(RequestRateLimitedException.class)
+  ResponseEntity<ProblemDetail> handleRateLimited(
+      RequestRateLimitedException failure, HttpServletRequest request) {
+    ProblemDetail problem = problems.create(PlatformError.RATE_LIMITED, request);
+    problemLogger.record(problem, request, failure);
+    return ResponseEntity.status(problem.getStatus())
+        .header(HttpHeaders.RETRY_AFTER, Long.toString(failure.retryAfterSeconds()))
+        .body(problem);
+  }
+
+  /**
    * The container could not decode the request parameters: an invalid percent-encoding in the query
    * string, or more parameters than it accepts.
    *
@@ -256,6 +285,16 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
       ProblemDetail problem, HttpServletRequest request, Exception cause) {
     problemLogger.record(problem, request, cause);
     return ResponseEntity.status(problem.getStatus()).body(problem);
+  }
+
+  // Walks the cause chain: the converter and the JSON parser each wrap the failure of the stream.
+  private static boolean isBodyTooLarge(Throwable failure) {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+      if (cause instanceof RequestBodyTooLargeException) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Field and object errors of a validated request body. */
