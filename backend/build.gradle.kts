@@ -168,6 +168,9 @@ val integrationTest by tasks.registering(Test::class) {
     // must never outlive a change to the privilege model.
     readsRepositoryFiles(
         "infra/postgres/init/10-provision-roles.sh",
+        // MigrationUpgradeIntegrationTest compares an upgraded database with a new installation
+        // through the same catalog facts the recovery procedure compares.
+        "scripts/operations/sql/catalog-fingerprint.sql",
         // ServicePrincipalLinkIntegrationTest runs the SQL blocks of the runbook verbatim.
         "docs/operations/runbooks/service-principal-link.md",
         // OrganizationSuspensionIntegrationTest: the operator runbook of ORG-04, executed verbatim.

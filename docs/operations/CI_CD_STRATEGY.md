@@ -72,7 +72,7 @@ Reexecuta todos os gates e acrescenta:
 |---|---|
 | `image` | Build da imagem identificada pelo SHA do commit |
 | `smoke` | Sobe a imagem com PostgreSQL e Keycloak; verifica health e um endpoint autenticado |
-| `migration-upgrade` | Aplica as migrations sobre um banco no estado da versão anterior e valida o resultado |
+| `migration-upgrade` | Aplica as migrations sobre um banco no estado da versão anterior e valida o resultado. Implementado como teste do job `backend` (`MigrationUpgradeIntegrationTest`, `FND-14`), sem job próprio: assim roda também em todo PR, antes do merge |
 | `e2e-full` | Jornadas completas |
 | `evidence` | Publica relatórios e registra as evidências referenciadas no checklist |
 
