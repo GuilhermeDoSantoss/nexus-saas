@@ -27,7 +27,7 @@ public final class DefaultRecordAuditEventUseCase implements RecordAuditEventUse
             record.context().tenantId(),
             UUID.randomUUID(),
             record.context().identityId(),
-            record.action(),
+            record.action().code(),
             record.resourceType(),
             record.resourceId(),
             record.previousRole(),

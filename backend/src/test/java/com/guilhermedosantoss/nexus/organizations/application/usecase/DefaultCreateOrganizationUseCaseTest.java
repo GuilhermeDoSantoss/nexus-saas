@@ -193,7 +193,7 @@ class DefaultCreateOrganizationUseCaseTest {
         record ->
             steps.add(
                 "audit "
-                    + record.action()
+                    + record.action().code()
                     + " "
                     + record.resourceType()
                     + " "

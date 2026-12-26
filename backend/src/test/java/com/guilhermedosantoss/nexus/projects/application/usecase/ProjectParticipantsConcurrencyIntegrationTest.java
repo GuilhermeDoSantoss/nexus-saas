@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.projects.application.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.dto.ChangeMemberRoleCommand;
 import com.guilhermedosantoss.nexus.organizations.application.dto.RemoveMemberCommand;
@@ -118,7 +119,7 @@ class ProjectParticipantsConcurrencyIntegrationTest {
 
     assertThat(outcomes).containsExactlyEntriesOf(Map.of(DONE, 5L));
     assertThat(assignments()).isEqualTo(1);
-    assertThat(events(ProjectMemberAdministration.ASSIGNED_ACTION)).isEqualTo(1);
+    assertThat(events(AuditAction.PROJECT_MEMBER_ASSIGNED.code())).isEqualTo(1);
   }
 
   /**
@@ -162,8 +163,8 @@ class ProjectParticipantsConcurrencyIntegrationTest {
 
     assertThat(outcomes).containsExactlyEntriesOf(Map.of(DONE, 2L));
     long events =
-        events(ProjectMemberAdministration.ASSIGNED_ACTION)
-            + events(ProjectMemberAdministration.UNASSIGNED_ACTION);
+        events(AuditAction.PROJECT_MEMBER_ASSIGNED.code())
+            + events(AuditAction.PROJECT_MEMBER_UNASSIGNED.code());
     // Assigned then removed: two events, no row; removed (nothing) then assigned: one event, a row.
     assertThat(assignments() == 0 ? events == 2 : events == 1).isTrue();
   }

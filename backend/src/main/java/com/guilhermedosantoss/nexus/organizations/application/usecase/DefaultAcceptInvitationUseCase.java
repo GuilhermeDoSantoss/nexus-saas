@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.organizations.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.dto.AcceptInvitationCommand;
@@ -64,8 +65,6 @@ import java.util.UUID;
  * other, through the tenant access resolver and the membership just written.
  */
 public final class DefaultAcceptInvitationUseCase implements AcceptInvitationUseCase {
-
-  static final String ACCEPTED_ACTION = "invitation.accepted";
 
   private final TenantJoining joining;
   private final MembershipRepository memberships;
@@ -144,11 +143,7 @@ public final class DefaultAcceptInvitationUseCase implements AcceptInvitationUse
     }
     invitations.markAccepted(tenant, invitationId, acceptor);
     audit.execute(
-        new AuditRecord(
-            context,
-            ACCEPTED_ACTION,
-            DefaultCreateInvitationUseCase.RESOURCE_TYPE,
-            invitationId.toString()));
+        new AuditRecord(context, AuditAction.INVITATION_ACCEPTED, invitationId.toString()));
     return new AcceptedInvitation(tenant, invitation.role());
   }
 

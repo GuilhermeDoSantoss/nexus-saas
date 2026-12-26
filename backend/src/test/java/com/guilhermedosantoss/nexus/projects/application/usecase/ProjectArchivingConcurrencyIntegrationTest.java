@@ -4,6 +4,7 @@ import static com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario.acti
 import static com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario.counter;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
 import com.guilhermedosantoss.nexus.entitlements.domain.quota.ProjectQuotaExceededException;
 import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegistry;
@@ -121,7 +122,7 @@ class ProjectArchivingConcurrencyIntegrationTest {
 
     assertThat(outcomes).containsExactlyInAnyOrderEntriesOf(Map.of(DONE, 1L, STALE, 4L));
     assertThat(counter(a)).isZero().isEqualTo(activeProjects(a));
-    assertThat(ProjectFixture.audited(a, project, DefaultArchiveProjectUseCase.ARCHIVED_ACTION))
+    assertThat(ProjectFixture.audited(a, project, AuditAction.PROJECT_ARCHIVED.code()))
         .isEqualTo(1);
   }
 

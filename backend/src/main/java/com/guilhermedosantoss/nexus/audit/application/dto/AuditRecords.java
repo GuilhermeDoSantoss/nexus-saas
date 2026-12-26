@@ -10,18 +10,29 @@ import java.util.Objects;
  * an event of its own, with the same actor, action, time of transaction and correlation identifier;
  * the batch only changes how they are written.
  *
- * <p>As in {@link AuditRecord}, the actor is the identity of the context, never an argument.
+ * <p>As in {@link AuditRecord}, the actor is the identity of the context, never an argument, the
+ * action comes from the catalog and every identifier is checked against its shape on construction
+ * (AUD-04). A role change is never batched: it needs its own roles.
  *
  * @param context the organization and identity of the operation being audited
- * @param action closed-vocabulary action, for example {@code invitation.revoked_on_authority_loss}
- * @param resourceType the kind of every resource, for example {@code invitation}
+ * @param action the catalog entry, for example {@link
+ *     AuditAction#INVITATION_REVOKED_ON_AUTHORITY_LOSS}
  * @param resourceIds the identifiers, in the order the events are written; may be empty
  */
-public record AuditRecords(
-    TenantContext context, String action, String resourceType, List<String> resourceIds) {
+public record AuditRecords(TenantContext context, AuditAction action, List<String> resourceIds) {
 
   public AuditRecords {
     Objects.requireNonNull(context, "context");
+    Objects.requireNonNull(action, "action");
+    if (action.carriesRoles()) {
+      throw new IllegalArgumentException(action.code() + " needs roles and cannot be batched");
+    }
     resourceIds = List.copyOf(Objects.requireNonNull(resourceIds, "resourceIds"));
+    resourceIds.forEach(action::requireIdentifier);
+  }
+
+  /** The kind of every resource, always the action's own. */
+  public String resourceType() {
+    return action.resourceType();
   }
 }

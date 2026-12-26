@@ -5,6 +5,7 @@ import static com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario.coun
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProjectQuotaUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.ReleaseProjectSlotUseCase;
@@ -73,7 +74,7 @@ import org.springframework.dao.CannotAcquireLockException;
 @IntegrationTest
 class ProjectArchivingIntegrationTest {
 
-  private static final String ARCHIVED = DefaultArchiveProjectUseCase.ARCHIVED_ACTION;
+  private static final String ARCHIVED = AuditAction.PROJECT_ARCHIVED.code();
 
   @Autowired private ArchiveProjectUseCase archive;
   @Autowired private CreateProjectUseCase create;

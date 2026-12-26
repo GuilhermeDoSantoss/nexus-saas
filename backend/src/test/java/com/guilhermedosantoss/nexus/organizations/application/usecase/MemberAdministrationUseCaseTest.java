@@ -157,7 +157,7 @@ class MemberAdministrationUseCaseTest {
         assertThat(audit)
             .singleElement()
             .satisfies(record -> {
-              assertThat(record.action()).isEqualTo("membership.role_changed");
+              assertThat(record.action().code()).isEqualTo("membership.role_changed");
               assertThat(record.resourceType()).isEqualTo("membership");
               assertThat(record.resourceId()).isEqualTo(target.toString());
               assertThat(record.previousRole()).isEqualTo(TenantRole.valueOf(targetRole.name()));
@@ -248,7 +248,7 @@ class MemberAdministrationUseCaseTest {
     assertThat(audit)
         .singleElement()
         .satisfies(record -> {
-          assertThat(record.action()).isEqualTo("membership.removed");
+          assertThat(record.action().code()).isEqualTo("membership.removed");
           assertThat(record.resourceId()).isEqualTo(bruno.toString());
           assertThat(record.previousRole()).isNull();
         });

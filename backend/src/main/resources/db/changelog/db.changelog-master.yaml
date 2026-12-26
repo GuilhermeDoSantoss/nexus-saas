@@ -45,3 +45,5 @@ databaseChangeLog:
       file: db/changelog/tasks/tasks.sql
   - include:
       file: db/changelog/audit/audit-events-read.sql
+  - include:
+      file: db/changelog/audit/audit-events-identifier-shape.sql

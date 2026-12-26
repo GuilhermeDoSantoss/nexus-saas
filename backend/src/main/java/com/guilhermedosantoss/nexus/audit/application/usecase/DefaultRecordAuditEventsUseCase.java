@@ -29,7 +29,7 @@ public final class DefaultRecordAuditEventsUseCase implements RecordAuditEventsU
                     records.context().tenantId(),
                     UUID.randomUUID(),
                     records.context().identityId(),
-                    records.action(),
+                    records.action().code(),
                     records.resourceType(),
                     resourceId,
                     null,

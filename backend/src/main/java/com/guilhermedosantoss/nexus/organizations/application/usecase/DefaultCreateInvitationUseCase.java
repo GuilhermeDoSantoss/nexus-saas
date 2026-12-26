@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.organizations.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.dto.CreateInvitationCommand;
@@ -38,9 +39,6 @@ import java.util.Objects;
  * creates a membership: only acceptance ({@code ACC-04}) does.
  */
 public final class DefaultCreateInvitationUseCase implements CreateInvitationUseCase {
-
-  static final String CREATED_ACTION = "invitation.created";
-  static final String RESOURCE_TYPE = "invitation";
 
   private final PermissionGuard guard;
   private final TenantTransactionRunner transactions;
@@ -91,7 +89,7 @@ public final class DefaultCreateInvitationUseCase implements CreateInvitationUse
               invitations.add(issued, tokenHash);
               audit.execute(
                   new AuditRecord(
-                      access.context(), CREATED_ACTION, RESOURCE_TYPE, issued.id().toString()));
+                      access.context(), AuditAction.INVITATION_CREATED, issued.id().toString()));
               return issued;
             });
     return new IssuedInvitation(invitation, token.value());

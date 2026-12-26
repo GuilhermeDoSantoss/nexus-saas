@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.organizations.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.dto.RevokeInvitationCommand;
@@ -29,8 +30,6 @@ import java.util.Objects;
  * <p>An invitation of another organization is not found: row-level security hides it.
  */
 public final class DefaultRevokeInvitationUseCase implements RevokeInvitationUseCase {
-
-  static final String REVOKED_ACTION = "invitation.revoked";
 
   private final PermissionGuard guard;
   private final TenantTransactionRunner transactions;
@@ -76,10 +75,7 @@ public final class DefaultRevokeInvitationUseCase implements RevokeInvitationUse
               access.context().tenantId(), invitation.id(), InvitationStatus.REVOKED);
           audit.execute(
               new AuditRecord(
-                  access.context(),
-                  REVOKED_ACTION,
-                  DefaultCreateInvitationUseCase.RESOURCE_TYPE,
-                  invitation.id().toString()));
+                  access.context(), AuditAction.INVITATION_REVOKED, invitation.id().toString()));
         });
   }
 }

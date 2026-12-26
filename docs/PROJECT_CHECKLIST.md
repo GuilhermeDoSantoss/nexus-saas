@@ -2,23 +2,24 @@
 
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
-> in every delivery. As of the last update `main` (`b035170`, pull requests up to 74 merged) holds,
+> in every delivery. As of the last update `main` (`ece1ad5`, pull requests up to 75 merged) holds,
 > besides the foundation, tenant isolation, identity and organizations: the permission matrix,
 > member administration, invitations, service principals, cursor pagination and optimistic
 > concurrency, projects (create, list, update, archive, participants), tasks (state machine,
-> assignment, regression) and plan validity and usage (`ENT-04`, `ENT-05`), all accepted. Its CI
-> and CodeQL are green. The audit trail query (`AUD-03`) is delivered for review. `main` is the
+> assignment, regression), plan validity and usage (`ENT-04`, `ENT-05`) and the audit trail query
+> (`AUD-03`), all accepted. Its CI and CodeQL are green. Audit security (`AUD-04`) is delivered for
+> review. `main` is the
 > default branch; its ruleset is not enforced (`EXT-06`).
 
-**Última atualização:** 2026-12-25 · **Estado do repositório:** `main` em `b035170` (PRs até o 74
+**Última atualização:** 2026-12-25 · **Estado do repositório:** `main` em `ece1ad5` (PRs até o 75
 integrados pelo responsável). Além da fundação, do isolamento por tenant, da identidade e das
 organizações, a `main` tem a matriz de permissões, a administração de membros, os convites, os
 service principals, a paginação por cursor e a concorrência otimista (`API-02`, `API-04`), os
 projetos (criação com quota, listagem, alteração, arquivamento e participantes, `PRJ-01` a
 `PRJ-05`), as tarefas (`TSK-01` a `TSK-04`) e o plano vigente com a consulta de consumo
-(`ENT-04`, `ENT-05`). **CI da `main` em `b035170`:** todos os jobs verdes (run 51854956822) e
-CodeQL verde (run 51854956893). `ENT-04` e `ENT-05` aceitos em 2026-12-25. A consulta da trilha
-de auditoria (`AUD-03`) está entregue para revisão. `main` é a branch padrão, mas o ruleset
+(`ENT-04`, `ENT-05`) e a consulta da trilha de auditoria (`AUD-03`). **CI da `main` em `ece1ad5`:**
+todos os jobs verdes (run 51863977030) e CodeQL verde (run 51863977020). `ENT-04`, `ENT-05` e
+`AUD-03` aceitos em 2026-12-25. A segurança da auditoria (`AUD-04`) está entregue para revisão. `main` é a branch padrão, mas o ruleset
 `main-protection` segue desativado e sem branch alvo (`EXT-06`). Nenhum frontend ou integração de
 pagamento.
 
@@ -217,9 +218,9 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
 | AUD-01 | Trilha append-only | Sem grants de `UPDATE`/`DELETE`; RLS; use case de registro | ISO-02 | `Concluído` | **Aceito em 2026-12-23** pelo responsável: conteúdo na `main` desde `7adf83d`, critérios comprovados e `main` em `5db4de7` com CI (run 51230798983, tentativa 2) e CodeQL (run 51230799017) verdes. `audit_events` com policy canônica, runtime só com `INSERT` (sem `SELECT`, `UPDATE`, `DELETE`, `TRUNCATE`), trigger que recusa alteração e remoção até para o dono, vocabulário fechado validado no domínio e no banco, hora do banco e correlation id da requisição. `RecordAuditEventUseCase` só grava dentro da transação da mudança: rollback não deixa evento. Sem `metadata` livre. Consulta da trilha fora do escopo ([auditoria](architecture/AUDIT.md)) |
-| AUD-02 | Eventos por capacidade | Cada ação relevante registra evento na mesma transação | Cada capacidade | `Em andamento` | `organization.provisioned` (`ORG-02`, em `main`); `membership.role_changed` com papel anterior e novo e `membership.removed` (`ACC-02`, em `main` desde `48ee888`), cada um na transação da mudança, com rollback provado. `invitation.created` e `invitation.revoked` (`ACC-03`), `invitation.accepted` (`ACC-04`) e `invitation.revoked_on_authority_loss` (`GOV-33`, em revisão), na transação da mudança. Projetos, tarefas e quotas trarão os seus |
-| AUD-03 | Consulta | `GET /organizations/{tenantId}/audit` paginado e autorizado | AUD-01, API-02 | `Entregue para revisão` | **Implementado em 2026-12-25**, branch `feat/audit-trail-query` ([consulta da trilha](architecture/AUDIT.md#5-consulta-da-trilha-aud-03)). `GET /app/api/v1/organizations/{t}/audit`: cursor do `API-02` amarrado à organização e a todos os filtros; mais recentes primeiro com desempate por identificador; filtros exatos por ação, tipo e identificador de recurso e período `[from, to)` (D6); OWNER e ADMIN (`AUDIT_READ`, D7); autor com identificador e nome **atual**, sem e-mail, por um lote via `MemberDisplayNames` (D5; não existe nome histórico); `no-store`. Migration nova: `SELECT` por coluna para `nexus_app`, sem `correlation_id`, imutabilidade intacta (D4), e dois índices seletivos justificados pela medição. **Pendente antes da produção:** política de retenção (D6). Evidências no [registro](#consulta-da-trilha-de-auditoria-aud-03) |
-| AUD-04 | Ausência de dados sensíveis | Teste que inspeciona metadados registrados | AUD-02 | `Pendente` | — |
+| AUD-02 | Eventos por capacidade | Cada ação relevante registra evento na mesma transação | Cada capacidade | `Em andamento` | **21 ações em 5 capacidades, catalogadas no `AUD-04`** ([catálogo](architecture/AUDIT.md#61-catálogo)): organização (2), membros (2), convites (4), projetos e participantes (5), tarefas (8), cada uma na transação da mudança, com rollback provado pelas suítes donas. **Falta:** eventos de assinatura e pagamento (`PAY`) e a auditoria automática do vencimento do PRO, adiada para pagamentos pela decisão D2. O vínculo de service principal (`IAM-05`) é procedimento operacional do runbook, fora da aplicação, e não passa pela trilha |
+| AUD-03 | Consulta | `GET /organizations/{tenantId}/audit` paginado e autorizado | AUD-01, API-02 | `Concluído` | **Aceito em 2026-12-25** pelo responsável, condicionado à integração do PR 75 e à `main` verde, ambos cumpridos: merge `ece1ad5` com conteúdo idêntico ao head `7729b8b`, CI 51863977030 e CodeQL 51863977020 verdes. **Implementado em 2026-12-25**, branch `feat/audit-trail-query` ([consulta da trilha](architecture/AUDIT.md#5-consulta-da-trilha-aud-03)). `GET /app/api/v1/organizations/{t}/audit`: cursor do `API-02` amarrado à organização e a todos os filtros; mais recentes primeiro com desempate por identificador; filtros exatos por ação, tipo e identificador de recurso e período `[from, to)` (D6); OWNER e ADMIN (`AUDIT_READ`, D7); autor com identificador e nome **atual**, sem e-mail, por um lote via `MemberDisplayNames` (D5; não existe nome histórico); `no-store`. Migration nova: `SELECT` por coluna para `nexus_app`, sem `correlation_id`, imutabilidade intacta (D4), e dois índices seletivos justificados pela medição. **Pendente antes da produção:** política de retenção (D6). Evidências no [registro](#consulta-da-trilha-de-auditoria-aud-03) |
+| AUD-04 | Ausência de dados sensíveis | Teste que inspeciona metadados registrados | AUD-02 | `Entregue para revisão` | **Implementado em 2026-12-25**, branch `feat/audit-security` ([catálogo e segurança](architecture/AUDIT.md#6-catálogo-de-ações-e-segurança-da-trilha-aud-04)). Catálogo fechado `AuditAction` (21 ações, tipo de recurso e formato do identificador); `AuditRecord` e `AuditRecords` só aceitam entradas do catálogo, identificador UUID ou par de UUIDs e papéis só na troca de papel, sempre os dois; a mensagem de erro não repete o valor recusado. Changeset novo `audit_events_resource_id_identifier`: o banco aplica o mesmo formato a qualquer caminho. Catálogo publicado no `AUDIT.md` e conferido contra o código nos dois sentidos. Índices do `AUD-03` confirmados com antes e depois reproduzíveis. Evidências no [registro](#segurança-da-auditoria-aud-04) |
 
 ### Web Frontend (`WEB`) — P0
 
@@ -1136,6 +1137,26 @@ Leitura dos resultados:
 | Função de lookup de memberships no schema real | As tabelas que ela lê ainda não existem (`identities` e `tenants` já existem) | `ORG-06` |
 | Chamadas ao sandbox do PagBank | Sem credencial e sem autorização | `PAY-00`, `PAY-11` |
 | Backup e restore, carga, E2E de navegador | Não há funcionalidade para exercitar | `VAL-01` a `VAL-03` |
+
+### Segurança da auditoria (`AUD-04`)
+
+Executado em 2026-12-25 na branch `feat/audit-security`, criada da `main` em `ece1ad5`.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Catálogo | `AuditActionTest` (38) | As 21 entradas cabem nos formatos da trilha, códigos únicos, tipo de recurso coerente com a ação, só a troca de papel leva papéis; 14 valores sensíveis ou livres (e-mail, nome, JWT, token, cartão com e sem separadores, CPF, senha, UUID em maiúsculas, entre chaves ou com espaço, `x`, vazio) recusados por todas as ações, sem repetir o valor na mensagem |
+| Registros | `AuditRecordTest` (3) | Tipo sempre o da ação; troca de papel exige os dois papéis, outras ações nenhum; identificador sensível e troca de papel em lote recusados. Achou um defeito real antes do commit: meio par de papéis era aceito; corrigido |
+| Documento | `AuditActionCatalogDocumentTest` (1) | Tabela do `AUDIT.md` igual ao catálogo, linha a linha; o documento passou a ser entrada declarada da tarefa de testes |
+| Banco | `AuditTrailSecurityIntegrationTest` (2), papel de runtime | Sete identificadores aceitos pela constraint antiga (token, JWT curto, cartão, CPF, nome, UUID em maiúsculas, par com texto) recusados por `audit_events_resource_id_identifier` (`23514`); todo evento gravado no banco de testes segue o catálogo e não tem `@` |
+| Fluxo HTTP | `AuditTrailSensitiveDataHttpIntegrationTest` (1) | Organização com nome de pessoa, convite para um e-mail, aceite, projeto com cartão e e-mail, tarefa com telefone e senha: os eventos existem e nenhum desses valores, nem o token do convite, aparece em coluna alguma da trilha nem na resposta da consulta |
+| Regressão | Testes que montavam registros com texto livre | Migrados ao catálogo com identificadores UUID, sem mudar o que provam; o teste do par de papéis passou a usar um identificador válido para continuar isolando a regra que testa |
+| Mutações | Oito defeitos, um de cada vez | 8 de 8 reprovadas: identificador não verificado; UUID em maiúsculas aceito; valor recusado repetido na mensagem; meio par de papéis aceito; lote sem verificação; constraint de volta só aos caracteres; linha do catálogo divergente do documento; criação de projeto auditada como alteração |
+| Índices do `AUD-03` | `EXPLAIN (ANALYZE, BUFFERS)` como `nexus_app`, índices removidos em transação desfeita | Antes: filtros seletivos com 481 a 546 buffers e até 2,76 ms; depois: 3 a 56 buffers e até 0,26 ms; sem filtro, igual. Escrita: +6,3 µs por evento (21,0 → 27,3 µs) ([tabela](architecture/AUDIT.md#64-confirmação-dos-índices-do-aud-03)) |
+| Migration | Banco de laboratório | Constraint aplicada sobre 201.149 eventos sem nenhuma recusa; depois dos laboratórios, 0 desvios em 17 ações distintas |
+| Runtime | Imagem da branch, Compose | Smoke 34/34; laboratórios 54/54, 45/45, 24/24, 27/27, 31/31, 71/71, 13/13 |
+| Recuperação (`VAL-03`) | `scripts/operations/recovery-lab.sh` | 27 `PASS`, catálogo idêntico com 289 fatos (a constraint nova incluída); controles negativos com as mesmas contagens |
+| Scanners | Trivy, Gitleaks | 0 HIGH/CRITICAL corrigível; Gitleaks no intervalo da branch registrado no PR |
+| Gate completo | `./gradlew clean check --no-build-cache` | 2.601 testes (1.397 unitários, 1.204 de integração), 0 falhas, 0 ignorados. A `main` em `ece1ad5` tem 2.556: +45 (42 unitários, 3 de integração), nenhum removido; alterados: dublês e fixtures que liam a ação como texto ou usavam identificadores livres |
 
 ### Consulta da trilha de auditoria (`AUD-03`)
 

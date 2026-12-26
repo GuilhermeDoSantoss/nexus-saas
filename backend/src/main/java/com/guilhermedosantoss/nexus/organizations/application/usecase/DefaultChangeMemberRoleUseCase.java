@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.organizations.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.dto.ChangeMemberRoleCommand;
@@ -31,9 +32,6 @@ import java.util.Objects;
  * outside it.
  */
 public final class DefaultChangeMemberRoleUseCase implements ChangeMemberRoleUseCase {
-
-  static final String ROLE_CHANGED_ACTION = "membership.role_changed";
-  static final String RESOURCE_TYPE = "membership";
 
   private final PermissionGuard guard;
   private final TenantTransactionRunner transactions;
@@ -84,8 +82,7 @@ public final class DefaultChangeMemberRoleUseCase implements ChangeMemberRoleUse
             audit.execute(
                 AuditRecord.roleChange(
                     access.context(),
-                    ROLE_CHANGED_ACTION,
-                    RESOURCE_TYPE,
+                    AuditAction.MEMBERSHIP_ROLE_CHANGED,
                     member.identityId().toString(),
                     MemberRoles.toTenantRole(previous),
                     MemberRoles.toTenantRole(requested)));

@@ -48,7 +48,7 @@ class ReleaseTasksOnRoleChangeTest {
 
     assertThat(calls).containsExactly("open in active projects of " + MEMBER);
     assertThat(audit)
-        .extracting(AuditRecord::action, AuditRecord::resourceId)
+        .extracting(record -> record.action().code(), AuditRecord::resourceId)
         .containsExactly(
             org.assertj.core.groups.Tuple.tuple("task.unassigned", OPEN.get(0).toString()),
             org.assertj.core.groups.Tuple.tuple("task.unassigned", OPEN.get(1).toString()));

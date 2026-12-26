@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.organizations.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
@@ -45,9 +46,6 @@ import java.util.Objects;
  */
 public final class DefaultCreateOrganizationUseCase implements CreateOrganizationUseCase {
 
-  static final String PROVISIONED_ACTION = "organization.provisioned";
-  static final String RESOURCE_TYPE = "organization";
-
   private final TenantProvisioning provisioning;
   private final ProvisioningRequestRegistry requests;
   private final OrganizationRepository organizations;
@@ -90,7 +88,7 @@ public final class DefaultCreateOrganizationUseCase implements CreateOrganizatio
           startFreePlan.execute(context);
           audit.execute(
               new AuditRecord(
-                  context, PROVISIONED_ACTION, RESOURCE_TYPE, context.tenantId().toString()));
+                  context, AuditAction.ORGANIZATION_PROVISIONED, context.tenantId().toString()));
           return new CreatedOrganization(context.tenantId(), name.value(), slug.value(), false);
         });
   }

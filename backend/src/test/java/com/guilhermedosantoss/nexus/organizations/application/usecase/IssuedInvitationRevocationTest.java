@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultPermissionGuard;
 import com.guilhermedosantoss.nexus.access.domain.authorization.RolePermissionMatrix;
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecords;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.Membership;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
@@ -133,8 +134,7 @@ class IssuedInvitationRevocationTest {
         .containsExactly(
             new AuditRecords(
                 administrator,
-                "invitation.revoked_on_authority_loss",
-                "invitation",
+                AuditAction.INVITATION_REVOKED_ON_AUTHORITY_LOSS,
                 List.of(first.toString(), second.toString())));
   }
 

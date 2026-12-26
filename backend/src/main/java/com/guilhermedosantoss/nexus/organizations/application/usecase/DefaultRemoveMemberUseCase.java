@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.organizations.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.dto.RemoveMemberCommand;
@@ -30,9 +31,6 @@ import java.util.Objects;
  * membership from the database every time.
  */
 public final class DefaultRemoveMemberUseCase implements RemoveMemberUseCase {
-
-  static final String REMOVED_ACTION = "membership.removed";
-  static final String RESOURCE_TYPE = "membership";
 
   private final PermissionGuard guard;
   private final TenantTransactionRunner transactions;
@@ -78,7 +76,9 @@ public final class DefaultRemoveMemberUseCase implements RemoveMemberUseCase {
           memberships.update(member);
           audit.execute(
               new AuditRecord(
-                  access.context(), REMOVED_ACTION, RESOURCE_TYPE, member.identityId().toString()));
+                  access.context(),
+                  AuditAction.MEMBERSHIP_REMOVED,
+                  member.identityId().toString()));
           // GOV-33: a removed member grants nothing; every pending invitation it issued goes.
           invitationRevocation.afterAuthorityChange(access.context(), member);
           // GOV-05 Q6, PRJ-05: no project access survives the membership, so a later return

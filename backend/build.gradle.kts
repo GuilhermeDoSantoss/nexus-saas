@@ -125,6 +125,8 @@ tasks.test {
         "infra/keycloak/realm/nexus-realm.json",
         // AuthorizationEvidenceDocumentTest: the published matrix is the oracle the HTTP suite proves.
         "docs/security/AUTHORIZATION_EVIDENCE.md",
+        // AuditActionCatalogDocumentTest: the published action catalog must match the code's.
+        "docs/architecture/AUDIT.md",
     )
 }
 

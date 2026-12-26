@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.projects.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.ReserveProjectSlotUseCase;
@@ -58,9 +59,6 @@ import java.util.Optional;
  */
 public final class DefaultCreateProjectUseCase implements CreateProjectUseCase {
 
-  static final String CREATED_ACTION = "project.created";
-  static final String RESOURCE_TYPE = "project";
-
   private final PermissionGuard guard;
   private final TenantTransactionRunner transactions;
   private final ReserveProjectSlotUseCase quota;
@@ -106,7 +104,7 @@ public final class DefaultCreateProjectUseCase implements CreateProjectUseCase {
           ProjectRepository.Stored stored = projects.add(project);
           projects.assignMember(context.tenantId(), project.id(), context.identityId());
           audit.execute(
-              new AuditRecord(context, CREATED_ACTION, RESOURCE_TYPE, project.id().toString()));
+              new AuditRecord(context, AuditAction.PROJECT_CREATED, project.id().toString()));
           return new CreatedProject(
               project.id(),
               project.name().value(),

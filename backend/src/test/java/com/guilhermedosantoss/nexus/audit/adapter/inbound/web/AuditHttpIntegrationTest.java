@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.audit.adapter.inbound.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
@@ -83,7 +84,7 @@ class AuditHttpIntegrationTest {
     for (int index = 0; index < 5; index++) {
       String resource = UUID.randomUUID().toString();
       written.addFirst(resource);
-      write("project.created", "project", resource);
+      write(AuditAction.PROJECT_CREATED, resource);
     }
 
     List<String> listed = new ArrayList<>();
@@ -137,7 +138,7 @@ class AuditHttpIntegrationTest {
     }
 
     for (int index = 0; index < 3; index++) {
-      write("task.created", "task", UUID.randomUUID().toString());
+      write(AuditAction.TASK_CREATED, UUID.randomUUID().toString());
     }
     String cursor =
         JSON.readTree(owner.get(audit("?action=task.created&limit=1")).body())
@@ -150,12 +151,12 @@ class AuditHttpIntegrationTest {
         .isEqualTo("request.validation_failed");
   }
 
-  private void write(String action, String type, String resource) {
+  private void write(AuditAction action, String resource) {
     TenantContext context = new TenantContext(a, ownerId);
     transactions.execute(
         context,
         () -> {
-          record.execute(new AuditRecord(context, action, type, resource));
+          record.execute(new AuditRecord(context, action, resource));
           return null;
         });
   }

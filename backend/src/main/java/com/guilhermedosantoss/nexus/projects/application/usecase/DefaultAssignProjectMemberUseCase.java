@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.projects.application.usecase;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMemberPairUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
@@ -52,7 +53,7 @@ public final class DefaultAssignProjectMemberUseCase implements AssignProjectMem
           if (assignments.assign(context.tenantId(), command.projectId(), command.member())) {
             administration.record(
                 context,
-                ProjectMemberAdministration.ASSIGNED_ACTION,
+                AuditAction.PROJECT_MEMBER_ASSIGNED,
                 command.projectId(),
                 command.member());
           }
