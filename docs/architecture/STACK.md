@@ -395,6 +395,58 @@ verificações embutidas foram as usadas localmente; CodeQL só roda no GitHub (
 - **Backup e restore**, observabilidade (métricas, traces, dashboards) e frontend: fora desta
   entrega.
 
+### 7.8 Timeouts do banco (`R-17`)
+
+Dois limites com papéis diferentes, aplicados em lugares diferentes:
+
+| Limite | Onde | Valor | O que corta | Resposta |
+|---|---|---|---|---|
+| `lock_timeout` | `set local` nos adapters com contenção esperada (reserva de quota, administração de membros, alteração e arquivamento de projeto) | 5 s | Só a **espera por um lock** | `55P03` → `CannotAcquireLockException` → `503` |
+| `statement_timeout` | Parâmetro de inicialização do pool de runtime (`spring.datasource.hikari.data-source-properties.options`), padrão de sessão de toda conexão do pool | 8 s (`NEXUS_DB_STATEMENT_TIMEOUT`) | **Qualquer instrução**, incluindo o tempo em que esperou lock | `57014` → `TransientDataAccessException` → `503` |
+
+**Por que padrão de sessão do pool, e não `set local` no executor de transação.** O limite vale
+para toda instrução da role de runtime, inclusive as que rodam fora do executor (lookups anteriores
+ao contexto do tenant, provisionamento, resolução de identidade e de service principal). É o mesmo
+valor em toda conexão, então nada precisa ser restaurado quando a conexão volta ao pool, e não custa
+ida e volta extra ao banco. O pool de migrations (URL e credencial próprias) não recebe o limite,
+para não cortar uma migration legítima.
+
+**Por que 8 s.** Medição em 2026-12-26 com `log_min_duration_statement = 0` no PostgreSQL do Compose,
+durante o smoke test e os sete laboratórios (299 verificações) contra a imagem empacotada, com o
+banco do laboratório carregado com 200 mil eventos de auditoria:
+
+| Instruções da role `nexus_app` | p50 | p95 | p99 | Máximo |
+|---|---|---|---|---|
+| 2.939 | 0,04 ms | 0,52 ms | 4,67 ms | 709 ms |
+
+As instruções mais lentas foram `insert` em tabelas com lock durante os laboratórios de
+concorrência (auditoria 709 ms, convites 319 ms, idempotência do provisionamento 282 ms); o tempo
+inclui a espera pelo lock. O limite precisa ficar acima do `lock_timeout` de 5 s, para que a espera
+por lock falhe primeiro como `55P03` e mantenha o significado, e deixar folga para o trabalho da
+instrução depois do lock. 8 s fica cerca de 11 vezes acima da instrução legítima mais lenta medida.
+Valor de laboratório, não de produção: muda com o volume real e deve ser revisto com a carga do
+`VAL-02`.
+
+**Provas** (`StatementTimeoutIntegrationTest`, 5, e `ProblemDetailsIntegrationTest`):
+
+- toda conexão do pool começa com `8s`, dentro e fora de transação de tenant; a role de migrations
+  com `0`;
+- instrução além do limite é cancelada ao atingir 8 s, e a transação inteira desfeita (o `insert`
+  anterior some);
+- espera por lock limitada por `lock_timeout` continua falhando como espera por lock;
+- a conexão que carregou a instrução cancelada volta limpa ao pool: mesmo limite e nenhum tenant;
+- quatro instruções descontroladas ocupando o pool inteiro são todas canceladas e a requisição
+  seguinte é atendida em menos de 1 s;
+- de ponta a ponta, por HTTP: `503 platform.dependency_unavailable`, sem a instrução nem o motivo na
+  resposta.
+
+Mutação: sem o parâmetro, 4 dos 5 testes reprovam (o de `lock_timeout` independe dele, por
+desenho).
+
+**Fora do escopo:** `idle_in_transaction_session_timeout` não é necessário hoje, porque nenhuma
+transação da aplicação fica aberta à espera de algo externo (regra: nenhuma chamada HTTP dentro de
+transação).
+
 ## 8. Ferramentas de documentação
 
 Os diagramas de [`diagrams/`](diagrams/README.md) são gerados por

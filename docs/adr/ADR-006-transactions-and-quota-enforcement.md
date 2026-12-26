@@ -23,6 +23,13 @@ transação de forma explícita. A implementação (adapter) usa `TransactionTem
 contexto do tenant como primeiro comando (ADR-002) e aplica `lock_timeout` e
 `statement_timeout`. Não se usa `@Transactional` na aplicação nem no domínio.
 
+**Emenda de 2026-12-26 (`R-17`), aguardando confirmação do responsável:** o `statement_timeout` (8 s,
+medido) é padrão de sessão do pool de runtime, e não `set local` aplicado pelo executor. Assim vale
+também para as instruções fora do executor (lookups, provisionamento, resolução de identidade), não
+deixa resíduo em conexão reutilizada e não custa ida e volta extra. O `lock_timeout` (5 s) continua
+local, nos adapters com contenção esperada, abaixo do `statement_timeout`. Valores e medição no
+[STACK](../architecture/STACK.md), seção 7.8.
+
 Isolamento padrão `READ COMMITTED`, com locks de linha explícitos onde há invariante.
 
 ### 2. Quota de projetos com lock pessimista
@@ -68,8 +75,8 @@ com a alteração de configurações da organização (`ORG-03`), que trava as m
 de projeto (`PRJ-01`, `ENT-02`, 2026-12-24) segue a ordem: trava `usage` com `FOR UPDATE` e depois a
 membership de quem cria com `FOR SHARE`, para reconferir o papel; projeto e atribuição são linhas
 novas. O `lock_timeout` de 5 s é aplicado localmente pela reserva de quota, como na administração de
-membros; o `statement_timeout` por transação e a aplicação dos dois pelo executor de transação
-continuam pendentes ([criação de projetos](../architecture/PROJECTS.md)). A alteração de projeto
+membros; o `statement_timeout` veio depois, como padrão de sessão do pool de runtime (emenda da
+seção 1) ([criação de projetos](../architecture/PROJECTS.md)). A alteração de projeto
 (`PRJ-03`, 2026-12-25) trava a linha do projeto (`FOR UPDATE`, `lock_timeout` de 5 s) e depois a
 membership de quem altera (`FOR SHARE`), `projects` antes de `memberships`, na ordem acima; todo
 fluxo futuro que mude atribuições de projeto (`PRJ-05`) deve travar antes a linha do projeto
@@ -161,7 +168,8 @@ O teste de concorrência de quota é um **critério de aceite**, não um resulta
 
 ## Itens não verificados
 
-- Valores de `lock_timeout` e `statement_timeout`: a definir com medição.
+- ~~Valores de `lock_timeout` e `statement_timeout`~~: medidos em 2026-12-26 (`R-17`); `lock_timeout`
+  5 s e `statement_timeout` 8 s ([STACK](../architecture/STACK.md), seção 7.8).
 - ~~Uso de `428` para `If-Match` ausente~~: decidido pelo responsável em 2026-12-24 e implementado no
   `API-04` (`428 request.precondition_required`, também para `*`; `400
   request.invalid_precondition` para valor fora da sintaxe ou lista).

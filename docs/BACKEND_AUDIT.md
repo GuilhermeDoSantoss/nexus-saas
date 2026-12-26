@@ -8,6 +8,11 @@
 > has its security model but no business route, and no microtask schedules them. Mandatory items
 > before the frontend are listed in section 7.
 
+> **Depois desta auditoria:** `R-17` resolvido e aceite em lote `D-B` (10 itens concluídos, `FND-08`
+> e `FND-09` bloqueados por `EXT-06` e `EXT-07`), ambos registrados no
+> [checklist](PROJECT_CHECKLIST.md). Percentuais e seções serão revisados na revisão final das
+> entregas autorizadas em 2026-12-26.
+
 **Base:** `main` em `06b8f2c` (merge do PR 80), CI 51908908696 e CodeQL 51908908838 verdes.
 Blueprint lido integralmente nesta auditoria (SHA-256 conferido com o `CLAUDE.md`). Cada achado
 foi conferido no código, nas migrations, no pipeline ou na API do GitHub; o que vem só de documento

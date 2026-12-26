@@ -179,7 +179,8 @@ esquema isolado como `https:` (`GOV-20`, ADR-007 seção 11). Demais headers:
 ## 9. Abuso e disponibilidade
 
 - Limites: tamanho de corpo, tamanho de página, profundidade de JSON, upload, tempo de query
-  (`statement_timeout` na role de runtime), timeouts de cliente HTTP.
+  (`statement_timeout` de 8 s no pool de runtime, abaixo do qual ficam os `lock_timeout` locais;
+  ver `docs/architecture/STACK.md`, seção 7.8), timeouts de cliente HTTP.
 - Rate limit em login/callback, aceite de convite, criação de pagamento e endpoint de webhook.
 - Quota é verificada no banco sob lock; Redis nunca decide autorização, membership, quota ou
   confirmação financeira.
