@@ -3,22 +3,29 @@
 > **Summary (EN):** The backend cannot use the database: PostgreSQL stopped, PostgreSQL hung, or
 > wrong credentials of the runtime role (`nexus_app`) or of the migration role
 > (`nexus_migrator`). With the application already running, readiness turns `503` and liveness
-> stays `200`. At startup the application crash-loops, because Liquibase runs first. Two things are
-> easy to misread: a wrong runtime password does **not** stop startup (Docker reports `healthy`
-> and `docker compose up --wait` succeeds while readiness is `DOWN`), and a crash-looping
-> container shows as `running (health: starting)`. Each case below was injected and recovered on
-> 2026-12-20. True pool saturation could not be reproduced.
+> stays `200`. A crash-looping container shows as `running (health: starting)`. Each case below
+> was injected and recovered on 2026-12-20, when the application itself ran Liquibase at startup
+> with the migration credential; then a wrong runtime password did **not** stop startup (Docker
+> reported `healthy` and `docker compose up --wait` succeeded while readiness was `DOWN`). Since
+> `GOV-36` (2026-12-26) migrations run in the separate `migrate` service: a database unreachable by
+> it, or a wrong migration password, makes the job exit with status 1 and the application is not
+> started; the application then checks at startup, as `nexus_app`, that its schema is current, so a
+> wrong runtime password now stops startup too. Of the `GOV-36` behaviour, only the wrong migration
+> password was observed (2026-12-26, migration-failure runbook); the rest is derived from the code
+> and `compose.yaml` and has not been injected here yet. True pool saturation could not be
+> reproduced.
 
 Relacionados: [falha de readiness](readiness-failure.md) (como achar o componente que falha),
-[falha de migration](migration-failure.md) (Liquibase conecta, mas a migration falha).
+[falha de migration](migration-failure.md) (o job de migrations conecta, mas um changeset falha).
 
 ## Sintoma
 
 | Situação | O que se vê |
 |---|---|
 | Aplicação em execução, banco inacessível | `/actuator/health/readiness` e `/actuator/health` respondem `503` com `{"status":"DOWN"}`; `/actuator/health/liveness` continua `200` |
-| Aplicação iniciando, banco inacessível ou senha da role de migration errada | Porta 8080 recusa ou derruba a conexão (`curl: (7)` ou `curl: (56)`); o container reinicia sem parar |
-| Senha da role de runtime errada | Aplicação inicia normalmente e o container fica `healthy`; só a readiness acusa `503` |
+| Aplicação iniciando, banco inacessível | Porta 8080 recusa ou derruba a conexão (`curl: (7)` ou `curl: (56)`); o container reinicia sem parar |
+| Subida com o banco inacessível ou senha da role de migration errada *(GOV-36)* | O serviço `migrate` termina com código 1 e a aplicação fica em `Created`, sem iniciar; a causa está em `docker compose logs migrate` (senha errada observada em 2026-12-26 no [runbook de falha de migration](migration-failure.md); banco inacessível não observado com o job) |
+| Senha da role de runtime errada | Observado em 2026-12-20: aplicação iniciava normalmente e o container ficava `healthy`; só a readiness acusava `503`. Desde o GOV-36, a aplicação já em execução continua assim até precisar de conexão nova, mas um reinício a deixa em ciclo de reinício: a verificação do schema conecta como `nexus_app` ao iniciar *(GOV-36, não observado)* |
 
 ## Impacto
 
@@ -86,7 +93,7 @@ A última causa identifica o caso:
 | `java.net.UnknownHostException: postgres`, com o container do PostgreSQL `healthy` | Container da **aplicação** sem rede, depois de um `up` que falhou por porta ocupada. Ver [recuperação do ambiente](development-environment-recovery.md), seção "Porta ocupada" | sem resposta (reinício em ciclo) |
 | `java.sql.SQLTransientConnectionException: nexus-runtime - Connection is not available, request timed out after 3000ms (total=0, active=0, idle=0, waiting=N)`, junto com `PSQLException: This connection has been closed.` | PostgreSQL travado: a conexão TCP existe e nada responde | 3,0 a 4,0 s |
 | `org.postgresql.util.PSQLException: FATAL: password authentication failed for user "nexus_app"` | Senha da role de runtime não confere com a do banco | cerca de 1,0 s |
-| `org.postgresql.util.PSQLException: FATAL: password authentication failed for user "nexus_migrator"`, dentro de `Error creating bean with name 'liquibase'` | Senha da role de migration não confere; a aplicação não inicia | sem resposta (reinício em ciclo) |
+| `org.postgresql.util.PSQLException: FATAL: password authentication failed for user "nexus_migrator"`, dentro de `Error creating bean with name 'liquibase'` (observado em 2026-12-20, no log da aplicação). Desde o GOV-36 a aplicação não usa essa role: a falha aparece em `docker compose logs migrate`, como `migration job: The database migration did not complete: PSQLException: FATAL: password authentication failed for user "nexus_migrator"` (observado em 2026-12-26, [runbook de falha de migration](migration-failure.md)) | Senha da role de migration não confere; o job termina com código 1 e a aplicação não inicia | sem resposta (aplicação não iniciada) |
 
 Com o PostgreSQL parado, `Connection is not available ... (total=0, ...)` também apareceu antes de
 `UnknownHostException: postgres` em uma das execuções (a probe levou 3,0 s): vale a última causa.
@@ -126,8 +133,10 @@ nexus_app|nexus-backend|idle|2
 postgres|psql|active|1
 ```
 
-Nenhuma linha de `nexus_app` não é, sozinha, sinal de falha: o pool de runtime só é criado no
-primeiro uso (ver Causas prováveis).
+Na validação de 2026-12-20, nenhuma linha de `nexus_app` não era, sozinha, sinal de falha: o pool
+de runtime só era criado no primeiro uso. Desde o GOV-36 a verificação do schema abre o pool
+durante a inicialização, então uma aplicação pronta já tem sessões de `nexus_app` (ver Causas
+prováveis).
 
 ## Causas prováveis
 
@@ -135,16 +144,19 @@ primeiro uso (ver Causas prováveis).
 |---|---|
 | Container do PostgreSQL parado manualmente | A política `unless-stopped` não o religa |
 | PostgreSQL travado (disco, host sem recursos) | Injetado aqui com `docker compose pause postgres` |
-| `.env` recriado sem apagar o volume | As senhas do `.env` deixam de conferir com as gravadas no volume: a aplicação entrou em ciclo de reinício com `password authentication failed for user "nexus_migrator"`. Injetado na validação da [recuperação do ambiente de desenvolvimento](development-environment-recovery.md) |
+| `.env` recriado sem apagar o volume | As senhas do `.env` deixam de conferir com as gravadas no volume: a aplicação entrou em ciclo de reinício com `password authentication failed for user "nexus_migrator"`. Injetado na validação da [recuperação do ambiente de desenvolvimento](development-environment-recovery.md). Desde o GOV-36 a mesma falha para o serviço `migrate` (código 1) e a aplicação não é iniciada |
 | Container da aplicação sem rede | Observado depois de um `up` que falhou por porta ocupada; o PostgreSQL estava saudável |
 | Senha de role alterada diretamente no banco | Injetado aqui com `ALTER ROLE` |
 | Pool saturado pela aplicação | Não reproduzido: nenhuma rota atual segura uma conexão |
 
 Dois comportamentos que mudam a leitura do incidente:
 
-- **O pool de runtime é criado no primeiro uso, não na inicialização.** Só o Liquibase conecta
-  ao iniciar, e com a role de migration. Por isso uma senha errada de `nexus_app` não impede a
-  inicialização.
+- **A aplicação conecta como `nexus_app` já na inicialização (GOV-36).** Ela não executa mais
+  migrations nem recebe a credencial da role de migration; antes de ficar pronta, a verificação de
+  versão do schema (`SchemaCurrencyCheck`) consulta o banco pelo pool de runtime. Por isso uma
+  senha errada de `nexus_app`, ou o banco inacessível, impede a inicialização. Na validação de
+  2026-12-20, anterior a essa mudança, o pool só era criado no primeiro uso e só o Liquibase
+  conectava ao iniciar, com a role de migration.
 - **Trocar a senha de uma role não derruba as conexões já abertas.** Depois do `ALTER ROLE`, a
   readiness continuou `200` em três probes seguidas. A falha só aparece quando o pool precisa
   abrir conexão nova: no reinício da aplicação ou ao fim da vida das conexões (`max-lifetime` de
@@ -159,7 +171,9 @@ docker compose start postgres
 ```
 
 Não é preciso reiniciar a aplicação. Se ela estiver em ciclo de reinício, volta sozinha na
-tentativa seguinte.
+tentativa seguinte. Se o banco estava parado durante a subida, o serviço `migrate` terminou com
+código 1, não é reiniciado (`restart: "no"`) e a aplicação não foi iniciada: depois de religar o
+banco, rodar de novo `docker compose up --detach --wait`.
 
 **PostgreSQL travado (pausado):**
 
@@ -188,7 +202,9 @@ alter role nexus_migrator password :'migrator_password';
 SQL
 ```
 
-Saída observada de cada comando: `ALTER ROLE`. A aplicação não precisou ser reiniciada.
+Saída observada de cada comando: `ALTER ROLE`. A aplicação não precisou ser reiniciada. Desde o
+GOV-36, depois de realinhar a senha da role de migration, rodar de novo
+`docker compose up --detach --wait` para que o job de migrations execute e a aplicação inicie.
 
 Se o volume não tem nada a preservar, a alternativa é recriá-lo:
 [recuperação do ambiente de desenvolvimento](development-environment-recovery.md).
@@ -201,7 +217,8 @@ docker compose ps --all
 scripts/smoke-test.sh
 ```
 
-Esperado: `{"status":"UP"} HTTP 200`, três containers `healthy` e `smoke test passed`. No log da
+Esperado: `{"status":"UP"} HTTP 200`, três containers `healthy` (mais o serviço `migrate`,
+encerrado com código 0) e `smoke test passed`. No log da
 aplicação, a recuperação do pool aparece como:
 
 ```text
@@ -238,10 +255,19 @@ da aplicação sem rede) foram observados entre 17:19 e 17:22 UTC, com a imagem 
 intervalo (id `sha256:d688e51b65ba`); injeção, saídas e tempos estão em
 [recuperação do ambiente de desenvolvimento](development-environment-recovery.md).
 
-Achado registrado, não corrigido: **credencial errada da role de runtime não é detectada na
-inicialização**. O Docker marca o container como `healthy` e `docker compose up --wait` retorna
-sucesso com a readiness em `DOWN`. A probe de readiness acusa; o smoke test a consulta, mas não
-foi executado nesse estado.
+Todas essas execuções antecedem o GOV-36 ([ADR-018](../../adr/ADR-018-separate-migration-job.md)).
+Com o código atual, três linhas da tabela mudam: "banco parado na inicialização" falha na
+verificação do schema, e não no bean `liquibase`; "senha de `nexus_app` errada" deixa a aplicação
+em ciclo de reinício depois do `restart`; "senha de `nexus_migrator` errada" não afeta a aplicação
+em execução nem o seu reinício, e só aparece na próxima execução do serviço `migrate`. Essas
+leituras vêm do código e ainda não foram injetadas.
+
+Achado registrado em 2026-12-20: **credencial errada da role de runtime não era detectada na
+inicialização**. O Docker marcava o container como `healthy` e `docker compose up --wait` retornava
+sucesso com a readiness em `DOWN`. A probe de readiness acusava; o smoke test a consulta, mas não
+foi executado nesse estado. Desde o GOV-36 a verificação do schema conecta como `nexus_app` durante
+a inicialização, e a credencial errada passa a impedir a subida (derivado do código, não
+reinjetado).
 
 ## Não validado em runtime
 

@@ -139,8 +139,10 @@ aprofundar: [visão do produto](docs/product/PRODUCT_VISION.md), [PRD](docs/prod
 
 ### 2. Os containers
 
-Uma aplicação Spring Boot, um PostgreSQL e um Keycloak. A aplicação se conecta ao banco com duas
-roles: uma só para migrations e outra, sem posse de objetos e sem `BYPASSRLS`, para o runtime.
+Uma aplicação Spring Boot, um PostgreSQL e um Keycloak. O banco tem roles separadas: a de
+migrations é usada só pelo job de migrations, que aplica o changelog antes de a aplicação iniciar e
+termina; a aplicação recebe apenas a de runtime, sem posse de objetos e sem `BYPASSRLS`
+([ADR-018](docs/adr/ADR-018-separate-migration-job.md)).
 O BFF (login pelo navegador e sessão) já existe dentro da aplicação. Frontend e observabilidade
 estão planejados; worker, fila e cache são futuros.
 
@@ -506,8 +508,8 @@ scripts/smoke-test.sh
 ```
 
 O primeiro comando cria um `.env` local com credenciais aleatórias (nunca versionado). O segundo
-sobe PostgreSQL 17, Keycloak 26 e a aplicação, com limites de memória pensados para uma máquina de
-4 GB. O terceiro confere as probes de saúde, a negação por padrão, o contrato de erros, o fluxo
+sobe PostgreSQL 17 e Keycloak 26, roda o job de migrations e só então inicia a aplicação, com
+limites de memória pensados para uma máquina de 4 GB. O terceiro confere as probes de saúde, a negação por padrão, o contrato de erros, o fluxo
 de token contra o Keycloak e o login pelo navegador com a pessoa sintética do realm local (`ana.synthetic`,
 senha gerada no `.env`): sessão, CSRF e logout. Para encerrar e apagar os dados locais:
 

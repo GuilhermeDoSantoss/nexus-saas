@@ -1,12 +1,19 @@
 # Runbook: subida do ambiente local
 
-> **Summary (EN):** Bringing up the local Compose environment (PostgreSQL, Keycloak, backend) and
-> confirming it is healthy. `docker compose up --detach --build --wait` returning zero is **not**
-> proof of health: it follows Docker's healthcheck, which is liveness only, and it returned
-> success with readiness `DOWN`. The proof is `scripts/smoke-test.sh`. The whole path was executed
+> **Summary (EN):** Bringing up the local Compose environment (PostgreSQL, Keycloak, the one-shot
+> migration job and the backend) and confirming it is healthy.
+> `docker compose up --detach --build --wait` returning zero is **not** proof of health: it
+> follows Docker's healthcheck, which is liveness only, and it returned success with readiness
+> `DOWN`. The proof is `scripts/smoke-test.sh`. The whole path was executed
 > on 2026-12-20 starting from no containers, no volume and no `.env` (generate `.env`, start,
 > probes, smoke test), as well as the start over an existing volume and the failure signatures.
 > The image build itself (`--build`) was not exercised through Compose in this sandbox.
+> Since `GOV-36` (2026-12-26) the backend no longer runs Liquibase: the `migrate` service applies
+> the changelog with the migration role and exits, and the backend starts only after it exits with
+> status 0, holding the runtime credential alone. The log sequences and the runtime validation
+> below were recorded on 2026-12-20, before that change; rows and notes marked `GOV-36` describe
+> the current behaviour, either as observed in the migration-failure runbook on 2026-12-26 or, when
+> marked "não observado", as derived from `compose.yaml` and the code.
 
 Relacionados: [recuperação do ambiente de desenvolvimento](development-environment-recovery.md)
 (ambiente quebrado), [a aplicação não alcança o PostgreSQL](postgresql-connection-failure.md),
@@ -48,16 +55,21 @@ Variáveis obrigatórias do `.env` (somente os nomes): `POSTGRES_SUPERUSER_PASSW
 
 ## Causas prováveis
 
-Sinais de falha na subida e onde tratar cada um. Todos foram observados.
+Sinais de falha na subida e onde tratar cada um. Os sinais sem marca foram observados em
+2026-12-20; os marcados com *(GOV-36)* vêm do job de migrations separado
+([ADR-018](../../adr/ADR-018-separate-migration-job.md)): as duas primeiras assinaturas foram
+registradas em 2026-12-26 no [runbook de falha de migration](migration-failure.md); as marcadas
+*(GOV-36, não observado)* decorrem do `compose.yaml` e do código atuais.
 
 | Sinal | Causa | Tratar em |
 |---|---|---|
 | Todo comando `docker compose` termina com `required variable NEXUS_DB_APP_PASSWORD is missing a value: set NEXUS_DB_APP_PASSWORD in .env` | `.env` ausente | Primeiro item do procedimento |
 | `up` termina com `failed to bind host port 127.0.0.1:8080/tcp: address already in use`; a aplicação fica em `Created` | Porta do host ocupada | [Recuperação do ambiente](development-environment-recovery.md), seção "Porta ocupada" |
-| `up --wait` termina com `container nexus-saas-app-1 is unhealthy` (código de saída 1) | Aplicação em ciclo de reinício: o Liquibase não conecta ao banco ou a migration falha | [PostgreSQL](postgresql-connection-failure.md), [migration](migration-failure.md) |
-| Ciclo de reinício com `password authentication failed for user "nexus_migrator"` logo depois de recriar o `.env` | Volume inicializado com as senhas do `.env` anterior | [Recuperação do ambiente](development-environment-recovery.md) |
+| `up` termina com código 1 e `service "migrate" didn't complete successfully: exit 1`; a aplicação fica em `Created`, sem iniciar *(GOV-36)* | O job de migrations não conectou ao banco ou um changeset falhou; `docker compose logs migrate` traz a linha `migration job: ...` com a causa | [PostgreSQL](postgresql-connection-failure.md), [migration](migration-failure.md) |
+| A aplicação termina na inicialização com `The database schema is behind the application: ... Run the migration job first.` *(GOV-36)* | Algum changeset do changelog empacotado na aplicação não está aplicado: o job não rodou ou aplicou um changelog mais antigo | [migration](migration-failure.md) |
+| `password authentication failed for user "nexus_migrator"` logo depois de recriar o `.env` (observado em 2026-12-20 no log da aplicação; desde o GOV-36, no log do serviço `migrate`, que termina com código 1 e impede a aplicação de iniciar) | Volume inicializado com as senhas do `.env` anterior | [Recuperação do ambiente](development-environment-recovery.md) |
 | Ciclo de reinício com `UnknownHostException: postgres` e o PostgreSQL `healthy` | Container da aplicação sem rede, depois de uma falha de porta | [Recuperação do ambiente](development-environment-recovery.md), seção "Porta ocupada" |
-| `up --wait` retorna 0, três containers `healthy`, e a readiness responde `503` | Senha da role de runtime (`nexus_app`) não confere com a do volume | [PostgreSQL](postgresql-connection-failure.md) |
+| Observado em 2026-12-20: `up --wait` retorna 0, três containers `healthy`, e a readiness responde `503`. Desde o GOV-36: o `migrate` conclui, mas a aplicação entra em ciclo de reinício com `password authentication failed for user "nexus_app"`, porque a verificação do schema consulta o banco como `nexus_app` durante a inicialização *(GOV-36, não observado)* | Senha da role de runtime (`nexus_app`) não confere com a do volume | [PostgreSQL](postgresql-connection-failure.md) |
 | `docker compose ps` mostra a aplicação sempre `Up N seconds (health: starting)` | Ciclo de reinício; conferir `restartCount` | [PostgreSQL](postgresql-connection-failure.md) |
 | Token não é emitido ou a API responde `503` a um token válido | Keycloak fora do ar | [Keycloak](keycloak-unavailable.md) |
 
@@ -81,11 +93,18 @@ sobrescrever um `.env` existente
 (`error: .env already exists; remove it (and the postgres-data volume) to start over`). Se o
 `.env` já existe, pule este passo.
 
-2. Subir PostgreSQL, Keycloak e a aplicação, construindo a imagem:
+2. Subir PostgreSQL, Keycloak, o job de migrations e a aplicação, construindo a imagem:
 
 ```bash
 docker compose up --detach --build --wait
 ```
+
+O serviço `migrate` usa a mesma imagem da aplicação com outro ponto de entrada
+(`DatabaseMigrationJob`), recebe somente a credencial da role de migrations, aplica o changelog e
+termina. A aplicação depende dele com `condition: service_completed_successfully`: só inicia depois
+que o job termina com código 0 e recebe somente a credencial de runtime. Um segundo `up` é seguro:
+o job serializa execuções concorrentes por advisory lock no PostgreSQL e, sem changeset pendente,
+não aplica nada.
 
 3. Conferir os containers:
 
@@ -93,7 +112,8 @@ docker compose up --detach --build --wait
 docker compose ps --all
 ```
 
-Saída observada depois de uma subida a partir do zero:
+Saída observada depois de uma subida a partir do zero (2026-12-20, antes do GOV-36; desde então
+`ps --all` lista também o serviço `migrate`, encerrado com código 0):
 
 ```text
 NAME                    SERVICE    STATE     STATUS
@@ -172,6 +192,17 @@ CREATE ROLE
 PostgreSQL init process complete; ready for start up.
 ```
 
+Desde o GOV-36 a aplicação não executa o Liquibase. O resultado das migrations fica no log do
+job, que termina com a linha `migration job: applied N changeset(s); M recorded`:
+
+```bash
+docker compose logs --no-log-prefix migrate
+```
+
+As duas sequências a seguir foram registradas em 2026-12-20, quando a própria aplicação executava o
+Liquibase ao iniciar; as linhas do Liquibase não aparecem mais no log da aplicação, e a sequência
+atual ainda não foi registrada aqui.
+
 Sequência de log de uma inicialização saudável da aplicação (mensagens observadas, na ordem):
 
 ```bash
@@ -213,9 +244,11 @@ A primeira linha do log não é JSON
 (`Picked up JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError`); por isso o
 `grep '^{'` antes do `jq`.
 
-O pool de conexões de runtime **não** aparece nessa sequência: ele só é criado na primeira
-consulta ao banco (a primeira probe de readiness), com as linhas
-`nexus-runtime - Starting...` e `nexus-runtime - Start completed.`.
+Nas sequências registradas, o pool de conexões de runtime **não** aparecia: ele só era criado na
+primeira consulta ao banco (a primeira probe de readiness), com as linhas
+`nexus-runtime - Starting...` e `nexus-runtime - Start completed.`. Desde o GOV-36 a verificação
+de versão do schema (`SchemaCurrencyCheck`) consulta o banco como `nexus_app` durante a
+inicialização, antes de a aplicação ficar pronta; o pool passa a ser criado nesse momento.
 
 ## Prevenção
 
@@ -253,6 +286,12 @@ reproduzido como: nenhum container, nenhum volume e nenhum `.env` do projeto; a 
 | `up --wait` com a senha de `nexus_app` errada | Código de saída 0, containers `healthy`, readiness `503` |
 | Smoke test com a aplicação em ciclo de reinício e o Keycloak ainda iniciando | `smoke test FAILED: 15 check(s) failed` |
 
+As execuções acima antecedem o GOV-36: as migrations ainda rodavam na aplicação, com a credencial
+da role de migrations no container `app`. Dois resultados da tabela não valem mais para o código
+atual: a senha de `nexus_app` errada passa a impedir a inicialização (a verificação do schema
+conecta como `nexus_app` ao iniciar), e uma falha de migration passa a parar no serviço `migrate`,
+sem iniciar a aplicação.
+
 Tempos de referência medidos aqui (não são metas): Keycloak `healthy` de 10,8 a 12,0 s depois de
 iniciar; recriação da aplicação com `up --wait` em cerca de 6 s; aplicação iniciada em 2,4 a
 3,9 s sobre banco migrado e em 5,9 a 6,6 s sobre banco novo.
@@ -265,6 +304,10 @@ iniciar; recriação da aplicação com `up --wait` em cerca de 6 s; aplicação
   foi exercitada.
 - Conflito nas portas 5432 e 8081: só a 8080 foi ocupada.
 - A alternativa leve descrita no cabeçalho do `compose.yaml`: infraestrutura no Compose e
-  aplicação no host com `SPRING_PROFILES_ACTIVE=dev ./gradlew :backend:bootRun`.
+  aplicação no host com `SPRING_PROFILES_ACTIVE=dev ./gradlew :backend:bootRun`, precedido de
+  `./gradlew :backend:migrateDatabase` (o job de migrations no host, com as variáveis do `.env`
+  carregadas): sem ele, a aplicação recusa iniciar sobre um schema atrasado.
+- A subida com o serviço `migrate` (GOV-36): sequência de log, tempos e sinais de falha marcados
+  como não observados na seção "Causas prováveis".
 - Consumo de memória dos containers: não foi medido nesta validação.
 - A máquina de referência de 4 GB (`FND-10` no [checklist](../../PROJECT_CHECKLIST.md)) e arm64.

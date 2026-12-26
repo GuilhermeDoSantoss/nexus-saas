@@ -292,8 +292,8 @@ transação, imagens e actions fixadas por digest, tokens de convite só como ha
 
 | ID | Severidade | Achado | Por que não foi corrigido aqui | Próximo passo |
 |---|---|---|---|---|
-| P1 | Média | O runbook de suspensão roda como superusuário e o operador é declarado por argumento | Decisão de arquitetura | `GOV-35` |
-| P2 | Média | O processo da aplicação recebe a senha da role de migrations (dona das tabelas) para rodar o Liquibase na subida | Muda o modelo de implantação | Decidir: job de migração separado ou risco aceito em ADR |
+| P1 | Média | O runbook de suspensão rodava como superusuário e o operador era declarado por argumento | — | **Resolvido**: `GOV-35` integrado (PR 86), operador identificado pelo login |
+| P2 | Média | O processo da aplicação recebia a senha da role de migrations (dona das tabelas) para rodar o Liquibase na subida | — | **Resolvido**: job de migração separado (`GOV-36`, [ADR-018](adr/ADR-018-separate-migration-job.md)) |
 | C1 | Alta para o frontend | Depois do login o navegador cai num JSON (`/app/api/v1/session`) | Destino depende do frontend | `WEB-01` |
 | C2 | Média | `/app/**` exige sessão para tudo: nem estáticos nem página pública | Idem | `WEB-01` |
 | C3 | Média | Schemas de resposta sem `required` nem nulidade; limites de formulário do contrato diferentes do domínio | Mudança ampla no contrato | `API-05` |

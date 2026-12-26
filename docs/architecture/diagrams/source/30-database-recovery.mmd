@@ -23,7 +23,7 @@ flowchart TB
   target[("`**Destino novo**<br/>provisionado: roles nexus_*<br/>schemas de nexus_migrator`")]
   restore["`**restore-postgres.sh**<br/>recusa: checksum, origem, destino<br/>não confirmado, não vazio, sem roles<br/>uma transação: tudo ou nada`"]
   verify["`**verify-restored-database.sh**<br/>catálogo e dados idênticos<br/>RLS testado como nexus_app<br/>lookup e constraints`"]
-  app["`**Aplicação**<br/>Liquibase Run: 0<br/>readiness 200`"]
+  app["`**Job de migração e aplicação**<br/>0 changesets aplicados<br/>readiness 200`"]
   pitr["`**Recuperação para um instante**<br/>arquivamento de WAL (PITR)`"]
   note1["ponto de recuperação = início do dump;<br/>escrita posterior não volta"]
 

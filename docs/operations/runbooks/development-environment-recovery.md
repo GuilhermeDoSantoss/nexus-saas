@@ -6,7 +6,11 @@
 > recreating `.env` while keeping the PostgreSQL volume leaves the application crash-looping with
 > `password authentication failed`, because the volume keeps the passwords it was initialised
 > with. Also covered: missing `.env`, a host port already in use (which leaves the application
-> container without network until it is recreated). Every level was executed on 2026-12-20.
+> container without network until it is recreated). Every level was executed on 2026-12-20, when
+> the application itself ran Liquibase with the migration credential. Since `GOV-36` (2026-12-26)
+> the separate `migrate` service applies the migrations before the application starts: a password
+> mismatch of the migration role now makes that job exit with status 1 and leaves the application
+> not started (`Created`), instead of crash-looping it.
 
 Relacionados: [subida do ambiente local](environment-startup.md),
 [a aplicação não alcança o PostgreSQL](postgresql-connection-failure.md),
@@ -41,11 +45,18 @@ curl -sS -w ' HTTP %{http_code}\n' http://127.0.0.1:8080/actuator/health/readine
 | `up` falha com `failed to bind host port 127.0.0.1:8080/tcp: address already in use` | Porta do host ocupada | Seção "Porta ocupada" |
 | Serviço `exited` | Parado manualmente | Nível 2 |
 | Serviço `paused` | Pausado | `docker compose unpause <serviço>` |
-| Aplicação em ciclo de reinício, log com `password authentication failed for user "nexus_migrator"` | Senhas do `.env` diferentes das do volume | Nível 3 ou nível 4 |
+| `password authentication failed for user "nexus_migrator"`: até o GOV-36, aplicação em ciclo de reinício; desde então, serviço `migrate` encerrado com código 1 (`docker compose logs migrate`) e aplicação em `Created`, sem iniciar | Senhas do `.env` diferentes das do volume | Nível 3 ou nível 4 |
 | Aplicação em ciclo de reinício, log com `UnknownHostException: postgres`, e o PostgreSQL `healthy` | Container da aplicação sem rede (depois de uma falha de porta) | Seção "Porta ocupada" |
 | Aplicação `healthy`, tokens recusados com `401` depois de reiniciar o Keycloak | Chaves novas do Keycloak | Pedir token novo ([Keycloak indisponível](keycloak-unavailable.md)) |
 
-Causa do ciclo de reinício (requer `jq`):
+Causa de uma falha do job de migrations (texto simples, a última linha `migration job: ...` diz o
+motivo; [falha de migration](migration-failure.md)):
+
+```bash
+docker compose logs --no-log-prefix migrate | tail -n 5
+```
+
+Causa do ciclo de reinício da aplicação (requer `jq`):
 
 ```bash
 docker compose logs --no-log-prefix --since 5m app | grep '^{' \
@@ -103,7 +114,9 @@ docker compose restart app
 ```
 
 Mantém volume, `.env` e os outros serviços. A aplicação perde as chaves do Keycloak em cache e o
-pool de conexões; ambos são refeitos no primeiro uso.
+pool de conexões; as chaves são refeitas no primeiro uso, e o pool já na inicialização, quando a
+verificação do schema consulta o banco (`GOV-36`). Reiniciar a aplicação não executa migrations:
+o job de migrations roda no `up` (nível 2).
 
 Não reinicie o Keycloak sem necessidade: o realm local fica em memória e cada início gera chaves
 novas, o que invalida todos os tokens já emitidos.
@@ -121,8 +134,9 @@ remover um override ou de alterar o `.env`). Não toca no volume.
 
 Para quando o `.env` mudou, ou uma senha foi alterada no banco, e o volume deve ser mantido. Se
 foi o `.env` que mudou, rode antes o nível 2, para que o container do PostgreSQL seja recriado
-com o `.env` atual; nesse caso o `up` terminou com erro (código 1), porque a aplicação ainda não
-autenticava. Depois:
+com o `.env` atual; nesse caso o `up` terminou com erro (código 1), porque a role de migration
+ainda não autenticava (em 2026-12-20, na aplicação; desde o `GOV-36`, no serviço `migrate`).
+Depois:
 
 ```bash
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 --username postgres --dbname nexus <<'SQL'
@@ -139,8 +153,11 @@ Saída observada: três linhas `ALTER ROLE`. Os valores são lidos das variávei
 **dentro** do container (`\getenv`): nenhuma senha aparece no comando ou na saída.
 `POSTGRES_PASSWORD` é o nome da variável dentro do container; no `.env` ela se chama
 `POSTGRES_SUPERUSER_PASSWORD`. O superusuário entra sem senha pelo socket local do container, por
-isso o comando funciona mesmo com as senhas divergentes. A aplicação não precisou ser reiniciada:
-voltou na tentativa seguinte da política de reinício.
+isso o comando funciona mesmo com as senhas divergentes. Em 2026-12-20 a aplicação não precisou
+ser reiniciada: voltou na tentativa seguinte da política de reinício. Desde o `GOV-36` o job de
+migrations falhado não é reiniciado (`restart: "no"`) e a aplicação nem chegou a iniciar: rode de
+novo `docker compose up --detach --wait`, que executa o job e, se ele terminar com código 0, inicia
+a aplicação.
 
 ### Nível 4: apagar o volume e recomeçar
 
@@ -156,7 +173,8 @@ scripts/smoke-test.sh
 `down --volumes` removeu os três containers, a rede `nexus-saas_default` e o volume
 `nexus-saas_postgres-data`; a saída listou apenas esses recursos, e a imagem `nexus-saas-app`
 permaneceu. Na subida seguinte o PostgreSQL inicializou o volume e criou as roles com as senhas
-do `.env` atual, e o Liquibase reaplicou a migration de base.
+do `.env` atual, e o Liquibase reaplicou a migration de base. Desde o `GOV-36` quem aplica as
+migrations nessa subida é o serviço `migrate`, antes de a aplicação iniciar.
 
 ### `.env` ausente
 
@@ -193,7 +211,8 @@ curl -sS -w ' HTTP %{http_code}\n' http://127.0.0.1:8080/actuator/health/readine
 scripts/smoke-test.sh
 ```
 
-Esperado: três containers `healthy`, `{"status":"UP"} HTTP 200` e `smoke test passed`.
+Esperado: três containers `healthy` (mais o serviço `migrate`, encerrado com código 0),
+`{"status":"UP"} HTTP 200` e `smoke test passed`.
 
 Depois do nível 4, o log confirma a inicialização do volume e a migration:
 
@@ -245,6 +264,12 @@ sobre imagem construída antes, porque o build neste sandbox exige argumentos de
 O `.env` original do diretório de trabalho foi guardado antes dessas injeções e restaurado ao
 fim (cópia idêntica byte a byte), seguido de um reset completo. O estado final é: `.env`
 original, volume novo, três containers `healthy`, smoke test 18 de 18.
+
+As execuções acima antecedem o `GOV-36` ([ADR-018](../../adr/ADR-018-separate-migration-job.md)):
+as linhas que citam ciclo de reinício por `nexus_migrator` descrevem a aplicação executando o
+Liquibase. Com o job de migrations, a mesma injeção para no serviço `migrate`, como registrado no
+[runbook de falha de migration](migration-failure.md); os níveis 3 e 4 não foram repetidos com o
+job neste runbook.
 
 Achado registrado, não corrigido: **depois de uma falha de porta, `docker compose up` não
 conserta o container que falhou**; ele precisa ser recriado.

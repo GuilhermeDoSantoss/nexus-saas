@@ -1,14 +1,16 @@
 # Nexus SaaS local environment.
 #
-# Core services (always started): PostgreSQL, Keycloak and the backend. Memory limits are sized
-# for the 4 GB reference machine (about 1.7 GB in total). Optional services are added through
+# Core services (always started): PostgreSQL, Keycloak, the migration job and the backend. Memory
+# limits are sized for the 4 GB reference machine (about 1.7 GB in total; the migration job runs for
+# a few seconds before the backend starts and then exits). Optional services are added through
 # Compose profiles reserved for later capabilities: `integration` (Redis, RabbitMQ, worker) and
 # `observability` (collector, metrics, traces, logs). No service of those profiles exists yet.
 #
-# Lighter alternative on a constrained machine: start only the infrastructure and run the backend
-# on the host with the `dev` Spring profile:
+# Lighter alternative on a constrained machine: start only the infrastructure, apply the migrations
+# with the same job from the host, and run the backend on the host with the `dev` Spring profile:
 #   docker compose up --detach --wait postgres keycloak
 #   set -a; . ./.env; set +a
+#   ./gradlew :backend:migrateDatabase
 #   SPRING_PROFILES_ACTIVE=dev ./gradlew :backend:bootRun
 #
 # Every value marked as required comes from `.env` (see `.env.example`; generate one with
@@ -84,13 +86,46 @@ services:
     mem_limit: 768m
     restart: unless-stopped
 
+  # Migration job (GOV-36): applies the changelog with the migration role and exits. The only
+  # service that receives the migration credential. Same image as the backend, another entry point;
+  # one job at a time is guaranteed by the database (advisory lock), so a second `up` is harmless.
+  # Exit status non-zero stops the backend from starting (depends_on below). Built from the same
+  # Dockerfile as the backend (the second build reuses every cached layer); Compose names the
+  # image nexus-saas-migrate, as it names the backend's nexus-saas-app.
+  migrate:
+    build:
+      context: .
+    entrypoint:
+      - java
+      - -cp
+      - application.jar
+      - com.guilhermedosantoss.nexus.bootstrap.migration.DatabaseMigrationJob
+    environment:
+      NEXUS_DB_URL: jdbc:postgresql://postgres:5432/nexus
+      NEXUS_DB_MIGRATOR_PASSWORD: ${NEXUS_DB_MIGRATOR_PASSWORD:?set NEXUS_DB_MIGRATOR_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # A job, not a server: no health endpoint to probe, never restarted after it exits.
+    healthcheck:
+      disable: true
+    restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 384m
+
   app:
     build:
       context: .
+    # The runtime credential only (GOV-36): the migration credential never reaches this container.
     environment:
       NEXUS_DB_URL: jdbc:postgresql://postgres:5432/nexus
       NEXUS_DB_APP_PASSWORD: ${NEXUS_DB_APP_PASSWORD:?set NEXUS_DB_APP_PASSWORD in .env}
-      NEXUS_DB_MIGRATOR_PASSWORD: ${NEXUS_DB_MIGRATOR_PASSWORD:?set NEXUS_DB_MIGRATOR_PASSWORD in .env}
       # `iss` expected in tokens (the public Keycloak URL) and where the signing keys are fetched
       # from inside the Compose network.
       NEXUS_OIDC_ISSUER_URI: http://localhost:${KEYCLOAK_PORT:-8081}/realms/nexus
@@ -103,6 +138,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      # Starts only after every pending migration was applied; a failed migration keeps it down.
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:${NEXUS_HTTP_PORT:-8080}:8080"
     # Container hardening: immutable root filesystem, no capabilities, no privilege escalation.

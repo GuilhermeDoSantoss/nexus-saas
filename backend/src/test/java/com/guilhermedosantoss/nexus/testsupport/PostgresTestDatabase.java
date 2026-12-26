@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.testsupport;
 
+import com.guilhermedosantoss.nexus.bootstrap.migration.DatabaseMigrations;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.sql.Connection;
@@ -50,6 +51,23 @@ public final class PostgresTestDatabase {
   /** Starts the container on first use; Testcontainers removes it when the JVM exits. */
   public static PostgresTestDatabase shared() {
     return Holder.INSTANCE;
+  }
+
+  /**
+   * A new cluster, provisioned exactly like a new environment (roles and schemas) but with no
+   * migration applied: for tests of the migration job itself (GOV-36). The caller stops it with
+   * {@link #stop()}; it is never the shared database.
+   */
+  public static PostgresTestDatabase provisionedWithoutMigrations() {
+    return provision();
+  }
+
+  /** Stops a database obtained from {@link #provisionedWithoutMigrations()}. */
+  public void stop() {
+    if (this == Holder.INSTANCE) {
+      throw new IllegalStateException("The shared database lives until the JVM exits");
+    }
+    container.stop();
   }
 
   public String jdbcUrl() {
@@ -129,6 +147,18 @@ public final class PostgresTestDatabase {
   }
 
   private static PostgresTestDatabase start() {
+    PostgresTestDatabase database = provision();
+    // Migrated once per JVM by the migration job's own code, as the migration role, before any
+    // application context starts: the application never migrates (GOV-36).
+    DatabaseMigrations.apply(
+        database.jdbcUrl(),
+        MIGRATION_ROLE,
+        database.migrationPassword,
+        DatabaseMigrations.CHANGELOG);
+    return database;
+  }
+
+  private static PostgresTestDatabase provision() {
     // Credentials are generated per JVM: nothing reusable is ever written to the repository.
     String migrationPassword = randomSecret();
     String runtimePassword = randomSecret();

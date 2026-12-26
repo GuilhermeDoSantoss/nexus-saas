@@ -32,11 +32,12 @@ Obtido do catálogo do PostgreSQL depois das 22 migrations (`pg_class`, `pg_attr
 | `subscriptions` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | só `INSERT (tenant_id, id, plan_code)` | — | `subscriptions_tenant_isolation` |
 | `usage` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | só `INSERT (tenant_id)` | — | `usage_tenant_isolation` |
 | `audit_events` | `audit` | Tenant-scoped, append-only | `ENABLE` + `FORCE` | `INSERT` das nove colunas gravadas e `SELECT` das nove exibidas, sem `correlation_id` (`AUD-03`) | — | `audit_events_tenant_isolation`; trigger `audit_events_reject_change` |
-| `databasechangelog`, `databasechangeloglock` | Liquibase | Infraestrutura de migrations | — | nada | nada | — |
+| `databasechangelog`, `databasechangeloglock` | Liquibase | Infraestrutura de migrations | — | nada | `SELECT (id, author)` de `databasechangelog`, só pela função `lookup.missing_changesets` (`GOV-36`); nada de `databasechangeloglock` | — |
 | Schema `public` | — | — | — | `USAGE` | `USAGE` | — |
 | Schema `lookup` | `shared` (ADR-013) | Funções restritas | — | `USAGE` | — | — |
 | Schema `identity_profile` | `organizations` (ADR-015) | Função de escrita do nome de exibição | — | `USAGE` | — | — |
 | `lookup.identity_of_principal`, `memberships_of_principal`, `organizations_of_principal`, `provisioning_result`, `display_names`, `service_principal_link`, `invitation_by_token_hash` | `organizations` | Lookup restrito (`SECURITY DEFINER`, `STABLE`, `STRICT`, `search_path` fixo) | — | `EXECUTE` | dona | — |
+| `lookup.missing_changesets(text[])` | `bootstrap` (`GOV-36`, [ADR-018](../adr/ADR-018-separate-migration-job.md)) | Lookup restrito (`SECURITY DEFINER`, `STABLE`, `STRICT`, `search_path` fixo): devolve, dos identificadores `id::author` que a aplicação informa, os que não estão aplicados; permite à aplicação recusar iniciar sobre um schema atrasado sem ler o histórico | — | `EXECUTE` | dona | — |
 | `identity_profile.record_display_name` | `organizations` | Escrita restrita (`SECURITY DEFINER`, `VOLATILE`, `search_path` fixo, retorno `void`); dona `nexus_profile_writer`, que só lê `issuer`, `subject`, `display_name` e só altera `display_name` | — | `EXECUTE` | — | — |
 | `change_organization_status`, `organization_lifecycle_status`, `organization_lifecycle_history` | `organizations` (`ORG-04`, `GOV-35`) | Ciclo de vida (`SECURITY DEFINER`, `search_path` fixo); dona `nexus_lifecycle`, com privilégios por coluna e políticas presas a `app.tenant_id`; o operador é o login da sessão (`session_user`) | — | nada | nada | — |
 | `audit_events_reject_change()`, `memberships_stamp_revocation()` | `audit`, `organizations` | Funções de trigger | — | nada (`EXECUTE` só da dona) | nada | — |

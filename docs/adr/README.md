@@ -35,6 +35,7 @@
 | [ADR-015](ADR-015-display-name-writer.md) | Escrita restrita do nome de exibição (função `SECURITY DEFINER` de role própria, escopo dedicado no realm) | **Aceito** em 2026-12-23 (`GOV-27`, alternativa W1); implementado no PR que o introduz |
 | [ADR-016](ADR-016-service-principal-links.md) | Vínculo do service principal com uma organização (tabela própria, um vínculo ativo por principal, leitura restrita, administração por runbook) | **Aceito** em 2026-12-23 (`GOV-32`, leitura literal do BP-SEC-06); implementado no PR 56 |
 | [ADR-017](ADR-017-invitation-acceptance.md) | Aceite de convite: entrada no tenant pelo hash do token, prova do destinatário pelo e-mail verificado, autoridade de quem convidou conferida de novo | **Aceito** em 2026-12-23, com a revalidação da autoridade de quem convidou; implementado no PR que o introduz (`ACC-04`); autoridade recuperada em aberto (`GOV-33`) |
+| [ADR-018](ADR-018-separate-migration-job.md) | Migrations num job separado: a aplicação não migra nem recebe a credencial de migrations e recusa subir com o schema atrasado | **Aceito** em 2026-12-26 (`GOV-36`); implementado na branch `feat/separate-migration-job` |
 
 ## ADRs exigidos pelo Blueprint v3.1
 

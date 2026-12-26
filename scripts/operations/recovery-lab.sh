@@ -68,13 +68,24 @@ start_database() {
   die "database $1 did not start"
 }
 
-# start_application <database container>: the real image; Liquibase runs at start-up as the
-# migration role. The identity provider is not needed to start (keys are fetched lazily).
+# The migration job (GOV-36), as Compose runs it: the same image with the job's entry point, the
+# migration credential only, run to completion before the application. Prints what it applied.
+migrate() {
+  docker run --rm --network "$network" \
+    -e NEXUS_DB_URL="jdbc:postgresql://$1:5432/nexus" -e NEXUS_DB_MIGRATOR_PASSWORD \
+    --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+    --entrypoint java "$app_image" \
+    -cp application.jar com.guilhermedosantoss.nexus.bootstrap.migration.DatabaseMigrationJob
+}
+# start_application <database container>: the real image, after the migration job; it refuses to
+# start on a schema behind its code. The identity provider is not needed to start (keys are
+# fetched lazily).
 start_application() {
   docker rm -f nexus-recovery-app >/dev/null 2>&1 || true
+  # The runtime credential only: the application never holds the migration credential.
   docker run -d --name nexus-recovery-app --network "$network" -p "127.0.0.1:$app_port:8080" \
     -e NEXUS_DB_URL="jdbc:postgresql://$1:5432/nexus" \
-    -e NEXUS_DB_APP_PASSWORD -e NEXUS_DB_MIGRATOR_PASSWORD \
+    -e NEXUS_DB_APP_PASSWORD \
     -e NEXUS_OIDC_ISSUER_URI=http://localhost:8081/realms/nexus \
     -e NEXUS_OIDC_JWK_SET_URI=http://identity-provider.invalid/certs \
     -e NEXUS_OIDC_TOKEN_URI=http://identity-provider.invalid/token \
@@ -92,7 +103,7 @@ start_application() {
   docker logs nexus-recovery-app 2>&1 | tail -n 20 >&2
   die "the application did not become ready"
 }
-liquibase_runs() { docker logs nexus-recovery-app 2>&1 | sed -n 's/.*"message":"Run: *\([0-9]*\)".*/\1/p' | tail -n 1; }
+applied_by() { printf '%s' "$1" | sed -n 's/.*applied \([0-9]*\) changeset.*/\1/p'; }
 
 as_app() { # as_app <port> <sql>
   PGPASSWORD="$NEXUS_DB_APP_PASSWORD" pg_tool "" psql -X -v ON_ERROR_STOP=1 -At \
@@ -102,8 +113,9 @@ as_admin() { PGPASSWORD="$POSTGRES_SUPERUSER_PASSWORD" psql_query 127.0.0.1 "$1"
 
 log "== 1-3. Source: provisioned cluster, real migrations"
 t=$(date +%s); start_database nexus-recovery-source $source_port yes
+job=$(migrate nexus-recovery-source)
 start_application nexus-recovery-source
-record "source migrated by the application: Liquibase ran $(liquibase_runs) changesets ($(elapsed "$t") s)"
+record "source migrated by the migration job: applied $(applied_by "$job") changesets, then the application started ($(elapsed "$t") s)"
 docker rm -f nexus-recovery-app >/dev/null
 
 log "== 4-5. Synthetic data through the runtime role"
@@ -311,8 +323,8 @@ else
 fi
 
 log "== 19-20. Application against the restored database"
-t=$(date +%s); start_application nexus-recovery-target
-record "application ready on the restored database: $(elapsed "$t") s; Liquibase ran $(liquibase_runs) changesets"
+t=$(date +%s); job=$(migrate nexus-recovery-target); start_application nexus-recovery-target
+record "application ready on the restored database: $(elapsed "$t") s; the migration job applied $(applied_by "$job") changesets (0 expected: the restore brings the schema current)"
 probe() { curl -s --noproxy '*' -o /dev/null -w '%{http_code}' "$@"; }
 record "recovery point: source has $(as_admin $source_port "select count(*) from public.tenants") organizations now, the restored target $(as_admin $target_port "select count(*) from public.tenants"); the organization written after the backup is $( [ "$(as_admin $target_port "select count(*) from public.tenants where slug = 'written-after-backup'")" = 0 ] && echo absent || echo PRESENT)"
 record "readiness $(probe "http://127.0.0.1:$app_port/actuator/health/readiness"), anonymous integration API $(probe "http://127.0.0.1:$app_port/api/v1/projects"), anonymous browser session $(probe "http://127.0.0.1:$app_port/app/api/v1/session")"

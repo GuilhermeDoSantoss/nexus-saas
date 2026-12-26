@@ -204,6 +204,21 @@ val resolveImageDependencies by tasks.registering {
     doLast { logger.lifecycle("Resolved {} artifacts.", classpaths.files.size) }
 }
 
+// The migration job (GOV-36) for the host workflow: applies the changelog with the migration role,
+// as the `migrate` service of Compose does, before `bootRun` (the application never migrates).
+// Reads NEXUS_DB_URL, NEXUS_DB_MIGRATOR_USERNAME and NEXUS_DB_MIGRATOR_PASSWORD from the
+// environment (`.env`); the URL defaults to the Compose database published on localhost.
+val migrateDatabase by tasks.registering(JavaExec::class) {
+    group = "application"
+    description = "Applies the database migrations with the migration role (the migration job)."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.guilhermedosantoss.nexus.bootstrap.migration.DatabaseMigrationJob")
+    if (System.getenv("NEXUS_DB_URL").isNullOrBlank()) {
+        val port = System.getenv("NEXUS_DB_PORT") ?: "5432"
+        environment("NEXUS_DB_URL", "jdbc:postgresql://localhost:$port/nexus")
+    }
+}
+
 // Only the executable jar is a deliverable; the plain jar would be an ambiguous second artifact.
 tasks.jar {
     enabled = false

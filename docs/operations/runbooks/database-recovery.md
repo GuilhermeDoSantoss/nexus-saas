@@ -142,8 +142,13 @@ Reprova o banco restaurado se qualquer item falhar:
 
 ### 5. Aplicação
 
-Suba a aplicação apontando para o banco verificado. O Liquibase deve registrar `Run: 0`: o
-histórico restaurado impede que migrations rodem de novo. Confira readiness `200`.
+Rode o job de migrations contra o banco verificado e só depois suba a aplicação (`GOV-36`,
+[ADR-018](../../adr/ADR-018-separate-migration-job.md)): no Compose, o serviço `migrate`; no host,
+`./gradlew :backend:migrateDatabase`. Com um backup da mesma versão do código, o job deve informar
+`migration job: applied 0 changeset(s)`: o histórico restaurado impede que migrations rodem de
+novo; com um backup de versão anterior, ele aplica só os changesets que faltam. A aplicação recebe
+apenas a credencial de runtime e recusa iniciar se algum changeset do seu changelog não estiver
+aplicado. Confira readiness `200`.
 
 ## Verificação
 
@@ -165,7 +170,10 @@ confere a superfície HTTP.
 Exercício executado em 2026-12-21 por `scripts/operations/recovery-lab.sh`, com rede, containers,
 portas e senhas aleatórias próprios, sem tocar no ambiente de desenvolvimento. Máquina do
 laboratório: Linux 6.18, 4 CPUs, 16 GiB, Docker local. Origem migrada pela própria aplicação (5
-changesets), 2 identidades e 2 organizações sintéticas gravadas como `nexus_app`.
+changesets), 2 identidades e 2 organizações sintéticas gravadas como `nexus_app`. As execuções da
+tabela antecedem o `GOV-36`: nelas a aplicação executava o Liquibase ao iniciar, e `Run: 0` é a
+contagem do Liquibase no log da aplicação. Desde o `GOV-36` o laboratório roda o job de migrations
+antes da aplicação, na origem e no destino, e registra quantos changesets o job aplicou.
 
 | Etapa | Resultado observado |
 |---|---|

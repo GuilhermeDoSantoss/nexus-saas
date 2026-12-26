@@ -3,8 +3,6 @@
 spring:
   datasource:
     url: ${NEXUS_DB_URL:jdbc:postgresql://localhost:${NEXUS_DB_PORT:5432}/nexus}
-  liquibase:
-    url: ${NEXUS_DB_URL:jdbc:postgresql://localhost:${NEXUS_DB_PORT:5432}/nexus}
   security:
     oauth2:
       resourceserver:

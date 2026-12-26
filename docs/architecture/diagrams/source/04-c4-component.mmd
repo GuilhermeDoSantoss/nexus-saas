@@ -22,7 +22,7 @@ flowchart TB
     main["`**NexusApplication**<br/>ponto de entrada,<br/>varre os módulos`"]
     security["`**bootstrap.security**<br/>quatro SecurityFilterChain,<br/>sessão só no navegador`"]
     errors["`**bootstrap.error**<br/>GlobalProblemHandler,<br/>Problem Details (RFC 9457)`"]
-    runtime["`**Configuração de runtime**<br/>probes de health, Liquibase,<br/>pool nexus-runtime`"]
+    runtime["`**Configuração de runtime**<br/>probes de health, checagem<br/>do schema, pool nexus-runtime`"]
     correlation["`**bootstrap.observability**<br/>CorrelationIdFilter:<br/>id na resposta e nos logs`"]
     telemetry["`**Métricas e tracing**<br/>OpenTelemetry,<br/>dashboards`"]
     main ~~~ runtime

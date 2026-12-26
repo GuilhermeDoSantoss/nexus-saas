@@ -57,3 +57,5 @@ databaseChangeLog:
       file: db/changelog/organizations/organization-suspension.sql
   - include:
       file: db/changelog/organizations/organization-lifecycle-operators.sql
+  - include:
+      file: db/changelog/platform/migration-history-lookup.sql

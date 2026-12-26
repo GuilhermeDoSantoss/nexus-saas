@@ -342,8 +342,11 @@ por digest pelo projeto (limitação aceita: imagem auxiliar de teste, nunca imp
 | `app` | 512 MiB | 197–205 MiB (38–40%) | Usuário `10001:10001`, filesystem somente leitura, sem capabilities |
 | `postgres` | 384 MiB | 32 MiB (8%) | Roles criadas pelo script de `infra/postgres/init/` |
 | `keycloak` | 768 MiB | 563–629 MiB (73–82%) | `start-dev` com banco em memória; **margem pequena** — ver riscos no checklist |
+| `migrate` | 384 MiB | Não medido | Job de migrations (`GOV-36`, [ADR-018](../adr/ADR-018-separate-migration-job.md)): mesma imagem do `app`, outro ponto de entrada; aplica o changelog e termina antes de o `app` iniciar, então não está em execução em repouso |
 
-Soma dos limites: 1.664 MiB. Imagem do backend: 492 MB (base Ubuntu 403 MB). Medições em repouso,
+Soma dos limites dos três serviços que ficam em execução: 1.664 MiB. O `migrate` nunca roda junto
+com o `app` (que só inicia depois que o job termina com sucesso), então o maior conjunto simultâneo
+de limites continua sendo esse. Imagem do backend: 492 MB (base Ubuntu 403 MB). Medições em repouso,
 logo após a subida, sem carga; não são benchmark.
 
 ### 7.6 Análise de dependências, imagem e segredos
@@ -408,8 +411,8 @@ Dois limites com papéis diferentes, aplicados em lugares diferentes:
 para toda instrução da role de runtime, inclusive as que rodam fora do executor (lookups anteriores
 ao contexto do tenant, provisionamento, resolução de identidade e de service principal). É o mesmo
 valor em toda conexão, então nada precisa ser restaurado quando a conexão volta ao pool, e não custa
-ida e volta extra ao banco. O pool de migrations (URL e credencial próprias) não recebe o limite,
-para não cortar uma migration legítima.
+ida e volta extra ao banco. A conexão do job de migrations (processo separado, com credencial
+própria, `GOV-36`) não recebe o limite, para não cortar uma migration legítima.
 
 **Por que 8 s.** Medição em 2026-12-26 com `log_min_duration_statement = 0` no PostgreSQL do Compose,
 durante o smoke test e os sete laboratórios (299 verificações) contra a imagem empacotada, com o
