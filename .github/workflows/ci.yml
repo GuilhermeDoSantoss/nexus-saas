@@ -162,6 +162,34 @@ jobs:
             filesystem --scanners vuln,misconfig --severity HIGH,CRITICAL \
             --ignore-unfixed --exit-code 1 --no-progress /repository
 
+  # The third-party images the core environment runs next to the backend (L4, SEC-04): PostgreSQL
+  # and Keycloak, at the exact digests of versions.lock, so the scan sees what Compose runs. Same
+  # policy as the backend image: a fixable HIGH/CRITICAL finding fails the job. The only findings
+  # that do not are those an OpenVEX statement under infra/security/vex declares not_affected,
+  # one statement per vulnerability, scoped to the pinned digest, with the evidence in its impact
+  # statement; a new finding, or the same one in another digest, fails again.
+  infrastructure-images:
+    name: Infrastructure image scan (PostgreSQL, Keycloak)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan the pinned PostgreSQL and Keycloak images
+        run: |
+          set -euo pipefail
+          image_of() { sed -n "s/^$1 = //p" versions.lock; }
+          scan() {
+            docker run --rm --volume /var/run/docker.sock:/var/run/docker.sock \
+              --volume "$PWD:/repository:ro" "$TRIVY_IMAGE" \
+              image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$@"
+          }
+          docker pull --quiet "$(image_of postgres)"
+          docker pull --quiet "$(image_of keycloak)"
+          scan --vex /repository/infra/security/vex/postgres.openvex.json "$(image_of postgres)"
+          scan "$(image_of keycloak)"
+
   image:
     name: Container image, vulnerability scan and smoke test
     runs-on: ubuntu-24.04

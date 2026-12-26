@@ -54,6 +54,7 @@ Convenções de branch, commit e PR: [`.junie/guidelines_git.md`](../../.junie/g
 | `codeql` | Análise estática de Java e JavaScript | `FND-09` |
 | `gitleaks` | Varredura de segredos | `FND-09` |
 | `trivy` | Dependências, configuração e imagem | `FND-09` |
+| `infrastructure-images` | Trivy sobre as imagens de PostgreSQL e Keycloak nos digests de `versions.lock`; achado HIGH/CRITICAL com correção falha o job, salvo declaração OpenVEX `not_affected` por vulnerabilidade, presa ao digest, com a evidência ([triagem](../architecture/STACK.md), seção 7.6) | `SEC-04` (`L4`) |
 | `sbom` | CycloneDX, publicado como artefato | `FND-09` |
 
 Relatórios de teste e de scanners são publicados como artefatos do workflow.
@@ -178,6 +179,7 @@ PR que propõe `main` → `claude/quirky-gauss-50f6dz` perde o sentido e pode se
 | `Secret scan (Gitleaks)` | `CI` | Segredo versionado |
 | `Dependency and configuration scan (Trivy)` | `CI` | Vulnerabilidade alta ou crítica em dependência; configuração insegura |
 | `Container image, vulnerability scan and smoke test` | `CI` | Imagem que não constrói, com vulnerabilidade alta ou crítica, ou que não sobe e não responde |
+| `Infrastructure image scan (PostgreSQL, Keycloak)` | `CI` | Vulnerabilidade alta ou crítica corrigível nas imagens de terceiros que o Compose roda, sem declaração VEX que a justifique. Recomendado incluir no ruleset junto com os seis acima (decisão do responsável, `EXT-06`) |
 | `Analyze (java-kotlin)` | `CodeQL` | Análise estática que não conclui |
 
 6. **Não** adicionar ninguém em **Bypass list**. Salvar em **Create**.

@@ -1,4 +1,5 @@
-%% Nexus SaaS - deployment topology: the local Docker Compose core set. No other environment exists.
+%% Nexus SaaS - deployment topology: the local Docker Compose environment (core set and the optional
+%% observability profile). No other environment exists.
 %% Backed by: compose.yaml (images, ports, healthchecks, mem_limit, hardening), Dockerfile
 %% (USER, HEALTHCHECK), docs/architecture/C4/04-deployment.md (profiles and the reference
 %% production, which is documented but not provisioned), docs/adr/ADR-011.
@@ -6,27 +7,33 @@
 flowchart TB
   accTitle: Topologia de deployment do Nexus SaaS
   accDescr {
-    O único ambiente que existe é o conjunto core do Docker Compose na máquina de
-    desenvolvimento, com três serviços publicados apenas em 127.0.0.1: a aplicação na
-    porta 8080 com limite de 512 MB, o PostgreSQL 17 na porta 5432 com limite de 384 MB
-    e o Keycloak 26 na porta 8081 com limite de 768 MB. A aplicação só sobe depois que o
-    PostgreSQL está saudável. Os profiles observability e integration ainda não têm
+    O único ambiente que existe é o Docker Compose na máquina de desenvolvimento, com
+    serviços publicados apenas em 127.0.0.1: a aplicação na porta 8080 com limite de 512 MB,
+    o PostgreSQL 17 na porta 5432 com limite de 384 MB e o Keycloak 26 na porta 8081 com
+    limite de 768 MB. O job de migração aplica o changelog e termina; a aplicação só sobe
+    depois que ele termina com sucesso. O profile opcional observability acrescenta o
+    OpenTelemetry Collector, Prometheus, Tempo, Loki e Grafana, que recebem métricas e
+    traces da aplicação e leem o arquivo de log dela. O profile integration ainda não tem
     serviços, e não existe ambiente de produção.
   }
 
   subgraph host["Docker Compose local"]
     app["`**app**<br/>imagem do Dockerfile, usuário 10001<br/>127.0.0.1:8080 · mem_limit 512m<br/>read_only, cap_drop ALL<br/>HEALTHCHECK: /actuator/health/liveness`"]
     postgres[("`**postgres**<br/>postgres:17.12-alpine<br/>127.0.0.1:5432<br/>mem_limit 384m<br/>healthcheck: pg_isready`")]
-    keycloak["`**keycloak**<br/>keycloak/keycloak:26.8.3, start-dev<br/>127.0.0.1:8081 · mem_limit 768m<br/>healthcheck: /health/ready`"]
+    keycloak["`**keycloak**<br/>keycloak/keycloak:26.8.4, start-dev<br/>127.0.0.1:8081 · mem_limit 768m<br/>healthcheck: /health/ready`"]
+    migrate["`**migrate**<br/>mesma imagem, role de migração<br/>aplica o changelog e termina<br/>mem_limit 384m`"]
     volume["`**postgres-data**<br/>volume nomeado`"]
-    app -->|"JDBC · depends_on:<br/>service_healthy"| postgres
+    observability["`**profile observability** (opcional)<br/>OTel Collector, Prometheus, Tempo,<br/>Loki, Grafana · 127.0.0.1:3000 e :9090<br/>mem_limit somado 1.120m`"]
+    migrate -->|"Liquibase"| postgres
+    app -->|"JDBC · depends_on:<br/>migrate concluído"| postgres
     app -->|"JWKS:<br/>valida JWT"| keycloak
+    app -->|"OTLP e arquivo<br/>de log redigido"| observability
     postgres --> volume
   end
 
   subgraph notYet["Ainda não existe"]
     direction LR
-    observability["`**profile observability**<br/>OTel Collector, Prometheus,<br/>Tempo, Loki, Grafana`"] ~~~ integration["`**profile integration**<br/>Redis, RabbitMQ,<br/>worker`"] ~~~ production["`**Produção**<br/>nenhum ambiente<br/>provisionado`"]
+    integration["`**profile integration**<br/>Redis, RabbitMQ,<br/>worker`"] ~~~ production["`**Produção**<br/>nenhum ambiente<br/>provisionado`"]
   end
 
   subgraph legend["Legenda · seta contínua: existe hoje"]
@@ -37,8 +44,8 @@ flowchart TB
   host ~~~ notYet
   notYet ~~~ legend
 
-  class app,postgres,keycloak,volume,legendImplemented implemented
-  class observability,legendPlanned planned
+  class app,postgres,keycloak,migrate,volume,observability,legendImplemented implemented
+  class legendPlanned planned
   class integration,production,legendFuture future
   class host boundary
   class notYet boundaryPlanned

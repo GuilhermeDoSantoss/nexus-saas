@@ -1,0 +1,574 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/infra/security/vex/postgres.openvex.json",
+  "author": "Nexus SaaS maintainers",
+  "role": "Project maintainers (SEC-04 triage)",
+  "timestamp": "2026-12-26T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2026-124747"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:apk/alpine/busybox@1.38.0-r9"
+            },
+            {
+              "@id": "pkg:apk/alpine/busybox-binsh@1.38.0-r9"
+            },
+            {
+              "@id": "pkg:apk/alpine/ssl_client@1.38.0-r9"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in the wget applet of busybox (FTP resume). Nothing in this deployment runs wget: the container runs the docker-entrypoint.sh bash script, postgres and pg_isready (healthcheck); no init script under infra/postgres/init downloads anything, and exploiting it needs someone inside the container to fetch from an attacker-controlled FTP server. The fixed package (1.38.0-r12) arrives with the next upstream rebuild of postgres:17.12-alpine; this statement is removed when the pinned digest moves."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2025-68121"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package crypto/tls. gosu (Go 1.24.6) does not compile that package in: its symbol table has no crypto/tls symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2025-61726"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package net/url. gosu (Go 1.24.6) does not compile that package in: its symbol table has no net/url symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2025-61729"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package crypto/x509. gosu (Go 1.24.6) does not compile that package in: its symbol table has no crypto/x509 symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-111943"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package crypto/x509. gosu (Go 1.24.6) does not compile that package in: its symbol table has no crypto/x509 symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-25679"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package net/url. gosu (Go 1.24.6) does not compile that package in: its symbol table has no net/url symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-27145"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package crypto/x509. gosu (Go 1.24.6) does not compile that package in: its symbol table has no crypto/x509 symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-32280"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package crypto/x509. gosu (Go 1.24.6) does not compile that package in: its symbol table has no crypto/x509 symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-32281"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package crypto/x509. gosu (Go 1.24.6) does not compile that package in: its symbol table has no crypto/x509 symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-32283"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package crypto/tls. gosu (Go 1.24.6) does not compile that package in: its symbol table has no crypto/tls symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-33811"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package net. gosu (Go 1.24.6) does not compile that package in: its symbol table has no net symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-33814"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package net/http. gosu (Go 1.24.6) does not compile that package in: its symbol table has no net/http symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-33818"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package encoding/asn1. gosu (Go 1.24.6) does not compile that package in: its symbol table has no encoding/asn1 symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-39820"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package net/mail. gosu (Go 1.24.6) does not compile that package in: its symbol table has no net/mail symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-39821"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package net/http. gosu (Go 1.24.6) does not compile that package in: its symbol table has no net/http symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-39822"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is the os.Root API of the Go standard library. gosu (Go 1.24.6) contains no os.Root code: its symbol table has no os.(*Root), os.OpenRoot or os.OpenInRoot symbol (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest)."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-39836"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package net. gosu (Go 1.24.6) does not compile that package in: its symbol table has no net symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). The flaw also affects Windows only, and this image runs on Linux. In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-42499"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package net/mail. gosu (Go 1.24.6) does not compile that package in: its symbol table has no net/mail symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-42504"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package mime. gosu (Go 1.24.6) does not compile that package in: its symbol table has no mime symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-56853"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package net/http. gosu (Go 1.24.6) does not compile that package in: its symbol table has no net/http symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-56858"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package html/template. gosu (Go 1.24.6) does not compile that package in: its symbol table has no html/template symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-56859"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package encoding/xml. gosu (Go 1.24.6) does not compile that package in: its symbol table has no encoding/xml symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-56860"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package net/url. gosu (Go 1.24.6) does not compile that package in: its symbol table has no net/url symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-56862"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package crypto/tls. gosu (Go 1.24.6) does not compile that package in: its symbol table has no crypto/tls symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-78667"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package net/http. gosu (Go 1.24.6) does not compile that package in: its symbol table has no net/http symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-78669"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package net/http. gosu (Go 1.24.6) does not compile that package in: its symbol table has no net/http symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97031"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package crypto/tls. gosu (Go 1.24.6) does not compile that package in: its symbol table has no crypto/tls symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97044"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package net/http. gosu (Go 1.24.6) does not compile that package in: its symbol table has no net/http symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97048"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package mime. gosu (Go 1.24.6) does not compile that package in: its symbol table has no mime symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97049"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package mime. gosu (Go 1.24.6) does not compile that package in: its symbol table has no mime symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-97053"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/postgres@sha256%3A84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325?repository_url=index.docker.io%2Flibrary%2Fpostgres",
+          "subcomponents": [
+            {
+              "@id": "pkg:golang/stdlib@v1.24.6"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "The vulnerable code is in the Go standard library package net/http. gosu (Go 1.24.6) does not compile that package in: its symbol table has no net/http symbol and no net or crypto package at all; it links only runtime, os, syscall, os/exec, fmt and github.com/moby/sys/user to drop privileges and exec (checked on 2026-12-26 with strings over /usr/local/bin/gosu of this image digest). In this project gosu is not even executed: the container runs postgres as the image entrypoint starts it, and nothing parses network input with gosu."
+    }
+  ]
+}

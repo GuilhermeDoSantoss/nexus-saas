@@ -110,9 +110,9 @@ aplicação; mensagens do framework nunca são repassadas.
 
 | `code` | `type` | `status` | Origem | Situação |
 |---|---|---|---|---|
-| `request.malformed_body` | `/problems/bad-request` | `400` | Transporte | Corpo ausente ou que não pode ser lido como o JSON esperado |
+| `request.malformed_body` | `/problems/bad-request` | `400` | Transporte | Corpo ausente, que não pode ser lido como o JSON esperado, ou que repete um membro (`SEC-03`) |
 | `request.invalid_parameter` | `/problems/bad-request` | `400` | Transporte | Parâmetro ou cabeçalho obrigatório ausente, ou com tipo inválido; `details` nomeia o parâmetro. Também a query string que não pode ser decodificada (percent-encoding inválido), sem `details` |
-| `request.rejected` | `/problems/bad-request` | `400` | Transporte | Requisição recusada antes de chegar à aplicação (firewall HTTP, container) |
+| `request.rejected` | `/problems/bad-request` | `400` | Transporte | Requisição recusada antes de chegar à aplicação: firewall HTTP, ou o próprio Tomcat ao ler a requisição (cabeçalhos acima de 8 KB, barra codificada no caminho). Neste último caso, o relatório de erro do container escreve o mesmo documento e os mesmos cabeçalhos de segurança (`SEC-03`) |
 | `request.validation_failed` | `/problems/validation-failed` | `400` | Validação | Um ou mais campos inválidos; ver `details` |
 | `auth.authentication_required` | `/problems/unauthenticated` | `401` | Autenticação | Requisição sem credencial em rota protegida |
 | `auth.invalid_token` | `/problems/unauthenticated` | `401` | Autenticação | Token malformado, expirado ou não válido para esta API |

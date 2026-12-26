@@ -51,7 +51,7 @@ services:
     restart: unless-stopped
 
   keycloak:
-    image: keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
+    image: keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
     # Development mode with an in-memory store: the realm is rebuilt from the versioned import
     # file on every start, which keeps the local identity provider reproducible and disposable.
     command: ["start-dev", "--import-realm"]
@@ -174,7 +174,7 @@ services:
   # infra/observability.
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.142.0@sha256:38c349c3b7a2fd7ea46700cde8fa13d35b699ef2ce245bdf34dae2a413512f76
+    image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
     profiles: [observability]
     command: ["--config=/etc/otelcol/config.yaml"]
     volumes:
@@ -190,7 +190,7 @@ services:
     restart: unless-stopped
 
   prometheus:
-    image: prom/prometheus:v3.8.1@sha256:2b6f734e372c1b4717008f7d0a0152316aedd4d13ae17ef1e3268dbfaf68041b
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     profiles: [observability]
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -216,7 +216,7 @@ services:
     restart: unless-stopped
 
   tempo:
-    image: grafana/tempo:2.9.0@sha256:65a5789759435f1ef696f1953258b9bbdb18eb571d5ce711ff812d2e128288a4
+    image: grafana/tempo:2.10.11@sha256:e9b87299373f864bcab2ec24e7c65a02569128587f7db375fd2f6d7a0cd2a745
     profiles: [observability]
     command: ["-config.file=/etc/tempo/tempo.yaml"]
     volumes:
@@ -231,7 +231,7 @@ services:
     restart: unless-stopped
 
   loki:
-    image: grafana/loki:3.6.3@sha256:cd6e176883a90c21755f0315688668991634143423f75bdedfef41441b0fdc3c
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     profiles: [observability]
     command: ["-config.file=/etc/loki/loki.yaml"]
     volumes:
@@ -246,17 +246,24 @@ services:
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana:12.3.1@sha256:2175aaa91c96733d86d31cf270d5310b278654b03f5718c59de12a865380a31f
+    image: grafana/grafana:12.4.18@sha256:89a5cff883122647a8e6bedd628d747264cc657c0bdedc04e9e281388bff8dcc
     profiles: [observability]
     environment:
       # Dashboards and data sources are code (infra/observability/grafana): nobody needs to log in
       # to change them, so the login form is off and visitors are read-only viewers. Explore stays
-      # available to them for ad hoc queries, without saving anything.
+      # available to them for ad hoc queries, without saving anything, through viewers_can_edit,
+      # which Grafana 12.4 marks deprecated: when it is removed, viewers keep the dashboards and lose
+      # Explore.
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
       GF_USERS_VIEWERS_CAN_EDIT: "true"
       # No call home from a local laboratory.
+      # No outbound calls to grafana.com: Grafana 12 installs its "preinstalled" apps and downloads
+      # plugin signing keys at start-up; the laboratory installs no plugin and calls no external
+      # service.
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_PLUGINS_PUBLIC_KEY_RETRIEVAL_DISABLED: "true"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"

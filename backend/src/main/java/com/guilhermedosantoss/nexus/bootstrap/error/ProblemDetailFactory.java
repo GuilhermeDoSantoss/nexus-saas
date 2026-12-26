@@ -130,6 +130,10 @@ class ProblemDetailFactory {
   private static URI instanceOf(HttpServletRequest request) {
     Object forwardedFrom = request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI);
     String rawPath = forwardedFrom instanceof String original ? original : request.getRequestURI();
+    if (rawPath == null) {
+      // A request the container refused before it could read the request line has no path.
+      return null;
+    }
     String path = PATH_PARAMETERS.matcher(rawPath).replaceAll("");
     path = LEADING_SLASHES.matcher(path).replaceFirst("/");
     try {
