@@ -13,7 +13,8 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.testsupport.BrowserSession;
 import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
-import com.guilhermedosantoss.nexus.testsupport.OperatorRunbook;
+import com.guilhermedosantoss.nexus.testsupport.PlatformOperators;
+import com.guilhermedosantoss.nexus.testsupport.PlatformOperators.Operator;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
 import com.guilhermedosantoss.nexus.testsupport.ProjectFixture;
@@ -62,9 +63,6 @@ import tools.jackson.databind.json.JsonMapper;
 class OrganizationSuspensionHttpIntegrationTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
-  private static final OperatorRunbook RUNBOOK =
-      new OperatorRunbook("docs/operations/runbooks/organization-suspension.md");
-
   private final int port;
   private final HttpProbe http;
   private final TestIdentityProvider identityProvider = TestIdentityProvider.shared();
@@ -86,7 +84,7 @@ class OrganizationSuspensionHttpIntegrationTest {
   private String invitationToken;
   private String inviteeEmail;
   private String subject;
-  private UUID operator;
+  private Operator operator;
 
   OrganizationSuspensionHttpIntegrationTest(@Value("${local.server.port}") int port) {
     this.port = port;
@@ -132,13 +130,7 @@ class OrganizationSuspensionHttpIntegrationTest {
         "link",
         Map.of("tenant_id", a.value(), "issuer", TestIdentityProvider.ISSUER, "subject", subject));
 
-    String row =
-        RUNBOOK
-            .query(
-                "register-operator",
-                Map.of("handle", "op-" + UUID.randomUUID().toString().substring(0, 8)))
-            .getFirst();
-    operator = UUID.fromString(row.substring(0, row.indexOf(' ')));
+    operator = PlatformOperators.register();
   }
 
   /**
@@ -371,24 +363,13 @@ class OrganizationSuspensionHttpIntegrationTest {
 
   // ------------------------------------------------------------------------------ helpers
 
+  // Made by a registered operator with their own login, as the runbook prescribes (GOV-35).
   private void suspend() throws SQLException {
-    RUNBOOK.query("suspend", operation("TERMS_VIOLATION"));
+    operator.suspend(a.value(), "TERMS_VIOLATION", "OPS-HTTP-0001");
   }
 
   private void reactivate() throws SQLException {
-    RUNBOOK.query("reactivate", operation("ISSUE_RESOLVED"));
-  }
-
-  private Map<String, Object> operation(String reason) {
-    return Map.of(
-        "operator_id",
-        operator,
-        "tenant_id",
-        a.value(),
-        "reason",
-        reason,
-        "reference",
-        "OPS-HTTP-0001");
+    operator.reactivate(a.value(), "ISSUE_RESOLVED", "OPS-HTTP-0001");
   }
 
   private BrowserSession signIn(String email) {
