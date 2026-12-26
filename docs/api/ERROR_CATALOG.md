@@ -332,10 +332,13 @@ identidade**: não é garantidamente único e não prova quem enviou a requisiç
   `resource_metadata` e `/.well-known/oauth-protected-resource` cai na negação padrão (`401`).
   Publicar o documento, com URL de configuração e nunca derivada do cabeçalho `Host`, é item do
   checklist (`SEC-05`).
-- **Resposta já iniciada.** Se a falha ocorrer depois que a resposta começou a ser enviada, não há
-  como substituí-la pelo documento de erro; a exceção segue para o container. Nenhum endpoint
-  atual transmite resposta em partes. A classificação de desconexão do cliente (que hoje seria
-  registrada como `500`) entra com o primeiro endpoint de resposta longa (`API-06`).
+- **Resposta já iniciada** (`API-06`). Se a falha ocorrer depois que a resposta começou a ser
+  enviada, o documento de erro não é escrito (seria colado ao corpo parcial, um JSON ilegível que
+  pareceria completo). A falha é registrada no log como `500`, com o correlation id, e devolvida ao
+  container, que fecha a conexão sem terminar o corpo, então o cliente percebe o truncamento. Antes
+  da correção o documento de erro era anexado ao corpo parcial (reproduzido em teste). Um cliente
+  que desconecta no meio da resposta não recebe nada, não é registrado como erro e não conta como
+  `5xx` na métrica HTTP (`ResponseInterruptionIntegrationTest`, com socket real).
 - **Sem `Retry-After` no `503`.** Não há base medida para sugerir um intervalo.
 - **Documento ainda não servido em `/problems/<slug>`.** O contrato OpenAPI (`API-03`, concluído)
   é versionado no repositório e não é servido ([contrato OpenAPI](OPENAPI.md), seção 3), e nenhuma

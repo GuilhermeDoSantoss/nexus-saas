@@ -30,7 +30,10 @@ public record OrganizationSlug(String value) {
   public static final int MINIMUM_LENGTH = 3;
   public static final int MAXIMUM_LENGTH = 63;
 
-  private static final Pattern FORMAT = Pattern.compile("^[a-z0-9]+(-[a-z0-9]+)*$");
+  /** Lower-case letters and digits in groups joined by single hyphens; published by the API. */
+  public static final String FORMAT_PATTERN = "^[a-z0-9]+(-[a-z0-9]+)*$";
+
+  private static final Pattern FORMAT = Pattern.compile(FORMAT_PATTERN);
 
   /**
    * Accepts only the canonical form; use {@link #of(String)} for input.

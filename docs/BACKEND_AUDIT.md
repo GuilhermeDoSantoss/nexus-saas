@@ -296,7 +296,7 @@ transação, imagens e actions fixadas por digest, tokens de convite só como ha
 | P2 | Média | O processo da aplicação recebia a senha da role de migrations (dona das tabelas) para rodar o Liquibase na subida | — | **Resolvido**: job de migração separado (`GOV-36`, [ADR-018](adr/ADR-018-separate-migration-job.md)) |
 | C1 | Alta para o frontend | Depois do login o navegador cai num JSON (`/app/api/v1/session`) | Destino depende do frontend | `WEB-01` |
 | C2 | Média | `/app/**` exige sessão para tudo: nem estáticos nem página pública | Idem | `WEB-01` |
-| C3 | Média | Schemas de resposta sem `required` nem nulidade; limites de formulário do contrato diferentes do domínio | Mudança ampla no contrato | `API-05` |
+| C3 | Média | Schemas de resposta sem `required` nem nulidade; limites de formulário do contrato diferentes do domínio | — | **Resolvido** no `API-05` (em revisão): obrigatoriedade, nulidade, formatos, enums e limites do domínio, validados contra respostas reais |
 | C4 | Média | Sessão sem nome de exibição; tarefas e participantes só com identificadores; listas sem versão por item | Decisão de produto | Antes das telas correspondentes |
 | L1 | Baixa | Fingerprints do backup e o dump em snapshots diferentes (falso negativo em sistema vivo) | Sem impacto no laboratório | `VAL-02` |
 | L2 | Baixa | A runtime pode escrever qualquer valor em `tenants.version` | Precisa de trigger e migração nova | Próxima mudança em `tenants` |

@@ -120,9 +120,11 @@ nexus:
     # key comes from the token header, so these limits are what an anonymous client can make the
     # application spend on the provider. See IdentityProviderKeySettings for the invariants.
     # Largest request body accepted (SEC-02); above it, 413 request.body_too_large. The largest
-    # legitimate body is a task or project with an 8,000-character description: at most 32 KB in
-    # UTF-8, up to 48 KB if every character had to be escaped in JSON. 64 KB covers it with margin
-    # and keeps what one request can make the application buffer small.
+    # body the API still reads is a task or project with an 8,000-character description (the raw
+    # bound before normalization, so the domain can answer with its own code; the domain itself
+    # accepts 2,000): at most 32 KB in UTF-8, up to 48 KB if every character had to be escaped in
+    # JSON. 64 KB covers it with margin and keeps what one request can make the application buffer
+    # small.
     request-body-limit: 64KB
     identity-provider-keys:
       # A healthy provider answers the key set in milliseconds; a request thread never waits more

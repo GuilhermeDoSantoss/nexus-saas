@@ -18,6 +18,12 @@ import java.util.Locale;
  */
 public record InvitationEmail(String value) {
 
+  /** Shortest address accepted ({@code a@b.co}). Public: the API contract publishes it. */
+  public static final int MINIMUM_LENGTH = 6;
+
+  /** Longest address accepted (RFC 5321 path limit). Public: the API contract publishes it. */
+  public static final int MAXIMUM_LENGTH = 254;
+
   private static final int MAXIMUM_LOCAL_PART = 64;
 
   /**
@@ -27,8 +33,8 @@ public record InvitationEmail(String value) {
    */
   public InvitationEmail {
     if (value == null
-        || value.length() < 6
-        || value.length() > 254
+        || value.length() < MINIMUM_LENGTH
+        || value.length() > MAXIMUM_LENGTH
         || !value.equals(value.strip().toLowerCase(Locale.ROOT))
         || !hasAddressShape(value)) {
       throw new InvalidInvitationEmailException();
