@@ -90,7 +90,9 @@ completo em `.junie/guidelines_code_review.md`, seção 2.1):
 7. Executar os testes relevantes; corrigir os achados e fazer uma segunda revisão.
 
 Antes do push, executar o gate completo (`./gradlew clean check --no-build-cache`) e revisar de
-novo o conjunto da entrega. O relatório lista os achados do Code Review com severidade e correção.
+novo o conjunto da entrega. O hook versionado `scripts/git-hooks/pre-push` impõe isso: Gitleaks
+sobre os commits do push, gate de nomenclatura e gate completo, decididos pelo código de saída
+(instalar com `scripts/install-git-hooks.sh`; ver `docs/operations/PRE_PUSH_GATE.md`). O relatório lista os achados do Code Review com severidade e correção.
 
 ## 4. Nomenclatura
 
@@ -260,6 +262,8 @@ registro de testes). Rodar a partir da raiz do repositório.
 | Aplicar a formatação (google-java-format) | `./gradlew :backend:spotlessApply` | Não |
 | Regenerar lockfiles depois de alterar o catálogo | `./gradlew :backend:dependencies --write-locks` | Não |
 | Gate de nomenclatura | `scripts/check-naming.sh` | Não |
+| Instalar o gate pré-push (Gitleaks, nomenclatura e gate completo antes de todo push; uma vez por clone) | `scripts/install-git-hooks.sh` | Sim |
+| Autoteste do gate pré-push (repositório e remoto descartáveis) | `scripts/git-hooks/test-pre-push.sh` | Sim |
 | Criar `.env` local com valores aleatórios (uma vez) | `scripts/generate-local-env.sh` | Não |
 | Subir PostgreSQL, Keycloak e a aplicação | `docker compose up --detach --build --wait` | Sim |
 | Smoke test HTTP do ambiente em execução | `scripts/smoke-test.sh` | Sim |

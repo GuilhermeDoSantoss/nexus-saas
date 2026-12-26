@@ -527,6 +527,7 @@ Se algo não subir, comece pelo runbook de
 | Ciclo rápido: unitários e regras de arquitetura | `./gradlew :backend:test` | Não |
 | Integração com PostgreSQL real (Testcontainers) | `./gradlew :backend:integrationTest` | Sim |
 | Nomenclatura | `scripts/check-naming.sh` | Não |
+| Gate pré-push: instalar uma vez por clone ([como funciona](docs/operations/PRE_PUSH_GATE.md)) | `scripts/install-git-hooks.sh` | Sim |
 | Diagramas em dia com as fontes (precisa de Node 22 e de um Chrome ou Chromium) | `scripts/render-diagrams.sh --check` | Não |
 
 Princípios que valem para qualquer entrega:
