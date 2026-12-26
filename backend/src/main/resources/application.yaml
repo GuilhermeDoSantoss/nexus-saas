@@ -216,9 +216,56 @@ management:
           # Ready means "can serve tenant traffic": the database is part of it. The identity
           # provider is not, so its outage degrades login instead of removing the instance.
           include: readinessState,db
+  # Telemetry (OBS-02, OBS-03). Metrics and traces leave the application over OTLP, to the
+  # OpenTelemetry Collector of the observability profile; no metrics endpoint is opened on the
+  # application. Export is off unless NEXUS_OTLP_ENABLED is true: the core set has no collector,
+  # and an exporter pointed at nothing would log a failure every interval. The meters exist either
+  # way, so tests and the application measure the same things.
+  otlp:
+    metrics:
+      export:
+        enabled: ${NEXUS_OTLP_ENABLED:false}
+        url: ${NEXUS_OTLP_METRICS_URL:http://otel-collector:4318/v1/metrics}
+        # Prometheus scrapes the collector every 15 s; pushing at the same pace keeps the series
+        # smooth without sending more than is read.
+        step: 15s
+        # Prometheus conventions: durations in seconds (http_server_requests_seconds_*).
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      # Latency buckets for the HTTP server timer, so p50, p95 and p99 per route can be computed
+      # in Prometheus (histogram_quantile) instead of being precomputed per instance.
+      percentiles-histogram:
+        http.server.requests: true
+  tracing:
+    sampling:
+      # Share of new traces that are recorded. Production would sample; the laboratory records
+      # everything (compose sets 1.0). Spring Boot's default is kept as the application default.
+      probability: ${NEXUS_TRACING_SAMPLING_PROBABILITY:0.1}
+    export:
+      otlp:
+        enabled: ${NEXUS_OTLP_ENABLED:false}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${NEXUS_OTLP_TRACES_URL:http://otel-collector:4318/v1/traces}
 
 logging:
   structured:
     format:
       # Structured JSON on stdout by default; the dev profile switches to human-readable output.
       console: ecs
+      # The same JSON into a file, when LOGGING_FILE_NAME names one (Compose does, for the collector).
+      file: ecs
+    json:
+      # Every text value of every entry passes through the redactor (OBS-01): credentials, card
+      # numbers and e-mail addresses never reach the console or the log pipeline. A class name,
+      # not a bean: the logging system starts before the application context.
+      customizer: com.guilhermedosantoss.nexus.bootstrap.observability.RedactingJsonMembersCustomizer
+  logback:
+    rollingpolicy:
+      # The log file is bounded: at most about 50 MB on the volume, whatever the traffic.
+      max-file-size: 10MB
+      max-history: 3
+      total-size-cap: 50MB

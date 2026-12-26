@@ -46,6 +46,7 @@ Ferramentas usadas nos comandos, além de Docker e Compose: `curl`, `jq` e `pyth
 | [Backup e recuperação do PostgreSQL](database-recovery.md) | Perda do banco; restaurar um backup num banco novo sem perder o isolamento | 2026-12-21: exercício completo em laboratório descartável, com 10 recusas, falha no meio desfeita e 3 restaurações adulteradas reprovadas; volume real e PITR não exercitados |
 | [Suspensão de organização](organization-suspension.md) | Suspender ou reativar uma organização, com motivo e referência (`ORG-04`, `GOV-21`) | Blocos executados por `OrganizationSuspensionIntegrationTest`, pela suíte de autorização e pelo laboratório de recuperação |
 | [Vínculo de service principal](service-principal-link.md) | Vincular, revogar ou revincular um client de integração a uma organização (`IAM-05`) | Ver a seção "Validação em runtime" do próprio runbook |
+| [Vizinho barulhento](noisy-neighbor.md) | Recusas `429` sustentadas, pool saturado ou p95 alto: um chamador acima da sua parte (`SEC-02`, `OBS-02`) | 2026-12-26: laboratório de abuso com o profile de observabilidade, recusas por limite conferidas com a métrica e alerta em `firing`; saturação do pool não reproduzida |
 | [Investigação de vazamento de contexto de tenant](tenant-context-leak-investigation.md) | Suspeita de acesso entre tenants | 2026-12-20: diagnósticos executados no estado saudável e com defeitos provocados no banco; o que ele ainda não cobre está na seção 6 do próprio runbook |
 
 ## Por onde começar
@@ -57,6 +58,7 @@ Ferramentas usadas nos comandos, além de Docker e Compose: `curl`, `jq` e `pyth
 | Liveness `200` e readiness `503` | [Readiness](readiness-failure.md) |
 | `503` com `code` `platform.dependency_unavailable` em `/api/v1/**` | [Keycloak](keycloak-unavailable.md) |
 | `401` em `/api/v1/**` | [Autenticação](authentication-diagnosis.md) |
+| `429 request.rate_limited`, alerta `NexusRateLimitRefusals`, `NexusConnectionPoolSaturated` ou `NexusReadLatencyHigh` | [Vizinho barulhento](noisy-neighbor.md) |
 | Nada funciona depois de mexer no `.env` | [Recuperação do ambiente](development-environment-recovery.md) |
 | `docker compose` termina com `required variable ... is missing a value` ou `address already in use` | [Recuperação do ambiente](development-environment-recovery.md) |
 
@@ -70,7 +72,6 @@ identificadores são do [checklist do projeto](../../PROJECT_CHECKLIST.md).
 | Runbook pendente | Depende de |
 |---|---|
 | Problemas de autorização | Matriz de permissões e resolução de tenant (`ACC-01`, `ISO-06`) |
-| Noisy neighbor | Limitação de taxa (`SEC-02`) e métricas por rota (`OBS-02`) |
 | Falha de quota | Reserva e liberação de quota (`ENT-02`) |
 | Pagamento não confirmado | Confirmação e reconciliação de pagamentos (`PAY-04`, `PAY-06`) |
 | Webhook indisponível | Notificações financeiras (`PAY-05`); webhooks de integração (`WHK`, P1) |

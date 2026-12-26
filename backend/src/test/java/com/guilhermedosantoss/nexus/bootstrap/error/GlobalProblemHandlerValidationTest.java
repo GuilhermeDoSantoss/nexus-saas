@@ -36,7 +36,9 @@ class GlobalProblemHandlerValidationTest {
   private static final String SECRET_VALUE = "hunter2-rejected-value";
 
   private final GlobalProblemHandler handler =
-      new GlobalProblemHandler(new ProblemDetailFactory(), new ProblemLogger());
+      new GlobalProblemHandler(
+          new ProblemDetailFactory(),
+          new ProblemLogger(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
   private final MockHttpServletRequest request =
       new MockHttpServletRequest("POST", "/api/v1/sample");
 

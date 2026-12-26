@@ -269,6 +269,7 @@ registro de testes). Rodar a partir da raiz do repositório.
 | Subir PostgreSQL, Keycloak, o job de migração e a aplicação (a aplicação só inicia depois do job terminar com sucesso; ADR-018) | `docker compose up --detach --build --wait` | Sim |
 | Aplicar as migrations no host, antes do `bootRun` (o mesmo job do Compose) | `./gradlew :backend:migrateDatabase` | Sim |
 | Smoke test HTTP do ambiente em execução | `scripts/smoke-test.sh` | Sim |
+| Subir também a observabilidade (collector, Prometheus, Tempo, Loki, Grafana; `NEXUS_OTLP_ENABLED=true` no `.env`) | `docker compose --profile observability up --detach --wait` | Sim |
 | Derrubar o ambiente e apagar o volume | `docker compose down --volumes` | Sim |
 
 Aplicação no host, com a infraestrutura do Compose (`docker compose up --detach --wait postgres

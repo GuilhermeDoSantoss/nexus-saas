@@ -66,6 +66,7 @@ final class RateLimitFilter extends OncePerRequestFilter {
       for (Charge charge : policy.charges(stage, request)) {
         Duration wait = charge.limiter().acquire(charge.key());
         if (!wait.isZero()) {
+          policy.recordRefusal(charge.limiter());
           refuse(request, response, wait);
           return;
         }

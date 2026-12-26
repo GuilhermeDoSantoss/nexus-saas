@@ -1,0 +1,10 @@
+# Dashboards are files in infra/observability/grafana/dashboards, loaded read-only (OBS-04).
+apiVersion: 1
+providers:
+  - name: nexus
+    folder: Nexus SaaS
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards

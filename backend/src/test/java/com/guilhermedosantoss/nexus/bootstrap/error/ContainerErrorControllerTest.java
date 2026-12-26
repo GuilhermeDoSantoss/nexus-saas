@@ -20,7 +20,9 @@ import org.springframework.mock.web.MockHttpServletRequest;
 class ContainerErrorControllerTest {
 
   private final ContainerErrorController controller =
-      new ContainerErrorController(new ProblemDetailFactory(), new ProblemLogger());
+      new ContainerErrorController(
+          new ProblemDetailFactory(),
+          new ProblemLogger(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
   private final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/error");
 
   /**

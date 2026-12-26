@@ -81,7 +81,12 @@ RUN --mount=type=secret,id=extra_ca_cert,required=false \
 
 # Fixed numeric identity: orchestrators can enforce "run as non-root" without resolving names.
 RUN groupadd --system --gid 10001 nexus \
-    && useradd --system --uid 10001 --gid nexus --no-create-home --shell /usr/sbin/nologin nexus
+    && useradd --system --uid 10001 --gid nexus --no-create-home --shell /usr/sbin/nologin nexus \
+    && mkdir -p /var/log/nexus && chown 10001:10001 /var/log/nexus
+# /var/log/nexus: where the application also writes its structured logs when LOGGING_FILE_NAME
+# points there (Compose does), for the collector of the observability profile (OBS-03). Created
+# here, owned by the application user, so a named volume mounted on it starts with that owner and
+# the read-only root filesystem stays read-only.
 WORKDIR /application
 
 # Least-changing layers first so a code-only change reuses the dependency layers.

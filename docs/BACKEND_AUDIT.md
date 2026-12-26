@@ -83,7 +83,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | OpenAPI 3.1, springdoc 3.x, Bean Validation, RFC 9457 | Atendido | `API-01`, `API-03` |
 | JUnit, Mockito, Testcontainers, ArchUnit, Spotless | Atendido | 2.614 testes no gate; regras ArchUnit em todo build |
 | Keycloak 26, Actuator | Atendido | Realm reproduzível (`IAM-01`) |
-| Micrometer, OpenTelemetry Collector, Prometheus, Grafana, Tempo, Loki | **Ausente** | `OBS-02` a `OBS-04` pendentes; o `compose.yaml` reserva o profile `observability`, mas ainda sem nenhum serviço |
+| Micrometer, OpenTelemetry Collector, Prometheus, Grafana, Tempo, Loki | Atendido (em revisão) | Profile `observability` com os cinco serviços, métricas e traces por OTLP, logs redigidos no Loki, 4 dashboards e 7 alertas ([observabilidade](operations/OBSERVABILITY.md)) |
 | Trivy, Gitleaks, CodeQL, SBOM CycloneDX, imagens por digest | Atendido | Jobs do CI; `InfrastructureImagePinningTest` |
 | MVC, Tomcat 11, OAuth2 Client e Resource Server, JdbcClient, PostgreSQL 17, Liquibase, HikariCP | Atendido | Código e lockfile |
 | Proibições (microsserviços, MongoDB, Kafka, ORM, JWT no `localStorage`, Undertow) | Atendido | Lockfile sem esses artefatos; sessão por cookie sem JWT (`IAM-02`) |

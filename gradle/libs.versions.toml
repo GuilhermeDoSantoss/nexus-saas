@@ -23,6 +23,9 @@ spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-depe
 
 spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
 spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
+# OBS-02/OBS-03: metrics and traces exported over OTLP to the OpenTelemetry Collector (Micrometer
+# OTLP registry, Micrometer tracing bridge to OpenTelemetry, OTLP exporter), versions from the BOM.
+spring-boot-starter-opentelemetry = { module = "org.springframework.boot:spring-boot-starter-opentelemetry" }
 spring-boot-starter-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" }
 spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
 spring-boot-starter-liquibase = { module = "org.springframework.boot:spring-boot-starter-liquibase" }

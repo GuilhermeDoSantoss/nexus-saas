@@ -1,9 +1,11 @@
 package com.guilhermedosantoss.nexus.bootstrap.security;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.LongSupplier;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.core.Authentication;
@@ -55,7 +57,10 @@ final class RateLimitPolicy {
   private static final RequestMatcher INVITATION_ACCEPTANCE =
       route(HttpMethod.POST, "/app/api/v1/invitations/accept");
 
+  private static final String REFUSALS_METER = "nexus.rate.limit.refused";
+
   private final boolean enabled;
+  private final MeterRegistry meters;
   private final RateLimiter clientAddress;
   private final RateLimiter anonymous;
   private final RateLimiter signIn;
@@ -70,8 +75,10 @@ final class RateLimitPolicy {
    *
    * @param settings the configured limits
    * @param clock the application clock; tests move it to prove that a limited caller recovers
+   * @param meters where refusals are counted, per limit
    */
-  RateLimitPolicy(RateLimitSettings settings, Clock clock) {
+  RateLimitPolicy(RateLimitSettings settings, Clock clock, MeterRegistry meters) {
+    this.meters = Objects.requireNonNull(meters, "meters");
     LongSupplier nanos = () -> epochNanos(clock.instant());
     int maxKeys = settings.maxTrackedKeys();
     this.enabled = settings.enabled();
@@ -100,6 +107,15 @@ final class RateLimitPolicy {
       case BEFORE_AUTHENTICATION -> List.of(new Charge(clientAddress, address));
       case AFTER_AUTHENTICATION -> afterAuthentication(request, address);
     };
+  }
+
+  /**
+   * Counts one refusal by {@code limiter} ({@code nexus_rate_limit_refused_total}, OBS-02). The
+   * label is the limit's name, one of eight; the key that was refused (an address or an identity)
+   * is never a label, so the counter's cardinality is fixed and no caller is identified by it.
+   */
+  void recordRefusal(RateLimiter limiter) {
+    meters.counter(REFUSALS_METER, "limit", limiter.name()).increment();
   }
 
   private List<Charge> afterAuthentication(HttpServletRequest request, String address) {

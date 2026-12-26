@@ -2,9 +2,13 @@
 #
 # Core services (always started): PostgreSQL, Keycloak, the migration job and the backend. Memory
 # limits are sized for the 4 GB reference machine (about 1.7 GB in total; the migration job runs for
-# a few seconds before the backend starts and then exits). Optional services are added through
-# Compose profiles reserved for later capabilities: `integration` (Redis, RabbitMQ, worker) and
-# `observability` (collector, metrics, traces, logs). No service of those profiles exists yet.
+# a few seconds before the backend starts and then exits). Optional services come through Compose
+# profiles:
+#   `observability` (OBS-03): OpenTelemetry Collector, Prometheus, Tempo, Loki and Grafana, about
+#   1.1 GB more. Start it with `docker compose --profile observability up --detach --wait` and set
+#   NEXUS_OTLP_ENABLED=true in .env, so the backend pushes metrics and traces to the collector.
+#   Grafana: http://localhost:3000 (read-only, no login); Prometheus: http://localhost:9090.
+#   `integration` (Redis, RabbitMQ, worker): reserved for P1, no service yet.
 #
 # Lighter alternative on a constrained machine: start only the infrastructure, apply the migrations
 # with the same job from the host, and run the backend on the host with the `dev` Spring profile:
@@ -135,6 +139,16 @@ services:
       NEXUS_OIDC_TOKEN_URI: http://keycloak:8080/realms/nexus/protocol/openid-connect/token
       NEXUS_BFF_CLIENT_SECRET: ${NEXUS_BFF_CLIENT_SECRET:?set NEXUS_BFF_CLIENT_SECRET in .env}
       NEXUS_PUBLIC_BASE_URL: http://localhost:${NEXUS_HTTP_PORT:-8080}
+      # Telemetry (OBS-02, OBS-03): pushed to the collector of the observability profile only when
+      # NEXUS_OTLP_ENABLED=true; without the profile there is no collector to push to. The
+      # laboratory records every trace.
+      NEXUS_OTLP_ENABLED: ${NEXUS_OTLP_ENABLED:-false}
+      NEXUS_TRACING_SAMPLING_PROBABILITY: "1.0"
+      # The same redacted JSON as stdout, also into a bounded rolling file on a volume, which the
+      # collector reads (no host path, no root user). Size limits are in application.yaml.
+      LOGGING_FILE_NAME: /var/log/nexus/app.log
+    volumes:
+      - app-logs:/var/log/nexus
     depends_on:
       postgres:
         condition: service_healthy
@@ -154,5 +168,122 @@ services:
     mem_limit: 512m
     restart: unless-stopped
 
+  # ---------------------------------------------------------------- observability profile (OBS-03)
+  # Every service: pinned image, read-only root filesystem where the image allows, no capabilities,
+  # memory limit, ports on 127.0.0.1 only for the two user interfaces. Configuration as code under
+  # infra/observability.
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.142.0@sha256:38c349c3b7a2fd7ea46700cde8fa13d35b699ef2ce245bdf34dae2a413512f76
+    profiles: [observability]
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./infra/observability/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+      # The application's log file, read-only.
+      - app-logs:/var/log/nexus:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 160m
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.8.1@sha256:2b6f734e372c1b4717008f7d0a0152316aedd4d13ae17ef1e3268dbfaf68041b
+    profiles: [observability]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=2d
+    volumes:
+      - ./infra/observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/observability/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    restart: unless-stopped
+
+  tempo:
+    image: grafana/tempo:2.9.0@sha256:65a5789759435f1ef696f1953258b9bbdb18eb571d5ce711ff812d2e128288a4
+    profiles: [observability]
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./infra/observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.6.3@sha256:cd6e176883a90c21755f0315688668991634143423f75bdedfef41441b0fdc3c
+    profiles: [observability]
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./infra/observability/loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.3.1@sha256:2175aaa91c96733d86d31cf270d5310b278654b03f5718c59de12a865380a31f
+    profiles: [observability]
+    environment:
+      # Dashboards and data sources are code (infra/observability/grafana): nobody needs to log in
+      # to change them, so the login form is off and visitors are read-only viewers. Explore stays
+      # available to them for ad hoc queries, without saving anything.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_USERS_VIEWERS_CAN_EDIT: "true"
+      # No call home from a local laboratory.
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./infra/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 192m
+    restart: unless-stopped
+
 volumes:
   postgres-data:
+  # The application's structured log file, shared read-only with the collector.
+  app-logs:
+  prometheus-data:
+  tempo-data:
+  loki-data:
+  grafana-data:

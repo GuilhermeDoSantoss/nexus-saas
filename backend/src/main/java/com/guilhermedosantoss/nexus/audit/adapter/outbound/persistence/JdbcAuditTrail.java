@@ -2,8 +2,10 @@ package com.guilhermedosantoss.nexus.audit.adapter.outbound.persistence;
 
 import com.guilhermedosantoss.nexus.audit.application.port.AuditTrail;
 import com.guilhermedosantoss.nexus.audit.domain.event.AuditEvent;
+import com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence.AfterCommit;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Types;
 import java.util.List;
 import java.util.Objects;
@@ -24,6 +26,14 @@ import org.springframework.stereotype.Component;
  * accepts is stored, so nothing else can be smuggled into the column through the logging context. A
  * role change also stores the previous and the new role ({@code ACC-02}); other events store
  * neither.
+ *
+ * <p>Business metric (OBS-02): every appended event is counted by action ({@code
+ * nexus_audit_events_total}) <em>after</em> the transaction commits, through a transaction
+ * synchronization, so an operation that rolls back is never counted; organizations provisioned,
+ * invitations created and accepted, projects created and tasks completed are all audited actions,
+ * so they need no counter of their own. The action is a closed catalogue; no tenant or identity is
+ * a label. Events written by the operator procedure in SQL (suspension, reactivation) do not pass
+ * through here and are not counted.
  */
 @Component
 final class JdbcAuditTrail implements AuditTrail {
@@ -52,12 +62,16 @@ final class JdbcAuditTrail implements AuditTrail {
         from unnest(:ids, :resourceIds) as batch (id, resource_id)
       """;
 
+  private static final String EVENTS_METER = "nexus.audit.events";
+
   private final JdbcClient jdbc;
   private final TenantTransactionGuard guard;
+  private final MeterRegistry meters;
 
-  JdbcAuditTrail(JdbcClient jdbc, TenantTransactionGuard guard) {
+  JdbcAuditTrail(JdbcClient jdbc, TenantTransactionGuard guard, MeterRegistry meters) {
     this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
     this.guard = Objects.requireNonNull(guard, "guard");
+    this.meters = Objects.requireNonNull(meters, "meters");
   }
 
   @Override
@@ -75,6 +89,7 @@ final class JdbcAuditTrail implements AuditTrail {
         .param("previousRole", roleName(event.previousRole()), Types.VARCHAR)
         .param("newRole", roleName(event.newRole()), Types.VARCHAR)
         .update();
+    countAfterCommit(event.action(), 1);
   }
 
   @Override
@@ -103,6 +118,7 @@ final class JdbcAuditTrail implements AuditTrail {
         .param("ids", events.stream().map(AuditEvent::id).toArray(UUID[]::new))
         .param("resourceIds", events.stream().map(AuditEvent::resourceId).toArray(String[]::new))
         .update();
+    countAfterCommit(first.action(), events.size());
   }
 
   // Stored as the names the database checks (audit_events_role_change_valid); explicit, so renaming
@@ -123,5 +139,12 @@ final class JdbcAuditTrail implements AuditTrail {
   private static String currentCorrelationId() {
     String value = MDC.get(CORRELATION_ID_LOGGING_KEY);
     return value != null && CORRELATION_ID.matcher(value).matches() ? value : null;
+  }
+
+  // Counted when the transaction commits, never before: a rollback leaves the counter as it was
+  // (AfterCommit; without a managed transaction nothing is counted, and the guard above already
+  // requires one).
+  private void countAfterCommit(String action, int events) {
+    AfterCommit.run(() -> meters.counter(EVENTS_METER, "action", action).increment(events));
   }
 }
