@@ -23,6 +23,18 @@ spring:
       max-lifetime: 1500000
       data-source-properties:
         ApplicationName: nexus-backend
+        # Ceiling on every statement of the runtime pool (R-17), sent as a startup parameter so it
+        # is the session default of each pooled connection: no statement runs without it, nothing
+        # has to be restored when a connection returns to the pool, and the migration datasource
+        # (its own URL and credential) is untouched. It is a ceiling against runaway statements,
+        # not a lock policy: adapters that expect contention set a transaction-local lock_timeout
+        # (5 s) below it, so a lock wait fails first as 55P03 and keeps its meaning. Why 8 s: above
+        # the 5 s lock budget with room for the statement's own work, and about 11 times the
+        # slowest legitimate statement measured (709 ms, a lock-bound insert during the concurrency
+        # laboratories; p99 4.7 ms over 2,939 statements). Measurement in docs/architecture/
+        # STACK.md, section on database timeouts. A cancelled statement aborts its transaction,
+        # which rolls back whole and answers 503 platform.dependency_unavailable.
+        options: "-c statement_timeout=${NEXUS_DB_STATEMENT_TIMEOUT:8s}"
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
     # Migrations use their own credential (object owner). The runtime pool above never uses it.

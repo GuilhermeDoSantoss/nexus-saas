@@ -45,6 +45,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -176,6 +177,22 @@ class ProblemDetailsIntegrationTest {
                 + "/unexpected");
     assertThat(entry.getThrowableProxy().getMessage()).contains(INTERNAL_MARKER);
     assertThat(entry.getMDCPropertyMap()).containsEntry("correlationId", problem.correlationId());
+  }
+
+  /**
+   * A statement cancelled by the runtime pool's ceiling (R-17), end to end: the real PostgreSQL
+   * cancels it, the driver and Spring classify it as transient, and the caller is told to retry
+   * without learning the statement or the reason.
+   */
+  @Test
+  void aStatementCancelledByTheCeilingIsReportedAsRetryableWithoutItsDetails() {
+    HttpResponse<String> response = authenticatedGet(PROBES + "/statement-timeout");
+
+    assertThat(response.statusCode()).isEqualTo(503);
+    ProblemDocument problem = ProblemDocument.of(response);
+    assertThat(problem.code()).isEqualTo("platform.dependency_unavailable");
+    assertThat(problem.rawBody()).doesNotContain("pg_sleep", "statement timeout", "canceling");
+    assertThat(singleLogEntry().getLevel()).isEqualTo(Level.ERROR);
   }
 
   /** An unreachable database is a retryable condition for the caller, and its details are not. */
@@ -671,6 +688,18 @@ class ProblemDetailsIntegrationTest {
   @RestController
   @RequestMapping(PROBES)
   static class ProbeController {
+
+    private final JdbcClient jdbc;
+
+    ProbeController(JdbcClient jdbc) {
+      this.jdbc = jdbc;
+    }
+
+    /** A real runaway statement on the runtime pool, cut by its statement ceiling (R-17). */
+    @GetMapping("/statement-timeout")
+    void statementTimeout() {
+      jdbc.sql("select pg_sleep(8.5)").query(Object.class).single();
+    }
 
     @GetMapping(value = "/ok", produces = "application/json")
     Map<String, String> ok() {

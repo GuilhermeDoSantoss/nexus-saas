@@ -237,8 +237,10 @@ outra transação para gravar o resultado (ADR-006, ADR-007).
 - **Exceções do Spring atravessam a porta.** `UnexpectedRollbackException` e as exceções de
   acesso a dados chegam ao use case sem que ele as referencie; a borda HTTP as trata como erro
   interno ou dependência indisponível.
-- **Sem timeouts ainda.** `lock_timeout` e `statement_timeout`, previstos no ADR-006, entram com
-  os primeiros locks (`ENT-02`), com valores medidos. Hoje só o pool limita a espera por conexão.
+- **Timeouts fora desta classe.** O `statement_timeout` (8 s) é padrão de sessão de toda conexão do
+  pool de runtime, e o `lock_timeout` (5 s) é aplicado localmente pelos adapters com contenção
+  esperada. Esta classe não aplica nenhum dos dois: o primeiro já vem com a conexão e o segundo só
+  faz sentido onde há lock disputado ([STACK](STACK.md), seção 7.8).
 - **Sem transação global ainda.** Operações sobre tabelas que não pertencem a um tenant
   (identidades, catálogo de planos) terão a própria porta quando existirem (`ISO-04`).
 - **Não testado com pooler externo.** O parâmetro local à transação é compatível, em princípio,
