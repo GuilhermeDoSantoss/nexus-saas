@@ -96,6 +96,16 @@ lista é verdadeira quando qualquer tag corresponde, a precondição é avaliada
 normais do caso de uso, e a escrita fica presa à versão lida. Quando o corpo varia por chamador, a
 tag nomeia também essa variação (`"3.owner"`).
 
+**Carimbos de alteração lidos no momento da alteração (correção de 2026-12-26).** Os triggers que
+gravam `updated_at` de tarefas e projetos, `archived_at` de projetos e `revoked_at` de memberships
+usavam `now()`, o início da transação. Uma transação que começa, espera um lock na ordem acima e só
+então altera uma linha criada por uma transação mais nova carimbava a alteração antes da criação, e
+as constraints `*_updated_after_created` e `memberships_revoked_after_created` recusavam a alteração
+inteira. O caso real: um membro que sai enquanto uma tarefa é criada para ele não conseguia sair, e a
+tarefa ficava atribuída a quem saía. Os quatro triggers passaram a usar `clock_timestamp()`, lido
+quando a linha muda, depois de todo lock esperado; é o mesmo princípio da decisão D1 para o relógio
+do plano. Prova determinística em `RevisionStampClockIntegrationTest`.
+
 ### 5. Idempotência persistida
 
 Tabela com unicidade `(escopo, idempotency_key)` e hash canônico do payload:

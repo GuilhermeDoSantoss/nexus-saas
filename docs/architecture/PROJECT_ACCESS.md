@@ -134,7 +134,8 @@ transação.
 4. Precondição, só agora (RFC 9110, 13.2.1).
 5. Nada muda: devolve o atual, sem escrita.
 6. `update … set name, description where tenant_id, id and version = :lida returning version,
-   updated_at`. O trigger `projects_stamp_revision` grava versão + 1 e o horário da transação.
+   updated_at`. O trigger `projects_stamp_revision` grava versão + 1 e o horário da alteração
+   (`clock_timestamp()`, lido depois dos locks; [ADR-006](../adr/ADR-006-transactions-and-quota-enforcement.md), seção 4).
 7. `project.updated` na auditoria. Qualquer falha desfaz tudo.
 
 **Duas proteções contra perda de atualização, de propósito.** O lock da linha serializa as

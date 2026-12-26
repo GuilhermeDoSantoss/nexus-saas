@@ -57,7 +57,7 @@ Changeset `tasks/tasks.sql`:
 | `assignee_identity_id` | Opcional; FK composta `(tenant_id, project_id, assignee) → project_members`, `NO ACTION` |
 | `due_date` | Opcional; `date`, sem hora nem fuso (`GOV-13`) |
 | `created_by` | FK composta `(tenant_id, created_by) → memberships` |
-| `version`, `created_at`, `updated_at` | Do banco; o trigger `tasks_stamp_revision` move versão e data em toda alteração |
+| `version`, `created_at`, `updated_at` | Do banco; o trigger `tasks_stamp_revision` move versão e data em toda alteração, com a data lida no momento da alteração (`clock_timestamp()`), nunca antes da criação ([ADR-006](../adr/ADR-006-transactions-and-quota-enforcement.md), seção 4) |
 
 **Por que o responsável aponta para `project_members`, e não para `memberships`.** O banco garante
 sozinho que o responsável participa do próprio projeto, não só da organização. Com `NO ACTION`,
