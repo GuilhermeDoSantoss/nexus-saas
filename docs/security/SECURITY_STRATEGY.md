@@ -83,6 +83,10 @@ de controles técnicos documentados e suas limitações.
 | Configuração | Revisão de Dockerfile, Compose e headers | Checklist de review |
 
 Exceções a um gate são registradas com justificativa, responsável e prazo. Nunca silenciosas.
+Para imagens de terceiros, a exceção é uma declaração OpenVEX por vulnerabilidade, presa ao digest
+fixado, com a evidência no próprio texto (`infra/security/vex/`): o responsável é quem mantém a
+triagem (`SEC-04`), e o prazo é a próxima mudança de digest ou 30 dias, o que vier primeiro, quando
+a declaração é refeita ou removida ([triagem](../architecture/STACK.md), seção 7.6).
 
 ## 6. Testes adversariais
 
@@ -91,6 +95,10 @@ Executados somente em ambientes próprios e autorizados (local e CI). Cobrem os 
 ênfase em: acesso cruzado entre tenants, IDOR dentro do tenant, escalada de papel, CSRF, JWT
 adulterado, notificação financeira forjada, manipulação de valor, reutilização de chave de
 idempotência e abuso de quota por concorrência.
+
+Além das suítes, a [campanha adversarial](ADVERSARIAL_CAMPAIGN.md) ataca a aplicação montada, com o
+provedor de identidade real (`scripts/adversarial-campaign.sh`). Achados viram correção com teste
+na mesma entrega.
 
 ## 7. Classificação e resposta
 

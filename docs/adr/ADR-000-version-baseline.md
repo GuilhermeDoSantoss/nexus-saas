@@ -34,7 +34,7 @@ mostrou três fatos que pedem decisão explícita em vez de substituição silen
    | Spotless | 8.12.0 |
    | google-java-format | 2.0.0, fixado explicitamente (alternativa de contingência: 1.37.0) |
    | PostgreSQL | 17.12 |
-   | Keycloak | 26.8.3 |
+   | Keycloak | 26.8.4 (26.8.3 até 2026-12-26; atualizado por vulnerabilidades corrigidas na imagem, `SEC-04`) |
    | Imagem de runtime | `eclipse-temurin:21.0.13.1_2-jre-noble` (ver STACK, seção 7.6) |
    | Node | 22 LTS (blueprint: ≥ 22.12); piso prático 22.22.2 pelas ferramentas de lint |
    | Vite | 7.3.8 |

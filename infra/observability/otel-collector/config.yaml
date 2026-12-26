@@ -14,7 +14,7 @@ receivers:
     protocols:
       http:
         endpoint: 0.0.0.0:4318
-  filelog:
+  file_log:
     include: [/var/log/nexus/app.log]
     # Only what is written after the collector starts; a restart does not resend old lines.
     start_at: end
@@ -38,7 +38,6 @@ processors:
     check_interval: 1s
     limit_mib: 120
     spike_limit_mib: 30
-  batch: {}
   resource/logs:
     attributes:
       - key: service.name
@@ -52,10 +51,16 @@ exporters:
     # would only multiply labels.
     resource_to_telemetry_conversion:
       enabled: false
-  otlphttp/tempo:
+  # Batching happens in each push exporter's sending queue (the batch processor is deprecated since
+  # 0.16x); the Prometheus exporter is scraped, so there is nothing to batch for it.
+  otlp_http/tempo:
     endpoint: http://tempo:4318
-  otlphttp/loki:
+    sending_queue:
+      batch: {}
+  otlp_http/loki:
     endpoint: http://loki:3100/otlp
+    sending_queue:
+      batch: {}
 
 service:
   telemetry:
@@ -64,13 +69,13 @@ service:
   pipelines:
     metrics:
       receivers: [otlp]
-      processors: [memory_limiter, batch]
+      processors: [memory_limiter]
       exporters: [prometheus]
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, batch]
-      exporters: [otlphttp/tempo]
+      processors: [memory_limiter]
+      exporters: [otlp_http/tempo]
     logs:
-      receivers: [filelog]
-      processors: [memory_limiter, resource/logs, batch]
-      exporters: [otlphttp/loki]
+      receivers: [file_log]
+      processors: [memory_limiter, resource/logs]
+      exporters: [otlp_http/loki]

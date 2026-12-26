@@ -93,7 +93,7 @@ criado. Nada desta seção foi instalado ou executado.
 | Componente | Baseline | Tag verificada | Observação |
 |---|---|---|---|
 | PostgreSQL | 17.x | `postgres:17.12-alpine` | Em uso. Linha 18 já existe (18.7); 17 mantido conforme baseline |
-| Keycloak | 26.x | `keycloak/keycloak:26.8.3` (Docker Hub) | Em uso. O registro primário do projeto Keycloak é `quay.io`, inacessível nesta sessão; a imagem vem da organização `keycloak` no Docker Hub |
+| Keycloak | 26.x | `keycloak/keycloak:26.8.4` (Docker Hub) | Em uso. O registro primário do projeto Keycloak é `quay.io`, inacessível nesta sessão; a imagem vem da organização `keycloak` no Docker Hub |
 | Eclipse Temurin | 21 | `eclipse-temurin:21.0.13.1_2-jre-noble` | Em uso no runtime. A variante Alpine foi descartada por achados de segurança (seção 7.6) |
 | Redis (P1) | 8.x | `redis:8.12.2-alpine` | — |
 | RabbitMQ (P1) | 4.x | `rabbitmq:4.4.2-management-alpine` | — |
@@ -312,7 +312,7 @@ contra a página oficial de checksums continua recomendado em uma rede sem restr
 | Uso | Referência |
 |---|---|
 | Banco (Compose e Testcontainers) | `postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325` |
-| Identity provider | `keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222` |
+| Identity provider | `keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165` |
 | Runtime da aplicação | `eclipse-temurin:21.0.13.1_2-jre-noble@sha256:db4cf61361c5cea7f09b6bbfecfc909f5be488e00f8fb03a17c4426df1e05a25` |
 | Etapa de build da imagem | `gradle:8.14.9-jdk21-alpine@sha256:86055155d352a434da0de8dd7705536fc7c56a27929a11ffbf70f257f1a3af61` |
 | Scanner de segredos (CI) | `zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f` |
@@ -354,11 +354,11 @@ inteira em execução depois dos laboratórios (não é a medição no notebook 
 
 | Container | Imagem | Limite | Uso medido |
 |---|---|---|---|
-| `otel-collector` | `otel/opentelemetry-collector-contrib:0.142.0` | 160 MiB | 66 MiB |
-| `prometheus` | `prom/prometheus:v3.8.1` | 256 MiB | 56 MiB |
-| `tempo` | `grafana/tempo:2.9.0` | 256 MiB | 141 MiB |
-| `loki` | `grafana/loki:3.6.3` | 256 MiB | 87 MiB |
-| `grafana` | `grafana/grafana:12.3.1` | 192 MiB | 78 MiB |
+| `otel-collector` | `otel/opentelemetry-collector-contrib:0.167.0` | 160 MiB | 66 MiB |
+| `prometheus` | `prom/prometheus:v3.17.0` | 256 MiB | 56 MiB |
+| `tempo` | `grafana/tempo:2.10.11` | 256 MiB | 141 MiB |
+| `loki` | `grafana/loki:3.7.11` | 256 MiB | 87 MiB |
+| `grafana` | `grafana/grafana:12.4.18` | 192 MiB | 78 MiB |
 
 Soma dos limites do profile: 1.120 MiB; com o core, 2.784 MiB. Uso medido da pilha inteira: 1.382
 MiB. Imagens fixadas por tag e digest (`versions.lock`). Dependência nova da aplicação:
@@ -389,6 +389,48 @@ Achados tratados:
    `--network none`), para nunca publicar a base sem patch em silêncio.
 3. **commons-lang3 3.16.0** (CVE-2025-48924, MEDIUM) apenas no classpath de build; o runtime usa
    3.20.0. Abaixo do limiar do gate; registrado para acompanhamento.
+
+4. **Imagens de terceiros do Compose (`L4`, 2026-12-26).** O CI passou a varrer também PostgreSQL e
+   Keycloak, nos digests de `versions.lock` (job `Infrastructure image scan`). Primeira varredura
+   (HIGH/CRITICAL com correção):
+
+   | Imagem | Antes | Ação | Depois |
+   |---|---|---|---|
+   | `keycloak/keycloak` 26.8.3 | 11 (glibc, nss, nspr) | Atualizada para 26.8.4 | 0 |
+   | `postgres:17.12-alpine` | 33 | Sem tag mais nova: o digest fixado é o atual do publicador. Analisados um a um e declarados em OpenVEX (`infra/security/vex/postgres.openvex.json`) | 0 no gate, 33 declarados |
+   | `otel/opentelemetry-collector-contrib` 0.142.0 | 85 | Atualizada para 0.167.0 | 0 |
+   | `prom/prometheus` v3.8.1 | 115 | Atualizada para v3.17.0 | 12 |
+   | `grafana/tempo` 2.9.0 | 74 | Atualizada para 2.10.11 | 8 |
+   | `grafana/loki` 3.6.3 | 64 | Atualizada para 3.7.11 | 5 |
+   | `grafana/grafana` 12.3.1 | 202 | Atualizada para 12.4.18 | 15 |
+
+   **PostgreSQL, análise individual.** Os 30 achados do binário `gosu` (Go 1.24.6, biblioteca
+   padrão) estão em pacotes que o `gosu` não compila:
+
+   - `crypto/tls`, `crypto/x509`, `net`, `net/http`, `net/url`, `net/mail`;
+   - `mime`, `encoding/asn1`, `encoding/xml`, `html/template`, `os.Root`.
+
+   A tabela de símbolos do binário, extraída da imagem fixada, não tem símbolo de nenhum deles, nem
+   de qualquer pacote `net` ou `crypto`. O `gosu` só liga `runtime`, `os`, `syscall`, `os/exec`,
+   `fmt` e `github.com/moby/sys/user`, para trocar de usuário e executar o servidor. O VEX declara
+   `vulnerable_code_not_present`.
+
+   O achado do `busybox` (CVE-2026-124747) está no `wget` (retomada de FTP), que nada no contêiner
+   executa. O VEX declara `vulnerable_code_not_in_execute_path`; a correção (1.38.0-r12) chega na
+   próxima reconstrução da imagem pelo publicador, e a declaração sai quando o digest mudar.
+
+   Cada declaração vale só para o digest fixado. Um achado novo, ou o mesmo em outro digest,
+   volta a falhar o job. Remover uma declaração faz o job falhar (provado: exit 1 com uma
+   declaração a menos).
+
+   **Profile de observabilidade.** Os 40 achados restantes estão na biblioteca padrão do Go
+   (1.26.12 e 1.27.5, ainda sem imagem publicada), no `busybox` do Grafana e em dois módulos do
+   collector embutidos no Tempo. As imagens são opcionais e locais: portas só em `127.0.0.1`, sem
+   entrada externa além da telemetria da aplicação. Por isso não entram no gate do CI; ficam em
+   acompanhamento no `SEC-04`, a reavaliar a cada atualização. Na atualização, o collector passou
+   aos nomes atuais dos componentes (`file_log`, `otlp_http`) e ao batching nos exportadores (o
+   processador `batch` está obsoleto). O Grafana deixou de chamar `grafana.com` na subida (plugins
+   pré-instalados e chaves de assinatura).
 
 Limitações: o Trivy não reconheceu o `compose.yaml` como arquivo de configuração (nenhuma
 verificação de misconfiguration sobre ele); `check.trivy.dev` não é alcançável daqui, então as

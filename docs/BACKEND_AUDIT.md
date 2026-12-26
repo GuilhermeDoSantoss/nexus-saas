@@ -300,8 +300,8 @@ transação, imagens e actions fixadas por digest, tokens de convite só como ha
 | C4 | Média | Sessão sem nome de exibição; tarefas e participantes só com identificadores; listas sem versão por item | Decisão de produto | Antes das telas correspondentes |
 | L1 | Baixa | Fingerprints do backup e o dump em snapshots diferentes (falso negativo em sistema vivo) | Sem impacto no laboratório | `VAL-02` |
 | L2 | Baixa | A runtime pode escrever qualquer valor em `tenants.version` | Precisa de trigger e migração nova | Próxima mudança em `tenants` |
-| L3 | Baixa | Endurecimento do realm (reuso de refresh token, política de senha) nos padrões do Keycloak | Mitigado pelo BFF | `SEC-03` |
-| L4 | Baixa | Trivy não varre as imagens de PostgreSQL e Keycloak | Mudança de CI | `SEC-04` |
+| L3 | Baixa | Endurecimento do realm (reuso de refresh token, política de senha) nos padrões do Keycloak | **Resolvido em 2026-12-26** ([endurecimento do provedor](security/IDENTITY_PROVIDER_HARDENING.md)), em revisão | `SEC-03` |
+| L4 | Baixa | Trivy não varre as imagens de PostgreSQL e Keycloak | **Resolvido em 2026-12-26**: job `Infrastructure image scan`, Keycloak 26.8.4, VEX do PostgreSQL ([triagem](architecture/STACK.md), seção 7.6), em revisão | `SEC-04` |
 | L5 | Baixa | Senhas das roles passam por argumento do `psql` na inicialização do cluster | Só dentro do contêiner, na criação | `SEC-04` |
 | L6 | Baixa | Teste automatizado de upgrade de migration | Provado em runtime a cada entrega | D-E |
 | L7 | Baixa | Duplicações pequenas (extração do tenant da rota, `lock_timeout` em três adaptadores, mapeamentos de enum) e código morto de teste | Refatoração sem defeito | Quando o código for tocado |

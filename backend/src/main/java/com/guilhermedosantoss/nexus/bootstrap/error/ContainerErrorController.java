@@ -24,8 +24,9 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>It is reachable only through that internal dispatch: an external request to the error path is
  * a normal request and is denied by the catch-all security chain.
  *
- * <p>Errors the container produces before it selects the application (an unparseable request line,
- * for example) are answered by the container itself and cannot be given this format.
+ * <p>Errors the container produces before it selects the application (a header block above the
+ * limit, an encoded slash in the path) never reach this page: {@link ContainerProblemReportValve}
+ * gives them the same format at the container level.
  */
 @RestController
 class ContainerErrorController implements ErrorController {

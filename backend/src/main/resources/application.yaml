@@ -4,6 +4,13 @@
 spring:
   application:
     name: nexus-backend
+  jackson:
+    read:
+      # A JSON document that repeats a member is refused (400 request.malformed_body) instead of
+      # silently keeping the last value: two parsers on the way (a proxy, a client library) could
+      # otherwise read different values from the same body (found by the adversarial campaign,
+      # SEC-03).
+      strict-duplicate-detection: true
   datasource:
     # Runtime pool: connects as the least-privileged role (no BYPASSRLS, owns no table).
     url: ${NEXUS_DB_URL}

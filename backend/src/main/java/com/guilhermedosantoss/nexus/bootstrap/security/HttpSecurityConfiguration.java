@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.bootstrap.security;
 
+import com.guilhermedosantoss.nexus.bootstrap.web.ApiResponseHeaders;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.DispatcherType;
 import java.time.Clock;
@@ -80,15 +81,6 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(RateLimitSettings.class)
 class HttpSecurityConfiguration {
-
-  /**
-   * Content Security Policy of every answer of this application today: JSON documents, redirects
-   * and errors, none of which is a page. Nothing may load, run, frame or submit from them, so a
-   * response a browser is tricked into rendering as HTML still executes nothing. The pages of the
-   * frontend get their own policy with the static resources (WEB-11).
-   */
-  static final String API_CONTENT_SECURITY_POLICY =
-      "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
   private static final List<RateLimitPolicy.Stage> BOTH_STAGES =
       List.of(
@@ -373,7 +365,7 @@ class HttpSecurityConfiguration {
    * no-store} and HSTS on requests that arrived over HTTPS):
    *
    * <ul>
-   *   <li>{@code Content-Security-Policy}: {@link #API_CONTENT_SECURITY_POLICY};
+   *   <li>{@code Content-Security-Policy}: {@link ApiResponseHeaders#CONTENT_SECURITY_POLICY};
    *   <li>{@code Referrer-Policy: no-referrer}: no address of this application, which can carry an
    *       organization or project id, leaks to another site;
    *   <li>{@code Cross-Origin-Resource-Policy: same-origin}: another site cannot load these JSON
@@ -382,7 +374,8 @@ class HttpSecurityConfiguration {
    */
   private static void apiHeaders(HeadersConfigurer<HttpSecurity> headers) {
     headers
-        .contentSecurityPolicy(csp -> csp.policyDirectives(API_CONTENT_SECURITY_POLICY))
+        .contentSecurityPolicy(
+            csp -> csp.policyDirectives(ApiResponseHeaders.CONTENT_SECURITY_POLICY))
         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
         .crossOriginResourcePolicy(
             resource -> resource.policy(CrossOriginResourcePolicy.SAME_ORIGIN));

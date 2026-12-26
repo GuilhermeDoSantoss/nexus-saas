@@ -239,6 +239,26 @@ class ProblemDetailsIntegrationTest {
     assertThat(problem.rawBody()).doesNotContain(INTERNAL_MARKER);
   }
 
+  /**
+   * A body that repeats a member is refused rather than read with the last value: a proxy or a
+   * client library that keeps the first value would otherwise act on a different document than the
+   * application (SEC-03).
+   */
+  @Test
+  void aBodyThatRepeatsAMemberIsABadRequest() {
+    HttpResponse<String> response =
+        http.exchange(
+            "POST",
+            PROBES + "/echo",
+            Map.of("Authorization", bearer(), "Content-Type", "application/json"),
+            "{\"name\": \"first\", \"name\": \"" + INTERNAL_MARKER + "\"}");
+
+    assertThat(response.statusCode()).isEqualTo(400);
+    ProblemDocument problem = ProblemDocument.of(response);
+    assertThat(problem.code()).isEqualTo("request.malformed_body");
+    assertThat(problem.rawBody()).doesNotContain(INTERNAL_MARKER);
+  }
+
   @Test
   void parameterOfTheWrongTypeNamesTheParameterButNotItsValue() {
     HttpResponse<String> response = authenticatedGet(PROBES + "/typed?limit=" + INTERNAL_MARKER);

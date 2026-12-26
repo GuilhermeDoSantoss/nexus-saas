@@ -54,6 +54,7 @@ flowchart LR
 | Casos de uso | Quatro casos de uso próprios (`Default*ForIntegrationUseCase`) sobre as mesmas consultas do navegador | O `TenantContext` exige uma pessoa e só o módulo `access` o cria; a matriz de papéis não aceita máquina. Reaproveitar as consultas mantém ordem, cursor e isolamento idênticos |
 | Transação | Porta própria, `IntegrationTransactionRunner`, só com leitura, implementada pela mesma classe que liga o tenant | Somente leitura garantida pelo tipo e pelo banco: um handler futuro com defeito não consegue escrever. Uma classe só liga organização a conexão |
 | Tarefas de projeto de outra organização | `404 project.not_found`, como no navegador | O projeto é conferido na mesma transação antes das tarefas |
+| Metadados de recurso protegido (`SEC-05`, RFC 9728) | Não publicados: `/.well-known/oauth-protected-resource` cai na negação padrão e o desafio é só `Bearer`, sem `resource_metadata` | Os clients são cadastrados por um administrador, com issuer e scopes do catálogo; a descoberta não ajuda nenhum passo. O desafio padrão do framework anunciava uma URL montada a partir do `Host` da requisição. Fixado por `ProtectedResourceMetadataIntegrationTest`; publicar depois é extensão, com URL de configuração |
 
 ## 4. Provas
 
