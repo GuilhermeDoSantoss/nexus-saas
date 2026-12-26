@@ -139,10 +139,13 @@ runtime_read=$(docker compose exec -T -e PGPASSWORD="$NEXUS_DB_APP_PASSWORD" pos
 check "DB    the application role cannot read the table" true \
   "$(printf '%s' "$runtime_read" | grep -q 'permission denied for table service_principal_links' && echo true || echo false)"
 
-echo "== HTTP  no integration operation exists yet: the linked client reaches nothing"
+echo "== HTTP  the linked client reads its organization, and only it (API-07)"
 status=$(curl -sS --noproxy '*' --max-time 10 -o /dev/null -w '%{http_code}' \
   -H "Authorization: Bearer $token" "$APP/api/v1/organizations/$a/projects")
-check "HTTP  /api/v1 with a linked token" 403 "$status"
+check "HTTP  /api/v1 projects of A with the linked token" 200 "$status"
+status=$(curl -sS --noproxy '*' --max-time 10 -o /dev/null -w '%{http_code}' \
+  -H "Authorization: Bearer $token" "$APP/api/v1/organizations/$b/projects")
+check "HTTP  /api/v1 projects of B with the same token" 404 "$status"
 
 echo "== DB    revoke and relink (runbook: revoke, relink)"
 runbook revoke "$a" >/dev/null

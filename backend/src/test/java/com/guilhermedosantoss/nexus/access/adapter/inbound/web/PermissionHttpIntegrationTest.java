@@ -40,11 +40,11 @@ import tools.jackson.databind.json.JsonMapper;
  * Authentication, tenant resolution and the permission matrix together, over HTTP, with the real
  * browser login and real memberships ({@code ACC-01} on {@code ISO-06}).
  *
- * <p>No business route exists yet, so two fixture routes, present only in this test's application
- * context, stand in for future use cases: reading the audit trail ({@code AUDIT_READ}, OWNER and
- * ADMIN) and changing the organization's settings ({@code ORGANIZATION_UPDATE_SETTINGS}, OWNER
- * only). Each handler receives the resolved {@link TenantAccess} and asks the production {@link
- * PermissionGuard}, exactly as a use case will.
+ * <p>Two fixture routes, present only in this test's application context, exercise the matrix
+ * through the HTTP edge independently of the business routes: reading the audit trail ({@code
+ * AUDIT_READ}, OWNER and ADMIN) and changing the organization's settings ({@code
+ * ORGANIZATION_UPDATE_SETTINGS}, OWNER only). Each handler receives the resolved {@link
+ * TenantAccess} and asks the production {@link PermissionGuard}, exactly as a use case will.
  *
  * <p>Scenario: person 1 is OWNER of A, MEMBER of B, revoked ADMIN of C, without membership in D and
  * MEMBER of a suspended organization; person 2 is ADMIN of A and VIEWER of B.

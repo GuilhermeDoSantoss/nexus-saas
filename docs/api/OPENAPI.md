@@ -1,4 +1,4 @@
-# Contrato OpenAPI 3.1 da API do navegador (`API-03`)
+# Contrato OpenAPI 3.1 das APIs do navegador e de integração (`API-03`, `API-07`)
 
 > **English summary.** `openapi/nexus-api.yaml` is the OpenAPI 3.1 contract of the browser API:
 > every route, its security (session cookie and CSRF header), parameters, success answers with
@@ -19,9 +19,13 @@
 | Erros | Cada status de erro é uma resposta `application/problem+json` que lista seus códigos e traz um exemplo por código; o significado de cada código está no [catálogo de erros](ERROR_CATALOG.md) |
 | Leitura | Qualquer visualizador ou editor OpenAPI 3.1 abre o arquivo; ele também serve para gerar clientes |
 
-O contrato cobre as 28 rotas de `/app/api/v1` e as duas rotas de sessão servidas pelo Spring
-Security (`GET /oauth2/authorization/keycloak` e `POST /app/logout`). A API de integração
-(`/api/v1`, máquina a máquina) ainda não tem rota de negócio e por isso não aparece.
+O contrato cobre as 28 rotas de `/app/api/v1`, as duas rotas de sessão servidas pelo Spring
+Security (`GET /oauth2/authorization/keycloak` e `POST /app/logout`) e as quatro leituras da API de
+integração (`/api/v1`, `API-07`, tag "Integração"). Estas usam o esquema `integrationToken` (token
+bearer do fluxo Client Credentials) com o único scope que cada uma exige, sem CSRF, e listam os
+erros próprios da integração (`401 auth.invalid_token`, `403 auth.access_denied`, `404
+tenant.not_found` sem vínculo); o teste de contrato exige isso de toda operação sob `/api/v1` e
+recusa nela qualquer método que não seja `GET`.
 
 ## 2. O que o contrato descreve
 

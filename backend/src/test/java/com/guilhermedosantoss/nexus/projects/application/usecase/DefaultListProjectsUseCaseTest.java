@@ -71,6 +71,17 @@ class DefaultListProjectsUseCaseTest {
           calls.add("find");
           return rows.stream().findFirst().map(found -> new VisibleProject(found, readerAssigned));
         }
+
+        @Override
+        public List<ProjectDetails> organizationPage(
+            TenantId tenantId, PageRequest<ProjectCursor> page) {
+          throw new AssertionError("a person's list never reads the whole organization this way");
+        }
+
+        @Override
+        public Optional<ProjectDetails> findInOrganization(TenantId tenantId, ProjectId projectId) {
+          throw new AssertionError("not used");
+        }
       };
 
   private final TenantTransactionRunner runner =

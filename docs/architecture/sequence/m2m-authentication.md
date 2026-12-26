@@ -11,10 +11,11 @@ vínculo do service principal com uma organização (`IAM-05`, [ADR-016](../../a
 um handler de integração declara um `IntegrationAccess`, resolvido a cada requisição pela função
 restrita `lookup.service_principal_link` com o `iss` e o `sub` do token e a organização da rota.
 Sem vínculo ativo: `404 tenant.not_found`; organização suspensa: `403 tenant.suspended`. Provado
-com rota de fixture (`IntegrationAccessHttpIntegrationTest`). **Não implementado:** as operações de
-negócio (`UC` do bloco abaixo); nenhuma é declarada em produção, então um token com todos os scopes
-e vinculado ainda recebe `403` em qualquer rota de `/api/v1`. Um token de integração numa rota
-feita para pessoas recebe `403 tenant.service_principal_not_linked`.
+com rota de fixture (`IntegrationAccessHttpIntegrationTest`). **Operações de negócio (`API-07`):**
+as quatro leituras de projetos e tarefas, cada uma com seu scope, em transação somente leitura da
+organização vinculada ([API de integração](../INTEGRATION_API.md)). O resolvedor entrega um
+`IntegrationAccess` (organização e principal, sem pessoa nem papel), não um `TenantContext`. Um
+token de integração numa rota feita para pessoas recebe `403 tenant.service_principal_not_linked`.
 
 ```mermaid
 sequenceDiagram
@@ -50,9 +51,9 @@ sequenceDiagram
                 R-->>A: Negado
                 A-->>I: 404 Problem Details
             else Vínculo ativo
-                R-->>A: TenantContext
-                A->>UC: execute com TenantContext
-                UC->>DB: Transação tenant-scoped
+                R-->>A: IntegrationAccess
+                A->>UC: execute com IntegrationAccess
+                UC->>DB: Transação somente leitura da organização
                 DB-->>UC: Resultado
                 UC-->>A: Output
                 A-->>I: 2xx

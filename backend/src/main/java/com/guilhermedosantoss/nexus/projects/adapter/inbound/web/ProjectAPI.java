@@ -102,8 +102,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
  * If-Match}: an assignment is a member of a set, recorded or removed, never versioned, and changing
  * it does not change the project's version or {@code ETag}.
  *
- * <p>Not exposed on the integration API ({@code /api/v1}): no machine-to-machine contract or scope
- * for projects has been decided (GOV-05 Q7).
+ * <p>The integration API ({@code /api/v1}) reads projects with the same bodies and cursors, and
+ * writes none: {@link IntegrationProjectAPI} ({@code API-07}).
  */
 public interface ProjectAPI {
 

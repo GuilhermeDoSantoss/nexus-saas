@@ -9,8 +9,9 @@ final class ApiDescription {
 
   static final String TEXT =
       """
-      API REST do Nexus SaaS para a aplicação web, servida pelo BFF na mesma origem. Plataforma \
-      B2B multi-tenant de organizações, equipes, projetos e tarefas.
+      API REST do Nexus SaaS para a aplicação web, servida pelo BFF na mesma origem, e API de \
+      integração para sistemas parceiros. Plataforma B2B multi-tenant de organizações, equipes, \
+      projetos e tarefas.
 
       ## Autenticação e sessão
       O navegador inicia o login em `GET /oauth2/authorization/keycloak` (OIDC com PKCE). O \
@@ -58,6 +59,16 @@ final class ApiDescription {
 
       ## Cache
       Respostas com dados da organização trazem `Cache-Control: no-store`.
+
+      ## API de integração (`/api/v1`)
+      Para sistemas parceiros, sem sessão nem CSRF: token bearer obtido do provedor de identidade \
+      pelo fluxo Client Credentials. Cada rota exige exatamente um scope (`projects:read` ou \
+      `tasks:read`); qualquer outra rota ou método é `403 auth.access_denied`. A organização da \
+      rota precisa ser a vinculada ao client pelo operador, conferida no banco a cada \
+      requisição: sem vínculo, vínculo revogado ou outra organização, `404 tenant.not_found`; \
+      organização suspensa, `403 tenant.suspended`. Nenhum claim do token escolhe a \
+      organização. Só leitura: a integração lê a organização inteira, com os mesmos corpos, \
+      cursores e filtros da API do navegador.
       """;
 
   private ApiDescription() {}

@@ -30,5 +30,5 @@ springdoc:
   # byte, so keys are sorted and the format fixed.
   writer-with-order-by-keys: true
   writer-with-default-pretty-printer: true
-  # The browser API. The integration API (/api/v1) has no business route yet and joins when it does.
-  paths-to-match: /app/api/**
+  # The browser API and the integration API (API-07).
+  paths-to-match: /app/api/**, /api/v1/**

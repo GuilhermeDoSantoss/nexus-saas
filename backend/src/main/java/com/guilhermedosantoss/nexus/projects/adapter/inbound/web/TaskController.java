@@ -11,12 +11,9 @@ import com.guilhermedosantoss.nexus.projects.application.dto.UpdateTaskCommand;
 import com.guilhermedosantoss.nexus.projects.application.usecase.CreateTaskUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.GetTaskUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ListTasksUseCase;
-import com.guilhermedosantoss.nexus.projects.application.usecase.ProjectNotFoundException;
 import com.guilhermedosantoss.nexus.projects.application.usecase.TaskAssigneeNotParticipantException;
-import com.guilhermedosantoss.nexus.projects.application.usecase.TaskNotFoundException;
 import com.guilhermedosantoss.nexus.projects.application.usecase.UpdateTaskUseCase;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectId;
-import com.guilhermedosantoss.nexus.projects.domain.task.TaskId;
 import com.guilhermedosantoss.nexus.projects.domain.task.TaskStatus;
 import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.VersionPrecondition;
 import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
@@ -94,10 +91,7 @@ class TaskController implements TaskAPI {
       String cursor) {
     TenantId tenantId = access.context().tenantId();
     ProjectId project = project(projectId);
-    TaskFilter filter =
-        new TaskFilter(
-            Optional.ofNullable(status).map(TaskController::status),
-            Optional.ofNullable(assigneeId).map(TaskController::filterAssignee));
+    TaskFilter filter = TaskReadParameters.filter(status, assigneeId);
     Optional<TaskCursor> after =
         cursor == null
             ? Optional.empty()
@@ -112,11 +106,7 @@ class TaskController implements TaskAPI {
   @Override
   public ResponseEntity<TaskResponse> get(TenantAccess access, String projectId, String taskId) {
     TaskDetails task =
-        get.execute(
-            new GetTaskQuery(
-                access,
-                project(projectId),
-                TaskId.parse(taskId).orElseThrow(TaskNotFoundException::new)));
+        get.execute(new GetTaskQuery(access, project(projectId), TaskReadParameters.task(taskId)));
     return ResponseEntity.ok()
         .eTag(VersionPrecondition.entityTag(task.version()))
         .body(TaskResponse.of(task));
@@ -134,7 +124,7 @@ class TaskController implements TaskAPI {
             new UpdateTaskCommand(
                 access,
                 project(projectId),
-                TaskId.parse(taskId).orElseThrow(TaskNotFoundException::new),
+                TaskReadParameters.task(taskId),
                 text(request.title()),
                 text(request.description()),
                 Optional.ofNullable(request.status()).map(TaskController::requestedStatus),
@@ -166,7 +156,7 @@ class TaskController implements TaskAPI {
   }
 
   private static ProjectId project(String projectId) {
-    return ProjectId.parse(projectId).orElseThrow(ProjectNotFoundException::new);
+    return TaskReadParameters.project(projectId);
   }
 
   private static IdentityId assignee(String text) {
@@ -175,22 +165,6 @@ class TaskController implements TaskAPI {
     } catch (InvalidIdentityIdException notAnIdentity) {
       throw new TaskAssigneeNotParticipantException();
     }
-  }
-
-  private static IdentityId filterAssignee(String text) {
-    try {
-      return IdentityId.parse(text);
-    } catch (InvalidIdentityIdException notAnIdentity) {
-      throw new InvalidTaskFilterException();
-    }
-  }
-
-  // Only the exact names of the state machine; no case folding, no partial match.
-  private static TaskStatus status(String text) {
-    return Arrays.stream(TaskStatus.values())
-        .filter(candidate -> candidate.name().equals(text))
-        .findFirst()
-        .orElseThrow(InvalidTaskFilterException::new);
   }
 
   // ISO-8601 calendar date only (YYYY-MM-DD), GOV-13.

@@ -370,7 +370,8 @@ class JdbcTenantTransactionRunnerIntegrationTest {
     Connection onlyConnectionOfThePool = pool.getConnection();
     try {
       onExecute = catchThrowable(() -> runner.execute(null, () -> workRan.getAndSet(true)));
-      onRead = catchThrowable(() -> runner.read(null, () -> workRan.getAndSet(true)));
+      onRead =
+          catchThrowable(() -> runner.read((TenantContext) null, () -> workRan.getAndSet(true)));
     } finally {
       onlyConnectionOfThePool.close();
     }

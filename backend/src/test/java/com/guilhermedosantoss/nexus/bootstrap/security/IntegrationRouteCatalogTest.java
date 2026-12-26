@@ -14,14 +14,32 @@ class IntegrationRouteCatalogTest {
 
   /**
    * Tripwire. A business route opened by a scope alone would answer for whichever organization the
-   * caller names in the path: the scope says what, not where. The first route may only be added by
-   * a handler that resolves its organization through the service principal's link (an {@code
-   * IntegrationAccess} parameter, {@code IAM-05}); change this test only in that change.
+   * caller names in the path: the scope says what, not where. Production opens exactly the four
+   * reads of {@code API-07}, each handled with an {@code IntegrationAccess} resolved through the
+   * service principal's link ({@code IntegrationProjectApiHttpIntegrationTest} checks the
+   * handlers). A new route, a write method or a wider scope changes this list, and so this test, in
+   * the same reviewed change.
    */
   @Test
-  void productionOpensNoBusinessRouteUntilServicePrincipalsAreBoundToTenants() {
+  void productionOpensExactlyTheFourReadsOfProjectsAndTasks() {
     assertThat(new IntegrationApiAuthorizationConfiguration().integrationRouteCatalog().routes())
-        .isEmpty();
+        .containsExactly(
+            new IntegrationRoute(
+                HttpMethod.GET,
+                "/api/v1/organizations/{tenantId}/projects",
+                IntegrationScope.PROJECTS_READ),
+            new IntegrationRoute(
+                HttpMethod.GET,
+                "/api/v1/organizations/{tenantId}/projects/{projectId}",
+                IntegrationScope.PROJECTS_READ),
+            new IntegrationRoute(
+                HttpMethod.GET,
+                "/api/v1/organizations/{tenantId}/projects/{projectId}/tasks",
+                IntegrationScope.TASKS_READ),
+            new IntegrationRoute(
+                HttpMethod.GET,
+                "/api/v1/organizations/{tenantId}/projects/{projectId}/tasks/{taskId}",
+                IntegrationScope.TASKS_READ));
   }
 
   /** Read capabilities only; a write scope needs an approved functional need first. */

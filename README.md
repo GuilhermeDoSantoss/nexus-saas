@@ -97,7 +97,7 @@ distingue cores.
 | PagBank (sandbox) | Em validação: nenhuma chamada ao provedor foi feita | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md) |
 | Login pelo navegador (BFF, OIDC com PKCE), sessão no servidor, CSRF e logout | Implementado, provado contra o Keycloak real no smoke test | [sequência de autenticação](docs/architecture/sequence/authentication.md), [cadeias HTTP](docs/security/HTTP_SECURITY_CHAINS.md), [ADR-004](docs/adr/ADR-004-oidc-bff-and-resource-server.md) |
 | Sessão com prazo: 30 min sem uso ou 8 h desde o login encerram a sessão (`401 auth.session_expired`), inclusive antes de uma mutação; papel e acesso relidos a cada requisição | Implementado (`IAM-06`), provado com relógio controlado e contra o Keycloak real | [sessão do navegador](docs/security/BROWSER_SESSION.md), [visão 41](docs/architecture/diagrams/rendered/41-browser-session-lifecycle.light.svg) |
-| Integração entre sistemas: Client Credentials com scopes mínimos (`projects:read`, `tasks:read`), token sem papéis nem dados de rede, API negando por padrão; cada client vinculado a uma única organização, conferida a cada requisição ([ADR-016](docs/adr/ADR-016-service-principal-links.md)) | Implementado e provado contra o Keycloak real; vínculo provado por rota de teste (`IAM-05`, em revisão); nenhuma operação de negócio aberta ainda | [autenticação M2M](docs/architecture/sequence/m2m-authentication.md), [visão 09](docs/architecture/diagrams/rendered/09-machine-to-machine-authentication.light.svg) |
+| Integração entre sistemas: Client Credentials com scopes mínimos (`projects:read`, `tasks:read`), token sem papéis nem dados de rede, API negando por padrão; cada client vinculado a uma única organização, conferida a cada requisição ([ADR-016](docs/adr/ADR-016-service-principal-links.md)) | Implementado e provado contra o Keycloak real (`IAM-01`, `IAM-03`, `IAM-05`); **leitura de projetos e tarefas pela API de integração** (`API-07`, em revisão): quatro rotas `GET`, um scope por rota, organização pelo vínculo, transação somente leitura, 27 verificações com tokens do Keycloak (`scripts/integration-api-demo.sh`) | [API de integração](docs/architecture/INTEGRATION_API.md), [ADR-016](docs/adr/ADR-016-service-principal-links.md) |
 | Frontend (telas do produto) | Planejado (P0) | [ADR-010](docs/adr/ADR-010-framework-free-frontend.md) |
 | Métricas, traces e dashboards | Planejado (P0) | [ADR-011](docs/adr/ADR-011-deployment-and-observability.md) |
 | Redis, RabbitMQ, worker e integrações | Futuro (P1/P2) | [ADR-008](docs/adr/ADR-008-transactional-outbox-and-rabbitmq.md), [ADR-009](docs/adr/ADR-009-tenant-scoped-redis-cache.md) |
@@ -514,8 +514,10 @@ senha gerada no `.env`): sessão, CSRF e logout. Para encerrar e apagar os dados
 docker compose down --volumes
 ```
 
-O que existe para ver hoje é infraestrutura: `GET /actuator/health` responde, `/api/v1/**` exige
-um token válido do Keycloak e qualquer outra rota é negada. Não há tela nem endpoint de negócio.
+Com o ambiente no ar, `GET /actuator/health` responde, a API do navegador (`/app/api/v1`) exige a
+sessão do login, e a API de integração (`/api/v1`) exige um token do Keycloak com o scope da rota e
+um client vinculado à organização. Ainda não há tela: os laboratórios em `scripts/` exercitam os
+fluxos de ponta a ponta.
 Se algo não subir, comece pelo runbook de
 [inicialização do ambiente](docs/operations/runbooks/environment-startup.md).
 

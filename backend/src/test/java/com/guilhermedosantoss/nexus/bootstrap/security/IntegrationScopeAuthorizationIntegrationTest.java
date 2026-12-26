@@ -28,9 +28,9 @@ import org.springframework.web.servlet.function.ServerResponse;
 /**
  * Scope enforcement of the real integration API chain ({@code IAM-03}).
  *
- * <p>Production declares no business route yet ({@link IntegrationRouteCatalog}), so this test
- * gives the same chain a catalog of three fixture operations, answered by handlers that exist only
- * in this test's application context: functional routes declared by the nested configuration and
+ * <p>To test the chain's rules apart from the production reads ({@code API-07}), this test gives
+ * the same chain a catalog of three fixture operations, answered by handlers that exist only in
+ * this test's application context: functional routes declared by the nested configuration and
  * registered through {@code @Import}, which also keeps them out of every other suite. Everything
  * else (the JWT decoder, the issuer, audience and expiry checks, the refusal handlers, the error
  * documents) is the production configuration.
