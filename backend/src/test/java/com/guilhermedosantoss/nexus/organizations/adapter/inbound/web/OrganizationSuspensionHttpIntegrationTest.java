@@ -46,6 +46,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -245,6 +246,34 @@ class OrganizationSuspensionHttpIntegrationTest {
                     identityProvider.tokenForServicePrincipal(subject, "projects:read", Map.of()))
                 .statusCode())
         .isEqualTo(200);
+
+    // The owner reads both changes in the trail, done by the platform's operator team: the kind
+    // is said, and the operator's own identifier and name are not shown.
+    JsonNode items =
+        JSON.readTree(
+                owner
+                    .get(OrganizationAPI.PATH + "/" + a + "/audit?resourceType=organization")
+                    .body())
+            .get("items");
+    List<String> lifecycle = new ArrayList<>();
+    for (JsonNode item : items) {
+      if (Set.of("organization.suspended", "organization.reactivated")
+          .contains(item.get("action").asString())) {
+        JsonNode actor = item.get("actor");
+        lifecycle.add(
+            item.get("action").asString()
+                + " "
+                + actor.get("kind").asString()
+                + " "
+                + actor.get("identityId").isNull()
+                + " "
+                + actor.get("currentDisplayName").isNull());
+      }
+    }
+    assertThat(lifecycle)
+        .containsExactly(
+            "organization.reactivated PLATFORM_OPERATOR true true",
+            "organization.suspended PLATFORM_OPERATOR true true");
   }
 
   /**

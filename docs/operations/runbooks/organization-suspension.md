@@ -31,9 +31,10 @@ ADR-012), assunto do módulo de pagamentos.
 
 **Requisições em andamento.** A suspensão vale para toda requisição cujo acesso é resolvido depois
 do commit da suspensão. Uma requisição que já tinha passado pela resolução pode terminar; cada
-instrução dela está limitada a 8 s (`R-17`), e as requisições de negócio são curtas. A alteração das
-configurações da organização, a única operação de negócio que trava a linha da organização, é
-serializada com a suspensão: uma espera a outra, sem deadlock.
+instrução dela está limitada a 8 s (`R-17`), e as requisições de negócio são curtas. O procedimento
+trava a linha da organização em modo `FOR NO KEY UPDATE`: serializa com a alteração das
+configurações e com outra mudança de ciclo de vida (uma espera a outra, sem deadlock), mas não com
+as inserções do trabalho de negócio, que só referenciam a organização.
 
 ## Pré-requisitos
 
@@ -116,7 +117,7 @@ Todo erro desfaz a transação inteira: nada muda.
 | `NXO01` | `the operator is not an active platform operator` | Operador inexistente ou desativado | Conferir o `operator_id` |
 | `NXO02` | `the organization does not exist` | `tenant_id` inexistente | Conferir o identificador |
 | `NXO03` | `the organization is already SUSPENDED` (ou `ACTIVE`) | Repetição da mesma operação | Nada a fazer: o estado já é o pedido; conferir o histórico |
-| `NXO04` | `the reason is not one of the reasons of this change` | Motivo fora da lista daquela direção, ou argumento ausente | Usar um motivo da lista |
+| `NXO04` | `the reason is not one of the reasons of this change`, `the target status is neither ACTIVE nor SUSPENDED` ou `every argument is required` | Motivo fora da lista daquela direção, alvo inválido ou argumento ausente | Usar um motivo da lista e os blocos deste runbook |
 | `23514` | `... organization_status_changes_reference_valid` | Referência fora do formato | Corrigir a referência |
 
 ## Não validado em runtime

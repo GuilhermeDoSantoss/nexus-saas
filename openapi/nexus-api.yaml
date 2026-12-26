@@ -7525,6 +7525,8 @@ components:
           type: string
         identityId:
           type: string
+        kind:
+          type: string
     AuditEventResponse:
       type: object
       properties:

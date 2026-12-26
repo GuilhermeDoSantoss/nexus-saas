@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.audit.adapter.outbound.persistence;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditActorKind;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditCursor;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditEntry;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditFilter;
@@ -34,7 +35,7 @@ import org.springframework.stereotype.Component;
 final class JdbcAuditTrailQueries implements AuditTrailQueries {
 
   private static final String PAGE =
-      "select id, occurred_at, action, resource_type, resource_id, actor_identity_id,"
+      "select id, occurred_at, action, resource_type, resource_id, actor_kind, actor_identity_id,"
           + " previous_role, new_role from public.audit_events where tenant_id = :tenantId";
   private static final String BY_ACTION = " and action = :action";
   private static final String BY_RESOURCE_TYPE = " and resource_type = :resourceType";
@@ -82,16 +83,31 @@ final class JdbcAuditTrailQueries implements AuditTrailQueries {
   }
 
   private static AuditEntry entry(ResultSet row) throws SQLException {
+    AuditActorKind kind = actorKind(row.getString("actor_kind"));
     return new AuditEntry(
         row.getObject("id", UUID.class),
         row.getObject("occurred_at", OffsetDateTime.class).toInstant(),
         row.getString("action"),
         row.getString("resource_type"),
         row.getString("resource_id"),
-        new IdentityId(row.getObject("actor_identity_id", UUID.class)),
+        kind,
+        // A platform operator's identifier is read by nobody here: it is not an identity, and the
+        // organization does not see it.
+        kind == AuditActorKind.IDENTITY
+            ? Optional.of(new IdentityId(row.getObject("actor_identity_id", UUID.class)))
+            : Optional.empty(),
         Optional.empty(),
         role(row.getString("previous_role")),
         role(row.getString("new_role")));
+  }
+
+  // Mapped explicitly: an unknown stored kind is a defect, never silently read as another kind.
+  private static AuditActorKind actorKind(String stored) {
+    return switch (stored) {
+      case "IDENTITY" -> AuditActorKind.IDENTITY;
+      case "PLATFORM_OPERATOR" -> AuditActorKind.PLATFORM_OPERATOR;
+      default -> throw new IllegalStateException("unknown audit actor kind: " + stored);
+    };
   }
 
   private static Optional<TenantRole> role(String stored) {

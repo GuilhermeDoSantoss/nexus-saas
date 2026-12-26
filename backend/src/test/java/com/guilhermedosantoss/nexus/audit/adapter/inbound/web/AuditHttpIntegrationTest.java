@@ -103,6 +103,7 @@ class AuditHttpIntegrationTest {
       for (JsonNode item : page.get("items")) {
         listed.add(item.get("resourceId").asString());
         assertThat(item.get("actor").get("identityId").asString()).isEqualTo(ownerId.toString());
+        assertThat(item.get("actor").get("kind").asString()).isEqualTo("IDENTITY");
         assertThat(item.get("action").asString()).isEqualTo("project.created");
         assertThat(item.get("previousRole").isNull()).isTrue();
       }

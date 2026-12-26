@@ -144,7 +144,7 @@ class AuditTrailQueryIntegrationTest {
         .contains("project.created");
     assertThat(page(owner, AuditFilter.none(), PageRequest.first(100)).items())
         .extracting(AuditEntry::actor)
-        .doesNotContain(ownerOfB.identityId());
+        .doesNotContain(Optional.of(ownerOfB.identityId()));
   }
 
   /**
@@ -257,7 +257,7 @@ class AuditTrailQueryIntegrationTest {
 
   private static Optional<String> name(List<AuditEntry> entries, IdentityId actor) {
     return entries.stream()
-        .filter(entry -> entry.actor().equals(actor))
+        .filter(entry -> entry.actor().equals(Optional.of(actor)))
         .findFirst()
         .orElseThrow()
         .actorCurrentName();

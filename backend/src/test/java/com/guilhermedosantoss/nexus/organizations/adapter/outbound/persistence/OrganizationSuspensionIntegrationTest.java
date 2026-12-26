@@ -70,7 +70,8 @@ class OrganizationSuspensionIntegrationTest {
     assertThat(history(a).getFirst())
         .contains("ACTIVE SUSPENDED SECURITY_INCIDENT", "OPS-TEST-0001");
     assertThat(audit(a))
-        .containsExactly("organization.suspended " + operator + " " + a + " OPS-TEST-0001");
+        .containsExactly(
+            "organization.suspended PLATFORM_OPERATOR " + operator + " " + a + " OPS-TEST-0001");
 
     assertThat(reactivate(a, "ISSUE_RESOLVED").getFirst()).contains("ACTIVE 2");
     assertThat(status(a)).isEqualTo("ACTIVE null null 2");
@@ -78,8 +79,56 @@ class OrganizationSuspensionIntegrationTest {
     assertThat(history(a).getLast()).contains("SUSPENDED ACTIVE ISSUE_RESOLVED");
     assertThat(audit(a))
         .containsExactly(
-            "organization.suspended " + operator + " " + a + " OPS-TEST-0001",
-            "organization.reactivated " + operator + " " + a + " OPS-TEST-0001");
+            "organization.suspended PLATFORM_OPERATOR " + operator + " " + a + " OPS-TEST-0001",
+            "organization.reactivated PLATFORM_OPERATOR " + operator + " " + a + " OPS-TEST-0001");
+  }
+
+  /**
+   * The history cannot be rewritten, even by the administrator, and an active organization cannot
+   * keep a leftover suspension date or reason: each column is tied to the status on its own.
+   */
+  @Test
+  void theHistoryIsAppendOnlyAndAnActiveOrganizationKeepsNoSuspension() throws SQLException {
+    suspend(a, "TERMS_VIOLATION");
+    reactivate(a, "SUSPENDED_IN_ERROR");
+
+    for (String sql :
+        List.of(
+            "update public.organization_status_changes set reason = 'LEGAL_REQUEST'"
+                + " where tenant_id = ?",
+            "delete from public.organization_status_changes where tenant_id = ?")) {
+      assertRefused(() -> asAdministrator(sql, a.value()), "42501");
+    }
+    assertRefused(() -> asAdministrator("truncate public.organization_status_changes"), "42501");
+    assertThat(history(a)).hasSize(2);
+
+    assertRefused(
+        () ->
+            asAdministrator(
+                "update public.tenants set suspension_reason = 'TERMS_VIOLATION' where id = ?",
+                a.value()),
+        "23514");
+    assertRefused(
+        () ->
+            asAdministrator(
+                "update public.tenants set suspended_at = now() where id = ?", a.value()),
+        "23514");
+    assertThat(status(a)).isEqualTo("ACTIVE null null 2");
+  }
+
+  /** A target that is not a status is a wrong argument, not a repetition. */
+  @Test
+  void aTargetOtherThanActiveOrSuspendedIsRefusedAsAWrongArgument() throws SQLException {
+    assertRefused(
+        () ->
+            asAdministrator(
+                "select * from public.change_organization_status(?, ?, 'DELETED',"
+                    + " 'TERMS_VIOLATION', 'OPS-TEST-0001')",
+                operator,
+                a.value()),
+        "NXO04");
+    assertThat(status(a)).isEqualTo("ACTIVE null null 0");
+    assertThat(history(a)).isEmpty();
   }
 
   /** The domain rule: changing to the state it already has is a conflict, not a no-op. */
@@ -302,7 +351,7 @@ class OrganizationSuspensionIntegrationTest {
     try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser();
         PreparedStatement statement =
             admin.prepareStatement(
-                "select action, actor_identity_id, resource_id, correlation_id"
+                "select action, actor_kind, actor_identity_id, resource_id, correlation_id"
                     + " from public.audit_events where tenant_id = ?"
                     + " and action in ('organization.suspended', 'organization.reactivated')"
                     + " order by occurred_at, id")) {
@@ -316,7 +365,9 @@ class OrganizationSuspensionIntegrationTest {
                   + " "
                   + row.getString(3)
                   + " "
-                  + row.getString(4));
+                  + row.getString(4)
+                  + " "
+                  + row.getString(5));
         }
       }
     }
@@ -350,6 +401,17 @@ class OrganizationSuspensionIntegrationTest {
       }
     }
     return counts;
+  }
+
+  // A fixed statement run by the administrator, every value bound as a parameter.
+  private static void asAdministrator(String sql, Object... values) throws SQLException {
+    try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement = admin.prepareStatement(sql)) {
+      for (int index = 0; index < values.length; index++) {
+        statement.setObject(index + 1, values[index]);
+      }
+      statement.execute();
+    }
   }
 
   private static void assertRefused(ThrowingCall call, String sqlState) {

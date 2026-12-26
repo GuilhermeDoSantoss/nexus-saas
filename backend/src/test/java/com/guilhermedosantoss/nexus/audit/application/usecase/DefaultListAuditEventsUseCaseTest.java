@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultPermissionGuard;
 import com.guilhermedosantoss.nexus.access.domain.authorization.RolePermissionMatrix;
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditActorKind;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditCursor;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditEntry;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditFilter;
@@ -140,7 +141,8 @@ class DefaultListAuditEventsUseCaseTest {
         action,
         "resource",
         UUID.randomUUID().toString(),
-        actor,
+        AuditActorKind.IDENTITY,
+        Optional.of(actor),
         Optional.empty(),
         Optional.empty(),
         Optional.empty());

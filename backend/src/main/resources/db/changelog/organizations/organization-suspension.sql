@@ -53,21 +53,24 @@ update public.tenants
  where status = 'SUSPENDED';
 alter table public.tenants force row level security;
 
--- The closed set of reasons a suspension may give (GOV-21). A suspension without a reason, or a
--- reason without a suspension, cannot be stored.
+-- The closed set of reasons a suspension may give (GOV-21). A suspended organization has both the
+-- moment and the reason; an active one has neither: each column is tied to the status on its own,
+-- so no leftover reason or date can stay on an active organization.
 alter table public.tenants add constraint tenants_suspension_reason_valid
   check (suspension_reason is null
     or suspension_reason in ('TERMS_VIOLATION', 'SECURITY_INCIDENT', 'LEGAL_REQUEST', 'CUSTOMER_REQUEST',
                              'UNRECORDED'));
 alter table public.tenants add constraint tenants_suspension_consistent
-  check ((status = 'SUSPENDED') = (suspended_at is not null and suspension_reason is not null));
+  check ((status = 'SUSPENDED') = (suspended_at is not null)
+     and (status = 'SUSPENDED') = (suspension_reason is not null));
 
 --changeset nexus:organizations-status-changes
 --comment: Append-only history of the suspensions and reactivations of each organization, with operator and reason (ORG-04, GOV-21).
 
 -- One row per lifecycle change, written in the same transaction as the change itself, its audit
 -- event and the new state of the organization. Nothing updates or deletes a row: the runtime role
--- has no privilege on the table, and the procedure only inserts.
+-- has no privilege on the table, the procedure only inserts, and the triggers below refuse an
+-- update, a delete or a truncate from anyone else, as the audit trail does.
 create table public.organization_status_changes (
   tenant_id   uuid        not null,
   id          uuid        not null,
@@ -99,6 +102,43 @@ create table public.organization_status_changes (
 create index organization_status_changes_tenant_changed_idx
   on public.organization_status_changes (tenant_id, changed_at, id);
 
+--changeset nexus:organizations-status-changes-append-only splitStatements:false
+--comment: The lifecycle history cannot be rewritten: update, delete and truncate are refused (ORG-04).
+
+create function public.organization_status_changes_reject_change()
+  returns trigger
+  language plpgsql
+  set search_path = pg_catalog, pg_temp
+as $$
+begin
+  raise exception 'the organization status history is append-only: % refused', tg_op
+    using errcode = 'insufficient_privilege';
+end
+$$;
+
+revoke all on function public.organization_status_changes_reject_change() from public;
+
+create trigger organization_status_changes_reject_update_delete
+  before update or delete on public.organization_status_changes
+  for each row execute function public.organization_status_changes_reject_change();
+
+create trigger organization_status_changes_reject_truncate
+  before truncate on public.organization_status_changes
+  for each statement execute function public.organization_status_changes_reject_change();
+
+--changeset nexus:organizations-audit-actor-kind
+--comment: The audit trail tells a platform operator's action from a person's (ORG-04).
+
+-- Until now every author was an identity of the platform. A suspension or a reactivation is done
+-- by a platform operator, whose identifier belongs to another namespace (platform_operators), so the
+-- trail records which kind of author it is. The runtime role cannot write the column (it is not in
+-- its INSERT grant): everything the application records is an IDENTITY, and only the lifecycle
+-- procedure, run by the administrator, records a PLATFORM_OPERATOR.
+alter table public.audit_events add column actor_kind text not null default 'IDENTITY';
+alter table public.audit_events add constraint audit_events_actor_kind_valid
+  check (actor_kind in ('IDENTITY', 'PLATFORM_OPERATOR'));
+grant select (actor_kind) on public.audit_events to nexus_app;
+
 alter table public.organization_status_changes enable row level security;
 alter table public.organization_status_changes force row level security;
 
@@ -117,8 +157,11 @@ create policy organization_status_changes_tenant_isolation on public.organizatio
 --
 -- In one transaction, in this order:
 --   1. the operator must exist and be ACTIVE;
---   2. the organization row is locked FOR UPDATE (tenants is the last lock of the global order of
---      ADR-006, and this procedure takes no other, so it cannot deadlock with business work);
+--   2. the organization row is locked FOR NO KEY UPDATE (tenants is the last lock of the global
+--      order of ADR-006, and this procedure takes no other, so it cannot deadlock with business
+--      work). The identifier never changes, so the weaker mode is enough: it serializes with the
+--      settings change and with another lifecycle change, but not with the inserts of business
+--      work that only reference the organization (their foreign keys take FOR KEY SHARE);
 --   3. the transition must change the state (suspending a suspended organization is refused, as
 --      the domain does, Organization.suspend) and the reason must belong to the direction;
 --   4. the organization's state, current suspension and version change; one history row and one
@@ -166,12 +209,16 @@ begin
     raise exception 'the operator is not an active platform operator' using errcode = 'NXO01';
   end if;
 
-  select t.status into v_current from public.tenants t where t.id = p_tenant for update;
+  select t.status into v_current from public.tenants t where t.id = p_tenant for no key update;
   if not found then
     raise exception 'the organization does not exist' using errcode = 'NXO02';
   end if;
 
-  if p_target not in ('ACTIVE', 'SUSPENDED') or v_current = p_target then
+  if p_target not in ('ACTIVE', 'SUSPENDED') then
+    raise exception 'the target status is neither ACTIVE nor SUSPENDED' using errcode = 'NXO04';
+  end if;
+
+  if v_current = p_target then
     raise exception 'the organization is already %', v_current using errcode = 'NXO03';
   end if;
 
@@ -199,9 +246,9 @@ begin
     values (p_tenant, gen_random_uuid(), v_current, p_target, p_reason, p_operator, p_reference, v_at);
 
   insert into public.audit_events
-      (tenant_id, id, actor_identity_id, action, resource_type, resource_id, occurred_at,
-       correlation_id)
-    values (p_tenant, gen_random_uuid(), p_operator,
+      (tenant_id, id, actor_identity_id, actor_kind, action, resource_type, resource_id,
+       occurred_at, correlation_id)
+    values (p_tenant, gen_random_uuid(), p_operator, 'PLATFORM_OPERATOR',
             case when p_target = 'SUSPENDED' then 'organization.suspended'
                  else 'organization.reactivated' end,
             'organization', p_tenant::text, v_at, p_reference);
