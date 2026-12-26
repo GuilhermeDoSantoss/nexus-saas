@@ -187,7 +187,8 @@ então esses índices nunca sofrem atualização.
 
 ## 6. Catálogo de ações e segurança da trilha (`AUD-04`)
 
-**Estado:** implementado e testado; aguarda integração e aceite.
+**Estado:** **aceito em 2026-12-26**, com a `main` em `11dffec` (PR 76), CI 51884274656 e CodeQL
+51884274648 verdes.
 
 ### 6.1 Catálogo
 
