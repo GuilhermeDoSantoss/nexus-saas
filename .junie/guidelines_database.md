@@ -36,6 +36,11 @@ transação. Ler junto com `guidelines_security.md`.
 ## 3. Migrations (Liquibase)
 
 - Forward-only. **Changeset aplicado é imutável**: correção = novo changeset.
+- Changeset novo acrescenta a sua linha em `backend/src/test/resources/db/released-changesets.lock`
+  (a falha de `MigrationUpgradeIntegrationTest` a imprime). Linha existente nunca muda: diferença
+  nela significa changeset aplicado editado, movido ou reordenado, e a edição é desfeita.
+- Migration que altera dados existentes: o mesmo teste a aplica sobre um banco com linhas e compara
+  os valores. Mudança intencional de valor é declarada no teste, com o motivo.
 - Um changeset = uma mudança lógica, com `id` descritivo e `author`; arquivo por capacidade
   (`db/changelog/organizations/...`), incluído por um changelog mestre em ordem explícita.
 - SQL formatado (changelog SQL) para DDL com RLS, policies, funções e grants — o DDL revisado é

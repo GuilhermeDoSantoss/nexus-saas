@@ -152,7 +152,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | PR: `clean check`, unitários, integração, ArchUnit, formatação, SAST, dependências, segredos, SBOM, imagem | Atendido | CI com 6 jobs e CodeQL; gate pré-push local desde o PR 80 |
 | **Gates vermelhos bloqueiam merge** | **Divergência** | O ruleset `main-protection` está **desabilitado** e a `main` não é protegida (conferido na API: `protected=false`). Hoje o bloqueio depende de disciplina (`EXT-06`) |
 | Main: repetir gates, imagem por SHA, smoke HTTP | Atendido | Job de imagem e smoke |
-| Main: E2E com serviços reais e **teste de upgrade de migration** | Ausente | Nenhum passo de upgrade de migration nem E2E no `ci.yml` |
+| Main: E2E com serviços reais e teste de upgrade de migration | Parcial | Upgrade com dados no gate de todo PR e da `main` (`FND-14`, em revisão); E2E depende de `WEB-12` |
 | Release tag | Ausente | `REL-04` |
 | Compose core limitado, profiles, secrets externos, `.env.example`, healthchecks, backup/restore | Atendido | `FND-06`, `VAL-03`; medição na máquina de 4 GB pendente (`FND-10`); simulada com limite de cgroup: pico residente de 2,1 GiB dentro de 4 GiB e de 2,75 GiB, sem OOM |
 | Entregáveis do repositório | Parcial | Existem README, C4, sequências, STACK, ADRs, PRD, threat model, testing, runbooks, checklist, `SECURITY.md`, `compose.yaml`, workflows, scripts, `openapi/`. Nomes diferentes do Blueprint: discovery e métricas em `docs/fde/DISCOVERY_BRIEF_*` e `docs/product/HYPOTHESES_AND_METRICS.md`; onboarding em `docs/fde/ONBOARDING_PLAN.md`. **Sem documento de handoff** (`DOC-02`) |
@@ -305,7 +305,7 @@ transação, imagens e actions fixadas por digest, tokens de convite só como ha
 | L3 | Baixa | Endurecimento do realm (reuso de refresh token, política de senha) nos padrões do Keycloak | **Resolvido em 2026-12-26** ([endurecimento do provedor](security/IDENTITY_PROVIDER_HARDENING.md)), em revisão | `SEC-03` |
 | L4 | Baixa | Trivy não varre as imagens de PostgreSQL e Keycloak | **Resolvido em 2026-12-26**: job `Infrastructure image scan`, Keycloak 26.8.4, VEX do PostgreSQL ([triagem](architecture/STACK.md), seção 7.6), em revisão | `SEC-04` |
 | L5 | Baixa | Senhas das roles passam por argumento do `psql` na inicialização do cluster | Só dentro do contêiner, na criação | `SEC-04` |
-| L6 | Média | Teste automatizado de upgrade de migration | Provado à mão nas entregas que mudaram o schema; exigido no CI pelo Blueprint | D-E, condição do GO (seção 10.6) |
+| L6 | Média | Teste automatizado de upgrade de migration | **Resolvido em 2026-12-26** no `FND-14`, em revisão | D-E |
 | L7 | Baixa | Duplicações pequenas (extração do tenant da rota, `lock_timeout` em três adaptadores, mapeamentos de enum) e código morto de teste | Refatoração sem defeito | Quando o código for tocado |
 
 ## 10. Revisão final do backend (2026-12-26, `main` em `1ca7125`)
@@ -358,30 +358,31 @@ nenhum changeset aplicado foi editado.
 | F-R2 | Média | Os runbooks de problemas de autorização e de falha de quota estavam marcados como "dependem de capacidades futuras", mas as capacidades (`ACC-01`, `ISO-06`, `ENT-02`) existiam havia dias | Escritos e validados com `403`, `404` e `409` reais; `OBS-05` coberto para as capacidades existentes |
 | F-R3 | Baixa | O índice de runbooks listava backup e restore como pendentes, embora o runbook de recuperação os cubra e esteja validado | Corrigido no índice |
 | F-R4 | Baixa | A seção 1.1 desta auditoria ainda dava como faltantes a redação de logs (`OBS-01`) e o scan das imagens de infraestrutura, e seis linhas da seção 2 ainda davam como ausentes ou parciais entregas já integradas (M2M, suspensão, dashboards, runbooks) | Atualizadas |
-| F-R5 | Alta para o parecer | O teste automatizado de upgrade de migrations, exigido pelo Blueprint na `main`, não existe e nenhuma microtarefa o agenda. A primeira versão deste parecer afirmava que não faltava trabalho técnico | Parecer corrigido; vira a primeira condição do GO (seção 10.6) |
+| F-R5 | Alta para o parecer | O teste automatizado de upgrade de migrations, exigido pelo Blueprint na `main`, não existe e nenhuma microtarefa o agenda. A primeira versão deste parecer afirmava que não faltava trabalho técnico | Parecer corrigido; implementado em seguida no `FND-14` |
 
 ### 10.4 Percentuais (mesmo critério da seção 1: só `Concluído` conta)
 
-Contados no checklist desta branch:
+Contados no checklist, já com a microtarefa `FND-14`, criada depois da revisão (o total do P0 passou de
+115 para 116, por isso os percentuais atuais caem um pouco):
 
 | Escopo | Concluído / total | % | Se as entregas em revisão forem aceitas |
 |---|---|---|---|
 | Backend funcional (`ORG`, `ACC`, `IAM`, `ISO`, `ENT`, `PRJ`, `TSK`, `AUD`, `API`) | 42 / 48 | 87,5% | 45 / 48 (93,8%) |
-| Infraestrutura e segurança (`FND`, `SEC`, `OBS`, `VAL`, `REL`) | 11 / 34 | 32,4% | 20 / 34 (58,8%) |
-| Backend do P0 (sem `WEB`, `DOC`, `REL` e documentos de discovery) | 53 / 89 | 59,6% | 65 / 89 (73,0%) |
-| P0 completo | 53 / 115 | 46,1% | 71 / 115 (61,7%) |
-| Projeto inteiro (P0 mais 11 evoluções P1 e P2) | 53 / 126 | 42,1% | 71 / 126 (56,3%) |
+| Infraestrutura e segurança (`FND`, `SEC`, `OBS`, `VAL`, `REL`) | 11 / 35 | 31,4% | 21 / 35 (60,0%) |
+| Backend do P0 (sem `WEB`, `DOC`, `REL` e documentos de discovery) | 53 / 90 | 58,9% | 66 / 90 (73,3%) |
+| P0 completo | 53 / 116 | 45,7% | 72 / 116 (62,1%) |
+| Projeto inteiro (P0 mais 11 evoluções P1 e P2) | 53 / 127 | 41,7% | 72 / 127 (56,7%) |
 
-O salto entre a coluna atual e a da direita é aceite, não trabalho: 12 itens do backend (18 do P0)
+O salto entre a coluna atual e a da direita é aceite, não trabalho: 13 itens do backend (19 do P0)
 estão implementados, validados e integrados à espera do aceite do responsável.
 
 ### 10.5 O que falta no backend, por nome e pelo que depende
 
-Os 36 itens do backend do P0 que não estão `Concluído`:
+Os 37 itens do backend do P0 que não estão `Concluído`:
 
 | Depende de | Itens | Observação |
 |---|---|---|
-| **Só do aceite do responsável** (implementados, validados, integrados) | `API-05`, `API-06`, `OBS-01`, `OBS-02`, `OBS-03`, `OBS-04`, `OBS-05`, `OBS-07`, `SEC-05`, `VAL-02` | Prontos para decisão. O `OBS-07` tem duas lacunas declaradas: lock preso da tabela do Liquibase sem alerta próprio, e a pilha de observabilidade sem vigilância de si mesma |
+| **Só do aceite do responsável** (implementados, validados, integrados) | `API-05`, `API-06`, `OBS-01`, `OBS-02`, `OBS-03`, `OBS-04`, `OBS-05`, `OBS-07`, `SEC-05`, `VAL-02`, `FND-14` | Prontos para decisão. O `OBS-07` tem duas lacunas declaradas: lock preso da tabela do Liquibase sem alerta próprio, e a pilha de observabilidade sem vigilância de si mesma |
 | **Aceite e uma decisão do responsável** | `ORG-04` (os 7 motivos), `SEC-02` (ADR-019) | Os dois funcionam; a decisão pode pedir ajuste |
 | **Ação administrativa do responsável no GitHub** | `FND-08` (`EXT-06`: ativar o ruleset), `FND-09` (`EXT-07`: dispensar os 3 alertas do CodeQL) | Passo a passo em [CI/CD](operations/CI_CD_STRATEGY.md), seção 6.3.2; a API recusa a sessão |
 | **Pagamentos (`PAY`)** | `PAY-00` (prova em sandbox, `EXT-03` e `EXT-04`), `PAY-01` a `PAY-11`, `ISO-04` e `ISO-05` (fecham com as tabelas de pagamento), `AUD-02` (eventos de assinatura e pagamento), `SEC-01` (revisão do modelo de ameaças com pagamentos e frontend) | 16 itens; o módulo não começou, por decisão |
@@ -389,13 +390,9 @@ Os 36 itens do backend do P0 que não estão `Concluído`:
 | **Ambiente externo** | `FND-10` (medição no notebook de 4 GB; a simulação passou) | Só o responsável tem a máquina |
 | **Capacidades futuras e acompanhamento contínuo** | `OBS-06` (runbooks de `PAY`, `WHK`, `CCH`, `MSG`, `REL-04`), `SEC-04` (triagem contínua: alertas do CodeQL, achados residuais das imagens de observabilidade, `commons-lang3`) | Andam com as capacidades |
 
-Nenhum desses 36 itens é trabalho técnico que o backend atual possa concluir sozinho. **Mas a lista
-por microtarefa não mostra tudo:** um requisito do Blueprint para o backend atual não está em
-microtarefa nenhuma e **falta implementar**.
-
-| Requisito em falta | Situação | O que fazer |
-|---|---|---|
-| Teste automatizado de upgrade de migrations na `main` (`BP-QLT-04`, D-E, L6) | O upgrade foi provado à mão nas entregas que mudaram o schema (registros no checklist, o último de 69 para 70 changesets no `GOV-36`). Nada no CI repete essa prova, e esta revisão só exercitou banco vazio e banco restaurado, nunca um schema anterior com dados | Criar a microtarefa e o job: aplicar o changelog da versão anterior, gravar dados, aplicar o atual e conferir dados, isolamento e checksums |
+Nenhum desses 37 itens é trabalho técnico que o backend atual ainda precise fazer. A revisão tinha
+encontrado um requisito do Blueprint sem microtarefa e sem implementação, o teste automatizado de
+upgrade de migrations (`BP-QLT-04`); ele foi implementado em seguida, no `FND-14`.
 
 Dívidas registradas, que não bloqueiam (seções 6 e 9.2):
 
@@ -413,15 +410,14 @@ Dívidas registradas, que não bloqueiam (seções 6 e 9.2):
 **CONDITIONAL GO** para encerrar o backend atual e iniciar a próxima grande entrega.
 
 O critério do responsável é não declarar GO com requisito obrigatório do backend atual sem
-implementação ou validação. **Esse critério ainda não está atendido:** falta o teste automatizado de
-upgrade de migrations (seção 10.5). Todo o resto do backend atual está implementado e validado.
+implementação ou validação. A revisão encontrou um caso, o teste de upgrade de migrations, resolvido
+no `FND-14`. Com ele integrado, o que o backend atual deve fazer está implementado e validado.
 
-Condições para o GO, a primeira técnica e as demais do responsável:
+As condições que restam para o GO são do responsável:
 
-1. Implementar o teste automatizado de upgrade de migrations na `main`.
-2. Aceitar as 12 entregas em revisão e decidir os 7 motivos do `ORG-04`, o ADR-019 e o VEX do
+1. Aceitar as 13 entregas em revisão e decidir os 7 motivos do `ORG-04`, o ADR-019 e o VEX do
    PostgreSQL.
-3. Ativar o ruleset da `main` (`EXT-06`) antes que o pipeline do frontend entre no gate. Sem ele,
+2. Ativar o ruleset da `main` (`EXT-06`) antes que o pipeline do frontend entre no gate. Sem ele,
    nenhum check bloqueia merge.
-4. Dispensar os 3 alertas do CodeQL (`EXT-07`) pela aba Security, com o texto da revisão de
+3. Dispensar os 3 alertas do CodeQL (`EXT-07`) pela aba Security, com o texto da revisão de
    2026-12-26.
