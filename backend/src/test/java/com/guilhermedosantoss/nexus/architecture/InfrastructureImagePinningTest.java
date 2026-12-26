@@ -30,6 +30,7 @@ class InfrastructureImagePinningTest {
       Pattern.compile("(?m)^FROM\\s+gradle:([0-9.]+)-");
   private static final Pattern WORKFLOW_IMAGE =
       Pattern.compile("(?m)^\\s*[A-Z_]+_IMAGE:\\s*(\\S+)\\s*$");
+  private static final Pattern LOAD_TEST_IMAGE = Pattern.compile("(?m)^K6_IMAGE=(\\S+)\\s*$");
   private static final Pattern WORKFLOW_ACTION = Pattern.compile("(?m)^\\s*(?:- )?uses:\\s*(\\S+)");
   private static final Pattern ACTION_PINNED_BY_COMMIT =
       Pattern.compile("^[A-Za-z0-9._/-]+@[0-9a-f]{40}$");
@@ -43,6 +44,7 @@ class InfrastructureImagePinningTest {
   private final String pipeline = RepositoryFiles.read(".github/workflows/ci.yml");
   private final String codeScanning = RepositoryFiles.read(".github/workflows/codeql.yml");
   private final String versionBaseline = RepositoryFiles.read("versions.lock");
+  private final String loadTest = RepositoryFiles.read("scripts/performance/load-test.sh");
 
   @Test
   void everyComposeImageIsPinnedByTagAndDigest() {
@@ -79,6 +81,15 @@ class InfrastructureImagePinningTest {
     assertThat(images).allSatisfy(InfrastructureImagePinningTest::assertPinned);
   }
 
+  /** The load generator of the performance measurement (VAL-02) is pinned like the rest. */
+  @Test
+  void theLoadGeneratorImageIsPinnedByTagAndDigest() {
+    List<String> images = LOAD_TEST_IMAGE.matcher(loadTest).results().map(m -> m.group(1)).toList();
+
+    assertThat(images).hasSize(1);
+    assertThat(images).allSatisfy(InfrastructureImagePinningTest::assertPinned);
+  }
+
   /** A version tag of an action can be moved to different code; a commit SHA cannot. */
   @Test
   void everyThirdPartyActionIsPinnedByCommit() {
@@ -94,12 +105,13 @@ class InfrastructureImagePinningTest {
 
   /**
    * versions.lock is documentation, and documentation that nothing checks goes stale. The images it
-   * lists must be exactly the ones the Dockerfile, Compose file and pipeline reference.
+   * lists must be exactly the ones the Dockerfile, Compose file, pipeline and load-test script
+   * reference.
    */
   @Test
   void versionBaselineListsExactlyTheImagesInUse() {
     Set<String> inUse =
-        Stream.of(compose, dockerfile, pipeline)
+        Stream.of(compose, dockerfile, pipeline, loadTest)
             .flatMap(content -> DIGEST_PINNED_REFERENCE.matcher(content).results())
             .map(match -> match.group())
             .collect(TreeSet::new, Set::add, Set::addAll);

@@ -123,11 +123,20 @@ Alertmanager no laboratório): aparecem no Prometheus e no Grafana.
 | Recusas por limite | [Vizinho barulhento](runbooks/noisy-neighbor.md), validação em runtime | Aumento da métrica igual ao número de recusas de cada cenário do laboratório de abuso; `NexusRateLimitRefusals` em `firing` |
 
 **Memória medida** neste ambiente, com a pilha inteira em execução depois dos laboratórios:
-1.382 MiB no total, sendo cerca de 430 MiB nos cinco serviços de observabilidade (limites: 1.120
-MiB). **Não** é a medição no notebook de 4 GB (`FND-10`).
+1.382 MiB no total, sendo cerca de 430 MiB nos cinco serviços de observabilidade (limites: 1.248 MiB
+depois do ajuste do Tempo; eram 1.120 MiB). **Não** é a medição no notebook de 4 GB (`FND-10`).
 
 ## 8. Limites
 
+- **A própria pilha de observabilidade não é monitorada.** A medição de carga (`VAL-02`) encontrou o
+  Tempo em ciclo de reinício: 66 mortes por memória, sem nenhum alerta, e a única pista era o
+  collector registrando "Exporting failed. Dropping data". A causa eram os blocos padrão do
+  ingester, que ficam em memória por até 30 min. Cortar e compactar um bloco grande passava dos
+  256 MiB do contêiner, e cada reinício reproduzia o mesmo bloco do WAL. Correção: blocos de até 5
+  min ou 16 MiB e `GOMEMLIMIT` de 200 MiB (`infra/observability/tempo/tempo.yaml`, `compose.yaml`).
+  Validada numa carga de 11 min sem reinício ([performance](../testing/PERFORMANCE.md)). Coletar as
+  métricas internas do collector e alertar sobre falhas de exportação fica como pendência do
+  `OBS-07`.
 - Sem Alertmanager: alertas não notificam.
 - Retenção de 2 dias em Prometheus, Tempo e Loki: é um laboratório, não produção.
 - O collector lê só a partir do início dele (`start_at: end`): linhas anteriores não vão ao Loki.
