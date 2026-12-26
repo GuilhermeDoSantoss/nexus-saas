@@ -559,6 +559,7 @@ um check vermelho impeça a integração está na pendência `EXT-06` do
 | O que fazer quando algo falha | [runbooks](docs/operations/runbooks/README.md) |
 | Versões, compatibilidade e evidências de build | [`STACK.md`](docs/architecture/STACK.md), [`versions.lock`](versions.lock) |
 | O que o blueprint exige e onde está coberto | [`BLUEPRINT_TRACEABILITY.md`](docs/BLUEPRINT_TRACEABILITY.md) |
+| Quanto do backend está pronto, o que diverge do blueprint e o que falta antes do frontend | [`BACKEND_AUDIT.md`](docs/BACKEND_AUDIT.md) |
 | A ordem de construção e o estado de cada item | [`DELIVERY_PLAN.md`](docs/DELIVERY_PLAN.md), [`PROJECT_CHECKLIST.md`](docs/PROJECT_CHECKLIST.md) |
 | As regras de engenharia do projeto | [`CLAUDE.md`](CLAUDE.md), [`.junie/`](.junie/) |
 
