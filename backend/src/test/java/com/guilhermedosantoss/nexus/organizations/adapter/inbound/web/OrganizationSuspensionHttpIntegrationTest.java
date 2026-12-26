@@ -438,24 +438,29 @@ class OrganizationSuspensionHttpIntegrationTest {
     return rows.toString();
   }
 
+  // One fixed statement over every table the suspension must leave untouched: row count and a
+  // checksum of the content per table, the organization bound once per table as a parameter.
+  private static final String FOOTPRINT =
+      "select 'memberships', count(*), coalesce(sum(hashtext(t::text)), 0) from public.memberships t where t.tenant_id = ?"
+          + " union all select 'invitations', count(*), coalesce(sum(hashtext(t::text)), 0) from public.invitations t where t.tenant_id = ?"
+          + " union all select 'projects', count(*), coalesce(sum(hashtext(t::text)), 0) from public.projects t where t.tenant_id = ?"
+          + " union all select 'project_members', count(*), coalesce(sum(hashtext(t::text)), 0) from public.project_members t where t.tenant_id = ?"
+          + " union all select 'tasks', count(*), coalesce(sum(hashtext(t::text)), 0) from public.tasks t where t.tenant_id = ?"
+          + " union all select 'usage', count(*), coalesce(sum(hashtext(t::text)), 0) from public.usage t where t.tenant_id = ?"
+          + " union all select 'audit_events', count(*), coalesce(sum(hashtext(t::text)), 0) from public.audit_events t where t.tenant_id = ?";
+
   private static Map<String, Long> footprint(TenantId tenant) throws SQLException {
     Map<String, Long> counts = new TreeMap<>();
-    for (String table :
-        List.of(
-            "memberships",
-            "invitations",
-            "projects",
-            "project_members",
-            "tasks",
-            "usage",
-            "audit_events")) {
-      counts.put(
-          table,
-          count(
-              "select coalesce(sum(hashtext(t::text)), 0) + count(*) from public."
-                  + table
-                  + " t where t.tenant_id = ?",
-              tenant.value()));
+    try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement = admin.prepareStatement(FOOTPRINT)) {
+      for (int index = 1; index <= 7; index++) {
+        statement.setObject(index, tenant.value());
+      }
+      try (ResultSet row = statement.executeQuery()) {
+        while (row.next()) {
+          counts.put(row.getString(1), row.getLong(2) + row.getLong(3));
+        }
+      }
     }
     return counts;
   }

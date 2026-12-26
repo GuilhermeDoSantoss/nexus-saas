@@ -125,22 +125,25 @@ class OrganizationSuspensionIntegrationTest {
   /** No state change without its audit event: a failing audit insert undoes everything. */
   @Test
   void aFailingAuditInsertRollsBackTheWholeChange() throws SQLException {
-    // A fault injected for this organization only: the audit insert of the procedure fails.
-    String fault = "test_audit_fault_" + a.value().toString().replace("-", "");
+    // A fault injected for this organization only: the audit insert of the procedure fails. The
+    // trigger and its function are fixed text; the organization is named in a control table and
+    // bound as a parameter, so no statement is built from a value.
     try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser();
         Statement statement = admin.createStatement()) {
+      statement.execute("create table public.test_audit_fault (tenant_id uuid primary key)");
       statement.execute(
-          "create function public."
-              + fault
-              + "() returns trigger language plpgsql as $$ begin if new.tenant_id = '"
-              + a
-              + "' then raise exception 'audit unavailable'; end if; return new; end $$");
+          "create function public.test_audit_fault() returns trigger language plpgsql as $$"
+              + " begin if exists (select 1 from public.test_audit_fault f"
+              + " where f.tenant_id = new.tenant_id) then raise exception 'audit unavailable';"
+              + " end if; return new; end $$");
       statement.execute(
-          "create trigger "
-              + fault
-              + " before insert on public.audit_events for each row execute function public."
-              + fault
-              + "()");
+          "create trigger test_audit_fault before insert on public.audit_events"
+              + " for each row execute function public.test_audit_fault()");
+      try (PreparedStatement fault =
+          admin.prepareStatement("insert into public.test_audit_fault (tenant_id) values (?)")) {
+        fault.setObject(1, a.value());
+        fault.executeUpdate();
+      }
     }
     try {
       assertThatThrownBy(() -> suspend(a, "TERMS_VIOLATION"))
@@ -148,8 +151,9 @@ class OrganizationSuspensionIntegrationTest {
     } finally {
       try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser();
           Statement statement = admin.createStatement()) {
-        statement.execute("drop trigger " + fault + " on public.audit_events");
-        statement.execute("drop function public." + fault + "()");
+        statement.execute("drop trigger test_audit_fault on public.audit_events");
+        statement.execute("drop function public.test_audit_fault()");
+        statement.execute("drop table public.test_audit_fault");
       }
     }
 
@@ -187,20 +191,25 @@ class OrganizationSuspensionIntegrationTest {
             PostgresTestDatabase.shared().jdbcUrl(),
             PostgresTestDatabase.RUNTIME_ROLE,
             PostgresTestDatabase.shared().runtimePassword())) {
-      List<String> statements =
-          List.of(
-              "select * from public.change_organization_status('"
-                  + operator
-                  + "', '"
-                  + a
-                  + "', 'SUSPENDED', 'TERMS_VIOLATION', 'OPS-TEST-0001')",
+      // Every value is a bound parameter; the statements themselves are fixed text.
+      Map<String, List<Object>> statements =
+          Map.of(
+              "select * from public.change_organization_status(?, ?, 'SUSPENDED',"
+                  + " 'TERMS_VIOLATION', 'OPS-TEST-0001')",
+              List.of(operator, a.value()),
               "select count(*) from public.platform_operators",
+              List.of(),
               "select count(*) from public.organization_status_changes",
-              "update public.tenants set status = 'SUSPENDED' where id = '" + a + "'");
-      for (String sql : statements) {
-        try (Statement statement = runtime.createStatement()) {
-          assertThatThrownBy(() -> statement.execute(sql))
-              .as(sql)
+              List.of(),
+              "update public.tenants set status = 'SUSPENDED' where id = ?",
+              List.of(a.value()));
+      for (Map.Entry<String, List<Object>> entry : statements.entrySet()) {
+        try (PreparedStatement statement = runtime.prepareStatement(entry.getKey())) {
+          for (int index = 0; index < entry.getValue().size(); index++) {
+            statement.setObject(index + 1, entry.getValue().get(index));
+          }
+          assertThatThrownBy(statement::execute)
+              .as(entry.getKey())
               .hasMessageContaining("permission denied");
         }
       }
@@ -314,30 +323,29 @@ class OrganizationSuspensionIntegrationTest {
     return rows;
   }
 
+  // One fixed statement over every table of the organization: row count and a checksum of the
+  // content per table, the organization bound once per table as a parameter.
+  private static final String FOOTPRINT =
+      "select 'memberships', count(*), coalesce(sum(hashtext(t::text)), 0) from public.memberships t where t.tenant_id = ?"
+          + " union all select 'invitations', count(*), coalesce(sum(hashtext(t::text)), 0) from public.invitations t where t.tenant_id = ?"
+          + " union all select 'projects', count(*), coalesce(sum(hashtext(t::text)), 0) from public.projects t where t.tenant_id = ?"
+          + " union all select 'project_members', count(*), coalesce(sum(hashtext(t::text)), 0) from public.project_members t where t.tenant_id = ?"
+          + " union all select 'tasks', count(*), coalesce(sum(hashtext(t::text)), 0) from public.tasks t where t.tenant_id = ?"
+          + " union all select 'subscriptions', count(*), coalesce(sum(hashtext(t::text)), 0) from public.subscriptions t where t.tenant_id = ?"
+          + " union all select 'usage', count(*), coalesce(sum(hashtext(t::text)), 0) from public.usage t where t.tenant_id = ?"
+          + " union all select 'service_principal_links', count(*), coalesce(sum(hashtext(t::text)), 0) from public.service_principal_links t where t.tenant_id = ?";
+
   private static Map<String, Long> footprint(TenantId tenant) throws SQLException {
     Map<String, Long> counts = new TreeMap<>();
-    try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser()) {
-      for (String table :
-          List.of(
-              "memberships",
-              "invitations",
-              "projects",
-              "project_members",
-              "tasks",
-              "subscriptions",
-              "usage",
-              "service_principal_links")) {
-        try (PreparedStatement statement =
-            admin.prepareStatement(
-                "select count(*), coalesce(sum(hashtext(t::text)), 0) from public."
-                    + table
-                    + " t where t.tenant_id = ?")) {
-          statement.setObject(1, tenant.value());
-          try (ResultSet row = statement.executeQuery()) {
-            row.next();
-            counts.put(table + ".rows", row.getLong(1));
-            counts.put(table + ".content", row.getLong(2));
-          }
+    try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement = admin.prepareStatement(FOOTPRINT)) {
+      for (int index = 1; index <= 8; index++) {
+        statement.setObject(index, tenant.value());
+      }
+      try (ResultSet row = statement.executeQuery()) {
+        while (row.next()) {
+          counts.put(row.getString(1) + ".rows", row.getLong(2));
+          counts.put(row.getString(1) + ".content", row.getLong(3));
         }
       }
     }
