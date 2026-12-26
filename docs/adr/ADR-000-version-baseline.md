@@ -164,7 +164,9 @@ driver PostgreSQL descritas pelo fornecedor. Não há CVE confirmado como motivo
 - springdoc 3.2.0 com Boot 4.1.x: **comprovado no `API-03`** (2026-12-26). A aplicação sobe, o
   documento OpenAPI 3.1.0 é gerado das interfaces `*API` e o gate completo passa. A dependência traz
   o `swagger-core` 2.2.55, que usa Jackson 2 (2.21.9, gerenciado pelo BOM do Boot) ao lado do
-  Jackson 3 da aplicação; o Jackson 2 só serializa o documento OpenAPI.
+  Jackson 3 da aplicação; o Jackson 2 só serializa o documento OpenAPI. Desde a revisão final do
+  `API-03`, springdoc, `swagger-core` e Jackson 2 estão só no classpath de testes; produção leva
+  apenas `swagger-annotations-jakarta`.
 - Datas de fim de suporte OSS da linha 4.1 não foram verificadas.
 - Baseline do frontend (Node, Vite, Bootstrap, ferramentas de lint): nada instalado ou executado.
 

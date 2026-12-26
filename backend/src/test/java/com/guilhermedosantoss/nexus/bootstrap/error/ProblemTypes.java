@@ -4,8 +4,9 @@ import java.util.Arrays;
 
 /**
  * The {@code type} and {@code title} a problem of a given status and code carries, as {@link
- * ProblemDetailFactory} writes them. Public so the OpenAPI contract (API-03) shows in its examples
- * exactly what the API answers, from the same table, instead of a copy that could drift.
+ * ProblemDetailFactory} writes them. A test-side view of the package-private {@link ProblemType},
+ * so the examples of the OpenAPI contract (API-03) show exactly what the API answers, from the same
+ * table, instead of a copy that could drift.
  */
 public final class ProblemTypes {
 
