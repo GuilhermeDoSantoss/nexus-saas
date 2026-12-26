@@ -132,15 +132,25 @@ check "HTTP  Ana's flood: at least the burst (300) admitted" true \
   "$([ "$admitted" -ge 300 ] && echo true || echo false)"
 check "HTTP  Ana's flood: nothing but 200 or 429" 0 "$other"
 echo "      (600 requests at 60/s: $admitted admitted, $refused refused)"
-refusal=$(curl -sS --noproxy '*' --max-time 15 -D - -b "$jars/ana-flood" "$APP/app/api/v1/session" | tr -d '\r')
-if printf '%s' "$refusal" | grep -q '^HTTP/1.1 429'; then
-  check "HTTP  the refusal says how long to wait" true \
-    "$(printf '%s' "$refusal" | grep -qi '^retry-after: [1-9]' && echo true || echo false)"
-  check "HTTP  and carries the problem code" true \
-    "$(printf '%s' "$refusal" | grep -q '"code":"request.rate_limited"' && echo true || echo false)"
-else
-  echo "      (the bucket refilled before this request; Retry-After shown by the flood counts)"
-fi
+# The headers of a refused request itself are checked: one probe after the flood can find the
+# bucket refilled (20 tokens per second) and prove nothing, so requests go out back to back, without
+# pacing, until one is refused (at most 40). Before this loop the two checks below were skipped
+# whenever the probe arrived after the refill, which hid the guarantee instead of failing.
+refusal=""
+for _ in $(seq 40); do
+  answer=$(curl -sS --noproxy '*' --max-time 15 -D - -b "$jars/ana-flood" "$APP/app/api/v1/session" \
+    | tr -d '\r')
+  if printf '%s' "$answer" | grep -q '^HTTP/1.1 429'; then
+    refusal=$answer
+    break
+  fi
+done
+check "HTTP  a refusal was observed for the header checks" true \
+  "$([ -n "$refusal" ] && echo true || echo false)"
+check "HTTP  the refusal says how long to wait" true \
+  "$(printf '%s' "$refusal" | grep -qi '^retry-after: [1-9]' && echo true || echo false)"
+check "HTTP  and carries the problem code" true \
+  "$(printf '%s' "$refusal" | grep -q '"code":"request.rate_limited"' && echo true || echo false)"
 check "HTTP  Bruno, in the same instant, is admitted" 200 \
   "$(browser bruno -o /dev/null -w '%{http_code}' "$APP/app/api/v1/session")"
 sleep 2

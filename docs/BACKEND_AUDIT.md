@@ -14,7 +14,9 @@
 > ([API de integração](architecture/INTEGRATION_API.md)); `D-C` implementado no `ORG-04`
 > ([suspensão](architecture/ORGANIZATION_SUSPENSION.md)). A revisão independente de todo o código do
 > backend, feita depois disso, está na [seção 9](#9-revisão-independente-do-código-2026-12-26), e
-> os percentuais atualizados na seção 1.2.
+> os percentuais atualizados na seção 1.2. A **revisão final do backend**, com verificação refeita
+> do zero, percentuais recalculados, o que falta por dependência e o parecer, está na
+> [seção 10](#10-revisão-final-do-backend-2026-12-26-main-em-1ca7125).
 
 **Base:** `main` em `06b8f2c` (merge do PR 80), CI 51908908696 e CodeQL 51908908838 verdes.
 Blueprint lido integralmente nesta auditoria (SHA-256 conferido com o `CLAUDE.md`). Cada achado
@@ -65,10 +67,10 @@ Quantidade de testes, commits ou linhas não entra no percentual.
 | `ISO-04` | Tabelas globais classificadas e verificadas | Fechar quando a última tabela global (pagamentos) existir |
 | `ISO-05` | Cenários adversariais de todas as tabelas de negócio existentes | Tabelas de pagamento |
 | `PAY-00` | Contrato do PagBank lido e conciliado em documento | Prova em sandbox (`EXT-03`, `EXT-04`) |
-| `OBS-01` | Actuator com probes de liveness e readiness (provadas derrubando o banco), logs JSON no formato ECS, `correlationId` | Redação de dados sensíveis nos logs |
-| `OBS-05` | 10 runbooks executados contra o Compose local | Da lista obrigatória, 12 dependem de capacidades futuras (`OBS-06`), entre eles noisy neighbor, quota e pagamentos |
+| `OBS-01` | Actuator com probes, logs JSON no formato ECS, `correlationId` e, desde 2026-12-26, redação de dados sensíveis em todo valor de log | Aceite (entregue para revisão) |
+| `OBS-05` | 14 runbooks executados contra o Compose, cobrindo todas as capacidades existentes (revisão final, seção 10) | Os de pagamentos, webhooks, Redis, RabbitMQ e rollback de release (`OBS-06`) |
 | `SEC-01` | Modelo de ameaças | Revisão com pagamentos e frontend |
-| `SEC-04` | Trivy, Gitleaks e CodeQL no CI; achados da imagem e do build triados | Acompanhamento de `commons-lang3` (MEDIUM, classpath de build) e fechamento dos alertas do CodeQL (`EXT-07`) |
+| `SEC-04` | Trivy, Gitleaks e CodeQL no CI; desde 2026-12-26 também as imagens de PostgreSQL e Keycloak, com VEX | Acompanhamento de `commons-lang3` (MEDIUM, classpath de build), dos achados residuais das imagens de observabilidade e fechamento dos alertas do CodeQL (`EXT-07`) |
 
 ## 2. Conformidade por seção do Blueprint
 
@@ -306,3 +308,117 @@ transação, imagens e actions fixadas por digest, tokens de convite só como ha
 | L6 | Baixa | Teste automatizado de upgrade de migration | Provado em runtime a cada entrega | D-E |
 | L7 | Baixa | Duplicações pequenas (extração do tenant da rota, `lock_timeout` em três adaptadores, mapeamentos de enum) e código morto de teste | Refatoração sem defeito | Quando o código for tocado |
 
+## 10. Revisão final do backend (2026-12-26, `main` em `1ca7125`)
+
+Revisão de encerramento pedida antes de frontend, pagamentos e processamento assíncrono. Foi feita
+sobre o código integrado, com o ambiente recriado do zero, e não sobre os relatórios das entregas.
+
+### 10.1 O que mudou desde a auditoria
+
+Doze PRs integrados desde a base `06b8f2c` (311 arquivos):
+
+| PR | Entrega | Estado |
+|---|---|---|
+| 81 | Esta auditoria | Integrado |
+| 82 | `R-17`: `statement_timeout` de 8 s | Concluído |
+| 83 | `API-07`: leitura M2M de projetos e tarefas | Concluído |
+| 84 | `ORG-04`: suspensão e reativação | Em revisão; motivos aguardam aprovação |
+| 85 | Correções da revisão independente (seção 9) | Integrado |
+| 86 | `GOV-35`: operador identificado pelo login | Integrado |
+| 87 | `GOV-36`: job de migração separado ([ADR-018](adr/ADR-018-separate-migration-job.md)) | Integrado |
+| 88 | `SEC-02`: limites de taxa, corpo e cabeçalhos | Em revisão; ADR-019 aguarda aprovação |
+| 89 | `API-05` e `API-06`: contrato para o frontend, resposta interrompida | Em revisão |
+| 90 | `OBS-01` a `OBS-07`: observabilidade | Em revisão |
+| 91 | `SEC-03` (parte do backend), `SEC-05`, `L3`, `L4` | Em revisão; VEX do PostgreSQL aguarda aprovação |
+| 92 | `VAL-02` e `FND-10` (simulação) | Em revisão |
+
+**Migrations:** 4 arquivos novos (operadores da plataforma, suspensão, leitura do histórico de
+migração e o registro no master), com 553 linhas acrescentadas e **nenhuma alterada ou removida**:
+nenhum changeset aplicado foi editado.
+
+### 10.2 Verificação refeita
+
+| Verificação | Como | Resultado |
+|---|---|---|
+| Gate completo | `./gradlew clean check --no-build-cache` nesta branch (`main` mais os documentos e a correção do laboratório) | 2.738 testes (1.444 unitários e de arquitetura, 1.294 de integração com PostgreSQL real), 0 falhas, 0 ignorados |
+| CI e CodeQL da `main` | Execuções do merge do PR 92 | Verdes: os 7 jobs do CI (inclusive a varredura das imagens de infraestrutura) e a análise do CodeQL |
+| Ambiente do zero | `docker compose --profile observability down --volumes` e subida | Job de migração aplicou **70 changesets** e terminou com 0; 8 serviços em execução |
+| Laboratórios | Os 12, nesta ordem, contra o mesmo ambiente | Smoke 34, onboarding 24, organização 27, membros 31, convites 71, quota 45, projetos e tarefas 54, integração 27, vínculo de service principal 14, observabilidade 16, campanha adversarial 63, abuso 28. Total: **434 verificações, 0 falhas** |
+| Recuperação (`VAL-03`) | `recovery-lab.sh` com a imagem da `main` | 29 verificações; restore em 3 s, verificação em 14 s; os 14 cenários de recusa (backup corrompido, truncado ou cortado, destino errado ou não provisionado, restauração adulterada) recusaram |
+| Segredos | Gitleaks sobre um clone novo do GitHub, histórico inteiro (313 commits) | Nenhum vazamento |
+| Imagens e dependências | Trivy: imagem da aplicação, PostgreSQL com VEX, Keycloak, repositório | 0 achados HIGH/CRITICAL corrigíveis em todos |
+| Contrato HTTP | `OpenApiResponseConformanceIntegrationTest` e geração do contrato no gate; campanha ADV-43 e ADV-44 | Contrato gerado igual ao versionado; respostas reais conformes; erros do próprio Tomcat no formato do contrato |
+| Carga | `VAL-02`, três execuções | p95 de leitura de 2,7 a 3,8 ms a 50 req/s; 0 falhas |
+
+### 10.3 Achados desta revisão
+
+| ID | Severidade | Achado | Tratamento |
+|---|---|---|---|
+| F-R1 | Média | Duas verificações do laboratório de abuso (`Retry-After` e código na recusa por pessoa) só rodavam se a requisição de conferência encontrasse o balde vazio. Nesta revisão não rodaram (25 de 27), e o laboratório terminou verde sem provar a garantia | Corrigido: o laboratório envia requisições seguidas até observar uma recusa (no máximo 40) e verifica os cabeçalhos dela. 28 verificações, sempre executadas. Nenhum outro laboratório tem verificação condicional |
+| F-R2 | Média | Os runbooks de problemas de autorização e de falha de quota estavam marcados como "dependem de capacidades futuras", mas as capacidades (`ACC-01`, `ISO-06`, `ENT-02`) existiam havia dias | Escritos e validados com `403`, `404` e `409` reais; `OBS-05` coberto para as capacidades existentes |
+| F-R3 | Baixa | O índice de runbooks listava backup e restore como pendentes, embora o runbook de recuperação os cubra e esteja validado | Corrigido no índice |
+| F-R4 | Baixa | A seção 1.1 desta auditoria ainda dava como faltantes a redação de logs (`OBS-01`) e o scan das imagens de infraestrutura | Atualizada |
+
+### 10.4 Percentuais (mesmo critério da seção 1: só `Concluído` conta)
+
+Contados no checklist desta branch:
+
+| Escopo | Concluído / total | % | Se as entregas em revisão forem aceitas |
+|---|---|---|---|
+| Backend funcional (`ORG`, `ACC`, `IAM`, `ISO`, `ENT`, `PRJ`, `TSK`, `AUD`, `API`) | 42 / 48 | 87,5% | 45 / 48 (93,8%) |
+| Infraestrutura e segurança (`FND`, `SEC`, `OBS`, `VAL`, `REL`) | 11 / 34 | 32,4% | 20 / 34 (58,8%) |
+| Backend do P0 (sem `WEB`, `DOC`, `REL` e documentos de discovery) | 53 / 89 | 59,6% | 65 / 89 (73,0%) |
+| P0 completo | 53 / 115 | 46,1% | 71 / 115 (61,7%) |
+| Projeto inteiro (P0 mais 11 evoluções P1 e P2) | 53 / 126 | 42,1% | 71 / 126 (56,3%) |
+
+O salto entre a coluna atual e a da direita é aceite, não trabalho: 12 itens do backend (18 do P0)
+estão implementados, validados e integrados à espera do aceite do responsável.
+
+### 10.5 O que falta no backend, por nome e pelo que depende
+
+Os 36 itens do backend do P0 que não estão `Concluído`:
+
+| Depende de | Itens | Observação |
+|---|---|---|
+| **Só do aceite do responsável** (implementados, validados, integrados) | `API-05`, `API-06`, `OBS-01`, `OBS-02`, `OBS-03`, `OBS-04`, `OBS-05`, `OBS-07`, `SEC-05`, `VAL-02` | Nenhum trabalho técnico pendente para o critério de cada um |
+| **Aceite e uma decisão do responsável** | `ORG-04` (os 7 motivos), `SEC-02` (ADR-019) | Os dois funcionam; a decisão pode pedir ajuste |
+| **Ação administrativa do responsável no GitHub** | `FND-08` (`EXT-06`: ativar o ruleset), `FND-09` (`EXT-07`: dispensar os 3 alertas do CodeQL) | Passo a passo em [CI/CD](operations/CI_CD_STRATEGY.md), seção 6.3.2; a API recusa a sessão |
+| **Pagamentos (`PAY`)** | `PAY-00` (prova em sandbox, `EXT-03` e `EXT-04`), `PAY-01` a `PAY-11`, `ISO-04` e `ISO-05` (fecham com as tabelas de pagamento), `AUD-02` (eventos de assinatura e pagamento), `SEC-01` (revisão do modelo de ameaças com pagamentos e frontend) | 16 itens; o módulo não começou, por decisão |
+| **Frontend (`WEB`)** | `SEC-03` (ataques às páginas, `WEB-12`), `VAL-01` (homologação E2E: `WEB-12`, `SEC-03`, `PAY-11`), `VAL-04` (UAT, depende do `VAL-01`) | 3 itens |
+| **Ambiente externo** | `FND-10` (medição no notebook de 4 GB; a simulação passou) | Só o responsável tem a máquina |
+| **Capacidades futuras e acompanhamento contínuo** | `OBS-06` (runbooks de `PAY`, `WHK`, `CCH`, `MSG`, `REL-04`), `SEC-04` (triagem contínua: alertas do CodeQL, achados residuais das imagens de observabilidade, `commons-lang3`) | Andam com as capacidades |
+
+**Nenhum** desses itens é trabalho técnico do backend atual que esteja faltando: o que resta
+depende do aceite e das decisões do responsável, do GitHub, de pagamentos, do frontend ou da
+máquina de referência.
+
+Dívidas registradas, que não bloqueiam (seções 6 e 9.2):
+
+| Dívida | O que é |
+|---|---|
+| D-E e L6 | Teste automatizado de upgrade de migration; hoje provado em runtime |
+| L2 | Escrita livre de `tenants.version` |
+| L5 | Senhas das roles como argumento do `psql` na inicialização |
+| L7 | Duplicações pequenas |
+| C4 | Nome de exibição em tarefas e participantes |
+| O-04 da campanha | `Idempotency-Key` só na criação de organização |
+| Autovigilância da observabilidade | Pendência do `OBS-07`: a queda do Tempo não dispara alerta |
+
+### 10.6 Parecer
+
+**CONDITIONAL GO** para encerrar o backend atual e iniciar a próxima grande entrega.
+
+O critério do responsável era não declarar GO com requisito obrigatório do backend atual sem
+implementação ou validação. Esse critério está atendido: tudo o que o backend atual deve fazer está
+implementado e validado. O que falta (seção 10.5) depende de pagamentos, do frontend ou de ações do
+responsável.
+
+O parecer não é GO pleno porque três condições estão fora do alcance técnico desta sessão e são do
+responsável:
+
+1. Aceitar as 12 entregas em revisão e decidir os 7 motivos do `ORG-04`, o ADR-019 e o VEX do
+   PostgreSQL.
+2. Ativar o ruleset da `main` (`EXT-06`) antes que o pipeline do frontend entre no gate. Sem ele,
+   nenhum check bloqueia merge.
+3. Dispensar os 3 alertas do CodeQL (`EXT-07`) pela aba Security, com o texto da revisão de
+   2026-12-26.
