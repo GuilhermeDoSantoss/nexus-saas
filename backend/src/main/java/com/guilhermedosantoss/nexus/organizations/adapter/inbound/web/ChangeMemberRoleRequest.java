@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.organizations.adapter.inbound.web;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -9,4 +10,5 @@ import jakarta.validation.constraints.Size;
  *
  * @param role one of OWNER, ADMIN, MANAGER, MEMBER or VIEWER
  */
-public record ChangeMemberRoleRequest(@NotNull @Size(max = 16) String role) {}
+public record ChangeMemberRoleRequest(
+    @Schema(example = "MANAGER") @NotNull @Size(max = 16) String role) {}

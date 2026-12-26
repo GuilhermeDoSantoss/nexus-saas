@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.organizations.adapter.inbound.web;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -16,4 +17,5 @@ import jakarta.validation.constraints.Size;
  * @param slug unique address, 3 to 63 lower-case letters, digits and single hyphens
  */
 public record CreateOrganizationRequest(
-    @NotNull @Size(max = 600) String name, @NotNull @Size(max = 200) String slug) {}
+    @Schema(example = "Estúdio Aurora") @NotNull @Size(max = 600) String name,
+    @Schema(example = "estudio-aurora") @NotNull @Size(max = 200) String slug) {}

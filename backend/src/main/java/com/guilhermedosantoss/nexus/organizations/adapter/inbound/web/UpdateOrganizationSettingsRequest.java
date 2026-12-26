@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.organizations.adapter.inbound.web;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -11,4 +12,5 @@ import jakarta.validation.constraints.Size;
  *
  * @param name the requested display name
  */
-public record UpdateOrganizationSettingsRequest(@NotNull @Size(max = 600) String name) {}
+public record UpdateOrganizationSettingsRequest(
+    @Schema(example = "Estúdio Aurora Design") @NotNull @Size(max = 600) String name) {}

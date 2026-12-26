@@ -1,8 +1,17 @@
 package com.guilhermedosantoss.nexus.organizations.adapter.inbound.web;
 
+import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.ProblemResponse;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
 import com.guilhermedosantoss.nexus.shared.application.dto.ProviderEmail;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -43,6 +52,35 @@ public interface InvitationAPI {
   String INVITATION_PATH = INVITATIONS_PATH + "/{invitationId}";
   String ACCEPT_PATH = "/app/api/v1/invitations/accept";
 
+  @Tag(name = "Convites")
+  @Operation(
+      operationId = "createInvitation",
+      summary = "Convidar por e-mail",
+      description =
+          "OWNER convida para qualquer papel; ADMIN para qualquer papel exceto OWNER. O token vem"
+              + " uma única vez nesta resposta (`no-store`) e nunca mais é mostrado.")
+  @ApiResponse(
+      responseCode = "201",
+      description = "Convite criado",
+      headers =
+          @Header(
+              name = "Location",
+              description = "URL do recurso criado",
+              schema = @Schema(type = "string")),
+      content =
+          @Content(
+              schema = @Schema(implementation = CreatedInvitationResponse.class),
+              examples =
+                  @ExampleObject(
+                      value =
+                          """
+                          {"id": "6e7f8a9b-0c1d-4e2f-9a3b-4c5d6e7f8a9b", "email": "carla.dias@example.com", "role": "MEMBER", "status": "PENDING", "createdAt": "2026-12-26T14:10:00Z", "expiresAt": "2027-01-02T14:10:00Z", "token": "kq3J9vX2mN8pL5rT7wY1zB4cF6hD0gS2aE9uI3oQ8xV"}
+                          """)))
+  @ProblemResponse(
+      status = 400,
+      codes = {"invitation.invalid_email", "organization.invalid_member_role"})
+  @ProblemResponse(status = 403, codes = "authorization.permission_denied")
+  @ProblemResponse(status = 409, codes = "invitation.already_pending")
   @PostMapping(
       path = INVITATIONS_PATH,
       consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -50,12 +88,68 @@ public interface InvitationAPI {
   ResponseEntity<CreatedInvitationResponse> create(
       TenantAccess access, @Valid @RequestBody CreateInvitationRequest request);
 
+  @Tag(name = "Convites")
+  @Operation(
+      operationId = "listInvitations",
+      summary = "Listar convites",
+      description =
+          "Convites da organização para OWNER e ADMIN, com o status efetivo no momento da leitura."
+              + " Nunca o token nem seu hash.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "Uma página de convites",
+      content =
+          @Content(
+              schema = @Schema(implementation = InvitationPageResponse.class),
+              examples =
+                  @ExampleObject(
+                      value =
+                          """
+                          {"items": [{"id": "6e7f8a9b-0c1d-4e2f-9a3b-4c5d6e7f8a9b", "email": "carla.dias@example.com", "role": "MEMBER", "status": "PENDING", "invitedBy": "8e1d2c3b-4a59-4687-9a0b-1c2d3e4f5a6b", "createdAt": "2026-12-26T14:10:00Z", "expiresAt": "2027-01-02T14:10:00Z"}], "nextCursor": null}
+                          """)))
+  @ProblemResponse(status = 400, codes = "invitation.invalid_cursor")
+  @ProblemResponse(status = 403, codes = "authorization.permission_denied")
   @GetMapping(path = INVITATIONS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
   InvitationPageResponse list(
       TenantAccess access,
-      @RequestParam(name = "limit", defaultValue = "50") @Min(1) @Max(100) int limit,
-      @RequestParam(name = "cursor", required = false) String cursor);
+      @Parameter(description = "Itens por página, de 1 a 100.")
+          @RequestParam(name = "limit", defaultValue = "50")
+          @Min(1)
+          @Max(100)
+          int limit,
+      @Parameter(description = "Cursor opaco do `nextCursor` da página anterior.")
+          @RequestParam(name = "cursor", required = false)
+          String cursor);
 
+  @Tag(name = "Convites")
+  @Operation(
+      operationId = "acceptInvitation",
+      summary = "Aceitar convite",
+      description =
+          "A pessoa da sessão aceita com o token no corpo, provada pelo e-mail que o provedor de"
+              + " identidade verificou. A organização é a do convite, nunca escolhida pelo cliente."
+              + " Nunca um `GET`: abrir um link não consome o convite.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "Convite aceito",
+      content =
+          @Content(
+              schema = @Schema(implementation = AcceptedInvitationResponse.class),
+              examples =
+                  @ExampleObject(
+                      value =
+                          """
+                          {"organizationId": "7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d", "role": "MEMBER"}
+                          """)))
+  @ProblemResponse(status = 403, codes = "invitation.recipient_unverified")
+  @ProblemResponse(status = 404, codes = "invitation.not_found")
+  @ProblemResponse(
+      status = 409,
+      codes = {
+        "invitation.not_pending",
+        "invitation.already_member",
+        "invitation.inviter_not_authorized"
+      })
   @PostMapping(
       path = ACCEPT_PATH,
       consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -65,6 +159,15 @@ public interface InvitationAPI {
       ProviderEmail email,
       @Valid @RequestBody AcceptInvitationRequest request);
 
+  @Tag(name = "Convites")
+  @Operation(
+      operationId = "revokeInvitation",
+      summary = "Revogar convite",
+      description = "OWNER revoga qualquer convite; ADMIN, qualquer um que não seja para OWNER.")
+  @ApiResponse(responseCode = "204", description = "Convite revogado")
+  @ProblemResponse(status = 403, codes = "authorization.permission_denied")
+  @ProblemResponse(status = 404, codes = "invitation.not_found")
+  @ProblemResponse(status = 409, codes = "invitation.not_pending")
   @DeleteMapping(path = INVITATION_PATH)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void revoke(TenantAccess access, @PathVariable("invitationId") String invitationId);
