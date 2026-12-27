@@ -4,6 +4,14 @@
  * The platform stores no photo, so the avatar is always generated: the initials of the display
  * name when there is one, a neutral person icon when there is not. It is decoration next to a
  * name that is already written, so it is hidden from assistive technology.
+ *
+ * The initials are drawn by the stylesheet from the `data-initials` attribute, not written as text
+ * of the element. An avatar usually sits inside a control named after the person (the account
+ * menu, later a row of the member list), and text inside a control is part of its visible label:
+ * "BL Bruno Lima" would be a label that the accessible name "Menu da conta de Bruno Lima" does
+ * not contain, which is what WCAG 2.5.3 (Label in Name) forbids, and a person using speech input
+ * would be shown letters they cannot say to reach the control. Generated content is a picture of
+ * the initials, as a photo would be, and leaves the label to the name written next to it.
  */
 import { User } from 'lucide';
 import { el } from '../utils/dom.js';
@@ -32,7 +40,8 @@ export function initials(name) {
  * Creates an avatar.
  *
  * @param {object} [options]
- * @param {string | null} [options.name] display name; inserted as text, so it may come from the API
+ * @param {string | null} [options.name] display name, which may come from the API: only its
+ *   initials are used, and they are set as an attribute value, never parsed as markup
  * @param {'sm' | 'md' | 'lg'} [options.size] visual size; defaults to `md`
  * @returns {HTMLElement} a decorative element (`aria-hidden`)
  */
@@ -41,7 +50,8 @@ export function avatar({ name = null, size = 'md' } = {}) {
   const className = size === 'md' ? 'nx-avatar' : `nx-avatar nx-avatar--${size}`;
   return el(
     'span',
-    { className, attrs: { 'aria-hidden': 'true' }, text: letters || undefined },
+    // An attribute value is data, never markup: a hostile name stays text here as well.
+    { className, attrs: { 'aria-hidden': 'true', 'data-initials': letters || null } },
     letters ? [] : [icon(User)],
   );
 }

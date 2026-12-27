@@ -1,11 +1,13 @@
 <!doctype html>
 <!--
-  Start page of a signed-in person; the backend sends the browser here after a sign-in.
+  Start of a signed-in person; the backend sends the browser here after a sign-in, and the brand
+  link of every internal page leads here. The page shows nothing of its own: it reads which
+  organizations the person has and goes on to the page that fits (src/features/home/home-page.js).
 
   The document itself holds no data: it is the same for everyone and is served without a session.
   What the person sees comes from the browser API, which requires the session cookie; with no
-  session the script sends the browser back to the entry page (src/features/home/home-page.js).
-  The skeleton below is what is on screen until the session answer arrives.
+  session the script sends the browser to the entry page. The skeleton below is what is on screen
+  until the answers arrive.
 -->
 <html lang="pt-BR">
   <head>
@@ -32,7 +34,7 @@
             width="28"
             height="28"
           />
-          <span>Nexus</span>
+          <span class="nx-brand__name">Nexus</span>
         </a>
       </div>
     </header>
@@ -41,7 +43,7 @@
       <div class="nx-container nx-container--narrow">
         <div class="nx-stack" id="home-content" aria-live="polite" aria-busy="true">
           <div class="placeholder-glow" role="status">
-            <span class="visually-hidden">Carregando sua sessão</span>
+            <span class="visually-hidden">Carregando suas organizações</span>
             <span class="placeholder nx-skeleton nx-skeleton--title" aria-hidden="true"></span>
           </div>
           <div class="card" aria-hidden="true">

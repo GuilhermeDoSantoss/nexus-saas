@@ -149,6 +149,14 @@
   border-radius: 50%;
 }
 
+/*
+ * The initials come from the attribute the script wrote (avatar.js explains why they are not text
+ * of the element). `attr()` yields a string: whatever a name contains is drawn as letters.
+ */
+.nx-avatar[data-initials]::before {
+  content: attr(data-initials);
+}
+
 .nx-avatar--sm {
   width: 1.5rem;
   height: 1.5rem;
@@ -406,4 +414,246 @@
   margin: 0;
   font-size: var(--nx-font-size-sm);
   color: var(--nx-color-text);
+}
+
+/* The name recorded for the person; the identity under it is secondary. */
+.nx-account-menu__name {
+  margin-bottom: var(--nx-space-2);
+  font-weight: var(--nx-font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+/* The menu never grows wider than the screen, whatever the length of a name. */
+.nx-account-menu {
+  max-width: min(20rem, calc(100vw - 2 * var(--nx-space-4)));
+}
+
+/* Shown next to the avatar where there is room; on a narrow screen the avatar stands for it. */
+.nx-account-trigger__name {
+  display: none;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (width >= 768px) {
+  .nx-account-trigger__name {
+    display: inline;
+  }
+}
+
+/* -------------------------------------------------------------------- organization switcher */
+
+/*
+ * The organization on screen, in the header, and the way to another one. The wrapper may shrink
+ * so that the name is what gives way on a narrow screen: the trigger keeps its icon and its caret
+ * and cuts the name with an ellipsis.
+ */
+.nx-org-switcher {
+  min-width: 0;
+}
+
+.nx-org-switcher__trigger {
+  gap: var(--nx-space-2);
+  max-width: 100%;
+  padding-inline: var(--nx-space-2);
+  font-weight: var(--nx-font-weight-medium);
+  color: var(--nx-color-text);
+}
+
+.nx-org-switcher__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nx-org-switcher__caret {
+  color: var(--nx-color-text-subtle);
+}
+
+/*
+ * A person may belong to many organizations: the menu scrolls inside itself instead of running
+ * off the screen, and never grows wider than the screen.
+ */
+.nx-org-switcher__menu {
+  width: 20rem;
+  max-width: calc(100vw - 2 * var(--nx-space-4));
+  max-height: min(28rem, calc(100vh - var(--nx-header-height) - var(--nx-space-8)));
+  overflow-y: auto;
+}
+
+/* Name and role on two lines; a long name wraps instead of widening the menu. */
+.nx-org-switcher__item {
+  justify-content: space-between;
+  white-space: normal;
+}
+
+.nx-org-switcher__item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nx-org-switcher__item-name {
+  font-weight: var(--nx-font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.nx-org-switcher__item-meta {
+  font-size: var(--nx-font-size-xs);
+  color: var(--nx-color-text-muted);
+}
+
+/* The organization on screen: marked by the check and by weight, never by color alone. */
+.nx-org-switcher__item[aria-current='true'] .nx-org-switcher__item-name {
+  font-weight: var(--nx-font-weight-semibold);
+}
+
+.nx-org-switcher__item-check {
+  color: var(--nx-color-primary);
+}
+
+.nx-org-switcher__empty {
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-muted);
+}
+
+/* ----------------------------------------------------------------------- organization list */
+
+/* The organizations of a person, one entry each; the whole entry is the link to it. */
+.nx-org-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.nx-org-list__item {
+  position: relative;
+  display: flex;
+  gap: var(--nx-space-4);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--nx-space-4) var(--nx-space-5);
+  background-color: var(--nx-color-surface);
+  border: 1px solid var(--nx-color-border);
+  border-radius: var(--nx-radius-lg);
+  box-shadow: var(--nx-shadow-xs);
+  transition:
+    border-color var(--nx-duration-fast) ease,
+    box-shadow var(--nx-duration-fast) ease;
+}
+
+.nx-org-list__item:hover {
+  border-color: var(--nx-color-border-strong);
+  box-shadow: var(--nx-shadow-sm);
+}
+
+.nx-org-list__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-2);
+  min-width: 0;
+}
+
+.nx-org-list__name {
+  margin: 0;
+  font-size: var(--nx-font-size-lg);
+  font-weight: var(--nx-font-weight-semibold);
+  letter-spacing: var(--nx-letter-spacing-snug);
+  overflow-wrap: anywhere;
+}
+
+.nx-org-list__link,
+.nx-org-list__link:hover {
+  color: var(--nx-color-text);
+  text-decoration: none;
+}
+
+/*
+ * The link covers the entry (`stretched-link`), so the keyboard ring is drawn around the entry,
+ * which is the whole target, and not around the few words of the name. It is drawn by the same
+ * pseudo-element that makes the entry clickable, with the ring of the rest of the product
+ * (base.css); the link shows none of its own, or there would be two.
+ */
+.nx-org-list__link:focus-visible {
+  outline: none;
+}
+
+.nx-org-list__link:focus-visible::after {
+  border-radius: var(--nx-radius-lg);
+  outline: 2px solid var(--nx-color-focus);
+  outline-offset: 2px;
+}
+
+.nx-org-list__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-2);
+  align-items: center;
+  margin: 0;
+}
+
+.nx-org-list__slug {
+  color: var(--nx-color-text-muted);
+}
+
+.nx-org-list__note {
+  margin: 0;
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-muted);
+}
+
+.nx-org-list__chevron {
+  color: var(--nx-color-text-subtle);
+}
+
+/* -------------------------------------------------------------------------------------- note */
+
+/* What the person should know next to a form or a page, without the weight of a card or an alert. */
+.nx-note {
+  padding: var(--nx-space-4) var(--nx-space-5);
+  background-color: var(--nx-color-surface-subtle);
+  border: 1px solid var(--nx-color-border);
+  border-radius: var(--nx-radius-lg);
+}
+
+.nx-note__title {
+  margin: 0 0 var(--nx-space-2);
+  font-size: var(--nx-font-size-md);
+  font-weight: var(--nx-font-weight-semibold);
+}
+
+.nx-note__list {
+  padding-left: var(--nx-space-5);
+  margin: 0 0 var(--nx-space-3);
+  color: var(--nx-color-text-muted);
+}
+
+.nx-note__text {
+  margin: 0;
+  color: var(--nx-color-text-muted);
+}
+
+/* -------------------------------------------------------------------------------- invitation */
+
+/* Icon and title of the invitation card, side by side; the title wraps under a narrow screen. */
+.nx-invitation__lead {
+  display: flex;
+  gap: var(--nx-space-3);
+  align-items: center;
+}
+
+.nx-invitation__title {
+  margin: 0;
+  font-size: var(--nx-font-size-xl);
+}
+
+/* Empty until an acceptance is refused; takes no room in the stack while empty. */
+.nx-invitation__outcome:empty {
+  display: none;
 }

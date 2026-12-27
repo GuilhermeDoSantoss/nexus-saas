@@ -40,10 +40,30 @@
   min-height: var(--nx-header-height);
 }
 
-.nx-app-header__actions {
+/*
+ * Brand and organization switcher. This group takes the room the account menu leaves and may
+ * shrink (`min-width: 0`), so a long organization name is cut with an ellipsis inside the switcher
+ * instead of pushing the account menu out of a narrow screen.
+ */
+.nx-app-header__context {
   display: flex;
+  flex: 1 1 auto;
   gap: var(--nx-space-2);
   align-items: center;
+  min-width: 0;
+}
+
+.nx-app-header__actions {
+  display: flex;
+  flex: none;
+  gap: var(--nx-space-2);
+  align-items: center;
+}
+
+@media (width >= 768px) {
+  .nx-app-header__context {
+    gap: var(--nx-space-4);
+  }
 }
 
 /* ------------------------------------------------------------------------------- brand */
@@ -97,9 +117,21 @@
   margin-bottom: var(--nx-space-6);
 }
 
+/* What kind of thing the title names ("Organização"), above the title of a page about one item. */
+.nx-page-header__eyebrow {
+  margin: 0 0 var(--nx-space-1);
+  font-size: var(--nx-font-size-xs);
+  font-weight: var(--nx-font-weight-semibold);
+  color: var(--nx-color-text-subtle);
+  text-transform: uppercase;
+  letter-spacing: var(--nx-letter-spacing-wide);
+}
+
+/* A title may be a name somebody typed: a long one without spaces wraps instead of overflowing. */
 .nx-page-header__title {
   margin: 0;
   font-size: var(--nx-font-size-2xl);
+  overflow-wrap: anywhere;
 }
 
 .nx-page-header__subtitle {
@@ -122,6 +154,22 @@
 
 .nx-stack--sm {
   gap: var(--nx-space-3);
+}
+
+/* Cards side by side where there is room for two of at least 20rem, one column otherwise. */
+.nx-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--nx-space-6);
+  align-items: start;
+}
+
+/* The buttons that end a form or a card: side by side, wrapping on a narrow screen. */
+.nx-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-3);
+  align-items: center;
 }
 
 /*

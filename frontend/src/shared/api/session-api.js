@@ -28,6 +28,8 @@ const SIGN_OUT_PATH = '/app/logout';
 /**
  * @typedef {object} Session
  * @property {string} identityId platform identity of the signed-in person
+ * @property {string | null} displayName the person's name as the platform recorded it at this
+ *   sign-in, or null when the identity provider informed none; data, always written as text
  * @property {boolean} firstAccess true when this sign-in registered the identity
  * @property {string} identityProviderLogoutUrl address that also ends the provider's session
  */

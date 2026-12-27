@@ -21,8 +21,33 @@ public enum StaticPage {
   /** Public entry of the product: what it is and the way in. */
   ENTRY("/", "index.html"),
 
-  /** Start page of a signed-in person, and where a successful sign-in lands. */
-  HOME("/home", "home.html");
+  /**
+   * Start of a signed-in person, and where a successful sign-in lands. The page reads what the
+   * person belongs to and sends the browser to the screen that fits: the creation form for someone
+   * with no organization, the organization of someone with exactly one, the list otherwise.
+   */
+  HOME("/home", "home.html"),
+
+  /** The organizations of the signed-in person: where one is chosen and another can be created. */
+  ORGANIZATIONS("/organizations", "organizations.html"),
+
+  /** Form that creates an organization; the first screen of a person who belongs to none. */
+  NEW_ORGANIZATION("/new-organization", "new-organization.html"),
+
+  /**
+   * One organization. Which one is named in the query string ({@code ?organization=<id>}), which
+   * this application ignores when serving the document: the page reads it and asks the browser API,
+   * and the API resolves it against the person's active membership on every request. An identifier
+   * typed by hand therefore reveals nothing; it only changes which request is refused.
+   */
+  ORGANIZATION_OVERVIEW("/overview", "overview.html"),
+
+  /**
+   * Acceptance of an invitation. The token of the invitation travels in the fragment of the address
+   * ({@code #token=...}), which a browser never sends to a server: it reaches no access log, no
+   * trace and no {@code Referer}, and arrives only in the body of the request that accepts it.
+   */
+  INVITATION("/invitation", "invitation.html");
 
   /**
    * Scripts, style sheets, fonts and images the pages load. The build names each file after a hash

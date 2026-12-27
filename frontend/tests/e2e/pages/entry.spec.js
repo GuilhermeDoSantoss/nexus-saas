@@ -363,9 +363,9 @@ test.describe('landing page', () => {
     const notice = page.locator('main > :first-child');
     await expect(notice).toBeInViewport();
     await expect(notice).toHaveText(
-      'Em construção. Hoje funcionam a entrada com a conta e a página de início. ' +
-        'As telas de organizações, membros, projetos e tarefas descritas nesta página ' +
-        'ainda estão sendo construídas.',
+      'Em construção. Hoje você entra com a sua conta, cria organizações, alterna entre elas e ' +
+        'aceita um convite recebido. A emissão de convites e as telas de membros, projetos e ' +
+        'tarefas descritas nesta página ainda estão sendo construídas.',
     );
     const box = await notice.boundingBox();
     const action = page.getByRole('main').getByRole('link', { name: 'Entrar' }).first();
@@ -375,8 +375,8 @@ test.describe('landing page', () => {
     await expect(
       page.getByRole('region', { name: 'Organize os projetos da sua equipe no Nexus' }),
     ).toContainText(
-      'A entrada com a sua conta já funciona. A criação da organização, os convites e os ' +
-        'projetos chegam com as próximas telas.',
+      'A entrada com a sua conta e a criação da organização já funcionam. A emissão de ' +
+        'convites, os projetos e as tarefas chegam com as próximas telas.',
     );
 
     // And the questions say it in full.

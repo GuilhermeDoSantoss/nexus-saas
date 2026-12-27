@@ -6,6 +6,10 @@
  * `box-shadow` at every moment, so "the focused button has a shadow" was true while the primary
  * and secondary buttons showed no ring at all. The resting look of every control is therefore
  * recorded before the first Tab and compared at each stop.
+ *
+ * A control may draw its indicator on its own `::after` instead of on itself: a link stretched
+ * over a whole entry of a list rings the entry, which is the target, and not the few words of the
+ * link. That outline is recorded and compared in the same way.
  */
 
 /** Everything the keyboard can stop at in these pages. */
@@ -24,11 +28,13 @@ export async function rememberRestingStyles(page) {
     window.nxRestingStyles = new Map(
       [...document.querySelectorAll(selector)].map((element) => {
         const style = getComputedStyle(element);
+        const after = getComputedStyle(element, '::after');
         return [
           element,
           {
             outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`,
             boxShadow: style.boxShadow,
+            afterOutline: `${after.outlineStyle} ${after.outlineWidth} ${after.outlineColor}`,
           },
         ];
       }),
@@ -72,7 +78,17 @@ export async function focusIndicator(page) {
       Number.parseFloat(style.outlineWidth) > 0 &&
       outline !== resting.outline;
     const ringed = style.boxShadow !== 'none' && style.boxShadow !== resting.boxShadow;
-    return { name, visible: outlined || ringed };
+    // The indicator of a stretched link: an outline on the pseudo-element that covers its entry.
+    // It counts only when that pseudo-element is drawn (it has content) and has a size.
+    const after = getComputedStyle(element, '::after');
+    const afterOutline = `${after.outlineStyle} ${after.outlineWidth} ${after.outlineColor}`;
+    const outlinedAround =
+      after.content !== 'none' &&
+      after.outlineStyle !== 'none' &&
+      Number.parseFloat(after.outlineWidth) > 0 &&
+      Number.parseFloat(after.width) > 0 &&
+      afterOutline !== resting.afterOutline;
+    return { name, visible: outlined || ringed || outlinedAround };
   });
 }
 

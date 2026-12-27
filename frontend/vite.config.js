@@ -29,6 +29,10 @@ const root = import.meta.dirname;
 const PAGES = {
   index: resolve(root, 'index.html'),
   home: resolve(root, 'home.html'),
+  organizations: resolve(root, 'organizations.html'),
+  'new-organization': resolve(root, 'new-organization.html'),
+  overview: resolve(root, 'overview.html'),
+  invitation: resolve(root, 'invitation.html'),
 };
 
 /**
