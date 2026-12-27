@@ -1,9 +1,22 @@
 <!doctype html>
 <!--
-  Public entry of Nexus: what the product is and the way in. Static on purpose: everything a
-  visitor reads is in this document, so the page is complete before any script runs and for
-  whoever has scripts disabled. The script only adapts the calls to action when the visitor
-  already has a session (src/features/entry/entry-page.js).
+  Landing page of Nexus (`/`): what the product is, who it is for, how teams work in it, how the
+  data of each company is protected, what the plans are, and the way in.
+
+  Static on purpose: everything a visitor reads is in this document, so the page is complete
+  before any script runs and for whoever has scripts disabled. The sections are reached by plain
+  anchors and the questions are native <details>, so navigation needs no script either. The
+  script only adapts the calls to action when the visitor already has a session
+  (src/features/entry/entry-page.js).
+
+  Every rule stated here (limits of the plans, roles, invitation rules, audit, separation of
+  organizations) is one the backend already enforces. What is not backend behavior is said on
+  the page itself: the screens it describes are still being built (the notice at the top, the
+  caption of each illustration and the first question), buying the paid plan does not exist, and
+  its price is the value approved for homologation, written here until the plan screens read it
+  from the API. The two product pictures are illustrations built with the components of the
+  design system and example data; no customer, number of users, testimonial or certification
+  appears, because none exists.
 
   Signing in is a plain link to the backend, which redirects to the identity provider. There is
   no credential form here: the application never sees a password.
@@ -17,11 +30,12 @@
     <title>Nexus · Projetos e tarefas da sua empresa em um só lugar</title>
     <meta
       name="description"
-      content="O Nexus organiza equipes, projetos e tarefas por organização, com papéis de acesso e histórico de auditoria."
+      content="O Nexus reúne equipes, projetos e tarefas em um ambiente próprio de cada empresa, com papéis de acesso, histórico de auditoria e planos FREE e PRO."
     />
     <link rel="icon" type="image/svg+xml" href="/src/shared/brand/nexus-mark.svg" />
     <link rel="stylesheet" href="/src/shared/styles/main.css" />
     <link rel="stylesheet" href="/src/features/entry/entry.css" />
+    <link rel="stylesheet" href="/src/features/entry/entry-illustrations.css" />
     <script type="module" src="/src/features/entry/entry-page.js"></script>
   </head>
   <body class="nx-entry">
@@ -39,56 +53,437 @@
           />
           <span>Nexus</span>
         </a>
-        <a class="btn btn-secondary" href="/oauth2/authorization/keycloak" data-nx-session-action>
+        <!-- Shown from 992 px up; narrower screens reach the same sections from the footer. -->
+        <nav class="nx-entry__nav" aria-label="Seções da página">
+          <ul class="nx-entry__nav-list">
+            <li><a class="nx-entry__nav-link" href="#features">Recursos</a></li>
+            <li><a class="nx-entry__nav-link" href="#collaboration">Colaboração</a></li>
+            <li><a class="nx-entry__nav-link" href="#security">Segurança</a></li>
+            <li><a class="nx-entry__nav-link" href="#plans">Planos</a></li>
+            <li><a class="nx-entry__nav-link" href="#faq">Perguntas</a></li>
+          </ul>
+        </nav>
+        <a
+          class="btn btn-secondary nx-entry__sign-in"
+          href="/oauth2/authorization/keycloak"
+          data-nx-session-action
+        >
           Entrar
         </a>
       </div>
     </header>
 
     <main id="main" tabindex="-1">
+      <!--
+        What works today, said before anything else: the page describes the product, and the
+        screens it describes are still being built. Shortened as each screen is delivered and
+        removed with the last one.
+      -->
+      <div class="nx-entry__availability">
+        <div class="nx-container">
+          <p class="nx-entry__availability-text">
+            <strong>Em construção.</strong>
+            Hoje funcionam a entrada com a conta e a página de início. As telas de organizações,
+            membros, projetos e tarefas descritas nesta página ainda estão sendo construídas.
+          </p>
+        </div>
+      </div>
       <section class="nx-entry__hero" aria-labelledby="hero-title">
         <div class="nx-container">
           <div id="entry-notice" aria-live="polite"></div>
-          <p class="nx-entry__eyebrow">Gestão de projetos para empresas</p>
-          <h1 class="nx-entry__title" id="hero-title">
-            Projetos e tarefas da sua empresa em um só lugar
-          </h1>
-          <p class="nx-entry__lead">
-            O Nexus organiza equipes, projetos e tarefas por organização, com papéis de acesso
-            definidos e histórico de auditoria do que foi alterado.
-          </p>
-          <div class="nx-entry__actions">
-            <a
-              class="btn btn-primary btn-lg"
-              href="/oauth2/authorization/keycloak"
-              data-nx-session-action
-            >
-              <span data-nx-session-label>Entrar</span>
-              <svg
-                class="nx-icon"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-                focusable="false"
+          <div class="nx-entry__hero-grid">
+            <div>
+              <p class="nx-entry__eyebrow">Gestão de projetos para empresas</p>
+              <h1 class="nx-entry__title" id="hero-title">
+                Projetos e tarefas da sua empresa em um só lugar
+              </h1>
+              <p class="nx-entry__lead">
+                O Nexus reúne equipes, projetos e tarefas em um ambiente próprio de cada empresa.
+                Cada pessoa vê e altera apenas o que o papel dela permite, e as alterações ficam
+                registradas.
+              </p>
+              <div class="nx-entry__actions">
+                <a
+                  class="btn btn-primary btn-lg"
+                  href="/oauth2/authorization/keycloak"
+                  data-nx-session-action
+                >
+                  <span data-nx-session-label>Entrar</span>
+                  <svg
+                    class="nx-icon"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="M5 12h14" />
+                    <path d="m12 5 7 7-7 7" />
+                  </svg>
+                </a>
+                <a class="btn btn-secondary btn-lg" href="#features">Conhecer os recursos</a>
+              </div>
+              <p class="nx-entry__hero-note">
+                Toda organização começa no plano FREE, com até 5 projetos ativos.
+              </p>
+            </div>
+
+            <!--
+              Illustration, not a capture: the project and task screens are not built yet. It is
+              one image for assistive technology (role="img"), described by its label, so the
+              example rows are not read as if they were content of the page.
+            -->
+            <figure class="nx-illustration">
+              <div
+                class="nx-illustration__frame"
+                role="img"
+                aria-label="Ilustração de um projeto no Nexus: quatro tarefas, uma em cada situação (concluída, em andamento, bloqueada e a fazer), três delas com responsável e uma ainda sem, e o uso do plano, com 3 de 5 projetos ativos."
               >
-                <path d="M5 12h14" />
-                <path d="m12 5 7 7-7 7" />
-              </svg>
-            </a>
+                <div class="nx-illustration__bar">
+                  <span class="nx-illustration__context">
+                    <span class="nx-avatar nx-avatar--sm">LD</span>
+                    <span>Lume Digital</span>
+                  </span>
+                  <span class="badge nx-badge">Plano FREE</span>
+                </div>
+                <div class="nx-illustration__body">
+                  <div class="nx-illustration__heading">
+                    <div>
+                      <div class="nx-illustration__label">Projeto</div>
+                      <div class="nx-illustration__title">Portal do cliente</div>
+                    </div>
+                    <span class="badge nx-badge nx-badge--success">
+                      <span class="nx-badge__dot"></span>
+                      Ativo
+                    </span>
+                  </div>
+                  <div class="nx-illustration__rows">
+                    <div class="nx-illustration__row">
+                      <span class="nx-illustration__row-title">Definir o escopo com o cliente</span>
+                      <span class="nx-avatar nx-avatar--sm">AS</span>
+                      <span class="badge nx-badge nx-badge--success">Concluída</span>
+                    </div>
+                    <div class="nx-illustration__row">
+                      <span class="nx-illustration__row-title">Montar o protótipo navegável</span>
+                      <span class="nx-avatar nx-avatar--sm">BL</span>
+                      <span class="badge nx-badge nx-badge--primary">Em andamento</span>
+                    </div>
+                    <div class="nx-illustration__row">
+                      <span class="nx-illustration__row-title">Revisar os textos das páginas</span>
+                      <span class="nx-avatar nx-avatar--sm">CM</span>
+                      <span class="badge nx-badge nx-badge--warning">Bloqueada</span>
+                    </div>
+                    <div class="nx-illustration__row">
+                      <span class="nx-illustration__row-title">Publicar em homologação</span>
+                      <span class="nx-avatar nx-avatar--sm nx-illustration__unassigned"></span>
+                      <span class="badge nx-badge">A fazer</span>
+                    </div>
+                  </div>
+                  <div class="nx-illustration__usage">
+                    <div class="nx-illustration__usage-text">
+                      <span>Projetos ativos</span>
+                      <span>3 de 5</span>
+                    </div>
+                    <div class="nx-illustration__meter">
+                      <span class="nx-illustration__meter-fill"></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <figcaption class="nx-illustration__caption">
+                Ilustração com dados de exemplo. Esta tela ainda não está disponível.
+              </figcaption>
+            </figure>
           </div>
         </div>
       </section>
 
-      <section class="nx-entry__features" aria-labelledby="features-title">
+      <section
+        class="nx-entry__section nx-entry__section--tinted"
+        id="features"
+        aria-labelledby="features-title"
+      >
         <div class="nx-container">
-          <h2 class="nx-entry__section-title" id="features-title">
-            Feito para o trabalho de equipes em empresas
-          </h2>
+          <div class="nx-entry__section-header">
+            <p class="nx-entry__eyebrow">Recursos</p>
+            <h2 class="nx-entry__section-title" id="features-title">
+              Como a equipe se organiza no Nexus
+            </h2>
+            <p class="nx-entry__section-lead">
+              Para equipes que hoje acompanham o trabalho em planilhas, mensagens e
+              <span class="text-nowrap">e-mails:</span>
+              um lugar só para saber o que existe, quem está responsável e em que situação está.
+            </p>
+          </div>
+          <ul class="nx-entry__feature-list">
+            <li class="nx-entry__feature">
+              <span class="nx-entry__feature-icon">
+                <svg
+                  class="nx-icon nx-icon--lg"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2"
+                  />
+                  <path d="M8 10v4" />
+                  <path d="M12 10v2" />
+                  <path d="M16 10v6" />
+                </svg>
+              </span>
+              <h3 class="nx-entry__feature-title">Projetos com participantes definidos</h3>
+              <p class="nx-entry__feature-text">
+                Cada projeto reúne as pessoas que participam dele. Gestores, membros e leitores veem
+                apenas os projetos de que participam; proprietários e administradores veem todos.
+              </p>
+            </li>
+            <li class="nx-entry__feature">
+              <span class="nx-entry__feature-icon">
+                <svg
+                  class="nx-icon nx-icon--lg"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="M13 5h8" />
+                  <path d="M13 12h8" />
+                  <path d="M13 19h8" />
+                  <path d="m3 17 2 2 4-4" />
+                  <path d="m3 7 2 2 4-4" />
+                </svg>
+              </span>
+              <h3 class="nx-entry__feature-title">Tarefas com responsável, prazo e situação</h3>
+              <p class="nx-entry__feature-text">
+                Cada tarefa tem título e situação e, quando fizer sentido, responsável e prazo. As
+                situações são cinco: a fazer, em andamento, bloqueada, concluída e cancelada.
+              </p>
+            </li>
+            <li class="nx-entry__feature">
+              <span class="nx-entry__feature-icon">
+                <svg
+                  class="nx-icon nx-icon--lg"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <rect width="20" height="5" x="2" y="3" rx="1" />
+                  <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+                  <path d="M10 12h4" />
+                </svg>
+              </span>
+              <h3 class="nx-entry__feature-title">Arquivamento que preserva o histórico</h3>
+              <p class="nx-entry__feature-text">
+                Projeto encerrado é arquivado: continua disponível para consulta e deixa de contar
+                no limite do plano. Nesta versão, o arquivamento não pode ser desfeito.
+              </p>
+            </li>
+            <li class="nx-entry__feature">
+              <span class="nx-entry__feature-icon">
+                <svg
+                  class="nx-icon nx-icon--lg"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="m12 14 4-4" />
+                  <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+                </svg>
+              </span>
+              <h3 class="nx-entry__feature-title">Uso do plano aberto à equipe</h3>
+              <p class="nx-entry__feature-text">
+                Todas as pessoas da organização podem consultar o plano em vigor, o limite de
+                projetos ativos e quanto dele já está em uso.
+              </p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="nx-entry__section" id="collaboration" aria-labelledby="collaboration-title">
+        <div class="nx-container">
+          <div class="nx-entry__section-header">
+            <p class="nx-entry__eyebrow">Colaboração</p>
+            <h2 class="nx-entry__section-title" id="collaboration-title">
+              Convide a equipe e defina o que cada pessoa pode fazer
+            </h2>
+            <p class="nx-entry__section-lead">
+              A organização é o espaço da sua empresa no Nexus. Quem a cria convida as demais
+              pessoas e escolhe o papel de cada uma.
+            </p>
+          </div>
+          <div class="nx-entry__split">
+            <ol class="nx-entry__steps">
+              <li class="nx-entry__step">
+                <h3 class="nx-entry__step-title">Criação da organização</h3>
+                <p class="nx-entry__step-text">
+                  Quem cria a organização torna-se proprietário dela, e a organização começa no
+                  plano FREE.
+                </p>
+              </li>
+              <li class="nx-entry__step">
+                <h3 class="nx-entry__step-title">Convite por link</h3>
+                <p class="nx-entry__step-text">
+                  Proprietários e administradores convidam um endereço de
+                  <span class="text-nowrap">e-mail,</span>
+                  já com o papel da pessoa. O link aparece uma única vez para quem convida e vale
+                  por 7 dias. O Nexus não envia
+                  <span class="text-nowrap">e-mails:</span>
+                  é você quem repassa o link.
+                </p>
+              </li>
+              <li class="nx-entry__step">
+                <h3 class="nx-entry__step-title">Aceite pela pessoa convidada</h3>
+                <p class="nx-entry__step-text">
+                  Só quem entra com o endereço de
+                  <span class="text-nowrap">e-mail</span>
+                  convidado, já verificado no provedor de identidade, consegue aceitar. A partir
+                  daí, participa da organização com o papel definido.
+                </p>
+              </li>
+            </ol>
+
+            <!-- Illustration, not a capture: the members screen is not built yet. -->
+            <figure class="nx-illustration">
+              <div
+                class="nx-illustration__frame"
+                role="img"
+                aria-label="Ilustração da lista de membros de uma organização no Nexus: cinco pessoas, uma em cada papel (proprietário, administrador, gestor, membro e leitor), e um convite pendente que expira em 7 dias."
+              >
+                <div class="nx-illustration__bar">
+                  <span class="nx-illustration__context">
+                    <span class="nx-avatar nx-avatar--sm">LD</span>
+                    <span>Lume Digital</span>
+                  </span>
+                  <span class="nx-illustration__label">Membros</span>
+                </div>
+                <div class="nx-illustration__body">
+                  <div class="nx-illustration__rows">
+                    <div class="nx-illustration__row nx-illustration__row--person">
+                      <span class="nx-avatar">AS</span>
+                      <span class="nx-illustration__row-title">Ana Souza</span>
+                      <span class="badge nx-badge nx-badge--primary">Proprietário</span>
+                    </div>
+                    <div class="nx-illustration__row nx-illustration__row--person">
+                      <span class="nx-avatar">BL</span>
+                      <span class="nx-illustration__row-title">Bruno Lima</span>
+                      <span class="badge nx-badge">Administrador</span>
+                    </div>
+                    <div class="nx-illustration__row nx-illustration__row--person">
+                      <span class="nx-avatar">CM</span>
+                      <span class="nx-illustration__row-title">Carla Mendes</span>
+                      <span class="badge nx-badge">Gestor</span>
+                    </div>
+                    <div class="nx-illustration__row nx-illustration__row--person">
+                      <span class="nx-avatar">DR</span>
+                      <span class="nx-illustration__row-title">Diego Rocha</span>
+                      <span class="badge nx-badge">Membro</span>
+                    </div>
+                    <div class="nx-illustration__row nx-illustration__row--person">
+                      <span class="nx-avatar">EP</span>
+                      <span class="nx-illustration__row-title">Elisa Prado</span>
+                      <span class="badge nx-badge">Leitor</span>
+                    </div>
+                    <div class="nx-illustration__row nx-illustration__row--person">
+                      <span class="nx-avatar nx-illustration__unassigned"></span>
+                      <span class="nx-illustration__row-title">
+                        Convite para Membro
+                        <span class="nx-illustration__row-detail">Expira em 7 dias</span>
+                      </span>
+                      <span class="badge nx-badge nx-badge--warning">Pendente</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <figcaption class="nx-illustration__caption">
+                Ilustração com dados de exemplo. Esta tela ainda não está disponível.
+              </figcaption>
+            </figure>
+          </div>
+
+          <h3 class="nx-entry__subsection-title">O que cada papel pode fazer</h3>
+          <dl class="nx-entry__roles">
+            <div class="nx-entry__role">
+              <dt class="nx-entry__role-name">Proprietário</dt>
+              <dd class="nx-entry__role-text">
+                Administra tudo na organização: configurações, pessoas, projetos, plano e auditoria.
+              </dd>
+            </div>
+            <div class="nx-entry__role">
+              <dt class="nx-entry__role-name">Administrador</dt>
+              <dd class="nx-entry__role-text">
+                Cuida de convites, de membros que não são proprietários e de todos os projetos, e
+                consulta a auditoria. Não contrata plano nem torna alguém proprietário.
+              </dd>
+            </div>
+            <div class="nx-entry__role">
+              <dt class="nx-entry__role-name">Gestor</dt>
+              <dd class="nx-entry__role-text">
+                Cria projetos e conduz os projetos de que participa: tarefas, responsáveis e
+                participantes.
+              </dd>
+            </div>
+            <div class="nx-entry__role">
+              <dt class="nx-entry__role-name">Membro</dt>
+              <dd class="nx-entry__role-text">
+                Vê os projetos de que participa e atualiza a situação das tarefas pelas quais é
+                responsável.
+              </dd>
+            </div>
+            <div class="nx-entry__role">
+              <dt class="nx-entry__role-name">Leitor</dt>
+              <dd class="nx-entry__role-text">
+                Acompanha os projetos de que participa, sem alterar nada.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section
+        class="nx-entry__section nx-entry__section--brand"
+        id="security"
+        aria-labelledby="security-title"
+      >
+        <div class="nx-container">
+          <div class="nx-entry__section-header">
+            <p class="nx-entry__eyebrow">Segurança</p>
+            <h2 class="nx-entry__section-title" id="security-title">
+              Os dados de cada empresa ficam com ela
+            </h2>
+            <p class="nx-entry__section-lead">
+              A separação entre organizações e as permissões são decididas no servidor e no banco de
+              dados, não na tela.
+            </p>
+          </div>
           <ul class="nx-entry__feature-list">
             <li class="nx-entry__feature">
               <span class="nx-entry__feature-icon">
@@ -115,8 +510,8 @@
               </span>
               <h3 class="nx-entry__feature-title">Cada organização no seu espaço</h3>
               <p class="nx-entry__feature-text">
-                Cada empresa trabalha em um ambiente próprio. Os dados de uma organização não ficam
-                visíveis para outra.
+                Os dados de uma organização não ficam visíveis para outra. A separação é aplicada
+                pelo banco de dados em cada consulta, além das verificações da aplicação.
               </p>
             </li>
             <li class="nx-entry__feature">
@@ -141,8 +536,8 @@
               </span>
               <h3 class="nx-entry__feature-title">Papéis e permissões</h3>
               <p class="nx-entry__feature-text">
-                Proprietários, administradores, membros e leitores têm permissões distintas,
-                conferidas pelo servidor a cada ação.
+                O que cada papel pode fazer é conferido pelo servidor a cada ação. A tela apenas
+                reflete essa decisão: esconder um botão nunca é o controle.
               </p>
             </li>
             <li class="nx-entry__feature">
@@ -166,18 +561,450 @@
               </span>
               <h3 class="nx-entry__feature-title">Histórico de auditoria</h3>
               <p class="nx-entry__feature-text">
-                As alterações relevantes ficam registradas com autor, data e o recurso afetado, para
-                consulta de quem administra a organização.
+                As alterações relevantes ficam registradas com autor, data e recurso afetado. A
+                aplicação não consegue editar nem apagar um registro, que é consultado por
+                proprietários e administradores.
+              </p>
+            </li>
+            <li class="nx-entry__feature">
+              <span class="nx-entry__feature-icon">
+                <svg
+                  class="nx-icon nx-icon--lg"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"
+                  />
+                  <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+                </svg>
+              </span>
+              <h3 class="nx-entry__feature-title">A senha não passa pela aplicação</h3>
+              <p class="nx-entry__feature-text">
+                A entrada acontece no provedor de identidade, que é quem guarda a senha. A aplicação
+                não a recebe, e a sessão fica em um cookie que o código da página não consegue ler.
               </p>
             </li>
           </ul>
         </div>
       </section>
+
+      <section
+        class="nx-entry__section nx-entry__section--tinted"
+        id="plans"
+        aria-labelledby="plans-title"
+      >
+        <div class="nx-container">
+          <div class="nx-entry__section-header">
+            <p class="nx-entry__eyebrow">Planos</p>
+            <h2 class="nx-entry__section-title" id="plans-title">
+              FREE e PRO: a diferença é o número de projetos ativos
+            </h2>
+            <p class="nx-entry__section-lead">
+              Os recursos são os mesmos nos dois planos. Projetos arquivados não contam no limite.
+            </p>
+          </div>
+          <div class="nx-entry__plans">
+            <article class="nx-entry__plan" aria-labelledby="plan-free-title">
+              <div class="nx-entry__plan-heading">
+                <h3 class="nx-entry__plan-name" id="plan-free-title">FREE</h3>
+              </div>
+              <p class="nx-entry__plan-price">Sem custo</p>
+              <p class="nx-entry__plan-limit">Até 5 projetos ativos</p>
+              <ul class="nx-entry__check-list">
+                <li class="nx-entry__check-item">
+                  <svg
+                    class="nx-icon"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                  <span>Plano de toda organização ao ser criada</span>
+                </li>
+                <li class="nx-entry__check-item">
+                  <svg
+                    class="nx-icon"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                  <span>Sem prazo de validade</span>
+                </li>
+                <li class="nx-entry__check-item">
+                  <svg
+                    class="nx-icon"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                  <span>Arquivar um projeto libera uma vaga</span>
+                </li>
+              </ul>
+            </article>
+            <article
+              class="nx-entry__plan nx-entry__plan--featured"
+              aria-labelledby="plan-pro-title"
+            >
+              <div class="nx-entry__plan-heading">
+                <h3 class="nx-entry__plan-name" id="plan-pro-title">PRO</h3>
+                <span class="badge nx-badge nx-badge--warning">
+                  Contratação ainda não disponível
+                </span>
+              </div>
+              <p class="nx-entry__plan-price">
+                R$&nbsp;49,90
+                <span class="nx-entry__plan-period">por 30 dias, em pagamento único</span>
+              </p>
+              <p class="nx-entry__plan-limit">Até 50 projetos ativos</p>
+              <ul class="nx-entry__check-list">
+                <li class="nx-entry__check-item">
+                  <svg
+                    class="nx-icon"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                  <span>Contratado pelo proprietário da organização</span>
+                </li>
+                <li class="nx-entry__check-item">
+                  <svg
+                    class="nx-icon"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                  <span>Sem renovação automática</span>
+                </li>
+                <li class="nx-entry__check-item">
+                  <svg
+                    class="nx-icon"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                  <span>
+                    Ao fim do período, a organização volta ao FREE com projetos, dados e histórico
+                    preservados
+                  </span>
+                </li>
+              </ul>
+            </article>
+          </div>
+          <p class="nx-entry__plans-note">
+            Incluídos nos dois planos: membros e convites com cinco papéis, tarefas com responsável,
+            prazo e situação, histórico de auditoria e separação de dados por organização.
+          </p>
+          <p class="nx-entry__plans-note">
+            O valor do PRO é o definido para a homologação do produto. Nenhuma cobrança é feita
+            nesta versão.
+          </p>
+        </div>
+      </section>
+
+      <section class="nx-entry__section" id="faq" aria-labelledby="faq-title">
+        <div class="nx-container nx-entry__faq-layout">
+          <div class="nx-entry__section-header">
+            <p class="nx-entry__eyebrow">Perguntas</p>
+            <h2 class="nx-entry__section-title" id="faq-title">Perguntas e respostas</h2>
+          </div>
+          <div class="nx-entry__faq">
+            <details class="nx-entry__faq-item">
+              <summary class="nx-entry__faq-question">
+                <span>O que já funciona nesta versão?</span>
+                <svg
+                  class="nx-icon nx-entry__faq-chevron"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p class="nx-entry__faq-answer">
+                A entrada com a sua conta e a página de início. As telas de organizações, membros e
+                convites, projetos, tarefas, planos e auditoria ainda estão sendo construídas. As
+                regras descritas nesta página (papéis, limites dos planos, convites, auditoria e
+                separação por organização) já são aplicadas pelo servidor.
+              </p>
+            </details>
+            <details class="nx-entry__faq-item">
+              <summary class="nx-entry__faq-question">
+                <span>Os dados da minha empresa ficam separados dos de outras empresas?</span>
+                <svg
+                  class="nx-icon nx-entry__faq-chevron"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p class="nx-entry__faq-answer">
+                Sim. Cada empresa trabalha em uma organização própria, e o banco de dados só devolve
+                a cada consulta as informações da organização em uso. Quem não participa de uma
+                organização não tem acesso a nada dela.
+              </p>
+            </details>
+            <details class="nx-entry__faq-item">
+              <summary class="nx-entry__faq-question">
+                <span>Como entro no Nexus? Preciso criar uma senha?</span>
+                <svg
+                  class="nx-icon nx-entry__faq-chevron"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p class="nx-entry__faq-answer">
+                Você entra pelo botão Entrar, com a sua conta no provedor de identidade. A senha
+                fica com ele: a aplicação não a recebe nem a guarda. Nesta versão não há cadastro
+                aberto: a conta é criada por quem administra o provedor de identidade.
+              </p>
+            </details>
+            <details class="nx-entry__faq-item">
+              <summary class="nx-entry__faq-question">
+                <span>Posso participar de mais de uma organização?</span>
+                <svg
+                  class="nx-icon nx-entry__faq-chevron"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p class="nx-entry__faq-answer">
+                Sim. A mesma conta pode participar de várias organizações, com um papel em cada uma.
+                Os dados de cada organização continuam separados.
+              </p>
+            </details>
+            <details class="nx-entry__faq-item">
+              <summary class="nx-entry__faq-question">
+                <span>Como convido a minha equipe?</span>
+                <svg
+                  class="nx-icon nx-entry__faq-chevron"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p class="nx-entry__faq-answer">
+                Proprietários e administradores criam um convite para o endereço de
+                <span class="text-nowrap">e-mail</span>
+                da pessoa, com o papel que ela terá. O link do convite aparece uma única vez e vale
+                por 7 dias; o Nexus não envia
+                <span class="text-nowrap">e-mails,</span>
+                então é você quem repassa o link. Só a pessoa convidada consegue aceitá-lo.
+              </p>
+            </details>
+            <details class="nx-entry__faq-item">
+              <summary class="nx-entry__faq-question">
+                <span>O que acontece quando a organização atinge o limite de projetos?</span>
+                <svg
+                  class="nx-icon nx-entry__faq-chevron"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p class="nx-entry__faq-answer">
+                A criação de novos projetos é recusada até que haja uma vaga. Nada é apagado: os
+                projetos existentes continuam funcionando, e arquivar um deles libera a vaga. Quando
+                o período do PRO termina com mais projetos ativos do que o FREE permite, também nada
+                é apagado: novos projetos voltam a ser criados quando o número de ativos fica abaixo
+                do limite.
+              </p>
+            </details>
+            <details class="nx-entry__faq-item">
+              <summary class="nx-entry__faq-question">
+                <span>Já é possível contratar o PRO?</span>
+                <svg
+                  class="nx-icon nx-entry__faq-chevron"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p class="nx-entry__faq-answer">
+                Ainda não. Nesta versão todas as organizações usam o plano FREE, e a contratação do
+                PRO ainda não está disponível. O valor mostrado é o definido para a homologação do
+                produto: nenhuma cobrança é feita.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section class="nx-entry__section nx-entry__section--closing" aria-labelledby="closing-title">
+        <div class="nx-container">
+          <div class="nx-entry__closing">
+            <div>
+              <h2 class="nx-entry__closing-title" id="closing-title">
+                Organize os projetos da sua equipe no Nexus
+              </h2>
+              <p class="nx-entry__closing-text">
+                A entrada com a sua conta já funciona. A criação da organização, os convites e os
+                projetos chegam com as próximas telas.
+              </p>
+            </div>
+            <a
+              class="btn btn-primary btn-lg"
+              href="/oauth2/authorization/keycloak"
+              data-nx-session-action
+            >
+              <span data-nx-session-label>Entrar</span>
+              <svg
+                class="nx-icon"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </a>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer class="nx-footer">
-      <div class="nx-container">
-        Nexus SaaS · Plataforma para gestão de organizações, equipes, projetos e tarefas
+      <div class="nx-container nx-entry__footer-grid">
+        <div>
+          <span class="nx-brand">
+            <img
+              class="nx-brand__mark"
+              src="/src/shared/brand/nexus-mark.svg"
+              alt=""
+              width="28"
+              height="28"
+            />
+            <span>Nexus</span>
+          </span>
+          <p class="nx-entry__footer-text">
+            Nexus SaaS · Plataforma para gestão de organizações, equipes, projetos e tarefas
+          </p>
+        </div>
+        <nav aria-label="Seções da página, no rodapé">
+          <ul class="nx-entry__footer-links">
+            <li><a class="nx-entry__footer-link" href="#features">Recursos</a></li>
+            <li><a class="nx-entry__footer-link" href="#collaboration">Colaboração</a></li>
+            <li><a class="nx-entry__footer-link" href="#security">Segurança</a></li>
+            <li><a class="nx-entry__footer-link" href="#plans">Planos</a></li>
+            <li><a class="nx-entry__footer-link" href="#faq">Perguntas</a></li>
+          </ul>
+        </nav>
       </div>
     </footer>
   </body>

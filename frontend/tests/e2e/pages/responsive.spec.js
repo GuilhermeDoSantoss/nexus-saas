@@ -81,7 +81,10 @@ test.describe('responsive layout', () => {
 
         if (touch) {
           const small = await page.evaluate((minimum) => {
-            const interactive = 'a.btn, button.btn, .form-control, .form-select';
+            // Buttons and fields of every page, plus what a finger operates on the landing
+            // page: the questions and the footer links, the only links to its sections on a phone.
+            const interactive =
+              'a.btn, button.btn, .form-control, .form-select, summary, .nx-entry__footer-link';
             return [...document.querySelectorAll(interactive)]
               .filter((element) => !element.closest('.modal, .offcanvas, .dropdown-menu'))
               .map((element) => ({ element, box: element.getBoundingClientRect() }))

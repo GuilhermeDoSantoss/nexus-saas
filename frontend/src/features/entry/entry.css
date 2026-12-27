@@ -1,6 +1,13 @@
 /*
- * Public entry page. Light surface with one quiet brand tint behind the headline; no image, no
- * animation and nothing that shifts while the page loads.
+ * Landing page (`/`). One long document divided into sections with alternating surfaces, so the
+ * rhythm comes from the background and the spacing rather than from boxes around everything.
+ * Nothing loads late and nothing shifts while the page renders. The only motion is the hover of a
+ * link, the chevron of an open question and the scroll to a section, which is smooth unless the
+ * person asked the system for less motion (base.css).
+ *
+ * Layout rule of the page: one column until there is room for two. Every grid below starts as a
+ * single column and gains columns at a breakpoint, so the 360 px layout is the default and never
+ * an afterthought.
  */
 .nx-entry {
   display: flex;
@@ -12,26 +19,96 @@
   flex: 1;
 }
 
+/* ------------------------------------------------------------------------------ availability */
+
+/*
+ * What already works, stated above everything else in the page. The attention colors set it
+ * apart from the content without the weight of an alert: it is information, not an error. It is
+ * part of the content, so it scrolls away while the header stays.
+ */
+.nx-entry__availability {
+  padding-block: var(--nx-space-3);
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-warning-text);
+  background-color: var(--nx-color-warning-subtle);
+  border-bottom: 1px solid var(--nx-color-warning-border);
+}
+
+.nx-entry__availability-text {
+  margin: 0;
+}
+
+/* ------------------------------------------------------------------------------------ header */
+
+/* Sticky, so the way in stays one click away at any point of a long page. */
 .nx-entry__header {
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+  background-color: var(--nx-color-surface);
   border-bottom: 1px solid var(--nx-color-border);
 }
 
 .nx-entry__bar {
   display: flex;
-  gap: var(--nx-space-4);
+  gap: var(--nx-space-6);
   align-items: center;
-  justify-content: space-between;
   min-height: var(--nx-header-height);
 }
 
+/*
+ * Section links. Hidden below 992 px, where they would not fit beside the brand and the sign-in
+ * button; the footer repeats them at every width, so no section is unreachable on a phone.
+ */
+.nx-entry__nav {
+  display: none;
+}
+
+.nx-entry__nav-list {
+  display: flex;
+  gap: var(--nx-space-1);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.nx-entry__nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--nx-control-height);
+  padding-inline: var(--nx-space-3);
+  font-weight: var(--nx-font-weight-medium);
+  color: var(--nx-color-text-muted);
+  text-decoration: none;
+  border-radius: var(--nx-radius-md);
+}
+
+.nx-entry__nav-link:hover {
+  color: var(--nx-color-text);
+  background-color: var(--nx-color-surface-sunken);
+}
+
+/* Pushed to the far end whether or not the section links are on screen. */
+.nx-entry__sign-in {
+  margin-inline-start: auto;
+}
+
+/* -------------------------------------------------------------------------------------- hero */
+
 /* One soft radial tint, anchored to the top right: brand presence without a heavy gradient. */
 .nx-entry__hero {
-  padding-block: var(--nx-space-12) var(--nx-space-12);
+  padding-block: var(--nx-space-12);
   background-image: radial-gradient(
     80rem 28rem at 100% 0%,
-    var(--nx-indigo-50) 0%,
+    var(--nx-color-primary-subtle) 0%,
     var(--nx-color-surface) 70%
   );
+}
+
+.nx-entry__hero-grid {
+  display: grid;
+  gap: var(--nx-space-10);
+  align-items: center;
 }
 
 .nx-entry__eyebrow {
@@ -65,18 +142,66 @@
   margin-top: var(--nx-space-8);
 }
 
-.nx-entry__features {
+/* On a phone each action takes the full row: two buttons of different widths look unfinished. */
+.nx-entry__actions > .btn {
+  flex: 1 1 100%;
+}
+
+.nx-entry__hero-note {
+  margin: var(--nx-space-4) 0 0;
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-subtle);
+}
+
+/* ---------------------------------------------------------------------------------- sections */
+.nx-entry__section {
   padding-block: var(--nx-space-12);
+}
+
+.nx-entry__section--tinted {
   background-color: var(--nx-color-bg);
-  border-top: 1px solid var(--nx-color-border);
+  border-block: 1px solid var(--nx-color-border);
+}
+
+/*
+ * The one dark band of the page, kept for the security section: the change of surface marks it
+ * as the part a buyer looks for. Text and icon colors are the on-brand tokens, whose contrast
+ * against this surface the token test checks.
+ */
+.nx-entry__section--brand {
+  /* Bootstrap colors headings through this variable, not through inheritance. */
+  --bs-heading-color: var(--nx-color-text-on-brand);
+
+  color: var(--nx-color-text-on-brand);
+  background-color: var(--nx-color-surface-brand);
+}
+
+.nx-entry__section-header {
+  max-width: var(--nx-content-width-narrow);
+  margin-bottom: var(--nx-space-10);
 }
 
 .nx-entry__section-title {
-  max-width: 30ch;
-  margin: 0 0 var(--nx-space-8);
+  margin: 0;
   font-size: var(--nx-font-size-2xl);
 }
 
+.nx-entry__section-lead {
+  margin: var(--nx-space-4) 0 0;
+  font-size: var(--nx-font-size-lg);
+  color: var(--nx-color-text-muted);
+}
+
+.nx-entry__section--brand .nx-entry__eyebrow {
+  color: var(--nx-color-accent-on-brand);
+}
+
+.nx-entry__section--brand .nx-entry__section-lead,
+.nx-entry__section--brand .nx-entry__feature-text {
+  color: var(--nx-color-text-on-brand-muted);
+}
+
+/* ------------------------------------------------------------------- features and safeguards */
 .nx-entry__feature-list {
   display: grid;
   gap: var(--nx-space-8);
@@ -98,6 +223,12 @@
   border-radius: var(--nx-radius-lg);
 }
 
+.nx-entry__section--brand .nx-entry__feature-icon {
+  color: var(--nx-color-icon-on-brand);
+  background-color: var(--nx-color-surface-brand-raised);
+  border-color: var(--nx-color-border-on-brand);
+}
+
 .nx-entry__feature-title {
   margin: 0 0 var(--nx-space-2);
   font-size: var(--nx-font-size-lg);
@@ -108,20 +239,400 @@
   color: var(--nx-color-text-muted);
 }
 
+/* ----------------------------------------------------------------------------- collaboration */
+
+/* Text beside its picture; the same two columns serve the hero. */
+.nx-entry__split {
+  display: grid;
+  gap: var(--nx-space-10);
+  align-items: start;
+}
+
+/*
+ * Numbered steps. The number is drawn by a counter so it cannot drift from the order of the
+ * list, which is what a screen reader announces.
+ */
+.nx-entry__steps {
+  display: grid;
+  gap: var(--nx-space-8);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  counter-reset: nx-entry-step;
+}
+
+.nx-entry__step {
+  position: relative;
+  padding-inline-start: calc(2rem + var(--nx-space-4));
+  counter-increment: nx-entry-step;
+}
+
+.nx-entry__step::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  font-size: var(--nx-font-size-sm);
+  font-weight: var(--nx-font-weight-semibold);
+  color: var(--nx-color-info-text);
+  content: counter(nx-entry-step);
+  background-color: var(--nx-color-info-subtle);
+  border: 1px solid var(--nx-color-info-border);
+  border-radius: 50%;
+}
+
+.nx-entry__step-title {
+  margin: 0 0 var(--nx-space-2);
+  font-size: var(--nx-font-size-lg);
+
+  /* Same height as the number beside it, so the first line of the title sits on its center. */
+  line-height: 2rem;
+}
+
+.nx-entry__step-text {
+  margin: 0;
+  color: var(--nx-color-text-muted);
+}
+
+.nx-entry__subsection-title {
+  margin: var(--nx-space-12) 0 var(--nx-space-5);
+  font-size: var(--nx-font-size-xl);
+}
+
+/* Roles as rows of one panel: name and description, stacked until there is room for both. */
+.nx-entry__roles {
+  margin: 0;
+  background-color: var(--nx-color-surface);
+  border: 1px solid var(--nx-color-border);
+  border-radius: var(--nx-radius-lg);
+}
+
+.nx-entry__role {
+  display: grid;
+  gap: var(--nx-space-1);
+  padding: var(--nx-space-4) var(--nx-space-5);
+}
+
+.nx-entry__role + .nx-entry__role {
+  border-top: 1px solid var(--nx-color-border);
+}
+
+.nx-entry__role-name {
+  font-weight: var(--nx-font-weight-semibold);
+}
+
+.nx-entry__role-text {
+  margin: 0;
+  color: var(--nx-color-text-muted);
+}
+
+/* ------------------------------------------------------------------------------------- plans */
+.nx-entry__plans {
+  display: grid;
+  gap: var(--nx-space-6);
+}
+
+.nx-entry__plan {
+  display: flex;
+  flex-direction: column;
+  padding: var(--nx-space-6);
+  background-color: var(--nx-color-surface);
+  border: 1px solid var(--nx-color-border);
+  border-radius: var(--nx-radius-xl);
+}
+
+/*
+ * The paid plan is told apart by a tinted border and a slight lift, never by size: the two cards
+ * keep the same dimensions, so neither plan is pushed.
+ */
+.nx-entry__plan--featured {
+  border-color: var(--nx-color-primary-subtle-border);
+  box-shadow: var(--nx-shadow-sm);
+}
+
+/*
+ * Name of the plan and, on the paid one, its availability. The minimum height is the height of a
+ * badge, so the prices of the two cards start on the same line whether or not a badge is there.
+ */
+.nx-entry__plan-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 1.75rem;
+}
+
+.nx-entry__plan-name {
+  margin: 0;
+  font-size: var(--nx-font-size-sm);
+  font-weight: var(--nx-font-weight-semibold);
+  color: var(--nx-color-link);
+  letter-spacing: var(--nx-letter-spacing-wide);
+}
+
+.nx-entry__plan-price {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-1) var(--nx-space-3);
+  align-items: baseline;
+  margin: var(--nx-space-4) 0 0;
+  font-size: var(--nx-font-size-3xl);
+  font-weight: var(--nx-font-weight-bold);
+  line-height: var(--nx-line-height-tight);
+  letter-spacing: var(--nx-letter-spacing-tight);
+}
+
+.nx-entry__plan-period {
+  font-size: var(--nx-font-size-md);
+  font-weight: var(--nx-font-weight-regular);
+  color: var(--nx-color-text-muted);
+  letter-spacing: 0;
+}
+
+.nx-entry__plan-limit {
+  padding-bottom: var(--nx-space-5);
+  margin: var(--nx-space-2) 0 var(--nx-space-5);
+  font-size: var(--nx-font-size-lg);
+  font-weight: var(--nx-font-weight-medium);
+  border-bottom: 1px solid var(--nx-color-border);
+}
+
+.nx-entry__check-list {
+  display: grid;
+  gap: var(--nx-space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.nx-entry__check-item {
+  display: flex;
+  gap: var(--nx-space-3);
+  align-items: flex-start;
+  color: var(--nx-color-text-muted);
+}
+
+/* The check is decoration; nudged down so it sits on the first line of a wrapped item. */
+.nx-entry__check-item .nx-icon {
+  margin-top: 0.2em;
+  color: var(--nx-color-success);
+}
+
+.nx-entry__plans-note {
+  max-width: var(--nx-content-width-narrow);
+  margin: var(--nx-space-8) 0 0;
+  color: var(--nx-color-text-muted);
+}
+
+/* The second note belongs with the first: one block of small print, not two. */
+.nx-entry__plans-note + .nx-entry__plans-note {
+  margin-top: var(--nx-space-3);
+}
+
+/* ------------------------------------------------------------------------------- questions */
+
+/*
+ * Native <details>: opens with a click, Enter or Space, announces its state by itself and works
+ * with scripts disabled. Only the marker is replaced, by a chevron that turns when open.
+ */
+.nx-entry__faq {
+  border-top: 1px solid var(--nx-color-border);
+}
+
+.nx-entry__faq-item {
+  border-bottom: 1px solid var(--nx-color-border);
+}
+
+.nx-entry__faq-question {
+  display: flex;
+  gap: var(--nx-space-4);
+  align-items: center;
+  justify-content: space-between;
+
+  /* 3.5rem leaves a comfortable target for a finger on every pointer type. */
+  min-height: 3.5rem;
+  padding-block: var(--nx-space-3);
+  font-size: var(--nx-font-size-lg);
+  font-weight: var(--nx-font-weight-medium);
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--nx-radius-sm);
+}
+
+/* Safari draws the marker through this pseudo-element instead of `list-style`. */
+.nx-entry__faq-question::-webkit-details-marker {
+  display: none;
+}
+
+.nx-entry__faq-question:hover {
+  color: var(--nx-color-link);
+}
+
+.nx-entry__faq-chevron {
+  color: var(--nx-color-text-subtle);
+  transition: transform var(--nx-duration-base) var(--nx-easing-standard);
+}
+
+.nx-entry__faq-item[open] .nx-entry__faq-chevron {
+  transform: rotate(180deg);
+}
+
+.nx-entry__faq-answer {
+  max-width: 40rem;
+  padding-bottom: var(--nx-space-5);
+  margin: 0;
+  color: var(--nx-color-text-muted);
+}
+
+/* ------------------------------------------------------------------------------ closing call */
+.nx-entry__section--closing {
+  padding-block-start: 0;
+}
+
+.nx-entry__closing {
+  display: grid;
+  gap: var(--nx-space-6);
+  place-items: center start;
+  padding: var(--nx-space-8) var(--nx-space-6);
+  background-color: var(--nx-color-primary-subtle);
+  border: 1px solid var(--nx-color-primary-subtle-border);
+  border-radius: var(--nx-radius-xl);
+}
+
+.nx-entry__closing-title {
+  margin: 0;
+  font-size: var(--nx-font-size-2xl);
+}
+
+.nx-entry__closing-text {
+  margin: var(--nx-space-2) 0 0;
+  color: var(--nx-color-text-muted);
+}
+
+/* ------------------------------------------------------------------------------------ footer */
+.nx-entry__footer-grid {
+  display: grid;
+  gap: var(--nx-space-6);
+}
+
+.nx-entry__footer-text {
+  margin: var(--nx-space-3) 0 0;
+}
+
+.nx-entry__footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-1) var(--nx-space-5);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+/* Tall enough for a finger, since on a phone these are the only links to the sections. */
+.nx-entry__footer-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--nx-color-text-muted);
+  text-decoration: none;
+}
+
+.nx-entry__footer-link:hover {
+  color: var(--nx-color-link);
+  text-decoration: underline;
+}
+
+/* ------------------------------------------------------------------------------- breakpoints */
+@media (width >= 576px) {
+  .nx-entry__actions > .btn {
+    flex: 0 1 auto;
+  }
+
+  .nx-entry__feature-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (width >= 768px) {
   .nx-entry__hero {
-    padding-block: var(--nx-space-20) var(--nx-space-20);
+    padding-block: var(--nx-space-16);
   }
 
   .nx-entry__title {
     font-size: var(--nx-font-size-5xl);
   }
 
-  .nx-entry__feature-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .nx-entry__section {
+    padding-block: var(--nx-space-16);
   }
 
-  .nx-entry__features {
-    padding-block: var(--nx-space-16);
+  /* Stated again because the rule above, later in the file, would give the top padding back. */
+  .nx-entry__section--closing {
+    padding-block-start: 0;
+  }
+
+  .nx-entry__section-title {
+    font-size: var(--nx-font-size-3xl);
+  }
+
+  .nx-entry__role {
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: var(--nx-space-6);
+  }
+
+  .nx-entry__plans {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nx-entry__plan {
+    padding: var(--nx-space-8);
+  }
+
+  .nx-entry__closing {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: var(--nx-space-10);
+  }
+
+  .nx-entry__footer-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+
+@media (width >= 992px) {
+  .nx-entry__nav {
+    display: block;
+  }
+
+  .nx-entry__hero {
+    padding-block: var(--nx-space-20);
+  }
+
+  .nx-entry__hero-grid,
+  .nx-entry__split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--nx-space-16);
+  }
+
+  /* Heading on the left, questions on the right: both start at the same edge as every section. */
+  .nx-entry__faq-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--nx-space-16);
+    align-items: start;
+  }
+
+  .nx-entry__faq-layout > .nx-entry__section-header {
+    margin-bottom: 0;
+  }
+}
+
+@media (width >= 1200px) {
+  .nx-entry__feature-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

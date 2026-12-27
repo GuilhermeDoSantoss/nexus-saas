@@ -39,6 +39,9 @@ test.describe('interface served by the application', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'Projetos e tarefas da sua empresa em um só lugar',
     );
+    // The image carries the whole landing page, not an older build of the entry page: the five
+    // sections and the closing call, each under its own heading.
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(6);
     // The typeface is the last file to arrive; once it is in use, every file has been requested.
     await page.evaluate(() => document.fonts.ready);
     expect(files.length).toBeGreaterThan(0);
