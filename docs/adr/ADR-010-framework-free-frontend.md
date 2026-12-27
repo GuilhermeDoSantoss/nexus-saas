@@ -1,6 +1,8 @@
 # ADR-010 — Frontend HTML/CSS/JavaScript sem framework
 
-- **Status:** Proposto
+- **Status:** Aceito em 2026-12-27 pelo responsável. Fundação implementada no `WEB-01`, com dois
+  refinamentos registrados na seção "Implementação". A política do checkout (item 8) continua
+  dependendo de `GOV-22`.
 - **Data:** 2026-12-20
 - **Capacidades afetadas:** Web Frontend, Payment Processing (checkout)
 - **Prioridade:** P0
@@ -84,12 +86,32 @@ aplicação sem um framework.
 | Carregar script de CDN | Quebra da CSP e dependência externa | Teste que valida o header CSP e a ausência de origins externos |
 | Aplicar a política do checkout a outras rotas, ou ampliá-la com `*`, esquema isolado, `'unsafe-inline'` ou `'unsafe-eval'` | A exceção do provedor de pagamento vira regra; script de terceiro ou injetado alcança telas com dados do tenant (`GOV-20`) | Teste que lê o header de cada rota: a de checkout só contém as origens aprovadas; as demais não contêm origem externa |
 
+## Implementação (`WEB-01`, 2026-12-27)
+
+Como cada item da decisão foi realizado está em
+[interface web](../architecture/WEB_FRONTEND.md). Dois pontos saíram diferentes do texto acima, na
+direção da própria decisão, e ficam registrados para conhecimento do responsável:
+
+| Item | Texto da decisão | Como foi implementado | Por quê |
+|---|---|---|---|
+| 7 | Assets "incluídos no artefato pelo build" | O build da interface entra na **imagem** da aplicação (`/application/web/`), não no jar; a aplicação o encontra por `nexus.web.root` e recusa subir se uma página ou um arquivo referenciado faltar | O jar continua sendo construído sem Node.js e sem rede para o npm, e o gate do backend não passa a depender do frontend. No pipeline, a imagem leva exatamente o `dist/` que o job do frontend aprovou. Mesma origem preservada |
+| 8 | `default-src 'self'` | `default-src 'none'`, com `'self'` declarado diretiva a diretiva (`script-src`, `style-src`, `img-src`, `font-src`, `connect-src`), mais `frame-ancestors 'none'`, `base-uri 'none'` e `form-action 'none'` | Mais restritiva: um tipo de recurso que ninguém previu fica negado em vez de liberado para a própria origem. Sem inline e sem `eval`, como decidido |
+
+O item 4 foi implementado até a fundação (mesma origem, CSRF nas mutações, Problem Details como erro
+tipado); o tratamento central de cada status é o `WEB-02`. As proteções da tabela de invariantes
+que já existem: as três regras de lint (HTML em string, web storage, `fetch` fora de `shared/api`),
+com teste que prova que reprovam; teste de navegador que inspeciona o web storage depois do login;
+teste que compara a política enviada pelo backend com a do servidor de desenvolvimento e rejeita
+qualquer origem externa.
+
 ## Itens não verificados
 
-- Compatibilidade do Vitest 5 com Vite 7: confirmar na criação do projeto frontend.
+- ~~Compatibilidade do Vitest 5 com Vite 7~~: verificada no `WEB-01` (Vitest 5.1.2 com Vite 7.3.8,
+  148 testes de módulos executados).
 - Política de conteúdo do checkout: a regra foi decidida (`GOV-20`, item 8), mas a lista de
   origens não está fechada. A documentação oficial só confirma a origem do script do SDK; as
   origens de conexão, de quadros e de formulário do 3DS precisam ser observadas em sandbox
   (ADR-007, seção 11).
-- Forma de incluir os assets no artefato (tarefa Gradle que invoca o build do frontend): validar
-  no bootstrap, considerando o tempo de build na máquina de 4 GB.
+- ~~Forma de incluir os assets no artefato~~: resolvida no `WEB-01` pelo estágio `web` da imagem
+  (seção "Implementação"). O tempo do build da interface na máquina de 4 GB não foi medido
+  (`FND-10`); na sessão remota o `vite build` leva cerca de 1 s.

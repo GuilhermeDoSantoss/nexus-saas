@@ -1,6 +1,7 @@
 # ADR-008 — Transactional Outbox e RabbitMQ
 
-- **Status:** Proposto (implementação somente após aprovação do P0)
+- **Status:** Aceito em 2026-12-27 pelo responsável como direção do processamento assíncrono.
+  A implementação só começa depois de o P0 ser validado e aceito
 - **Data:** 2026-12-20
 - **Capacidades afetadas:** Transactional Outbox, Workers assíncronos, Webhooks de integração,
   Importação CSV

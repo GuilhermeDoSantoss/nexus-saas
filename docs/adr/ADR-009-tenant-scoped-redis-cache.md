@@ -1,6 +1,8 @@
 # ADR-009 — Cache Redis tenant-scoped
 
-- **Status:** Proposto (implementação somente após aprovação do P0 e com justificativa medida)
+- **Status:** Aceito em 2026-12-27 pelo responsável, com condição: o Redis só entra depois do P0 e
+  com necessidade demonstrada por medição, e nunca como autoridade de autorização, quota ou
+  confirmação financeira
 - **Data:** 2026-12-20
 - **Capacidades afetadas:** otimização de leitura
 - **Prioridade:** P1
