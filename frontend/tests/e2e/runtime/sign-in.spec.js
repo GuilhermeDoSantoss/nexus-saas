@@ -15,7 +15,15 @@ import { expect, test } from '@playwright/test';
 import { DOCUMENT_CONTENT_SECURITY_POLICY } from '../../../content-security-policy.js';
 import { expectAccessible } from '../support/accessibility.js';
 import { watchConsole } from '../support/console.js';
-import { signIn } from '../support/sign-in.js';
+import { ANA, signIn } from '../support/sign-in.js';
+
+/** The pages behind the sign-in, by the address the application serves each one at. */
+const INTERNAL_PAGES = [
+  '/home',
+  '/organizations',
+  '/new-organization',
+  '/overview?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d',
+];
 
 test.describe('interface served by the application', () => {
   test('the entry page loads every file under the policy the application sends', async ({
@@ -55,21 +63,36 @@ test.describe('interface served by the application', () => {
     console.expectClean();
   });
 
-  test('a visitor without a session who opens the start page is sent to the entry page', async ({
-    page,
-  }) => {
-    await page.goto('/home');
+  for (const path of INTERNAL_PAGES) {
+    test(`a visitor without a session who opens ${path.split('?')[0]} is sent to the entry page`, async ({
+      page,
+    }) => {
+      const answer = await page.goto(path);
 
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('link', { name: 'Entrar' }).first()).toBeVisible();
-    // Not announced as an expired session: this visitor never had one.
-    await expect(page.getByText('Sua sessão terminou')).toHaveCount(0);
-  });
+      // The page is a static file, delivered to anybody under the policy; what it shows depends
+      // on the session, and the API is what refuses a visitor.
+      expect(answer?.status()).toBe(200);
+      expect(answer?.headers()['content-security-policy']).toBe(DOCUMENT_CONTENT_SECURITY_POLICY);
+      await expect(page).toHaveURL(/\/$/);
+      await expect(page.getByRole('link', { name: 'Entrar' }).first()).toBeVisible();
+      // Not announced as an expired session: this visitor never had one.
+      await expect(page.getByText('Sua sessão terminou')).toHaveCount(0);
+    });
+  }
 
   test('an address outside the page catalog is denied, whatever the build contains', async ({
     request,
   }) => {
-    for (const path of ['/index.html', '/home.html', '/styleguide', '/styleguide.html']) {
+    for (const path of [
+      '/index.html',
+      '/home.html',
+      '/organizations.html',
+      '/new-organization.html',
+      '/overview.html',
+      '/invitation.html',
+      '/styleguide',
+      '/styleguide.html',
+    ]) {
       const response = await request.get(path, { maxRedirects: 0 });
       expect(response.status(), path).toBeGreaterThanOrEqual(400);
       expect(await response.text(), path).not.toContain('<!doctype html>');
@@ -78,23 +101,22 @@ test.describe('interface served by the application', () => {
 });
 
 test.describe('sign-in, session and sign-out with the identity provider', () => {
-  test('a person signs in, sees the start page, and signing out ends both sessions', async ({
+  test('a person signs in, is recognized by name, and signing out ends both sessions', async ({
     page,
     baseURL,
   }) => {
+    // The sign-in ends on the page the start page chose for this person, whichever it is.
     await signIn(page);
 
-    // The start page, loaded again under observation: the sign-in itself went through the
+    // The list of organizations, loaded under observation: the sign-in itself went through the
     // provider's pages, whose console is not ours to assert on.
     const console = watchConsole(page);
-    const answer = await page.reload();
+    const answer = await page.goto('/organizations');
     expect(answer?.headers()['content-security-policy']).toBe(DOCUMENT_CONTENT_SECURITY_POLICY);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início');
-    const sessionCard = page.getByRole('region', { name: 'Sua sessão' });
-    await expect(sessionCard).toContainText('Ativa');
-    await expect(sessionCard.locator('.nx-code')).toHaveText(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
-    );
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Suas organizações');
+    // The name the provider sent, shown by the header: the session contract carries it.
+    const accountMenu = page.getByRole('button', { name: `Menu da conta de ${ANA.name}` });
+    await expect(accountMenu).toBeVisible();
     await expectAccessible(page);
     console.expectClean();
 
@@ -123,16 +145,17 @@ test.describe('sign-in, session and sign-out with the identity provider', () => 
 
     // Sign-out: the local session ends through the API, then the browser goes to the provider,
     // which asks for confirmation because the application sends no token along.
-    await page.goto('/home');
-    await page.getByRole('main').getByRole('button', { name: 'Sair' }).click();
+    await page.goto('/organizations');
+    await page.getByRole('button', { name: `Menu da conta de ${ANA.name}` }).click();
+    await page.locator('.nx-account-menu').getByRole('button', { name: 'Sair' }).click();
     await expect(page).toHaveURL(/\/realms\/nexus\/protocol\/openid-connect\/logout/);
     await page.locator('#kc-logout').click();
     await page.waitForURL(`${baseURL}/`);
     await expect(page.getByRole('link', { name: 'Entrar' }).first()).toBeVisible();
 
-    // Both sessions are over: the start page no longer opens, and the next sign-in asks for the
-    // password again instead of passing straight through the provider.
-    await page.goto('/home');
+    // Both sessions are over: an internal page no longer opens, and the next sign-in asks for
+    // the password again instead of passing straight through the provider.
+    await page.goto('/organizations');
     await expect(page).toHaveURL(/\/$/);
     await page.getByRole('link', { name: 'Entrar' }).first().click();
     await expect(page.locator('#kc-login')).toBeVisible();

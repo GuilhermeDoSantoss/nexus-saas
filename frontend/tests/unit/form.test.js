@@ -402,6 +402,24 @@ describe('a refusal about the form as a whole', () => {
     );
   });
 
+  it('says that sending again is safe when the screen sends an idempotency key', async () => {
+    const { form, name } = projectForm();
+    name.value = 'Portal do cliente';
+    bindForm(form, {
+      safeToRepeat: true,
+      submit: vi.fn().mockRejectedValue(networkError({ write: true })),
+    });
+
+    form.requestSubmit();
+    await settled();
+
+    const alert = form.querySelector('[role="alert"]');
+    expect(alert.textContent).toContain('Não recebemos a confirmação');
+    expect(alert.textContent).toContain('Envie de novo, sem alterar os dados');
+    // What the person typed is the request to repeat: it is still there.
+    expect(name.value).toBe('Portal do cliente');
+  });
+
   it('is replaced, not repeated, by the next failure and removed by the next attempt', async () => {
     const { form } = projectForm();
     const submit = vi

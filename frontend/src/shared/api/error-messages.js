@@ -12,7 +12,8 @@
  *
  * Order of the decision, first match wins:
  *
- *   1. a change that ended without a verdict: the person must check before repeating;
+ *   1. a change that ended without a verdict: the person must check before repeating, unless the
+ *      screen sent it with an idempotency key, in which case repeating is the way to find out;
  *   2. the screen's own text for the code;
  *   3. the shared text for the code;
  *   4. the shared text for the status;
@@ -49,6 +50,19 @@ const UNEXPECTED = {
     'Tente novamente em instantes. Se o problema continuar, informe o código de suporte a quem administra o serviço.',
 };
 
+/**
+ * The same situation for a creation sent with an idempotency key (idempotency.js). The API carries
+ * such a request out once however many times it arrives, so repeating it is safe and is also how
+ * the person learns the outcome: the answer of the second attempt is the answer of the first. The
+ * condition is in the text because it is what keeps the key the same: edited content is another
+ * request.
+ */
+const OUTCOME_UNKNOWN_SAFE_TO_REPEAT = {
+  title: 'Não recebemos a confirmação',
+  message:
+    'Envie de novo, sem alterar os dados e sem sair desta página. O pedido leva uma chave que impede a duplicidade: se ele já foi atendido, nada é criado outra vez.',
+};
+
 /** @type {Record<string, ErrorText>} */
 const BY_CODE = {
   [NETWORK_ERROR_CODE]: {
@@ -71,7 +85,7 @@ const BY_CODE = {
   'tenant.suspended': {
     title: 'Organização suspensa',
     message:
-      'Esta organização está suspensa e não aceita operações no momento. Fale com quem administra a conta.',
+      'Esta organização está suspensa e não aceita operações no momento. Quem a administra pode pedir a reativação à equipe que opera o Nexus.',
   },
 };
 
@@ -159,15 +173,20 @@ function entry(table, key) {
  * @param {unknown} error what a call of the API threw
  * @param {object} [options]
  * @param {Record<string, ErrorText>} [options.messages] the screen's own texts, by `code`
+ * @param {boolean} [options.safeToRepeat] true only when the failed request carried an
+ *   idempotency key that the screen sends again with the same content; a change that ended
+ *   without a verdict is then described as safe to repeat
  * @returns {ErrorDescription}
  */
-export function describeError(error, { messages = {} } = {}) {
+export function describeError(error, { messages = {}, safeToRepeat = false } = {}) {
   if (!(error instanceof ApiError)) {
     // Not an answer of the API: a defect of the interface itself. Nothing of it is shown.
     return { ...UNEXPECTED, supportCode: null, retryable: true };
   }
   if (error.outcomeUnknown) {
-    return { ...OUTCOME_UNKNOWN, supportCode: error.correlationId, retryable: false };
+    return safeToRepeat
+      ? { ...OUTCOME_UNKNOWN_SAFE_TO_REPEAT, supportCode: error.correlationId, retryable: true }
+      : { ...OUTCOME_UNKNOWN, supportCode: error.correlationId, retryable: false };
   }
   const own = entry(messages, error.code);
   const text = own ?? entry(BY_CODE, error.code) ?? entry(BY_STATUS, error.status) ?? UNEXPECTED;

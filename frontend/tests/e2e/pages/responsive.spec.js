@@ -7,7 +7,17 @@
  * layout can pass every assertion here and still look wrong.
  */
 import { expect, test } from '@playwright/test';
-import { answerSession, signedIn, signedOut, withCsrfCookie } from '../support/backend.js';
+import {
+  AURORA,
+  VERTICE,
+  answerOrganization,
+  answerOrganizations,
+  answerSession,
+  problem,
+  signedIn,
+  signedOut,
+  withCsrfCookie,
+} from '../support/backend.js';
 import { DEVELOPMENT_URL } from '../support/servers.js';
 
 const WIDTHS = [1440, 1366, 1024, 768, 390, 360];
@@ -17,8 +27,22 @@ const TOUCH_WIDTH_LIMIT = 768;
 const MINIMUM_TARGET = 44;
 
 /**
+ * A long name without a space, the hardest case for a layout: it has to wrap or be cut, never to
+ * widen the page.
+ */
+const LONG_NAME = { ...AURORA, name: 'Cooperativa-Agroindustrial-do-Vale-do-Jequitinhonha' };
+
+/** A token of the right form for the invitation link. */
+const TOKEN = 'Ab-_'.repeat(11).slice(0, 43);
+
+/** The organizations every internal page of this file is drawn with. */
+const withOrganizations = (page) => answerOrganizations(page, [LONG_NAME, VERTICE]);
+
+/**
  * The pages and where each is served. `origin` is given only for the design system reference,
- * which is not in the build; the others use the built pages of the project.
+ * which is not in the build; the others use the built pages of the project. `prepare` answers
+ * what the page asks for besides the session. The start page (`/home`) is not here: it shows
+ * nothing of its own and forwards to one of the pages below.
  */
 const PAGES = [
   {
@@ -27,7 +51,60 @@ const PAGES = [
     session: signedOut,
     ready: 'Projetos e tarefas da sua empresa em um só lugar',
   },
-  { name: 'home', path: '/home', session: signedIn, ready: 'Início' },
+  {
+    name: 'organizations',
+    path: '/organizations',
+    session: signedIn,
+    prepare: withOrganizations,
+    ready: 'Suas organizações',
+  },
+  {
+    name: 'organizations-empty',
+    path: '/organizations',
+    session: signedIn,
+    prepare: (page) => answerOrganizations(page, []),
+    ready: 'Suas organizações',
+  },
+  {
+    name: 'new-organization',
+    path: '/new-organization',
+    session: signedIn,
+    prepare: withOrganizations,
+    ready: 'Nova organização',
+  },
+  {
+    name: 'overview',
+    path: `/overview?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await answerOrganization(page, LONG_NAME.id, LONG_NAME);
+    },
+    ready: LONG_NAME.name,
+  },
+  {
+    name: 'overview-suspended',
+    path: `/overview?organization=${VERTICE.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await answerOrganization(page, VERTICE.id, problem(403, 'tenant.suspended'));
+    },
+    ready: `${VERTICE.name} está suspensa`,
+  },
+  {
+    name: 'invitation',
+    path: `/invitation#token=${TOKEN}`,
+    session: signedIn,
+    prepare: withOrganizations,
+    ready: 'Aceitar convite',
+  },
+  {
+    name: 'invitation-visitor',
+    path: `/invitation#token=${TOKEN}`,
+    session: signedOut,
+    ready: 'Você recebeu um convite para o Nexus',
+  },
   {
     name: 'styleguide',
     path: '/styleguide',
@@ -41,7 +118,7 @@ test.describe('responsive layout', () => {
   // The viewport is set by each test; one project is enough to run them.
   test.skip(({ isMobile }) => isMobile, 'Widths are iterated inside the desktop project.');
 
-  for (const { name, path, origin, session, ready } of PAGES) {
+  for (const { name, path, origin, session, prepare, ready } of PAGES) {
     for (const width of WIDTHS) {
       test(`${name} fits ${width} px`, async ({ browser, baseURL: projectURL }) => {
         const baseURL = origin ?? projectURL;
@@ -56,6 +133,7 @@ test.describe('responsive layout', () => {
         await withCsrfCookie(context, baseURL);
         const page = await context.newPage();
         await answerSession(page, session());
+        await prepare?.(page);
 
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(ready);

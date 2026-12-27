@@ -17,13 +17,7 @@
  */
 import { API_BASE_PATH, request, requestVersioned } from './http-client.js';
 import { anySignal, cancellation } from '../utils/cancellation.js';
-
-/**
- * Canonical text form of a version 4 UUID, in either letter case: the form the backend accepts
- * for an organization identifier (TenantId). Anything else is refused here, before it becomes
- * part of a path.
- */
-const ORGANIZATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isOrganizationId } from '../utils/identifiers.js';
 
 /**
  * Whether a resource, once the browser resolved it, is still a path of the organization.
@@ -72,7 +66,8 @@ function staysInside(base, resource) {
  * @throws {TypeError} when `tenantId` is not a canonical version 4 UUID
  */
 export function createOrganizationScope(tenantId) {
-  if (typeof tenantId !== 'string' || !ORGANIZATION_ID.test(tenantId)) {
+  // Anything that is not an identifier is refused here, before it becomes part of a path.
+  if (!isOrganizationId(tenantId)) {
     throw new TypeError('An organization scope needs the identifier the backend listed');
   }
   const closing = new AbortController();

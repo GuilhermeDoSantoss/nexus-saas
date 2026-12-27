@@ -58,12 +58,15 @@ let sequence = 0;
  *   by the API's validation, replacing the generic text of the rule
  * @param {Record<string, { title: string, message: string }>} [options.messages] the screen's
  *   texts for errors about the form as a whole, by code
+ * @param {boolean} [options.safeToRepeat] true when `submit` sends an idempotency key that stays
+ *   the same while the content does (idempotency.js): a submission that ended without a verdict is
+ *   then described as safe to send again, instead of asking the person to check first
  * @returns {{ clearErrors: () => void }} `clearErrors` removes every message, for a screen that
  *   reuses the form (a dialog opened again)
  */
 export function bindForm(
   form,
-  { submit, onSuccess, validate, fieldsByCode, fieldMessages, messages },
+  { submit, onSuccess, validate, fieldsByCode, fieldMessages, messages, safeToRepeat = false },
 ) {
   sequence += 1;
   const formId = sequence;
@@ -195,7 +198,7 @@ export function bindForm(
     }
     const fields = describeFieldErrors(error, { fieldsByCode, fieldMessages });
     if (fields.size === 0 || showFieldErrors(fields).length > 0) {
-      showFormError(describeError(error, { messages }));
+      showFormError(describeError(error, { messages, safeToRepeat }));
     }
   }
 

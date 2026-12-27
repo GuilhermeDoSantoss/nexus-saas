@@ -10,6 +10,7 @@ import {
 
 const SESSION = {
   identityId: '2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a',
+  displayName: 'Bruno Lima',
   firstAccess: false,
   identityProviderLogoutUrl:
     'https://id.example.com/realms/nexus/protocol/openid-connect/logout?client_id=nexus-bff',

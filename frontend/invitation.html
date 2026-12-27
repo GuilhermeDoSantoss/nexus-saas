@@ -1,0 +1,66 @@
+<!doctype html>
+<!--
+  Acceptance of an invitation: the page an invitation link opens. The token of the invitation is
+  in the fragment of the address (`#token=...`), which a browser never sends to a server; it is
+  transmitted only in the body of the request that accepts it, when the person presses the button
+  (src/features/members/invitation-page.js).
+
+  The document itself holds no data and is served without a session. Unlike the other internal
+  pages, it does not send a visitor without a session away: it explains the invitation and offers
+  the sign-in. The skeleton below is what is on screen until the session answer arrives.
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="robots" content="noindex" />
+    <title>Convite · Nexus</title>
+    <link rel="icon" type="image/svg+xml" href="/src/shared/brand/nexus-mark.svg" />
+    <link rel="stylesheet" href="/src/shared/styles/main.css" />
+    <script type="module" src="/src/features/members/invitation-page.js"></script>
+  </head>
+  <body>
+    <a class="nx-skip-link" href="#main">Ir para o conteúdo</a>
+
+    <header class="nx-app-header" id="app-header">
+      <div class="nx-container nx-app-header__bar">
+        <a class="nx-brand" href="/home" aria-label="Nexus, página inicial">
+          <img
+            class="nx-brand__mark"
+            src="/src/shared/brand/nexus-mark.svg"
+            alt=""
+            width="28"
+            height="28"
+          />
+          <span class="nx-brand__name">Nexus</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="nx-main" id="main" tabindex="-1">
+      <div class="nx-container nx-container--narrow">
+        <div class="nx-stack" id="invitation-content" aria-live="polite" aria-busy="true">
+          <div class="placeholder-glow" role="status">
+            <span class="visually-hidden">Carregando o convite</span>
+            <span class="placeholder nx-skeleton nx-skeleton--title" aria-hidden="true"></span>
+          </div>
+          <div class="card" aria-hidden="true">
+            <div class="card-body placeholder-glow nx-stack nx-stack--sm">
+              <span class="placeholder nx-skeleton nx-skeleton--short"></span>
+              <span class="placeholder nx-skeleton nx-skeleton--text"></span>
+              <span class="placeholder nx-skeleton nx-skeleton--short"></span>
+            </div>
+          </div>
+        </div>
+        <noscript>
+          <div class="alert alert-warning mt-4" role="alert">
+            O Nexus precisa de JavaScript para mostrar seus dados. Ative-o no navegador e recarregue
+            a página.
+          </div>
+        </noscript>
+      </div>
+    </main>
+  </body>
+</html>

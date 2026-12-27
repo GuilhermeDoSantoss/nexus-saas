@@ -88,6 +88,7 @@ class ContractShapesConfiguration {
           // A person without a name from the identity provider, or a removed member.
           Map.entry("CollaboratorResponse", Set.of("displayName")),
           Map.entry("MemberResponse", Set.of("displayName", "revokedAt")),
+          Map.entry("SessionResponse", Set.of("displayName")),
           // Roles only on role changes; an operator has no identifier or name.
           Map.entry("AuditEventResponse", Set.of("previousRole", "newRole")),
           Map.entry("Actor", Set.of("identityId", "currentDisplayName")),

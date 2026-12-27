@@ -62,27 +62,38 @@ describe('initials', () => {
 });
 
 describe('avatar', () => {
-  it('shows initials and stays out of the accessibility tree', () => {
+  it('carries the initials for the stylesheet to draw and stays out of the accessibility tree', () => {
     const node = avatar({ name: 'Ana Souza', size: 'lg' });
 
-    expect(node.textContent).toBe('AS');
+    expect(node.dataset.initials).toBe('AS');
     expect(node.getAttribute('aria-hidden')).toBe('true');
     expect(node.className).toBe('nx-avatar nx-avatar--lg');
+  });
+
+  it('adds no text to the control it sits in, whose visible label is the name next to it', () => {
+    const control = el('button', {}, [
+      avatar({ name: 'Bruno Lima' }),
+      el('span', { text: 'Bruno Lima' }),
+    ]);
+
+    expect(control.textContent).toBe('Bruno Lima');
   });
 
   it('shows a person icon when there is no name', () => {
     const node = avatar();
 
+    expect(node.hasAttribute('data-initials')).toBe(false);
     expect(node.textContent).toBe('');
     expect(node.querySelector('svg.nx-icon')).not.toBeNull();
     expect(node.className).toBe('nx-avatar');
   });
 
-  it('writes a hostile name as text', () => {
+  it('keeps a hostile name as data', () => {
     const node = avatar({ name: '<img/src=x> <script>' });
 
     expect(node.querySelector('img, script')).toBeNull();
-    expect(node.textContent).toBe('<<');
+    expect(node.children).toHaveLength(0);
+    expect(node.dataset.initials).toBe('<<');
   });
 });
 
@@ -384,6 +395,20 @@ describe('emptyState', () => {
 
     expect(node.querySelector('.nx-empty-state__description')).toBeNull();
     expect(node.querySelector('.nx-empty-state__actions')).toBeNull();
+  });
+
+  it('titles a section by default and takes the level the page gives it', () => {
+    const inSection = emptyState({ iconNode: FolderOpen, title: 'Sem tarefas' });
+    const underPageTitle = emptyState({
+      iconNode: FolderOpen,
+      title: 'Sem tarefas',
+      headingLevel: 2,
+    });
+    const wholePage = emptyState({ iconNode: FolderOpen, title: 'Sem tarefas', headingLevel: 1 });
+
+    expect(inSection.querySelector('.nx-empty-state__title').tagName).toBe('H3');
+    expect(underPageTitle.querySelector('.nx-empty-state__title').tagName).toBe('H2');
+    expect(wholePage.querySelector('.nx-empty-state__title').tagName).toBe('H1');
   });
 });
 

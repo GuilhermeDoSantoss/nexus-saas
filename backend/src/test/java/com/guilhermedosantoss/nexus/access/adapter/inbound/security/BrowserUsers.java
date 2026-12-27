@@ -3,6 +3,7 @@ package com.guilhermedosantoss.nexus.access.adapter.inbound.security;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
@@ -27,7 +28,8 @@ public final class BrowserUsers {
             .expiresAt(Instant.now().plusSeconds(300))
             .build();
     AuthenticatedBrowserUser user =
-        new AuthenticatedBrowserUser(new DefaultOidcUser(List.of(), idToken), identity, false);
+        new AuthenticatedBrowserUser(
+            new DefaultOidcUser(List.of(), idToken), identity, false, Optional.empty());
     return new OAuth2AuthenticationToken(user, List.of(), "keycloak");
   }
 }

@@ -160,22 +160,28 @@ class BrowserLoginIntegrationTest {
   }
 
   /**
-   * The session response describes the identity and nothing else: no token, no claim, no subject,
-   * and a provider logout address without {@code id_token_hint}.
+   * The session response describes the identity and nothing else: no token, no raw claim, no
+   * subject, no e-mail, and a provider logout address without {@code id_token_hint}. The only value
+   * that originates in a claim is the display name, as the platform recorded it.
    */
   @Test
-  void theSessionResponseCarriesNoTokenNoClaimAndNoSubject() {
+  void theSessionResponseCarriesNoTokenNoRawClaimAndNoSubject() {
     BrowserSession browser = new BrowserSession(port);
     String subject = "browser-privacy-" + UUID.randomUUID();
-    browser.signIn(identityProvider, subject);
+    String email = "privacy-" + UUID.randomUUID() + "@example.test";
+    browser.signInWithEmail(identityProvider, subject, email, true);
 
     HttpResponse<String> session = browser.get(BrowserSession.SESSION_PATH);
     JsonNode body = JSON.readTree(session.body());
 
     assertThat(body.propertyNames())
-        .containsExactlyInAnyOrder("identityId", "firstAccess", "identityProviderLogoutUrl");
-    // No JWT (every serialized token starts with "eyJ") and no subject anywhere in the body.
-    assertThat(session.body()).doesNotContain("eyJ", subject);
+        .containsExactlyInAnyOrder(
+            "identityId", "displayName", "firstAccess", "identityProviderLogoutUrl");
+    // This person's token carried no name: the field is present and null, never left out.
+    assertThat(body.get("displayName").isNull()).isTrue();
+    // No JWT (every serialized token starts with "eyJ"), no subject and no e-mail anywhere in the
+    // body.
+    assertThat(session.body()).doesNotContain("eyJ", subject, email);
     assertThat(session.headers().firstValue("Cache-Control"))
         .hasValueSatisfying(value -> assertThat(value).contains("no-store"));
     Map<String, String> logout =
@@ -185,6 +191,30 @@ class BrowserLoginIntegrationTest {
         .containsEntry("client_id", TestIdentityProvider.BFF_CLIENT_ID)
         .containsEntry("post_logout_redirect_uri", BrowserSession.PUBLIC_BASE_URL + "/")
         .doesNotContainKey("id_token_hint");
+  }
+
+  /**
+   * The session tells the person their own name as the platform recorded it at this sign-in ({@code
+   * GOV-27}): cleaned like the name colleagues see (a text-direction override and the surrounding
+   * spaces are gone), and replaced by the next sign-in, including by its absence.
+   */
+  @Test
+  void theSessionCarriesTheNameRecordedAtThisSignIn() {
+    String subject = "browser-named-" + UUID.randomUUID();
+    BrowserSession named = new BrowserSession(port);
+    named.signIn(identityProvider, subject, "  Ana \u202EMaria  ");
+    BrowserSession later = new BrowserSession(port);
+    later.signIn(identityProvider, subject);
+
+    JsonNode namedSession = JSON.readTree(named.get(BrowserSession.SESSION_PATH).body());
+    JsonNode laterSession = JSON.readTree(later.get(BrowserSession.SESSION_PATH).body());
+
+    assertThat(namedSession.get("displayName").asString()).isEqualTo("Ana Maria");
+    assertThat(laterSession.get("identityId")).isEqualTo(namedSession.get("identityId"));
+    assertThat(laterSession.get("displayName").isNull()).isTrue();
+    // A session keeps the name it was opened with: the later sign-in did not rewrite this one.
+    assertThat(JSON.readTree(named.get(BrowserSession.SESSION_PATH).body()).get("displayName"))
+        .isEqualTo(namedSession.get("displayName"));
   }
 
   @Test

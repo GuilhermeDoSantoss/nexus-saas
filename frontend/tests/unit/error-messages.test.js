@@ -220,6 +220,36 @@ describe('a change that ended without a verdict', () => {
   });
 });
 
+describe('a change without a verdict that carries an idempotency key', () => {
+  it.each([
+    ['got no answer', networkError({ write: true })],
+    ['timed out', timeoutError({ write: true })],
+    ['failed on the server', refusal(500, 'platform.internal_error', { write: true })],
+  ])('may be sent again when it %s, and the person is told why that is safe', (_case, error) => {
+    const description = describeError(error, { safeToRepeat: true });
+
+    expect(description.title).toBe('Não recebemos a confirmação');
+    expect(description.message).toContain('Envie de novo, sem alterar os dados');
+    expect(description.message).toContain('nada é criado outra vez');
+    expect(description.message).not.toContain(INTERNAL);
+    expect(description.retryable).toBe(true);
+  });
+
+  it('changes nothing for a failure whose outcome is known', () => {
+    const refused = refusal(409, 'organization.slug_unavailable', { write: true });
+    const unavailable = refusal(503, 'platform.dependency_unavailable', { write: true });
+
+    expect(describeError(refused, { safeToRepeat: true })).toEqual(describeError(refused));
+    expect(describeError(unavailable, { safeToRepeat: true })).toEqual(describeError(unavailable));
+  });
+
+  it('changes nothing for a read, which has no outcome to be unsure of', () => {
+    expect(describeError(networkError(), { safeToRepeat: true })).toEqual(
+      describeError(networkError()),
+    );
+  });
+});
+
 describe('the wait after a rate limit', () => {
   it.each([
     [1, 'Aguarde 1 segundo e tente novamente.'],

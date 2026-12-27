@@ -81,11 +81,45 @@ class StaticPageDeliveryIntegrationTest {
     assertThat(response.headers().allValues("Set-Cookie")).isEmpty();
   }
 
-  /** The two pages are different documents: the address decides which one is answered. */
+  /** The pages are different documents: the address decides which one is answered. */
   @Test
   void eachAddressAnswersItsOwnDocument() {
     assertThat(http.get(StaticPage.ENTRY.path()).body()).contains("Entry page fixture");
     assertThat(http.get(StaticPage.HOME.path()).body()).contains("Home page fixture");
+    assertThat(http.get(StaticPage.ORGANIZATIONS.path()).body())
+        .contains("Organizations page fixture");
+    assertThat(http.get(StaticPage.NEW_ORGANIZATION.path()).body())
+        .contains("New organization page fixture");
+    assertThat(http.get(StaticPage.ORGANIZATION_OVERVIEW.path()).body())
+        .contains("Overview page fixture");
+    assertThat(http.get(StaticPage.INVITATION.path()).body()).contains("Invitation page fixture");
+  }
+
+  /**
+   * The query string selects nothing on the server: the page of an organization is the same
+   * document, with the same entity tag, whatever identifier the address names, including one that
+   * is no identifier at all. Which organization is shown is decided afterwards, by the browser API,
+   * against the membership of the signed-in person; the document carries no data to leak.
+   */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/overview?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d",
+        "/overview?organization=00000000-0000-4000-8000-000000000000",
+        "/overview?organization=..%2F..%2Factuator%2Fenv",
+        "/overview?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&organization=other",
+        "/overview?unknown=1"
+      })
+  void theQueryStringOfAPageDoesNotChangeWhatIsServed(String address) {
+    HttpResponse<String> plain = http.get(StaticPage.ORGANIZATION_OVERVIEW.path());
+
+    HttpResponse<String> withQuery = http.get(address);
+
+    assertThat(withQuery.statusCode()).isEqualTo(200);
+    assertThat(withQuery.body()).isEqualTo(plain.body());
+    assertThat(withQuery.headers().firstValue("ETag"))
+        .isEqualTo(plain.headers().firstValue("ETag"));
+    assertThat(withQuery.headers().allValues("Set-Cookie")).isEmpty();
   }
 
   /**
@@ -93,7 +127,18 @@ class StaticPageDeliveryIntegrationTest {
    * on success and on refusal alike: a file that does not exist is answered by the same chain.
    */
   @ParameterizedTest
-  @ValueSource(strings = {"/", "/home", SCRIPT, STYLE_SHEET, "/assets/not-in-the-build.js"})
+  @ValueSource(
+      strings = {
+        "/",
+        "/home",
+        "/organizations",
+        "/new-organization",
+        "/overview",
+        "/invitation",
+        SCRIPT,
+        STYLE_SHEET,
+        "/assets/not-in-the-build.js"
+      })
   void pagesAndTheirFilesCarryThePolicyOfDocuments(String path) {
     HttpResponse<String> response = http.get(path);
 
@@ -225,6 +270,14 @@ class StaticPageDeliveryIntegrationTest {
         "/home.html",
         "/home/",
         "/Home",
+        "/organizations.html",
+        "/organizations/",
+        "/organizations/new",
+        "/organization",
+        "/overview/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d",
+        "/new-organization.html",
+        "/invitation/accept",
+        "/invitations",
         "/unlisted.html",
         "/unlisted",
         "/styleguide",

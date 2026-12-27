@@ -1,9 +1,10 @@
 # Capturas de tela
 
 Capturas reais do sistema em execução. Esta pasta guarda as imagens, as regras que toda captura
-precisa cumprir e a origem de cada uma. As primeiras são da interface web: a landing page, a página
-de início, a referência do Design System e os estados dos componentes que conversam com a API. As
-telas do produto entram conforme forem entregues.
+precisa cumprir e a origem de cada uma. Todas são da interface web: a landing page, as primeiras
+telas do produto (criação de organização, lista e seletor de organizações, visão geral, aceite de
+convite e organização suspensa), a referência do Design System e os estados dos componentes que
+conversam com a API. As demais telas entram conforme forem entregues.
 
 As capturas da landing page são da página real. As duas figuras do produto que aparecem dentro dela
 são ilustrações desenhadas em HTML e CSS, rotuladas como tal na própria página (regra 1: a captura
@@ -11,7 +12,9 @@ mostra o sistema como ele é, e o sistema, hoje, mostra uma ilustração rotulad
 
 > **English summary:** Real captures of the running system, with the policy each one must follow:
 > synthetic data only, no secret or personal data, and a recorded origin (commit, how it was
-> produced, date) for each image. The first ones show the web interface foundation.
+> produced, date) for each image. They show the landing page, the first product screens
+> (organization creation, list and switcher, overview, invitation acceptance, suspended
+> organization), the Design System reference and the states of the data components.
 
 ## Regras
 
@@ -57,12 +60,19 @@ seguinte, de documentação.
 
 | Arquivo | O que demonstra | Commit | Como foi produzida | Data |
 |---|---|---|---|---|
-| `web-entry-page.light.png` | Landing page (`/`) em 1440 px, primeira tela: cabeçalho, aviso "Em construção", apresentação e a ilustração rotulada do projeto | `9eeddf5` | Ambiente do Compose (`docker compose up --detach --no-build --wait`, imagem construída com o build da interface desse commit; o documento servido foi comparado byte a byte com o `dist/`), `page.goto('/')` e captura da área visível, viewport de 1440 × 900 | 2026-12-27 |
-| `web-entry-page-mobile.light.png` | A mesma primeira tela em 390 px de largura | `9eeddf5` | Idem, com viewport de 390 × 844 | 2026-12-27 |
-| `web-landing-page-full.light.png` | A landing page inteira em 1440 px, do cabeçalho ao rodapé. Alta demais para ser incorporada a um documento: é referenciada por link | `9eeddf5` | Idem, viewport de 1440 × 900 e captura da página inteira | 2026-12-27 |
-| `web-landing-collaboration.light.png` | Seção Colaboração da landing page: os três passos, a ilustração rotulada da lista de membros e o que cada papel pode fazer | `9eeddf5` | Idem. A seção é recortada da captura da página inteira: a captura do elemento desenharia o cabeçalho fixo por cima dela | 2026-12-27 |
-| `web-landing-plans.light.png` | Seção Planos da landing page: FREE e PRO lado a lado, o selo "Contratação ainda não disponível" e a nota de que o valor é o da homologação | `9eeddf5` | Idem | 2026-12-27 |
-| `web-start-page.light.png` | Página de início (`/home`) depois do login | `2dc6087` | Ambiente do Compose; login no Keycloak com a pessoa sintética do realm local (`ana.synthetic`), viewport de 1440 × 900. A captura é do segundo login: no primeiro, a página mostra a mensagem de primeiro acesso. O identificador mostrado é o da identidade sintética no banco local | 2026-12-27 |
+| `web-entry-page.light.png` | Landing page (`/`) em 1440 px, primeira tela: cabeçalho, aviso "Em construção" com o que já funciona depois do `WEB-04`, apresentação e a ilustração rotulada do projeto | `0b0ed77` | Ambiente do Compose recriado com volume novo (`docker compose down --volumes`), imagem construída com o jar e o build da interface desse commit e `docker compose up --detach --no-build --wait`; `page.goto('/')` e captura da área visível, viewport de 1440 × 900. Refeita nesta entrega: o aviso, a primeira pergunta e a chamada final mudaram | 2026-12-27 |
+| `web-entry-page-mobile.light.png` | A mesma primeira tela em 390 px de largura | `0b0ed77` | Idem, com viewport de 390 × 844 | 2026-12-27 |
+| `web-landing-page-full.light.png` | A landing page inteira em 1440 px, do cabeçalho ao rodapé. Alta demais para ser incorporada a um documento: é referenciada por link | `0b0ed77` | Idem, viewport de 1440 × 900 e captura da página inteira | 2026-12-27 |
+| `web-landing-collaboration.light.png` | Seção Colaboração da landing page: os três passos, a ilustração rotulada da lista de membros e o que cada papel pode fazer | `9eeddf5` | Ambiente do Compose com a imagem desse commit. A seção é recortada da captura da página inteira: a captura do elemento desenharia o cabeçalho fixo por cima dela. Continua atual: comparada pixel a pixel com a mesma região da página inteira do commit `0b0ed77`, sem diferença | 2026-12-27 |
+| `web-landing-plans.light.png` | Seção Planos da landing page: FREE e PRO lado a lado, o selo "Contratação ainda não disponível" e a nota de que o valor é o da homologação | `9eeddf5` | Idem, com a mesma comparação e o mesmo resultado | 2026-12-27 |
+| `web-organization-creation.light.png` | Primeiro acesso: formulário "Crie sua organização" com as boas-vindas, o nome preenchido, o identificador derivado do nome, a ajuda de cada campo e o quadro "O que acontece ao criar" | `0b0ed77` | Ambiente do Compose recriado com volume novo (`docker compose down --volumes`), imagem construída com o jar e o build da interface desse commit e `docker compose up --detach --no-build --wait`. Login no Keycloak com a pessoa sintética `ana.synthetic`, que não participava de nenhuma organização e por isso foi levada de `/home` ao formulário; nome "Agência Lume Digital" digitado; viewport de 1440 × 900 | 2026-12-27 |
+| `web-organization-created.light.png` | Página da organização recém-criada: seletor do cabeçalho com o nome dela, papel Proprietário, dados (nome, identificador e situação Ativa), nota "Em construção" e o aviso "Organização criada" | `0b0ed77` | Continuação da jornada: botão "Criar organização". A captura é da página de destino, com o aviso ainda na tela | 2026-12-27 |
+| `web-organization-switcher.light.png` | Seletor de organização aberto no cabeçalho: as duas organizações da pessoa com o papel em cada uma, a atual marcada, e as entradas "Ver todas as organizações" e "Nova organização" | `0b0ed77` | Continuação: a pessoa sintética `bruno.synthetic` criou "Vértice Serviços Empresariais" pelo formulário e convidou a primeira como Gestor (convite emitido pela API, porque a tela de convites é do `WEB-06`); depois do aceite, página da Agência Lume Digital com o seletor aberto | 2026-12-27 |
+| `web-invitation-acceptance-mobile.light.png` | Aceite de convite em 390 px, para quem já tem sessão: com que conta a pessoa entrou, o que acontece ao aceitar, a nota de que o convite vale para o e-mail que o recebeu e só uma vez, e os botões "Aceitar convite" e "Agora não" | `0b0ed77` | Continuação: link do convite aberto numa página de 390 × 844 do navegador em que `ana.synthetic` tinha sessão. Abrir o link não aceita nada | 2026-12-27 |
+| `web-invitation-accepted-mobile.light.png` | Depois do aceite, em 390 px: página da organização que convidou, com o papel Gestor e o aviso "Convite aceito" | `0b0ed77` | Continuação: botão "Aceitar convite" | 2026-12-27 |
+| `web-organizations-suspended.light.png` | Lista "Suas organizações" com uma organização suspensa: ela continua na lista, com o selo "Suspensa" e a explicação de que os dados estão preservados | `0b0ed77` | Continuação: "Vértice Serviços Empresariais" foi suspensa por um operador de plataforma cadastrado só para a captura, pelo procedimento do [runbook](../../operations/runbooks/organization-suspension.md) (`change_organization_status`, motivo `CUSTOMER_REQUEST`); o operador foi desativado em seguida. Sessão de `ana.synthetic` retomada, viewport de 1440 × 900 | 2026-12-27 |
+| `web-organization-suspended.light.png` | Página de uma organização suspensa: nenhum dado dela, o aviso com o que a suspensão significa e quem pode reativar, e a saída "Ver suas organizações" | `0b0ed77` | Idem, no endereço da organização suspensa (a API responde `403 tenant.suspended`) | 2026-12-27 |
+| `web-organization-overview-mobile.light.png` | Página de uma organização em 390 px: cabeçalho com o seletor abreviado e os cartões em uma coluna | `0b0ed77` | Idem, organização ativa, viewport de 390 × 844 | 2026-12-27 |
 | `web-design-system-tokens.light.png` | Referência do Design System: marca, cores e tipografia | `2dc6087` | Servidor de desenvolvimento (`npm run dev`), `styleguide.html`, captura da seção de fundamentos | 2026-12-27 |
 | `web-design-system-components.light.png` | Referência do Design System: botões, formulários, badges, avatares, alertas e tabela | `2dc6087` | Servidor de desenvolvimento, `styleguide.html`, captura das seções de componentes. Os nomes e tarefas mostrados são fictícios e existem só nessa página | 2026-12-27 |
 | `web-form-unknown-outcome.light.png` | Formulário depois de uma alteração que terminou sem confirmação: a mensagem manda conferir antes de repetir e o conteúdo digitado continua no campo | `30b224d` | Servidor de desenvolvimento, `styleguide.html`, seção do formulário com envio, em 1440 px. A resposta é simulada pela própria página ("Sem resposta: resultado desconhecido"); nenhum servidor foi chamado | 2026-12-27 |
@@ -70,3 +80,10 @@ seguinte, de documentação.
 | `web-session-ended-inside-dialog-mobile.light.png` | O mesmo aviso desenhado dentro de um diálogo da página que já estava aberto, entre o título e o corpo, com o campo ainda preenchido | `30b224d` | Idem, com o diálogo "Novo projeto" aberto e viewport de 390 × 844. O nome digitado é fictício | 2026-12-27 |
 
 A interface tem só o tema claro; por isso não há variante `.dark` dessas capturas (regra 5).
+
+As capturas das telas do produto saíram de uma única jornada automatizada (Playwright), sobre um
+banco vazio e com as pessoas sintéticas do realm local. A jornada para em qualquer erro de página
+e, fora das duas telas da organização suspensa, em qualquer erro de console (a recusa `403` de uma
+organização suspensa é escrita no console pelo próprio navegador). O nome que aparece no cabeçalho
+("Ana Synthetic") é o dessa pessoa sintética. O token do convite fica no fragmento do endereço, que
+a captura não mostra, e o convite foi aceito na própria jornada: não vale mais.

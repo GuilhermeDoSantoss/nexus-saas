@@ -33,14 +33,18 @@ test.beforeEach(({ baseURL }) => {
 });
 
 /**
- * Opens the start page on the development server, with the session of the application.
+ * Opens a page of the interface on the development server, with the session of the application.
+ *
+ * The list of organizations is used because every signed-in person can open it, whatever they
+ * have, and because it does what every internal page does on load: it reads the session and
+ * starts watching it (src/shared/components/app-page.js).
  *
  * @param {import('@playwright/test').Page} page a page of a browser that is signed in
  * @returns {Promise<void>} resolves once the page is loaded and quiet
  */
 async function openClientPage(page) {
-  await page.goto(`${DEVELOPMENT_URL}/home.html`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Início');
+  await page.goto(`${DEVELOPMENT_URL}/organizations`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Suas organizações');
   await page.waitForLoadState('networkidle');
 }
 
@@ -260,11 +264,8 @@ test.describe('the HTTP client against the real application', () => {
   }) => {
     await signIn(page);
     await openClientPage(page);
-    await page.evaluate(async () => {
-      const { readSession } = await import('/src/shared/api/session-api.js');
-      const { watchSession } = await import('/src/shared/components/session-recovery.js');
-      const state = await readSession();
-      watchSession({ identityId: state.session.identityId });
+    // The page already watches its session, as every internal page does; nothing is started here.
+    await page.evaluate(() => {
       // What the page holds in memory, to be found untouched afterwards: a reload would lose it.
       window.workInProgress = 'Rascunho que não pode se perder';
     });
