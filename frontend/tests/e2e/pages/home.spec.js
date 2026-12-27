@@ -71,11 +71,26 @@ test.describe('start page', () => {
   test('leaves no entry in the history: "back" does not return to the start page', async ({
     page,
   }) => {
-    await signedInWith(page, { organizations: [AURORA, LUME] });
+    // A navigation that a script starts before the document finished loading replaces the entry
+    // of the history whatever call starts it (HTML, "Location-object navigate"), so answers that
+    // arrive early would hide a page that left with `location.assign`. The organizations are
+    // answered only after the load event, which is when `page.goto` returns: from then on only
+    // `location.replace` keeps the start page out of the history. That is the case of a person
+    // on a slow connection, and the one this test is about.
+    let release;
+    const loaded = new Promise((resolve) => {
+      release = resolve;
+    });
+    await answerSession(page, signedIn());
+    await page.route('**/app/api/v1/organizations', async (route) => {
+      await loaded;
+      await route.fulfill({ json: { items: [AURORA, LUME] } });
+    });
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
     await page.goto('/home');
+    release();
     await expect(page).toHaveURL('/organizations');
     await page.goBack();
 
