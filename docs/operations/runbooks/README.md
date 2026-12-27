@@ -49,6 +49,7 @@ Ferramentas usadas nos comandos, além de Docker e Compose: `curl`, `jq` e `pyth
 | [Problemas de autorização](authorization-problems.md) | `403` ou `404` numa organização: papel insuficiente, fora do projeto, removido, organização suspensa, integração na rota errada (`ACC-01`, `ISO-06`) | 2026-12-26: `403 authorization.permission_denied` e `404 tenant.not_found` provocados e diagnosticados pelo correlation id, pela membership e pelo estado; recuperação por troca de papel pela API |
 | [Falha de quota](quota-failure.md) | `409 entitlements.quota_exceeded` na criação de projeto (`ENT-02`) | 2026-12-26: limite FREE atingido; contador, contagem e plano conferidos; verificação de deriva em todo o banco sem linhas |
 | [Vizinho barulhento](noisy-neighbor.md) | Recusas `429` sustentadas, pool saturado ou p95 alto: um chamador acima da sua parte (`SEC-02`, `OBS-02`) | 2026-12-26: laboratório de abuso com o profile de observabilidade, recusas por limite conferidas com a métrica e alerta em `firing`; saturação do pool não reproduzida |
+| [Falha da pilha de observabilidade](observability-stack-failure.md) | Um componente do profile parou ou o collector está perdendo telemetria (`OBS-07`) | 2026-12-26: Tempo parado, com o tempo de disparo e de limpeza dos dois alertas medido |
 | [Investigação de vazamento de contexto de tenant](tenant-context-leak-investigation.md) | Suspeita de acesso entre tenants | 2026-12-20: diagnósticos executados no estado saudável e com defeitos provocados no banco; o que ele ainda não cobre está na seção 6 do próprio runbook |
 
 ## Por onde começar
@@ -63,6 +64,8 @@ Ferramentas usadas nos comandos, além de Docker e Compose: `curl`, `jq` e `pyth
 | `403 authorization.permission_denied`, `403 tenant.suspended` ou `404 tenant.not_found` | [Problemas de autorização](authorization-problems.md) |
 | `409 entitlements.quota_exceeded` | [Falha de quota](quota-failure.md) |
 | `429 request.rate_limited`, alerta `NexusRateLimitRefusals`, `NexusConnectionPoolSaturated` ou `NexusReadLatencyHigh` | [Vizinho barulhento](noisy-neighbor.md) |
+| Alerta `NexusMigrationLockHeld` | [Migration](migration-failure.md) |
+| Alerta `NexusObservabilityTargetDown` ou `NexusTelemetryDataLost`, ou painéis vazios | [Pilha de observabilidade](observability-stack-failure.md) |
 | Nada funciona depois de mexer no `.env` | [Recuperação do ambiente](development-environment-recovery.md) |
 | `docker compose` termina com `required variable ... is missing a value` ou `address already in use` | [Recuperação do ambiente](development-environment-recovery.md) |
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.guilhermedosantoss.nexus.bootstrap.security.RateLimitPolicy.Charge;
 import com.guilhermedosantoss.nexus.bootstrap.security.RateLimitPolicy.Stage;
 import com.guilhermedosantoss.nexus.testsupport.RepositoryFiles;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -33,10 +34,7 @@ class RateLimitPolicyTest {
   private static final RateLimit LIMIT = new RateLimit(5, 5, Duration.ofMinutes(1));
 
   private final RateLimitPolicy policy =
-      new RateLimitPolicy(
-          settings(true),
-          fixedClock(),
-          new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
+      new RateLimitPolicy(settings(true), fixedClock(), new SimpleMeterRegistry());
 
   @AfterEach
   void clearContext() {
@@ -160,13 +158,41 @@ class RateLimitPolicyTest {
   @Test
   void nothingIsChargedWhenLimitsAreDisabled() {
     RateLimitPolicy disabled =
-        new RateLimitPolicy(
-            settings(false),
-            fixedClock(),
-            new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
+        new RateLimitPolicy(settings(false), fixedClock(), new SimpleMeterRegistry());
 
     assertThat(disabled.charges(Stage.BEFORE_AUTHENTICATION, request("GET", "/"))).isEmpty();
     assertThat(disabled.charges(Stage.AFTER_AUTHENTICATION, request("GET", "/"))).isEmpty();
+  }
+
+  /**
+   * Each limit's refusal counter exists at zero before any refusal. Without it Prometheus has no
+   * earlier value to compare the first burst with, and the alert on refusals stays silent (OBS-07).
+   */
+  @Test
+  void everyRefusalCounterExistsAtZeroBeforeTheFirstRefusal() {
+    SimpleMeterRegistry meters = new SimpleMeterRegistry();
+    RateLimitPolicy counted = new RateLimitPolicy(settings(true), fixedClock(), meters);
+
+    assertThat(meters.find("nexus.rate.limit.refused").counters())
+        .allSatisfy(counter -> assertThat(counter.count()).isZero())
+        .extracting(counter -> counter.getId().getTag("limit"))
+        .containsExactlyInAnyOrder(
+            "client-address",
+            "anonymous",
+            "sign-in",
+            "person",
+            "service-principal",
+            "organization-creation",
+            "invitation-creation",
+            "invitation-acceptance");
+
+    counted.recordRefusal(
+        counted.charges(Stage.BEFORE_AUTHENTICATION, request("GET", "/")).getFirst().limiter());
+    assertThat(
+            meters.get("nexus.rate.limit.refused").tag("limit", "client-address").counter().count())
+        .as("the refusal increments the registered series, not another one")
+        .isEqualTo(1);
+    assertThat(meters.find("nexus.rate.limit.refused").counters()).hasSize(8);
   }
 
   private List<Charge> chargesAfter(String method, String path) {

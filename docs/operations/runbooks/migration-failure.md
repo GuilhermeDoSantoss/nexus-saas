@@ -21,6 +21,7 @@ Regras das migrations: Liquibase forward-only, changeset aplicado é imutável (
 | **Job falhou** (conexão, credencial, checksum, precondição, changeset com erro) | `docker compose up` termina com código 1 e `service "migrate" didn't complete successfully: exit 1`; a aplicação fica `Created`, **sem iniciar**: `Container nexus-saas-app-1 not started: condition "service_completed_successfully" of service "migrate" not met`. A última linha do job diz o motivo, por exemplo `migration job: The database migration did not complete: PSQLException: FATAL: password authentication failed for user "nexus_migrator"` |
 | **Schema atrasado** (a aplicação subiu sem o job ou depois de um job que aplicou outro changelog) | A aplicação termina na inicialização, antes de abrir a porta, com `The database schema is behind the application: 1 changeset(s) not applied, for example [platform-missing-changesets-lookup::nexus]. Run the migration job first.` |
 | **Job esperando** (outro job em andamento, ou lock do Liquibase preso com changeset pendente) | `migrate` em `running` sem terminar; a aplicação ainda não criada ou em `Created` |
+| **Lock preso, sem job em execução** (um job foi morto no meio) | Com o profile de observabilidade e a aplicação no ar, o alerta `NexusMigrationLockHeld` dispara depois de 5 minutos com o lock tomado, antes que a próxima implantação trave |
 
 ## Impacto
 
@@ -404,8 +405,9 @@ Em seguida, `Started NexusApplication in ... seconds` e `smoke test passed`.
 
 - Changeset aplicado é imutável; revisão de PR deve barrar alteração em arquivo de migration já
   integrado.
-- Depois de um incidente, conferir `databasechangeloglock`: um lock preso não aparece enquanto
-  não houver migration pendente e só trava a implantação seguinte.
+- Depois de um incidente, conferir `databasechangeloglock`: um lock preso só trava a implantação
+  seguinte. A métrica `nexus_migration_lock_held` o mostra antes disso, e `NexusMigrationLockHeld`
+  avisa. Limite: quem mede é a aplicação, então sem aplicação no ar só há `NexusTelemetryMissing`.
 - O job `migration-upgrade` da branch principal (aplicar as migrations sobre um banco no estado
   da versão anterior) está previsto em [estratégia de CI/CD](../CI_CD_STRATEGY.md), seção 3, e
   ainda não existe.
@@ -450,7 +452,8 @@ Achados registrados, não corrigidos:
   changeset nem os checksums.
 - **A precondição reprovada não é identificada na mensagem**: `Preconditions Failed`, sem a
   consulta nem os valores, que só estão no stack trace.
-- **Um lock preso passa despercebido** enquanto não houver changeset pendente.
+- **Um lock preso passa despercebido** enquanto não houver changeset pendente. Corrigido em
+  2026-12-26 com o alerta `NexusMigrationLockHeld` (`OBS-07`).
 
 ## Não validado em runtime
 

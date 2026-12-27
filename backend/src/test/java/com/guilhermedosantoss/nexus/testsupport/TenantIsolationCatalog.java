@@ -232,8 +232,8 @@ public final class TenantIsolationCatalog {
     List<Grant> grants = CatalogReader.grants(connection, table.oid());
     if (!hasColumn(connection, table.oid(), "tenant_id")) {
       if (MIGRATION_BOOKKEEPING.contains(table.name())) {
-        // The one approved read of the history: the lookup role's columns behind
-        // lookup.missing_changesets (GOV-36). Never the runtime role, never anything else.
+        // The approved reads: the lookup role's columns behind lookup.missing_changesets (GOV-36)
+        // and lookup.migration_lock_held (OBS-07). Never the runtime role, never anything else.
         grants.stream()
             .filter(grant -> !grant.grantee().equals(table.owner()))
             .filter(grant -> !isApprovedLookupRead(table, grant, lookupAccess))

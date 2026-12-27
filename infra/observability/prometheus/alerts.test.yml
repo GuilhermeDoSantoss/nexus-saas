@@ -1,0 +1,289 @@
+# Synthetic tests of the alert rules (OBS-07), run by AlertRulesIntegrationTest in the gate:
+#   promtool test rules alerts.test.yml
+#
+# For each rule: the symptom raises it at the expected moment and not before, and it clears after
+# recovery. The first test is healthy operation, where nothing may fire. Series are written as
+# start+increment x repetitions, one sample per interval; `_` is a missing sample.
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  # Healthy operation for 30 minutes, with traffic, a few refusals and failures below the thresholds
+  # and one migration that takes the lock for one minute: no alert at any of the moments checked.
+  - interval: 15s
+    input_series:
+      - series: process_uptime_seconds
+        values: 0+15x120
+      - series: process_start_time_seconds
+        values: 1000x120
+      - series: http_server_requests_seconds_count{method="GET",status="200"}
+        values: 0+750x120
+      - series: http_server_requests_seconds_count{method="GET",status="500"}
+        values: 0+7x120
+      - series: http_server_requests_seconds_bucket{method="GET",le="0.1"}
+        values: 0+740x120
+      - series: http_server_requests_seconds_bucket{method="GET",le="0.2"}
+        values: 0+745x120
+      - series: http_server_requests_seconds_bucket{method="GET",le="+Inf"}
+        values: 0+750x120
+      - series: hikaricp_connections_pending
+        values: 0x120
+      - series: nexus_rate_limit_refused_total{limit="person"}
+        values: 0+3x120
+      - series: nexus_http_problems_total{status="401",code="auth.invalid_token"}
+        values: 0+3x120
+      - series: nexus_migration_lock_held
+        values: 0x20 1x4 0x95
+      - series: up{job="nexus-backend"}
+        values: 1x120
+      - series: up{job="tempo"}
+        values: 1x120
+      - series: otelcol_receiver_refused_spans_total
+        values: 0x120
+    alert_rule_test:
+      - {eval_time: 5m, alertname: NexusTelemetryMissing, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusTelemetryMissing, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusRestartLoop, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusServerErrors, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusReadLatencyHigh, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusConnectionPoolSaturated, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusRateLimitRefusals, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusAuthenticationFailures, exp_alerts: []}
+      - {eval_time: 6m, alertname: NexusMigrationLockHeld, exp_alerts: []}
+      - {eval_time: 11m, alertname: NexusMigrationLockHeld, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusObservabilityTargetDown, exp_alerts: []}
+      - {eval_time: 5m, alertname: NexusTelemetryDataLost, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusTelemetryDataLost, exp_alerts: []}
+
+  # The series ends at 5m (the collector dropped it one minute after the last push) and comes back
+  # at 10m. The rule's own delay is 2 minutes.
+  - interval: 15s
+    input_series:
+      - series: process_uptime_seconds
+        values: 0+15x20 stale _x18 0+15x40
+    alert_rule_test:
+      - {eval_time: 7m, alertname: NexusTelemetryMissing, exp_alerts: []}
+      - eval_time: 7m15s
+        alertname: NexusTelemetryMissing
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: No metric from the backend for about three minutes
+              runbook_url: docs/operations/runbooks/environment-startup.md
+      - {eval_time: 10m15s, alertname: NexusTelemetryMissing, exp_alerts: []}
+
+  # A deployment: the series is absent for one minute and a half.
+  - interval: 15s
+    input_series:
+      - series: process_uptime_seconds
+        values: 0+15x20 stale _x5 0+15x40
+    alert_rule_test:
+      - {eval_time: 6m30s, alertname: NexusTelemetryMissing, exp_alerts: []}
+      - {eval_time: 8m, alertname: NexusTelemetryMissing, exp_alerts: []}
+
+  # Two restarts are not a loop; the third one in fifteen minutes is, and it clears when they stop.
+  - interval: 15s
+    input_series:
+      - series: process_start_time_seconds
+        values: 1000x7 1120x7 1240x7 1360x120
+    alert_rule_test:
+      - {eval_time: 5m, alertname: NexusRestartLoop, exp_alerts: []}
+      - eval_time: 6m
+        alertname: NexusRestartLoop
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: The backend restarted more than twice in fifteen minutes
+              runbook_url: docs/operations/runbooks/development-environment-recovery.md
+      - {eval_time: 25m, alertname: NexusRestartLoop, exp_alerts: []}
+
+  # 10% of the answers are 5xx for ten minutes, then none.
+  - interval: 15s
+    input_series:
+      - series: http_server_requests_seconds_count{method="GET",status="200"}
+        values: 0+90x120
+      - series: http_server_requests_seconds_count{method="GET",status="503"}
+        values: 0+10x40 400x80
+    alert_rule_test:
+      - {eval_time: 5m, alertname: NexusServerErrors, exp_alerts: []}
+      - eval_time: 6m
+        alertname: NexusServerErrors
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: Server error rate above 5%
+              runbook_url: docs/operations/runbooks/postgresql-connection-failure.md
+      - {eval_time: 20m, alertname: NexusServerErrors, exp_alerts: []}
+
+  # One read in five takes between 0.2 and 0.5 s for fifteen minutes, then all are fast.
+  - interval: 15s
+    input_series:
+      - series: http_server_requests_seconds_bucket{method="GET",le="0.2"}
+        values: 0+80x60 4900+100x60
+      - series: http_server_requests_seconds_bucket{method="GET",le="0.5"}
+        values: 0+100x120
+      - series: http_server_requests_seconds_bucket{method="GET",le="+Inf"}
+        values: 0+100x120
+    alert_rule_test:
+      - {eval_time: 10m, alertname: NexusReadLatencyHigh, exp_alerts: []}
+      - eval_time: 11m
+        alertname: NexusReadLatencyHigh
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: p95 of reads above 200 ms
+              runbook_url: docs/operations/runbooks/noisy-neighbor.md
+      - {eval_time: 25m, alertname: NexusReadLatencyHigh, exp_alerts: []}
+
+  # Three requests wait for a connection from 1m to 6m.
+  - interval: 15s
+    input_series:
+      - series: hikaricp_connections_pending
+        values: 0x3 3x20 0x40
+    alert_rule_test:
+      - {eval_time: 2m45s, alertname: NexusConnectionPoolSaturated, exp_alerts: []}
+      - eval_time: 3m15s
+        alertname: NexusConnectionPoolSaturated
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Requests waiting for a database connection
+              runbook_url: docs/operations/runbooks/noisy-neighbor.md
+      - {eval_time: 7m, alertname: NexusConnectionPoolSaturated, exp_alerts: []}
+
+  # The same symptom as really measured: requests time out and return in waves, so a sample now and
+  # then reads zero with every connection busy. The alert must fire in time and must not flap.
+  - interval: 15s
+    input_series:
+      - series: hikaricp_connections_pending
+        values: 8 8 2 7 7 8 0 8 8 8 4 7 6 8 1 8 8 6 6 7 7 8 7 8 8 0 6 7 7 8 8 8 8
+    alert_rule_test:
+      - {eval_time: 1m45s, alertname: NexusConnectionPoolSaturated, exp_alerts: []}
+      - eval_time: 2m15s
+        alertname: NexusConnectionPoolSaturated
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Requests waiting for a database connection
+              runbook_url: docs/operations/runbooks/noisy-neighbor.md
+      - eval_time: 6m15s
+        alertname: NexusConnectionPoolSaturated
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Requests waiting for a database connection
+              runbook_url: docs/operations/runbooks/noisy-neighbor.md
+
+  # Two short bursts that queued for a moment: not a saturated pool.
+  - interval: 15s
+    input_series:
+      - series: hikaricp_connections_pending
+        values: 0x3 8 0x9 8 0x20
+    alert_rule_test:
+      - {eval_time: 1m30s, alertname: NexusConnectionPoolSaturated, exp_alerts: []}
+      - {eval_time: 3m30s, alertname: NexusConnectionPoolSaturated, exp_alerts: []}
+      - {eval_time: 5m, alertname: NexusConnectionPoolSaturated, exp_alerts: []}
+
+  # The first burst after a start: the counter exists at zero (the application registers it) and
+  # 1,000 refusals arrive at once, two minutes later. The alert clears when the burst leaves the
+  # five-minute window.
+  - interval: 15s
+    input_series:
+      - series: nexus_rate_limit_refused_total{limit="client-address"}
+        values: 0x7 1000x60
+    alert_rule_test:
+      - {eval_time: 1m45s, alertname: NexusRateLimitRefusals, exp_alerts: []}
+      - eval_time: 3m15s
+        alertname: NexusRateLimitRefusals
+        exp_alerts:
+          - exp_labels: {severity: warning, limit: client-address}
+            exp_annotations:
+              summary: Sustained refusals by the client-address rate limit
+              runbook_url: docs/operations/runbooks/noisy-neighbor.md
+      - {eval_time: 10m, alertname: NexusRateLimitRefusals, exp_alerts: []}
+
+  # Why the application registers the counters at zero: born with the burst, the same refusals raise
+  # nothing. This documents the defect the registration fixes; it is not a behaviour to rely on.
+  - interval: 15s
+    input_series:
+      - series: nexus_rate_limit_refused_total{limit="client-address"}
+        values: _x7 1000x60
+    alert_rule_test:
+      - {eval_time: 3m15s, alertname: NexusRateLimitRefusals, exp_alerts: []}
+
+  # Two refused tokens per second for nine minutes, then none. The rate is averaged over five
+  # minutes, so it passes one per second after about two and a half, and the rule waits five more.
+  - interval: 15s
+    input_series:
+      - series: nexus_http_problems_total{status="401",code="auth.invalid_token"}
+        values: 0+30x36 1080x60
+    alert_rule_test:
+      - {eval_time: 7m, alertname: NexusAuthenticationFailures, exp_alerts: []}
+      - eval_time: 8m
+        alertname: NexusAuthenticationFailures
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Authentication failures above one per second
+              runbook_url: docs/operations/runbooks/authentication-diagnosis.md
+      - {eval_time: 15m, alertname: NexusAuthenticationFailures, exp_alerts: []}
+
+  # A job killed at 1m leaves the lock taken; an operator releases it at 11m.
+  - interval: 15s
+    input_series:
+      - series: nexus_migration_lock_held
+        values: 0x3 1x40 0x20
+    alert_rule_test:
+      - {eval_time: 5m45s, alertname: NexusMigrationLockHeld, exp_alerts: []}
+      - eval_time: 6m
+        alertname: NexusMigrationLockHeld
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: The database migration lock has been held for five minutes
+              runbook_url: docs/operations/runbooks/migration-failure.md
+      - {eval_time: 11m30s, alertname: NexusMigrationLockHeld, exp_alerts: []}
+
+  # Tempo stops from 1m to 6m; the other components answer.
+  - interval: 15s
+    input_series:
+      - series: up{job="tempo",instance="tempo:3200"}
+        values: 1x3 0x20 1x20
+      - series: up{job="loki",instance="loki:3100"}
+        values: 1x44
+    alert_rule_test:
+      - {eval_time: 2m45s, alertname: NexusObservabilityTargetDown, exp_alerts: []}
+      - eval_time: 3m
+        alertname: NexusObservabilityTargetDown
+        exp_alerts:
+          - exp_labels: {severity: warning, job: tempo, instance: "tempo:3200"}
+            exp_annotations:
+              summary: tempo is not answering Prometheus
+              runbook_url: docs/operations/runbooks/observability-stack-failure.md
+      - {eval_time: 6m30s, alertname: NexusObservabilityTargetDown, exp_alerts: []}
+
+  # The collector gives up on 40 spans at 5m: the counter is born with them. It clears ten minutes
+  # later when nothing else is lost, and a second loss raises it again.
+  - interval: 15s
+    input_series:
+      - series: otelcol_exporter_send_failed_spans_total{exporter="otlp_http/tempo"}
+        values: _x20 40x59 45x40
+    alert_rule_test:
+      - {eval_time: 4m45s, alertname: NexusTelemetryDataLost, exp_alerts: []}
+      - eval_time: 5m15s
+        alertname: NexusTelemetryDataLost
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: The collector is losing telemetry
+              runbook_url: docs/operations/runbooks/observability-stack-failure.md
+      - {eval_time: 16m, alertname: NexusTelemetryDataLost, exp_alerts: []}
+      - eval_time: 21m
+        alertname: NexusTelemetryDataLost
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: The collector is losing telemetry
+              runbook_url: docs/operations/runbooks/observability-stack-failure.md

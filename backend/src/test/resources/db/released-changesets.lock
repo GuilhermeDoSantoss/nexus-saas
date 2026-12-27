@@ -73,3 +73,4 @@ organizations-platform-operator-login|nexus|db/changelog/organizations/organizat
 organizations-lifecycle-privileges|nexus|db/changelog/organizations/organization-lifecycle-operators.sql|9:9de61b06fe2611c9ff8cdcc01d7debbf
 organizations-lifecycle-functions|nexus|db/changelog/organizations/organization-lifecycle-operators.sql|9:9db9341cef6255b35485073befe09fcd
 platform-missing-changesets-lookup|nexus|db/changelog/platform/migration-history-lookup.sql|9:a194b9827f694d9c9d18b76140d1b845
+platform-migration-lock-lookup|nexus|db/changelog/platform/migration-lock-lookup.sql|9:e9e885e55d78316529067eea314992a3

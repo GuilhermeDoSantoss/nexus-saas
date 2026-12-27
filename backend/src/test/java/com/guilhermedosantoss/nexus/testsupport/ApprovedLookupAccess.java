@@ -67,6 +67,9 @@ public record ApprovedLookupAccess(
    *       ({@code id::author}) are not applied, so the application refuses to start on a schema
    *       behind its code without reading the migration history ({@code GOV-36}). {@code
    *       databasechangelog (id, author)} is what it reads; nothing else of the history.
+   *   <li>{@code lookup.migration_lock_held}: whether Liquibase's lock is held, one boolean, so the
+   *       running application reports a stuck migration job ({@code OBS-07}). {@code
+   *       databasechangeloglock (locked)} is what it reads: never who holds it, nor since when.
    *   <li>{@code identities (id, issuer, subject, display_name)}: what the principal functions and
    *       the display name function read.
    *   <li>{@code tenants (id, status, name, slug)} and {@code memberships (tenant_id, identity_id,
@@ -87,7 +90,8 @@ public record ApprovedLookupAccess(
               "lookup.display_names(uuid[])", "TABLE(identity_id uuid, display_name text)",
               "lookup.service_principal_link(text, text, uuid)", "TABLE(tenant_status text)",
               "lookup.invitation_by_token_hash(bytea)", "TABLE(tenant_id uuid, invitation_id uuid)",
-              "lookup.missing_changesets(text[])", "SETOF text"),
+              "lookup.missing_changesets(text[])", "SETOF text",
+              "lookup.migration_lock_held()", "boolean"),
           Map.of(
               "identities", Set.of("id", "issuer", "subject", "display_name"),
               "tenants", Set.of("id", "status", "name", "slug"),
@@ -101,7 +105,8 @@ public record ApprovedLookupAccess(
                       "organization_id"),
               "service_principal_links", Set.of("tenant_id", "issuer", "subject", "status"),
               "invitations", Set.of("tenant_id", "id", "token_hash"),
-              "databasechangelog", Set.of("id", "author")));
+              "databasechangelog", Set.of("id", "author"),
+              "databasechangeloglock", Set.of("locked")));
 
   public ApprovedLookupAccess {
     functions = Map.copyOf(functions);

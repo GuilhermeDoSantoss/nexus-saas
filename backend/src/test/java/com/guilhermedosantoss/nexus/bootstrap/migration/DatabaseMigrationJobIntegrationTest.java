@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -163,6 +165,49 @@ class DatabaseMigrationJobIntegrationTest {
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("1 changeset(s) not applied")
         .hasMessageContaining("platform-missing-changesets-lookup::nexus");
+  }
+
+  /**
+   * The gauge behind the stuck-migration alert (OBS-07), read as the runtime role: 0 with the lock
+   * free, 1 while a job that died left it taken, and not a number, never 0, when the database
+   * cannot answer. The runtime role still cannot read the lock table itself.
+   */
+  @Test
+  void theMigrationLockIsReportedThroughTheRuntimeRole() throws SQLException {
+    DatabaseMigrations.apply(
+        database.jdbcUrl(),
+        PostgresTestDatabase.MIGRATION_ROLE,
+        database.migrationPassword(),
+        DatabaseMigrations.CHANGELOG);
+    JdbcClient runtime = JdbcClient.create(runtimeDataSource());
+    SimpleMeterRegistry meters = new SimpleMeterRegistry();
+    new MigrationLockGauge(runtime).bindTo(meters);
+    Gauge gauge = meters.get("nexus.migration.lock.held").gauge();
+
+    assertThat(gauge.value()).isZero();
+    setLock(true);
+    assertThat(gauge.value()).isEqualTo(1);
+    setLock(false);
+    assertThat(gauge.value()).isZero();
+    assertThatThrownBy(() ->
+            runtime
+                .sql("select locked from public.databasechangeloglock")
+                .query(Boolean.class)
+                .list())
+        .hasStackTraceContaining("permission denied for table databasechangeloglock");
+
+    database.stop();
+    assertThat(gauge.value()).isNaN();
+  }
+
+  // What a killed job leaves behind: the row marked as locked, with no process holding it.
+  private void setLock(boolean locked) throws SQLException {
+    try (Connection admin = database.connectAsSuperuser();
+        PreparedStatement update =
+            admin.prepareStatement("update public.databasechangeloglock set locked = ?")) {
+      update.setBoolean(1, locked);
+      assertThat(update.executeUpdate()).isOne();
+    }
   }
 
   private Map<String, String> environment() {

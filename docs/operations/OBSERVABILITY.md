@@ -6,22 +6,26 @@
 > after commit. Metrics and traces leave over OTLP to an OpenTelemetry Collector; the structured JSON
 > logs, redacted at the source, are written to a bounded file the collector reads. The optional
 > Compose profile `observability` runs the collector, Prometheus, Tempo, Loki and Grafana with four
-> dashboards and seven alert rules as code, each alert pointing to a runbook. No label carries a
+> dashboards and ten alert rules as code, each alert pointing to a runbook. The stack also watches
+> itself. An alert that fires is seen in Prometheus and Grafana; nothing is delivered to anyone. No label carries a
 > tenant, identity or raw path. Everything below was exercised against the running stack.
 
-**Estado:** implementado na branch `feat/observability-stack`, em revisão.
+**Estado:** `OBS-01` a `OBS-05` aceitos em 2026-12-26. O `OBS-07` recebeu as correções da branch
+`fix/backend-closure` e aguarda aceite.
 
 ## 1. Arquitetura
 
 ```text
              OTLP (métricas, traces)              scrape 15 s
- aplicação ─────────────────────────► collector ◄──────────── Prometheus ──► alertas (7)
+ aplicação ─────────────────────────► collector ◄──────────── Prometheus ──► alertas (10)
      │                                   │  │
      │ JSON redigido (arquivo, volume)   │  └──── OTLP ────► Tempo
      └──────────────────────────────────►│
                                          └────── OTLP ────► Loki
                                                               ▲
                                      Grafana (4 dashboards, 3 fontes de dados, só leitura)
+
+ Prometheus coleta também as métricas do próprio collector, do Tempo, do Loki, do Grafana e dele mesmo
 ```
 
 | Decisão | Por quê |
@@ -54,7 +58,16 @@ Sem o profile, o conjunto core sobe como antes e nada é exportado.
 | `jvm_memory_used_bytes`, `process_cpu_usage`, `system_cpu_usage`, `process_uptime_seconds`, `process_start_time_seconds` | Micrometer | `area`, `id` | JVM, CPU, reinícios |
 | `nexus_http_problems_total` | `ProblemLogger` | `status`, `code` | Recusas por motivo: autenticação, autorização, tenant, quota, limitação, 5xx |
 | `nexus_rate_limit_refused_total` | `RateLimitPolicy` | `limit` (8 valores) | Qual limite está recusando, sem identificar o chamador |
+| `nexus_migration_lock_held` | `MigrationLockGauge`, pela função `lookup.migration_lock_held()` | nenhum | Se o lock de migração do Liquibase está preso agora (0 ou 1) |
 | `nexus_audit_events_total` | `JdbcAuditTrail`, **depois do commit** | `action` (catálogo de auditoria) | Eventos de negócio: organizações provisionadas, convites, projetos, tarefas |
+
+As recusas por código e por limite são registradas **em zero na subida**. Sem isso, a primeira recusa
+criava a série já com valor, o Prometheus não tinha ponto anterior para comparar, e a primeira rajada
+depois de cada subida não contava em nenhum `rate()`.
+
+O collector esquece uma série **1 minuto** depois do último envio (`metric_expiration`; o padrão são 5).
+Com o padrão, as métricas de uma aplicação morta continuavam no Prometheus, e o alerta de ausência
+levava mais de 8 minutos. A aplicação envia a cada 15 s, então 1 minuto tolera três envios perdidos.
 
 Os eventos gravados em SQL pelo procedimento do operador (suspensão e reativação) não passam pelo
 Java e não são contados. Pagamentos e ativação do PRO entram com o `PAY`.
@@ -91,16 +104,51 @@ Cada painel tem descrição; o teste `ObservabilityConfigurationFilesTest` cobra
 
 | Alerta | Sintoma | Runbook |
 |---|---|---|
-| `NexusTelemetryMissing` | Nenhuma métrica da aplicação por 2 min | [Subida do ambiente](runbooks/environment-startup.md) |
+| `NexusTelemetryMissing` | Nenhuma métrica da aplicação por cerca de 3 min | [Subida do ambiente](runbooks/environment-startup.md) |
 | `NexusRestartLoop` | Mais de 2 inícios do processo em 15 min (item e do `OBS-07`) | [Recuperação do ambiente](runbooks/development-environment-recovery.md) |
 | `NexusServerErrors` | Mais de 5% de 5xx por 5 min | [PostgreSQL inacessível](runbooks/postgresql-connection-failure.md) |
 | `NexusReadLatencyHigh` | p95 dos GET acima de 200 ms por 10 min | [Vizinho barulhento](runbooks/noisy-neighbor.md) |
-| `NexusConnectionPoolSaturated` | Requisições esperando conexão por 2 min | [Vizinho barulhento](runbooks/noisy-neighbor.md) |
+| `NexusConnectionPoolSaturated` | Requisições esperando conexão por 2 min (média de 1 min) | [Vizinho barulhento](runbooks/noisy-neighbor.md) |
 | `NexusRateLimitRefusals` | Recusas sustentadas acima de 1/s, por limite | [Vizinho barulhento](runbooks/noisy-neighbor.md) |
 | `NexusAuthenticationFailures` | Tokens recusados e logins falhos acima de 1/s por 5 min | [Diagnóstico de autenticação](runbooks/authentication-diagnosis.md) |
+| `NexusMigrationLockHeld` | Lock de migração do Liquibase preso há 5 min | [Falha de migração](runbooks/migration-failure.md) |
+| `NexusObservabilityTargetDown` | Um componente da pilha sem responder por 2 min | [Pilha de observabilidade](runbooks/observability-stack-failure.md) |
+| `NexusTelemetryDataLost` | O collector descartou ou recusou telemetria nos últimos 10 min | [Pilha de observabilidade](runbooks/observability-stack-failure.md) |
 
-Os limites são hipóteses, recalibradas com o `VAL-02`. As regras não notificam ninguém (não há
-Alertmanager no laboratório): aparecem no Prometheus e no Grafana.
+Os limites são hipóteses, recalibradas com o `VAL-02`.
+
+**Alerta disparado não é notificação entregue.** Não há Alertmanager nem outro canal configurado: o
+alerta aparece no Prometheus e no Grafana, e só é visto por quem estiver olhando. Escolher e ligar um
+canal (e-mail, chat, plantão) é decisão do responsável; até lá, nenhum alerta chega a alguém.
+
+### 5.1 Tempo até o disparo: esperado e medido
+
+Medido com falhas reais no Compose, por `scripts/observability-alerts-demo.sh`. O tempo conta do
+início do sintoma até o estado `firing` no Prometheus. A faixa esperada soma o `for` da regra, a
+janela do `rate`, o envio (15 s), a coleta (15 s) e a avaliação da regra.
+
+| Alerta | Sintoma provocado | Esperado | Medido | Limpou em |
+|---|---|---|---|---|
+| `NexusRateLimitRefusals` | 1.500 requisições de um endereço, logo depois de reiniciar a aplicação | 60 a 135 s | **77 s** | 320 s |
+| `NexusObservabilityTargetDown` | Tempo parado | 120 a 175 s | **127 s** | 18 s |
+| `NexusConnectionPoolSaturated` | Tabela trancada por outra sessão, 16 leitores | 120 a 180 s | **145 s** | 61 s |
+| `NexusTelemetryMissing` | Aplicação parada | 165 a 225 s | **193 s** (antes da correção: 496 s) | 16 s |
+| `NexusMigrationLockHeld` | Lock do Liquibase marcado como preso | 300 a 350 s | **320 s** | 15 s |
+| `NexusTelemetryDataLost` | Tempo parado, com traces chegando | 300 a 450 s | **321 s** | 512 s |
+| `NexusServerErrors` | Tabela trancada | 300 a 390 s | **339 s** | 137 s |
+| `NexusAuthenticationFailures` | 3 tokens forjados por segundo | 360 a 540 s | **424 s** | 212 s |
+| `NexusReadLatencyHigh` | Tabela trancada | 600 a 690 s | **638 s** | 137 s |
+| `NexusRestartLoop` | Terceira subida do processo em 15 min | até 120 s | **21 s** | não medido: exige 15 min sem reinício |
+
+**Defeito achado pela medição.** `NexusConnectionPoolSaturated` levou 236 s na primeira vez e se apagou
+durante o incidente. A regra comparava o valor instantâneo de requisições em espera, que às vezes é
+zero entre duas ondas, e cada zero reiniciava os 2 minutos. Passou a usar a média de 1 minuto. A série
+medida virou cenário sintético (a regra antiga o reprova), e o laboratório passou a exigir que o
+alerta continue ativo até a recuperação.
+
+O laboratório também confere que nenhum alerta está ativo antes dos sintomas e que todos limpam
+depois da recuperação. Os cenários em que cada regra **não** deve disparar são sintéticos
+(`alerts.test.yml`, com `promtool`).
 
 ## 6. Sinais de operação do `OBS-07`
 
@@ -108,7 +156,7 @@ Alertmanager no laboratório): aparecem no Prometheus e no Grafana.
 |---|---|
 | (a) `401` localizável pelo correlation id sem mudar o nível de log | **Resolvido**: busca no Tempo por `nexus.correlation_id`, mais a contagem por código em `nexus_http_problems_total` |
 | (b) Motivo da falha de migração no evento de erro, com o changeset | **Resolvido pelo `GOV-36`**: o job imprime a causa raiz e termina com 1 ([falha de migração](runbooks/migration-failure.md)) |
-| (c) Lock de changelog preso detectável | **Parcial**: o advisory lock do job é liberado com a sessão e não fica preso. O lock da tabela do Liquibase, se um job for morto no meio, aparece como falha do job seguinte, com a mensagem do Liquibase. Não há alerta próprio |
+| (c) Lock de changelog preso detectável | **Resolvido**: o advisory lock do job é liberado com a sessão e não fica preso. O lock da tabela do Liquibase fica, se um job for morto no meio; a aplicação em execução o observa por uma função restrita que devolve só um booleano, e `NexusMigrationLockHeld` dispara depois de 5 min. **Limite:** quem observa é a aplicação; sem nenhuma no ar (primeira instalação), o sinal é `NexusTelemetryMissing` e o job que não termina |
 | (d) Credencial de runtime errada detectada na subida | **Resolvido pelo `GOV-36`**: a checagem do schema abre o pool na subida, e a aplicação não sobe |
 | (e) Ciclo de reinício visível sem consultar `restartCount` | **Resolvido**: `NexusRestartLoop` e o painel "Tempo no ar" |
 
@@ -118,8 +166,10 @@ Alertmanager no laboratório): aparecem no Prometheus e no Grafana.
 |---|---|---|
 | Redação | `SensitiveDataRedactorTest` (7) | Cada padrão removido; identificadores, rotas e códigos preservados; aplicada a valores aninhados pelo customizador |
 | Medidores | `TelemetryIntegrationTest` (4) | Problema contado por status e código; provisionamento contado uma vez, por ação; ação depois do commit roda no commit e nunca no rollback, com o gerenciador de transações real; nenhum medidor da suíte tem rótulo de tenant ou identidade, nem valor com identificador |
-| Configuração | `ObservabilityConfigurationFilesTest` (2), `promtool check rules`, `otelcol validate` | 7 regras válidas, cada uma com runbook existente; configuração do collector válida. Mutações: rótulo `tenant_id` num painel e runbook inexistente num alerta, as duas reprovadas |
-| Ponta a ponta | `scripts/observability-demo.sh` (16 verificações) | Métricas no Prometheus, `401` achado no Tempo pelo correlation id, linha de log achada no Loki pelo correlation id, nenhuma credencial, JWT ou e-mail na última hora de logs do Loki, 4 dashboards e 3 fontes de dados provisionados, 7 regras com runbook |
+| Regras de alerta | `AlertRulesIntegrationTest` (3), `promtool test rules` | 15 cenários sintéticos: cada regra tem ao menos um em que dispara e um em que fica em silêncio; configuração do Prometheus e do collector validada com as imagens fixadas do Compose |
+| Disparo real | `scripts/observability-alerts-demo.sh` | Falhas reais, tempos na seção 5.1 |
+| Configuração | `ObservabilityConfigurationFilesTest` (2), `promtool check rules`, `otelcol validate` | 10 regras válidas, cada uma com runbook existente; configuração do collector válida. Mutações: rótulo `tenant_id` num painel e runbook inexistente num alerta, as duas reprovadas |
+| Ponta a ponta | `scripts/observability-demo.sh` (22 verificações; cria a própria pessoa e a própria organização, sem depender de outro laboratório) | Métricas no Prometheus, `401` achado no Tempo pelo correlation id, linha de log achada no Loki pelo correlation id, nenhuma credencial, JWT ou e-mail na última hora de logs do Loki, 4 dashboards e 3 fontes de dados provisionados, seis alvos no ar, contadores de recusa desde a subida, lock de migração livre, 10 regras com runbook |
 | Recusas por limite | [Vizinho barulhento](runbooks/noisy-neighbor.md), validação em runtime | Aumento da métrica igual ao número de recusas de cada cenário do laboratório de abuso; `NexusRateLimitRefusals` em `firing` |
 
 **Memória medida** neste ambiente, com a pilha inteira em execução depois dos laboratórios:
@@ -128,15 +178,18 @@ depois do ajuste do Tempo; eram 1.120 MiB). **Não** é a medição no notebook 
 
 ## 8. Limites
 
-- **A própria pilha de observabilidade não é monitorada.** A medição de carga (`VAL-02`) encontrou o
+- **O Prometheus não vigia a si mesmo por fora.** Se ele cair, nenhum alerta dispara, nem sobre ele.
+  Um vigia externo exige um canal de notificação, que não existe.
+- **A pilha já ficou cega sem avisar.** A medição de carga (`VAL-02`) encontrou o
   Tempo em ciclo de reinício: 66 mortes por memória, sem nenhum alerta, e a única pista era o
   collector registrando "Exporting failed. Dropping data". A causa eram os blocos padrão do
   ingester, que ficam em memória por até 30 min. Cortar e compactar um bloco grande passava dos
   256 MiB do contêiner, e cada reinício reproduzia o mesmo bloco do WAL. Correção: blocos de até 5
   min ou 16 MiB e `GOMEMLIMIT` de 200 MiB (`infra/observability/tempo/tempo.yaml`, `compose.yaml`).
-  Validada numa carga de 11 min sem reinício ([performance](../testing/PERFORMANCE.md)). Coletar as
-  métricas internas do collector e alertar sobre falhas de exportação fica como pendência do
-  `OBS-07`.
+  Validada numa carga de 11 min sem reinício ([performance](../testing/PERFORMANCE.md)). Hoje
+  essa falha dispara `NexusObservabilityTargetDown` e `NexusTelemetryDataLost`.
+- **`NexusTelemetryDataLost` continua por até 10 min** depois da última perda: compara com o total de
+  dez minutos antes.
 - Sem Alertmanager: alertas não notificam.
 - Retenção de 2 dias em Prometheus, Tempo e Loki: é um laboratório, não produção.
 - O collector lê só a partir do início dele (`start_at: end`): linhas anteriores não vão ao Loki.

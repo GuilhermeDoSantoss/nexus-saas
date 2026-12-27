@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.bootstrap.error;
 
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,6 +31,12 @@ import org.springframework.web.servlet.HandlerMapping;
  * bounded whatever the traffic; no route, tenant or identity is a label. This is what the security
  * dashboard and the alerts read: authentication and authorization refusals by reason, quota
  * rejections, rate-limit refusals and server errors, all from one place.
+ *
+ * <p>The counters of the platform's own errors exist from start-up, at zero. A counter born with
+ * its first increment gives Prometheus nothing to compare with, so {@code rate} and {@code
+ * increase} read the first burst after a start as no change, and an attack on a freshly started
+ * application would raise no alert (OBS-07). Business codes are declared by each module and no
+ * alert reads them, so they keep appearing with their first occurrence.
  */
 @Component
 class ProblemLogger {
@@ -43,6 +50,9 @@ class ProblemLogger {
 
   ProblemLogger(MeterRegistry meters) {
     this.meters = Objects.requireNonNull(meters, "meters");
+    for (PlatformError error : PlatformError.values()) {
+      problems(error.type().status().value(), error.code().value());
+    }
   }
 
   /**
@@ -56,9 +66,7 @@ class ProblemLogger {
     Object code = problem.getProperties() == null ? null : problem.getProperties().get("code");
     String method = request.getMethod();
     String route = routeOf(request);
-    meters
-        .counter(PROBLEMS_METER, "status", Integer.toString(status), "code", String.valueOf(code))
-        .increment();
+    problems(status, String.valueOf(code)).increment();
 
     if (status >= 500) {
       LOGGER.error(FORMAT, status, code, method, route, cause);
@@ -69,6 +77,12 @@ class ProblemLogger {
     } else {
       LOGGER.info(FORMAT, status, code, method, route);
     }
+  }
+
+  // The one definition of the counter's name and labels: registration and increment must agree, or
+  // the zero registered at start-up would belong to another series.
+  private Counter problems(int status, String code) {
+    return meters.counter(PROBLEMS_METER, "status", Integer.toString(status), "code", code);
   }
 
   private static String routeOf(HttpServletRequest request) {
