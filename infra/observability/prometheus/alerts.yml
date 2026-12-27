@@ -40,10 +40,12 @@ groups:
 
       - alert: NexusServerErrors
         # More than 5% of the requests answered with 5xx over five minutes. The dominant cause is
-        # the database (503 platform.dependency_unavailable); the runbook starts there.
+        # the database (503 platform.dependency_unavailable); the runbook starts there. Refusals by
+        # the rate limiter (429) are left out: one client that insists sends enough of them to dilute
+        # the rate and hide an outage from everyone else. NexusRateLimitRefusals reports them.
         expr: |
           sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
-            / sum(rate(http_server_requests_seconds_count[5m])) > 0.05
+            / sum(rate(http_server_requests_seconds_count{status!="429"}[5m])) > 0.05
         for: 5m
         labels:
           severity: critical
@@ -52,10 +54,11 @@ groups:
           runbook_url: docs/operations/runbooks/postgresql-connection-failure.md
 
       - alert: NexusReadLatencyHigh
-        # p95 of GET requests above the project's target (200 ms) for ten minutes.
+        # p95 of GET requests above the project's target (200 ms) for ten minutes. Refusals (429)
+        # are left out for the same reason: they are answered in milliseconds without any work.
         expr: |
           histogram_quantile(0.95,
-            sum by (le) (rate(http_server_requests_seconds_bucket{method="GET"}[5m]))) > 0.2
+            sum by (le) (rate(http_server_requests_seconds_bucket{method="GET",status!="429"}[5m]))) > 0.2
         for: 10m
         labels:
           severity: warning

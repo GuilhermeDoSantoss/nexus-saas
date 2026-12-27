@@ -137,6 +137,58 @@ tests:
               runbook_url: docs/operations/runbooks/noisy-neighbor.md
       - {eval_time: 25m, alertname: NexusReadLatencyHigh, exp_alerts: []}
 
+  # One client insists after being refused: 100 refusals per second, answered in under 5 ms, while
+  # the three requests per second of everyone else fail or take a second. The refusals must not hide
+  # the outage; over every answer the error rate would be 2.9% and the p95 under 200 ms.
+  - interval: 15s
+    input_series:
+      - series: http_server_requests_seconds_count{method="GET",status="503"}
+        values: 0+45x60
+      - series: http_server_requests_seconds_count{method="GET",status="429"}
+        values: 0+1500x60
+      - series: http_server_requests_seconds_bucket{method="GET",status="503",le="0.2"}
+        values: 0x60
+      - series: http_server_requests_seconds_bucket{method="GET",status="503",le="1"}
+        values: 0+45x60
+      - series: http_server_requests_seconds_bucket{method="GET",status="503",le="+Inf"}
+        values: 0+45x60
+      - series: http_server_requests_seconds_bucket{method="GET",status="429",le="0.2"}
+        values: 0+1500x60
+      - series: http_server_requests_seconds_bucket{method="GET",status="429",le="1"}
+        values: 0+1500x60
+      - series: http_server_requests_seconds_bucket{method="GET",status="429",le="+Inf"}
+        values: 0+1500x60
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: NexusServerErrors
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: Server error rate above 5%
+              runbook_url: docs/operations/runbooks/postgresql-connection-failure.md
+      - eval_time: 11m
+        alertname: NexusReadLatencyHigh
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: p95 of reads above 200 ms
+              runbook_url: docs/operations/runbooks/noisy-neighbor.md
+
+  # Nothing but refusals: the limit is doing its job, and neither error nor latency is reported.
+  - interval: 15s
+    input_series:
+      - series: http_server_requests_seconds_count{method="GET",status="429"}
+        values: 0+1500x60
+      - series: http_server_requests_seconds_bucket{method="GET",status="429",le="0.2"}
+        values: 0+1500x60
+      - series: http_server_requests_seconds_bucket{method="GET",status="429",le="1"}
+        values: 0+1500x60
+      - series: http_server_requests_seconds_bucket{method="GET",status="429",le="+Inf"}
+        values: 0+1500x60
+    alert_rule_test:
+      - {eval_time: 14m, alertname: NexusServerErrors, exp_alerts: []}
+      - {eval_time: 14m, alertname: NexusReadLatencyHigh, exp_alerts: []}
+
   # Three requests wait for a connection from 1m to 6m.
   - interval: 15s
     input_series:

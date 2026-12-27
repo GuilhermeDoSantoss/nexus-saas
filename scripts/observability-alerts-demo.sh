@@ -238,12 +238,15 @@ database_group() {
   sleep 2
   held=$(date +%s)
   # Sixteen readers for a pool of eight connections, each asking again as soon as it is answered.
+  # They share one person, whose limit is 20 requests per second. The lock keeps them far below it
+  # (each read waits for its timeout); once the database answers, the same pace would be 70 per
+  # second, and the recovery would be measured on refusals. So they slow down to 16 per second.
   for worker in $(seq 16); do
     cp "$work/ana" "$work/reader-$worker"
     while true; do
       get -b "$work/reader-$worker" -o /dev/null \
         "$APP/app/api/v1/organizations/$organization/projects" || true
-      sleep 0.2
+      if [ -e "$work/released" ]; then sleep 1; else sleep 0.2; fi
     done > /dev/null 2>&1 &
     background+=("$!")
   done
@@ -252,8 +255,9 @@ database_group() {
   fires NexusServerErrors "$held" 300 390
   fires NexusReadLatencyHigh "$held" 600 690
 
-  echo "== database: recovery, with the same traffic"
+  echo "== database: recovery, with the same readers"
   still_firing NexusConnectionPoolSaturated NexusServerErrors NexusReadLatencyHigh
+  touch "$work/released"
   release_database
   held=$(date +%s)
   # The rule averages the last minute; the push and the scrape come on top.
