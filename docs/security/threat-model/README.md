@@ -1,11 +1,13 @@
 # Modelo de ameaças
 
-> **Summary (EN):** Initial STRIDE-based threat model. It lists assets, trust boundaries, threats
-> and planned controls. No control is implemented yet; the "Status" column tracks that honestly
-> and must be updated as capabilities are delivered.
+> **Summary (EN):** STRIDE-based threat model. It lists assets, trust boundaries, threats and
+> controls. The "Status" column names the test that proves each implemented control. Threats of the
+> payment module, the web pages and the P1 capabilities are not covered by any control yet.
 
-Status: **versão inicial, anterior ao código.** Revisar a cada capacidade entregue e sempre que
-uma fronteira de confiança mudar.
+Status: **revisado em 2026-12-26 contra o backend existente.** Até essa revisão a coluna de status
+ainda dizia "Planejado" para controles já implementados. Revisar a cada capacidade entregue e sempre
+que uma fronteira de confiança mudar. Fora do que está coberto: pagamentos (T-13 a T-15, T-28,
+T-29), páginas (parte da T-09) e P1 (T-24 a T-27).
 
 ## 1. Ativos
 
@@ -39,6 +41,8 @@ flowchart LR
     P -- "notificação" --> APP
     APP -- "consulta autenticada" --> P
     APP -- "role de runtime" --> DB
+    OP["Operador da plataforma"] -- "login individual, só EXECUTE" --> DB
+    MIG["Job de migração"] -- "role de migrations" --> DB
     B -- "login" --> KC
     APP -- "OIDC / JWKS" --> KC
 ```
@@ -49,37 +53,42 @@ para o banco: por isso existe RLS.
 
 ## 3. Ameaças (STRIDE)
 
-| ID | Ameaça | STRIDE | Vetor | Controle planejado | Decisão | Status |
+| ID | Ameaça | STRIDE | Vetor | Controle | Decisão | Status |
 |---|---|---|---|---|---|---|
-| T-01 | Vazamento cross-tenant por consulta sem filtro | I | Bug de aplicação | RLS forçado; contexto transacional; testes adversariais | ADR-002 | Planejado |
-| T-02 | Contexto de tenant herdado de outra requisição | I, E | Conexão reutilizada do pool | `set_config(..., true)`; teste de reutilização de conexão | ADR-002 | Planejado |
-| T-03 | BOLA/IDOR entre tenants | I, T | Troca de identificador na rota | Tenant validado por membership; `404`; foreign keys compostas | ADR-005 | Planejado |
-| T-04 | IDOR dentro do tenant | I, T | Membro acessa projeto não atribuído | Política de escopo por recurso | ADR-005 | Planejado |
-| T-05 | Escalada de privilégios | E | ADMIN concede OWNER ou atua sobre um OWNER; elevação do próprio papel | Regras de concessão (`GOV-16`: ADMIN gerencia membros não-owner e nunca concede OWNER); testes por papel | ADR-005 | Planejado |
-| T-06 | Organização sem OWNER | T, D | Remoções concorrentes | Lock nas memberships OWNER | ADR-005 | Planejado |
-| T-07 | Falha de autenticação | S | Sessão fixada; token forjado | Rotação de sessão; validação de assinatura, `iss`, `aud`, `exp` | ADR-004 | Planejado |
-| T-08 | CSRF | T | Site malicioso dispara mutação | Token CSRF; `SameSite=Lax` | ADR-004 | Planejado |
-| T-09 | XSS | I, E | Nome de projeto ou tarefa com script | DOM seguro; CSP; nenhum token no navegador | ADR-010 | Planejado |
-| T-10 | SQL injection | T, I, E | Entrada concatenada em SQL | `JdbcClient` parametrizado; allowlist de ordenação; CodeQL | ADR-003 | Planejado |
-| T-11 | Abuso das funções de lookup | I | SQL injection + chamada direta | Escopo mínimo; grants restritos; T-10 | ADR-002 | Planejado |
-| T-12 | Replay de token ou de sessão | S | Token ou cookie capturado | TLS; expiração curta; cookie `HttpOnly`/`Secure`; logout | ADR-004 | Planejado |
-| T-13 | Notificação financeira forjada | S, T | POST direto ao endpoint | Autenticidade oficial + consulta autenticada ao provedor | ADR-007 | Planejado; mecanismo não verificado |
-| T-14 | Manipulação de valor | T | Preço enviado pelo cliente | Catálogo no backend; comparação de valor e moeda | ADR-007 | Planejado |
-| T-15 | Cobrança ou ativação duplicada | T | Clique duplo; retry; notificação repetida | Idempotência; cobrança única em aberto; estados terminais | ADR-006, ADR-007 | Planejado |
-| T-16 | Abuso de quota por concorrência | T | Requisições simultâneas | Lock de quota | ADR-006 | Planejado |
+| T-01 | Vazamento cross-tenant por consulta sem filtro | I | Bug de aplicação | RLS forçado; contexto transacional; testes adversariais | ADR-002 | **Implementado.** `TenantIsolationCatalogIntegrationTest`, `BusinessTablesIsolationIntegrationTest`, `RuntimeQueryPlansIntegrationTest`; tabelas de pagamento entram com `PAY-02` |
+| T-02 | Contexto de tenant herdado de outra requisição | I, E | Conexão reutilizada do pool | `set_config(..., true)`; teste de reutilização de conexão | ADR-002 | **Implementado.** `JdbcTenantTransactionRunnerIntegrationTest` (pool de uma conexão), `TenantTransactionConcurrencyIntegrationTest` |
+| T-03 | BOLA/IDOR entre tenants | I, T | Troca de identificador na rota | Tenant validado por membership; `404`; foreign keys compostas | ADR-005 | **Implementado.** `AuthorizationBoundaryHttpIntegrationTest`, `TenantAccessHttpIntegrationTest`; FKs compostas em `BusinessTablesIsolationIntegrationTest` |
+| T-04 | IDOR dentro do tenant | I, T | Membro acessa projeto não atribuído | Política de escopo por recurso | ADR-005 | **Implementado.** `ProjectParticipantsHttpIntegrationTest`, `AuthorizationBoundaryHttpIntegrationTest` |
+| T-05 | Escalada de privilégios | E | ADMIN concede OWNER ou atua sobre um OWNER; elevação do próprio papel | Regras de concessão (`GOV-16`: ADMIN gerencia membros não-owner e nunca concede OWNER); testes por papel | ADR-005 | **Implementado.** `RolePermissionMatrixTest`, `MemberAdministrationIntegrationTest.escalationAttemptsAreRefusedAndChangeNothing` |
+| T-06 | Organização sem OWNER | T, D | Remoções concorrentes | Lock nas memberships OWNER | ADR-005 | **Implementado.** `OwnerContinuityTest`, `MemberAdministrationIntegrationTest.twoConcurrentChangesNeverLeaveTheOrganizationWithoutAnOwner` |
+| T-07 | Falha de autenticação | S | Sessão fixada; token forjado | Rotação de sessão; validação de assinatura, `iss`, `aud`, `exp` | ADR-004 | **Implementado.** `HttpSecurityIntegrationTest` (assinatura, emissor, audiência, expiração), `BrowserLoginIntegrationTest` (PKCE, troca do id de sessão) |
+| T-08 | CSRF | T | Site malicioso dispara mutação | Token CSRF; `SameSite=Lax` | ADR-004 | **Implementado.** `CrossSiteRequestExposureIntegrationTest` |
+| T-09 | XSS | I, E | Nome de projeto ou tarefa com script | DOM seguro; CSP; nenhum token no navegador | ADR-010 | **Parcial.** CSP das respostas da API e nenhum token no navegador (`HttpSecurityIntegrationTest`, `BrowserLoginIntegrationTest`); DOM seguro e CSP das páginas dependem do `WEB` |
+| T-10 | SQL injection | T, I, E | Entrada concatenada em SQL | `JdbcClient` parametrizado; allowlist de ordenação; CodeQL | ADR-003 | **Implementado.** SQL parametrizado, cursores e filtros validados; CodeQL; campanha adversarial |
+| T-11 | Abuso das funções de lookup | I | SQL injection + chamada direta | Escopo mínimo; grants restritos; T-10 | ADR-002 | **Implementado.** `RestrictedLookupPrivilegesIntegrationTest`, `RestrictedLookupCatalogIntegrationTest` |
+| T-12 | Replay de token ou de sessão | S | Token ou cookie capturado | TLS; expiração curta; cookie `HttpOnly`/`Secure`; logout | ADR-004 | **Implementado na aplicação.** Cookie, inatividade de 30 min, limite de 8 h e logout (`BrowserSessionLifetimeIntegrationTest`). TLS é do proxy do ambiente alvo, que ainda não existe |
+| T-13 | Notificação financeira forjada | S, T | POST direto ao endpoint | Autenticidade oficial + consulta autenticada ao provedor | ADR-007 | Não iniciado (`PAY`); mecanismo a validar em sandbox |
+| T-14 | Manipulação de valor | T | Preço enviado pelo cliente | Catálogo no backend; comparação de valor e moeda | ADR-007 | Não iniciado (`PAY`) |
+| T-15 | Cobrança ou ativação duplicada | T | Clique duplo; retry; notificação repetida | Idempotência; cobrança única em aberto; estados terminais | ADR-006, ADR-007 | Não iniciado (`PAY`) |
+| T-16 | Abuso de quota por concorrência | T | Requisições simultâneas | Lock de quota | ADR-006 | **Implementado.** `ProjectQuotaConcurrencyIntegrationTest` |
 | T-17 | Noisy neighbor | D | Tenant com carga excessiva | Timeouts, paginação limitada, rate limiting por chamador (endereço, pessoa, service principal), limite de corpo | ADR-006, ADR-011, ADR-019 | Rate limiting implementado no `SEC-02`. Deliberadamente **não** por tenant: a chave por organização deixaria um estranho gastar o orçamento da vítima. Métricas por limite e runbook com o `OBS-02` |
-| T-18 | Negação de serviço | D | Corpos grandes; listagens sem limite | Limites de corpo e de página; timeouts | ADR-011 | Planejado |
+| T-18 | Negação de serviço | D | Corpos grandes; listagens sem limite | Limites de corpo e de página; timeouts | ADR-011 | **Implementado.** `RequestBodyLimitHttpIntegrationTest`, `CursorPaginationHttpIntegrationTest`, `StatementTimeoutIntegrationTest`, `RateLimitHttpIntegrationTest` |
 | T-19 | Aceite indevido de convite | S, E | Token vazado; destinatário errado; convite de quem já não pode convidar | Hash do token; expiração; uso único; verificação do destinatário pelo e-mail verificado; autoridade de quem convidou conferida no aceite; convites revogados quando o emissor perde a autoridade, sem reativação (`GOV-33`) | ADR-005, ADR-017 | Implementado (`ACC-03`, `ACC-04`, `GOV-33`) |
-| T-20 | Adulteração da auditoria | T, R | `UPDATE`/`DELETE` nos registros | Sem grants de alteração; RLS | ADR-002 | Planejado |
-| T-21 | Exposição de segredos | I | Commit, log, mensagem de erro | Gitleaks; redação; Problem Details sem detalhes internos | Estratégia de segurança | Planejado |
-| T-22 | Dependência vulnerável | T, E | Biblioteca ou imagem comprometida | Locking; Trivy; SBOM; digests | ADR-000 | Planejado |
-| T-23 | Segregação de roles do banco quebrada | E | Runtime com `BYPASSRLS` ou dona de tabela | Testes de catálogo | ADR-002 | Planejado |
+| T-20 | Adulteração da auditoria | T, R | `UPDATE`/`DELETE` nos registros | Sem grants de alteração; RLS | ADR-002 | **Implementado.** `AuditTrailIntegrationTest.eventsCannotBeChangedOrRemovedEvenByTheTableOwner` |
+| T-21 | Exposição de segredos | I | Commit, log, mensagem de erro | Gitleaks; redação; Problem Details sem detalhes internos | Estratégia de segurança | **Implementado.** Gitleaks no gate; `SensitiveDataRedactorTest`, `AuditTrailSensitiveDataHttpIntegrationTest` |
+| T-22 | Dependência vulnerável | T, E | Biblioteca ou imagem comprometida | Locking; Trivy; SBOM; digests | ADR-000 | **Implementado.** Locking, SBOM, Trivy e digests no gate; achados aceitos só por declaração VEX presa ao digest, com prazo |
+| T-23 | Segregação de roles do banco quebrada | E | Runtime com `BYPASSRLS` ou dona de tabela | Testes de catálogo | ADR-002 | **Implementado.** `DatabaseFoundationIntegrationTest`, `EffectivePrivilegeInventoryIntegrationTest` |
 | T-24 | SSRF em webhooks de saída (P1) | I, E | URL de destino interna ou com redirect | Allowlist; bloqueio de destinos internos; sem seguir redirect | ADR futuro | Não iniciado |
 | T-25 | Evento assíncrono forjado ou duplicado (P1) | S, T | Mensagem na fila | Validação de envelope; deduplicação; revalidação do tenant | ADR-008 | Não iniciado |
 | T-26 | Vazamento por cache (P1) | I | Chave sem tenant | Construtor único de chaves; Redis nunca autoridade | ADR-009 | Não iniciado |
 | T-27 | Formula injection em relatórios CSV (P1) | T | Célula iniciada por `=`, `+`, `-`, `@` | Neutralização na exportação | ADR futuro | Não iniciado |
 | T-28 | Script de terceiro no checkout ou política de conteúdo ampla demais | T, I, E | SDK do provedor comprometido; fonte curinga ou `unsafe-*` na política; exceção do checkout aplicada a outras rotas | Política dedicada e mínima só na rota de checkout; origens explícitas por diretiva; sem curinga nem `unsafe-*`; teste do header por rota | ADR-010, ADR-007 | Planejado (`GOV-20`); lista de origens a validar em sandbox |
 | T-29 | Exposição de dados pessoais do pagador | I | Persistência, log, auditoria, mensagem de erro ou payload bruto do provedor guardado | Minimização: coletar só o que o provedor exige por meio de pagamento; não persistir; redação de logs; o adapter descarta o payload bruto | ADR-007 | Planejado (`GOV-19`) |
+| T-30 | Abuso ou erro do operador da plataforma na suspensão | S, T, R | Operador não cadastrado, identidade informada por argumento, escrita direta nas tabelas | Login individual (`session_user`), role só com `EXECUTE`, motivos fechados, histórico só de inserção e auditoria na mesma transação | `GOV-35` | **Implementado.** `OrganizationSuspensionIntegrationTest`, `LifecycleAccessCatalogIntegrationTest` |
+| T-31 | Integração alcança outra organização ou escreve | I, E | Token com scopes, client sem vínculo ou vinculado a outra organização, claim que nomeia a organização | Vínculo conferido no banco a cada requisição, scope por rota, negação por padrão, só leitura | ADR-004, ADR-016 | **Implementado.** `IntegrationProjectApiHttpIntegrationTest`, `IntegrationScopeAuthorizationIntegrationTest`, `ServicePrincipalLinkIntegrationTest` |
+| T-32 | Aplicação comprometida altera o schema ou desliga o RLS | E, T | Credencial de migrations ao alcance da aplicação | Job de migração separado; a aplicação só recebe a credencial de runtime | ADR-018 | **Implementado.** `RuntimeWithoutMigrationCredentialIntegrationTest` |
+| T-33 | Dado pessoal, credencial ou identificador de tenant na telemetria | I | Log, rótulo de métrica, atributo de trace | Redação na origem; rótulos de baixa cardinalidade | ADR-011 | **Implementado.** `SensitiveDataRedactorTest`, `TelemetryIntegrationTest`, `ObservabilityConfigurationFilesTest` |
+| T-34 | Ataque ou falha passa despercebido | R, D | Alerta mudo, componente da observabilidade parado, ninguém avisado | Regras provadas com séries sintéticas e falhas reais; a pilha se vigia | ADR-011 | **Parcial.** `AlertRulesIntegrationTest`, `scripts/observability-alerts-demo.sh`. Residual: sem canal de notificação, o alerta só é visto por quem olha |
 
 ## 4. Hipóteses do modelo
 
@@ -87,8 +96,8 @@ para o banco: por isso existe RLS.
 - TLS é terminado em um proxy à frente da aplicação fora do desenvolvimento local.
 - O provedor de pagamento é confiável quando consultado com a credencial do Nexus; qualquer
   mensagem recebida dele sem essa consulta não é.
-- Operadores com acesso de superusuário ao banco estão fora do escopo do RLS. Na aplicação, o
-  operador da plataforma **não tem acesso implícito** a dados de tenant (Blueprint v3.1): não
+- Quem tem acesso de superusuário ao banco está fora do escopo do RLS; a suspensão de organizações,
+  única operação de rotina do operador, não usa esse acesso (T-30). Na aplicação, o operador da plataforma **não tem acesso implícito** a dados de tenant (Blueprint v3.1): não
   existe papel de plataforma, e o acesso a uma organização exige membership (ADR-005).
 
 ## 5. Manutenção

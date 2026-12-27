@@ -179,7 +179,8 @@ PR que propõe `main` → `claude/quirky-gauss-50f6dz` perde o sentido e pode se
 | `Secret scan (Gitleaks)` | `CI` | Segredo versionado |
 | `Dependency and configuration scan (Trivy)` | `CI` | Vulnerabilidade alta ou crítica em dependência; configuração insegura |
 | `Container image, vulnerability scan and smoke test` | `CI` | Imagem que não constrói, com vulnerabilidade alta ou crítica, ou que não sobe e não responde |
-| `Infrastructure image scan (PostgreSQL, Keycloak)` | `CI` | Vulnerabilidade alta ou crítica corrigível nas imagens de terceiros que o Compose roda, sem declaração VEX que a justifique. Recomendado incluir no ruleset junto com os seis acima (decisão do responsável, `EXT-06`) |
+| `Infrastructure image scan (PostgreSQL, Keycloak)` | `CI` | Vulnerabilidade alta ou crítica corrigível nas imagens de terceiros que o Compose roda, sem declaração VEX que a justifique |
+| `Pre-push gate self-test` | `CI` | Hook local que deixa de barrar o que deve |
 | `Analyze (java-kotlin)` | `CodeQL` | Análise estática que não conclui |
 
 6. **Não** adicionar ninguém em **Bypass list**. Salvar em **Create**.
@@ -191,8 +192,9 @@ abertos, qualquer PR que altere aquelas linhas fica vermelho nesse check.
 ### 6.3 Pedido de autorização
 
 A integração desta sessão tem permissão de administrador no repositório, mas **não aplica**
-configuração administrativa sem autorização explícita. Lista final, verificada em 2026-12-21
-depois do PR 29. Autorizada, ela executaria exatamente isto, nesta ordem:
+configuração administrativa sem autorização explícita. Lista verificada em 2026-12-21,
+depois do PR 29, quando eram seis os checks; os oito atuais estão na seção 6.3.1. Autorizada, ela
+executaria exatamente isto, nesta ordem:
 
 | # | Alteração | Chamada | Impacto |
 |---|---|---|---|
@@ -216,15 +218,14 @@ Fora da lista, de propósito:
 - Squash e rebase continuam habilitados nas configurações do repositório; o ruleset é que restringe
   `main` a merge commit. Desabilitá-los no repositório é opcional.
 
-### 6.3.1 Estado em 2026-12-23 e passo a passo (`EXT-06`)
+### 6.3.1 Passo a passo para proteger a `main` (`EXT-06`)
 
-**Estado verificado:** `main` é a branch padrão; o ruleset `main-protection` (id 30183177) existe
-com `enforcement=disabled`, **sem branch alvo** e só com as regras `deletion` e `non_fast_forward`;
-`GET /repos/.../rules/branches/main` devolve **nenhuma regra efetiva**; não há proteção clássica de
-branch. Os seis checks abaixo rodam em todo PR e passaram na `main` em `8a4881f` (app
-`github-actions`, id 15368). A atualização autorizada do ruleset (`PUT /rulesets/30183177`) foi
-recusada pelo proxy desta sessão (`403 Write access to this GitHub API path is not permitted
-through this proxy`); nenhuma outra via foi tentada.
+**Estado verificado pela API em 2026-12-26:** `main` é a branch padrão; o ruleset `main-protection`
+(id 30183177) existe com `enforcement=disabled`, **sem branch alvo** e só com as regras `deletion` e
+`non_fast_forward`; `GET /repos/.../branches/main/protection` responde `404 Branch not protected`.
+Hoje nada impede um push direto na `main`. A atualização do ruleset pela sessão é recusada pelo proxy
+(`403 Write access to this GitHub API path is not permitted through this proxy`), então a mudança é
+feita pelo responsável.
 
 **Onde:** <https://github.com/GuilhermeDoSantoss/nexus-saas/settings/rules/30183177>
 
@@ -237,35 +238,43 @@ through this proxy`); nenhuma outra via foi tentada.
 | Restrict deletions | Marcado |
 | Block force pushes | Marcado |
 | Require a pull request before merging | Marcado; *Required approvals* = 0; *Require conversation resolution before merging* marcado; *Allowed merge methods* = só **Merge** |
-| Require status checks to pass | Marcado; *Require branches to be up to date before merging* marcado; checks (fonte GitHub Actions): `Naming gate`, `Backend build and tests`, `Secret scan (Gitleaks)`, `Dependency and configuration scan (Trivy)`, `Container image, vulnerability scan and smoke test`, `Analyze (java-kotlin)` |
+| Require status checks to pass | Marcado; *Require branches to be up to date before merging* marcado; os oito checks abaixo |
 
-**Passo a passo:** abrir o link; em *Enforcement status* escolher *Active*; em *Target branches*,
-*Add target*, *Include by pattern*, `main`; conferir as duas restrições já marcadas; marcar *Require
-a pull request before merging* com os valores da tabela; marcar *Require status checks to pass*,
-marcar *Require branches to be up to date*, clicar em *Add checks* e escolher os seis nomes acima;
-*Save changes*.
+**Os oito checks obrigatórios**, todos com fonte **GitHub Actions** (app id 15368). Rodam em todo PR, sem
+filtro de caminho, e passaram na `main` em `078b469`:
+
+| Nome exato | O que garante |
+|---|---|
+| `Naming gate` | Nomenclatura por capacidade |
+| `Backend build and tests` | Formatação, testes unitários, arquitetura e integração |
+| `Secret scan (Gitleaks)` | Nenhum segredo no histórico |
+| `Dependency and configuration scan (Trivy)` | Dependências e Dockerfile |
+| `Container image, vulnerability scan and smoke test` | Imagem da aplicação, e o ambiente sobe |
+| `Infrastructure image scan (PostgreSQL, Keycloak)` | Imagens de terceiros nos digests fixados |
+| `Pre-push gate self-test` | O hook local barra o que deve barrar |
+| `Analyze (java-kotlin)` | Análise do CodeQL |
+
+Um nono check, `CodeQL` (fonte *GitHub Advanced Security*), aparece só em commits de PR e resume os alertas novos.
+É opcional.
+
+**Passos:**
+
+1. Abrir o link e, em *Enforcement status*, escolher *Active*.
+2. Em *Target branches*, *Add target* → *Include by pattern* → `main`.
+3. Conferir *Restrict deletions* e *Block force pushes*, já marcados.
+4. Marcar *Require a pull request before merging* com os valores da tabela.
+5. Marcar *Require status checks to pass* e *Require branches to be up to date before merging*.
+6. Em *Add checks*, buscar cada um dos oito nomes e escolher a opção com fonte *GitHub Actions*.
+7. *Save changes*.
 
 **Validação depois de salvar** (a sessão confere e registra no checklist antes de marcar o
 `EXT-06`): `GET /repos/GuilhermeDoSantoss/nexus-saas/rules/branches/main` deve listar `deletion`,
-`non_fast_forward`, `pull_request` e `required_status_checks` com os seis contextos; o próximo PR
-deve mostrar os seis checks como *Required* e o botão de merge bloqueado até ficarem verdes.
+`non_fast_forward`, `pull_request` e `required_status_checks` com os oito contextos; o próximo PR
+deve mostrar os oito como *Required* e o botão de merge bloqueado até ficarem verdes.
 
-### 6.3.2 Estado em 2026-12-26 e o que mudou no passo a passo
+### 6.3.2 Alertas do CodeQL (`EXT-07`)
 
-**Reconferido pela API em 2026-12-26:**
-
-- `main` é a branch padrão; o repositório é público;
-- o ruleset `main-protection` (id 30183177) continua com `enforcement=disabled`;
-- `GET /repos/.../branches/main/protection` responde `404 Branch not protected`;
-- a API de code scanning responde `403` a esta integração.
-
-O passo a passo da seção 6.3.1 continua valendo, com uma diferença: o CI ganhou o job
-`Infrastructure image scan (PostgreSQL, Keycloak)` (`L4`), que roda em todo PR, sem filtro de
-caminho, e passou na `main` em `0c24a6f`. Recomendação: incluí-lo em *Add checks* junto com os seis
-nomes da tabela, que passam a ser sete.
-
-**Validação depois de salvar:** a mesma da seção 6.3.1, com os sete contextos. A sessão confere
-pela API e registra no checklist antes de marcar o `EXT-06`.
+A API de code scanning responde `403` a esta integração, então a triagem é feita na interface.
 
 **Alertas do CodeQL (`EXT-07`):** a revisão por alerta, com as linhas atuais (150, 207 e 355) e o
 texto de dispensa de cada um, está em [cadeias HTTP, seção 5.2](../security/HTTP_SECURITY_CHAINS.md#52-revisão-de-2026-12-26-ext-07-sobre-a-main-em-0c24a6f).

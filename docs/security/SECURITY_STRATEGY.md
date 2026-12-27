@@ -3,9 +3,11 @@
 > **Summary (EN):** Security strategy for a multi-tenant SaaS: layered tenant isolation
 > (membership validation + PostgreSQL RLS), server-side sessions for browsers, validated JWTs for
 > integrations, deny-by-default contextual RBAC, payment activation only on authenticated
-> provider confirmation, and a DevSecOps pipeline. Controls are designed, not yet implemented.
+> provider confirmation, and a DevSecOps pipeline. The controls of the current backend are
+> implemented and tested; those of payments and of the web pages are designed only.
 
-Status: **estratégia definida; nenhum controle implementado ou testado.**
+Status: **controles do backend atual implementados e testados** (prova de cada um no modelo de
+ameaças). **Só projetados:** a camada financeira e a política de conteúdo das páginas e do checkout.
 Regras operacionais: [`.junie/guidelines_security.md`](../../.junie/guidelines_security.md).
 Modelo de ameaças: [`threat-model/`](threat-model/README.md).
 
@@ -53,7 +55,7 @@ detalhe, as referências e o conflito com a orientação do provedor estão no
   BFF, token do provedor de pagamento.
 - Segredos de desenvolvimento do realm do Keycloak são gerados localmente ou claramente
   marcados como exclusivos de desenvolvimento, nunca reutilizados.
-- Gitleaks em pre-commit (opcional) e no CI (obrigatório). Segredo vazado é tratado como
+- Gitleaks no gate pré-push e no CI. Segredo vazado é tratado como
   comprometido: rotação, não apenas remoção do histórico.
 
 ## 4. Dados sensíveis
@@ -117,12 +119,13 @@ risco residual.
 
 | Risco | Situação |
 |---|---|
-| Integração com o provedor de pagamento não verificada na documentação oficial | Aberto — bloqueia a implementação do adapter |
+| Integração com o provedor de pagamento verificada só na documentação, não em sandbox | Aberto — depende de conta e token de sandbox (`EXT-03`) |
 | Estorno e chargeback sem tratamento automatizado | Aceito para o P0; impede declarar prontidão financeira para produção |
 | Lista de origens da política de conteúdo do checkout incompleta: a documentação do provedor só confirma a origem do script do SDK e orienta não restringir domínios no desafio 3DS, o que colide com a política decidida (`GOV-20`) | Aberto — observar em sandbox com a política em modo somente-relatório; se as origens dos emissores não forem enumeráveis, o débito com 3DS exige nova decisão do responsável (ADR-007, seção 11) |
 | Script do SDK do provedor sem versão fixa nem hash de integridade publicados | Aberto — risco de cadeia de suprimentos; a política dedicada restringe o alcance à rota de checkout |
 | Prazo de retenção do registro de pagamento (sem dado do pagador) não definido | Aberto — definir antes da implementação (`GOV-19`, ADR-007, seção 10) |
-| Sessão em memória | Aceito para o P0 com instância única |
+| Sessão e contadores de limite de taxa em memória | Aceito para o P0 com instância única; revisão obrigatória antes de escalar (ADR-019) |
+| Alertas sem canal de notificação | Aberto — escolher o canal é decisão do responsável |
 | Funções `SECURITY DEFINER` como superfície sensível | Mitigado por escopo mínimo, revisão dedicada e testes |
 | Licença FSL do Liquibase 5 | Registrado; sem impacto identificado para uso interno |
-| Dependência de majors recentes (JUnit 6, Testcontainers 2, Jackson 3) | A validar no primeiro build |
+| Dependência de majors recentes (JUnit 6, Testcontainers 2, Jackson 3) | Validada: gate completo verde em toda entrega |

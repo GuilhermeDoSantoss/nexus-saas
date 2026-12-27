@@ -16,9 +16,9 @@ medido, com as condições abaixo, e não uma promessa de produção.
 
 | Hipótese (`NFR-PERF-01`, `H13`) | Medido | Veredito |
 |---|---|---|
-| 50 req/s por 10 min | 49,2 req/s de média no cliente; 51,9 req/s no servidor, contando as leituras do fluxo de alteração. Nenhuma iteração descartada pelo k6 | Sustentado |
+| 50 req/s por 10 min | 50 iterações/s durante os 10 min de cada execução, ou 51,8 e 51,9 req/s no servidor (4% das iterações fazem uma leitura a mais). Nenhuma iteração descartada pelo k6. Contagem na seção 3.3 | Sustentado |
 | p95 de leitura ≤ 200 ms | 3,8 ms e 3,5 ms (cliente), 3,0 ms e 2,8 ms (servidor), em duas execuções | Atendida com margem de ~50× |
-| Taxa de erro irrelevante | 0 falhas em 64.897 requisições (aquecimento incluído); 0 respostas 5xx; 0 recusas por limite de taxa | Atendida |
+| Taxa de erro irrelevante | 0 falhas (0,00%) em 64.897 requisições, somando as duas execuções e os aquecimentos; 0 respostas 5xx; 0 recusas por limite de taxa | Atendida |
 
 **Leitura crítica:** a margem diz que 50 req/s está longe do limite desta máquina, não onde fica o
 limite. A capacidade máxima não foi medida: ultrapassar 50 req/s com quatro pessoas esbarra nos
@@ -78,12 +78,51 @@ maior pausa de coleta de lixo registrada (122 ms) e não se repetiram na execuç
 O Keycloak não participa da carga: as sessões já existem e a aplicação valida tokens só na API de
 integração. Ainda assim, ele é o maior consumidor de memória do ambiente, a 83% do seu limite.
 
+### 3.3 De onde vêm as 64.897 requisições
+
+O número é a **soma das duas execuções**, com o aquecimento. Uma versão anterior deste documento citava
+ao lado dele a média de 49,2 req/s, que é outra conta: total de requisições dividido pelos 660 s de cada
+execução, com o minuto de aquecimento a 20/s puxando a média para baixo.
+
+| Parcela | Execução 1 | Execução 2 | Soma |
+|---|---|---|---|
+| Aquecimento: 20 iterações/s × 60 s | 1.200 | 1.200 | 2.400 |
+| Carga medida: 50 iterações/s × 600 s | 30.000 | 30.000 | 60.000 |
+| Iterações nas bordas das duas fases | 1 | 2 | 3 |
+| **Iterações concluídas** | **31.201** | **31.202** | **62.403** |
+| Leitura extra de quem altera tarefa (4% das iterações) | 1.247 | 1.247 | 2.494 |
+| **Requisições (k6)** | **32.448** | **32.449** | **64.897** |
+| Média do k6 em 660 s | 49,163/s | 49,165/s | — |
+| Iterações descartadas | 0 | 0 | 0 |
+| Requisições com falha | 0 (0,00%) | 0 (0,00%) | 0 |
+
+**Fora dessa conta**, porque são feitos antes com `curl` e não passam pelo k6: a autenticação (4 logins
+por execução) e a preparação (420 criações por execução: 4 organizações, 16 projetos e 400 tarefas).
+
+**O que não foi separado:** o relatório daquelas execuções não dividia requisições por fase; a divisão
+acima vem da taxa configurada e fecha com os totais registrados. Desde então o roteiro reporta
+iterações e requisições de cada fase, e as descartadas (`requests-by-phase.txt`).
+
+**Volume trafegado por execução:** cerca de 69 MB recebidos e 12 MB enviados.
+
+### 3.4 Limitações do experimento
+
+- **O gerador de carga divide as 4 vCPU com o servidor**, sem rede entre eles: a latência medida não
+  inclui rede, TLS nem proxy.
+- **Quatro pessoas e cerca de 2.000 tarefas** não representam um banco com anos de uso. Os planos com
+  volume maior foram medidos à parte, por consulta.
+- **50 req/s é a hipótese, não o limite.** A saturação não foi procurada.
+- **Sem login, convite ou administração de membros na mistura**, e nenhuma quota perto do limite.
+- **Duas execuções** não bastam para intervalo de confiança; os máximos variam entre elas (seção 3.1).
+- **Vale para `0c24a6f`.** Mudança relevante de consulta ou de pool pede nova medição.
+
 ## 4. Achado: o Tempo morria por memória em ciclo
 
 A carga revelou um defeito fora da aplicação. O Tempo do profile `observability` estava em ciclo de
 reinício: **66 mortes por memória (OOMKilled)** antes e durante a execução 1. Os traces se perdiam
 ("Exporting failed. Dropping data" no collector), e nenhum alerta disparou, porque a pilha de
-observabilidade não monitora a si mesma.
+observabilidade não monitorava a si mesma. Hoje monitora
+([observabilidade](../operations/OBSERVABILITY.md), seção 5).
 
 | Etapa | Evidência | Ação |
 |---|---|---|
@@ -166,6 +205,7 @@ RATE=50 DURATION=10m scripts/performance/load-test.sh /tmp/val02
 Saídas em `/tmp/val02`:
 
 - `k6-summary.json` (todas as métricas por operação);
+- `requests-by-phase.txt` (iterações e requisições do aquecimento e da carga medida, e descartadas);
 - `k6-output.txt`;
 - `container-stats.csv` (CPU e memória a cada 5 s);
 - `server-side.txt` (Prometheus, quando o profile está ativo).
