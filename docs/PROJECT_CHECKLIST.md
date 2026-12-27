@@ -3,20 +3,20 @@
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
 > in every delivery. As of the last update `main`
-> (`9bbfc1a`, pull requests up to 98 merged) holds the whole backend planned before payments
+> (`1c53173`, pull requests up to 99 merged) holds the whole backend planned before payments
 > (identity, isolation, organizations with suspension, members, invitations, projects, tasks, plans
 > and usage, audit, the partner read API, the OpenAPI 3.1 contract, HTTP abuse protection and
 > observability), the interface foundation (`WEB-01`: two pages served by the application, the
-> initial design system and the frontend pipeline) and the HTTP client with the shared components
-> every screen will use (`WEB-02`). Its CI and CodeQL are green. On 2026-12-27 the
-> project owner accepted `OBS-07`, `FND-08` and, conditionally, the PostgreSQL VEX, accepted
-> ADR-010 and authorized the frontend, payments and, after the P0, asynchronous processing. The
-> landing page (`WEB-03`) is delivered for review on branch `feat/web-landing-page`. `WEB-01` and
-> `WEB-02` are merged but their formal acceptance is not recorded. No product screen and no payment
-> integration exist yet. `main` is the default branch and is protected: pull request and eight
-> required checks (`EXT-06`); the two checks added by `WEB-01` are not required yet (`EXT-08`).
+> initial design system and the frontend pipeline), the HTTP client with the shared components
+> every screen will use (`WEB-02`) and the landing page (`WEB-03`). Its CI and CodeQL are green.
+> On 2026-12-27 the project owner accepted `OBS-07`, `FND-08` and, conditionally, the PostgreSQL
+> VEX, accepted ADR-010 and authorized the frontend, payments and, after the P0, asynchronous
+> processing. `WEB-01`, `WEB-02` and `WEB-03` are merged but their formal acceptance is not
+> recorded. No product screen and no payment integration exist yet. `main` is the default branch
+> and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
+> `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2026-12-27 · **Estado do repositório:** `main` em `9bbfc1a` (PRs até o 98
+**Última atualização:** 2026-12-27 · **Estado do repositório:** `main` em `1c53173` (PRs até o 99
 integrados pelo responsável), com CI e CodeQL verdes. A `main` tem todo o backend previsto antes de
 pagamentos (identidade, isolamento, organizações com suspensão, membros, convites, projetos,
 tarefas, plano e consumo, auditoria, API de integração de leitura, contrato OpenAPI 3.1, proteção
@@ -27,10 +27,10 @@ VEX do PostgreSQL; aceitou o ADR-010 e autorizou, em sequência, frontend, pagam
 aceite do P0, processamento assíncrono (`GOV-37` a `GOV-41`). A fundação da interface (`WEB-01`)
 foi integrada no PR 97: duas páginas servidas pela aplicação, o Design System inicial e o pipeline
 do frontend. O cliente HTTP e os componentes compartilhados que toda tela vai usar (`WEB-02`) foram
-integrados no PR 98. O aceite formal do `WEB-01` e do `WEB-02` ainda não foi registrado. A landing
-page (`WEB-03`) está entregue para revisão na branch `feat/web-landing-page`. Ainda não existe tela
-de produto nem integração de pagamento. `main` é a branch padrão e está protegida: PR obrigatório e oito checks
-(`EXT-06`); os dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
+integrados no PR 98. A landing page (`WEB-03`) foi integrada no PR 99. O aceite formal do `WEB-01`,
+do `WEB-02` e do `WEB-03` ainda não foi registrado. Ainda não existe tela de produto nem integração
+de pagamento. `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
+dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
 
 Ordem e recorte de PRs: [`DELIVERY_PLAN.md`](DELIVERY_PLAN.md) · Requisitos:
 [`product/PRD.md`](product/PRD.md) · Decisões: [`adr/README.md`](adr/README.md) · Requisitos do
@@ -251,7 +251,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 |---|---|---|---|---|---|
 | WEB-01 | Projeto Vite, lint e testes | `npm ci`, lint, testes de módulos e build executam | FND-01 | `Entregue para revisão` | **Integrado na `main` em 2026-12-27** pelo responsável (PR 97, merge `6915497`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-97)). O aceite formal ainda não foi registrado, por isso o status não muda e o item não entra nos indicadores. **Implementado em 2026-12-27** (branch `feat/web-frontend-foundation`; [interface web](architecture/WEB_FRONTEND.md)). Projeto em `frontend/` (Vite 7.3.8, Bootstrap 5.3.9, ES Modules, Node.js 22.23.5, lockfile versionado); tokens de design, identidade visual própria e os primeiros componentes do Design System; página de entrada (`/`) e página de início (`/home`) servidas pela aplicação, na mesma origem, com CSP `default-src 'none'`, cache e cadeia de segurança própria; o login termina em `/home`, destino fixo; cliente HTTP único com CSRF e Problem Details. **Executado:** `npm ci`, lint (ESLint, Stylelint, html-validate, Prettier), 148 testes de módulos, build e `npm audit` sem achados, na sessão e nas imagens fixadas do pipeline; 88 testes de navegador sobre o build e 4 contra o ambiente do Compose com o Keycloak real; 52 testes de entrega e 31 unitários novos no backend; gate completo com 2.835 testes e 0 falhas; smoke test com a seção da interface. **Além do critério original**, por autorização de 2026-12-27 (`GOV-37`): CSP desde a fundação, job do frontend e análise CodeQL de JavaScript no pipeline. Achados da revisão corrigidos na entrega e limitações: [registro](#fundação-da-interface-web-web-01). Os dois checks novos ainda não são obrigatórios (`EXT-08`) |
 | WEB-02 | Cliente HTTP e componentes compartilhados | CSRF, Problem Details, componentes reutilizáveis | WEB-01, IAM-02 | `Entregue para revisão` | **Integrado na `main` em 2026-12-27** pelo responsável (PR 98, merge `9bbfc1a`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-98)). O aceite formal ainda não foi registrado, por isso o status não muda e o item não entra nos indicadores. **Implementado em 2026-12-27** (branch `feat/web-http-client-and-components`; [interface web](architecture/WEB_FRONTEND.md), seção 5). Só interface e documentação: nenhum arquivo do backend, nenhuma dependência nova. **Cliente HTTP** (`shared/api`): uma única camada sobre Fetch para `/app/api/v1`, com sessão por cookie, token CSRF só em mutações e só para a própria origem, Problem Details como erro tipado, limite de tempo de 30 s, cancelamento, `ETag`/`If-Match` (`requestVersioned`), `Idempotency-Key` por intenção, paginação por cursor com retomada quando o cursor é recusado, escopo de organização que cancela e retém respostas ao ser fechado, e aviso único de sessão perdida. **Nada é repetido sozinho**, nem leitura; a única exceção é uma repetição depois de `403 auth.csrf_rejected`, recusa dada antes de qualquer controller. Erro de escrita sem resposta, com falha do servidor ou com `2xx` ilegível é marcado como resultado desconhecido, e a mensagem manda conferir antes de repetir; o `503 platform.dependency_unavailable` da aplicação é a exceção, porque o contrato garante que nada foi alterado. **Mensagens**: texto em português escolhido pela interface a partir de `code` e `status` para `400`, `401`, `403`, `404`, `409`, `412`, `413`, `422`, `428`, `429`, `503` e falha inesperada; `detail` e as mensagens de campo do servidor nunca chegam à tela; código de suporte só em falha do serviço. **Componentes**: formulário com envio único e erro por campo, estado de erro de uma região, paginação, aviso de sessão encerrada com entrada em outra aba e retomada sem perder a página (diálogo próprio, ou alerta dentro do diálogo que já estiver aberto; identidade conferida a cada retorno à aba), botão ocupado. **Lint**: direção dos imports (`features` → `shared`; `shared/api` sem `components`) passou de regra de revisão a regra imposta, com teste. Provado contra a aplicação real e o Keycloak em três cenários novos. Limitações: nenhuma tela de produto consome a camada ainda (primeiro consumo no `WEB-04`); o retorno à página de origem depois de entrar na mesma aba fica para o `WEB-04`. Registro: [Cliente HTTP e componentes compartilhados](#cliente-http-e-componentes-compartilhados-web-02) |
-| WEB-03 | Landing e apresentação do produto | Responsivas e acessíveis | WEB-01 | `Entregue para revisão` | **Implementado em 2026-12-27** (branch `feat/web-landing-page`; [interface web](architecture/WEB_FRONTEND.md), seção 3.1; [registro](#landing-page-web-03)). Só interface e documentação: nenhum arquivo do backend, nenhuma dependência nova. A página `/` passa a ser a landing do produto: cabeçalho fixo com as seções e a entrada, apresentação, recursos, colaboração (convite por link e os cinco papéis), segurança, FREE e PRO lado a lado, sete perguntas, chamada final e rodapé. Estática: completa sem JavaScript e sob a política de conteúdo de produção. **Só afirma o que o backend já impõe**, com a fonte de cada afirmação registrada, e diz na própria página o que ainda não existe: aviso "Em construção" no topo (hoje funcionam a entrada e a página de início), figuras rotuladas como ilustração de tela ainda não disponível, PRO com o preço da homologação, sem contratação e sem cobrança. Nenhum cliente, depoimento, número ou certificação. **Executado:** lint sem achados; 589 testes de módulos; 162 de navegador sobre o build (eram 135) e 7 contra o ambiente real com o Keycloak; 44 mutações, todas detectadas; seis larguras de 1440 a 360 px; axe e medição própria de contraste nos dois estados de sessão; gate completo do backend com 2.835 testes. **A revisão independente achou dois defeitos altos, corrigidos antes do primeiro commit:** a página anunciava um fluxo que a interface ainda não oferece, e os botões primário e secundário não tinham anel de foco do teclado desde o `WEB-01`. **Responsivas e acessíveis:** atendido no que é verificável por teste; a revisão manual de acessibilidade é a `WEB-11`. **Pendências que esta entrega deixa** estão nas linhas `WEB-04`, `WEB-06`, `WEB-07`, `WEB-08`, `WEB-10` e `WEB-11` |
+| WEB-03 | Landing e apresentação do produto | Responsivas e acessíveis | WEB-01 | `Entregue para revisão` | **Integrado na `main` em 2026-12-27** pelo responsável (PR 99, merge `1c53173`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-99)). O aceite formal ainda não foi registrado, por isso o status não muda e o item não entra nos indicadores. **Implementado em 2026-12-27** (branch `feat/web-landing-page`; [interface web](architecture/WEB_FRONTEND.md), seção 3.1; [registro](#landing-page-web-03)). Só interface e documentação: nenhum arquivo do backend, nenhuma dependência nova. A página `/` passa a ser a landing do produto: cabeçalho fixo com as seções e a entrada, apresentação, recursos, colaboração (convite por link e os cinco papéis), segurança, FREE e PRO lado a lado, sete perguntas, chamada final e rodapé. Estática: completa sem JavaScript e sob a política de conteúdo de produção. **Só afirma o que o backend já impõe**, com a fonte de cada afirmação registrada, e diz na própria página o que ainda não existe: aviso "Em construção" no topo (hoje funcionam a entrada e a página de início), figuras rotuladas como ilustração de tela ainda não disponível, PRO com o preço da homologação, sem contratação e sem cobrança. Nenhum cliente, depoimento, número ou certificação. **Executado:** lint sem achados; 589 testes de módulos; 162 de navegador sobre o build (eram 135) e 7 contra o ambiente real com o Keycloak; 44 mutações, todas detectadas; seis larguras de 1440 a 360 px; axe e medição própria de contraste nos dois estados de sessão; gate completo do backend com 2.835 testes. **A revisão independente achou dois defeitos altos, corrigidos antes do primeiro commit:** a página anunciava um fluxo que a interface ainda não oferece, e os botões primário e secundário não tinham anel de foco do teclado desde o `WEB-01`. **Responsivas e acessíveis:** atendido no que é verificável por teste; a revisão manual de acessibilidade é a `WEB-11`. **Pendências que esta entrega deixa** estão nas linhas `WEB-04`, `WEB-06`, `WEB-07`, `WEB-08`, `WEB-10` e `WEB-11` |
 | WEB-04 | Autenticação, onboarding e seletor de organização | Jornada de primeiro acesso completa | WEB-02, ORG-03 | `Pendente` | Herda do `WEB-03`: encurtar o aviso "Em construção", a primeira pergunta e a chamada final da landing para o que passar a existir |
 | WEB-05 | Dashboard | Somente dados reais do backend | WEB-07, ENT-05 | `Pendente` | — |
 | WEB-06 | Membros e convites | Conforme matriz; autorização efetiva no backend | WEB-04, ACC-04 | `Pendente` | Herda do `WEB-03`: trocar a ilustração da lista de membros da landing por captura real da tela e rever o aviso "Em construção" |
@@ -1388,6 +1388,17 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 99
+
+Sobre `1c53173`, merge do `WEB-03` feito pelo responsável em 2026-12-27.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff origin/main 8c595fe` | Vazio: a `main` é igual ao último commit revisado no PR |
+| Pipeline do commit de merge | GitHub Actions | [`CI`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52162416280) e [`CodeQL`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52162416353) com sucesso: 10 de 10 verificações, incluídas `Frontend lint, tests and build` e `Analyze (javascript-typescript)` |
+| PRs abertos | `GET /pulls?state=open` | Nenhum |
+| Gate completo, laboratórios e scanners sobre a `main` | — | **Não repetidos localmente depois do merge.** O conteúdo é idêntico ao do PR, cujo gate rodou com 2.835 testes, e o pipeline do merge repetiu gate, imagem, smoke e scanners com sucesso |
 
 ### Verificação da `main` depois do PR 98
 
