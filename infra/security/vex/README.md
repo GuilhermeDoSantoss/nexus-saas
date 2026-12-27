@@ -8,7 +8,12 @@
 
 **Imagem analisada:** `postgres:17.12-alpine`, digest
 `sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325` (Alpine 3.25.1).
-**Análise:** 2026-12-26. **Reavaliar até:** 2027-01-25. **Estado:** aguarda aceite do responsável.
+**Análise:** 2026-12-26. **Reavaliar até:** 2027-01-25. **Estado:** aceita pelo responsável em
+2026-12-27, de forma condicionada: **somente para este digest** e enquanto a justificativa de cada
+CVE (seção 6) continuar comprovada pelas evidências das seções 3 e 4. Mudança de digest,
+vulnerabilidade nova ou evidência que contrarie uma das declarações exige nova avaliação antes de
+qualquer aceite. Os 33 achados continuam na imagem: estão declarados como não exploráveis neste
+uso, e não corrigidos.
 
 ## 1. Resultado, com e sem o VEX
 

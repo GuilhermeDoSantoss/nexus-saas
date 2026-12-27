@@ -10,8 +10,11 @@
 > itself. An alert that fires is seen in Prometheus and Grafana; nothing is delivered to anyone. No label carries a
 > tenant, identity or raw path. Everything below was exercised against the running stack.
 
-**Estado:** `OBS-01` a `OBS-05` aceitos em 2026-12-26. O `OBS-07` recebeu as correções da branch
-`fix/backend-closure` e aguarda aceite.
+**Estado:** `OBS-01` a `OBS-05` aceitos em 2026-12-26. O `OBS-07` foi aceito em 2026-12-27, depois
+das correções da branch `fix/backend-closure`, com três limitações que continuam valendo: nenhum
+alerta é entregue a alguém fora do Prometheus e do Grafana, o próprio Prometheus não é monitorado
+por outro sistema e a recuperação do alerta de reinício não é verificada pelo laboratório (a
+tabela da seção 5.1 registra uma única observação, de 691 s; o script não a confere).
 
 ## 1. Arquitetura
 
