@@ -36,7 +36,7 @@
 | [ADR-016](ADR-016-service-principal-links.md) | Vínculo do service principal com uma organização (tabela própria, um vínculo ativo por principal, leitura restrita, administração por runbook) | **Aceito** em 2026-12-23 (`GOV-32`, leitura literal do BP-SEC-06); implementado no PR 56 |
 | [ADR-017](ADR-017-invitation-acceptance.md) | Aceite de convite: entrada no tenant pelo hash do token, prova do destinatário pelo e-mail verificado, autoridade de quem convidou conferida de novo | **Aceito** em 2026-12-23, com a revalidação da autoridade de quem convidou; implementado no PR que o introduz (`ACC-04`); autoridade recuperada em aberto (`GOV-33`) |
 | [ADR-018](ADR-018-separate-migration-job.md) | Migrations num job separado: a aplicação não migra nem recebe a credencial de migrations e recusa subir com o schema atrasado | **Aceito** em 2026-12-26 (`GOV-36`); integrado na `main` (PR 87) |
-| [ADR-019](ADR-019-http-rate-limiting.md) | Limitação de taxa na borda HTTP: token bucket por chamador (endereço, pessoa, service principal e fluxos sensíveis), em memória da instância, `429` com `Retry-After` | **Proposto** em 2026-12-26; implementado no `SEC-02` (branch `feat/http-abuse-protection`), aguardando aprovação do desenho |
+| [ADR-019](ADR-019-http-rate-limiting.md) | Limitação de taxa na borda HTTP: token bucket por chamador (endereço, pessoa, service principal e fluxos sensíveis), em memória da instância, `429` com `Retry-After` | **Aceito** em 2026-12-26 para uma instância (`SEC-02`); revisão obrigatória antes de escalar horizontalmente |
 
 ## ADRs exigidos pelo Blueprint v3.1
 

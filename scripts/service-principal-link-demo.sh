@@ -23,12 +23,14 @@ set -a
 # shellcheck disable=SC1091
 . ./.env
 set +a
+# shellcheck source=scripts/lib/laboratory-identities.sh
+. scripts/lib/laboratory-identities.sh
 
 APP="http://localhost:${NEXUS_HTTP_PORT:-8080}"
 REALM_URL="http://localhost:${KEYCLOAK_PORT:-8081}/realms/nexus"
 RUNBOOK=docs/operations/runbooks/service-principal-link.md
 jars=$(mktemp -d)
-trap 'rm -rf "$jars"' EXIT
+trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
 check() { # check <label> <expected> <actual>
@@ -100,7 +102,8 @@ claims_of() {
 }
 
 echo "== HTTP  Ana creates organizations A and B"
-sign_in ana ana.synthetic
+create_laboratory_identities ana
+sign_in ana "$(username_of ana)"
 created_a=$(create_organization "Integra A")
 created_b=$(create_organization "Integra B")
 check "HTTP  organization A created" 201 "${created_a##* }"

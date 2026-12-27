@@ -24,11 +24,10 @@
 #   FIXTURE  a state the laboratory writes directly because no API produces it on demand (an
 #            invitation already past its validity); labelled, never presented as a product path.
 #
-# Data is synthetic (ana, bruno, carla and davi .synthetic of the local realm; Davi's address is
-# not verified). No e-mail is sent: the token is passed from the creation response to the
-# acceptance, as the inviter would pass the link. Nothing secret is printed: no cookie, token,
-# hash or password.
-# Exit status 1 if any check fails.
+# Data is synthetic (Ana, Bruno, Carla and Davi, created in the local realm for this run and deleted
+# at the end; Davi's address is not verified). No e-mail is sent: the token is passed from the
+# creation response to the acceptance, as the inviter would pass the link. Nothing secret is
+# printed: no cookie, token, hash or password. Exit status 1 if any check fails.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -36,10 +35,12 @@ set -a
 # shellcheck disable=SC1091
 . ./.env
 set +a
+# shellcheck source=scripts/lib/laboratory-identities.sh
+. scripts/lib/laboratory-identities.sh
 
 APP="http://localhost:${NEXUS_HTTP_PORT:-8080}"
 jars=$(mktemp -d)
-trap 'rm -rf "$jars"' EXIT
+trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
 check() { # check <label> <expected> <actual>
@@ -87,8 +88,10 @@ field_of() { printf '%s' "${1% *}" | sed -n "s/.*\"$2\":\"\\([^\"]*\\)\".*/\\1/p
 admin() { docker compose exec -T postgres psql -U postgres -d nexus -At -c "$1"; }
 
 echo "== HTTP  Ana signs in and creates an organization; Bruno signs in"
-sign_in ana ana.synthetic
-sign_in bruno bruno.synthetic
+create_laboratory_identities ana bruno carla
+create_unverified_laboratory_identity davi
+sign_in ana "$(username_of ana)"
+sign_in bruno "$(username_of bruno)"
 created=$(browser ana -w ' %{http_code}' -X POST "$APP/app/api/v1/organizations" \
   -H "X-XSRF-TOKEN: $(csrf_of ana)" -H "Content-Type: application/json" \
   -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
@@ -155,8 +158,8 @@ check "DB    no membership was created by the invitation" 1 \
 
 echo
 echo "== PART 2  collaboration across two organizations"
-sign_in carla carla.synthetic
-sign_in davi davi.synthetic
+sign_in carla "$(username_of carla)"
+sign_in davi "$(username_of davi)"
 identity_of() { browser "$1" "$APP/app/api/v1/session" | sed -n 's/.*"identityId":"\([^"]*\)".*/\1/p'; }
 bruno_id=$(identity_of bruno)
 ana_id=$(identity_of ana)
@@ -179,7 +182,7 @@ check "DB    Ana is OWNER of A" OWNER "$(admin "select role from memberships whe
 check "DB    company A is on FREE" FREE "$(admin "select plan_code from subscriptions where tenant_id = '$a'")"
 
 echo "== HTTP  Ana invites Bruno as MEMBER; Bruno accepts with his verified address"
-t1=$(invite_to ana "$a" bruno.synthetic@example.test MEMBER)
+t1=$(invite_to ana "$a" "$(email_of bruno)" MEMBER)
 accepted=$(accept_as bruno "$t1")
 check "HTTP  Bruno accepts" 200 "$(status_of "$accepted")"
 check "HTTP  with the invited role" MEMBER "$(field_of "$accepted" role)"
@@ -197,7 +200,7 @@ check "HTTP  as ADMIN, Bruno lists A's invitations" 200 "$(status_of "$(call bru
 echo "== HTTP  Carla creates company B; Bruno has no access until invited"
 b=$(create_org carla "Empresa B")
 check "HTTP  Bruno asks for B" 404 "$(status_of "$(call bruno GET "/app/api/v1/organizations/$b")")"
-t2=$(invite_to carla "$b" bruno.synthetic@example.test VIEWER)
+t2=$(invite_to carla "$b" "$(email_of bruno)" VIEWER)
 check "HTTP  Bruno accepts B as VIEWER" VIEWER "$(field_of "$(accept_as bruno "$t2")" role)"
 mine=$(call bruno GET /app/api/v1/organizations)
 check "HTTP  Bruno lists both organizations" 2 \
@@ -206,19 +209,19 @@ check "HTTP  roles stay independent: ADMIN in A lists invitations" 200 "$(status
 check "HTTP  roles stay independent: VIEWER in B does not" 403 "$(status_of "$(call bruno GET "/app/api/v1/organizations/$b/invitations")")"
 
 echo "== HTTP  refusals"
-t3=$(invite_to ana "$a" carla.synthetic@example.test MEMBER)
+t3=$(invite_to ana "$a" "$(email_of carla)" MEMBER)
 check "HTTP  someone else's invitation" invitation.not_found "$(code_of "$(accept_as bruno "$t3")")"
-t4=$(invite_to carla "$b" davi.synthetic@example.test MEMBER)
+t4=$(invite_to carla "$b" "$(email_of davi)" MEMBER)
 check "HTTP  an unverified address" invitation.recipient_unverified "$(code_of "$(accept_as davi "$t4")")"
 echo "FIXTURE moving Carla's invitation to A eight days into the past"
-admin "set session_replication_role = replica; update invitations set created_at = created_at - interval '8 days', expires_at = expires_at - interval '8 days' where tenant_id = '$a' and email = 'carla.synthetic@example.test' and status = 'PENDING'" >/dev/null
+admin "set session_replication_role = replica; update invitations set created_at = created_at - interval '8 days', expires_at = expires_at - interval '8 days' where tenant_id = '$a' and email = '$(email_of carla)' and status = 'PENDING'" >/dev/null
 check "HTTP  the invitations list shows it EXPIRED" true \
-  "$(printf '%s' "$(call ana GET "/app/api/v1/organizations/$a/invitations")" | grep -q '"email":"carla.synthetic@example.test","role":"MEMBER","status":"EXPIRED"' && echo true || echo false)"
+  "$(printf '%s' "$(call ana GET "/app/api/v1/organizations/$a/invitations")" | grep -q "\"email\":\"$(email_of carla)\",\"role\":\"MEMBER\",\"status\":\"EXPIRED\"" && echo true || echo false)"
 check "HTTP  Carla accepts the expired invitation" invitation.not_pending "$(code_of "$(accept_as carla "$t3")")"
-t6=$(invite_to ana "$a" carla.synthetic@example.test MEMBER)
+t6=$(invite_to ana "$a" "$(email_of carla)" MEMBER)
 check "DB    the new invitation recorded the old one as EXPIRED" "EXPIRED PENDING" \
-  "$(admin "select string_agg(status, ' ' order by created_at) from invitations where tenant_id = '$a' and email = 'carla.synthetic@example.test'")"
-t6_id=$(admin "select id from invitations where tenant_id = '$a' and email = 'carla.synthetic@example.test' and status = 'PENDING'")
+  "$(admin "select string_agg(status, ' ' order by created_at) from invitations where tenant_id = '$a' and email = '$(email_of carla)'")"
+t6_id=$(admin "select id from invitations where tenant_id = '$a' and email = '$(email_of carla)' and status = 'PENDING'")
 check "HTTP  Ana revokes it" 204 "$(status_of "$(call ana DELETE "/app/api/v1/organizations/$a/invitations/$t6_id")")"
 check "HTTP  Carla accepts the revoked invitation" invitation.not_pending "$(code_of "$(accept_as carla "$t6")")"
 check "DB    Carla never joined A" 0 "$(admin "select count(*) from memberships m join identities i on i.id = m.identity_id where m.tenant_id = '$a' and i.id = '$(identity_of carla)'")"
@@ -242,8 +245,8 @@ echo "== PART 3  invitations of someone who loses the authority to grant them (G
 carla_id=$(identity_of carla)
 echo "== HTTP  Carla makes Bruno ADMIN of B; Bruno invites Ana as MEMBER"
 check "HTTP  Bruno is ADMIN of B" 200 "$(status_of "$(call carla PATCH "/app/api/v1/organizations/$b/members/$bruno_id" '{"role":"ADMIN"}')")"
-t7=$(invite_to bruno "$b" ana.synthetic@example.test MEMBER)
-t7_id=$(admin "select id from invitations where tenant_id = '$b' and email = 'ana.synthetic@example.test' and status = 'PENDING'")
+t7=$(invite_to bruno "$b" "$(email_of ana)" MEMBER)
+t7_id=$(admin "select id from invitations where tenant_id = '$b' and email = '$(email_of ana)' and status = 'PENDING'")
 check "DB    Bruno's invitation is pending" PENDING "$(admin "select status from invitations where id = '$t7_id'")"
 
 echo "== HTTP  Carla demotes Bruno to MEMBER: the invitation he can no longer grant is revoked"
@@ -263,7 +266,7 @@ echo "== HTTP  Bruno gets ADMIN back; the old invitation stays revoked"
 check "HTTP  Bruno is ADMIN again" 200 "$(status_of "$(call carla PATCH "/app/api/v1/organizations/$b/members/$bruno_id" '{"role":"ADMIN"}')")"
 check "DB    still revoked" REVOKED "$(admin "select status from invitations where id = '$t7_id'")"
 check "HTTP  Ana's old link is refused" invitation.not_pending "$(code_of "$(accept_as ana "$t7")")"
-t8=$(invite_to bruno "$b" ana.synthetic@example.test MEMBER)
+t8=$(invite_to bruno "$b" "$(email_of ana)" MEMBER)
 joined=$(accept_as ana "$t8")
 check "HTTP  a new invitation works" 200 "$(status_of "$joined")"
 check "HTTP  Ana joins B as MEMBER" MEMBER "$(field_of "$joined" role)"

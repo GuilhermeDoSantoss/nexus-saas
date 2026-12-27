@@ -13,16 +13,21 @@
 # report records the hardware, the commit, the dataset, the warm-up and the configuration, as the
 # testing guideline requires (.junie/guidelines_testing.md, section 11).
 #
-# Data: the four synthetic people of the local realm (ana, bruno, carla, davi) each get one new
-# organization with 4 projects of 25 tasks; the workload adds tasks. Sessions and CSRF tokens go to
-# a dataset file inside a private temporary directory that is deleted at the end; nothing secret is
-# printed or written to the output directory.
+# Data: four synthetic people, created in the local realm for this run and deleted at the end
+# (scripts/lib/laboratory-identities.sh), each get one new organization with 4 projects of 25 tasks;
+# the workload adds tasks. Sessions and CSRF tokens go to a dataset file inside a private temporary
+# directory that is deleted at the end; nothing secret is printed or written to the output directory.
+#
+# What the request count includes: only what k6 sends, warm-up and measured phase, reported apart.
+# Signing in and creating the dataset happen before, with curl, and are in no k6 number.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 set -a
 # shellcheck disable=SC1091
 . ./.env
 set +a
+# shellcheck source=scripts/lib/laboratory-identities.sh
+. scripts/lib/laboratory-identities.sh
 
 APP="http://localhost:${NEXUS_HTTP_PORT:-8080}"
 PROMETHEUS="http://127.0.0.1:${PROMETHEUS_PORT:-9090}"
@@ -38,6 +43,7 @@ chmod 700 "$work"
 sampler=""
 cleanup() {
   if [ -n "$sampler" ]; then kill "$sampler" 2> /dev/null || true; fi
+  remove_laboratory_identities
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -71,8 +77,9 @@ post() { # post <person> <path> <json> [extra header]: prints the response body
 
 echo "== preparing the dataset (4 people x 1 organization x 4 projects x 25 tasks)"
 people_json=""
+create_laboratory_identities ana bruno carla davi
 for person in ana bruno carla davi; do
-  sign_in "$person" "$person.synthetic"
+  sign_in "$person" "$(username_of "$person")"
   tenant=$(post "$person" /app/api/v1/organizations \
     "{\"name\":\"Carga $person\",\"slug\":\"carga-$person-$(date +%s%N | cut -c10-16)\"}" \
     "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" | id_of)
@@ -144,5 +151,16 @@ if curl -sS --noproxy '*' --max-time 5 -o /dev/null "$PROMETHEUS/-/ready" 2> /de
 fi
 
 echo "== done: k6 exit status $k6_status (99 means a threshold failed), results in $output"
+python3 -I - "$output/k6-summary.json" << 'PY' | tee "$output/requests-by-phase.txt"
+import json, sys
+metrics = json.load(open(sys.argv[1]))["metrics"]
+count = lambda name: int(metrics.get(name, {}).get("count", 0))
+print("phase     iterations  requests")
+for phase in ("warmup", "measured"):
+    print(f"{phase:9} {count('iterations{phase:%s}' % phase):10}  {count('http_reqs{phase:%s}' % phase):8}")
+print(f"{'total':9} {count('iterations'):10}  {count('http_reqs'):8}")
+# k6 creates this counter with the first dropped iteration: absent means none.
+print("dropped iterations:", count("dropped_iterations"))
+PY
 grep -E "http_req_duration|http_req_failed|http_reqs|iterations|checks|✓|✗" "$output/k6-output.txt" | head -40 || true
 exit 0

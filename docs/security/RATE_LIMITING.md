@@ -9,11 +9,12 @@
 > Keys are never the organization, so one organization cannot slow down another. Exceeding a budget
 > answers `429 request.rate_limited` with `Retry-After`. Bodies above 64 KB answer `413
 > request.body_too_large`, declared or chunked. Every answer carries the security headers of a JSON
-> API. Counters live in the memory of the single P0 instance; the values are hypotheses until the
-> load test (`VAL-02`).
+> API. Counters live in the memory of the single P0 instance: they do not survive a restart, are not
+> shared between instances, and see the proxy's address behind a reverse proxy (section 9).
 
-**Estado:** implementado na branch `feat/http-abuse-protection`, em revisão. Decisão de desenho:
-[ADR-019](../adr/ADR-019-http-rate-limiting.md) (proposto).
+**Estado:** `SEC-02` integrado e aprovado em 2026-12-26. Decisão de desenho:
+[ADR-019](../adr/ADR-019-http-rate-limiting.md), aceito para uma instância, com revisão obrigatória
+antes de escalar horizontalmente.
 
 ## 1. Quem é contado, e por quê
 
@@ -43,10 +44,11 @@ encaminhados (`server.forward-headers-strategy=native`) e declara o endereço do
 (`server.tomcat.remoteip.internal-proxies`). Não existe proxy no ambiente do P0, então essa
 configuração está descrita, mas não foi exercitada.
 
-## 2. Valores iniciais e justificativa
+## 2. Valores e justificativa
 
-Rajada = requisições admitidas de uma vez por um chamador ocioso; depois, a taxa sustentada.
-Todos são hipóteses até a medição do `VAL-02`; a recalibração usa as métricas do `OBS-02`.
+Rajada = requisições admitidas de uma vez por um chamador ocioso; depois, a taxa sustentada. A
+recalibração usa a métrica de recusas por limite (`OBS-02`). **Um limite nunca é elevado para um
+teste ou laboratório passar.**
 
 | Limite | Rajada | Sustentado | Por quê |
 |---|---|---|---|
@@ -55,14 +57,21 @@ Todos são hipóteses até a medição do `VAL-02`; a recalibração usa as mét
 | `sign-in` | 30 | 30/min | Um escritório atrás de um endereço consegue fazer login no início do dia; um script não acumula sessões |
 | `person` | 300 | 1.200/min (20/s) | Uma página que carrega dispara algumas requisições juntas; 20/s sustentados são cerca de vinte vezes o que uma pessoa produz usando o produto |
 | `service-principal` | 300 | 3.000/min (50/s) | Integrações mandam fluxos contínuos (sincronização mensal, por exemplo), então a taxa é maior que a de uma pessoa |
-| `organization-creation` | 30 | 60/h | Um cliente cria uma ou poucas; uma demonstração ou implantação piloto cria uma dúzia em minutos (os laboratórios criam cerca de 15 com uma pessoa). Uma por minuto sustentada ainda contém criação em massa e enumeração de slugs |
+| `organization-creation` | 5 | 10/h (uma a cada 6 min) | Um cliente cria uma; um consultor montando pilotos cria algumas em sequência. Cada organização é permanente e cada tentativa sonda o espaço global de slugs. Um script obtém no máximo 15 na primeira hora e 245 em 24 h |
 | `invitation-creation` | 30 | 100/h | Convidar uma equipe inteira de uma vez cabe na rajada |
 | `invitation-acceptance` | 10 | 20/min | Uma pessoa aceita um convite por vez |
 
-**Calibração já feita em runtime.** Com o primeiro valor de `organization-creation` (10 por hora),
-três laboratórios falharam em sequência, porque todos criam organizações com a mesma pessoa de
-demonstração. O limite disparou como esperado, mas era estrito demais para uma implantação assistida,
-então foi ajustado para o valor da tabela. Com ele, smoke e os 9 laboratórios passam em sequência.
+**Evidência para os demais valores.** Na medição de carga (`VAL-02`), quatro pessoas a 12,5 req/s
+cada, a partir de um só endereço a 50 req/s, não tiveram nenhuma recusa em 64.897 requisições. É
+mais do que uma pessoa produz usando o produto, então `person` e `client-address` não atrapalham o
+uso legítimo. Os valores de `anonymous`, `sign-in`, `service-principal` e dos convites não têm
+evidência de uso real, só o raciocínio da tabela e o laboratório de abuso.
+
+**Correção de 2026-12-26.** `organization-creation` chegou a ser 30 de rajada e 60/h, porque os
+laboratórios criavam organizações com a mesma pessoa de demonstração e esgotavam o valor menor.
+Era ajustar a produção ao teste. O limite voltou ao que o produto precisa, e cada laboratório passou a
+criar as próprias pessoas no realm local e a apagá-las no fim
+(`scripts/lib/laboratory-identities.sh`).
 
 **Memória.** `max-tracked-keys: 50000` por limite, cerca de 100 bytes por chave, ou seja, poucos MB.
 Com o mapa cheio, os buckets cheios (equivalentes a inexistentes) são descartados no máximo uma vez
@@ -147,19 +156,21 @@ A CSP de API desta entrega continua valendo para todas as rotas de API quando as
 |---|---|---|
 | Aritmética do bucket, relógio que volta, recuperação, 64 threads disputando 10 fichas | `TokenBucketTest` (5) | Exatamente 10 admitidas; nenhum token gasto duas vezes; tempo anterior não cria ficha |
 | Chaves independentes, recuperação pelo tempo informado, limite de memória | `RateLimiterTest` (4) | Chave nova recusada com o mapa cheio de chamadores drenados; buckets cheios descartados depois |
-| Classificação dos chamadores, `X-Forwarded-For` ignorado, ordem dos fluxos sensíveis, rotas conferidas contra o contrato publicado | `RateLimitPolicyTest` (9) | — |
+| Classificação dos chamadores, `X-Forwarded-For` ignorado, ordem dos fluxos sensíveis, rotas conferidas contra o contrato publicado | `RateLimitPolicyTest` (10) | Inclui os oito contadores de recusa existindo em zero antes da primeira recusa |
 | `Retry-After` arredondado para cima | `RequestRateLimitedExceptionTest` | — |
 | Sete cenários em HTTP real, com limites pequenos | `RateLimitHttpIntegrationTest` (7) | Anônimo recusado e readmitido exatamente após o `Retry-After`; pessoa de A esgotada sem afetar B; service principal; 60 tokens forjados recusados como `401` e o seguinte como `429`; aceite de convite com orçamento próprio, sem gastar o geral; início de login recusado sem criar sessão; 20 requisições simultâneas com 4 fichas: exatamente 4 admitidas |
+| **Os valores de produção**, lidos do `application.yaml` empacotado, não copiados | `ProductionRateLimitsIntegrationTest` (5) | Os oito valores conferidos; 5 organizações criadas e a 6ª recusada; `Retry-After` de até 360 s, recusa 5 s antes do prazo e aceite no prazo com a mesma chave de idempotência; volta uma ficha, não a rajada; 15 criações na primeira hora de quem não para de tentar; 12 criações simultâneas: exatamente 5 admitidas; outra pessoa mantém as 5 dela |
 | Limite de corpo | `RequestBodyLimitHttpIntegrationTest` (5) | `413` antes da autenticação; corpo de exatamente 64 KB lido; chunked acima do limite `413`; chunked dentro do limite processado; 2.000 níveis de JSON `400` |
 | Headers em todas as cadeias | `HttpSecurityIntegrationTest` (4 superfícies) | — |
 | Contrato | `openapi/nexus-api.yaml` | `429` com `Retry-After` nas 34 operações; `413` nas 9 com corpo; nenhuma resposta existente alterada |
 | Mutações | Cinco, cada uma revertida | Marcador compartilhado entre os dois filtros da cadeia de integração; pessoa contada por endereço; orçamento geral antes do sensível; corpo chunked sem contagem; sessão de login pendente sem timeout curto. Todas reprovadas |
-| Runtime com o Keycloak real e os limites de produção | `scripts/http-abuse-protection-demo.sh` | Headers nas quatro superfícies; `413` anônimo; enxurrada de 600 requisições de uma pessoa: 304 admitidas e 296 recusadas, enquanto outra pessoa é admitida no mesmo instante; service principal limitado; probes limitados por endereço; início de login recusado sem cookie; 1.500 tokens forjados: 1.252 recusados antes da verificação; aplicação saudável depois |
+| Runtime com o Keycloak real e os limites de produção | `scripts/http-abuse-protection-demo.sh` | Headers nas quatro superfícies; `413` anônimo; 5 organizações criadas e a 6ª recusada com cerca de 6 min de espera, sem afetar outra pessoa; enxurrada de 600 requisições de uma pessoa: 304 admitidas e 296 recusadas, enquanto outra pessoa é admitida no mesmo instante; service principal limitado; probes limitados por endereço; início de login recusado sem cookie; 1.500 tokens forjados: 1.252 recusados antes da verificação; aplicação saudável depois |
 
 ## 9. Limites conhecidos
 
-- **Contadores por instância**, perdidos no reinício. Com várias instâncias, cada uma limita sozinha
-  (ADR-019).
-- **Valores não medidos sob carga.** Dependem do `VAL-02`.
-- **Sem métrica de recusas.** Hoje a recusa aparece só no log; a métrica por limite (sem chave nem
-  tenant) entra com o `OBS-02`, junto com o runbook de noisy neighbor.
+| Situação | O que acontece | O que fazer |
+|---|---|---|
+| **Mais de uma instância** | Cada uma conta sozinha: com N instâncias, o limite efetivo é até N vezes o configurado (com 3, até 15 organizações de uma vez) | **Revisão obrigatória do ADR-019 antes de escalar.** Até lá, uma instância |
+| **Reinício da aplicação** | Os contadores zeram e todos recebem a rajada inteira de novo. Cada reinício concede a uma pessoa até mais 5 organizações | Aceito para uma instância. Quem provoca reinícios em série aparece em `NexusRestartLoop` |
+| **Proxy reverso** | Sem configuração, todos chegam com o endereço do proxy e dividem `client-address`, `anonymous` e `sign-in`: poucos usuários bastam para recusar os outros. Os limites por identidade não mudam | Antes de pôr um proxy, configurar os cabeçalhos encaminhados (seção 1) e exercitar. Nunca aceitar `X-Forwarded-For` de um par que não seja o proxy |
+| **Várias contas da mesma pessoa** | O limite é por identidade: quem registra dez contas tem dez orçamentos | O cadastro é do provedor de identidade; o limite `sign-in` por endereço freia o uso em massa |

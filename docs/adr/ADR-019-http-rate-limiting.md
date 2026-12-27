@@ -1,8 +1,8 @@
 # ADR-019 — Limitação de taxa na borda HTTP, por chamador, em memória da instância
 
-- **Status:** Proposto. Implementado no `SEC-02`, cuja implementação o responsável autorizou em
-  2026-12-26; o desenho (contadores em memória da instância, chaves por identidade) aguarda
-  aprovação. Os valores iniciais serão recalibrados com o `VAL-02` e as métricas do `OBS-02`.
+- **Status:** Aceito em 2026-12-26 pelo responsável, **para a arquitetura atual de uma instância**.
+  **Revisão obrigatória antes de escalar horizontalmente**: com mais de uma instância, os
+  contadores em memória deixam de impor os limites configurados.
 - **Data:** 2026-12-26
 - **Capacidades afetadas:** Security (`SEC`), Tenant Isolation (`ISO`), Identity and Access
   Management (`IAM`), Operations (`OBS`)
@@ -81,7 +81,8 @@ Restrições:
     generoso e o limite de verdade é por identidade, depois da autenticação.
   - Uma corrida rara (um bucket descartado no instante em que é usado) concede no máximo uma
     requisição extra. Torná-la exata exigiria um lock por requisição.
-  - Os valores iniciais são hipóteses até a medição do `VAL-02`.
+  - Um reinício devolve a rajada inteira a todos os chamadores.
+  - Atrás de um proxy sem configuração, todos dividem os limites por endereço.
 
 ## Invariantes e impacto de mudança
 
@@ -97,12 +98,15 @@ Restrições:
   (classificação, `X-Forwarded-For` ignorado, ordem dos fluxos sensíveis, rotas conferidas contra o
   contrato publicado) e `RateLimitHttpIntegrationTest` (sete cenários em HTTP real: anônimo com
   recuperação pelo `Retry-After`, isolamento entre organizações, service principals, tokens
-  forjados, fluxo sensível, início de login sem sessão criada, 20 requisições simultâneas).
+  forjados, fluxo sensível, início de login sem sessão criada, 20 requisições simultâneas) e
+  `ProductionRateLimitsIntegrationTest` (os valores do `application.yaml` empacotado: esgotamento,
+  `Retry-After`, recuperação, concorrência e isolamento entre pessoas).
   Mutações reprovadas: marcador compartilhado, pessoa por endereço, orçamento geral primeiro.
 
 ## Itens não verificados
 
-- Valores sob carga real: dependem do `VAL-02` (k6) e das métricas do `OBS-02`.
+- Valores com uso real de clientes: a carga do `VAL-02` não teve recusas, mas é sintética. A métrica
+  `nexus_rate_limit_refused_total` é a base da recalibração.
 - Comportamento atrás de um proxy reverso: não existe proxy no ambiente do P0; a configuração está
   descrita, mas não exercitada.
 

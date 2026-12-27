@@ -10,10 +10,10 @@
 # Usage (with the Compose environment running: docker compose up --detach --wait):
 #   scripts/adversarial-campaign.sh
 #
-# What it changes: it creates organizations and projects for the synthetic people of the local
-# realm (ana, bruno, carla), and one throwaway user of the identity provider that it locks out on
-# purpose and deletes at the end. It needs the Keycloak administrator of .env for that user and to
-# read the realm settings. Run it on a laboratory environment only.
+# What it changes: it creates organizations and projects for three synthetic people (ana, bruno,
+# carla) and one user it locks out on purpose, all created in the local realm for this run and
+# deleted at the end. It needs the Keycloak administrator of .env for that and to read the realm
+# settings. Run it on a laboratory environment only.
 #
 # Evidence, labelled in the output: HTTP, what the application or the identity provider answered.
 # Nothing secret is printed: no cookie, token, password or client secret. Exit status 1 if any check
@@ -24,6 +24,8 @@ set -a
 # shellcheck disable=SC1091
 . ./.env
 set +a
+# shellcheck source=scripts/lib/laboratory-identities.sh
+. scripts/lib/laboratory-identities.sh
 
 APP="http://localhost:${NEXUS_HTTP_PORT:-8080}"
 KEYCLOAK="http://localhost:${KEYCLOAK_PORT:-8081}"
@@ -40,6 +42,7 @@ cleanup() {
       -H "Authorization: Bearer $admin_token" "$KEYCLOAK/admin/realms/nexus/users/$probe_user_id" \
       || true
   fi
+  remove_laboratory_identities
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -182,9 +185,10 @@ check "HTTP  ADV-07 an authorization request without PKCE is refused" 1 \
   "$(anon -o /dev/null -w '%{redirect_url}' "$(authorization_url)" \
     | grep -c 'error=invalid_request.*code_challenge_method' || true)"
 read -r verifier challenge <<< "$(pkce_pair)"
+create_laboratory_identities ana bruno carla
 action=$(direct_login_page ana-direct "$challenge" | form_action)
 code=$(curl -sS --noproxy '*' --max-time 15 -c "$work/ana-direct" -b "$work/ana-direct" -o /dev/null \
-  -w '%{redirect_url}' --data-urlencode "username=ana.synthetic" \
+  -w '%{redirect_url}' --data-urlencode "username=$(username_of ana)" \
   --data-urlencode "password=$NEXUS_SYNTHETIC_USER_PASSWORD" --data-urlencode "credentialId=" \
   "$action" | sed -n 's/.*[?&]code=\([^&]*\).*/\1/p')
 tokens=$(anon --data-urlencode grant_type=authorization_code --data-urlencode client_id=nexus-bff \
@@ -201,7 +205,7 @@ check "HTTP  ADV-09 the implicit flow is refused" 1 \
   "$(anon -o /dev/null -w '%{redirect_url}' "$REALM_URL/protocol/openid-connect/auth?client_id=nexus-bff&response_type=token&scope=openid&redirect_uri=$CALLBACK" | grep -c 'error=unauthorized_client' || true)"
 check "HTTP  ADV-10 the password grant is refused for the BFF" 1 \
   "$(anon --data-urlencode grant_type=password --data-urlencode client_id=nexus-bff \
-    --data-urlencode "client_secret=$NEXUS_BFF_CLIENT_SECRET" --data-urlencode username=ana.synthetic \
+    --data-urlencode "client_secret=$NEXUS_BFF_CLIENT_SECRET" --data-urlencode "username=$(username_of ana)" \
     --data-urlencode "password=$NEXUS_SYNTHETIC_USER_PASSWORD" \
     "$REALM_URL/protocol/openid-connect/token" | grep -c '"unauthorized_client"' || true)"
 
@@ -236,7 +240,7 @@ check "HTTP  ADV-22 the session cookie is HttpOnly, Secure and SameSite=Lax" 1 \
   "$(printf '%s' "$pre_login" | grep -c 'Secure; HttpOnly; SameSite=Lax' || true)"
 browser ana -o /dev/null "$APP/oauth2/authorization/keycloak"
 before=$(cookie_of ana NEXUS_SESSION)
-sign_in ana ana.synthetic
+sign_in ana "$(username_of ana)"
 check "HTTP  ADV-23 the session id changes at sign-in (no fixation)" 1 \
   "$( [ -n "$before" ] && [ "$before" != "$(cookie_of ana NEXUS_SESSION)" ] && echo 1 || echo 0)"
 check "HTTP  ADV-21 the login redirect ignores a caller's redirect and uses PKCE" 1 \
@@ -246,8 +250,8 @@ check "HTTP  ADV-19 a browser session does not authenticate the integration API"
   "$(browser ana -o /dev/null -w '%{http_code}' "$APP$projects")"
 check "HTTP  ADV-20 a bearer token does not authenticate the browser API" 401 \
   "$(anon -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$APP/app/api/v1/session")"
-sign_in bruno bruno.synthetic
-sign_in carla carla.synthetic
+sign_in bruno "$(username_of bruno)"
+sign_in carla "$(username_of carla)"
 a=$(create_organization ana "Adversarial A")
 b=$(create_organization bruno "Adversarial B")
 no_csrf=$(browser ana -w ' %{http_code}' -X POST "$APP/app/api/v1/organizations/$a/projects" \

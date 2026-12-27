@@ -17,18 +17,21 @@
 #   DB    what PostgreSQL holds, read by the container's administrator, and what the runtime role
 #         (nexus_app) sees inside each organization's context.
 #
-# Data is synthetic (ana.synthetic and bruno.synthetic of the local realm). Nothing secret is
-# printed: no cookie, token, password or idempotency key. Exit status 1 if any check fails.
+# Data is synthetic: Ana and Bruno are created in the local realm for this run and deleted at the
+# end (scripts/lib/laboratory-identities.sh). Nothing secret is printed: no cookie, token, password or idempotency key.
+# Exit status 1 if any check fails.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a
 # shellcheck disable=SC1091
 . ./.env
 set +a
+# shellcheck source=scripts/lib/laboratory-identities.sh
+. scripts/lib/laboratory-identities.sh
 
 APP="http://localhost:${NEXUS_HTTP_PORT:-8080}"
 jars=$(mktemp -d)
-trap 'rm -rf "$jars"' EXIT
+trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
 check() { # check <label> <expected> <actual>
@@ -94,7 +97,8 @@ suffix=$(date +%s)
 headers="$jars/headers"
 
 echo "== HTTP  Ana signs in and creates Empresa A (FREE: 5 active projects)"
-sign_in ana ana.synthetic
+create_laboratory_identities ana bruno
+sign_in ana "$(username_of ana)"
 org_a=$(organization ana "Empresa A" "empresa-a-$suffix")
 check "HTTP  Empresa A created" 36 "${#org_a}"
 
@@ -160,7 +164,7 @@ check "HTTP  A is on FREE, with no paid period" '"plan":"FREE","period":null' \
   "$(printf '%s' "${subscription_a% *}" | grep -o '"plan":"FREE","period":null')"
 
 echo "== HTTP  Bruno signs in and creates Empresa B, with its own quota"
-sign_in bruno bruno.synthetic
+sign_in bruno "$(username_of bruno)"
 org_b=$(organization bruno "Empresa B" "empresa-b-$suffix")
 check "HTTP  Empresa B created" 36 "${#org_b}"
 check "HTTP  Bruno creates in B while A is full" 201 \

@@ -4,7 +4,7 @@
 # Compose environment, with the production limits of application.yaml and the real identity
 # provider: security headers on every surface, the request body limit (413), and the rate limits
 # (429 with Retry-After) per person, per service principal, per client address, for anonymous
-# callers and for starts of a sign-in.
+# callers, for starts of a sign-in and for creating organizations.
 #
 # Each flood runs at a controlled rate (curl --rate) chosen so that only the limit under test can
 # refuse: a person's flood at 60 requests per second stays below the client-address limit (100 per
@@ -18,20 +18,22 @@
 # Run it last, or wait one minute before another laboratory: it spends the sign-in and anonymous
 # budgets of this machine's address on purpose, and they refill within a minute.
 #
-# Evidence, labelled in the output: HTTP, what the application answered. Data is synthetic
-# (ana.synthetic and bruno.synthetic of the local realm, the sample integration client). Nothing
-# secret is printed: no cookie, token or password. Exit status 1 if any check fails.
+# Evidence, labelled in the output: HTTP, what the application answered. Data is synthetic (Ana and
+# Bruno, created in the local realm for this run and deleted at the end, and the sample integration
+# client). Nothing secret is printed: no cookie, token or password. Exit status 1 if any check fails.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a
 # shellcheck disable=SC1091
 . ./.env
 set +a
+# shellcheck source=scripts/lib/laboratory-identities.sh
+. scripts/lib/laboratory-identities.sh
 
 APP="http://localhost:${NEXUS_HTTP_PORT:-8080}"
 REALM_URL="http://localhost:${NEXUS_KEYCLOAK_PORT:-8081}/realms/nexus"
 jars=$(mktemp -d)
-trap 'rm -rf "$jars"' EXIT
+trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
 check() { # check <label> <expected> <actual>
@@ -120,9 +122,36 @@ check "HTTP  413 for an anonymous caller (not 401)" 413 "${large##* }"
 check "HTTP  problem code" request.body_too_large \
   "$(printf '%s' "${large% *}" | sed -n 's/.*"code":"\([^"]*\)".*/\1/p')"
 
+create_organization() { # create_organization <person>: prints "<status> <Retry-After, if any>"
+  browser "$1" -o /dev/null -D - -X POST "$APP/app/api/v1/organizations" \
+    -H "X-XSRF-TOKEN: $(awk '$6 == "XSRF-TOKEN" { v = $7 } END { print v }' "$jars/$1")" \
+    -H "Content-Type: application/json" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
+    --data "{\"name\":\"Limite\",\"slug\":\"limite-$(od -An -N6 -tx1 /dev/urandom | tr -d ' ')\"}" \
+    | tr -d '\r' | awk 'NR == 1 { status = $2 } tolower($1) == "retry-after:" { wait = $2 } END { print status, wait }'
+}
+
+create_laboratory_identities ana bruno
+sign_in ana "$(username_of ana)"
+sign_in bruno "$(username_of bruno)"
+
+echo "== HTTP  a person creates five organizations at once, then one every six minutes"
+created=0
+for _ in 1 2 3 4 5; do
+  read -r status _ <<< "$(create_organization ana)"
+  if [ "$status" = 201 ]; then created=$((created + 1)); fi
+done
+check "HTTP  Ana's first five organizations are created" 5 "$created"
+read -r status wait <<< "$(create_organization ana)"
+check "HTTP  the sixth is refused" 429 "$status"
+# One token takes 360 s; the seconds the first five took are already discounted.
+check "HTTP  Retry-After is the wait for one token, about six minutes" true \
+  "$([ "${wait:-0}" -gt 330 ] && [ "${wait:-0}" -le 360 ] && echo true || echo false)"
+read -r status _ <<< "$(create_organization bruno)"
+check "HTTP  Bruno still creates his" 201 "$status"
+check "HTTP  Ana keeps using the product" 200 \
+  "$(browser ana -o /dev/null -w '%{http_code}' "$APP/app/api/v1/organizations")"
+
 echo "== HTTP  a person is limited by identity: Ana floods, Bruno is unaffected"
-sign_in ana ana.synthetic
-sign_in bruno bruno.synthetic
 cp "$jars/ana" "$jars/ana-flood"
 # 600 requests at 60 per second: under the address limit, over the person's sustained 20 per second.
 read -r admitted refused other <<< "$(paced 600 60 "$APP/app/api/v1/session" -b "$jars/ana-flood")"
