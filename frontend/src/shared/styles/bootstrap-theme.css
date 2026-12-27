@@ -180,6 +180,19 @@
   box-shadow: var(--nx-shadow-xs);
 }
 
+/*
+ * Keyboard focus on any button. Bootstrap draws the ring with a rule inside `@layer bootstrap`,
+ * and the resting shadow of the two variants above is declared outside any layer, where it
+ * outranks every layered rule whatever the specificity: without this rule those buttons kept the
+ * resting shadow under focus and showed no indicator at all (base.css removes the outline of a
+ * button, because the ring replaces it). Declared here, unlayered and after the variants, so the
+ * ring wins for every variant and state, and for the label of a toggle button.
+ */
+.btn:focus-visible,
+.btn-check:focus-visible + .btn {
+  box-shadow: var(--nx-focus-ring);
+}
+
 /* Destructive confirmation. Used inside a confirmation dialog, not as a first-level button. */
 .btn-danger {
   --bs-btn-color: var(--nx-color-on-primary);

@@ -9,6 +9,7 @@
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
 import { watchConsole } from '../support/console.js';
+import { focusIndicator, rememberRestingStyles } from '../support/focus.js';
 import { DEVELOPMENT_URL } from '../support/servers.js';
 
 test.use({ baseURL: DEVELOPMENT_URL });
@@ -224,34 +225,22 @@ test.describe('design system', () => {
   test('every focusable control shows a visible focus indicator', async ({ page, isMobile }) => {
     test.skip(isMobile, 'Keyboard navigation is exercised in the desktop project.');
     const withoutIndicator = [];
+    let stops = 0;
+    await rememberRestingStyles(page);
 
-    for (let stop = 0; stop < 40; stop += 1) {
+    for (let press = 0; press < 40; press += 1) {
       await page.keyboard.press('Tab');
-      const focused = await page.evaluate(async () => {
-        // The ring fades in; read the style once the transition has finished, not its first frame.
-        // Transitions only: the spinner and the skeleton of this page animate forever.
-        const transitions = document
-          .getAnimations()
-          .filter((animation) => animation instanceof CSSTransition);
-        // `allSettled`: a transition replaced by a newer one rejects, and that is not a failure.
-        await Promise.allSettled(transitions.map((transition) => transition.finished));
-        const element = document.activeElement;
-        if (!element || element === document.body) {
-          return null;
-        }
-        const style = getComputedStyle(element);
-        const outlined = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
-        const ringed = style.boxShadow !== 'none';
-        return {
-          name: element.textContent.trim().slice(0, 40) || element.id,
-          visible: outlined || ringed,
-        };
-      });
+      const focused = await focusIndicator(page);
+      if (focused) {
+        stops += 1;
+      }
       if (focused && !focused.visible) {
         withoutIndicator.push(focused.name);
       }
     }
 
     expect(withoutIndicator).toEqual([]);
+    // The loop really walked the page: an empty list from a loop that focused nothing proves nothing.
+    expect(stops).toBeGreaterThan(30);
   });
 });
