@@ -267,9 +267,9 @@ lista do ruleset; até lá, um PR com a interface quebrada seria barrado apenas 
 porque o job da imagem depende do job do frontend. Para incluir: no mesmo ruleset
 `main-protection`, *Require status checks to pass* → *Add checks* → buscar os dois nomes com fonte
 *GitHub Actions* → *Save changes*. Só é possível escolhê-los depois de terem rodado uma vez, o que
-acontece no PR do `WEB-01`; se forem incluídos antes do merge desse PR, nenhum outro PR aberto fica
-preso, porque não há outro aberto. Depois de salvar, `GET .../rules/branches/main` deve listar dez
-contextos.
+já aconteceu: rodaram no PR 97 e no merge dele (`6915497`), com sucesso. Um PR aberto no momento da
+mudança só fica preso se os dois checks ainda não tiverem rodado nele; todo PR criado depois do
+`WEB-01` os roda. Depois de salvar, `GET .../rules/branches/main` deve listar dez contextos.
 
 **Passos:**
 
