@@ -191,6 +191,23 @@ tree. É uma medição por amostragem sobre os estilos computados, não uma rend
 um elemento desenhado entre o texto e a superfície, e considera que a marca pequena de um controle
 (a seta de uma seleção, o ícone de validação) fica ao lado do texto, e não atrás dele.
 
+O verificador lê a página em repouso. Um componente que aparece passa por um instante em que não
+está oculto nem pronto: o Bootstrap desenha o aviso sem opacidade, espera a duração de uma
+transição e só então o faz surgir (medido no aviso desta interface: cerca de 150 ms sem opacidade
+e 150 ms de fade), e o Playwright já o considera visível desde o primeiro desses instantes. Uma
+análise feita logo depois de `toBeVisible` lia, de vez em quando, o aviso pela metade e acusava
+como contraste insuficiente um estado que ninguém lê. Foi assim que a verificação da página da
+organização falhou uma vez no pipeline da `main`, com a mesma árvore que tinha acabado de passar
+no pull request. O verificador espera por dois sinais, porque nenhum cobre as duas etapas: as
+classes que o Bootstrap mantém em um componente entre os dois estados (`showing`, `hiding`,
+`collapsing`), que são o único indício da espera que antecede o fade, e toda transição ou animação
+em curso que tenha fim (a que se repete para sempre, como o indicador de carregamento, é o repouso
+do elemento). Se a página não para em cinco segundos, o teste falha dizendo o que ainda se move.
+`accessibility-check.spec.js` prova as duas etapas sem depender da velocidade da máquina: o fade é
+alongado pelo relógio de animações do navegador, e a etapa anterior é mantida pela classe. O teste
+continua responsável por esperar o que ainda vai ser criado: o verificador não tem como saber que
+um aviso está para aparecer.
+
 ### 3.1 Landing page (`WEB-03`)
 
 A página `/` é um documento estático: tudo o que o visitante lê está no HTML, então ela está
@@ -641,7 +658,7 @@ O `Dockerfile` copia os arquivos `*.html` por padrão e não precisa mudar.
 | Camada | O que prova | Onde | Quantidade |
 |---|---|---|---|
 | Módulos (Vitest, jsdom) | Cliente HTTP (CSRF, limite de tempo, cancelamento, versões, idempotência, sessão perdida), Problem Details, mensagens de erro, escopo de organização, paginação por cursor, sessão, construção de DOM sem interpretar marcação, componentes (formulário, estado de erro, paginação, sessão encerrada, diálogo de confirmação, avisos), recarga de página restaurada pelo histórico, contraste dos tokens, regras de lint; destino de quem entra, endereços das páginas e organização lida do endereço, identificadores, papéis, identificador derivado do nome, token do convite, cabeçalho com o seletor, API de organizações e o limite do FREE igual na landing e no formulário | `frontend/tests/unit/` | 714 em 26 arquivos |
-| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento, onde os quatro componentes que trabalham com a API são operados de verdade | `frontend/tests/e2e/pages/` | 391 executados nos projetos desktop e mobile; 83 pulados no mobile, de propósito (teclado e iteração de larguras rodam no desktop) |
+| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento, onde os quatro componentes que trabalham com a API são operados de verdade | `frontend/tests/e2e/pages/` | 393 executados nos projetos desktop e mobile; 85 pulados no mobile, de propósito (teclado, iteração de larguras e os dois testes do próprio verificador de acessibilidade rodam no desktop) |
 | Navegador, aplicação real (Playwright) | A entrega: páginas e arquivos da imagem sob a política que a aplicação envia, login no Keycloak, sessão, cookie `HttpOnly`, nada em web storage, saída nas duas pontas. O contrato de que o cliente depende: token CSRF aceito, `ETag` devolvido, `412` para versão antiga e `428` sem versão, lista real percorrida por cursor, cursor recusado, `404` para organização alheia, sessão perdida anunciada uma vez e retomada por login em outra aba. A jornada de onboarding: organização criada pelo formulário, troca pelo seletor com duas abas em organizações diferentes, convite recusado para a conta errada e ainda válido, aceite pela pessoa convidada depois de entrar em outra aba, sessão perdida fechando as páginas; e as quatro páginas internas devolvendo o visitante sem sessão à entrada | `frontend/tests/e2e/runtime/` | 15 |
 | Entrega pelo backend (integração, PostgreSQL real) | Catálogo fechado, cabeçalhos, cache, `304`, compressão, métodos recusados, travessia de diretório, destino do login, sessão não renovada por página | `StaticPageDeliveryIntegrationTest` | 77 |
 | Backend, unidade | Configuração obrigatória, entity tag, integridade do build na subida, espelho da política | `bootstrap/web/*Test` | 30 |
