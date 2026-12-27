@@ -1,0 +1,155 @@
+/*
+ * Product illustrations of the landing page: a project with its tasks, and the members of an
+ * organization. They are drawn with the components of the design system (avatar, badge) and
+ * example data, because the screens they stand for are not built yet; each one is a single image
+ * for assistive technology (`role="img"` in the markup) and carries a visible caption saying it is
+ * an illustration.
+ *
+ * Kept apart from entry.css on purpose: when real captures of the product replace the
+ * illustrations, this file and its markup are what goes away.
+ */
+.nx-illustration {
+  width: 100%;
+  max-width: 34rem;
+  margin: 0;
+}
+
+.nx-illustration__frame {
+  overflow: hidden;
+  background-color: var(--nx-color-surface);
+  border: 1px solid var(--nx-color-border);
+  border-radius: var(--nx-radius-xl);
+  box-shadow: var(--nx-shadow-md);
+}
+
+/* Top strip: the organization the picture is about and, at the far end, what it shows. */
+.nx-illustration__bar {
+  display: flex;
+  gap: var(--nx-space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--nx-space-3) var(--nx-space-4);
+  background-color: var(--nx-color-surface-subtle);
+  border-bottom: 1px solid var(--nx-color-border);
+}
+
+.nx-illustration__context {
+  display: inline-flex;
+  gap: var(--nx-space-2);
+  align-items: center;
+  font-size: var(--nx-font-size-sm);
+  font-weight: var(--nx-font-weight-medium);
+}
+
+.nx-illustration__body {
+  padding: var(--nx-space-4);
+}
+
+.nx-illustration__heading {
+  display: flex;
+  gap: var(--nx-space-3);
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: var(--nx-space-3);
+}
+
+.nx-illustration__label {
+  font-size: var(--nx-font-size-xs);
+  font-weight: var(--nx-font-weight-medium);
+  color: var(--nx-color-text-subtle);
+  text-transform: uppercase;
+  letter-spacing: var(--nx-letter-spacing-wide);
+}
+
+.nx-illustration__title {
+  font-size: var(--nx-font-size-lg);
+  font-weight: var(--nx-font-weight-semibold);
+  letter-spacing: var(--nx-letter-spacing-snug);
+}
+
+/*
+ * One row per task or person: the text takes the room left by the avatar and the badge and wraps
+ * inside it, so a long title never pushes the badge out of the frame on a narrow screen.
+ */
+.nx-illustration__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--nx-space-3);
+  align-items: center;
+  padding-block: var(--nx-space-3);
+  font-size: var(--nx-font-size-sm);
+  border-top: 1px solid var(--nx-color-border);
+}
+
+/* A person comes first in the row, the way a members list reads. */
+.nx-illustration__row--person {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.nx-illustration__rows > .nx-illustration__row--person:first-child {
+  padding-block-start: 0;
+  border-top: 0;
+}
+
+.nx-illustration__rows > .nx-illustration__row:last-child {
+  padding-block-end: 0;
+}
+
+.nx-illustration__row-title {
+  font-weight: var(--nx-font-weight-medium);
+}
+
+.nx-illustration__row-detail {
+  display: block;
+  font-weight: var(--nx-font-weight-regular);
+  color: var(--nx-color-text-subtle);
+}
+
+/* Nobody yet: a task without an assignee, or an invitation not yet accepted. */
+.nx-illustration__unassigned {
+  background-color: transparent;
+  border: 1px dashed var(--nx-color-border-control);
+}
+
+.nx-illustration__usage {
+  padding-top: var(--nx-space-4);
+  margin-top: var(--nx-space-4);
+  border-top: 1px solid var(--nx-color-border);
+}
+
+.nx-illustration__usage-text {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: var(--nx-space-2);
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-muted);
+}
+
+.nx-illustration__meter {
+  height: 0.375rem;
+  overflow: hidden;
+  background-color: var(--nx-color-surface-sunken);
+  border-radius: var(--nx-radius-pill);
+}
+
+/* 3 of 5 active projects, the figure the label of the picture states. */
+.nx-illustration__meter-fill {
+  display: block;
+  width: 60%;
+  height: 100%;
+  background-color: var(--nx-color-primary);
+  border-radius: var(--nx-radius-pill);
+}
+
+.nx-illustration__caption {
+  margin-top: var(--nx-space-3);
+  font-size: var(--nx-font-size-xs);
+  color: var(--nx-color-text-subtle);
+}
+
+/* Beside the text, the picture leans to the far edge of its column. */
+@media (width >= 992px) {
+  .nx-illustration {
+    justify-self: end;
+  }
+}

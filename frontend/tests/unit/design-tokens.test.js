@@ -3,8 +3,8 @@
  *
  * The palette is read from tokens.css itself, so the numbers checked here are the ones the product
  * ships: 4.5:1 for text against its surface (success criterion 1.4.3) and 3:1 for the boundary of
- * a control and for the focus indicator (1.4.11). A color changed in tokens.css either still
- * passes or fails this test with the pair and the ratio it reached.
+ * a control, for the focus indicator and for an icon (1.4.11). A color changed in tokens.css
+ * either still passes or fails this test with the pair and the ratio it reached.
  *
  * Runs in the Node environment: it reads files of the project and needs no DOM.
  *
@@ -83,6 +83,7 @@ const TEXT = [
   ['--nx-indigo-800', '--nx-indigo-100'],
   ['--nx-color-text-on-brand', '--nx-color-surface-brand'],
   ['--nx-color-text-on-brand-muted', '--nx-color-surface-brand'],
+  ['--nx-color-accent-on-brand', '--nx-color-surface-brand'],
   ['--nx-neutral-0', '--nx-neutral-900'],
 ];
 
@@ -94,6 +95,7 @@ const BOUNDARIES = [
   ['--nx-color-primary', '--nx-color-surface'],
   ['--nx-color-danger', '--nx-color-surface'],
   ['--nx-color-success', '--nx-color-surface'],
+  ['--nx-color-icon-on-brand', '--nx-color-surface-brand-raised'],
 ];
 
 describe('design tokens', () => {
@@ -102,7 +104,7 @@ describe('design tokens', () => {
   });
 
   it.each(BOUNDARIES)(
-    '%s on %s reaches 3:1 (control boundary or focus)',
+    '%s on %s reaches 3:1 (control boundary, focus or icon)',
     (foreground, background) => {
       expect(contrast(foreground, background)).toBeGreaterThanOrEqual(3);
     },

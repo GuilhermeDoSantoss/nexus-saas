@@ -8,8 +8,10 @@
 > pages by the application and the pipeline. `WEB-02` delivered what every screen will stand on:
 > the HTTP client (CSRF, Problem Details, time limit, cancellation, versions, idempotency keys,
 > cursor pagination, organization scope, session recovery) and the shared components that use it
-> (form, error state, pagination, session notice). The screens of the product (organizations,
-> members, projects, tasks, plans, payments) come in the next deliveries.
+> (form, error state, pagination, session notice). `WEB-03` delivered the landing page at `/`: a
+> static document, complete without scripts, that states only what the backend already enforces
+> and labels its two product pictures as illustrations. The screens of the product
+> (organizations, members, projects, tasks, plans, payments) come in the next deliveries.
 
 Decisão: [ADR-010](../adr/ADR-010-framework-free-frontend.md). Regras de código:
 [`guidelines_frontend.md`](../../.junie/guidelines_frontend.md). Sessão e login:
@@ -20,7 +22,7 @@ Decisão: [ADR-010](../adr/ADR-010-framework-free-frontend.md). Regras de códig
 
 | Endereço | Arquivo | O que faz | Quem vê |
 |---|---|---|---|
-| `/` | `frontend/index.html` | Página de entrada: apresenta o produto e inicia o login no backend. Se o navegador já tem sessão, os botões levam ao início | Qualquer visitante |
+| `/` | `frontend/index.html` | Landing page (seção 3.1): apresenta o produto em seis blocos (apresentação, recursos, colaboração, segurança, planos e perguntas), completa sem JavaScript, e inicia o login no backend. Se o navegador já tem sessão, os botões levam ao início | Qualquer visitante |
 | `/home` | `frontend/home.html` | Início de quem entrou: cabeçalho com menu da conta, estado da sessão e saída. Sem sessão, volta à entrada | Pessoa autenticada (o documento é público e vazio; os dados vêm da API) |
 | `/styleguide.html` | `frontend/styleguide.html` | Referência do Design System, com cada componente e seus estados | Só o servidor de desenvolvimento; não entra no build nem na imagem |
 
@@ -29,13 +31,14 @@ na plataforma. Nome, organizações e navegação entram com `WEB-04`.
 
 <table>
   <tr>
-    <td width="62%"><img src="../assets/screenshots/web-entry-page.light.png" alt="Página de entrada do Nexus em 1440 px: cabeçalho com a marca e o botão Entrar, título 'Projetos e tarefas da sua empresa em um só lugar', botão principal Entrar e três blocos: cada organização no seu espaço, papéis e permissões, histórico de auditoria."></td>
+    <td width="62%"><img src="../assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links das seções e o botão Entrar; a faixa 'Em construção', que diz o que já funciona; título 'Projetos e tarefas da sua empresa em um só lugar'; botões Entrar e Conhecer os recursos; à direita, a ilustração de um projeto com quatro tarefas e o uso do plano, com a legenda 'Ilustração com dados de exemplo. Esta tela ainda não está disponível.'."></td>
     <td width="38%"><img src="../assets/screenshots/web-start-page.light.png" alt="Página de início depois do login pelo Keycloak: cabeçalho com a marca e o menu da conta, título Início, cartão 'Sua sessão' com a situação Ativa, o identificador da identidade sintética e o botão Sair."></td>
   </tr>
 </table>
 
 Capturas reais do ambiente do Compose (imagem da aplicação e Keycloak), com a pessoa sintética do
-realm local. Origem de cada uma: [capturas](../assets/screenshots/README.md).
+realm local. A figura que aparece dentro da landing é uma ilustração da própria página, rotulada
+como tal (seção 3.1). Origem de cada captura: [capturas](../assets/screenshots/README.md).
 
 ## 2. Arquitetura
 
@@ -52,7 +55,7 @@ frontend/
 ├── content-security-policy.js     política dos documentos, espelho da que o backend envia
 ├── src/
 │   ├── features/                  uma pasta por tela ou capacidade
-│   │   ├── entry/                 página de entrada
+│   │   ├── entry/                 landing page: módulo, estilos e, à parte, os das ilustrações
 │   │   ├── home/                  início de quem entrou
 │   │   └── styleguide/            referência do Design System
 │   └── shared/
@@ -137,8 +140,96 @@ quando um par de texto fica abaixo de 4,5:1 ou uma borda de controle abaixo de 3
 Os dados que aparecem na referência são fictícios e existem só para mostrar os componentes.
 
 Acessibilidade verificada por teste em cada página: sem violação do axe-core nas regras WCAG 2.1
-A e AA, foco visível, navegação por teclado dos menus e diálogos, retorno do foco ao fechar e
-respeito a `prefers-reduced-motion`. Uma revisão manual completa é a entrega `WEB-11`.
+A e AA, indicador de foco em cada parada do teclado, navegação por teclado dos menus e diálogos,
+retorno do foco ao fechar e respeito a `prefers-reduced-motion`. Uma revisão manual completa é a
+entrega `WEB-11`.
+
+O indicador de foco é conferido contra o repouso (`tests/e2e/support/focus.js`): o controle em
+foco precisa mostrar um contorno ou um anel que ele não tem em repouso. Ler só o estilo em foco
+não prova nada, porque um botão com sombra de repouso tem `box-shadow` o tempo todo. Foi assim que
+os botões primário e secundário ficaram sem anel de foco desde a fundação (`WEB-01`), com o teste
+verde, até a revisão da landing page. A causa está na cascata: o CSS do Bootstrap fica numa camada
+abaixo da do projeto, e uma declaração fora de camada vence qualquer declaração em camada, seja
+qual for a especificidade. A sombra de repouso do botão, escrita fora de camada, vencia o
+`:focus-visible` do Bootstrap. O anel agora é declarado pelo próprio tema
+(`shared/styles/bootstrap-theme.css`).
+
+O axe não decide o contraste de todo texto: o que fica sobre gradiente, imagem ou
+pseudo-elemento, e o texto da mesma cor do fundo, ele devolve como "a revisar", e não como
+violação. Um título na cor da própria faixa passava assim. Por isso o verificador comum
+(`tests/e2e/support/accessibility.js`) mede esses casos no navegador, contra o fundo opaco mais
+próximo ou ao longo do gradiente, percorrido de parada em parada em passos pequenos: o ponto mais
+escuro de um gradiente pode ficar entre duas paradas. Ele reprova o que fica abaixo do mínimo e
+também o que não consegue medir: cor ou camada translúcida, opacidade reduzida, imagem de fundo
+que possa ficar atrás do texto, gradiente fora de sRGB e elemento dentro de frame ou de shadow
+tree. É uma medição por amostragem sobre os estilos computados, não uma renderização: não enxerga
+um elemento desenhado entre o texto e a superfície, e considera que a marca pequena de um controle
+(a seta de uma seleção, o ícone de validação) fica ao lado do texto, e não atrás dele.
+
+### 3.1 Landing page (`WEB-03`)
+
+A página `/` é um documento estático: tudo o que o visitante lê está no HTML, então ela está
+completa antes de qualquer script e para quem navega sem JavaScript. A navegação entre seções usa
+âncoras e as perguntas usam `<details>` nativo. O único script (`entry-page.js`) adapta os botões
+de entrada quando o navegador já tem sessão e mostra o aviso de sessão encerrada.
+
+| Bloco | Âncora | O que traz |
+|---|---|---|
+| Aviso de disponibilidade | — | "Em construção": o que funciona hoje (a entrada com a conta e a página de início) e que as telas descritas na página ainda estão sendo construídas |
+| Apresentação | — | Título, resumo, "Entrar", "Conhecer os recursos", o limite do FREE e a ilustração de um projeto |
+| Recursos | `#features` | Projetos com participantes, tarefas com responsável, prazo e situação, arquivamento e uso do plano aberto à equipe |
+| Colaboração | `#collaboration` | Três passos (criação da organização, convite por link, aceite pela pessoa convidada), a ilustração da lista de membros e o que cada um dos cinco papéis pode fazer |
+| Segurança | `#security` | Separação por organização no banco, permissões conferidas no servidor, auditoria que a aplicação não edita, senha que não passa pela aplicação |
+| Planos | `#plans` | FREE e PRO lado a lado: limite, preço e período. O PRO traz o aviso "Contratação ainda não disponível" e nenhum botão de compra. Abaixo, o que acontece no fim do período e a nota de que o valor é o da homologação e nenhuma cobrança é feita |
+| Perguntas | `#faq` | Sete perguntas e respostas. A primeira diz o que já funciona nesta versão |
+| Chamada final e rodapé | — | "Entrar", com o que a entrada dá hoje, e os mesmos links das seções |
+
+O cabeçalho fica fixo no topo, para a entrada estar sempre a um clique. Os links das seções
+aparecem nele a partir de 992 px; abaixo disso não caberiam ao lado da marca e do botão, e o
+rodapé os repete em qualquer largura. Não há menu que dependa de script.
+
+Regras da página, que valem para qualquer texto público do produto:
+
+- **Só afirma o que o backend já impõe.** Cada número e cada regra tem uma fonte no repositório
+  (tabela abaixo). O que ainda não existe é dito como tal: as telas, a contratação do PRO, o
+  cadastro aberto e desfazer um arquivamento.
+- **Diz o que funciona hoje.** As regras descritas já são aplicadas pelo servidor, mas quem entra
+  encontra só a página de início. Por isso o aviso "Em construção" é a primeira coisa do conteúdo,
+  os passos da colaboração são descritos, e não escritos como ações que a página oferece, e a
+  chamada final promete só a entrada. O aviso encurta a cada tela entregue (`WEB-04` a `WEB-10`) e
+  sai com a última; a revisão `WEB-11` confere.
+- **Não promete mais do que a aplicação garante.** A senha fica no provedor de identidade, que faz
+  parte do produto: a página diz que a aplicação não a recebe, e não que ela não é guardada. A
+  auditoria é imutável para a aplicação; quem administra o banco está fora dessa garantia
+  ([auditoria](AUDIT.md)), e a página não afirma o contrário. O preço do PRO é o aprovado para
+  desenvolvimento e homologação (`GOV-38`), e a página diz isso ao lado dele.
+- **Nada inventado.** Nenhum cliente, depoimento, número de usuários, certificação ou resultado
+  comercial.
+- **Ilustração é rotulada.** As duas figuras do produto são desenhadas com os componentes do
+  Design System e dados de exemplo, porque as telas que representam chegam com `WEB-06` e
+  `WEB-07`. Cada uma é uma imagem única para tecnologia assistiva (`role="img"` com descrição) e
+  traz a legenda "Ilustração com dados de exemplo. Esta tela ainda não está disponível.". A
+  descrição diz o que a figura mostra, inclusive a tarefa sem responsável. O CSS delas fica num
+  arquivo à parte (`entry-illustrations.css`), que sai junto com a marcação quando houver capturas
+  reais.
+- **Um número, um só valor.** O limite do FREE e a validade do convite aparecem em mais de um
+  lugar (texto, figura e descrição da figura). Um teste confere que todos dizem o mesmo e que
+  nenhum outro prazo ou limite escrito em algarismos aparece na página.
+- **Papéis em português.** Proprietário (`OWNER`), Administrador (`ADMIN`), Gestor (`MANAGER`),
+  Membro (`MEMBER`) e Leitor (`VIEWER`). É o vocabulário das próximas telas.
+
+| Afirmação da página | Fonte |
+|---|---|
+| FREE com 5 projetos ativos, PRO com 50 | Catálogo de planos (`plan-catalog-and-entitlements.sql`), [planos e limites](ENTITLEMENTS.md) |
+| PRO por R$ 49,90, 30 dias, pagamento único, sem renovação automática | Decisão `GOV-38` do [checklist](../PROJECT_CHECKLIST.md), aprovada para desenvolvimento e homologação, sem cobrança real. O preço ainda não está no catálogo: é texto da página até `WEB-08` |
+| Fim do PRO devolve a organização ao FREE, com os dados preservados; acima do limite, novos projetos só voltam a ser criados quando o número de ativos fica abaixo dele | [Planos e limites](ENTITLEMENTS.md), [ADR-012](../adr/ADR-012-subscription-expiration-and-reversals.md), `GOV-38` |
+| Arquivar libera a vaga e não pode ser desfeito | [Arquivamento de projetos](PROJECT_ARCHIVING.md) |
+| Convite por link, mostrado uma vez, válido por 7 dias, sem envio de e-mail, aceito só pelo e-mail convidado e verificado | [Convites](INVITATIONS.md), `Invitation.VALIDITY`. O backend devolve o token uma única vez, na resposta da criação; a apresentação como link é da tela `WEB-06` |
+| O que cada papel pode fazer e quem vê quais projetos | [Matriz de permissões](../product/ACCESS_CONTROL_MATRIX.md) |
+| Separação aplicada pelo banco em cada consulta | [RLS por organização](TENANT_ROW_LEVEL_SECURITY.md) |
+| Auditoria que a aplicação não edita nem apaga, lida por proprietários e administradores | [Auditoria](AUDIT.md): a role da aplicação só insere, e gatilhos recusam alteração, exclusão e esvaziamento |
+| A aplicação não recebe a senha; sessão em cookie que o script não lê | [Sessão do navegador](../security/BROWSER_SESSION.md), [ADR-004](../adr/ADR-004-oidc-bff-and-resource-server.md) |
+| Sem cadastro aberto | Realm local (`infra/keycloak/realm/nexus-realm.json`, `registrationAllowed: false`) |
 
 ## 4. Como a aplicação entrega a interface
 
@@ -353,8 +444,8 @@ O `Dockerfile` copia os arquivos `*.html` por padrão e não precisa mudar.
 
 | Camada | O que prova | Onde | Quantidade |
 |---|---|---|---|
-| Módulos (Vitest, jsdom) | Cliente HTTP (CSRF, limite de tempo, cancelamento, versões, idempotência, sessão perdida), Problem Details, mensagens de erro, escopo de organização, paginação por cursor, sessão, construção de DOM sem interpretar marcação, componentes (formulário, estado de erro, paginação, sessão encerrada, diálogo de confirmação, avisos), recarga de página restaurada pelo histórico, contraste dos tokens, regras de lint | `frontend/tests/unit/` | 587 em 17 arquivos |
-| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento, onde os quatro componentes que trabalham com a API são operados de verdade | `frontend/tests/e2e/pages/` | 135 executados nos projetos desktop e mobile; 31 pulados no mobile, de propósito (teclado e iteração de larguras rodam no desktop) |
+| Módulos (Vitest, jsdom) | Cliente HTTP (CSRF, limite de tempo, cancelamento, versões, idempotência, sessão perdida), Problem Details, mensagens de erro, escopo de organização, paginação por cursor, sessão, construção de DOM sem interpretar marcação, componentes (formulário, estado de erro, paginação, sessão encerrada, diálogo de confirmação, avisos), recarga de página restaurada pelo histórico, contraste dos tokens, regras de lint | `frontend/tests/unit/` | 589 em 17 arquivos |
+| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento, onde os quatro componentes que trabalham com a API são operados de verdade | `frontend/tests/e2e/pages/` | 162 executados nos projetos desktop e mobile; 34 pulados no mobile, de propósito (teclado e iteração de larguras rodam no desktop) |
 | Navegador, aplicação real (Playwright) | A entrega: páginas e arquivos da imagem sob a política que a aplicação envia, login no Keycloak, sessão, cookie `HttpOnly`, nada em web storage, saída nas duas pontas. O contrato de que o cliente depende: token CSRF aceito, `ETag` devolvido, `412` para versão antiga e `428` sem versão, lista real percorrida por cursor, cursor recusado, `404` para organização alheia, sessão perdida anunciada uma vez e retomada por login em outra aba | `frontend/tests/e2e/runtime/` | 7 |
 | Entrega pelo backend (integração, PostgreSQL real) | Catálogo fechado, cabeçalhos, cache, `304`, compressão, métodos recusados, travessia de diretório, destino do login, sessão não renovada por página | `StaticPageDeliveryIntegrationTest` | 52 |
 | Backend, unidade | Configuração obrigatória, entity tag, integridade do build na subida, espelho da política | `bootstrap/web/*Test` | 30 |
@@ -393,7 +484,21 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
 
 ## 9. Limitações conhecidas
 
-- Só duas páginas existem. A entrada é uma apresentação mínima; a landing completa é `WEB-03`.
+- Só duas páginas existem: a landing e o início de quem entrou.
+- A landing descreve capacidades que o backend já impõe, mas cujas telas ainda não existem na
+  interface (organizações, membros, projetos, tarefas, planos e auditoria chegam de `WEB-04` a
+  `WEB-10`). Quem entra hoje encontra só a página de início, e a página diz isso no aviso "Em
+  construção", nas legendas das figuras, na primeira pergunta e na chamada final. Esses quatro
+  textos precisam ser encurtados a cada tela entregue e removidos com a última; o texto todo volta
+  a ser conferido contra o produto na revisão `WEB-11`.
+- As duas figuras da landing são ilustrações rotuladas, e não capturas: as telas que representam
+  não existem. Devem ser trocadas por capturas reais quando `WEB-06` e `WEB-07` forem entregues.
+- O preço e o período do PRO são texto da página (decisão `GOV-38`), porque o catálogo de planos
+  ainda não tem preço. Passam a vir do backend com `WEB-08` e `WEB-09`.
+- Abaixo de 992 px o cabeçalho da landing não mostra os links das seções; o rodapé os repete.
+- O contraste que os testes medem é uma amostragem sobre os estilos computados (seção 3), e os
+  testes de navegador rodam só no Chromium. Não foram verificados o modo de alto contraste do
+  sistema (`forced-colors`) nem o marcador das perguntas no Safari; ficam para a revisão `WEB-11`.
 - A sessão não traz nome de exibição: o cabeçalho mostra o identificador da identidade até
   `WEB-04`.
 - Falha no retorno do login responde JSON (`401 auth.login_failed`), e endereço fora do catálogo

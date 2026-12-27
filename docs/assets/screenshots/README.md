@@ -1,8 +1,13 @@
 # Capturas de tela
 
 Capturas reais do sistema em execução. Esta pasta guarda as imagens, as regras que toda captura
-precisa cumprir e a origem de cada uma. As primeiras são da interface web (`WEB-01`): duas páginas
-e a referência do Design System. As telas do produto entram conforme forem entregues.
+precisa cumprir e a origem de cada uma. As primeiras são da interface web: a landing page, a página
+de início, a referência do Design System e os estados dos componentes que conversam com a API. As
+telas do produto entram conforme forem entregues.
+
+As capturas da landing page são da página real. As duas figuras do produto que aparecem dentro dela
+são ilustrações desenhadas em HTML e CSS, rotuladas como tal na própria página (regra 1: a captura
+mostra o sistema como ele é, e o sistema, hoje, mostra uma ilustração rotulada).
 
 > **English summary:** Real captures of the running system, with the policy each one must follow:
 > synthetic data only, no secret or personal data, and a recorded origin (commit, how it was
@@ -52,8 +57,11 @@ seguinte, de documentação.
 
 | Arquivo | O que demonstra | Commit | Como foi produzida | Data |
 |---|---|---|---|---|
-| `web-entry-page.light.png` | Página de entrada (`/`), página inteira em 1440 px | `2dc6087` | Ambiente do Compose (`docker compose up --detach --wait`, imagem da aplicação com a interface), `page.goto('/')` e captura da página inteira | 2026-12-27 |
-| `web-entry-page-mobile.light.png` | A mesma página em 390 px de largura | `2dc6087` | Idem, com viewport de 390 × 844 | 2026-12-27 |
+| `web-entry-page.light.png` | Landing page (`/`) em 1440 px, primeira tela: cabeçalho, aviso "Em construção", apresentação e a ilustração rotulada do projeto | `9eeddf5` | Ambiente do Compose (`docker compose up --detach --no-build --wait`, imagem construída com o build da interface desse commit; o documento servido foi comparado byte a byte com o `dist/`), `page.goto('/')` e captura da área visível, viewport de 1440 × 900 | 2026-12-27 |
+| `web-entry-page-mobile.light.png` | A mesma primeira tela em 390 px de largura | `9eeddf5` | Idem, com viewport de 390 × 844 | 2026-12-27 |
+| `web-landing-page-full.light.png` | A landing page inteira em 1440 px, do cabeçalho ao rodapé. Alta demais para ser incorporada a um documento: é referenciada por link | `9eeddf5` | Idem, viewport de 1440 × 900 e captura da página inteira | 2026-12-27 |
+| `web-landing-collaboration.light.png` | Seção Colaboração da landing page: os três passos, a ilustração rotulada da lista de membros e o que cada papel pode fazer | `9eeddf5` | Idem. A seção é recortada da captura da página inteira: a captura do elemento desenharia o cabeçalho fixo por cima dela | 2026-12-27 |
+| `web-landing-plans.light.png` | Seção Planos da landing page: FREE e PRO lado a lado, o selo "Contratação ainda não disponível" e a nota de que o valor é o da homologação | `9eeddf5` | Idem | 2026-12-27 |
 | `web-start-page.light.png` | Página de início (`/home`) depois do login | `2dc6087` | Ambiente do Compose; login no Keycloak com a pessoa sintética do realm local (`ana.synthetic`), viewport de 1440 × 900. A captura é do segundo login: no primeiro, a página mostra a mensagem de primeiro acesso. O identificador mostrado é o da identidade sintética no banco local | 2026-12-27 |
 | `web-design-system-tokens.light.png` | Referência do Design System: marca, cores e tipografia | `2dc6087` | Servidor de desenvolvimento (`npm run dev`), `styleguide.html`, captura da seção de fundamentos | 2026-12-27 |
 | `web-design-system-components.light.png` | Referência do Design System: botões, formulários, badges, avatares, alertas e tabela | `2dc6087` | Servidor de desenvolvimento, `styleguide.html`, captura das seções de componentes. Os nomes e tarefas mostrados são fictícios e existem só nessa página | 2026-12-27 |

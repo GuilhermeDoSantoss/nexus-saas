@@ -72,6 +72,10 @@
   --nx-color-surface-sunken: var(--nx-neutral-100);
   --nx-color-surface-brand: var(--nx-indigo-950);
 
+  /* A block that stands out of the brand surface (an icon tile), and its edge. */
+  --nx-color-surface-brand-raised: var(--nx-indigo-900);
+  --nx-color-border-on-brand: var(--nx-indigo-800);
+
   /* ----------------------------------------------------------------------- semantic: text */
   --nx-color-text: var(--nx-neutral-900);
   --nx-color-text-muted: var(--nx-neutral-600);
@@ -80,6 +84,10 @@
   --nx-color-text-on-brand-muted: var(--nx-indigo-200);
   --nx-color-link: var(--nx-indigo-700);
   --nx-color-link-hover: var(--nx-indigo-800);
+
+  /* Small accents on the brand surface: a section label and the icon inside a raised tile. */
+  --nx-color-accent-on-brand: var(--nx-indigo-300);
+  --nx-color-icon-on-brand: var(--nx-violet-400);
 
   /* -------------------------------------------------------------------- semantic: borders */
 
