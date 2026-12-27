@@ -3,12 +3,12 @@
 > **Summary (EN):** Progressive GitHub Actions pipelines. Pull requests run every gate that
 > applies to the components that already exist; the main branch re-runs the gates, builds the
 > image tagged by commit SHA and runs smoke, E2E and migration-upgrade checks. The `CI` and
-> `CodeQL` workflows exist and run on every pull request and on `main`; branch protection is not
-> configured yet (section 6).
+> `CodeQL` workflows exist and run on every pull request and on `main`; the
+> `main-protection` ruleset requires a pull request and the eight checks before a merge (section 6).
 
 Status: **workflows `CI` e `CodeQL` em execução** (`FND-08`, `FND-09`) em todo Pull Request e em
-`main`; crescem junto com o código. **Proteção de branch ainda não configurada** (seção 6,
-`EXT-06`). Execuções reais: [checklist](../PROJECT_CHECKLIST.md#pipeline-no-github-actions).
+`main`; crescem junto com o código. A **`main` está protegida** desde 2026-12-26: PR
+obrigatório e oito checks (seção 6.3.1, `EXT-06`). Execuções reais: [checklist](../PROJECT_CHECKLIST.md#pipeline-no-github-actions).
 Convenções de branch, commit e PR: [`.junie/guidelines_git.md`](../../.junie/guidelines_git.md).
 
 ## 1. Princípios
@@ -220,12 +220,15 @@ Fora da lista, de propósito:
 
 ### 6.3.1 Passo a passo para proteger a `main` (`EXT-06`)
 
-**Estado verificado pela API em 2026-12-26:** `main` é a branch padrão; o ruleset `main-protection`
-(id 30183177) existe com `enforcement=disabled`, **sem branch alvo** e só com as regras `deletion` e
-`non_fast_forward`; `GET /repos/.../branches/main/protection` responde `404 Branch not protected`.
-Hoje nada impede um push direto na `main`. A atualização do ruleset pela sessão é recusada pelo proxy
-(`403 Write access to this GitHub API path is not permitted through this proxy`), então a mudança é
-feita pelo responsável.
+**Aplicado pelo responsável em 2026-12-26 e conferido pela API em 2026-12-27:** o ruleset
+`main-protection` (id 30183177) está com `enforcement=active`, aponta para a branch padrão (`main`) e
+não tem exceções. `GET /repos/.../rules/branches/main` lista `deletion`, `non_fast_forward`,
+`pull_request` (só merge commit, conversas resolvidas, nenhuma aprovação exigida) e
+`required_status_checks` com os oito contextos abaixo, todos do GitHub Actions e com a branch
+atualizada. Falta do `EXT-06` só o relato privado de vulnerabilidades (seção 6.4).
+
+O passo a passo continua aqui para refazer ou conferir a configuração. A sessão só lê o ruleset: a
+escrita é recusada pelo proxy (`403`).
 
 **Onde:** <https://github.com/GuilhermeDoSantoss/nexus-saas/settings/rules/30183177>
 
@@ -267,8 +270,7 @@ Um nono check, `CodeQL` (fonte *GitHub Advanced Security*), aparece só em commi
 6. Em *Add checks*, buscar cada um dos oito nomes e escolher a opção com fonte *GitHub Actions*.
 7. *Save changes*.
 
-**Validação depois de salvar** (a sessão confere e registra no checklist antes de marcar o
-`EXT-06`): `GET /repos/GuilhermeDoSantoss/nexus-saas/rules/branches/main` deve listar `deletion`,
+**Validação depois de salvar:** `GET /repos/GuilhermeDoSantoss/nexus-saas/rules/branches/main` deve listar `deletion`,
 `non_fast_forward`, `pull_request` e `required_status_checks` com os oito contextos; o próximo PR
 deve mostrar os oito como *Required* e o botão de merge bloqueado até ficarem verdes.
 
@@ -289,13 +291,15 @@ Passo a passo na aba Security:
 
 ### 6.4 Relato privado de vulnerabilidades
 
-**Settings** → **Advanced Security** → **Private vulnerability reporting** → **Enable**.
+**Settings** → **Advanced Security** → **Private vulnerability reporting** → **Enable**. Conferido em
+2026-12-27: ainda desligado (`GET /repos/.../private-vulnerability-reporting` responde
+`enabled=false`).
 
 ### 6.5 Como provar que a proteção funciona
 
 Workflow verde em um PR **não** prova que a regra de proteção existe. A prova é um PR com um
-check obrigatório vermelho e o botão de merge bloqueado. Ainda **não executada**: depende dos
-passos acima e fica registrada no checklist quando for feita.
+check obrigatório vermelho e o botão de merge bloqueado. Ainda **não observada**: nenhum PR teve check
+vermelho depois que a regra foi ativada, e não se cria um PR quebrado só para isso.
 
 ## 7. Riscos
 

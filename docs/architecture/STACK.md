@@ -434,9 +434,9 @@ verificações embutidas foram as usadas localmente; CodeQL só roda no GitHub (
 
 - **Proteção de branch:** `CI` e `CodeQL` executaram com sucesso no GitHub por disparo manual,
   por Pull Request e por push em `main` (execuções no checklist), o que também provou o
-  `docker compose build` sem proxy e o scan do Trivy com acesso completo à rede. O que **não**
-  está comprovado é que um gate vermelho bloqueia o merge: `main` não tem proteção nem checks
-  obrigatórios (`EXT-06`).
+  `docker compose build` sem proxy e o scan do Trivy com acesso completo à rede. A `main`
+  exige PR e os oito checks desde 2026-12-26 (`EXT-06`). O que **não** está comprovado é o bloqueio com um
+  check vermelho de verdade: nenhum PR ficou nessa situação depois da regra.
 - **Alertas do CodeQL:** a API de code scanning responde 403 para a integração da sessão. Os
   alertas foram lidos pelas anotações do check `CodeQL` e pelos comentários de revisão do bot:
   três alertas altos, "Disabled Spring CSRF protection", um por cadeia de

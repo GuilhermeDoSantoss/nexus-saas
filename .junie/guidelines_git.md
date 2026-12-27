@@ -51,9 +51,9 @@ Outbox, Observability, Customer Onboarding.
 
 ### 2.1 Branch de integração e destino dos PRs
 
-A branch oficial de integração é `main`. A branch padrão do GitHub pode divergir dela (`EXT-06`):
-enquanto divergir, o destino sugerido pela interface do GitHub está errado, e a regra abaixo é o
-que impede o erro.
+A branch oficial de integração é `main`, também a branch padrão do GitHub. Ela só recebe mudança por
+PR, com os oito checks verdes e a branch atualizada (ruleset `main-protection`, `EXT-06`). As regras
+abaixo valem mesmo assim: já houve PR aberto contra a branch errada.
 
 - Todo trabalho novo parte de `origin/main` atualizada (`git fetch origin` antes de criar a
   branch). Exceção: PR empilhado, planejado e declarado como tal, com base e ordem de integração

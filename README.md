@@ -545,10 +545,9 @@ Princípios que valem para qualquer entrega:
 - **Resultado só é afirmado depois de executado.** Os comandos e as saídas reais ficam registrados
   no [checklist](docs/PROJECT_CHECKLIST.md); o que não foi executado aparece lá como pendente.
 
-Os workflows `CI` e `CodeQL` rodam em todo pull request e em push na `main`. O que falta para que
-um check vermelho impeça a integração está na pendência `EXT-06` do
-[checklist](docs/PROJECT_CHECKLIST.md) e no
-[passo a passo de proteção da branch](docs/operations/CI_CD_STRATEGY.md).
+Os workflows `CI` e `CodeQL` rodam em todo pull request e em push na `main`. A `main` é
+protegida: só recebe mudança por pull request, com os oito checks verdes
+([regras](docs/operations/CI_CD_STRATEGY.md)).
 
 ## Mapa da documentação
 

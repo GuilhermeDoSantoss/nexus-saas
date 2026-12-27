@@ -181,8 +181,8 @@ mínimo de duas linhas da seção 3.3: o realm de desenvolvimento com dois clien
 (parte de `IAM-03`, linha 11). Scopes, usuários sintéticos, sessão de navegador e vínculo com
 tenant continuam nas linhas originais. O pipeline (linha 7) foi conferido em execuções reais,
 inclusive pelo gatilho de Pull Request contra `main`, criada a partir do commit documental
-(`GOV-18`). O que falta é tornar os gates obrigatórios: `main` ainda não tem proteção de branch
-(`EXT-06`).
+(`GOV-18`). Os gates são obrigatórios desde 2026-12-26: o ruleset da `main` exige PR e os
+oito checks (`EXT-06`).
 
 ### 3.3 REST Standards, Identity e Tenant Isolation
 
