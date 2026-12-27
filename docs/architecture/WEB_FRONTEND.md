@@ -1,12 +1,15 @@
 # Interface web
 
-> **Summary (EN):** How the web interface is built, served and tested (`WEB-01`). A multi-page
-> application in plain HTML, CSS and JavaScript modules, built with Vite and served by the backend
-> on the same origin as the API, under a content security policy that allows no inline script and
-> no third-party origin. This delivery is the foundation: the build, the design tokens and the
+> **Summary (EN):** How the web interface is built, served and tested. A multi-page application in
+> plain HTML, CSS and JavaScript modules, built with Vite and served by the backend on the same
+> origin as the API, under a content security policy that allows no inline script and no
+> third-party origin. `WEB-01` delivered the foundation: the build, the design tokens and the
 > initial design system, the entry page, the start page of a signed-in person, the delivery of the
-> pages by the application and the pipeline. The screens of the product (organizations, members,
-> projects, tasks, plans, payments) come in the next deliveries.
+> pages by the application and the pipeline. `WEB-02` delivered what every screen will stand on:
+> the HTTP client (CSRF, Problem Details, time limit, cancellation, versions, idempotency keys,
+> cursor pagination, organization scope, session recovery) and the shared components that use it
+> (form, error state, pagination, session notice). The screens of the product (organizations,
+> members, projects, tasks, plans, payments) come in the next deliveries.
 
 Decisão: [ADR-010](../adr/ADR-010-framework-free-frontend.md). Regras de código:
 [`guidelines_frontend.md`](../../.junie/guidelines_frontend.md). Sessão e login:
@@ -53,12 +56,14 @@ frontend/
 │   │   ├── home/                  início de quem entrou
 │   │   └── styleguide/            referência do Design System
 │   └── shared/
-│       ├── api/                   cliente HTTP, CSRF, Problem Details, sessão
+│       ├── api/                   cliente HTTP, CSRF, Problem Details, mensagens de erro, sessão,
+│       │                          escopo de organização, paginação por cursor, idempotência
 │       ├── components/            cabeçalho, avatar, botão ocupado, confirmação, estado vazio,
+│       │                          estado de erro, formulário, paginação, sessão encerrada,
 │       │                          ícone, toast
 │       ├── styles/                tokens, tema do Bootstrap, base, layout, componentes, fontes
 │       ├── brand/                 símbolo do Nexus (também é o favicon)
-│       └── utils/                 construção segura de DOM
+│       └── utils/                 construção segura de DOM, cancelamento, página restaurada
 └── tests/
     ├── unit/                      Vitest + jsdom
     └── e2e/                       Playwright: pages/ (backend simulado) e runtime/ (aplicação real)
@@ -68,18 +73,21 @@ Regras de dependência, as mesmas do backend em escala menor:
 
 - `features/*` importa de `shared/*`; `shared/*` não importa de `features/*`; uma tela não importa
   de outra (o que duas precisam vai para `shared`).
+- Dentro de `shared`, `api` não importa de `components`: a camada que fala com o backend não
+  conhece a interface, e por isso pode ser testada e reutilizada sem DOM de tela.
 - Nenhuma pasta é criada para uma capacidade que ainda não tem tela.
 - Só `shared/api` chama `fetch`. O lint recusa `fetch` em qualquer outro arquivo de `src/`.
 
-Três regras do projeto são impostas pelo ESLint, e não só pela revisão (`eslint.config.js`):
+Quatro regras do projeto são impostas pelo ESLint, e não só pela revisão (`eslint.config.js`):
 
 | Regra | Por quê |
 |---|---|
 | Nenhuma string vira DOM: `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` e atributos `on*`/`style` por `setAttribute` são erro | Dado da API ou da URL é sempre escrito como texto (`el()` em `shared/utils/dom.js`); sem isso, um nome de projeto com marcação seria executado |
 | `localStorage`, `sessionStorage` e `indexedDB` são erro | A sessão vive num cookie `HttpOnly`; nenhum token ou dado de negócio fica ao alcance de um script |
 | `fetch` só em `shared/api` | Toda requisição passa pelo cliente único: mesma origem, token CSRF nas mutações, erro sempre como `ApiError` |
+| Direção dos imports: uma tela só importa da própria pasta, de `shared` e de pacotes; `shared` não importa de `features`; `shared/api` não importa de `components` | A regra de dependência acima deixa de depender da atenção de quem revisa: uma tela que importa de outra, ou o cliente HTTP que passa a conhecer um componente, reprova o lint |
 
-`tests/unit/lint-rules.test.js` prova que as três regras reprovam o código que deveriam reprovar:
+`tests/unit/lint-rules.test.js` prova que as quatro regras reprovam o código que deveriam reprovar:
 uma regra desligada por engano falha o teste.
 
 ## 3. Direção visual e Design System
@@ -105,6 +113,17 @@ desabilitado, ocupado, sucesso e erro quando se aplicam: botões, campos de form
 caixas de marcação, badges, avatares, alertas, tabela, trilha de navegação, paginação, esqueleto de
 carregamento, estado vazio, diálogo, painel lateral, menu, dica de contexto, toast e confirmação
 de ação destrutiva.
+
+Quatro componentes trabalham com a API e por isso têm comportamento, não só aparência (`WEB-02`).
+Na referência eles rodam sobre dados em memória e erros no formato do cliente HTTP: é o mesmo
+código que uma tela executa, sem servidor.
+
+| Componente | O que garante | Onde |
+|---|---|---|
+| Formulário com envio | Um envio por vez (segundo Enter ou clique é ignorado), botão ocupado e liberado em qualquer desfecho, com o foco de volta nele se era onde estava (o navegador tira o foco de um controle que fica desabilitado), erro de campo ligado ao campo (`aria-invalid`, `aria-describedby`) com foco no primeiro, erro do formulário anunciado e focado, conteúdo digitado nunca apagado por uma falha | `shared/components/form.js` |
+| Estado de erro | Um texto por tipo de falha, "Tentar novamente" só quando a falha pode passar sem a pessoa mudar o pedido (inclusive a sessão encerrada, que volta quando ela entra de novo), código de suporte só quando o suporte teria o que procurar, sem anúncio próprio quando a página já anunciou a sessão encerrada | `shared/components/error-state.js` |
+| Paginação | "Anterior" e "Próxima" (a API não tem total nem número de página), as duas direções bloqueadas enquanto uma página carrega, página anunciada a leitores de tela, foco mantido no controle, ou devolvido à lista quando o controle some | `shared/components/pagination.js` |
+| Sessão encerrada | Aviso único (diálogo próprio, ou alerta dentro do diálogo ou painel aberto ou ainda abrindo, fora da área que a tela redesenha), entrada em outra aba, retomada sem perder a página nem o foco, identidade conferida a cada retorno à aba (seção 5.3) | `shared/components/session-recovery.js` |
 
 <table>
   <tr>
@@ -158,19 +177,141 @@ experiência de uso; a autorização continua toda no backend.
 
 ## 5. Integração com o backend
 
-Tudo o que as telas pedem passa por `shared/api`:
+Tudo o que as telas pedem passa por `shared/api` (`WEB-02`). Nenhum token OAuth chega ao
+JavaScript: a sessão é um cookie `HttpOnly`, e nada é gravado em `localStorage` ou
+`sessionStorage`.
 
 | Módulo | Responsabilidade |
 |---|---|
-| `http-client.js` | `send` e `request`: mesma origem, `credentials: 'same-origin'`, token CSRF em toda mutação e nunca em `GET`/`HEAD`, falha sempre como `ApiError` |
+| `http-client.js` | `send`, `request`, `requestVersioned` e `withQuery`: mesma origem, `credentials: 'same-origin'`, token CSRF em toda mutação e nunca em `GET`/`HEAD`, limite de tempo, cancelamento, `If-Match`, `Idempotency-Key`, resposta sem corpo (`204`, `HEAD`) como `null`, falha sempre como `ApiError`, aviso de sessão perdida (`onSessionLost`) |
 | `csrf.js` | Lê o cookie `XSRF-TOKEN` e nomeia o cabeçalho `X-XSRF-TOKEN`, os mesmos do backend |
-| `problem.js` | Converte Problem Details (RFC 9457) em `ApiError` com `status`, `code`, `detail`, `correlationId`; resposta inesperada e falha de rede têm códigos próprios do cliente |
+| `problem.js` | Converte Problem Details (RFC 9457) em `ApiError` com `status`, `code`, `detail`, `details`, `correlationId`, `retryAfterSeconds` e `outcomeUnknown`; sem resposta, tempo esgotado, resposta inesperada e recusa sem corpo têm códigos próprios do cliente (`client.*`). Dois valores de uma resposta chegam à tela, cada um conferido antes: o `correlationId`, como código de suporte, só no formato que o backend emite (8 a 64 caracteres, [catálogo de erros](../api/ERROR_CATALOG.md)); e a espera de `Retry-After`, só como número de segundos |
+| `error-messages.js` | O texto que a pessoa lê, escolhido só por `code` e `status`. Nada do que o servidor escreveu vai para a tela |
+| `organization-scope.js` | Requisições de uma organização, e só dela; fechado quando a pessoa sai da organização |
+| `cursor-pager.js` | Primeira página, próxima e anterior de uma lista paginada por cursor |
+| `idempotency.js` | Uma chave de idempotência por intenção da pessoa, e não por requisição |
 | `session-api.js` | `readSession` (entrou, não entrou, sessão expirada), `signOut`, e o destino de saída no provedor, aceito só se for `http(s)` |
+| `shared/utils/cancellation.js` | Só a tarefa mais recente entrega resultado (`createLatestOnly`); união de sinais de cancelamento |
 
-Nenhum token OAuth chega ao JavaScript. A saída encerra a sessão local pela API e depois leva o
-navegador ao provedor de identidade, que pede confirmação. Cancelamento de requisições,
-`If-Match`, `Idempotency-Key`, recuperação de sessão e o tratamento de cada status são a entrega
-`WEB-02`, construída sobre `send`.
+### 5.1 Regras do cliente
+
+| Regra | Como é cumprida | Por quê |
+|---|---|---|
+| Nada é repetido sozinho | Nenhuma requisição é reenviada pelo cliente, nem leitura. Única exceção: depois de `403 auth.csrf_rejected` a sessão é lida de novo (o que emite o token atual) e a mesma requisição é enviada mais uma vez | A recusa de CSRF acontece num filtro, antes de qualquer controller: a alteração não foi executada, então repetir não a aplica duas vezes. Em qualquer outro caso, só a pessoa sabe se ainda quer a ação |
+| Alteração sem veredito | `ApiError.outcomeUnknown` é verdadeiro quando uma alteração termina sem resposta, com falha do servidor ou com sucesso ilegível. A mensagem manda conferir antes de repetir, e nenhum botão "tentar novamente" é oferecido. A exceção é o `503 platform.dependency_unavailable` da própria aplicação: é um veredito, e a pessoa pode repetir | Uma recusa (`4xx`) é um veredito: nada foi feito. Sem resposta, a alteração pode ter sido gravada. O contrato define o `503` da aplicação, em toda operação, como "nada foi alterado e o pedido pode ser repetido" (a transação não abriu ou foi desfeita); um `503` escrito por algo na frente da aplicação não traz esse código e continua sem veredito |
+| Espera limitada | 30 s por requisição (`DEFAULT_TIMEOUT_MS`), contados desde a obtenção do token CSRF até o fim da leitura do corpo | O servidor desiste muito antes (8 s de instrução no banco, 3 s por conexão); o limite existe para a conexão que emudece |
+| Cancelamento | Toda chamada aceita `signal`. Quem cancelou recebe o próprio cancelamento, nunca um erro de rede. `createLatestOnly` cancela a tarefa anterior e garante que ela não entregue resultado, mesmo que a resposta já tenha chegado | Busca, filtro e troca de página: a resposta de uma pergunta que ninguém mais faz não pode sobrescrever a atual |
+| Versão (`ETag` e `If-Match`) | `requestVersioned` devolve `{ value, etag }` e recusa resposta sem `ETag` forte; `ifMatch` só aceita uma tag forte, só em alteração, e a envia como recebeu | A API responde `412` a uma versão antiga e `428` à falta dela; a tag nunca é montada nem editada no navegador |
+| Idempotência | `createIdempotentIntent()`: mesma chave enquanto o conteúdo é o mesmo, chave nova quando a pessoa edita, intenção encerrada na confirmação. Chaves só em memória | A resposta se perde, a pessoa envia de novo, e a segunda requisição precisa da chave da primeira; conteúdo diferente com a mesma chave é recusado pela API |
+| Destino | Só caminhos da própria origem, conferidos pelo endereço que o navegador resolve, e não pela grafia | `//host`, `/\host` e caminhos com tabulação começam com barra e vão para outro host, para onde iria o token CSRF |
+
+Tratamento por status, com o texto compartilhado (uma tela pode trocar o texto de um código que
+conhece melhor):
+
+| Resposta | O que a pessoa lê | Tentar de novo | Código de suporte |
+|---|---|---|---|
+| Sem resposta, tempo esgotado | "Sem conexão com o servidor" / "O servidor demorou para responder" | Sim, em leitura | Não |
+| `400` | "Não foi possível processar o pedido"; com `details`, o erro aparece em cada campo | Não | Não |
+| `401` | A página inteira reage com o aviso de sessão encerrada (seção 5.3); o formulário que falhou não mostra erro próprio e mantém o conteúdo, e a região que não carregou mostra "Sua sessão terminou" sem se anunciar de novo. Numa página que não observa a sessão, formulário e região se anunciam, porque ninguém mais o faria | Sim, numa região: a sessão volta quando a pessoa entra em outra aba | Não |
+| `403` | "Você não tem permissão para isso" (`tenant.suspended`: "Organização suspensa") | Não | Não |
+| `404` | "Não encontramos este item", sem distinguir o que não existe do que não é da pessoa, como a API | Não | Não |
+| `409` | "A ação não pôde ser concluída", sem presumir a causa; a tela nomeia a causa pelo código | Não | Não |
+| `412` | "Alguém alterou este item antes de você" | Não | Não |
+| `413` | "Conteúdo grande demais" | Não | Não |
+| `422` | "A ação não é permitida neste momento" | Não | Não |
+| `428` | "Atualize a página" | Não | Não |
+| `429` | "Muitas tentativas em pouco tempo", com a espera que o servidor informou em `Retry-After` | Sim | Não |
+| `503` | "Serviço temporariamente indisponível" | Sim, também em alteração, quando a resposta é a da aplicação (`platform.dependency_unavailable`) | Sim |
+| Outro `5xx` ou resposta fora do contrato | "Algo deu errado do nosso lado" | Sim, em leitura | Sim |
+| Alteração sem veredito | "Não foi possível confirmar a ação", com a orientação de conferir antes de repetir | Não | Sim, quando existe |
+
+Uma recusa a `HEAD` não tem corpo, e portanto não tem código: ela é descrita pelo status, com os
+textos da tabela (`client.refusal_without_body`), em vez de cair em "resposta fora do contrato".
+
+### 5.2 Organização, listas e versões
+
+- **Escopo de organização.** Uma tela não escreve `/organizations/{id}`: recebe um escopo
+  (`createOrganizationScope`), criado com um identificador que o backend listou, e pede `/projects`
+  ou `/members` a ele. O identificador é fixado na criação e precisa ser um UUID v4; o recurso
+  pedido tem de continuar, depois de resolvido pelo navegador, dentro do caminho da organização
+  (`/../outra-organização/...`, variantes codificadas e barra invertida são recusadas antes de sair
+  uma requisição). Ao sair da organização, `close()` cancela o que está em curso e nenhuma resposta
+  é entregue depois, nem a que já tinha chegado: o dado da organização anterior nunca é desenhado
+  na atual. Isso não é controle de acesso; o backend resolve a organização da rota contra a
+  membership ativa em toda requisição
+  ([resolução de tenant](TENANT_ACCESS_RESOLUTION.md)).
+- **Listas.** `createCursorPager` guarda em memória os cursores das páginas visitadas, o que
+  permite "Anterior" sem que a API tenha esse conceito. Só o movimento mais recente conta. Cursor
+  recusado pela API (`400 *.invalid_cursor`) faz a lista voltar à primeira página uma vez, e a
+  página informa (`restarted`) para a tela dizer por quê. Página vazia depois de uma remoção vira a
+  página anterior.
+- **Versões.** A leitura devolve a tag junto do valor; a alteração a envia. Em `412`, a tela
+  preserva o que foi digitado e oferece ver a versão atual (`WEB-07`); o cliente nunca reenvia com
+  a tag nova por conta própria.
+
+### 5.3 Sessão encerrada
+
+A sessão termina sozinha depois de 30 minutos sem requisição ou 8 horas depois do login
+([sessão do navegador](../security/BROWSER_SESSION.md)). A pessoa descobre quando age: a requisição
+responde `401`. Levar o navegador à entrada nesse momento jogaria fora o que ela digitou.
+
+1. O cliente avisa quem se registrou em `onSessionLost`. A consulta de sessão e a saída não
+   avisam: nelas o `401` é resposta esperada.
+2. `watchSession` mostra um aviso, um só por mais que várias requisições falhem, que oferece
+   entrar em outra aba (`rel="noopener"`) ou ir para a página de entrada. Com a página livre, o
+   aviso é um diálogo. Se existe um diálogo ou um painel lateral aberto ou ainda abrindo (o
+   formulário que falhou pode estar nele, e o `401` pode ser do que o painel carrega ao abrir), o
+   aviso é desenhado dentro dele: o Bootstrap não suporta um modal sobre outro (o segundo toma a
+   armadilha de foco do primeiro e não a devolve), e assim o que a pessoa digitou continua à
+   vista. As sobreposições são acompanhadas pelos eventos do Bootstrap, porque a classe que marca
+   uma delas como aberta só aparece no fim da transição. O aviso fica antes do corpo da
+   sobreposição, nunca dentro: o corpo é o que a tela redesenha, e um aviso apagado por um
+   redesenho deixaria os `401` seguintes sem aviso nenhum. Se mesmo assim o aviso sair da página
+   sem ter sido fechado, o próximo `401` desenha outro.
+3. Toda vez que a pessoa volta para a aba, com ou sem aviso na tela, a sessão é lida de novo.
+   Mesma identidade: o aviso, se houver, some e a página continua como estava. Outra identidade
+   (computador compartilhado): a aba mostra dados de quem saiu e vai imediatamente para o início,
+   que carrega para quem está logado. A conferência não depende do aviso porque a pessoa pode
+   fechá-lo e ir embora, e outra pessoa pode entrar por outra aba sem que esta página veja um
+   `401`; dali em diante, tudo o que a página enviasse sairia em nome da outra pessoa. Se a pessoa
+   sai e volta enquanto uma leitura ainda está em curso, a sessão é lida mais uma vez quando a
+   primeira termina: quem entrou nesse intervalo não está na resposta que já vinha a caminho. Os
+   dois eventos com que o navegador informa um mesmo retorno (janela com foco, aba visível) valem
+   uma leitura só.
+4. Nada é repetido automaticamente depois do login: a requisição que falhou pode ter sido uma
+   alteração, e só a pessoa sabe se ainda a quer.
+5. A pessoa é avisada uma vez. O cliente marca o erro (`sessionLossAnnounced`) quando entregou o
+   `401` a um observador, e um formulário só fica em silêncio nesse caso.
+6. O foco volta para onde a pessoa estava. O controle é lembrado enquanto o foco se move, e não
+   lido na chegada do `401`: o botão que enviou o formulário está desabilitado nesse momento, e o
+   navegador já tirou o foco dele (medido no Chromium: o elemento ativo passa a ser o `body` em um
+   quadro, sem evento de entrada de foco). Pelo mesmo motivo o botão ocupado retoma o foco quando
+   é liberado. Fechado o aviso dentro de uma sobreposição, o foco fica nela, e nunca atrás dela.
+
+A leitura do item 3 é uma requisição como outra qualquer: com sessão, conta como atividade para o
+limite de 30 minutos e entra no orçamento de requisições da pessoa (uma por retorno à aba, e mais
+uma quando o retorno acontece durante uma leitura em curso, contra 300 de rajada e 20 por
+segundo); sem sessão, entra no orçamento anônimo do endereço (60 de rajada e 120 por minuto;
+[limites de requisição](../security/RATE_LIMITING.md)). Ela só acontece quando
+alguém volta para a aba; uma aba em segundo plano não mantém a sessão viva.
+
+<table>
+  <tr>
+    <td width="68%" valign="top"><img src="../assets/screenshots/web-session-ended.light.png" alt="Aviso de sessão encerrada como diálogo sobre a página de referência, em 1440 px: título 'Sua sessão terminou', a explicação de que entrar em uma nova aba preserva o que foi feito na página, e os botões 'Ir para a página de entrada' e 'Entrar em nova aba'."><br><sub>Página livre: o aviso é um diálogo.</sub></td>
+    <td width="32%" valign="top"><img src="../assets/screenshots/web-session-ended-inside-dialog-mobile.light.png" alt="O mesmo aviso em 390 px, desenhado como alerta dentro de um diálogo 'Novo projeto' que já estava aberto: o campo 'Nome do projeto' continua preenchido com 'Portal do fornecedor' logo abaixo do aviso, e os botões Cancelar e Criar projeto continuam disponíveis."><br><sub>Diálogo já aberto (390 px): o aviso entra nele, e o que foi digitado continua à vista.</sub></td>
+  </tr>
+</table>
+
+Uma alteração que termina sem confirmação é dita como tal, sem botão de tentar de novo
+(seção 5.1):
+
+<img src="../assets/screenshots/web-form-unknown-outcome.light.png" width="760" alt="Formulário da página de referência depois de um envio sem resposta: alerta 'Não foi possível confirmar a ação', com o texto 'Não recebemos a confirmação do servidor, então não sabemos se a alteração foi salva. Atualize a página e confira antes de tentar de novo', e o campo 'Nome do projeto' ainda preenchido com 'Atlas'.">
+
+As três capturas são da página de referência do Design System, com respostas simuladas; a origem
+está na [política de capturas](../assets/screenshots/README.md).
+
+O fluxo foi exercitado de ponta a ponta contra o Keycloak real (seção 7). A saída encerra a sessão
+local pela API e depois leva o navegador ao provedor de identidade, que pede confirmação.
 
 ## 6. Desenvolvimento
 
@@ -185,7 +326,7 @@ versionado e versões exatas.
 | Testes de módulos | `npm test` |
 | Build de produção em `dist/` | `npm run build` |
 | Testes de navegador sobre o build (o comando constrói antes), com o backend simulado | `npm run e2e` |
-| Testes de navegador contra a aplicação real (ambiente do Compose no ar; senha da pessoa sintética em `NEXUS_SYNTHETIC_USER_PASSWORD`) | `npm run e2e:runtime` |
+| Testes de navegador contra a aplicação real (ambiente do Compose no ar; senha da pessoa sintética em `NEXUS_SYNTHETIC_USER_PASSWORD`). O comando sobe o servidor de desenvolvimento, de onde os módulos do cliente HTTP são exercitados contra a aplicação | `npm run e2e:runtime` |
 
 O servidor de desenvolvimento encaminha `/app`, `/oauth2/authorization` e `/login/oauth2/code`
 para o backend, então o navegador enxerga uma origem só e os cookies de sessão e de CSRF se
@@ -212,9 +353,9 @@ O `Dockerfile` copia os arquivos `*.html` por padrão e não precisa mudar.
 
 | Camada | O que prova | Onde | Quantidade |
 |---|---|---|---|
-| Módulos (Vitest, jsdom) | Cliente HTTP, CSRF, Problem Details, sessão, construção de DOM sem interpretar marcação, componentes (diálogo de confirmação e duração dos avisos incluídos), recarga de página restaurada pelo histórico, contraste dos tokens, regras de lint | `frontend/tests/unit/` | 148 |
-| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento | `frontend/tests/e2e/pages/` | 88 executados nos projetos desktop e mobile; 26 pulados no mobile, de propósito (teclado e iteração de larguras rodam no desktop) |
-| Navegador, aplicação real (Playwright) | A entrega: páginas e arquivos da imagem sob a política que a aplicação envia, login no Keycloak, sessão, cookie `HttpOnly`, nada em web storage, saída nas duas pontas | `frontend/tests/e2e/runtime/` | 4 |
+| Módulos (Vitest, jsdom) | Cliente HTTP (CSRF, limite de tempo, cancelamento, versões, idempotência, sessão perdida), Problem Details, mensagens de erro, escopo de organização, paginação por cursor, sessão, construção de DOM sem interpretar marcação, componentes (formulário, estado de erro, paginação, sessão encerrada, diálogo de confirmação, avisos), recarga de página restaurada pelo histórico, contraste dos tokens, regras de lint | `frontend/tests/unit/` | 587 em 17 arquivos |
+| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento, onde os quatro componentes que trabalham com a API são operados de verdade | `frontend/tests/e2e/pages/` | 135 executados nos projetos desktop e mobile; 31 pulados no mobile, de propósito (teclado e iteração de larguras rodam no desktop) |
+| Navegador, aplicação real (Playwright) | A entrega: páginas e arquivos da imagem sob a política que a aplicação envia, login no Keycloak, sessão, cookie `HttpOnly`, nada em web storage, saída nas duas pontas. O contrato de que o cliente depende: token CSRF aceito, `ETag` devolvido, `412` para versão antiga e `428` sem versão, lista real percorrida por cursor, cursor recusado, `404` para organização alheia, sessão perdida anunciada uma vez e retomada por login em outra aba | `frontend/tests/e2e/runtime/` | 7 |
 | Entrega pelo backend (integração, PostgreSQL real) | Catálogo fechado, cabeçalhos, cache, `304`, compressão, métodos recusados, travessia de diretório, destino do login, sessão não renovada por página | `StaticPageDeliveryIntegrationTest` | 52 |
 | Backend, unidade | Configuração obrigatória, entity tag, integridade do build na subida, espelho da política | `bootstrap/web/*Test` | 30 |
 | Smoke do ambiente | Páginas, política, cache e todos os arquivos referenciados, na imagem empacotada | `scripts/smoke-test.sh`, seção "Interface" | 8 verificações |
@@ -260,9 +401,26 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
 - A tela de login é a do Keycloak, sem a identidade visual do Nexus.
 - Abrir `/home` sem sessão registra no console do navegador o `401` da consulta de sessão antes do
   redirecionamento; é o comportamento esperado do navegador para uma resposta `401`.
-- A direção das dependências entre `features` e `shared` é conferida na revisão, não pelo lint:
-  com duas telas, uma regra automática ainda não teria o que barrar. Entra junto com a primeira
-  tela de produto (`WEB-02`).
+- A camada de `shared/api` e os quatro componentes de dados ainda não têm tela de produto que os
+  use: a página de início só lê a sessão. Os primeiros consumidores chegam com `WEB-04`
+  (organizações, com `watchSession` em toda página interna). Até lá, o que prova a camada são os
+  testes de módulo, a referência do Design System e os cenários contra a aplicação real.
+- Depois do login em outra aba a pessoa volta à mesma página, mas um login feito na própria aba
+  (pelo botão "Ir para a página de entrada") termina em `/home`, e não no endereço em que ela
+  estava: o destino depois do login é fixo por segurança. Voltar ao endereço de origem exige uma
+  lista fechada de destinos no backend e entra com `WEB-04`.
+- A repetição de uma alteração depois de um `503` da aplicação se apoia na frase do contrato ("nada
+  foi alterado"). Uma falha de conexão durante o `COMMIT` também sai como `503`, e nesse caso a
+  alteração pode ter sido gravada: risco `R-19` do [checklist](../PROJECT_CHECKLIST.md), com a
+  correção proposta no backend.
+- O aviso de sessão só enxerga diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap,
+  porque os acompanha pelos eventos deles. Uma sobreposição feita de outro modo receberia o
+  diálogo de sessão por cima; a diretriz de frontend proíbe esse outro modo.
+- As mensagens existem só em português do Brasil, e os textos compartilhados são genéricos por
+  natureza: cada tela precisa nomear as causas que conhece (limite do plano, projeto arquivado).
+- Os cenários do cliente contra a aplicação real rodam os módulos a partir do servidor de
+  desenvolvimento, e não do pacote: o pacote só passa a conter essa camada em uso quando existir
+  tela que a importe.
 - Uma página com dados da sessão se recarrega quando o navegador a restaura do histórico (cache de
   voltar e avançar), para não mostrar os dados de uma sessão encerrada. A regra tem teste de
   módulo, mas não foi observada em navegador: no Chromium dos testes a página não é restaurada

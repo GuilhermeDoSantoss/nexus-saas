@@ -31,11 +31,12 @@ frontend/
 │   │   ├── audit/
 │   │   └── dashboard/
 │   └── shared/
-│       ├── api/              cliente HTTP do BFF, CSRF, tratamento de erros
+│       ├── api/              cliente HTTP do BFF, CSRF, erros e mensagens, escopo de
+│       │                     organização, paginação por cursor, idempotência
 │       ├── components/       navbar, sidebar, card, modal, table, form, toast,
 │       │                     spinner, pagination, error, empty-state, org-switcher
 │       ├── styles/           tokens, tema, utilitários
-│       └── utils/            formatação, datas, dinheiro, DOM seguro
+│       └── utils/            formatação, datas, dinheiro, DOM seguro, cancelamento
 ├── tests/                    unitários (Vitest) e e2e (Playwright)
 ├── package.json, package-lock.json, vite.config.js
 ```
@@ -48,7 +49,8 @@ frontend/
   cliente.
 - Organizar por funcionalidade. Nenhum arquivo "app.js" concentrando tudo.
 - `features/*` pode importar de `shared/*`; `shared/*` não importa de `features/*`; uma feature
-  não importa de outra (extrair para `shared`).
+  não importa de outra (extrair para `shared`); `shared/api` não importa de `shared/components`.
+  O lint impõe as três direções.
 - Um módulo = uma responsabilidade (renderização, estado da tela, chamada de API separados).
 
 ## 3. Integração com o backend
@@ -56,35 +58,71 @@ frontend/
 - Único destino: o BFF em `/app/api/v1`, **same-origin**. Nenhuma chamada do browser para
   `/api/v1`, para o Keycloak (além dos redirecionamentos de login) ou para a API do provedor de
   pagamento com credencial.
-- Um único cliente em `shared/api`:
+- Um único cliente em `shared/api`. Uma tela nunca chama `fetch` (o lint recusa) nem monta o
+  caminho de uma organização:
 
   ```js
-  export async function request(path, { method = 'GET', body, headers = {} } = {}) {
-    const response = await fetch(`/app/api/v1${path}`, {
-      method,
-      credentials: 'same-origin',
-      headers: {
-        Accept: 'application/json',
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
-        ...(isMutation(method) ? { [CSRF_HEADER]: readCsrfToken() } : {}),
-        ...headers,
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    return handle(response);
-  }
+  import { withQuery } from '../../shared/api/http-client.js';
+  import { createOrganizationScope } from '../../shared/api/organization-scope.js';
+
+  // O identificador vem da lista de organizações que o backend devolveu.
+  const scope = createOrganizationScope(tenantId);
+
+  // Leitura de uma lista: parâmetros por `withQuery`, nunca por concatenação.
+  const page = await scope.request(withQuery('/projects', { limit: 25, cursor }), { signal });
+
+  // Recurso com versão: a leitura devolve a tag, a alteração a envia como recebeu.
+  const { value, etag } = await scope.requestVersioned(`/projects/${projectId}`);
+  await scope.requestVersioned(`/projects/${projectId}`, {
+    method: 'PATCH',
+    body: { name },
+    ifMatch: etag,
+  });
+
+  // Ao trocar de organização: nada do que estava em curso é entregue depois.
+  scope.close();
   ```
 
-- Toda mutação envia o token CSRF no header. O nome do header/cookie é o definido pela
-  configuração do backend.
-- Erros chegam como Problem Details: o cliente converte em um objeto de erro com `status`,
-  `code`, `detail`, `correlationId`; as telas tratam por `code`/`status`, não por texto.
-- Tratamento padrão: `401` → fluxo de login; `403` → tela de acesso negado; `404` → não
-  encontrado; `409`/`412` → recarregar e informar conflito; `422` → mensagens por campo;
-  `429`/`5xx` → mensagem genérica com `correlationId` e opção de tentar novamente.
-- `ETag` recebido é guardado junto do recurso e devolvido em `If-Match` nas alterações.
-- `Idempotency-Key` (UUID gerado uma vez por intenção do usuário) em criação de organização e
-  de pagamento; a mesma chave é reutilizada em retry da mesma intenção.
+- Contrato completo, com o porquê de cada regra:
+  [interface web](../docs/architecture/WEB_FRONTEND.md), seção 5. O que uma tela precisa saber:
+  - Toda mutação leva o token CSRF; a tela não faz nada para isso.
+  - **Nada é repetido sozinho.** A tela nunca reenvia uma alteração por conta própria. Erro com
+    `outcomeUnknown` significa que a alteração pode ter sido gravada: a mensagem padrão já manda
+    conferir antes de repetir.
+  - Erro é sempre `ApiError` (`status`, `code`, `details`, `correlationId`). A tela decide por
+    `code` e `status`, nunca por texto, e nunca mostra `detail` nem `details[].message`: o texto
+    da pessoa sai de `describeError` e `describeFieldErrors`, com os textos próprios da tela
+    passados por código.
+  - Cancelamento não é erro: testar com `isCancellation` e simplesmente parar.
+  - Busca, filtro e troca de página usam `createLatestOnly` ou o `createCursorPager`, que já o
+    aplica: só a resposta mais recente é desenhada.
+  - Formulário que altera dados usa `bindForm`; botão solto que dispara requisição usa
+    `runWhileBusy`; região que falhou ao carregar usa `errorState`; lista paginada usa
+    `createCursorPager` com `paginationControl`, que recebe a lista (`list`, com `tabindex="-1"`)
+    para devolver o foco a ela quando o controle some.
+  - Toda página interna chama `watchSession` uma vez, depois de ler a sessão: é o que transforma
+    um `401` no aviso de sessão encerrada, em vez de uma mensagem diferente em cada tela, e o que
+    tira da tela os dados de quem saiu quando outra pessoa entra no mesmo navegador (a identidade
+    é conferida a cada retorno à aba). O aviso é um diálogo, ou um alerta dentro do diálogo ou
+    painel aberto ou ainda abrindo; a tela não abre um modal sobre outro.
+  - Diálogo e painel lateral são sempre `Modal` e `Offcanvas` do Bootstrap, com o conteúdo que a
+    tela redesenha dentro de `.modal-body` ou `.offcanvas-body`: é pelos eventos deles que o aviso
+    de sessão sabe onde se desenhar, e é fora do corpo que ele fica a salvo de um redesenho.
+  - Botão que fica ocupado usa `setButtonBusy` ou `runWhileBusy`, nunca `disabled` direto: o
+    navegador tira o foco de um controle desabilitado, e são eles que o devolvem.
+- Tratamento padrão por status: `401` → aviso de sessão encerrada (a tela não trata); `403` →
+  sem permissão, ou organização suspensa; `404` → não encontrado, sem distinguir do que não é da
+  pessoa; `409` → a tela nomeia a causa pelo código; `412` → preservar o que foi digitado e
+  oferecer a versão atual; `428` → recarregar; `400` com `details` → mensagem em cada campo;
+  `429` → espera informada pelo servidor; `5xx` → mensagem genérica com código de suporte e opção
+  de tentar novamente, só em leitura. Exceção: o `503 platform.dependency_unavailable` da
+  aplicação pode ser repetido também em alteração, porque o contrato garante que nada foi
+  alterado.
+- `ETag` recebido é guardado junto do recurso e devolvido em `If-Match` nas alterações, sem
+  edição.
+- `Idempotency-Key` em criação de organização e de pagamento, por `createIdempotentIntent()`: a
+  mesma chave enquanto o conteúdo é o mesmo, chave nova quando a pessoa edita, intenção encerrada
+  na confirmação.
 
 ## 4. Segurança
 
@@ -168,10 +206,10 @@ frontend/
 | E2E sobre o build | Playwright (desktop + mobile), com verificação de acessibilidade (axe) | `npm run e2e` |
 | E2E contra o ambiente em execução | Playwright com o Keycloak real | `npm run e2e:runtime` |
 
-Três regras da seção 4 são impostas pelo ESLint, e um teste prova que cada uma reprova o código
-que deveria reprovar: nenhuma string vira HTML (`innerHTML` e equivalentes), nada é gravado em web
-storage, e `fetch` só é chamado dentro de `shared/api`. Desligar uma delas num arquivo exige
-justificativa no PR.
+Quatro regras são impostas pelo ESLint, e um teste prova que cada uma reprova o código que
+deveria reprovar: nenhuma string vira HTML (`innerHTML` e equivalentes), nada é gravado em web
+storage, `fetch` só é chamado dentro de `shared/api`, e os imports seguem a direção da seção 2.
+Desligar uma delas num arquivo exige justificativa no PR.
 
 - Unitários cobrem `shared/api` (CSRF, erros, `ETag`), utilitários (dinheiro, datas, DOM
   seguro) e a lógica de estado das features.
@@ -213,5 +251,8 @@ Comentários em inglês técnico, acima do módulo, da função ou do bloco (reg
 - [ ] Mutação com CSRF; alteração com `If-Match`; criação crítica com `Idempotency-Key`?
 - [ ] Nenhum dado não confiável em `innerHTML`? Nada em web storage?
 - [ ] Loading, vazio, erro e sucesso tratados? Botão protegido contra duplo clique?
+- [ ] Resposta atrasada não sobrescreve a atual (`createLatestOnly`, escopo fechado ao trocar de
+      organização)? Nenhuma alteração repetida sem a pessoa pedir?
+- [ ] Mensagem escrita pela interface, por código, sem texto do servidor na tela?
 - [ ] Tenant atual visível? Negação do backend tratada?
 - [ ] Lints, unitários, build e Playwright executados (resultado real registrado)?
