@@ -138,15 +138,22 @@ header_of() { # header_of <name> <curl args...>: first value of a response heade
   curl -sS --noproxy '*' --max-time 10 -o /dev/null -D - "$@" \
     | tr -d '\r' | grep -i "^$name:" | head -n 1 | sed 's/^[^:]*: *//'
 }
-expect_status "entry page is public" 200 "$APP_URL/"
-expect_status "start page is served" 200 "$APP_URL/home"
+# Every address of the page catalog (StaticPage in the backend, PAGES in the Vite configuration).
+# The documents are public and carry no data: what a page shows comes from the API, which asks for
+# the session. A page added to the catalog is added here, so that the packaged image is proven to
+# serve it: an image built from an older tree answers 401 for an address its catalog does not
+# have, as it does for any address outside the catalog.
+pages="/ /home /organizations /new-organization /overview /invitation"
+for page in $pages; do
+  expect_status "page $page is served" 200 "$APP_URL$page"
+done
 expect_status "a build file name is not an address" 401 "$APP_URL/index.html"
 expect_status "the pages are read-only" 401 -X POST "$APP_URL/"
 # The same text the frontend's development server sends; the build fails when the application's
 # differs from it (PageContentSecurityPolicyTest), so this compares the image with both.
 expected_policy=$(sed -n 's/^export const DOCUMENT_CONTENT_SECURITY_POLICY = "\(.*\)";$/\1/p' \
   frontend/content-security-policy.js)
-for page in / /home; do
+for page in $pages; do
   policy=$(header_of 'Content-Security-Policy' "$APP_URL$page")
   if [ -n "$expected_policy" ] && [ "$policy" = "$expected_policy" ]; then
     report ok "page $page carries the content security policy of documents" "script-src 'self', no inline"
@@ -160,7 +167,7 @@ if [ "$page_cache" = "no-cache" ] && [ -n "$(header_of 'ETag' "$APP_URL/")" ]; t
 else
   report fail "a page is revalidated before reuse" "Cache-Control '${page_cache:-<none>}'"
 fi
-assets=$(for page in / /home; do
+assets=$(for page in $pages; do
   curl -sS --noproxy '*' --max-time 10 "$APP_URL$page" | grep -o '"/assets/[^"]*"' | tr -d '"'
 done | sort -u)
 asset_count=$(printf '%s\n' "$assets" | grep -c . || true)
