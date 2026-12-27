@@ -1,12 +1,15 @@
-# Nexus SaaS backend image.
+# Nexus SaaS application image: the backend and the interface it serves on the same origin.
 #
-# Three build steps, one runtime image:
+# Four build steps, one runtime image:
 #   build    compiles and packages the executable jar from source with the pinned Gradle version.
 #            The CI pipeline replaces this stage with the jar its test job built and tested
 #            (`--build-context build=<dir>`), so the image build downloads nothing from Maven
 #            Central there; local builds still run it (FND-13);
+#   web      builds the interface (frontend/) with the pinned Node.js version. The CI pipeline
+#            replaces this stage too, with the build output its frontend job linted, tested and
+#            built (`--build-context web=<dir>`); local builds still run it (WEB-01);
 #   layers   splits the jar into layers ordered by change frequency (dependencies first);
-#   runtime  JRE only, non-root user, no build tooling and no source code.
+#   runtime  JRE only, non-root user, no build tooling, no Node.js and no source code.
 #
 # The runtime base is the Ubuntu (glibc) variant of Temurin, the JDK's reference platform. The
 # Alpine variant of the same JRE carried 19 fixable HIGH findings in OS packages when this file
@@ -43,6 +46,35 @@ RUN JAVA_TOOL_OPTIONS="${BUILD_JVM_OPTS}" gradle --no-daemon :backend:resolveIma
 # here, visibly, instead of being fetched on every source change.
 COPY backend/src/main backend/src/main
 RUN JAVA_TOOL_OPTIONS="${BUILD_JVM_OPTS}" gradle --no-daemon --offline :backend:bootJar
+
+# Builds the interface. Node.js exists in this stage only: the runtime image receives the build
+# output (static files) and nothing else. The version is the one frontend/.nvmrc names.
+FROM node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS web
+WORKDIR /workspace/frontend
+
+# Manifest and lockfile first: the dependencies are installed in this layer, which is reused until
+# one of them changes. `npm ci` installs exactly what the lockfile records and verifies every
+# package against the integrity hash stored there; a lockfile that does not match the manifest
+# fails the build instead of being rewritten.
+#
+# NODE_EXTRA_CA_CERTS: same optional secret as the build stage above, for networks that intercept
+# TLS. Added to the trust of this step only. A proxy is taken from the standard
+# `--build-arg https_proxy=...`.
+COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
+RUN --mount=type=secret,id=extra_ca_cert,required=false \
+    if [ -s /run/secrets/extra_ca_cert ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca_cert; fi \
+    && npm ci
+
+# Only what the build reads: the pages, the build configuration and the sources. Lint, unit and
+# browser tests are gates of the pipeline, not of the image build.
+#
+# Every page file is copied, by pattern, and vite.config.js decides which ones are built. A list of
+# names here would have to follow each new page, and the pipeline would not notice it lagging
+# behind: its image job replaces this stage with the output of the frontend job, so only a local
+# `docker compose up --build` would fail. The style guide page comes along and is not built.
+COPY frontend/*.html frontend/vite.config.js frontend/content-security-policy.js ./
+COPY frontend/src src
+RUN npm run build
 
 FROM eclipse-temurin:21.0.13.1_2-jre-noble@sha256:db4cf61361c5cea7f09b6bbfecfc909f5be488e00f8fb03a17c4426df1e05a25 AS layers
 WORKDIR /workspace
@@ -94,6 +126,13 @@ COPY --from=layers /workspace/extracted/dependencies/ ./
 COPY --from=layers /workspace/extracted/spring-boot-loader/ ./
 COPY --from=layers /workspace/extracted/snapshot-dependencies/ ./
 COPY --from=layers /workspace/extracted/application/ ./
+
+# The built interface, next to the application and outside its archive: the pages of the catalog
+# and their assets/ directory. Owned by root and only readable by the application user, like the
+# rest of /application. NEXUS_WEB_ROOT is how the application finds it (nexus.web.root has no
+# default: it refuses to start without the pages, or over an incomplete copy of them).
+COPY --from=web /workspace/frontend/dist/ ./web/
+ENV NEXUS_WEB_ROOT="file:/application/web/"
 
 USER 10001:10001
 EXPOSE 8080

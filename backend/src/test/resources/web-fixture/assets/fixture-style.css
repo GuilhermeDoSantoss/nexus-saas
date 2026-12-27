@@ -1,0 +1,205 @@
+/* Stands in for a built style sheet: the backend tests only prove how the file is delivered.
+   Forty rules, so the file is larger than the compression threshold, like a real one. */
+body {
+  margin: 0;
+}
+
+.fixture-rule-01 {
+  margin: 1px;
+  padding: 2px;
+}
+
+.fixture-rule-02 {
+  margin: 2px;
+  padding: 4px;
+}
+
+.fixture-rule-03 {
+  margin: 3px;
+  padding: 6px;
+}
+
+.fixture-rule-04 {
+  margin: 4px;
+  padding: 8px;
+}
+
+.fixture-rule-05 {
+  margin: 5px;
+  padding: 10px;
+}
+
+.fixture-rule-06 {
+  margin: 6px;
+  padding: 12px;
+}
+
+.fixture-rule-07 {
+  margin: 7px;
+  padding: 14px;
+}
+
+.fixture-rule-08 {
+  margin: 8px;
+  padding: 16px;
+}
+
+.fixture-rule-09 {
+  margin: 9px;
+  padding: 18px;
+}
+
+.fixture-rule-10 {
+  margin: 10px;
+  padding: 20px;
+}
+
+.fixture-rule-11 {
+  margin: 11px;
+  padding: 22px;
+}
+
+.fixture-rule-12 {
+  margin: 12px;
+  padding: 24px;
+}
+
+.fixture-rule-13 {
+  margin: 13px;
+  padding: 26px;
+}
+
+.fixture-rule-14 {
+  margin: 14px;
+  padding: 28px;
+}
+
+.fixture-rule-15 {
+  margin: 15px;
+  padding: 30px;
+}
+
+.fixture-rule-16 {
+  margin: 16px;
+  padding: 32px;
+}
+
+.fixture-rule-17 {
+  margin: 17px;
+  padding: 34px;
+}
+
+.fixture-rule-18 {
+  margin: 18px;
+  padding: 36px;
+}
+
+.fixture-rule-19 {
+  margin: 19px;
+  padding: 38px;
+}
+
+.fixture-rule-20 {
+  margin: 20px;
+  padding: 40px;
+}
+
+.fixture-rule-21 {
+  margin: 21px;
+  padding: 42px;
+}
+
+.fixture-rule-22 {
+  margin: 22px;
+  padding: 44px;
+}
+
+.fixture-rule-23 {
+  margin: 23px;
+  padding: 46px;
+}
+
+.fixture-rule-24 {
+  margin: 24px;
+  padding: 48px;
+}
+
+.fixture-rule-25 {
+  margin: 25px;
+  padding: 50px;
+}
+
+.fixture-rule-26 {
+  margin: 26px;
+  padding: 52px;
+}
+
+.fixture-rule-27 {
+  margin: 27px;
+  padding: 54px;
+}
+
+.fixture-rule-28 {
+  margin: 28px;
+  padding: 56px;
+}
+
+.fixture-rule-29 {
+  margin: 29px;
+  padding: 58px;
+}
+
+.fixture-rule-30 {
+  margin: 30px;
+  padding: 60px;
+}
+
+.fixture-rule-31 {
+  margin: 31px;
+  padding: 62px;
+}
+
+.fixture-rule-32 {
+  margin: 32px;
+  padding: 64px;
+}
+
+.fixture-rule-33 {
+  margin: 33px;
+  padding: 66px;
+}
+
+.fixture-rule-34 {
+  margin: 34px;
+  padding: 68px;
+}
+
+.fixture-rule-35 {
+  margin: 35px;
+  padding: 70px;
+}
+
+.fixture-rule-36 {
+  margin: 36px;
+  padding: 72px;
+}
+
+.fixture-rule-37 {
+  margin: 37px;
+  padding: 74px;
+}
+
+.fixture-rule-38 {
+  margin: 38px;
+  padding: 76px;
+}
+
+.fixture-rule-39 {
+  margin: 39px;
+  padding: 78px;
+}
+
+.fixture-rule-40 {
+  margin: 40px;
+  padding: 80px;
+}

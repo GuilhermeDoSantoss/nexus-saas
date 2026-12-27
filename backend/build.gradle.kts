@@ -138,6 +138,9 @@ tasks.test {
         "docs/architecture/AUDIT.md",
         // ProductionClasspathTest: the contract generator and Jackson 2 stay test-only.
         "backend/gradle.lockfile",
+        // PageContentSecurityPolicyTest: the frontend's development server and the application send
+        // the same content security policy for the pages.
+        "frontend/content-security-policy.js",
         // OpenApiExamplesConformanceTest: every example of the contract passes the real validation.
         "openapi/nexus-api.yaml",
         // ObservabilityConfigurationFilesTest: every alert names an existing runbook, and no

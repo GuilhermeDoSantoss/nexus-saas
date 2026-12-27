@@ -1,0 +1,599 @@
+/*
+ * Nexus theme over Bootstrap 5.3: maps the design tokens onto the variables Bootstrap components
+ * read, and replaces the few values Bootstrap compiles as literals (button variants, the focus
+ * glow of fields, the checked color of checkboxes).
+ *
+ * Rule of this file: no raw color and no raw size. A value that is missing here is added to
+ * tokens.css first.
+ */
+
+/* ------------------------------------------------------------------------ global variables */
+:root,
+[data-bs-theme='light'] {
+  --bs-font-sans-serif: var(--nx-font-sans);
+  --bs-font-monospace: var(--nx-font-mono);
+  --bs-body-font-family: var(--nx-font-sans);
+  --bs-body-font-size: var(--nx-font-size-md);
+  --bs-body-font-weight: var(--nx-font-weight-regular);
+  --bs-body-line-height: var(--nx-line-height-normal);
+  --bs-body-color: var(--nx-color-text);
+  --bs-body-color-rgb: var(--nx-neutral-900-rgb);
+  --bs-body-bg: var(--nx-color-bg);
+  --bs-body-bg-rgb: var(--nx-neutral-50-rgb);
+  --bs-emphasis-color: var(--nx-color-text);
+  --bs-emphasis-color-rgb: var(--nx-neutral-900-rgb);
+  --bs-secondary-color: var(--nx-color-text-muted);
+  --bs-secondary-color-rgb: var(--nx-neutral-600-rgb);
+  --bs-secondary-bg: var(--nx-color-surface-sunken);
+  --bs-tertiary-color: var(--nx-color-text-subtle);
+  --bs-tertiary-bg: var(--nx-color-surface-subtle);
+  --bs-heading-color: var(--nx-color-text);
+  --bs-link-color: var(--nx-color-link);
+  --bs-link-color-rgb: var(--nx-indigo-700-rgb);
+  --bs-link-hover-color: var(--nx-color-link-hover);
+  --bs-link-hover-color-rgb: var(--nx-indigo-800-rgb);
+  --bs-code-color: var(--nx-indigo-800);
+  --bs-highlight-bg: var(--nx-amber-50);
+
+  /* Theme colors and their translucent twins. */
+  --bs-primary: var(--nx-color-primary);
+  --bs-primary-rgb: var(--nx-indigo-600-rgb);
+  --bs-success: var(--nx-color-success);
+  --bs-success-rgb: var(--nx-green-600-rgb);
+  --bs-warning: var(--nx-color-warning);
+  --bs-warning-rgb: var(--nx-amber-500-rgb);
+  --bs-danger: var(--nx-color-danger);
+  --bs-danger-rgb: var(--nx-red-600-rgb);
+  --bs-info: var(--nx-color-primary);
+  --bs-info-rgb: var(--nx-indigo-600-rgb);
+  --bs-light: var(--nx-color-surface-sunken);
+  --bs-dark: var(--nx-neutral-900);
+  --bs-dark-rgb: var(--nx-neutral-900-rgb);
+  --bs-white-rgb: var(--nx-neutral-0-rgb);
+
+  /* Subtle surfaces, borders and readable text of each status (alerts, badges, list items). */
+  --bs-primary-text-emphasis: var(--nx-color-info-text);
+  --bs-primary-bg-subtle: var(--nx-color-primary-subtle);
+  --bs-primary-border-subtle: var(--nx-color-primary-subtle-border);
+  --bs-info-text-emphasis: var(--nx-color-info-text);
+  --bs-info-bg-subtle: var(--nx-color-info-subtle);
+  --bs-info-border-subtle: var(--nx-color-info-border);
+  --bs-success-text-emphasis: var(--nx-color-success-text);
+  --bs-success-bg-subtle: var(--nx-color-success-subtle);
+  --bs-success-border-subtle: var(--nx-color-success-border);
+  --bs-warning-text-emphasis: var(--nx-color-warning-text);
+  --bs-warning-bg-subtle: var(--nx-color-warning-subtle);
+  --bs-warning-border-subtle: var(--nx-color-warning-border);
+  --bs-danger-text-emphasis: var(--nx-color-danger-text);
+  --bs-danger-bg-subtle: var(--nx-color-danger-subtle);
+  --bs-danger-border-subtle: var(--nx-color-danger-border);
+  --bs-secondary-text-emphasis: var(--nx-color-text-muted);
+  --bs-secondary-bg-subtle: var(--nx-color-surface-sunken);
+  --bs-secondary-border-subtle: var(--nx-color-border);
+
+  /* Shape, borders and depth. */
+  --bs-border-color: var(--nx-color-border);
+  --bs-border-color-translucent: var(--nx-color-border);
+  --bs-border-radius: var(--nx-radius-md);
+  --bs-border-radius-sm: var(--nx-radius-sm);
+  --bs-border-radius-lg: var(--nx-radius-lg);
+  --bs-border-radius-xl: var(--nx-radius-xl);
+  --bs-border-radius-pill: var(--nx-radius-pill);
+  --bs-box-shadow: var(--nx-shadow-md);
+  --bs-box-shadow-sm: var(--nx-shadow-sm);
+  --bs-box-shadow-lg: var(--nx-shadow-lg);
+  --bs-focus-ring-color: var(--nx-color-focus);
+  --bs-focus-ring-width: 2px;
+
+  /* Field validation: the message and the border share the status color. */
+  --bs-form-valid-color: var(--nx-color-success-text);
+  --bs-form-valid-border-color: var(--nx-color-success);
+  --bs-form-invalid-color: var(--nx-color-danger-text);
+  --bs-form-invalid-border-color: var(--nx-color-danger);
+}
+
+/* ---------------------------------------------------------------------------------- buttons */
+
+/*
+ * One height for buttons and fields, so a button next to an input lines up without per-screen
+ * fixes. `inline-flex` centers an icon and its label on the same baseline.
+ */
+.btn {
+  --bs-btn-font-size: var(--nx-font-size-md);
+  --bs-btn-font-weight: var(--nx-font-weight-medium);
+  --bs-btn-line-height: var(--nx-line-height-snug);
+  --bs-btn-padding-x: var(--nx-space-4);
+  --bs-btn-padding-y: var(--nx-space-1);
+  --bs-btn-border-radius: var(--nx-radius-md);
+  --bs-btn-disabled-opacity: 1;
+  --bs-btn-focus-box-shadow: var(--nx-focus-ring);
+
+  display: inline-flex;
+  gap: var(--nx-space-2);
+  align-items: center;
+  justify-content: center;
+  min-height: var(--nx-control-height);
+  white-space: nowrap;
+  transition:
+    background-color var(--nx-duration-fast) var(--nx-easing-standard),
+    border-color var(--nx-duration-fast) var(--nx-easing-standard),
+    color var(--nx-duration-fast) var(--nx-easing-standard),
+    box-shadow var(--nx-duration-fast) var(--nx-easing-standard);
+}
+
+.btn-sm {
+  --bs-btn-font-size: var(--nx-font-size-sm);
+  --bs-btn-padding-x: var(--nx-space-3);
+  --bs-btn-border-radius: var(--nx-radius-sm);
+
+  min-height: var(--nx-control-height-sm);
+}
+
+.btn-lg {
+  --bs-btn-font-size: var(--nx-font-size-lg);
+  --bs-btn-padding-x: var(--nx-space-6);
+  --bs-btn-border-radius: var(--nx-radius-md);
+
+  min-height: var(--nx-control-height-lg);
+}
+
+/*
+ * A disabled button keeps full opacity and gets its own muted colors instead: Bootstrap's 65 %
+ * opacity drops the label below the contrast floor on every variant.
+ */
+.btn:disabled,
+.btn.disabled {
+  --bs-btn-disabled-color: var(--nx-color-text-subtle);
+  --bs-btn-disabled-bg: var(--nx-color-surface-sunken);
+  --bs-btn-disabled-border-color: var(--nx-color-border);
+
+  cursor: not-allowed;
+}
+
+/* The main action of a screen: one per view. */
+.btn-primary {
+  --bs-btn-color: var(--nx-color-on-primary);
+  --bs-btn-bg: var(--nx-color-primary);
+  --bs-btn-border-color: var(--nx-color-primary);
+  --bs-btn-hover-color: var(--nx-color-on-primary);
+  --bs-btn-hover-bg: var(--nx-color-primary-hover);
+  --bs-btn-hover-border-color: var(--nx-color-primary-hover);
+  --bs-btn-active-color: var(--nx-color-on-primary);
+  --bs-btn-active-bg: var(--nx-color-primary-active);
+  --bs-btn-active-border-color: var(--nx-color-primary-active);
+
+  box-shadow: var(--nx-shadow-xs);
+}
+
+/* Secondary actions: a quiet surface button, never a second colored block. */
+.btn-secondary {
+  --bs-btn-color: var(--nx-color-text);
+  --bs-btn-bg: var(--nx-color-surface);
+  --bs-btn-border-color: var(--nx-color-border-strong);
+  --bs-btn-hover-color: var(--nx-color-text);
+  --bs-btn-hover-bg: var(--nx-color-surface-sunken);
+  --bs-btn-hover-border-color: var(--nx-color-border-control);
+  --bs-btn-active-color: var(--nx-color-text);
+  --bs-btn-active-bg: var(--nx-neutral-200);
+  --bs-btn-active-border-color: var(--nx-color-border-control);
+
+  box-shadow: var(--nx-shadow-xs);
+}
+
+/* Destructive confirmation. Used inside a confirmation dialog, not as a first-level button. */
+.btn-danger {
+  --bs-btn-color: var(--nx-color-on-primary);
+  --bs-btn-bg: var(--nx-color-danger);
+  --bs-btn-border-color: var(--nx-color-danger);
+  --bs-btn-hover-color: var(--nx-color-on-primary);
+  --bs-btn-hover-bg: var(--nx-color-danger-hover);
+  --bs-btn-hover-border-color: var(--nx-color-danger-hover);
+  --bs-btn-active-color: var(--nx-color-on-primary);
+  --bs-btn-active-bg: var(--nx-color-danger-active);
+  --bs-btn-active-border-color: var(--nx-color-danger-active);
+}
+
+/* The entry point of a destructive action in a list or toolbar: visible, not alarming. */
+.btn-outline-danger {
+  --bs-btn-color: var(--nx-color-danger-text);
+  --bs-btn-bg: var(--nx-color-surface);
+  --bs-btn-border-color: var(--nx-color-danger-border);
+  --bs-btn-hover-color: var(--nx-color-danger-text);
+  --bs-btn-hover-bg: var(--nx-color-danger-subtle);
+  --bs-btn-hover-border-color: var(--nx-color-danger);
+  --bs-btn-active-color: var(--nx-color-danger-text);
+  --bs-btn-active-bg: var(--nx-color-danger-subtle);
+  --bs-btn-active-border-color: var(--nx-color-danger);
+}
+
+.btn-link {
+  --bs-btn-color: var(--nx-color-link);
+  --bs-btn-hover-color: var(--nx-color-link-hover);
+  --bs-btn-active-color: var(--nx-color-link-hover);
+  --bs-btn-font-weight: var(--nx-font-weight-medium);
+}
+
+/* -------------------------------------------------------------------------- form controls */
+.form-label {
+  margin-bottom: var(--nx-space-1);
+  font-size: var(--nx-font-size-sm);
+  font-weight: var(--nx-font-weight-medium);
+  color: var(--nx-color-text);
+}
+
+.form-text {
+  margin-top: var(--nx-space-1);
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-muted);
+}
+
+/*
+ * The border of a field is what tells a person where to type, so it uses the control border
+ * (3:1 against the page) instead of the decorative separator color.
+ */
+.form-control,
+.form-select {
+  min-height: var(--nx-control-height);
+  padding: var(--nx-space-1) var(--nx-space-3);
+  font-size: var(--nx-font-size-md);
+  color: var(--nx-color-text);
+  background-color: var(--nx-color-surface);
+  border-color: var(--nx-color-border-control);
+  border-radius: var(--nx-radius-md);
+  transition:
+    border-color var(--nx-duration-fast) var(--nx-easing-standard),
+    box-shadow var(--nx-duration-fast) var(--nx-easing-standard);
+}
+
+.form-select {
+  padding-right: var(--nx-space-10);
+}
+
+.form-control::placeholder {
+  color: var(--nx-color-text-subtle);
+  opacity: 1;
+}
+
+.form-control:hover,
+.form-select:hover {
+  border-color: var(--nx-neutral-500);
+}
+
+/*
+ * `:focus-within` as well as `:focus`: a date field has inner keyboard stops (day, month, year and
+ * the calendar button). On the calendar button the field itself no longer matches `:focus`, and
+ * without this rule the indicator would vanish while focus is still inside the field.
+ */
+.form-control:focus,
+.form-control:focus-within,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: var(--nx-color-focus);
+  box-shadow: var(--nx-focus-ring);
+}
+
+.form-control:disabled,
+.form-select:disabled {
+  color: var(--nx-color-text-subtle);
+  cursor: not-allowed;
+  background-color: var(--nx-color-surface-sunken);
+  border-color: var(--nx-color-border);
+}
+
+textarea.form-control {
+  padding-block: var(--nx-space-2);
+}
+
+.form-check-input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.1875rem;
+  border-color: var(--nx-color-border-control);
+}
+
+.form-check-input:checked,
+.form-check-input:indeterminate {
+  background-color: var(--nx-color-primary);
+  border-color: var(--nx-color-primary);
+}
+
+.form-check-label {
+  padding-left: var(--nx-space-1);
+}
+
+/* Validation keeps the same focus indicator; only the border carries the status. */
+.form-control.is-invalid:focus,
+.form-control.is-invalid:focus-within,
+.form-select.is-invalid:focus,
+.form-control.is-valid:focus,
+.form-control.is-valid:focus-within,
+.form-select.is-valid:focus {
+  box-shadow: var(--nx-focus-ring);
+}
+
+.invalid-feedback,
+.valid-feedback {
+  margin-top: var(--nx-space-1);
+  font-size: var(--nx-font-size-sm);
+}
+
+/* --------------------------------------------------------------------- cards and surfaces */
+.card {
+  --bs-card-bg: var(--nx-color-surface);
+  --bs-card-border-color: var(--nx-color-border);
+  --bs-card-border-radius: var(--nx-radius-lg);
+  --bs-card-inner-border-radius: calc(var(--nx-radius-lg) - 1px);
+  --bs-card-spacer-x: var(--nx-space-5);
+  --bs-card-spacer-y: var(--nx-space-5);
+  --bs-card-cap-bg: transparent;
+  --bs-card-cap-padding-x: var(--nx-space-5);
+  --bs-card-cap-padding-y: var(--nx-space-4);
+  --bs-card-title-color: var(--nx-color-text);
+
+  box-shadow: var(--nx-shadow-xs);
+}
+
+.card-title {
+  font-size: var(--nx-font-size-lg);
+  font-weight: var(--nx-font-weight-semibold);
+  letter-spacing: var(--nx-letter-spacing-snug);
+}
+
+/* ----------------------------------------------------------------------------------- tables */
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--nx-color-text);
+  --bs-table-border-color: var(--nx-color-border);
+  --bs-table-hover-bg: var(--nx-color-surface-subtle);
+  --bs-table-hover-color: var(--nx-color-text);
+
+  margin-bottom: 0;
+  font-size: var(--nx-font-size-md);
+}
+
+.table > :not(caption) > * > * {
+  padding: var(--nx-space-3) var(--nx-space-4);
+  vertical-align: middle;
+}
+
+/* Column headings read as labels, not as a second row of data. */
+.table > thead > tr > th {
+  font-size: var(--nx-font-size-xs);
+  font-weight: var(--nx-font-weight-semibold);
+  color: var(--nx-color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: var(--nx-letter-spacing-wide);
+  white-space: nowrap;
+  background-color: var(--nx-color-surface-subtle);
+}
+
+.table > tbody > tr:last-child > * {
+  border-bottom-width: 0;
+}
+
+/* ----------------------------------------------------------------------------------- badges */
+.badge {
+  --bs-badge-font-size: var(--nx-font-size-xs);
+  --bs-badge-font-weight: var(--nx-font-weight-medium);
+  --bs-badge-padding-x: var(--nx-space-2);
+  --bs-badge-padding-y: 0.1875rem;
+  --bs-badge-border-radius: var(--nx-radius-pill);
+
+  display: inline-flex;
+  gap: var(--nx-space-1);
+  align-items: center;
+  line-height: var(--nx-line-height-snug);
+  border: 1px solid transparent;
+}
+
+/* ----------------------------------------------------------------------------------- alerts */
+.alert {
+  --bs-alert-padding-x: var(--nx-space-4);
+  --bs-alert-padding-y: var(--nx-space-3);
+  --bs-alert-border-radius: var(--nx-radius-md);
+  --bs-alert-margin-bottom: var(--nx-space-4);
+
+  font-size: var(--nx-font-size-md);
+}
+
+.alert-heading {
+  margin-bottom: var(--nx-space-1);
+  font-size: var(--nx-font-size-md);
+  font-weight: var(--nx-font-weight-semibold);
+  color: inherit;
+}
+
+/* -------------------------------------------------------------- overlays: modal and drawer */
+.modal {
+  --bs-modal-bg: var(--nx-color-surface);
+  --bs-modal-border-width: 0;
+  --bs-modal-border-radius: var(--nx-radius-xl);
+  --bs-modal-inner-border-radius: var(--nx-radius-xl);
+  --bs-modal-box-shadow: var(--nx-shadow-lg);
+  --bs-modal-padding: var(--nx-space-6);
+  --bs-modal-header-padding: var(--nx-space-5) var(--nx-space-6) 0;
+  --bs-modal-header-border-width: 0;
+  --bs-modal-footer-border-width: 0;
+  --bs-modal-footer-gap: var(--nx-space-3);
+  --bs-modal-title-line-height: var(--nx-line-height-snug);
+}
+
+.modal-content {
+  box-shadow: var(--nx-shadow-lg);
+}
+
+.modal-title {
+  font-size: var(--nx-font-size-xl);
+  font-weight: var(--nx-font-weight-semibold);
+  letter-spacing: var(--nx-letter-spacing-snug);
+}
+
+.modal-body {
+  padding-block: var(--nx-space-3) var(--nx-space-4);
+  color: var(--nx-color-text-muted);
+}
+
+.modal-footer {
+  padding: 0 var(--nx-space-6) var(--nx-space-5);
+}
+
+.modal-backdrop,
+.offcanvas-backdrop {
+  --bs-backdrop-bg: var(--nx-neutral-900);
+  --bs-backdrop-opacity: 0.45;
+}
+
+.offcanvas {
+  --bs-offcanvas-bg: var(--nx-color-surface);
+  --bs-offcanvas-border-width: 0;
+  --bs-offcanvas-box-shadow: var(--nx-shadow-lg);
+  --bs-offcanvas-padding-x: var(--nx-space-6);
+  --bs-offcanvas-padding-y: var(--nx-space-5);
+  --bs-offcanvas-width: min(26rem, 100vw);
+
+  box-shadow: var(--nx-shadow-lg);
+}
+
+.offcanvas-title {
+  font-size: var(--nx-font-size-xl);
+  font-weight: var(--nx-font-weight-semibold);
+  letter-spacing: var(--nx-letter-spacing-snug);
+}
+
+/* Keeps the close control at the size of a comfortable target; the icon stays small. */
+.btn-close {
+  --bs-btn-close-focus-shadow: var(--nx-focus-ring);
+  --bs-btn-close-opacity: 0.6;
+  --bs-btn-close-hover-opacity: 1;
+
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: var(--nx-space-2);
+  border-radius: var(--nx-radius-sm);
+}
+
+/* -------------------------------------------------------------------------------- dropdowns */
+.dropdown-menu {
+  --bs-dropdown-min-width: 13rem;
+  --bs-dropdown-padding-x: var(--nx-space-1);
+  --bs-dropdown-padding-y: var(--nx-space-1);
+  --bs-dropdown-font-size: var(--nx-font-size-md);
+  --bs-dropdown-bg: var(--nx-color-surface);
+  --bs-dropdown-border-color: var(--nx-color-border);
+  --bs-dropdown-border-radius: var(--nx-radius-lg);
+  --bs-dropdown-box-shadow: var(--nx-shadow-md);
+  --bs-dropdown-divider-bg: var(--nx-color-border);
+  --bs-dropdown-divider-margin-y: var(--nx-space-1);
+  --bs-dropdown-link-color: var(--nx-color-text);
+  --bs-dropdown-link-hover-color: var(--nx-color-text);
+  --bs-dropdown-link-hover-bg: var(--nx-color-surface-sunken);
+  --bs-dropdown-link-active-color: var(--nx-color-text);
+  --bs-dropdown-link-active-bg: var(--nx-neutral-200);
+  --bs-dropdown-item-padding-x: var(--nx-space-3);
+  --bs-dropdown-item-padding-y: var(--nx-space-2);
+  --bs-dropdown-header-color: var(--nx-color-text-subtle);
+  --bs-dropdown-header-padding-x: var(--nx-space-3);
+
+  box-shadow: var(--nx-shadow-md);
+}
+
+.dropdown-item {
+  display: flex;
+  gap: var(--nx-space-2);
+  align-items: center;
+  border-radius: var(--nx-radius-sm);
+}
+
+.dropdown-item:focus-visible {
+  outline: 2px solid var(--nx-color-focus);
+  outline-offset: -2px;
+}
+
+/* ---------------------------------------------------------------------- tooltips and toasts */
+.tooltip {
+  --bs-tooltip-bg: var(--nx-neutral-900);
+  --bs-tooltip-color: var(--nx-neutral-0);
+  --bs-tooltip-opacity: 1;
+  --bs-tooltip-font-size: var(--nx-font-size-sm);
+  --bs-tooltip-padding-x: var(--nx-space-2);
+  --bs-tooltip-padding-y: var(--nx-space-1);
+  --bs-tooltip-border-radius: var(--nx-radius-sm);
+  --bs-tooltip-max-width: 16rem;
+}
+
+.toast {
+  --bs-toast-bg: var(--nx-color-surface);
+  --bs-toast-color: var(--nx-color-text);
+  --bs-toast-border-color: var(--nx-color-border);
+  --bs-toast-border-radius: var(--nx-radius-lg);
+  --bs-toast-box-shadow: var(--nx-shadow-md);
+  --bs-toast-font-size: var(--nx-font-size-md);
+  --bs-toast-padding-x: var(--nx-space-4);
+  --bs-toast-padding-y: var(--nx-space-3);
+  --bs-toast-max-width: 24rem;
+}
+
+/* --------------------------------------------------------------- breadcrumb and pagination */
+.breadcrumb {
+  --bs-breadcrumb-font-size: var(--nx-font-size-sm);
+  --bs-breadcrumb-margin-bottom: 0;
+  --bs-breadcrumb-divider-color: var(--nx-color-text-subtle);
+  --bs-breadcrumb-item-active-color: var(--nx-color-text);
+  --bs-breadcrumb-item-padding-x: var(--nx-space-2);
+}
+
+.breadcrumb-item a {
+  color: var(--nx-color-text-muted);
+  text-decoration: none;
+}
+
+.breadcrumb-item a:hover {
+  color: var(--nx-color-link);
+  text-decoration: underline;
+}
+
+.pagination {
+  --bs-pagination-font-size: var(--nx-font-size-md);
+  --bs-pagination-padding-x: var(--nx-space-3);
+  --bs-pagination-padding-y: var(--nx-space-1);
+  --bs-pagination-color: var(--nx-color-text);
+  --bs-pagination-bg: var(--nx-color-surface);
+  --bs-pagination-border-color: var(--nx-color-border-strong);
+  --bs-pagination-border-radius: var(--nx-radius-md);
+  --bs-pagination-hover-color: var(--nx-color-text);
+  --bs-pagination-hover-bg: var(--nx-color-surface-sunken);
+  --bs-pagination-hover-border-color: var(--nx-color-border-control);
+  --bs-pagination-focus-color: var(--nx-color-text);
+  --bs-pagination-focus-bg: var(--nx-color-surface);
+  --bs-pagination-focus-box-shadow: var(--nx-focus-ring);
+  --bs-pagination-active-color: var(--nx-color-on-primary);
+  --bs-pagination-active-bg: var(--nx-color-primary);
+  --bs-pagination-active-border-color: var(--nx-color-primary);
+  --bs-pagination-disabled-color: var(--nx-color-text-subtle);
+  --bs-pagination-disabled-bg: var(--nx-color-surface-sunken);
+  --bs-pagination-disabled-border-color: var(--nx-color-border);
+
+  margin-bottom: 0;
+}
+
+.page-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--nx-control-height);
+}
+
+.page-link:focus {
+  z-index: 3;
+}
+
+/* ------------------------------------------------------------------------ loading skeleton */
+
+/*
+ * Bootstrap's placeholder is `currentcolor` at 50 % opacity, which reads as dark text on a light
+ * surface. A skeleton should be a quiet block, so it gets a fixed neutral tone.
+ */
+.placeholder {
+  background-color: var(--nx-neutral-200);
+  border-radius: var(--nx-radius-sm);
+  opacity: 1;
+}

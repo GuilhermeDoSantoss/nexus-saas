@@ -8,35 +8,38 @@ flowchart TB
   accTitle: C4 Component da aplicação Nexus SaaS
   accDescr {
     Dentro da aplicação existem hoje, no módulo bootstrap, o ponto de entrada
-    NexusApplication, a configuração de segurança HTTP com quatro cadeias, das quais só a
-    do navegador tem sessão, a configuração de runtime, o tratamento de erros em Problem
-    Details e o filtro de correlation id; métricas e tracing estão planejados. O módulo
-    shared tem os contratos de use case, os erros de domínio e o contexto de tenant por
-    transação; o contrato de autorização está planejado. O módulo organizations já tem a
-    identidade global, a organização e as memberships com suas tabelas isoladas, e o módulo access já tem o login do navegador e o endpoint de sessão;
-    o restante desses dois módulos e os outros cinco estão planejados, e o módulo
-    integrations é uma evolução futura de prioridade P1.
+    NexusApplication, a configuração de segurança HTTP com cinco cadeias, das quais só a
+    do navegador tem sessão, a entrega das páginas e arquivos da interface web, a
+    configuração de runtime, o tratamento de erros em Problem Details, o filtro de
+    correlation id e as métricas e o tracing. O módulo shared tem os contratos de use case,
+    os erros de domínio, o contexto de tenant por transação e o contrato de autorização. Os
+    módulos organizations (identidade global, organização, memberships e convites), access
+    (login, sessão, tenant resolver e matriz de permissões), projects (projetos, participantes
+    e tarefas), entitlements (planos, vigência e quota) e audit (trilha de auditoria) estão
+    implementados. O módulo payments está planejado, e o módulo integrations é uma evolução
+    futura de prioridade P1.
   }
 
   subgraph bootstrap["bootstrap"]
     main["`**NexusApplication**<br/>ponto de entrada,<br/>varre os módulos`"]
-    security["`**bootstrap.security**<br/>quatro SecurityFilterChain,<br/>sessão só no navegador`"]
+    security["`**bootstrap.security**<br/>cinco SecurityFilterChain,<br/>sessão só no navegador`"]
     errors["`**bootstrap.error**<br/>GlobalProblemHandler,<br/>Problem Details (RFC 9457)`"]
     runtime["`**Configuração de runtime**<br/>probes de health, checagem<br/>do schema, pool nexus-runtime`"]
     correlation["`**bootstrap.observability**<br/>CorrelationIdFilter:<br/>id na resposta e nos logs`"]
-    telemetry["`**Métricas e tracing**<br/>OpenTelemetry,<br/>dashboards`"]
+    telemetry["`**Métricas e tracing**<br/>Micrometer, OpenTelemetry,<br/>logs sem dado sensível`"]
+    web["`**bootstrap.web**<br/>páginas e arquivos da interface,<br/>catálogo fechado e CSP`"]
     main ~~~ runtime
     security ~~~ correlation
     errors ~~~ telemetry
   end
 
   subgraph modules["Módulos de negócio"]
-    organizations["`**organizations**<br/>identidade global, organização<br/>e memberships`"]
-    access["`**access**<br/>login do navegador e sessão<br/>(tenant resolver planejado)`"]
-    projects["`**projects**`"]
-    entitlements["`**entitlements**`"]
-    payments["`**payments**`"]
-    audit["`**audit**`"]
+    organizations["`**organizations**<br/>identidade global, organização,<br/>memberships e convites`"]
+    access["`**access**<br/>login, sessão, tenant resolver<br/>e matriz de permissões`"]
+    projects["`**projects**<br/>projetos, participantes<br/>e tarefas`"]
+    entitlements["`**entitlements**<br/>planos, vigência<br/>e quota de projetos`"]
+    payments["`**payments**<br/>cobrança do plano PRO`"]
+    audit["`**audit**<br/>trilha de auditoria<br/>por organização`"]
     integrations["`**integrations**`"]
     organizations ~~~ payments
     access ~~~ audit
@@ -52,18 +55,19 @@ flowchart TB
     domainErrors ~~~ authorization
   end
 
-  subgraph legend["Legenda · seta tracejada: previsto"]
+  subgraph legend["Legenda"]
     direction LR
     legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendFuture["Futuro (P1/P2)"]
   end
 
-  bootstrap -.->|"compõe os módulos"| modules
-  modules -.->|"usam o kernel compartilhado"| shared
+  bootstrap -->|"compõe os módulos"| modules
+  modules -->|"usam o kernel compartilhado"| shared
   shared ~~~ legend
 
-  class main,security,runtime,errors,correlation,contracts,domainErrors,tenancy,legendImplemented implemented
-  class organizations,access implemented
-  class telemetry,projects,entitlements,payments,audit,authorization,legendPlanned planned
+  class main,security,runtime,errors,correlation,telemetry,web,legendImplemented implemented
+  class contracts,domainErrors,tenancy,authorization implemented
+  class organizations,access,projects,entitlements,audit implemented
+  class payments,legendPlanned planned
   class integrations,legendFuture future
   class bootstrap,modules,shared boundary
   class legend legendBox

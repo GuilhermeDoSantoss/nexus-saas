@@ -8,3 +8,12 @@
 !backend/gradle.lockfile
 !backend/buildscript-gradle.lockfile
 !backend/src/main/**
+# The interface: manifest, lockfile, build configuration, the page files and the sources. Tests,
+# lint configuration, node_modules and any local build output stay out.
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/.npmrc
+!frontend/vite.config.js
+!frontend/content-security-policy.js
+!frontend/*.html
+!frontend/src/**

@@ -154,6 +154,17 @@ erros aparecia como 5,5% e era 16,6%. Um cliente insistente poderia esconder uma
 `NexusServerErrors`, `NexusReadLatencyHigh` e os dois painéis equivalentes deixaram de contar o `429`.
 Os 137 s medidos antes para esses dois alertas limparem vinham dessa diluição; o valor real é 257 s.
 
+**A mesma diluição pelas páginas da interface (`WEB-01`, 2026-12-27).** A aplicação passou a servir
+as páginas e os arquivos da interface, que respondem `200` em milissegundos sem tocar o banco e
+continuam respondendo enquanto a API falha. Contados no total, repetiriam o defeito acima: cada
+carregamento de página soma várias requisições rápidas e bem-sucedidas ao denominador da taxa de
+erro e à distribuição de latência. As duas regras e os dois painéis passaram a deixar fora do total
+os endereços da interface (`uri!~"/|/home|/assets/.*"`); um `5xx` em qualquer endereço continua
+contando como erro. Dois cenários novos do `promtool` provam os dois lados (a regra sem o filtro
+reprova), e `ObservabilityConfigurationFilesTest` falha se uma página for acrescentada ao catálogo
+sem entrar no filtro ou se o filtro citar um endereço que não é página. **O disparo real dos
+alertas (laboratório de 40 minutos) não foi repetido depois dessa mudança**: a prova é a sintética.
+
 O laboratório também confere que nenhum alerta está ativo antes dos sintomas e que todos limpam
 depois da recuperação. Os cenários em que cada regra **não** deve disparar são sintéticos
 (`alerts.test.yml`, com `promtool`).
@@ -174,9 +185,9 @@ depois da recuperação. Os cenários em que cada regra **não** deve disparar s
 |---|---|---|
 | Redação | `SensitiveDataRedactorTest` (7) | Cada padrão removido; identificadores, rotas e códigos preservados; aplicada a valores aninhados pelo customizador |
 | Medidores | `TelemetryIntegrationTest` (4) | Problema contado por status e código; provisionamento contado uma vez, por ação; ação depois do commit roda no commit e nunca no rollback, com o gerenciador de transações real; nenhum medidor da suíte tem rótulo de tenant ou identidade, nem valor com identificador |
-| Regras de alerta | `AlertRulesIntegrationTest` (3), `promtool test rules` | 17 cenários sintéticos: cada regra tem ao menos um em que dispara e um em que fica em silêncio; configuração do Prometheus e do collector validada com as imagens fixadas do Compose |
+| Regras de alerta | `AlertRulesIntegrationTest` (3), `promtool test rules` | 19 cenários sintéticos: cada regra tem ao menos um em que dispara e um em que fica em silêncio; configuração do Prometheus e do collector validada com as imagens fixadas do Compose |
 | Disparo real | `scripts/observability-alerts-demo.sh` | Falhas reais, tempos na seção 5.1 |
-| Configuração | `ObservabilityConfigurationFilesTest` (2), `promtool check rules`, `otelcol validate` | 10 regras válidas, cada uma com runbook existente; configuração do collector válida. Mutações: rótulo `tenant_id` num painel e runbook inexistente num alerta, as duas reprovadas |
+| Configuração | `ObservabilityConfigurationFilesTest` (3), `promtool check rules`, `otelcol validate` | 10 regras válidas, cada uma com runbook existente; configuração do collector válida; as regras e os painéis de erro e latência deixam fora do total exatamente as páginas do catálogo da interface. Mutações: rótulo `tenant_id` num painel, runbook inexistente num alerta e página fora do filtro, todas reprovadas |
 | Ponta a ponta | `scripts/observability-demo.sh` (22 verificações; cria a própria pessoa e a própria organização, sem depender de outro laboratório) | Métricas no Prometheus, `401` achado no Tempo pelo correlation id, linha de log achada no Loki pelo correlation id, nenhuma credencial, JWT ou e-mail na última hora de logs do Loki, 4 dashboards e 3 fontes de dados provisionados, seis alvos no ar, contadores de recusa desde a subida, lock de migração livre, 10 regras com runbook |
 | Recusas por limite | [Vizinho barulhento](runbooks/noisy-neighbor.md), validação em runtime | Aumento da métrica igual ao número de recusas de cada cenário do laboratório de abuso; `NexusRateLimitRefusals` em `firing` |
 

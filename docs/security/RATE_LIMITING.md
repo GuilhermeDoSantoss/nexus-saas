@@ -140,13 +140,19 @@ meio-tempo.
 
 ## 7. O que fica para o `WEB-11`
 
-O que depende dos arquivos estáticos e do checkout, e por isso não existe ainda:
+**Entregue antes, com as páginas (`WEB-01`, 2026-12-27):** a CSP das páginas da interface
+(`default-src 'none'`, scripts, estilos, fontes e imagens só do mesmo origin, sem inline e sem
+`eval`), o cache e o `Content-Type` dos estáticos, e a regra de limite para eles: páginas e
+arquivos consomem só o limite por endereço de rede (100 por segundo, rajada de 200) e não o limite
+anônimo, que um único carregamento de página esgotaria
+([interface web](../architecture/WEB_FRONTEND.md), seção 4).
 
-- CSP das páginas do frontend (scripts e estilos do mesmo origin, sem inline) e a política dedicada
-  e mínima da rota de checkout (`GOV-20`), que precisa carregar o SDK do PagBank;
+O que continua para o `WEB-11`:
+
+- a política dedicada e mínima da rota de checkout (`GOV-20`), que precisa carregar o SDK do
+  PagBank e depende de `GOV-22`;
 - `Permissions-Policy` e `Cross-Origin-Opener-Policy`, que só têm efeito em documentos;
-- cache e `Content-Type` dos estáticos;
-- revisão de acessibilidade.
+- revisão de segurança e de acessibilidade do conjunto de telas.
 
 A CSP de API desta entrega continua valendo para todas as rotas de API quando as páginas chegarem.
 

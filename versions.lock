@@ -3,8 +3,9 @@
 # This file is an index for people. It does NOT drive the build: the enforced sources are the
 # Gradle lockfiles (backend/gradle.lockfile, backend/buildscript-gradle.lockfile,
 # settings-gradle.lockfile), gradle/libs.versions.toml, gradle/wrapper/gradle-wrapper.properties,
-# Dockerfile, compose.yaml and .github/workflows/. InfrastructureImagePinningTest fails the build
-# when the [images] section, the Gradle version or the Spring Boot version below drift from them.
+# frontend/package.json and frontend/package-lock.json, Dockerfile, compose.yaml and
+# .github/workflows/. InfrastructureImagePinningTest fails the build when the [images] section,
+# the Gradle version or the Spring Boot version below drift from them.
 #
 # Evidence, compatibility notes and scan results: docs/architecture/STACK.md.
 # Verified on 2026-12-20.
@@ -38,11 +39,37 @@ cyclonedx-plugin = 3.6.1
 [build-classpath-security-constraints]
 guava = 33.7.2-jre
 
+# Interface (WEB-01), verified on 2026-12-27. Exact versions in frontend/package.json; the full
+# tree, with an integrity hash per package, in frontend/package-lock.json.
+[frontend-runtime]
+bootstrap = 5.3.9
+popperjs-core = 2.11.8
+lucide = 1.96.0
+fontsource-variable-inter = 6.0.1
+
+[frontend-tooling]
+node = 22.23.5
+npm = 10.9.9
+vite = 7.3.8
+vitest = 5.1.2
+jsdom = 31.3.0
+playwright-test = 1.63.0
+axe-core-playwright = 4.14.1
+eslint = 10.17.0
+stylelint = 18.3.0
+html-validate = 11.30.0
+prettier = 3.10.3
+
 [images]
 postgres = postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
 keycloak = keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
 backend-runtime = eclipse-temurin:21.0.13.1_2-jre-noble@sha256:db4cf61361c5cea7f09b6bbfecfc909f5be488e00f8fb03a17c4426df1e05a25
 backend-build = gradle:8.14.9-jdk21-alpine@sha256:86055155d352a434da0de8dd7705536fc7c56a27929a11ffbf70f257f1a3af61
+# Interface build stage of the Dockerfile and frontend job of the pipeline (WEB-01), verified on
+# 2026-12-27. The Playwright image supplies the browsers of the browser tests; its tag is the
+# @playwright/test version of frontend/package-lock.json.
+frontend-build = node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+playwright = mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
 gitleaks = zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
 trivy = aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 buildkit = moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c

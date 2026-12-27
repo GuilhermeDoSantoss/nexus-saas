@@ -189,6 +189,77 @@ tests:
       - {eval_time: 14m, alertname: NexusServerErrors, exp_alerts: []}
       - {eval_time: 14m, alertname: NexusReadLatencyHigh, exp_alerts: []}
 
+  # Many visitors load the interface while the API is down: 100 requests per second for pages and
+  # their files, answered from the image in under 5 ms, and the three API requests per second fail
+  # or take a second. The interface must not hide the outage; over every answer the error rate would
+  # be 2.9% and the p95 under 200 ms.
+  - interval: 15s
+    input_series:
+      - series: http_server_requests_seconds_count{method="GET",uri="/app/api/v1/session",status="503"}
+        values: 0+45x60
+      - series: http_server_requests_seconds_count{method="GET",uri="/",status="200"}
+        values: 0+300x60
+      - series: http_server_requests_seconds_count{method="GET",uri="/home",status="304"}
+        values: 0+300x60
+      - series: http_server_requests_seconds_count{method="GET",uri="/assets/**",status="200"}
+        values: 0+900x60
+      - series: http_server_requests_seconds_bucket{method="GET",uri="/app/api/v1/session",status="503",le="0.2"}
+        values: 0x60
+      - series: http_server_requests_seconds_bucket{method="GET",uri="/app/api/v1/session",status="503",le="1"}
+        values: 0+45x60
+      - series: http_server_requests_seconds_bucket{method="GET",uri="/app/api/v1/session",status="503",le="+Inf"}
+        values: 0+45x60
+      - series: http_server_requests_seconds_bucket{method="GET",uri="/assets/**",status="200",le="0.2"}
+        values: 0+900x60
+      - series: http_server_requests_seconds_bucket{method="GET",uri="/assets/**",status="200",le="1"}
+        values: 0+900x60
+      - series: http_server_requests_seconds_bucket{method="GET",uri="/assets/**",status="200",le="+Inf"}
+        values: 0+900x60
+      - series: http_server_requests_seconds_bucket{method="GET",uri="/",status="200",le="0.2"}
+        values: 0+300x60
+      - series: http_server_requests_seconds_bucket{method="GET",uri="/",status="200",le="1"}
+        values: 0+300x60
+      - series: http_server_requests_seconds_bucket{method="GET",uri="/",status="200",le="+Inf"}
+        values: 0+300x60
+      - series: http_server_requests_seconds_bucket{method="GET",uri="/home",status="304",le="0.2"}
+        values: 0+300x60
+      - series: http_server_requests_seconds_bucket{method="GET",uri="/home",status="304",le="1"}
+        values: 0+300x60
+      - series: http_server_requests_seconds_bucket{method="GET",uri="/home",status="304",le="+Inf"}
+        values: 0+300x60
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: NexusServerErrors
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: Server error rate above 5%
+              runbook_url: docs/operations/runbooks/postgresql-connection-failure.md
+      - eval_time: 11m
+        alertname: NexusReadLatencyHigh
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: p95 of reads above 200 ms
+              runbook_url: docs/operations/runbooks/noisy-neighbor.md
+
+  # A page of the interface itself fails with 5xx while nothing else is requested: an address left
+  # out of the total still counts as an error, so a broken delivery is not silent.
+  - interval: 15s
+    input_series:
+      - series: http_server_requests_seconds_count{method="GET",uri="/app/api/v1/session",status="200"}
+        values: 0+15x60
+      - series: http_server_requests_seconds_count{method="GET",uri="/assets/**",status="500"}
+        values: 0+15x60
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: NexusServerErrors
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: Server error rate above 5%
+              runbook_url: docs/operations/runbooks/postgresql-connection-failure.md
+
   # Three requests wait for a connection from 1m to 6m.
   - interval: 15s
     input_series:

@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.bootstrap.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.bootstrap.web.PageResponseHeaders;
 import com.guilhermedosantoss.nexus.testsupport.BrowserSession;
 import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
@@ -180,6 +181,33 @@ class RateLimitHttpIntegrationTest {
     assertThat(refusedAsInvalid).isEqualTo(60);
     assertThat(response.statusCode()).isEqualTo(429);
     assertThat(ProblemDocument.of(response).code()).isEqualTo("request.rate_limited");
+  }
+
+  /**
+   * One page view is several requests (the document and the files it loads), so the pages are
+   * charged to the client address only, never to the anonymous budget sized for API calls: sixty
+   * requests for pages and files are answered where the ninth anonymous API call is refused. The
+   * address budget still bounds them, and the refusal carries the policy of documents and is never
+   * stored by the browser in place of the page.
+   */
+  @Test
+  void pagesAndTheirFilesAreLimitedByTheClientAddressOnly() {
+    List<String> pageView = List.of("/", "/assets/fixture-style.css", "/assets/fixture-app.js");
+    for (int request = 0; request < 60; request++) {
+      assertThat(http.get(pageView.get(request % pageView.size())).statusCode())
+          .as("request %d of the address budget", request + 1)
+          .isEqualTo(200);
+    }
+
+    HttpResponse<String> refused = http.get("/home");
+
+    assertThat(refused.statusCode()).isEqualTo(429);
+    assertThat(ProblemDocument.of(refused).code()).isEqualTo("request.rate_limited");
+    assertThat(refused.headers().firstValue("Retry-After")).isPresent();
+    assertThat(refused.headers().firstValue("Content-Security-Policy"))
+        .hasValue(PageResponseHeaders.CONTENT_SECURITY_POLICY);
+    assertThat(refused.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+    assertThat(refused.headers().allValues("Set-Cookie")).isEmpty();
   }
 
   /**

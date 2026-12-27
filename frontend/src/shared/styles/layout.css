@@ -1,0 +1,155 @@
+/*
+ * Page structure shared by the internal screens: the application header, the content column and
+ * the page heading. A page composes these; it does not redefine widths or gutters.
+ */
+
+/* Content column: one maximum width and one gutter for header, main and footer. */
+.nx-container {
+  width: 100%;
+  max-width: var(--nx-content-width);
+  padding-inline: var(--nx-space-4);
+  margin-inline: auto;
+}
+
+.nx-container--narrow {
+  max-width: var(--nx-content-width-narrow);
+}
+
+@media (width >= 768px) {
+  .nx-container {
+    padding-inline: var(--nx-space-8);
+  }
+}
+
+/* ------------------------------------------------------------------- application header */
+
+/* Sticky, so the brand, the current context and the account menu stay reachable while scrolling. */
+.nx-app-header {
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+  background-color: var(--nx-color-surface);
+  border-bottom: 1px solid var(--nx-color-border);
+}
+
+.nx-app-header__bar {
+  display: flex;
+  gap: var(--nx-space-4);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--nx-header-height);
+}
+
+.nx-app-header__actions {
+  display: flex;
+  gap: var(--nx-space-2);
+  align-items: center;
+}
+
+/* ------------------------------------------------------------------------------- brand */
+.nx-brand {
+  display: inline-flex;
+  gap: var(--nx-space-2);
+  align-items: center;
+  font-size: var(--nx-font-size-lg);
+  font-weight: var(--nx-font-weight-semibold);
+  color: var(--nx-color-text);
+  text-decoration: none;
+  letter-spacing: var(--nx-letter-spacing-tight);
+  border-radius: var(--nx-radius-sm);
+}
+
+.nx-brand:hover {
+  color: var(--nx-color-text);
+}
+
+.nx-brand__mark {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.nx-brand--on-brand,
+.nx-brand--on-brand:hover {
+  color: var(--nx-color-text-on-brand);
+}
+
+.nx-brand--lg {
+  font-size: var(--nx-font-size-xl);
+}
+
+.nx-brand--lg .nx-brand__mark {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+/* ------------------------------------------------------------------------- page regions */
+.nx-main {
+  padding-block: var(--nx-space-8) var(--nx-space-16);
+}
+
+.nx-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-4);
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: var(--nx-space-6);
+}
+
+.nx-page-header__title {
+  margin: 0;
+  font-size: var(--nx-font-size-2xl);
+}
+
+.nx-page-header__subtitle {
+  margin: var(--nx-space-1) 0 0;
+  color: var(--nx-color-text-muted);
+}
+
+@media (width >= 768px) {
+  .nx-page-header__title {
+    font-size: var(--nx-font-size-3xl);
+  }
+}
+
+/* Vertical rhythm between the blocks of a page, without per-block margins. */
+.nx-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-6);
+}
+
+.nx-stack--sm {
+  gap: var(--nx-space-3);
+}
+
+/*
+ * Label and value pairs (session details, resource properties). As many columns as fit with at
+ * least 20rem each, so a long value such as an identifier stays on one line where there is room
+ * and the list becomes a single column where there is not.
+ */
+.nx-detail-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--nx-space-4);
+  margin: 0;
+}
+
+.nx-detail-list__term {
+  font-size: var(--nx-font-size-sm);
+  font-weight: var(--nx-font-weight-medium);
+  color: var(--nx-color-text-muted);
+}
+
+.nx-detail-list__value {
+  margin: var(--nx-space-1) 0 0;
+  color: var(--nx-color-text);
+}
+
+.nx-footer {
+  padding-block: var(--nx-space-6);
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-muted);
+  border-top: 1px solid var(--nx-color-border);
+}

@@ -36,6 +36,9 @@ public final class BrowserSession {
   public static final String SESSION_PATH = "/app/api/v1/session";
   public static final String LOGOUT_PATH = "/app/logout";
 
+  /** Where a successful sign-in lands: the start page of the interface. */
+  public static final String HOME_PATH = "/home";
+
   private static final Duration TIMEOUT = Duration.ofSeconds(10);
 
   private final HttpClient client =

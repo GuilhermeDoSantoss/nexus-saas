@@ -1,7 +1,8 @@
 # Architecture Decision Records
 
-> **Summary (EN):** Index of architectural decisions. All records are currently *Proposed* and
-> await approval by the project owner; none is backed by running code yet.
+> **Summary (EN):** Index of architectural decisions. The status column says which records were
+> accepted by the project owner and which are still proposed; the acceptance of the records that
+> remain proposed is tracked as `GOV-11`.
 
 ## Como usar
 
@@ -25,9 +26,9 @@
 | [ADR-005](ADR-005-contextual-rbac.md) | RBAC contextual por tenant e por recurso | Proposto | P0 |
 | [ADR-006](ADR-006-transactions-and-quota-enforcement.md) | Transações, concorrência e quota atômica | Proposto | P0 |
 | [ADR-007](ADR-007-payment-integration-strategy.md) | Estratégia de integração de pagamentos | Proposto | P0 |
-| [ADR-008](ADR-008-transactional-outbox-and-rabbitmq.md) | Transactional Outbox e RabbitMQ | Proposto | P1 |
-| [ADR-009](ADR-009-tenant-scoped-redis-cache.md) | Cache Redis tenant-scoped | Proposto | P1 |
-| [ADR-010](ADR-010-framework-free-frontend.md) | Frontend HTML/CSS/JavaScript sem framework | Proposto | P0 |
+| [ADR-008](ADR-008-transactional-outbox-and-rabbitmq.md) | Transactional Outbox e RabbitMQ | **Aceito** em 2026-12-27 como direção; implementação só depois do aceite do P0 | P1 |
+| [ADR-009](ADR-009-tenant-scoped-redis-cache.md) | Cache Redis tenant-scoped | **Aceito** em 2026-12-27, condicionado a necessidade medida; nunca como autoridade de autorização, quota ou confirmação financeira | P1 |
+| [ADR-010](ADR-010-framework-free-frontend.md) | Frontend HTML/CSS/JavaScript sem framework | **Aceito** em 2026-12-27; fundação implementada no `WEB-01` ([interface web](../architecture/WEB_FRONTEND.md)) | P0 |
 | [ADR-011](ADR-011-deployment-and-observability.md) | Deployment por profiles e observabilidade | Proposto | P0 |
 | [ADR-012](ADR-012-subscription-expiration-and-reversals.md) | Expiração de assinatura, estornos e chargebacks | Proposto | P0 |
 | [ADR-013](ADR-013-lookup-function-ownership.md) | Propriedade e privilégios das funções de lookup anteriores ao contexto de tenant | **Aceito** em 2026-12-21 (`GOV-23`). Mecanismo em `main` e validado com fixtures (`ISO-03`); primeira função de produção (`IAM-04`); função de memberships e Tenant Resolver pendentes (`ORG-02`, `ISO-06`) | P0 |

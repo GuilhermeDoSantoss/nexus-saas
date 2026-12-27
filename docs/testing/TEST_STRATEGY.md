@@ -32,8 +32,10 @@ Regras operacionais (anotações, proibições, checklist): [`.junie/guidelines_
 | Integração | Use case + transação + banco; controller + segurança + banco | Spring + PostgreSQL | Local (seletivo) e CI |
 | Segurança | Autenticação, CSRF, JWT, autorização, isolamento, IDOR | Spring + PostgreSQL; Keycloak real em subconjunto | CI (Keycloak); local (demais) |
 | Contrato | Problem Details, OpenAPI × comportamento, stubs do provedor | Spring + stub HTTP | Local e CI |
-| Frontend (módulos) | Cliente HTTP, utilitários, componentes | Vitest | Local e CI |
-| E2E | Jornadas completas pelo navegador | App + PostgreSQL + Keycloak + Playwright | CI; subconjunto local |
+| Frontend (módulos) | Cliente HTTP, utilitários, componentes, tokens de design (contraste) e as próprias regras de lint | Vitest com jsdom | Local e CI (desde o `WEB-01`) |
+| Frontend (navegador, sobre o build) | Páginas reais no Chromium, com o backend simulado por interceptação: estados de carregamento, vazio e erro, teclado e foco, acessibilidade (axe), ausência de erro no console, de rolagem horizontal e de dado em web storage, nas larguras de desktop e de telefone. As páginas do produto são as do build; a referência do Design System, que não entra no build, é aberta no servidor de desenvolvimento | Playwright + `vite preview` | Local e CI (desde o `WEB-01`) |
+| Entrega da interface | A aplicação serve páginas e arquivos com os cabeçalhos, o cache, a CSP e a cadeia de segurança corretos, e recusa subir com o build incompleto | Spring + PostgreSQL, com um build de fixture | Local e CI |
+| E2E | Jornadas completas pelo navegador. **Hoje:** login real pelo Keycloak até a página de início (`npm run e2e:runtime`, 4 testes), local. **Jornadas de produto:** `WEB-12` e `VAL-01` | App + PostgreSQL + Keycloak + Playwright | Local hoje; CI com `WEB-12` |
 | Homologação de sandbox | Três meios de pagamento no provedor | Sandbox externo | Manual, com autorização |
 | Performance | Cenários de leitura e escrita. Meta de laboratório do Blueprint v3.1: 50 req/s por 10 min com p95 de leitura de 200 ms — **hipótese a medir, não resultado**; registrar hardware, dataset, versão, warm-up, duração, concorrência, taxa de erros, p50/p95/p99 e throughput | k6 | Ambiente autorizado |
 | Recuperação | Banco indisponível (a aplicação falha fechada, a readiness reporta e o serviço se recupera sem intervenção quando o banco volta); backup e restore em ambiente isolado, com RTO e RPO medidos | PostgreSQL isolado | Ambiente autorizado |

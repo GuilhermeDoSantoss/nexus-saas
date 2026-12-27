@@ -6,11 +6,12 @@ flowchart TB
   accTitle: Visão geral do produto Nexus SaaS
   accDescr {
     Cinco papéis de pessoas e um integrador usam o Nexus SaaS. O produto oferece
-    organizações e convites, projetos e tarefas, planos FREE e PRO com quotas,
-    trilha de auditoria e checkout do plano PRO. Toda operação fica sob isolamento
-    entre organizações e controle de acesso. Essas capacidades estão planejadas;
-    hoje existe a fundação executável, com contrato de erros padronizado e contexto
-    de tenant por transação. A cobrança pelo PagBank está em validação.
+    organizações e convites, projetos e tarefas, planos FREE e PRO com quotas e
+    trilha de auditoria: essas capacidades estão implementadas no backend e são
+    usadas pela API. Toda operação fica sob isolamento entre organizações e controle
+    de acesso, também implementados. O checkout do plano PRO está planejado e a
+    cobrança pelo PagBank está em validação. A interface web tem a fundação e as
+    primeiras páginas; as telas do produto estão em construção.
   }
 
   subgraph people["Quem usa"]
@@ -41,7 +42,7 @@ flowchart TB
   end
 
   pagbank[["`**PagBank**<br/>sandbox`"]]
-  foundation["`**Fundação executável**<br/>build, segurança HTTP, erros RFC 9457,<br/>contexto de tenant por transação,<br/>roles do banco, CI`"]
+  foundation["`**Fundação executável**<br/>build, segurança HTTP, erros RFC 9457,<br/>contexto de tenant por transação,<br/>roles do banco, CI, base da interface web`"]
 
   subgraph legend["Legenda · seta tracejada: previsto"]
     legendImplemented["Implementado"] ~~~ legendPerson["Pessoa"]
@@ -49,16 +50,16 @@ flowchart TB
     legendPlanned["Planejado (P0)"] ~~~ legendExternal[["Sistema externo"]]
   end
 
-  people -.->|"usam"| capabilities
-  capabilities -.->|"sempre sob"| guarantees
+  people -->|"usam pela API;<br/>telas em construção"| capabilities
+  capabilities -->|"sempre sob"| guarantees
   capabilities -.->|"cobrança do PRO"| pagbank
-  guarantees -.->|"construídas sobre"| foundation
+  guarantees -->|"construídas sobre"| foundation
   foundation ~~~ legend
 
   class owner,admin,manager,member,viewer,legendPerson person
   class integrator,legendExternal external
-  class orgs,work,plans,audit,checkout,isolation,access,legendPlanned planned
+  class checkout,legendPlanned planned
   class pagbank,legendValidation validation
-  class foundation,legendImplemented implemented
+  class foundation,orgs,work,plans,audit,isolation,access,legendImplemented implemented
   class people,capabilities,guarantees boundary
   class legend legendBox

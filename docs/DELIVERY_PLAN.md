@@ -239,7 +239,7 @@ módulos porque o registro de identidade e a resolução de tenant só fazem sen
 
 | # | Título proposto | Microtarefas | Depende de |
 |---|---|---|---|
-| 36 | `build(frontend): bootstrap vite project with lint and test tooling` | WEB-01 | 2 |
+| 36 | `build(frontend): bootstrap vite project with lint and test tooling`. **Entregue para revisão em 2026-12-27** como `feat(frontend): serve the web interface foundation from the application`: além do projeto, a aplicação já serve as páginas com CSP, e o pipeline ganhou o job do frontend e a análise CodeQL de JavaScript (`GOV-37`) | WEB-01 | 2 |
 | 37 | `feat(frontend): add shared api client and component library` | WEB-02 | 36, 10 |
 | 38 | `feat(frontend): add landing and product pages` | WEB-03 | 36 |
 | 39 | `feat(frontend): add sign-in, onboarding and organization switcher` | WEB-04 | 37, 25 |
@@ -247,7 +247,7 @@ módulos porque o registro de identidade e a resolução de tenant só fazem sen
 | 41 | `feat(frontend): add projects and tasks management` | WEB-07 | 39, 32 |
 | 42 | `feat(frontend): add dashboard with live organization data` | WEB-05 | 41, 33 |
 | 43 | `feat(frontend): add plans, usage, audit and settings pages` | WEB-08, WEB-10 | 39, 33, 34 |
-| 44 | `feat(security): apply content security policy and security headers` | WEB-11, SEC-02 | 43 |
+| 44 | `feat(security): apply content security policy and security headers`. A CSP das páginas foi antecipada para o item 36; ficam aqui a política do checkout, `Permissions-Policy`, `Cross-Origin-Opener-Policy` e a revisão de acessibilidade | WEB-11, SEC-02 | 43 |
 
 ### 3.7 Payment Processing
 

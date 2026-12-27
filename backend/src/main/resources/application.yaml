@@ -90,11 +90,27 @@ server:
         # Sent on top-level navigations (the return from the identity provider) but not on
         # cross-site sub-requests or form posts.
         same-site: lax
+  # Compression of the interface's text files only (WEB-01): style sheets, scripts and vector
+  # images, which a browser fetches once and then keeps for a year. The list is explicit, and
+  # deliberately leaves out every JSON type: an API answer is never compressed, so the length of a
+  # compressed body can never be used to guess a value it carries (BREACH). Fonts are already
+  # compressed. The pages themselves are a few kilobytes and carry a strong entity tag, which the
+  # container never compresses (the tag names the exact bytes).
+  compression:
+    enabled: true
+    mime-types: text/css,text/javascript,image/svg+xml
+    min-response-size: 1KB
   # In-flight requests finish before the JVM stops, so a restart does not cut a transaction that
   # was about to commit.
   shutdown: graceful
 
 nexus:
+  web:
+    # Where the built interface is (WEB-01): the pages of the catalog (StaticPage) and their
+    # assets/ directory. A Spring resource location ending in a slash. No default: the image sets
+    # it to the directory it copies the build to, and a deployment without it fails to start
+    # instead of starting without pages. See WebFrontendSettings.
+    root: ${NEXUS_WEB_ROOT}
   identity:
     # Identity providers whose principals may be registered as identities (IAM-04). The same
     # variable that pins the `iss` of every token above, so the two cannot drift apart.

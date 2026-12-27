@@ -34,16 +34,17 @@ class HttpSecurityIntegrationTest {
 
   /**
    * Deny-by-default proof. The list mixes routes that will exist later (payment notifications, API
-   * documentation, an operator console) with the container error path. None has a filter chain of
-   * its own, so every one must end in the catch-all chain. The browser routes ({@code /app/**})
-   * have their own chain and their own proofs in {@code BrowserLoginIntegrationTest}. A 404 here
-   * would mean the request reached the dispatcher, i.e. that routes can be probed without
-   * authentication.
+   * documentation, an operator console) with the container error path and with a file name of the
+   * built interface, which is not an address of the page catalog. None has a filter chain of its
+   * own, so every one must end in the catch-all chain. The browser routes ({@code /app/**}) have
+   * their own chain and their own proofs in {@code BrowserLoginIntegrationTest}; the pages of the
+   * interface, the only public addresses besides the probes, have theirs in {@code
+   * StaticPageDeliveryIntegrationTest}. A 404 here would mean the request reached the dispatcher,
+   * i.e. that routes can be probed without authentication.
    */
   @ParameterizedTest
   @ValueSource(
       strings = {
-        "/",
         "/index.html",
         "/console/api/v1/organizations",
         "/webhooks/payments/pagbank",
@@ -86,6 +87,7 @@ class HttpSecurityIntegrationTest {
    * Guards the reason CSRF protection is off on the stateless chains (see {@code
    * HttpSecurityConfiguration}): with the CSRF filter enabled, each anonymous state-changing
    * request allocated an HTTP session. The request must be refused and leave no state behind.
+   * {@code /} is the entry page for {@code GET}; any other method on it is an unknown route.
    */
   @ParameterizedTest
   @ValueSource(
@@ -203,8 +205,10 @@ class HttpSecurityIntegrationTest {
   }
 
   /**
-   * Every surface answers with the security headers of a JSON API (SEC-02), success and refusal
-   * alike: one route per filter chain (health probe, integration API, browser API, catch-all).
+   * Every surface that answers JSON carries the security headers of a JSON API (SEC-02), success
+   * and refusal alike: one route per filter chain (health probe, integration API, browser API,
+   * catch-all). The fifth chain, of the pages, has the policy of documents instead ({@code
+   * StaticPageDeliveryIntegrationTest}).
    */
   @ParameterizedTest
   @ValueSource(

@@ -1,9 +1,9 @@
 #!/bin/sh
 # HTTP smoke test of the running local environment (compose.yaml): backend probes, deny-by-default
-# routes, the error contract (RFC 9457 problem details with a correlation id), the end-to-end token
-# flow against the real Keycloak (client credentials grant) and the browser login through the
-# backend-for-frontend (authorization code with PKCE, session, CSRF, logout), signing in as the
-# synthetic person of the local realm.
+# routes, the pages of the interface as the packaged image serves them, the error contract (RFC
+# 9457 problem details with a correlation id), the end-to-end token flow against the real Keycloak
+# (client credentials grant) and the browser login through the backend-for-frontend (authorization
+# code with PKCE, session, CSRF, logout), signing in as the synthetic person of the local realm.
 #
 # Reads ports, the sample service principal secret and the synthetic person's password from `.env`.
 # It never prints a secret, a token or a cookie value. Exit status is non-zero when any check fails.
@@ -95,7 +95,7 @@ expect_status "liveness probe is up" 200 "$APP_URL/actuator/health/liveness"
 expect_status "readiness probe is up (database reachable)" 200 "$APP_URL/actuator/health/readiness"
 
 echo "== Deny by default"
-expect_status "unknown route is denied to anonymous callers" 401 "$APP_URL/"
+expect_status "unknown route is denied to anonymous callers" 401 "$APP_URL/console"
 expect_status "sensitive actuator endpoint is denied" 401 "$APP_URL/actuator/env"
 expect_status "integration API rejects a request without token" 401 "$APP_URL/api/v1/smoke"
 expect_status "anonymous POST is denied" 401 -X POST "$APP_URL/console/api/v1/organizations"
@@ -104,7 +104,7 @@ echo "== Error contract (RFC 9457)"
 expect_problem "anonymous request is answered with a problem document" 401 \
   "auth.authentication_required" "$APP_URL/api/v1/smoke"
 expect_problem "catch-all denial is answered with a problem document" 401 \
-  "auth.authentication_required" "$APP_URL/"
+  "auth.authentication_required" "$APP_URL/console"
 client_id="smoke-test-0123456789"
 echoed_id=$(curl -sS --noproxy '*' --max-time 10 -o /dev/null -D - \
   -H "X-Correlation-Id: $client_id" "$APP_URL/api/v1/smoke" \
@@ -127,6 +127,58 @@ else
 fi
 expect_challenge "anonymous request is challenged with the bare scheme" 'Bearer' \
   "$APP_URL/api/v1/smoke"
+
+echo "== Interface (pages and their files, served by the application)"
+# What the integration tests prove with a fixture, checked here on the packaged image with the real
+# build output: the pages are there, every file they load is there, and the content security
+# policy of documents is the one the pages were written and tested under.
+header_of() { # header_of <name> <curl args...>: first value of a response header
+  name=$1
+  shift
+  curl -sS --noproxy '*' --max-time 10 -o /dev/null -D - "$@" \
+    | tr -d '\r' | grep -i "^$name:" | head -n 1 | sed 's/^[^:]*: *//'
+}
+expect_status "entry page is public" 200 "$APP_URL/"
+expect_status "start page is served" 200 "$APP_URL/home"
+expect_status "a build file name is not an address" 401 "$APP_URL/index.html"
+expect_status "the pages are read-only" 401 -X POST "$APP_URL/"
+# The same text the frontend's development server sends; the build fails when the application's
+# differs from it (PageContentSecurityPolicyTest), so this compares the image with both.
+expected_policy=$(sed -n 's/^export const DOCUMENT_CONTENT_SECURITY_POLICY = "\(.*\)";$/\1/p' \
+  frontend/content-security-policy.js)
+for page in / /home; do
+  policy=$(header_of 'Content-Security-Policy' "$APP_URL$page")
+  if [ -n "$expected_policy" ] && [ "$policy" = "$expected_policy" ]; then
+    report ok "page $page carries the content security policy of documents" "script-src 'self', no inline"
+  else
+    report fail "page $page carries the content security policy of documents" "got '${policy:-<none>}'"
+  fi
+done
+page_cache=$(header_of 'Cache-Control' "$APP_URL/")
+if [ "$page_cache" = "no-cache" ] && [ -n "$(header_of 'ETag' "$APP_URL/")" ]; then
+  report ok "a page is revalidated before reuse" "no-cache with an entity tag"
+else
+  report fail "a page is revalidated before reuse" "Cache-Control '${page_cache:-<none>}'"
+fi
+assets=$(for page in / /home; do
+  curl -sS --noproxy '*' --max-time 10 "$APP_URL$page" | grep -o '"/assets/[^"]*"' | tr -d '"'
+done | sort -u)
+asset_count=$(printf '%s\n' "$assets" | grep -c . || true)
+missing=0
+for asset in $assets; do
+  status=$(curl -sS --noproxy '*' --max-time 10 -o /dev/null -w '%{http_code}' "$APP_URL$asset" || true)
+  cache=$(header_of 'Cache-Control' "$APP_URL$asset")
+  case "$status $cache" in
+    "200 "*immutable*) ;;
+    *) missing=$((missing + 1)) ;;
+  esac
+done
+if [ "$asset_count" -gt 0 ] && [ "$missing" -eq 0 ]; then
+  report ok "every file the pages load is served and cached as immutable" "$asset_count files"
+else
+  report fail "every file the pages load is served and cached as immutable" \
+    "$missing of $asset_count missing or not immutable"
+fi
 
 echo "== Identity provider"
 expect_status "realm discovery document is served" 200 "$REALM_URL/.well-known/openid-configuration"
@@ -265,8 +317,8 @@ esac
 
 session_before=$(cookie_value NEXUS_SESSION)
 after_login=$(browser -o /dev/null -w '%{http_code} %{redirect_url}' "${callback:-$BROWSER_APP_URL/login/oauth2/code/keycloak}" || true)
-if [ "$after_login" = "302 $BROWSER_APP_URL/app/api/v1/session" ]; then
-  report ok "callback establishes the session" "302 to the session endpoint"
+if [ "$after_login" = "302 $BROWSER_APP_URL/home" ]; then
+  report ok "callback establishes the session" "302 to the start page"
 else
   report fail "callback establishes the session" "got ${after_login%% *}"
 fi

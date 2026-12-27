@@ -1,0 +1,462 @@
+<!doctype html>
+<!--
+  Design system reference: every token and component of the interface in one page, each in its
+  states. It is a working tool, used to review a visual change in all components at once and at
+  every screen width. Served by the development server only; the production build does not
+  include it (vite.config.js), and the application has no route for it.
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="robots" content="noindex" />
+    <title>Design System · Nexus</title>
+    <link rel="icon" type="image/svg+xml" href="/src/shared/brand/nexus-mark.svg" />
+    <link rel="stylesheet" href="/src/shared/styles/main.css" />
+    <link rel="stylesheet" href="/src/features/styleguide/styleguide.css" />
+    <script type="module" src="/src/features/styleguide/styleguide-page.js"></script>
+  </head>
+  <body>
+    <a class="nx-skip-link" href="#main">Ir para o conteúdo</a>
+
+    <header class="nx-app-header">
+      <div class="nx-container nx-app-header__bar">
+        <a class="nx-brand" href="/" aria-label="Nexus, página de entrada">
+          <img
+            class="nx-brand__mark"
+            src="/src/shared/brand/nexus-mark.svg"
+            alt=""
+            width="28"
+            height="28"
+          />
+          <span>Nexus</span>
+        </a>
+        <span class="badge nx-badge nx-badge--primary">Design System</span>
+      </div>
+    </header>
+
+    <main class="nx-main" id="main" tabindex="-1">
+      <div class="nx-container nx-stack">
+        <div class="nx-page-header">
+          <div>
+            <h1 class="nx-page-header__title">Design System</h1>
+            <p class="nx-page-header__subtitle">
+              Tokens e componentes da interface do Nexus, com os estados de cada um.
+            </p>
+          </div>
+        </div>
+
+        <section class="nx-sg-section" aria-labelledby="sg-brand">
+          <h2 class="nx-sg-section__title" id="sg-brand">Marca</h2>
+          <div class="nx-sg-row">
+            <span class="nx-brand nx-brand--lg">
+              <img
+                class="nx-brand__mark"
+                src="/src/shared/brand/nexus-mark.svg"
+                alt=""
+                width="36"
+                height="36"
+              />
+              <span>Nexus</span>
+            </span>
+            <span class="nx-sg-brand-surface">
+              <span class="nx-brand nx-brand--lg nx-brand--on-brand">
+                <img
+                  class="nx-brand__mark"
+                  src="/src/shared/brand/nexus-mark.svg"
+                  alt=""
+                  width="36"
+                  height="36"
+                />
+                <span>Nexus</span>
+              </span>
+            </span>
+          </div>
+        </section>
+
+        <section class="nx-sg-section" aria-labelledby="sg-colors">
+          <h2 class="nx-sg-section__title" id="sg-colors">Cores</h2>
+          <div id="sg-palette" class="nx-stack nx-stack--sm"></div>
+        </section>
+
+        <section class="nx-sg-section" aria-labelledby="sg-type">
+          <h2 class="nx-sg-section__title" id="sg-type">Tipografia</h2>
+          <div class="nx-stack nx-stack--sm">
+            <p class="nx-sg-type nx-sg-type--5xl">Projetos da sua empresa</p>
+            <p class="nx-sg-type nx-sg-type--3xl">Título de página</p>
+            <p class="nx-sg-type nx-sg-type--2xl">Título de seção</p>
+            <p class="nx-sg-type nx-sg-type--xl">Título de cartão ou diálogo</p>
+            <p class="nx-sg-type nx-sg-type--lg">Texto de destaque, usado em introduções.</p>
+            <p class="mb-0">
+              Texto padrão da interface: ações, descrições e conteúdo de tabelas (15 px).
+            </p>
+            <p class="small text-secondary mb-0">
+              Texto auxiliar: ajuda de campos, legendas e metadados (13 px).
+            </p>
+            <p class="nx-code mb-0">2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a</p>
+          </div>
+        </section>
+
+        <section class="nx-sg-section" aria-labelledby="sg-buttons">
+          <h2 class="nx-sg-section__title" id="sg-buttons">Botões</h2>
+          <div class="nx-sg-row">
+            <button class="btn btn-primary" type="button">Criar projeto</button>
+            <button class="btn btn-secondary" type="button">Cancelar</button>
+            <button class="btn nx-btn-ghost" type="button">Ver detalhes</button>
+            <button class="btn btn-outline-danger" type="button">Arquivar</button>
+            <button class="btn btn-danger" type="button">Remover membro</button>
+            <button class="btn btn-link" type="button">Saiba mais</button>
+          </div>
+          <div class="nx-sg-row">
+            <button class="btn btn-primary btn-sm" type="button">Pequeno</button>
+            <button class="btn btn-primary" type="button">Padrão</button>
+            <button class="btn btn-primary btn-lg" type="button">Grande</button>
+            <button
+              class="btn btn-secondary nx-btn-icon"
+              type="button"
+              aria-label="Atualizar"
+              data-sg-icon="refresh"
+            ></button>
+            <button class="btn btn-primary" type="button" data-sg-icon="plus">
+              <span>Novo projeto</span>
+            </button>
+          </div>
+          <div class="nx-sg-row">
+            <button class="btn btn-primary" type="button" disabled>Desabilitado</button>
+            <button class="btn btn-secondary" type="button" disabled>Desabilitado</button>
+            <button class="btn btn-primary" type="button" id="sg-busy">
+              <span>Salvar alterações</span>
+            </button>
+            <button
+              class="btn btn-secondary nx-btn--loading"
+              type="button"
+              disabled
+              aria-busy="true"
+            >
+              <span>Carregando</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="nx-sg-section" aria-labelledby="sg-forms">
+          <h2 class="nx-sg-section__title" id="sg-forms">Campos de formulário</h2>
+          <div class="row g-4">
+            <div class="col-md-6">
+              <label class="form-label" for="sg-name">Nome do projeto</label>
+              <input
+                class="form-control"
+                id="sg-name"
+                type="text"
+                placeholder="Ex.: Implantação do ERP"
+                aria-describedby="sg-name-help"
+              />
+              <div class="form-text" id="sg-name-help">
+                Aparece nas listas e nos relatórios da organização.
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="sg-role">Papel na organização</label>
+              <select class="form-select" id="sg-role">
+                <option>Membro</option>
+                <option>Administrador</option>
+                <option>Leitor</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="sg-invalid">Identificador</label>
+              <input
+                class="form-control is-invalid"
+                id="sg-invalid"
+                type="text"
+                value="Meu Projeto!"
+                aria-invalid="true"
+                aria-describedby="sg-invalid-error"
+              />
+              <div class="invalid-feedback" id="sg-invalid-error">
+                Use apenas letras minúsculas, números e hífens.
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="sg-valid">Prazo</label>
+              <input
+                class="form-control is-valid"
+                id="sg-valid"
+                type="date"
+                value="2027-03-31"
+                aria-describedby="sg-valid-ok"
+              />
+              <div class="valid-feedback" id="sg-valid-ok">Data disponível.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="sg-disabled">Organização</label>
+              <input
+                class="form-control"
+                id="sg-disabled"
+                type="text"
+                value="Aurora Engenharia"
+                disabled
+              />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="sg-description">Descrição</label>
+              <textarea class="form-control" id="sg-description" rows="2"></textarea>
+            </div>
+            <div class="col-12 nx-sg-row">
+              <div class="form-check">
+                <input class="form-check-input" id="sg-check" type="checkbox" checked />
+                <label class="form-check-label" for="sg-check">Mostrar projetos arquivados</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" id="sg-check-off" type="checkbox" />
+                <label class="form-check-label" for="sg-check-off">Somente minhas tarefas</label>
+              </div>
+              <div class="form-check">
+                <input
+                  class="form-check-input"
+                  id="sg-radio-a"
+                  type="radio"
+                  name="sg-radio"
+                  checked
+                />
+                <label class="form-check-label" for="sg-radio-a">Lista</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" id="sg-radio-b" type="radio" name="sg-radio" />
+                <label class="form-check-label" for="sg-radio-b">Quadro</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" id="sg-check-disabled" type="checkbox" disabled />
+                <label class="form-check-label" for="sg-check-disabled">
+                  Indisponível no seu plano
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="nx-sg-section" aria-labelledby="sg-status">
+          <h2 class="nx-sg-section__title" id="sg-status">Badges e avatares</h2>
+          <div class="nx-sg-row">
+            <span class="badge nx-badge">A fazer</span>
+            <span class="badge nx-badge nx-badge--primary">Em andamento</span>
+            <span class="badge nx-badge nx-badge--warning">Bloqueada</span>
+            <span class="badge nx-badge nx-badge--success">
+              <span class="nx-badge__dot" aria-hidden="true"></span>
+              Concluída
+            </span>
+            <span class="badge nx-badge nx-badge--danger">Atrasada</span>
+          </div>
+          <div class="nx-sg-row" id="sg-avatars"></div>
+        </section>
+
+        <section class="nx-sg-section" aria-labelledby="sg-alerts">
+          <h2 class="nx-sg-section__title" id="sg-alerts">Alertas</h2>
+          <div class="alert alert-info" role="status">
+            O plano gratuito inclui até 5 projetos ativos.
+          </div>
+          <div class="alert alert-success" role="status">
+            Projeto arquivado. A vaga volta a ficar disponível.
+          </div>
+          <div class="alert alert-warning" role="status">
+            Você atingiu o limite de projetos ativos do plano.
+          </div>
+          <div class="alert alert-danger mb-0" role="alert">
+            <p class="alert-heading">Não foi possível salvar</p>
+            Outra pessoa alterou este projeto enquanto você editava. Revise a versão atual antes de
+            salvar de novo.
+          </div>
+        </section>
+
+        <section class="nx-sg-section" aria-labelledby="sg-table">
+          <h2 class="nx-sg-section__title" id="sg-table">Tabela, navegação e paginação</h2>
+          <nav aria-label="Trilha de navegação">
+            <ol class="breadcrumb">
+              <li class="breadcrumb-item"><a href="#sg-table">Aurora Engenharia</a></li>
+              <li class="breadcrumb-item"><a href="#sg-table">Projetos</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Implantação do ERP</li>
+            </ol>
+          </nav>
+          <div class="card mt-3">
+            <!--
+              A table wider than the screen scrolls inside this wrapper. The wrapper is a named,
+              focusable region so that a keyboard user can scroll it with the arrow keys.
+            -->
+            <section class="table-responsive" aria-label="Tarefas do exemplo" tabindex="0">
+              <table class="table table-hover">
+                <caption class="visually-hidden">Exemplo de tabela de tarefas</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Tarefa</th>
+                    <th scope="col">Responsável</th>
+                    <th scope="col">Situação</th>
+                    <th scope="col">Prazo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Mapear processos de compras</td>
+                    <td>Ana Souza</td>
+                    <td><span class="badge nx-badge nx-badge--primary">Em andamento</span></td>
+                    <td>12/02/2027</td>
+                  </tr>
+                  <tr>
+                    <td>Migrar cadastro de fornecedores</td>
+                    <td>Bruno Lima</td>
+                    <td><span class="badge nx-badge nx-badge--warning">Bloqueada</span></td>
+                    <td>20/02/2027</td>
+                  </tr>
+                  <tr>
+                    <td>Treinar equipe financeira</td>
+                    <td>Sem responsável</td>
+                    <td><span class="badge nx-badge">A fazer</span></td>
+                    <td>05/03/2027</td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+          </div>
+          <nav class="mt-3" aria-label="Paginação do exemplo">
+            <ul class="pagination">
+              <li class="page-item disabled"><span class="page-link">Anterior</span></li>
+              <li class="page-item"><a class="page-link" href="#sg-table">Próxima</a></li>
+            </ul>
+          </nav>
+        </section>
+
+        <section class="nx-sg-section" aria-labelledby="sg-loading">
+          <h2 class="nx-sg-section__title" id="sg-loading">Carregamento e estado vazio</h2>
+          <div class="row g-4">
+            <div class="col-md-6">
+              <div class="card" aria-hidden="true">
+                <div class="card-body placeholder-glow nx-stack nx-stack--sm">
+                  <span class="placeholder nx-skeleton nx-skeleton--title"></span>
+                  <span class="placeholder nx-skeleton nx-skeleton--text"></span>
+                  <span class="placeholder nx-skeleton nx-skeleton--short"></span>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="card" id="sg-empty"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="nx-sg-section" aria-labelledby="sg-overlays">
+          <h2 class="nx-sg-section__title" id="sg-overlays">Sobreposições e avisos</h2>
+          <div class="nx-sg-row">
+            <button
+              class="btn btn-secondary"
+              type="button"
+              data-bs-toggle="modal"
+              data-bs-target="#sg-modal"
+            >
+              Abrir diálogo
+            </button>
+            <button
+              class="btn btn-secondary"
+              type="button"
+              data-bs-toggle="offcanvas"
+              data-bs-target="#sg-drawer"
+              aria-controls="sg-drawer"
+            >
+              Abrir painel lateral
+            </button>
+            <div class="dropdown">
+              <button
+                class="btn btn-secondary dropdown-toggle"
+                type="button"
+                data-bs-toggle="dropdown"
+                aria-expanded="false"
+              >
+                Ações
+              </button>
+              <ul class="dropdown-menu">
+                <li><button class="dropdown-item" type="button">Editar</button></li>
+                <li><button class="dropdown-item" type="button">Duplicar</button></li>
+                <li><hr class="dropdown-divider" /></li>
+                <li><button class="dropdown-item" type="button">Arquivar</button></li>
+              </ul>
+            </div>
+            <button
+              class="btn btn-secondary"
+              type="button"
+              data-bs-toggle="tooltip"
+              data-bs-title="Disponível para proprietários e administradores"
+            >
+              Dica de contexto
+            </button>
+            <button class="btn btn-outline-danger" type="button" id="sg-confirm">
+              Confirmar exclusão
+            </button>
+          </div>
+          <div class="nx-sg-row">
+            <button class="btn btn-secondary" type="button" data-sg-toast="success">
+              Aviso de sucesso
+            </button>
+            <button class="btn btn-secondary" type="button" data-sg-toast="info">
+              Aviso informativo
+            </button>
+            <button class="btn btn-secondary" type="button" data-sg-toast="danger">
+              Aviso de erro
+            </button>
+          </div>
+          <p class="text-secondary mb-0" id="sg-confirm-result" aria-live="polite"></p>
+        </section>
+      </div>
+    </main>
+
+    <div class="modal fade" id="sg-modal" tabindex="-1" aria-labelledby="sg-modal-title">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 class="modal-title" id="sg-modal-title">Novo projeto</h2>
+            <button
+              class="btn-close"
+              type="button"
+              data-bs-dismiss="modal"
+              aria-label="Fechar"
+            ></button>
+          </div>
+          <div class="modal-body">
+            <label class="form-label" for="sg-modal-name">Nome do projeto</label>
+            <input class="form-control" id="sg-modal-name" type="text" />
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">
+              Cancelar
+            </button>
+            <button class="btn btn-primary" type="button" data-bs-dismiss="modal">
+              Criar projeto
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      class="offcanvas offcanvas-end"
+      id="sg-drawer"
+      tabindex="-1"
+      aria-labelledby="sg-drawer-title"
+    >
+      <div class="offcanvas-header">
+        <h2 class="offcanvas-title" id="sg-drawer-title">Detalhes da tarefa</h2>
+        <button
+          class="btn-close"
+          type="button"
+          data-bs-dismiss="offcanvas"
+          aria-label="Fechar"
+        ></button>
+      </div>
+      <div class="offcanvas-body">
+        <p class="text-secondary">
+          O painel lateral mostra detalhes sem tirar a pessoa da lista em que estava.
+        </p>
+        <button class="btn btn-secondary" type="button" data-bs-dismiss="offcanvas">
+          Fechar painel
+        </button>
+      </div>
+    </div>
+  </body>
+</html>

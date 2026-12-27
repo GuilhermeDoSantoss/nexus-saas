@@ -10,7 +10,8 @@
 Status: **implementado** (`IAM-02`, com o registro de identidade do `IAM-04`). Visão gráfica:
 [diagrama 08](../diagrams/README.md). Provas: `BrowserLoginIntegrationTest`,
 `CrossSiteRequestExposureIntegrationTest` e a jornada real contra o Keycloak em
-`scripts/smoke-test.sh`. O frontend que conduz o navegador ainda não existe (`WEB-01`).
+`scripts/smoke-test.sh`. A página de entrada (`/`) leva o navegador ao login e a página de início
+(`/home`) o recebe de volta ([interface web](../WEB_FRONTEND.md), `WEB-01`).
 
 ## 1. Login
 
@@ -40,8 +41,8 @@ sequenceDiagram
     A->>D: RegisterIdentityUseCase(iss, sub): INSERT sem leitura<br/>e lookup.identity_of_principal
     D-->>A: IdentityId e primeiro acesso
     Note over A: Só agora a sessão é autenticada:<br/>id de sessão trocado, tokens guardados na sessão
-    A-->>B: 302 para /app/api/v1/session<br/>NEXUS_SESSION HttpOnly, Secure, SameSite=Lax
-    B->>A: GET /app/api/v1/session
+    A-->>B: 302 para /home (página de início)<br/>NEXUS_SESSION HttpOnly, Secure, SameSite=Lax
+    B->>A: GET /home e, pela página, GET /app/api/v1/session
     A-->>B: 200 identityId, firstAccess e endereço de logout do provedor<br/>cookie XSRF-TOKEN legível por script
 ```
 
@@ -122,8 +123,9 @@ recusado pelo Keycloak (`400`, observado no ambiente local).
 
 - Limites da sessão (`IAM-06`): 30 min de inatividade e 8 h desde o login, ambos com `401 auth.session_expired` ([sessão do navegador](../../security/BROWSER_SESSION.md)).
 - Sessão na memória de uma instância: reiniciar a aplicação encerra as sessões (ADR-004).
-- O destino depois do login é o endpoint de sessão; com o frontend (`WEB-01`) passa a ser a tela
-  inicial, também fixa.
+- O destino depois do login é a página de início (`/home`): um caminho fixo do catálogo de páginas,
+  nunca lido da requisição, então o login não serve de redirecionador aberto. Uma falha no retorno
+  do provedor ainda responde Problem Details em JSON, sem página própria (`WEB-10`).
 - O realm local registra apenas `http://localhost:8080` como redirect URI.
 - Refresh token: não é usado; a sessão da aplicação é a credencial depois do login.
 

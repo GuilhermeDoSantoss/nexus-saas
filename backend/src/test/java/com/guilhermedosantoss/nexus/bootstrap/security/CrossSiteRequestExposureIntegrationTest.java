@@ -67,7 +67,12 @@ class CrossSiteRequestExposureIntegrationTest {
     this.port = port;
   }
 
-  /** One path per stateless chain: integration API, management, catch-all. */
+  /**
+   * One path per stateless chain that guards something: integration API, management, catch-all. The
+   * chain of the pages is left out because it has nothing to authenticate for: it serves the same
+   * public document to everyone and accepts no state-changing method ({@code
+   * StaticPageDeliveryIntegrationTest}).
+   */
   @ParameterizedTest
   @ValueSource(strings = {API_ROUTE, "/actuator/health", "/console/organizations"})
   void browserAttachedCredentialsAuthenticateNobody(String path) {
@@ -191,12 +196,13 @@ class CrossSiteRequestExposureIntegrationTest {
 
   /**
    * Tripwire: a chain that authenticates through the browser must carry CSRF protection. Exactly
-   * one chain does (the browser chain, with the OIDC login), and it has it; the three stateless
-   * chains accept no browser credential.
+   * one chain does (the browser chain, with the OIDC login), and it has it; the four stateless
+   * chains (management, integration API, pages of the interface, catch-all) accept no browser
+   * credential. The count is part of the tripwire: a sixth chain has to be reviewed here.
    */
   @Test
   void everyChainThatAcceptsBrowserCredentialsHasCsrfProtection() {
-    assertThat(chains).hasSize(4);
+    assertThat(chains).hasSize(5);
     for (SecurityFilterChain chain : chains) {
       assertThat(BrowserCredentialFilters.violations(chain.getFilters()))
           .as("browser credential filters without CSRF protection in %s", chain)

@@ -1,0 +1,233 @@
+/*
+ * Layout of the design system reference page. Swatches take their color from a class per token:
+ * the content security policy forbids inline styles, also on this development page, so the page
+ * exercises the same constraints as the product.
+ */
+.nx-sg-section {
+  padding: var(--nx-space-6);
+  background-color: var(--nx-color-surface);
+  border: 1px solid var(--nx-color-border);
+  border-radius: var(--nx-radius-lg);
+}
+
+.nx-sg-section__title {
+  margin: 0 0 var(--nx-space-5);
+  font-size: var(--nx-font-size-xl);
+}
+
+.nx-sg-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-3);
+  align-items: center;
+}
+
+.nx-sg-row + .nx-sg-row {
+  margin-top: var(--nx-space-4);
+}
+
+.nx-sg-brand-surface {
+  padding: var(--nx-space-4) var(--nx-space-6);
+  background-color: var(--nx-color-surface-brand);
+  border-radius: var(--nx-radius-lg);
+}
+
+.nx-sg-type {
+  margin: 0;
+  font-weight: var(--nx-font-weight-semibold);
+  line-height: var(--nx-line-height-tight);
+  letter-spacing: var(--nx-letter-spacing-tight);
+}
+
+.nx-sg-type--5xl {
+  font-size: var(--nx-font-size-5xl);
+  font-weight: var(--nx-font-weight-bold);
+}
+
+.nx-sg-type--3xl {
+  font-size: var(--nx-font-size-3xl);
+}
+
+.nx-sg-type--2xl {
+  font-size: var(--nx-font-size-2xl);
+}
+
+.nx-sg-type--xl {
+  font-size: var(--nx-font-size-xl);
+}
+
+.nx-sg-type--lg {
+  font-size: var(--nx-font-size-lg);
+  font-weight: var(--nx-font-weight-regular);
+  line-height: var(--nx-line-height-normal);
+  color: var(--nx-color-text-muted);
+  letter-spacing: 0;
+}
+
+.nx-sg-scale {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: var(--nx-space-2);
+}
+
+.nx-sg-scale__name {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--nx-font-size-sm);
+  font-weight: var(--nx-font-weight-medium);
+  color: var(--nx-color-text-muted);
+}
+
+.nx-sg-swatch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-1);
+  font-size: var(--nx-font-size-xs);
+  color: var(--nx-color-text-muted);
+}
+
+.nx-sg-swatch__color {
+  height: 2.75rem;
+  border: 1px solid var(--nx-color-border);
+  border-radius: var(--nx-radius-md);
+}
+
+.nx-sg-swatch__color--neutral-0 {
+  background-color: var(--nx-neutral-0);
+}
+
+.nx-sg-swatch__color--neutral-50 {
+  background-color: var(--nx-neutral-50);
+}
+
+.nx-sg-swatch__color--neutral-100 {
+  background-color: var(--nx-neutral-100);
+}
+
+.nx-sg-swatch__color--neutral-200 {
+  background-color: var(--nx-neutral-200);
+}
+
+.nx-sg-swatch__color--neutral-300 {
+  background-color: var(--nx-neutral-300);
+}
+
+.nx-sg-swatch__color--neutral-400 {
+  background-color: var(--nx-neutral-400);
+}
+
+.nx-sg-swatch__color--neutral-500 {
+  background-color: var(--nx-neutral-500);
+}
+
+.nx-sg-swatch__color--neutral-600 {
+  background-color: var(--nx-neutral-600);
+}
+
+.nx-sg-swatch__color--neutral-700 {
+  background-color: var(--nx-neutral-700);
+}
+
+.nx-sg-swatch__color--neutral-800 {
+  background-color: var(--nx-neutral-800);
+}
+
+.nx-sg-swatch__color--neutral-900 {
+  background-color: var(--nx-neutral-900);
+}
+
+.nx-sg-swatch__color--indigo-50 {
+  background-color: var(--nx-indigo-50);
+}
+
+.nx-sg-swatch__color--indigo-100 {
+  background-color: var(--nx-indigo-100);
+}
+
+.nx-sg-swatch__color--indigo-200 {
+  background-color: var(--nx-indigo-200);
+}
+
+.nx-sg-swatch__color--indigo-300 {
+  background-color: var(--nx-indigo-300);
+}
+
+.nx-sg-swatch__color--indigo-400 {
+  background-color: var(--nx-indigo-400);
+}
+
+.nx-sg-swatch__color--indigo-500 {
+  background-color: var(--nx-indigo-500);
+}
+
+.nx-sg-swatch__color--indigo-600 {
+  background-color: var(--nx-indigo-600);
+}
+
+.nx-sg-swatch__color--indigo-700 {
+  background-color: var(--nx-indigo-700);
+}
+
+.nx-sg-swatch__color--indigo-800 {
+  background-color: var(--nx-indigo-800);
+}
+
+.nx-sg-swatch__color--indigo-900 {
+  background-color: var(--nx-indigo-900);
+}
+
+.nx-sg-swatch__color--indigo-950 {
+  background-color: var(--nx-indigo-950);
+}
+
+.nx-sg-swatch__color--violet-400 {
+  background-color: var(--nx-violet-400);
+}
+
+.nx-sg-swatch__color--violet-500 {
+  background-color: var(--nx-violet-500);
+}
+
+.nx-sg-swatch__color--sky-400 {
+  background-color: var(--nx-sky-400);
+}
+
+.nx-sg-swatch__color--sky-500 {
+  background-color: var(--nx-sky-500);
+}
+
+.nx-sg-swatch__color--green-50 {
+  background-color: var(--nx-green-50);
+}
+
+.nx-sg-swatch__color--green-600 {
+  background-color: var(--nx-green-600);
+}
+
+.nx-sg-swatch__color--green-700 {
+  background-color: var(--nx-green-700);
+}
+
+.nx-sg-swatch__color--amber-50 {
+  background-color: var(--nx-amber-50);
+}
+
+.nx-sg-swatch__color--amber-500 {
+  background-color: var(--nx-amber-500);
+}
+
+.nx-sg-swatch__color--amber-800 {
+  background-color: var(--nx-amber-800);
+}
+
+.nx-sg-swatch__color--red-50 {
+  background-color: var(--nx-red-50);
+}
+
+.nx-sg-swatch__color--red-600 {
+  background-color: var(--nx-red-600);
+}
+
+.nx-sg-swatch__color--red-700 {
+  background-color: var(--nx-red-700);
+}

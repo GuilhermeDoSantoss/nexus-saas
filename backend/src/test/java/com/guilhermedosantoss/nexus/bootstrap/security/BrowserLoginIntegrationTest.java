@@ -113,7 +113,7 @@ class BrowserLoginIntegrationTest {
             authorization.get("state"));
 
     assertThat(callback.statusCode()).isEqualTo(302);
-    assertThat(BrowserSession.location(callback).getPath()).isEqualTo(BrowserSession.SESSION_PATH);
+    assertThat(BrowserSession.location(callback).getPath()).isEqualTo(BrowserSession.HOME_PATH);
     String sessionAfterLogin = browser.cookie(BrowserSession.SESSION_COOKIE).orElseThrow();
     assertThat(sessionAfterLogin).as("session fixation").isNotEqualTo(sessionBeforeLogin);
 
@@ -155,7 +155,7 @@ class BrowserLoginIntegrationTest {
 
     assertThat(callback.statusCode()).isEqualTo(302);
     assertThat(BrowserSession.location(callback).toString())
-        .endsWith(BrowserSession.SESSION_PATH)
+        .endsWith(BrowserSession.HOME_PATH)
         .doesNotContain("attacker");
   }
 
