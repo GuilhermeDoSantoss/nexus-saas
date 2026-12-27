@@ -81,3 +81,54 @@ describe('lint rules of the interface', () => {
     expect(await violations("console.log('session', 1);", FEATURE)).toContain('no-console');
   });
 });
+
+describe('direction of the imports', () => {
+  const importing = (specifier) => `import { x } from '${specifier}'; export const y = x;`;
+
+  it.each([
+    ['a sibling feature', '../entry/entry-page.js'],
+    ['a sibling feature through the source root', '../../features/entry/entry-page.js'],
+    ['a file above the source tree', '../../../vite.config.js'],
+    ['a path from the root of the server', '/src/features/entry/entry-page.js'],
+  ])('reject a feature importing %s', async (_case, specifier) => {
+    expect(await violations(importing(specifier), FEATURE)).toContain('no-restricted-imports');
+  });
+
+  it.each([
+    ['its own folder', './home-sections.js'],
+    ['a shared component', '../../shared/components/toast.js'],
+    ['the shared client', '../../shared/api/session-api.js'],
+    ['a package', 'lucide'],
+    ['a file of a package', 'bootstrap/js/src/modal.js'],
+  ])('allow a feature importing %s', async (_case, specifier) => {
+    expect(await violations(importing(specifier), FEATURE)).toEqual([]);
+  });
+
+  it.each([
+    ['a component', 'src/shared/components/example.js', '../../features/home/home-page.js'],
+    ['the client', 'src/shared/api/example.js', '../../features/home/home-page.js'],
+    ['a utility', 'src/shared/utils/example.js', '../../features/entry/entry-page.js'],
+  ])('reject %s of shared importing a feature', async (_case, file, specifier) => {
+    expect(await violations(importing(specifier), file)).toContain('no-restricted-imports');
+  });
+
+  it('reject the API layer importing a component, and allow the opposite', async () => {
+    expect(
+      await violations(importing('../components/toast.js'), 'src/shared/api/example.js'),
+    ).toContain('no-restricted-imports');
+    expect(
+      await violations(importing('../api/http-client.js'), 'src/shared/components/example.js'),
+    ).toEqual([]);
+  });
+
+  it('allow shared code importing shared code and packages', async () => {
+    const component = 'src/shared/components/example.js';
+
+    expect(await violations(importing('../utils/dom.js'), component)).toEqual([]);
+    expect(await violations(importing('./icon.js'), component)).toEqual([]);
+    expect(await violations(importing('lucide'), component)).toEqual([]);
+    expect(
+      await violations(importing('../utils/cancellation.js'), 'src/shared/api/example.js'),
+    ).toEqual([]);
+  });
+});

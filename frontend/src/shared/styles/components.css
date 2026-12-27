@@ -315,6 +315,75 @@
   margin-bottom: 0;
 }
 
+/* The ways out an alert offers, below its text. They wrap, so no button shrinks on a phone. */
+.nx-alert__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-2);
+  margin-top: var(--nx-space-3);
+}
+
+/* ---------------------------------------------------------------------------- error state */
+
+/* What a region shows when its data could not be loaded: the message, then the ways out. */
+.nx-error-state {
+  display: grid;
+  gap: var(--nx-space-4);
+}
+
+.nx-error-state > .alert {
+  margin-bottom: 0;
+}
+
+.nx-error-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-2);
+}
+
+/* ------------------------------------------------------------- session notice in an overlay */
+
+/*
+ * The notice of an ended session, inside a dialog or a drawer of the page, sits between the
+ * header and the body: outside the body, which the screen redraws. It takes the side padding the
+ * body has, keeps its height when the body scrolls, and leaves the gap below to the body's own
+ * top padding.
+ */
+.modal-content > .nx-session-notice {
+  flex: none;
+  margin: var(--nx-space-3) var(--bs-modal-padding) 0;
+}
+
+.offcanvas > .nx-session-notice {
+  flex: none;
+  margin: 0 var(--bs-offcanvas-padding-x);
+}
+
+/* ----------------------------------------------------------------------------- pagination */
+
+/*
+ * Position on the left, the two moves on the right. On a narrow screen the row wraps and the
+ * buttons keep their full size, so the touch targets never shrink.
+ */
+.nx-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nx-pagination__status {
+  margin: 0;
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-muted);
+}
+
+.nx-pagination__actions {
+  display: flex;
+  gap: var(--nx-space-2);
+}
+
 /* ------------------------------------------------------------------------- account menu */
 
 /* The trigger of the account dropdown in the header: avatar, and a caret on wide screens. */

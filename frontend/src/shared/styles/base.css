@@ -71,7 +71,6 @@ a {
 .form-control:focus-visible,
 .form-select:focus-visible,
 .form-check-input:focus-visible,
-.page-link:focus-visible,
 .btn-close:focus-visible {
   outline: 0;
 }

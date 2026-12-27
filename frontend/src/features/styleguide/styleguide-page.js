@@ -1,9 +1,10 @@
 /**
  * Design system reference page (development server only).
  *
- * Calls no API. It renders the components that are built by script (palette, avatars, empty
- * state, icons) and wires the interactive ones (dialog, drawer, dropdown, tooltip, toasts,
- * confirmation, busy button), so each can be reviewed and tested in isolation from the screens.
+ * It renders the components that are built by script (palette, avatars, empty state, icons) and
+ * wires the interactive ones (dialog, drawer, dropdown, tooltip, toasts, confirmation, busy
+ * button), so each can be reviewed and tested in isolation from the screens. The components that
+ * work with the API are demonstrated with data kept in memory (data-demos.js).
  */
 import 'bootstrap/js/src/dropdown.js';
 import 'bootstrap/js/src/modal.js';
@@ -11,12 +12,13 @@ import 'bootstrap/js/src/offcanvas.js';
 import Tooltip from 'bootstrap/js/src/tooltip.js';
 import { FolderOpen, Plus, RefreshCw } from 'lucide';
 import { avatar } from '../../shared/components/avatar.js';
-import { setButtonBusy } from '../../shared/components/busy-button.js';
+import { runWhileBusy } from '../../shared/components/busy-button.js';
 import { confirmAction } from '../../shared/components/confirm-dialog.js';
 import { emptyState } from '../../shared/components/empty-state.js';
 import { icon } from '../../shared/components/icon.js';
 import { showToast } from '../../shared/components/toast.js';
 import { el, render } from '../../shared/utils/dom.js';
+import { wireDataDemos } from './data-demos.js';
 
 /** Scales shown in the palette; each step has a matching class in styleguide.css. */
 const PALETTE = [
@@ -128,13 +130,13 @@ function wireInteractions() {
     }
   });
   const busy = /** @type {HTMLButtonElement | null} */ (document.getElementById('sg-busy'));
-  busy?.addEventListener('click', () => {
-    setButtonBusy(busy, true);
+  busy?.addEventListener('click', () =>
     // Stands in for a request: the button is released after a moment so the state can be seen.
-    window.setTimeout(() => setButtonBusy(busy, false), 1500);
-  });
+    runWhileBusy(busy, () => new Promise((resolve) => window.setTimeout(resolve, 1500))),
+  );
 }
 
 renderPalette();
 renderComponents();
 wireInteractions();
+wireDataDemos();

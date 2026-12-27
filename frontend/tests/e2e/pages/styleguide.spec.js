@@ -29,10 +29,12 @@ test.describe('design system', () => {
       'Tipografia',
       'Botões',
       'Campos de formulário',
+      'Formulário com envio',
       'Badges e avatares',
       'Alertas',
       'Tabela, navegação e paginação',
       'Carregamento e estado vazio',
+      'Estado de erro',
       'Sobreposições e avisos',
     ]);
     await expect(page.locator('.nx-sg-swatch')).toHaveCount(35);
@@ -200,6 +202,23 @@ test.describe('design system', () => {
     await expect(button).toBeDisabled();
     await expect(button).toHaveAttribute('aria-busy', 'true');
     await expect(button).toBeEnabled({ timeout: 5000 });
+  });
+
+  test('the busy button has the focus again when it is released', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'Keyboard navigation is exercised in the desktop project.');
+    const button = page.getByRole('button', { name: 'Salvar alterações' });
+    await button.focus();
+
+    await page.keyboard.press('Enter');
+    await expect(button).toBeDisabled();
+    // A browser takes the focus away from a control that becomes disabled.
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement === document.body))
+      .toBe(true);
+
+    await expect(button).toBeEnabled({ timeout: 5000 });
+    // Back where the person was: the next Tab does not start from the top of the page.
+    await expect(button).toBeFocused();
   });
 
   test('every focusable control shows a visible focus indicator', async ({ page, isMobile }) => {

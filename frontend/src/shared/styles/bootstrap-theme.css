@@ -371,6 +371,23 @@ textarea.form-control {
   border-bottom-width: 0;
 }
 
+/* ------------------------------------------------------------------------------ list groups */
+
+/*
+ * A list sits on the surface that contains it (a card, a panel), separated by the same hairline
+ * the tables use. Bootstrap would paint each row with the page background, which is not the
+ * colour of a surface here.
+ */
+.list-group {
+  --bs-list-group-bg: transparent;
+  --bs-list-group-color: var(--nx-color-text);
+  --bs-list-group-border-color: var(--nx-color-border);
+  --bs-list-group-item-padding-x: var(--nx-space-4);
+  --bs-list-group-item-padding-y: var(--nx-space-3);
+
+  font-size: var(--nx-font-size-md);
+}
+
 /* ----------------------------------------------------------------------------------- badges */
 .badge {
   --bs-badge-font-size: var(--nx-font-size-xs);
@@ -435,6 +452,18 @@ textarea.form-control {
 
 .modal-footer {
   padding: 0 var(--nx-space-6) var(--nx-space-5);
+}
+
+/*
+ * On a phone the actions of a dialog are stacked and as wide as the dialog: two labelled buttons
+ * rarely fit side by side, and a wrapped row leaves them misaligned. The order stays the one of
+ * the document, so what the eye and the keyboard meet first is the same control.
+ */
+@media (width < 576px) {
+  .modal-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 .modal-backdrop,
@@ -533,7 +562,7 @@ textarea.form-control {
   --bs-toast-max-width: 24rem;
 }
 
-/* --------------------------------------------------------------- breadcrumb and pagination */
+/* ------------------------------------------------------------------------------ breadcrumb */
 .breadcrumb {
   --bs-breadcrumb-font-size: var(--nx-font-size-sm);
   --bs-breadcrumb-margin-bottom: 0;
@@ -550,40 +579,6 @@ textarea.form-control {
 .breadcrumb-item a:hover {
   color: var(--nx-color-link);
   text-decoration: underline;
-}
-
-.pagination {
-  --bs-pagination-font-size: var(--nx-font-size-md);
-  --bs-pagination-padding-x: var(--nx-space-3);
-  --bs-pagination-padding-y: var(--nx-space-1);
-  --bs-pagination-color: var(--nx-color-text);
-  --bs-pagination-bg: var(--nx-color-surface);
-  --bs-pagination-border-color: var(--nx-color-border-strong);
-  --bs-pagination-border-radius: var(--nx-radius-md);
-  --bs-pagination-hover-color: var(--nx-color-text);
-  --bs-pagination-hover-bg: var(--nx-color-surface-sunken);
-  --bs-pagination-hover-border-color: var(--nx-color-border-control);
-  --bs-pagination-focus-color: var(--nx-color-text);
-  --bs-pagination-focus-bg: var(--nx-color-surface);
-  --bs-pagination-focus-box-shadow: var(--nx-focus-ring);
-  --bs-pagination-active-color: var(--nx-color-on-primary);
-  --bs-pagination-active-bg: var(--nx-color-primary);
-  --bs-pagination-active-border-color: var(--nx-color-primary);
-  --bs-pagination-disabled-color: var(--nx-color-text-subtle);
-  --bs-pagination-disabled-bg: var(--nx-color-surface-sunken);
-  --bs-pagination-disabled-border-color: var(--nx-color-border);
-
-  margin-bottom: 0;
-}
-
-.page-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--nx-control-height);
-}
-
-.page-link:focus {
-  z-index: 3;
 }
 
 /* ------------------------------------------------------------------------ loading skeleton */
