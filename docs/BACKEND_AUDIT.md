@@ -545,7 +545,9 @@ seguem sem autorização.
 ## 13. Aceites de 2026-12-27 e início do frontend
 
 Registro dos aceites dados pelo responsável depois da seção 12 e do efeito deles nos indicadores.
-Nada nesta seção altera código do backend além do que o `WEB-01` precisou para servir a interface.
+Nada nesta seção altera código do backend além do que o `WEB-01` precisou para servir a interface
+(seção 13.3) e do que o `WEB-04` precisou para identificar a pessoa e servir as páginas novas
+(seção 13.6).
 
 ### 13.1 Aceites e decisões
 
@@ -610,11 +612,43 @@ alterado, e a página não chama a API para um visitante sem sessão. O que ela 
 backend (limites dos planos, papéis, convites, auditoria e separação por organização) foi
 conferido contra as fontes listadas na [interface web](architecture/WEB_FRONTEND.md), seção 3.1.
 
-### 13.6 Parecer
+### 13.6 O que o `WEB-04` mudou no backend
 
-**GO para a sequência de telas (`WEB-04` em diante).** O `WEB-03` foi integrado em 2026-12-27
-(PR 99, merge `1c53173`), com o pipeline do merge verde. Continuam com o responsável, sem travar
+Duas coisas, ambas pequenas, e nenhuma regra de negócio.
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| `GET /app/api/v1/session` passa a publicar `displayName` (texto ou `null`) | O cabeçalho da interface identifica a pessoa pelo nome. O valor é o que a plataforma gravou no login (`GOV-27`, ADR-015), já validado e limitado pelo domínio; não é a claim crua, e a resposta continua sem token, sem subject e sem e-mail | `RegisteredIdentity`, `DefaultRegisterIdentityUseCase`, `AuthenticatedBrowserUser`, `SessionResponse`, `SessionController`, `openapi/nexus-api.yaml` |
+| Quatro páginas novas no catálogo de páginas estáticas: `/organizations`, `/new-organization`, `/overview` e `/invitation` | A aplicação só serve página que está no catálogo, com a mesma política de conteúdo, o mesmo cache e a mesma cadeia de segurança das existentes; ela recusa subir se o build não trouxer alguma | `StaticPage`, fixtures em `backend/src/test/resources/web-fixture/` |
+
+O nome viaja dentro do principal guardado na sessão, e por isso vale pelo login: mudou no provedor,
+aparece no login seguinte. A versão de serialização do principal mudou, o que não tem efeito
+prático porque a sessão fica na memória da instância e não sobrevive a um reinício (ADR-004).
+
+Nenhuma migration, nenhuma tabela, nenhuma permissão e nenhuma rota de negócio nova. Os seletores
+das regras de alerta e do painel, que deixam as páginas estáticas fora das taxas de erro e de
+latência da API, ganharam os quatro endereços. O destino depois do login continua fixo em `/home`:
+quem decide para onde a pessoa vai é a página de início, com o que a API responde.
+
+**O risco `R-19` nas duas telas que gravam.** A decisão continua pendente, e as telas foram
+desenhadas para não depender dela:
+
+- **Criação de organização.** O pedido leva `Idempotency-Key`. Se a resposta for um `503` depois de
+  um `COMMIT` que na verdade ocorreu, o reenvio com a mesma chave devolve a organização já criada,
+  em vez de criar outra. A tela orienta a enviar de novo sem alterar os dados.
+- **Aceite de convite.** Não há chave de idempotência, e não precisa: o convite é de uso único. Se
+  o aceite foi gravado e a resposta se perdeu, a nova tentativa recebe `409 invitation.not_pending`,
+  e a tela diz que, se a pessoa já aceitou, a organização está na lista dela.
+
+Nos dois casos a pessoa chega ao estado certo, mas depois de uma mensagem de erro que não
+precisaria existir. Corrigir o `R-19` continua recomendado.
+
+### 13.7 Parecer
+
+**GO para a sequência de telas.** O `WEB-03` foi integrado em 2026-12-27 (PR 99, merge `1c53173`),
+com o pipeline do merge verde; o `WEB-04` está em revisão. Continuam com o responsável, sem travar
 as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
-novos), relato privado de vulnerabilidades e `FND-10`. Falta também a decisão sobre o risco `R-19` (falha no `COMMIT` respondida como `503`),
-que convém fechar antes da primeira tela que grava dados (`WEB-04`). Travam pagamentos reais em
-sandbox, e só eles: `EXT-03`, `EXT-04` e `GOV-22`.
+novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
+`COMMIT` respondida como `503`), que as telas do `WEB-04` toleram (seção 13.6) e que convém fechar
+antes das telas de membros, projetos e tarefas, cujas alterações não são todas de uso único.
+Travam pagamentos reais em sandbox, e só eles: `EXT-03`, `EXT-04` e `GOV-22`.

@@ -18,7 +18,7 @@ flowchart LR
     Hoje estão declaradas as leituras de projetos e de tarefas. A cadeia do navegador
     atende o login OIDC com PKCE e a sessão em /app, exige o token CSRF em toda mutação,
     responde 401 sem sessão e 401 auth.login_failed a um login recusado. A cadeia das páginas
-    entrega, só em GET e HEAD, as páginas da interface (/ e /home) e os arquivos de /assets,
+    entrega, só em GET e HEAD, as páginas do catálogo da interface e os arquivos de /assets,
     sem ler credencial e sem criar sessão, com a política de conteúdo dos documentos. A
     cadeia padrão nega todas as outras rotas. Toda recusa sai como documento application/problem+json com code e
     correlationId. A cadeia das notificações financeiras está planejada; hoje essas rotas
@@ -39,7 +39,7 @@ flowchart LR
     management["`**managementSecurityFilterChain**<br/>@Order(1) · matcher /actuator/**`"]
     integrationApi["`**integrationApiSecurityFilterChain**<br/>@Order(2) · matcher /api/v1/**<br/>OAuth2 Resource Server (JWT)`"]
     browser["`**browserSecurityFilterChain**<br/>@Order(3) · /app/** e rotas de login OIDC<br/>OAuth2 Login com PKCE, sessão e CSRF`"]
-    pages["`**staticPagesSecurityFilterChain**<br/>@Order(4) · GET e HEAD de /, /home<br/>e /assets/** · sem credencial`"]
+    pages["`**staticPagesSecurityFilterChain**<br/>@Order(4) · GET e HEAD das páginas<br/>do catálogo e de /assets/** · sem credencial`"]
     fallback["`**defaultSecurityFilterChain**<br/>@Order(5) · qualquer outra rota`"]
   end
 

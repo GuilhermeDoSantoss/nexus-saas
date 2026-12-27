@@ -64,8 +64,11 @@ frontend/
   ```js
   import { withQuery } from '../../shared/api/http-client.js';
   import { createOrganizationScope } from '../../shared/api/organization-scope.js';
+  import { organizationInAddress } from '../../shared/utils/app-routes.js';
 
-  // O identificador vem da lista de organizações que o backend devolveu.
+  // A organização é a que o endereço da página nomeia (`?organization=<id>`), conferida pela
+  // forma. `null` quando o endereço não nomeia nenhuma: a página mostra "não encontrada".
+  const tenantId = organizationInAddress();
   const scope = createOrganizationScope(tenantId);
 
   // Leitura de uma lista: parâmetros por `withQuery`, nunca por concatenação.
@@ -100,11 +103,20 @@ frontend/
     `runWhileBusy`; região que falhou ao carregar usa `errorState`; lista paginada usa
     `createCursorPager` com `paginationControl`, que recebe a lista (`list`, com `tabindex="-1"`)
     para devolver o foco a ela quando o controle some.
-  - Toda página interna chama `watchSession` uma vez, depois de ler a sessão: é o que transforma
-    um `401` no aviso de sessão encerrada, em vez de uma mensagem diferente em cada tela, e o que
-    tira da tela os dados de quem saiu quando outra pessoa entra no mesmo navegador (a identidade
-    é conferida a cada retorno à aba). O aviso é um diálogo, ou um alerta dentro do diálogo ou
-    painel aberto ou ainda abrindo; a tela não abre um modal sobre outro.
+  - Toda página interna começa por `openAppPage` (`shared/components/app-page.js`), que lê a
+    sessão, manda o visitante à entrada, chama `watchSession`, lê as organizações e desenha o
+    cabeçalho, nessa ordem. Uma página não refaz esses passos por conta própria. `watchSession` é
+    o que transforma um `401` no aviso de sessão encerrada, em vez de uma mensagem diferente em
+    cada tela, e o que tira da tela os dados de quem saiu quando outra pessoa entra no mesmo
+    navegador (a identidade é conferida a cada retorno à aba). O aviso é um diálogo, ou um alerta
+    dentro do diálogo ou painel aberto ou ainda abrindo; a tela não abre um modal sobre outro.
+  - **A organização em tela vive no endereço** (`?organization=<id>`), e em nenhum outro lugar:
+    nem variável global, nem web storage, nem cookie. É o que deixa duas abas em duas
+    organizações sem interferência. Link para uma página de organização é montado por
+    `overviewAddress` (e pelas funções equivalentes das próximas telas), nunca por concatenação.
+  - Depois de uma ação que não deve ser repetida ao voltar (aceite de convite, encaminhamento do
+    início), a navegação usa `location.replace`. Marca de chegada no endereço (`created=1`) é
+    retirada com `history.replaceState` depois de mostrada.
   - Diálogo e painel lateral são sempre `Modal` e `Offcanvas` do Bootstrap, com o conteúdo que a
     tela redesenha dentro de `.modal-body` ou `.offcanvas-body`: é pelos eventos deles que o aviso
     de sessão sabe onde se desenhar, e é fora do corpo que ele fica a salvo de um redesenho.
@@ -122,7 +134,8 @@ frontend/
   edição.
 - `Idempotency-Key` em criação de organização e de pagamento, por `createIdempotentIntent()`: a
   mesma chave enquanto o conteúdo é o mesmo, chave nova quando a pessoa edita, intenção encerrada
-  na confirmação.
+  na confirmação. Só um formulário que envia essa chave passa `safeToRepeat` a `bindForm`; é o que
+  troca "confira antes de repetir" por "envie de novo, sem alterar os dados".
 
 ## 4. Segurança
 
@@ -147,8 +160,16 @@ frontend/
   uma a uma (`GOV-20`); nenhuma outra página carrega script ou frame de terceiros.
 - **Autorização**: esconder botão por role é só UX. Toda ação precisa funcionar corretamente
   quando o backend responde `403`/`404`.
-- O `tenantId` exibido e usado nas rotas vem da lista de organizações devolvida pelo backend;
-  trocar o valor na URL não concede acesso (o backend nega) e a tela trata a negação.
+- O `tenantId` usado nas rotas vem do endereço da página, conferido pela forma (UUID v4, uma
+  única ocorrência), e os links para uma organização são montados com os identificadores que o
+  backend listou. Trocar o valor na URL não concede acesso: o backend nega, e a tela mostra o
+  mesmo "não encontrada" para a organização que não existe e para a que não é da pessoa.
+- **Segredo que chega por link fica no fragmento** (`#token=`), nunca no caminho nem na query
+  string: o fragmento não é enviado ao servidor e não aparece em log, proxy, trace ou `Referer`.
+  O valor é lido uma vez, conferido pela forma, enviado só no corpo da requisição que o consome e
+  não é guardado em lugar nenhum. Link que abre outra aba a partir de uma página assim leva
+  `rel="noopener"`.
+- Abrir um link nunca executa uma alteração: a alteração sai de um botão que a pessoa aciona.
 - Dados de cartão: capturados e protegidos pelo mecanismo oficial do provedor (a validar na
   documentação oficial); nunca enviados em claro ao backend do Nexus, nunca logados no console.
 - Sem `console.log` de dados de negócio em build de produção.

@@ -21,10 +21,12 @@ contratação de planos.
 > product (organizations, memberships and invitations, projects, participants and tasks, FREE and
 > PRO plans with an atomic project quota, an append-only audit trail) behind deny-by-default HTTP
 > security, PostgreSQL Row-Level Security proven against a real database, an RFC 9457 error
-> contract and an OpenAPI 3.1 contract; and the foundation of the web interface (build, design
-> system, entry and start pages served by the application under a strict content security policy).
-> **The product screens are being built and no payment integration exists yet.** Every diagram
-> below marks what is implemented and what is only planned.
+> contract and an OpenAPI 3.1 contract; the foundation of the web interface (build, design system,
+> pages served by the application under a strict content security policy), the landing page and
+> the first product screens (sign-in through Keycloak, creating an organization, switching between
+> organizations, accepting an invitation). **The remaining product screens are being built and no
+> payment integration exists yet.** Every diagram below marks what is implemented and what is only
+> planned.
 
 **Nesta página:** [o problema](#o-problema-que-o-nexus-resolve) ·
 [o que existe hoje](#o-que-existe-hoje) · [o sistema em imagens](#o-sistema-em-imagens) ·
@@ -105,7 +107,8 @@ distingue cores.
 | Interface web: build com Vite, Design System próprio (tokens, fonte Inter servida pela aplicação, componentes com seus estados), página de entrada e página de início depois do login; páginas e arquivos entregues pela própria aplicação, na mesma origem da API, sob política de conteúdo sem script inline e sem origem de terceiros; nenhum token ao alcance do JavaScript | Implementado (`WEB-01`): testes de módulos, de navegador sobre o build com backend simulado, de navegador contra a aplicação real com Keycloak e 52 da entrega pelo backend | [interface web](docs/architecture/WEB_FRONTEND.md), [ADR-010](docs/adr/ADR-010-framework-free-frontend.md), [capturas](#capturas-de-tela) |
 | Cliente HTTP da interface e componentes que trabalham com a API: uma única camada sobre Fetch (sessão por cookie, CSRF, erros por código com texto próprio em português, limite de tempo, cancelamento, `ETag`/`If-Match`, `Idempotency-Key`, paginação por cursor); nada é repetido sozinho e uma alteração sem confirmação é dita como tal; resposta atrasada de uma organização nunca é entregue depois da troca; sessão encerrada no meio do trabalho é retomada em outra aba sem perder a página, e os dados de quem saiu deixam a tela quando outra pessoa entra no mesmo navegador. Formulário, estado de erro, paginação e aviso de sessão prontos para as telas | Implementado (`WEB-02`): 587 testes de módulos e, na data da entrega, 135 de navegador sobre o build e 7 contra a aplicação real com Keycloak, três deles exercitando o cliente contra os contratos reais; 96 mutações, todas detectadas. Nenhuma tela de produto usa a camada ainda | [interface web](docs/architecture/WEB_FRONTEND.md), seção 5 |
 | Landing page em `/`: para quem é o produto, como a equipe organiza projetos e tarefas, convites e os cinco papéis, separação dos dados por organização, FREE e PRO lado a lado e perguntas frequentes. Página estática, completa sem JavaScript. Só afirma o que o backend já impõe, com a fonte de cada afirmação registrada, e diz na própria página o que ainda não existe: um aviso no topo informa que as telas descritas estão em construção, o PRO aparece com o limite e o preço aprovados para a homologação e sem contratação, e as duas figuras do produto são ilustrações rotuladas, não capturas | Implementado (`WEB-03`, em revisão): 162 testes de navegador sobre o build e 7 contra a aplicação real; 44 alterações indevidas da página e dos estilos aplicadas uma a uma, todas detectadas; conferida em seis larguras, de 1440 a 360 px. A revisão desta entrega encontrou e corrigiu a falta do anel de foco do teclado nos botões primário e secundário, presente desde a fundação | [interface web](docs/architecture/WEB_FRONTEND.md), seção 3.1, [capturas](#capturas-de-tela) |
-| Telas do produto: organizações, membros e convites, projetos e tarefas, planos, auditoria e checkout | Planejado (P0) | [plano de entrega](docs/DELIVERY_PLAN.md) |
+| Primeiras telas do produto: depois do login pelo Keycloak, quem não participa de nenhuma organização cria a sua (nome e identificador conferidos antes do envio; reenviar depois de uma resposta que não chegou não cria duas); lista de organizações e seletor no cabeçalho de toda página interna, com a organização suspensa visível e explicada; página da organização com o papel da pessoa; aceite de convite recebido por link, com o token na parte do endereço que o navegador não envia ao servidor. A organização da tela vem do endereço: duas abas trabalham em organizações diferentes sem interferência. A emissão do convite ainda é feita pela API | Implementado (`WEB-04`, em revisão): 714 testes de módulos, 391 de navegador sobre o build e 15 contra a aplicação real com o Keycloak, incluindo a jornada de criar a organização, trocar de organização em duas abas e aceitar um convite com outra conta; cada página conferida em seis larguras, com axe e só com o teclado | [interface web](docs/architecture/WEB_FRONTEND.md), seção 3.2, [convites](docs/architecture/INVITATIONS.md), seção 13, [capturas](#capturas-de-tela) |
+| Demais telas do produto: membros e emissão de convites, projetos e tarefas, dashboard, planos, auditoria e checkout | Planejado (P0) | [plano de entrega](docs/DELIVERY_PLAN.md) |
 | Campanha adversarial do backend: 49 ataques reproduzíveis contra a pilha real (identidade, API de integração, sessão, isolamento, entrada, transporte); realm endurecido; imagens de PostgreSQL e Keycloak varridas no CI | Implementado (em revisão); a parte das páginas vem com o frontend | [campanha](docs/security/ADVERSARIAL_CAMPAIGN.md) |
 | Performance de laboratório: 50 req/s por 10 min com p95 de leitura de 3,5 a 3,8 ms e 0 falhas (hipótese do Blueprint: 200 ms); memória simulada dentro de 4 GiB | Medido em laboratório (em revisão); não é SLA de produção | [performance](docs/testing/PERFORMANCE.md) |
 | Métricas, traces, logs, dashboards e alertas | Implementado no profile `observability` (OTel Collector, Prometheus, Tempo, Loki, Grafana), com dez alertas em código | [Observabilidade](docs/operations/OBSERVABILITY.md) |
@@ -129,7 +132,8 @@ O índice com todas as visões, inclusive as que ainda serão produzidas, está 
 O produto completo tem cinco capacidades de negócio e duas garantias que valem para toda operação:
 isolamento entre organizações e controle de acesso. Organizações, projetos e tarefas, planos e
 auditoria já existem no backend e são usados pela API, sob as duas garantias. A interface web tem a
-fundação, a camada que conversa com a API e a landing page; as telas do produto estão em
+fundação, a camada que conversa com a API, a landing page e as primeiras telas do produto (criar
+uma organização, alternar entre organizações e aceitar um convite); as demais telas estão em
 construção. O checkout do PRO está planejado, e a integração com o PagBank está em validação: o
 contrato foi conferido na documentação oficial, sem nenhuma chamada ao provedor.
 
@@ -531,11 +535,13 @@ docker compose down --volumes
 ```
 
 Com o ambiente no ar, abra `http://localhost:8080/`: a página de entrada leva ao login no Keycloak
-(pessoa sintética `ana.synthetic`, senha gerada no `.env`) e, depois dele, à página de início.
+(pessoa sintética `ana.synthetic`, senha gerada no `.env`) e, depois dele, ao formulário que cria a
+primeira organização. A partir daí a interface alterna entre organizações e aceita um convite
+recebido por link.
 `GET /actuator/health` responde, a API do navegador (`/app/api/v1`) exige a sessão do login, e a
 API de integração (`/api/v1`) exige um token do Keycloak com o scope da rota e um client vinculado
-à organização. As telas do produto ainda não existem: os laboratórios em `scripts/` exercitam os
-fluxos de negócio de ponta a ponta, pela API.
+à organização. As telas de membros, projetos, tarefas, planos e auditoria ainda não existem: os
+laboratórios em `scripts/` exercitam esses fluxos de ponta a ponta, pela API.
 Se algo não subir, comece pelo runbook de
 [inicialização do ambiente](docs/operations/runbooks/environment-startup.md).
 
@@ -605,9 +611,10 @@ As versões exatas, os digests das imagens e as evidências de compatibilidade e
 
 Capturas reais do sistema em execução, com dados sintéticos; este repositório não usa imagem
 ilustrativa no lugar de evidência. A origem de cada uma (commit, como foi produzida, data) está na
-[política de capturas](docs/assets/screenshots/README.md). Hoje existem a landing page, a página de
-início, a referência do Design System e os estados dos componentes que conversam com a API; as telas
-do produto entram conforme forem entregues.
+[política de capturas](docs/assets/screenshots/README.md). Hoje existem a landing page, as primeiras
+telas do produto (criação de organização, seletor, aceite de convite e organização suspensa), a
+referência do Design System e os estados dos componentes que conversam com a API; as demais telas
+entram conforme forem entregues.
 
 As capturas da landing page são da página real, servida pela aplicação. As duas figuras do produto
 que aparecem dentro dela (um projeto com suas tarefas e a lista de membros) são ilustrações
@@ -617,12 +624,32 @@ telas quando elas existirem.
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/assets/screenshots/web-entry-page.light.png"><img src="docs/assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links Recursos, Colaboração, Segurança, Planos e Perguntas e o botão Entrar; logo abaixo, a faixa 'Em construção', que diz que hoje funcionam a entrada com a conta e a página de início e que as telas descritas ainda estão sendo construídas; título 'Projetos e tarefas da sua empresa em um só lugar', botões Entrar e Conhecer os recursos e a nota de que toda organização começa no plano FREE, com até 5 projetos ativos. Ao lado, a figura de um projeto com quatro tarefas em situações diferentes e o uso de 3 de 5 projetos ativos, com a legenda 'Ilustração com dados de exemplo. Esta tela ainda não está disponível.'. Abaixo começa a seção Recursos."></a>
+      <a href="docs/assets/screenshots/web-entry-page.light.png"><img src="docs/assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links Recursos, Colaboração, Segurança, Planos e Perguntas e o botão Entrar; logo abaixo, a faixa 'Em construção', que diz que hoje a pessoa entra com a sua conta, cria organizações, alterna entre elas e aceita um convite recebido, e que a emissão de convites e as telas de membros, projetos e tarefas ainda estão sendo construídas; título 'Projetos e tarefas da sua empresa em um só lugar', botões Entrar e Conhecer os recursos e a nota de que toda organização começa no plano FREE, com até 5 projetos ativos. Ao lado, a figura de um projeto com quatro tarefas em situações diferentes e o uso de 3 de 5 projetos ativos, com a legenda 'Ilustração com dados de exemplo. Esta tela ainda não está disponível.'. Abaixo começa a seção Recursos."></a>
       <br><sub>Landing page (1440 px), no ambiente do Compose: o que o visitante vê ao abrir. A faixa no topo diz o que já funciona; a figura do projeto é uma ilustração rotulada na página. <a href="docs/assets/screenshots/web-landing-page-full.light.png">Página inteira</a>.</sub>
     </td>
     <td width="50%" valign="top">
-      <a href="docs/assets/screenshots/web-start-page.light.png"><img src="docs/assets/screenshots/web-start-page.light.png" alt="Página de início depois do login pelo Keycloak com a pessoa sintética: cabeçalho com a marca e o menu da conta, título Início e o cartão 'Sua sessão' com a situação Ativa, o identificador da identidade e o botão Sair."></a>
-      <br><sub>Início, depois do login pelo Keycloak com a pessoa sintética.</sub>
+      <a href="docs/assets/screenshots/web-organization-creation.light.png"><img src="docs/assets/screenshots/web-organization-creation.light.png" alt="Formulário de primeiro acesso em 1440 px, depois do login pelo Keycloak: cabeçalho com a marca, o seletor 'Organizações' e o menu da conta com o nome da pessoa sintética; título 'Crie sua organização' com as boas-vindas; campo 'Nome da organização' preenchido com Agência Lume Digital; campo 'Identificador' com agencia-lume-digital, derivado do nome, e a ajuda de que ele é único na plataforma e não pode ser alterado depois; botão 'Criar organização'; quadro 'O que acontece ao criar': a pessoa passa a ser a proprietária, a organização começa no plano FREE com até 5 projetos ativos, e a criação fica na trilha de auditoria; por fim, a orientação de que quem recebeu um convite não precisa criar outra organização e deve voltar à aba do convite."></a>
+      <br><sub>Primeiro acesso, depois do login pelo Keycloak com a pessoa sintética: quem não participa de nenhuma organização chega direto ao formulário de criação.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/web-organization-switcher.light.png"><img src="docs/assets/screenshots/web-organization-switcher.light.png" alt="Página de uma organização em 1440 px com o seletor do cabeçalho aberto: sob 'Suas organizações', Agência Lume Digital com o papel Proprietário e a marca de atual, e Vértice Serviços Empresariais com o papel Gestor; abaixo, 'Ver todas as organizações' e 'Nova organização'. Atrás do menu, a página mostra o papel da pessoa, os dados da organização com a situação Ativa e a nota 'Em construção'."></a>
+      <br><sub>Seletor de organização. Trocar é seguir um link: a organização da tela vem sempre do endereço, e duas abas trabalham em organizações diferentes sem interferência.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/web-organization-suspended.light.png"><img src="docs/assets/screenshots/web-organization-suspended.light.png" alt="Página de uma organização suspensa em 1440 px: o seletor do cabeçalho mostra Vértice Serviços Empresariais; no lugar dos dados, um aviso com o título 'Vértice Serviços Empresariais está suspensa', a explicação de que os dados estão preservados mas nada pode ser consultado ou alterado até a reativação, e de que só a equipe que opera o Nexus suspende e reativa; abaixo, o botão 'Ver suas organizações'."></a>
+      <br><sub>Organização suspensa por um operador da plataforma: continua visível no seletor e na lista, com explicação e sem acesso aos dados.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top" align="center">
+      <a href="docs/assets/screenshots/web-invitation-acceptance-mobile.light.png"><img src="docs/assets/screenshots/web-invitation-acceptance-mobile.light.png" width="260" alt="Aceite de convite em 390 px, para quem já tem sessão: título 'Aceitar convite'; o texto diz com que conta a pessoa entrou e que, ao aceitar, ela passa a participar da organização que enviou o convite, com o papel definido por quem convidou; a nota diz que o convite vale para o e-mail que o recebeu e só pode ser usado uma vez; botões 'Aceitar convite' e 'Agora não'."></a>
+      <br><sub>Convite aberto pelo link, em 390 px. Abrir não aceita nada, e o token fica na parte do endereço que o navegador não envia ao servidor.</sub>
+    </td>
+    <td width="50%" valign="top" align="center">
+      <a href="docs/assets/screenshots/web-invitation-accepted-mobile.light.png"><img src="docs/assets/screenshots/web-invitation-accepted-mobile.light.png" width="260" alt="Depois do aceite, em 390 px: página de Vértice Serviços Empresariais com o papel Gestor e a descrição dele, os dados da organização com a situação Ativa e, sobre o fim da página, o aviso 'Convite aceito', que diz que a pessoa agora participa de Vértice Serviços Empresariais como Gestor."></a>
+      <br><sub>Depois do aceite: a pessoa chega à organização que convidou, com o papel recebido.</sub>
     </td>
   </tr>
   <tr>
@@ -631,7 +658,7 @@ telas quando elas existirem.
       <br><sub>Referência do Design System (ferramenta de desenvolvimento; os dados mostrados são fictícios).</sub>
     </td>
     <td width="50%" valign="top" align="center">
-      <a href="docs/assets/screenshots/web-entry-page-mobile.light.png"><img src="docs/assets/screenshots/web-entry-page-mobile.light.png" width="260" alt="Primeira tela da landing page em 390 px de largura: o cabeçalho fica só com a marca e o botão Entrar, a faixa 'Em construção' ocupa quatro linhas acima do título, o título e o texto passam a uma coluna sem rolagem horizontal, os botões Entrar e Conhecer os recursos ocupam a largura da tela e, abaixo deles, começa a figura do projeto."></a>
+      <a href="docs/assets/screenshots/web-entry-page-mobile.light.png"><img src="docs/assets/screenshots/web-entry-page-mobile.light.png" width="260" alt="Primeira tela da landing page em 390 px de largura: o cabeçalho fica só com a marca e o botão Entrar, a faixa 'Em construção' ocupa cinco linhas acima do título, o título e o texto passam a uma coluna sem rolagem horizontal, os botões Entrar e Conhecer os recursos ocupam a largura da tela e, abaixo deles, começa a figura do projeto."></a>
       <br><sub>A landing page em 390 px, ao abrir.</sub>
     </td>
   </tr>

@@ -86,11 +86,11 @@ navegador visita o endereço de logout federado publicado em `GET /app/api/v1/se
 | 10 | Sessão vencida antes de uma mutação | `aMutationOnAnExpiredSessionChangesNothing` (`401`, nenhuma organização criada) |
 | 11 | Membership revogada com sessão ativa | `MemberHttpIntegrationTest.aRemovedMemberLosesAccessOnTheNextRequest`; `OrganizationWorkspaceHttpIntegrationTest.aRevocationTakesEffectOnTheNextRequest` |
 | 12 | Papel alterado com sessão ativa | `MemberHttpIntegrationTest.aRoleChangedDuringTheSessionAppliesToTheNextRequest` |
-| 13 e 14 | Duas abas; troca de organização | `twoTabsOfTheSameSessionReadDifferentOrganizationsAtTheSameTime`; `oneSessionMovesBetweenOrganizationsByRouteOnly` |
-| 15 | Nenhum token na resposta | `theSessionResponseCarriesNoTokenNoClaimAndNoSubject` |
+| 13 e 14 | Duas abas; troca de organização | `twoTabsOfTheSameSessionReadDifferentOrganizationsAtTheSameTime`; `oneSessionMovesBetweenOrganizationsByRouteOnly`. Na interface (`WEB-04`), a organização fica no endereço de cada aba: `overview.spec.js` ("two tabs stay on their own organizations") e, com a aplicação e o Keycloak reais, `onboarding.spec.js` ("the switcher changes organization, and two tabs stay on their own") |
+| 15 | Nenhum token na resposta | `theSessionResponseCarriesNoTokenNoRawClaimAndNoSubject` (nem token, nem subject, nem e-mail; o único valor que vem de uma claim é o nome de exibição, como a plataforma o gravou: `theSessionCarriesTheNameRecordedAtThisSignIn`) |
 | 16 | Credenciais separadas entre API e BFF | `aBearerTokenDoesNotOpenTheBrowserSurface`; `aBrowserSessionDoesNotOpenTheIntegrationApi` |
 | 17 | Keycloak indisponível | No login: `503` (`BrowserLoginFailureHandlerTest`) e chaves de assinatura limitadas (`SEC-06`). Com sessão ativa: nenhum efeito, a sessão não consulta o provedor |
-| 18 | Organização suspensa | `aSuspendedOrganizationIsListedWithItsStatusAndCannotBeOpened` (`403 tenant.suspended`) |
+| 18 | Organização suspensa | `aSuspendedOrganizationIsListedWithItsStatusAndCannotBeOpened` (`403 tenant.suspended`). Na interface, a organização continua na lista e no seletor com a palavra "Suspensa", e a página dela explica a suspensão sem mostrar dado algum: `organizations.spec.js`, `overview.spec.js` |
 
 Mutações controladas (3 de 3 reprovadas): sem o limite absoluto; sem renovar a inatividade; sem
 invalidar a sessão vencida.
@@ -109,3 +109,5 @@ valores padrão, smoke 34/34 e laboratórios 24/24, 22/22 e 23/23.
   do Nexus já aberta; ela termina pelos limites acima. O acesso a cada organização, porém, depende
   da membership, relida a cada requisição.
 - Não há revogação de sessão por administrador nem lista de sessões ativas.
+- O nome publicado pela sessão (`displayName`) é o gravado naquele login. Uma mudança de nome no
+  provedor de identidade aparece no login seguinte, e não durante a sessão.

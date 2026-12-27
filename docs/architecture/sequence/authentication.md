@@ -11,7 +11,9 @@ Status: **implementado** (`IAM-02`, com o registro de identidade do `IAM-04`). V
 [diagrama 08](../diagrams/README.md). Provas: `BrowserLoginIntegrationTest`,
 `CrossSiteRequestExposureIntegrationTest` e a jornada real contra o Keycloak em
 `scripts/smoke-test.sh`. A página de entrada (`/`) leva o navegador ao login e a página de início
-(`/home`) o recebe de volta ([interface web](../WEB_FRONTEND.md), `WEB-01`).
+(`/home`) o recebe de volta e o encaminha à tela que cabe a quem entrou: criar a primeira
+organização, a organização única ou a lista ([interface web](../WEB_FRONTEND.md), seção 3.2,
+`WEB-04`).
 
 ## 1. Login
 
@@ -43,7 +45,10 @@ sequenceDiagram
     Note over A: Só agora a sessão é autenticada:<br/>id de sessão trocado, tokens guardados na sessão
     A-->>B: 302 para /home (página de início)<br/>NEXUS_SESSION HttpOnly, Secure, SameSite=Lax
     B->>A: GET /home e, pela página, GET /app/api/v1/session
-    A-->>B: 200 identityId, firstAccess e endereço de logout do provedor<br/>cookie XSRF-TOKEN legível por script
+    A-->>B: 200 identityId, displayName, firstAccess e endereço de logout do provedor<br/>cookie XSRF-TOKEN legível por script
+    B->>A: GET /app/api/v1/organizations
+    A-->>B: 200 organizações da pessoa, com papel e situação
+    Note over B: A página escolhe o destino, sem guardar nada:<br/>nenhuma organização: /new-organization<br/>uma, ativa: /overview?organization=id · senão: /organizations
 ```
 
 ## 2. Requisição autenticada com mutação
@@ -124,8 +129,12 @@ recusado pelo Keycloak (`400`, observado no ambiente local).
 - Limites da sessão (`IAM-06`): 30 min de inatividade e 8 h desde o login, ambos com `401 auth.session_expired` ([sessão do navegador](../../security/BROWSER_SESSION.md)).
 - Sessão na memória de uma instância: reiniciar a aplicação encerra as sessões (ADR-004).
 - O destino depois do login é a página de início (`/home`): um caminho fixo do catálogo de páginas,
-  nunca lido da requisição, então o login não serve de redirecionador aberto. Uma falha no retorno
-  do provedor ainda responde Problem Details em JSON, sem página própria (`WEB-10`).
+  nunca lido da requisição, então o login não serve de redirecionador aberto. O encaminhamento
+  seguinte é feito pela página, no navegador, e só para três caminhos fixos da própria origem,
+  escolhidos pelo que a API respondeu. Quem entra para aceitar um convite faz o login em outra
+  aba e continua na página do convite, porque o servidor não devolve o navegador ao endereço de
+  origem ([interface web](../WEB_FRONTEND.md), seção 3.2). Uma falha no retorno do provedor ainda
+  responde Problem Details em JSON, sem página própria (`WEB-10`).
 - O realm local registra apenas `http://localhost:8080` como redirect URI.
 - Refresh token: não é usado; a sessão da aplicação é a credencial depois do login.
 

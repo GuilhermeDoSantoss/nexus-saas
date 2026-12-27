@@ -27,7 +27,7 @@ criada no primeiro acesso" e "endpoint de sessão atual", dependendo de `IAM-02`
 | Registro idempotente, uma identidade por par, um único primeiro acesso sob concorrência | **Implementado** | `RegisterIdentityUseCase` e `JdbcIdentityRegistry` |
 | Recusa de emissor não configurado | **Implementado** | `TrustedIdentityIssuers`, ligado ao mesmo `NEXUS_OIDC_ISSUER_URI` da validação do token |
 | Identidade criada **no primeiro acesso** | **Implementado (`IAM-02`)** | O callback do login OIDC chama o caso de uso com `iss` e `sub` do ID token validado, **antes** de a sessão ser autenticada ([sequência de autenticação](sequence/authentication.md)). Falha no registro: nenhuma sessão. Provado em `BrowserLoginIntegrationTest` (primeiro acesso, acessos seguintes, dois logins simultâneos, recusas sem registro) e contra o Keycloak real no smoke test |
-| **Endpoint de sessão atual** (`GET /app/api/v1/session`) | **Implementado (`IAM-02`)** | Devolve `identityId`, `firstAccess` e o endereço de logout do provedor; nenhum token, claim ou subject |
+| **Endpoint de sessão atual** (`GET /app/api/v1/session`) | **Implementado (`IAM-02`)** | Devolve `identityId`, `displayName` (desde o `WEB-04`: o nome gravado naquele login, seção 11.2; `null` quando o provedor não informou), `firstAccess` e o endereço de logout do provedor; nenhum token, claim bruta, e-mail ou subject |
 | Proteção da tabela global (grants, policies, verificação) | **Implementado para `identities`** | Fatia mínima do `ISO-04`; `plans` e `provisioning_requests` continuam no `ISO-04` ([classificação](GLOBAL_TABLES.md)) |
 
 A API `/api/v1` (Resource Server) não registra identidades: ela atende integrações por Client
@@ -297,6 +297,11 @@ Aprovada a alternativa **W1** com o [ADR-015](../adr/ADR-015-display-name-writer
 - Escrita por `identity_profile.record_display_name`, de `nexus_profile_writer`, chamada pelo caso
   de uso de registro em todo login, depois do registro; nome ausente ou inválido limpa o valor.
 - Leitura por `lookup.display_names`, numa chamada por página das listas de membros.
+- Desde o `WEB-04`, a sessão (`GET /app/api/v1/session`) publica o nome da própria pessoa, para o
+  cabeçalho da interface. É o valor que o caso de uso gravou naquele login, já limpo, e não a claim
+  recebida: a pessoa vê de si o mesmo texto que os colegas veem. O nome fica com a sessão até o
+  fim dela; uma mudança no provedor aparece no login seguinte. Nenhuma consulta nova ao banco: o
+  valor volta do próprio registro (`RegisteredIdentity.displayName`).
 - A runtime continua sem ler nem alterar `identities` diretamente (provado em
   `DisplayNameStoreIntegrationTest` e no catálogo de tabelas globais).
 

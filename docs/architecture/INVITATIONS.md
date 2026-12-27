@@ -242,7 +242,7 @@ grande, cinco em cada uma de 298 médias e dois na pequena:
 ### 10.4 Fora do escopo
 
 Aceite (`ACC-04`), e-mail real, reenvio, edição de convite, outbox e filas. O token chega à pessoa
-pelo canal que quem convidou escolher (premissa A8).
+pelo canal que quem convidou escolher (premissa A8), dentro do link de aceite (seção 13).
 
 ## 11. Aceite (`ACC-04`, 2026-12-23)
 
@@ -337,3 +337,47 @@ inseridas na mesma transação faziam o PostgreSQL reconferir as chaves estrange
   `InvitationAcceptanceConcurrencyIntegrationTest`.
 - **Mutações:** 9 de 9 reprovadas.
 - **Laboratório com Keycloak real** (`scripts/invitation-demo.sh`, parte 3).
+
+## 13. Página de aceite (`WEB-04`, 2026-12-27)
+
+O convite chega à pessoa convidada como um link para a interface:
+
+```
+<origem da aplicação>/invitation#token=<token>
+```
+
+O token fica no **fragmento**, a parte do endereço que o navegador não envia a servidor nenhum.
+Num caminho ou numa query string ele seria gravado em log de acesso, proxy, trace e `Referer` no
+instante em que o link fosse aberto; no fragmento, só é transmitido uma vez, no corpo de
+`POST /app/api/v1/invitations/accept`. A página não o grava em web storage nem em cookie
+([interface web](WEB_FRONTEND.md), seção 3.2).
+
+| Situação | O que a página faz |
+|---|---|
+| Link sem token, com mais de um, ou com um valor que não tem a forma de token (43 caracteres URL-safe) | Diz que o link está incompleto. Nenhuma requisição de aceite sai |
+| Pessoa sem sessão | Explica o convite e oferece a entrada em outra aba; quando a sessão aparece, segue sozinha. O login não leva o token: o destino depois do login é fixo |
+| Pessoa com sessão | Diz com que conta ela entrou e o que aceitar significa. O aceite sai de um botão, uma vez; abrir o link não aceita nada |
+| O fragmento muda com a página aberta (outro link de convite colado na mesma aba, ou o histórico) | A página se recarrega e lê o que o endereço diz agora: nunca mostra um endereço e aceita o convite de outro |
+| Aceito | Vai para a página da organização, substituindo no histórico o endereço que guardava o token. O botão continua ocupado até o navegador sair, para que o token já usado não seja enviado de novo |
+| Recusado | Explica pelo código da recusa (tabela da seção 11), sem repetir texto do servidor |
+
+O fragmento é reservado ao token: o link "Ir para o conteúdo" da página, que nas outras é uma
+âncora comum, aqui só move o foco, porque segui-lo trocaria o token por `#main` e uma recarga não
+encontraria convite algum.
+
+Duas observações sobre as recusas, do ponto de vista de quem aceita:
+
+- `404 invitation.not_found` cobre o token desconhecido e o convite emitido para outro e-mail. O
+  backend não distingue os dois, e a página também não: ela sugere conferir a conta.
+- `409 organization.membership_already_exists` só é alcançado quando outro pedido grava a
+  membership da mesma pessoa no mesmo instante (a chave primária decide o vencedor). Não é o caso
+  da membership revogada, que o aceite reativa (seção 11.1). A página diz que a participação foi
+  registrada pelo outro pedido e aponta a lista de organizações.
+
+A emissão ainda não tem tela: até `WEB-06`, o link é montado por quem chama a API, com o token da
+resposta de criação. **Provas da página:** `invitation.spec.js` (backend simulado: cada estado e
+cada recusa, um aceite por mais que o botão seja acionado, o token só no corpo do aceite, em nenhum
+endereço pedido pela página nem no `Referer`, o convite do endereço atual quando outro link é
+colado na aba), `keyboard.spec.js` (o link de pular para o conteúdo não altera o endereço do
+convite) e `onboarding.spec.js` (aplicação e Keycloak reais: o convite recusado para a conta errada
+continua válido, e a pessoa convidada entra pela outra aba, aceita e passa a ver a organização).
