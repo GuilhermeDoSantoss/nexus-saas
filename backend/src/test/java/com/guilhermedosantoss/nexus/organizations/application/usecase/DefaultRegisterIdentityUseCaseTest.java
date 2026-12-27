@@ -35,7 +35,25 @@ class DefaultRegisterIdentityUseCaseTest {
     RegisteredIdentity result = useCase.execute(new RegisterIdentityInput(TRUSTED, "subject-1"));
 
     assertThat(registry.received).containsExactly(new ExternalIdentity(TRUSTED, "subject-1"));
-    assertThat(result).isSameAs(registry.answer);
+    assertThat(result).isEqualTo(registry.answer);
+    assertThat(result.displayName()).isEmpty();
+  }
+
+  /**
+   * The answer carries the name exactly as it was stored: cleaned, never the claim as received. The
+   * session shows this value to the person, so it must be what colleagues see ({@code GOV-27}).
+   */
+  @Test
+  void answersTheIdentityWithTheNameItRecorded() {
+    RegisteredIdentity named =
+        useCase.execute(new RegisterIdentityInput(TRUSTED, "subject-1", "  Ana \u202EMaria  "));
+    RegisteredIdentity unusable =
+        useCase.execute(new RegisterIdentityInput(TRUSTED, "subject-1", " \t "));
+
+    assertThat(named.identityId()).isEqualTo(registry.answer.identityId());
+    assertThat(named.firstAccess()).isEqualTo(registry.answer.firstAccess());
+    assertThat(named.displayName()).contains("Ana Maria");
+    assertThat(unusable.displayName()).isEmpty();
   }
 
   /**

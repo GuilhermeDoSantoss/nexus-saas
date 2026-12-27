@@ -8563,8 +8563,10 @@ paths:
       - Plano e consumo
   /app/api/v1/session:
     get:
-      description: "A identidade da sessão do navegador e se é o primeiro acesso.\
-        \ Nunca contém token. Sem sessão, o cliente inicia o login em `/oauth2/authorization/keycloak`."
+      description: "A identidade da sessão do navegador, o nome de exibição registrado\
+        \ no login (`null` quando o provedor de identidade não informou) e se é o\
+        \ primeiro acesso. Nunca contém token. Sem sessão, o cliente inicia o login\
+        \ em `/oauth2/authorization/keycloak`."
       operationId: getSession
       responses:
         "200":
@@ -8572,6 +8574,7 @@ paths:
             application/json:
               example:
                 identityId: 2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a
+                displayName: Bruno Lima
                 firstAccess: false
                 identityProviderLogoutUrl: https://id.example.com/realms/nexus/protocol/openid-connect/logout
               schema:
@@ -9447,6 +9450,10 @@ components:
     SessionResponse:
       type: object
       properties:
+        displayName:
+          type:
+          - string
+          - "null"
         firstAccess:
           type: boolean
         identityId:
@@ -9456,6 +9463,7 @@ components:
           type: string
           format: uri
       required:
+      - displayName
       - firstAccess
       - identityId
       - identityProviderLogoutUrl

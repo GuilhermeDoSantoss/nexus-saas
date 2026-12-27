@@ -75,6 +75,15 @@ class OpenApiResponseConformanceIntegrationTest {
     assertThat(owner.signIn(identityProvider, "conformance-owner-" + suffix).statusCode())
         .isEqualTo(302);
     String ownerId = field(get(owner, "/app/api/v1/session", "/app/api/v1/session"), "identityId");
+    // The other side of the session's nullable field: the owner above signed in without a name.
+    BrowserSession named = new BrowserSession(port);
+    assertThat(
+            named
+                .signIn(identityProvider, "conformance-named-" + suffix, "Conformance Named")
+                .statusCode())
+        .isEqualTo(302);
+    assertThat(field(get(named, "/app/api/v1/session", "/app/api/v1/session"), "displayName"))
+        .isEqualTo("Conformance Named");
 
     // Organization.
     String tenant =

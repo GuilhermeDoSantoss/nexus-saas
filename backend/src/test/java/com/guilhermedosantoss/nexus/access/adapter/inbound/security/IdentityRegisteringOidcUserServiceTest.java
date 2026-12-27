@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -46,7 +47,40 @@ class IdentityRegisteringOidcUserServiceTest {
               assertThat(user.identityId()).isEqualTo(IDENTITY);
               assertThat(user.firstAccess()).isTrue();
               assertThat(user.getSubject()).isEqualTo(SUBJECT);
+              assertThat(user.displayName()).isEmpty();
             });
+  }
+
+  /**
+   * The name the session shows is the one the use case recorded, cleaned, and never the claim as
+   * the provider sent it: what the person reads as their own name is what colleagues read in the
+   * member lists ({@code GOV-27}).
+   */
+  @Test
+  void thePrincipalCarriesTheRecordedNameAndNotTheRawClaim() {
+    var service =
+        service(input -> new RegisteredIdentity(IDENTITY, false, Optional.of("Ana Maria")));
+
+    OidcUser principal = service.loadUser(null);
+
+    assertThat(principal)
+        .isInstanceOfSatisfying(
+            AuthenticatedBrowserUser.class,
+            user -> assertThat(user.displayName()).contains("Ana Maria"));
+  }
+
+  /** Two sessions of the same identity are told apart by the name they were opened with. */
+  @Test
+  void theNameIsPartOfThePrincipalsEquality() {
+    OidcUser named =
+        service(input -> new RegisteredIdentity(IDENTITY, false, Optional.of("Ana Maria")))
+            .loadUser(null);
+    OidcUser sameName =
+        service(input -> new RegisteredIdentity(IDENTITY, false, Optional.of("Ana Maria")))
+            .loadUser(null);
+    OidcUser unnamed = service(input -> new RegisteredIdentity(IDENTITY, false)).loadUser(null);
+
+    assertThat(named).isEqualTo(sameName).hasSameHashCodeAs(sameName).isNotEqualTo(unnamed);
   }
 
   @Test

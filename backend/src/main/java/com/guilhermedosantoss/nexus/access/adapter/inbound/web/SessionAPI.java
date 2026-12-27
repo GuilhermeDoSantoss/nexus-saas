@@ -26,8 +26,10 @@ public interface SessionAPI {
       operationId = "getSession",
       summary = "Sessão atual",
       description =
-          "A identidade da sessão do navegador e se é o primeiro acesso. Nunca contém token. Sem"
-              + " sessão, o cliente inicia o login em `/oauth2/authorization/keycloak`.")
+          "A identidade da sessão do navegador, o nome de exibição registrado no login (`null`"
+              + " quando o provedor de identidade não informou) e se é o primeiro acesso. Nunca"
+              + " contém token. Sem sessão, o cliente inicia o login em"
+              + " `/oauth2/authorization/keycloak`.")
   @ApiResponse(
       responseCode = "200",
       description = "A sessão",
@@ -38,7 +40,8 @@ public interface SessionAPI {
                   @ExampleObject(
                       value =
                           """
-                          {"identityId": "2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a", "firstAccess": false,
+                          {"identityId": "2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a",
+                           "displayName": "Bruno Lima", "firstAccess": false,
                            "identityProviderLogoutUrl": "https://id.example.com/realms/nexus/protocol/openid-connect/logout"}
                           """)))
   @GetMapping(path = "/app/api/v1/session", produces = MediaType.APPLICATION_JSON_VALUE)

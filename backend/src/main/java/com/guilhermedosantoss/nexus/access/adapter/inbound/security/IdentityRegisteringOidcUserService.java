@@ -39,7 +39,8 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
  * carries no authority beyond being signed in.
  *
  * <p>The {@code name} claim of the same validated token goes along as the display name ({@code
- * GOV-27}): shown to colleagues, never used to decide anything.
+ * GOV-27}): shown to colleagues, never used to decide anything. The principal keeps the name as the
+ * use case recorded it, cleaned, and not the claim as received.
  */
 public final class IdentityRegisteringOidcUserService
     implements OAuth2UserService<OidcUserRequest, OidcUser> {
@@ -76,6 +77,7 @@ public final class IdentityRegisteringOidcUserService
           new OAuth2Error(INVALID_IDENTITY, "The identity could not be registered.", null),
           refused);
     }
-    return new AuthenticatedBrowserUser(user, identity.identityId(), identity.firstAccess());
+    return new AuthenticatedBrowserUser(
+        user, identity.identityId(), identity.firstAccess(), identity.displayName());
   }
 }

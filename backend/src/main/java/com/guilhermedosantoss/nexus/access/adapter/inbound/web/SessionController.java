@@ -31,6 +31,9 @@ class SessionController implements SessionAPI {
       throw new InsufficientAuthenticationException("No browser session");
     }
     return new SessionResponse(
-        user.identityId().value(), user.firstAccess(), identityProviderLogout.url().toString());
+        user.identityId().value(),
+        user.displayName().orElse(null),
+        user.firstAccess(),
+        identityProviderLogout.url().toString());
   }
 }
