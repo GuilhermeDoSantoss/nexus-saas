@@ -1,12 +1,12 @@
 # Capturas de tela
 
-**Nenhuma captura existe ainda.** O sistema não tem tela, dashboard nem trace para mostrar: o que
-está implementado é a fundação do backend. Esta pasta existe para registrar, antes da primeira
-imagem, as regras que toda captura precisa cumprir.
+Capturas reais do sistema em execução. Esta pasta guarda as imagens, as regras que toda captura
+precisa cumprir e a origem de cada uma. As primeiras são da interface web (`WEB-01`): duas páginas
+e a referência do Design System. As telas do produto entram conforme forem entregues.
 
-> **English summary:** No screenshot exists yet. This folder holds the policy every future
-> screenshot must follow: real captures of the running system only, synthetic data only, no secret
-> or personal data, and a recorded origin (commit, command, date) for each image.
+> **English summary:** Real captures of the running system, with the policy each one must follow:
+> synthetic data only, no secret or personal data, and a recorded origin (commit, how it was
+> produced, date) for each image. The first ones show the web interface foundation.
 
 ## Regras
 
@@ -46,6 +46,16 @@ identificadores são os do [checklist](../../PROJECT_CHECKLIST.md).
 
 ## Capturas existentes
 
+Todas em densidade 2 (`deviceScaleFactor: 2`), Chromium do Playwright 1.63.0, idioma `pt-BR`.
+"Commit" é o commit do código que estava em execução; as imagens foram versionadas no commit
+seguinte, de documentação.
+
 | Arquivo | O que demonstra | Commit | Como foi produzida | Data |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| `web-entry-page.light.png` | Página de entrada (`/`), página inteira em 1440 px | `2dc6087` | Ambiente do Compose (`docker compose up --detach --wait`, imagem da aplicação com a interface), `page.goto('/')` e captura da página inteira | 2026-12-27 |
+| `web-entry-page-mobile.light.png` | A mesma página em 390 px de largura | `2dc6087` | Idem, com viewport de 390 × 844 | 2026-12-27 |
+| `web-start-page.light.png` | Página de início (`/home`) depois do login | `2dc6087` | Ambiente do Compose; login no Keycloak com a pessoa sintética do realm local (`ana.synthetic`), viewport de 1440 × 900. A captura é do segundo login: no primeiro, a página mostra a mensagem de primeiro acesso. O identificador mostrado é o da identidade sintética no banco local | 2026-12-27 |
+| `web-design-system-tokens.light.png` | Referência do Design System: marca, cores e tipografia | `2dc6087` | Servidor de desenvolvimento (`npm run dev`), `styleguide.html`, captura da seção de fundamentos | 2026-12-27 |
+| `web-design-system-components.light.png` | Referência do Design System: botões, formulários, badges, avatares, alertas e tabela | `2dc6087` | Servidor de desenvolvimento, `styleguide.html`, captura das seções de componentes. Os nomes e tarefas mostrados são fictícios e existem só nessa página | 2026-12-27 |
+
+A interface tem só o tema claro; por isso não há variante `.dark` dessas capturas (regra 5).

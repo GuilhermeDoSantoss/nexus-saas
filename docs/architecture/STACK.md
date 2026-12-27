@@ -2,12 +2,13 @@
 
 > **Summary (EN):** Version baseline and compatibility evidence for Nexus SaaS. Sections 1–6
 > record what was checked against public registries on 2026-12-20; section 7 records what was
-> actually built, tested and run on the same date (backend foundation only — there is no
-> frontend, no business module and no payment integration yet).
+> actually built, tested and run on the same date for the backend foundation. The frontend
+> toolchain of section 2.3 was installed, built and tested on 2026-12-27 (`WEB-01`). Redis,
+> RabbitMQ and the payment provider remain documentary only.
 
 Status: **baseline do backend confirmada por build, testes e execução em containers em
-2026-12-20** (seção 7). Frontend, Redis, RabbitMQ e observabilidade continuam em verificação
-apenas documental. O pipeline de CI e o CodeQL têm execuções conferidas no GitHub por disparo
+2026-12-20** (seção 7). **Frontend instalado, construído e testado em 2026-12-27** (seção 2.3,
+`WEB-01`). Redis e RabbitMQ continuam em verificação apenas documental. O pipeline de CI e o CodeQL têm execuções conferidas no GitHub por disparo
 manual, por Pull Request e por push em `main` (seção 7.7 e checklist).
 
 ## 1. Método e limites da verificação
@@ -68,25 +69,38 @@ Limites, declarados para não superestimar a evidência:
 | AssertJ | 3.27.7 (BOM) | — |
 | Testcontainers | 2.0.5 (BOM) | Major 2 confirmado no build (`testcontainers-postgresql`, `org.testcontainers.postgresql.PostgreSQLContainer`) |
 | ArchUnit | 1.5.1 (2026-09-25) | Não gerenciado pelo BOM. Usado como biblioteca (`archunit`), sem o engine JUnit 5 próprio; confirmado com JUnit 6 |
-| Playwright | 1.66.1 | Node ≥ 20 |
+| Playwright | 1.66.1 no registro; **em uso: 1.63.0** (`@playwright/test`) | Node ≥ 20. A 1.63.0 é a versão cujo Chromium está disponível no ambiente em que a interface foi desenvolvida; a imagem oficial da mesma versão, fixada por digest, roda no pipeline. Subir a versão é mudança comum de `package.json`, lockfile e imagem |
 | k6 | imagem `grafana/k6` 1.8.3 | — |
 
 ### 2.3 Frontend
 
 | Componente | Baseline | Verificado | Observação |
 |---|---|---|---|
-| Node | 22 LTS | Ambiente desta sessão: 22.23.5 | Ver restrição de versão mínima abaixo |
-| Vite | 7 | 7.3.8 (2026-11-09); `engines`: `^20.19.0 \|\| >=22.12.0`; `latest` já é 8.4.4 | Vite 7 mantido conforme baseline |
-| Bootstrap | 5.3 | 5.3.9 (2026-11-11) | — |
-| ESLint | — | 10.17.0; `engines`: `^20.19.0 \|\| ^22.13.0 \|\| >=24` | — |
-| Stylelint | — | 18.2.0; `engines`: `^22.22.2 \|\| ^24.15.0 \|\| >=26` | Define o Node mínimo |
-| html-validate | — | 11.29.0; `engines`: `^22.22.0 \|\| >=24.8.0` | — |
-| Vitest | — | 5.1.2; `engines`: `^22.12.0 \|\| ^24 \|\| >=26` | Compatibilidade com Vite 7 a confirmar |
+| Node | 22 LTS | Ambiente desta sessão: 22.23.5 | Em uso: 22.23.5 (`.nvmrc`, imagem `node:22.23.5-bookworm-slim` por digest). Ver restrição de versão mínima abaixo |
+| Vite | 7 | 7.3.8 (2026-11-09); `engines`: `^20.19.0 \|\| >=22.12.0`; `latest` já é 8.4.4 | Em uso: 7.3.8. Vite 7 mantido conforme baseline |
+| Bootstrap | 5.3 | 5.3.9 (2026-11-11) | Em uso: 5.3.9, com `@popperjs/core` 2.11.8 (menus e dicas de contexto) |
+| ESLint | — | 10.17.0; `engines`: `^20.19.0 \|\| ^22.13.0 \|\| >=24` | Em uso: 10.17.0 |
+| Stylelint | — | 18.2.0; `engines`: `^22.22.2 \|\| ^24.15.0 \|\| >=26` | Em uso: 18.3.0. Define o Node mínimo |
+| html-validate | — | 11.29.0; `engines`: `^22.22.0 \|\| >=24.8.0` | Em uso: 11.30.0 |
+| Vitest | — | 5.1.2; `engines`: `^22.12.0 \|\| ^24 \|\| >=26` | Em uso: 5.1.2, com jsdom 31.3.0. **Compatível com Vite 7.3.8**: 148 testes executados |
+| Prettier | — | — | Em uso: 3.10.3 (formatação de JavaScript, CSS, HTML e JSON) |
+| Fonte Inter | — | — | Em uso: `@fontsource-variable/inter` 6.0.1 (SIL OFL 1.1), servida pela aplicação |
+| Ícones | — | — | Em uso: `lucide` 1.96.0 (ISC), importados um a um |
+| Acessibilidade em teste | — | — | Em uso: `@axe-core/playwright` 4.14.1 |
 
-O blueprint fixa **Node 22 LTS (≥ 22.12)**. As ferramentas de lint propostas elevam o piso
+O blueprint fixa **Node 22 LTS (≥ 22.12)**. As ferramentas de lint elevam o piso
 prático para **22.22.2** (Stylelint 18), ainda dentro da linha 22: a máquina de desenvolvimento e
-o CI devem usar Node 22 ≥ 22.22.2, fixado em `.nvmrc` e no campo `engines` quando o frontend for
-criado. Nada desta seção foi instalado ou executado.
+o CI usam Node 22 ≥ 22.22.2, fixado em `frontend/.nvmrc` e no campo `engines`
+(`>=22.22.2 <23`).
+
+**Instalado e executado em 2026-12-27 (`WEB-01`):** `npm ci` (lockfile versionado, versões exatas,
+hash de integridade conferido por pacote), lint, 148 testes de módulos, build de produção e
+testes de navegador, na sessão e dentro das imagens fixadas que o pipeline usa. `npm audit
+--audit-level=high` sem achados; Trivy sobre `frontend/package-lock.json` sem achados HIGH ou
+CRITICAL. As quatro dependências de runtime (Bootstrap, Popper, Inter e Lucide) são as únicas
+que chegam ao navegador; todo o resto é ferramenta de desenvolvimento. Versões em uso:
+`versions.lock`, seções `[frontend-runtime]` e `[frontend-tooling]`. Como a interface é
+construída e servida: [interface web](WEB_FRONTEND.md).
 
 ### 2.4 Infraestrutura (tags verificadas; digests das imagens em uso na seção 7.3)
 
@@ -236,7 +250,10 @@ substitui** os lockfiles nativos, que são a fonte que o build realmente impõe:
 | `Dockerfile`, `compose.yaml`, `.github/workflows/*.yml` | Imagens por tag e digest; ações por SHA | `InfrastructureImagePinningTest` (falha de build) |
 
 Um teste (`InfrastructureImagePinningTest`) falha se o `versions.lock` e os arquivos acima
-divergirem nas imagens. O `package-lock.json` entra quando o frontend for criado.
+divergirem nas imagens. O `frontend/package-lock.json` fixa as dependências da interface
+(`npm ci` recusa um lockfile que não bate com o `package.json`); as versões declaradas estão nas
+seções `[frontend-runtime]` e `[frontend-tooling]` do `versions.lock`, e as duas imagens do job do
+frontend (`frontend-build`, `playwright`) entram na mesma conferência de digests.
 
 ## 6. Comandos executados nesta verificação
 
@@ -448,8 +465,9 @@ verificações embutidas foram as usadas localmente; CodeQL só roda no GitHub (
   [`HTTP_SECURITY_CHAINS.md`](../security/HTTP_SECURITY_CHAINS.md).
 - **Máquina de 4 GB:** nenhum comando foi executado no notebook alvo.
 - **Arquitetura arm64:** as imagens são multi-arquitetura, mas só `linux/amd64` foi executado.
-- **Backup e restore**, observabilidade (métricas, traces, dashboards) e frontend: fora desta
-  entrega.
+- **Backup e restore**, observabilidade (métricas, traces, dashboards) e frontend: fora da
+  entrega de 2026-12-20; entregues depois (`VAL-03`, `OBS-01` a `OBS-07`, `WEB-01`), com as
+  evidências no checklist.
 
 ### 7.8 Timeouts do banco (`R-17`)
 

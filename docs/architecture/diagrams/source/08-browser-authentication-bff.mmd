@@ -22,8 +22,9 @@ sequenceDiagram
     tokens ficam no servidor. Qualquer recusa responde 401 auth.login_failed sem sessão. A
     sessão atual é lida em GET /app/api/v1/session, que nunca devolve token. Mutações exigem o
     token CSRF no header. O logout encerra a sessão local e responde 204, o encerramento da
-    sessão do Keycloak é uma navegação do navegador, sem id_token_hint. Tudo isto está
-    implementado, mas o frontend que conduz o navegador ainda não existe.
+    sessão do Keycloak é uma navegação do navegador, sem id_token_hint. Depois do login o
+    navegador chega à página de início da interface, em /home: destino fixo, que nenhum
+    parâmetro da requisição altera.
   }
 
   actor Browser as Navegador
@@ -46,7 +47,7 @@ sequenceDiagram
   Nexus->>DB: INSERT em identities (sem leitura)<br/>e lookup.identity_of_principal
   DB-->>Nexus: IdentityId, primeiro acesso ou não
   Note over Nexus: só agora a sessão é autenticada:<br/>id novo (session fixation), tokens na sessão
-  Nexus-->>Browser: 302 para /app/api/v1/session<br/>NEXUS_SESSION HttpOnly, Secure, SameSite=Lax
+  Nexus-->>Browser: 302 para /home (página de início)<br/>NEXUS_SESSION HttpOnly, Secure, SameSite=Lax
   Note over Browser,Nexus: recusa em qualquer passo: 401 auth.login_failed,<br/>nenhuma sessão autenticada (provedor fora: 503)
 
   Browser->>Nexus: GET /app/api/v1/session

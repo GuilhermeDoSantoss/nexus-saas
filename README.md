@@ -17,11 +17,14 @@ contratação de planos.
 > **English summary:** Nexus SaaS is a B2B multi-tenant platform for managing organizations,
 > teams, projects and tasks, designed as a modular monolith: Java 21, Spring Boot, PostgreSQL with
 > Row-Level Security, Keycloak, a framework-free HTML/CSS/JavaScript frontend and plan
-> subscriptions paid through a payment provider sandbox. **What exists today is the executable
-> backend foundation:** reproducible build, deny-by-default HTTP security, an RFC 9457 error
-> contract with correlation ids, a transaction-scoped tenant context that fails closed, separated
-> database roles, containers and CI. **No business feature, no frontend and no payment integration
-> exist yet.** Every diagram below marks what is implemented and what is only planned.
+> subscriptions paid through a payment provider sandbox. **What exists today:** the backend of the
+> product (organizations, memberships and invitations, projects, participants and tasks, FREE and
+> PRO plans with an atomic project quota, an append-only audit trail) behind deny-by-default HTTP
+> security, PostgreSQL Row-Level Security proven against a real database, an RFC 9457 error
+> contract and an OpenAPI 3.1 contract; and the foundation of the web interface (build, design
+> system, entry and start pages served by the application under a strict content security policy).
+> **The product screens are being built and no payment integration exists yet.** Every diagram
+> below marks what is implemented and what is only planned.
 
 **Nesta página:** [o problema](#o-problema-que-o-nexus-resolve) ·
 [o que existe hoje](#o-que-existe-hoje) · [o sistema em imagens](#o-sistema-em-imagens) ·
@@ -99,7 +102,8 @@ distingue cores.
 | Login pelo navegador (BFF, OIDC com PKCE), sessão no servidor, CSRF e logout | Implementado, provado contra o Keycloak real no smoke test | [sequência de autenticação](docs/architecture/sequence/authentication.md), [cadeias HTTP](docs/security/HTTP_SECURITY_CHAINS.md), [ADR-004](docs/adr/ADR-004-oidc-bff-and-resource-server.md) |
 | Sessão com prazo: 30 min sem uso ou 8 h desde o login encerram a sessão (`401 auth.session_expired`), inclusive antes de uma mutação; papel e acesso relidos a cada requisição | Implementado (`IAM-06`), provado com relógio controlado e contra o Keycloak real | [sessão do navegador](docs/security/BROWSER_SESSION.md), [visão 41](docs/architecture/diagrams/rendered/41-browser-session-lifecycle.light.svg) |
 | Integração entre sistemas: Client Credentials com scopes mínimos (`projects:read`, `tasks:read`), token sem papéis nem dados de rede, API negando por padrão; cada client vinculado a uma única organização, conferida a cada requisição ([ADR-016](docs/adr/ADR-016-service-principal-links.md)) | Implementado e provado contra o Keycloak real (`IAM-01`, `IAM-03`, `IAM-05`); **leitura de projetos e tarefas pela API de integração** (`API-07`, em revisão): quatro rotas `GET`, um scope por rota, organização pelo vínculo, transação somente leitura, 27 verificações com tokens do Keycloak (`scripts/integration-api-demo.sh`) | [API de integração](docs/architecture/INTEGRATION_API.md), [ADR-016](docs/adr/ADR-016-service-principal-links.md) |
-| Frontend (telas do produto) | Planejado (P0) | [ADR-010](docs/adr/ADR-010-framework-free-frontend.md) |
+| Interface web: build com Vite, Design System próprio (tokens, fonte Inter servida pela aplicação, componentes com seus estados), página de entrada e página de início depois do login; páginas e arquivos entregues pela própria aplicação, na mesma origem da API, sob política de conteúdo sem script inline e sem origem de terceiros; nenhum token ao alcance do JavaScript | Implementado (`WEB-01`, em revisão): 148 testes de módulos, 88 de navegador sobre o build, com backend simulado, 4 de navegador contra a aplicação real com Keycloak e 52 da entrega pelo backend | [interface web](docs/architecture/WEB_FRONTEND.md), [ADR-010](docs/adr/ADR-010-framework-free-frontend.md), [capturas](#capturas-de-tela) |
+| Telas do produto: organizações, membros e convites, projetos e tarefas, planos, auditoria e checkout | Planejado (P0) | [plano de entrega](docs/DELIVERY_PLAN.md) |
 | Campanha adversarial do backend: 49 ataques reproduzíveis contra a pilha real (identidade, API de integração, sessão, isolamento, entrada, transporte); realm endurecido; imagens de PostgreSQL e Keycloak varridas no CI | Implementado (em revisão); a parte das páginas vem com o frontend | [campanha](docs/security/ADVERSARIAL_CAMPAIGN.md) |
 | Performance de laboratório: 50 req/s por 10 min com p95 de leitura de 3,5 a 3,8 ms e 0 falhas (hipótese do Blueprint: 200 ms); memória simulada dentro de 4 GiB | Medido em laboratório (em revisão); não é SLA de produção | [performance](docs/testing/PERFORMANCE.md) |
 | Métricas, traces, logs, dashboards e alertas | Implementado no profile `observability` (OTel Collector, Prometheus, Tempo, Loki, Grafana), com dez alertas em código | [Observabilidade](docs/operations/OBSERVABILITY.md) |
@@ -121,15 +125,17 @@ O índice com todas as visões, inclusive as que ainda serão produzidas, está 
 ### 1. O produto e o que já está de pé
 
 O produto completo tem cinco capacidades de negócio e duas garantias que valem para toda operação:
-isolamento entre organizações e controle de acesso. Hoje só a fundação que as sustenta existe em
-código. A integração com o PagBank está em validação: o contrato foi conferido na documentação
+isolamento entre organizações e controle de acesso. Organizações, projetos e tarefas, planos e
+auditoria já existem no backend e são usados pela API, sob as duas garantias. A interface web tem a
+fundação e as primeiras páginas; as telas do produto estão em construção. O checkout do PRO está
+planejado, e a integração com o PagBank está em validação: o contrato foi conferido na documentação
 oficial, sem nenhuma chamada ao provedor.
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/01-product-overview.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/01-product-overview.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/01-product-overview.light.svg" width="800" alt="Visão geral do produto. Cinco papéis de pessoas e um integrador usam as capacidades de organizações, projetos e tarefas, planos e quotas, auditoria e checkout do plano PRO, todas marcadas como planejadas. Elas operam sempre sob duas garantias, isolamento entre organizações e controle de acesso, também planejadas. Abaixo, a fundação executável aparece como implementada: build, segurança HTTP, erros RFC 9457, contexto de tenant por transação, roles do banco e CI. O PagBank aparece como integração em validação.">
+      <img src="docs/architecture/diagrams/rendered/01-product-overview.light.svg" width="800" alt="Visão geral do produto. Cinco papéis de pessoas e um integrador usam, pela API, as capacidades de organizações, projetos e tarefas, planos e quotas e auditoria, marcadas como implementadas; o checkout do plano PRO aparece como planejado. Elas operam sempre sob duas garantias, isolamento entre organizações e controle de acesso, também implementadas, construídas sobre a fundação executável: build, segurança HTTP, erros RFC 9457, contexto de tenant por transação, roles do banco, CI e a base da interface web. O PagBank aparece como integração em validação.">
     </picture>
   </a>
 </p>
@@ -145,14 +151,15 @@ Uma aplicação Spring Boot, um PostgreSQL e um Keycloak. O banco tem roles sepa
 migrations é usada só pelo job de migrations, que aplica o changelog antes de a aplicação iniciar e
 termina; a aplicação recebe apenas a de runtime, sem posse de objetos e sem `BYPASSRLS`
 ([ADR-018](docs/adr/ADR-018-separate-migration-job.md)).
-O BFF (login pelo navegador e sessão) já existe dentro da aplicação. Frontend e observabilidade
-estão planejados; worker, fila e cache são futuros.
+A interface web é servida pela própria aplicação, na mesma origem do BFF (login pelo navegador e
+sessão). A observabilidade é um profile opcional do Compose; a cobrança pelo PagBank está
+planejada; worker, fila e cache são futuros.
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/03-c4-container.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/03-c4-container.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/03-c4-container.light.svg" width="700" alt="Diagrama C4 de containers. Implementados: a aplicação Spring Boot, o PostgreSQL acessado por roles separadas de migrations e de runtime, e a validação de JWT contra o Keycloak. Planejados: frontend, BFF, Row-Level Security e observabilidade. Em validação: PagBank. Futuros: worker, RabbitMQ e Redis.">
+      <img src="docs/architecture/diagrams/rendered/03-c4-container.light.svg" width="700" alt="Diagrama C4 de containers. Implementados: a interface web, servida pela aplicação; a aplicação Spring Boot, com a API do navegador, a API de integração e as probes; o job de migração; o PostgreSQL acessado por roles separadas de migrations e de runtime, com Row-Level Security forçada; a validação de JWT contra o Keycloak; e a observabilidade, como profile opcional. Em validação: PagBank, com a cobrança ainda prevista. Futuros: worker, RabbitMQ e Redis.">
     </picture>
   </a>
 </p>
@@ -168,13 +175,14 @@ aprofundar: [C4](docs/architecture/C4/README.md),
 Um módulo por capacidade de negócio. Módulos só conversam por `application.usecase` e
 `application.dto` do módulo dono, ou pelo `shared`; nenhum lê tabelas de outro. Essas regras não
 são convenção: o ArchUnit as verifica a cada build, e uma violação quebra o build. Hoje há código
-em `bootstrap` e `shared`; os módulos de negócio têm apenas a declaração do pacote.
+em `bootstrap`, `shared`, `access`, `organizations`, `projects`, `entitlements` e `audit`;
+`payments` e `integrations` têm apenas a declaração do pacote.
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/05-modular-monolith-modules.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg" width="660" alt="Módulos do monólito modular. Implementados: bootstrap, que compõe a aplicação e contém segurança HTTP, erros HTTP e correlation id, e shared, com contratos de use case, erros de domínio e contexto de tenant por transação. Planejados: access, projects, organizations, payments, entitlements e audit, com as dependências permitidas entre eles. Futuro: integrations. Um bloco lista as regras verificadas pelo ArchUnit.">
+      <img src="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg" width="660" alt="Módulos do monólito modular. Implementados: bootstrap, que compõe a aplicação e contém segurança HTTP, erros HTTP, observabilidade e as páginas da interface web; shared, com contratos de use case, erros de domínio, contexto de tenant por transação e contrato de autorização; e os módulos access, organizations, projects, entitlements e audit, ligados por setas contínuas onde a dependência já existe no código. Planejado: payments. Futuro: integrations. Um bloco lista as regras verificadas pelo ArchUnit.">
     </picture>
   </a>
 </p>
@@ -459,13 +467,13 @@ aprofundar: [catálogo de erros](docs/api/ERROR_CATALOG.md)
 ### 6. O pipeline de CI
 
 <details>
-<summary>Ver o pipeline: cinco jobs do workflow <code>CI</code> e a análise do <code>CodeQL</code></summary>
+<summary>Ver o pipeline: oito jobs do workflow <code>CI</code> e as duas análises do <code>CodeQL</code></summary>
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/27-ci-cd-pipeline.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/27-ci-cd-pipeline.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/27-ci-cd-pipeline.light.svg" width="780" alt="Pipeline de CI. Gatilhos: pull request, push na main e disparo manual para o workflow CI; agendamento semanal adicional para o CodeQL. Jobs implementados do CI: Naming gate, Backend build and tests, Secret scan com Gitleaks, Dependency and configuration scan com Trivy, e Container image, vulnerability scan and smoke test, que depende do build. O CodeQL tem o job Analyze. Jobs planejados: contract, frontend e e2e. Não há deploy.">
+      <img src="docs/architecture/diagrams/rendered/27-ci-cd-pipeline.light.svg" width="780" alt="Pipeline de CI. Gatilhos: pull request, push na main e disparo manual para os workflows CI e CodeQL; agendamento semanal adicional para o CodeQL. Jobs do CI: Naming gate, Backend build and tests, Frontend lint, tests and build, Secret scan com Gitleaks, Pre-push gate self-test, Dependency and configuration scan com Trivy, Infrastructure image scan de PostgreSQL e Keycloak, e Container image, vulnerability scan and smoke test, que depende dos jobs de backend e de frontend. O CodeQL analisa Java e JavaScript. Job planejado: testes de navegador contra a aplicação real, com Keycloak. Não há deploy.">
     </picture>
   </a>
 </p>
@@ -482,7 +490,7 @@ aprofundar: [estratégia de CI/CD](docs/operations/CI_CD_STRATEGY.md)
 | Visão | O que responde | Abrir |
 |---|---|---|
 | C4: contexto do sistema | Quem usa o Nexus e de quais sistemas externos ele depende | [claro](docs/architecture/diagrams/rendered/02-c4-system-context.light.svg) · [escuro](docs/architecture/diagrams/rendered/02-c4-system-context.dark.svg) |
-| C4: componentes | O que há dentro de `bootstrap` e de `shared` | [claro](docs/architecture/diagrams/rendered/04-c4-component.light.svg) · [escuro](docs/architecture/diagrams/rendered/04-c4-component.dark.svg) |
+| C4: componentes | O que há dentro da aplicação: `bootstrap`, os módulos de negócio e `shared` | [claro](docs/architecture/diagrams/rendered/04-c4-component.light.svg) · [escuro](docs/architecture/diagrams/rendered/04-c4-component.dark.svg) |
 | Camadas dentro de um módulo | Para onde as dependências podem apontar | [claro](docs/architecture/diagrams/rendered/06-clean-architecture-layers.light.svg) · [escuro](docs/architecture/diagrams/rendered/06-clean-architecture-layers.dark.svg) |
 | Topologia de execução | O que o Compose sobe e com quais limites de memória | [claro](docs/architecture/diagrams/rendered/28-deployment-topology.light.svg) · [escuro](docs/architecture/diagrams/rendered/28-deployment-topology.dark.svg) |
 | Estratégia de testes | Quais níveis de teste rodam hoje e quais estão planejados | [claro](docs/architecture/diagrams/rendered/29-test-strategy.light.svg) · [escuro](docs/architecture/diagrams/rendered/29-test-strategy.dark.svg) |
@@ -511,7 +519,8 @@ scripts/smoke-test.sh
 
 O primeiro comando cria um `.env` local com credenciais aleatórias (nunca versionado). O segundo
 sobe PostgreSQL 17 e Keycloak 26, roda o job de migrations e só então inicia a aplicação, com
-limites de memória pensados para uma máquina de 4 GB. O terceiro confere as probes de saúde, a negação por padrão, o contrato de erros, o fluxo
+limites de memória pensados para uma máquina de 4 GB. O terceiro confere as probes de saúde, a negação por padrão, o contrato de erros, as
+páginas da interface com sua política de conteúdo, o fluxo
 de token contra o Keycloak e o login pelo navegador com a pessoa sintética do realm local (`ana.synthetic`,
 senha gerada no `.env`): sessão, CSRF e logout. Para encerrar e apagar os dados locais:
 
@@ -519,10 +528,12 @@ senha gerada no `.env`): sessão, CSRF e logout. Para encerrar e apagar os dados
 docker compose down --volumes
 ```
 
-Com o ambiente no ar, `GET /actuator/health` responde, a API do navegador (`/app/api/v1`) exige a
-sessão do login, e a API de integração (`/api/v1`) exige um token do Keycloak com o scope da rota e
-um client vinculado à organização. Ainda não há tela: os laboratórios em `scripts/` exercitam os
-fluxos de ponta a ponta.
+Com o ambiente no ar, abra `http://localhost:8080/`: a página de entrada leva ao login no Keycloak
+(pessoa sintética `ana.synthetic`, senha gerada no `.env`) e, depois dele, à página de início.
+`GET /actuator/health` responde, a API do navegador (`/app/api/v1`) exige a sessão do login, e a
+API de integração (`/api/v1`) exige um token do Keycloak com o scope da rota e um client vinculado
+à organização. As telas do produto ainda não existem: os laboratórios em `scripts/` exercitam os
+fluxos de negócio de ponta a ponta, pela API.
 Se algo não subir, comece pelo runbook de
 [inicialização do ambiente](docs/operations/runbooks/environment-startup.md).
 
@@ -533,6 +544,8 @@ Se algo não subir, comece pelo runbook de
 | Gate completo, o mesmo do CI, sem reaproveitar resultado em cache: formatação, unitários, arquitetura, integração, SBOM | `./gradlew clean check --no-build-cache` | Sim |
 | Ciclo rápido: unitários e regras de arquitetura | `./gradlew :backend:test` | Não |
 | Integração com PostgreSQL real (Testcontainers) | `./gradlew :backend:integrationTest` | Sim |
+| Interface: lint (JavaScript, CSS, HTML), testes de módulos e build, em `frontend/` (Node.js 22) | `npm ci && npm run lint && npm test && npm run build` | Não |
+| Interface em navegador (Chromium), com o backend simulado, em `frontend/` | `npm run e2e` | Não |
 | Nomenclatura | `scripts/check-naming.sh` | Não |
 | Gate pré-push: instalar uma vez por clone ([como funciona](docs/operations/PRE_PUSH_GATE.md)) | `scripts/install-git-hooks.sh` | Sim |
 | Diagramas em dia com as fontes (precisa de Node 22 e de um Chrome ou Chromium) | `scripts/render-diagrams.sh --check` | Não |
@@ -547,7 +560,8 @@ Princípios que valem para qualquer entrega:
 
 Os workflows `CI` e `CodeQL` rodam em todo pull request e em push na `main`. A `main` é
 protegida: só recebe mudança por pull request, com os oito checks verdes
-([regras](docs/operations/CI_CD_STRATEGY.md)).
+([regras](docs/operations/CI_CD_STRATEGY.md)). O check do frontend e a análise de JavaScript do
+CodeQL rodam em todo pull request e ainda não fazem parte dos obrigatórios.
 
 ## Mapa da documentação
 
@@ -557,6 +571,7 @@ protegida: só recebe mudança por pull request, com os oito checks verdes
 | Quem pode fazer o quê | [matriz de controle de acesso](docs/product/ACCESS_CONTROL_MATRIX.md), [regras de domínio](docs/product/DOMAIN_RULES.md) |
 | Como dois clientes fictícios seriam atendidos | [`docs/fde/`](docs/fde/README.md) |
 | A arquitetura | [`ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md), [diagramas](docs/architecture/diagrams/README.md), [C4](docs/architecture/C4/README.md), [fluxos de sequência](docs/architecture/sequence/README.md) |
+| A interface web: arquitetura, Design System, entrega pela aplicação e testes | [interface web](docs/architecture/WEB_FRONTEND.md), [ADR-010](docs/adr/ADR-010-framework-free-frontend.md) |
 | As decisões e seus trade-offs | [índice dos ADRs](docs/adr/README.md) |
 | Como o isolamento entre organizações funciona | [garantia de isolamento: inventário, cenários e planos](docs/architecture/ISOLATION_ASSURANCE.md), [isolamento com RLS](docs/architecture/TENANT_ROW_LEVEL_SECURITY.md), [contexto de tenant por transação](docs/architecture/TENANT_TRANSACTION_CONTEXT.md), [lookup restrito de memberships](docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md), [identidade global](docs/architecture/GLOBAL_IDENTITY.md), [organização](docs/architecture/ORGANIZATION.md), [ADR-002](docs/adr/ADR-002-shared-database-row-level-security.md), [ADR-013](docs/adr/ADR-013-lookup-function-ownership.md), [fluxo de isolamento](docs/architecture/sequence/tenant-isolation-flow.md), [resolução do tenant](docs/architecture/TENANT_ACCESS_RESOLUTION.md), [autorização por papel](docs/architecture/AUTHORIZATION.md) |
 | O contrato de erros da API | [catálogo de erros](docs/api/ERROR_CATALOG.md) |
@@ -577,18 +592,42 @@ protegida: só recebe mudança por pull request, com os oito checks verdes
 | Persistência | PostgreSQL 17, Spring JDBC com `JdbcClient`, Liquibase, HikariCP | SQL explícito e controle da conexão, de que o isolamento por tenant depende ([ADR-003](docs/adr/ADR-003-spring-jdbc-over-jpa.md)) |
 | Identidade | Keycloak 26 (OIDC, OAuth2) | Autenticação fora da aplicação; autorização continua no backend ([ADR-004](docs/adr/ADR-004-oidc-bff-and-resource-server.md)) |
 | Build | Gradle Wrapper com Kotlin DSL, catálogo de versões, dependency locking, Spotless | Build igual na máquina e no CI |
-| Testes | JUnit, Testcontainers, ArchUnit | Banco real nos testes de integração; arquitetura como teste |
+| Testes | JUnit, Testcontainers, ArchUnit; Vitest e Playwright na interface | Banco real nos testes de integração; arquitetura como teste; telas exercitadas em navegador |
 | Entrega | Docker, Compose, GitHub Actions, CodeQL, Gitleaks, Trivy | Imagens fixadas por digest; segredos e vulnerabilidades como gate |
-| Frontend (planejado) | HTML, CSS e JavaScript com Vite e Bootstrap | Sem framework de SPA ([ADR-010](docs/adr/ADR-010-framework-free-frontend.md)) |
+| Frontend | HTML, CSS e JavaScript (ES Modules) com Vite 7 e Bootstrap 5.3 | Uma página HTML por tela, sem framework de SPA, servida pela aplicação na mesma origem da API ([ADR-010](docs/adr/ADR-010-framework-free-frontend.md)) |
 
 As versões exatas, os digests das imagens e as evidências de compatibilidade estão em
 [`STACK.md`](docs/architecture/STACK.md).
 
 ## Capturas de tela
 
-Ainda não há tela de produto, dashboard ou trace para mostrar, e este repositório não usa imagem
-ilustrativa no lugar de evidência. As capturas entram quando houver funcionalidade executável,
-seguindo a [política de capturas](docs/assets/screenshots/README.md).
+Capturas reais do sistema em execução, com dados sintéticos; este repositório não usa imagem
+ilustrativa no lugar de evidência. A origem de cada uma (commit, como foi produzida, data) está na
+[política de capturas](docs/assets/screenshots/README.md). Hoje existem as duas primeiras páginas
+da interface e a referência do Design System; as telas do produto entram conforme forem entregues.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/web-entry-page.light.png"><img src="docs/assets/screenshots/web-entry-page.light.png" alt="Página de entrada do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca e o botão Entrar, título 'Projetos e tarefas da sua empresa em um só lugar', botão principal Entrar e três blocos que explicam a separação entre organizações, os papéis e o histórico de auditoria."></a>
+      <br><sub>Página de entrada (1440 px), no ambiente do Compose.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/web-start-page.light.png"><img src="docs/assets/screenshots/web-start-page.light.png" alt="Página de início depois do login pelo Keycloak com a pessoa sintética: cabeçalho com a marca e o menu da conta, título Início e o cartão 'Sua sessão' com a situação Ativa, o identificador da identidade e o botão Sair."></a>
+      <br><sub>Início, depois do login pelo Keycloak com a pessoa sintética.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/web-design-system-components.light.png"><img src="docs/assets/screenshots/web-design-system-components.light.png" alt="Referência do Design System do Nexus: botões em todas as variações e estados, campos de formulário com validação de erro e de sucesso, badges de situação de tarefa, avatares, os quatro tipos de alerta e uma tabela de tarefas com trilha de navegação e paginação."></a>
+      <br><sub>Referência do Design System (ferramenta de desenvolvimento; os dados mostrados são fictícios).</sub>
+    </td>
+    <td width="50%" valign="top" align="center">
+      <a href="docs/assets/screenshots/web-entry-page-mobile.light.png"><img src="docs/assets/screenshots/web-entry-page-mobile.light.png" width="260" alt="A mesma página de entrada em 390 px de largura: o conteúdo passa a uma coluna, sem rolagem horizontal, com o botão Entrar ocupando a largura da tela."></a>
+      <br><sub>A página de entrada em 390 px.</sub>
+    </td>
+  </tr>
+</table>
 
 ## Avisos
 

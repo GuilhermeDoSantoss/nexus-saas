@@ -6,8 +6,9 @@
 
 Status: **revisado em 2026-12-26 contra o backend existente.** Até essa revisão a coluna de status
 ainda dizia "Planejado" para controles já implementados. Revisar a cada capacidade entregue e sempre
-que uma fronteira de confiança mudar. Fora do que está coberto: pagamentos (T-13 a T-15, T-28,
-T-29), páginas (parte da T-09) e P1 (T-24 a T-27).
+que uma fronteira de confiança mudar. A T-09 foi revista em 2026-12-27, com a fundação da interface
+(`WEB-01`). Fora do que está coberto: pagamentos (T-13 a T-15, T-28, T-29), as telas de produto
+(parte da T-09) e P1 (T-24 a T-27).
 
 ## 1. Ativos
 
@@ -63,7 +64,7 @@ para o banco: por isso existe RLS.
 | T-06 | Organização sem OWNER | T, D | Remoções concorrentes | Lock nas memberships OWNER | ADR-005 | **Implementado.** `OwnerContinuityTest`, `MemberAdministrationIntegrationTest.twoConcurrentChangesNeverLeaveTheOrganizationWithoutAnOwner` |
 | T-07 | Falha de autenticação | S | Sessão fixada; token forjado | Rotação de sessão; validação de assinatura, `iss`, `aud`, `exp` | ADR-004 | **Implementado.** `HttpSecurityIntegrationTest` (assinatura, emissor, audiência, expiração), `BrowserLoginIntegrationTest` (PKCE, troca do id de sessão) |
 | T-08 | CSRF | T | Site malicioso dispara mutação | Token CSRF; `SameSite=Lax` | ADR-004 | **Implementado.** `CrossSiteRequestExposureIntegrationTest` |
-| T-09 | XSS | I, E | Nome de projeto ou tarefa com script | DOM seguro; CSP; nenhum token no navegador | ADR-010 | **Parcial.** CSP das respostas da API e nenhum token no navegador (`HttpSecurityIntegrationTest`, `BrowserLoginIntegrationTest`); DOM seguro e CSP das páginas dependem do `WEB` |
+| T-09 | XSS | I, E | Nome de projeto ou tarefa com script | DOM seguro; CSP; nenhum token no navegador | ADR-010 | **Parcial.** CSP das respostas da API e nenhum token no navegador (`HttpSecurityIntegrationTest`, `BrowserLoginIntegrationTest`). Com o `WEB-01`: CSP das páginas sem inline, sem `eval` e sem origem externa (`StaticPageDeliveryIntegrationTest`, `PageContentSecurityPolicyTest`); o lint recusa `innerHTML` e equivalentes e o acesso a web storage, com teste que prova a recusa; um teste de navegador escreve um nome com marcação e confere que ele aparece como texto. Falta exercitar cada tela de produto com dado hostil (`WEB-02` a `WEB-10`, revisão no `WEB-11`) |
 | T-10 | SQL injection | T, I, E | Entrada concatenada em SQL | `JdbcClient` parametrizado; allowlist de ordenação; CodeQL | ADR-003 | **Implementado.** SQL parametrizado, cursores e filtros validados; CodeQL; campanha adversarial |
 | T-11 | Abuso das funções de lookup | I | SQL injection + chamada direta | Escopo mínimo; grants restritos; T-10 | ADR-002 | **Implementado.** `RestrictedLookupPrivilegesIntegrationTest`, `RestrictedLookupCatalogIntegrationTest` |
 | T-12 | Replay de token ou de sessão | S | Token ou cookie capturado | TLS; expiração curta; cookie `HttpOnly`/`Secure`; logout | ADR-004 | **Implementado na aplicação.** Cookie, inatividade de 30 min, limite de 8 h e logout (`BrowserSessionLifetimeIntegrationTest`). TLS é do proxy do ambiente alvo, que ainda não existe |

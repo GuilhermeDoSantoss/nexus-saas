@@ -39,8 +39,8 @@ monta um cursor como o codec antigo montava e confirma que ele continua a lista.
 
 **Como o cliente se recupera.** Um `400` de cursor significa que a posição guardada não serve mais:
 o cliente descarta o cursor e pede a primeira página, sem `cursor`, com o mesmo filtro. Não deve
-repetir o mesmo cursor nem tentar corrigi-lo. Como o frontend ainda não existe, nenhum cliente real
-guarda cursores antigos hoje. Um cursor nunca deve ser persistido além da navegação em curso.
+repetir o mesmo cursor nem tentar corrigi-lo. Como nenhuma tela lista recursos ainda, nenhum cliente
+real guarda cursores antigos hoje. Um cursor nunca deve ser persistido além da navegação em curso.
 
 ## 2. Exemplos
 

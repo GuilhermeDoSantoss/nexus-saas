@@ -142,13 +142,19 @@ List<Project> page =
 
 ## 6. Segurança HTTP
 
-Três `SecurityFilterChain` separadas, ordenadas e com `securityMatcher` explícito:
+`SecurityFilterChain` separadas, ordenadas e com `securityMatcher` explícito. O inventário
+vigente, com ordem, matcher e revisão de CSRF de cada uma, é
+[`docs/security/HTTP_SECURITY_CHAINS.md`](../docs/security/HTTP_SECURITY_CHAINS.md); a tabela abaixo
+é o desenho, e uma cadeia nova entra nos dois lugares.
 
 | Cadeia | Matcher | Mecanismo |
 |---|---|---|
+| Actuator | `/actuator/**` | Só as sondas de saúde (`GET`), públicas; qualquer outro endereço é negado. Sem sessão |
 | Integração M2M | `/api/v1/**` | OAuth2 Resource Server (JWT), stateless, sem sessão, sem CSRF |
-| Notificações financeiras | `/webhooks/payments/**` | Sem sessão, sem CSRF; autenticidade validada pelo mecanismo oficial do provedor |
-| BFF + estáticos | demais rotas | OAuth2 Login (Authorization Code + PKCE), sessão, CSRF |
+| BFF | `/app/**` e os endereços do login | OAuth2 Login (Authorization Code + PKCE), sessão, CSRF |
+| Páginas da interface | `/`, `/home`, `/assets/**` (catálogo `StaticPage`) | Públicas, só `GET` e `HEAD`, sem sessão e sem credencial; CSP de documento |
+| Notificações financeiras (planejada, `PAY-05`) | `/webhooks/payments/**` | Sem sessão, sem CSRF; autenticidade validada pelo mecanismo oficial do provedor |
+| Demais rotas | tudo o que nenhuma cadeia acima reivindica | Negadas: `401` em Problem Details |
 
 Regras:
 

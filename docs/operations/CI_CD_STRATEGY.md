@@ -49,9 +49,9 @@ Convenções de branch, commit e PR: [`.junie/guidelines_git.md`](../../.junie/g
 | `naming` | Verificação da regra de nomenclatura (regex de `.junie/guidelines_git.md`) | `FND-08` |
 | `backend` | `./gradlew clean check --no-build-cache` na raiz do repositório: formatação (Spotless), `test` (unitários e ArchUnit, sem Docker), `integrationTest` (Testcontainers, PostgreSQL real), verificação de lockfiles | `FND-08` |
 | `contract` | OpenAPI gerado × arquivo versionado em `openapi/` | `API-03` |
-| `frontend` | `npm ci`, lint (JS, CSS, HTML), testes de módulos, build de produção | `WEB-01` |
+| `frontend` | **Em execução desde o `WEB-01`** (check `Frontend lint, tests and build`). Dentro da imagem `node` fixada por digest: `npm ci` (lockfile com hash de integridade por pacote), lint de JavaScript, CSS e HTML, formatação, testes de módulos, build de produção e `npm audit --audit-level=high`. Depois, na imagem oficial do Playwright fixada por digest e com o Node 22 do projeto (o passo falha se a versão em uso não for a fixada): testes de navegador sobre o build (Chromium, tamanhos de desktop e de telefone, com verificação de acessibilidade). Publica o build (`frontend-dist`) e a evidência dos testes. O job `image` depende dele e monta a imagem com esse mesmo build | `WEB-01` |
 | `e2e` | Aplicação + PostgreSQL + Keycloak + Playwright (desktop e mobile) | `WEB-12` |
-| `codeql` | Análise estática de Java e JavaScript | `FND-09` |
+| `codeql` | Análise estática em dois jobs: `Analyze (java-kotlin)`, com o build do backend, e `Analyze (javascript-typescript)`, sobre o código-fonte da interface sem instalar dependências (os pacotes de terceiros ficam com o Trivy e o `npm audit`). Consultas `security-extended` nos dois | `FND-09`; JavaScript desde o `WEB-01` |
 | `gitleaks` | Varredura de segredos | `FND-09` |
 | `trivy` | Dependências, configuração e imagem | `FND-09` |
 | `infrastructure-images` | Trivy sobre as imagens de PostgreSQL e Keycloak nos digests de `versions.lock`; achado HIGH/CRITICAL com correção falha o job, salvo declaração OpenVEX `not_affected` por vulnerabilidade, presa ao digest, com a evidência ([triagem](../architecture/STACK.md), seção 7.6) | `SEC-04` (`L4`) |
@@ -259,6 +259,17 @@ filtro de caminho, e passaram na `main` em `078b469`:
 
 Um nono check, `CodeQL` (fonte *GitHub Advanced Security*), aparece só em commits de PR e resume os alertas novos.
 É opcional.
+
+**Dois checks novos ainda não obrigatórios (`EXT-08`, ação do responsável).** O `WEB-01` criou
+`Frontend lint, tests and build` (workflow `CI`) e `Analyze (javascript-typescript)` (workflow
+`CodeQL`). Eles rodam em todo PR e na `main`, mas só passam a barrar o merge quando entrarem na
+lista do ruleset; até lá, um PR com a interface quebrada seria barrado apenas de forma indireta,
+porque o job da imagem depende do job do frontend. Para incluir: no mesmo ruleset
+`main-protection`, *Require status checks to pass* → *Add checks* → buscar os dois nomes com fonte
+*GitHub Actions* → *Save changes*. Só é possível escolhê-los depois de terem rodado uma vez, o que
+acontece no PR do `WEB-01`; se forem incluídos antes do merge desse PR, nenhum outro PR aberto fica
+preso, porque não há outro aberto. Depois de salvar, `GET .../rules/branches/main` deve listar dez
+contextos.
 
 **Passos:**
 

@@ -1,0 +1,272 @@
+# Interface web
+
+> **Summary (EN):** How the web interface is built, served and tested (`WEB-01`). A multi-page
+> application in plain HTML, CSS and JavaScript modules, built with Vite and served by the backend
+> on the same origin as the API, under a content security policy that allows no inline script and
+> no third-party origin. This delivery is the foundation: the build, the design tokens and the
+> initial design system, the entry page, the start page of a signed-in person, the delivery of the
+> pages by the application and the pipeline. The screens of the product (organizations, members,
+> projects, tasks, plans, payments) come in the next deliveries.
+
+Decisão: [ADR-010](../adr/ADR-010-framework-free-frontend.md). Regras de código:
+[`guidelines_frontend.md`](../../.junie/guidelines_frontend.md). Sessão e login:
+[sessão do navegador](../security/BROWSER_SESSION.md). Cadeias HTTP:
+[cadeias de segurança](../security/HTTP_SECURITY_CHAINS.md).
+
+## 1. O que existe hoje
+
+| Endereço | Arquivo | O que faz | Quem vê |
+|---|---|---|---|
+| `/` | `frontend/index.html` | Página de entrada: apresenta o produto e inicia o login no backend. Se o navegador já tem sessão, os botões levam ao início | Qualquer visitante |
+| `/home` | `frontend/home.html` | Início de quem entrou: cabeçalho com menu da conta, estado da sessão e saída. Sem sessão, volta à entrada | Pessoa autenticada (o documento é público e vazio; os dados vêm da API) |
+| `/styleguide.html` | `frontend/styleguide.html` | Referência do Design System, com cada componente e seus estados | Só o servidor de desenvolvimento; não entra no build nem na imagem |
+
+A página de início mostra o que o contrato de sessão oferece hoje: o identificador da identidade
+na plataforma. Nome, organizações e navegação entram com `WEB-04`.
+
+<table>
+  <tr>
+    <td width="62%"><img src="../assets/screenshots/web-entry-page.light.png" alt="Página de entrada do Nexus em 1440 px: cabeçalho com a marca e o botão Entrar, título 'Projetos e tarefas da sua empresa em um só lugar', botão principal Entrar e três blocos: cada organização no seu espaço, papéis e permissões, histórico de auditoria."></td>
+    <td width="38%"><img src="../assets/screenshots/web-start-page.light.png" alt="Página de início depois do login pelo Keycloak: cabeçalho com a marca e o menu da conta, título Início, cartão 'Sua sessão' com a situação Ativa, o identificador da identidade sintética e o botão Sair."></td>
+  </tr>
+</table>
+
+Capturas reais do ambiente do Compose (imagem da aplicação e Keycloak), com a pessoa sintética do
+realm local. Origem de cada uma: [capturas](../assets/screenshots/README.md).
+
+## 2. Arquitetura
+
+**Uma página HTML por tela, sem roteador.** Cada tela é um documento real, listado em
+`vite.config.js` (`PAGES`) e no catálogo do backend (`StaticPage`). Não existe fallback para
+`index.html`: endereço desconhecido recebe a recusa do backend, e não a página de entrada com o
+conteúdo errado. O estado que precisa sobreviver a uma navegação fica no servidor (sessão) ou na
+URL.
+
+```
+frontend/
+├── index.html, home.html          páginas do produto (entradas do build)
+├── styleguide.html                referência do Design System (só desenvolvimento)
+├── content-security-policy.js     política dos documentos, espelho da que o backend envia
+├── src/
+│   ├── features/                  uma pasta por tela ou capacidade
+│   │   ├── entry/                 página de entrada
+│   │   ├── home/                  início de quem entrou
+│   │   └── styleguide/            referência do Design System
+│   └── shared/
+│       ├── api/                   cliente HTTP, CSRF, Problem Details, sessão
+│       ├── components/            cabeçalho, avatar, botão ocupado, confirmação, estado vazio,
+│       │                          ícone, toast
+│       ├── styles/                tokens, tema do Bootstrap, base, layout, componentes, fontes
+│       ├── brand/                 símbolo do Nexus (também é o favicon)
+│       └── utils/                 construção segura de DOM
+└── tests/
+    ├── unit/                      Vitest + jsdom
+    └── e2e/                       Playwright: pages/ (backend simulado) e runtime/ (aplicação real)
+```
+
+Regras de dependência, as mesmas do backend em escala menor:
+
+- `features/*` importa de `shared/*`; `shared/*` não importa de `features/*`; uma tela não importa
+  de outra (o que duas precisam vai para `shared`).
+- Nenhuma pasta é criada para uma capacidade que ainda não tem tela.
+- Só `shared/api` chama `fetch`. O lint recusa `fetch` em qualquer outro arquivo de `src/`.
+
+Três regras do projeto são impostas pelo ESLint, e não só pela revisão (`eslint.config.js`):
+
+| Regra | Por quê |
+|---|---|
+| Nenhuma string vira DOM: `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` e atributos `on*`/`style` por `setAttribute` são erro | Dado da API ou da URL é sempre escrito como texto (`el()` em `shared/utils/dom.js`); sem isso, um nome de projeto com marcação seria executado |
+| `localStorage`, `sessionStorage` e `indexedDB` são erro | A sessão vive num cookie `HttpOnly`; nenhum token ou dado de negócio fica ao alcance de um script |
+| `fetch` só em `shared/api` | Toda requisição passa pelo cliente único: mesma origem, token CSRF nas mutações, erro sempre como `ApiError` |
+
+`tests/unit/lint-rules.test.js` prova que as três regras reprovam o código que deveriam reprovar:
+uma regra desligada por engano falha o teste.
+
+## 3. Direção visual e Design System
+
+Identidade própria, de produto empresarial: clareza e densidade moderada, pouca decoração. Azul
+profundo e índigo como cor da marca e da ação principal; violeta e azul mais vivos só como
+destaque; superfícies neutras claras; verde, âmbar e vermelho reservados a sucesso, atenção e
+erro ou ação destrutiva.
+
+| Elemento | Decisão | Onde |
+|---|---|---|
+| Tokens | Dois níveis: primitivos (escalas de cor, espaço, tipo) e semânticos (texto, superfície, borda, ação, perigo). Componentes usam só os semânticos | `shared/styles/tokens.css` |
+| Cor | Escala índigo de 50 a 950 (ação principal em 600), neutros frios de 0 a 900, pares de status | idem |
+| Tipografia | Inter variável, servida pela própria aplicação (licença SIL OFL 1.1, pacote `@fontsource-variable/inter`); nenhuma fonte vem de terceiros | `shared/styles/fonts.css` |
+| Escalas | Tipo de 12 a 48 px (texto padrão em 15 px), espaço em múltiplos de 4 px, raios e sombras discretos | `tokens.css` |
+| Ícones | Lucide (licença ISC), importados um a um como dados e desenhados em SVG pelo componente `icon`; nenhum emoji como ícone | `shared/components/icon.js` |
+| Marca | Símbolo próprio (um N desenhado como a ligação entre dois pontos, com um nó aceso) e logotipo em texto | `shared/brand/nexus-mark.svg` |
+| Bootstrap | 5.3, usado como base de grade e de comportamento (modal, dropdown, offcanvas, tooltip, toast), com as variáveis redefinidas pelos tokens. O CSS do Bootstrap entra numa camada de cascata abaixo da do projeto | `shared/styles/bootstrap-theme.css`, `main.css` |
+| Tema | Claro. Não há tema escuro nesta entrega | — |
+
+Componentes disponíveis, todos visíveis em `styleguide.html` com os estados normal, foco,
+desabilitado, ocupado, sucesso e erro quando se aplicam: botões, campos de formulário, seleção,
+caixas de marcação, badges, avatares, alertas, tabela, trilha de navegação, paginação, esqueleto de
+carregamento, estado vazio, diálogo, painel lateral, menu, dica de contexto, toast e confirmação
+de ação destrutiva.
+
+<table>
+  <tr>
+    <td width="50%"><img src="../assets/screenshots/web-design-system-tokens.light.png" alt="Referência do Design System: a marca nas versões clara e escura, as escalas de cor índigo e neutra com os destaques e as cores de sucesso, atenção e erro, e a escala tipográfica com a fonte Inter."></td>
+    <td width="50%"><img src="../assets/screenshots/web-design-system-components.light.png" alt="Referência do Design System: botões em todas as variações e estados, campos de formulário com validação de erro e de sucesso, badges de situação de tarefa, avatares, os quatro tipos de alerta e uma tabela de tarefas com trilha de navegação e paginação."></td>
+  </tr>
+</table>
+
+O contraste faz parte do contrato: `tests/unit/design-tokens.test.js` lê `tokens.css` e falha
+quando um par de texto fica abaixo de 4,5:1 ou uma borda de controle abaixo de 3:1 (WCAG 2.1 AA).
+Os dados que aparecem na referência são fictícios e existem só para mostrar os componentes.
+
+Acessibilidade verificada por teste em cada página: sem violação do axe-core nas regras WCAG 2.1
+A e AA, foco visível, navegação por teclado dos menus e diálogos, retorno do foco ao fechar e
+respeito a `prefers-reduced-motion`. Uma revisão manual completa é a entrega `WEB-11`.
+
+## 4. Como a aplicação entrega a interface
+
+O jar não contém a interface e a imagem não contém Node.js. O build do frontend (`dist/`) é
+copiado para `/application/web/` na imagem, e a aplicação o encontra por `nexus.web.root`
+(`NEXUS_WEB_ROOT`), obrigatório e sem valor padrão fora do perfil `dev`.
+
+| Aspecto | Comportamento | Onde |
+|---|---|---|
+| Catálogo | Lista fechada de páginas: endereço e arquivo. O que não está na lista não é servido, mesmo que exista no build | `StaticPage` |
+| Páginas | Lidas uma vez na subida e servidas da memória, com `ETag` forte e `Cache-Control: no-cache`: o navegador revalida sempre e recebe `304` quando nada mudou | `StaticPageHandler` |
+| Arquivos | `/assets/**`, com nome que traz o hash do conteúdo: `Cache-Control: max-age=31536000, public, immutable` | `WebFrontendConfiguration` |
+| Compressão | gzip só para `text/css`, `text/javascript` e `image/svg+xml`. Nenhum tipo JSON: resposta de API nunca é comprimida, para que o tamanho do corpo não revele o que ele carrega | `application.yaml` |
+| Integridade | A aplicação recusa subir se uma página do catálogo não existe ou se uma página referencia um arquivo de `/assets/` que não está no build | `WebFrontendConfiguration` |
+| Segurança | Cadeia própria, só `GET` e `HEAD`, sem credencial, sem sessão e sem cookie; limite de taxa por endereço | `HttpSecurityConfiguration` |
+| Depois do login | O navegador chega em `/home`, destino fixo: nenhum parâmetro da requisição escolhe para onde ir | `HttpSecurityConfiguration` |
+
+Política de conteúdo dos documentos (`PageResponseHeaders`), enviada também nos arquivos e nos
+erros dessa cadeia:
+
+```
+default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self';
+connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+```
+
+Sem `unsafe-inline`, sem `unsafe-eval`, sem curinga e sem nenhuma outra origem. O servidor de
+desenvolvimento do Vite envia o mesmo texto (`frontend/content-security-policy.js`), e
+`PageContentSecurityPolicyTest` reprova o build se os dois divergirem: uma página escrita em
+desenvolvimento já roda sob a política de produção. As respostas da API continuam com a política
+mais restrita de sempre (`default-src 'none'`). A página de checkout terá política própria
+(`GOV-20`, `WEB-09`); `Permissions-Policy` e `Cross-Origin-Opener-Policy` ficam para `WEB-11`.
+
+O que a página **não** é: controle de acesso. O documento de `/home` é público e não tem dado
+algum; quem não tem sessão recebe `401` da API e é levado à entrada. Esconder um botão é
+experiência de uso; a autorização continua toda no backend.
+
+## 5. Integração com o backend
+
+Tudo o que as telas pedem passa por `shared/api`:
+
+| Módulo | Responsabilidade |
+|---|---|
+| `http-client.js` | `send` e `request`: mesma origem, `credentials: 'same-origin'`, token CSRF em toda mutação e nunca em `GET`/`HEAD`, falha sempre como `ApiError` |
+| `csrf.js` | Lê o cookie `XSRF-TOKEN` e nomeia o cabeçalho `X-XSRF-TOKEN`, os mesmos do backend |
+| `problem.js` | Converte Problem Details (RFC 9457) em `ApiError` com `status`, `code`, `detail`, `correlationId`; resposta inesperada e falha de rede têm códigos próprios do cliente |
+| `session-api.js` | `readSession` (entrou, não entrou, sessão expirada), `signOut`, e o destino de saída no provedor, aceito só se for `http(s)` |
+
+Nenhum token OAuth chega ao JavaScript. A saída encerra a sessão local pela API e depois leva o
+navegador ao provedor de identidade, que pede confirmação. Cancelamento de requisições,
+`If-Match`, `Idempotency-Key`, recuperação de sessão e o tratamento de cada status são a entrega
+`WEB-02`, construída sobre `send`.
+
+## 6. Desenvolvimento
+
+Node.js 22 (versão em `frontend/.nvmrc`; `engines` recusa outra linha), npm com lockfile
+versionado e versões exatas.
+
+| Objetivo | Comando (em `frontend/`) |
+|---|---|
+| Instalar exatamente o que o lockfile registra | `npm ci` |
+| Servidor de desenvolvimento em `http://localhost:5173`, com a API encaminhada para o backend em `NEXUS_BACKEND_URL` (padrão `http://localhost:8080`) | `npm run dev` |
+| Lint de JavaScript, CSS e HTML e conferência de formatação | `npm run lint` |
+| Testes de módulos | `npm test` |
+| Build de produção em `dist/` | `npm run build` |
+| Testes de navegador sobre o build (o comando constrói antes), com o backend simulado | `npm run e2e` |
+| Testes de navegador contra a aplicação real (ambiente do Compose no ar; senha da pessoa sintética em `NEXUS_SYNTHETIC_USER_PASSWORD`) | `npm run e2e:runtime` |
+
+O servidor de desenvolvimento encaminha `/app`, `/oauth2/authorization` e `/login/oauth2/code`
+para o backend, então o navegador enxerga uma origem só e os cookies de sessão e de CSRF se
+comportam como em produção. Uma diferença: um login iniciado nele volta para o endereço do backend
+(`localhost:8080`), o único endereço de retorno registrado no provedor de identidade. Para rodar a aplicação no host (`bootRun`, perfil `dev`), o build da
+interface precisa existir em `frontend/dist`: sem ele a aplicação recusa subir e diz qual página
+faltou.
+
+### Como acrescentar uma página
+
+1. Criar `frontend/<nome>.html` e o módulo em `src/features/<capacidade>/`.
+2. Incluir a página em `PAGES` (`vite.config.js`).
+3. Incluir o endereço e o arquivo em `StaticPage`. A cadeia de segurança e o mapeamento seguem o
+   catálogo.
+4. Incluir o endereço no seletor `uri!~"..."` das regras `NexusServerErrors` e
+   `NexusReadLatencyHigh` e dos dois painéis correspondentes. `ObservabilityConfigurationFilesTest`
+   falha enquanto isso não for feito (seção 8).
+5. Escrever os testes de navegador da página em `tests/e2e/pages/` e acrescentá-la aos de largura
+   (`responsive.spec.js`).
+
+O `Dockerfile` copia os arquivos `*.html` por padrão e não precisa mudar.
+
+## 7. Testes
+
+| Camada | O que prova | Onde | Quantidade |
+|---|---|---|---|
+| Módulos (Vitest, jsdom) | Cliente HTTP, CSRF, Problem Details, sessão, construção de DOM sem interpretar marcação, componentes (diálogo de confirmação e duração dos avisos incluídos), recarga de página restaurada pelo histórico, contraste dos tokens, regras de lint | `frontend/tests/unit/` | 148 |
+| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento | `frontend/tests/e2e/pages/` | 88 executados nos projetos desktop e mobile; 26 pulados no mobile, de propósito (teclado e iteração de larguras rodam no desktop) |
+| Navegador, aplicação real (Playwright) | A entrega: páginas e arquivos da imagem sob a política que a aplicação envia, login no Keycloak, sessão, cookie `HttpOnly`, nada em web storage, saída nas duas pontas | `frontend/tests/e2e/runtime/` | 4 |
+| Entrega pelo backend (integração, PostgreSQL real) | Catálogo fechado, cabeçalhos, cache, `304`, compressão, métodos recusados, travessia de diretório, destino do login, sessão não renovada por página | `StaticPageDeliveryIntegrationTest` | 52 |
+| Backend, unidade | Configuração obrigatória, entity tag, integridade do build na subida, espelho da política | `bootstrap/web/*Test` | 30 |
+| Smoke do ambiente | Páginas, política, cache e todos os arquivos referenciados, na imagem empacotada | `scripts/smoke-test.sh`, seção "Interface" | 8 verificações |
+
+Resposta simulada prova a tela, não a integração; o projeto `runtime` prova a integração dos
+fluxos que cobre. Nenhum substitui o outro. Os testes de navegador contra a aplicação real ainda
+não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte ponta a ponta
+(`WEB-12`).
+
+## 8. Pipeline, imagem e observabilidade
+
+- **CI.** Job `Frontend lint, tests and build`, em containers fixados por digest: `npm ci`, lint,
+  testes de módulos, build e `npm audit --audit-level=high` na imagem do Node.js; testes de
+  navegador na imagem do Playwright, com o binário do Node.js 22 da primeira (o passo falha se a
+  versão em uso não for a fixada). As páginas do produto são abertas a partir do `dist/`, e esse
+  `dist/` é o que entra na imagem da aplicação: o job de imagem depende deste e do de backend.
+- **Imagem.** O estágio `web` do `Dockerfile` faz o mesmo build para quem constrói localmente
+  (`docker compose up --build`); no pipeline ele é substituído pelo `dist/` do job
+  (`--build-context web=`), como já acontece com o jar.
+- **Dependências.** Versões exatas em `package.json`, registradas em `versions.lock`;
+  `npm ci` confere o hash de integridade de cada pacote; o Trivy do pipeline lê
+  `frontend/package-lock.json`.
+- **Análise estática.** O workflow `CodeQL` ganhou o job `Analyze (javascript-typescript)`, que
+  lê o código-fonte da interface sem instalar dependências, com as consultas `security-extended`.
+- **Gate pré-push.** O hook versionado não roda os checks do frontend (exigiria Node.js em toda
+  máquina que faz push). Eles rodam no pipeline; para que bloqueiem a integração, os dois checks
+  novos (`Frontend lint, tests and build` e `Analyze (javascript-typescript)`) precisam ser
+  acrescentados às regras da `main` pelo responsável
+  ([estratégia de CI/CD](../operations/CI_CD_STRATEGY.md), seção 6.3.1; `EXT-08`).
+- **Alertas.** Páginas e arquivos são servidos sem tocar o banco: continuam respondendo `200` em
+  milissegundos enquanto a API falha. Contados no total, diluiriam a taxa de erro e a latência de
+  leitura até um incidente deixar de alertar. As regras `NexusServerErrors` e
+  `NexusReadLatencyHigh`, e os painéis que mostram os mesmos números, deixam esses endereços fora
+  do total; um `5xx` em qualquer endereço continua contando como erro.
+
+## 9. Limitações conhecidas
+
+- Só duas páginas existem. A entrada é uma apresentação mínima; a landing completa é `WEB-03`.
+- A sessão não traz nome de exibição: o cabeçalho mostra o identificador da identidade até
+  `WEB-04`.
+- Falha no retorno do login responde JSON (`401 auth.login_failed`), e endereço fora do catálogo
+  responde JSON (`401`); páginas de erro próprias entram com `WEB-10`.
+- A tela de login é a do Keycloak, sem a identidade visual do Nexus.
+- Abrir `/home` sem sessão registra no console do navegador o `401` da consulta de sessão antes do
+  redirecionamento; é o comportamento esperado do navegador para uma resposta `401`.
+- A direção das dependências entre `features` e `shared` é conferida na revisão, não pelo lint:
+  com duas telas, uma regra automática ainda não teria o que barrar. Entra junto com a primeira
+  tela de produto (`WEB-02`).
+- Uma página com dados da sessão se recarrega quando o navegador a restaura do histórico (cache de
+  voltar e avançar), para não mostrar os dados de uma sessão encerrada. A regra tem teste de
+  módulo, mas não foi observada em navegador: no Chromium dos testes a página não é restaurada
+  desse cache e a navegação comum já a carrega de novo. Falta conferir em Firefox e Safari
+  (`WEB-12`).
+- Tema escuro, internacionalização e modo offline não existem.
+- Só o Chromium é exercitado nos testes de navegador.

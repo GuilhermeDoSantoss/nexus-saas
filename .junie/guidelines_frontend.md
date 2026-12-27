@@ -40,6 +40,12 @@ frontend/
 ├── package.json, package-lock.json, vite.config.js
 ```
 
+- A árvore acima é a organização de destino. **Uma pasta de feature nasce junto com a tela que a
+  usa**: não criar módulo vazio para prever funcionalidade futura. O que existe hoje, e como
+  acrescentar uma página (entrada do Vite, catálogo `StaticPage` do backend, filtro dos alertas e
+  testes), está em [`docs/architecture/WEB_FRONTEND.md`](../docs/architecture/WEB_FRONTEND.md).
+- Uma página HTML por tela, com um único `<script type="module">` de entrada. Não há roteador de
+  cliente.
 - Organizar por funcionalidade. Nenhum arquivo "app.js" concentrando tudo.
 - `features/*` pode importar de `shared/*`; `shared/*` não importa de `features/*`; uma feature
   não importa de outra (extrair para `shared`).
@@ -93,7 +99,11 @@ frontend/
   ou `javascript:` em URL.
 - URLs construídas com `URL`/`URLSearchParams`; parâmetro vindo do usuário nunca define o
   destino de um redirecionamento.
-- **CSP** definida pelo backend: sem script inline, sem `unsafe-eval`. O código precisa
+- **CSP** definida pelo backend (`PageResponseHeaders`): `default-src 'none'`, com scripts,
+  estilos, fontes, imagens e conexões só do mesmo origin; sem script inline, sem `unsafe-eval`. O
+  servidor de desenvolvimento envia a mesma política (`frontend/content-security-policy.js`), e
+  um teste do backend falha se as duas divergirem ou se alguma origem externa aparecer. Mudar a
+  política é mudar os dois arquivos, com justificativa no PR. O código precisa
   funcionar sob essa política (por isso, sem estilos/handlers inline gerados em runtime). A
   página de checkout recebe uma política própria e mínima, com as origens do provedor listadas
   uma a uma (`GOV-20`); nenhuma outra página carrega script ou frame de terceiros.
@@ -135,7 +145,12 @@ frontend/
 
 ## 7. CSS
 
-- Bootstrap 5.3 como base; customização por variáveis CSS (tokens em `shared/styles`).
+- Bootstrap 5.3 como base, importado numa camada de cascata própria (`@layer bootstrap`), de
+  modo que o CSS do projeto sempre vence sem `!important`; customização por variáveis CSS
+  (tokens em `shared/styles/tokens.css`). Cor, espaçamento, raio, sombra e tipografia saem dos
+  tokens: valor solto em componente é defeito de revisão.
+- Ícones: Lucide, importados um a um e sempre com alternativa textual ou `aria-hidden`. Emoji não
+  é ícone de interface.
 - Sem `!important` fora de utilitário justificado; sem estilo inline; sem seletor por ID para
   estilo.
 - Classes próprias com prefixo consistente (`nx-`), para não colidir com o Bootstrap.
@@ -148,16 +163,26 @@ frontend/
 | Lint CSS | Stylelint | `npm run lint:css` |
 | Lint HTML | html-validate | `npm run lint:html` |
 | Unitários | Vitest | `npm test` |
+| Formatação | Prettier | `npm run format:check` (incluído em `npm run lint`) |
 | Build | Vite | `npm run build` |
-| E2E | Playwright (desktop + mobile) | `npm run e2e` |
+| E2E sobre o build | Playwright (desktop + mobile), com verificação de acessibilidade (axe) | `npm run e2e` |
+| E2E contra o ambiente em execução | Playwright com o Keycloak real | `npm run e2e:runtime` |
+
+Três regras da seção 4 são impostas pelo ESLint, e um teste prova que cada uma reprova o código
+que deveria reprovar: nenhuma string vira HTML (`innerHTML` e equivalentes), nada é gravado em web
+storage, e `fetch` só é chamado dentro de `shared/api`. Desligar uma delas num arquivo exige
+justificativa no PR.
 
 - Unitários cobrem `shared/api` (CSRF, erros, `ETag`), utilitários (dinheiro, datas, DOM
   seguro) e a lógica de estado das features.
 - Playwright cobre: login, onboarding, troca de organização, membros e convites, projetos e
   tarefas, limite do FREE, checkout (com adapter simulado), acesso negado e erros HTTP.
 - Sem espera por tempo fixo; seletores por role/label acessível.
-- O build de produção é servido pela aplicação backend (mesmo origin); a estratégia de cópia
-  dos assets é definida no build e documentada.
+- O build de produção é servido pela aplicação backend (mesmo origin): entra na imagem em
+  `/application/web/` e a aplicação o localiza por `nexus.web.root`
+  ([interface web](../docs/architecture/WEB_FRONTEND.md), seção 4; ADR-010, seção "Implementação").
+- Tela nova só é concluída depois de vista em navegador real, nas larguras de 1440, 1366, 1024,
+  768, 390 e 360 px, sem rolagem horizontal, sem erro no console e sem requisição duplicada.
 
 ## 9. Documentação no código
 

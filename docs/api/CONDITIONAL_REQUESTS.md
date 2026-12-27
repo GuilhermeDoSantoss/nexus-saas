@@ -179,8 +179,8 @@ no checklist como pendência da plataforma.
 | Mesma mensagem para ausente e `*` | Mesma regra, orientação própria para `*` | A RFC 6585 pede que o `428` explique como reenviar |
 
 **Impacto para clientes.** Tags emitidas antes no formato `"3"` passam a receber `412`, e o cliente
-relê o recurso. Clientes que enviavam lista recebiam `400` e passam a ter a lista avaliada. O
-frontend ainda não existe, então ninguém depende do formato antigo.
+relê o recurso. Clientes que enviavam lista recebiam `400` e passam a ter a lista avaliada.
+Nenhuma tela consome esses recursos ainda, então ninguém depende do formato antigo.
 
 ## 8. Como o frontend reage
 

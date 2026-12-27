@@ -252,8 +252,9 @@ remotamente e o que ficou pendente.
 
 ## 12. Comandos
 
-Todos executados e conferidos em 2026-12-20 (resultados em `docs/PROJECT_CHECKLIST.md`, seção de
-registro de testes). Rodar a partir da raiz do repositório.
+Todos executados e conferidos em 2026-12-20, e os da interface em 2026-12-27 (resultados em
+`docs/PROJECT_CHECKLIST.md`, seção de registro de testes). Rodar a partir da raiz do repositório,
+salvo os da interface, que rodam em `frontend/`.
 
 | Objetivo | Comando | Precisa de Docker |
 |---|---|---|
@@ -269,6 +270,10 @@ registro de testes). Rodar a partir da raiz do repositório.
 | Subir PostgreSQL, Keycloak, o job de migração e a aplicação (a aplicação só inicia depois do job terminar com sucesso; ADR-018) | `docker compose up --detach --build --wait` | Sim |
 | Aplicar as migrations no host, antes do `bootRun` (o mesmo job do Compose) | `./gradlew :backend:migrateDatabase` | Sim |
 | Smoke test HTTP do ambiente em execução | `scripts/smoke-test.sh` | Sim |
+| Interface: instalar, lint, testes de módulos e build (em `frontend/`, Node.js 22) | `npm ci && npm run lint && npm test && npm run build` | Não |
+| Interface: testes de navegador sobre o build (em `frontend/`) | `npm run e2e` | Não |
+| Interface: testes de navegador contra o ambiente em execução, com o Keycloak real (em `frontend/`) | `npm run e2e:runtime` | Sim |
+| Interface: servidor de desenvolvimento em `localhost:5173`, com proxy para a aplicação em `localhost:8080` (em `frontend/`) | `npm run dev` | Não |
 | Medição de carga (k6, 50 req/s por 10 min; ambiente em execução) | `scripts/performance/load-test.sh` | Sim |
 | Subir também a observabilidade (collector, Prometheus, Tempo, Loki, Grafana; `NEXUS_OTLP_ENABLED=true` no `.env`) | `docker compose --profile observability up --detach --wait` | Sim |
 | Medir o disparo real dos alertas (deixa a aplicação indisponível durante a medição; cerca de 40 min) | `scripts/observability-alerts-demo.sh` | Sim |
@@ -276,9 +281,11 @@ registro de testes). Rodar a partir da raiz do repositório.
 
 Aplicação no host, com a infraestrutura do Compose (`docker compose up --detach --wait postgres
 keycloak`). A aplicação não aplica migrations e recusa subir com o schema atrasado (ADR-018), então
-o job roda antes:
+o job roda antes. Ela também recusa subir sem o build da interface, que no profile `dev` é lido de
+`frontend/dist/`:
 
 ```bash
+(cd frontend && npm ci && npm run build)
 set -a; . ./.env; set +a
 ./gradlew :backend:migrateDatabase
 SPRING_PROFILES_ACTIVE=dev ./gradlew :backend:bootRun
@@ -289,6 +296,9 @@ Regras de uso:
 - Alterar `gradle/libs.versions.toml` exige regenerar os lockfiles na mesma mudança; o modo
   estrito falha o build caso contrário. Alterar imagem, versão do Gradle ou do Spring Boot exige
   atualizar `versions.lock` (o teste `InfrastructureImagePinningTest` cobra).
+- Alterar uma dependência em `frontend/package.json` exige atualizar `frontend/package-lock.json`
+  e a seção correspondente do `versions.lock` na mesma mudança. Acrescentar uma página segue o
+  procedimento de `docs/architecture/WEB_FRONTEND.md` (seção 6).
 - No notebook de 4 GB, o ciclo normal é `:backend:test`. Os limites de memória dos serviços que
   ficam em execução no conjunto core somam 1.664 MiB; o job de migração (limite de 384 MiB) roda
   alguns segundos antes da aplicação e termina. O consumo real na máquina alvo ainda não foi medido

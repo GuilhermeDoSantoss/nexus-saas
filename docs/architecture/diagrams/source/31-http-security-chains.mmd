@@ -1,23 +1,26 @@
-%% Nexus SaaS - HTTP security: the four SecurityFilterChain beans, their order and outcomes.
+%% Nexus SaaS - HTTP security: the five SecurityFilterChain beans, their order and outcomes.
 %% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/bootstrap/security/HttpSecurityConfiguration.java,
 %% bootstrap/security/ProblemAuthenticationEntryPoint.java, bootstrap/error/PlatformError.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/security/HttpSecurityIntegrationTest.java,
 %% bootstrap/error/IdentityProviderOutageIntegrationTest.java, bootstrap/security/BrowserLoginIntegrationTest.java,
 %% bootstrap/security/CrossSiteRequestExposureIntegrationTest.java,
+%% bootstrap/web/StaticPage.java, bootstrap/web/StaticPageDeliveryIntegrationTest.java,
 %% .junie/guidelines_springboot.md (section 6, planned chains), scripts/smoke-test.sh.
 %% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
 flowchart LR
   accTitle: Cadeias de segurança HTTP do Nexus SaaS
   accDescr {
-    A aplicação tem quatro cadeias de segurança, avaliadas em ordem; a primeira cujo matcher
+    A aplicação tem cinco cadeias de segurança, avaliadas em ordem; a primeira cujo matcher
     casa decide. A cadeia de gestão libera apenas as três probes de health e nega o restante
     de /actuator. A cadeia da API de integração exige um JWT válido em /api/v1, responde 401
     sem ele e 503 quando as chaves do Keycloak não podem ser obtidas; com token válido, só abre
     uma operação declarada que exija um scope que o token tenha, e responde 403 a todo o resto.
-    Hoje nenhuma operação é declarada. A cadeia do navegador
+    Hoje estão declaradas as leituras de projetos e de tarefas. A cadeia do navegador
     atende o login OIDC com PKCE e a sessão em /app, exige o token CSRF em toda mutação,
-    responde 401 sem sessão e 401 auth.login_failed a um login recusado. A cadeia padrão nega
-    todas as outras rotas. Toda recusa sai como documento application/problem+json com code e
+    responde 401 sem sessão e 401 auth.login_failed a um login recusado. A cadeia das páginas
+    entrega, só em GET e HEAD, as páginas da interface (/ e /home) e os arquivos de /assets,
+    sem ler credencial e sem criar sessão, com a política de conteúdo dos documentos. A
+    cadeia padrão nega todas as outras rotas. Toda recusa sai como documento application/problem+json com code e
     correlationId. A cadeia das notificações financeiras está planejada; hoje essas rotas
     caem na cadeia padrão e recebem 401.
   }
@@ -36,17 +39,19 @@ flowchart LR
     management["`**managementSecurityFilterChain**<br/>@Order(1) · matcher /actuator/**`"]
     integrationApi["`**integrationApiSecurityFilterChain**<br/>@Order(2) · matcher /api/v1/**<br/>OAuth2 Resource Server (JWT)`"]
     browser["`**browserSecurityFilterChain**<br/>@Order(3) · /app/** e rotas de login OIDC<br/>OAuth2 Login com PKCE, sessão e CSRF`"]
-    fallback["`**defaultSecurityFilterChain**<br/>@Order(4) · qualquer outra rota`"]
+    pages["`**staticPagesSecurityFilterChain**<br/>@Order(4) · GET e HEAD de /, /home<br/>e /assets/** · sem credencial`"]
+    fallback["`**defaultSecurityFilterChain**<br/>@Order(5) · qualquer outra rota`"]
   end
 
   probes["`**200**<br/>GET /actuator/health,<br/>liveness e readiness`"]
   managementDenied["`**401** auth.authentication_required<br/>qualquer outro /actuator/**`"]
-  tokenAccepted["`**Controller só com o scope da operação**<br/>JWT válido: assinatura, exp, iss, aud<br/>sem scope ou não declarada: **403**<br/>hoje nenhuma operação declarada`"]
+  tokenAccepted["`**Controller só com o scope da operação**<br/>JWT válido: assinatura, exp, iss, aud<br/>sem scope ou não declarada: **403**<br/>declaradas: leitura de projetos e tarefas`"]
   tokenRejected["`**401** com WWW-Authenticate: Bearer<br/>sem token: auth.authentication_required<br/>token inválido: auth.invalid_token`"]
   keysUnavailable["`**503** platform.dependency_unavailable<br/>chaves do Keycloak inacessíveis`"]
   sessionAccepted["`**Segue para o controller**<br/>sessão NEXUS_SESSION válida<br/>mutação só com X-XSRF-TOKEN`"]
   browserRefused["`**401** sem sessão ou login recusado<br/>(auth.login_failed) · **403**<br/>auth.csrf_rejected sem token`"]
-  denied["`**401** auth.authentication_required<br/>deny-by-default: inclui / e as<br/>rotas da cadeia planejada`"]
+  pageServed["`**200** página (no-cache, ETag) ou<br/>arquivo imutável, com a CSP dos<br/>documentos · sem sessão e sem cookie`"]
+  denied["`**401** auth.authentication_required<br/>deny-by-default: inclui as<br/>rotas da cadeia planejada`"]
 
   management --> probes
   management --> managementDenied
@@ -55,11 +60,12 @@ flowchart LR
   integrationApi --> keysUnavailable
   browser --> sessionAccepted
   browser --> browserRefused
+  pages --> pageServed
   fallback --> denied
 
-  class management,integrationApi,browser,fallback,legendImplemented implemented
+  class management,integrationApi,browser,pages,fallback,legendImplemented implemented
   class paymentNotifications,legendPlanned planned
-  class probes,managementDenied,tokenAccepted,tokenRejected,keysUnavailable,sessionAccepted,browserRefused,denied,legendOutcome neutral
+  class probes,managementDenied,tokenAccepted,tokenRejected,keysUnavailable,sessionAccepted,browserRefused,pageServed,denied,legendOutcome neutral
   class noteOrder note
   class chains boundary
   class plannedChains boundaryPlanned
