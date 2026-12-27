@@ -106,8 +106,8 @@ Cada painel tem descrição; o teste `ObservabilityConfigurationFilesTest` cobra
 |---|---|---|
 | `NexusTelemetryMissing` | Nenhuma métrica da aplicação por cerca de 3 min | [Subida do ambiente](runbooks/environment-startup.md) |
 | `NexusRestartLoop` | Mais de 2 inícios do processo em 15 min (item e do `OBS-07`) | [Recuperação do ambiente](runbooks/development-environment-recovery.md) |
-| `NexusServerErrors` | Mais de 5% de 5xx por 5 min | [PostgreSQL inacessível](runbooks/postgresql-connection-failure.md) |
-| `NexusReadLatencyHigh` | p95 dos GET acima de 200 ms por 10 min | [Vizinho barulhento](runbooks/noisy-neighbor.md) |
+| `NexusServerErrors` | Mais de 5% de 5xx por 5 min, sem contar os `429` | [PostgreSQL inacessível](runbooks/postgresql-connection-failure.md) |
+| `NexusReadLatencyHigh` | p95 dos GET acima de 200 ms por 10 min, sem contar os `429` | [Vizinho barulhento](runbooks/noisy-neighbor.md) |
 | `NexusConnectionPoolSaturated` | Requisições esperando conexão por 2 min (média de 1 min) | [Vizinho barulhento](runbooks/noisy-neighbor.md) |
 | `NexusRateLimitRefusals` | Recusas sustentadas acima de 1/s, por limite | [Vizinho barulhento](runbooks/noisy-neighbor.md) |
 | `NexusAuthenticationFailures` | Tokens recusados e logins falhos acima de 1/s por 5 min | [Diagnóstico de autenticação](runbooks/authentication-diagnosis.md) |
@@ -127,24 +127,32 @@ Medido com falhas reais no Compose, por `scripts/observability-alerts-demo.sh`. 
 início do sintoma até o estado `firing` no Prometheus. A faixa esperada soma o `for` da regra, a
 janela do `rate`, o envio (15 s), a coleta (15 s) e a avaliação da regra.
 
-| Alerta | Sintoma provocado | Esperado | Medido | Limpou em |
-|---|---|---|---|---|
-| `NexusRateLimitRefusals` | 1.500 requisições de um endereço, logo depois de reiniciar a aplicação | 60 a 135 s | **77 s** | 320 s |
-| `NexusObservabilityTargetDown` | Tempo parado | 120 a 175 s | **127 s** | 18 s |
-| `NexusConnectionPoolSaturated` | Tabela trancada por outra sessão, 16 leitores | 120 a 180 s | **145 s** | 61 s |
-| `NexusTelemetryMissing` | Aplicação parada | 165 a 225 s | **193 s** (antes da correção: 496 s) | 16 s |
-| `NexusMigrationLockHeld` | Lock do Liquibase marcado como preso | 300 a 350 s | **320 s** | 15 s |
-| `NexusTelemetryDataLost` | Tempo parado, com traces chegando | 300 a 450 s | **321 s** | 512 s |
-| `NexusServerErrors` | Tabela trancada | 300 a 390 s | **339 s** | 137 s |
-| `NexusAuthenticationFailures` | 3 tokens forjados por segundo | 360 a 540 s | **424 s** | 212 s |
-| `NexusReadLatencyHigh` | Tabela trancada | 600 a 690 s | **638 s** | 137 s |
-| `NexusRestartLoop` | Terceira subida do processo em 15 min | até 120 s | **21 s** | não medido: exige 15 min sem reinício |
+| Alerta | Sintoma provocado | Esperado | Medido no PR 95 | Repetido na `main` | Limpou em |
+|---|---|---|---|---|---|
+| `NexusRateLimitRefusals` | 1.500 requisições de um endereço, logo depois de reiniciar a aplicação | 60 a 135 s | **77 s** | 88 s | 320 e 327 s |
+| `NexusObservabilityTargetDown` | Tempo parado | 120 a 175 s | **127 s** | 138 s | 18 e 30 s |
+| `NexusConnectionPoolSaturated` | Tabela trancada por outra sessão, 16 leitores | 120 a 180 s | **145 s** | 161 e 157 s | 76 s |
+| `NexusTelemetryMissing` | Aplicação parada | 165 a 225 s | **193 s** (antes da correção: 496 s) | 208 s | 16 e 43 s |
+| `NexusMigrationLockHeld` | Lock do Liquibase marcado como preso | 300 a 350 s | **320 s** | 328 s | 15 e 31 s |
+| `NexusTelemetryDataLost` | Tempo parado, com traces chegando | 300 a 450 s | **321 s** | 328 s | 512 e 511 s |
+| `NexusServerErrors` | Tabela trancada | 300 a 390 s | **339 s** | 351 s | 257 s |
+| `NexusAuthenticationFailures` | 3 tokens forjados por segundo | 360 a 540 s | **424 s** | 419 s | 212 e 209 s |
+| `NexusReadLatencyHigh` | Tabela trancada | 600 a 690 s | **638 s** | 650 s | 257 s |
+| `NexusRestartLoop` | Terceira subida do processo em 15 min | até 120 s | **21 s** | 30 s | 691 s depois da última subida |
 
 **Defeito achado pela medição.** `NexusConnectionPoolSaturated` levou 236 s na primeira vez e se apagou
 durante o incidente. A regra comparava o valor instantâneo de requisições em espera, que às vezes é
 zero entre duas ondas, e cada zero reiniciava os 2 minutos. Passou a usar a média de 1 minuto. A série
 medida virou cenário sintético (a regra antiga o reprova), e o laboratório passou a exigir que o
 alerta continue ativo até a recuperação.
+
+**Defeitos achados pela repetição na `main`.** A leitura final do grupo de banco recebeu `429`: com o
+banco livre, os 16 leitores, todos da mesma pessoa, pediam 70 leituras por segundo contra o limite de
+20, e a recuperação era medida sobre recusas. Os leitores passaram a 16 por segundo, e o grupo foi
+repetido sem recusas. Isso mostrou que as recusas diluíam também as regras: naquele minuto a taxa de
+erros aparecia como 5,5% e era 16,6%. Um cliente insistente poderia esconder uma queda do banco, então
+`NexusServerErrors`, `NexusReadLatencyHigh` e os dois painéis equivalentes deixaram de contar o `429`.
+Os 137 s medidos antes para esses dois alertas limparem vinham dessa diluição; o valor real é 257 s.
 
 O laboratório também confere que nenhum alerta está ativo antes dos sintomas e que todos limpam
 depois da recuperação. Os cenários em que cada regra **não** deve disparar são sintéticos
@@ -166,7 +174,7 @@ depois da recuperação. Os cenários em que cada regra **não** deve disparar s
 |---|---|---|
 | Redação | `SensitiveDataRedactorTest` (7) | Cada padrão removido; identificadores, rotas e códigos preservados; aplicada a valores aninhados pelo customizador |
 | Medidores | `TelemetryIntegrationTest` (4) | Problema contado por status e código; provisionamento contado uma vez, por ação; ação depois do commit roda no commit e nunca no rollback, com o gerenciador de transações real; nenhum medidor da suíte tem rótulo de tenant ou identidade, nem valor com identificador |
-| Regras de alerta | `AlertRulesIntegrationTest` (3), `promtool test rules` | 15 cenários sintéticos: cada regra tem ao menos um em que dispara e um em que fica em silêncio; configuração do Prometheus e do collector validada com as imagens fixadas do Compose |
+| Regras de alerta | `AlertRulesIntegrationTest` (3), `promtool test rules` | 17 cenários sintéticos: cada regra tem ao menos um em que dispara e um em que fica em silêncio; configuração do Prometheus e do collector validada com as imagens fixadas do Compose |
 | Disparo real | `scripts/observability-alerts-demo.sh` | Falhas reais, tempos na seção 5.1 |
 | Configuração | `ObservabilityConfigurationFilesTest` (2), `promtool check rules`, `otelcol validate` | 10 regras válidas, cada uma com runbook existente; configuração do collector válida. Mutações: rótulo `tenant_id` num painel e runbook inexistente num alerta, as duas reprovadas |
 | Ponta a ponta | `scripts/observability-demo.sh` (22 verificações; cria a própria pessoa e a própria organização, sem depender de outro laboratório) | Métricas no Prometheus, `401` achado no Tempo pelo correlation id, linha de log achada no Loki pelo correlation id, nenhuma credencial, JWT ou e-mail na última hora de logs do Loki, 4 dashboards e 3 fontes de dados provisionados, seis alvos no ar, contadores de recusa desde a subida, lock de migração livre, 10 regras com runbook |

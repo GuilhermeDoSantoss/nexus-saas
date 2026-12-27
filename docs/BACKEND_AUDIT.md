@@ -17,7 +17,9 @@
 > os percentuais atualizados na seção 1.2. A **revisão final do backend**, com verificação refeita
 > do zero, percentuais recalculados, o que falta por dependência e o parecer, está na
 > [seção 10](#10-revisão-final-do-backend-2026-12-26-main-em-1ca7125). Os aceites e as correções de
-> encerramento, com os percentuais atuais, estão na [seção 11](#11-correções-de-encerramento-2026-12-26).
+> encerramento, com os percentuais, estão na [seção 11](#11-correções-de-encerramento-2026-12-26). A
+> verificação depois do merge e o **parecer atual** estão na
+> [seção 12](#12-encerramento-verificado-na-main-2026-12-27).
 
 **Base:** `main` em `06b8f2c` (merge do PR 80), CI 51908908696 e CodeQL 51908908838 verdes.
 Blueprint lido integralmente nesta auditoria (SHA-256 conferido com o `CLAUDE.md`). Cada achado
@@ -473,3 +475,68 @@ depois das correções abaixo, todas na branch `fix/backend-closure`.
 - Os limites de taxa vivem na memória de uma instância: reiniciar devolve o orçamento a todos, e uma
   segunda instância o dobraria (ADR-019).
 - O Trivy sem o VEX continua apontando 33 achados: nenhuma imagem oficial corrigida existia na data.
+
+## 12. Encerramento verificado na `main` (2026-12-27)
+
+O PR 95 foi integrado (`463af92`). Tudo abaixo foi executado de novo sobre esse commit, com a imagem
+construída dele e o ambiente recriado do zero; o gate rodou já com as correções da seção 12.2, que não
+tocam o código da aplicação. Comandos e saídas:
+[checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-95).
+
+### 12.1 Resultado
+
+| Verificação | Resultado |
+|---|---|
+| `CI` e `CodeQL` do commit de merge | Oito checks verdes |
+| Gate completo | 2.752 testes (1.447 unitários e de arquitetura, 1.305 de integração), 0 falhas, 0 ignorados |
+| 12 laboratórios | 446 verificações, 0 falhas |
+| Disparo real dos alertas | Os 10 dispararam e limparam dentro do esperado; dois defeitos achados e corrigidos (12.2) |
+| Recuperação do banco | 29 verificações, 14 recusas esperadas |
+| Gitleaks, clone limpo | 234 commits, nenhum segredo |
+| Trivy, imagem da aplicação | 0 achados altos ou críticos com correção |
+| Trivy, PostgreSQL | Sem VEX: 33 achados; com VEX: 0, com os 33 listados |
+
+### 12.2 O que mudou desde a seção 11
+
+A repetição achou dois defeitos, corrigidos na branch `test/backend-closure-verification`, junto deste
+registro:
+
+- **Regras de alerta:** as recusas por limite (`429`) entravam no cálculo da taxa de erros e da
+  latência, e um cliente insistente poderia esconder uma queda do banco. As duas regras e os dois
+  painéis deixaram de contá-las.
+- **Laboratório de alertas:** na recuperação, os leitores passavam do limite da própria pessoa, e a
+  verificação final dependia de sorte. Agora ficam abaixo dele; o limite de produção não mudou.
+
+A `main` está protegida (`EXT-06`): PR obrigatório, oito checks, branch atualizada e nenhuma exceção.
+Com isso o `FND-08` deixou de estar bloqueado e aguarda aceite. Do `EXT-06` falta só habilitar o relato
+privado de vulnerabilidades.
+
+### 12.3 Percentuais
+
+Nenhum item foi aceito desde a seção 11, então nada muda ainda. O aceite do `OBS-07` e do `FND-08` levaria a:
+
+| Escopo | Hoje | Com os dois aceites |
+|---|---|---|
+| Backend funcional | 45 / 48 (93,8%) | 45 / 48 (93,8%) |
+| Infraestrutura e segurança | 20 / 35 (57,1%) | 22 / 35 (62,9%) |
+| Backend do P0 | 65 / 90 (72,2%) | 67 / 90 (74,4%) |
+| P0 completo | 65 / 116 (56,0%) | 67 / 116 (57,8%) |
+| Projeto inteiro | 65 / 127 (51,2%) | 67 / 127 (52,8%) |
+
+### 12.4 O que resta, só do responsável
+
+| Item | Ação | Trava o frontend? |
+|---|---|---|
+| `OBS-07`, `FND-08` e VEX do PostgreSQL | Aceitar ou recusar | Sim, por decisão do responsável de encerrar o backend antes |
+| `EXT-07` | Triar os três alertas do CodeQL na aba Security; a API recusa a leitura à sessão, então o estado atual não foi conferido | Sim: `FND-09` e `SEC-04` dependem disso |
+| ADR-010 (frontend) | Decidir | Sim: o frontend parte dele |
+| `EXT-06`, parte final | Habilitar o relato privado de vulnerabilidades | Não |
+| `FND-10` | Medir no notebook de 4 GB | Não; a simulação passou |
+| ADR-008 e ADR-009 | Decidir antes do processamento assíncrono e do cache | Não |
+
+### 12.5 Parecer de prontidão para o frontend
+
+**CONDITIONAL GO.** Nenhum requisito do backend atual está sem implementação ou validação, e nenhum
+defeito bloqueador é conhecido. As condições são as três primeiras linhas da tabela acima, todas de
+decisão ou ação do responsável; nenhuma exige código. Pagamentos, frontend e processamento assíncrono
+seguem sem autorização.
