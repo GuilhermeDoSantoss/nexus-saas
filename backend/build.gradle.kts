@@ -152,6 +152,8 @@ tasks.test {
         "docs/operations/runbooks/postgresql-connection-failure.md",
         "docs/operations/runbooks/noisy-neighbor.md",
         "docs/operations/runbooks/authentication-diagnosis.md",
+        "docs/operations/runbooks/migration-failure.md",
+        "docs/operations/runbooks/observability-stack-failure.md",
     )
 }
 
@@ -179,6 +181,13 @@ val integrationTest by tasks.registering(Test::class) {
         // and every error code it names must be in the catalogue.
         "openapi/nexus-api.yaml",
         "docs/api/ERROR_CATALOG.md",
+        // AlertRulesIntegrationTest: the alert rules fire, stay silent and clear as documented, and
+        // the configuration of the observability stack is accepted by the versions in compose.yaml.
+        "compose.yaml",
+        "infra/observability/prometheus/prometheus.yml",
+        "infra/observability/prometheus/alerts.yml",
+        "infra/observability/prometheus/alerts.test.yml",
+        "infra/observability/otel-collector/config.yaml",
     )
     // -PupdateOpenApi makes OpenApiContractIntegrationTest write openapi/nexus-api.yaml instead of
     // comparing it (API-03); the result is reviewed in the pull request like any other change.

@@ -51,6 +51,11 @@ exporters:
     # would only multiply labels.
     resource_to_telemetry_conversion:
       enabled: false
+    # How long a series is still exposed after its last push. The application pushes every 15 s, so
+    # one minute tolerates three lost pushes. The default (5 minutes) kept showing the last values
+    # of a dead application, and the missing-telemetry alert fired more than 8 minutes after the
+    # stop instead of about 3 (OBS-07).
+    metric_expiration: 1m
   # Batching happens in each push exporter's sending queue (the batch processor is deprecated since
   # 0.16x); the Prometheus exporter is scraped, so there is nothing to batch for it.
   otlp_http/tempo:
@@ -66,6 +71,20 @@ service:
   telemetry:
     logs:
       level: warn
+    # The collector's own metrics, scraped by Prometheus: what it received, sent and lost. Without
+    # them, telemetry dropped on the way to Tempo or Loki would be noticed only when someone looks
+    # for a trace that is not there. Port reachable only inside the Compose network.
+    metrics:
+      level: normal
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 0.0.0.0
+                port: 8888
+                # Counters named *_total, as Prometheus expects and the alert rules query. A reader
+                # declared here drops the suffix unless told otherwise.
+                without_type_suffix: false
   pipelines:
     metrics:
       receivers: [otlp]

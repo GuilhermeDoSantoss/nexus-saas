@@ -51,6 +51,12 @@ export const options = {
     // The hypothesis under test. A threshold that fails marks the run, it does not stop it.
     'http_req_duration{phase:measured,kind:read}': ['p(95)<200'],
     'http_req_failed{phase:measured}': ['rate<0.01'],
+    // Requests and iterations of each phase, reported apart: the total of k6 mixes the warm-up in,
+    // and an iteration that updates a task sends two requests.
+    'http_reqs{phase:warmup}': ['count>=0'],
+    'http_reqs{phase:measured}': ['count>=0'],
+    'iterations{phase:warmup}': ['count>=0'],
+    'iterations{phase:measured}': ['count>=0'],
     // Per-kind series, so the summary reports them even without a limit of their own.
     'http_req_duration{phase:measured,kind:write}': ['p(95)>=0'],
     'http_req_duration{phase:measured,operation:list_projects}': ['p(95)>=0'],

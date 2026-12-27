@@ -127,7 +127,7 @@ o laboratório passou a controlar a taxa de cada enxurrada.
 
 ## Não validado em runtime
 
-- Saturação do pool provocada por muitos chamadores dentro dos limites (o alerta
-  `NexusConnectionPoolSaturated` não disparou no laboratório). A medição do pool sob carga é do
-  `VAL-02`.
+- Saturação do pool provocada por muitos chamadores dentro dos limites. O alerta
+  `NexusConnectionPoolSaturated` foi validado com outra causa, uma tabela trancada por outra sessão
+  (`scripts/observability-alerts-demo.sh`); no `VAL-02`, a 50 req/s, o pool não saturou.
 - Bloqueio na borda de rede e configuração de proxy confiável: não existe proxy no ambiente do P0.

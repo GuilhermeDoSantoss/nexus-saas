@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.bootstrap.security;
 
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
@@ -7,6 +8,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.LongSupplier;
+import java.util.stream.Stream;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -95,6 +97,19 @@ final class RateLimitPolicy {
         new RateLimiter("invitation-creation", settings.invitationCreation(), maxKeys, nanos);
     this.invitationAcceptance =
         new RateLimiter("invitation-acceptance", settings.invitationAcceptance(), maxKeys, nanos);
+    // Every refusal counter exists from start-up, at zero. Born with its first increment, a counter
+    // gives Prometheus nothing to compare with: the first burst of refusals after a start would
+    // read as no change and the alert on refusals would stay silent (OBS-07).
+    Stream.of(
+            clientAddress,
+            anonymous,
+            signIn,
+            person,
+            servicePrincipal,
+            organizationCreation,
+            invitationCreation,
+            invitationAcceptance)
+        .forEach(this::refusals);
   }
 
   /** Limits the request is charged against at {@code stage}, most specific first. */
@@ -115,7 +130,12 @@ final class RateLimitPolicy {
    * is never a label, so the counter's cardinality is fixed and no caller is identified by it.
    */
   void recordRefusal(RateLimiter limiter) {
-    meters.counter(REFUSALS_METER, "limit", limiter.name()).increment();
+    refusals(limiter).increment();
+  }
+
+  // The one definition of the counter's name and label, shared by registration and increment.
+  private Counter refusals(RateLimiter limiter) {
+    return meters.counter(REFUSALS_METER, "limit", limiter.name());
   }
 
   private List<Charge> afterAuthentication(HttpServletRequest request, String address) {

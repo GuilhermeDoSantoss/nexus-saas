@@ -9,7 +9,8 @@
 # Usage (with the Compose environment running: docker compose up --detach --wait):
 #   scripts/project-workspace-demo.sh
 #
-# Cast (synthetic users of the local realm): Ana plays the company's owner; Bruno accepts an
+# Cast (synthetic people created in the local realm for this run and deleted at the end,
+# scripts/lib/laboratory-identities.sh): Ana plays the company's owner; Bruno accepts an
 # invitation as MANAGER; Carla accepts one as MEMBER. Bruno also owns another company.
 #
 # Four kinds of evidence, labelled in the output:
@@ -25,10 +26,12 @@ set -a
 # shellcheck disable=SC1091
 . ./.env
 set +a
+# shellcheck source=scripts/lib/laboratory-identities.sh
+. scripts/lib/laboratory-identities.sh
 
 APP="http://localhost:${NEXUS_HTTP_PORT:-8080}"
 jars=$(mktemp -d)
-trap 'rm -rf "$jars"' EXIT
+trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
 check() { # check <label> <expected> <actual>
@@ -103,17 +106,18 @@ create_project() { field_of "$(call "$1" POST "/app/api/v1/organizations/$2/proj
 headers="$jars/headers"
 
 echo "== HTTP  Ana creates Empresa A (OWNER, FREE); Bruno joins as MANAGER and Carla as MEMBER"
-sign_in ana ana.synthetic
-sign_in bruno bruno.synthetic
-sign_in carla carla.synthetic
+create_laboratory_identities ana bruno carla
+sign_in ana "$(username_of ana)"
+sign_in bruno "$(username_of bruno)"
+sign_in carla "$(username_of carla)"
 a=$(create_org ana "Empresa A")
 check "HTTP  Empresa A created" 36 "${#a}"
 check "DB    Ana is OWNER of A on FREE" "OWNER FREE" \
   "$(admin "select m.role || ' ' || s.plan_code from memberships m join subscriptions s on s.tenant_id = m.tenant_id where m.tenant_id = '$a' and m.identity_id = '$(identity_of ana)'")"
 check "HTTP  Bruno accepts as MANAGER" MANAGER \
-  "$(field_of "$(accept_as bruno "$(invite_to ana "$a" bruno.synthetic@example.test MANAGER)")" role)"
+  "$(field_of "$(accept_as bruno "$(invite_to ana "$a" "$(email_of bruno)" MANAGER)")" role)"
 check "HTTP  Carla accepts as MEMBER" MEMBER \
-  "$(field_of "$(accept_as carla "$(invite_to ana "$a" carla.synthetic@example.test MEMBER)")" role)"
+  "$(field_of "$(accept_as carla "$(invite_to ana "$a" "$(email_of carla)" MEMBER)")" role)"
 
 echo "== HTTP  Ana creates two projects; Bruno creates his own"
 site=$(create_project ana "$a" "Site institucional")
@@ -241,7 +245,7 @@ check "DB    the unassignment is audited with Ana as actor" 1 \
 check "DB    each removed assignment is audited with Ana as actor" 2 \
   "$(admin "select count(*) from audit_events where tenant_id = '$a' and action = 'project.member_unassigned' and actor_identity_id = '$(identity_of ana)'")"
 check "HTTP  Carla accepts a new invitation, now as MANAGER" MANAGER \
-  "$(field_of "$(accept_as carla "$(invite_to ana "$a" carla.synthetic@example.test MANAGER)")" role)"
+  "$(field_of "$(accept_as carla "$(invite_to ana "$a" "$(email_of carla)" MANAGER)")" role)"
 check "HTTP  back in A, Carla lists no old project" "" \
   "$(ids_of "$(call carla GET "/app/api/v1/organizations/$a/projects")")"
 check "HTTP  and the site project does not exist for her" project.not_found \

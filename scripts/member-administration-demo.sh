@@ -14,18 +14,21 @@
 #   HTTP  what the browser API answered (status and problem code), through real endpoints only;
 #   DB    what PostgreSQL holds, read by the container's administrator.
 #
-# Data is synthetic (ana.synthetic and bruno.synthetic of the local realm). Nothing secret is
-# printed: no cookie, token or password. Exit status 1 if any check fails.
+# Data is synthetic: Ana and Bruno are created in the local realm for this run and deleted at the
+# end (scripts/lib/laboratory-identities.sh). Nothing secret is printed: no cookie, token or password.
+# Exit status 1 if any check fails.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a
 # shellcheck disable=SC1091
 . ./.env
 set +a
+# shellcheck source=scripts/lib/laboratory-identities.sh
+. scripts/lib/laboratory-identities.sh
 
 APP="http://localhost:${NEXUS_HTTP_PORT:-8080}"
 jars=$(mktemp -d)
-trap 'rm -rf "$jars"' EXIT
+trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
 check() { # check <label> <expected> <actual>
@@ -76,8 +79,9 @@ items_of() { printf '%s' "${1% *}" | grep -o '"identityId"' | wc -l | tr -d ' ';
 admin() { docker compose exec -T postgres psql -U postgres -d nexus -At -c "$1"; }
 
 echo "== HTTP  Ana and Bruno sign in; Ana creates an organization"
-sign_in ana ana.synthetic
-sign_in bruno bruno.synthetic
+create_laboratory_identities ana bruno
+sign_in ana "$(username_of ana)"
+sign_in bruno "$(username_of bruno)"
 ana=$(identity_of ana)
 bruno=$(identity_of bruno)
 # Creating an organization requires an Idempotency-Key (ORG-02).

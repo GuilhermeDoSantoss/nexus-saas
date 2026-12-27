@@ -15,19 +15,22 @@
 #         organization yet (ORG-03), so cross-organization access is shown at the database, where
 #         Row-Level Security enforces it.
 #
-# Data is synthetic (ana.synthetic and bruno.synthetic of the local realm). Nothing secret is
-# printed: no cookie, token, password or idempotency key. Exit status 1 if any check fails.
+# Data is synthetic: Ana and Bruno are created in the local realm for this run and deleted at the
+# end (scripts/lib/laboratory-identities.sh). Nothing secret is printed: no cookie, token, password or idempotency key.
+# Exit status 1 if any check fails.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a
 # shellcheck disable=SC1091
 . ./.env
 set +a
+# shellcheck source=scripts/lib/laboratory-identities.sh
+. scripts/lib/laboratory-identities.sh
 
 APP="http://localhost:${NEXUS_HTTP_PORT:-8080}"
 REALM="http://localhost:${KEYCLOAK_PORT:-8081}/realms/nexus"
 jars=$(mktemp -d)
-trap 'rm -rf "$jars"' EXIT
+trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
 check() { # check <label> <expected> <actual>
@@ -82,7 +85,8 @@ key_a=$(cat /proc/sys/kernel/random/uuid)
 key_b=$(cat /proc/sys/kernel/random/uuid)
 
 echo "== HTTP  Ana signs in and creates Empresa A"
-sign_in ana ana.synthetic
+create_laboratory_identities ana bruno
+sign_in ana "$(username_of ana)"
 first=$(create ana "$key_a" "Empresa A" "empresa-a-$suffix")
 check "HTTP  Empresa A created" 201 "$(status_of "$first")"
 org_a=$(field_of "$first" id)
@@ -98,7 +102,7 @@ check "HTTP  key reused with another body is 409" 409 "$(status_of "$reused")"
 check "HTTP  problem code" provisioning.idempotency_key_reused "$(field_of "$reused" code)"
 
 echo "== HTTP  Bruno signs in and creates Empresa B"
-sign_in bruno bruno.synthetic
+sign_in bruno "$(username_of bruno)"
 second=$(create bruno "$key_b" "Empresa B" "empresa-b-$suffix")
 check "HTTP  Empresa B created" 201 "$(status_of "$second")"
 org_b=$(field_of "$second" id)

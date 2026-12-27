@@ -59,3 +59,5 @@ databaseChangeLog:
       file: db/changelog/organizations/organization-lifecycle-operators.sql
   - include:
       file: db/changelog/platform/migration-history-lookup.sql
+  - include:
+      file: db/changelog/platform/migration-lock-lookup.sql

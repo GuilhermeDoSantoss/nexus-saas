@@ -11,8 +11,8 @@
 > access each person had.
 
 **Estado:** integrado (PR 84) com a decisão `GOV-21`; privilégio do operador (`GOV-35`, alternativa B
-aprovada em 2026-12-26) implementado na branch `feat/platform-operator-role`. Os motivos aguardam a
-aprovação do responsável (seção 3.1).
+aprovada em 2026-12-26) integrado (PR 86). Os sete motivos foram aprovados pelo
+responsável em 2026-12-26 (seção 3.1). `ORG-04` aceito na mesma data.
 
 ## 1. Decisão `GOV-21`
 
@@ -64,7 +64,7 @@ sequenceDiagram
 | `nexus_lifecycle` (role, sem login) | Dona das funções | Por coluna: estado de `tenants`, histórico, `INSERT` em `audit_events`, leitura de `platform_operators`; cada política presa a `app.tenant_id`, que a função fixa antes de tocar em qualquer coisa |
 | `nexus_platform_operator` (role, sem login) | Grupo dos operadores | Só `EXECUTE` nas três funções e `USAGE` no schema; nenhuma tabela |
 
-### 3.1 Motivos (conjunto fechado, proposto, aguardando aprovação)
+### 3.1 Motivos (conjunto fechado, aprovado em 2026-12-26)
 
 Um código fechado por direção, para que relatório e auditoria possam contar e comparar; a
 justificativa por extenso fica no sistema de chamados, ligada pela referência. Nenhum motivo carrega

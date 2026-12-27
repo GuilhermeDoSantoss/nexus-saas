@@ -16,7 +16,8 @@
 > backend, feita depois disso, está na [seção 9](#9-revisão-independente-do-código-2026-12-26), e
 > os percentuais atualizados na seção 1.2. A **revisão final do backend**, com verificação refeita
 > do zero, percentuais recalculados, o que falta por dependência e o parecer, está na
-> [seção 10](#10-revisão-final-do-backend-2026-12-26-main-em-1ca7125).
+> [seção 10](#10-revisão-final-do-backend-2026-12-26-main-em-1ca7125). Os aceites e as correções de
+> encerramento, com os percentuais atuais, estão na [seção 11](#11-correções-de-encerramento-2026-12-26).
 
 **Base:** `main` em `06b8f2c` (merge do PR 80), CI 51908908696 e CodeQL 51908908838 verdes.
 Blueprint lido integralmente nesta auditoria (SHA-256 conferido com o `CLAUDE.md`). Cada achado
@@ -85,7 +86,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | OpenAPI 3.1, springdoc 3.x, Bean Validation, RFC 9457 | Atendido | `API-01`, `API-03` |
 | JUnit, Mockito, Testcontainers, ArchUnit, Spotless | Atendido | 2.614 testes no gate; regras ArchUnit em todo build |
 | Keycloak 26, Actuator | Atendido | Realm reproduzível (`IAM-01`) |
-| Micrometer, OpenTelemetry Collector, Prometheus, Grafana, Tempo, Loki | Atendido (em revisão) | Profile `observability` com os cinco serviços, métricas e traces por OTLP, logs redigidos no Loki, 4 dashboards e 7 alertas ([observabilidade](operations/OBSERVABILITY.md)) |
+| Micrometer, OpenTelemetry Collector, Prometheus, Grafana, Tempo, Loki | Atendido | Profile `observability` com os cinco serviços, métricas e traces por OTLP, logs redigidos no Loki, 4 dashboards e 10 alertas ([observabilidade](operations/OBSERVABILITY.md)) |
 | Trivy, Gitleaks, CodeQL, SBOM CycloneDX, imagens por digest | Atendido | Jobs do CI; `InfrastructureImagePinningTest` |
 | MVC, Tomcat 11, OAuth2 Client e Resource Server, JdbcClient, PostgreSQL 17, Liquibase, HikariCP | Atendido | Código e lockfile |
 | Proibições (microsserviços, MongoDB, Kafka, ORM, JWT no `localStorage`, Undertow) | Atendido | Lockfile sem esses artefatos; sessão por cookie sem JWT (`IAM-02`) |
@@ -108,7 +109,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 
 | Requisito | Situação | Evidência |
 |---|---|---|
-| `tenants`: UUID, slug único, `ACTIVE`/`SUSPENDED` | Atendido (em revisão) | Suspensão e reativação pelo operador da plataforma no `ORG-04` (PR 84) e `GOV-35` (PR 86); os 7 motivos aguardam aprovação |
+| `tenants`: UUID, slug único, `ACTIVE`/`SUSPENDED` | Atendido | Suspensão e reativação pelo operador da plataforma no `ORG-04` (PR 84) e `GOV-35` (PR 86); os 7 motivos aguardam aprovação |
 | `identities`: `UNIQUE(issuer, subject)` | Atendido | `IAM-04` |
 | `memberships` PK composta e papel; convites com hash, expiração e consumo único | Atendido | `ORG-06`, `ACC-03`, `ACC-04` |
 | `projects`/`tasks`: PK composta, FK composta, `version` para ETag | Atendido | `PRJ-01`, `TSK-01`, `API-04` |
@@ -122,7 +123,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | `GET /usage`, `/audit`, `/subscription` | Atendido | `ENT-05`, `AUD-03` |
 | `POST`/`GET /payments` | Ausente | `PAY-03`, `PAY-10` |
 | Erros 400/401/403/404/409/412 | Atendido | Catálogo de erros e contrato |
-| Erro **429** (limite) | Atendido (em revisão) | `SEC-02`, ADR-019: limitação por chamador, `429 request.rate_limited` com `Retry-After`; branch `feat/http-abuse-protection` |
+| Erro **429** (limite) | Atendido | `SEC-02`, ADR-019: limitação por chamador, `429 request.rate_limited` com `Retry-After`; branch `feat/http-abuse-protection` |
 | Rotas equivalentes em `/api/v1` para parceiros | Atendido para leitura | `API-07` (PR 83); escrita não autorizada (`D-A`) |
 
 ### 2.4 Seção 05: segurança, isolamento e testes
@@ -142,7 +143,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Teste: convite concorrente → um consumo | Atendido | `ACC-04` |
 | Integração PG: A não lê/altera B, insert falso, FK cruzada, sem contexto, pool A/B, sem bypass | Atendido | `ISO-02`, `ISO-05` |
 | E2E: onboarding A/B, troca de contexto, revogação, IDOR, CSRF, JWT inválido, ETag | Parcial | Provado em HTTP de integração (`ACC-05`, laboratórios); E2E de navegador depende de `WEB-12` |
-| Carga 50 req/s por 10 min, p95 | Atendido em laboratório (em revisão): p95 de leitura de 3,5 a 3,8 ms, 0 falhas ([performance](testing/PERFORMANCE.md)) | `VAL-02` |
+| Carga 50 req/s por 10 min, p95 | Atendido em laboratório: p95 de leitura de 3,5 a 3,8 ms, 0 falhas ([performance](testing/PERFORMANCE.md)) | `VAL-02` |
 | Recuperação: banco fora, restore isolado | Atendido | `VAL-03` (27 verificações); runbooks de indisponibilidade |
 
 ### 2.5 Seção 06: qualidade, operação e release
@@ -152,11 +153,11 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | PR: `clean check`, unitários, integração, ArchUnit, formatação, SAST, dependências, segredos, SBOM, imagem | Atendido | CI com 6 jobs e CodeQL; gate pré-push local desde o PR 80 |
 | **Gates vermelhos bloqueiam merge** | **Divergência** | O ruleset `main-protection` está **desabilitado** e a `main` não é protegida (conferido na API: `protected=false`). Hoje o bloqueio depende de disciplina (`EXT-06`) |
 | Main: repetir gates, imagem por SHA, smoke HTTP | Atendido | Job de imagem e smoke |
-| Main: E2E com serviços reais e teste de upgrade de migration | Parcial | Upgrade com dados no gate de todo PR e da `main` (`FND-14`, em revisão); E2E depende de `WEB-12` |
+| Main: E2E com serviços reais e teste de upgrade de migration | Parcial | Upgrade com dados no gate de todo PR e da `main` (`FND-14`); E2E depende de `WEB-12` |
 | Release tag | Ausente | `REL-04` |
 | Compose core limitado, profiles, secrets externos, `.env.example`, healthchecks, backup/restore | Atendido | `FND-06`, `VAL-03`; medição na máquina de 4 GB pendente (`FND-10`); simulada com limite de cgroup: pico residente de 2,1 GiB dentro de 4 GiB e de 2,75 GiB, sem OOM |
 | Entregáveis do repositório | Parcial | Existem README, C4, sequências, STACK, ADRs, PRD, threat model, testing, runbooks, checklist, `SECURITY.md`, `compose.yaml`, workflows, scripts, `openapi/`. Nomes diferentes do Blueprint: discovery e métricas em `docs/fde/DISCOVERY_BRIEF_*` e `docs/product/HYPOTHESES_AND_METRICS.md`; onboarding em `docs/fde/ONBOARDING_PLAN.md`. **Sem documento de handoff** (`DOC-02`) |
-| Dashboard RED por rota, rejeições de autorização, pool, quota, backlog | Atendido (em revisão) | 4 dashboards e 7 alertas (`OBS-02` a `OBS-04`, PR 90); o painel de backlog depende de mensageria (P1) |
+| Dashboard RED por rota, rejeições de autorização, pool, quota, backlog | Atendido | 4 dashboards e 10 alertas (`OBS-02` a `OBS-04`, PR 90); o painel de backlog depende de mensageria (P1) |
 | Runbooks: cross-tenant, noisy neighbor, quota, migração, restauração; RTO/RPO | Atendido para as capacidades existentes | Cross-tenant, noisy neighbor, quota, migração e restauração escritos e validados; RTO e RPO medidos só no laboratório de restauração |
 
 ### 2.6 Seção 08: checkout PRO
@@ -305,7 +306,7 @@ transação, imagens e actions fixadas por digest, tokens de convite só como ha
 | L3 | Baixa | Endurecimento do realm (reuso de refresh token, política de senha) nos padrões do Keycloak | **Resolvido em 2026-12-26** ([endurecimento do provedor](security/IDENTITY_PROVIDER_HARDENING.md)), em revisão | `SEC-03` |
 | L4 | Baixa | Trivy não varre as imagens de PostgreSQL e Keycloak | **Resolvido em 2026-12-26**: job `Infrastructure image scan`, Keycloak 26.8.4, VEX do PostgreSQL ([triagem](architecture/STACK.md), seção 7.6), em revisão | `SEC-04` |
 | L5 | Baixa | Senhas das roles passam por argumento do `psql` na inicialização do cluster | Só dentro do contêiner, na criação | `SEC-04` |
-| L6 | Média | Teste automatizado de upgrade de migration | **Resolvido em 2026-12-26** no `FND-14`, em revisão | D-E |
+| L6 | Média | Teste automatizado de upgrade de migration | **Resolvido em 2026-12-26** no `FND-14` | D-E |
 | L7 | Baixa | Duplicações pequenas (extração do tenant da rota, `lock_timeout` em três adaptadores, mapeamentos de enum) e código morto de teste | Refatoração sem defeito | Quando o código for tocado |
 
 ## 10. Revisão final do backend (2026-12-26, `main` em `1ca7125`)
@@ -421,3 +422,54 @@ As condições que restam para o GO são do responsável:
    nenhum check bloqueia merge.
 3. Dispensar os 3 alertas do CodeQL (`EXT-07`) pela aba Security, com o texto da revisão de
    2026-12-26.
+
+## 11. Correções de encerramento (2026-12-26)
+
+O responsável aceitou 12 das 13 entregas em revisão, os sete motivos do `ORG-04` e o ADR-019 (uma
+instância, com revisão obrigatória antes de escalar). O `OBS-07` e o VEX do PostgreSQL ficaram para
+depois das correções abaixo, todas na branch `fix/backend-closure`.
+
+### 11.1 O que foi corrigido
+
+| Ressalva | Correção | Prova |
+|---|---|---|
+| Alerta de ausência de telemetria levava mais de 8 min | O collector esquece séries 1 min depois do último envio; a regra deixou de somar a própria janela | Disparo medido em 193 s, contra 496 s antes |
+| Primeira rajada de recusas depois da subida não contava | Contadores registrados em zero na subida | Disparo medido em 77 s logo depois de reiniciar; antes, nunca |
+| A pilha de observabilidade não se vigiava | Prometheus coleta os cinco componentes; alertas de componente parado e de telemetria perdida; runbook próprio | Tempo parado de verdade: 127 s e 321 s |
+| Alerta de saturação do pool oscilava (achado pela própria medição) | Média de 1 min no lugar do valor instantâneo | 145 s, contra 236 s antes; continua ativo até a recuperação |
+| Lock do Liquibase preso sem alerta | Função restrita que devolve só um booleano, medidor na aplicação e alerta em 5 min | Lock preso de verdade: 320 s; privilégios cobrados pelo inventário |
+| Laboratório de observabilidade dependia de outro | Cria a própria pessoa, a sessão e a organização | 22 verificações sobre volume novo, antes de qualquer outro laboratório |
+| Limite de criação de organizações afrouxado para os laboratórios (30 e 60 por hora) | Rajada de 5 e 10 por hora; cada laboratório cria e apaga as próprias pessoas | `ProductionRateLimitsIntegrationTest` (5), com os valores empacotados; laboratório de abuso com o limite real |
+| VEX afirmava que o `gosu` não era executado | Corrigido: é executado como root em cada subida; as 31 CVEs foram reavaliadas uma a uma, com prazo de reavaliação | [Evidência](../infra/security/vex/README.md); Trivy sem VEX: 33 achados; com VEX: 0, os mesmos 33 listados como suprimidos |
+| 64.897 requisições ao lado de "49,2 req/s" | Conta explicada: soma de duas execuções com o aquecimento | [Performance](testing/PERFORMANCE.md), seção 3.3 |
+| Modelo de ameaças e estratégia de segurança descreviam o backend como não implementado | Revisados contra o código; cinco ameaças novas (T-30 a T-34) | [Modelo de ameaças](security/threat-model/README.md): cada controle cita o teste |
+| Procedimento de proteção da `main` com seis checks | Oito checks atuais | [CI/CD](operations/CI_CD_STRATEGY.md), seção 6.3.1 |
+
+### 11.2 Percentuais (só `Concluído` conta)
+
+| Escopo | Antes | Agora | Com o aceite do `OBS-07` |
+|---|---|---|---|
+| Backend funcional | 42 / 48 (87,5%) | 45 / 48 (93,8%) | 45 / 48 (93,8%) |
+| Infraestrutura e segurança | 11 / 35 (31,4%) | 20 / 35 (57,1%) | 21 / 35 (60,0%) |
+| Backend do P0 | 53 / 90 (58,9%) | 65 / 90 (72,2%) | 66 / 90 (73,3%) |
+| P0 completo | 53 / 116 (45,7%) | 65 / 116 (56,0%) | 66 / 116 (56,9%) |
+| Projeto inteiro | 53 / 127 (41,7%) | 65 / 127 (51,2%) | 66 / 127 (52,0%) |
+
+### 11.3 As sete pendências conferidas
+
+| Item | O que falta | Depende de quê |
+|---|---|---|
+| `SEC-01` | Ameaças de páginas, de pagamentos e do P1 | `WEB`, `PAY` e P1. Havia também trabalho atual pendente: o modelo estava desatualizado, corrigido nesta entrega |
+| `SEC-04` | Triagem dos três alertas do CodeQL | **Só do responsável** (`EXT-07`), não de funcionalidade futura |
+| `OBS-06` | Runbooks de pagamento, webhook, Redis, RabbitMQ e rollback | `PAY`, `WHK`, `CCH`, `MSG`, `REL-04` |
+| `ISO-04`, `ISO-05` | Classificação e cenários adversariais das tabelas de pagamento | `PAY-02`; as tabelas atuais estão cobertas |
+| `AUD-02` | Eventos de assinatura e pagamento; vencimento do PRO | `PAY`; as 21 ações atuais estão cobertas |
+| `FND-10` | Execução no notebook de 4 GB | **Só do responsável**; a simulação passou |
+
+### 11.4 Limites que continuam
+
+- Alerta disparado não é notificação entregue: nenhum canal está configurado, e a queda do próprio
+  Prometheus não é avisada.
+- Os limites de taxa vivem na memória de uma instância: reiniciar devolve o orçamento a todos, e uma
+  segunda instância o dobraria (ADR-019).
+- O Trivy sem o VEX continua apontando 33 achados: nenhuma imagem oficial corrigida existia na data.

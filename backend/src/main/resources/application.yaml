@@ -148,9 +148,9 @@ nexus:
       maximum-staleness: 1h
 
   # Rate limits of the HTTP surfaces (SEC-02, ADR-019): burst = requests admitted at once, then
-  # `requests` per `per` on average. Initial values, hypotheses to be recalibrated with the load
-  # test (VAL-02) and the metrics (OBS-02); the reasoning for each one is in
-  # docs/security/RATE_LIMITING.md. Exceeding one answers 429 request.rate_limited with Retry-After.
+  # `requests` per `per` on average. The reasoning and the evidence for each value are in
+  # docs/security/RATE_LIMITING.md; they are recalibrated with the refusal metric (OBS-02), never to
+  # let a laboratory or a test pass. Exceeding one answers 429 request.rate_limited with Retry-After.
   rate-limit:
     enabled: true
     # Callers held in memory per limit (about 100 bytes each, so a few MB at most).
@@ -185,14 +185,13 @@ nexus:
       burst: 300
       requests: 3000
       per: 1m
-    # Organizations created by one person: nothing else bounds how many a person may create, and
-    # each creation also probes the global slug namespace. A customer creates one or a few; a
-    # consultant setting up pilots or a demonstration creates a dozen or so in minutes (the runtime
-    # laboratories create about 15 with one person). One per minute sustained still stops bulk
-    # creation and slug enumeration.
+    # Organizations created by one person: nothing else bounds how many a person may create, each
+    # one is permanent (a tenant is never deleted) and each attempt also probes the global slug
+    # namespace. A customer creates one; a consultant setting up pilots creates a few in a row. Five
+    # at once and then one every six minutes cover both, and hold a script to 15 in the first hour.
     organization-creation:
-      burst: 30
-      requests: 60
+      burst: 5
+      requests: 10
       per: 1h
     # Invitations created by one person, across all their organizations.
     invitation-creation:

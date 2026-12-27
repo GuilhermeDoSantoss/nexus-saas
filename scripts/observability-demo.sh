@@ -10,7 +10,12 @@
 #   logs:    the same request's structured log line is in Loki, joined by correlation and trace id;
 #            no credential, JWT or e-mail address appears in any line Loki holds (OBS-01);
 #   Grafana: the four dashboards and the three data sources are provisioned, as code;
-#   alerts:  the seven rules are loaded, each with its runbook.
+#   alerts:  the ten rules are loaded, each with its runbook, and the stack scrapes its own five
+#            components. That each alert really fires, and when, is measured by
+#            scripts/observability-alerts-demo.sh.
+#
+# It prepares everything it reads: a person created for this run signs in and uses the product, so
+# the result does not depend on another laboratory having run before.
 #
 # Usage, with the observability profile running and NEXUS_OTLP_ENABLED=true in .env:
 #   docker compose --profile observability up --detach --wait
@@ -24,10 +29,14 @@ set -a
 # shellcheck disable=SC1091
 . ./.env
 set +a
+# shellcheck source=scripts/lib/laboratory-identities.sh
+. scripts/lib/laboratory-identities.sh
 
 APP="http://localhost:${NEXUS_HTTP_PORT:-8080}"
 PROM="http://localhost:${PROMETHEUS_PORT:-9090}"
 GRAFANA="http://localhost:${GRAFANA_PORT:-3000}"
+jars=$(mktemp -d)
+trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
 check() { # check <label> <expected> <actual>
@@ -42,17 +51,52 @@ check() { # check <label> <expected> <actual>
 get() { curl -sS --noproxy '*' --max-time 15 "$@"; }
 prom() { get -G "$PROM/api/v1/query" --data-urlencode "query=$1"; }
 series() { prom "$1" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["data"]["result"]))'; }
+browser() { # browser <person> <curl args...>: one cookie jar per person
+  local person=$1
+  shift
+  get -c "$jars/$person" -b "$jars/$person" "$@"
+}
+
+sign_in() { # sign_in <person> <username>
+  local authorization action callback
+  authorization=$(browser "$1" -o /dev/null -w '%{redirect_url}' "$APP/oauth2/authorization/keycloak")
+  action=$(browser "$1" "$authorization" | tr -d '\n' \
+    | sed -n 's/.*<form[^>]*id="kc-form-login"[^>]*action="\([^"]*\)".*/\1/p' | sed 's/&amp;/\&/g')
+  callback=$(browser "$1" -o /dev/null -w '%{redirect_url}' --data-urlencode "username=$2" \
+    --data-urlencode "password=$NEXUS_SYNTHETIC_USER_PASSWORD" --data-urlencode "credentialId=" \
+    "$action")
+  browser "$1" -o /dev/null "$callback"
+}
+
+csrf_of() { awk '$6 == "XSRF-TOKEN" { v = $7 } END { print v }' "$jars/$1"; }
 proxy() { get -G "$GRAFANA/api/datasources/proxy/uid/$1" "${@:2}"; }
 
 echo "== HTTP  real requests, each with a correlation id chosen here"
-unauthenticated="obs-demo-401-$(date +%s)"
-logged="obs-demo-403-$(date +%s)"
+# Shaped so the log redactor (OBS-01) leaves it alone, as it does with real correlation ids: no run
+# of 13 or more digits (one in ten passes the check digit of a card number) and not 43 characters
+# long (an invitation token). Either would hide the line this script looks for.
+letters() { od -An -N12 -tu1 /dev/urandom | tr -s ' \n' '\n' | awk 'NF { printf "%c", 97 + $1 % 26 }'; }
+unauthenticated="obs-demo-anonymous-$(letters)"
+logged="obs-demo-forbidden-$(letters)"
 check "HTTP  an anonymous read of the session answers 401" 401 \
   "$(get -o /dev/null -w '%{http_code}' -H "X-Correlation-Id: $unauthenticated" "$APP/app/api/v1/session")"
 # A 403 is logged at WARN, so it has a log line to find (a 401 is logged at DEBUG only).
 check "HTTP  a logout without the CSRF token answers 403" 403 \
   "$(get -o /dev/null -w '%{http_code}' -X POST -H "X-Correlation-Id: $logged" "$APP/app/logout")"
 for _ in $(seq 20); do get -o /dev/null "$APP/actuator/health/liveness"; done
+
+echo "== HTTP  a person of this run signs in and creates an organization"
+create_laboratory_identities ana
+sign_in ana "$(username_of ana)"
+# Route templates exist in the metrics only for requests that reached a controller: a 401 stops
+# before it. These two requests give the checks below their own data.
+check "HTTP  the session of a signed-in person answers 200" 200 \
+  "$(browser ana -o /dev/null -w '%{http_code}' "$APP/app/api/v1/session")"
+check "HTTP  an organization is created" 201 \
+  "$(browser ana -o /dev/null -w '%{http_code}' -X POST "$APP/app/api/v1/organizations" \
+    -H "X-XSRF-TOKEN: $(csrf_of ana)" -H "Content-Type: application/json" \
+    -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
+    --data "{\"name\":\"Observabilidade\",\"slug\":\"observabilidade-$laboratory_run\"}")"
 
 echo "== PROM  metrics pushed by the application through the collector (wait for one push, 15 s)"
 sleep 35
@@ -64,6 +108,13 @@ check "PROM  connection pool" true "$([ "$(series 'hikaricp_connections_active')
 check "PROM  JVM and process" true "$([ "$(series 'jvm_memory_used_bytes')" -gt 0 ] && echo true || echo false)"
 check "PROM  problems by status and code" true \
   "$([ "$(series 'nexus_http_problems_total{code="auth.authentication_required"}')" -gt 0 ] && echo true || echo false)"
+check "PROM  the organization is counted as a business event" true \
+  "$([ "$(series 'nexus_audit_events_total{action="organization.provisioned"} > 0')" -gt 0 ] && echo true || echo false)"
+check "PROM  a refusal counter for each of the eight limits, from zero" 8 \
+  "$(series 'nexus_rate_limit_refused_total')"
+check "PROM  the migration lock is reported, and free" 1 "$(series 'nexus_migration_lock_held == 0')"
+check "PROM  the stack scrapes the application's metrics and its own five components" 6 \
+  "$(series 'up == 1')"
 check "PROM  no series carries a tenant, identity or user label" 0 \
   "$(prom '{__name__=~"nexus_.*|http_server_requests_seconds_count"}' | python3 -c '
 import json,re,sys
@@ -89,8 +140,7 @@ check "TEMPO one trace for the correlation id of the 401" 1 "$found"
 
 echo "== LOKI the logged request is in Loki, joined by correlation id and trace id"
 lines=0
-# Up to 80 s: right after the application restarts, the first lines reach Loki later (one run took
-# longer than 40 s on 2026-12-26).
+# Up to 80 s: the line goes through the file, the collector's queue and Loki's ingester.
 for _ in 1 2 3 4 5 6 7 8; do
   lines=$(proxy loki/loki/api/v1/query_range --data-urlencode "query={service_name=\"nexus-backend\"} | correlationId=\"$logged\"" \
     --data-urlencode 'limit=10' | python3 -c 'import json,sys; print(sum(len(s["values"]) for s in json.load(sys.stdin)["data"]["result"]))')
@@ -111,7 +161,7 @@ check "GRAFANA Prometheus, Tempo and Loki data sources" "loki prometheus tempo" 
   "$(get "$GRAFANA/api/datasources" | python3 -c 'import json,sys; print(" ".join(sorted(d["uid"] for d in json.load(sys.stdin))))')"
 
 echo "== PROM  alert rules loaded, each with its runbook"
-check "PROM  seven alert rules" 7 \
+check "PROM  ten alert rules" 10 \
   "$(get "$PROM/api/v1/rules" | python3 -c 'import json,sys; print(sum(len(g["rules"]) for g in json.load(sys.stdin)["data"]["groups"]))')"
 check "PROM  every rule names a runbook" 0 \
   "$(get "$PROM/api/v1/rules" | python3 -c '

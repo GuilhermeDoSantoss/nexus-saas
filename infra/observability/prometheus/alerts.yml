@@ -1,7 +1,12 @@
 # Alert rules of the observability profile (OBS-07). Symptom based (guidelines_observability.md,
 # section 8): error rate, latency, saturation, refusals and restarts, never a guessed cause. Every
-# rule names the runbook that handles it (annotation runbook_url); ObservabilityAlertRulesTest
-# fails the build when a rule has no runbook or the runbook file does not exist.
+# rule names the runbook that handles it (annotation runbook_url); ObservabilityConfigurationFilesTest
+# fails the build when a rule has no runbook or the runbook file does not exist, and
+# AlertRulesIntegrationTest runs alerts.test.yml against these rules with promtool: each one fires on
+# its symptom, stays silent in healthy operation and clears after recovery.
+#
+# An alert that fires here is only visible in Prometheus and Grafana. No notification is delivered to
+# anyone: there is no Alertmanager and no external channel (docs/operations/OBSERVABILITY.md).
 #
 # Thresholds are starting hypotheses, as the rate limits are: they come from the project's targets
 # (p95 of reads 200 ms, Blueprint) and from the measured baseline of the laboratories, and are
@@ -11,13 +16,16 @@ groups:
   - name: nexus-backend
     rules:
       - alert: NexusTelemetryMissing
-        # The application stopped pushing metrics: down, restarting, or the collector unreachable.
-        expr: absent_over_time(process_uptime_seconds[2m])
-        for: 1m
+        # The application stopped pushing metrics: down, or the collector unreachable. The collector
+        # drops a series one minute after its last push (metric_expiration), and the two minutes
+        # below let a deployment restart the application without raising it: about 3 minutes from
+        # the stop to the alert. Not absent_over_time: its window would only add to that delay.
+        expr: absent(process_uptime_seconds)
+        for: 2m
         labels:
           severity: critical
         annotations:
-          summary: No metric from the backend for two minutes
+          summary: No metric from the backend for about three minutes
           runbook_url: docs/operations/runbooks/environment-startup.md
 
       - alert: NexusRestartLoop
@@ -56,8 +64,12 @@ groups:
           runbook_url: docs/operations/runbooks/noisy-neighbor.md
 
       - alert: NexusConnectionPoolSaturated
-        # Requests waiting for a database connection for two minutes: the pool (8) is exhausted.
-        expr: max(hikaricp_connections_pending) > 0
+        # Requests waiting for a database connection for two minutes: the pool (8) is exhausted. The
+        # gauge is a snapshot, and waiting requests time out and return in waves, so a sample now and
+        # then reads zero with every connection busy. Averaging one minute keeps such a sample from
+        # starting the two minutes again: compared directly, the alert took 236 s instead of about
+        # 150 and went out during the incident (measured with observability-alerts-demo.sh).
+        expr: max(avg_over_time(hikaricp_connections_pending[1m])) >= 1
         for: 2m
         labels:
           severity: warning
@@ -86,3 +98,46 @@ groups:
         annotations:
           summary: Authentication failures above one per second
           runbook_url: docs/operations/runbooks/authentication-diagnosis.md
+
+      - alert: NexusMigrationLockHeld
+        # Liquibase's lock taken for five minutes. A healthy migration takes seconds; a lock that
+        # stays is usually left by a job killed halfway, and the next job waits for it without a
+        # limit, so the new release never starts. Reported by the application of the previous
+        # release; with no application running, NexusTelemetryMissing is the signal.
+        expr: max(nexus_migration_lock_held) == 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: The database migration lock has been held for five minutes
+          runbook_url: docs/operations/runbooks/migration-failure.md
+
+  # The observability stack watching itself: without these, a component that stops leaves empty
+  # dashboards and silent alerts, which look like a healthy system.
+  - name: nexus-observability
+    rules:
+      - alert: NexusObservabilityTargetDown
+        # A component does not answer Prometheus: stopped, restarting in a loop or out of memory.
+        # For job nexus-backend it means the collector's port with the application's metrics.
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job }} is not answering Prometheus"
+          runbook_url: docs/operations/runbooks/observability-stack-failure.md
+
+      - alert: NexusTelemetryDataLost
+        # The collector gave up sending traces or logs, or refused what it received: data that will
+        # never be in Tempo, Loki or Prometheus. It retries for five minutes before giving up, so a
+        # short stop of Tempo or Loki does not raise it. The failure counters are born with their
+        # first loss, which rate() and increase() read as no change; comparing the total with the
+        # one of ten minutes ago, or with zero when there was none, sees the first loss too.
+        expr: |
+          sum({__name__=~"otelcol_exporter_send_failed_(spans|log_records)_total|otelcol_receiver_refused_(spans|log_records|metric_points)_total"})
+            - (sum({__name__=~"otelcol_exporter_send_failed_(spans|log_records)_total|otelcol_receiver_refused_(spans|log_records|metric_points)_total"} offset 10m) or vector(0)) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: The collector is losing telemetry
+          runbook_url: docs/operations/runbooks/observability-stack-failure.md
