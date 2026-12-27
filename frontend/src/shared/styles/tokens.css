@@ -1,0 +1,202 @@
+/*
+ * Design tokens of the Nexus interface: the only place where a raw color, size or duration is
+ * written. Everything else (the Bootstrap theme, components, pages) refers to these variables, so
+ * a visual decision is changed once and stays consistent.
+ *
+ * Two levels:
+ *   1. primitives  the scales (neutral, indigo, status hues, spacing, type). Never used directly by
+ *                  a component;
+ *   2. semantic    what a value is FOR (text, surface, border, primary action, danger). Components
+ *                  use these, so the meaning survives a palette change.
+ *
+ * Contrast is part of the contract: tests/unit/design-tokens.test.js parses this file and fails
+ * when a text or control pair listed there drops below WCAG 2.1 AA (4.5:1 text, 3:1 boundaries of
+ * controls and focus indicators). Change a color here and that test tells whether it still passes.
+ *
+ * The `-rgb` twins exist because Bootstrap composes translucent colors from comma-separated
+ * triplets (`rgba(var(--bs-primary-rgb), var(--bs-text-opacity))`).
+ */
+:root {
+  /* ---------------------------------------------------------------- primitives: color scales */
+
+  /* Cool neutral with a slight blue tint, so grays sit next to the indigo without looking muddy. */
+  --nx-neutral-0: #fff;
+  --nx-neutral-25: #fafbfd;
+  --nx-neutral-50: #f4f6fa;
+  --nx-neutral-100: #e9edf4;
+  --nx-neutral-200: #d9dfe9;
+  --nx-neutral-300: #c0c8d6;
+  --nx-neutral-400: #7f899f;
+  --nx-neutral-500: #5f6a7f;
+  --nx-neutral-600: #4c566a;
+  --nx-neutral-700: #363f52;
+  --nx-neutral-800: #222a3a;
+  --nx-neutral-900: #131928;
+
+  /* Brand: deep blue-indigo. 600 is the primary action, 900 the deep brand surface. */
+  --nx-indigo-50: #eef1ff;
+  --nx-indigo-100: #e0e5ff;
+  --nx-indigo-200: #c6cdff;
+  --nx-indigo-300: #a2abfb;
+  --nx-indigo-400: #7c84f3;
+  --nx-indigo-500: #5d61e6;
+  --nx-indigo-600: #4a47d6;
+  --nx-indigo-700: #3d39b5;
+  --nx-indigo-800: #2f2d8c;
+  --nx-indigo-900: #201f63;
+  --nx-indigo-950: #141440;
+
+  /* Highlights: brighter violet and blue, for emphasis and illustration, never for body text. */
+  --nx-violet-400: #a58bf7;
+  --nx-violet-500: #8a63f2;
+  --nx-sky-400: #62b2fb;
+  --nx-sky-500: #2687e3;
+  --nx-green-50: #e8f6ee;
+  --nx-green-200: #b5e0c8;
+  --nx-green-600: #1a8754;
+  --nx-green-700: #136c45;
+  --nx-amber-50: #fff6e5;
+  --nx-amber-200: #f7d99a;
+  --nx-amber-500: #f0a020;
+  --nx-amber-800: #8a4b08;
+  --nx-red-50: #fdeced;
+  --nx-red-200: #f5bcc0;
+  --nx-red-600: #cf2f3d;
+  --nx-red-700: #b3232f;
+  --nx-red-800: #8f1c26;
+
+  /* ------------------------------------------------------------------- semantic: surfaces */
+  --nx-color-bg: var(--nx-neutral-50);
+  --nx-color-surface: var(--nx-neutral-0);
+  --nx-color-surface-subtle: var(--nx-neutral-25);
+  --nx-color-surface-sunken: var(--nx-neutral-100);
+  --nx-color-surface-brand: var(--nx-indigo-950);
+
+  /* ----------------------------------------------------------------------- semantic: text */
+  --nx-color-text: var(--nx-neutral-900);
+  --nx-color-text-muted: var(--nx-neutral-600);
+  --nx-color-text-subtle: var(--nx-neutral-500);
+  --nx-color-text-on-brand: var(--nx-neutral-0);
+  --nx-color-text-on-brand-muted: var(--nx-indigo-200);
+  --nx-color-link: var(--nx-indigo-700);
+  --nx-color-link-hover: var(--nx-indigo-800);
+
+  /* -------------------------------------------------------------------- semantic: borders */
+
+  /* Decorative separators. A control's boundary uses the stronger `control` border (3:1). */
+  --nx-color-border: var(--nx-neutral-200);
+  --nx-color-border-strong: var(--nx-neutral-300);
+  --nx-color-border-control: var(--nx-neutral-400);
+
+  /* ------------------------------------------------------------- semantic: primary action */
+  --nx-color-primary: var(--nx-indigo-600);
+  --nx-color-primary-hover: var(--nx-indigo-700);
+  --nx-color-primary-active: var(--nx-indigo-800);
+  --nx-color-primary-subtle: var(--nx-indigo-50);
+  --nx-color-primary-subtle-border: var(--nx-indigo-200);
+  --nx-color-on-primary: var(--nx-neutral-0);
+  --nx-color-focus: var(--nx-indigo-500);
+
+  /* --------------------------------------------------------------------- semantic: status */
+  --nx-color-success: var(--nx-green-600);
+  --nx-color-success-text: var(--nx-green-700);
+  --nx-color-success-subtle: var(--nx-green-50);
+  --nx-color-success-border: var(--nx-green-200);
+  --nx-color-warning: var(--nx-amber-500);
+  --nx-color-warning-text: var(--nx-amber-800);
+  --nx-color-warning-subtle: var(--nx-amber-50);
+  --nx-color-warning-border: var(--nx-amber-200);
+  --nx-color-danger: var(--nx-red-600);
+  --nx-color-danger-hover: var(--nx-red-700);
+  --nx-color-danger-active: var(--nx-red-800);
+  --nx-color-danger-text: var(--nx-red-700);
+  --nx-color-danger-subtle: var(--nx-red-50);
+  --nx-color-danger-border: var(--nx-red-200);
+  --nx-color-info-text: var(--nx-indigo-700);
+  --nx-color-info-subtle: var(--nx-indigo-50);
+  --nx-color-info-border: var(--nx-indigo-200);
+
+  /* Triplets of the colors Bootstrap needs in translucent form; keep them equal to the hex above. */
+  --nx-neutral-900-rgb: 19, 25, 40;
+  --nx-neutral-600-rgb: 76, 86, 106;
+  --nx-neutral-50-rgb: 244, 246, 250;
+  --nx-neutral-0-rgb: 255, 255, 255;
+  --nx-indigo-600-rgb: 74, 71, 214;
+  --nx-indigo-700-rgb: 61, 57, 181;
+  --nx-indigo-800-rgb: 47, 45, 140;
+  --nx-indigo-500-rgb: 93, 97, 230;
+  --nx-green-600-rgb: 26, 135, 84;
+  --nx-amber-500-rgb: 240, 160, 32;
+  --nx-red-600-rgb: 207, 47, 61;
+
+  /* ------------------------------------------------------------------------- typography */
+
+  /* Inter is served by the application itself (fonts.css); the rest is the fallback chain. */
+  --nx-font-sans:
+    'Inter Variable', inter, system-ui, -apple-system, 'Segoe UI', roboto, 'Helvetica Neue', arial,
+    sans-serif;
+  --nx-font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', menlo, consolas, monospace;
+  --nx-font-size-xs: 0.75rem;
+  --nx-font-size-sm: 0.8125rem;
+  --nx-font-size-md: 0.9375rem;
+  --nx-font-size-lg: 1.0625rem;
+  --nx-font-size-xl: 1.25rem;
+  --nx-font-size-2xl: 1.5rem;
+  --nx-font-size-3xl: 1.875rem;
+  --nx-font-size-4xl: 2.375rem;
+  --nx-font-size-5xl: 3rem;
+  --nx-line-height-tight: 1.2;
+  --nx-line-height-snug: 1.35;
+  --nx-line-height-normal: 1.5;
+  --nx-font-weight-regular: 400;
+  --nx-font-weight-medium: 500;
+  --nx-font-weight-semibold: 600;
+  --nx-font-weight-bold: 700;
+  --nx-letter-spacing-tight: -0.02em;
+  --nx-letter-spacing-snug: -0.011em;
+  --nx-letter-spacing-wide: 0.04em;
+
+  /* ---------------------------------------------------------------- spacing (4 px grid) */
+  --nx-space-1: 0.25rem;
+  --nx-space-2: 0.5rem;
+  --nx-space-3: 0.75rem;
+  --nx-space-4: 1rem;
+  --nx-space-5: 1.25rem;
+  --nx-space-6: 1.5rem;
+  --nx-space-8: 2rem;
+  --nx-space-10: 2.5rem;
+  --nx-space-12: 3rem;
+  --nx-space-16: 4rem;
+  --nx-space-20: 5rem;
+
+  /* ------------------------------------------------------------------- shape and depth */
+  --nx-radius-sm: 0.375rem;
+  --nx-radius-md: 0.5rem;
+  --nx-radius-lg: 0.75rem;
+  --nx-radius-xl: 1rem;
+  --nx-radius-pill: 999px;
+
+  /* Shadows stay faint: depth separates a layer, it is not decoration. */
+  --nx-shadow-xs: 0 1px 2px rgb(19 25 40 / 6%);
+  --nx-shadow-sm: 0 1px 3px rgb(19 25 40 / 8%), 0 1px 2px rgb(19 25 40 / 4%);
+  --nx-shadow-md: 0 6px 16px rgb(19 25 40 / 8%), 0 2px 4px rgb(19 25 40 / 4%);
+  --nx-shadow-lg: 0 18px 40px rgb(19 25 40 / 14%), 0 4px 10px rgb(19 25 40 / 6%);
+
+  /* Two rings: the page color separates the indicator from the element it surrounds. */
+  --nx-focus-ring: 0 0 0 2px var(--nx-color-surface), 0 0 0 4px var(--nx-color-focus);
+
+  /* ------------------------------------------------------------------------ interaction */
+
+  /* Height of buttons and fields. Raised to 44 px for touch in base.css (pointer: coarse). */
+  --nx-control-height: 2.375rem;
+  --nx-control-height-sm: 2rem;
+  --nx-control-height-lg: 2.875rem;
+  --nx-duration-fast: 120ms;
+  --nx-duration-base: 180ms;
+  --nx-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ----------------------------------------------------------------------------- layout */
+  --nx-content-width: 72rem;
+  --nx-content-width-narrow: 44rem;
+  --nx-header-height: 3.5rem;
+}

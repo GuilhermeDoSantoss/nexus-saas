@@ -1,5 +1,5 @@
-# Static analysis of the backend with CodeQL. Results are published to the repository's code
-# scanning alerts; triage is recorded in docs/PROJECT_CHECKLIST.md.
+# Static analysis of the backend and of the interface with CodeQL. Results are published to the
+# repository's code scanning alerts; triage is recorded in docs/PROJECT_CHECKLIST.md.
 name: CodeQL
 
 on:
@@ -52,3 +52,27 @@ jobs:
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:java-kotlin
+
+  # The interface (frontend/) and every other JavaScript file of the repository. JavaScript is
+  # analysed from source, so there is nothing to compile and no dependency to install: the job
+  # never runs `npm ci`, and third-party packages are covered by the Trivy and `npm audit` steps of
+  # the CI workflow instead. Same query suite as the backend.
+  analyze-javascript:
+    name: Analyze (javascript-typescript)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:javascript-typescript

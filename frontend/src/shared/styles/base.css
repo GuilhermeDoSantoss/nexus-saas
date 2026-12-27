@@ -1,0 +1,138 @@
+/*
+ * Element defaults shared by every page: typography, links, the focus indicator, the skip link and
+ * the motion and touch preferences of the person using the product.
+ */
+html {
+  /* Anchors and focused elements never end up hidden under the sticky application header. */
+  scroll-padding-top: calc(var(--nx-header-height) + var(--nx-space-4));
+  text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-feature-settings: 'cv11', 'ss03';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizelegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-weight: var(--nx-font-weight-semibold);
+  line-height: var(--nx-line-height-tight);
+  letter-spacing: var(--nx-letter-spacing-snug);
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--nx-font-size-3xl);
+  letter-spacing: var(--nx-letter-spacing-tight);
+}
+
+h2 {
+  font-size: var(--nx-font-size-2xl);
+}
+
+h3 {
+  font-size: var(--nx-font-size-xl);
+}
+
+h4 {
+  font-size: var(--nx-font-size-lg);
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Links inside text keep the underline: color alone must not be what identifies a link. */
+a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  transition: color var(--nx-duration-fast) var(--nx-easing-standard);
+}
+
+/*
+ * One focus indicator for the whole product, shown for keyboard focus only (`:focus-visible`):
+ * a two-tone ring that stays visible on white, on the page background and on colored buttons.
+ * Bootstrap components that draw their own ring are pointed at the same token in the theme.
+ */
+:focus-visible {
+  outline: 2px solid var(--nx-color-focus);
+  outline-offset: 2px;
+}
+
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible,
+.page-link:focus-visible,
+.btn-close:focus-visible {
+  outline: 0;
+}
+
+/*
+ * First focusable element of every page: lets keyboard and screen reader users jump over the
+ * header. Off screen until it receives focus.
+ */
+.nx-skip-link {
+  position: absolute;
+  top: var(--nx-space-2);
+  left: var(--nx-space-2);
+  z-index: 1100;
+  padding: var(--nx-space-2) var(--nx-space-4);
+  font-weight: var(--nx-font-weight-medium);
+  color: var(--nx-color-on-primary);
+  text-decoration: none;
+  background-color: var(--nx-color-primary);
+  border-radius: var(--nx-radius-md);
+  transform: translateY(-200%);
+}
+
+.nx-skip-link:focus {
+  color: var(--nx-color-on-primary);
+  transform: translateY(0);
+}
+
+/* The target of the skip link receives focus programmatically and needs no ring of its own. */
+main:focus {
+  outline: 0;
+}
+
+/* Identifiers and other machine values: monospaced and allowed to break, so they never overflow. */
+.nx-code {
+  font-family: var(--nx-font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * Touch screens: every button and field reaches 44 px, the size a finger hits reliably. Desktop
+ * pointers keep the denser 38 px.
+ */
+@media (pointer: coarse) {
+  :root {
+    --nx-control-height: 2.75rem;
+    --nx-control-height-sm: 2.75rem;
+  }
+}
+
+/*
+ * People who asked the system for less motion get none: transitions and animations end at once,
+ * so state still changes but nothing slides, fades or pulses.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto;
+    transition-duration: 0.01ms;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+  }
+}

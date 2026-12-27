@@ -1,0 +1,340 @@
+/*
+ * Components Nexus adds to Bootstrap: the ones the framework does not have (avatar, empty state,
+ * status badge, loading button, toast region) and the variants the product uses everywhere.
+ * Each block documents what the component is for; markup and behavior live in
+ * src/shared/components.
+ */
+
+/* ---------------------------------------------------------------------------------- icons */
+
+/* Sized by the font of its context, so an icon scales with the text it accompanies. */
+.nx-icon {
+  flex: none;
+  width: 1.125em;
+  height: 1.125em;
+  stroke-width: 1.75;
+}
+
+.nx-icon--lg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* ------------------------------------------------------------------------- button extras */
+
+/* Low-emphasis action inside toolbars and table rows: no border until hovered. */
+.nx-btn-ghost {
+  --bs-btn-color: var(--nx-color-text-muted);
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--nx-color-text);
+  --bs-btn-hover-bg: var(--nx-color-surface-sunken);
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-color: var(--nx-color-text);
+  --bs-btn-active-bg: var(--nx-neutral-200);
+  --bs-btn-active-border-color: transparent;
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: transparent;
+}
+
+/* Square button that holds only an icon; its accessible name comes from `aria-label`. */
+.nx-btn-icon {
+  width: var(--nx-control-height);
+  padding: 0;
+}
+
+.nx-btn-icon.btn-sm {
+  width: var(--nx-control-height-sm);
+}
+
+/*
+ * Busy button (a request is in flight): the label stays in place, so the button keeps its width,
+ * and a spinner is drawn over it. The script also sets `disabled` and `aria-busy`; this class is
+ * only the visual part.
+ */
+.nx-btn--loading {
+  position: relative;
+  color: transparent;
+}
+
+/*
+ * Opacity, not `visibility: hidden`: a hidden child leaves the accessibility tree, and the button
+ * would lose its name exactly while a screen reader announces that it is busy.
+ */
+.nx-btn--loading > * {
+  opacity: 0;
+}
+
+.nx-btn--loading::after {
+  position: absolute;
+  inset: 0;
+  width: 1rem;
+  height: 1rem;
+  margin: auto;
+  color: var(--nx-color-text-muted);
+  content: '';
+  border: 2px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: nx-spin 0.7s linear infinite;
+}
+
+@keyframes nx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------------------------------------------------------------------------- status badge */
+
+/*
+ * A status is never color alone: the badge always carries a word, and the color only reinforces
+ * it. Subtle background with dark text keeps every variant above 4.5:1.
+ */
+.nx-badge {
+  color: var(--nx-color-text-muted);
+  background-color: var(--nx-color-surface-sunken);
+  border-color: var(--nx-color-border);
+}
+
+.nx-badge--primary {
+  color: var(--nx-color-info-text);
+  background-color: var(--nx-color-info-subtle);
+  border-color: var(--nx-color-info-border);
+}
+
+.nx-badge--success {
+  color: var(--nx-color-success-text);
+  background-color: var(--nx-color-success-subtle);
+  border-color: var(--nx-color-success-border);
+}
+
+.nx-badge--warning {
+  color: var(--nx-color-warning-text);
+  background-color: var(--nx-color-warning-subtle);
+  border-color: var(--nx-color-warning-border);
+}
+
+.nx-badge--danger {
+  color: var(--nx-color-danger-text);
+  background-color: var(--nx-color-danger-subtle);
+  border-color: var(--nx-color-danger-border);
+}
+
+/* Small dot before the label, for states such as "ativo". */
+.nx-badge__dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  background-color: currentcolor;
+  border-radius: 50%;
+}
+
+/* ----------------------------------------------------------------------------------- avatar */
+
+/* Initials on a brand tint. The platform stores no photo, so the avatar is always generated. */
+.nx-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  font-size: var(--nx-font-size-xs);
+  font-weight: var(--nx-font-weight-semibold);
+  color: var(--nx-indigo-800);
+  text-transform: uppercase;
+  letter-spacing: 0;
+  user-select: none;
+  background-color: var(--nx-indigo-100);
+  border-radius: 50%;
+}
+
+.nx-avatar--sm {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.625rem;
+}
+
+.nx-avatar--lg {
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: var(--nx-font-size-md);
+}
+
+/* ------------------------------------------------------------------------------ empty state */
+
+/* What a list shows when there is nothing in it yet: why it is empty and what to do next. */
+.nx-empty-state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-2);
+  align-items: center;
+  padding: var(--nx-space-12) var(--nx-space-6);
+  text-align: center;
+}
+
+.nx-empty-state__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: var(--nx-space-2);
+  color: var(--nx-color-primary);
+  background-color: var(--nx-color-primary-subtle);
+  border-radius: var(--nx-radius-lg);
+}
+
+.nx-empty-state__title {
+  margin: 0;
+  font-size: var(--nx-font-size-lg);
+}
+
+.nx-empty-state__description {
+  max-width: 26rem;
+  margin: 0;
+  color: var(--nx-color-text-muted);
+}
+
+.nx-empty-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-2);
+  justify-content: center;
+  margin-top: var(--nx-space-3);
+}
+
+/* -------------------------------------------------------------------------------- skeleton */
+
+/* Line-shaped placeholders that keep the layout stable while data loads. */
+.nx-skeleton {
+  display: block;
+  height: 0.875rem;
+}
+
+.nx-skeleton--title {
+  width: 40%;
+  height: 1.25rem;
+}
+
+.nx-skeleton--text {
+  width: 70%;
+}
+
+.nx-skeleton--short {
+  width: 30%;
+}
+
+/* ----------------------------------------------------------------------------- toast region */
+
+/*
+ * Fixed corner where toasts stack. Above modals and drawers, so feedback about an action taken
+ * inside a dialog is still visible. On narrow screens it spans the width with side gutters.
+ */
+.nx-toast-region {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  z-index: 1090;
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-2);
+  width: 100%;
+  max-width: 26rem;
+  padding: var(--nx-space-4);
+  pointer-events: none;
+}
+
+.nx-toast-region > * {
+  pointer-events: auto;
+}
+
+.nx-toast {
+  width: 100%;
+}
+
+.nx-toast__body {
+  display: flex;
+  gap: var(--nx-space-3);
+  align-items: flex-start;
+}
+
+.nx-toast__icon {
+  flex: none;
+  margin-top: 0.125rem;
+}
+
+.nx-toast__content {
+  flex: 1;
+  min-width: 0;
+}
+
+.nx-toast__title {
+  margin: 0;
+  font-weight: var(--nx-font-weight-semibold);
+}
+
+.nx-toast__message {
+  margin: 0;
+  color: var(--nx-color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.nx-toast--success .nx-toast__icon {
+  color: var(--nx-color-success-text);
+}
+
+.nx-toast--danger .nx-toast__icon {
+  color: var(--nx-color-danger-text);
+}
+
+.nx-toast--info .nx-toast__icon {
+  color: var(--nx-color-info-text);
+}
+
+/* --------------------------------------------------------------------------- inline alert */
+
+/* Icon and text side by side inside a Bootstrap alert. */
+.nx-alert {
+  display: flex;
+  gap: var(--nx-space-3);
+  align-items: flex-start;
+}
+
+.nx-alert__icon {
+  flex: none;
+  margin-top: 0.125rem;
+}
+
+.nx-alert__content {
+  flex: 1;
+  min-width: 0;
+}
+
+.nx-alert__content > :last-child {
+  margin-bottom: 0;
+}
+
+/* ------------------------------------------------------------------------- account menu */
+
+/* The trigger of the account dropdown in the header: avatar, and a caret on wide screens. */
+.nx-account-trigger {
+  gap: var(--nx-space-2);
+  padding-inline: var(--nx-space-1) var(--nx-space-2);
+}
+
+.nx-account-menu__identity {
+  padding: var(--nx-space-2) var(--nx-space-3);
+}
+
+.nx-account-menu__label {
+  margin: 0;
+  font-size: var(--nx-font-size-xs);
+  color: var(--nx-color-text-subtle);
+}
+
+.nx-account-menu__value {
+  margin: 0;
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text);
+}

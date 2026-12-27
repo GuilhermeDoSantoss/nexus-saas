@@ -10,6 +10,13 @@ spring:
           issuer-uri: ${NEXUS_OIDC_ISSUER_URI:http://localhost:${KEYCLOAK_PORT:8081}/realms/nexus}
           jwk-set-uri: ${NEXUS_OIDC_JWK_SET_URI:http://localhost:${KEYCLOAK_PORT:8081}/realms/nexus/protocol/openid-connect/certs}
 
+nexus:
+  web:
+    # The frontend's build output, relative to backend/ (the working directory of bootRun). Build
+    # it first: `npm ci && npm run build` in frontend/. While changing the interface, use the
+    # frontend's development server instead (docs/architecture/WEB_FRONTEND.md).
+    root: ${NEXUS_WEB_ROOT:file:../frontend/dist/}
+
 logging:
   structured:
     format:

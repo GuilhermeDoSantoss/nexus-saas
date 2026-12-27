@@ -1,0 +1,184 @@
+<!doctype html>
+<!--
+  Public entry of Nexus: what the product is and the way in. Static on purpose: everything a
+  visitor reads is in this document, so the page is complete before any script runs and for
+  whoever has scripts disabled. The script only adapts the calls to action when the visitor
+  already has a session (src/features/entry/entry-page.js).
+
+  Signing in is a plain link to the backend, which redirects to the identity provider. There is
+  no credential form here: the application never sees a password.
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#141440" />
+    <title>Nexus · Projetos e tarefas da sua empresa em um só lugar</title>
+    <meta
+      name="description"
+      content="O Nexus organiza equipes, projetos e tarefas por organização, com papéis de acesso e histórico de auditoria."
+    />
+    <link rel="icon" type="image/svg+xml" href="/src/shared/brand/nexus-mark.svg" />
+    <link rel="stylesheet" href="/src/shared/styles/main.css" />
+    <link rel="stylesheet" href="/src/features/entry/entry.css" />
+    <script type="module" src="/src/features/entry/entry-page.js"></script>
+  </head>
+  <body class="nx-entry">
+    <a class="nx-skip-link" href="#main">Ir para o conteúdo</a>
+
+    <header class="nx-entry__header">
+      <div class="nx-container nx-entry__bar">
+        <a class="nx-brand" href="/" aria-label="Nexus, página de entrada">
+          <img
+            class="nx-brand__mark"
+            src="/src/shared/brand/nexus-mark.svg"
+            alt=""
+            width="28"
+            height="28"
+          />
+          <span>Nexus</span>
+        </a>
+        <a class="btn btn-secondary" href="/oauth2/authorization/keycloak" data-nx-session-action>
+          Entrar
+        </a>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <section class="nx-entry__hero" aria-labelledby="hero-title">
+        <div class="nx-container">
+          <div id="entry-notice" aria-live="polite"></div>
+          <p class="nx-entry__eyebrow">Gestão de projetos para empresas</p>
+          <h1 class="nx-entry__title" id="hero-title">
+            Projetos e tarefas da sua empresa em um só lugar
+          </h1>
+          <p class="nx-entry__lead">
+            O Nexus organiza equipes, projetos e tarefas por organização, com papéis de acesso
+            definidos e histórico de auditoria do que foi alterado.
+          </p>
+          <div class="nx-entry__actions">
+            <a
+              class="btn btn-primary btn-lg"
+              href="/oauth2/authorization/keycloak"
+              data-nx-session-action
+            >
+              <span data-nx-session-label>Entrar</span>
+              <svg
+                class="nx-icon"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="nx-entry__features" aria-labelledby="features-title">
+        <div class="nx-container">
+          <h2 class="nx-entry__section-title" id="features-title">
+            Feito para o trabalho de equipes em empresas
+          </h2>
+          <ul class="nx-entry__feature-list">
+            <li class="nx-entry__feature">
+              <span class="nx-entry__feature-icon">
+                <svg
+                  class="nx-icon nx-icon--lg"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="M10 12h4" />
+                  <path d="M10 8h4" />
+                  <path d="M14 21v-3a2 2 0 0 0-4 0v3" />
+                  <path
+                    d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2"
+                  />
+                  <path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />
+                </svg>
+              </span>
+              <h3 class="nx-entry__feature-title">Cada organização no seu espaço</h3>
+              <p class="nx-entry__feature-text">
+                Cada empresa trabalha em um ambiente próprio. Os dados de uma organização não ficam
+                visíveis para outra.
+              </p>
+            </li>
+            <li class="nx-entry__feature">
+              <span class="nx-entry__feature-icon">
+                <svg
+                  class="nx-icon nx-icon--lg"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+                  />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </span>
+              <h3 class="nx-entry__feature-title">Papéis e permissões</h3>
+              <p class="nx-entry__feature-text">
+                Proprietários, administradores, membros e leitores têm permissões distintas,
+                conferidas pelo servidor a cada ação.
+              </p>
+            </li>
+            <li class="nx-entry__feature">
+              <span class="nx-entry__feature-icon">
+                <svg
+                  class="nx-icon nx-icon--lg"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                  <path d="M12 7v5l4 2" />
+                </svg>
+              </span>
+              <h3 class="nx-entry__feature-title">Histórico de auditoria</h3>
+              <p class="nx-entry__feature-text">
+                As alterações relevantes ficam registradas com autor, data e o recurso afetado, para
+                consulta de quem administra a organização.
+              </p>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer class="nx-footer">
+      <div class="nx-container">
+        Nexus SaaS · Plataforma para gestão de organizações, equipes, projetos e tarefas
+      </div>
+    </footer>
+  </body>
+</html>

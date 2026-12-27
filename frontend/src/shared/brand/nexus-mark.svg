@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Nexus">
+  <!--
+    Nexus mark: two columns joined by a diagonal, an "N" drawn as a connection between two
+    points, with one node lit. Original artwork of this project; colors follow the design tokens
+    (indigo 600 to indigo 800 for the tile, violet 400 for the node).
+  -->
+  <defs>
+    <linearGradient id="nexus-mark-tile" x1="4" y1="2" x2="28" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4a47d6" />
+      <stop offset="1" stop-color="#2f2d8c" />
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="8" fill="url(#nexus-mark-tile)" />
+  <path d="M10.5 22V10l11 12V10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="21.5" cy="10" r="2.9" fill="#a58bf7" stroke="#fff" stroke-width="1.4" />
+</svg>

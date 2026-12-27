@@ -1,10 +1,13 @@
 package com.guilhermedosantoss.nexus.bootstrap.security;
 
 import com.guilhermedosantoss.nexus.bootstrap.web.ApiResponseHeaders;
+import com.guilhermedosantoss.nexus.bootstrap.web.PageResponseHeaders;
+import com.guilhermedosantoss.nexus.bootstrap.web.StaticPage;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.DispatcherType;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,6 +40,9 @@ import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.header.HeaderWriterFilter;
 import org.springframework.security.web.header.writers.CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
@@ -51,6 +57,8 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  *       operation opened by exactly one scope and everything else denied;
  *   <li>browser surface of the backend-for-frontend ({@code /app/**} and the two OIDC login
  *       routes): server-side session established by an OpenID Connect login, with CSRF protection;
+ *   <li>pages of the interface and the files they load (the closed catalog of {@link StaticPage}
+ *       and {@code /assets/**}): public, read-only, without session or credential;
  *   <li>everything else: denied. The payment notification endpoint gets its own chain when that
  *       capability is implemented.
  * </ol>
@@ -60,18 +68,21 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * which organization it may act on, and what a person may do in it, is decided after the chain.
  *
  * <p>Only the browser chain keeps server-side state and authenticates with a cookie, and only it
- * enables CSRF protection. On the other three the CSRF filter would only create an HTTP session for
- * every anonymous state-changing request, a resource-exhaustion vector with no protective value.
- * The evidence (those chains accept no cookie, cached Basic or Negotiate credentials, or token
- * outside the {@code Authorization} header) and a tripwire that fails the build when a chain gains
- * a browser credential without CSRF protection are in {@code
+ * needs CSRF protection. On the management, integration and catch-all chains the protection is
+ * disabled: there the CSRF filter would only create an HTTP session for every anonymous
+ * state-changing request, a resource-exhaustion vector with no protective value. The chain of the
+ * pages keeps the framework default, which costs nothing because that chain only ever sees {@code
+ * GET} and {@code HEAD}. The evidence (those chains accept no cookie, cached Basic or Negotiate
+ * credentials, or token outside the {@code Authorization} header) and a tripwire that fails the
+ * build when a chain gains a browser credential without CSRF protection are in {@code
  * CrossSiteRequestExposureIntegrationTest}; the review is in {@code
  * docs/security/HTTP_SECURITY_CHAINS.md}.
  *
  * <p>Abuse protection on every chain (SEC-02, ADR-019): rate limits per client address before
  * authentication and per caller after it ({@link RateLimitFilter}, {@code 429} with {@code
- * Retry-After}), and the security headers of a JSON API ({@link #apiHeaders}). The request body
- * limit applies before any chain ({@link RequestBodyLimitFilter}).
+ * Retry-After}), and security headers: the ones of a JSON API ({@link #apiHeaders}) everywhere
+ * except on the pages, which have their own ({@link #pageHeaders}). The request body limit applies
+ * before any chain ({@link RequestBodyLimitFilter}).
  *
  * <p>A request refused by any chain is answered with the application's error document (RFC 9457).
  * The refusal happens before Spring MVC, so each chain delegates to the MVC exception resolver
@@ -91,10 +102,10 @@ class HttpSecurityConfiguration {
   };
 
   /**
-   * Where a successful login lands. Fixed: a target taken from the request would be an open
-   * redirect.
+   * Where a successful login lands: the start page of the interface. Fixed: a target taken from the
+   * request would be an open redirect.
    */
-  static final String AFTER_LOGIN_PATH = "/app/api/v1/session";
+  static final String AFTER_LOGIN_PATH = StaticPage.HOME.path();
 
   /** Logout of the local session; POST only, with a CSRF token. */
   static final String LOGOUT_PATH = "/app/logout";
@@ -127,10 +138,11 @@ class HttpSecurityConfiguration {
 
   /**
    * Operational endpoints. Orchestrators call the probes without credentials, so they are the only
-   * public routes of the application; any other actuator path is denied even if a future
-   * configuration change exposes it by mistake. The probes are rate limited like any anonymous
-   * request: an orchestrator calls them every few seconds, far below the anonymous limit, while a
-   * flood of readiness checks (each one asks the database) from one address is refused.
+   * public routes of this chain (the other public surface is the pages of the interface, which have
+   * a chain of their own); any other actuator path is denied even if a future configuration change
+   * exposes it by mistake. The probes are rate limited like any anonymous request: an orchestrator
+   * calls them every few seconds, far below the anonymous limit, while a flood of readiness checks
+   * (each one asks the database) from one address is refused.
    */
   @Bean
   @Order(1)
@@ -235,8 +247,9 @@ class HttpSecurityConfiguration {
    * {@code HttpOnly}.
    *
    * <p>No redirect to a login page: an anonymous request to {@code /app/**} answers {@code 401} and
-   * the browser client decides when to start a login. No request cache either, so the target after
-   * login is always {@link #AFTER_LOGIN_PATH} and never a URL a third party chose.
+   * the page decides when to start a login. No request cache either, so the target after login is
+   * always {@link #AFTER_LOGIN_PATH}, a page served by the chain below, and never a URL a third
+   * party chose.
    *
    * <p>Session limits ({@code IAM-06}): a signed-in session ends after the idle limit without a
    * request or after the absolute limit since sign-in, whichever comes first; the next request
@@ -331,6 +344,55 @@ class HttpSecurityConfiguration {
   }
 
   /**
+   * Pages of the interface and the files they load ({@code WEB-01}, ADR-010).
+   *
+   * <p>Public on purpose, and the only public surface besides the health probes. The justification:
+   * a page is the same document for every visitor and carries no data; what a signed-in person sees
+   * is fetched by the page from {@code /app/api/v1}, which requires the session. Serving the
+   * document to anyone therefore reveals nothing, and is what lets a visitor reach the sign-in at
+   * all.
+   *
+   * <p>What keeps the surface small:
+   *
+   * <ul>
+   *   <li>the matcher is the closed catalog of {@link StaticPage} plus {@code /assets/**}, and only
+   *       for {@code GET} and {@code HEAD}. Any other address or method never enters this chain and
+   *       is denied by the catch-all below, so a new file in the build is not a new route;
+   *   <li>stateless: the chain neither reads nor creates a session. The session cookie a browser
+   *       sends along with a page request is ignored, so a page request cannot keep a session
+   *       alive, and the sign-out, expiry and fixation rules stay entirely in the browser chain;
+   *   <li>the content security policy of documents ({@link PageResponseHeaders}), which lets a page
+   *       load and call this origin only.
+   * </ul>
+   *
+   * <p>CSRF protection stays at the framework default (enabled). It never runs a check here,
+   * because no state-changing method matches this chain, and with a deferred token a read creates
+   * no session; leaving it on means a route added to this matcher by mistake would be protected
+   * rather than open.
+   *
+   * <p>Rate limit: the client address only. One page view is several requests (the document and its
+   * files); charging each to the anonymous budget, sized for API calls, would refuse ordinary
+   * visitors behind one shared address. The address budget still bounds a flood.
+   */
+  @Bean
+  @Order(4)
+  SecurityFilterChain staticPagesSecurityFilterChain(HttpSecurity http, RateLimitPolicy rateLimits)
+      throws Exception {
+    http.securityMatcher(pagesAndTheirFiles())
+        .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
+        .sessionManagement(
+            session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .requestCache(AbstractHttpConfigurer::disable)
+        .logout(AbstractHttpConfigurer::disable)
+        .headers(HttpSecurityConfiguration::pageHeaders)
+        .addFilterAfter(
+            rateLimitFilter(rateLimits, List.of(RateLimitPolicy.Stage.BEFORE_AUTHENTICATION)),
+            HeaderWriterFilter.class)
+        .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPointWithoutChallenge()));
+    return http.build();
+  }
+
+  /**
    * Catch-all chain: deny by default.
    *
    * <p>The container's internal ERROR dispatch is allowed through so that a failure produced by
@@ -339,7 +401,7 @@ class HttpSecurityConfiguration {
    * any other route.
    */
   @Bean
-  @Order(4)
+  @Order(5)
   SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http, RateLimitPolicy rateLimits)
       throws Exception {
     http.authorizeHttpRequests(authorize ->
@@ -379,6 +441,41 @@ class HttpSecurityConfiguration {
         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
         .crossOriginResourcePolicy(
             resource -> resource.policy(CrossOriginResourcePolicy.SAME_ORIGIN));
+  }
+
+  /**
+   * Security headers of a page and of the files it loads: the same as {@link #apiHeaders} except
+   * for the content security policy, which here allows the page to load its own scripts, style
+   * sheets, fonts and images and to call its own backend ({@link PageResponseHeaders}).
+   *
+   * <p>The framework's {@code Cache-Control: no-store} default stays enabled. It is written only
+   * when the answer has no cache header of its own, so a page ({@code no-cache} with an entity tag)
+   * and a file (immutable for a year) keep theirs, while an error of this chain, such as a file
+   * that does not exist or a refusal by the rate limit, is never stored.
+   */
+  private static void pageHeaders(HeadersConfigurer<HttpSecurity> headers) {
+    headers
+        .contentSecurityPolicy(
+            csp -> csp.policyDirectives(PageResponseHeaders.CONTENT_SECURITY_POLICY))
+        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
+        .crossOriginResourcePolicy(
+            resource -> resource.policy(CrossOriginResourcePolicy.SAME_ORIGIN));
+  }
+
+  /**
+   * The requests the chain of the pages handles: {@code GET} and {@code HEAD} of each page of the
+   * catalog, by its exact address, and of the files under {@code /assets/}.
+   */
+  private static RequestMatcher pagesAndTheirFiles() {
+    PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
+    List<RequestMatcher> requests = new ArrayList<>();
+    for (HttpMethod method : List.of(HttpMethod.GET, HttpMethod.HEAD)) {
+      for (StaticPage page : StaticPage.values()) {
+        requests.add(paths.matcher(method, page.path()));
+      }
+      requests.add(paths.matcher(method, StaticPage.ASSETS_PATH_PATTERN));
+    }
+    return new OrRequestMatcher(requests);
   }
 
   private RateLimitFilter rateLimitFilter(

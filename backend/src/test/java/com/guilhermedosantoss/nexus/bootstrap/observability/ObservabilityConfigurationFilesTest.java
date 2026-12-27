@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.bootstrap.observability;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.bootstrap.web.StaticPage;
 import com.guilhermedosantoss.nexus.testsupport.RepositoryFiles;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -24,7 +25,9 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>every dashboard panel states the question it answers, and dashboards have unique ids;
  *   <li>no query of a dashboard or an alert groups or filters by a high-cardinality label (tenant,
  *       identity, project, user, raw path): such a label would multiply the series per customer and
- *       expose who is who in a shared tool.
+ *       expose who is who in a shared tool;
+ *   <li>the error-rate and read-latency figures leave out every page of the interface and their
+ *       files, whatever the page catalog holds.
  * </ul>
  */
 class ObservabilityConfigurationFilesTest {
@@ -45,6 +48,8 @@ class ObservabilityConfigurationFilesTest {
       Pattern.compile("([a-zA-Z_][a-zA-Z0-9_]*)\\s*(=~|!~|!=|=)");
   private static final Pattern GROUPING = Pattern.compile("\\b(?:by|without)\\s*\\(([^)]*)\\)");
   private static final Pattern SELECTOR = Pattern.compile("\\{([^}]*)\\}");
+  // The selector that leaves the delivery of the interface out of a figure: uri!~"<expression>".
+  private static final Pattern INTERFACE_EXCLUSION = Pattern.compile("uri!~\"([^\"]*)\"");
 
   @Test
   @SuppressWarnings("unchecked")
@@ -91,6 +96,68 @@ class ObservabilityConfigurationFilesTest {
       }
     }
     assertThat(uids).hasSize(DASHBOARDS.size());
+  }
+
+  /**
+   * Pages and their files are served from the image without touching the database: they keep
+   * answering while the API fails, in milliseconds, and one visit asks for several. Counted in the
+   * total they would dilute the error rate and the read latency until an outage no longer raised
+   * the alert. The two rules, and the two panels that show the same figures, therefore leave them
+   * out by address. The addresses come from the page catalog, so a page added to {@link StaticPage}
+   * and not to the selector fails here instead of quietly weakening the alert.
+   */
+  @Test
+  void errorAndLatencyFiguresLeaveOutEveryPageOfTheInterfaceAndNothingElse() {
+    List<String> inRules = interfaceExclusions(RepositoryFiles.read(ALERTS));
+    JsonNode overview =
+        JsonMapper.builder().build().readTree(RepositoryFiles.read(DASHBOARDS.getFirst()));
+    List<String> inPanels = new ArrayList<>();
+    for (JsonNode panel : overview.get("panels")) {
+      for (JsonNode target : panel.get("targets")) {
+        inPanels.addAll(interfaceExclusions(target.get("expr").asString()));
+      }
+    }
+
+    // NexusServerErrors and NexusReadLatencyHigh, and the panel of each.
+    assertThat(inRules).hasSize(2);
+    assertThat(inPanels).hasSize(2);
+    Set<String> spellings = new HashSet<>(inRules);
+    spellings.addAll(inPanels);
+    assertThat(spellings).as("one spelling in rules and panels").hasSize(1);
+
+    // Prometheus anchors a label expression at both ends, as Pattern.matches does.
+    Pattern exclusion = Pattern.compile(spellings.iterator().next());
+    for (StaticPage page : StaticPage.values()) {
+      assertThat(exclusion.matcher(page.path()).matches()).as("page %s", page.path()).isTrue();
+    }
+    assertThat(exclusion.matcher(StaticPage.ASSETS_PATH_PATTERN).matches()).isTrue();
+    // What stays in the figures: every API surface, the probes, the values the instrumentation
+    // uses when no route matched, and series that carry no address at all.
+    assertThat(
+            List.of(
+                "/app/api/v1/session",
+                "/app/api/v1/organizations/{organizationId}/projects",
+                "/app/logout",
+                "/api/v1/organizations/{organizationId}/projects",
+                "/login/oauth2/code/{registrationId}",
+                "/oauth2/authorization/{registrationId}",
+                "/actuator/health",
+                "/homepage",
+                "/assets",
+                "UNKNOWN",
+                "NOT_FOUND",
+                "REDIRECTION",
+                ""))
+        .noneMatch(address -> exclusion.matcher(address).matches());
+  }
+
+  private static List<String> interfaceExclusions(String text) {
+    List<String> expressions = new ArrayList<>();
+    java.util.regex.Matcher exclusions = INTERFACE_EXCLUSION.matcher(text);
+    while (exclusions.find()) {
+      expressions.add(exclusions.group(1));
+    }
+    return expressions;
   }
 
   private static Set<String> labelNames(String expr) {

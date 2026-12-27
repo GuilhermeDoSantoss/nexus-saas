@@ -29,7 +29,11 @@ final class IntegrationTestEnvironment
             "NEXUS_BFF_CLIENT_SECRET=" + TestIdentityProvider.BFF_CLIENT_SECRET,
             // Never resolved: the test plays the browser and calls the application directly. The
             // redirect URI only has to be the same in the authorization and token requests.
-            "NEXUS_PUBLIC_BASE_URL=" + BrowserSession.PUBLIC_BASE_URL)
+            "NEXUS_PUBLIC_BASE_URL=" + BrowserSession.PUBLIC_BASE_URL,
+            // A stand-in for the frontend's build output (src/test/resources/web-fixture), so the
+            // backend suites do not depend on Node. As in a deployment, the application reads the
+            // pages from wherever this variable points.
+            "NEXUS_WEB_ROOT=classpath:/web-fixture/")
         .applyTo(applicationContext);
   }
 }

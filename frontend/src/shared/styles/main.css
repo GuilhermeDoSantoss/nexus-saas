@@ -1,0 +1,22 @@
+/*
+ * Style entry of every page. Each HTML document links this one file; Vite inlines the imports and
+ * emits a single hashed stylesheet, so the pages need no inline style (the content security policy
+ * forbids it).
+ *
+ * Cascade order is decided here, once, with cascade layers instead of selector weight:
+ *
+ *   bootstrap  the framework as published, untouched;
+ *   (unlayered) tokens, theme, base, layout and components of Nexus.
+ *
+ * Unlayered rules win over layered ones whatever their specificity, so a Nexus rule never needs
+ * `!important` or an inflated selector to restyle a Bootstrap component. The opposite holds for
+ * Bootstrap's own `!important` utilities (`.d-none`, `.text-truncate`): important declarations of a
+ * layer beat unlayered normal ones, so a utility still does what its name says.
+ */
+@import url('bootstrap/dist/css/bootstrap.min.css') layer(bootstrap);
+@import url('./tokens.css');
+@import url('./fonts.css');
+@import url('./bootstrap-theme.css');
+@import url('./base.css');
+@import url('./layout.css');
+@import url('./components.css');

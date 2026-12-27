@@ -1,0 +1,44 @@
+{
+  "name": "nexus-frontend",
+  "version": "0.1.0",
+  "description": "Web interface of Nexus SaaS: multi-page HTML, CSS and JavaScript (ES Modules) served by the backend on the same origin.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.2 <23"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "npm run lint:js && npm run lint:css && npm run lint:html && npm run format:check",
+    "lint:js": "eslint .",
+    "lint:css": "stylelint \"src/**/*.css\"",
+    "lint:html": "html-validate \"*.html\"",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "e2e": "npm run build && playwright test --project=desktop --project=mobile",
+    "e2e:runtime": "playwright test --project=runtime"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "6.0.1",
+    "@popperjs/core": "2.11.8",
+    "bootstrap": "5.3.9",
+    "lucide": "1.96.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.63.0",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "html-validate": "11.30.0",
+    "jsdom": "31.3.0",
+    "prettier": "3.10.3",
+    "stylelint": "18.3.0",
+    "stylelint-config-standard": "41.1.0",
+    "vite": "7.3.8",
+    "vitest": "5.1.2"
+  }
+}

@@ -404,10 +404,12 @@ class ProblemDetailsIntegrationTest {
 
   /**
    * Rejections made by the security filter chain, before Spring MVC, use the same document. The
-   * three surfaces are covered because each has its own filter chain and entry point.
+   * three surfaces are covered because each has its own filter chain and entry point. {@code
+   * /console} stands for the catch-all chain: no chain claims it. The root path used to play that
+   * part and no longer can, because it is now the public entry page of the interface.
    */
   @ParameterizedTest
-  @CsvSource({"/", "/actuator/env", "/api/v1/problem-probes/ok"})
+  @CsvSource({"/console", "/actuator/env", "/api/v1/problem-probes/ok"})
   void anonymousRequestIsAskedToAuthenticateOnEverySurface(String path) {
     HttpResponse<String> response = http.get(path);
 

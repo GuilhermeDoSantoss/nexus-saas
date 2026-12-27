@@ -4,8 +4,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Security headers of every answer of this application, which today are all JSON documents,
- * redirects or errors, none of them a page.
+ * Security headers of every answer of this application that is not a page: JSON documents,
+ * redirects and errors. The pages of the interface and the files they load have a policy of their
+ * own ({@link PageResponseHeaders}).
  *
  * <p>The security chains write them on every response they handle ({@code
  * HttpSecurityConfiguration} declares the policies below through the framework's header writers,
@@ -19,8 +20,7 @@ public final class ApiResponseHeaders {
 
   /**
    * Nothing may load, run, frame or submit from these responses, so one a browser is tricked into
-   * rendering as HTML still executes nothing. The pages of the frontend get their own policy with
-   * the static resources (WEB-11).
+   * rendering as HTML still executes nothing.
    */
   public static final String CONTENT_SECURITY_POLICY =
       "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";

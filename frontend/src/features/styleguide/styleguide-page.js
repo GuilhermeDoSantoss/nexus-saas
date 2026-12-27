@@ -1,0 +1,140 @@
+/**
+ * Design system reference page (development server only).
+ *
+ * Calls no API. It renders the components that are built by script (palette, avatars, empty
+ * state, icons) and wires the interactive ones (dialog, drawer, dropdown, tooltip, toasts,
+ * confirmation, busy button), so each can be reviewed and tested in isolation from the screens.
+ */
+import 'bootstrap/js/src/dropdown.js';
+import 'bootstrap/js/src/modal.js';
+import 'bootstrap/js/src/offcanvas.js';
+import Tooltip from 'bootstrap/js/src/tooltip.js';
+import { FolderOpen, Plus, RefreshCw } from 'lucide';
+import { avatar } from '../../shared/components/avatar.js';
+import { setButtonBusy } from '../../shared/components/busy-button.js';
+import { confirmAction } from '../../shared/components/confirm-dialog.js';
+import { emptyState } from '../../shared/components/empty-state.js';
+import { icon } from '../../shared/components/icon.js';
+import { showToast } from '../../shared/components/toast.js';
+import { el, render } from '../../shared/utils/dom.js';
+
+/** Scales shown in the palette; each step has a matching class in styleguide.css. */
+const PALETTE = [
+  {
+    name: 'Marca (índigo)',
+    hue: 'indigo',
+    steps: [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950],
+  },
+  { name: 'Neutros', hue: 'neutral', steps: [0, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900] },
+  { name: 'Destaques', hue: 'violet', steps: [400, 500] },
+  { name: 'Destaques (azul)', hue: 'sky', steps: [400, 500] },
+  { name: 'Sucesso', hue: 'green', steps: [50, 600, 700] },
+  { name: 'Atenção', hue: 'amber', steps: [50, 500, 800] },
+  { name: 'Erro e ações destrutivas', hue: 'red', steps: [50, 600, 700] },
+];
+
+const TOASTS = {
+  success: { title: 'Convite revogado', message: 'O link deixou de funcionar imediatamente.' },
+  info: { title: 'Lista atualizada', message: 'Mostrando os projetos ativos da organização.' },
+  danger: { title: 'Não foi possível salvar', message: 'Verifique a conexão e tente novamente.' },
+};
+
+const ICONS = { plus: Plus, refresh: RefreshCw };
+
+/** Renders one row of swatches per color scale. */
+function renderPalette() {
+  const target = document.getElementById('sg-palette');
+  if (!target) {
+    return;
+  }
+  render(
+    target,
+    ...PALETTE.map(({ name, hue, steps }) =>
+      el('div', { className: 'nx-sg-scale' }, [
+        el('p', { className: 'nx-sg-scale__name', text: name }),
+        ...steps.map((step) =>
+          el('div', { className: 'nx-sg-swatch' }, [
+            el('span', { className: `nx-sg-swatch__color nx-sg-swatch__color--${hue}-${step}` }),
+            el('span', { text: `${hue}-${step}` }),
+          ]),
+        ),
+      ]),
+    ),
+  );
+}
+
+/** Renders the components that only exist as functions. */
+function renderComponents() {
+  const avatars = document.getElementById('sg-avatars');
+  if (avatars) {
+    render(
+      avatars,
+      avatar({ name: 'Ana Souza', size: 'sm' }),
+      avatar({ name: 'Bruno Lima' }),
+      avatar({ name: 'Ítalo Árabe', size: 'lg' }),
+      avatar(),
+    );
+  }
+  const empty = document.getElementById('sg-empty');
+  if (empty) {
+    render(
+      empty,
+      emptyState({
+        iconNode: FolderOpen,
+        title: 'Nenhum projeto por aqui',
+        description: 'Crie o primeiro projeto da organização para começar a distribuir tarefas.',
+        actions: [
+          el('button', {
+            className: 'btn btn-primary',
+            text: 'Criar projeto',
+            attrs: { type: 'button' },
+          }),
+        ],
+      }),
+    );
+  }
+  for (const holder of document.querySelectorAll('[data-sg-icon]')) {
+    const iconNode = ICONS[/** @type {HTMLElement} */ (holder).dataset.sgIcon ?? ''];
+    if (iconNode) {
+      holder.prepend(icon(iconNode));
+    }
+  }
+}
+
+/** Wires the interactive demonstrations. */
+function wireInteractions() {
+  for (const trigger of document.querySelectorAll('[data-bs-toggle="tooltip"]')) {
+    Tooltip.getOrCreateInstance(trigger);
+  }
+  for (const button of document.querySelectorAll('[data-sg-toast]')) {
+    button.addEventListener('click', () => {
+      const variant = /** @type {'success' | 'info' | 'danger'} */ (
+        /** @type {HTMLElement} */ (button).dataset.sgToast
+      );
+      showToast({ variant, ...TOASTS[variant] });
+    });
+  }
+  const result = document.getElementById('sg-confirm-result');
+  document.getElementById('sg-confirm')?.addEventListener('click', async () => {
+    const confirmed = await confirmAction({
+      title: 'Arquivar o projeto Implantação do ERP?',
+      message:
+        'O projeto e as tarefas ficam somente para leitura. Você pode consultá-los quando quiser.',
+      confirmLabel: 'Arquivar projeto',
+      destructive: true,
+    });
+    if (result) {
+      result.textContent = confirmed ? 'Ação confirmada.' : 'Ação cancelada.';
+    }
+  });
+  const busy = /** @type {HTMLButtonElement | null} */ (document.getElementById('sg-busy'));
+  busy?.addEventListener('click', () => {
+    setButtonBusy(busy, true);
+    // Stands in for a request: the button is released after a moment so the state can be seen.
+    window.setTimeout(() => setButtonBusy(busy, false), 1500);
+  });
+}
+
+renderPalette();
+renderComponents();
+wireInteractions();
