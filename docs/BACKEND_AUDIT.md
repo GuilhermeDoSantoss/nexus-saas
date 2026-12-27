@@ -562,16 +562,17 @@ Nada nesta seção altera código do backend além do que o `WEB-01` precisou pa
 
 ### 13.2 Indicadores (só `Concluído` conta)
 
-| Indicador | Seção 12 | Agora, com `OBS-07` e `FND-08` aceitos | Se o `WEB-01` for aceito | Se `WEB-01` e `WEB-02` forem aceitos |
-|---|---|---|---|---|
-| Backend funcional | 45 / 48 (93,8%) | 45 / 48 (93,8%) | 45 / 48 (93,8%) | 45 / 48 (93,8%) |
-| Backend do P0 | 65 / 90 (72,2%) | 67 / 90 (74,4%) | 67 / 90 (74,4%) | 67 / 90 (74,4%) |
-| P0 completo | 65 / 116 (56,0%) | 67 / 116 (57,8%) | 68 / 116 (58,6%) | 69 / 116 (59,5%) |
-| Projeto completo | 65 / 127 (51,2%) | 67 / 127 (52,8%) | 68 / 127 (53,5%) | 69 / 127 (54,3%) |
+| Indicador | Seção 12 | Agora, com `OBS-07` e `FND-08` aceitos | Se o `WEB-01` for aceito | Se `WEB-01` e `WEB-02` forem aceitos | Se `WEB-01`, `WEB-02` e `WEB-03` forem aceitos |
+|---|---|---|---|---|---|
+| Backend funcional | 45 / 48 (93,8%) | 45 / 48 (93,8%) | 45 / 48 (93,8%) | 45 / 48 (93,8%) | 45 / 48 (93,8%) |
+| Backend do P0 | 65 / 90 (72,2%) | 67 / 90 (74,4%) | 67 / 90 (74,4%) | 67 / 90 (74,4%) | 67 / 90 (74,4%) |
+| P0 completo | 65 / 116 (56,0%) | 67 / 116 (57,8%) | 68 / 116 (58,6%) | 69 / 116 (59,5%) | 70 / 116 (60,3%) |
+| Projeto completo | 65 / 127 (51,2%) | 67 / 127 (52,8%) | 68 / 127 (53,5%) | 69 / 127 (54,3%) | 70 / 127 (55,1%) |
 
-As duas últimas colunas são projeção, não resultado. O `WEB-01` foi integrado na `main` pelo
-responsável em 2026-12-27 (PR 97, merge `6915497`, pipeline verde), mas o aceite formal não foi
-registrado, e o `WEB-02` está entregue para revisão: nenhum dos dois conta ainda. Dentro do backend
+As três últimas colunas são projeção, não resultado. O `WEB-01` e o `WEB-02` foram integrados na
+`main` pelo responsável em 2026-12-27 (PRs 97 e 98, merges `6915497` e `9bbfc1a`, pipelines
+verdes), mas o aceite formal de nenhum dos dois foi registrado, e o `WEB-03` está entregue para
+revisão: nenhum dos três conta ainda. Dentro do backend
 do P0, infraestrutura e segurança passaram de 20 para 22 de 35 (62,9%). Os três itens funcionais que
 faltam (`ISO-04`, `ISO-05` e `AUD-02`) fecham com as tabelas e os eventos de pagamentos.
 
@@ -600,9 +601,20 @@ recusado recebe `400` com o código da lista, a organização alheia recebe `404
 requisição sem sessão recebe `401 auth.authentication_required`. Nenhuma divergência entre o
 contrato e o comportamento apareceu.
 
-### 13.5 Parecer
+### 13.5 O que o `WEB-03` mudou no backend
 
-**GO para a sequência de telas (`WEB-03` em diante)**, depois da integração do `WEB-02` com o
+Nada. A landing page é um documento estático que a aplicação já servia em `/`: o endereço estava
+no catálogo de páginas desde o `WEB-01`, e a política de conteúdo, o cache e as cadeias de
+segurança são os mesmos. Nenhuma classe, migration, configuração ou arquivo de contrato foi
+alterado, e a página não chama a API para um visitante sem sessão. O que ela afirma sobre o
+backend (limites dos planos, papéis, convites, auditoria e separação por organização) foi
+conferido contra as fontes listadas na [interface web](architecture/WEB_FRONTEND.md), seção 3.1.
+
+### 13.6 Parecer
+
+**GO para a sequência de telas (`WEB-04` em diante)**, depois da integração do `WEB-03` com o
 pipeline verde. Continuam com o responsável, sem travar as telas: `EXT-07` (triagem dos alertas do
 CodeQL), `EXT-08` (tornar obrigatórios os dois checks novos), relato privado de vulnerabilidades e
-`FND-10`. Travam pagamentos reais em sandbox, e só eles: `EXT-03`, `EXT-04` e `GOV-22`.
+`FND-10`. Falta também a decisão sobre o risco `R-19` (falha no `COMMIT` respondida como `503`),
+que convém fechar antes da primeira tela que grava dados (`WEB-04`). Travam pagamentos reais em
+sandbox, e só eles: `EXT-03`, `EXT-04` e `GOV-22`.

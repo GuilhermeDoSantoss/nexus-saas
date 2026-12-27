@@ -103,7 +103,8 @@ distingue cores.
 | Sessão com prazo: 30 min sem uso ou 8 h desde o login encerram a sessão (`401 auth.session_expired`), inclusive antes de uma mutação; papel e acesso relidos a cada requisição | Implementado (`IAM-06`), provado com relógio controlado e contra o Keycloak real | [sessão do navegador](docs/security/BROWSER_SESSION.md), [visão 41](docs/architecture/diagrams/rendered/41-browser-session-lifecycle.light.svg) |
 | Integração entre sistemas: Client Credentials com scopes mínimos (`projects:read`, `tasks:read`), token sem papéis nem dados de rede, API negando por padrão; cada client vinculado a uma única organização, conferida a cada requisição ([ADR-016](docs/adr/ADR-016-service-principal-links.md)) | Implementado e provado contra o Keycloak real (`IAM-01`, `IAM-03`, `IAM-05`); **leitura de projetos e tarefas pela API de integração** (`API-07`, em revisão): quatro rotas `GET`, um scope por rota, organização pelo vínculo, transação somente leitura, 27 verificações com tokens do Keycloak (`scripts/integration-api-demo.sh`) | [API de integração](docs/architecture/INTEGRATION_API.md), [ADR-016](docs/adr/ADR-016-service-principal-links.md) |
 | Interface web: build com Vite, Design System próprio (tokens, fonte Inter servida pela aplicação, componentes com seus estados), página de entrada e página de início depois do login; páginas e arquivos entregues pela própria aplicação, na mesma origem da API, sob política de conteúdo sem script inline e sem origem de terceiros; nenhum token ao alcance do JavaScript | Implementado (`WEB-01`): testes de módulos, de navegador sobre o build com backend simulado, de navegador contra a aplicação real com Keycloak e 52 da entrega pelo backend | [interface web](docs/architecture/WEB_FRONTEND.md), [ADR-010](docs/adr/ADR-010-framework-free-frontend.md), [capturas](#capturas-de-tela) |
-| Cliente HTTP da interface e componentes que trabalham com a API: uma única camada sobre Fetch (sessão por cookie, CSRF, erros por código com texto próprio em português, limite de tempo, cancelamento, `ETag`/`If-Match`, `Idempotency-Key`, paginação por cursor); nada é repetido sozinho e uma alteração sem confirmação é dita como tal; resposta atrasada de uma organização nunca é entregue depois da troca; sessão encerrada no meio do trabalho é retomada em outra aba sem perder a página, e os dados de quem saiu deixam a tela quando outra pessoa entra no mesmo navegador. Formulário, estado de erro, paginação e aviso de sessão prontos para as telas | Implementado (`WEB-02`, em revisão): 587 testes de módulos, 135 de navegador sobre o build e 7 contra a aplicação real com Keycloak, três deles exercitando o cliente contra os contratos reais; 96 mutações, todas detectadas. Nenhuma tela de produto usa a camada ainda | [interface web](docs/architecture/WEB_FRONTEND.md), seção 5 |
+| Cliente HTTP da interface e componentes que trabalham com a API: uma única camada sobre Fetch (sessão por cookie, CSRF, erros por código com texto próprio em português, limite de tempo, cancelamento, `ETag`/`If-Match`, `Idempotency-Key`, paginação por cursor); nada é repetido sozinho e uma alteração sem confirmação é dita como tal; resposta atrasada de uma organização nunca é entregue depois da troca; sessão encerrada no meio do trabalho é retomada em outra aba sem perder a página, e os dados de quem saiu deixam a tela quando outra pessoa entra no mesmo navegador. Formulário, estado de erro, paginação e aviso de sessão prontos para as telas | Implementado (`WEB-02`): 587 testes de módulos e, na data da entrega, 135 de navegador sobre o build e 7 contra a aplicação real com Keycloak, três deles exercitando o cliente contra os contratos reais; 96 mutações, todas detectadas. Nenhuma tela de produto usa a camada ainda | [interface web](docs/architecture/WEB_FRONTEND.md), seção 5 |
+| Landing page em `/`: para quem é o produto, como a equipe organiza projetos e tarefas, convites e os cinco papéis, separação dos dados por organização, FREE e PRO lado a lado e perguntas frequentes. Página estática, completa sem JavaScript. Só afirma o que o backend já impõe, com a fonte de cada afirmação registrada, e diz na própria página o que ainda não existe: um aviso no topo informa que as telas descritas estão em construção, o PRO aparece com o limite e o preço aprovados para a homologação e sem contratação, e as duas figuras do produto são ilustrações rotuladas, não capturas | Implementado (`WEB-03`, em revisão): 162 testes de navegador sobre o build e 7 contra a aplicação real; 44 alterações indevidas da página e dos estilos aplicadas uma a uma, todas detectadas; conferida em seis larguras, de 1440 a 360 px. A revisão desta entrega encontrou e corrigiu a falta do anel de foco do teclado nos botões primário e secundário, presente desde a fundação | [interface web](docs/architecture/WEB_FRONTEND.md), seção 3.1, [capturas](#capturas-de-tela) |
 | Telas do produto: organizações, membros e convites, projetos e tarefas, planos, auditoria e checkout | Planejado (P0) | [plano de entrega](docs/DELIVERY_PLAN.md) |
 | Campanha adversarial do backend: 49 ataques reproduzíveis contra a pilha real (identidade, API de integração, sessão, isolamento, entrada, transporte); realm endurecido; imagens de PostgreSQL e Keycloak varridas no CI | Implementado (em revisão); a parte das páginas vem com o frontend | [campanha](docs/security/ADVERSARIAL_CAMPAIGN.md) |
 | Performance de laboratório: 50 req/s por 10 min com p95 de leitura de 3,5 a 3,8 ms e 0 falhas (hipótese do Blueprint: 200 ms); memória simulada dentro de 4 GiB | Medido em laboratório (em revisão); não é SLA de produção | [performance](docs/testing/PERFORMANCE.md) |
@@ -128,9 +129,9 @@ O índice com todas as visões, inclusive as que ainda serão produzidas, está 
 O produto completo tem cinco capacidades de negócio e duas garantias que valem para toda operação:
 isolamento entre organizações e controle de acesso. Organizações, projetos e tarefas, planos e
 auditoria já existem no backend e são usados pela API, sob as duas garantias. A interface web tem a
-fundação e as primeiras páginas; as telas do produto estão em construção. O checkout do PRO está
-planejado, e a integração com o PagBank está em validação: o contrato foi conferido na documentação
-oficial, sem nenhuma chamada ao provedor.
+fundação, a camada que conversa com a API e a landing page; as telas do produto estão em
+construção. O checkout do PRO está planejado, e a integração com o PagBank está em validação: o
+contrato foi conferido na documentação oficial, sem nenhuma chamada ao provedor.
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/01-product-overview.light.svg">
@@ -604,15 +605,20 @@ As versões exatas, os digests das imagens e as evidências de compatibilidade e
 
 Capturas reais do sistema em execução, com dados sintéticos; este repositório não usa imagem
 ilustrativa no lugar de evidência. A origem de cada uma (commit, como foi produzida, data) está na
-[política de capturas](docs/assets/screenshots/README.md). Hoje existem as duas primeiras páginas
-da interface, a referência do Design System e os estados dos componentes que conversam com a API;
-as telas do produto entram conforme forem entregues.
+[política de capturas](docs/assets/screenshots/README.md). Hoje existem a landing page, a página de
+início, a referência do Design System e os estados dos componentes que conversam com a API; as telas
+do produto entram conforme forem entregues.
+
+As capturas da landing page são da página real, servida pela aplicação. As duas figuras do produto
+que aparecem dentro dela (um projeto com suas tarefas e a lista de membros) são ilustrações
+desenhadas em HTML e CSS, rotuladas como tal na própria página, e serão trocadas por capturas das
+telas quando elas existirem.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/assets/screenshots/web-entry-page.light.png"><img src="docs/assets/screenshots/web-entry-page.light.png" alt="Página de entrada do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca e o botão Entrar, título 'Projetos e tarefas da sua empresa em um só lugar', botão principal Entrar e três blocos que explicam a separação entre organizações, os papéis e o histórico de auditoria."></a>
-      <br><sub>Página de entrada (1440 px), no ambiente do Compose.</sub>
+      <a href="docs/assets/screenshots/web-entry-page.light.png"><img src="docs/assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links Recursos, Colaboração, Segurança, Planos e Perguntas e o botão Entrar; logo abaixo, a faixa 'Em construção', que diz que hoje funcionam a entrada com a conta e a página de início e que as telas descritas ainda estão sendo construídas; título 'Projetos e tarefas da sua empresa em um só lugar', botões Entrar e Conhecer os recursos e a nota de que toda organização começa no plano FREE, com até 5 projetos ativos. Ao lado, a figura de um projeto com quatro tarefas em situações diferentes e o uso de 3 de 5 projetos ativos, com a legenda 'Ilustração com dados de exemplo. Esta tela ainda não está disponível.'. Abaixo começa a seção Recursos."></a>
+      <br><sub>Landing page (1440 px), no ambiente do Compose: o que o visitante vê ao abrir. A faixa no topo diz o que já funciona; a figura do projeto é uma ilustração rotulada na página. <a href="docs/assets/screenshots/web-landing-page-full.light.png">Página inteira</a>.</sub>
     </td>
     <td width="50%" valign="top">
       <a href="docs/assets/screenshots/web-start-page.light.png"><img src="docs/assets/screenshots/web-start-page.light.png" alt="Página de início depois do login pelo Keycloak com a pessoa sintética: cabeçalho com a marca e o menu da conta, título Início e o cartão 'Sua sessão' com a situação Ativa, o identificador da identidade e o botão Sair."></a>
@@ -625,8 +631,8 @@ as telas do produto entram conforme forem entregues.
       <br><sub>Referência do Design System (ferramenta de desenvolvimento; os dados mostrados são fictícios).</sub>
     </td>
     <td width="50%" valign="top" align="center">
-      <a href="docs/assets/screenshots/web-entry-page-mobile.light.png"><img src="docs/assets/screenshots/web-entry-page-mobile.light.png" width="260" alt="A mesma página de entrada em 390 px de largura: o conteúdo passa a uma coluna, sem rolagem horizontal, com o botão Entrar ocupando a largura da tela."></a>
-      <br><sub>A página de entrada em 390 px.</sub>
+      <a href="docs/assets/screenshots/web-entry-page-mobile.light.png"><img src="docs/assets/screenshots/web-entry-page-mobile.light.png" width="260" alt="Primeira tela da landing page em 390 px de largura: o cabeçalho fica só com a marca e o botão Entrar, a faixa 'Em construção' ocupa quatro linhas acima do título, o título e o texto passam a uma coluna sem rolagem horizontal, os botões Entrar e Conhecer os recursos ocupam a largura da tela e, abaixo deles, começa a figura do projeto."></a>
+      <br><sub>A landing page em 390 px, ao abrir.</sub>
     </td>
   </tr>
   <tr>
@@ -637,6 +643,16 @@ as telas do produto entram conforme forem entregues.
     <td width="50%" valign="top" align="center">
       <a href="docs/assets/screenshots/web-session-ended-inside-dialog-mobile.light.png"><img src="docs/assets/screenshots/web-session-ended-inside-dialog-mobile.light.png" width="260" alt="O aviso de sessão encerrada em 390 px, desenhado dentro de um diálogo 'Novo projeto' que já estava aberto: o campo 'Nome do projeto' continua preenchido logo abaixo do aviso."></a>
       <br><sub>O mesmo aviso dentro de um diálogo já aberto, em 390 px: o que foi digitado continua à vista.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/web-landing-collaboration.light.png"><img src="docs/assets/screenshots/web-landing-collaboration.light.png" alt="Seção Colaboração da landing page em 1440 px: três passos numerados (criação da organização; convite por link, que aparece uma única vez e vale por 7 dias; aceite pela pessoa convidada), a figura da lista de membros com os cinco papéis e um convite pendente, com a legenda 'Ilustração com dados de exemplo. Esta tela ainda não está disponível.', e a tabela do que cada papel pode fazer: Proprietário, Administrador, Gestor, Membro e Leitor."></a>
+      <br><sub>Landing page, seção Colaboração: convite por link e os cinco papéis, como o backend os aplica. A tela de membros ainda não existe, e a legenda da figura diz isso.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/web-landing-plans.light.png"><img src="docs/assets/screenshots/web-landing-plans.light.png" alt="Seção Planos da landing page em 1440 px: dois cartões lado a lado. FREE, sem custo, até 5 projetos ativos, sem prazo de validade. PRO, R$ 49,90 por 30 dias em pagamento único, até 50 projetos ativos, sem renovação automática, com o selo 'Contratação ainda não disponível' e nenhum botão de compra. Abaixo dos cartões, a nota de que o valor do PRO é o definido para a homologação do produto e de que nenhuma cobrança é feita nesta versão."></a>
+      <br><sub>Landing page, seção Planos: o PRO aparece com o limite e o preço aprovados para a homologação, sem oferecer a contratação, que ainda não foi construída.</sub>
     </td>
   </tr>
 </table>
