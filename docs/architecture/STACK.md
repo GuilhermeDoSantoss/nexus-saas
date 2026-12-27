@@ -406,24 +406,16 @@ Achados tratados:
    | `grafana/loki` 3.6.3 | 64 | Atualizada para 3.7.11 | 5 |
    | `grafana/grafana` 12.3.1 | 202 | Atualizada para 12.4.18 | 15 |
 
-   **PostgreSQL, análise individual.** Os 30 achados do binário `gosu` (Go 1.24.6, biblioteca
-   padrão) estão em pacotes que o `gosu` não compila:
+   **PostgreSQL, análise individual.** São 33 achados e 31 CVEs: 30 na biblioteca padrão do Go
+   embutida no `gosu` e uma no `wget` do `busybox`, contada em três pacotes. O `gosu` **é** executado,
+   como root, a cada início do contêiner (uma versão anterior deste texto dizia o contrário). O
+   `govulncheck`, no nível de símbolo, não encontra nenhuma das funções vulneráveis no binário, nem a
+   da CRITICAL (`crypto/tls`). O código do `wget` está na imagem, e nada no contêiner o chama.
 
-   - `crypto/tls`, `crypto/x509`, `net`, `net/http`, `net/url`, `net/mail`;
-   - `mime`, `encoding/asn1`, `encoding/xml`, `html/template`, `os.Root`.
-
-   A tabela de símbolos do binário, extraída da imagem fixada, não tem símbolo de nenhum deles, nem
-   de qualquer pacote `net` ou `crypto`. O `gosu` só liga `runtime`, `os`, `syscall`, `os/exec`,
-   `fmt` e `github.com/moby/sys/user`, para trocar de usuário e executar o servidor. O VEX declara
-   `vulnerable_code_not_present`.
-
-   O achado do `busybox` (CVE-2026-124747) está no `wget` (retomada de FTP), que nada no contêiner
-   executa. O VEX declara `vulnerable_code_not_in_execute_path`; a correção (1.38.0-r12) chega na
-   próxima reconstrução da imagem pelo publicador, e a declaração sai quando o digest mudar.
-
-   Cada declaração vale só para o digest fixado. Um achado novo, ou o mesmo em outro digest,
-   volta a falhar o job. Remover uma declaração faz o job falhar (provado: exit 1 com uma
-   declaração a menos).
+   Não há imagem oficial sem os achados: as variantes têm de 30 a 52. As declarações valem só para o
+   digest fixado e são reavaliadas até 2027-01-25. Um achado novo, ou o mesmo em outro digest, volta
+   a falhar o job (provado: exit 1 com uma declaração a menos). Evidência por CVE, alternativas,
+   riscos residuais e comandos: [análise da imagem do PostgreSQL](../../infra/security/vex/README.md).
 
    **Profile de observabilidade.** Os 40 achados restantes estão na biblioteca padrão do Go
    (1.26.12 e 1.27.5, ainda sem imagem publicada), no `busybox` do Grafana e em dois módulos do
