@@ -171,14 +171,35 @@ frontend/
   placeholder com aparência de dado real ou gráfico de exemplo.
 - Valores monetários formatados com `Intl.NumberFormat('pt-BR', { style: 'currency',
   currency: 'BRL' })` a partir de centavos inteiros; nunca calcular preço no frontend.
+- **Texto público só afirma o que o backend já impõe.** Na landing e em qualquer página sem
+  sessão, cada número e cada regra tem fonte no repositório, e o que ainda não existe é dito
+  como tal. Sem cliente, depoimento, número de usuários, certificação ou resultado comercial
+  inventado. Figura que não é captura real do produto é rotulada como ilustração, na legenda
+  visível e na descrição para leitor de tela. Um número repetido em mais de um lugar tem teste
+  que confere todos ([interface web](../docs/architecture/WEB_FRONTEND.md), seção 3.1).
+- **Texto público diz o que funciona hoje.** Regra aplicada pelo servidor não é tela disponível.
+  Enquanto uma tela descrita não existir, a página diz isso onde a pessoa lê primeiro, e nenhum
+  título ou botão é escrito como ação que a interface ainda não oferece. Cada entrega de tela
+  revisa esses textos no mesmo PR.
+- **Garantia é escrita com o seu limite.** "A aplicação não recebe a senha" e "a aplicação não
+  consegue editar o registro" são verdade; "nenhuma senha é guardada" e "o registro não pode ser
+  alterado" prometem mais do que o sistema garante.
 
 ## 6. Acessibilidade
 
 - HTML semântico (`header`, `nav`, `main`, `button`, `table`, `label` associado a campo).
 - Tudo operável por teclado; foco visível; foco movido para o modal ao abrir e devolvido ao
   fechar.
+- Indicador de foco se prova contra o repouso: o teste percorre as paradas do teclado com
+  `rememberRestingStyles` e `focusIndicator` (`tests/e2e/support/focus.js`) e exige um contorno ou
+  um anel que o controle não tem em repouso. "Tem `box-shadow` em foco" não prova nada em um
+  controle que já tem sombra.
 - `aria-live` para toasts e mensagens de erro; `aria-busy` em regiões carregando.
-- Contraste mínimo AA; não comunicar estado apenas por cor.
+- Contraste mínimo AA; não comunicar estado apenas por cor. Os testes de navegador chamam
+  `expectAccessible` (`tests/e2e/support/accessibility.js`), e não o axe direto: o axe deixa sem
+  decisão o texto sobre gradiente, imagem ou pseudo-elemento e o texto da mesma cor do fundo, e o
+  verificador comum mede esses casos, por amostragem ao longo do gradiente, e reprova o que não
+  consegue medir (camada translúcida, opacidade reduzida, imagem atrás do texto).
 - Imagens com `alt`; ícones decorativos com `aria-hidden="true"`.
 
 ## 7. CSS
@@ -187,6 +208,11 @@ frontend/
   modo que o CSS do projeto sempre vence sem `!important`; customização por variáveis CSS
   (tokens em `shared/styles/tokens.css`). Cor, espaçamento, raio, sombra e tipografia saem dos
   tokens: valor solto em componente é defeito de revisão.
+- "Sempre vence" inclui os estados: uma declaração do projeto fora de camada vence também o
+  `:hover`, o `:focus-visible` e o `:disabled` do Bootstrap para a mesma propriedade, seja qual
+  for a especificidade. Quem define uma propriedade em repouso (`box-shadow`, `outline`,
+  `background-color`) define também os estados dela no CSS do projeto; a sombra de repouso dos
+  botões apagou o anel de foco do Bootstrap exatamente assim.
 - Ícones: Lucide, importados um a um e sempre com alternativa textual ou `aria-hidden`. Emoji não
   é ícone de interface.
 - Sem `!important` fora de utilitário justificado; sem estilo inline; sem seletor por ID para
@@ -216,6 +242,10 @@ Desligar uma delas num arquivo exige justificativa no PR.
 - Playwright cobre: login, onboarding, troca de organização, membros e convites, projetos e
   tarefas, limite do FREE, checkout (com adapter simulado), acesso negado e erros HTTP.
 - Sem espera por tempo fixo; seletores por role/label acessível.
+- O Prettier do projeto ignora espaço em branco no HTML (`htmlWhitespaceSensitivity: "ignore"`).
+  Pontuação logo depois de um elemento em linha vai para a linha seguinte e aparece na tela com
+  um espaço antes ("e-mail ,"). A pontuação fica dentro do elemento; um teste da landing
+  procura espaço antes de pontuação no texto renderizado.
 - O build de produção é servido pela aplicação backend (mesmo origin): entra na imagem em
   `/application/web/` e a aplicação o localiza por `nexus.web.root`
   ([interface web](../docs/architecture/WEB_FRONTEND.md), seção 4; ADR-010, seção "Implementação").
