@@ -7,16 +7,18 @@
  *   signed in   the header with the account menu, a greeting and the session card;
  *   signed out  no content: the browser goes back to the entry page, which says so when the
  *               session ended by its time limits;
- *   error       a message with a retry and the correlation id of the failed request.
+ *   error       the shared error state: what happened, a retry when a retry can work, and the
+ *               support code of a failure of the service.
  *
  * The page shows what the session contract offers today (the platform identity). It decides
  * nothing about access: the document is public and empty of data, and everything shown comes from
  * an API that requires the session cookie. Restored from the browser's history, it loads again
  * instead of showing what it showed before (page-restore.js).
  */
-import { CircleAlert, LogOut, RefreshCw } from 'lucide';
+import { LogOut } from 'lucide';
 import { renderAppHeader } from '../../shared/components/app-header.js';
 import { setButtonBusy } from '../../shared/components/busy-button.js';
+import { errorState } from '../../shared/components/error-state.js';
 import { icon } from '../../shared/components/icon.js';
 import { showToast } from '../../shared/components/toast.js';
 import {
@@ -137,35 +139,14 @@ function showSession(session) {
 /**
  * Renders the error state.
  *
+ * The error is all the page shows in this state, so its title is the page's main heading. Trying
+ * again reloads the document: the session is the first thing the page asks for.
+ *
  * @param {unknown} error what the session request threw
  * @returns {void}
  */
 function showError(error) {
-  const retry = el('button', { className: 'btn btn-secondary', attrs: { type: 'button' } }, [
-    icon(RefreshCw),
-    el('span', { text: 'Tentar novamente' }),
-  ]);
-  retry.addEventListener('click', () => window.location.reload());
-  const correlationId = /** @type {{ correlationId?: string | null }} */ (error)?.correlationId;
-
-  render(
-    content,
-    el('div', { className: 'alert alert-danger nx-alert', attrs: { role: 'alert' } }, [
-      icon(CircleAlert, { className: 'nx-alert__icon' }),
-      el('div', { className: 'nx-alert__content' }, [
-        el('h1', { className: 'alert-heading', text: 'Não foi possível carregar sua sessão' }),
-        el('p', {
-          text: 'O serviço não respondeu como esperado. Verifique sua conexão e tente novamente em instantes.',
-        }),
-        correlationId &&
-          el('p', { className: 'small' }, [
-            'Se o problema continuar, informe este código ao suporte: ',
-            el('span', { className: 'nx-code', text: correlationId }),
-          ]),
-      ]),
-    ]),
-    el('div', {}, [retry]),
-  );
+  render(content, errorState(error, { headingLevel: 1, onRetry: () => window.location.reload() }));
   content.removeAttribute('aria-busy');
 }
 

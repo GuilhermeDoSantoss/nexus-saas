@@ -102,7 +102,8 @@ distingue cores.
 | Login pelo navegador (BFF, OIDC com PKCE), sessão no servidor, CSRF e logout | Implementado, provado contra o Keycloak real no smoke test | [sequência de autenticação](docs/architecture/sequence/authentication.md), [cadeias HTTP](docs/security/HTTP_SECURITY_CHAINS.md), [ADR-004](docs/adr/ADR-004-oidc-bff-and-resource-server.md) |
 | Sessão com prazo: 30 min sem uso ou 8 h desde o login encerram a sessão (`401 auth.session_expired`), inclusive antes de uma mutação; papel e acesso relidos a cada requisição | Implementado (`IAM-06`), provado com relógio controlado e contra o Keycloak real | [sessão do navegador](docs/security/BROWSER_SESSION.md), [visão 41](docs/architecture/diagrams/rendered/41-browser-session-lifecycle.light.svg) |
 | Integração entre sistemas: Client Credentials com scopes mínimos (`projects:read`, `tasks:read`), token sem papéis nem dados de rede, API negando por padrão; cada client vinculado a uma única organização, conferida a cada requisição ([ADR-016](docs/adr/ADR-016-service-principal-links.md)) | Implementado e provado contra o Keycloak real (`IAM-01`, `IAM-03`, `IAM-05`); **leitura de projetos e tarefas pela API de integração** (`API-07`, em revisão): quatro rotas `GET`, um scope por rota, organização pelo vínculo, transação somente leitura, 27 verificações com tokens do Keycloak (`scripts/integration-api-demo.sh`) | [API de integração](docs/architecture/INTEGRATION_API.md), [ADR-016](docs/adr/ADR-016-service-principal-links.md) |
-| Interface web: build com Vite, Design System próprio (tokens, fonte Inter servida pela aplicação, componentes com seus estados), página de entrada e página de início depois do login; páginas e arquivos entregues pela própria aplicação, na mesma origem da API, sob política de conteúdo sem script inline e sem origem de terceiros; nenhum token ao alcance do JavaScript | Implementado (`WEB-01`, em revisão): 148 testes de módulos, 88 de navegador sobre o build, com backend simulado, 4 de navegador contra a aplicação real com Keycloak e 52 da entrega pelo backend | [interface web](docs/architecture/WEB_FRONTEND.md), [ADR-010](docs/adr/ADR-010-framework-free-frontend.md), [capturas](#capturas-de-tela) |
+| Interface web: build com Vite, Design System próprio (tokens, fonte Inter servida pela aplicação, componentes com seus estados), página de entrada e página de início depois do login; páginas e arquivos entregues pela própria aplicação, na mesma origem da API, sob política de conteúdo sem script inline e sem origem de terceiros; nenhum token ao alcance do JavaScript | Implementado (`WEB-01`): testes de módulos, de navegador sobre o build com backend simulado, de navegador contra a aplicação real com Keycloak e 52 da entrega pelo backend | [interface web](docs/architecture/WEB_FRONTEND.md), [ADR-010](docs/adr/ADR-010-framework-free-frontend.md), [capturas](#capturas-de-tela) |
+| Cliente HTTP da interface e componentes que trabalham com a API: uma única camada sobre Fetch (sessão por cookie, CSRF, erros por código com texto próprio em português, limite de tempo, cancelamento, `ETag`/`If-Match`, `Idempotency-Key`, paginação por cursor); nada é repetido sozinho e uma alteração sem confirmação é dita como tal; resposta atrasada de uma organização nunca é entregue depois da troca; sessão encerrada no meio do trabalho é retomada em outra aba sem perder a página, e os dados de quem saiu deixam a tela quando outra pessoa entra no mesmo navegador. Formulário, estado de erro, paginação e aviso de sessão prontos para as telas | Implementado (`WEB-02`, em revisão): 587 testes de módulos, 135 de navegador sobre o build e 7 contra a aplicação real com Keycloak, três deles exercitando o cliente contra os contratos reais; 96 mutações, todas detectadas. Nenhuma tela de produto usa a camada ainda | [interface web](docs/architecture/WEB_FRONTEND.md), seção 5 |
 | Telas do produto: organizações, membros e convites, projetos e tarefas, planos, auditoria e checkout | Planejado (P0) | [plano de entrega](docs/DELIVERY_PLAN.md) |
 | Campanha adversarial do backend: 49 ataques reproduzíveis contra a pilha real (identidade, API de integração, sessão, isolamento, entrada, transporte); realm endurecido; imagens de PostgreSQL e Keycloak varridas no CI | Implementado (em revisão); a parte das páginas vem com o frontend | [campanha](docs/security/ADVERSARIAL_CAMPAIGN.md) |
 | Performance de laboratório: 50 req/s por 10 min com p95 de leitura de 3,5 a 3,8 ms e 0 falhas (hipótese do Blueprint: 200 ms); memória simulada dentro de 4 GiB | Medido em laboratório (em revisão); não é SLA de produção | [performance](docs/testing/PERFORMANCE.md) |
@@ -604,7 +605,8 @@ As versões exatas, os digests das imagens e as evidências de compatibilidade e
 Capturas reais do sistema em execução, com dados sintéticos; este repositório não usa imagem
 ilustrativa no lugar de evidência. A origem de cada uma (commit, como foi produzida, data) está na
 [política de capturas](docs/assets/screenshots/README.md). Hoje existem as duas primeiras páginas
-da interface e a referência do Design System; as telas do produto entram conforme forem entregues.
+da interface, a referência do Design System e os estados dos componentes que conversam com a API;
+as telas do produto entram conforme forem entregues.
 
 <table>
   <tr>
@@ -625,6 +627,16 @@ da interface e a referência do Design System; as telas do produto entram confor
     <td width="50%" valign="top" align="center">
       <a href="docs/assets/screenshots/web-entry-page-mobile.light.png"><img src="docs/assets/screenshots/web-entry-page-mobile.light.png" width="260" alt="A mesma página de entrada em 390 px de largura: o conteúdo passa a uma coluna, sem rolagem horizontal, com o botão Entrar ocupando a largura da tela."></a>
       <br><sub>A página de entrada em 390 px.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/web-session-ended.light.png"><img src="docs/assets/screenshots/web-session-ended.light.png" alt="Aviso de sessão encerrada sobre a página de referência, em 1440 px: título 'Sua sessão terminou', a explicação de que entrar em uma nova aba preserva o que foi feito na página, e os botões 'Ir para a página de entrada' e 'Entrar em nova aba'."></a>
+      <br><sub>Sessão encerrada no meio do trabalho: entrar em outra aba preserva a página (resposta simulada, na referência do Design System).</sub>
+    </td>
+    <td width="50%" valign="top" align="center">
+      <a href="docs/assets/screenshots/web-session-ended-inside-dialog-mobile.light.png"><img src="docs/assets/screenshots/web-session-ended-inside-dialog-mobile.light.png" width="260" alt="O aviso de sessão encerrada em 390 px, desenhado dentro de um diálogo 'Novo projeto' que já estava aberto: o campo 'Nome do projeto' continua preenchido logo abaixo do aviso."></a>
+      <br><sub>O mesmo aviso dentro de um diálogo já aberto, em 390 px: o que foi digitado continua à vista.</sub>
     </td>
   </tr>
 </table>

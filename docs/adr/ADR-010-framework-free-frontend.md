@@ -1,8 +1,8 @@
 # ADR-010 — Frontend HTML/CSS/JavaScript sem framework
 
-- **Status:** Aceito em 2026-12-27 pelo responsável. Fundação implementada no `WEB-01`, com dois
-  refinamentos registrados na seção "Implementação". A política do checkout (item 8) continua
-  dependendo de `GOV-22`.
+- **Status:** Aceito em 2026-12-27 pelo responsável. Fundação implementada no `WEB-01` e cliente
+  HTTP no `WEB-02`, com dois refinamentos registrados na seção "Implementação". A política do
+  checkout (item 8) continua dependendo de `GOV-22`.
 - **Data:** 2026-12-20
 - **Capacidades afetadas:** Web Frontend, Payment Processing (checkout)
 - **Prioridade:** P0
@@ -97,12 +97,15 @@ direção da própria decisão, e ficam registrados para conhecimento do respons
 | 7 | Assets "incluídos no artefato pelo build" | O build da interface entra na **imagem** da aplicação (`/application/web/`), não no jar; a aplicação o encontra por `nexus.web.root` e recusa subir se uma página ou um arquivo referenciado faltar | O jar continua sendo construído sem Node.js e sem rede para o npm, e o gate do backend não passa a depender do frontend. No pipeline, a imagem leva exatamente o `dist/` que o job do frontend aprovou. Mesma origem preservada |
 | 8 | `default-src 'self'` | `default-src 'none'`, com `'self'` declarado diretiva a diretiva (`script-src`, `style-src`, `img-src`, `font-src`, `connect-src`), mais `frame-ancestors 'none'`, `base-uri 'none'` e `form-action 'none'` | Mais restritiva: um tipo de recurso que ninguém previu fica negado em vez de liberado para a própria origem. Sem inline e sem `eval`, como decidido |
 
-O item 4 foi implementado até a fundação (mesma origem, CSRF nas mutações, Problem Details como erro
-tipado); o tratamento central de cada status é o `WEB-02`. As proteções da tabela de invariantes
-que já existem: as três regras de lint (HTML em string, web storage, `fetch` fora de `shared/api`),
-com teste que prova que reprovam; teste de navegador que inspeciona o web storage depois do login;
-teste que compara a política enviada pelo backend com a do servidor de desenvolvimento e rejeita
-qualquer origem externa.
+O item 4 foi implementado na fundação (mesma origem, CSRF nas mutações, Problem Details como erro
+tipado) e completado no `WEB-02`: tratamento central de cada status com texto próprio da
+interface, limite de tempo, cancelamento, `If-Match`, `Idempotency-Key`, paginação por cursor,
+escopo de organização e recuperação de sessão
+([interface web](../architecture/WEB_FRONTEND.md), seção 5). As proteções da tabela de invariantes
+que já existem: as quatro regras de lint (HTML em string, web storage, `fetch` fora de
+`shared/api`, direção dos imports), com teste que prova que reprovam; teste de navegador que
+inspeciona o web storage depois do login; teste que compara a política enviada pelo backend com a
+do servidor de desenvolvimento e rejeita qualquer origem externa.
 
 ## Itens não verificados
 

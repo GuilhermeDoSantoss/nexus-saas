@@ -239,8 +239,8 @@ módulos porque o registro de identidade e a resolução de tenant só fazem sen
 
 | # | Título proposto | Microtarefas | Depende de |
 |---|---|---|---|
-| 36 | `build(frontend): bootstrap vite project with lint and test tooling`. **Entregue para revisão em 2026-12-27** como `feat(frontend): serve the web interface foundation from the application`: além do projeto, a aplicação já serve as páginas com CSP, e o pipeline ganhou o job do frontend e a análise CodeQL de JavaScript (`GOV-37`) | WEB-01 | 2 |
-| 37 | `feat(frontend): add shared api client and component library` | WEB-02 | 36, 10 |
+| 36 | `build(frontend): bootstrap vite project with lint and test tooling`. **Integrado em 2026-12-27** (PR 97, merge `6915497`) como `feat(frontend): serve the web interface foundation from the application`: além do projeto, a aplicação já serve as páginas com CSP, e o pipeline ganhou o job do frontend e a análise CodeQL de JavaScript (`GOV-37`) | WEB-01 | 2 |
+| 37 | `feat(frontend): add shared api client and component library`. **Entregue para revisão em 2026-12-27** (branch `feat/web-http-client-and-components`): cliente HTTP completo e componentes que trabalham com a API. Só frontend e documentação; nenhuma mudança no backend | WEB-02 | 36, 10 |
 | 38 | `feat(frontend): add landing and product pages` | WEB-03 | 36 |
 | 39 | `feat(frontend): add sign-in, onboarding and organization switcher` | WEB-04 | 37, 25 |
 | 40 | `feat(frontend): add members and invitations management` | WEB-06 | 39, 23 |

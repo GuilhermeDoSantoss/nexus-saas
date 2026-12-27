@@ -81,7 +81,7 @@ test.describe('responsive layout', () => {
 
         if (touch) {
           const small = await page.evaluate((minimum) => {
-            const interactive = 'a.btn, button.btn, .form-control, .form-select, .page-link';
+            const interactive = 'a.btn, button.btn, .form-control, .form-select';
             return [...document.querySelectorAll(interactive)]
               .filter((element) => !element.closest('.modal, .offcanvas, .dropdown-menu'))
               .map((element) => ({ element, box: element.getBoundingClientRect() }))

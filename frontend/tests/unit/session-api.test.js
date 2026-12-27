@@ -1,5 +1,6 @@
 /** Session contract of the interface: read, sign out and the provider sign-out target. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { onSessionLost } from '../../src/shared/api/http-client.js';
 import {
   ENTRY_PATH,
   providerSignOutTarget,
@@ -76,9 +77,26 @@ describe('signOut', () => {
   });
 
   it('reports a refusal, because the person is still signed in', async () => {
-    fetch.mockResolvedValue(problem(403, 'auth.csrf_rejected'));
+    // A new answer per request: the client repeats once after this refusal.
+    fetch.mockImplementation(async () => problem(403, 'auth.csrf_rejected'));
 
     await expect(signOut()).rejects.toMatchObject({ status: 403, code: 'auth.csrf_rejected' });
+  });
+});
+
+describe('the calls that expect to find no session', () => {
+  it.each([
+    ['readSession', readSession],
+    ['signOut', signOut],
+  ])('%s does not announce a lost session: 401 is an answer here', async (_name, call) => {
+    const heard = vi.fn();
+    const stopListening = onSessionLost(heard);
+    fetch.mockResolvedValue(problem(401, 'auth.session_expired'));
+
+    await call();
+    stopListening();
+
+    expect(heard).not.toHaveBeenCalled();
   });
 });
 

@@ -82,7 +82,7 @@ Limites, declarados para não superestimar a evidência:
 | ESLint | — | 10.17.0; `engines`: `^20.19.0 \|\| ^22.13.0 \|\| >=24` | Em uso: 10.17.0 |
 | Stylelint | — | 18.2.0; `engines`: `^22.22.2 \|\| ^24.15.0 \|\| >=26` | Em uso: 18.3.0. Define o Node mínimo |
 | html-validate | — | 11.29.0; `engines`: `^22.22.0 \|\| >=24.8.0` | Em uso: 11.30.0 |
-| Vitest | — | 5.1.2; `engines`: `^22.12.0 \|\| ^24 \|\| >=26` | Em uso: 5.1.2, com jsdom 31.3.0. **Compatível com Vite 7.3.8**: 148 testes executados |
+| Vitest | — | 5.1.2; `engines`: `^22.12.0 \|\| ^24 \|\| >=26` | Em uso: 5.1.2, com jsdom 31.3.0. **Compatível com Vite 7.3.8**: 587 testes executados (`WEB-02`) |
 | Prettier | — | — | Em uso: 3.10.3 (formatação de JavaScript, CSS, HTML e JSON) |
 | Fonte Inter | — | — | Em uso: `@fontsource-variable/inter` 6.0.1 (SIL OFL 1.1), servida pela aplicação |
 | Ícones | — | — | Em uso: `lucide` 1.96.0 (ISC), importados um a um |

@@ -6,7 +6,7 @@
  *
  * Preconditions: the environment is up (`docker compose up --detach --build --wait`) and the
  * password of the synthetic person of the local realm is in NEXUS_SYNTHETIC_USER_PASSWORD (it is
- * in `.env`). The password is typed into the provider's own form and never printed.
+ * in `.env`; see ../support/sign-in.js).
  *
  * The scenarios share one account at the identity provider, so the project runs them one at a time
  * (see playwright.config.js) and each one starts from a browser without cookies.
@@ -15,27 +15,7 @@ import { expect, test } from '@playwright/test';
 import { DOCUMENT_CONTENT_SECURITY_POLICY } from '../../../content-security-policy.js';
 import { expectAccessible } from '../support/accessibility.js';
 import { watchConsole } from '../support/console.js';
-
-const SYNTHETIC_PERSON = 'ana.synthetic';
-const PASSWORD = process.env.NEXUS_SYNTHETIC_USER_PASSWORD ?? '';
-
-/**
- * Signs in at the identity provider's form, starting from the entry page.
- *
- * @param {import('@playwright/test').Page} page a page of a browser that has no session
- * @returns {Promise<void>} resolves once the browser is back on the application's start page
- */
-async function signIn(page) {
-  expect(PASSWORD, 'NEXUS_SYNTHETIC_USER_PASSWORD must be set (it is in .env)').not.toBe('');
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Entrar' }).first().click();
-  // The provider's own page, on its own origin: the application never sees the password.
-  await expect(page).toHaveURL(/\/realms\/nexus\/protocol\/openid-connect\/auth/);
-  await page.locator('#username').fill(SYNTHETIC_PERSON);
-  await page.locator('#password').fill(PASSWORD);
-  await page.locator('#kc-login').click();
-  await page.waitForURL('**/home');
-}
+import { signIn } from '../support/sign-in.js';
 
 test.describe('interface served by the application', () => {
   test('the entry page loads every file under the policy the application sends', async ({

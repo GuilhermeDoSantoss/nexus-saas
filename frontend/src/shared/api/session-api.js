@@ -5,7 +5,8 @@
  * identity provider (OpenID Connect, authorization code with PKCE) and establishes the session
  * when the person comes back. The interface never sees a password, a code or a token. That
  * navigation is a plain link in the entry page (index.html), so it works before any script runs;
- * no module needs its address.
+ * the only script that needs its address is the one that offers a new sign-in to a person whose
+ * session ended in the middle of the work (session-recovery.js).
  *
  * Backend contract: `GET /app/api/v1/session`, `POST /app/logout` and the navigation
  * `GET /oauth2/authorization/keycloak` (openapi/nexus-api.yaml, docs/security/BROWSER_SESSION.md).
@@ -18,6 +19,9 @@ export const HOME_PATH = '/home';
 
 /** Public entry page, shown to whoever has no session. */
 export const ENTRY_PATH = '/';
+
+/** Navigation that starts a sign-in at the backend; the same address the entry page links to. */
+export const SIGN_IN_PATH = '/oauth2/authorization/keycloak';
 
 const SIGN_OUT_PATH = '/app/logout';
 
@@ -50,7 +54,10 @@ const SESSION_EXPIRED_CODE = 'auth.session_expired';
  */
 export async function readSession({ signal } = {}) {
   try {
-    const session = /** @type {Session} */ (await request('/session', { signal }));
+    const session = /** @type {Session} */ (
+      // `401` is one of the two answers this call exists to give, not a session lost mid-work.
+      await request('/session', { signal, announceSessionLoss: false })
+    );
     return { signedIn: true, session };
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
@@ -75,7 +82,7 @@ export async function readSession({ signal } = {}) {
  */
 export async function signOut() {
   try {
-    await send(SIGN_OUT_PATH, { method: 'POST' });
+    await send(SIGN_OUT_PATH, { method: 'POST', announceSessionLoss: false });
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       return;

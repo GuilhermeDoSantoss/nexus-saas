@@ -235,6 +235,51 @@
           </div>
         </section>
 
+        <section class="nx-sg-section" aria-labelledby="sg-submit">
+          <h2 class="nx-sg-section__title" id="sg-submit">Formulário com envio</h2>
+          <p class="text-secondary">
+            O envio é simulado. Escolha a resposta do servidor para ver cada estado: botão ocupado,
+            erro no campo, erro do formulário e resultado desconhecido.
+          </p>
+          <!--
+            `novalidate`: the messages are the interface's own, shown next to the field by
+            form.js, instead of the browser's validation bubbles.
+          -->
+          <form id="sg-form" novalidate>
+            <div class="row g-4">
+              <div class="col-md-6">
+                <label class="form-label" for="sg-form-name">Nome do projeto</label>
+                <input
+                  class="form-control"
+                  id="sg-form-name"
+                  name="name"
+                  type="text"
+                  autocomplete="off"
+                  aria-describedby="sg-form-name-help"
+                />
+                <div class="form-text" id="sg-form-name-help">Até 150 caracteres.</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="sg-form-outcome">
+                  Resposta simulada do servidor
+                </label>
+                <select class="form-select" id="sg-form-outcome" name="outcome">
+                  <option value="accepted">Aceitar</option>
+                  <option value="field">Recusar o nome (400)</option>
+                  <option value="quota">Limite do plano atingido (409)</option>
+                  <option value="unknown">Sem resposta: resultado desconhecido</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <button class="btn btn-primary" type="submit">
+                  <span>Criar projeto</span>
+                </button>
+              </div>
+            </div>
+          </form>
+          <p class="text-secondary mt-3 mb-0" id="sg-form-result" role="status"></p>
+        </section>
+
         <section class="nx-sg-section" aria-labelledby="sg-status">
           <h2 class="nx-sg-section__title" id="sg-status">Badges e avatares</h2>
           <div class="nx-sg-row">
@@ -316,12 +361,20 @@
               </table>
             </section>
           </div>
-          <nav class="mt-3" aria-label="Paginação do exemplo">
-            <ul class="pagination">
-              <li class="page-item disabled"><span class="page-link">Anterior</span></li>
-              <li class="page-item"><a class="page-link" href="#sg-table">Próxima</a></li>
-            </ul>
-          </nav>
+          <!--
+            A list paginated by cursor, over data kept in memory: there is a next page or there
+            is not, and no total, exactly as the API answers (data-demos.js).
+          -->
+          <div class="card mt-4">
+            <ul
+              class="list-group list-group-flush"
+              id="sg-paged-list"
+              aria-label="Projetos do exemplo"
+              aria-busy="true"
+              tabindex="-1"
+            ></ul>
+          </div>
+          <div class="mt-3" id="sg-pagination"></div>
         </section>
 
         <section class="nx-sg-section" aria-labelledby="sg-loading">
@@ -339,6 +392,19 @@
             <div class="col-md-6">
               <div class="card" id="sg-empty"></div>
             </div>
+          </div>
+        </section>
+
+        <section class="nx-sg-section" aria-labelledby="sg-errors">
+          <h2 class="nx-sg-section__title" id="sg-errors">Estado de erro</h2>
+          <p class="text-secondary">
+            O que uma região mostra quando seus dados não puderam ser carregados: sem conexão, sem
+            permissão e falha do serviço, com o código de suporte.
+          </p>
+          <div class="row g-4">
+            <div class="col-lg-4" id="sg-error-network"></div>
+            <div class="col-lg-4" id="sg-error-forbidden"></div>
+            <div class="col-lg-4" id="sg-error-unexpected"></div>
           </div>
         </section>
 
@@ -400,8 +466,24 @@
             <button class="btn btn-secondary" type="button" data-sg-toast="danger">
               Aviso de erro
             </button>
+            <button class="btn btn-secondary" type="button" data-sg-session-ended>
+              Simular sessão encerrada
+            </button>
+            <!--
+              The common case of a drawer: it loads its content when it opens, and the session is
+              found ended while the drawer is still sliding in. The notice is drawn inside it all
+              the same (session-recovery.js).
+            -->
+            <button
+              class="btn btn-secondary"
+              type="button"
+              data-sg-session-ended-on-open="#sg-drawer"
+            >
+              Abrir painel com a sessão encerrada
+            </button>
           </div>
           <p class="text-secondary mb-0" id="sg-confirm-result" aria-live="polite"></p>
+          <p class="text-secondary mb-0" id="sg-session-result" aria-live="polite"></p>
         </section>
       </div>
     </main>
@@ -421,6 +503,13 @@
           <div class="modal-body">
             <label class="form-label" for="sg-modal-name">Nome do projeto</label>
             <input class="form-control" id="sg-modal-name" type="text" />
+            <!--
+              With a dialog open, the notice of an ended session is drawn inside it, and not as a
+              second dialog over it (session-recovery.js).
+            -->
+            <button class="btn btn-link px-0 mt-3" type="button" data-sg-session-ended>
+              Simular sessão encerrada
+            </button>
           </div>
           <div class="modal-footer">
             <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">

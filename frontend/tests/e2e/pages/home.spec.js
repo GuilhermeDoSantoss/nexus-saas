@@ -118,7 +118,9 @@ test.describe('start page', () => {
     await page.goto('/home');
 
     const alert = page.getByRole('alert');
-    await expect(alert).toContainText('Não foi possível carregar sua sessão');
+    await expect(alert.getByRole('heading', { level: 1 })).toHaveText(
+      'Serviço temporariamente indisponível',
+    );
     await expect(alert).toContainText('c0ffee00-0000-4000-8000-000000000001');
     await expect(alert).not.toContainText('platform.dependency_unavailable');
 
@@ -133,7 +135,7 @@ test.describe('start page', () => {
 
     await page.goto('/home');
 
-    await expect(page.getByRole('alert')).toContainText('Não foi possível carregar sua sessão');
+    await expect(page.getByRole('alert')).toContainText('Sem conexão com o servidor');
     await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
   });
 

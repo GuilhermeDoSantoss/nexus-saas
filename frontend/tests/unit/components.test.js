@@ -3,9 +3,12 @@ import { CircleAlert, FolderOpen } from 'lucide';
 import Modal from 'bootstrap/js/src/modal.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { avatar, initials } from '../../src/shared/components/avatar.js';
-import { setButtonBusy } from '../../src/shared/components/busy-button.js';
+import { ApiError, networkError } from '../../src/shared/api/problem.js';
+import { onSessionLost, request } from '../../src/shared/api/http-client.js';
+import { runWhileBusy, setButtonBusy } from '../../src/shared/components/busy-button.js';
 import { confirmAction } from '../../src/shared/components/confirm-dialog.js';
 import { emptyState } from '../../src/shared/components/empty-state.js';
+import { errorState } from '../../src/shared/components/error-state.js';
 import { icon } from '../../src/shared/components/icon.js';
 import { showToast } from '../../src/shared/components/toast.js';
 import { el } from '../../src/shared/utils/dom.js';
@@ -103,6 +106,256 @@ describe('setButtonBusy', () => {
     expect(button.disabled).toBe(false);
     expect(button.hasAttribute('aria-busy')).toBe(false);
     expect(button.classList.contains('nx-btn--loading')).toBe(false);
+  });
+
+  /**
+   * What a browser does to a focused button that becomes disabled: the focus is left on the
+   * document, without an event (measured in Chromium; jsdom keeps it on the button).
+   */
+  const dropFocusAsABrowserDoes = (button) => button.blur();
+
+  it('gives the focus back to a button that had it, when the browser took it away', () => {
+    const button = el('button', { text: 'Salvar' });
+    document.body.append(button);
+    button.focus();
+    setButtonBusy(button, true);
+    dropFocusAsABrowserDoes(button);
+    expect(document.activeElement).toBe(document.body);
+
+    setButtonBusy(button, false);
+
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('leaves the focus where it went while the button was busy', () => {
+    // The person moved on, or a component took the focus on purpose (a field with an error).
+    const button = el('button', { text: 'Salvar' });
+    const field = el('input');
+    document.body.append(button, field);
+    button.focus();
+    setButtonBusy(button, true);
+    field.focus();
+
+    setButtonBusy(button, false);
+
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('does not take the focus for a button that did not have it', () => {
+    const button = el('button', { text: 'Salvar' });
+    document.body.append(button);
+    setButtonBusy(button, true);
+
+    setButtonBusy(button, false);
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('gives the focus back once: a later release without the focus takes nothing', () => {
+    const button = el('button', { text: 'Salvar' });
+    document.body.append(button);
+    button.focus();
+    setButtonBusy(button, true);
+    setButtonBusy(button, false);
+    button.blur();
+
+    setButtonBusy(button, true);
+    setButtonBusy(button, false);
+
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('runWhileBusy', () => {
+  it('runs the action once, however many times the button is activated meanwhile', async () => {
+    const button = el('button', { text: 'Arquivar' });
+    let finish;
+    const action = vi.fn(() => new Promise((resolve) => (finish = resolve)));
+
+    const first = runWhileBusy(button, action);
+    const second = runWhileBusy(button, action);
+
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(button.disabled).toBe(true);
+    await expect(second).resolves.toBeUndefined();
+
+    finish('archived');
+    await expect(first).resolves.toBe('archived');
+    expect(button.disabled).toBe(false);
+    expect(button.hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it('releases the button when the action fails, and lets the failure through', async () => {
+    const button = el('button', { text: 'Arquivar' });
+    const failure = new Error('refused');
+
+    await expect(runWhileBusy(button, () => Promise.reject(failure))).rejects.toBe(failure);
+
+    expect(button.disabled).toBe(false);
+    expect(button.hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it('runs again on a later activation', async () => {
+    const button = el('button', { text: 'Arquivar' });
+    const action = vi.fn().mockResolvedValue(null);
+
+    await runWhileBusy(button, action);
+    await runWhileBusy(button, action);
+
+    expect(action).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('errorState', () => {
+  /** Text only the API could have written; the state must never show it. */
+  const internal = 'NullPointerException at ProjectController.java:42';
+  const unavailable = () =>
+    new ApiError({
+      status: 503,
+      code: 'platform.dependency_unavailable',
+      detail: internal,
+      correlationId: 'c0ffee00-0000-4000-8000-000000000001',
+    });
+
+  it('announces what happened, in the words of the interface', () => {
+    const state = errorState(unavailable());
+
+    const alert = state.querySelector('[role="alert"]');
+    expect(alert.querySelector('h2').textContent).toBe('Serviço temporariamente indisponível');
+    expect(alert.textContent).toContain('Tente novamente em instantes.');
+    expect(state.textContent).not.toContain('NullPointerException');
+    expect(state.textContent).not.toContain('platform.dependency_unavailable');
+  });
+
+  it('shows the support code of a failure of the service, as text', () => {
+    const state = errorState(unavailable());
+
+    expect(state.querySelector('.nx-code').textContent).toBe(
+      'c0ffee00-0000-4000-8000-000000000001',
+    );
+  });
+
+  it('shows no support code for a refusal the person can understand', () => {
+    const state = errorState(
+      new ApiError({ status: 403, code: 'authorization.permission_denied', correlationId: 'c-1' }),
+    );
+
+    expect(state.querySelector('.nx-code')).toBeNull();
+    expect(state.textContent).not.toContain('c-1');
+  });
+
+  it('offers to try again when trying again can work', () => {
+    const onRetry = vi.fn();
+    const state = errorState(networkError(), { onRetry });
+
+    const retry = state.querySelector('button');
+    expect(retry.textContent).toBe('Tentar novamente');
+    expect(retry.getAttribute('type')).toBe('button');
+    retry.click();
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [
+      'a missing permission',
+      new ApiError({ status: 403, code: 'authorization.permission_denied' }),
+    ],
+    ['an item that does not exist', new ApiError({ status: 404, code: 'project.not_found' })],
+  ])('does not offer to try again after %s', (_case, error) => {
+    const state = errorState(error, { onRetry: vi.fn() });
+
+    expect(state.querySelector('button')).toBeNull();
+  });
+
+  it('offers no retry when the screen gave no way to load again', () => {
+    expect(errorState(networkError()).querySelector('button')).toBeNull();
+  });
+
+  /** The `401` of a request, as the HTTP client hands it to a screen. */
+  async function sessionEnded() {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ status: 401, code: 'auth.session_expired' }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/problem+json' },
+          }),
+      ),
+    );
+    try {
+      await request('/organizations');
+    } catch (error) {
+      return error;
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    throw new Error('the request was expected to fail');
+  }
+
+  it('offers to load again after the session ended, which works once the person is back', async () => {
+    const onRetry = vi.fn();
+
+    const state = errorState(await sessionEnded(), { onRetry });
+
+    expect(state.querySelector('h2').textContent).toBe('Sua sessão terminou');
+    state.querySelector('button').click();
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces the ended session itself when the page does not watch the session', async () => {
+    const state = errorState(await sessionEnded());
+
+    expect(state.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('does not announce the ended session a second time when the page is announcing it', async () => {
+    const stopListening = onSessionLost(() => {});
+    try {
+      const state = errorState(await sessionEnded());
+
+      // Drawn, so the region is not left empty, and silent: the page already said it.
+      expect(state.querySelector('h2').textContent).toBe('Sua sessão terminou');
+      expect(state.querySelector('[role="alert"]')).toBeNull();
+    } finally {
+      stopListening();
+    }
+  });
+
+  it('uses the heading level the screen asks for', () => {
+    expect(errorState(networkError(), { headingLevel: 1 }).querySelector('h1')).not.toBeNull();
+    expect(errorState(networkError(), { headingLevel: 3 }).querySelector('h3')).not.toBeNull();
+  });
+
+  it('uses the texts of the screen for the codes the screen knows', () => {
+    const state = errorState(new ApiError({ status: 404, code: 'project.not_found' }), {
+      messages: {
+        'project.not_found': {
+          title: 'Projeto não encontrado',
+          message: 'Ele pode ter sido arquivado ou você não participa dele.',
+        },
+      },
+    });
+
+    expect(state.querySelector('h2').textContent).toBe('Projeto não encontrado');
+  });
+
+  it('shows the other ways out next to the retry, the retry first', () => {
+    const back = el('a', { className: 'btn btn-secondary', text: 'Voltar aos projetos' });
+    const state = errorState(networkError(), { onRetry: vi.fn(), actions: [back] });
+
+    const actions = state.querySelector('.nx-error-state__actions');
+    expect([...actions.children].map((node) => node.textContent)).toEqual([
+      'Tentar novamente',
+      'Voltar aos projetos',
+    ]);
+  });
+
+  it('describes an error that is not of the API without showing anything of it', () => {
+    const state = errorState(new TypeError(internal));
+
+    expect(state.querySelector('h2').textContent).toBe('Algo deu errado do nosso lado');
+    expect(state.textContent).not.toContain('NullPointerException');
   });
 });
 

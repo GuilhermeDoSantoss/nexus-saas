@@ -236,7 +236,7 @@ o que bloqueia de fato o início do `WEB-01` é pouco; o restante bloqueia telas
 | `EXT-06` (proteger a `main`) | Todo o frontend | Um novo pipeline (npm, lint, Playwright) entra no gate; sem proteção ele não bloqueia nada |
 | `SEC-02` (headers, limite de corpo, `429`) | `WEB-11` e publicação | CSP e headers do mesmo origin são desenhados juntos |
 | `ORG-04` (suspensão) | Nada mais | Integrado; a UI recebe `403 tenant.suspended` e o estado `SUSPENDED` na listagem |
-| Destino depois do login e arquivos estáticos (seção 9, C1 e C2) | `WEB-01` | **Resolvido no `WEB-01`** (em revisão): o login termina em `/home`, destino fixo, e uma cadeia própria libera só as páginas do catálogo e `/assets/**` (seção 13) |
+| Destino depois do login e arquivos estáticos (seção 9, C1 e C2) | `WEB-01` | **Resolvido no `WEB-01`** (integrado no PR 97): o login termina em `/home`, destino fixo, e uma cadeia própria libera só as páginas do catálogo e `/assets/**` (seção 13) |
 | `PAY-01` a `PAY-10` | `WEB-09` (checkout) | As demais telas não dependem |
 | D-A (decisão) | Nada no frontend | Bloqueia só a demonstração de parceiros |
 
@@ -300,8 +300,8 @@ transação, imagens e actions fixadas por digest, tokens de convite só como ha
 |---|---|---|---|---|
 | P1 | Média | O runbook de suspensão rodava como superusuário e o operador era declarado por argumento | — | **Resolvido**: `GOV-35` integrado (PR 86), operador identificado pelo login |
 | P2 | Média | O processo da aplicação recebia a senha da role de migrations (dona das tabelas) para rodar o Liquibase na subida | — | **Resolvido**: job de migração separado (`GOV-36`, [ADR-018](adr/ADR-018-separate-migration-job.md)) |
-| C1 | Alta para o frontend | Depois do login o navegador cai num JSON (`/app/api/v1/session`) | Destino dependia do frontend | **Resolvido no `WEB-01`** (em revisão): o destino é a página de início, um caminho fixo do catálogo de páginas |
-| C2 | Média | `/app/**` exige sessão para tudo: nem estáticos nem página pública | Idem | **Resolvido no `WEB-01`** (em revisão): páginas e arquivos ficam fora de `/app/**`, numa cadeia pública de leitura, sem sessão e sem credencial |
+| C1 | Alta para o frontend | Depois do login o navegador cai num JSON (`/app/api/v1/session`) | Destino dependia do frontend | **Resolvido no `WEB-01`** (integrado no PR 97): o destino é a página de início, um caminho fixo do catálogo de páginas |
+| C2 | Média | `/app/**` exige sessão para tudo: nem estáticos nem página pública | Idem | **Resolvido no `WEB-01`** (integrado no PR 97): páginas e arquivos ficam fora de `/app/**`, numa cadeia pública de leitura, sem sessão e sem credencial |
 | C3 | Média | Schemas de resposta sem `required` nem nulidade; limites de formulário do contrato diferentes do domínio | — | **Resolvido** no `API-05` (em revisão): obrigatoriedade, nulidade, formatos, enums e limites do domínio, validados contra respostas reais |
 | C4 | Média | Sessão sem nome de exibição; tarefas e participantes só com identificadores; listas sem versão por item | Decisão de produto | Antes das telas correspondentes |
 | L1 | Baixa | Fingerprints do backup e o dump em snapshots diferentes (falso negativo em sistema vivo) | Sem impacto no laboratório | `VAL-02` |
@@ -562,14 +562,16 @@ Nada nesta seção altera código do backend além do que o `WEB-01` precisou pa
 
 ### 13.2 Indicadores (só `Concluído` conta)
 
-| Indicador | Seção 12 | Agora, com `OBS-07` e `FND-08` aceitos | Se o `WEB-01` for aceito |
-|---|---|---|---|
-| Backend funcional | 45 / 48 (93,8%) | 45 / 48 (93,8%) | 45 / 48 (93,8%) |
-| Backend do P0 | 65 / 90 (72,2%) | 67 / 90 (74,4%) | 67 / 90 (74,4%) |
-| P0 completo | 65 / 116 (56,0%) | 67 / 116 (57,8%) | 68 / 116 (58,6%) |
-| Projeto completo | 65 / 127 (51,2%) | 67 / 127 (52,8%) | 68 / 127 (53,5%) |
+| Indicador | Seção 12 | Agora, com `OBS-07` e `FND-08` aceitos | Se o `WEB-01` for aceito | Se `WEB-01` e `WEB-02` forem aceitos |
+|---|---|---|---|---|
+| Backend funcional | 45 / 48 (93,8%) | 45 / 48 (93,8%) | 45 / 48 (93,8%) | 45 / 48 (93,8%) |
+| Backend do P0 | 65 / 90 (72,2%) | 67 / 90 (74,4%) | 67 / 90 (74,4%) | 67 / 90 (74,4%) |
+| P0 completo | 65 / 116 (56,0%) | 67 / 116 (57,8%) | 68 / 116 (58,6%) | 69 / 116 (59,5%) |
+| Projeto completo | 65 / 127 (51,2%) | 67 / 127 (52,8%) | 68 / 127 (53,5%) | 69 / 127 (54,3%) |
 
-A última coluna é projeção, não resultado: o `WEB-01` está entregue para revisão. Dentro do backend
+As duas últimas colunas são projeção, não resultado. O `WEB-01` foi integrado na `main` pelo
+responsável em 2026-12-27 (PR 97, merge `6915497`, pipeline verde), mas o aceite formal não foi
+registrado, e o `WEB-02` está entregue para revisão: nenhum dos dois conta ainda. Dentro do backend
 do P0, infraestrutura e segurança passaram de 20 para 22 de 35 (62,9%). Os três itens funcionais que
 faltam (`ISO-04`, `ISO-05` e `AUD-02`) fecham com as tabelas e os eventos de pagamentos.
 
@@ -585,9 +587,22 @@ faltam (`ISO-04`, `ISO-05` e `AUD-02`) fecham com as tabelas e os eventos de pag
 Os contratos da API do navegador e da API de integração não mudaram, e o arquivo
 `openapi/nexus-api.yaml` não foi tocado.
 
-### 13.4 Parecer
+### 13.4 O que o `WEB-02` mudou no backend
 
-**GO para a sequência de telas (`WEB-02` em diante)**, depois da integração do `WEB-01` com o
+Nada. A entrega é só de interface e de documentação: nenhuma classe, migration, configuração ou
+arquivo de contrato foi alterado. O cliente HTTP foi escrito sobre os contratos que já existiam e
+provado contra a aplicação real, sem simulação
+([registro](PROJECT_CHECKLIST.md#cliente-http-e-componentes-compartilhados-web-02)): o token CSRF
+emitido pela aplicação é aceito nas alterações, a leitura devolve `ETag` forte, a versão antiga
+recebe `412 organization.version_mismatch`, a falta de versão recebe
+`428 request.precondition_required`, a lista de auditoria é percorrida por cursor, o cursor
+recusado recebe `400` com o código da lista, a organização alheia recebe `404 tenant.not_found` e a
+requisição sem sessão recebe `401 auth.authentication_required`. Nenhuma divergência entre o
+contrato e o comportamento apareceu.
+
+### 13.5 Parecer
+
+**GO para a sequência de telas (`WEB-03` em diante)**, depois da integração do `WEB-02` com o
 pipeline verde. Continuam com o responsável, sem travar as telas: `EXT-07` (triagem dos alertas do
 CodeQL), `EXT-08` (tornar obrigatórios os dois checks novos), relato privado de vulnerabilidades e
 `FND-10`. Travam pagamentos reais em sandbox, e só eles: `EXT-03`, `EXT-04` e `GOV-22`.
