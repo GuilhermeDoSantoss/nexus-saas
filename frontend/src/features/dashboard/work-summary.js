@@ -4,18 +4,19 @@
  *
  * What it must get right:
  *
- * - Every number is one the backend counted, all of them at the same instant. The only sums made
- *   here are of numbers of that same answer (the open tasks are the three open states together).
+ * - Every number is one the backend counted, in one answer. The only sums made here are of
+ *   numbers of that same answer (the open tasks are the three open states together).
  * - It says what the numbers cover. A proprietário or an administrador reads the whole
  *   organization; the others, the projects they participate in, and "2 projetos ativos" must not
- *   be read as the size of the organization.
+ *   be read as the size of the organization. The title of the card says it too, for whoever walks
+ *   the page by its headings or regions.
  * - Late tasks are part of the pending ones, not an addition to them, and the text says so.
  * - What the person's role may not know is left out. The number of members of a leitor is not
  *   zero: it is not there.
  * - The proportion of each state is drawn (share-bar.js), because "how far are we" is a question
  *   about a part of a whole. Everything else is a number, and stays a number.
- * - An organization without work shows what to do first (first-steps.js) or who to ask, never a
- *   wall of zeros.
+ * - Before the first work, zeros say nothing: the card gives its place to what to do first
+ *   (first-steps.js) or to who to ask.
  */
 import { FolderKanban, TriangleAlert } from 'lucide';
 import { emptyState } from '../../shared/components/empty-state.js';
@@ -25,7 +26,7 @@ import { shareBar } from '../../shared/components/share-bar.js';
 import { membersAddress, projectsAddress } from '../../shared/utils/app-routes.js';
 import { today } from '../../shared/utils/dates.js';
 import { el } from '../../shared/utils/dom.js';
-import { canListMembers } from '../../shared/utils/permissions.js';
+import { canListMembers, readsAllProjects } from '../../shared/utils/permissions.js';
 import { TASK_STATUS_NAMES } from '../../shared/utils/task-statuses.js';
 import { readSummary } from './dashboard-api.js';
 import { firstSteps, firstStepsCard } from './first-steps.js';
@@ -89,6 +90,9 @@ export function isSummary(answer) {
  */
 export function summaryTiles({ scope, projects, tasks, activeMembers }, organization) {
   const { overdue } = tasks;
+  const archived =
+    projects.archived > 0 &&
+    `${formatted(projects.archived)} ${projects.archived === 1 ? 'arquivado' : 'arquivados'}`;
   /** @type {Tile[]} */
   const tiles = [
     {
@@ -96,12 +100,12 @@ export function summaryTiles({ scope, projects, tasks, activeMembers }, organiza
       value: projects.active,
       note:
         scope === 'ASSIGNED'
-          ? 'De que você participa'
-          : projects.archived === 1
-            ? 'Mais 1 arquivado'
-            : projects.archived > 1
-              ? `Mais ${formatted(projects.archived)} arquivados`
-              : 'Nenhum arquivado',
+          ? archived
+            ? `De que você participa, mais ${archived}`
+            : 'De que você participa'
+          : archived
+            ? `Mais ${archived}`
+            : 'Nenhum arquivado',
       link: { label: 'Ver projetos', href: projectsAddress(organization.id) },
     },
     {
@@ -129,13 +133,27 @@ export function summaryTiles({ scope, projects, tasks, activeMembers }, organiza
   return tiles;
 }
 
-/** The title of the numbers, which names their card. */
-const numbersTitle = (className) =>
-  el('h2', { className, text: 'Números da organização', attrs: { id: 'numbers-title' } });
+/**
+ * The title of the numbers, which names their card.
+ *
+ * @param {boolean} coversAll whether they are of the whole organization, and not only of the
+ *   projects the person participates in
+ * @param {string} className
+ */
+const numbersTitle = (coversAll, className) =>
+  el('h2', {
+    className,
+    text: coversAll ? 'Números da organização' : 'Números dos seus projetos',
+    attrs: { id: 'numbers-title' },
+  });
 
 /** The card of the numbers, the same region while they load, when they are read and when not. */
 const numbersCard = (children) =>
-  el('section', { className: 'card', attrs: { 'aria-labelledby': 'numbers-title' } }, children);
+  el(
+    'section',
+    { className: 'card nx-stats-card', attrs: { 'aria-labelledby': 'numbers-title' } },
+    children,
+  );
 
 /** One number of the summary. */
 function tileElement({ label, value, note, attention, link }) {
@@ -248,9 +266,10 @@ function noProjectCard() {
 export function createWorkSummary({ organization, scope, page }) {
   return createLoadedRegion({
     className: 'nx-stack',
-    loadingLabel: 'Carregando os números da organização',
-    unavailableText: 'Os números da organização não puderam ser lidos agora.',
-    // The day is taken at each read: a page left open past midnight asks about the new day.
+    loadingLabel: 'Carregando os números',
+    unavailableText: 'Os números não puderam ser lidos agora.',
+    // The day is taken when the numbers are asked for, so a new attempt made after midnight asks
+    // about the new day. The page does not read again by itself.
     read: (signal) => readSummary(scope, { today: today(), signal }),
     accepts: isSummary,
     draw(/** @type {Summary} */ summary) {
@@ -264,17 +283,18 @@ export function createWorkSummary({ organization, scope, page }) {
       return [
         numbersCard([
           // Each number says what it is: the title is for whoever walks the page by its headings.
-          numbersTitle('visually-hidden'),
+          numbersTitle(summary.scope === 'ORGANIZATION', 'visually-hidden'),
           el('dl', { className: 'nx-stats' }, summaryTiles(summary, organization).map(tileElement)),
         ]),
         progressCard(summary, organization),
       ];
     },
-    // Without its numbers the card has to say what is being read, or what could not be.
+    // Without its numbers the card has to say what is being read, or what could not be. With no
+    // answer yet, the role tells what it will cover: the backend decides the scope by it.
     frame: (state) => [
       numbersCard([
         el('div', { className: 'card-body nx-stack nx-stack--sm' }, [
-          numbersTitle('card-title mb-0'),
+          numbersTitle(readsAllProjects(organization.role), 'card-title mb-0'),
           state,
         ]),
       ]),

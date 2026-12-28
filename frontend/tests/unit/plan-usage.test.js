@@ -279,7 +279,7 @@ describe('createPlanUsage', () => {
     expect(card.element.querySelector('h3')).toBeNull();
   });
 
-  it('says once, and plainly, that it could not read when the session ended', async () => {
+  it('says plainly that it could not read when the session ended, and how to read again', async () => {
     const lost = new ApiError({ status: 401, code: 'authentication.required' });
     lost.sessionLossAnnounced = true;
     // The request layer is what marks a loss as announced, so the scope is replaced by one that
@@ -295,7 +295,9 @@ describe('createPlanUsage', () => {
       'O uso do plano não pôde ser lido agora.',
     );
     expect(card.element.querySelector('h2').textContent).toBe('Uso do plano');
-    expect(card.element.querySelector('button')).toBeNull();
+    // The page announces that the session ended: the card does not say it again as an error.
+    expect(card.element.querySelector('.nx-error-state')).toBeNull();
+    expect(card.element.querySelector('button').textContent).toBe('Tentar novamente');
   });
 
   it('reads again on refresh and shows the new numbers', async () => {

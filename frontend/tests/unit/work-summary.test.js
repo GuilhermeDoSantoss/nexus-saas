@@ -57,11 +57,21 @@ describe('summaryTiles', () => {
     ]);
   });
 
-  it('says that a person who reads only their projects is not seeing the organization', () => {
-    const tiles = summaryTiles(summary({ scope: 'ASSIGNED' }), as('MEMBER'));
+  it.each([
+    [0, 'De que você participa'],
+    [1, 'De que você participa, mais 1 arquivado'],
+    [12, 'De que você participa, mais 12 arquivados'],
+  ])(
+    'says to who reads only their projects that these are theirs (%d archived)',
+    (archived, note) => {
+      const tiles = summaryTiles(
+        summary({ scope: 'ASSIGNED', projects: { archived } }),
+        as('MEMBER'),
+      );
 
-    expect(tile(tiles, 'Projetos ativos').note).toBe('De que você participa');
-  });
+      expect(tile(tiles, 'Projetos ativos').note).toBe(note);
+    },
+  );
 
   it.each([
     [0, 'Nenhum arquivado'],
@@ -229,5 +239,22 @@ describe('createWorkSummary', () => {
     // The failure says what could not be read, in the region the numbers would be in.
     expect(card.querySelector('h2').textContent).toBe('Números da organização');
     expect(region.element.textContent).not.toMatch(/undefined|NaN|null/);
+  });
+
+  it.each([
+    ['OWNER', 'ORGANIZATION', 'Números da organização'],
+    ['MANAGER', 'ASSIGNED', 'Números dos seus projetos'],
+  ])('names the card of a %s by what its numbers cover', async (role, scope, title) => {
+    await open(summary({ scope }), role);
+    const titleShown = () =>
+      region.element.querySelector('[aria-labelledby="numbers-title"] h2').textContent;
+    expect(region.element.querySelector('.nx-stats')).not.toBeNull();
+    expect(titleShown()).toBe(title);
+
+    // The same name while there is no answer to tell what is covered.
+    region.element.remove();
+    await open({}, role);
+    expect(region.element.querySelector('.nx-stats')).toBeNull();
+    expect(titleShown()).toBe(title);
   });
 });

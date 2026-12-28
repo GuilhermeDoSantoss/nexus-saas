@@ -58,11 +58,21 @@ class RuntimeQueryPlansIntegrationTest {
   private static final int LARGE_ACTIVE_PROJECTS = 20;
   private static final int LARGE_PROJECT_TASKS = 100;
   private static final int SMALL_PROJECT_TASKS = 3;
+
+  /** Members of the large organization who participate in all of its projects. */
+  private static final int LARGE_PARTICIPANTS = 5;
+
+  /**
+   * The large organization's projects in which its last member participates, half of them active.
+   */
+  private static final int ASSIGNED_PROJECTS = 4;
+
   private static final int MEDIUM_PROJECT_TASKS = 50;
 
   private static UUID large;
   private static UUID small;
   private static UUID ownerOfLarge;
+  private static UUID participantOfLarge;
 
   /**
    * Seeded by the superuser, analyzed by the owner of the tables. The data source parameter makes
@@ -163,14 +173,32 @@ class RuntimeQueryPlansIntegrationTest {
               + " timestamptz '2026-01-01 00:00:00+00' + t * interval '1 minute'"
               + " from plan_project p join plan_org o on o.n = p.org"
               + " join plan_member m on m.org = p.org and m.n = 1, generate_series(1, p.tasks) t");
+      // The last member participates in the first projects; the ones before them, in every project.
+      statement.execute(
+          "insert into public.project_members (tenant_id, project_id, identity_id)"
+              + " select o.id, p.id, m.id from plan_project p"
+              + " join plan_org o on o.n = p.org"
+              + " join plan_member m on m.org = p.org and (m.n = "
+              + LARGE_MEMBERS
+              + " and p.n <= "
+              + ASSIGNED_PROJECTS
+              + " or m.n between "
+              + (LARGE_MEMBERS - LARGE_PARTICIPANTS)
+              + " and "
+              + (LARGE_MEMBERS - 1)
+              + ") where p.org = 1");
       try (ResultSet row =
           statement.executeQuery(
               "select (select id from plan_org where n = 1), (select id from plan_org where n = 2),"
-                  + " (select id from plan_member where org = 1 and n = 1)")) {
+                  + " (select id from plan_member where org = 1 and n = 1),"
+                  + " (select id from plan_member where org = 1 and n = "
+                  + LARGE_MEMBERS
+                  + ")")) {
         row.next();
         large = row.getObject(1, UUID.class);
         small = row.getObject(2, UUID.class);
         ownerOfLarge = row.getObject(3, UUID.class);
+        participantOfLarge = row.getObject(4, UUID.class);
       }
     }
     try (Connection migrator = PostgresTestDatabase.shared().connectAsMigrationRole();
@@ -268,22 +296,7 @@ class RuntimeQueryPlansIntegrationTest {
    */
   @Test
   void theIndicatorsStayInsideTheOrganization() throws SQLException {
-    String indicators =
-        """
-        with visible as (select p.id, p.status from public.projects p where p.tenant_id = ?)
-        select (select count(*) from visible where status = 'ACTIVE') as active_projects,
-               (select count(*) from visible where status = 'ARCHIVED') as archived_projects,
-               count(*) filter (where t.status = 'TODO') as todo,
-               count(*) filter (where t.status = 'IN_PROGRESS') as in_progress,
-               count(*) filter (where t.status = 'BLOCKED') as blocked,
-               count(*) filter (where t.status = 'DONE') as done,
-               count(*) filter (where t.status = 'CANCELED') as canceled,
-               count(*) filter (where t.due_date < date '2026-12-28'
-                                  and t.status in ('TODO', 'IN_PROGRESS', 'BLOCKED')) as overdue
-          from visible v
-          join public.tasks t on t.tenant_id = ? and t.project_id = v.id
-         where v.status = 'ACTIVE'
-        """;
+    String indicators = indicatorsOf("");
 
     Plan ofLarge = asRuntime(large, indicators, large, large);
     Plan ofSmall = asRuntime(small, indicators, small, small);
@@ -296,6 +309,55 @@ class RuntimeQueryPlansIntegrationTest {
             2L * LARGE_ACTIVE_PROJECTS * LARGE_PROJECT_TASKS);
     assertThat(ofSmall.examined("projects")).isEqualTo(1);
     assertThat(ofSmall.examined("tasks")).isEqualTo(SMALL_PROJECT_TASKS);
+  }
+
+  /**
+   * The same indicators for whoever reads only the projects they participate in, which is what
+   * three of the five roles are answered: the participation is one more condition on the projects,
+   * and it never makes the statement leave the organization.
+   */
+  @Test
+  void theIndicatorsOfAParticipantStayInsideTheOrganization() throws SQLException {
+    Plan plan =
+        asRuntime(
+            large,
+            indicatorsOf(
+                " and exists (select 1 from public.project_members pm where pm.tenant_id ="
+                    + " p.tenant_id and pm.project_id = p.id and pm.identity_id = ?)"),
+            large,
+            participantOfLarge,
+            large);
+
+    int projects = 2 * LARGE_ACTIVE_PROJECTS;
+    assertThat(plan.returned()).isEqualTo(1);
+    assertThat(plan.examined("project_members"))
+        .isBetween(
+            (long) ASSIGNED_PROJECTS, (long) LARGE_PARTICIPANTS * projects + ASSIGNED_PROJECTS);
+    assertThat(plan.examined("projects")).isBetween((long) ASSIGNED_PROJECTS, (long) projects);
+    assertThat(plan.examined("tasks"))
+        .isBetween(
+            (long) ASSIGNED_PROJECTS / 2 * LARGE_PROJECT_TASKS,
+            (long) projects * LARGE_PROJECT_TASKS);
+  }
+
+  /** The statement of the summary, with {@code readable} as the condition on the projects. */
+  private static String indicatorsOf(String readable) {
+    return """
+    with visible as (select p.id, p.status from public.projects p where p.tenant_id = ?%s)
+    select (select count(*) from visible where status = 'ACTIVE') as active_projects,
+           (select count(*) from visible where status = 'ARCHIVED') as archived_projects,
+           count(*) filter (where t.status = 'TODO') as todo,
+           count(*) filter (where t.status = 'IN_PROGRESS') as in_progress,
+           count(*) filter (where t.status = 'BLOCKED') as blocked,
+           count(*) filter (where t.status = 'DONE') as done,
+           count(*) filter (where t.status = 'CANCELED') as canceled,
+           count(*) filter (where t.due_date < date '2026-12-28'
+                              and t.status in ('TODO', 'IN_PROGRESS', 'BLOCKED')) as overdue
+      from visible v
+      join public.tasks t on t.tenant_id = ? and t.project_id = v.id
+     where v.status = 'ACTIVE'
+    """
+        .formatted(readable);
   }
 
   /** The plan catalog ({@code ENT-01}) has two rows: measured, not bounded. */

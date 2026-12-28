@@ -50,7 +50,9 @@ let organization;
 /** True once the projects and the tasks of this run exist. */
 let ready = false;
 
-const numbers = (page) => page.getByRole('region', { name: 'Números da organização' });
+/** The card of the numbers, named by what they cover for the person. */
+const numbers = (page) =>
+  page.getByRole('region', { name: /^Números (da organização|dos seus projetos)$/ });
 const progress = (page) => page.getByRole('region', { name: 'Andamento das tarefas' });
 
 /** The value shown under a label, as text. */
@@ -169,6 +171,7 @@ test('a member reads the numbers of the projects she participates in, and no oth
 
   await page.goto(`/overview?organization=${organization.id}`);
 
+  await expect(numbers(page)).toHaveAccessibleName('Números dos seus projetos');
   await expect(numbers(page)).toContainText('De que você participa');
   await expect(number(page, 'Projetos ativos')).toHaveText('1');
   await expect(number(page, 'Tarefas pendentes')).toHaveText('3');

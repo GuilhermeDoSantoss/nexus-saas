@@ -175,8 +175,9 @@ function showPeople({ session, organization, scope }) {
   );
   members.open();
   invitations?.open();
-  // A shortcut of another page asked for an invitation. The mark leaves the address even when the
-  // role does not invite, and the button takes the focus first: the dialog gives it back there.
+  // A shortcut of another page asked for an invitation. The mark is taken from the address before
+  // asking whether this role invites, so it does not stay there for a gestor, whose page has no
+  // such button. The button takes the focus first: the dialog gives it back there.
   if (takeAddressMark(NEW_MARK) && invite) {
     invite.focus();
     invite.click();

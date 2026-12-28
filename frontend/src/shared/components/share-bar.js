@@ -42,8 +42,9 @@ function svgElement(name, attributes, children = []) {
 /**
  * The width of each part, in percent, adding up to 100.
  *
- * Proportional to the values, except that a part that exists is never thinner than
- * {@link NARROWEST}; the parts above that width give up what the thin ones take.
+ * Proportional to the values, except that a part thinner than {@link NARROWEST} is widened to it.
+ * The other parts give up what the thin ones take, each in proportion to its width, so one that
+ * was barely above that width may end a hair below it: still visible, which is what matters.
  *
  * Exported for its tests.
  *

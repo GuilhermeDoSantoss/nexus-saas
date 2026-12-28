@@ -54,6 +54,13 @@ const ACTIONS = {
   'task.unassigned': 'deixou uma tarefa sem responsável',
 };
 
+/** What the same action says when the person it was done to is the one who did it. */
+const OWN_ACTS = {
+  'membership.removed': 'saiu da organização',
+  'project.member_assigned': 'entrou em um projeto',
+  'project.member_unassigned': 'saiu de um projeto',
+};
+
 /** The actions the interface has words for, as the backend names them. */
 export const KNOWN_ACTIONS = Object.keys(ACTIONS);
 
@@ -65,8 +72,8 @@ export const KNOWN_ACTIONS = Object.keys(ACTIONS);
  *   to be unknown, never shown as its code
  */
 export function describeAction(event) {
-  if (event.action === 'membership.removed' && isOwnAct(event)) {
-    return 'saiu da organização';
+  if (Object.hasOwn(OWN_ACTS, event.action) && isOwnAct(event)) {
+    return OWN_ACTS[/** @type {keyof typeof OWN_ACTS} */ (event.action)];
   }
   if (event.action === 'membership.role_changed' && event.previousRole && event.newRole) {
     const change = `de ${describeRole(event.previousRole).label} para ${describeRole(event.newRole).label}`;
@@ -79,9 +86,18 @@ export function describeAction(event) {
     : 'fez uma ação que esta tela ainda não sabe descrever';
 }
 
-/** Whether a membership was changed by the very person it belongs to. */
+/**
+ * Whether the person an event was done to is the one who did it.
+ *
+ * The identifier of a membership is the person's; the one of a participant ends with it, after
+ * the project (`<project>:<person>`).
+ */
 function isOwnAct({ actor, resourceId }) {
-  return typeof actor?.identityId === 'string' && actor.identityId === resourceId;
+  return (
+    typeof actor?.identityId === 'string' &&
+    typeof resourceId === 'string' &&
+    resourceId.split(':').at(-1) === actor.identityId
+  );
 }
 
 /**

@@ -20,7 +20,13 @@ import {
   withCsrfCookie,
 } from '../support/backend.js';
 import { watchConsole } from '../support/console.js';
-import { USAGE, emptySummaryOf, simulateOverview, summaryOf } from '../support/overview.js';
+import {
+  USAGE,
+  emptySummaryOf,
+  latestEvents,
+  simulateOverview,
+  summaryOf,
+} from '../support/overview.js';
 import { simulatePeople } from '../support/people.js';
 import { ARCHIVE_ID, PORTAL_ID, simulateWorkspace } from '../support/workspace.js';
 
@@ -30,8 +36,12 @@ const overviewOf = ({ id }) => `/overview?organization=${id}`;
 /** The organization of the tests, seen by somebody with another role. */
 const as = (role) => ({ ...AURORA, role });
 
-/** The regions of the page, by the name a screen reader gives each. */
-const numbersCard = (page) => page.getByRole('region', { name: 'Números da organização' });
+/**
+ * The regions of the page, by the name a screen reader gives each. The numbers are named by what
+ * they cover: the whole organization, or the projects of the person.
+ */
+const numbersCard = (page) =>
+  page.getByRole('region', { name: /^Números (da organização|dos seus projetos)$/ });
 /** The card once it has its numbers: the same region also says that they could not be read. */
 const numbers = (page) => numbersCard(page).filter({ has: page.locator('.nx-stats') });
 const progress = (page) => page.getByRole('region', { name: 'Andamento das tarefas' });
@@ -149,9 +159,10 @@ test.describe('organization overview', () => {
     }
   });
 
-  for (const { role, label, subtitle, tiles, covers, shortcuts, audited } of [
+  for (const { role, label, subtitle, title, tiles, covers, shortcuts, audited } of [
     {
       role: 'ADMIN',
+      title: 'Números da organização',
       label: 'Administrador',
       subtitle: 'O andamento dos projetos e das tarefas desta organização.',
       tiles: [
@@ -166,10 +177,11 @@ test.describe('organization overview', () => {
     },
     {
       role: 'MANAGER',
+      title: 'Números dos seus projetos',
       label: 'Gestor',
       subtitle: 'O andamento dos projetos de que você participa nesta organização.',
       tiles: [
-        ['Projetos ativos', '3', 'De que você participa', 'Ver projetos'],
+        ['Projetos ativos', '3', 'De que você participa, mais 1 arquivado', 'Ver projetos'],
         ['Tarefas pendentes', '13', 'A fazer, em andamento ou bloqueadas'],
         ['Tarefas atrasadas', '6', 'Pendentes com o prazo vencido'],
         ['Membros ativos', '9', 'Na organização', 'Ver membros'],
@@ -180,10 +192,11 @@ test.describe('organization overview', () => {
     },
     {
       role: 'MEMBER',
+      title: 'Números dos seus projetos',
       label: 'Membro',
       subtitle: 'O andamento dos projetos de que você participa nesta organização.',
       tiles: [
-        ['Projetos ativos', '3', 'De que você participa', 'Ver projetos'],
+        ['Projetos ativos', '3', 'De que você participa, mais 1 arquivado', 'Ver projetos'],
         ['Tarefas pendentes', '13', 'A fazer, em andamento ou bloqueadas'],
         ['Tarefas atrasadas', '6', 'Pendentes com o prazo vencido'],
         // The number, and no link: the list of members is not of this role.
@@ -195,10 +208,11 @@ test.describe('organization overview', () => {
     },
     {
       role: 'VIEWER',
+      title: 'Números dos seus projetos',
       label: 'Leitor',
       subtitle: 'O andamento dos projetos de que você participa nesta organização.',
       tiles: [
-        ['Projetos ativos', '3', 'De que você participa', 'Ver projetos'],
+        ['Projetos ativos', '3', 'De que você participa, mais 1 arquivado', 'Ver projetos'],
         ['Tarefas pendentes', '13', 'A fazer, em andamento ou bloqueadas'],
         ['Tarefas atrasadas', '6', 'Pendentes com o prazo vencido'],
       ],
@@ -215,6 +229,7 @@ test.describe('organization overview', () => {
 
       await expect(page.getByText(subtitle)).toBeVisible();
       await expect(numbers(page)).toBeVisible();
+      await expect(numbers(page)).toHaveAccessibleName(title);
       expect(await numbersShown(page)).toEqual(tiles);
       await expect(progress(page)).toContainText(covers);
       await expect(page.locator('.nx-page-header__actions').getByRole('link')).toHaveText(
@@ -443,6 +458,43 @@ test.describe('organization overview', () => {
     });
   });
 
+  test('the numbers fill their rows, whatever the width and the size of the letters', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'The widths are iterated inside the desktop project.');
+    // Four numbers for the owner, and three for a leitor, who is not told how many members there
+    // are. An empty place in a row would show the color of the lines as a gray block.
+    for (const role of ['OWNER', 'VIEWER']) {
+      await openOverview(page, as(role));
+      await expect(numbers(page)).toBeVisible();
+      for (const letters of ['100%', '125%', '200%']) {
+        for (const width of [360, 768, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          const rows = await page.evaluate((size) => {
+            document.documentElement.style.fontSize = size;
+            const grid = document.querySelector('.nx-stats');
+            const ends = new Map();
+            for (const item of grid.children) {
+              const { top, right } = item.getBoundingClientRect();
+              ends.set(Math.round(top), Math.round(right));
+            }
+            const limit = Math.round(grid.getBoundingClientRect().right);
+            return { limit, ends: [...ends.values()] };
+          }, letters);
+          const where = `${role}, ${width} px, letters at ${letters}`;
+          expect(rows.ends, where).toEqual(rows.ends.map(() => rows.limit));
+          // One row where they fit side by side, two where they do not.
+          const together = width > 360 && letters === '100%';
+          const apart = width === 360 || letters === '200%';
+          if (together || apart) {
+            expect(rows.ends, where).toHaveLength(together ? 1 : 2);
+          }
+        }
+      }
+    }
+  });
+
   test.describe('failures', () => {
     test('one part that fails says so in its place, and is read again alone', async ({ page }) => {
       const reference = 'c0ffee00-0000-4000-8000-000000000003';
@@ -517,10 +569,41 @@ test.describe('organization overview', () => {
 
       await expect(page.getByRole('dialog', { name: 'Sua sessão terminou' })).toHaveCount(1);
       const main = page.locator('main');
-      await expect(main).toContainText('Os números da organização não puderam ser lidos agora.');
+      await expect(main).toContainText('Os números não puderam ser lidos agora.');
       await expect(main).toContainText('O uso do plano não pôde ser lido agora.');
       await expect(main).toContainText('As atividades recentes não puderam ser lidas agora.');
       await expect(main.locator('.nx-stats')).toHaveCount(0);
+    });
+
+    test('every part can be read again when the person comes back signed in', async ({ page }) => {
+      const overview = await openOverview(page, AURORA, {
+        summary: sessionExpired(),
+        usage: sessionExpired(),
+        audit: sessionExpired(),
+      });
+      const dialog = page.getByRole('dialog', { name: 'Sua sessão terminou' });
+      await expect(dialog).toBeVisible();
+      Object.assign(overview, {
+        summary: summaryOf('OWNER'),
+        usage: USAGE,
+        audit: { items: latestEvents(), nextCursor: null },
+      });
+
+      // The person signed in in the other tab and came back to this one.
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(dialog).toHaveCount(0);
+      await expect(page.locator('.nx-toast[role="status"]')).toContainText('Sessão restabelecida');
+
+      for (const part of [numbersCard(page), usage(page), activity(page)]) {
+        await part.getByRole('button', { name: 'Tentar novamente' }).click();
+      }
+
+      await expect(numbers(page)).toBeVisible();
+      await expect(usage(page)).toContainText('3 de 5');
+      await expect(activity(page).getByRole('listitem')).toHaveCount(5);
+      await expect(
+        page.locator('main').getByRole('button', { name: 'Tentar novamente' }),
+      ).toHaveCount(0);
     });
 
     test('explains that the organizations could not be read, and reads them again on retry', async ({

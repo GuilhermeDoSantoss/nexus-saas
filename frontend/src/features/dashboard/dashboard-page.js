@@ -235,6 +235,8 @@ function showOverview({ session, organization, scope }) {
     section: 'overview',
     organization,
     pageTitle: PAGE_TITLE,
+    // Nothing on this page changes data, so nothing asks for this yet: it is what a change made
+    // here will need, and the page host does not exist without it.
     refresh: () => parts.forEach((part) => part.refresh()),
     cancel: () => parts.forEach((part) => part.cancel()),
   });

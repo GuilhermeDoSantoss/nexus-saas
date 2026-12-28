@@ -15,7 +15,13 @@ import { readLatestEvents } from './dashboard-api.js';
 
 /** @typedef {import('../../shared/utils/audit-events.js').AuditEvent} AuditEvent */
 
-/** How many events the card shows: what fits next to the rest of the page without scrolling it. */
+/**
+ * How many events the card shows: what fits next to the rest of the page without scrolling it.
+ *
+ * One act may write several events: removing somebody also records each task left without
+ * assignee, each project and each invitation. They are shown one by one, as the trail has them,
+ * and may take the whole card.
+ */
 const EVENTS_SHOWN = 8;
 
 /**

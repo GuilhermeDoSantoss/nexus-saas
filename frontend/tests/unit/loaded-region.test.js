@@ -128,10 +128,12 @@ describe('createLoadedRegion', () => {
     const loading = region.element.innerHTML;
 
     region.cancel();
-    await Promise.resolve();
+    // A whole task, so that whatever would be drawn of the refusal had the time to be.
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(signal.aborted).toBe(true);
     expect(region.element.innerHTML).toBe(loading);
+    expect(page.leavesPage).not.toHaveBeenCalled();
   });
 
   it('hands to the page the refusal that is about the whole page, and draws nothing', async () => {
@@ -145,15 +147,21 @@ describe('createLoadedRegion', () => {
     expect(region.element.querySelector('.nx-error-state')).toBeNull();
   });
 
-  it('says only that it could not be read when the session ended, which the page announces', async () => {
+  it('does not announce again a session that ended, and reads again when the person is back', async () => {
     const lost = new ApiError({ status: 401, code: 'authentication.required' });
     lost.sessionLossAnnounced = true;
-    read.mockRejectedValue(lost);
+    read.mockRejectedValueOnce(lost);
     open();
+    await vi.waitFor(() => expect(retry()).toBeDefined());
 
-    await drawn('O exemplo não pôde ser lido agora.');
+    expect(region.element.textContent).toBe('O exemplo não pôde ser lido agora.Tentar novamente');
+    expect(region.element.querySelector('[role="alert"]')).toBeNull();
 
-    expect(region.element.querySelector('button')).toBeNull();
+    // The person signed in in another tab and came back to this one.
+    retry().click();
+
+    await drawn('primeiro');
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the keyboard focus when the redraw removes the control that held it', async () => {

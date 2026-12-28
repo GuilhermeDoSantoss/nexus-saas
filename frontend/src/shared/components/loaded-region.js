@@ -14,8 +14,9 @@
  * - A newer read replaces one that is on its way, so an old answer is never drawn over a new one.
  * - A failure that is news about the whole page (the organization was suspended, or is no longer
  *   the person's) is handed to the page, which replaces all of its regions at once
- *   (organization-page-host.js). A session that ended is announced by the page as a whole, and
- *   the region only says that it could not be read.
+ *   (organization-page-host.js). A session that ended is announced by the page as a whole: the
+ *   region only says that it could not be read, and keeps the way to read it again, because the
+ *   person signs in in another tab and comes back to this one.
  * - An answer without what the region needs is a failure, never a region with "undefined" in it:
  *   the caller's `accepts` decides.
  * - A redraw keeps the keyboard focus in the region when it was there: the control that held it
@@ -26,7 +27,7 @@
 import { isAnnouncedSessionLoss } from '../api/problem.js';
 import { createLatestOnly, isCancellation } from '../utils/cancellation.js';
 import { el, render } from '../utils/dom.js';
-import { errorState } from './error-state.js';
+import { errorState, retryButton } from './error-state.js';
 
 /**
  * @typedef {object} LoadedRegion
@@ -44,7 +45,7 @@ import { errorState } from './error-state.js';
  * @param {string} [options.className] classes of the region
  * @param {string} options.loadingLabel what a screen reader is told while the region loads
  * @param {string} options.unavailableText what the region says when the session ended before it
- *   could be read
+ *   could be read, next to the button that reads it again
  * @param {(signal: AbortSignal) => Promise<unknown>} options.read asks for the data
  * @param {(answer: unknown) => boolean} options.accepts whether the answer has everything
  *   `draw` writes
@@ -109,6 +110,12 @@ export function createLoadedRegion({
     );
   }
 
+  /** Reads again after a failure, from the skeleton: what failed left nothing to keep. */
+  function retry() {
+    showLoading();
+    void load();
+  }
+
   /** Reads and draws; a newer read replaces one that is on its way. */
   async function load() {
     try {
@@ -124,14 +131,11 @@ export function createLoadedRegion({
       show(
         frame(
           isAnnouncedSessionLoss(error)
-            ? el('p', { className: 'text-secondary mb-0', text: unavailableText })
-            : errorState(error, {
-                headingLevel: 3,
-                onRetry: () => {
-                  showLoading();
-                  void load();
-                },
-              }),
+            ? el('div', { className: 'nx-stack nx-stack--sm' }, [
+                el('p', { className: 'text-secondary mb-0', text: unavailableText }),
+                el('div', {}, [retryButton(retry)]),
+              ])
+            : errorState(error, { headingLevel: 3, onRetry: retry }),
         ),
       );
     }

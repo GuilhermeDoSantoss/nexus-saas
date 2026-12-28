@@ -86,6 +86,17 @@ describe('describeAction', () => {
     expect(describeAction(membership({ ...removal, resourceId: ANA }))).toBe('saiu da organização');
   });
 
+  it.each([
+    ['project.member_assigned', 'adicionou uma pessoa a um projeto', 'entrou em um projeto'],
+    ['project.member_unassigned', 'retirou uma pessoa de um projeto', 'saiu de um projeto'],
+  ])('tells whoever did it to themselves in %s', (action, toAnother, toThemselves) => {
+    const participant = (person) =>
+      event({ action, resourceType: 'project_member', resourceId: `${PORTAL}:${person}` });
+
+    expect(describeAction(participant(BIA))).toBe(toAnother);
+    expect(describeAction(participant(ANA))).toBe(toThemselves);
+  });
+
   it('does not take the operator, who has no identity, for the person of the event', () => {
     const operator = { kind: 'PLATFORM_OPERATOR', identityId: null, currentDisplayName: null };
 

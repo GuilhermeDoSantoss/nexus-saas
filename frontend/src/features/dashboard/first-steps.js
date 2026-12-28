@@ -3,11 +3,13 @@
  *
  * An organization that has just been created has nothing to count. Instead of a wall of zeros, the
  * overview shows the way to the first task: create a project, bring the people in, write down the
- * work. Each step is marked from the numbers of the backend, never from a flag kept in the
- * browser, so it is the same for everybody and on every device.
+ * work. Each step is marked from the numbers the backend answers, never from a flag kept in the
+ * browser, so a person finds the same on every device.
  *
- * It ends by itself. From the first task on, or once a project was archived, whoever looks at the
- * page already knows the product, and the numbers take its place for good.
+ * It ends by itself: from the first task on, or once a project was archived, the numbers take its
+ * place. They are the numbers of what the person reads. A gestor who participates in no project
+ * finds the steps in an organization that already works, and the first one tells them to ask for
+ * the project that may already exist.
  */
 import { CircleCheck, Circle } from 'lucide';
 import { icon } from '../../shared/components/icon.js';

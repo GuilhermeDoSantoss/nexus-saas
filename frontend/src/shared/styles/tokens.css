@@ -127,11 +127,11 @@
 
   /*
    * The parts of a proportion, one per state of a task (share-bar.js). Each is the color its state
-   * has elsewhere, in the tone that reads as a filled shape. In the order they are drawn,
-   * neighbours stay apart under the three forms of color blindness. What waits is gray: it is
-   * context.
+   * has elsewhere, in the tone that reads as a filled shape. A state without tasks is not drawn,
+   * so any two may touch: every pair stays apart under the three forms of color blindness, which
+   * is why the green is the darker one. What waits is gray: it is context.
    */
-  --nx-color-share-done: var(--nx-green-600);
+  --nx-color-share-done: var(--nx-green-700);
   --nx-color-share-progress: var(--nx-indigo-500);
   --nx-color-share-blocked: var(--nx-amber-600);
   --nx-color-share-waiting: var(--nx-neutral-400);
