@@ -1,5 +1,5 @@
 /**
- * What the interface offers to each role, for the people of an organization.
+ * What the interface offers to each role, for the people and the projects of an organization.
  *
  * This is a copy, for the screen, of rules the backend owns (the permission matrix in
  * docs/product/ACCESS_CONTROL_MATRIX.md, enforced by the `access` module). It exists so that a
@@ -18,6 +18,15 @@
  *   roles granted         proprietário, any; administrador, any but proprietário
  *   invitations           proprietário and administrador list and create; an administrador does
  *                         not create or revoke an invitation for the role of proprietário
+ *   read projects         every role. Proprietário and administrador read all of them; the other
+ *                         roles, the ones they participate in. Which ones is the backend's answer
+ *                         and never decided here
+ *   create a project      proprietário, administrador, gestor
+ *   edit and archive a    proprietário and administrador, any project; gestor, the ones they
+ *   project, manage its   participate in, which are the only ones a gestor is answered
+ *   participants
+ *   names of the people   every role but leitor (the list of collaborators)
+ *   contract the plan     proprietário
  */
 import { ROLE_CODES } from './roles.js';
 
@@ -28,6 +37,9 @@ const MEMBER_LIST_ROLES = new Set(['OWNER', 'ADMIN', 'MANAGER']);
 
 /** Roles that change roles, remove members and work with invitations. */
 const ADMINISTRATION_ROLES = new Set(['OWNER', 'ADMIN']);
+
+/** Roles that create projects and manage the ones they can read. */
+const PROJECT_MANAGEMENT_ROLES = new Set(['OWNER', 'ADMIN', 'MANAGER']);
 
 /**
  * Whether a role is offered the list of members.
@@ -87,4 +99,50 @@ export function canAdministerMember(actorRole, targetRole) {
 export function canRevokeInvitation(actorRole, invitationRole) {
   // The same condition as for a member: what an administrador may not touch is the proprietário.
   return canAdministerMember(actorRole, invitationRole);
+}
+
+/**
+ * Whether a role is offered the creation of a project.
+ *
+ * @param {unknown} role the person's role in the organization
+ * @returns {boolean}
+ */
+export function canCreateProject(role) {
+  return PROJECT_MANAGEMENT_ROLES.has(/** @type {string} */ (role));
+}
+
+/**
+ * Whether a role is offered the changes to a project it can read: its name and description, its
+ * archiving and its participants.
+ *
+ * A gestor manages only the projects they participate in, and those are the only ones the API
+ * answers to a gestor: a project on screen is one this rule applies to. Removed from it in the
+ * meantime, the gestor is refused like anybody else, and the page handles the refusal.
+ *
+ * @param {unknown} role the person's role in the organization
+ * @returns {boolean}
+ */
+export function canManageProject(role) {
+  return PROJECT_MANAGEMENT_ROLES.has(/** @type {string} */ (role));
+}
+
+/**
+ * Whether a role is answered the names of the people of the organization (the list of
+ * collaborators), which is where a project finds the name of a participant.
+ *
+ * @param {unknown} role the person's role in the organization
+ * @returns {boolean}
+ */
+export function canListCollaborators(role) {
+  return ROLE_CODES.includes(/** @type {RoleCode} */ (role)) && role !== 'VIEWER';
+}
+
+/**
+ * Whether a role is shown the way to contract a plan: only a proprietário contracts.
+ *
+ * @param {unknown} role the person's role in the organization
+ * @returns {boolean}
+ */
+export function canContractPlan(role) {
+  return role === 'OWNER';
 }

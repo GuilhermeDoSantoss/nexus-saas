@@ -51,6 +51,38 @@ export function textField({ idPrefix, name, label, help, type = 'text', attrs = 
 }
 
 /**
+ * A labelled field for a text of several lines, with its help text.
+ *
+ * A `<textarea>`, so a line break typed by the person is kept. It is optional unless the caller
+ * says otherwise: the long text of a form (a description) usually is.
+ *
+ * @param {object} options
+ * @param {string} options.idPrefix prefix of the identifiers, unique in the page
+ * @param {string} options.name name of the field, the one the API uses
+ * @param {string} options.label visible label
+ * @param {string} [options.help] what to type, shown under the field and read with it
+ * @param {number} [options.rows] height of the field, in lines; defaults to 4
+ * @param {Record<string, string | number | boolean>} [options.attrs] other attributes of the
+ *   field
+ * @returns {{ group: HTMLElement, input: HTMLTextAreaElement }} the block and its field
+ */
+export function textAreaField({ idPrefix, name, label, help, rows = 4, attrs = {} }) {
+  const id = `${idPrefix}-${name}`;
+  const input = /** @type {HTMLTextAreaElement} */ (
+    el('textarea', {
+      className: 'form-control',
+      attrs: { id, name, rows, 'aria-describedby': help ? `${id}-help` : null, ...attrs },
+    })
+  );
+  const group = el('div', {}, [
+    el('label', { className: 'form-label', text: label, attrs: { for: id } }),
+    input,
+    help && el('div', { className: 'form-text', text: help, attrs: { id: `${id}-help` } }),
+  ]);
+  return { group, input };
+}
+
+/**
  * A group of mutually exclusive choices, each with an optional explanation.
  *
  * Radio buttons and not a `<select>`: the choices are few, and what each one means is on screen

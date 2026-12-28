@@ -23,6 +23,8 @@ const INTERNAL_PAGES = [
   '/organizations',
   '/new-organization',
   '/overview?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d',
+  '/projects?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d',
+  '/project?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&project=d1000000-0000-4000-8000-000000000001',
   '/members?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d',
 ];
 
@@ -90,6 +92,8 @@ test.describe('interface served by the application', () => {
       '/organizations.html',
       '/new-organization.html',
       '/overview.html',
+      '/projects.html',
+      '/project.html',
       '/members.html',
       '/invitation.html',
       '/styleguide',

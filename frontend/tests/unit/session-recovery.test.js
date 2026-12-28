@@ -191,6 +191,26 @@ describe('watchSession', () => {
     expect(document.querySelectorAll('.modal')).toHaveLength(1);
   });
 
+  it('holds Tab while its dialog is still opening, and lets it go once the dialog is on screen', async () => {
+    // Bootstrap keeps the focus inside a dialog only once it finished opening. This notice
+    // leaves the focus where the person was, so until then Tab would walk the page behind it.
+    await request('/organizations').catch(() => {});
+    expect(dialog()).not.toBeNull();
+    const whileOpening = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      bubbles: true,
+      cancelable: true,
+    });
+    document.body.dispatchEvent(whileOpening);
+    expect(whileOpening.defaultPrevented).toBe(true);
+
+    vi.runAllTimers();
+
+    const onScreen = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(onScreen);
+    expect(onScreen.defaultPrevented).toBe(false);
+  });
+
   it('lets the person leave for the entry page, which explains the ended session', async () => {
     await loseSession();
 

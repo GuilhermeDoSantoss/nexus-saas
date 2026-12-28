@@ -69,4 +69,13 @@ describe('render', () => {
     expect(target.textContent).toBe('newtail');
     expect(target.children).toHaveLength(1);
   });
+
+  it('skips empty values, so that no page ever shows the word "false"', () => {
+    const target = el('div', {}, ['old']);
+
+    render(target, null, 'kept', undefined, false);
+
+    expect(target.textContent).toBe('kept');
+    expect(target.childNodes).toHaveLength(1);
+  });
 });

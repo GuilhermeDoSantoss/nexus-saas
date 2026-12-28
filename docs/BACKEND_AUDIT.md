@@ -547,7 +547,8 @@ seguem sem autorização.
 Registro dos aceites dados pelo responsável depois da seção 12 e do efeito deles nos indicadores.
 Nada nesta seção altera código do backend além do que o `WEB-01` precisou para servir a interface
 (seção 13.3), do que o `WEB-04` precisou para identificar a pessoa e servir as páginas novas
-(seção 13.6) e da página que o `WEB-06` acrescentou ao catálogo (seção 13.7).
+(seção 13.6) e das páginas que o `WEB-06` e o `WEB-07` acrescentaram ao catálogo (seções 13.7 e
+13.8).
 
 ### 13.1 Aceites e decisões
 
@@ -687,16 +688,50 @@ depois de uma resposta perdida recebe `429` em vez da organização já criada, 
 repetir. Os testes contra o ambiente real passaram a tratar essa recusa como caso previsto, sem
 relaxar o limite.
 
-### 13.8 Parecer
+### 13.8 O que o `WEB-07` mudou no backend (primeira parte: projetos)
+
+Duas páginas a mais no catálogo, e nada além disso. As telas de projetos usam os contratos que o
+backend já publicava (`PRJ-01` a `PRJ-05`, `ENT-05` e a lista de pessoas de `ACC-02`), sem nenhuma
+alteração neles.
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| `/projects` e `/project` no catálogo de páginas estáticas | O mesmo motivo da seção 13.7: só é servida a página do catálogo, com a política, o cache e a cadeia de segurança das existentes | `StaticPage`, fixtures `web-fixture/projects.html` e `web-fixture/project.html`, `StaticPageDeliveryIntegrationTest` (de 88 para 106 testes), `WebFrontendConfigurationTest` |
+| Os dois endereços nos seletores que separam página estática de tráfego de negócio | As taxas de erro e de latência da API não contam a entrega de páginas | `infra/observability/prometheus/alerts.yml`, painel `nexus-overview.json`, com o teste de guarda que confere os dois contra o catálogo |
+| Os dois endereços na lista de páginas do smoke test | A imagem empacotada sem as páginas novas não passa | `scripts/smoke-test.sh` (seção da interface: de 18 para 22 verificações) |
+
+Nenhuma migration, nenhuma tabela, nenhuma permissão, nenhuma rota e nenhuma mudança no contrato
+OpenAPI. A cota, a versão, a visibilidade do projeto e quem pode alterá-lo continuam decididas no
+backend; a tela nunca impede uma criação pelos números que mostra.
+
+**O risco `R-19` nas alterações de projeto.** O `503` de uma falha durante o `COMMIT` diz "nada foi
+alterado", que pode ser falso. A tela não repete nada sozinha, lê de novo depois de qualquer falha,
+e o que acontece se a pessoa repetir depende da operação:
+
+- **Editar e arquivar** levam a versão (`If-Match`). Se a primeira foi gravada, a repetição sobre a
+  versão antiga responde `412`, e a tela mostra a versão atual. Nada é aplicado duas vezes.
+- **Adicionar e remover participante** são idempotentes: repetir responde `204` e não muda nada.
+- **Criar** é o caso com custo real: a rota não aceita chave de idempotência, e uma repetição depois
+  de uma gravação confirmada cria um segundo projeto, que ocupa outra vaga do plano. No `503` a tela
+  mostra o texto do contrato; a lista e o uso, lidos de novo quando o diálogo fecha, mostram o projeto
+  que existe. Um segundo projeto criado por engano pode ser arquivado, o que devolve a vaga.
+
+O caso da criação é mais um motivo para decidir o `R-19` antes das telas de tarefas, em que a criação
+também não tem chave de idempotência.
+
+### 13.9 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
 fade-in: defeito do teste, e não da tela, corrigido pelo PR 101 (merge `2b479b9`, em 2026-12-28),
 com o pipeline da `main` verde nos 10 check runs
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-101)). A tela de membros e
-convites (`WEB-06`) foi entregue para revisão sobre essa `main` (seção 13.7). Continuam com o
+convites (`WEB-06`, seção 13.7) foi integrada em 2026-12-28 (PR 102, merge `db21dc7`), também com
+os 10 check runs verdes
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-102)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
-`COMMIT` respondida como `503`), que as telas do `WEB-04` e a de membros toleram (seções 13.6 e 13.7) e que convém fechar
-antes das telas de projetos e tarefas, cujas alterações não são todas de uso único.
+`COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram
+(seções 13.6, 13.7 e 13.8) e que convém fechar antes da tela de tarefas: criar um projeto ou uma
+tarefa não é uma operação de uso único.
 Travam pagamentos reais em sandbox, e só eles: `EXT-03`, `EXT-04` e `GOV-22`.

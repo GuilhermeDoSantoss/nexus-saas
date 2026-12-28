@@ -43,6 +43,8 @@ class WebFrontendConfigurationTest {
             "/organizations",
             "/new-organization",
             "/overview",
+            "/projects",
+            "/project",
             "/members",
             "/invitation")
         .allSatisfy((path, handler) -> assertThat(handler).isInstanceOf(StaticPageHandler.class));

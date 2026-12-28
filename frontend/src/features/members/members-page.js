@@ -39,7 +39,7 @@
  * - The organization may stop being shown while the page is open: it was suspended, or the
  *   person was removed from it. Whatever finds that out, a change or a read of either list, the
  *   page replaces both lists with that state, offers no section of the organization and asks it
- *   for nothing more (`leavesPage`).
+ *   for nothing more (organization-page-host.js).
  * - A session that ended changed nothing and nothing can be read without one: the page says it
  *   (session-recovery.js) and the lists stay as they were, for the person to go on from after
  *   signing in again.
@@ -50,21 +50,15 @@
  * - Names and e-mail addresses are data typed by people, written as text everywhere.
  */
 import { Lock } from 'lucide';
-import { describeError } from '../../shared/api/error-messages.js';
 import { createOrganizationScope } from '../../shared/api/organization-scope.js';
-import { ApiError, isAnnouncedSessionLoss } from '../../shared/api/problem.js';
 import { openAppPage, showContent } from '../../shared/components/app-page.js';
 import { emptyState } from '../../shared/components/empty-state.js';
-import { renderOrganizationNav } from '../../shared/components/organization-nav.js';
+import { createOrganizationPageHost } from '../../shared/components/organization-page-host.js';
 import {
-  SUSPENDED_CODE,
-  isOrganizationNotFound,
   organizationNotFound,
   organizationSuspended,
 } from '../../shared/components/organization-states.js';
-import { showToast } from '../../shared/components/toast.js';
 import { organizationInAddress, overviewAddress } from '../../shared/utils/app-routes.js';
-import { isCancellation } from '../../shared/utils/cancellation.js';
 import { el } from '../../shared/utils/dom.js';
 import { canListMembers, canManageInvitations } from '../../shared/utils/permissions.js';
 import { describeRole } from '../../shared/utils/roles.js';
@@ -90,70 +84,23 @@ const PAGE_TITLE = document.title;
  * @returns {void}
  */
 function showPeople({ session, organization, scope }) {
-  /** True once the page showed that the organization cannot be shown: the lists are gone. */
-  let left = false;
-  /**
-   * What the lists ask of the page (people-view.js). Declared before them and using them: the
-   * functions only run after both exist.
-   *
-   * @type {import('./people-view.js').PeoplePage}
-   */
-  const page = {
+  // What the lists ask of the page. Declared before them and using them: the functions only run
+  // after both exist.
+  const page = createOrganizationPageHost({
+    content,
+    navigation,
+    section: 'members',
+    organization,
+    pageTitle: PAGE_TITLE,
     refresh() {
-      // A change that was in flight when the page left may still ask for this: an organization
-      // that accepts no operation, or is no longer the person's, is asked for nothing.
-      if (left) {
-        return;
-      }
       members.refresh();
       invitations?.refresh();
     },
-    reportFailure(error, messages) {
-      if (isCancellation(error) || page.leavesPage(error)) {
-        return;
-      }
-      if (isAnnouncedSessionLoss(error)) {
-        // Nothing was changed and nothing can be read: the lists stay as they are.
-        return;
-      }
-      const { title, message } = describeError(error, { messages });
-      showToast({ variant: 'danger', title, message });
-      // Whatever was refused, what is on screen may be what made the person ask for it.
-      page.refresh();
-    },
-    leavesPage(error) {
-      if (!(error instanceof ApiError)) {
-        return false;
-      }
-      const suspended = error.code === SUSPENDED_CODE;
-      if (!suspended && !isOrganizationNotFound(error)) {
-        return false;
-      }
-      if (left) {
-        // Two reads in flight may both bring the news: the state is drawn once.
-        return true;
-      }
-      left = true;
-      // Nothing in flight may be drawn over the state that replaces the lists.
+    cancel() {
       members.cancel();
       invitations?.cancel();
-      // The button that asked for the change leaves with the lists. Without this, the keyboard
-      // focus would fall to the document, and the person would be left nowhere in the page.
-      const heldFocus = content.contains(document.activeElement);
-      showContent(
-        content,
-        ...(suspended ? organizationSuspended(organization) : organizationNotFound()),
-      );
-      // As on a fresh load of either state: no section of this organization is offered anymore,
-      // and the title of the document no longer names it.
-      renderOrganizationNav(navigation, { organization: undefined, current: 'members' });
-      document.title = PAGE_TITLE;
-      if (heldFocus) {
-        content.closest('main')?.focus({ preventScroll: true });
-      }
-      return true;
     },
-  };
+  });
   const context = { session, organization, scope, page };
   const members = createMemberList(context);
   // A role that may not read invitations does not ask for them: the list is not even created.

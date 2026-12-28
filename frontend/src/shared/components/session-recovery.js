@@ -53,6 +53,7 @@ import { onSessionLost } from '../api/http-client.js';
 import { ENTRY_PATH, HOME_PATH, SIGN_IN_PATH, readSession } from '../api/session-api.js';
 import { el } from '../utils/dom.js';
 import { icon } from './icon.js';
+import { holdTabWhileOpening } from './modal-opening.js';
 import { showToast } from './toast.js';
 
 const TITLE = 'Sua sessão terminou';
@@ -322,6 +323,9 @@ export function watchSession({ identityId, navigate = (path) => window.location.
       },
       { once: true },
     );
+    // Tab is held until the notice is on screen (modal-opening.js), so the keyboard does not walk
+    // the page behind a notice that is still opening.
+    holdTabWhileOpening(element);
     modal.show();
     return dialog;
   }

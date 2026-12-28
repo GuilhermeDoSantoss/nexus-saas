@@ -36,11 +36,12 @@ const SECTIONS = [
 const CALLS_TO_ACTION = 3;
 
 /**
- * Under each product picture, in the order of the page. Both are drawn; the first shows a screen
- * that is not built yet and says so, the second a screen that exists (/members).
+ * Under each product picture, in the order of the page. Both are drawn; the first shows the tasks
+ * of a project, a screen that is not built yet, and says so; the second a screen that exists
+ * (/members).
  */
 const CAPTIONS = [
-  'Ilustração com dados de exemplo. Esta tela ainda não está disponível.',
+  'Ilustração com dados de exemplo. A tela de tarefas ainda não está disponível.',
   'Ilustração com dados de exemplo.',
 ];
 
@@ -340,7 +341,7 @@ test.describe('landing page', () => {
     // Which caption belongs to which picture: only the screen that is not built says so.
     await expect(
       figures.filter({ has: page.getByRole('img', { name: /^Ilustração de um projeto/ }) }),
-    ).toContainText('Esta tela ainda não está disponível.');
+    ).toContainText('A tela de tarefas ainda não está disponível.');
     await expect(
       figures.filter({ has: page.getByRole('img', { name: /^Ilustração da lista de membros/ }) }),
     ).not.toContainText('ainda não está disponível');
@@ -377,8 +378,9 @@ test.describe('landing page', () => {
     await expect(notice).toBeInViewport();
     await expect(notice).toHaveText(
       'Em construção. Hoje você entra com a sua conta, cria organizações, alterna entre elas, ' +
-        'convida pessoas, administra os membros e aceita um convite recebido. As telas de ' +
-        'projetos e tarefas descritas nesta página ainda estão sendo construídas.',
+        'convida pessoas, administra os membros, aceita um convite recebido e cria e conduz ' +
+        'projetos com os seus participantes. A tela de tarefas descrita nesta página ainda está ' +
+        'sendo construída.',
     );
     const box = await notice.boundingBox();
     const action = page.getByRole('main').getByRole('link', { name: 'Entrar' }).first();
@@ -388,8 +390,8 @@ test.describe('landing page', () => {
     await expect(
       page.getByRole('region', { name: 'Organize os projetos da sua equipe no Nexus' }),
     ).toContainText(
-      'A entrada com a sua conta, a criação da organização, os convites e a administração de ' +
-        'membros já funcionam. Os projetos e as tarefas chegam com as próximas telas.',
+      'A entrada com a sua conta, a criação da organização, os convites, a administração de ' +
+        'membros e os projetos já funcionam. As tarefas chegam com a próxima tela.',
     );
 
     // And the questions say it in full.

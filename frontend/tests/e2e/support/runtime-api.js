@@ -117,6 +117,77 @@ export async function removeMember(page, tenantId, identityId) {
 }
 
 /**
+ * The projects of an organization that the person signed in on the page is answered.
+ *
+ * @param {import('@playwright/test').Page} page a page signed in as a member of the organization
+ * @param {string} tenantId the organization
+ * @returns {Promise<Array<{ id: string, name: string, status: 'ACTIVE' | 'ARCHIVED' }>>} the first
+ *   page of the list, newest first: every active project of a laboratory organization is in it,
+ *   because the plan allows five of them and they are the newest
+ */
+export async function listProjects(page, tenantId) {
+  const answer = await page.request.get(`${API}/organizations/${tenantId}/projects?limit=100`);
+  expect(answer.status(), await answer.text()).toBe(200);
+  return (await answer.json()).items;
+}
+
+/**
+ * Creates a project, as somebody who may create projects in the organization.
+ *
+ * @param {import('@playwright/test').Page} page a page signed in as that person
+ * @param {string} tenantId the organization
+ * @param {{ name: string, description?: string }} project what to create
+ * @returns {Promise<{ id: string, name: string, status: string }>} the project created
+ */
+export async function createProject(page, tenantId, project) {
+  const answer = await page.request.post(`${API}/organizations/${tenantId}/projects`, {
+    headers: await csrfHeader(page),
+    data: project,
+  });
+  expect(answer.status(), await answer.text()).toBe(201);
+  return answer.json();
+}
+
+/**
+ * Reads a project with the version the application has of it.
+ *
+ * @param {import('@playwright/test').Page} page a page signed in as somebody who reads the project
+ * @param {string} tenantId the organization
+ * @param {string} projectId the project
+ * @returns {Promise<{ status: number, etag: string | undefined, project: any }>} the status of
+ *   the answer, the version tag and the body; the caller decides what it expects
+ */
+export async function readProject(page, tenantId, projectId) {
+  const answer = await page.request.get(`${API}/organizations/${tenantId}/projects/${projectId}`);
+  return {
+    status: answer.status(),
+    etag: answer.headers().etag,
+    project: await answer.json(),
+  };
+}
+
+/**
+ * Archives a project on the version the application has of it, as somebody who may archive it.
+ *
+ * A project is never deleted, and an archived one does not count in the plan: this is how a run
+ * gives back the slots it used.
+ *
+ * @param {import('@playwright/test').Page} page a page signed in as that person
+ * @param {string} tenantId the organization
+ * @param {string} projectId the project
+ * @returns {Promise<void>}
+ */
+export async function archiveProject(page, tenantId, projectId) {
+  const { status, etag } = await readProject(page, tenantId, projectId);
+  expect(status).toBe(200);
+  const answer = await page.request.delete(
+    `${API}/organizations/${tenantId}/projects/${projectId}`,
+    { headers: { ...(await csrfHeader(page)), 'If-Match': etag ?? '' } },
+  );
+  expect(answer.status(), await answer.text()).toBe(204);
+}
+
+/**
  * The invitations of an organization, as the application lists them.
  *
  * @param {import('@playwright/test').Page} page a page signed in as somebody who may invite

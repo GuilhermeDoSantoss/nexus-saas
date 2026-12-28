@@ -7,7 +7,7 @@
  *
  * - Two views of the same list, in force and removed, chosen by a filter that is applied as soon
  *   as it is chosen. It is the only filter the API offers for members; there is no search by name.
- * - A change of role is a form in a dialog (people-view.js). The roles offered are the ones the
+ * - A change of role is a form in a dialog (change-dialog.js). The roles offered are the ones the
  *   person may grant (permissions.js), each with what it allows, and what else the change brings
  *   is shown, and announced, as the choice is made (role-change.js).
  * - A removal is confirmed first, with its consequences in the question. They are wider than the
@@ -17,12 +17,14 @@
  *   looking at: it starts over with the new role, or the browser leaves for a page they can read.
  */
 import { UserX, Users } from 'lucide';
-import { avatar } from '../../shared/components/avatar.js';
 import { setButtonBusy } from '../../shared/components/busy-button.js';
+import { attempt, openChangeDialog } from '../../shared/components/change-dialog.js';
 import { confirmAction } from '../../shared/components/confirm-dialog.js';
 import { emptyState } from '../../shared/components/empty-state.js';
 import { choiceField } from '../../shared/components/fields.js';
+import { dated, metaLine } from '../../shared/components/meta-line.js';
 import { pagedList } from '../../shared/components/paged-list.js';
+import { personEntry } from '../../shared/components/person-entry.js';
 import { showToast } from '../../shared/components/toast.js';
 import { ORGANIZATIONS_PATH, overviewAddress } from '../../shared/utils/app-routes.js';
 import { el } from '../../shared/utils/dom.js';
@@ -34,15 +36,7 @@ import {
 } from '../../shared/utils/permissions.js';
 import { describeRole } from '../../shared/utils/roles.js';
 import { changeMemberRole, listMembers, removeMember } from './members-api.js';
-import {
-  ACTOR_CHANGED,
-  attempt,
-  dated,
-  metaLine,
-  nameOf,
-  openChangeDialog,
-  roleBadge,
-} from './people-view.js';
+import { ACTOR_CHANGED, nameOf, roleBadge } from './people-view.js';
 import { roleChangeConsequences } from './role-change.js';
 
 /** @typedef {import('./members-api.js').Member} Member */
@@ -273,24 +267,20 @@ export function createMemberList({ session, organization, scope, page }) {
       remove.addEventListener('click', () => askRemoval(member, remove));
       actions.push(change, remove);
     }
-    return el('li', { className: 'nx-people__item' }, [
-      avatar({ name: member.displayName }),
-      el('div', { className: 'nx-people__body' }, [
-        el('p', { className: 'nx-people__name' }, [
-          el('span', { text: name }),
-          self && el('span', { className: 'badge nx-badge nx-badge--primary', text: 'Você' }),
-        ]),
-        metaLine(
-          active
-            ? [dated('Entrou em', member.joinedAt)]
-            : [dated('Entrou em', member.joinedAt), dated('Saiu em', member.revokedAt)],
-        ),
-      ]),
-      el('div', { className: 'nx-people__aside' }, [
+    return personEntry({
+      name,
+      knownName: member.displayName,
+      self,
+      details: metaLine(
+        active
+          ? [dated('Entrou em', member.joinedAt)]
+          : [dated('Entrou em', member.joinedAt), dated('Saiu em', member.revokedAt)],
+      ),
+      aside: [
         roleBadge(member.role),
         actions.length > 0 && el('div', { className: 'nx-people__actions' }, actions),
-      ]),
-    ]);
+      ],
+    });
   }
 
   /**

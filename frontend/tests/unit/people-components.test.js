@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/shared/api/problem.js';
 import { openDialog } from '../../src/shared/components/dialog.js';
-import { choiceField, textField } from '../../src/shared/components/fields.js';
+import { choiceField, textAreaField, textField } from '../../src/shared/components/fields.js';
 import { renderOrganizationNav } from '../../src/shared/components/organization-nav.js';
 import {
   SUSPENDED_CODE,
@@ -285,6 +285,21 @@ describe('openDialog', () => {
     expect(document.activeElement).toBe(document.querySelector('main'));
   });
 
+  it('puts the focus on the main content when the control that opened it takes none', async () => {
+    const button = opener();
+    const dialog = openDialog({ title: 'Editar projeto', content: [el('input')] });
+    vi.runAllTimers();
+
+    // What the button offered ended while the dialog was open: it is still in the page, and a
+    // control that is disabled (or hidden) accepts no focus.
+    button.disabled = true;
+    dialog.close();
+    vi.runAllTimers();
+    await dialog.closed;
+
+    expect(document.activeElement).toBe(document.querySelector('main'));
+  });
+
   it('accepts being closed more than once', async () => {
     const dialog = openDialog({ title: 'Título', content: [] });
     vi.runAllTimers();
@@ -294,6 +309,42 @@ describe('openDialog', () => {
     vi.runAllTimers();
 
     await expect(dialog.closed).resolves.toBeUndefined();
+  });
+});
+
+describe('textAreaField', () => {
+  it('is a labelled, optional field of several lines described by its help text', () => {
+    const { group, input } = textAreaField({
+      idPrefix: 'new-project',
+      name: 'description',
+      label: 'Descrição (opcional)',
+      help: 'O que este projeto entrega.',
+      attrs: { maxlength: 2000 },
+    });
+
+    expect(input.tagName).toBe('TEXTAREA');
+    expect(input.id).toBe('new-project-description');
+    expect(input.name).toBe('description');
+    expect(input.required).toBe(false);
+    expect(input.rows).toBe(4);
+    expect(input.getAttribute('maxlength')).toBe('2000');
+    expect(group.querySelector('label').htmlFor).toBe('new-project-description');
+    expect(group.querySelector('label').textContent).toBe('Descrição (opcional)');
+    const help = group.querySelector(`#${input.getAttribute('aria-describedby')}`);
+    expect(help.textContent).toBe('O que este projeto entrega.');
+  });
+
+  it('takes the number of lines it is given and no description when given no help', () => {
+    const { group, input } = textAreaField({
+      idPrefix: 'task',
+      name: 'notes',
+      label: 'Notas',
+      rows: 8,
+    });
+
+    expect(input.rows).toBe(8);
+    expect(input.hasAttribute('aria-describedby')).toBe(false);
+    expect(group.querySelector('.form-text')).toBeNull();
   });
 });
 
@@ -388,6 +439,7 @@ describe('renderOrganizationNav', () => {
     expect(nav.hidden).toBe(false);
     expect(links(nav)).toEqual([
       ['Visão geral', `/overview?organization=${AURORA.id}`, null],
+      ['Projetos', `/projects?organization=${AURORA.id}`, null],
       ['Membros', `/members?organization=${AURORA.id}`, 'page'],
     ]);
   });
@@ -395,19 +447,25 @@ describe('renderOrganizationNav', () => {
   it('marks the page the person is on, and only that one', () => {
     const nav = container();
 
-    renderOrganizationNav(nav, { organization: AURORA, current: 'overview' });
+    renderOrganizationNav(nav, { organization: AURORA, current: 'projects' });
 
-    expect(links(nav).map(([, , current]) => current)).toEqual(['page', null]);
+    expect(links(nav).map(([, , current]) => current)).toEqual([null, 'page', null]);
   });
 
-  it.each(['MEMBER', 'VIEWER'])('stays hidden for %s, who has a single page to go to', (role) => {
-    const nav = container();
+  it.each(['MEMBER', 'VIEWER'])(
+    'offers the projects to %s, and not the members page their role cannot read',
+    (role) => {
+      const nav = container();
 
-    renderOrganizationNav(nav, { organization: { ...AURORA, role }, current: 'overview' });
+      renderOrganizationNav(nav, { organization: { ...AURORA, role }, current: 'overview' });
 
-    expect(nav.hidden).toBe(true);
-    expect(nav.childNodes).toHaveLength(0);
-  });
+      expect(nav.hidden).toBe(false);
+      expect(links(nav)).toEqual([
+        ['Visão geral', `/overview?organization=${AURORA.id}`, 'page'],
+        ['Projetos', `/projects?organization=${AURORA.id}`, null],
+      ]);
+    },
+  );
 
   it('stays hidden for a suspended organization, whose pages would all be refusals', () => {
     const nav = container();
@@ -434,7 +492,7 @@ describe('renderOrganizationNav', () => {
     renderOrganizationNav(nav, { organization: AURORA, current: 'overview' });
 
     renderOrganizationNav(nav, {
-      organization: { ...AURORA, role: 'VIEWER' },
+      organization: { ...AURORA, status: 'SUSPENDED' },
       current: 'overview',
     });
 
