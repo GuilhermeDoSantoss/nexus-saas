@@ -694,7 +694,9 @@ relaxar o limite.
 fade-in: defeito do teste, e não da tela, corrigido pelo PR 101 (merge `2b479b9`, em 2026-12-28),
 com o pipeline da `main` verde nos 10 check runs
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-101)). A tela de membros e
-convites (`WEB-06`) foi entregue para revisão sobre essa `main` (seção 13.7). Continuam com o
+convites (`WEB-06`, seção 13.7) foi integrada em 2026-12-28 (PR 102, merge `db21dc7`), também com
+os 10 check runs verdes
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-102)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04` e a de membros toleram (seções 13.6 e 13.7) e que convém fechar
