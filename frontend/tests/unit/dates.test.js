@@ -1,9 +1,19 @@
 /**
  * Instants of the API written for a person: the day, in the language of the product, with the
  * instant itself kept next to it for a machine, and the hour too where the instant is a limit.
+ *
+ * And days of the calendar, which are the same day for everybody. Reading one as an instant goes
+ * unnoticed where the clock of the machine is UTC, which is where the pipeline runs: those rules
+ * are tested in time zones on both sides of it.
  */
-import { describe, expect, it } from 'vitest';
-import { dateElement, formatDate, formatDateTime } from '../../src/shared/utils/dates.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  calendarDayElement,
+  dateElement,
+  formatCalendarDay,
+  formatDate,
+  formatDateTime,
+} from '../../src/shared/utils/dates.js';
 
 /** The hour of an instant on the clock of the machine running the test: "09:03". */
 function localHour(instant) {
@@ -80,5 +90,76 @@ describe('dateElement', () => {
   it.each([null, undefined, '', 'amanhã'])('answers no element for %j', (value) => {
     expect(dateElement(value)).toBeNull();
     expect(dateElement(value, { withTime: true })).toBeNull();
+  });
+});
+
+describe.each([
+  // Minutes to add to the clock of the place, in January, to have the one of UTC.
+  ['America/Sao_Paulo', 180],
+  ['UTC', 0],
+  ['Pacific/Auckland', -780],
+])('a day of the calendar for a person in %s', (zone, minutesToUtc) => {
+  let dates;
+
+  beforeEach(async () => {
+    vi.stubEnv('TZ', zone);
+    // The formatters are built, with the time zone of the moment, when the module is loaded.
+    vi.resetModules();
+    dates = await import('../../src/shared/utils/dates.js');
+    // Without this, a run whose clock did not follow would prove nothing and still pass.
+    expect(new Date(2027, 0, 12).getTimezoneOffset()).toBe(minutesToUtc);
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('is written as the day it was given', () => {
+    expect(dates.formatCalendarDay('2027-01-12')).toBe('12 de jan. de 2027');
+    // Read as an instant, the first day of a year is still the year before west of Greenwich.
+    expect(dates.formatCalendarDay('2027-01-01')).toBe('1 de jan. de 2027');
+    expect(dates.formatCalendarDay('2028-02-29')).toBe('29 de fev. de 2028');
+  });
+
+  it('is today by the clock of the person, in the form the API writes a day', () => {
+    // Built from local parts: the last minute of a day and the first of the next one.
+    expect(dates.today(new Date(2027, 0, 9, 23, 59))).toBe('2027-01-09');
+    expect(dates.today(new Date(2027, 0, 10, 0, 0))).toBe('2027-01-10');
+    expect(dates.today(new Date(2027, 11, 31, 23, 59))).toBe('2027-12-31');
+    expect(dates.today(new Date(2028, 0, 1, 0, 0))).toBe('2028-01-01');
+  });
+
+  it('is the current day when no moment is given', () => {
+    expect(dates.today()).toBe(dates.today(new Date()));
+  });
+});
+
+describe('formatCalendarDay', () => {
+  it('writes the first and the last year the API takes', () => {
+    expect(formatCalendarDay('1000-01-01')).toBe('1 de jan. de 1000');
+    expect(formatCalendarDay('9999-12-31')).toBe('31 de dez. de 9999');
+  });
+
+  it.each([
+    ['a day that does not exist', '2027-02-30'],
+    ['a month that does not exist', '2027-13-01'],
+    ['a year the browser would move to another century', '0050-01-01'],
+    ['an instant', '2027-01-12T12:00:00Z'],
+    ['a day in another order', '12/01/2027'],
+    ['an empty text', ''],
+    ['null', null],
+    ['undefined', undefined],
+    ['a number', 20270112],
+  ])('answers null for %s', (_, value) => {
+    expect(formatCalendarDay(value)).toBeNull();
+    expect(calendarDayElement(value)).toBeNull();
+  });
+});
+
+describe('calendarDayElement', () => {
+  it('is a time element that keeps the day as the API wrote it', () => {
+    const element = calendarDayElement('2027-01-12');
+
+    expect(element.tagName).toBe('TIME');
+    expect(element.textContent).toBe('12 de jan. de 2027');
+    expect(element.getAttribute('datetime')).toBe('2027-01-12');
   });
 });

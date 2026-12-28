@@ -14,14 +14,17 @@
  *   two people apart.
  * - The role of leitor is not answered the list of collaborators. For a leitor the directory asks
  *   for nothing and says so, and the screen explains why it shows no names.
- * - A failed read leaves the names unknown and is said once; it is tried again the next time
- *   names are asked for. The one failure that is not kept here is the one that is news about the
- *   whole page (the organization was suspended, or is no longer the person's): it is handed back
- *   for the page to react to.
+ * - A failed read leaves the names unknown and is told to whoever asked for them; it is tried
+ *   again the next time names are asked for. The one failure that is not kept here is the one
+ *   that is news about the whole page (the organization was suspended, or is no longer the
+ *   person's): it is handed back for the page to react to.
+ * - Several parts of a page ask at the same time (the participants and each column of the board
+ *   of tasks). They share the read in flight: the same page is never asked for twice, and a part
+ *   that no longer wants its answer stops waiting without taking the read from the others.
  * - The reads are bounded: an organization with more people than the bound has the others shown
  *   by the end of their identifier.
  */
-import { isCancellation } from '../../shared/utils/cancellation.js';
+import { isCancellation, unlessAborted } from '../../shared/utils/cancellation.js';
 import { isResourceId } from '../../shared/utils/identifiers.js';
 import { LARGEST_PAGE, listCollaborators } from './projects-api.js';
 
@@ -32,23 +35,28 @@ import { LARGEST_PAGE, listCollaborators } from './projects-api.js';
  */
 const MOST_PAGES = 10;
 
+/** What a list says when the names of its people could not be read. */
+export const NAMES_UNAVAILABLE =
+  'Os nomes não puderam ser carregados agora: cada pessoa aparece pelo final do identificador. Atualize a página para tentar de novo.';
+
 /**
+ * What became of the names asked for, which the screen may have to explain.
+ *
  * @typedef {'named' | 'unavailable' | 'not-offered'} DirectoryState
- * `named`: the names asked for were looked up. `unavailable`: the last read failed, and people
- * may be missing a name they have. `not-offered`: the person's role is not answered the names.
+ * `named`: they were looked up. `unavailable`: a read failed, and people may be missing a name
+ * they have. `not-offered`: the person's role is not answered the names.
  */
 
 /**
  * @typedef {object} PeopleDirectory
- * @property {(identityIds: string[], signal?: AbortSignal) => Promise<void>} resolve reads as
- *   much of the list as it takes to name these people; never rejects for a failure of the names
- *   themselves
+ * @property {(identityIds: string[], signal?: AbortSignal) => Promise<DirectoryState>} resolve
+ *   reads as much of the list as it takes to name these people; never rejects for a failure of
+ *   the names themselves, and says what became of them
  * @property {(collaborators: unknown) => void} learn keeps the names of a page of collaborators
  *   that a screen read for a purpose of its own, so that they are not asked for again
  * @property {(identityId: unknown) => string} nameOf the name to show for a person
  * @property {(identityId: unknown) => string | null} knownName the person's name, or null when
  *   the directory does not have it
- * @property {() => DirectoryState} state what the screen may have to explain
  */
 
 /**
@@ -73,7 +81,8 @@ export function createPeopleDirectory({ scope, session, offered, leavesPage }) {
   let pagesRead = 0;
   /** True once the list was read to its end, or to the bound. */
   let exhausted = false;
-  let unavailable = false;
+  /** The page being read now, for everyone who asks meanwhile; null when none is. */
+  let reading = /** @type {Promise<void> | null} */ (null);
 
   /** A name as text worth showing, or null. */
   const usable = (name) => (typeof name === 'string' && name.trim() ? name.trim() : null);
@@ -95,19 +104,34 @@ export function createPeopleDirectory({ scope, session, offered, leavesPage }) {
     }
   }
 
-  /**
-   * Reads the next page of the list into the directory.
-   *
-   * @param {AbortSignal} [signal]
-   */
-  async function readNextPage(signal) {
+  /** Reads the next page of the list into the directory. */
+  async function readNextPage() {
     const page = /** @type {{ items?: unknown, nextCursor?: unknown } | null} */ (
-      await listCollaborators(scope, { cursor, limit: LARGEST_PAGE, signal })
+      await listCollaborators(scope, { cursor, limit: LARGEST_PAGE })
     );
     learn(page?.items);
     pagesRead += 1;
     cursor = typeof page?.nextCursor === 'string' && page.nextCursor ? page.nextCursor : null;
     exhausted = cursor === null || pagesRead >= MOST_PAGES;
+  }
+
+  /**
+   * The read of the next page: the one in flight when there is one, or a new one.
+   *
+   * It carries the signal of nobody who asked. It ends with the page of the document, when the
+   * scope is closed; until then what it brings is kept, whoever stopped waiting for it.
+   *
+   * @returns {Promise<void>}
+   */
+  function nextPage() {
+    if (reading === null) {
+      reading = readNextPage().finally(() => {
+        reading = null;
+      });
+      // Everyone who asked may have stopped waiting: a failure is then nobody's to handle.
+      reading.catch(() => {});
+    }
+    return reading;
   }
 
   /**
@@ -132,22 +156,22 @@ export function createPeopleDirectory({ scope, session, offered, leavesPage }) {
     knownName,
     async resolve(identityIds, signal) {
       if (!offered) {
-        return;
+        return 'not-offered';
       }
       const missing = () =>
         identityIds.some((id) => typeof id === 'string' && !names.has(id.toLowerCase()));
-      unavailable = false;
       try {
         while (!exhausted && missing()) {
-          await readNextPage(signal);
+          await unlessAborted(nextPage(), signal);
         }
       } catch (error) {
         if (isCancellation(error) || leavesPage(error)) {
           throw error;
         }
         // The names stay unknown and the list they decorate is shown anyway.
-        unavailable = true;
+        return 'unavailable';
       }
+      return 'named';
     },
     nameOf(identityId) {
       const known = knownName(identityId);
@@ -157,12 +181,6 @@ export function createPeopleDirectory({ scope, session, offered, leavesPage }) {
       return typeof identityId === 'string' && identityId
         ? `Pessoa (final ${identityId.slice(-4)})`
         : 'Pessoa';
-    },
-    state() {
-      if (!offered) {
-        return 'not-offered';
-      }
-      return unavailable ? 'unavailable' : 'named';
     },
   };
 }

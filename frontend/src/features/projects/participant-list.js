@@ -36,9 +36,10 @@ import { isCancellation } from '../../shared/utils/cancellation.js';
 import { el, render } from '../../shared/utils/dom.js';
 import { isResourceId } from '../../shared/utils/identifiers.js';
 import { canManageProject } from '../../shared/utils/permissions.js';
+import { NAMES_UNAVAILABLE } from './people-directory.js';
+import { identifiersOf, readParticipantIds } from './project-people.js';
 import { PROJECT_MESSAGES } from './project-view.js';
 import {
-  LARGEST_PAGE,
   addParticipant,
   listCollaborators,
   listParticipants,
@@ -49,19 +50,11 @@ import {
 /** @typedef {import('./projects-api.js').Collaborator} Collaborator */
 /** @typedef {import('./projects-api.js').Project} Project */
 
-/**
- * How many pages of participants the dialog of an addition reads to know who already takes part:
- * with the largest page the API answers, a thousand people. Past that the dialog marks nobody,
- * and adding who already participates still changes nothing.
- */
-const MOST_PARTICIPANT_PAGES = 10;
-
-/** What the list says above itself, by what the directory could do (people-directory.js). */
+/** What the list says above itself, by what became of the names (people-directory.js). */
 const DIRECTORY_NOTES = {
   'not-offered':
     'Com o papel de leitor, você vê cada participante pelo final do identificador: os nomes das pessoas são exibidos aos demais papéis.',
-  unavailable:
-    'Os nomes não puderam ser carregados agora: cada pessoa aparece pelo final do identificador. Atualize a página para tentar de novo.',
+  unavailable: NAMES_UNAVAILABLE,
 };
 
 /**
@@ -96,8 +89,9 @@ export function createParticipantList({ session, organization, scope, page, dire
 
   /** The line above the list that explains entries without a name; hidden when all is well. */
   const note = el('p', { className: 'nx-people__note', attrs: { hidden: true } });
-  const showNote = () => {
-    const text = DIRECTORY_NOTES[/** @type {keyof typeof DIRECTORY_NOTES} */ (directory.state())];
+  /** @param {import('./people-directory.js').DirectoryState} state */
+  const showNote = (state) => {
+    const text = DIRECTORY_NOTES[/** @type {keyof typeof DIRECTORY_NOTES} */ (state)];
     note.textContent = text ?? '';
     note.hidden = !text;
   };
@@ -190,12 +184,6 @@ export function createParticipantList({ session, organization, scope, page, dire
     });
   }
 
-  /** The identifiers of a page of a list, keeping only what has the form of one. */
-  const identifiersOf = (result) =>
-    (Array.isArray(result?.items) ? result.items : [])
-      .map((item) => item?.identityId)
-      .filter(isResourceId);
-
   const participants = pagedList({
     label: 'Participantes do projeto',
     loadingLabel: 'Carregando os participantes',
@@ -204,8 +192,7 @@ export function createParticipantList({ session, organization, scope, page, dire
       const result = await listParticipants(scope, projectId(), { cursor, limit, signal });
       // The names are looked up before the page is drawn, so an entry is not drawn twice. A
       // failure of the names is kept by the directory; only what ends the page comes out of it.
-      await directory.resolve(identifiersOf(result), signal);
-      showNote();
+      showNote(await directory.resolve(identifiersOf(result), signal));
       return result;
     },
     // A read may be what finds out that the project or the organization is no longer there for
@@ -222,36 +209,13 @@ export function createParticipantList({ session, organization, scope, page, dire
       }),
   });
 
-  /**
-   * Reads who already takes part in the project, for the dialog of an addition.
-   *
-   * @param {AbortSignal} signal cancels the reads when aborted
-   * @returns {Promise<Set<string> | null>} the identifiers, or null when the project has more
-   *   participants than the dialog reads
-   */
-  async function readParticipantIds(signal) {
-    const ids = /** @type {Set<string>} */ (new Set());
-    let cursor = /** @type {string | null} */ (null);
-    for (let pages = 0; pages < MOST_PARTICIPANT_PAGES; pages += 1) {
-      const result = /** @type {{ nextCursor?: unknown } | null} */ (
-        await listParticipants(scope, projectId(), { cursor, limit: LARGEST_PAGE, signal })
-      );
-      for (const id of identifiersOf(result)) {
-        ids.add(id);
-      }
-      cursor =
-        typeof result?.nextCursor === 'string' && result.nextCursor ? result.nextCursor : null;
-      if (cursor === null) {
-        return ids;
-      }
-    }
-    return null;
-  }
-
   /** Opens the dialog in which people of the organization are added to the project. */
   function askAddition() {
     const { name: projectName } = project();
-    /** Who already takes part; null while unknown, and when the project has too many to read. */
+    /**
+     * Who already takes part; null while unknown, and when the project has too many to read: the
+     * dialog then marks nobody, and adding who already participates still changes nothing.
+     */
     let participating = /** @type {Set<string> | null} */ (null);
     let participantsRead = false;
     let changed = false;
@@ -373,7 +337,8 @@ export function createParticipantList({ session, organization, scope, page, dire
       className: 'nx-people',
       async loadPage({ cursor, limit, signal }) {
         if (!participantsRead) {
-          participating = await readParticipantIds(signal);
+          const { ids, complete } = await readParticipantIds(scope, projectId(), signal);
+          participating = complete ? ids : null;
           participantsRead = true;
         }
         const result = /** @type {{ items?: unknown } | null} */ (

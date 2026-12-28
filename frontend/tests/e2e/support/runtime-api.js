@@ -101,6 +101,23 @@ export async function listMembers(page, tenantId, status = 'ACTIVE') {
 }
 
 /**
+ * Gives a member another role, as an owner or administrator of the organization.
+ *
+ * @param {import('@playwright/test').Page} page a page signed in as somebody who may change roles
+ * @param {string} tenantId the organization
+ * @param {string} identityId the member
+ * @param {'ADMIN' | 'MANAGER' | 'MEMBER' | 'VIEWER'} role the new role
+ * @returns {Promise<void>}
+ */
+export async function changeMemberRole(page, tenantId, identityId, role) {
+  const answer = await page.request.patch(
+    `${API}/organizations/${tenantId}/members/${identityId}`,
+    { headers: await csrfHeader(page), data: { role } },
+  );
+  expect(answer.status(), await answer.text()).toBe(200);
+}
+
+/**
  * Removes a member, as an owner or administrator of the organization.
  *
  * @param {import('@playwright/test').Page} page a page signed in as somebody who may remove
@@ -164,6 +181,79 @@ export async function readProject(page, tenantId, projectId) {
     etag: answer.headers().etag,
     project: await answer.json(),
   };
+}
+
+/**
+ * Adds a member of the organization to a project, as somebody who may manage its participants.
+ *
+ * @param {import('@playwright/test').Page} page a page signed in as that person
+ * @param {string} tenantId the organization
+ * @param {string} projectId the project
+ * @param {string} identityId the member
+ * @returns {Promise<void>}
+ */
+export async function addParticipant(page, tenantId, projectId, identityId) {
+  const answer = await page.request.put(
+    `${API}/organizations/${tenantId}/projects/${projectId}/members/${identityId}`,
+    { headers: await csrfHeader(page) },
+  );
+  expect(answer.status(), await answer.text()).toBe(204);
+}
+
+/**
+ * The tasks of a project, as the application lists them, newest first.
+ *
+ * @param {import('@playwright/test').Page} page a page signed in as somebody who reads the project
+ * @param {string} tenantId the organization
+ * @param {string} projectId the project
+ * @returns {Promise<Array<Record<string, any>>>} the first page of the list, which is all a
+ *   project of a scenario has
+ */
+export async function listTasks(page, tenantId, projectId) {
+  const answer = await page.request.get(
+    `${API}/organizations/${tenantId}/projects/${projectId}/tasks?limit=100`,
+  );
+  expect(answer.status(), await answer.text()).toBe(200);
+  return (await answer.json()).items;
+}
+
+/**
+ * Creates a task, as somebody who may manage the tasks of the project.
+ *
+ * @param {import('@playwright/test').Page} page a page signed in as that person
+ * @param {string} tenantId the organization
+ * @param {string} projectId the project
+ * @param {{ title: string, description?: string, assigneeId?: string, dueDate?: string }} task
+ * @returns {Promise<Record<string, any>>} the task created
+ */
+export async function createTask(page, tenantId, projectId, task) {
+  const answer = await page.request.post(
+    `${API}/organizations/${tenantId}/projects/${projectId}/tasks`,
+    { headers: await csrfHeader(page), data: task },
+  );
+  expect(answer.status(), await answer.text()).toBe(201);
+  return answer.json();
+}
+
+/**
+ * Asks for a change of a task on the version the application has of it at this moment.
+ *
+ * @param {import('@playwright/test').Page} page a page signed in as whoever asks
+ * @param {string} tenantId the organization
+ * @param {string} projectId the project
+ * @param {string} taskId the task
+ * @param {Record<string, unknown>} changes the fields to change
+ * @returns {Promise<{ status: number, body: any }>} the answer; the caller decides what it expects
+ */
+export async function changeTask(page, tenantId, projectId, taskId, changes) {
+  const address = `${API}/organizations/${tenantId}/projects/${projectId}/tasks/${taskId}`;
+  const current = await page.request.get(address);
+  expect(current.status(), await current.text()).toBe(200);
+  const answer = await page.request.patch(address, {
+    headers: { ...(await csrfHeader(page)), 'If-Match': current.headers().etag ?? '' },
+    data: changes,
+  });
+  return { status: answer.status(), body: await answer.json() };
 }
 
 /**

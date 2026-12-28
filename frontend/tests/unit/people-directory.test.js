@@ -57,11 +57,10 @@ describe('createPeopleDirectory', () => {
     );
     const directory = directoryFor();
 
-    await directory.resolve([ANA, CARLA]);
+    await expect(directory.resolve([ANA, CARLA])).resolves.toBe('named');
 
     expect(directory.nameOf(ANA)).toBe('Ana Souza');
     expect(directory.knownName(CARLA)).toBe('Carla Mendes');
-    expect(directory.state()).toBe('named');
     expect(addresses()).toEqual([`${BASE}/collaborators?limit=100`]);
   });
 
@@ -91,12 +90,12 @@ describe('createPeopleDirectory', () => {
     const directory = directoryFor();
 
     await directory.resolve([DAVI]);
-    await directory.resolve([DAVI]);
+    // Somebody without a name is not a failure to read the names.
+    await expect(directory.resolve([DAVI])).resolves.toBe('named');
 
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(directory.knownName(DAVI)).toBeNull();
     expect(directory.nameOf(DAVI)).toBe('Pessoa (final 7b82)');
-    expect(directory.state()).toBe('named');
   });
 
   it('reads at most ten pages, however long the list is', async () => {
@@ -142,10 +141,9 @@ describe('createPeopleDirectory', () => {
   it('asks for nothing when the role is not answered the names, and says so', async () => {
     const directory = directoryFor({ offered: false });
 
-    await directory.resolve([ANA, BRUNO]);
+    await expect(directory.resolve([ANA, BRUNO])).resolves.toBe('not-offered');
 
     expect(fetch).not.toHaveBeenCalled();
-    expect(directory.state()).toBe('not-offered');
     expect(directory.nameOf(ANA)).toBe('Pessoa (final 5f60)');
     // The person's own name is theirs to see, whatever the role.
     expect(directory.nameOf(BRUNO)).toBe('Bruno Lima');
@@ -155,9 +153,8 @@ describe('createPeopleDirectory', () => {
     fetch.mockResolvedValueOnce(problem(503, 'platform.dependency_unavailable'));
     const directory = directoryFor();
 
-    await expect(directory.resolve([ANA])).resolves.toBeUndefined();
+    await expect(directory.resolve([ANA])).resolves.toBe('unavailable');
 
-    expect(directory.state()).toBe('unavailable');
     expect(directory.nameOf(ANA)).toBe('Pessoa (final 5f60)');
     expect(leavesPage).toHaveBeenCalledTimes(1);
   });
@@ -168,10 +165,9 @@ describe('createPeopleDirectory', () => {
       .mockResolvedValueOnce(page([[ANA, 'Ana Souza']]));
     const directory = directoryFor();
 
-    await directory.resolve([ANA]);
-    await directory.resolve([ANA]);
+    await expect(directory.resolve([ANA])).resolves.toBe('unavailable');
+    await expect(directory.resolve([ANA])).resolves.toBe('named');
 
-    expect(directory.state()).toBe('named');
     expect(directory.nameOf(ANA)).toBe('Ana Souza');
   });
 
@@ -183,7 +179,6 @@ describe('createPeopleDirectory', () => {
     await expect(directory.resolve([ANA])).rejects.toBeInstanceOf(ApiError);
 
     expect(leavesPage.mock.calls[0][0]).toMatchObject({ code: 'tenant.suspended' });
-    expect(directory.state()).toBe('named');
   });
 
   it("hands back a cancellation, which is nobody's failure", async () => {
@@ -201,7 +196,55 @@ describe('createPeopleDirectory', () => {
 
     await expect(resolving).rejects.toMatchObject({ name: 'AbortError' });
     expect(leavesPage).not.toHaveBeenCalled();
-    expect(directory.state()).toBe('named');
+  });
+
+  /** The participants and the five columns of the board ask for names at the same moment. */
+  it('reads a page once for everybody who asks while it is on its way', async () => {
+    let answer;
+    fetch.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const directory = directoryFor();
+
+    const asked = [[ANA], [CARLA], [ANA, CARLA]].map((ids) => directory.resolve(ids));
+    answer(
+      page([
+        [ANA, 'Ana Souza'],
+        [CARLA, 'Carla Mendes'],
+      ]),
+    );
+
+    await expect(Promise.all(asked)).resolves.toEqual(['named', 'named', 'named']);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(directory.nameOf(CARLA)).toBe('Carla Mendes');
+  });
+
+  it('goes on reading for the others when one of them stops waiting', async () => {
+    let answer;
+    let requestSignal;
+    fetch.mockImplementation(
+      (_, { signal }) =>
+        new Promise((resolve) => {
+          answer = resolve;
+          requestSignal = signal;
+        }),
+    );
+    const directory = directoryFor();
+    const leaving = new AbortController();
+
+    const left = directory.resolve([ANA], leaving.signal);
+    const stayed = directory.resolve([ANA]);
+    leaving.abort();
+    await expect(left).rejects.toMatchObject({ name: 'AbortError' });
+    expect(requestSignal.aborted).toBe(false);
+    answer(page([[ANA, 'Ana Souza']]));
+
+    await expect(stayed).resolves.toBe('named');
+    expect(directory.nameOf(ANA)).toBe('Ana Souza');
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('learns the names of a page a screen read for its own purpose', async () => {

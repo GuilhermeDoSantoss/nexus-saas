@@ -821,6 +821,8 @@
 /* The focus a redraw leaves on a list, or on the usage card, is shown like any other. */
 .nx-people:focus-visible,
 .nx-project-list:focus-visible,
+.nx-task-list:focus-visible,
+.nx-board__tasks:focus-visible,
 .nx-paged-list__region:focus-visible,
 .nx-usage:focus-visible {
   border-radius: var(--nx-radius-sm);
@@ -1056,8 +1058,8 @@
 }
 
 /*
- * What the current version of a project holds, shown inside the form that was refused because
- * somebody else changed the project in the meantime.
+ * What the current version of a project or of a task holds, shown inside the form that was refused
+ * because somebody else changed it in the meantime.
  */
 .nx-version-notice {
   padding: var(--nx-space-3) var(--nx-space-4);
@@ -1079,4 +1081,284 @@
   font-weight: var(--nx-font-weight-medium);
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+
+/* ------------------------------------------------------------------------------------- tasks */
+
+/* The filters above a list: side by side where they fit, one under the other where they do not. */
+.nx-filters {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--nx-space-3);
+}
+
+.nx-filters > * {
+  flex: 1 1 12rem;
+}
+
+@media (width >= 576px) {
+  .nx-filters > * {
+    max-width: 15rem;
+  }
+}
+
+/*
+ * The board: one column for each state. The five fit side by side in the content column of a
+ * notebook; where they do not, each keeps a width its cards can be read at and the board scrolls
+ * sideways inside itself, one column at a time. The board is the reference of what is positioned
+ * in it, such as the texts written for screen readers alone: they are cut by its edge like
+ * everything else, instead of making the page scroll.
+ */
+.nx-board {
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(11rem, 1fr);
+  grid-auto-flow: column;
+  gap: var(--nx-space-3);
+  align-items: start;
+
+  /* Room for the focus ring of what is inside, which the scrolling edge would cut. */
+  padding: var(--nx-space-1);
+  margin: calc(-1 * var(--nx-space-1));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.nx-board:focus-visible {
+  border-radius: var(--nx-radius-lg);
+}
+
+.nx-board__column {
+  padding: var(--nx-space-3);
+  background-color: var(--nx-color-surface-sunken);
+  border: 1px solid transparent;
+  border-radius: var(--nx-radius-lg);
+}
+
+.nx-board__title {
+  display: flex;
+  gap: var(--nx-space-2);
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 var(--nx-space-3);
+  font-size: var(--nx-font-size-sm);
+}
+
+.nx-board__count {
+  font-weight: var(--nx-font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--nx-color-text-muted);
+}
+
+.nx-board__tasks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.nx-board__empty {
+  margin: 0;
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-muted);
+}
+
+/* The two buttons of a column share its width. */
+.nx-board .nx-pagination__actions {
+  width: 100%;
+}
+
+.nx-board .nx-pagination__actions .btn {
+  flex: 1 1 auto;
+  padding-inline: var(--nx-space-2);
+  font-size: var(--nx-font-size-sm);
+}
+
+/* While a card is in the air: the columns that take it, and the one it is over. */
+.nx-board__column--accepts {
+  border-color: var(--nx-color-primary);
+  border-style: dashed;
+}
+
+.nx-board__column--over {
+  background-color: var(--nx-color-primary-subtle);
+}
+
+@media (width < 992px) {
+  .nx-board {
+    grid-auto-columns: min(82%, 18rem);
+
+    /* A column stops where the padding ends, so the board does not open already scrolled. */
+    scroll-padding-inline: var(--nx-space-1);
+    scroll-snap-type: x proximity;
+  }
+
+  .nx-board__column {
+    scroll-snap-align: start;
+  }
+}
+
+/* A task on the board is a small card. */
+.nx-board .nx-task {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-3);
+  padding: var(--nx-space-3);
+  background-color: var(--nx-color-surface);
+  border: 1px solid var(--nx-color-border);
+  border-radius: var(--nx-radius-md);
+  box-shadow: var(--nx-shadow-xs);
+}
+
+.nx-board .nx-task[draggable='true'] {
+  cursor: grab;
+}
+
+.nx-task--dragged {
+  opacity: 0.5;
+}
+
+/* A task in the list is a row: what it is, and at the side its state and the next step. */
+.nx-task-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.nx-task-list .nx-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--nx-space-2) var(--nx-space-4);
+  align-items: center;
+  padding-block: var(--nx-space-4);
+  border-top: 1px solid var(--nx-color-border);
+}
+
+.nx-task-list .nx-task:first-child {
+  padding-top: var(--nx-space-2);
+  border-top: 0;
+}
+
+.nx-task-list .nx-task:last-child {
+  padding-bottom: 0;
+}
+
+.nx-task__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-2);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+/* The title opens the task: a button that reads as the title it is. */
+.nx-task__title {
+  max-width: 100%;
+  padding: 0;
+  font-weight: var(--nx-font-weight-semibold);
+  line-height: var(--nx-line-height-snug);
+  color: var(--nx-color-text);
+  text-align: start;
+  overflow-wrap: anywhere;
+  background: none;
+  border: 0;
+  border-radius: var(--nx-radius-sm);
+}
+
+.nx-task__title:hover {
+  color: var(--nx-color-primary);
+  text-decoration: underline;
+}
+
+.nx-board .nx-task__title {
+  font-size: var(--nx-font-size-sm);
+}
+
+/* Under a finger, as tall as every other control. */
+@media (pointer: coarse) {
+  .nx-task__title {
+    min-height: var(--nx-control-height);
+  }
+}
+
+.nx-task__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-1);
+  max-width: 100%;
+}
+
+.nx-task-list .nx-task__facts {
+  flex-flow: row wrap;
+  gap: var(--nx-space-1) var(--nx-space-4);
+}
+
+/* The icon, or the avatar, and next to it what it stands for, on as many lines as it takes. */
+.nx-task__fact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--nx-space-2);
+  align-items: start;
+  margin: 0;
+  line-height: 1.5rem;
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The icon stays in the middle of the first line. */
+.nx-task__fact > .nx-icon {
+  height: 1.5rem;
+}
+
+.nx-task__due {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-1) var(--nx-space-2);
+  align-items: center;
+}
+
+.nx-task__aside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-2) var(--nx-space-3);
+  align-items: center;
+}
+
+@media (width >= 768px) {
+  .nx-task-list .nx-task {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .nx-task-list .nx-task__aside {
+    justify-content: flex-end;
+  }
+}
+
+/* The whole task, in its dialog. */
+.nx-task-details__facts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.nx-task-details__value {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-1);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.nx-task-details__edit {
+  padding-top: var(--nx-space-4);
+  border-top: 1px solid var(--nx-color-border);
+}
+
+.nx-task-details__title {
+  margin: 0 0 var(--nx-space-2);
+  font-size: var(--nx-font-size-sm);
+  font-weight: var(--nx-font-weight-medium);
+  color: var(--nx-color-text-muted);
 }

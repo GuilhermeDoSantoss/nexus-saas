@@ -56,7 +56,7 @@ test.describe('organization page', () => {
     await expect(data).toContainText(LUME.slug);
     await expect(data).toContainText('Ativa');
     await expect(page.getByRole('region', { name: 'Em construção' })).toContainText(
-      'ainda estão sendo construídas',
+      'As telas de planos e de auditoria desta organização ainda estão sendo construídas.',
     );
     await expect(page.locator('#overview-content')).not.toHaveAttribute('aria-busy');
     await expect(

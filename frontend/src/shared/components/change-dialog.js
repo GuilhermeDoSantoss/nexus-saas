@@ -85,6 +85,8 @@ const PAGE_LEFT = Symbol('the page has nothing left to show');
  * @param {string} options.title what the dialog is about; inserted as text
  * @param {Array<Node | null | false>} options.fields what the form shows above its two buttons
  * @param {string} options.submitLabel the words of the button that sends the change
+ * @param {boolean} [options.pageIsStale] whether the page is already known to show something old:
+ *   it is then read again when the dialog closes, whatever happens in it; defaults to false
  * @param {HTMLElement | null} [options.initialFocus] the control that receives the focus
  * @param {(values: FormData) => Promise<T>} options.send sends the change
  * @param {(answer: T, controls: { dialog: import('./dialog.js').OpenDialog, submit: HTMLButtonElement }) => void} options.onDone
@@ -100,6 +102,7 @@ export function openChangeDialog({
   title,
   fields,
   submitLabel,
+  pageIsStale = false,
   initialFocus = null,
   send,
   onDone,
@@ -120,7 +123,7 @@ export function openChangeDialog({
   const dialog = openDialog({ title, content: [form], initialFocus });
   cancel.addEventListener('click', () => dialog.close());
 
-  let stale = false;
+  let stale = pageIsStale;
   dialog.closed.then(() => {
     if (stale) {
       page.refresh();

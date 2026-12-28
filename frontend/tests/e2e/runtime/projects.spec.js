@@ -13,15 +13,8 @@
  * Preconditions: the environment is up and NEXUS_SYNTHETIC_USER_PASSWORD is set (../support/
  * sign-in.js).
  *
- * Data: one organization owned by Bruno, created by the first run on an environment and found
- * again by its identifier prefix on later runs, so a run does not spend the limit of creations
- * the application allows a person; Bruno creates no other organization in this project, so that
- * limit is not shared with the other files. Carla is invited to it once, as Membro, and stays.
- * A project is never deleted, so each run leaves its projects archived, where they do not count
- * in the plan: the list of this organization grows by a few archived projects per run, which is
- * its nature. A run that was interrupted is put right by the next one, through the contract,
- * before the first scenario. The creation limit is a production value this file does not relax: a
- * first run that finds it spent reports every scenario as skipped, never as passed.
+ * Data: the organization of ../support/runtime-laboratory.js, which every run finds again and
+ * leaves without active projects.
  *
  * The scenarios run in order and share what the first ones produce, as the story does.
  */
@@ -30,25 +23,25 @@ import { DOCUMENT_CONTENT_SECURITY_POLICY } from '../../../content-security-poli
 import { expectAccessible } from '../support/accessibility.js';
 import { watchConsole } from '../support/console.js';
 import {
-  archiveProject,
-  createOrganizationWithinLimit,
   createProject,
   csrfHeader,
-  issueInvitation,
   listMembers,
-  listOrganizations,
   listProjects,
   readProject,
 } from '../support/runtime-api.js';
+import {
+  LIMIT_SPENT,
+  activeProjects,
+  laboratory,
+  leaveAsFound,
+  withCarlaAsMember,
+} from '../support/runtime-laboratory.js';
 import { BRUNO, CARLA, signIn } from '../support/sign-in.js';
 
 test.describe.configure({ mode: 'serial' });
 
 /** What distinguishes the data of this run from the data of every other. */
 const RUN = Date.now().toString(36);
-
-/** The identifier prefix of the organization these scenarios use, on every run. */
-const LABORATORY_SLUG = 'laboratorio-de-projetos-';
 
 /** How many active projects the FREE plan allows (the plan catalog of the application). */
 const FREE_LIMIT = 5;
@@ -60,8 +53,6 @@ let organization;
 let project;
 
 const NEEDS_PROJECT = 'Needs the project created by the first scenario of this run.';
-const LIMIT_SPENT =
-  'No organization of an earlier run exists, and the creation limit of this person is spent.';
 
 const projectsOf = (id) => `/projects?organization=${id}`;
 const projectOf = (id, projectId) => `/project?organization=${id}&project=${projectId}`;
@@ -72,74 +63,6 @@ const usageFigure = (page) => page.locator('.nx-usage__figure');
 const dialog = (page) => page.getByRole('dialog');
 const toast = (page, title) => page.locator('.toast').filter({ hasText: title });
 const title = (page) => page.getByRole('heading', { level: 1 });
-
-/**
- * The organization of these scenarios: the one a previous run created, or a new one.
- *
- * @param {import('@playwright/test').Page} page a page signed in as Bruno
- * @returns {Promise<{ id: string, name: string } | null>} null when there is none and the
- *   application does not let this person create one now
- */
-async function laboratory(page) {
-  const existing = (await listOrganizations(page)).find(
-    ({ slug, role, status }) =>
-      slug.startsWith(LABORATORY_SLUG) && role === 'OWNER' && status === 'ACTIVE',
-  );
-  return (
-    existing ??
-    createOrganizationWithinLimit(page, {
-      name: 'Laboratório de Projetos',
-      slug: `${LABORATORY_SLUG}${RUN}`,
-    })
-  );
-}
-
-/** The active projects of the organization, as the application lists them. */
-async function activeProjects(page, tenantId) {
-  return (await listProjects(page, tenantId)).filter(({ status }) => status === 'ACTIVE');
-}
-
-/**
- * Puts the organization as a run should find it: no active project, so the whole plan is free.
- *
- * @param {import('@playwright/test').Page} page a page signed in as Bruno
- * @param {string} tenantId the organization
- * @returns {Promise<void>}
- */
-async function leaveAsFound(page, tenantId) {
-  for (const { id } of await activeProjects(page, tenantId)) {
-    await archiveProject(page, tenantId, id);
-  }
-}
-
-/**
- * Makes Carla a member of the organization, with the role of Membro, unless she already is.
- *
- * She accepts on the invitation page with her own account, as any invited person does: the
- * application only lets the person an invitation was sent to accept it.
- *
- * @param {import('@playwright/test').Page} page a page signed in as Bruno
- * @param {import('@playwright/test').Browser} browser where Carla's own session is opened
- * @param {string} tenantId the organization
- * @returns {Promise<void>}
- */
-async function withCarlaAsMember(page, browser, tenantId) {
-  const members = await listMembers(page, tenantId);
-  if (members.some(({ displayName }) => displayName === CARLA.name)) {
-    return;
-  }
-  const token = await issueInvitation(page, tenantId, { email: CARLA.email, role: 'MEMBER' });
-  const carlas = await browser.newContext();
-  try {
-    const carla = await carlas.newPage();
-    await signIn(carla, CARLA);
-    await carla.goto(`/invitation#token=${token}`);
-    await carla.getByRole('button', { name: 'Aceitar convite' }).click();
-    await expect(carla).toHaveURL(`/overview?organization=${tenantId}`);
-  } finally {
-    await carlas.close();
-  }
-}
 
 /**
  * Creates a project in the dialog of the projects page.
@@ -160,7 +83,7 @@ test('an owner creates a project on the page, and the application counts it in t
   browser,
 }) => {
   await signIn(page, BRUNO);
-  organization = (await laboratory(page)) ?? undefined;
+  organization = (await laboratory(page, RUN)) ?? undefined;
   test.skip(!organization, LIMIT_SPENT);
   await leaveAsFound(page, organization.id);
   await withCarlaAsMember(page, browser, organization.id);

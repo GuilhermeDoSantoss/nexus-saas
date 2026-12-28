@@ -1,12 +1,11 @@
 /**
- * The people of an organization: its members and the invitations that bring new ones.
+ * The people of an organization: the changes to its members and the invitations that bring new
+ * ones. The list of the members is read by another screen too and is in shared
+ * (organization-members.js).
  *
  * Backend contract (openapi/nexus-api.yaml), every path under
  * `/app/api/v1/organizations/{tenantId}`:
  *
- *   GET    /members?status=&limit=&cursor=   the administrative list: name, role, status and
- *                                            dates. `status` is `ACTIVE` (the default) or
- *                                            `REVOKED`. For proprietário, administrador, gestor.
  *   PATCH  /members/{identityId}             `{ role }`: changes the role of a member.
  *   DELETE /members/{identityId}             removes a member. In the same transaction the person
  *                                            leaves the projects, every task assigned to them
@@ -39,17 +38,6 @@ import { invitationLink } from './invitation-token.js';
 /** @typedef {import('../../shared/utils/roles.js').RoleCode} RoleCode */
 
 /**
- * @typedef {object} Member
- * @property {string} identityId identifier of the person in the platform
- * @property {string | null} displayName name from the person's last sign-in; data, written as
- *   text. `null` for a person without one and, always, for a member that was removed
- * @property {RoleCode} role the person's role in the organization
- * @property {'ACTIVE' | 'REVOKED'} status whether the membership is in force
- * @property {string} joinedAt instant the membership began
- * @property {string | null} revokedAt instant it was revoked, when it was
- */
-
-/**
  * @typedef {object} Invitation
  * @property {string} id identifier of the invitation
  * @property {string} email address the invitation was issued to; data, written as text
@@ -68,22 +56,6 @@ import { invitationLink } from './invitation-token.js';
  * @property {string} link the link to deliver, with the token in its fragment. It exists only in
  *   this value: the API never answers it again
  */
-
-/**
- * Reads one page of the members of the organization.
- *
- * @param {OrganizationScope} scope the organization on screen
- * @param {object} page
- * @param {'ACTIVE' | 'REVOKED'} page.status which memberships to list
- * @param {string | null} page.cursor position of the page; null for the first
- * @param {number} page.limit items per page
- * @param {AbortSignal} [page.signal] cancels the request when aborted
- * @returns {Promise<unknown>} `{ items: Member[], nextCursor }`, checked by the pager
- * @throws {ApiError} `403` when the role may not list members, or a failure of the service
- */
-export function listMembers(scope, { status, cursor, limit, signal }) {
-  return scope.request(withQuery('/members', { status, limit, cursor }), { signal });
-}
 
 /**
  * Changes the role of a member.

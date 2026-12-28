@@ -9,12 +9,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   canAdministerMember,
+  canChangeTaskStatus,
   canContractPlan,
   canCreateProject,
   canListCollaborators,
   canListMembers,
   canManageInvitations,
   canManageProject,
+  canManageTasks,
   canRevokeInvitation,
   grantableRoles,
 } from '../../src/shared/utils/permissions.js';
@@ -46,6 +48,7 @@ describe('canListMembers', () => {
 describe.each([
   ['canCreateProject', canCreateProject, ['OWNER', 'ADMIN', 'MANAGER']],
   ['canManageProject', canManageProject, ['OWNER', 'ADMIN', 'MANAGER']],
+  ['canManageTasks', canManageTasks, ['OWNER', 'ADMIN', 'MANAGER']],
   ['canListCollaborators', canListCollaborators, ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER']],
   ['canContractPlan', canContractPlan, ['OWNER']],
 ])('%s', (_, rule, offeredTo) => {
@@ -58,6 +61,24 @@ describe.each([
 
   it.each(NOT_A_ROLE)('offers nothing to %j, which is no role', (role) => {
     expect(rule(role)).toBe(false);
+  });
+});
+
+/** The one rule that depends on the task and not only on the role: a membro, on their own. */
+describe('canChangeTaskStatus', () => {
+  it.each([
+    ['OWNER', true, true],
+    ['ADMIN', true, true],
+    ['MANAGER', true, true],
+    ['MEMBER', true, false],
+    ['VIEWER', false, false],
+  ])('for %s is %s on an assigned task and %s on another', (role, own, others) => {
+    expect(canChangeTaskStatus(role, true)).toBe(own);
+    expect(canChangeTaskStatus(role, false)).toBe(others);
+  });
+
+  it.each(NOT_A_ROLE)('offers nothing to %j, which is no role', (role) => {
+    expect(canChangeTaskStatus(role, true)).toBe(false);
   });
 });
 

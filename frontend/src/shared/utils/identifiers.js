@@ -12,9 +12,10 @@
 
 /**
  * Canonical text form of a version 4 UUID, in either letter case: the form the backend accepts for
- * an organization identifier (TenantId).
+ * the identifier of an organization (TenantId) and of a person (IdentityId). It checks the variant
+ * too (the first digit of the fourth group), and so does this.
  */
-const ORGANIZATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VERSION_4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
  * Canonical text form of a UUID of any version: the form of the identifier of everything else the
@@ -29,7 +30,20 @@ const RESOURCE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
  * @returns {value is string} true only for the canonical text form of a version 4 UUID
  */
 export function isOrganizationId(value) {
-  return typeof value === 'string' && ORGANIZATION_ID.test(value);
+  return typeof value === 'string' && VERSION_4.test(value);
+}
+
+/**
+ * Whether a value has the form of the identifier of a person.
+ *
+ * Stricter than {@link isResourceId}, and asked before an identifier that came from an address
+ * goes into a query: the backend refuses the whole request when it is not a version 4 UUID.
+ *
+ * @param {unknown} value what an address supplied
+ * @returns {value is string} true only for the canonical text form of a version 4 UUID
+ */
+export function isIdentityId(value) {
+  return typeof value === 'string' && VERSION_4.test(value);
 }
 
 /**

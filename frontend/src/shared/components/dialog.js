@@ -30,6 +30,10 @@
  * - What it shows can be replaced while it is open (`replace`), so one flow stays in one dialog: a
  *   form and then its result, without a second dialog opening over the page. Whether it is
  *   dismissible is decided again on each replacement.
+ * - A dialog that is closing takes no more input. It stays on screen for the moment its exit
+ *   lasts, with its controls as they were: without this, a second click on the button that has
+ *   just created something would create it again, and the creation of a task or of a project has
+ *   no key that would tell the API it is the same one.
  * - The dialog removes itself from the document once closed, so nothing it showed (a form with an
  *   e-mail, a link with a token) stays in the page.
  *
@@ -171,6 +175,19 @@ export function openDialog(view) {
     { once: true },
   );
 
+  /** Takes the dialog out of use: from here on it is only something on its way out. */
+  function retire() {
+    element.inert = true;
+    // The browser takes the focus out of an inert element only when it next paints (measured in
+    // Chromium), and an Enter pressed before that would still submit the form.
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && element.contains(focused)) {
+      focused.blur();
+    }
+  }
+  // Whoever closes it: a control of the content, the close button, Escape or a click outside.
+  element.addEventListener('hide.bs.modal', retire);
+
   const closed = new Promise((resolve) => {
     element.addEventListener(
       'hidden.bs.modal',
@@ -193,6 +210,8 @@ export function openDialog(view) {
     setDismissible,
     close() {
       closing = true;
+      // Here too, because a dialog still opening only starts to close once it is on screen.
+      retire();
       if (shown) {
         modal.hide();
       }

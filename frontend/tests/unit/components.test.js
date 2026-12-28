@@ -5,7 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { avatar, initials } from '../../src/shared/components/avatar.js';
 import { ApiError, networkError } from '../../src/shared/api/problem.js';
 import { onSessionLost, request } from '../../src/shared/api/http-client.js';
-import { runWhileBusy, setButtonBusy } from '../../src/shared/components/busy-button.js';
+import {
+  holdUntilRedrawn,
+  runWhileBusy,
+  setButtonBusy,
+} from '../../src/shared/components/busy-button.js';
 import { confirmAction } from '../../src/shared/components/confirm-dialog.js';
 import { emptyState } from '../../src/shared/components/empty-state.js';
 import { errorState } from '../../src/shared/components/error-state.js';
@@ -94,6 +98,41 @@ describe('avatar', () => {
     expect(node.querySelector('img, script')).toBeNull();
     expect(node.children).toHaveLength(0);
     expect(node.dataset.initials).toBe('<<');
+  });
+});
+
+describe('holdUntilRedrawn', () => {
+  it('takes no other activation until the entry is redrawn, and keeps the focus', async () => {
+    const button = el('button', { text: 'Concluir' });
+    document.body.append(button);
+    button.focus();
+    let drawn = () => {};
+    const held = holdUntilRedrawn(button, new Promise((resolve) => (drawn = resolve)));
+    const action = vi.fn();
+
+    await runWhileBusy(button, action);
+
+    expect(action).not.toHaveBeenCalled();
+    expect(button.classList.contains('nx-btn--loading')).toBe(true);
+    // A disabled button would lose the focus, and the list that redraws it would not find it.
+    expect(button.disabled).toBe(false);
+    expect(document.activeElement).toBe(button);
+
+    drawn();
+    await held;
+    await runWhileBusy(button, action);
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(button.classList.contains('nx-btn--loading')).toBe(false);
+  });
+
+  it('releases the button when the entry could not be redrawn', async () => {
+    const button = el('button', { text: 'Concluir' });
+
+    await expect(holdUntilRedrawn(button, Promise.reject(new Error('not read')))).rejects.toThrow(
+      'not read',
+    );
+
+    expect(button.hasAttribute('aria-busy')).toBe(false);
   });
 });
 

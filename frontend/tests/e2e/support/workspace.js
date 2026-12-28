@@ -1,6 +1,6 @@
 /**
- * A simulated backend for the projects of one organization: the projects, their participants,
- * the people who can be added to one and the usage of the plan.
+ * A simulated backend for the projects of one organization: the projects, their participants and
+ * tasks, the people who can be added to one, the members and the usage of the plan.
  *
  * It keeps state, like people.js: a test archives a project and the next read of the usage has
  * one slot more, which is what the screens rely on after every change. The routes, the bodies and
@@ -19,14 +19,20 @@
  * - a creation is refused with `409 entitlements.quota_exceeded` when the plan has no slot left,
  *   and the usage is always counted from the projects, never kept apart from them;
  * - names and descriptions are stored as the backend normalizes them (BoundedText): a name with
- *   its runs of white space collapsed and trimmed, a blank description as none.
+ *   its runs of white space collapsed and trimmed, a blank description as none;
+ * - a task carries a version too. A change is judged in the order of the backend
+ *   (DefaultUpdateTaskUseCase): the project is archived, the state cannot be reached from the
+ *   current one, the assignee cannot have the task, and only then the version;
+ * - whoever has a task participates in the project and is not a leitor. Reopening a finished task
+ *   judges the person who has it again; removing a participant leaves their open tasks without
+ *   anybody.
  *
  * It decides nothing about permissions or about which projects a role reads: a test gives the
  * projects that person would be answered, and asks for a refusal with `refuseNext`, with the code
  * the backend would use.
  */
 import { SESSION, problem } from './backend.js';
-import { ANA, BRUNO, CARLA, DAVI, UNNAMED } from './people.js';
+import { ANA, BRUNO, CARLA, DAVI, UNNAMED, members } from './people.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -111,12 +117,85 @@ export function collaborators() {
   }));
 }
 
+/** The identifiers of the tasks of the fixtures, by what each is used for. */
+export const KICKOFF_ID = 'e2000000-0000-4000-8000-000000000001';
+export const LOGIN_ID = 'e2000000-0000-4000-8000-000000000002';
+export const REPORT_ID = 'e2000000-0000-4000-8000-000000000003';
+export const CONTRACT_ID = 'e2000000-0000-4000-8000-000000000004';
+export const SURVEY_ID = 'e2000000-0000-4000-8000-000000000005';
+export const PROTOTYPE_ID = 'e2000000-0000-4000-8000-000000000006';
+export const OLD_SITE_ID = 'e2000000-0000-4000-8000-000000000007';
+/** The identifier the simulated backend gives the next task it creates. */
+export const CREATED_TASK_ID = 'e2000000-0000-4000-8000-000000000099';
+
+/**
+ * The tasks of each project of the fixtures, newest first: at least one in every state, with and
+ * without a person, a due date and a description. The due dates are far from any day a test runs
+ * on, so which ones are late does not depend on it.
+ *
+ * @returns {Record<string, object[]>}
+ */
+export function tasks() {
+  const task = (id, title, status, assignee, dueDate, created, description = null) => ({
+    id,
+    title,
+    description,
+    status,
+    assigneeId: assignee?.identityId ?? null,
+    dueDate,
+    createdBy: ANA.identityId,
+    createdAt: at(created),
+    updatedAt: at(created + 1),
+    version: 2,
+  });
+  return {
+    [PORTAL_ID]: [
+      task(
+        KICKOFF_ID,
+        'Preparar a reunião de abertura',
+        'TODO',
+        BRUNO,
+        '2020-03-10',
+        -2,
+        'Reunir os objetivos do cliente.\nLevar o cronograma.',
+      ),
+      task(LOGIN_ID, 'Revisar a tela de acesso', 'TODO', null, null, -3),
+      task(REPORT_ID, 'Montar o relatório de entregas', 'IN_PROGRESS', CARLA, '2099-08-20', -5),
+      task(CONTRACT_ID, 'Validar o contrato com o jurídico', 'BLOCKED', DAVI, '2020-05-04', -6),
+      task(SURVEY_ID, 'Ouvir os clientes atuais', 'DONE', BRUNO, '2020-02-01', -9),
+      task(PROTOTYPE_ID, 'Testar o protótipo antigo', 'CANCELED', null, null, -11),
+    ],
+    [CAMPAIGN_ID]: [],
+    [ARCHIVE_ID]: [task(OLD_SITE_ID, 'Desligar o servidor antigo', 'TODO', BRUNO, null, -80)],
+  };
+}
+
+/** The states a task can go to from each one (docs/architecture/TASKS.md). */
+const TASK_TRANSITIONS = {
+  TODO: ['IN_PROGRESS', 'CANCELED'],
+  IN_PROGRESS: ['TODO', 'BLOCKED', 'DONE', 'CANCELED'],
+  BLOCKED: ['IN_PROGRESS', 'DONE', 'CANCELED'],
+  DONE: ['IN_PROGRESS'],
+  CANCELED: [],
+};
+
+/** A single line of text as the backend stores it, and a longer one, blank as none. */
+const lineOf = (text) => text.replace(/\s+/g, ' ').trim();
+const textOf = (text) => (typeof text === 'string' && text.trim() !== '' ? text.trim() : null);
+
 /** The entity tag of a version, in the form the backend writes one: opaque and quoted. */
 const tagOf = (version) => `"${version}.e2e"`;
 
 /** The fields of a project that the contract answers; the version travels as the entity tag. */
 function bodyOf({ id, name, description, status, createdAt, updatedAt }) {
   return { id, name, description, status, createdAt, updatedAt };
+}
+
+/** The fields of a task that the contract answers. */
+function taskBodyOf(projectId, task) {
+  const body = { ...task, projectId };
+  delete body.version;
+  return body;
 }
 
 /**
@@ -128,6 +207,8 @@ function bodyOf({ id, name, description, status, createdAt, updatedAt }) {
  * @param {object[]} [state.projects] the projects this person is answered, newest first
  * @param {Record<string, object[]>} [state.participants] the participants of each project
  * @param {object[]} [state.collaborators] the people who can be added to a project
+ * @param {Record<string, object[]>} [state.tasks] the tasks of each project, newest first
+ * @param {object[]} [state.members] the members of the organization, with their roles
  * @param {'FREE' | 'PRO'} [state.plan] the plan in force
  * @param {number} [state.limit] how many active projects the plan allows
  * @param {number} [state.otherActiveProjects] active projects of the organization that this
@@ -136,21 +217,29 @@ function bodyOf({ id, name, description, status, createdAt, updatedAt }) {
  *   projects: object[],
  *   participants: Record<string, object[]>,
  *   collaborators: object[],
+ *   tasks: Record<string, object[]>,
+ *   members: object[],
  *   requests: Array<{ method: string, resource: string, body: unknown, csrf: string | null, ifMatch: string | null }>,
  *   changes: () => Array<{ method: string, resource: string, body: unknown, csrf: string | null, ifMatch: string | null }>,
  *   refuseNext: (method: string, resource: string | RegExp, answer: object) => void,
  *   hold: (method: string, resource: string | RegExp, answer?: object) => { release: () => void },
  *   changedElsewhere: (projectId: string, changes: object) => void,
+ *   taskChangedElsewhere: (projectId: string, taskId: string, changes: object) => void,
+ *   task: (projectId: string, taskId: string) => object,
  *   tagOf: (projectId: string) => string,
+ *   taskTagOf: (projectId: string, taskId: string) => string,
  * }>} the state, everything that was asked, two ways to shape the next answer (a refusal, or an
- *   answer that waits until the test releases it) and `changedElsewhere`, which changes a project
- *   as another person would: its version moves and nothing tells the page
+ *   answer that waits until the test releases it) and `changedElsewhere` and
+ *   `taskChangedElsewhere`, which change a project or a task as another person would: its version
+ *   moves and nothing tells the page
  */
 export async function simulateWorkspace(page, tenantId, state = {}) {
   const workspace = {
     projects: state.projects ?? projects(),
     participants: state.participants ?? participants(),
     collaborators: state.collaborators ?? collaborators(),
+    tasks: state.tasks ?? tasks(),
+    members: state.members ?? members(),
     requests: [],
     changes: () => workspace.requests.filter(({ method }) => method !== 'GET'),
     refuseNext(method, resource, answer) {
@@ -168,7 +257,13 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
       const found = workspace.projects.find(({ id }) => id === projectId);
       Object.assign(found, changes, { version: found.version + 1, updatedAt: at(0) });
     },
+    taskChangedElsewhere(projectId, taskId, changes) {
+      const found = workspace.task(projectId, taskId);
+      Object.assign(found, changes, { version: found.version + 1, updatedAt: at(0) });
+    },
+    task: (projectId, taskId) => (workspace.tasks[projectId] ?? []).find(({ id }) => id === taskId),
     tagOf: (projectId) => tagOf(workspace.projects.find(({ id }) => id === projectId).version),
+    taskTagOf: (projectId, taskId) => tagOf(workspace.task(projectId, taskId).version),
   };
   /** @type {Array<{ method: string, resource: string | RegExp, answer?: object, wait?: Promise<void> }>} */
   const overrides = [];
@@ -198,11 +293,114 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
   });
 
   /** The refusal of a precondition, or null when the tag names the current version. */
-  function preconditionRefusal(project, ifMatch) {
+  function preconditionRefusal({ version }, ifMatch, mismatch = 'project.version_mismatch') {
     if (ifMatch === null) {
       return problem(428, 'request.precondition_required');
     }
-    return ifMatch === tagOf(project.version) ? null : problem(412, 'project.version_mismatch');
+    return ifMatch === tagOf(version) ? null : problem(412, mismatch);
+  }
+
+  /** A task with its entity tag, as a read or a change answers it. */
+  const taskAnswer = (projectId, task, status = 200, headers = {}) => ({
+    status,
+    headers: { ETag: tagOf(task.version), ...headers },
+    json: taskBodyOf(projectId, task),
+  });
+
+  /** The refusal of a person who cannot have a task of the project, or null. */
+  function assigneeRefusal(projectId, assigneeId) {
+    if (assigneeId === null) {
+      return null;
+    }
+    const participates = (workspace.participants[projectId] ?? []).some(
+      ({ identityId }) => identityId === assigneeId,
+    );
+    if (!participates) {
+      return problem(422, 'task.assignee_not_participant');
+    }
+    const member = workspace.members.find(
+      ({ identityId, status }) => identityId === assigneeId && status === 'ACTIVE',
+    );
+    return member?.role === 'VIEWER' ? problem(422, 'task.assignee_not_eligible') : null;
+  }
+
+  /** The answer for a route of the tasks of a project. */
+  function taskRouteAnswer(method, project, taskId, url, body, ifMatch) {
+    const list = (workspace.tasks[project.id] ??= []);
+    if (!taskId) {
+      if (method === 'GET') {
+        const status = url.searchParams.get('status');
+        const assigneeId = url.searchParams.get('assigneeId');
+        // The identifier of a person is a version 4 UUID, for the real backend too (IdentityId).
+        if (assigneeId !== null && !/^.{14}4.{4}[89ab].{16}$/.test(assigneeId)) {
+          return problem(400, 'task.invalid_filter');
+        }
+        const matching = list.filter(
+          (task) =>
+            (status === null || task.status === status) &&
+            (assigneeId === null || task.assigneeId === assigneeId),
+        );
+        return pageOf(
+          matching.map((task) => taskBodyOf(project.id, task)),
+          url,
+        );
+      }
+      if (project.status === 'ARCHIVED') {
+        return problem(409, 'project.archived');
+      }
+      const refusal = assigneeRefusal(project.id, body.assigneeId ?? null);
+      if (refusal) {
+        return refusal;
+      }
+      const created = {
+        id: CREATED_TASK_ID,
+        title: lineOf(body.title),
+        description: textOf(body.description),
+        status: 'TODO',
+        assigneeId: body.assigneeId ?? null,
+        dueDate: body.dueDate ?? null,
+        createdBy: SESSION.identityId,
+        createdAt: at(0),
+        updatedAt: at(0),
+        version: 0,
+      };
+      list.unshift(created);
+      return taskAnswer(project.id, created, 201, {
+        Location: `${base}/projects/${project.id}/tasks/${created.id}`,
+      });
+    }
+    const task = list.find(({ id }) => id === taskId);
+    if (!task) {
+      return problem(404, 'task.not_found');
+    }
+    if (method === 'GET') {
+      return taskAnswer(project.id, task);
+    }
+    if (project.status === 'ARCHIVED') {
+      return problem(409, 'project.archived');
+    }
+    const next = { ...task };
+    for (const [field, value] of Object.entries(body)) {
+      next[field] = { title: lineOf, description: textOf }[field]?.(value) ?? value;
+    }
+    if (next.status !== task.status && !TASK_TRANSITIONS[task.status].includes(next.status)) {
+      return problem(409, 'task.invalid_transition');
+    }
+    const reopened = task.status === 'DONE' && next.status === 'IN_PROGRESS';
+    if (next.assigneeId !== task.assigneeId || reopened) {
+      const refusal = assigneeRefusal(project.id, next.assigneeId);
+      if (refusal) {
+        return refusal;
+      }
+    }
+    const refusal = preconditionRefusal(task, ifMatch, 'task.version_mismatch');
+    if (refusal) {
+      return refusal;
+    }
+    if (Object.keys(body).some((field) => next[field] !== task[field])) {
+      Object.assign(task, next, { version: task.version + 1, updatedAt: at(0) });
+    }
+    return taskAnswer(project.id, task);
   }
 
   /** The answer of the contract for a request, changing the state as the backend would. */
@@ -222,6 +420,13 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
     }
     if (method === 'GET' && resource === '/collaborators') {
       return pageOf(workspace.collaborators, url);
+    }
+    if (method === 'GET' && resource === '/members') {
+      const status = url.searchParams.get('status') ?? 'ACTIVE';
+      return pageOf(
+        workspace.members.filter((member) => member.status === status),
+        url,
+      );
     }
     if (method === 'GET' && resource === '/projects') {
       return pageOf(workspace.projects.map(bodyOf), url);
@@ -244,6 +449,13 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
       // Whoever creates a project participates in it (PRJ-01).
       workspace.participants[created.id] = [{ identityId: SESSION.identityId, assignedAt: at(0) }];
       return projectAnswer(created, 201, { Location: `${base}/projects/${created.id}` });
+    }
+    const taskRoute = resource.match(/^\/projects\/([^/]+)\/tasks(?:\/([^/]+))?$/);
+    if (taskRoute && ['GET', 'POST', 'PATCH'].includes(method)) {
+      const project = workspace.projects.find(({ id }) => id === taskRoute[1]);
+      return project
+        ? taskRouteAnswer(method, project, taskRoute[2], url, body, ifMatch)
+        : problem(404, 'project.not_found');
     }
     const projectRoute = resource.match(/^\/projects\/([^/]+)(\/members(?:\/([^/]+))?)?$/);
     if (projectRoute) {
@@ -308,6 +520,11 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
         workspace.participants[projectId] = list.filter(
           (participant) => participant.identityId !== identityId,
         );
+        for (const task of workspace.tasks[projectId] ?? []) {
+          if (task.assigneeId === identityId && !['DONE', 'CANCELED'].includes(task.status)) {
+            Object.assign(task, { assigneeId: null, version: task.version + 1 });
+          }
+        }
         return { status: 204 };
       }
     }
@@ -320,12 +537,14 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
     const resource = url.pathname.slice(base.length);
     const method = request.method();
     const body = request.postDataJSON();
-    const ifMatch = await request.headerValue('if-match');
+    const headers = request.headers();
+    const ifMatch = headers['if-match'] ?? null;
+    // Recorded before anything is waited for, so the record is there as soon as the request is.
     workspace.requests.push({
       method,
       resource: `${resource}${url.search}`,
       body,
-      csrf: await request.headerValue('x-xsrf-token'),
+      csrf: headers['x-xsrf-token'] ?? null,
       ifMatch,
     });
     const index = overrides.findIndex(

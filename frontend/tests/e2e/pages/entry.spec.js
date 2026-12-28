@@ -40,10 +40,7 @@ const CALLS_TO_ACTION = 3;
  * of a project, a screen that is not built yet, and says so; the second a screen that exists
  * (/members).
  */
-const CAPTIONS = [
-  'Ilustração com dados de exemplo. A tela de tarefas ainda não está disponível.',
-  'Ilustração com dados de exemplo.',
-];
+const CAPTIONS = ['Ilustração com dados de exemplo.', 'Ilustração com dados de exemplo.'];
 
 /**
  * Follows a link to a section and checks where the section stops: at the distance from the top
@@ -338,13 +335,6 @@ test.describe('landing page', () => {
       await expect(figure.locator('figcaption')).toBeVisible();
       await expect(figure.locator('figcaption')).toHaveText(CAPTIONS[index]);
     }
-    // Which caption belongs to which picture: only the screen that is not built says so.
-    await expect(
-      figures.filter({ has: page.getByRole('img', { name: /^Ilustração de um projeto/ }) }),
-    ).toContainText('A tela de tarefas ainda não está disponível.');
-    await expect(
-      figures.filter({ has: page.getByRole('img', { name: /^Ilustração da lista de membros/ }) }),
-    ).not.toContainText('ainda não está disponível');
     // The description read to a screen reader says what the picture shows: one task of the four
     // has nobody responsible, and the description does not claim otherwise.
     const project = page.getByRole('img', { name: /^Ilustração de um projeto/ });
@@ -378,9 +368,9 @@ test.describe('landing page', () => {
     await expect(notice).toBeInViewport();
     await expect(notice).toHaveText(
       'Em construção. Hoje você entra com a sua conta, cria organizações, alterna entre elas, ' +
-        'convida pessoas, administra os membros, aceita um convite recebido e cria e conduz ' +
-        'projetos com os seus participantes. A tela de tarefas descrita nesta página ainda está ' +
-        'sendo construída.',
+        'convida pessoas, administra os membros, aceita um convite recebido e conduz projetos ' +
+        'com participantes e tarefas. As telas de planos e de auditoria descritas nesta página ' +
+        'ainda estão sendo construídas.',
     );
     const box = await notice.boundingBox();
     const action = page.getByRole('main').getByRole('link', { name: 'Entrar' }).first();
@@ -391,7 +381,7 @@ test.describe('landing page', () => {
       page.getByRole('region', { name: 'Organize os projetos da sua equipe no Nexus' }),
     ).toContainText(
       'A entrada com a sua conta, a criação da organização, os convites, a administração de ' +
-        'membros e os projetos já funcionam. As tarefas chegam com a próxima tela.',
+        'membros, os projetos e as tarefas já funcionam. A contratação do plano PRO ainda não.',
     );
 
     // And the questions say it in full.
