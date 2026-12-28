@@ -1302,6 +1302,12 @@ achado alto; 1 médio e 9 baixos, corrigidos em `34891f8`, salvo o que está dit
 **Corrigido na mesma entrega, fora do escopo pedido:** a evidência de autorização dizia que tarefas não
 tinham rota e que não existia rota de integração, o que tinha deixado de ser verdade.
 
+**Falha no primeiro pipeline do PR 105, corrigida nele:** o job do frontend montava só `frontend/` no
+container, e o teste que compara as frases dos eventos com o contrato lê `openapi/nexus-api.yaml`, fora
+dela. O teste passava na máquina de desenvolvimento, onde o repositório inteiro está no disco, e o gate
+pré-push não executa os checks do frontend. A falha foi reproduzida no mesmo container (1 de 1.620), e o
+job passou a montar `openapi/` só para leitura (1.620 de 1.620). O teste não mudou.
+
 **Decisões tomadas nesta entrega, para conhecimento do responsável:** (1) o dia que decide o que está
 atrasado vem de quem lê e é obrigatório na rota, porque o prazo não tem fuso; (2) só contam tarefas de
 projetos ativos; (3) o número de membros não é informado a quem é Leitor; (4) as atividades recentes não

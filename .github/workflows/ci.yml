@@ -135,10 +135,15 @@ jobs:
       #
       # --user: files created in the mounted directory belong to the runner user, so the next steps
       # can read and upload them.
+      #
+      # openapi/ is mounted read-only beside frontend/, as in the repository: a unit test compares
+      # the actions the interface can describe with the ones the API contract lists. Without the
+      # mount that test cannot read the contract and fails.
       - name: Install, lint, unit tests, build and dependency audit
         run: |
           docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --env CI=true \
-            --volume "$PWD/frontend:/frontend" --workdir /frontend "$NODE_IMAGE" \
+            --volume "$PWD/frontend:/frontend" --volume "$PWD/openapi:/openapi:ro" \
+            --workdir /frontend "$NODE_IMAGE" \
             sh -euc 'npm ci && npm run lint && npm test && npm run build && npm audit --audit-level=high'
       # Every page in a real browser, at desktop and phone sizes, under the content security policy
       # the application sends: rendering, keyboard use, accessibility rules (axe), responsive layout
