@@ -58,6 +58,9 @@ async function openAs(page, { role = 'OWNER', state = {} } = {}) {
   const people = await simulatePeople(page, AURORA.id, { members: members(role), ...state });
   await page.goto(MEMBERS);
   await expect(page.getByRole('heading', { level: 1, name: 'Membros' })).toBeVisible();
+  // The title is there before the lists are: a scenario that counts requests, or reads what is on
+  // screen, starts once the first read of each is over.
+  await expect(page.locator('main .placeholder-glow')).toHaveCount(0);
   return people;
 }
 
@@ -757,6 +760,7 @@ test.describe('members page', () => {
       await expect(dialog(page).getByRole('button', { name: 'Salvar papel' })).toBeDisabled();
       await expect(dialog(page).getByRole('button', { name: 'Cancelar' })).toBeDisabled();
       await expectCannotBeLeft(page, isMobile);
+      await expect.poll(() => people.changes()).toHaveLength(1);
       // The lists behind are not read while the dialog is there.
       const before = people.requests.length;
       held.release();
