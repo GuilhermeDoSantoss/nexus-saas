@@ -740,7 +740,9 @@ os 10 check runs verdes
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-102)). As telas de projetos
 (primeira parte do `WEB-07`, seção 13.8) foram integradas no mesmo dia (PR 103, merge `cfa8ef4`),
 com os 10 check runs verdes
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-103)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-103)). As de tarefas (segunda
+parte do `WEB-07`) vieram no PR 104 (merge `00a584e`), sem mudança no backend e também com os 10
+check runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-104)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram
