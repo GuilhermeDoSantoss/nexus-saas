@@ -546,8 +546,8 @@ seguem sem autorização.
 
 Registro dos aceites dados pelo responsável depois da seção 12 e do efeito deles nos indicadores.
 Nada nesta seção altera código do backend além do que o `WEB-01` precisou para servir a interface
-(seção 13.3) e do que o `WEB-04` precisou para identificar a pessoa e servir as páginas novas
-(seção 13.6).
+(seção 13.3), do que o `WEB-04` precisou para identificar a pessoa e servir as páginas novas
+(seção 13.6) e da página que o `WEB-06` acrescentou ao catálogo (seção 13.7).
 
 ### 13.1 Aceites e decisões
 
@@ -648,16 +648,55 @@ desenhadas para não depender dela:
 Nos dois casos a pessoa chega ao estado certo, mas depois de uma mensagem de erro que não
 precisaria existir. Corrigir o `R-19` continua recomendado.
 
-### 13.7 Parecer
+### 13.7 O que o `WEB-06` mudou no backend
+
+Uma página a mais no catálogo, e nada além disso. A tela de membros e convites usa os contratos
+que o backend já publicava (`ACC-02`, `ACC-03`, `ACC-04` e `GOV-33`), sem nenhuma alteração neles.
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| `/members` no catálogo de páginas estáticas | A aplicação só serve página que está no catálogo, com a mesma política de conteúdo, o mesmo cache e a mesma cadeia de segurança das existentes, e recusa subir se o build não trouxer `members.html` | `StaticPage`, fixture `web-fixture/members.html`, `StaticPageDeliveryIntegrationTest` (de 77 para 88 testes), `WebFrontendConfigurationTest` |
+| `/members` nos seletores que separam página estática de tráfego de negócio | As taxas de erro e de latência da API não contam a entrega de páginas | `infra/observability/prometheus/alerts.yml`, painel `nexus-overview.json`, com o teste de guarda que confere os dois contra o catálogo |
+| `/members` na lista de páginas do smoke test | A imagem empacotada sem a página nova não passa | `scripts/smoke-test.sh` (seção da interface: de 16 para 18 verificações) |
+
+Nenhuma migration, nenhuma tabela, nenhuma permissão, nenhuma rota e nenhuma mudança no contrato
+OpenAPI. O que a página oferece segue o papel lido da API, mas quem decide cada pedido continua
+sendo o backend: a matriz de permissões, a proteção do último proprietário, a revogação de convites
+na perda de autoridade e a desatribuição de tarefas não foram tocadas.
+
+**O risco `R-19` nas alterações da tela de membros.** Nenhuma delas leva `Idempotency-Key`, e a tela
+não repete nenhuma sozinha. Depois de qualquer falha de uma alteração, as listas são lidas de novo
+(quando o diálogo fecha, ou na hora, para os botões de uma linha), que é como a pessoa descobre o
+que aconteceu. No caso do `R-19` a mensagem mostrada é a do `503`, "nada foi alterado", que é
+justamente a parte errada; o que protege a pessoa é a releitura e a recusa de uma repetição.
+
+- **Alterar papel e remover.** Se a alteração foi gravada e a resposta saiu como `503`, a lista
+  relida mostra o papel novo ou a pessoa entre os removidos. Repetir a remoção responde
+  `409 organization.membership_already_revoked`, e a tela diz que a pessoa já foi removida.
+- **Revogar convite.** A lista relida mostra "Revogado"; repetir responde `409 invitation.not_pending`.
+- **Criar convite.** É o caso com custo real: se o convite foi gravado e a resposta se perdeu, o
+  link, que o backend entrega uma única vez, não chega a ninguém. O convite aparece como pendente na
+  lista relida, uma nova criação para o mesmo e-mail responde `409 invitation.already_pending`, e o
+  caminho é revogar e criar outro. Nada fica inconsistente, mas a pessoa refaz o trabalho por causa
+  de uma resposta que dizia "nada foi alterado".
+
+Uma observação desta entrega, sem mudança de código: no ambiente real, a repetição idempotente de
+uma criação de organização foi contada pelo limite de criações como qualquer tentativa
+([limites](security/RATE_LIMITING.md)). Com o limite esgotado, quem reenvia com a mesma chave
+depois de uma resposta perdida recebe `429` em vez da organização já criada, e precisa esperar para
+repetir. Os testes contra o ambiente real passaram a tratar essa recusa como caso previsto, sem
+relaxar o limite.
+
+### 13.8 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
 fade-in: defeito do teste, e não da tela, corrigido pelo PR 101 (merge `2b479b9`, em 2026-12-28),
 com o pipeline da `main` verde nos 10 check runs
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-101)). A tela de membros e
-convites (`WEB-06`) é publicada sobre essa `main`. Continuam com o
+convites (`WEB-06`) foi entregue para revisão sobre essa `main` (seção 13.7). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
-`COMMIT` respondida como `503`), que as telas do `WEB-04` toleram (seção 13.6) e que convém fechar
-antes das telas de membros, projetos e tarefas, cujas alterações não são todas de uso único.
+`COMMIT` respondida como `503`), que as telas do `WEB-04` e a de membros toleram (seções 13.6 e 13.7) e que convém fechar
+antes das telas de projetos e tarefas, cujas alterações não são todas de uso único.
 Travam pagamentos reais em sandbox, e só eles: `EXT-03`, `EXT-04` e `GOV-22`.
