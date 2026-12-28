@@ -18,6 +18,7 @@ import {
   signedOut,
   withCsrfCookie,
 } from '../support/backend.js';
+import { ANA, invitations, members, simulatePeople } from '../support/people.js';
 import { DEVELOPMENT_URL } from '../support/servers.js';
 
 const WIDTHS = [1440, 1366, 1024, 768, 390, 360];
@@ -38,11 +39,29 @@ const TOKEN = 'Ab-_'.repeat(11).slice(0, 43);
 /** The organizations every internal page of this file is drawn with. */
 const withOrganizations = (page) => answerOrganizations(page, [LONG_NAME, VERTICE]);
 
+/** The people of the members page, with a name and an address as long as the fields accept. */
+const LONG_PEOPLE = {
+  members: members().map((member) =>
+    member.identityId === ANA.identityId
+      ? { ...member, displayName: 'Ana-Carolina-Albuquerque-de-Vasconcelos-Montenegro-Figueiredo' }
+      : member,
+  ),
+  invitations: invitations().map((invitation, index) =>
+    index === 0
+      ? {
+          ...invitation,
+          email: 'gabriela.nunes.de.albuquerque.vasconcelos@cooperativa-agroindustrial.example.com',
+        }
+      : invitation,
+  ),
+};
+
 /**
  * The pages and where each is served. `origin` is given only for the design system reference,
  * which is not in the build; the others use the built pages of the project. `prepare` answers
- * what the page asks for besides the session. The start page (`/home`) is not here: it shows
- * nothing of its own and forwards to one of the pages below.
+ * what the page asks for besides the session. `drawn` is what a page that fills itself after its
+ * heading shows when it is complete. The start page (`/home`) is not here: it shows nothing of
+ * its own and forwards to one of the pages below.
  */
 const PAGES = [
   {
@@ -93,6 +112,32 @@ const PAGES = [
     ready: `${VERTICE.name} está suspensa`,
   },
   {
+    name: 'members',
+    path: `/members?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulatePeople(page, LONG_NAME.id, LONG_PEOPLE);
+    },
+    ready: 'Membros',
+    drawn: (page) =>
+      page
+        .getByRole('main')
+        .filter({ has: page.getByRole('list', { name: 'Membros ativos' }) })
+        .filter({ has: page.getByRole('list', { name: 'Convites' }) }),
+  },
+  {
+    name: 'members-reader',
+    path: `/members?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await answerOrganizations(page, [{ ...LONG_NAME, role: 'MANAGER' }, VERTICE]);
+      await simulatePeople(page, LONG_NAME.id, { members: members('MANAGER') });
+    },
+    ready: 'Membros',
+    drawn: (page) => page.getByRole('list', { name: 'Membros ativos' }),
+  },
+  {
     name: 'invitation',
     path: `/invitation#token=${TOKEN}`,
     session: signedIn,
@@ -118,7 +163,7 @@ test.describe('responsive layout', () => {
   // The viewport is set by each test; one project is enough to run them.
   test.skip(({ isMobile }) => isMobile, 'Widths are iterated inside the desktop project.');
 
-  for (const { name, path, origin, session, prepare, ready } of PAGES) {
+  for (const { name, path, origin, session, prepare, ready, drawn } of PAGES) {
     for (const width of WIDTHS) {
       test(`${name} fits ${width} px`, async ({ browser, baseURL: projectURL }) => {
         const baseURL = origin ?? projectURL;
@@ -137,6 +182,9 @@ test.describe('responsive layout', () => {
 
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(ready);
+        if (drawn) {
+          await expect(drawn(page)).toBeVisible();
+        }
         await page.evaluate(() => document.fonts.ready);
 
         const layout = await page.evaluate(() => {
@@ -159,10 +207,11 @@ test.describe('responsive layout', () => {
 
         if (touch) {
           const small = await page.evaluate((minimum) => {
-            // Buttons and fields of every page, plus what a finger operates on the landing
-            // page: the questions and the footer links, the only links to its sections on a phone.
+            // Buttons and fields of every page, the links between the pages of an organization
+            // and the options of a filter, plus what a finger operates on the landing page: the
+            // questions and the footer links, the only links to its sections on a phone.
             const interactive =
-              'a.btn, button.btn, .form-control, .form-select, summary, .nx-entry__footer-link';
+              'a.btn, button.btn, .form-control, .form-select, summary, .nx-entry__footer-link, .nx-section-nav__link, .nx-segmented__option';
             return [...document.querySelectorAll(interactive)]
               .filter((element) => !element.closest('.modal, .offcanvas, .dropdown-menu'))
               .map((element) => ({ element, box: element.getBoundingClientRect() }))

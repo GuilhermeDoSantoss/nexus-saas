@@ -26,6 +26,9 @@ export const NEW_ORGANIZATION_PATH = '/new-organization';
 /** One organization; which one is named by {@link ORGANIZATION_PARAMETER}. */
 export const OVERVIEW_PATH = '/overview';
 
+/** Members and invitations of one organization, named by {@link ORGANIZATION_PARAMETER}. */
+export const MEMBERS_PATH = '/members';
+
 /** Acceptance of an invitation; the token travels in the fragment (invitation-token.js). */
 export const INVITATION_PATH = '/invitation';
 
@@ -33,10 +36,27 @@ export const INVITATION_PATH = '/invitation';
 export const ORGANIZATION_PARAMETER = 'organization';
 
 /**
- * The address of the page of an organization.
+ * The address of one of the pages of an organization.
  *
  * Built with `URLSearchParams`, never by concatenation, and only from a well-formed identifier:
  * the value comes from a response of the API and ends up in an `href`.
+ *
+ * @param {string} path one of the page paths above
+ * @param {string} tenantId identifier of the organization, as the backend listed it
+ * @param {Record<string, string>} [extra] other parameters of the address
+ * @returns {string} a same-origin path with its query string
+ * @throws {TypeError} when `tenantId` is not a canonical version 4 UUID
+ */
+function organizationPageAddress(path, tenantId, extra = {}) {
+  if (!isOrganizationId(tenantId)) {
+    throw new TypeError('The address of an organization needs the identifier the backend listed');
+  }
+  const query = new URLSearchParams({ [ORGANIZATION_PARAMETER]: tenantId, ...extra });
+  return `${path}?${query}`;
+}
+
+/**
+ * The address of the page of an organization.
  *
  * @param {string} tenantId identifier of the organization, as the backend listed it
  * @param {Record<string, string>} [extra] other parameters of the address, for instance the mark
@@ -45,11 +65,18 @@ export const ORGANIZATION_PARAMETER = 'organization';
  * @throws {TypeError} when `tenantId` is not a canonical version 4 UUID
  */
 export function overviewAddress(tenantId, extra = {}) {
-  if (!isOrganizationId(tenantId)) {
-    throw new TypeError('The address of an organization needs the identifier the backend listed');
-  }
-  const query = new URLSearchParams({ [ORGANIZATION_PARAMETER]: tenantId, ...extra });
-  return `${OVERVIEW_PATH}?${query}`;
+  return organizationPageAddress(OVERVIEW_PATH, tenantId, extra);
+}
+
+/**
+ * The address of the members and invitations of an organization.
+ *
+ * @param {string} tenantId identifier of the organization, as the backend listed it
+ * @returns {string} a same-origin path with its query string
+ * @throws {TypeError} when `tenantId` is not a canonical version 4 UUID
+ */
+export function membersAddress(tenantId) {
+  return organizationPageAddress(MEMBERS_PATH, tenantId);
 }
 
 /**

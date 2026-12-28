@@ -43,6 +43,15 @@ public enum StaticPage {
   ORGANIZATION_OVERVIEW("/overview", "overview.html"),
 
   /**
+   * The members and the invitations of one organization, named in the query string like the
+   * overview. The document is public and empty for the same reason: who may read the list, change a
+   * role, remove someone or invite is decided by the browser API on every request, against the
+   * active membership and the permission matrix. Serving the page to someone whose role may not
+   * read members discloses nothing; the page only shows the refusal.
+   */
+  ORGANIZATION_MEMBERS("/members", "members.html"),
+
+  /**
    * Acceptance of an invitation. The token of the invitation travels in the fragment of the address
    * ({@code #token=...}), which a browser never sends to a server: it reaches no access log, no
    * trace and no {@code Referer}, and arrives only in the body of the request that accepts it.

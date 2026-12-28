@@ -13,7 +13,8 @@
  *      next on the same browser;
  *   3. read the person's organizations, which the header needs on every page: the organization on
  *      screen must be named, and the others must be one step away;
- *   4. draw the header and hand the page what was read.
+ *   4. draw the header and, on a page of an organization, the navigation between its pages
+ *      (organization-nav.js), and hand the page what was read.
  *
  * A failure at any step is shown with the shared error state and a way to try again. When the
  * organizations cannot be read the header is still drawn, with the account menu, so the person can
@@ -31,6 +32,7 @@ import { reloadWhenRestoredFromHistory } from '../utils/page-restore.js';
 import { renderAppHeader } from './app-header.js';
 import { setButtonBusy } from './busy-button.js';
 import { errorState } from './error-state.js';
+import { renderOrganizationNav } from './organization-nav.js';
 import { watchSession } from './session-recovery.js';
 import { showToast } from './toast.js';
 
@@ -178,10 +180,20 @@ export function showPageError(content, error) {
  * @param {HTMLElement} options.content the region the page draws in
  * @param {string | null} [options.organizationId] the organization the address names, for the
  *   pages that show one
+ * @param {HTMLElement | null} [options.navigation] the `<nav>` element of a page of an
+ *   organization, where the navigation between its pages is drawn
+ * @param {import('./organization-nav.js').OrganizationSection} [options.section] which of those
+ *   pages this one is; required with `navigation`
  * @returns {Promise<AppPage | null>} what the page needs to draw, or null when there is nothing
  *   left for it to do: the browser is leaving for the entry page, or the failure is on screen
  */
-export async function openAppPage({ header, content, organizationId = null }) {
+export async function openAppPage({
+  header,
+  content,
+  organizationId = null,
+  navigation = null,
+  section,
+}) {
   // A page restored from the browser's history loads again instead of showing what it showed.
   reloadWhenRestoredFromHistory();
 
@@ -208,5 +220,11 @@ export async function openAppPage({ header, content, organizationId = null }) {
     return null;
   }
   showAppHeader(header, { session, organizations, organizationId });
+  if (navigation && section) {
+    renderOrganizationNav(navigation, {
+      organization: organizations.find((listed) => listed.id === organizationId),
+      current: section,
+    });
+  }
   return { session, organizations };
 }

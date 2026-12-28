@@ -16,7 +16,10 @@
  * none), because creating it is what the first scenario is about, and an organization is never
  * deleted. The application allows a person five creations at once and then one every six minutes,
  * a production value this file does not relax: a run that finds the limit spent checks the
- * refusal the person sees and reports the scenarios as skipped, never as passed.
+ * refusal the person sees and reports the scenarios as skipped, never as passed. The repeat of a
+ * creation is charged like any attempt (docs/security/RATE_LIMITING.md), so a creation that takes
+ * the last of the limit leaves its repeat refused: the organization exists and the scenarios that
+ * follow use it, and the first one is reported as skipped, because the repeat was not proven.
  *
  * The scenarios run in order and share what the first ones produce, as the story does.
  */
@@ -25,7 +28,7 @@ import { DOCUMENT_CONTENT_SECURITY_POLICY } from '../../../content-security-poli
 import { expectAccessible } from '../support/accessibility.js';
 import { watchConsole } from '../support/console.js';
 import {
-  createOrganization,
+  createOrganizationWithinLimit,
   csrfHeader,
   issueInvitation,
   listOrganizations,
@@ -124,6 +127,14 @@ test('a person creates an organization through the form and becomes its owner', 
     headers: { ...(await csrfHeader(page)), 'Idempotency-Key': key },
     data: organization,
   });
+  if (repeated.status() === 429) {
+    // The creation above took the last of the limit, and the repeat was refused before it
+    // reached the record of the first attempt. Everything up to here was proven and the
+    // organization is there for the scenarios that follow; the repeat was not.
+    expect((await repeated.json()).code).toBe('request.rate_limited');
+    created = { id, ...organization };
+    test.skip(true, 'The creation spent the limit of this person; its repeat was refused.');
+  }
   expect(repeated.status()).toBe(201);
   expect((await repeated.json()).id).toBe(id);
   const mine = await listOrganizations(page);
@@ -156,10 +167,11 @@ test('the switcher changes organization, and two tabs stay on their own', async 
   );
   const other =
     others[0] ??
-    (await createOrganization(page, {
+    (await createOrganizationWithinLimit(page, {
       name: `Laboratório de Troca ${RUN}`,
       slug: `laboratorio-de-troca-${RUN}`,
     }));
+  test.skip(!other, 'Needs a second organization, and the creation limit of this person is spent.');
 
   const first = page;
   const askedByFirst = organizationsAskedFor(first);
@@ -213,8 +225,8 @@ test('an invitation is refused to an account it was not sent to, and stays valid
   browser,
 }) => {
   test.skip(!created, NEEDS_ORGANIZATION);
-  // The members screen, which will issue invitations, is not built yet: Ana issues this one
-  // through the contract, as that screen will.
+  // Issuing an invitation on the members screen is what runtime/members.spec.js is about; here
+  // Ana issues this one through the contract, as that screen does.
   await signIn(page);
   invitation = await issueInvitation(page, created.id, { email: BRUNO.email, role: 'MEMBER' });
   expect(invitation).toMatch(/^[A-Za-z0-9_-]{43}$/);

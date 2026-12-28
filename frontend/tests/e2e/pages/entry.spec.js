@@ -35,8 +35,14 @@ const SECTIONS = [
 /** Header, hero and closing call: every way in the page offers. */
 const CALLS_TO_ACTION = 3;
 
-/** Under each product picture: it is drawn, and the screen it shows is not built yet. */
-const CAPTION = 'Ilustração com dados de exemplo. Esta tela ainda não está disponível.';
+/**
+ * Under each product picture, in the order of the page. Both are drawn; the first shows a screen
+ * that is not built yet and says so, the second a screen that exists (/members).
+ */
+const CAPTIONS = [
+  'Ilustração com dados de exemplo. Esta tela ainda não está disponível.',
+  'Ilustração com dados de exemplo.',
+];
 
 /**
  * Follows a link to a section and checks where the section stops: at the distance from the top
@@ -299,8 +305,8 @@ test.describe('landing page', () => {
     await expect(project).toContainText('3 de 5');
     // The validity of an invitation: picture of the members, its description and the answer.
     const members = page.getByRole('img', { name: /^Ilustração da lista de membros/ });
-    await expect(members).toHaveAccessibleName(/expira em 7 dias/);
-    await expect(members).toContainText('Expira em 7 dias');
+    await expect(members).toHaveAccessibleName(/vence em 7 dias/);
+    await expect(members).toContainText('Vence em 7 dias');
     await expect(page.getByRole('region', { name: SECTIONS[4][2] })).toContainText(
       'vale por 7 dias',
     );
@@ -326,11 +332,18 @@ test.describe('landing page', () => {
     await expect(figures).toHaveCount(2);
     // Each picture carries its own caption on screen: two captions under one picture, or a
     // caption that exists but is hidden, would leave the other one unlabeled.
-    for (const figure of await figures.all()) {
+    for (const [index, figure] of (await figures.all()).entries()) {
       await expect(figure.getByRole('img', { name: /^Ilustração/ })).toBeVisible();
       await expect(figure.locator('figcaption')).toBeVisible();
-      await expect(figure.locator('figcaption')).toHaveText(CAPTION);
+      await expect(figure.locator('figcaption')).toHaveText(CAPTIONS[index]);
     }
+    // Which caption belongs to which picture: only the screen that is not built says so.
+    await expect(
+      figures.filter({ has: page.getByRole('img', { name: /^Ilustração de um projeto/ }) }),
+    ).toContainText('Esta tela ainda não está disponível.');
+    await expect(
+      figures.filter({ has: page.getByRole('img', { name: /^Ilustração da lista de membros/ }) }),
+    ).not.toContainText('ainda não está disponível');
     // The description read to a screen reader says what the picture shows: one task of the four
     // has nobody responsible, and the description does not claim otherwise.
     const project = page.getByRole('img', { name: /^Ilustração de um projeto/ });
@@ -363,9 +376,9 @@ test.describe('landing page', () => {
     const notice = page.locator('main > :first-child');
     await expect(notice).toBeInViewport();
     await expect(notice).toHaveText(
-      'Em construção. Hoje você entra com a sua conta, cria organizações, alterna entre elas e ' +
-        'aceita um convite recebido. A emissão de convites e as telas de membros, projetos e ' +
-        'tarefas descritas nesta página ainda estão sendo construídas.',
+      'Em construção. Hoje você entra com a sua conta, cria organizações, alterna entre elas, ' +
+        'convida pessoas, administra os membros e aceita um convite recebido. As telas de ' +
+        'projetos e tarefas descritas nesta página ainda estão sendo construídas.',
     );
     const box = await notice.boundingBox();
     const action = page.getByRole('main').getByRole('link', { name: 'Entrar' }).first();
@@ -375,8 +388,8 @@ test.describe('landing page', () => {
     await expect(
       page.getByRole('region', { name: 'Organize os projetos da sua equipe no Nexus' }),
     ).toContainText(
-      'A entrada com a sua conta e a criação da organização já funcionam. A emissão de ' +
-        'convites, os projetos e as tarefas chegam com as próximas telas.',
+      'A entrada com a sua conta, a criação da organização, os convites e a administração de ' +
+        'membros já funcionam. Os projetos e as tarefas chegam com as próximas telas.',
     );
 
     // And the questions say it in full.
@@ -505,7 +518,7 @@ test.describe('landing page without JavaScript', () => {
     await expect(page.getByRole('heading', { level: 2 })).toHaveCount(SECTIONS.length + 1);
     // What works today is said in the document itself, not added by a script.
     await expect(page.locator('main > :first-child')).toContainText('Em construção.');
-    await expect(page.locator('figcaption')).toHaveText([CAPTION, CAPTION]);
+    await expect(page.locator('figcaption')).toHaveText(CAPTIONS);
   });
 
   test('opens a question and reaches a section', async ({ page }) => {

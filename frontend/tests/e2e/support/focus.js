@@ -10,6 +10,12 @@
  * A control may draw its indicator on its own `::after` instead of on itself: a link stretched
  * over a whole entry of a list rings the entry, which is the target, and not the few words of the
  * link. That outline is recorded and compared in the same way.
+ *
+ * A control may also draw it on its label: a radio button hidden from sight (the options of a
+ * segmented control) is seen only as its label, and that is where its ring appears. The label is
+ * recorded and compared like the control itself, so a label that never changes proves nothing.
+ * For such a control the label is the only place that counts: the outline the browser draws on
+ * the control itself is clipped away with it, and nobody sees it.
  */
 
 /** Everything the keyboard can stop at in these pages. */
@@ -29,12 +35,14 @@ export async function rememberRestingStyles(page) {
       [...document.querySelectorAll(selector)].map((element) => {
         const style = getComputedStyle(element);
         const after = getComputedStyle(element, '::after');
+        const label = element.labels?.[0];
         return [
           element,
           {
             outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`,
             boxShadow: style.boxShadow,
             afterOutline: `${after.outlineStyle} ${after.outlineWidth} ${after.outlineColor}`,
+            labelBoxShadow: label ? getComputedStyle(label).boxShadow : null,
           },
         ];
       }),
@@ -88,7 +96,17 @@ export async function focusIndicator(page) {
       Number.parseFloat(after.outlineWidth) > 0 &&
       Number.parseFloat(after.width) > 0 &&
       afterOutline !== resting.afterOutline;
-    return { name, visible: outlined || ringed || outlinedAround };
+    // The indicator of a control seen only as its label: a ring the label does not have at rest.
+    const label = element.labels?.[0];
+    const labelShadow = label ? getComputedStyle(label).boxShadow : 'none';
+    const ringedOnLabel =
+      label !== undefined && labelShadow !== 'none' && labelShadow !== resting.labelBoxShadow;
+    // Clipped to a point: whatever is drawn on the control itself is not seen.
+    const box = element.getBoundingClientRect();
+    if (box.width <= 1 && box.height <= 1) {
+      return { name: label?.textContent.trim() || name, visible: ringedOnLabel };
+    }
+    return { name, visible: outlined || ringed || outlinedAround || ringedOnLabel };
   });
 }
 
@@ -99,7 +117,9 @@ export async function focusIndicator(page) {
  *
  * A stop is an element the Tab key reaches: in the sequential order (`tabIndex` of zero or more),
  * enabled, and rendered with its ancestors visible. A closed `details` hides its answer and keeps
- * its `summary`, so the questions of a page count and their collapsed content does not.
+ * its `summary`, so the questions of a page count and their collapsed content does not. A group
+ * of radio buttons is one stop, on the option that is chosen: the others are reached with the
+ * arrow keys, not with Tab, and are left out.
  *
  * @param {import('@playwright/test').Page} page
  * @returns {Promise<string[]>}
@@ -112,6 +132,11 @@ export async function stopsNeverFocused(page) {
           element.tabIndex >= 0 &&
           !element.disabled &&
           element.checkVisibility({ visibilityProperty: true }) &&
+          !(
+            element.type === 'radio' &&
+            !element.checked &&
+            document.querySelector(`input[type="radio"][name="${element.name}"]:checked`)
+          ) &&
           !window.nxFocusVisited?.has(element),
       )
       .map(

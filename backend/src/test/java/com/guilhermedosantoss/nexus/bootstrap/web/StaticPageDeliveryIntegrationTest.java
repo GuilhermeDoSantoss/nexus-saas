@@ -92,13 +92,15 @@ class StaticPageDeliveryIntegrationTest {
         .contains("New organization page fixture");
     assertThat(http.get(StaticPage.ORGANIZATION_OVERVIEW.path()).body())
         .contains("Overview page fixture");
+    assertThat(http.get(StaticPage.ORGANIZATION_MEMBERS.path()).body())
+        .contains("Members page fixture");
     assertThat(http.get(StaticPage.INVITATION.path()).body()).contains("Invitation page fixture");
   }
 
   /**
-   * The query string selects nothing on the server: the page of an organization is the same
-   * document, with the same entity tag, whatever identifier the address names, including one that
-   * is no identifier at all. Which organization is shown is decided afterwards, by the browser API,
+   * The query string selects nothing on the server: a page of an organization is the same document,
+   * with the same entity tag, whatever identifier the address names, including one that is no
+   * identifier at all. Which organization is shown is decided afterwards, by the browser API,
    * against the membership of the signed-in person; the document carries no data to leak.
    */
   @ParameterizedTest
@@ -108,10 +110,14 @@ class StaticPageDeliveryIntegrationTest {
         "/overview?organization=00000000-0000-4000-8000-000000000000",
         "/overview?organization=..%2F..%2Factuator%2Fenv",
         "/overview?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&organization=other",
-        "/overview?unknown=1"
+        "/overview?unknown=1",
+        "/members?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d",
+        "/members?organization=00000000-0000-4000-8000-000000000000",
+        "/members?organization=..%2F..%2Factuator%2Fenv",
+        "/members?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&status=REVOKED"
       })
   void theQueryStringOfAPageDoesNotChangeWhatIsServed(String address) {
-    HttpResponse<String> plain = http.get(StaticPage.ORGANIZATION_OVERVIEW.path());
+    HttpResponse<String> plain = http.get(address.substring(0, address.indexOf('?')));
 
     HttpResponse<String> withQuery = http.get(address);
 
@@ -134,6 +140,7 @@ class StaticPageDeliveryIntegrationTest {
         "/organizations",
         "/new-organization",
         "/overview",
+        "/members",
         "/invitation",
         SCRIPT,
         STYLE_SHEET,
@@ -275,6 +282,10 @@ class StaticPageDeliveryIntegrationTest {
         "/organizations/new",
         "/organization",
         "/overview/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d",
+        "/members.html",
+        "/members/",
+        "/members/5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60",
+        "/member",
         "/new-organization.html",
         "/invitation/accept",
         "/invitations",
