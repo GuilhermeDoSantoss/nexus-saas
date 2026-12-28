@@ -578,7 +578,8 @@ conta ainda. Com o aceite também do `WEB-04`, o P0 completo iria a 71 / 116 (61
 completo a 71 / 127 (55,9%). Os pipelines dos três primeiros merges ficaram verdes; no do quarto,
 um teste de navegador falhou por um defeito do verificador de acessibilidade dos próprios testes,
 e não de uma tela (causa e correção no
-[checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-100)). Dentro do backend
+[checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-100)), corrigido pelo PR 101,
+cujo merge (`2b479b9`) tem o pipeline verde. Dentro do backend
 do P0, infraestrutura e segurança passaram de 20 para 22 de 35 (62,9%). Os três itens funcionais que
 faltam (`ISO-04`, `ISO-05` e `AUD-02`) fecham com as tabelas e os eventos de pagamentos.
 
@@ -649,12 +650,12 @@ precisaria existir. Corrigir o `R-19` continua recomendado.
 
 ### 13.7 Parecer
 
-**GO para a sequência de telas, depois de integrada a correção do verificador de acessibilidade
-dos testes.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge `54a1647`). No pipeline desse
-merge um teste de navegador falhou por analisar um aviso no meio do fade-in: defeito do teste,
-reproduzido e corrigido em branch própria
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-100)). A tela de membros e
-convites (`WEB-06`) só é publicada sobre uma `main` com o pipeline verde. Continuam com o
+**GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
+`54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
+fade-in: defeito do teste, e não da tela, corrigido pelo PR 101 (merge `2b479b9`, em 2026-12-28),
+com o pipeline da `main` verde nos 10 check runs
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-101)). A tela de membros e
+convites (`WEB-06`) é publicada sobre essa `main`. Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04` toleram (seção 13.6) e que convém fechar
