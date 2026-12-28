@@ -35,10 +35,10 @@ afterEach(() => {
 });
 
 describe('contractingText', () => {
-  it.each(OTHER_ROLES)('tells %s who contracts, whatever the plan in force', (role) => {
+  it.each(OTHER_ROLES)('tells %s who contracts, and that nobody can yet', (role) => {
     for (const subscription of [null, FREE, PRO]) {
       expect(contractingText(role, subscription)).toBe(
-        'Quem contrata o PRO é quem tem o papel de Proprietário nesta organização.',
+        'Quem contrata o PRO é quem tem o papel de Proprietário nesta organização. A contratação pelo Nexus ainda não está disponível.',
       );
     }
   });
@@ -123,6 +123,12 @@ describe('createPlanComparison', () => {
 
     const headings = [...element.querySelectorAll('thead th')].map((cell) => cell.textContent);
     expect(headings).toEqual(['Condição', 'FREEEm vigor', 'PRO']);
+    // The whole column of PRO is unmarked, and not only its heading.
+    for (const row of element.querySelectorAll('tr')) {
+      expect(
+        [...row.children].map((cell) => cell.classList.contains('nx-plan-table__current')),
+      ).toEqual([false, true, false]);
+    }
     expect(element.textContent).toContain('ainda não está disponível');
   });
 
@@ -137,10 +143,12 @@ describe('createPlanComparison', () => {
     }
   });
 
-  it('signs the contracting as not available only for who would contract', () => {
-    expect(card('OWNER').element.textContent).toContain('Ainda não disponível');
-    for (const role of OTHER_ROLES) {
-      expect(card(role).element.textContent).not.toContain('Ainda não disponível');
+  it.each(ROLE_CODES)('tells %s that the contracting is not available yet', (role) => {
+    // Who is told only to ask the proprietário would send them after what does not exist.
+    const { element, showCurrent } = card(role);
+    for (const subscription of [FREE, PRO]) {
+      showCurrent(subscription);
+      expect(element.querySelector('.nx-badge--warning').textContent).toBe('Ainda não disponível');
     }
   });
 

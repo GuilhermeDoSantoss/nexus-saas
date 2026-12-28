@@ -43,10 +43,10 @@ const TOUCH_WIDTH_LIMIT = 768;
 const MINIMUM_TARGET = 44;
 
 /**
- * A long name without a space, the hardest case for a layout: it has to wrap or be cut, never to
- * widen the page.
+ * The hardest name the product accepts: 150 characters (the limit of the form) with no space nor
+ * hyphen, so a browser has nowhere to break it. It has to wrap or be cut, never to widen the page.
  */
-const LONG_NAME = { ...AURORA, name: 'Cooperativa-Agroindustrial-do-Vale-do-Jequitinhonha' };
+const LONG_NAME = { ...AURORA, name: 'Agroindustrial'.repeat(11).slice(0, 150) };
 
 /** A token of the right form for the invitation link. */
 const TOKEN = 'Ab-_'.repeat(11).slice(0, 43);

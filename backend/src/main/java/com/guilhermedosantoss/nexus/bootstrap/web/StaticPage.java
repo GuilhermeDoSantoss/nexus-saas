@@ -72,10 +72,10 @@ public enum StaticPage {
   /**
    * The plan in force and its usage in one organization, named in the query string like the
    * overview, next to what each plan offers. The document is public and says nothing about an
-   * organization, and the comparison its script draws holds only what the landing page already
-   * publishes. The plan, its period and the usage are answered by the browser API to the active
-   * members, and nothing here contracts a plan: a paid period starts only from a confirmed payment,
-   * decided by the application.
+   * organization: what its script writes without asking the application is the offer of each plan,
+   * which is public too. The plan, its period and the usage are answered by the browser API to the
+   * active members, and nothing here contracts a plan: a paid period starts only from a confirmed
+   * payment, decided by the application.
    */
   ORGANIZATION_PLAN("/plan", "plan.html"),
 

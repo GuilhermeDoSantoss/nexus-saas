@@ -173,6 +173,8 @@ val integrationTest by tasks.registering(Test::class) {
     // must never outlive a change to the privilege model.
     readsRepositoryFiles(
         "infra/postgres/init/10-provision-roles.sh",
+        // PlanCatalogIntegrationTest: the pages present the limits the catalog stores.
+        "frontend/src/shared/utils/plans.js",
         // MigrationUpgradeIntegrationTest compares an upgraded database with a new installation
         // through the same catalog facts the recovery procedure compares.
         "scripts/operations/sql/catalog-fingerprint.sql",

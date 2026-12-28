@@ -1191,6 +1191,7 @@
 .nx-plan-table > thead > tr > th {
   font-size: var(--nx-font-size-lg);
   color: var(--nx-color-text);
+  text-transform: none;
   letter-spacing: var(--nx-letter-spacing-snug);
   white-space: normal;
   background-color: transparent;

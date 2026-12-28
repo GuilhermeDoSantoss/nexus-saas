@@ -49,8 +49,9 @@ export async function readPlanStatus(scope, { signal } = {}) {
 }
 
 /**
- * Whether a subscription says everything the page writes: a PRO plan with the two ends of its
- * period, or FREE without one.
+ * Whether a subscription says everything the page writes: FREE without a period, or any other plan
+ * with the two ends of its period. Which plans exist is not decided here: the plan must be the one
+ * of the usage, and {@link isUsage} knows them.
  *
  * @param {unknown} subscription what the API answered
  * @returns {subscription is Subscription}
@@ -60,11 +61,7 @@ function isSubscription(subscription) {
   if (plan === 'FREE') {
     return period === null;
   }
-  return (
-    plan === 'PRO' &&
-    formatDateTime(period?.startsAt) !== null &&
-    formatDateTime(period?.endsAt) !== null
-  );
+  return formatDateTime(period?.startsAt) !== null && formatDateTime(period?.endsAt) !== null;
 }
 
 /**

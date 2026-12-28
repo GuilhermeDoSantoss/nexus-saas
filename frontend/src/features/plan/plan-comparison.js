@@ -6,11 +6,13 @@
  * - The numbers of the offer are written once (shared/utils/plans.js). The comparison does not
  *   wait for the backend, and stays on screen when the plan in force could not be read: it only
  *   does not say which of the two it is.
- * - Everybody compares; only a proprietário is offered the contracting. For the other roles the
- *   page says who contracts, instead of leaving them looking for a button.
+ * - Everybody compares; only a proprietário contracts. For the other roles the page says who does,
+ *   instead of leaving them looking for a button.
  * - It promises nothing the product does not do. PRO cannot be contracted in the interface yet, so
- *   there is no button that leads nowhere: the place of the contracting says so. The checkout
- *   (WEB-09) puts the way to it here, for the same role and under the same rule of the period.
+ *   there is no button that leads nowhere: the place of the contracting says so to every role,
+ *   because who is told only "ask the proprietário" would send them after something that does not
+ *   exist. The checkout (WEB-09) puts the way to it here, for the proprietário and under the same
+ *   rule of the period.
  * - While a PRO period is in force there is nothing to contract: there is no early renewal, and
  *   the proprietário reads when a new contracting becomes possible.
  */
@@ -52,11 +54,14 @@ const TOPICS = [
   },
 ];
 
+/** True for every role, until the checkout exists (WEB-09). */
+const NOT_AVAILABLE_YET = 'A contratação pelo Nexus ainda não está disponível.';
+
 /**
  * What a person reads about contracting PRO.
  *
- * Exported for its tests: who is offered the contracting and when there is something to contract
- * are business rules (GOV-38).
+ * Exported for its tests: who contracts and when there is something to contract are business rules
+ * (GOV-38).
  *
  * @param {unknown} role the person's role in the organization
  * @param {Subscription | null} subscription the plan in force, or null while it is not known
@@ -64,12 +69,12 @@ const TOPICS = [
  */
 export function contractingText(role, subscription) {
   if (!canContractPlan(role)) {
-    return 'Quem contrata o PRO é quem tem o papel de Proprietário nesta organização.';
+    return `Quem contrata o PRO é quem tem o papel de Proprietário nesta organização. ${NOT_AVAILABLE_YET}`;
   }
   if (subscription?.period) {
     return `O PRO está em vigor até ${formatDateTime(subscription.period.endsAt)}. Uma nova contratação só é possível depois do fim do período.`;
   }
-  return 'Só quem tem o papel de Proprietário contrata o PRO, e esse é o seu papel nesta organização. A contratação pelo Nexus ainda não está disponível.';
+  return `Só quem tem o papel de Proprietário contrata o PRO, e esse é o seu papel nesta organização. ${NOT_AVAILABLE_YET}`;
 }
 
 /**
@@ -81,8 +86,6 @@ export function contractingText(role, subscription) {
  *   `element` is the card, complete without knowing the plan in force; `showCurrent` marks it
  */
 export function createPlanComparison({ role }) {
-  const contracts = canContractPlan(role);
-
   /** The cells of each plan, heading first, to be marked when the plan is known. */
   const cells = /** @type {Record<PlanCode, HTMLElement[]>} */ ({ FREE: [], PRO: [] });
 
@@ -167,11 +170,10 @@ export function createPlanComparison({ role }) {
         el('div', { className: 'card-body nx-plan-contracting' }, [
           el('div', { className: 'nx-section-header' }, [
             el('h3', { className: 'nx-plan-contracting__title', text: 'Contratação do PRO' }),
-            contracts &&
-              el('span', {
-                className: 'badge nx-badge nx-badge--warning',
-                text: 'Ainda não disponível',
-              }),
+            el('span', {
+              className: 'badge nx-badge nx-badge--warning',
+              text: 'Ainda não disponível',
+            }),
           ]),
           contracting,
           el('p', {

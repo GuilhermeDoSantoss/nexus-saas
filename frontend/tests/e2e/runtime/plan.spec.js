@@ -97,7 +97,7 @@ test('a member who takes part in no project reads the same numbers, and who cont
   await expect(comparison).toContainText(
     'Quem contrata o PRO é quem tem o papel de Proprietário nesta organização.',
   );
-  await expect(comparison).not.toContainText('Ainda não disponível');
+  await expect(comparison).toContainText('Ainda não disponível');
 });
 
 test('the laboratory is left without active projects', async ({ page }) => {

@@ -169,7 +169,10 @@
   margin-bottom: var(--nx-space-6);
 }
 
-/* What kind of thing the title names ("Organização"), above the title of a page about one item. */
+/*
+ * What the title belongs to, above it: the kind of thing it names ("Organização"), or the name of
+ * the organization, which is typed by a person and wraps like the title does.
+ */
 .nx-page-header__eyebrow {
   margin: 0 0 var(--nx-space-1);
   font-size: var(--nx-font-size-xs);
@@ -177,6 +180,7 @@
   color: var(--nx-color-text-subtle);
   text-transform: uppercase;
   letter-spacing: var(--nx-letter-spacing-wide);
+  overflow-wrap: anywhere;
 }
 
 /* A title may be a name somebody typed: a long one without spaces wraps instead of overflowing. */

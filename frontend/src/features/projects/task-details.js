@@ -20,6 +20,7 @@ import { CircleAlert, Info, Pencil } from 'lucide';
 import { describeError } from '../../shared/api/error-messages.js';
 import { ApiError, isAnnouncedSessionLoss } from '../../shared/api/problem.js';
 import { attempt } from '../../shared/components/change-dialog.js';
+import { detailItem } from '../../shared/components/detail-list.js';
 import { openDialog } from '../../shared/components/dialog.js';
 import { errorState } from '../../shared/components/error-state.js';
 import { icon } from '../../shared/components/icon.js';
@@ -35,11 +36,7 @@ import { readTask } from './tasks-api.js';
 /** @typedef {import('./task-view.js').TaskMove} TaskMove */
 
 /** One fact of the task: what it is, and its value. */
-const fact = (term, value) =>
-  el('div', {}, [
-    el('dt', { className: 'nx-detail-list__term', text: term }),
-    el('dd', { className: 'nx-detail-list__value nx-task-details__value' }, [value].flat()),
-  ]);
+const fact = (term, value) => detailItem(term, value, { className: 'nx-task-details__value' });
 
 /** A line that tells what became of a request, announced when it appears. */
 const outcome = ({ variant, title, message, supportCode = null }) =>

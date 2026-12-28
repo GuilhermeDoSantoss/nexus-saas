@@ -14,6 +14,7 @@
  * - Above the limit nothing was lost, and it says so. This is the situation of an organization
  *   whose PRO period ended with more active projects than FREE allows.
  */
+import { detailItem } from '../../shared/components/detail-list.js';
 import { createLoadedRegion } from '../../shared/components/loaded-region.js';
 import { usageMeter, usageNote, usageSituation } from '../../shared/components/plan-usage.js';
 import { statTiles } from '../../shared/components/stat-tiles.js';
@@ -56,13 +57,6 @@ export function usageTiles({ activeProjectLimit, activeProjects, slotsLeft, over
   ];
 }
 
-/** One label and value pair of the period. */
-const detail = (term, value) =>
-  el('div', {}, [
-    el('dt', { className: 'nx-detail-list__term', text: term }),
-    el('dd', { className: 'nx-detail-list__value' }, [value]),
-  ]);
-
 /**
  * Which plan is in force and until when.
  *
@@ -86,10 +80,10 @@ function planCard({ plan, period }) {
           { className: 'nx-detail-list' },
           period
             ? [
-                detail('Início', dateElement(period.startsAt, { withTime: true })),
-                detail('Fim', dateElement(period.endsAt, { withTime: true })),
+                detailItem('Início', dateElement(period.startsAt, { withTime: true })),
+                detailItem('Fim', dateElement(period.endsAt, { withTime: true })),
               ]
-            : [detail('Validade', 'Sem prazo')],
+            : [detailItem('Validade', 'Sem prazo')],
         ),
         el('p', {
           className: 'text-secondary mb-0',

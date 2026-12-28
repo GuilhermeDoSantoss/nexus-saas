@@ -299,12 +299,12 @@ describe('createCurrentPlan', () => {
 
   it('hands the refusal that is news about the whole page to the page', async () => {
     page.leavesPage.mockReturnValue(true);
-    answer({ subscription: problem(404, 'organization.not_found'), usage: usage() });
+    answer({ subscription: problem(404, 'tenant.not_found'), usage: usage() });
 
     open();
     await vi.waitFor(() => expect(page.leavesPage).toHaveBeenCalled());
 
-    expect(page.leavesPage.mock.calls[0][0]).toMatchObject({ code: 'organization.not_found' });
+    expect(page.leavesPage.mock.calls[0][0]).toMatchObject({ code: 'tenant.not_found' });
     expect(region.element.querySelector('.nx-plan__name')).toBeNull();
     expect(onRead).not.toHaveBeenCalled();
   });

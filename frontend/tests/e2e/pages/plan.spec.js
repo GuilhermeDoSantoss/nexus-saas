@@ -109,7 +109,11 @@ test.describe('plan and usage', () => {
     await expect(table(page).getByRole('row', { name: /^Validade/ })).toContainText(
       '30 dias a partir da confirmação do pagamento',
     );
-    await expect(table(page).getByRole('columnheader', { name: 'FREE' })).toContainText('Em vigor');
+    // Read as drawn: the labels of a table of data are in capitals, and names of plans are not.
+    await expect(table(page).getByRole('columnheader', { name: 'FREE' })).toHaveText(
+      /^FREE\s*Em vigor$/,
+      { useInnerText: true },
+    );
     await expect(table(page).getByRole('columnheader', { name: 'PRO' })).not.toContainText(
       'Em vigor',
     );
@@ -173,19 +177,18 @@ test.describe('plan and usage', () => {
   });
 
   for (const role of ROLES) {
-    test(`the role ${role} reads the plan, and only a proprietário is offered the contracting`, async ({
+    test(`the role ${role} reads the plan, who contracts PRO, and that nobody can yet`, async ({
       page,
     }) => {
       await openPlan(page, { role });
 
       expect((await numbersShown(page)).map(([, value]) => value)).toEqual(['5', '2', '3']);
       await expect(table(page)).toBeVisible();
-      const offered = role === 'OWNER';
-      await expect(comparison(page).getByText('Ainda não disponível')).toHaveCount(offered ? 1 : 0);
+      await expect(comparison(page).getByText('Ainda não disponível')).toHaveCount(1);
       await expect(comparison(page)).toContainText(
-        offered
-          ? 'A contratação pelo Nexus ainda não está disponível.'
-          : 'Quem contrata o PRO é quem tem o papel de Proprietário nesta organização.',
+        role === 'OWNER'
+          ? 'esse é o seu papel nesta organização. A contratação pelo Nexus ainda não está disponível.'
+          : 'Quem contrata o PRO é quem tem o papel de Proprietário nesta organização. A contratação pelo Nexus ainda não está disponível.',
       );
       // Nothing on the page pretends to contract: there is no control in it for anybody.
       await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
@@ -289,6 +292,18 @@ test.describe('plan and usage', () => {
       );
       await expect(comparison(page)).toHaveCount(0);
       await expect(page.getByRole('navigation', { name: 'Seções da organização' })).toHaveCount(0);
+    });
+
+    test('an organization the person has just left replaces the whole page', async ({ page }) => {
+      await signedInWith(page);
+      await simulatePlan(page, AURORA.id, { usage: problem(404, 'tenant.not_found') });
+
+      await page.goto(planOf(AURORA));
+
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        'Não encontramos esta organização',
+      );
+      await expect(comparison(page)).toHaveCount(0);
     });
 
     test('a session that ended is announced once, and no plan is made up', async ({ page }) => {

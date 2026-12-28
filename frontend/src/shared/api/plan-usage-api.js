@@ -34,8 +34,9 @@ export async function readUsage(scope, { signal } = {}) {
 }
 
 /**
- * Whether an answer has the plan and the numbers a page writes. Anything else is not drawn:
- * "undefined de undefined" would be worse than saying that the usage could not be read.
+ * Whether an answer has the plan, the numbers and the situation a page writes. Anything else is not
+ * drawn: "undefined de undefined", or an excess that nobody is told about, would be worse than
+ * saying that the usage could not be read.
  *
  * @param {unknown} usage what the API answered
  * @returns {usage is Usage}
@@ -46,11 +47,13 @@ export function isUsage(usage) {
     activeProjectLimit,
     activeProjects: active,
     slotsLeft,
+    overLimit,
   } = /** @type {Record<string, unknown>} */ (usage ?? {});
   return (
     (plan === 'FREE' || plan === 'PRO') &&
     Number.isInteger(activeProjectLimit) &&
     Number.isInteger(active) &&
-    Number.isInteger(slotsLeft)
+    Number.isInteger(slotsLeft) &&
+    typeof overLimit === 'boolean'
   );
 }

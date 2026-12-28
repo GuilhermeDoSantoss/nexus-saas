@@ -250,6 +250,7 @@ describe('createPlanUsage', () => {
     ['no numbers', { plan: 'FREE' }],
     ['a plan the interface does not know', usage({ plan: 'ENTERPRISE' })],
     ['a number that is none', usage({ activeProjects: '2' })],
+    ['nothing about the limit having been passed', usage({ overLimit: undefined })],
     ['nothing', null],
   ])('shows a failure, never numbers, for an answer with %s', async (_, body) => {
     fetch.mockResolvedValue(json(body));

@@ -11,8 +11,9 @@
  * (it comes with the payments, PAY-01). Until then these are the values the product owner
  * approved for development and homologation (decision GOV-38), and tests keep the copies equal:
  * the landing page, which is a static document, against this file
- * (tests/unit/product-facts.test.js), and the limit of FREE against the one the real application
- * answers (tests/e2e/runtime/plan.spec.js).
+ * (tests/unit/product-facts.test.js), and the two limits against the catalog the backend stores
+ * (PlanCatalogIntegrationTest, which reads this file as it is written: one plan per line, with the
+ * limit first).
  */
 
 /**
