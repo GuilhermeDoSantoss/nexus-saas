@@ -3,7 +3,7 @@
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
 > in every delivery. As of the last update `main`
-> (`2b479b9`, pull requests up to 101 merged) holds the whole backend planned before payments
+> (`db21dc7`, pull requests up to 102 merged) holds the whole backend planned before payments
 > (identity, isolation, organizations with suspension, members, invitations, projects, tasks, plans
 > and usage, audit, the partner read API, the OpenAPI 3.1 contract, HTTP abuse protection and
 > observability), the interface foundation (`WEB-01`: two pages served by the application, the
@@ -18,14 +18,15 @@
 > VEX, accepted ADR-010 and authorized the frontend, payments and, after the P0, asynchronous
 > processing. `WEB-01`, `WEB-02`, `WEB-03` and `WEB-04` are merged but their formal acceptance is
 > not recorded. The members and invitations screen (`WEB-06`) was merged by pull request 102 on
-> 2026-12-28 (merge `db21dc7`, pipeline green); its formal acceptance is not recorded either. No
-> payment integration exists yet. `main` is the default branch
+> 2026-12-28 (merge `db21dc7`, pipeline green); its formal acceptance is not recorded either. The
+> projects screens, first part of `WEB-07`, are in review on `feat/web-projects`; the task screens
+> are the second part. No payment integration exists yet. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2026-12-28 · **Estado do repositório:** `main` em `2b479b9` (PRs até o 101
+**Última atualização:** 2026-12-28 · **Estado do repositório:** `main` em `db21dc7` (PRs até o 102
 integrados pelo responsável), com o pipeline verde: 10 de 10 check runs, incluídos a imagem e o
-smoke test ([verificação](#verificação-da-main-depois-do-pr-101)). No merge do PR 100, 1 dos 474
+smoke test ([verificação](#verificação-da-main-depois-do-pr-102)). No merge do PR 100, 1 dos 474
 testes de navegador tinha falhado por um defeito do verificador de acessibilidade dos próprios
 testes, e não de uma tela; o PR 101 corrigiu o verificador, que passou a analisar a página em
 repouso ([causa e correção](#verificação-da-main-depois-do-pr-100)). A `main` tem todo o backend previsto antes de
@@ -44,8 +45,9 @@ seletor e aceite de convite) foram integradas no PR 100. O aceite formal do `WEB
 do `WEB-03` e do `WEB-04` ainda não foi registrado. A tela de membros e convites (`WEB-06`) foi
 integrada no PR 102, em 2026-12-28 ([registro](#membros-e-convites-web-06),
 [verificação da `main`](#verificação-da-main-depois-do-pr-102)); o aceite formal dela também não
-foi registrado. Ainda não existe integração de
-pagamento. `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
+foi registrado. As telas de projetos, primeira parte do `WEB-07`, estão em revisão na branch
+`feat/web-projects` ([registro](#projetos-web-07-primeira-parte)); as de tarefas são a segunda parte.
+Ainda não existe integração de pagamento. `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
 
 Ordem e recorte de PRs: [`DELIVERY_PLAN.md`](DELIVERY_PLAN.md) · Requisitos:
@@ -271,7 +273,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | WEB-04 | Autenticação, onboarding e seletor de organização | Jornada de primeiro acesso completa | WEB-02, ORG-03 | `Entregue para revisão` | **Integrado na `main` em 2026-12-27** pelo responsável (PR 100, merge `54a1647`; conteúdo igual ao revisado. No pipeline do merge, 1 dos 474 testes de navegador falhou por um defeito do verificador de acessibilidade dos testes, e não da tela: [verificação](#verificação-da-main-depois-do-pr-100); corrigido pelo PR 101, com o pipeline da `main` verde em `2b479b9`: [verificação](#verificação-da-main-depois-do-pr-101)). O aceite formal ainda não foi registrado, por isso o status não muda e o item não entra nos indicadores. **Implementado em 2026-12-27** (branch `feat/web-onboarding-and-organization-switcher`; [interface web](architecture/WEB_FRONTEND.md), seção 3.2; [página de aceite](architecture/INVITATIONS.md), seção 13; [registro](#autenticação-onboarding-e-seletor-de-organização-web-04)). Primeiras telas do produto, sobre os contratos que o backend já tinha. **Depois do login** a pessoa chega a `/home`, que só encaminha: sem organização, ao formulário de criação; com uma organização ativa, à página dela; nos demais casos, à lista. **Criação** (`/new-organization`): nome e identificador conferidos antes do envio com as regras do backend, chave de idempotência derivada do conteúdo (reenviar depois de uma resposta que não chegou não cria duas), recusas do backend postas no campo a que se referem; a atomicidade (organização, `OWNER`, plano FREE, consumo inicial e auditoria) continua sendo a do `ORG-02`, sem mudança. **Lista e seletor** (`/organizations` e o cabeçalho de toda página interna): cada organização com o papel da pessoa; a suspensa continua visível, rotulada e explicada. **Página da organização** (`/overview?organization=<id>`): papel, dados e situação lidos da resposta; suspensa, inexistente ou alheia têm estado próprio, e alheia é indistinguível de inexistente. **A organização da tela vem do endereço** e nada é compartilhado entre abas: duas abas trabalham em organizações diferentes sem interferência. **Aceite de convite** (`/invitation#token=…`): o token fica no fragmento, que o navegador não envia ao servidor; abrir o link não aceita nada; quem está sem sessão entra em outra aba e volta; o aceite é um pedido explícito, e as recusas finais dizem o motivo sem revelar a organização. **Sair** encerra a sessão da aplicação e a do Keycloak; **sessão encerrada** é anunciada uma vez e preserva o que foi digitado. Nenhuma autenticação paralela ao Keycloak. **Backend:** a sessão passa a publicar `displayName` (contrato OpenAPI atualizado); quatro páginas novas no catálogo de páginas, com a mesma política de conteúdo; seletores dos alertas e painéis estendidos a elas. Nenhuma migration, nenhuma dependência nova. **Executado:** lint sem achados; 714 testes de módulos (eram 589); 391 de navegador sobre o build (eram 162) e 15 contra o ambiente real com o Keycloak (eram 7); smoke da imagem com 50 verificações (eram 42), agora nas seis páginas; seis larguras de 1440 a 360 px; axe em cada página e estado; gate completo do backend com 2.864 testes (eram 2.835). As mutações estão no registro. **A revisão independente achou 15 defeitos, nenhum alto, todos corrigidos antes do primeiro commit**; os três de maior efeito eram na página do convite (o link de pular para o conteúdo e a troca de link na mesma aba perdiam ou trocavam o token) e no texto de ajuda do identificador. **Herdado do `WEB-03`, feito:** o aviso "Em construção", a primeira pergunta e a chamada final da landing passaram a dizer o que existe hoje. **Jornada de primeiro acesso completa:** atendido de ponta a ponta no navegador contra o ambiente real (entrar, criar a organização, chegar à página dela como proprietária; ser convidado, entrar a partir do convite, aceitar e chegar à organização). **Limite na data da entrega:** o convite era emitido pela API; a tela de emissão foi entregue para revisão com o `WEB-06`. As demais limitações e as decisões tomadas estão no registro |
 | WEB-05 | Dashboard | Somente dados reais do backend | WEB-07, ENT-05 | `Pendente` | — |
 | WEB-06 | Membros e convites | Conforme matriz; autorização efetiva no backend | WEB-04, ACC-04 | `Entregue para revisão` | **Integrado na `main` em 2026-12-28** pelo responsável (PR 102, merge `db21dc7`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-102)). O aceite formal ainda não foi registrado, por isso o status. Implementado em 2026-12-28 ([interface web](architecture/WEB_FRONTEND.md), seção 3.3; [administração de membros](architecture/MEMBER_ADMINISTRATION.md), seção 8; [convites](architecture/INVITATIONS.md), seção 14; [registro](#membros-e-convites-web-06)). Página `/members?organization=<id>`, sobre os contratos que o backend já tinha, sem alteração neles. **Membros:** lista de ativos e de removidos, com nome, papel e datas; troca de papel e remoção, cada uma com as consequências ditas antes da confirmação (convites revogados pela perda de autoridade, tarefas que ficam sem responsável, o que muda para quem altera o próprio papel ou sai). **Convites:** lista com a situação de cada um (pendente, aceito, revogado, vencido), criação e revogação. O link do convite aparece uma única vez, no diálogo que o criou, com o aviso de copiar antes de fechar; o diálogo não fecha enquanto o pedido está em curso; o token não é guardado, registrado nem posto em aviso. O Nexus não envia e-mail, e a tela diz isso. **Conforme a matriz:** o que cada papel encontra segue a matriz de permissões (proprietário, administrador, gestor; membro e leitor não leem a lista), e nenhum pedido que o papel não pode fazer sai do navegador. **Autorização efetiva no backend:** a tela não decide nada; cada pedido é julgado de novo, e cada recusa (último proprietário, papel que mudou no meio, pessoa já removida, convite que deixou de estar pendente, organização suspensa) tem texto próprio. Nenhuma alteração é repetida sozinha: a falha é relatada, e as listas são lidas de novo. **Backend:** só a página nova no catálogo de páginas, nos seletores dos alertas e no smoke test; nenhuma migration, rota, permissão ou mudança de contrato. **Executado:** lint sem achados; 1.054 testes de módulos (eram 714); 588 de navegador sobre o build (eram 393) e 22 contra o ambiente real com o Keycloak (eram 15); 60 de 60 mutações detectadas; smoke com 52 verificações (eram 50), nas sete páginas; seis larguras de 1440 a 360 px; axe em cada estado; gate completo do backend com 2.875 testes (eram 2.864). **A revisão independente, antes do primeiro commit, teve 18 achados (1 alto, 4 médios, 13 baixos): 16 corrigidos com teste e 2 aceitos com o motivo registrado.** O alto: um diálogo podia ser fechado com o pedido em curso, e o link de um convite já gravado se perdia. **Herdado do `WEB-03`:** o aviso "Em construção", a legenda da figura e a chamada final da landing foram revistos; a figura da lista de membros **continua ilustração rotulada, por decisão desta entrega** (uma captura dentro da landing não acompanha a largura da página e envelhece a cada mudança da tela), com as capturas reais no README e na documentação da interface. Cabe ao responsável confirmar ou pedir a troca. **Limites:** sem busca por nome e sem nome de quem foi removido (o contrato não os oferece); convite vencido só com backend simulado; leitor de tela e alto contraste não verificados; o risco `R-19` continua aberto e, nesta tela, custa mais na criação de convite. As demais limitações e as decisões tomadas estão no registro |
-| WEB-07 | Projetos, detalhes e tarefas | CRUD, estados, conflitos de versão tratados | WEB-04, TSK-03 | `Pendente` | Herda do `WEB-03`: trocar a ilustração do projeto da landing por captura real da tela e rever o aviso "Em construção" |
+| WEB-07 | Projetos, detalhes e tarefas | CRUD, estados, conflitos de versão tratados | WEB-04, TSK-03 | `Em andamento` | **Primeira parte, projetos, em revisão** (`feat/web-projects`; [interface web](architecture/WEB_FRONTEND.md), seção 3.4; [registro](#projetos-web-07-primeira-parte)): páginas `/projects` (lista, uso do plano, criação) e `/project` (dados, edição, arquivamento, participantes), sobre os contratos que o backend já tinha, sem alteração neles. Conflito de versão tratado: num `412` o que foi digitado fica, a versão atual é mostrada e nada é reenviado sozinho. **Falta a segunda parte, tarefas** (quadro, lista equivalente, estados, responsável, prazo, filtros): o item não está concluído sem ela. **Executado:** 1.290 testes de módulos (eram 1.054), 862 de navegador sobre o build (eram 588), 29 contra o ambiente real (eram 22), 79 de 79 mutações, smoke com 56 verificações, gate com 2.893 testes. Revisão independente: nenhum bloqueador, 7 achados corrigidos. Herdado do `WEB-03`: o aviso "Em construção" foi revisto; a figura do projeto na landing continua ilustração rotulada, com as capturas reais no README |
 | WEB-08 | Planos, consumo e limites | Comparação FREE × PRO; consumo real | WEB-04, ENT-05 | `Pendente` | Herda do `WEB-03`: o preço e o período do PRO na landing são texto da página (`GOV-38`); passam a ter uma única fonte quando o catálogo trouxer o preço (`PAY-01`) |
 | WEB-09 | Checkout, acompanhamento e histórico | Três meios; retomada após recarga; sem envio duplicado | WEB-08, PAY-10 | `Pendente` | — |
 | WEB-10 | Auditoria, configurações e estados de erro | Acesso negado e erros compreensíveis | WEB-04, AUD-03 | `Pendente` | Herda do `WEB-03`: com a última tela, sai o aviso "Em construção" da landing |
@@ -1170,12 +1172,12 @@ Leitura dos resultados:
 | Reaproveitamento indevido de resultado de teste observado no CI | Só o mecanismo foi confirmado (build cache restaurado em toda execução); o defeito foi reproduzido localmente (`UP-TO-DATE`) | Encerrado por `FND-11` (o gate não usa mais o build cache) |
 | Verificação dos diagramas no CI | `scripts/render-diagrams.sh --check` instala o mermaid-cli pelo npm sem lockfile e precisa de um navegador; colocar isso no pipeline é uma decisão de cadeia de suprimentos ainda não tomada. Hoje a verificação é local | `DOC-03` |
 | Renderização dos diagramas em outra máquina ou sistema operacional | Só a sessão remota (Linux) foi usada; fontes diferentes podem deslocar rótulos | `DOC-03`, junto com `FND-10` |
-| Capturas de tela das telas de produto | Existem vinte e três capturas: landing (cinco), primeiras telas de produto (oito, do `WEB-04`: criação de organização, organização criada, seletor, lista com a suspensa, organização suspensa, convite, convite aceito e a página da organização no telefone), membros e convites (cinco, do `WEB-06`: a página de quem administra, a criação de convite, a troca de papel, a visão do gestor e a página no telefone), Design System (duas) e componentes de dados (três). Projetos, tarefas, planos e auditoria ainda não têm tela, e as duas figuras de produto dentro da landing são ilustrações rotuladas; os dashboards são conferidos por laboratório, não por imagem | `WEB-05` a `WEB-10` |
+| Capturas de tela das telas de produto | Existem trinta e uma capturas: landing (cinco), primeiras telas de produto (oito, do `WEB-04`: criação de organização, organização criada, seletor, lista com a suspensa, organização suspensa, convite, convite aceito e a página da organização no telefone), membros e convites (cinco, do `WEB-06`: a página de quem administra, a criação de convite, a troca de papel, a visão do gestor e a página no telefone), projetos (oito, da primeira parte do `WEB-07`), Design System (duas) e componentes de dados (três). Tarefas, planos e auditoria ainda não têm tela, e as duas figuras de produto dentro da landing são ilustrações rotuladas; os dashboards são conferidos por laboratório, não por imagem | `WEB-05` a `WEB-10` |
 | `docker compose up --build` durante a validação dos runbooks | O build pelo Compose na sessão remota exige argumentos de proxy que o `compose.yaml` não carrega; toda subida usou `--no-build` sobre imagem construída antes. O build pelo Compose roda no CI | Job `Container image, vulnerability scan and smoke test` |
 | Saturação real do pool, resposta `403`, recusa por `readinessState`, erro de SQL em changeset novo | Nenhuma rota de negócio segura conexão ou nega por permissão; os demais exigem reconstruir a imagem | Seção "Não validado em runtime" de cada [runbook](operations/runbooks/README.md) |
 | Execução em arm64 | Só `linux/amd64` disponível | A definir |
 | Chamadas ao sandbox do PagBank | Sem credencial e sem autorização | `PAY-00`, `PAY-11` |
-| E2E de navegador das jornadas de produto | A fundação, os componentes, a landing, o onboarding e a tela de membros e convites são exercitados (588 testes sobre o build, 22 contra o ambiente real). As 24 jornadas positivas e as 16 negativas dependem das demais telas | `WEB-12`, `VAL-01` |
+| E2E de navegador das jornadas de produto | A fundação, os componentes, a landing, o onboarding, a tela de membros e convites e as telas de projetos são exercitados (862 testes sobre o build, 29 contra o ambiente real). As 24 jornadas positivas e as 16 negativas dependem das demais telas | `WEB-12`, `VAL-01` |
 | Tela de membros com leitor de tela e em `forced-colors` | A lista fora da região que anuncia o conteúdo e a borda que marca a vista escolhida do filtro foram conferidas pela árvore de acessibilidade e pelo contraste medido no Chromium, não com tecnologia assistiva | `WEB-11` |
 | Convite vencido contra a aplicação real | Exigiria esperar os 7 dias de validade; a situação é coberta com resposta simulada e nos testes do backend | `WEB-12` |
 | Diálogos da tela de membros na varredura de larguras | A varredura mede a página; os diálogos foram lidos nas capturas de desktop e são exercitados no projeto de telefone, sem medição de rolagem | `WEB-11` |
@@ -1241,6 +1243,76 @@ Keycloak, sem a identidade visual; tema escuro não existe; a direção das depe
 histórico tem teste de módulo, mas não foi observada em navegador (no Chromium dos testes a página
 não é restaurada desse cache); a revisão independente não cobriu o CSS nem a documentação. O que não foi executado está na tabela
 "Não executado".
+
+### Projetos (`WEB-07`, primeira parte)
+
+Branch `feat/web-projects`, criada da `main` em `db21dc7` (merge do PR 102). O `WEB-07` foi dividido
+em duas entregas, um PR por vez: esta, com a lista, o uso do plano, a página de um projeto e os
+participantes; e a seguinte, com as tarefas. O desenho das páginas, o que cada papel encontra e o que
+cada recusa mostra: [interface web](architecture/WEB_FRONTEND.md), seção 3.4. As regras que as telas
+seguem: [projetos](architecture/PROJECTS.md), [arquivamento](architecture/PROJECT_ARCHIVING.md),
+[participantes](architecture/PROJECT_PARTICIPANTS.md) e [planos](architecture/ENTITLEMENTS.md).
+Código em `f81d81d`; a documentação e as capturas vêm no commit seguinte.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Lint da interface | `npm run lint` (ESLint, Stylelint, html-validate, Prettier) | Sem achados |
+| Testes de módulos | `npm test` (Vitest 5.1.2, jsdom) | **1.290 testes em 44 arquivos**, 0 falhas, 0 ignorados (eram 1.054 em 32) |
+| Build de produção | `npm run build` | `dist/` com as nove páginas (`projects` e `project` são as novas) |
+| Navegador sobre o build, backend simulado | `npm run e2e -- --trace off` (Chromium, desktop e telefone) | **862 aprovados, 138 ignorados, 0 falhas** (eram 588 e 104). Os ignorados são os de teclado e a varredura de larguras, que rodam só no projeto de desktop. `project.spec.js` tem 73 cenários e `projects.spec.js`, 50: o que cada papel encontra; uso do plano com vaga, no limite, acima dele e com a leitura falhando; criação com cada recusa e sem resposta; edição só com o que mudou, sobre a versão lida; `412` em cada variante (conflito, mudança só da outra pessoa, mesmo valor, versão atual ilegível, projeto arquivado no intervalo), sem nenhum reenvio automático; arquivamento; participantes; projeto que some no meio do uso; organização suspensa; sessão encerrada |
+| Navegador contra o ambiente real | Imagens construídas da árvore do commit `f81d81d`, `docker compose up --detach --no-build --wait` sobre volume novo e `npm run e2e:runtime` | **29 aprovados** (eram 22). +5 da jornada de projetos com o Keycloak e o PostgreSQL reais: a proprietária cria pela página e a aplicação conta no plano; o mesmo projeto editado em duas abas, com `412` na segunda, o texto mantido e um segundo envio deliberado (`412` e depois `200`, nada mais); a pessoa adicionada encontra o projeto, só lê e o perde na hora em que é removida; o projeto que excederia o plano é recusado, e a página diz por quê; o arquivamento devolve a vaga. +2: as duas páginas novas sem sessão devolvem o visitante à entrada |
+| Entrega pela aplicação | `scripts/smoke-test.sh` contra o ambiente em execução | **56 verificações aprovadas**, nenhuma falha (eram 52): a seção da interface passou de 18 para 22, com as nove páginas |
+| Mutações | 79, aplicadas uma a uma por script, cada uma seguida dos testes que deveriam notá-la: 40 com testes de módulo, 37 em navegador e 2 no backend (o arquivo que cada página serve e os seletores dos alertas). As da interface rodaram em cópias da árvore, com servidor próprio cada uma; a árvore de trabalho não foi tocada | **79 de 79 detectadas.** Na primeira passada uma sobreviveu: escondida a nota que explica ao leitor por que não há nomes, nenhum teste falhava, porque a asserção lia também texto escondido. As três asserções desse tipo passaram a exigir que o texto esteja visível, e a mutação passou a ser detectada |
+| Larguras | `responsive.spec.js` (dentro dos 862) e leitura das capturas | Sem rolagem horizontal nem elemento cortado em 1440, 1366, 1024, 768, 390 e 360 px, com nomes no tamanho máximo que o campo aceita. Os diálogos não entram na varredura: foram lidos em captura |
+| Acessibilidade | axe nas duas páginas em cada estado e nos diálogos | Sem violação nas regras WCAG 2.1 A e AA verificáveis automaticamente. Leitor de tela não foi usado |
+| Teclado | `keyboard.spec.js` | Toda parada com indicador visível; o foco entra no diálogo, não chega à página por trás e volta a quem o abriu, ou ao conteúdo quando esse controle saiu da página |
+| Capturas | Jornada automatizada contra o ambiente real, com as imagens do commit `f81d81d` | Oito capturas novas, das telas de projetos, e doze refeitas, porque a navegação da organização e os textos da landing mudaram. Seis da mesma jornada saíram idênticas, pixel a pixel, às versionadas, que foram mantidas; as cinco do Design System e dos componentes não mostram nada que tenha mudado. Conflito de edição provocado por uma segunda pessoa real, e recusa do plano respondida pela API |
+| Backend | `./gradlew clean check --no-build-cache` | **2.893 testes** (1.481 unitários e de arquitetura, 1.412 de integração), 0 falhas, 0 ignorados; eram 2.875. +18, todos em `StaticPageDeliveryIntegrationTest` (de 88 para 106), pelas duas páginas novas no catálogo |
+| Dependências | `npm audit --audit-level=high` | 0 vulnerabilidades; `package.json` e `package-lock.json` inalterados |
+
+**Achados da revisão independente, feita por um revisor sem o contexto da implementação, antes do
+primeiro commit do código.** O revisor só leu: não executou build, lint nem teste. Resultado: nenhum
+bloqueador, 7 achados e algumas observações menores. Cada achado foi conferido no código, e
+cada correção tem teste, conferido por mutação: desfeita a correção, ele falha.
+
+| Severidade | Achado | Correção |
+|---|---|---|
+| Alta | A palavra "false" aparecia escrita no aviso de versão alterada: uma expressão condicional chegava à função que redesenha a tela, que não descartava valores vazios | As duas funções que montam a tela descartam valores vazios (`shared/utils/dom.js`), e não só uma delas |
+| Média | Uma adição de participante que falhava depois de a pessoa fechar o diálogo não era contada a ninguém | O desfecho aparece na página, que é lida de novo |
+| Média | O cartão de uso falava do PRO e de contratação a quem não é proprietário, contra a regra do responsável de que a contratação só aparece para o `OWNER` | Só o proprietário lê sobre o PRO |
+| Baixa | A recusa de um nome ou de uma descrição falava só do tamanho; o backend também recusa caracteres de controle, inclusive a tabulação de um texto colado de planilha | Os textos dizem os dois motivos |
+| Baixa | Uma descrição terminada em espaço não separável parecia editada sem ninguém tocar nela, e o envio poderia sobrescrever o texto de outra pessoa | A comparação usa a mesma forma normalizada nos dois lados |
+| Baixa | (Acessibilidade) O resumo do projeto era reescrito a cada releitura, dentro da região anunciada por leitor de tela | Só é reescrito quando a versão muda; o cartão de uso sai do anúncio |
+| Baixa | (Teclado) O foco se perdia ao tentar de novo a leitura do uso e ao fechar uma confirmação cujo botão de origem tinha saído da página | O foco fica no cartão e volta ao conteúdo principal, por um módulo comum aos dois tipos de diálogo |
+
+Das observações menores, foram atendidas: um texto sobre quem recebe tarefas, um comentário falso, a
+marcação de uma pessoa repetida em três listas (agora um componente), cancelamentos feitos à mão no
+lugar do utilitário existente, e uma medida e uma regra de CSS repetidas. Ficaram como estão: a frase
+"Outra pessoa alterou", que aparece também para quem edita em duas abas, porque a API não diz quem
+alterou e foi o texto pedido; e duas funções de permissão hoje iguais, porque representam permissões
+distintas da matriz.
+
+**Encontrado durante a implementação, e que já existia na `main`:**
+
+| Severidade | Achado | Correção |
+|---|---|---|
+| Média | (Teclado) Durante os cerca de 450 ms da abertura de um diálogo, Tab seguido de Enter acionava um controle da página por trás e abria um segundo diálogo sobre o primeiro. Acontecia também na tela de membros | Tab fica retido até o diálogo estar na tela, na camada compartilhada, para os três tipos de modal |
+
+**Decisões tomadas nesta entrega, para conhecimento do responsável:** (1) "Projetos" aparece na
+navegação para todo papel, porque todo papel lê os projetos de que participa; (2) a criação nunca é
+impedida pelos números da tela: quem recusa é o backend, e a tela explica; (3) a lista não tem filtro
+por situação nem busca, que o contrato não oferece; (4) a figura do projeto na landing continua
+ilustração rotulada, pelo mesmo motivo da de membros, com as capturas reais no README; (5) nenhuma
+tela oferece a contratação do PRO enquanto ela não existe.
+
+**Limitações conhecidas:** as tarefas de um projeto ainda não têm tela, e a página diz isso; uma
+criação de projeto sem resposta não pode ser repetida com segurança, porque a rota não aceita chave
+de idempotência; o leitor vê os participantes pelo final do identificador; os nomes são lidos até mil
+pessoas; o estado "acima do limite" só foi exercitado com backend simulado, porque ainda não há como
+ativar um PRO; a tela não diz quem alterou o projeto; os testes contra o ambiente real rodam
+localmente, e não no pipeline (`WEB-12`); só o Chromium é exercitado; leitor de tela e alto contraste
+não foram verificados (`WEB-11`); o risco `R-19` continua aberto e, nestas telas, custa mais na
+criação de projeto ([auditoria](BACKEND_AUDIT.md), seção 13.8).
 
 ### Membros e convites (`WEB-06`)
 

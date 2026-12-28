@@ -109,7 +109,8 @@ distingue cores.
 | Landing page em `/`: para quem é o produto, como a equipe organiza projetos e tarefas, convites e os cinco papéis, separação dos dados por organização, FREE e PRO lado a lado e perguntas frequentes. Página estática, completa sem JavaScript. Só afirma o que o backend já impõe, com a fonte de cada afirmação registrada, e diz na própria página o que ainda não existe: um aviso no topo informa que as telas descritas estão em construção, o PRO aparece com o limite e o preço aprovados para a homologação e sem contratação, e as duas figuras do produto são ilustrações rotuladas, não capturas | Implementado (`WEB-03`, em revisão): 162 testes de navegador sobre o build e 7 contra a aplicação real; 44 alterações indevidas da página e dos estilos aplicadas uma a uma, todas detectadas; conferida em seis larguras, de 1440 a 360 px. A revisão desta entrega encontrou e corrigiu a falta do anel de foco do teclado nos botões primário e secundário, presente desde a fundação | [interface web](docs/architecture/WEB_FRONTEND.md), seção 3.1, [capturas](#capturas-de-tela) |
 | Primeiras telas do produto: depois do login pelo Keycloak, quem não participa de nenhuma organização cria a sua (nome e identificador conferidos antes do envio; reenviar depois de uma resposta que não chegou não cria duas); lista de organizações e seletor no cabeçalho de toda página interna, com a organização suspensa visível e explicada; página da organização com o papel da pessoa; aceite de convite recebido por link, com o token na parte do endereço que o navegador não envia ao servidor. A organização da tela vem do endereço: duas abas trabalham em organizações diferentes sem interferência | Implementado e integrado na `main` (`WEB-04`): na data da entrega, 714 testes de módulos, 393 de navegador sobre o build e 15 contra a aplicação real com o Keycloak, incluindo a jornada de criar a organização, trocar de organização em duas abas e aceitar um convite com outra conta; cada página conferida em seis larguras, com axe e só com o teclado | [interface web](docs/architecture/WEB_FRONTEND.md), seção 3.2, [convites](docs/architecture/INVITATIONS.md), seção 13, [capturas](#capturas-de-tela) |
 | Membros e convites na interface (`/members`): quem participa da organização e com que papel, com filtro de ativos e removidos; alteração de papel e remoção com a consequência dita antes de confirmar (tarefas que ficam sem responsável, convites emitidos que são revogados); o único proprietário não se rebaixa nem sai; criação de convite com o link mostrado uma única vez, num diálogo que não fecha enquanto o pedido está em curso; lista de convites com pendente, aceito, revogado e vencido, e revogação. O Nexus não envia e-mail: quem convida entrega o link. O que a página oferece segue o papel da pessoa, e quem decide cada pedido é a API. Nenhuma alteração é repetida sozinha: resultado desconhecido é dito como tal e as listas são relidas | Implementado e integrado na `main` (`WEB-06`): na data da entrega, 1.054 testes de módulos, 588 de navegador sobre o build e 22 contra a aplicação real com o Keycloak, incluindo convidar pela tela, aceitar com a outra conta, alterar papel, remover e revogar um convite cujo link deixa de valer; 60 alterações indevidas do código aplicadas uma a uma, todas detectadas; revisão independente com 18 achados, 16 corrigidos e 2 aceitos com o motivo registrado | [interface web](docs/architecture/WEB_FRONTEND.md), seção 3.3, [administração de membros](docs/architecture/MEMBER_ADMINISTRATION.md), [convites](docs/architecture/INVITATIONS.md), seção 14, [capturas](#capturas-de-tela) |
-| Demais telas do produto: projetos e tarefas, dashboard, planos, auditoria e checkout | Planejado (P0) | [plano de entrega](docs/DELIVERY_PLAN.md) |
+| Projetos na interface (`/projects` e `/project`): lista com a situação de cada um, uso do plano em texto e num medidor, criação, edição, arquivamento com a consequência dita antes, e participantes. No limite do FREE a recusa vem do backend e a tela explica como liberar uma vaga; sobre o PRO, só o proprietário lê. Quando outra pessoa alterou o projeto no intervalo, o que foi digitado fica, a versão atual aparece no mesmo diálogo e nada é reenviado sozinho | Implementado (`WEB-07`, primeira parte, em revisão): 1.290 testes de módulos, 862 de navegador sobre o build e 29 contra a aplicação real com o Keycloak, incluindo o mesmo projeto editado em duas abas e o plano no limite; 79 alterações indevidas do código aplicadas uma a uma, todas detectadas; revisão independente sem bloqueador, com os 7 achados corrigidos | [interface web](docs/architecture/WEB_FRONTEND.md), seção 3.4, [projetos](docs/architecture/PROJECTS.md), [participantes](docs/architecture/PROJECT_PARTICIPANTS.md), [capturas](#capturas-de-tela) |
+| Demais telas do produto: tarefas, dashboard, planos, auditoria e checkout | Planejado (P0) | [plano de entrega](docs/DELIVERY_PLAN.md) |
 | Campanha adversarial do backend: 49 ataques reproduzíveis contra a pilha real (identidade, API de integração, sessão, isolamento, entrada, transporte); realm endurecido; imagens de PostgreSQL e Keycloak varridas no CI | Implementado (em revisão); a parte das páginas vem com o frontend | [campanha](docs/security/ADVERSARIAL_CAMPAIGN.md) |
 | Performance de laboratório: 50 req/s por 10 min com p95 de leitura de 3,5 a 3,8 ms e 0 falhas (hipótese do Blueprint: 200 ms); memória simulada dentro de 4 GiB | Medido em laboratório (em revisão); não é SLA de produção | [performance](docs/testing/PERFORMANCE.md) |
 | Métricas, traces, logs, dashboards e alertas | Implementado no profile `observability` (OTel Collector, Prometheus, Tempo, Loki, Grafana), com dez alertas em código | [Observabilidade](docs/operations/OBSERVABILITY.md) |
@@ -538,10 +539,11 @@ docker compose down --volumes
 Com o ambiente no ar, abra `http://localhost:8080/`: a página de entrada leva ao login no Keycloak
 (pessoa sintética `ana.synthetic`, senha gerada no `.env`) e, depois dele, ao formulário que cria a
 primeira organização. A partir daí a interface alterna entre organizações, convida pessoas,
-administra os membros (`/members`) e aceita um convite recebido por link.
+administra os membros (`/members`), aceita um convite recebido por link e cria e conduz projetos
+(`/projects`).
 `GET /actuator/health` responde, a API do navegador (`/app/api/v1`) exige a sessão do login, e a
 API de integração (`/api/v1`) exige um token do Keycloak com o scope da rota e um client vinculado
-à organização. As telas de projetos, tarefas, planos e auditoria ainda não existem: os
+à organização. As telas de tarefas, planos e auditoria ainda não existem: os
 laboratórios em `scripts/` exercitam esses fluxos de ponta a ponta, pela API.
 Se algo não subir, comece pelo runbook de
 [inicialização do ambiente](docs/operations/runbooks/environment-startup.md).
@@ -613,20 +615,20 @@ As versões exatas, os digests das imagens e as evidências de compatibilidade e
 Capturas reais do sistema em execução, com dados sintéticos; este repositório não usa imagem
 ilustrativa no lugar de evidência. A origem de cada uma (commit, como foi produzida, data) está na
 [política de capturas](docs/assets/screenshots/README.md). Hoje existem a landing page, as primeiras
-telas do produto (criação de organização, seletor, membros e convites, aceite de convite e
-organização suspensa), a referência do Design System e os estados dos componentes que conversam com a API; as demais telas
-entram conforme forem entregues.
+telas do produto (criação de organização, seletor, membros e convites, aceite de convite,
+organização suspensa e projetos), a referência do Design System e os estados dos componentes que
+conversam com a API; as demais telas entram conforme forem entregues.
 
 As capturas da landing page são da página real, servida pela aplicação. As duas figuras do produto
 que aparecem dentro dela (um projeto com suas tarefas e a lista de membros) são ilustrações
-desenhadas em HTML e CSS, rotuladas como tal na própria página. A tela de projetos ainda não
-existe. A de membros existe (capturas abaixo), e a figura dela na landing continua sendo um
-desenho, que acompanha a largura da página.
+desenhadas em HTML e CSS, rotuladas como tal na própria página. A tela de tarefas ainda não
+existe. As de membros e de projetos existem (capturas abaixo), e as figuras da landing continuam
+sendo desenhos, que acompanham a largura da página.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/assets/screenshots/web-entry-page.light.png"><img src="docs/assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links Recursos, Colaboração, Segurança, Planos e Perguntas e o botão Entrar; logo abaixo, a faixa 'Em construção', que diz que hoje a pessoa entra com a sua conta, cria organizações, alterna entre elas, convida pessoas, administra os membros e aceita um convite recebido, e que as telas de projetos e tarefas descritas na página ainda estão sendo construídas; título 'Projetos e tarefas da sua empresa em um só lugar', botões Entrar e Conhecer os recursos e a nota de que toda organização começa no plano FREE, com até 5 projetos ativos. Ao lado, a figura de um projeto com quatro tarefas em situações diferentes e o uso de 3 de 5 projetos ativos, com a legenda 'Ilustração com dados de exemplo. Esta tela ainda não está disponível.'. Abaixo começa a seção Recursos."></a>
+      <a href="docs/assets/screenshots/web-entry-page.light.png"><img src="docs/assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links Recursos, Colaboração, Segurança, Planos e Perguntas e o botão Entrar; logo abaixo, a faixa 'Em construção', que diz que hoje a pessoa entra com a sua conta, cria organizações, alterna entre elas, convida pessoas, administra os membros, aceita um convite recebido e cria e conduz projetos com os seus participantes, e que a tela de tarefas descrita na página ainda está sendo construída; título 'Projetos e tarefas da sua empresa em um só lugar', botões Entrar e Conhecer os recursos e a nota de que toda organização começa no plano FREE, com até 5 projetos ativos. Ao lado, a figura de um projeto com quatro tarefas em situações diferentes e o uso de 3 de 5 projetos ativos, com a legenda 'Ilustração com dados de exemplo. A tela de tarefas ainda não está disponível.'. Abaixo começa a seção Recursos."></a>
       <br><sub>Landing page (1440 px), no ambiente do Compose: o que o visitante vê ao abrir. A faixa no topo diz o que já funciona; a figura do projeto é uma ilustração rotulada na página. <a href="docs/assets/screenshots/web-landing-page-full.light.png">Página inteira</a>.</sub>
     </td>
     <td width="50%" valign="top">
@@ -636,7 +638,7 @@ desenho, que acompanha a largura da página.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/assets/screenshots/web-organization-switcher.light.png"><img src="docs/assets/screenshots/web-organization-switcher.light.png" alt="Página de uma organização em 1440 px com o seletor do cabeçalho aberto: sob 'Suas organizações', Agência Lume Digital com o papel Proprietário e a marca de atual, e Vértice Serviços Empresariais com o papel Gestor; abaixo, 'Ver todas as organizações' e 'Nova organização'. Atrás do menu, a página mostra a navegação da organização (Visão geral, marcada, e Membros, em parte coberta pelo menu), o papel da pessoa, os dados da organização com a situação Ativa e a nota 'Em construção'."></a>
+      <a href="docs/assets/screenshots/web-organization-switcher.light.png"><img src="docs/assets/screenshots/web-organization-switcher.light.png" alt="Página de uma organização em 1440 px com o seletor do cabeçalho aberto: sob 'Suas organizações', Agência Lume Digital com o papel Proprietário e a marca de atual, e Vértice Serviços Empresariais com o papel Gestor; abaixo, 'Ver todas as organizações' e 'Nova organização'. Atrás do menu, a página mostra o começo da navegação da organização (Visão geral, marcada; o resto fica atrás do menu), o papel da pessoa, os dados da organização com a situação Ativa e a nota 'Em construção'."></a>
       <br><sub>Seletor de organização. Trocar é seguir um link: a organização da tela vem sempre do endereço, e duas abas trabalham em organizações diferentes sem interferência.</sub>
     </td>
     <td width="50%" valign="top">
@@ -646,7 +648,7 @@ desenho, que acompanha a largura da página.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/assets/screenshots/web-members-and-invitations.light.png"><img src="docs/assets/screenshots/web-members-and-invitations.light.png" alt="Página de membros da Agência Lume Digital em 1440 px, vista pela proprietária: cabeçalho com o seletor da organização e o menu da conta; navegação da organização com 'Visão geral' e 'Membros', esta marcada; título 'Membros', o texto 'Quem participa desta organização, com qual papel, e quem foi convidado.' e o botão 'Convidar pessoa'. No cartão 'Pessoas da organização', o filtro com Ativos e Removidos e três pessoas, cada uma com a data em que entrou, o papel e os botões 'Alterar papel' e 'Remover': Bruno Synthetic, Administrador; Ana Synthetic, com a marca 'Você', Proprietário, e 'Sair da organização' no lugar de 'Remover'; Carla Synthetic, Gestor. No cartão 'Convites', a nota de que o Nexus não envia e-mail, de que o link aparece uma única vez e vale por 7 dias, e quatro convites para endereços sintéticos, cada um com a data de criação e quem criou: um pendente para Membro, com a data e a hora em que vence e o botão 'Revogar'; um revogado para Leitor; e dois aceitos, para Gestor e para Administrador."></a>
+      <a href="docs/assets/screenshots/web-members-and-invitations.light.png"><img src="docs/assets/screenshots/web-members-and-invitations.light.png" alt="Página de membros da Agência Lume Digital em 1440 px, vista pela proprietária: cabeçalho com o seletor da organização e o menu da conta; navegação da organização com 'Visão geral', 'Projetos' e 'Membros', esta marcada; título 'Membros', o texto 'Quem participa desta organização, com qual papel, e quem foi convidado.' e o botão 'Convidar pessoa'. No cartão 'Pessoas da organização', o filtro com Ativos e Removidos e três pessoas, cada uma com a data em que entrou, o papel e os botões 'Alterar papel' e 'Remover': Carla Synthetic, Gestor; Ana Synthetic, com a marca 'Você', Proprietário, e 'Sair da organização' no lugar de 'Remover'; Bruno Synthetic, Administrador. No cartão 'Convites', a nota de que o Nexus não envia e-mail, de que o link aparece uma única vez e vale por 7 dias, e quatro convites para endereços sintéticos, cada um com a data de criação e quem criou: um pendente para Membro, com a data e a hora em que vence e o botão 'Revogar'; um revogado para Leitor; e dois aceitos, para Gestor e para Administrador."></a>
       <br><sub>Membros e convites, como a proprietária vê. O que a página oferece segue o papel da pessoa; quem decide cada pedido é a API. <a href="docs/assets/screenshots/web-members-mobile.light.png">Em 390 px</a>.</sub>
     </td>
     <td width="50%" valign="top">
@@ -660,7 +662,7 @@ desenho, que acompanha a largura da página.
       <br><sub>Alteração de papel: o que mais muda é dito antes de salvar. Passar alguém a Leitor tira essa pessoa das tarefas abertas em projetos ativos.</sub>
     </td>
     <td width="50%" valign="top">
-      <a href="docs/assets/screenshots/web-members-manager-view.light.png"><img src="docs/assets/screenshots/web-members-manager-view.light.png" alt="A página de membros da Agência Lume Digital vista por quem é Gestor, em 1440 px: o texto sob o título é 'Quem participa desta organização e com qual papel.' e não há botão 'Convidar pessoa'; o cartão 'Pessoas da organização' lista Bruno Synthetic, Administrador, Ana Synthetic, Proprietário, e Carla Synthetic, com a marca 'Você', Gestor, sem nenhum botão de alteração; o cartão 'Convites' diz que quem é proprietário ou administrador convida novas pessoas e altera papéis e que, com o papel dela, a pessoa consulta a lista de membros."></a>
+      <a href="docs/assets/screenshots/web-members-manager-view.light.png"><img src="docs/assets/screenshots/web-members-manager-view.light.png" alt="A página de membros da Agência Lume Digital vista por quem é Gestor, em 1440 px: o texto sob o título é 'Quem participa desta organização e com qual papel.' e não há botão 'Convidar pessoa'; o cartão 'Pessoas da organização' lista Carla Synthetic, com a marca 'Você', Gestor, Ana Synthetic, Proprietário, e Bruno Synthetic, Administrador, sem nenhum botão de alteração; o cartão 'Convites' diz que quem é proprietário ou administrador convida novas pessoas e altera papéis e que, com o papel dela, a pessoa consulta a lista de membros."></a>
       <br><sub>A mesma página para quem é Gestor: consulta a lista, sem botões de alteração e sem a lista de convites.</sub>
     </td>
   </tr>
@@ -670,8 +672,38 @@ desenho, que acompanha a largura da página.
       <br><sub>Convite aberto pelo link, em 390 px. Abrir não aceita nada, e o token fica na parte do endereço que o navegador não envia ao servidor.</sub>
     </td>
     <td width="50%" valign="top" align="center">
-      <a href="docs/assets/screenshots/web-invitation-accepted-mobile.light.png"><img src="docs/assets/screenshots/web-invitation-accepted-mobile.light.png" width="260" alt="Depois do aceite, em 390 px: página de Vértice Serviços Empresariais com a navegação da organização (Visão geral e Membros), o papel Gestor e a descrição dele, os dados da organização com a situação Ativa e, sobre o fim da página, o aviso 'Convite aceito', que diz que a pessoa agora participa de Vértice Serviços Empresariais como Gestor."></a>
+      <a href="docs/assets/screenshots/web-invitation-accepted-mobile.light.png"><img src="docs/assets/screenshots/web-invitation-accepted-mobile.light.png" width="260" alt="Depois do aceite, em 390 px: página de Vértice Serviços Empresariais com a navegação da organização (Visão geral, Projetos e Membros), o papel Gestor e a descrição dele, os dados da organização com a situação Ativa e, sobre o fim da página, o aviso 'Convite aceito', que diz que a pessoa agora participa de Vértice Serviços Empresariais como Gestor."></a>
       <br><sub>Depois do aceite: a pessoa chega à organização que convidou, com o papel recebido.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/web-projects-and-plan-usage.light.png"><img src="docs/assets/screenshots/web-projects-and-plan-usage.light.png" alt="Página 'Projetos' da Agência Lume Digital em 1440 px, vista pela proprietária: navegação da organização com 'Visão geral', 'Projetos', esta marcada, e 'Membros'; o texto 'Todos os projetos desta organização, dos mais recentes aos mais antigos.' e o botão 'Novo projeto'. No cartão 'Projetos da organização', quatro projetos com nome, descrição, data de criação e situação: Portal do cliente, Campanha de lançamento e Integração com o ERP, ativos, e Site institucional 2026, arquivado. Ao lado, o cartão 'Uso do plano', com o selo 'Plano FREE', a frase '3 de 5 projetos ativos', um medidor preenchido até três quintos e a nota de que restam 2 vagas e de que projetos arquivados não contam no limite."></a>
+      <br><sub>Projetos de uma organização e o uso do plano. O medidor informa; quem decide se cabe mais um projeto é a API. <a href="docs/assets/screenshots/web-projects-mobile.light.png">Em 390 px, no limite do plano</a>.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/web-project-version-conflict.light.png"><img src="docs/assets/screenshots/web-project-version-conflict.light.png" alt="Diálogo 'Editar projeto' sobre a página do projeto, em 1440 px, depois de um salvamento recusado porque outra pessoa alterou o projeto. No topo, o aviso 'O projeto mudou enquanto você editava', que diz que as alterações ainda não foram salvas. Abaixo, um quadro diz que outra pessoa alterou o mesmo campo, mostra o nome atual, 'Portal de autoatendimento', avisa que salvar de novo substitui a versão atual e oferece o botão 'Usar a versão atual'. O campo 'Nome' continua com o que a pessoa tinha digitado, 'Portal do cliente e de parceiros'. No fim, os botões 'Salvar alterações' e 'Cancelar'."></a>
+      <br><sub>Duas pessoas editaram o mesmo projeto. O que foi digitado fica, a versão atual aparece no mesmo diálogo, e só um segundo envio, feito pela pessoa, a substitui.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/web-project-details.light.png"><img src="docs/assets/screenshots/web-project-details.light.png" alt="Página do projeto Portal do cliente em 1440 px, vista pela proprietária: o caminho de volta para os projetos da organização, o nome, a situação 'Ativo', a data de criação e os botões 'Editar' e 'Arquivar'; o cartão 'Descrição'; o cartão 'Participantes', com o botão 'Adicionar participantes' e três pessoas com a data desde que participam: Carla Synthetic e Bruno Synthetic, com o botão 'Remover', e Ana Synthetic, com a marca 'Você' e o botão 'Sair do projeto'; por fim, a nota de que a tela de tarefas do projeto ainda está sendo construída."></a>
+      <br><sub>Página de um projeto. <a href="docs/assets/screenshots/web-project-archived-mobile.light.png">Um projeto arquivado, em 390 px</a>: só consulta, sem nenhum botão de alteração.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/web-project-creation-plan-limit.light.png"><img src="docs/assets/screenshots/web-project-creation-plan-limit.light.png" alt="Diálogo 'Novo projeto' sobre a página de projetos, em 1440 px, depois de uma criação recusada: o aviso 'O plano não tem vaga para outro projeto ativo' diz que nada foi criado, que arquivar um projeto que não esteja mais em uso libera uma vaga, e que o plano PRO permite mais projetos ativos, com a contratação pelo Nexus ainda não disponível. O campo 'Nome' continua com 'Central de relatórios'. Atrás do diálogo, a lista de projetos e o cartão de uso do plano com o medidor cheio, em cor de atenção."></a>
+      <br><sub>O sexto projeto no plano FREE: a API recusa, e a tela diz o que libera uma vaga. Sobre o PRO, só o proprietário lê.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/web-project-creation.light.png"><img src="docs/assets/screenshots/web-project-creation.light.png" alt="Diálogo 'Novo projeto' sobre a página de projetos, em 1440 px: campo 'Nome' preenchido com Portal do cliente e com o anel de foco, campo 'Descrição (opcional)' preenchido, a ajuda de cada campo com o limite de caracteres e os botões 'Criar projeto' e 'Cancelar'. No canto, três avisos 'Projeto criado', um de cada projeto criado logo antes."></a>
+      <br><sub>Criação de projeto.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/web-project-participants-addition.light.png"><img src="docs/assets/screenshots/web-project-participants-addition.light.png" alt="Diálogo 'Adicionar participantes a Portal do cliente' sobre a página do projeto, em 1440 px: a explicação de que quem participa passa a ver o projeto e, se não tiver o papel de leitor, pode receber tarefas dele; a confirmação 'Bruno Synthetic agora participa de Portal do cliente.'; a lista de pessoas ativas da organização, com o botão 'Adicionar' para Carla Synthetic e o selo 'Já participa' para Ana Synthetic, com a marca 'Você', e para Bruno Synthetic; e o botão 'Concluir'."></a>
+      <br><sub>Participantes: o diálogo continua aberto para adicionar várias pessoas, e cada adição é confirmada nele.</sub>
     </td>
   </tr>
   <tr>
@@ -680,7 +712,7 @@ desenho, que acompanha a largura da página.
       <br><sub>Referência do Design System (ferramenta de desenvolvimento; os dados mostrados são fictícios).</sub>
     </td>
     <td width="50%" valign="top" align="center">
-      <a href="docs/assets/screenshots/web-entry-page-mobile.light.png"><img src="docs/assets/screenshots/web-entry-page-mobile.light.png" width="260" alt="Primeira tela da landing page em 390 px de largura: o cabeçalho fica só com a marca e o botão Entrar, a faixa 'Em construção' ocupa cinco linhas acima do título, o título e o texto passam a uma coluna sem rolagem horizontal, os botões Entrar e Conhecer os recursos ocupam a largura da tela e, abaixo deles, começa a figura do projeto."></a>
+      <a href="docs/assets/screenshots/web-entry-page-mobile.light.png"><img src="docs/assets/screenshots/web-entry-page-mobile.light.png" width="260" alt="Primeira tela da landing page em 390 px de largura: o cabeçalho fica só com a marca e o botão Entrar, a faixa 'Em construção' ocupa seis linhas acima do título, o título e o texto passam a uma coluna sem rolagem horizontal, os botões Entrar e Conhecer os recursos ocupam a largura da tela e, abaixo deles, começa a figura do projeto."></a>
       <br><sub>A landing page em 390 px, ao abrir.</sub>
     </td>
   </tr>

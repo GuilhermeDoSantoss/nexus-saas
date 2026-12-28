@@ -17,7 +17,11 @@
 > tabs work on two organizations without interfering. `WEB-06` delivered the members and
 > invitations screen: the list of members with the role of each one, role change and removal with
 > their consequences said before the confirmation, and invitations whose link is shown once and
-> kept nowhere. The other screens (projects, tasks, plans, payments) come in the next deliveries.
+> kept nowhere. The first part of `WEB-07` delivered the projects screens: the list with the usage
+> of the plan, creation, and the page of a project with edition, archiving and participants. An
+> edition that finds the project changed by someone else keeps what was typed, shows the current
+> version and is never sent again by the page. The other screens (tasks, dashboard, plans, audit,
+> payments) come in the next deliveries.
 
 Decisão: [ADR-010](../adr/ADR-010-framework-free-frontend.md). Regras de código:
 [`guidelines_frontend.md`](../../.junie/guidelines_frontend.md). Sessão e login:
@@ -34,33 +38,48 @@ Decisão: [ADR-010](../adr/ADR-010-framework-free-frontend.md). Regras de códig
 | `/new-organization` | `frontend/new-organization.html` | Criação de uma organização: a primeira tela de quem ainda não participa de nenhuma e o caminho para mais uma | Idem |
 | `/overview?organization=<id>` | `frontend/overview.html` | Página de uma organização: nome, identificador, situação e o papel da pessoa. Organização suspensa e organização que não é da pessoa têm estado próprio | Idem; quem não participa da organização recebe "não encontrada" |
 | `/members?organization=<id>` | `frontend/members.html` | Membros e convites de uma organização (seção 3.3): quem participa e com que papel, alteração de papel, remoção, criação de convite com o link mostrado uma única vez, lista de convites e revogação | Idem; o que a página oferece segue o papel da pessoa, e quem decide cada pedido é a API |
+| `/projects?organization=<id>` | `frontend/projects.html` | Projetos de uma organização (seção 3.4): a lista, com a situação de cada um, o uso do plano (quantos projetos ativos de quantos o plano permite) e a criação | Idem; proprietário e administrador veem todos os projetos, os demais papéis só aqueles de que participam |
+| `/project?organization=<id>&project=<id>` | `frontend/project.html` | Um projeto (seção 3.4): dados, edição, arquivamento e participantes. Uma edição que encontra o projeto alterado por outra pessoa mantém o que foi digitado e mostra a versão atual | Idem; projeto inexistente, de outra organização ou que o papel não lê recebe o mesmo "não encontramos este projeto" |
 | `/invitation#token=<token>` | `frontend/invitation.html` | Aceite de um convite recebido por link | Qualquer pessoa abre; só aceita quem entrou com o e-mail convidado e confirmado |
 | `/styleguide.html` | `frontend/styleguide.html` | Referência do Design System, com cada componente e seus estados | Só o servidor de desenvolvimento; não entra no build nem na imagem |
 
 Quem entra hoje cria uma organização, alterna entre as de que participa, aceita um convite
-recebido por link (seção 3.2), convida pessoas e administra os membros (seção 3.3). Projetos,
-tarefas, planos e auditoria ainda não têm tela.
+recebido por link (seção 3.2), convida pessoas, administra os membros (seção 3.3) e cria e conduz
+projetos com os seus participantes (seção 3.4). Tarefas, dashboard, planos e auditoria ainda não
+têm tela.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links das seções e o botão Entrar; a faixa 'Em construção', que diz que hoje a pessoa entra com a sua conta, cria organizações, alterna entre elas, convida pessoas, administra os membros e aceita um convite recebido; título 'Projetos e tarefas da sua empresa em um só lugar'; botões Entrar e Conhecer os recursos; à direita, a ilustração de um projeto com quatro tarefas e o uso do plano, com a legenda 'Ilustração com dados de exemplo. Esta tela ainda não está disponível.'."><br><sub>Landing page: o que o visitante vê ao abrir.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links das seções e o botão Entrar; a faixa 'Em construção', que diz que hoje a pessoa entra com a sua conta, cria organizações, alterna entre elas, convida pessoas, administra os membros, aceita um convite recebido e cria e conduz projetos com os seus participantes; título 'Projetos e tarefas da sua empresa em um só lugar'; botões Entrar e Conhecer os recursos; à direita, a ilustração de um projeto com quatro tarefas e o uso do plano, com a legenda 'Ilustração com dados de exemplo. A tela de tarefas ainda não está disponível.'."><br><sub>Landing page: o que o visitante vê ao abrir.</sub></td>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-organization-creation.light.png" alt="Formulário de primeiro acesso em 1440 px, depois do login pelo Keycloak: cabeçalho com a marca, o seletor 'Organizações' e o menu da conta com o nome da pessoa sintética; título 'Crie sua organização' com as boas-vindas; campo 'Nome da organização' preenchido com Agência Lume Digital; campo 'Identificador' com agencia-lume-digital, derivado do nome, e a ajuda de que ele é único na plataforma e não pode ser alterado depois; botão 'Criar organização'; quadro 'O que acontece ao criar': a pessoa passa a ser a proprietária, a organização começa no plano FREE com até 5 projetos ativos, e a criação fica na trilha de auditoria."><br><sub>Primeiro acesso: quem não participa de nenhuma organização chega direto ao formulário.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-organization-switcher.light.png" alt="Página de uma organização em 1440 px com o seletor do cabeçalho aberto: sob 'Suas organizações', Agência Lume Digital com o papel Proprietário e a marca de atual, e Vértice Serviços Empresariais com o papel Gestor; abaixo, 'Ver todas as organizações' e 'Nova organização'. Atrás do menu, a página mostra a navegação da organização (Visão geral, marcada, e Membros, em parte coberta pelo menu), o papel da pessoa, os dados da organização com a situação Ativa e a nota 'Em construção'."><br><sub>Seletor de organização: trocar é seguir um link, e a organização da tela é sempre a do endereço.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-organization-switcher.light.png" alt="Página de uma organização em 1440 px com o seletor do cabeçalho aberto: sob 'Suas organizações', Agência Lume Digital com o papel Proprietário e a marca de atual, e Vértice Serviços Empresariais com o papel Gestor; abaixo, 'Ver todas as organizações' e 'Nova organização'. Atrás do menu, a página mostra o começo da navegação da organização (Visão geral, marcada; o resto fica atrás do menu), o papel da pessoa, os dados da organização com a situação Ativa e a nota 'Em construção'."><br><sub>Seletor de organização: trocar é seguir um link, e a organização da tela é sempre a do endereço.</sub></td>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-organization-suspended.light.png" alt="Página de uma organização suspensa em 1440 px: o seletor do cabeçalho mostra Vértice Serviços Empresariais; no lugar dos dados, um aviso com o título 'Vértice Serviços Empresariais está suspensa', a explicação de que os dados estão preservados mas nada pode ser consultado ou alterado até a reativação, e de que só a equipe que opera o Nexus suspende e reativa; abaixo, o botão 'Ver suas organizações'."><br><sub>Organização suspensa: continua visível, com explicação e sem acesso aos dados.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-members-and-invitations.light.png" alt="Página de membros da Agência Lume Digital em 1440 px, vista pela proprietária: cabeçalho com o seletor da organização e o menu da conta; navegação da organização com 'Visão geral' e 'Membros', esta marcada; título 'Membros', o texto 'Quem participa desta organização, com qual papel, e quem foi convidado.' e o botão 'Convidar pessoa'. No cartão 'Pessoas da organização', o filtro com Ativos e Removidos e três pessoas, cada uma com a data em que entrou, o papel e os botões 'Alterar papel' e 'Remover': Bruno Synthetic, Administrador; Ana Synthetic, com a marca 'Você', Proprietário, e 'Sair da organização' no lugar de 'Remover'; Carla Synthetic, Gestor. No cartão 'Convites', a nota de que o Nexus não envia e-mail, de que o link aparece uma única vez e vale por 7 dias, e quatro convites para endereços sintéticos, cada um com a data de criação e quem criou: um pendente para Membro, com a data e a hora em que vence e o botão 'Revogar'; um revogado para Leitor; e dois aceitos, para Gestor e para Administrador."><br><sub>Membros e convites, como a proprietária vê (seção 3.3). <a href="../assets/screenshots/web-members-mobile.light.png">Em 390 px</a>.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-members-and-invitations.light.png" alt="Página de membros da Agência Lume Digital em 1440 px, vista pela proprietária: cabeçalho com o seletor da organização e o menu da conta; navegação da organização com 'Visão geral', 'Projetos' e 'Membros', esta marcada; título 'Membros', o texto 'Quem participa desta organização, com qual papel, e quem foi convidado.' e o botão 'Convidar pessoa'. No cartão 'Pessoas da organização', o filtro com Ativos e Removidos e três pessoas, cada uma com a data em que entrou, o papel e os botões 'Alterar papel' e 'Remover': Carla Synthetic, Gestor; Ana Synthetic, com a marca 'Você', Proprietário, e 'Sair da organização' no lugar de 'Remover'; Bruno Synthetic, Administrador. No cartão 'Convites', a nota de que o Nexus não envia e-mail, de que o link aparece uma única vez e vale por 7 dias, e quatro convites para endereços sintéticos, cada um com a data de criação e quem criou: um pendente para Membro, com a data e a hora em que vence e o botão 'Revogar'; um revogado para Leitor; e dois aceitos, para Gestor e para Administrador."><br><sub>Membros e convites, como a proprietária vê (seção 3.3). <a href="../assets/screenshots/web-members-mobile.light.png">Em 390 px</a>.</sub></td>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-invitation-creation.light.png" alt="Diálogo 'Convidar pessoa' sobre a página de membros de Vértice Serviços Empresariais, em 1440 px: campo 'E-mail da pessoa' preenchido com um endereço sintético e a ajuda de que, para aceitar, a pessoa precisa entrar no Nexus com esse e-mail, já verificado; grupo 'Papel na organização' com os cinco papéis e a descrição de cada um, Gestor escolhido e com o anel de foco; a nota de que o Nexus não envia e-mail e de que no próximo passo o link do convite aparece uma única vez; botões 'Criar convite' e 'Cancelar'."><br><sub>Criação de convite. O passo seguinte, que mostra o link uma única vez, não é capturado: o link carrega o token.</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-member-role-change.light.png" alt="Diálogo 'Alterar o papel de Carla Synthetic' sobre a página de membros, em 1440 px: grupo 'Novo papel' com os cinco papéis e a descrição de cada um, Leitor escolhido; quadro 'O que mais muda', que avisa que as tarefas abertas atribuídas a essa pessoa em projetos ativos ficam sem responsável e que voltar a outro papel depois não as devolve; botões 'Salvar papel' e 'Cancelar'."><br><sub>Alteração de papel: o que mais muda é dito antes de salvar.</sub></td>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-members-manager-view.light.png" alt="A página de membros da Agência Lume Digital vista por quem é Gestor, em 1440 px: o texto sob o título é 'Quem participa desta organização e com qual papel.' e não há botão 'Convidar pessoa'; o cartão 'Pessoas da organização' lista Bruno Synthetic, Administrador, Ana Synthetic, Proprietário, e Carla Synthetic, com a marca 'Você', Gestor, sem nenhum botão de alteração; o cartão 'Convites' diz que quem é proprietário ou administrador convida novas pessoas e altera papéis e que, com o papel dela, a pessoa consulta a lista de membros."><br><sub>A mesma página para quem é Gestor: só a lista de membros.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-members-manager-view.light.png" alt="A página de membros da Agência Lume Digital vista por quem é Gestor, em 1440 px: o texto sob o título é 'Quem participa desta organização e com qual papel.' e não há botão 'Convidar pessoa'; o cartão 'Pessoas da organização' lista Carla Synthetic, com a marca 'Você', Gestor, Ana Synthetic, Proprietário, e Bruno Synthetic, Administrador, sem nenhum botão de alteração; o cartão 'Convites' diz que quem é proprietário ou administrador convida novas pessoas e altera papéis e que, com o papel dela, a pessoa consulta a lista de membros."><br><sub>A mesma página para quem é Gestor: só a lista de membros.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-projects-and-plan-usage.light.png" alt="Página 'Projetos' da Agência Lume Digital em 1440 px, vista pela proprietária: navegação da organização com 'Visão geral', 'Projetos', esta marcada, e 'Membros'; o texto 'Todos os projetos desta organização, dos mais recentes aos mais antigos.' e o botão 'Novo projeto'. No cartão 'Projetos da organização', quatro projetos com nome, descrição, data de criação e situação: Portal do cliente, Campanha de lançamento e Integração com o ERP, ativos, e Site institucional 2026, arquivado. Ao lado, o cartão 'Uso do plano', com o selo 'Plano FREE', a frase '3 de 5 projetos ativos', um medidor preenchido até três quintos e a nota de que restam 2 vagas e de que projetos arquivados não contam no limite."><br><sub>Projetos de uma organização e o uso do plano. O medidor informa; quem decide se cabe mais um projeto é a API. <a href="../assets/screenshots/web-projects-mobile.light.png">Em 390 px, no limite do plano</a>.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-project-version-conflict.light.png" alt="Diálogo 'Editar projeto' sobre a página do projeto, em 1440 px, depois de um salvamento recusado porque outra pessoa alterou o projeto. No topo, o aviso 'O projeto mudou enquanto você editava', que diz que as alterações ainda não foram salvas. Abaixo, um quadro diz que outra pessoa alterou o mesmo campo, mostra o nome atual, 'Portal de autoatendimento', avisa que salvar de novo substitui a versão atual e oferece o botão 'Usar a versão atual'. O campo 'Nome' continua com o que a pessoa tinha digitado, 'Portal do cliente e de parceiros'. No fim, os botões 'Salvar alterações' e 'Cancelar'."><br><sub>Duas pessoas editaram o mesmo projeto. O que foi digitado fica, a versão atual aparece no mesmo diálogo, e só um segundo envio, feito pela pessoa, a substitui.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-project-details.light.png" alt="Página do projeto Portal do cliente em 1440 px, vista pela proprietária: o caminho de volta para os projetos da organização, o nome, a situação 'Ativo', a data de criação e os botões 'Editar' e 'Arquivar'; o cartão 'Descrição'; o cartão 'Participantes', com o botão 'Adicionar participantes' e três pessoas com a data desde que participam: Carla Synthetic e Bruno Synthetic, com o botão 'Remover', e Ana Synthetic, com a marca 'Você' e o botão 'Sair do projeto'; por fim, a nota de que a tela de tarefas do projeto ainda está sendo construída."><br><sub>Página de um projeto. <a href="../assets/screenshots/web-project-archived-mobile.light.png">Um projeto arquivado, em 390 px</a>: só consulta, sem nenhum botão de alteração.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-project-creation-plan-limit.light.png" alt="Diálogo 'Novo projeto' sobre a página de projetos, em 1440 px, depois de uma criação recusada: o aviso 'O plano não tem vaga para outro projeto ativo' diz que nada foi criado, que arquivar um projeto que não esteja mais em uso libera uma vaga, e que o plano PRO permite mais projetos ativos, com a contratação pelo Nexus ainda não disponível. O campo 'Nome' continua com 'Central de relatórios'. Atrás do diálogo, a lista de projetos e o cartão de uso do plano com o medidor cheio, em cor de atenção."><br><sub>O sexto projeto no plano FREE: a API recusa, e a tela diz o que libera uma vaga. Sobre o PRO, só o proprietário lê.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-project-creation.light.png" alt="Diálogo 'Novo projeto' sobre a página de projetos, em 1440 px: campo 'Nome' preenchido com Portal do cliente e com o anel de foco, campo 'Descrição (opcional)' preenchido, a ajuda de cada campo com o limite de caracteres e os botões 'Criar projeto' e 'Cancelar'. No canto, três avisos 'Projeto criado', um de cada projeto criado logo antes."><br><sub>Criação de projeto.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-project-participants-addition.light.png" alt="Diálogo 'Adicionar participantes a Portal do cliente' sobre a página do projeto, em 1440 px: a explicação de que quem participa passa a ver o projeto e, se não tiver o papel de leitor, pode receber tarefas dele; a confirmação 'Bruno Synthetic agora participa de Portal do cliente.'; a lista de pessoas ativas da organização, com o botão 'Adicionar' para Carla Synthetic e o selo 'Já participa' para Ana Synthetic, com a marca 'Você', e para Bruno Synthetic; e o botão 'Concluir'."><br><sub>Participantes: o diálogo continua aberto para adicionar várias pessoas, e cada adição é confirmada nele.</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-invitation-acceptance-mobile.light.png" width="260" alt="Aceite de convite em 390 px, para quem já tem sessão: título 'Aceitar convite'; o texto diz com que conta a pessoa entrou e que, ao aceitar, ela passa a participar da organização que enviou o convite, com o papel definido por quem convidou; a nota diz que o convite vale para o e-mail que o recebeu e só pode ser usado uma vez; botões 'Aceitar convite' e 'Agora não'."><br><sub>Convite aberto pelo link, em 390 px: abrir não aceita nada.</sub></td>
-    <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-invitation-accepted-mobile.light.png" width="260" alt="Depois do aceite, em 390 px: página de Vértice Serviços Empresariais com a navegação da organização (Visão geral e Membros), o papel Gestor e a descrição dele, os dados da organização com a situação Ativa e, sobre o fim da página, o aviso 'Convite aceito', que diz que a pessoa agora participa de Vértice Serviços Empresariais como Gestor."><br><sub>Depois do aceite: a pessoa chega à organização que convidou, com o papel recebido.</sub></td>
+    <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-invitation-accepted-mobile.light.png" width="260" alt="Depois do aceite, em 390 px: página de Vértice Serviços Empresariais com a navegação da organização (Visão geral, Projetos e Membros), o papel Gestor e a descrição dele, os dados da organização com a situação Ativa e, sobre o fim da página, o aviso 'Convite aceito', que diz que a pessoa agora participa de Vértice Serviços Empresariais como Gestor."><br><sub>Depois do aceite: a pessoa chega à organização que convidou, com o papel recebido.</sub></td>
   </tr>
 </table>
 
@@ -82,7 +101,8 @@ URL.
 frontend/
 ├── index.html, home.html,         páginas do produto (entradas do build)
 │   organizations.html, new-organization.html,
-│   overview.html, members.html, invitation.html
+│   overview.html, projects.html, project.html,
+│   members.html, invitation.html
 ├── styleguide.html                referência do Design System (só desenvolvimento)
 ├── content-security-policy.js     política dos documentos, espelho da que o backend envia
 ├── src/
@@ -91,21 +111,24 @@ frontend/
 │   │   ├── home/                  início de quem entrou: para onde cada pessoa segue
 │   │   ├── organizations/         lista, criação e página de uma organização
 │   │   ├── members/               membros e convites de uma organização; aceite de convite
+│   │   ├── projects/              lista de projetos com o uso do plano; página de um projeto
 │   │   └── styleguide/            referência do Design System
 │   └── shared/
 │       ├── api/                   cliente HTTP, CSRF, Problem Details, mensagens de erro, sessão,
 │       │                          organizações, escopo de organização, paginação por cursor,
-│       │                          idempotência
+│       │                          idempotência, caminho de um recurso
 │       ├── components/            início comum das páginas internas, cabeçalho com seletor de
 │       │                          organização, navegação e estados de uma organização, avatar,
 │       │                          botão ocupado, confirmação, diálogo, campos, estado vazio,
 │       │                          estado de erro, formulário, paginação, lista paginada, sessão
-│       │                          encerrada, ícone, toast
+│       │                          encerrada, ícone, toast, diálogo de alteração, o que as partes
+│       │                          de uma página pedem a ela, Tab retido enquanto um modal abre,
+│       │                          linha de detalhes de um item, item de uma pessoa, retorno do foco
 │       ├── styles/                tokens, tema do Bootstrap, base, layout, componentes, fontes
 │       ├── brand/                 símbolo do Nexus (também é o favicon)
 │       └── utils/                 construção segura de DOM, cancelamento, página restaurada,
 │                                  endereços das páginas, identificadores, papéis, permissões por
-│                                  papel, datas
+│                                  papel, datas, mescla de versões
 └── tests/
     ├── unit/                      Vitest + jsdom
     └── e2e/                       Playwright: pages/ (backend simulado) e runtime/ (aplicação real)
@@ -231,7 +254,7 @@ de entrada quando o navegador já tem sessão e mostra o aviso de sessão encerr
 
 | Bloco | Âncora | O que traz |
 |---|---|---|
-| Aviso de disponibilidade | — | "Em construção": o que funciona hoje (a entrada com a conta, a criação de organizações, a troca entre elas, os convites, a administração de membros e o aceite de um convite recebido) e que as telas de projetos e tarefas ainda estão sendo construídas |
+| Aviso de disponibilidade | — | "Em construção": o que funciona hoje (a entrada com a conta, a criação de organizações, a troca entre elas, os convites, a administração de membros, o aceite de um convite recebido e os projetos com os seus participantes) e que a tela de tarefas ainda está sendo construída |
 | Apresentação | — | Título, resumo, "Entrar", "Conhecer os recursos", o limite do FREE e a ilustração de um projeto |
 | Recursos | `#features` | Projetos com participantes, tarefas com responsável, prazo e situação, arquivamento e uso do plano aberto à equipe |
 | Colaboração | `#collaboration` | Três passos (criação da organização, convite por link, aceite pela pessoa convidada), a ilustração da lista de membros e o que cada um dos cinco papéis pode fazer |
@@ -253,9 +276,9 @@ Regras da página, que valem para qualquer texto público do produto:
   ainda não encontra todas as telas. Por isso o aviso "Em construção" é a primeira coisa do
   conteúdo, os passos da colaboração são descritos, e não escritos como ações que a página
   oferece, e a chamada final promete só o que existe: a entrada, a criação da organização, os
-  convites e a administração de membros. O aviso encurta a cada tela entregue (encurtou com
-  `WEB-04` e com `WEB-06`; faltam `WEB-05` e `WEB-07` a `WEB-10`) e sai com a última; a revisão
-  `WEB-11` confere.
+  convites, a administração de membros e os projetos. O aviso encurta a cada tela entregue
+  (encurtou com `WEB-04`, com `WEB-06` e com a primeira parte do `WEB-07`; faltam as tarefas do
+  `WEB-07`, `WEB-05` e `WEB-08` a `WEB-10`) e sai com a última; a revisão `WEB-11` confere.
 - **Não promete mais do que a aplicação garante.** A senha fica no provedor de identidade, que faz
   parte do produto: a página diz que a aplicação não a recebe, e não que ela não é guardada. A
   auditoria é imutável para a aplicação; quem administra o banco está fora dessa garantia
@@ -265,8 +288,9 @@ Regras da página, que valem para qualquer texto público do produto:
   comercial.
 - **Ilustração é rotulada.** As duas figuras do produto são desenhadas com os componentes do
   Design System e dados de exemplo. Cada uma é uma imagem única para tecnologia assistiva
-  (`role="img"` com descrição) e traz uma legenda. A do projeto diz "Ilustração com dados de
-  exemplo. Esta tela ainda não está disponível.", porque a tela chega com `WEB-07`. A da lista de
+  (`role="img"` com descrição) e traz uma legenda. A do projeto mostra um projeto com as suas
+  tarefas e diz "Ilustração com dados de exemplo. A tela de tarefas ainda não está disponível.":
+  a página do projeto existe (seção 3.4), e as tarefas chegam com a segunda parte do `WEB-07`. A da lista de
   membros diz só "Ilustração com dados de exemplo.": a tela existe desde `WEB-06` (seção 3.3), e
   a figura continua sendo um desenho, e não uma captura, porque o desenho acompanha a largura da
   página e as capturas reais da tela ficam na documentação (seção 1). A descrição diz o que a
@@ -466,10 +490,11 @@ com o papel em vigor naquele instante, e a tela trata a recusa.
 | Membro e Leitor | Não leem: a página diz "Seu papel não dá acesso aos membros", com o papel da pessoa e o caminho de volta. Nenhum pedido de membros sai do navegador | Idem |
 
 O cabeçalho da página e o da visão geral ganharam a navegação da organização
-(`shared/components/organization-nav.js`): "Visão geral" e "Membros", com a atual marcada por
-`aria-current`. Só aparece quando há mais de uma seção a oferecer: para membro e leitor, para uma
-organização suspensa e para um endereço que não é de uma organização da pessoa, ela não é
-desenhada.
+(`shared/components/organization-nav.js`): "Visão geral", "Projetos" (desde a seção 3.4) e
+"Membros", com a atual marcada por `aria-current`. "Membros" só é oferecida a quem lê a lista de
+membros; membro e leitor veem as outras duas, e na página de membros, que eles não leem, nenhuma
+aparece marcada. Para uma organização suspensa e para um endereço que não é de uma organização da
+pessoa, a navegação não é desenhada.
 
 | Estado da página | Quando | O que mostra |
 |---|---|---|
@@ -590,7 +615,8 @@ foi atualizada, porque o mesmo texto aparece num aviso sobre a página e dentro 
 diálogo a releitura só acontece quando ele fecha.
 
 Num diálogo de formulário (papel, convite), as regras estão num só lugar
-(`openChangeDialog`, em `features/members/people-view.js`):
+(`openChangeDialog`, hoje em `shared/components/change-dialog.js`, de onde as telas de projetos
+também o usam):
 
 - **Enquanto o pedido está em curso, o diálogo não pode ser deixado**: Escape, o clique fora e o
   botão de fechar não fazem nada, e "Cancelar" fica desabilitado. A alteração não pode ser
@@ -609,7 +635,8 @@ de o diálogo aparecer. O fundo escurecido já impede um segundo clique; para o 
 nada equivalente, e Enter repetido sobre o botão ainda com foco abria um diálogo sobre o outro
 (medido no Chromium: três toques, três diálogos, com a armadilha de foco de todos quebrada). A
 correção está nos dois componentes de diálogo (`dialog.js` e `confirm-dialog.js`), e vale para
-todas as telas.
+todas as telas. O intervalo em que o diálogo ainda está abrindo tinha outra brecha, pelo Tab,
+fechada na seção 3.4.
 
 **Listas e leitor de tela.** As páginas desenham o conteúdo numa região que anuncia o que chega
 (`aria-live`), o que é certo para o primeiro conteúdo e errado para uma lista: a cada alteração,
@@ -633,6 +660,187 @@ trilha e contra a própria superfície; só a diferença de tom entre a opção 
 | `components/organization-states.js` | Estados "suspensa" e "não encontrada", e o predicado que reconhece a recusa da própria organização pelo código |
 | `utils/permissions.js` | O que cada papel pode pedir nesta tela, espelho da matriz, usado só para decidir o que oferecer |
 | `utils/dates.js` | Datas em português a partir do instante da API, com `<time datetime>`, com a hora quando o instante é um limite pelo qual a pessoa age, e sem inventar data para valor inválido |
+
+### 3.4 Projetos (`WEB-07`, primeira parte)
+
+Duas páginas: `/projects?organization=<id>`, com a lista de projetos, o uso do plano e a criação, e
+`/project?organization=<id>&project=<id>`, com um projeto, a edição, o arquivamento e os
+participantes. As tarefas do projeto são a segunda parte do `WEB-07` e ainda não têm tela: a
+página do projeto diz isso numa nota, em vez de não mostrar nada. As regras são todas do backend
+([projetos](PROJECTS.md), [acesso a projetos](PROJECT_ACCESS.md),
+[arquivamento](PROJECT_ARCHIVING.md), [participantes](PROJECT_PARTICIPANTS.md),
+[planos e limites](ENTITLEMENTS.md)); a tela mostra o que o papel da pessoa permite, diz as
+consequências antes de cada alteração e trata cada recusa pelo código.
+
+**O que cada papel encontra.** Como na tela de membros, o papel vem da lista de organizações lida
+quando a página abriu (`shared/utils/permissions.js`) e decide só o que é oferecido; quem julga
+cada pedido é o backend.
+
+| Papel | Lista | Projeto | Participantes |
+|---|---|---|---|
+| Proprietário e Administrador | Todos os projetos da organização; criam | Editam e arquivam qualquer um | Adicionam e removem, com os nomes das pessoas |
+| Gestor | Os projetos de que participa; cria | Edita e arquiva os de que participa (os únicos que a API responde a ele) | Idem |
+| Membro | Os projetos de que participa | Lê | Lê, com os nomes |
+| Leitor | Os projetos de que participa | Lê | Lê pelo final do identificador: a API não responde a lista de pessoas a esse papel (`403`), a página não a pede e uma nota explica |
+
+A navegação da organização passou a ter três seções, "Visão geral", "Projetos" e "Membros", e
+"Projetos" é oferecida a todo papel. Com isso ela deixa de ser omitida para membro e leitor: na
+página de membros, que esses papéis não leem, a navegação mostra as duas seções que eles têm, sem
+nenhuma marcada como atual. Organização suspensa e endereço que não é de uma organização da pessoa
+continuam sem navegação.
+
+**Lista de projetos.** Nome (um link para a página do projeto), descrição em uma linha, data de
+criação e situação escrita por extenso, "Ativo" ou "Arquivado", nunca só pela cor. Vinte e cinco
+por página, dos mais recentes aos mais antigos, ativos e arquivados juntos, com a paginação por
+cursor do cliente. **Não há filtro por situação nem busca**: o contrato não tem esses parâmetros, e
+filtrar só a página carregada esconderia projetos sem avisar (seção 9). O título e o subtítulo
+dizem o que a lista contém para o papel ("Projetos da organização" ou "Seus projetos"), e a lista
+vazia tem texto próprio para quem cria e para quem só participa. Um item cujo identificador não
+tem a forma esperada é escrito sem link: nada além de um identificador vira parte de um endereço.
+
+**Uso do plano.** Um cartão ao lado da lista (acima dela em telas estreitas) com o plano em vigor
+e "3 de 5 projetos ativos", em texto e num medidor (`<meter>`, com o mesmo texto para leitor de
+tela). Os números são os do backend (`GET /usage`), lidos ao abrir e de novo depois de cada
+alteração que pode movê-los; a página não conta nada. O que o cartão diz embaixo
+(`usageGuidance`, em `features/projects/plan-usage.js`):
+
+| Situação | Para quem cria projetos | Para os demais |
+|---|---|---|
+| Há vaga | Quantas vagas restam e que projeto arquivado não conta | Idem |
+| No limite | Para criar outro, arquivar um projeto que não esteja em uso libera a vaga | O limite foi atingido, e arquivar libera a vaga |
+| Acima do limite (um período PRO terminou com mais projetos ativos do que o FREE permite) | Nada foi apagado, os projetos existentes continuam funcionando, e as criações voltam quando o número de ativos ficar abaixo do limite | Idem, sem a orientação de arquivar |
+
+No plano FREE, no limite ou acima dele, o cartão acrescenta, **só para o proprietário**, que o PRO
+permite até 50 projetos ativos e que a contratação ainda não está disponível pelo Nexus (`WEB-08` e
+`WEB-09`). Os demais papéis não leem nada sobre o PRO nem sobre contratação, que não cabe a eles.
+Nenhum botão de contratação existe ainda, porque nada o atenderia. Uma falha na leitura do uso
+aparece dentro do cartão, com nova tentativa, e nunca substitui a lista.
+
+**Criar.** Um diálogo com nome (até 150 caracteres) e descrição opcional (até 2.000), conferidos
+na tela só para uma resposta imediata. **A página nunca decide que uma criação será recusada**: o
+limite é imposto pelo backend, sob um lock, no instante da criação, e os números da tela podem
+estar velhos. O botão é sempre oferecido a quem cria, e a recusa
+`409 entitlements.quota_exceeded` é explicada no diálogo, com o que foi digitado mantido: "O plano
+não tem vaga para outro projeto ativo", o que libera uma vaga e, só para o proprietário, a frase
+sobre o PRO. A rota não aceita chave de idempotência; por isso uma criação que termina sem
+resposta é dita como não confirmada, sem botão de repetir, e a lista é lida de novo quando o
+diálogo fecha, que é como a pessoa descobre se o projeto existe. Depois de criar, a lista e o uso
+são lidos de novo.
+
+**Página do projeto.** Nome, situação, datas de criação e de atualização, descrição (ou "Este
+projeto não tem descrição") e participantes. O caminho de volta para a lista fica acima do nome.
+
+| Estado da página | Quando | O que mostra |
+|---|---|---|
+| Carregando | Até a sessão, as organizações e o projeto chegarem | O esqueleto que já está no documento |
+| Conteúdo | O projeto foi lido | O projeto e os participantes |
+| Projeto não encontrado | Endereço sem projeto, com dois, com valor que não é um identificador, ou `404 project.not_found`, ao abrir ou no meio do uso | "Não encontramos este projeto", com o caminho para a lista. É o mesmo estado para projeto inexistente, de outra organização e que o papel não lê, porque a API responde os três do mesmo jeito. A navegação da organização continua: ela ainda existe |
+| Suspensa, não encontrada | Como nas outras páginas de uma organização | Os estados compartilhados |
+| Erro | O projeto não pôde ser lido | A falha, com nova tentativa e o caminho para a lista |
+
+**Editar, e o que acontece quando outra pessoa alterou antes.** O projeto tem versão. A página
+guarda o projeto junto da tag da versão lida, e toda alteração envia essa tag (`If-Match`). A
+edição envia **só os campos que a pessoa mudou** (`PATCH` parcial): um campo em que ela não mexeu
+nunca sobrescreve o que outra pessoa fez nele. Salvar sem ter mudado nada não envia pedido. Quando
+alguém alterou o projeto no intervalo, a API responde `412` e **a alteração não é aplicada**. A
+partir daí (`shared/utils/version-merge.js`, funções puras com testes próprios):
+
+1. Tudo o que a pessoa digitou continua nos campos.
+2. A página lê a versão atual, e o que está atrás do diálogo passa a mostrá-la.
+3. Os campos em que a pessoa não tinha mexido passam a mostrar o valor atual, para que o próximo
+   envio não traga um valor velho de volta.
+4. Um campo que os dois mudaram, para valores diferentes, é um conflito: o diálogo mantém o que a
+   pessoa escreveu e mostra o valor atual abaixo da recusa ("Nome atual", "Descrição atual"), com a frase
+   "Salvar de novo substitui a versão atual pelo que você escreveu" e o botão "Usar a versão
+   atual", que descarta o que ela escreveu.
+5. Só um segundo envio, feito pela pessoa depois de ver isso, substitui o valor da outra pessoa.
+   **A página nunca reenvia sozinha.**
+
+A comparação é feita com os valores normalizados como o formulário os normaliza, tanto os da versão
+de partida quanto os da atual: o navegador apara um pouco mais do que a API (um espaço não separável
+no fim de um texto colado, por exemplo), e, comparado cru, um campo em que ninguém mexeu pareceria
+editado e sobrescreveria o que outra pessoa escreveu nele. Os textos dizem "outra pessoa" porque a
+API não informa quem alterou; quem edita o mesmo projeto em duas abas lê a mesma frase.
+
+Os casos vizinhos têm texto próprio: os dois chegaram ao mesmo valor ("Não há nada a salvar");
+outra pessoa mudou só o que a pessoa não editava; a versão atual não pôde ser lida (a falha é
+dita, e o próximo envio encontra o mesmo `412` e volta a este caminho); e o projeto foi arquivado
+no intervalo (`409 project.archived`: a página atrás do diálogo passa a somente leitura na hora, e
+o diálogo fica aberto com o texto, para a pessoa copiar o que escreveu).
+
+**Arquivar.** Sempre confirmado antes, com a consequência na pergunta: o projeto passa a ser só
+para consulta, deixa de contar no limite do plano e **o arquivamento não pode ser desfeito**. O
+pedido leva a tag da versão que estava na tela quando a pessoa confirmou. Um `412` nunca é
+respondido com outro arquivamento: a página lê a versão atual, diz "O projeto mudou antes do
+arquivamento", e a pessoa decide de novo; se o que a outra pessoa fez foi arquivar, a tela diz
+isso como fato, e não como falha. Um projeto arquivado não oferece alteração nenhuma, a
+proprietário inclusive, e traz uma nota que explica.
+
+**Participantes.** A API responde um participante como identificador e data. Os nomes vêm de
+outra leitura, a lista de pessoas da organização (`GET /collaborators`), feita por um diretório da
+página (`features/projects/people-directory.js`) que lê só até nomear quem está na tela, guarda o
+que leu em memória enquanto a página está aberta e tem limite (dez páginas de cem). Os nomes são
+uma cortesia sobre uma lista que já está certa: quem o diretório não consegue nomear aparece como
+"Pessoa (final 9da4)", e uma linha acima da lista diz por quê quando há motivo (o papel de leitor
+não recebe os nomes; a leitura dos nomes falhou). Uma falha dos nomes nunca derruba a lista.
+
+- **Adicionar** é escolher entre as pessoas ativas da organização, num diálogo que continua aberto
+  para várias adições seguidas e anuncia o resultado de cada uma. Quem já participa aparece com a
+  marca "Já participa" (o diálogo lê os participantes para saber; acima de mil, não marca ninguém,
+  e adicionar quem já participa não muda nada). A página só é lida de novo, ao fechar, se algo
+  mudou. O diálogo pode ser fechado com uma adição em curso; o desfecho dela, bom ou ruim, aparece
+  então na página.
+- **Remover** é confirmado antes, com a consequência na pergunta: as tarefas atribuídas à pessoa
+  naquele projeto ficam sem responsável, e ela continua na organização. Na própria linha o botão
+  se chama "Sair do projeto". Proprietário e administrador que saem continuam lendo o projeto; um
+  gestor deixa de vê-lo, a pergunta diz isso, e depois da saída o navegador vai para a lista.
+
+**Recusas e respostas que não chegam.** Nenhuma alteração destas páginas é repetida pela tela.
+
+| Resposta | O que a pessoa lê | O que a tela faz |
+|---|---|---|
+| `409 entitlements.quota_exceeded` | "O plano não tem vaga para outro projeto ativo", com o que libera uma vaga | Mantém o diálogo e o que foi digitado; lê a lista e o uso ao fechar |
+| `412 project.version_mismatch` | Edição: "O projeto mudou enquanto você editava", com a versão atual. Arquivamento: "O projeto mudou antes do arquivamento" | Lê a versão atual; nunca reenvia |
+| `409 project.archived` | "Este projeto está arquivado" | A página passa a somente leitura; o diálogo de adição fecha |
+| `400 project.invalid_name`, `project.invalid_description` | O erro no campo, com o que a API não aceita além do tamanho: caracteres de controle e, na descrição, tabulações (comuns num texto colado de uma planilha) | Mantém o diálogo |
+| `404 project.member_not_found` | "Esta pessoa não participa mais da organização" | Lê as pessoas de novo, dentro do diálogo |
+| `404 project.not_found` | O estado "projeto não encontrado" | Cancela o que está em curso e não pede mais nada do projeto |
+| `403 authorization.permission_denied` | "Seu papel não permite esta alteração", com a orientação de atualizar a página | Lê a página de novo |
+| `403 tenant.suspended`, `404 tenant.not_found` | O estado da organização | Como na seção 3.3 |
+| Sem resposta, `5xx` | "Não foi possível confirmar a ação" | Lê a página de novo: é assim que a pessoa descobre o que aconteceu |
+| `401` | O aviso de sessão encerrada (seção 5.3), uma vez | Nada é lido de novo, e o que foi digitado fica |
+
+**Leitor de tela.** O nome, a situação, as datas e a descrição ficam na região da página que anuncia
+o conteúdo; por isso só são reescritos quando a versão do projeto mudou, e a descrição só quando é
+outra. O cartão de uso, redesenhado depois de cada alteração, fica fora do anúncio, como as listas
+(seção 3.3). Não foi verificado com leitor de tela (`WEB-11`).
+
+**Tab enquanto um diálogo abre.** O Bootstrap só prende o foco dentro de um diálogo quando a
+abertura termina (cerca de 450 ms). Nesse intervalo, Tab seguido de Enter percorria a página atrás
+do fundo escurecido e acionava outro controle: medido no Chromium na página do projeto, Enter em
+"Adicionar participantes", Tab e Enter abriam a pergunta "Sair do projeto?" sobre o primeiro
+diálogo. O defeito já existia na `main`, nos diálogos da tela de membros. A correção está na
+camada compartilhada (`shared/components/modal-opening.js`): Tab fica retido, na fase de captura
+do documento, do pedido de abertura até o diálogo estar na tela, e é liberado também se a abertura
+for cancelada. Vale para os três modais do projeto (`dialog.js`, `confirm-dialog.js` e o aviso de
+sessão), tem testes de módulo e três de navegador (`keyboard.spec.js`), e é complementar à regra
+"um diálogo por acionamento" da seção 3.3.
+
+**O que esta entrega acrescentou a `shared/`**, parte dele extraído da tela de membros, que passou
+a usar os mesmos módulos:
+
+| Módulo | Responsabilidade |
+|---|---|
+| `components/change-dialog.js` | As duas formas de pedir uma alteração: o botão de um item de lista (`attempt`, que só relata a falha depois de liberar o botão) e o formulário num diálogo (`openChangeDialog`, com as regras da seção 3.3) |
+| `components/organization-page-host.js` | O que as partes de uma página pedem à página: reler tudo, relatar uma falha, e a reação única a uma recusa que encerra o que a página pode mostrar (organização suspensa ou não encontrada, ou a saída própria da página, como o projeto que sumiu) |
+| `components/modal-opening.js` | A retenção de Tab enquanto um modal abre |
+| `components/focus-return.js` | Para onde vai o foco quando um diálogo fecha: o controle que o abriu ou, se ele saiu da página, foi escondido ou desabilitado no meio, o conteúdo principal. Usado pelos dois tipos de diálogo |
+| `components/person-entry.js` | O item de uma pessoa numa lista (avatar, nome, a marca "Você", detalhes e ações), igual em membros, participantes e pessoas que podem ser adicionadas |
+| `components/meta-line.js` | A linha de detalhes de um item de lista, com as datas escritas para a pessoa e guardadas para a máquina |
+| `components/fields.js` | Ganhou o campo de texto longo (`textAreaField`) |
+| `api/resource-path.js` | O caminho de um recurso a partir de um identificador recebido: o que não tem a forma de um identificador nunca vira segmento de caminho |
+| `utils/version-merge.js` | O que acontece com um formulário quando o recurso mudou no intervalo: campos adotados, conflitos e o que um `PATCH` parcial envia |
+| `utils/permissions.js`, `utils/app-routes.js` | As regras por papel e os endereços das duas páginas |
 
 ## 4. Como a aplicação entrega a interface
 
@@ -688,7 +896,9 @@ JavaScript: a sessão é um cookie `HttpOnly`, e nada é gravado em `localStorag
 | `idempotency.js` | Uma chave de idempotência por intenção da pessoa, e não por requisição |
 | `session-api.js` | `readSession` (entrou, não entrou, sessão expirada), `signOut`, e o destino de saída no provedor, aceito só se for `http(s)`. A sessão traz o nome gravado no login (`displayName`, ou nulo), sempre escrito como texto |
 | `organizations-api.js` | `listMyOrganizations`, `createOrganization` (com a chave de idempotência) e `readOrganization` (pelo escopo). Uma lista fora do contrato é falha, nunca "nenhuma organização" nem uma lista mais curta: a diferença decide se a pessoa é mandada criar uma |
-| `shared/utils/app-routes.js` | Os endereços das páginas internas e a organização que um endereço nomeia (`overviewAddress`, `organizationInAddress`) |
+| `resource-path.js` | O caminho de um recurso montado com um identificador recebido (`resourcePath`): o que não tem a forma de um identificador nunca vira segmento de caminho, e a requisição não sai |
+| `shared/utils/app-routes.js` | Os endereços das páginas internas, a organização e o projeto que um endereço nomeia (`overviewAddress`, `projectAddress`, `organizationInAddress`, `projectInAddress`) |
+| `shared/utils/version-merge.js` | O que fazer com um formulário quando o recurso mudou no intervalo (`mergeWithCurrent`) e o que um `PATCH` parcial envia (`changedFields`); funções puras, sem DOM e sem rede |
 | `shared/utils/identifiers.js` | A forma de um identificador de organização (UUID v4), a que o backend aceita; usada pelo escopo, pelos endereços e pela lista |
 | `shared/utils/roles.js` | Os cinco papéis em português e o que cada um permite, com as mesmas frases da landing (um teste compara). Código desconhecido vira "Participante", nunca o código cru nem um papel conhecido |
 | `shared/utils/cancellation.js` | Só a tarefa mais recente entrega resultado (`createLatestOnly`); união de sinais de cancelamento |
@@ -750,8 +960,9 @@ textos da tabela (`client.refusal_without_body`), em vez de cair em "resposta fo
   página informa (`restarted`) para a tela dizer por quê. Página vazia depois de uma remoção vira a
   página anterior.
 - **Versões.** A leitura devolve a tag junto do valor; a alteração a envia. Em `412`, a tela
-  preserva o que foi digitado e oferece ver a versão atual (`WEB-07`); o cliente nunca reenvia com
-  a tag nova por conta própria.
+  preserva o que foi digitado, mostra a versão atual e só substitui o que outra pessoa fez num
+  segundo envio, decidido pela pessoa (o projeto é o primeiro recurso com esse tratamento, seção
+  3.4); o cliente nunca reenvia com a tag nova por conta própria.
 
 ### 5.3 Sessão encerrada
 
@@ -866,12 +1077,12 @@ O `Dockerfile` copia os arquivos `*.html` por padrão e não precisa mudar.
 
 | Camada | O que prova | Onde | Quantidade |
 |---|---|---|---|
-| Módulos (Vitest, jsdom) | Cliente HTTP (CSRF, limite de tempo, cancelamento, versões, idempotência, sessão perdida), Problem Details, mensagens de erro, escopo de organização, paginação por cursor, sessão, construção de DOM sem interpretar marcação, componentes (formulário, estado de erro, paginação, sessão encerrada, diálogo de confirmação, avisos), recarga de página restaurada pelo histórico, contraste dos tokens, regras de lint; destino de quem entra, endereços das páginas e organização lida do endereço, identificadores, papéis, identificador derivado do nome, token do convite, cabeçalho com o seletor, API de organizações e o limite do FREE igual na landing e no formulário; datas, o que cada papel pode pedir na tela de membros, as regras da troca de papel, API de membros e convites, diálogo de formulário que não fecha com o pedido em curso, lista paginada e a apresentação de pessoas e convites | `frontend/tests/unit/` | 1.054 em 32 arquivos |
-| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento, onde os quatro componentes que trabalham com a API são operados de verdade | `frontend/tests/e2e/pages/` | 588 aprovados nos projetos desktop e mobile; 104 pulados no mobile, de propósito (teclado, iteração de larguras e os dois testes do próprio verificador de acessibilidade rodam no desktop) |
-| Navegador, aplicação real (Playwright) | A entrega: páginas e arquivos da imagem sob a política que a aplicação envia, login no Keycloak, sessão, cookie `HttpOnly`, nada em web storage, saída nas duas pontas. O contrato de que o cliente depende: token CSRF aceito, `ETag` devolvido, `412` para versão antiga e `428` sem versão, lista real percorrida por cursor, cursor recusado, `404` para organização alheia, sessão perdida anunciada uma vez e retomada por login em outra aba. A jornada de onboarding: organização criada pelo formulário, troca pelo seletor com duas abas em organizações diferentes, convite recusado para a conta errada e ainda válido, aceite pela pessoa convidada depois de entrar em outra aba, sessão perdida fechando as páginas; e as cinco páginas internas devolvendo o visitante sem sessão à entrada. A jornada de membros e convites, numa organização criada para ela: convite emitido na tela com o link lido uma única vez; o único proprietário sem poder se rebaixar nem sair; aceite pela pessoa convidada, que passa a ler os membros com o papel recebido; troca de papel refletida na página de quem mudou; remoção com perda imediata do acesso; convite revogado na tela, cujo link passa a ser recusado. A criação de organizações respeita o limite de produção: com ele esgotado, os cenários que dependem de uma organização nova se declaram pulados, com o motivo | `frontend/tests/e2e/runtime/` | 22 |
-| Entrega pelo backend (integração, PostgreSQL real) | Catálogo fechado, cabeçalhos, cache, `304`, compressão, métodos recusados, travessia de diretório, destino do login, sessão não renovada por página | `StaticPageDeliveryIntegrationTest` | 88 |
+| Módulos (Vitest, jsdom) | Cliente HTTP (CSRF, limite de tempo, cancelamento, versões, idempotência, sessão perdida), Problem Details, mensagens de erro, escopo de organização, paginação por cursor, sessão, construção de DOM sem interpretar marcação, componentes (formulário, estado de erro, paginação, sessão encerrada, diálogo de confirmação, avisos), recarga de página restaurada pelo histórico, contraste dos tokens, regras de lint; destino de quem entra, endereços das páginas e organização lida do endereço, identificadores, papéis, identificador derivado do nome, token do convite, cabeçalho com o seletor, API de organizações e o limite do FREE igual na landing e no formulário; datas, o que cada papel pode pedir na tela de membros, as regras da troca de papel, API de membros e convites, diálogo de formulário que não fecha com o pedido em curso, lista paginada e a apresentação de pessoas e convites; endereço e caminho de um projeto, API de projetos, o que o cartão de uso diz a cada papel, o diretório de nomes, a mescla de versões depois de um `412`, a página que perde a organização ou o projeto, Tab retido enquanto um modal abre e o retorno do foco | `frontend/tests/unit/` | 1.290 em 44 arquivos |
+| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento, onde os quatro componentes que trabalham com a API são operados de verdade | `frontend/tests/e2e/pages/` | 862 aprovados nos projetos desktop e mobile; 138 pulados no mobile, de propósito (teclado, iteração de larguras e os dois testes do próprio verificador de acessibilidade rodam no desktop) |
+| Navegador, aplicação real (Playwright) | A entrega: páginas e arquivos da imagem sob a política que a aplicação envia, login no Keycloak, sessão, cookie `HttpOnly`, nada em web storage, saída nas duas pontas. O contrato de que o cliente depende: token CSRF aceito, `ETag` devolvido, `412` para versão antiga e `428` sem versão, lista real percorrida por cursor, cursor recusado, `404` para organização alheia, sessão perdida anunciada uma vez e retomada por login em outra aba. A jornada de onboarding: organização criada pelo formulário, troca pelo seletor com duas abas em organizações diferentes, convite recusado para a conta errada e ainda válido, aceite pela pessoa convidada depois de entrar em outra aba, sessão perdida fechando as páginas; e as páginas internas devolvendo o visitante sem sessão à entrada. A jornada de membros e convites, numa organização criada para ela: convite emitido na tela com o link lido uma única vez; o único proprietário sem poder se rebaixar nem sair; aceite pela pessoa convidada, que passa a ler os membros com o papel recebido; troca de papel refletida na página de quem mudou; remoção com perda imediata do acesso; convite revogado na tela, cujo link passa a ser recusado. A jornada de projetos: criação pela tela, uso do plano até o limite do FREE e a recusa do sexto projeto, participantes adicionados e removidos, o mesmo projeto editado em duas abas (a segunda recebe `412`, mantém o que digitou e só salva num segundo envio), arquivamento que devolve a vaga, e quem não participa sem ver o projeto. A criação de organizações respeita o limite de produção: com ele esgotado, os cenários que dependem de uma organização nova se declaram pulados, com o motivo | `frontend/tests/e2e/runtime/` | 29 |
+| Entrega pelo backend (integração, PostgreSQL real) | Catálogo fechado, cabeçalhos, cache, `304`, compressão, métodos recusados, travessia de diretório, destino do login, sessão não renovada por página | `StaticPageDeliveryIntegrationTest` | 106 |
 | Backend, unidade | Configuração obrigatória, entity tag, integridade do build na subida, espelho da política | `bootstrap/web/*Test` | 30 |
-| Smoke do ambiente | Páginas, política, cache e todos os arquivos referenciados, na imagem empacotada | `scripts/smoke-test.sh`, seção "Interface" | 18 verificações (as sete páginas do catálogo) |
+| Smoke do ambiente | Páginas, política, cache e todos os arquivos referenciados, na imagem empacotada | `scripts/smoke-test.sh`, seção "Interface" | 22 verificações (as nove páginas do catálogo) |
 
 Resposta simulada prova a tela, não a integração; o projeto `runtime` prova a integração dos
 fluxos que cobre. Nenhum substitui o outro. Os testes de navegador contra a aplicação real ainda
@@ -906,16 +1117,40 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
 
 ## 9. Limitações conhecidas
 
-- Existem a landing e as seis páginas de quem entrou (seção 1). A página de uma organização
-  ainda não tem indicadores (`WEB-05`) nem leva a projetos, tarefas, planos ou auditoria: ela diz
-  isso numa nota "Em construção".
+- Existem a landing e as oito páginas de quem entrou (seção 1). A página de uma organização
+  ainda não tem indicadores (`WEB-05`) nem leva a tarefas, planos ou auditoria: ela diz isso numa
+  nota "Em construção".
 - A landing descreve capacidades que o backend já impõe, mas cujas telas ainda não existem na
-  interface (projetos, tarefas, planos e auditoria chegam com `WEB-05` e de `WEB-07` a `WEB-10`).
-  Quem entra hoje cria organizações, alterna entre elas, convida pessoas, administra os membros e
-  aceita um convite recebido, e a página diz isso no aviso "Em construção", na legenda da figura
-  do projeto, na primeira pergunta e na chamada final. Esses textos precisam ser encurtados a cada
-  tela entregue e removidos com a última; o texto todo volta a ser conferido contra o produto na
-  revisão `WEB-11`.
+  interface (tarefas, dashboard, planos e auditoria chegam com a segunda parte do `WEB-07`, com
+  `WEB-05` e de `WEB-08` a `WEB-10`). Quem entra hoje cria organizações, alterna entre elas,
+  convida pessoas, administra os membros, aceita um convite recebido e cria e conduz projetos, e
+  a página diz isso no aviso "Em construção", na legenda da figura do projeto, na primeira
+  pergunta e na chamada final. Esses textos precisam ser encurtados a cada tela entregue e
+  removidos com a última; o texto todo volta a ser conferido contra o produto na revisão `WEB-11`.
+- **As tarefas de um projeto ainda não têm tela** (segunda parte do `WEB-07`): a página do projeto
+  diz isso numa nota. As tarefas que já existem pela API continuam valendo, e as consequências
+  sobre elas (ficar sem responsável quando um participante sai) são ditas nas confirmações.
+- A lista de projetos não tem filtro por situação nem busca por nome: o contrato não oferece
+  (`GET /projects` só recebe `limit` e `cursor`), e filtrar só a página carregada esconderia
+  projetos sem avisar. Ativos e arquivados aparecem juntos, com a situação escrita em cada item.
+  Fica como extensão a decidir, no backend primeiro.
+- A lista de participantes de um projeto não mostra o papel de cada pessoa na organização: a API
+  responde identificador e data, e o nome vem da lista de pessoas da organização, que traz só
+  identificador e nome. Quem é leitor vê os participantes pelo final do identificador, porque a
+  API não responde essa lista ao papel dele.
+- Os nomes dos participantes são lidos até mil pessoas da organização (dez páginas de cem) e os
+  participantes que o diálogo de adição marca como "Já participa", até mil por projeto. Acima
+  disso a tela continua correta e fica menos informativa: aparece o final do identificador, e
+  ninguém é marcado.
+- A contratação do PRO ainda não existe na interface (`WEB-08`, `WEB-09`): no limite do plano, a
+  tela orienta a arquivar e diz ao proprietário que a contratação ainda não está disponível.
+- O estado "acima do limite" (um período PRO que termina com mais projetos ativos do que o FREE
+  permite) não foi reproduzido contra a aplicação real, porque ainda não há como ativar um PRO.
+  Está coberto com resposta simulada, nos testes de módulo do cartão e nos testes do backend.
+- Uma criação de projeto que termina sem resposta não pode ser repetida com segurança: a rota não
+  aceita chave de idempotência. A tela diz que não foi possível confirmar e lê a lista de novo;
+  repetir às cegas poderia criar dois projetos e consumir duas vagas do plano. Fica como extensão
+  a decidir no backend.
 - O Nexus não envia e-mail: quem convida entrega o link, que a tela mostra uma única vez. Um link
   perdido não é recuperável (o backend guarda só o hash do token); a saída é revogar o convite e
   criar outro, e a tela diz isso.
@@ -980,9 +1215,8 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
 - Das peças de `shared/api`, as telas já usam o cliente, a sessão, as organizações, o escopo e a
   idempotência; dos quatro componentes de dados, o formulário, o estado de erro e o aviso de
   sessão. A paginação por cursor e o controle de paginação passaram a ter tela de produto com a
-  de membros (`WEB-06`). As versões (`ETag` e `If-Match`) ainda não: o primeiro consumidor chega
-  com `WEB-07`, e até lá o que as prova são os testes de módulo, a referência do Design System e os
-  cenários contra a aplicação real.
+  de membros (`WEB-06`), e as versões (`ETag` e `If-Match`) com a página do projeto (`WEB-07`,
+  seção 3.4).
 - Depois do login em outra aba a pessoa volta à mesma página, mas um login feito na própria aba
   (pelo botão "Ir para a página de entrada") termina em `/home`, que a encaminha para a lista ou
   para a sua organização, e não no endereço em que ela estava: o destino depois do login é fixo
@@ -998,10 +1232,11 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
   diálogo de sessão por cima; a diretriz de frontend proíbe esse outro modo.
 - As mensagens existem só em português do Brasil, e os textos compartilhados são genéricos por
   natureza: cada tela precisa nomear as causas que conhece (limite do plano, projeto arquivado).
-- Os cenários do cliente contra a aplicação real que exercitam versões e a paginação de uma lista
-  longa rodam os módulos a partir do servidor de desenvolvimento, e não do pacote: as versões só
-  entram no pacote quando existir tela que as importe. Os cenários de onboarding e os de membros e
-  convites rodam sobre as páginas da imagem.
+- Os cenários do cliente contra a aplicação real que exercitam o contrato de versões e a
+  paginação de uma lista longa (`runtime/api-client.spec.js`) rodam os módulos a partir do
+  servidor de desenvolvimento, e não do pacote. Os cenários de onboarding, os de membros e
+  convites e os de projetos rodam sobre as páginas da imagem; nos de projetos, o `412` real é
+  tratado pela página empacotada.
 - Uma página com dados da sessão se recarrega quando o navegador a restaura do histórico (cache de
   voltar e avançar), para não mostrar os dados de uma sessão encerrada. A regra tem teste de
   módulo, mas não foi observada em navegador: no Chromium dos testes a página não é restaurada
