@@ -142,9 +142,10 @@ test.describe('members page', () => {
     await expect(entry(invited, 'heitor.alves@example.com')).not.toContainText('por você');
     await expect(entry(invited, 'iris.campos@example.com')).toContainText('Aceito');
     await expect(entry(invited, 'joao.pires@example.com')).toContainText('Revogado');
-    await expect(entry(invited, 'karina.dias@example.com')).toContainText(
-      'Venceu em 12 de jan. de 2027',
-    );
+    // Past its validity and never accepted: named as such, with the day it stopped working.
+    const expired = entry(invited, 'karina.dias@example.com');
+    await expect(expired).toContainText('Vencido');
+    await expect(expired).toContainText('Venceu em 12 de jan. de 2027');
     // Only what is still pending can be revoked.
     await expect(invited.getByRole('button', { name: /^Revogar/ })).toHaveCount(2);
     await expect(page.getByRole('main')).toContainText('O Nexus não envia e-mail');
