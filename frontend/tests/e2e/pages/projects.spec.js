@@ -49,6 +49,9 @@ async function openAs(page, { role = 'OWNER', state = {} } = {}) {
   const workspace = await simulateWorkspace(page, AURORA.id, state);
   await page.goto(PROJECTS);
   await expect(page.getByRole('heading', { level: 1, name: 'Projetos' })).toBeVisible();
+  // The title is there before the list and the usage are: a scenario that counts requests, or
+  // reads what is on screen, starts once the first read of each is over.
+  await expect(page.locator('main .placeholder-glow')).toHaveCount(0);
   return workspace;
 }
 
@@ -570,6 +573,8 @@ test.describe('projects page', () => {
         'Aplicativo de campo já está na lista de projetos.',
       );
       await expect(page.locator('.modal')).toHaveCount(0);
+      // The list is read again after the notice.
+      await expect(entry(page, 'Aplicativo de campo')).toBeVisible();
       expect(await namesIn(page)).toEqual([
         'Aplicativo de campo',
         'Portal do cliente',
@@ -724,6 +729,7 @@ test.describe('projects page', () => {
       // Bootstrap takes the `show` class away the moment a dialog starts to close, so the class
       // still being there right after the attempts is a verdict, not a matter of timing.
       await expect(page.locator('.modal')).toHaveClass(/\bshow\b/);
+      await expect.poll(() => workspace.changes()).toHaveLength(1);
       const before = workspace.requests.length;
       held.release();
 

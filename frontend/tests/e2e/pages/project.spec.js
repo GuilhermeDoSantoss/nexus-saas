@@ -1,7 +1,8 @@
 /**
  * One project of an organization (`/project?organization=<id>&project=<id>`): what each role is
  * offered, the edition with what happens when somebody else changed the project meanwhile, the
- * archiving, and the participants. The backend is simulated and keeps state between requests
+ * archiving, and the participants. The tasks of the project have their own file (tasks.spec.js).
+ * The backend is simulated and keeps state between requests
  * (tests/e2e/support/workspace.js): a project carries a version, and a change made on a version
  * that is no longer the current one is refused with `412`, as the real one does.
  *
@@ -82,6 +83,28 @@ const entry = (list, name) => list.getByRole('listitem').filter({ hasText: name 
 const changesOf = (workspace) =>
   workspace.changes().map(({ method, resource }) => `${method} ${resource}`);
 
+/**
+ * The reads of the tasks and of the participants, in any order: what follows a read of the
+ * project. The page opens on the board, one read for each column, where the columns fit, and on
+ * the list elsewhere (tasks.spec.js). The filter of the tasks offers every participant, and the
+ * list of participants shows a page of them.
+ */
+const readsOfTheParts = (isMobile) =>
+  [
+    ...(isMobile
+      ? ['tasks?limit=25']
+      : ['TODO', 'IN_PROGRESS', 'BLOCKED', 'DONE', 'CANCELED'].map(
+          (status) => `tasks?status=${status}&limit=10`,
+        )),
+    'members?limit=100',
+    'members?limit=25',
+  ]
+    .map((read) => `GET ${PORTAL_ROUTE}/${read}`)
+    .sort();
+
+/** Requests as `METHOD resource`, in alphabetical order. */
+const sorted = (requests) => requests.map(({ method, resource }) => `${method} ${resource}`).sort();
+
 /** The simulated project of the address. */
 const portalOf = (workspace) => workspace.projects.find(({ id }) => id === PORTAL_ID);
 
@@ -94,6 +117,7 @@ test.describe('project page', () => {
 
   test('shows a proprietário the project, who participates in it, and every change', async ({
     page,
+    isMobile,
   }) => {
     const console = watchConsole(page);
     const workspace = await openAs(page);
@@ -131,16 +155,15 @@ test.describe('project page', () => {
     await expect(page.getByRole('button', { name: 'Sair do projeto' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Remover Carla Mendes' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Projeto arquivado' })).toBeHidden();
-    // The tasks have no screen yet, and the page says so.
-    await expect(page.getByRole('region', { name: 'Tarefas' })).toContainText(
-      'A tela de tarefas deste projeto ainda está sendo construída.',
-    );
+    await expect(page.getByRole('heading', { level: 2, name: 'Tarefas' })).toBeVisible();
 
-    // The project, its participants and the names of the people: one read of each.
-    expect(workspace.requests.map(({ method, resource }) => `${method} ${resource}`)).toEqual([
-      `GET ${PORTAL_ROUTE}`,
-      `GET ${PORTAL_ROUTE}/members?limit=25`,
+    // The project first, then each of its parts and the names of the people: one read of each,
+    // although the names are asked for by several parts at once.
+    await expect.poll(() => workspace.requests.length).toBe(readsOfTheParts(isMobile).length + 2);
+    expect(workspace.requests[0].resource).toBe(PORTAL_ROUTE);
+    expect(sorted(workspace.requests.slice(1))).toEqual([
       'GET /collaborators?limit=100',
+      ...readsOfTheParts(isMobile),
     ]);
     console.expectClean();
   });
@@ -271,7 +294,11 @@ test.describe('project page', () => {
       `Pessoa (final ${CARLA.identityId.slice(-4)})`,
       `Pessoa (final ${DAVI.identityId.slice(-4)})`,
     ]);
-    await expect(page.getByText('Os nomes não puderam ser carregados agora')).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: 'Participantes' })
+        .getByText('Os nomes não puderam ser carregados agora'),
+    ).toBeVisible();
     // The removal is still offered, named by what the list shows.
     await expect(
       page.getByRole('button', { name: `Remover Pessoa (final ${CARLA.identityId.slice(-4)})` }),
@@ -697,7 +724,7 @@ test.describe('project page', () => {
         await expect(nameField(page)).toHaveValue('Portal de clientes');
         await expect(nameField(page)).toBeFocused();
         await expect(versionNotice(page)).toHaveText(
-          'Os campos agora mostram a versão atual do projeto. O que você tinha escrito foi descartado.',
+          'Os campos agora mostram a versão atual. O que você tinha escrito foi descartado.',
         );
 
         await save(page);
@@ -747,7 +774,7 @@ test.describe('project page', () => {
         await save(page);
 
         await expect(versionNotice(page)).toHaveText(
-          'Outra pessoa já salvou exatamente o que você escreveu. Não há nada a salvar: feche esta janela.',
+          'A versão atual já tem exatamente o que você escreveu. Não há nada a salvar: feche esta janela.',
         );
         await expect(title(page)).toHaveText('Portal de clientes');
       });
@@ -795,6 +822,29 @@ test.describe('project page', () => {
         expect(portalOf(workspace).name).toBe('Portal de clientes');
       });
 
+      test('says that nothing can be saved when the version in force is of an archived project', async ({
+        page,
+      }) => {
+        const workspace = await openAs(page);
+
+        await editButton(page).click();
+        await nameField(page).fill('Portal 2.0');
+        // Archived between the refusal of the version and the read of the one in force.
+        workspace.refuseNext('PATCH', PORTAL_ROUTE, problem(412, 'project.version_mismatch'));
+        workspace.changedElsewhere(PORTAL_ID, {
+          name: 'Portal de clientes',
+          status: 'ARCHIVED',
+        });
+        await save(page);
+
+        await expect(versionNotice(page)).toHaveText(
+          'O projeto foi arquivado por outra pessoa e não pode mais ser alterado. O que você escreveu continua nos campos, para copiar se precisar.',
+        );
+        await expect(nameField(page)).toHaveValue('Portal 2.0');
+        await expect(facts(page)).toContainText('Arquivado');
+        expect(workspace.changes()).toHaveLength(1);
+      });
+
       test('says that the project was archived, keeps the text, and shows the page as read-only', async ({
         page,
       }) => {
@@ -840,6 +890,7 @@ test.describe('project page', () => {
 
     test('says that the role no longer allows the change, and reads the page again on closing', async ({
       page,
+      isMobile,
     }) => {
       const workspace = await openAs(page, { role: 'MANAGER' });
       workspace.refuseNext('PATCH', PORTAL_ROUTE, problem(403, 'authorization.permission_denied'));
@@ -853,12 +904,12 @@ test.describe('project page', () => {
       );
       const before = workspace.requests.length;
       await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
-      // The project and, after it, its participants.
-      await expect.poll(() => workspace.requests.length).toBe(before + 2);
-      expect(workspace.requests.slice(before).map(({ resource }) => resource)).toEqual([
-        PORTAL_ROUTE,
-        `${PORTAL_ROUTE}/members?limit=25`,
-      ]);
+      // The project and, after it, its parts.
+      const parts = readsOfTheParts(isMobile);
+      await expect.poll(() => workspace.requests.length).toBe(before + 1 + parts.length);
+      const [project, ...others] = workspace.requests.slice(before);
+      expect(project.resource).toBe(PORTAL_ROUTE);
+      expect(sorted(others)).toEqual(parts);
     });
 
     test('shows "project not found" when the project is no longer answered to the person', async ({
@@ -1064,8 +1115,14 @@ test.describe('project page', () => {
       expect(changesOf(workspace)).toEqual([`DELETE ${PORTAL_ROUTE}`]);
     });
 
-    test('says that the role no longer allows it, and reads the page again', async ({ page }) => {
+    test('says that the role no longer allows it, and reads the page again', async ({
+      page,
+      isMobile,
+    }) => {
       const workspace = await openAs(page, { role: 'MANAGER' });
+      const parts = readsOfTheParts(isMobile);
+      // The project, its parts and the names: everything the opening asks for has arrived.
+      await expect.poll(() => workspace.requests.length).toBe(parts.length + 2);
       workspace.refuseNext('DELETE', PORTAL_ROUTE, problem(403, 'authorization.permission_denied'));
       const before = workspace.requests.length;
 
@@ -1076,8 +1133,8 @@ test.describe('project page', () => {
         'Nada foi alterado.',
       );
       await expect(facts(page)).toContainText('Ativo');
-      // The refused change, then the project and its participants again.
-      await expect.poll(() => workspace.requests.length).toBe(before + 3);
+      // The refused change, then the project and its parts again.
+      await expect.poll(() => workspace.requests.length).toBe(before + 2 + parts.length);
       await expect(archiveButton(page)).toBeFocused();
     });
 
@@ -1285,17 +1342,21 @@ test.describe('project page', () => {
         state: { participants: { ...participants(), [PORTAL_ID]: [bruno, ...crowd] } },
       });
 
+      const largestPages = () =>
+        workspace.requests.filter(
+          ({ method, resource }) =>
+            method === 'GET' &&
+            resource.startsWith(`/projects/${PORTAL_ID}/members?`) &&
+            resource.includes('limit=100'),
+        ).length;
+      // The filter of the tasks reads under the same bound when the page opens.
+      await expect.poll(largestPages).toBe(10);
+
       await addButton(page).click();
 
       await expect(candidateList(page).getByRole('listitem')).toHaveCount(5);
       await expect(dialog(page).getByText('Já participa')).toHaveCount(0);
-      const largestPages = workspace.requests.filter(
-        ({ method, resource }) =>
-          method === 'GET' &&
-          resource.startsWith(`/projects/${PORTAL_ID}/members?`) &&
-          resource.includes('limit=100'),
-      );
-      expect(largestPages).toHaveLength(10);
+      expect(largestPages()).toBe(20);
 
       // Adding who is already there is answered as done, and the dialog says so.
       await dialog(page).getByRole('button', { name: 'Adicionar Bruno Lima' }).click();
@@ -1444,7 +1505,10 @@ test.describe('project page', () => {
         'Você não participa mais de Portal do cliente.',
       );
       await expect(page).toHaveURL(PORTAL);
-      expect(await namesIn(participantList(page))).toEqual(['Carla Mendes', 'Davi Rocha']);
+      // The list is read again after the notice.
+      await expect
+        .poll(() => namesIn(participantList(page)))
+        .toEqual(['Carla Mendes', 'Davi Rocha']);
       expect(changesOf(workspace)).toEqual([`DELETE ${PORTAL_ROUTE}/members/${BRUNO.identityId}`]);
     });
 

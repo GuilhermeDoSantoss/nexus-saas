@@ -83,6 +83,55 @@ export function textAreaField({ idPrefix, name, label, help, rows = 4, attrs = {
 }
 
 /**
+ * A labelled list of choices of which one is taken.
+ *
+ * A native `<select>`, for choices that are many or that are data (the people of a project): the
+ * keyboard, the typing of the first letters and the picker of a phone come with it. A few fixed
+ * choices with a meaning to explain belong in {@link choiceField}.
+ *
+ * @param {object} options
+ * @param {string} options.idPrefix prefix of the identifiers, unique in the page
+ * @param {string} options.name name of the field, the one the API uses
+ * @param {string} options.label visible label
+ * @param {string} [options.help] what to choose, shown under the field and read with it
+ * @param {Array<{ value: string, label: string }>} options.choices the choices, in the order
+ *   shown; a label may be data and is inserted as text
+ * @param {string} [options.selected] value of the choice that starts selected; the first one by
+ *   default
+ * @returns {{ group: HTMLElement, input: HTMLSelectElement }} the block and its field
+ */
+export function selectField({ idPrefix, name, label, help, choices, selected }) {
+  const id = `${idPrefix}-${name}`;
+  const input = /** @type {HTMLSelectElement} */ (
+    el(
+      'select',
+      {
+        className: 'form-select',
+        attrs: { id, name, 'aria-describedby': help ? `${id}-help` : null },
+      },
+      choices.map((choice) => selectOption(choice, choice.value === selected)),
+    )
+  );
+  const group = el('div', {}, [
+    el('label', { className: 'form-label', text: label, attrs: { for: id } }),
+    input,
+    help && el('div', { className: 'form-text', text: help, attrs: { id: `${id}-help` } }),
+  ]);
+  return { group, input };
+}
+
+/**
+ * One choice of a `<select>`.
+ *
+ * @param {{ value: string, label: string }} choice its value, and what it is shown by
+ * @param {boolean} [selected] whether it is the one taken
+ * @returns {HTMLElement}
+ */
+export function selectOption({ value, label }, selected = false) {
+  return el('option', { text: label, attrs: { value, selected } });
+}
+
+/**
  * A group of mutually exclusive choices, each with an optional explanation.
  *
  * Radio buttons and not a `<select>`: the choices are few, and what each one means is on screen

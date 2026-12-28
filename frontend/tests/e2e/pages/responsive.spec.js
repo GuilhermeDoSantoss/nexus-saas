@@ -22,10 +22,12 @@ import { ANA, CARLA, invitations, members, simulatePeople } from '../support/peo
 import { DEVELOPMENT_URL } from '../support/servers.js';
 import {
   ARCHIVE_ID,
+  KICKOFF_ID,
   PORTAL_ID,
   collaborators,
   projects,
   simulateWorkspace,
+  tasks,
 } from '../support/workspace.js';
 
 const WIDTHS = [1440, 1366, 1024, 768, 390, 360];
@@ -67,8 +69,9 @@ const LONG_PEOPLE = {
 const LONG_PROJECT_NAME = 'Reestruturação-do-atendimento-ao-cliente-corporativo-e-governamental';
 
 /**
- * The projects of the pages of projects: one long name, one long participant, and the plan at
- * its limit, which is when the usage card shows the most text.
+ * The projects of the pages of projects: one long name, one long participant who also has a task,
+ * one task with a long title, and the plan at its limit, which is when the usage card shows the
+ * most text.
  */
 const LONG_WORKSPACE = {
   projects: projects().map((project) =>
@@ -86,11 +89,26 @@ const LONG_WORKSPACE = {
       : person,
   ),
   otherActiveProjects: 3,
+  tasks: {
+    ...tasks(),
+    [PORTAL_ID]: tasks()[PORTAL_ID].map((task) =>
+      task.id === KICKOFF_ID ? { ...task, title: `${LONG_PROJECT_NAME}-integral` } : task,
+    ),
+  },
 };
 
 /** The participants of a project, drawn. */
 const participantsOf = (page) =>
   page.getByRole('list', { name: 'Participantes do projeto' }).getByRole('listitem').first();
+
+/** A project with its participants and its tasks drawn, in every column of the board. */
+const projectWithTasks = (page) =>
+  page
+    .getByRole('main')
+    .filter({ has: participantsOf(page) })
+    .filter({ hasText: 'Validar o contrato com o jurídico' })
+    .filter({ hasText: 'Testar o protótipo antigo' })
+    .filter({ hasNot: page.locator('.placeholder-glow') });
 
 /**
  * The pages and where each is served. `origin` is given only for the design system reference,
@@ -204,15 +222,26 @@ const PAGES = [
         .filter({ has: page.getByRole('meter') }),
   },
   {
-    name: 'project',
-    path: `/project?organization=${LONG_NAME.id}&project=${PORTAL_ID}`,
+    name: 'project-board',
+    path: `/project?organization=${LONG_NAME.id}&project=${PORTAL_ID}&view=board`,
     session: signedIn,
     prepare: async (page) => {
       await withOrganizations(page);
       await simulateWorkspace(page, LONG_NAME.id, LONG_WORKSPACE);
     },
     ready: LONG_PROJECT_NAME,
-    drawn: participantsOf,
+    drawn: projectWithTasks,
+  },
+  {
+    name: 'project-list',
+    path: `/project?organization=${LONG_NAME.id}&project=${PORTAL_ID}&view=list`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulateWorkspace(page, LONG_NAME.id, LONG_WORKSPACE);
+    },
+    ready: LONG_PROJECT_NAME,
+    drawn: projectWithTasks,
   },
   {
     name: 'project-archived',
@@ -282,10 +311,13 @@ test.describe('responsive layout', () => {
               const box = element.getBoundingClientRect();
               return box.width > 0 && (box.right > root.clientWidth + 1 || box.left < -1);
             })
-            // A scrollable table wrapper is allowed to hold content wider than the screen.
+            // A scrollable table wrapper is allowed to hold content wider than the screen, and so
+            // is the board of tasks, which scrolls inside itself. The board itself is not.
             .filter(
               (element) =>
-                !element.closest('.table-responsive, .visually-hidden, .modal, .offcanvas'),
+                !element.closest(
+                  '.table-responsive, .nx-board *, .visually-hidden, .modal, .offcanvas',
+                ),
             )
             .map((element) => `${element.tagName.toLowerCase()}.${element.className}`);
           return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth, tooWide };
@@ -295,11 +327,12 @@ test.describe('responsive layout', () => {
 
         if (touch) {
           const small = await page.evaluate((minimum) => {
-            // Buttons and fields of every page, the links between the pages of an organization
-            // and the options of a filter, plus what a finger operates on the landing page: the
-            // questions and the footer links, the only links to its sections on a phone.
+            // Buttons and fields of every page, the links between the pages of an organization,
+            // the options of a filter and the title that opens a task, plus what a finger operates
+            // on the landing page: the questions and the footer links, the only links to its
+            // sections on a phone.
             const interactive =
-              'a.btn, button.btn, .form-control, .form-select, summary, .nx-entry__footer-link, .nx-section-nav__link, .nx-segmented__option';
+              'a.btn, button.btn, .form-control, .form-select, summary, .nx-entry__footer-link, .nx-section-nav__link, .nx-segmented__option, .nx-task__title';
             return [...document.querySelectorAll(interactive)]
               .filter((element) => !element.closest('.modal, .offcanvas, .dropdown-menu'))
               .map((element) => ({ element, box: element.getBoundingClientRect() }))
@@ -312,10 +345,13 @@ test.describe('responsive layout', () => {
           expect(small, 'touch targets under 44 px').toEqual([]);
         }
 
-        await page.screenshot({
-          path: `test-results/screens/${name}-${width}.png`,
-          fullPage: true,
+        // The whole page in the viewport, and not `fullPage`: that option turns the emulation of
+        // touch off, and the picture would show the smaller controls of a mouse.
+        await page.setViewportSize({
+          width,
+          height: await page.evaluate(() => document.documentElement.scrollHeight),
         });
+        await page.screenshot({ path: `test-results/screens/${name}-${width}.png` });
         await context.close();
       });
     }

@@ -77,6 +77,34 @@ export function anySignal(signals) {
 }
 
 /**
+ * Waits for work that several callers share, without letting one of them cancel it for the others.
+ *
+ * A caller that no longer wants the answer stops waiting; the work goes on for whoever still does.
+ *
+ * @template T
+ * @param {Promise<T>} work the work being waited for
+ * @param {AbortSignal} [signal] ends this wait, and only this wait, when aborted
+ * @returns {Promise<T>} what the work resolved, or a rejection with the reason of the signal
+ */
+export async function unlessAborted(work, signal) {
+  if (!signal) {
+    return work;
+  }
+  signal.throwIfAborted();
+  /** @type {() => void} */
+  let stop = () => {};
+  const aborted = new Promise((_resolve, reject) => {
+    stop = () => reject(signal.reason);
+    signal.addEventListener('abort', stop, { once: true });
+  });
+  try {
+    return await Promise.race([work, aborted]);
+  } finally {
+    signal.removeEventListener('abort', stop);
+  }
+}
+
+/**
  * Runs tasks of which only the most recent matters.
  *
  * Each call to `run` cancels the task started by the previous call and guarantees that the older

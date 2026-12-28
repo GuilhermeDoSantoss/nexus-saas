@@ -1,5 +1,5 @@
 /**
- * Instants of the API, written for a person.
+ * Dates of the API, written for a person: instants, and days of the calendar.
  *
  * The API sends every instant in ISO 8601, in UTC (`2027-01-12T14:03:00Z`). A screen shows the
  * day, in the language of the product and in the time zone of the browser, which is where the
@@ -9,6 +9,11 @@
  * The day is enough for what happened. For a limit the person acts by (an invitation is accepted
  * until an instant, not until the end of a day) the hour is written too: "12 de jan. de 2027,
  * 11:03". Said without it, the screen would promise hours the backend does not give.
+ *
+ * A due date is not an instant. The API sends it as a day of the calendar (`2027-01-12`), with no
+ * hour and no time zone, and it is the same day for everybody. Read as an instant it would be
+ * midnight in UTC, which in Brazil is still the evening of the day before: the screen would show,
+ * and count as late, the wrong day. The functions for a day never go through an instant.
  *
  * The formatter is the browser's (`Intl`), not a table of month names kept here: it follows the
  * conventions of the language, and it costs no dependency.
@@ -65,4 +70,53 @@ export function dateElement(instant, { withTime = false } = {}) {
   return text === null
     ? null
     : el('time', { text, attrs: { datetime: /** @type {string} */ (instant) } });
+}
+
+/** A day of the calendar as the API writes one: four digits of year, month and day. */
+const CALENDAR_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * A day of the calendar as text ("12 de jan. de 2027").
+ *
+ * @param {unknown} day the day as the API sends it, `AAAA-MM-DD`
+ * @returns {string | null} the day, the same in every time zone, or null when the value names no
+ *   day of the calendar
+ */
+export function formatCalendarDay(day) {
+  const parts = typeof day === 'string' ? CALENDAR_DAY.exec(day) : null;
+  if (parts === null) {
+    return null;
+  }
+  const [year, month, date] = parts.slice(1).map(Number);
+  // Built from its parts, in the time zone of the browser, which is the one it is written in.
+  const local = new Date(year, month - 1, date);
+  // A day that does not exist (30 de fevereiro) would silently become another one.
+  const exists =
+    local.getFullYear() === year && local.getMonth() === month - 1 && local.getDate() === date;
+  return exists ? DAY.format(local) : null;
+}
+
+/**
+ * A `<time>` element for a day of the calendar.
+ *
+ * @param {unknown} day the day as the API sends it, `AAAA-MM-DD`
+ * @returns {HTMLElement | null} the element, or null when the value names no day
+ */
+export function calendarDayElement(day) {
+  const text = formatCalendarDay(day);
+  return text === null
+    ? null
+    : el('time', { text, attrs: { datetime: /** @type {string} */ (day) } });
+}
+
+/**
+ * Today, where the person is, written as the API writes a day. Two days written this way compare
+ * as text in the order of the calendar.
+ *
+ * @param {Date} [now] the moment to take the day of; defaults to the current one
+ * @returns {string} `AAAA-MM-DD`
+ */
+export function today(now = new Date()) {
+  const pad = (number, length) => String(number).padStart(length, '0');
+  return `${pad(now.getFullYear(), 4)}-${pad(now.getMonth() + 1, 2)}-${pad(now.getDate(), 2)}`;
 }

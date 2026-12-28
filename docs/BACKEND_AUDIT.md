@@ -716,8 +716,17 @@ e o que acontece se a pessoa repetir depende da operação:
   mostra o texto do contrato; a lista e o uso, lidos de novo quando o diálogo fecha, mostram o projeto
   que existe. Um segundo projeto criado por engano pode ser arquivado, o que devolve a vaga.
 
-O caso da criação é mais um motivo para decidir o `R-19` antes das telas de tarefas, em que a criação
-também não tem chave de idempotência.
+O caso da criação é mais um motivo para decidir o `R-19`.
+
+**Segunda parte, tarefas (em revisão).** Nenhuma mudança no backend: nem no catálogo de páginas, porque as
+tarefas ficam na página do projeto. A tela usa os contratos de `TSK-01` a `TSK-04` como estão. O que o
+`R-19` significa em cada operação sobre uma tarefa:
+
+- **Editar, atribuir e mudar a situação** levam a versão. Repetir sobre a versão antiga responde `412`
+  (ou `409 task.invalid_transition`), e a tela mostra a versão atual. Nada é aplicado duas vezes.
+- **Criar** tem o mesmo problema da criação de projeto, sem o custo de uma vaga do plano: uma repetição
+  depois de uma gravação confirmada cria uma segunda tarefa igual. As tarefas são lidas de novo quando o
+  diálogo fecha, e a duplicada, que não pode ser apagada, pode ser cancelada.
 
 ### 13.9 Parecer
 
@@ -728,10 +737,14 @@ com o pipeline da `main` verde nos 10 check runs
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-101)). A tela de membros e
 convites (`WEB-06`, seção 13.7) foi integrada em 2026-12-28 (PR 102, merge `db21dc7`), também com
 os 10 check runs verdes
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-102)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-102)). As telas de projetos
+(primeira parte do `WEB-07`, seção 13.8) foram integradas no mesmo dia (PR 103, merge `cfa8ef4`),
+com os 10 check runs verdes
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-103)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram
-(seções 13.6, 13.7 e 13.8) e que convém fechar antes da tela de tarefas: criar um projeto ou uma
-tarefa não é uma operação de uso único.
+(seções 13.6, 13.7 e 13.8), assim como a de tarefas. A correção no backend continua recomendada: criar
+um projeto ou uma tarefa não é uma operação de uso único, e nas duas o texto "nada foi alterado" pode
+levar a uma duplicata.
 Travam pagamentos reais em sandbox, e só eles: `EXT-03`, `EXT-04` e `GOV-22`.

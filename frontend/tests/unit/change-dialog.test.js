@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, networkError } from '../../src/shared/api/problem.js';
 import { attempt, openChangeDialog } from '../../src/shared/components/change-dialog.js';
+import { openDialog } from '../../src/shared/components/dialog.js';
 import { cancellation } from '../../src/shared/utils/cancellation.js';
 import { el } from '../../src/shared/utils/dom.js';
 
@@ -82,6 +83,23 @@ describe('attempt', () => {
   });
 });
 
+describe('openDialog', () => {
+  it('takes no more input from the moment it is closed, before it has left the screen', async () => {
+    const field = el('input', { attrs: { name: 'title' } });
+    const dialog = openDialog({ title: 'Nova tarefa', content: [field] });
+    await vi.waitFor(() => expect(document.activeElement).toBe(field));
+
+    dialog.close();
+
+    // At once, and not at the next paint, which is when a browser takes the focus out of an inert
+    // element: an Enter pressed before that would still submit the form.
+    expect(dialog.element.isConnected).toBe(true);
+    expect(dialog.element.inert).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+    await dialog.closed;
+  });
+});
+
 describe('openChangeDialog', () => {
   const MESSAGES = {
     'organization.last_owner': {
@@ -123,7 +141,7 @@ describe('openChangeDialog', () => {
   });
 
   /** Opens the dialog over a page stub and waits until it can be operated. */
-  async function open({ send, onDone = vi.fn(), page = pageStub(), validate } = {}) {
+  async function open({ send, onDone = vi.fn(), page = pageStub(), validate, pageIsStale } = {}) {
     const email = /** @type {HTMLInputElement} */ (
       el('input', { attrs: { type: 'text', name: 'email', id: 'email' } })
     );
@@ -132,6 +150,7 @@ describe('openChangeDialog', () => {
       title: 'Convidar pessoa',
       fields: [el('label', { text: 'E-mail', attrs: { for: 'email' } }), email],
       submitLabel: 'Criar convite',
+      pageIsStale,
       initialFocus: email,
       send,
       onDone,
@@ -265,6 +284,25 @@ describe('openChangeDialog', () => {
 
     expect(send).not.toHaveBeenCalled();
     expect(page.refresh).not.toHaveBeenCalled();
+  });
+
+  it('reads a page already known to be old once, whatever happened in the dialog', async () => {
+    const left = await open({ send: vi.fn(), pageIsStale: true });
+    cancel().click();
+    await gone();
+    await settled();
+    expect(left.page.refresh).toHaveBeenCalledTimes(1);
+
+    const refused = await open({
+      send: () => Promise.reject(refusal('organization.last_owner')),
+      pageIsStale: true,
+    });
+    form().requestSubmit();
+    await vi.waitFor(() => expect(formError()).not.toBeNull());
+    cancel().click();
+    await gone();
+    await settled();
+    expect(refused.page.refresh).toHaveBeenCalledTimes(1);
   });
 
   /** A session that ended changed nothing, and nothing can be read without one. */

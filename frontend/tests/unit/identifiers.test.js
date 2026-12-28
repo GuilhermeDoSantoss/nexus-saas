@@ -3,7 +3,11 @@
  * of a page, and the member or the invitation a request names.
  */
 import { describe, expect, it } from 'vitest';
-import { isOrganizationId, isResourceId } from '../../src/shared/utils/identifiers.js';
+import {
+  isIdentityId,
+  isOrganizationId,
+  isResourceId,
+} from '../../src/shared/utils/identifiers.js';
 
 describe('isOrganizationId', () => {
   it.each(['7f3c1d52-9a4e-4b6f-8d21-0c5e9a7b3f10', '7F3C1D52-9A4E-4B6F-8D21-0C5E9A7B3F10'])(
@@ -22,12 +26,22 @@ describe('isOrganizationId', () => {
     ['an identifier with a query', '7f3c1d52-9a4e-4b6f-8d21-0c5e9a7b3f10?x=1'],
     ['an identifier with surrounding space', ' 7f3c1d52-9a4e-4b6f-8d21-0c5e9a7b3f10 '],
     ['an identifier with a line break', '7f3c1d52-9a4e-4b6f-8d21-0c5e9a7b3f10\n'],
+    ['an identifier of another version', '019412f4-3b7a-7c1e-8f52-6a9d0e1b2c3d'],
+    ['an identifier of another variant', '7f3c1d52-9a4e-4b6f-1d21-0c5e9a7b3f10'],
     ['a number', 42],
     ['null', null],
     ['undefined', undefined],
     ['an object that prints as one', { toString: () => '7f3c1d52-9a4e-4b6f-8d21-0c5e9a7b3f10' }],
-  ])('refuses %s', (_, value) => {
+  ])('refuses %s, for an organization and for a person', (_, value) => {
     expect(isOrganizationId(value)).toBe(false);
+    expect(isIdentityId(value)).toBe(false);
+  });
+});
+
+describe('isIdentityId', () => {
+  it('accepts the canonical form of a version 4 UUID, in either letter case', () => {
+    expect(isIdentityId('5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60')).toBe(true);
+    expect(isIdentityId('5A1F0C2E-7B3D-4C8A-9E6F-1D2C3B4A5F60')).toBe(true);
   });
 });
 

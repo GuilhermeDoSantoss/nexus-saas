@@ -33,6 +33,18 @@ async function withProjects(page) {
 const participants = (page) =>
   page.getByRole('list', { name: 'Participantes do projeto' }).getByRole('listitem');
 
+/**
+ * The page of the project with every part of it drawn, the filter of the tasks included: a
+ * control created after the resting styles are recorded has no record.
+ */
+const projectDrawn = (page) =>
+  page
+    .getByRole('main')
+    .filter({ has: participants(page).nth(2) })
+    .filter({ hasText: 'Testar o protótipo antigo' })
+    .filter({ has: page.locator('option', { hasText: 'Davi Rocha' }) })
+    .filter({ hasNot: page.locator('.placeholder-glow') });
+
 /** Presses of Tab in the walk of a page that does not say how many it needs. */
 const DEFAULT_PRESSES = 20;
 
@@ -91,10 +103,20 @@ const PAGES = [
         .filter({ has: page.getByRole('meter') }),
   },
   {
-    name: 'project',
-    path: PROJECT,
+    name: 'project with the board of tasks',
+    path: `${PROJECT}&view=board`,
     prepare: withProjects,
-    ready: (page) => participants(page).nth(2),
+    ready: projectDrawn,
+    // Two buttons per task, each column and the board itself, besides the header, the filters and
+    // the participants.
+    presses: 50,
+  },
+  {
+    name: 'project with the list of tasks',
+    path: `${PROJECT}&view=list`,
+    prepare: withProjects,
+    ready: projectDrawn,
+    presses: 50,
   },
   {
     name: 'invitation',
@@ -218,7 +240,7 @@ test.describe('internal pages with the keyboard', () => {
       await page.goto(PROJECT);
       await expect(participants(page)).toHaveCount(3);
 
-      // The control right after this one in the page is "Adicionar participantes".
+      // The control right after this one in the page is "Nova tarefa".
       await page.getByRole('button', { name: 'Arquivar', exact: true }).focus();
       await page.keyboard.press('Enter');
       await page.keyboard.press('Tab');

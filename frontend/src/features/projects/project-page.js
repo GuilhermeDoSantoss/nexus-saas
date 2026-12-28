@@ -5,16 +5,16 @@
  *
  *   project       name, status, description and dates. A proprietário, an administrador or a
  *                 gestor edits the name and the description and archives the project.
+ *   tasks         what is to be done, as a board or as a list (task-section.js). The same roles
+ *                 create, edit and assign tasks; a membro changes the state of their own.
  *   participants  who takes part in the project (participant-list.js). The same roles add and
  *                 remove participants.
- *
- * The tasks of the project have no screen yet; the page says so instead of showing nothing.
  *
  * Depends on `GET /app/api/v1/session` and `GET /app/api/v1/organizations` (app-page.js) and on
  * the project routes of the organization (projects-api.js). States of the page:
  *
  *   loading            the skeleton already in the document;
- *   content            the project and its participants;
+ *   content            the project, its tasks and its participants;
  *   project not found  the address names no project this person is answered. The same state for
  *                      a project that does not exist, one of another organization and one the
  *                      role does not read, because the API answers the three alike;
@@ -27,22 +27,17 @@
  * - A project carries a version. The page keeps the project next to the tag of the version it
  *   read, and every change names that tag (`If-Match`). When somebody else changed the project
  *   in between, the API refuses with `412` and the change is NOT applied. From there:
- *     - an edition keeps everything the person typed, reads the current version, shows what
- *       changed, and brings up to date only the fields the person had not touched
- *       (version-merge.js). For a field both changed, the dialog keeps what the person wrote
- *       and shows the current value above the fields; only a second, deliberate save replaces
- *       the other person's value;
+ *     - an edition keeps everything the person typed, shows what changed and lets them review it
+ *       before saving again (edit-dialog.js, which also sends only the fields they changed);
  *     - an archiving is not repeated: the page shows the current version and the person decides
  *       again.
  *   Nothing is ever sent again by the page on its own.
- * - An edition sends only the fields the person changed, so a field they did not touch can never
- *   overwrite what somebody else did to it.
  * - Archiving cannot be undone and makes the project read-only; it is confirmed first, with that
  *   said in the question. An archived project offers no change at all.
  * - What is offered follows the person's role (permissions.js) and is a courtesy; the backend
  *   judges each request, and every refusal is handled here.
- * - After a change the project is read again and the participants after it, in that order: what
- *   a participant entry offers depends on the status of the project.
+ * - After a change the project is read again, and the tasks and the participants after it, in
+ *   that order: what an entry of either offers depends on the status of the project.
  * - The project, or the organization, may stop being shown while the page is open
  *   (organization-page-host.js): the project was removed from this person's reach, the
  *   organization was suspended, the person left it.
@@ -53,8 +48,9 @@ import { describeError } from '../../shared/api/error-messages.js';
 import { createOrganizationScope } from '../../shared/api/organization-scope.js';
 import { ApiError, isAnnouncedSessionLoss } from '../../shared/api/problem.js';
 import { openAppPage, showContent } from '../../shared/components/app-page.js';
-import { attempt, openChangeDialog } from '../../shared/components/change-dialog.js';
+import { attempt } from '../../shared/components/change-dialog.js';
 import { confirmAction } from '../../shared/components/confirm-dialog.js';
+import { openEditDialog } from '../../shared/components/edit-dialog.js';
 import { emptyState } from '../../shared/components/empty-state.js';
 import { errorState } from '../../shared/components/error-state.js';
 import { textAreaField, textField } from '../../shared/components/fields.js';
@@ -74,7 +70,6 @@ import {
 import { createLatestOnly, isCancellation } from '../../shared/utils/cancellation.js';
 import { el, render } from '../../shared/utils/dom.js';
 import { canListCollaborators, canManageProject } from '../../shared/utils/permissions.js';
-import { changedFields, mergeWithCurrent } from '../../shared/utils/version-merge.js';
 import { createParticipantList } from './participant-list.js';
 import { createPeopleDirectory } from './people-directory.js';
 import {
@@ -90,6 +85,7 @@ import {
   statusBadge,
 } from './project-view.js';
 import { archiveProject, readProject, updateProject } from './projects-api.js';
+import { createTaskSection } from './task-section.js';
 
 /** @typedef {import('./projects-api.js').Project} Project */
 
@@ -99,9 +95,6 @@ const navigation = /** @type {HTMLElement} */ (document.getElementById('section-
 
 /** The title the document has while it names no organization, as project.html declares it. */
 const PAGE_TITLE = document.title;
-
-/** The fields of a project that a person edits, in the order of the form. */
-const EDITABLE_FIELDS = /** @type {Array<'name' | 'description'>} */ (['name', 'description']);
 
 /**
  * The editable fields of a project as the form reads them back.
@@ -118,9 +111,6 @@ const editableOf = (project) => ({
   name: normalizeName(project.name),
   description: normalizeDescription(project.description),
 });
-
-/** How each editable field is called in a sentence about the current version. */
-const FIELD_LABELS = { name: 'Nome atual', description: 'Descrição atual' };
 
 /**
  * Texts for the refusals of an edition, by error code. The refusal of a version that is no longer
@@ -247,6 +237,16 @@ function showProject({ session, organization, scope, page, first, attach }) {
     project: () => project,
   });
   const addParticipants = manages ? participants.addButton('btn btn-secondary') : null;
+  const tasks = createTaskSection({
+    session,
+    organization,
+    scope,
+    page,
+    directory,
+    project: () => project,
+  });
+  /** Everything that changes the project or what is in it, outside the entries of the lists. */
+  const controls = [actions, tasks.create, addParticipants].filter((control) => control !== null);
 
   /** The description on screen; undefined until the first one is drawn. */
   let shownDescription = /** @type {string | null | undefined} */ (undefined);
@@ -286,23 +286,31 @@ function showProject({ session, organization, scope, page, first, attach }) {
     // others: the focus goes to the main region instead of falling to the document.
     const offered = manages && active;
     const heldFocus =
-      !offered &&
-      (actions.contains(document.activeElement) ||
-        Boolean(addParticipants?.contains(document.activeElement)));
-    actions.hidden = !offered;
-    if (addParticipants) {
-      addParticipants.hidden = !offered;
+      !offered && controls.some((control) => control.contains(document.activeElement));
+    for (const control of controls) {
+      control.hidden = !offered;
     }
     if (heldFocus) {
       content.closest('main')?.focus({ preventScroll: true });
     }
+    tasks.showProject();
   }
 
   /**
-   * Reads the project again and, after it, its participants.
+   * Puts on screen a version of the project that a change or a refusal brought.
    *
-   * The order matters: what an entry of the participants offers depends on the status of the
-   * project, so the list is redrawn only once the project on screen is the current one.
+   * @param {{ value: Project, etag: string }} read the project and the tag of that version
+   */
+  function showVersion(read) {
+    ({ value: project, etag } = read);
+    drawSummary();
+  }
+
+  /**
+   * Reads the project again and, after it, its tasks and its participants.
+   *
+   * The order matters: what an entry of either offers depends on the status of the project, so
+   * they are redrawn only once the project on screen is the current one.
    *
    * @returns {Promise<boolean>} whether the project on screen is now the one just read; false
    *   when the read failed (the person was told), was replaced by a newer one, or ended the page
@@ -333,6 +341,7 @@ function showProject({ session, organization, scope, page, first, attach }) {
       }
     }
     if (!page.hasLeft()) {
+      tasks.refresh();
       participants.refresh();
     }
     return current;
@@ -341,6 +350,7 @@ function showProject({ session, organization, scope, page, first, attach }) {
     reload: async () => void (await reload()),
     cancel() {
       latest.cancel();
+      tasks.cancel();
       participants.cancel();
     },
   });
@@ -352,7 +362,7 @@ function showProject({ session, organization, scope, page, first, attach }) {
       name: 'name',
       label: 'Nome',
       help: `Até ${NAME_MAX_LENGTH} caracteres.`,
-      attrs: { maxlength: NAME_MAX_LENGTH, autocomplete: 'off', value: project.name },
+      attrs: { maxlength: NAME_MAX_LENGTH, autocomplete: 'off' },
     });
     const descriptionField = textAreaField({
       idPrefix: 'edit-project',
@@ -361,182 +371,61 @@ function showProject({ session, organization, scope, page, first, attach }) {
       help: `Até ${DESCRIPTION_MAX_LENGTH} caracteres. Deixe em branco para remover.`,
       attrs: { maxlength: DESCRIPTION_MAX_LENGTH },
     });
-    descriptionField.input.value = project.description ?? '';
-
-    /** The version this form works on; replaced when the API says there is a newer one. */
-    let base = editableOf(project);
-    let baseEtag = etag;
-    /** What is in the form now, as the API would store it. */
-    const typed = () => ({
-      name: normalizeName(name.input.value),
-      description: normalizeDescription(descriptionField.input.value),
-    });
-    // Where the current version is shown after a refusal; empty until then.
-    const currentVersion = el('div', { className: 'nx-version-notice', attrs: { hidden: true } });
-
-    /**
-     * Shows what the current version holds, after the API refused the one the form was on.
-     *
-     * @param {ReturnType<typeof mergeWithCurrent<{ name: string, description: string | null }>>} merge
-     *   what became of each field
-     * @param {Project} current the project as it is now; `base` already holds its values
-     */
-    function showCurrentVersion(merge, current) {
-      if (current.status === 'ARCHIVED') {
-        render(
-          currentVersion,
-          el('p', {
-            text: 'O projeto foi arquivado por outra pessoa e não pode mais ser alterado. O que você escreveu continua nos campos, para copiar se precisar.',
-          }),
-        );
-      } else if (merge.conflicts.length > 0) {
-        const useCurrent = /** @type {HTMLButtonElement} */ (
-          el('button', {
-            className: 'btn btn-sm btn-secondary',
-            text: 'Usar a versão atual',
-            attrs: { type: 'button' },
-          })
-        );
-        useCurrent.addEventListener('click', () => {
-          name.input.value = base.name;
-          descriptionField.input.value = base.description ?? '';
-          render(
-            currentVersion,
-            el('p', {
-              text: 'Os campos agora mostram a versão atual do projeto. O que você tinha escrito foi descartado.',
-            }),
-          );
-          name.input.focus();
-        });
-        render(
-          currentVersion,
-          el('p', {
-            text: 'Outra pessoa alterou o mesmo que você. O que você escreveu continua nos campos, e a versão atual é esta:',
-          }),
-          el(
-            'dl',
-            { className: 'nx-detail-list' },
-            merge.conflicts.map(({ field, theirs }) =>
-              el('div', {}, [
-                el('dt', { className: 'nx-detail-list__term', text: FIELD_LABELS[field] }),
-                el('dd', {
-                  className: 'nx-detail-list__value nx-version-notice__value',
-                  text: theirs === null ? 'Sem descrição' : String(theirs),
-                }),
-              ]),
-            ),
-          ),
-          merge.adopted.length > 0 &&
-            el('p', {
-              text: 'Os campos em que você não tinha mexido agora mostram a versão atual.',
-            }),
-          el('p', {
-            text: 'Salvar de novo substitui a versão atual pelo que você escreveu.',
-          }),
-          useCurrent,
-        );
-      } else if (
-        Object.keys(changedFields({ fields: EDITABLE_FIELDS, base, typed: merge.values }))
-          .length === 0
-      ) {
-        // Both arrived at the same values: saving again would send nothing.
-        render(
-          currentVersion,
-          el('p', {
-            text: 'Outra pessoa já salvou exatamente o que você escreveu. Não há nada a salvar: feche esta janela.',
-          }),
-        );
-      } else if (merge.adopted.length > 0) {
-        render(
-          currentVersion,
-          el('p', {
-            text: 'Outra pessoa alterou este projeto. Os campos em que você não tinha mexido agora mostram a versão atual: confira e salve de novo.',
-          }),
-        );
-      } else {
-        render(
-          currentVersion,
-          el('p', {
-            text: 'Outra pessoa alterou este projeto, sem mudar o que você editou. Confira e salve de novo.',
-          }),
-        );
-      }
-      currentVersion.hidden = false;
-    }
-
-    /**
-     * Brings the form, and the page behind it, up to the version in force after a `412`.
-     *
-     * Rejects with what the read threw when the current version cannot be read: the dialog then
-     * reports that failure, and the next save meets the same `412` and comes back here.
-     *
-     * @param {{ name: string, description: string | null }} values what the person had typed
-     */
-    async function adoptCurrentVersion(values) {
-      const read = await readProject(scope, projectId);
-      const current = editableOf(read.value);
-      const merge = mergeWithCurrent({ fields: EDITABLE_FIELDS, base, typed: values, current });
-      base = current;
-      baseEtag = read.etag;
-      // The page behind the dialog moves to the same version, so nothing on screen is older
-      // than what the dialog is about to compare against.
-      ({ value: project, etag } = read);
-      drawSummary();
-      name.input.value = merge.values.name;
-      descriptionField.input.value = merge.values.description ?? '';
-      showCurrentVersion(merge, read.value);
-    }
-
-    openChangeDialog({
+    openEditDialog({
       page,
       title: 'Editar projeto',
-      fields: [currentVersion, name.group, descriptionField.group],
-      submitLabel: 'Salvar alterações',
-      initialFocus: name.input,
-      form: {
-        validate() {
-          const values = typed();
-          const problems = /** @type {Record<string, string>} */ ({});
-          const nameIssue = nameProblem(values.name);
-          if (nameIssue) {
-            problems.name = nameIssue;
-          }
-          const descriptionIssue = descriptionProblem(values.description);
-          if (descriptionIssue) {
-            problems.description = descriptionIssue;
-          }
-          const changes = changedFields({ fields: EDITABLE_FIELDS, base, typed: values });
-          if (Object.keys(problems).length === 0 && Object.keys(changes).length === 0) {
-            // Named for no field on purpose: it is about the form as a whole.
-            problems.unchanged = 'Nada foi alterado. Mude o nome ou a descrição, ou cancele.';
-          }
-          return problems;
+      subject: 'este projeto',
+      fields: [
+        {
+          ...name,
+          name: 'name',
+          currentLabel: 'Nome atual',
+          read: () => normalizeName(name.input.value),
+          show: (value) => (name.input.value = value),
+          describe: (value) => value,
         },
-        fieldsByCode: PROJECT_FIELDS_BY_CODE,
-        messages: EDIT_MESSAGES,
+        {
+          ...descriptionField,
+          name: 'description',
+          currentLabel: 'Descrição atual',
+          read: () => normalizeDescription(descriptionField.input.value),
+          show: (value) => (descriptionField.input.value = value ?? ''),
+          describe: (value) => value ?? 'Sem descrição',
+        },
+      ],
+      opened: { value: project, etag },
+      editableOf,
+      validate(values) {
+        const problems = /** @type {Record<string, string>} */ ({});
+        const nameIssue = nameProblem(values.name);
+        if (nameIssue) {
+          problems.name = nameIssue;
+        }
+        const descriptionIssue = descriptionProblem(values.description);
+        if (descriptionIssue) {
+          problems.description = descriptionIssue;
+        }
+        return problems;
       },
-      async send() {
-        const values = typed();
-        // Only what the person changed: a field left alone cannot overwrite somebody's change.
-        const changes = changedFields({ fields: EDITABLE_FIELDS, base, typed: values });
-        try {
-          return await updateProject(scope, projectId, changes, baseEtag);
-        } catch (error) {
-          if (error instanceof ApiError && error.status === 412) {
-            await adoptCurrentVersion(values);
-          } else if (error instanceof ApiError && error.code === 'project.archived') {
-            // Somebody archived the project meanwhile. The page behind the dialog says so at
-            // once; the dialog stays, with what was typed, until the person closes it.
-            void reload();
-          }
-          throw error;
+      unchanged: 'Nada foi alterado. Mude o nome ou a descrição, ou cancele.',
+      form: { fieldsByCode: PROJECT_FIELDS_BY_CODE, messages: EDIT_MESSAGES },
+      readCurrent: () => readProject(scope, projectId),
+      save: (changes, version) => updateProject(scope, projectId, changes, version),
+      closedNote: (current) =>
+        current.status === 'ARCHIVED'
+          ? 'O projeto foi arquivado por outra pessoa e não pode mais ser alterado.'
+          : null,
+      onCurrent: showVersion,
+      onRefused(error) {
+        if (error.code === 'project.archived') {
+          // Somebody archived the project meanwhile. The page behind the dialog says so at once;
+          // the dialog stays, with what was typed, until the person closes it.
+          void reload();
         }
       },
-      onDone(saved, { dialog }) {
-        ({ value: project, etag } = saved);
-        drawSummary();
+      onSaved(saved) {
+        showVersion(saved);
         showToast({ variant: 'success', title: 'Projeto atualizado' });
-        dialog.close();
       },
     });
   }
@@ -631,6 +520,7 @@ function showProject({ session, organization, scope, page, first, attach }) {
         description,
       ]),
     ]),
+    tasks.element,
     el('section', { className: 'card', attrs: { 'aria-labelledby': 'participants-title' } }, [
       el('div', { className: 'card-body nx-stack nx-stack--sm' }, [
         el('div', { className: 'nx-section-header' }, [
@@ -644,15 +534,9 @@ function showProject({ session, organization, scope, page, first, attach }) {
         participants.element,
       ]),
     ]),
-    el('section', { className: 'nx-note', attrs: { 'aria-labelledby': 'tasks-title' } }, [
-      el('h2', { className: 'nx-note__title', text: 'Tarefas', attrs: { id: 'tasks-title' } }),
-      el('p', {
-        className: 'nx-note__text',
-        text: 'A tela de tarefas deste projeto ainda está sendo construída. As tarefas que já existem estão preservadas e seguem as regras de cada papel.',
-      }),
-    ]),
   );
   drawSummary();
+  tasks.open();
   participants.open();
 }
 

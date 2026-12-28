@@ -6,7 +6,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/shared/api/problem.js';
 import { openDialog } from '../../src/shared/components/dialog.js';
-import { choiceField, textAreaField, textField } from '../../src/shared/components/fields.js';
+import {
+  choiceField,
+  selectField,
+  textAreaField,
+  textField,
+} from '../../src/shared/components/fields.js';
 import { renderOrganizationNav } from '../../src/shared/components/organization-nav.js';
 import {
   SUSPENDED_CODE,
@@ -309,6 +314,49 @@ describe('openDialog', () => {
     vi.runAllTimers();
 
     await expect(dialog.closed).resolves.toBeUndefined();
+  });
+});
+
+describe('selectField', () => {
+  const choices = [
+    { value: '', label: 'Todas as situações' },
+    { value: 'DONE', label: '<b>Concluída</b>' },
+  ];
+
+  it('is a labelled list whose first choice is taken, with the labels written as text', () => {
+    const { group, input } = selectField({
+      idPrefix: 'tasks',
+      name: 'status',
+      label: 'Situação',
+      choices,
+    });
+
+    expect(input.tagName).toBe('SELECT');
+    expect(input.id).toBe('tasks-status');
+    expect(input.name).toBe('status');
+    expect(group.querySelector('label').htmlFor).toBe('tasks-status');
+    expect([...input.options].map(({ text }) => text)).toEqual([
+      'Todas as situações',
+      '<b>Concluída</b>',
+    ]);
+    expect(input.value).toBe('');
+    expect(input.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('starts on the choice it is given and is described by its help', () => {
+    const { group, input } = selectField({
+      idPrefix: 'tasks',
+      name: 'status',
+      label: 'Situação',
+      help: 'Uma de cada vez.',
+      choices,
+      selected: 'DONE',
+    });
+
+    expect(input.value).toBe('DONE');
+    expect(group.querySelector(`#${input.getAttribute('aria-describedby')}`).textContent).toBe(
+      'Uma de cada vez.',
+    );
   });
 });
 

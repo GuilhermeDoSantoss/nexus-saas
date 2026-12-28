@@ -52,6 +52,32 @@ export function setButtonBusy(button, busy) {
 }
 
 /**
+ * Keeps a button whose action is done from being used again until what it belongs to is redrawn.
+ *
+ * A button of an entry of a list outlives its action: the entry stays on screen, as it was, until
+ * the list is read again. Used once more in that moment, it would ask for what was just done.
+ *
+ * It looks busy and is not disabled, on purpose. The person keeps the focus on it, so the list
+ * that redraws it finds the focus inside and keeps it there (paged-list.js); a disabled button
+ * would have lost it. The activation is ignored by whoever checks `aria-busy`, as runWhileBusy
+ * does.
+ *
+ * @param {HTMLButtonElement} button the button whose action succeeded
+ * @param {Promise<unknown>} redrawn settles when the entry was drawn again, or could not be
+ * @returns {Promise<void>}
+ */
+export async function holdUntilRedrawn(button, redrawn) {
+  button.setAttribute('aria-busy', 'true');
+  button.classList.add('nx-btn--loading');
+  try {
+    await redrawn;
+  } finally {
+    button.removeAttribute('aria-busy');
+    button.classList.remove('nx-btn--loading');
+  }
+}
+
+/**
  * Runs the action of a button once, however many times the button is activated meanwhile.
  *
  * The button is busy from the activation until the action settles and is released in every

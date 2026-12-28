@@ -1,5 +1,6 @@
 /**
- * What the interface offers to each role, for the people and the projects of an organization.
+ * What the interface offers to each role, for the people, the projects and the tasks of an
+ * organization.
  *
  * This is a copy, for the screen, of rules the backend owns (the permission matrix in
  * docs/product/ACCESS_CONTROL_MATRIX.md, enforced by the `access` module). It exists so that a
@@ -25,6 +26,10 @@
  *   edit and archive a    proprietário and administrador, any project; gestor, the ones they
  *   project, manage its   participate in, which are the only ones a gestor is answered
  *   participants
+ *   create, edit and      the roles that manage the project; a task is assigned only to a
+ *   assign a task         participant who is not a leitor, which the backend decides
+ *   change the status     the roles that manage the project, on any task; membro, on the
+ *   of a task             tasks assigned to them, and nothing else about those; leitor, never
  *   names of the people   every role but leitor (the list of collaborators)
  *   contract the plan     proprietário
  */
@@ -124,6 +129,30 @@ export function canCreateProject(role) {
  */
 export function canManageProject(role) {
   return PROJECT_MANAGEMENT_ROLES.has(/** @type {string} */ (role));
+}
+
+/**
+ * Whether a role is offered the creation, the edition and the assignment of the tasks of a
+ * project it can read.
+ *
+ * The same roles that manage the project, and a permission of its own in the matrix.
+ *
+ * @param {unknown} role the person's role in the organization
+ * @returns {boolean}
+ */
+export function canManageTasks(role) {
+  return PROJECT_MANAGEMENT_ROLES.has(/** @type {string} */ (role));
+}
+
+/**
+ * Whether a person is offered the change of status of a task.
+ *
+ * @param {unknown} role the person's role in the organization
+ * @param {boolean} assigned whether the task is assigned to that person
+ * @returns {boolean}
+ */
+export function canChangeTaskStatus(role, assigned) {
+  return canManageTasks(role) || (role === 'MEMBER' && assigned);
 }
 
 /**

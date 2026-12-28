@@ -10,7 +10,7 @@
 import { el } from '../../shared/utils/dom.js';
 import { describeRole } from '../../shared/utils/roles.js';
 
-/** @typedef {import('./members-api.js').Member} Member */
+/** @typedef {import('../../shared/api/organization-members.js').Member} Member */
 
 /**
  * What every list of the page is created with.

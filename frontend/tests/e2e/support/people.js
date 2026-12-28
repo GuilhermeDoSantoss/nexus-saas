@@ -227,11 +227,12 @@ export async function simulatePeople(page, tenantId, state = {}) {
     const resource = url.pathname.slice(base.length);
     const method = request.method();
     const body = request.postDataJSON();
+    // Recorded before anything is waited for, so the record is there as soon as the request is.
     people.requests.push({
       method,
       resource: `${resource}${url.search}`,
       body,
-      csrf: await request.headerValue('x-xsrf-token'),
+      csrf: request.headers()['x-xsrf-token'] ?? null,
     });
     const index = overrides.findIndex(
       (override) =>

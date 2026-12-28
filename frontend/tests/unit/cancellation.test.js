@@ -5,6 +5,7 @@ import {
   cancellation,
   createLatestOnly,
   isCancellation,
+  unlessAborted,
 } from '../../src/shared/utils/cancellation.js';
 
 /** A promise settled from outside, standing in for a request in flight. */
@@ -176,5 +177,51 @@ describe('createLatestOnly', () => {
     latest.cancel();
 
     await expect(latest.run(async () => 'again')).resolves.toBe('again');
+  });
+});
+
+describe('unlessAborted', () => {
+  it('delivers what the shared work resolves, with or without a signal', async () => {
+    await expect(unlessAborted(Promise.resolve('read'))).resolves.toBe('read');
+    await expect(
+      unlessAborted(Promise.resolve('read'), new AbortController().signal),
+    ).resolves.toBe('read');
+  });
+
+  it('lets the failure of the work through', async () => {
+    await expect(
+      unlessAborted(Promise.reject(new Error('boom')), new AbortController().signal),
+    ).rejects.toThrow('boom');
+  });
+
+  it('ends one wait without ending the work the others wait for', async () => {
+    const work = deferred();
+    const controller = new AbortController();
+    const reason = cancellation('left');
+
+    const left = unlessAborted(work.promise, controller.signal);
+    const stayed = unlessAborted(work.promise, new AbortController().signal);
+    controller.abort(reason);
+    await expect(left).rejects.toBe(reason);
+    work.resolve('read');
+
+    await expect(stayed).resolves.toBe('read');
+  });
+
+  it('does not wait at all when the signal was already aborted', async () => {
+    const reason = cancellation('earlier');
+
+    await expect(unlessAborted(new Promise(() => {}), AbortSignal.abort(reason))).rejects.toBe(
+      reason,
+    );
+  });
+
+  it('leaves no listener on the signal once the work ended', async () => {
+    const controller = new AbortController();
+    const removed = vi.spyOn(controller.signal, 'removeEventListener');
+
+    await unlessAborted(Promise.resolve(), controller.signal);
+
+    expect(removed).toHaveBeenCalledWith('abort', expect.any(Function));
   });
 });

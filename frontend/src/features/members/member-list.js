@@ -17,6 +17,7 @@
  *   looking at: it starts over with the new role, or the browser leaves for a page they can read.
  */
 import { UserX, Users } from 'lucide';
+import { listMembers } from '../../shared/api/organization-members.js';
 import { setButtonBusy } from '../../shared/components/busy-button.js';
 import { attempt, openChangeDialog } from '../../shared/components/change-dialog.js';
 import { confirmAction } from '../../shared/components/confirm-dialog.js';
@@ -35,11 +36,11 @@ import {
   grantableRoles,
 } from '../../shared/utils/permissions.js';
 import { describeRole } from '../../shared/utils/roles.js';
-import { changeMemberRole, listMembers, removeMember } from './members-api.js';
+import { changeMemberRole, removeMember } from './members-api.js';
 import { ACTOR_CHANGED, nameOf, roleBadge } from './people-view.js';
 import { roleChangeConsequences } from './role-change.js';
 
-/** @typedef {import('./members-api.js').Member} Member */
+/** @typedef {import('../../shared/api/organization-members.js').Member} Member */
 /** @typedef {import('../../shared/utils/roles.js').RoleCode} RoleCode */
 
 /**

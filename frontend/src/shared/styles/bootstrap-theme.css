@@ -514,6 +514,18 @@ textarea.form-control {
   border-radius: var(--nx-radius-sm);
 }
 
+/*
+ * Under a finger, as tall and as wide as every other control. The size is set on the whole box
+ * because a dialog and a drawer give this control paddings of their own; the icon stays small.
+ */
+@media (pointer: coarse) {
+  .btn-close {
+    box-sizing: border-box;
+    width: var(--nx-control-height);
+    height: var(--nx-control-height);
+  }
+}
+
 /* -------------------------------------------------------------------------------- dropdowns */
 .dropdown-menu {
   --bs-dropdown-min-width: 13rem;

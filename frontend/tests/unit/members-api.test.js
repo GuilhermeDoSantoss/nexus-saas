@@ -13,7 +13,6 @@ import {
   changeMemberRole,
   createInvitation,
   listInvitations,
-  listMembers,
   removeMember,
   revokeInvitation,
 } from '../../src/features/members/members-api.js';
@@ -55,56 +54,6 @@ beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token-1; path=/';
   vi.stubGlobal('fetch', vi.fn());
   scope = createOrganizationScope(AURORA);
-});
-
-describe('listMembers', () => {
-  it('asks for one page of the memberships in a status', async () => {
-    const page = { items: [], nextCursor: null };
-    fetch.mockResolvedValue(json(page));
-
-    await expect(
-      listMembers(scope, { status: 'ACTIVE', cursor: null, limit: 25 }),
-    ).resolves.toEqual(page);
-
-    expect(sent().address).toBe(`${BASE}/members?status=ACTIVE&limit=25`);
-    expect(sent().method).toBe('GET');
-  });
-
-  it('sends the cursor of the page, encoded, and the other status', async () => {
-    fetch.mockResolvedValue(json({ items: [], nextCursor: null }));
-
-    await listMembers(scope, { status: 'REVOKED', cursor: 'a+b/c=', limit: 10 });
-
-    expect(sent().address).toBe(`${BASE}/members?status=REVOKED&limit=10&cursor=a%2Bb%2Fc%3D`);
-  });
-
-  it('is cancelled by the signal of the caller', async () => {
-    const controller = new AbortController();
-    fetch.mockImplementation(
-      (_, { signal }) =>
-        new Promise((_resolve, reject) => {
-          signal.addEventListener('abort', () => reject(signal.reason));
-        }),
-    );
-
-    const reading = listMembers(scope, {
-      status: 'ACTIVE',
-      cursor: null,
-      limit: 25,
-      signal: controller.signal,
-    });
-    controller.abort();
-
-    await expect(reading).rejects.toMatchObject({ name: 'AbortError' });
-  });
-
-  it('reports the refusal of a role that may not list members', async () => {
-    fetch.mockResolvedValue(problem(403, 'authorization.permission_denied'));
-
-    await expect(
-      listMembers(scope, { status: 'ACTIVE', cursor: null, limit: 25 }),
-    ).rejects.toMatchObject({ status: 403, code: 'authorization.permission_denied' });
-  });
 });
 
 describe('changeMemberRole', () => {

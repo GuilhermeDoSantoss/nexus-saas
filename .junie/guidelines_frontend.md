@@ -128,12 +128,19 @@ frontend/
     diálogo abre (`holdTabWhileOpening`). O Bootstrap só prende o foco quando a abertura termina;
     sem a retenção, Tab e Enter nesse intervalo acionam um controle da página atrás do diálogo.
   - Alteração pedida por um formulário num diálogo usa `openChangeDialog`; alteração pedida pelo
-    botão de um item de lista usa `attempt` (os dois em `shared/components/change-dialog.js`). As
+    botão de um item de lista usa `attempt` (os dois em `shared/components/change-dialog.js`). A
+    edição de um recurso com versão usa `openEditDialog` (`shared/components/edit-dialog.js`), que
+    já traz o tratamento do `412`; uma tela não escreve o seu. As
     partes de uma página de organização recebem um `createOrganizationPageHost`, e é por ele que
     pedem a releitura da página e relatam uma falha: a recusa que encerra o que a página pode
     mostrar (organização suspensa, recurso que sumiu) é tratada num só lugar.
   - Botão que fica ocupado usa `setButtonBusy` ou `runWhileBusy`, nunca `disabled` direto: o
-    navegador tira o foco de um controle desabilitado, e são eles que o devolvem.
+    navegador tira o foco de um controle desabilitado, e são eles que o devolvem. O botão de um
+    item que só será redesenhado depois da releitura fica ocupado até lá (`holdUntilRedrawn`):
+    enquanto isso ele ainda oferece uma ação sobre a situação que o recurso já deixou.
+  - Um diálogo que começou a fechar não aceita mais nada (`openDialog` o torna inerte e tira o foco
+    dele na hora). A animação de saída dura o bastante para um segundo clique ou Enter, e uma
+    criação sem chave de idempotência seria feita duas vezes.
 - Tratamento padrão por status: `401` → aviso de sessão encerrada (a tela não trata); `403` →
   sem permissão, ou organização suspensa; `404` → não encontrado, sem distinguir do que não é da
   pessoa; `409` → a tela nomeia a causa pelo código; `412` → preservar o que foi digitado, ler e
@@ -146,6 +153,15 @@ frontend/
 - `ETag` recebido é guardado junto do recurso e devolvido em `If-Match` nas alterações, sem
   edição. Uma edição envia só os campos que a pessoa mudou (`changedFields`): o campo em que ela
   não mexeu nunca sobrescreve o que outra pessoa fez nele.
+- Item de lista não traz versão. Uma alteração pedida nele lê o recurso antes, compara com o que
+  está na tela o que decide o significado do pedido (a situação da tarefa) e, se já for outro, não
+  envia nada e mostra o estado atual. Enviar com a tag recém-lida, sem comparar, aceitaria a versão
+  que a pessoa não viu.
+- Arrastar e soltar é sempre um extra: a mesma alteração existe em botão, que funciona com teclado,
+  toque e leitor de tela.
+- Um dia do calendário (prazo) é o texto `AAAA-MM-DD` do contrato, e nunca vira instante: usar as
+  funções de `shared/utils/dates.js`. Regra de data é testada em mais de um fuso, porque o pipeline
+  roda em UTC.
 - `Idempotency-Key` em criação de organização e de pagamento, por `createIdempotentIntent()`: a
   mesma chave enquanto o conteúdo é o mesmo, chave nova quando a pessoa edita, intenção encerrada
   na confirmação. Só um formulário que envia essa chave passa `safeToRepeat` a `bindForm`; é o que
