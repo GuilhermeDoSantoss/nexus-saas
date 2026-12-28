@@ -70,6 +70,16 @@ public enum StaticPage {
   ORGANIZATION_MEMBERS("/members", "members.html"),
 
   /**
+   * The plan in force and its usage in one organization, named in the query string like the
+   * overview, next to what each plan offers. The document is public and says nothing about an
+   * organization, and the comparison its script draws holds only what the landing page already
+   * publishes. The plan, its period and the usage are answered by the browser API to the active
+   * members, and nothing here contracts a plan: a paid period starts only from a confirmed payment,
+   * decided by the application.
+   */
+  ORGANIZATION_PLAN("/plan", "plan.html"),
+
+  /**
    * Acceptance of an invitation. The token of the invitation travels in the fragment of the address
    * ({@code #token=...}), which a browser never sends to a server: it reaches no access log, no
    * trace and no {@code Referer}, and arrives only in the body of the request that accepts it.

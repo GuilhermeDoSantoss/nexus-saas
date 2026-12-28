@@ -18,11 +18,11 @@
  * - Before the first work, zeros say nothing: the card gives its place to what to do first
  *   (first-steps.js) or to who to ask.
  */
-import { FolderKanban, TriangleAlert } from 'lucide';
+import { FolderKanban } from 'lucide';
 import { emptyState } from '../../shared/components/empty-state.js';
-import { icon } from '../../shared/components/icon.js';
 import { createLoadedRegion } from '../../shared/components/loaded-region.js';
 import { shareBar } from '../../shared/components/share-bar.js';
+import { formatCount, statTiles } from '../../shared/components/stat-tiles.js';
 import { membersAddress, projectsAddress } from '../../shared/utils/app-routes.js';
 import { today } from '../../shared/utils/dates.js';
 import { el } from '../../shared/utils/dom.js';
@@ -33,9 +33,7 @@ import { firstSteps, firstStepsCard } from './first-steps.js';
 
 /** @typedef {import('./dashboard-api.js').Summary} Summary */
 /** @typedef {import('../../shared/api/organizations-api.js').MyOrganization} MyOrganization */
-
-/** A number as the person writes it: "1.250". */
-const formatted = (count) => count.toLocaleString('pt-BR');
+/** @typedef {import('../../shared/components/stat-tiles.js').Tile} Tile */
 
 /** Whether a value is a count: a whole number, zero included. */
 const isCount = (value) => Number.isInteger(value) && /** @type {number} */ (value) >= 0;
@@ -69,16 +67,6 @@ export function isSummary(answer) {
 }
 
 /**
- * @typedef {object} Tile
- * @property {string} label what is counted
- * @property {number} value the number
- * @property {string} note what the number covers, or what it means
- * @property {boolean} [attention] true for a number that asks for action: it is drawn with a
- *   warning sign, and its note says what the matter is
- * @property {{ label: string, href: string }} [link] where the items counted are
- */
-
-/**
  * The numbers shown first, for what the person may read.
  *
  * Exported for its tests: which numbers a role sees and what each one says it covers is the
@@ -92,7 +80,7 @@ export function summaryTiles({ scope, projects, tasks, activeMembers }, organiza
   const { overdue } = tasks;
   const archived =
     projects.archived > 0 &&
-    `${formatted(projects.archived)} ${projects.archived === 1 ? 'arquivado' : 'arquivados'}`;
+    `${formatCount(projects.archived)} ${projects.archived === 1 ? 'arquivado' : 'arquivados'}`;
   /** @type {Tile[]} */
   const tiles = [
     {
@@ -155,26 +143,6 @@ const numbersCard = (children) =>
     children,
   );
 
-/** One number of the summary. */
-function tileElement({ label, value, note, attention, link }) {
-  return el(
-    'div',
-    { className: `nx-stats__item${attention ? ' nx-stats__item--attention' : ''}` },
-    [
-      el('dt', { className: 'nx-stats__label', text: label }),
-      el('dd', { className: 'nx-stats__value' }, [
-        attention && icon(TriangleAlert, { className: 'nx-stats__sign' }),
-        formatted(value),
-      ]),
-      el('dd', { className: 'nx-stats__note', text: note }),
-      link &&
-        el('dd', { className: 'nx-stats__more' }, [
-          el('a', { text: link.label, attrs: { href: link.href } }),
-        ]),
-    ],
-  );
-}
-
 /**
  * How far the work of the active projects has gone.
  *
@@ -195,7 +163,7 @@ function progressCard({ scope, tasks }, organization) {
     tasks.canceled === 1
       ? ' 1 tarefa cancelada fica fora desta conta.'
       : tasks.canceled > 1
-        ? ` ${formatted(tasks.canceled)} tarefas canceladas ficam fora desta conta.`
+        ? ` ${formatCount(tasks.canceled)} tarefas canceladas ficam fora desta conta.`
         : '';
   return el('section', { className: 'card', attrs: { 'aria-labelledby': 'progress-title' } }, [
     el('div', { className: 'card-body nx-stack nx-stack--sm' }, [
@@ -216,8 +184,8 @@ function progressCard({ scope, tasks }, organization) {
           ]
         : [
             el('p', { className: 'nx-progress__figure' }, [
-              el('strong', { className: 'nx-progress__count', text: formatted(tasks.done) }),
-              ` de ${formatted(total)} ${total === 1 ? 'tarefa concluída' : 'tarefas concluídas'}`,
+              el('strong', { className: 'nx-progress__count', text: formatCount(tasks.done) }),
+              ` de ${formatCount(total)} ${total === 1 ? 'tarefa concluída' : 'tarefas concluídas'}`,
             ]),
             // What is done fills the bar from the left. The other states follow in the order in
             // which no two neighbours are colors a person with color blindness confuses.
@@ -284,7 +252,7 @@ export function createWorkSummary({ organization, scope, page }) {
         numbersCard([
           // Each number says what it is: the title is for whoever walks the page by its headings.
           numbersTitle(summary.scope === 'ORGANIZATION', 'visually-hidden'),
-          el('dl', { className: 'nx-stats' }, summaryTiles(summary, organization).map(tileElement)),
+          statTiles(summaryTiles(summary, organization)),
         ]),
         progressCard(summary, organization),
       ];

@@ -1039,6 +1039,11 @@
   border-radius: var(--nx-radius-md);
 }
 
+.nx-usage__more {
+  margin: 0;
+  font-size: var(--nx-font-size-sm);
+}
+
 /* --------------------------------------------------------------------------------- statistics */
 
 /*
@@ -1062,6 +1067,17 @@
   overflow: hidden;
   background-color: var(--nx-color-border);
   border-radius: inherit;
+}
+
+/* Between other parts of the card, the numbers are a band across it, with a line on each side. */
+.nx-stats--inset {
+  border-block: 1px solid var(--nx-color-border);
+  border-radius: 0;
+}
+
+/* The first number starts where the text above and below it does. */
+.nx-stats--inset > .nx-stats__item {
+  padding-inline: var(--nx-space-5);
 }
 
 .nx-stats__item {
@@ -1132,6 +1148,110 @@
   .nx-stats__item:nth-child(odd):last-child {
     grid-column: auto;
   }
+}
+
+/* --------------------------------------------------------------------------------------- plan */
+
+/* The name of the plan in force, the first thing the page of the plan answers. */
+.nx-plan__name {
+  margin: 0;
+  font-size: var(--nx-font-size-3xl);
+  font-weight: var(--nx-font-weight-bold);
+  line-height: var(--nx-line-height-tight);
+  color: var(--nx-color-text);
+}
+
+/*
+ * The comparison of the plans. Its columns have fixed widths, the topics the narrowest one, so
+ * that the two plans get the same room and the table never becomes wider than its card.
+ */
+.nx-plan-table {
+  table-layout: fixed;
+  border-top: 1px solid var(--nx-color-border);
+}
+
+.nx-plan-table > * > tr > * {
+  vertical-align: top;
+}
+
+.nx-plan-table > thead > tr > th:first-child {
+  width: 28%;
+}
+
+/* The outer cells start and end where the text of the card does. */
+.nx-plan-table > * > tr > :first-child {
+  padding-inline-start: var(--nx-space-5);
+}
+
+.nx-plan-table > * > tr > :last-child {
+  padding-inline-end: var(--nx-space-5);
+}
+
+/* The headings are names of plans, and not the labels the headings of a table of data are. */
+.nx-plan-table > thead > tr > th {
+  font-size: var(--nx-font-size-lg);
+  color: var(--nx-color-text);
+  letter-spacing: var(--nx-letter-spacing-snug);
+  white-space: normal;
+  background-color: transparent;
+}
+
+.nx-plan-table > tbody > tr > th {
+  font-weight: var(--nx-font-weight-medium);
+  color: var(--nx-color-text-muted);
+}
+
+.nx-plan-table__heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-1) var(--nx-space-2);
+  align-items: center;
+}
+
+/* The plan in force. The words in its heading say it; the tint only follows the column down. */
+.nx-plan-table > * > tr > .nx-plan-table__current {
+  background-color: var(--nx-color-primary-subtle);
+}
+
+/*
+ * On a phone the text is smaller and the cells give their side room to it: the longest word of a
+ * topic must fit its column, which breaks a word that does not.
+ */
+@media (width < 576px) {
+  .nx-plan-table {
+    font-size: var(--nx-font-size-sm);
+  }
+
+  .nx-plan-table > thead > tr > th:first-child {
+    width: 32%;
+  }
+
+  .nx-plan-table > * > tr > * {
+    padding-inline: var(--nx-space-2);
+  }
+
+  .nx-plan-table > * > tr > :last-child {
+    padding-inline-end: var(--nx-space-3);
+  }
+}
+
+.nx-plan-contracting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-2);
+  border-top: 1px solid var(--nx-color-border);
+}
+
+.nx-plan-contracting__title {
+  margin: 0;
+  font-size: var(--nx-font-size-md);
+  font-weight: var(--nx-font-weight-semibold);
+}
+
+.nx-plan-contracting__note {
+  margin: 0;
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-muted);
 }
 
 /* --------------------------------------------------------------------------------- proportion */

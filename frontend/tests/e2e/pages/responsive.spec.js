@@ -25,6 +25,7 @@ import {
 } from '../support/overview.js';
 import { ANA, CARLA, invitations, members, simulatePeople } from '../support/people.js';
 import { DEVELOPMENT_URL } from '../support/servers.js';
+import { FREE_ABOVE_THE_LIMIT, PRO_IN_FORCE, simulatePlan } from '../support/plan.js';
 import {
   ARCHIVE_ID,
   KICKOFF_ID,
@@ -314,6 +315,29 @@ const PAGES = [
     },
     ready: 'Migração do site antigo',
     drawn: participantsOf,
+  },
+  {
+    // The longest texts of the page: the two instants of a period, and the end of it again.
+    name: 'plan-pro',
+    path: `/plan?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulatePlan(page, LONG_NAME.id, PRO_IN_FORCE);
+    },
+    ready: 'Plano e consumo',
+    drawn: (page) => page.getByRole('region', { name: 'Consumo' }),
+  },
+  {
+    name: 'plan-above-the-limit',
+    path: `/plan?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulatePlan(page, LONG_NAME.id, FREE_ABOVE_THE_LIMIT);
+    },
+    ready: 'Plano e consumo',
+    drawn: (page) => page.getByRole('region', { name: 'Consumo' }),
   },
   {
     name: 'invitation',

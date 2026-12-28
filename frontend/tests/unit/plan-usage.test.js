@@ -199,6 +199,19 @@ describe('createPlanUsage', () => {
     expect(card.element.querySelector('.nx-usage__note').textContent).toContain('Restam 3 vagas');
   });
 
+  it('leads every role to the page of the plan', async () => {
+    fetch.mockImplementation(async () => json(usage()));
+
+    for (const role of ROLE_CODES) {
+      open({ ...AURORA, role });
+      await settled();
+
+      const link = card.element.querySelector('a');
+      expect(link.textContent).toBe('Ver plano e consumo');
+      expect(link.getAttribute('href')).toBe(`/plan?organization=${AURORA.id}`);
+    }
+  });
+
   it('marks the meter as full at the limit and writes the guidance as a warning', async () => {
     fetch.mockResolvedValue(json(AT_LIMIT));
 

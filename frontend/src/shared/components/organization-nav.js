@@ -13,7 +13,12 @@
  *
  * An organization that is not active has no navigation: none of its pages would show anything.
  */
-import { membersAddress, overviewAddress, projectsAddress } from '../utils/app-routes.js';
+import {
+  membersAddress,
+  overviewAddress,
+  planAddress,
+  projectsAddress,
+} from '../utils/app-routes.js';
 import { el, render } from '../utils/dom.js';
 import { canListMembers } from '../utils/permissions.js';
 
@@ -32,9 +37,11 @@ const SECTIONS = [
   // Every role reads projects; which ones a role is answered is the backend's decision.
   { key: 'projects', label: 'Projetos', address: projectsAddress, offered: () => true },
   { key: 'members', label: 'Membros', address: membersAddress, offered: canListMembers },
+  // Every role reads the plan and its usage (`PLAN_READ_USAGE`); contracting is what is restricted.
+  { key: 'plan', label: 'Plano', address: planAddress, offered: () => true },
 ];
 
-/** @typedef {'overview' | 'projects' | 'members'} OrganizationSection */
+/** @typedef {'overview' | 'projects' | 'members' | 'plan'} OrganizationSection */
 
 /**
  * Draws the navigation of an organization into its container, or hides the container when there

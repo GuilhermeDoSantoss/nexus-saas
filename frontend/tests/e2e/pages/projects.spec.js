@@ -162,7 +162,7 @@ test.describe('projects page', () => {
     await simulateOverview(page, AURORA);
     const nav = page.getByRole('navigation', { name: 'Seções da organização' });
 
-    await expect(nav.getByRole('link')).toHaveText(['Visão geral', 'Projetos', 'Membros']);
+    await expect(nav.getByRole('link')).toHaveText(['Visão geral', 'Projetos', 'Membros', 'Plano']);
     await expect(nav.getByRole('link', { name: 'Projetos' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -216,7 +216,7 @@ test.describe('projects page', () => {
       await expect(usage(page).locator('.nx-usage__figure')).toHaveText('1 de 5 projetos ativos');
       await expect(
         page.getByRole('navigation', { name: 'Seções da organização' }).getByRole('link'),
-      ).toHaveText(['Visão geral', 'Projetos']);
+      ).toHaveText(['Visão geral', 'Projetos', 'Plano']);
       expect(workspace.changes()).toEqual([]);
     });
   }
@@ -440,8 +440,11 @@ test.describe('projects page', () => {
       await expect(usage(page)).toContainText(
         'O plano PRO permite até 50 projetos ativos. A contratação pelo Nexus ainda não está disponível.',
       );
-      // Nothing to click that would contract a plan.
-      await expect(usage(page).getByRole('link')).toHaveCount(0);
+      // Nothing to click that would contract a plan: the only way out of the card is the page
+      // that explains it.
+      const links = usage(page).getByRole('link');
+      await expect(links).toHaveText(['Ver plano e consumo']);
+      await expect(links).toHaveAttribute('href', `/plan?organization=${AURORA.id}`);
       await expect(usage(page).getByRole('button')).toHaveCount(0);
       // The creation is still offered: the backend decides, with the numbers of that moment.
       await expect(createButton(page)).toBeEnabled();

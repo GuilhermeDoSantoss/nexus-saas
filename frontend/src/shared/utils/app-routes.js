@@ -35,6 +35,9 @@ export const PROJECT_PATH = '/project';
 /** Members and invitations of one organization, named by {@link ORGANIZATION_PARAMETER}. */
 export const MEMBERS_PATH = '/members';
 
+/** The plan in force of one organization and its usage, named by {@link ORGANIZATION_PARAMETER}. */
+export const PLAN_PATH = '/plan';
+
 /** Acceptance of an invitation; the token travels in the fragment (invitation-token.js). */
 export const INVITATION_PATH = '/invitation';
 
@@ -110,6 +113,17 @@ export function membersAddress(tenantId, extra = {}) {
  */
 export function projectsAddress(tenantId, extra = {}) {
   return organizationPageAddress(PROJECTS_PATH, tenantId, extra);
+}
+
+/**
+ * The address of the plan of an organization and its usage.
+ *
+ * @param {string} tenantId identifier of the organization, as the backend listed it
+ * @returns {string} a same-origin path with its query string
+ * @throws {TypeError} when `tenantId` is not a canonical version 4 UUID
+ */
+export function planAddress(tenantId) {
+  return organizationPageAddress(PLAN_PATH, tenantId);
 }
 
 /**
