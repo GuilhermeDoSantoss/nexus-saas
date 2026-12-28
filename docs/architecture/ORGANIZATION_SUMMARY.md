@@ -97,7 +97,8 @@ produção.
 
 Os índices que já existem (`tasks_listing`, `projects_listing`, `project_members_by_identity`) bastam.
 Rever se uma organização real passar de algumas dezenas de milhares de tarefas em projetos ativos. O
-teste `RuntimeQueryPlansIntegrationTest` limita as linhas examinadas às da própria organização.
+teste `RuntimeQueryPlansIntegrationTest` limita as linhas examinadas às da própria organização, nos dois
+alcances: a organização inteira e só os projetos de quem lê.
 
 ## 7. Provas
 

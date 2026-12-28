@@ -55,7 +55,7 @@ flowchart TD
 | 2 | Autentica | Sessão criada em cookie `HttpOnly`; nenhum token exposto ao JavaScript |
 | 3 | Sem organização, é levado ao onboarding | Formulário com nome e slug |
 | 4 | Envia o formulário | Provisionamento atômico; botão bloqueado durante o envio |
-| 5 | Chega ao dashboard | Plano FREE, 0 de 5 projetos, 1 membro, estados vazios |
+| 5 | Chega ao dashboard | Plano FREE, 0 de 5 projetos, papel Proprietário e os primeiros passos: criar um projeto, convidar pessoas e escrever as primeiras tarefas. Os números entram no lugar deles com a primeira tarefa |
 
 **Caminhos negativos**
 

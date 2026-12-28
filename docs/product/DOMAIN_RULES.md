@@ -87,8 +87,10 @@ Regras:
 10. O prazo (`due_date`) é opcional, uma data de calendário sem hora, sem notificação nem
     lembrete (`GOV-13`).
 
-Contagens do dashboard (proposta): "concluídas" = `DONE`; "pendentes" = `TODO` + `IN_PROGRESS` +
-`BLOCKED`; `CANCELED` não entra em nenhuma das duas.
+Contagens do dashboard (`WEB-05`): "concluídas" = `DONE`; "pendentes" = `TODO` + `IN_PROGRESS` +
+`BLOCKED`; "atrasadas" = as pendentes com prazo anterior ao dia de quem lê, já incluídas nas
+pendentes; `CANCELED` não entra em nenhuma delas. Só contam tarefas de projetos ativos, e só dos
+projetos que a pessoa pode ler ([resumo da organização](../architecture/ORGANIZATION_SUMMARY.md)).
 
 ## 3. Planos, assinaturas e quota
 

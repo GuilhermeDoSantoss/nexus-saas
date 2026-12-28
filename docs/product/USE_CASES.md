@@ -4,11 +4,13 @@
 > names (`CreateOrganizationUseCase`, `InviteMemberUseCase`, `CreatePaymentUseCase`, ...). Each
 > entry lists actor, preconditions, main flow, alternative flows, postconditions and business
 > rules, with references to the PRD requirements. Names follow the architecture convention (one
-> responsibility per use case, `Default*` implementation). Nothing is implemented yet.
+> responsibility per use case, `Default*` implementation). What is implemented is recorded in the
+> project checklist, not here.
 
-Status: **proposta**. Os nomes seguem a convenção de [Arquitetura](../architecture/ARCHITECTURE.md)
+Status: **catálogo de referência**; o que já está implementado é registrado no
+[checklist](../PROJECT_CHECKLIST.md), por capacidade. Os nomes seguem a convenção de [Arquitetura](../architecture/ARCHITECTURE.md)
 (interface em `application/usecase`, implementação `Default*`, uma responsabilidade por caso de
-uso). A lista final pode ser ajustada durante a implementação, mantendo a rastreabilidade com o
+uso). A lista pode ser ajustada durante a implementação, mantendo a rastreabilidade com o
 [PRD](PRD.md).
 
 Regra transversal a todos os casos tenant-scoped (não repetida em cada entrada): o tenant vem da
@@ -21,9 +23,9 @@ erro específico; decisão `GOV-15`), e a autorização segue a
 
 | Módulo | Casos de uso |
 |---|---|
-| `organizations` | [CreateOrganization](#uc-org-01--createorganizationusecase) · [ListMyOrganizations](#uc-org-02--listmyorganizationsusecase) · [UpdateOrganizationSettings](#uc-org-03--updateorganizationsettingsusecase) · [ListMembers](#uc-acc-02--listmembersusecase) · [InviteMember](#uc-acc-03--invitememberusecase) · [AcceptInvitation](#uc-acc-04--acceptinvitationusecase) · [RevokeInvitation](#uc-acc-05--revokeinvitationusecase) · [ChangeMemberRole](#uc-acc-06--changememberroleusecase) · [RemoveMember](#uc-acc-07--removememberusecase) |
+| `organizations` | [CreateOrganization](#uc-org-01--createorganizationusecase) · [ListMyOrganizations](#uc-org-02--listmyorganizationsusecase) · [UpdateOrganizationSettings](#uc-org-03--updateorganizationsettingsusecase) · [ListMembers](#uc-acc-02--listmembersusecase) · [InviteMember](#uc-acc-03--invitememberusecase) · [AcceptInvitation](#uc-acc-04--acceptinvitationusecase) · [RevokeInvitation](#uc-acc-05--revokeinvitationusecase) · [ChangeMemberRole](#uc-acc-06--changememberroleusecase) · [RemoveMember](#uc-acc-07--removememberusecase) · [CountCollaborators](#uc-acc-08--countcollaboratorsusecase) |
 | `access` | [ResolveTenantAccess](#uc-acc-01--resolvetenantaccessusecase) |
-| `projects` | [CreateProject](#uc-prj-01--createprojectusecase) · [ListProjects](#uc-prj-02--listprojectsusecase) · [GetProject](#uc-prj-03--getprojectusecase) · [UpdateProject](#uc-prj-04--updateprojectusecase) · [AssignProjectMember](#uc-prj-05--assignprojectmemberusecase) · [ArchiveProject](#uc-prj-06--archiveprojectusecase) · [CreateTask](#uc-tsk-01--createtaskusecase) · [ListTasks](#uc-tsk-02--listtasksusecase) · [AssignTask](#uc-tsk-03--assigntaskusecase) · [UpdateTask](#uc-tsk-04--updatetaskusecase) · [ChangeTaskStatus](#uc-tsk-05--changetaskstatususecase) |
+| `projects` | [CreateProject](#uc-prj-01--createprojectusecase) · [ListProjects](#uc-prj-02--listprojectsusecase) · [GetProject](#uc-prj-03--getprojectusecase) · [UpdateProject](#uc-prj-04--updateprojectusecase) · [AssignProjectMember](#uc-prj-05--assignprojectmemberusecase) · [ArchiveProject](#uc-prj-06--archiveprojectusecase) · [GetOrganizationSummary](#uc-prj-07--getorganizationsummaryusecase) · [CreateTask](#uc-tsk-01--createtaskusecase) · [ListTasks](#uc-tsk-02--listtasksusecase) · [AssignTask](#uc-tsk-03--assigntaskusecase) · [UpdateTask](#uc-tsk-04--updatetaskusecase) · [ChangeTaskStatus](#uc-tsk-05--changetaskstatususecase) |
 | `entitlements` | [GetEntitlementSummary](#uc-ent-01--getentitlementsummaryusecase) · [ReserveProjectSlot](#uc-ent-02--reserveprojectslotusecase) · [ReleaseProjectSlot](#uc-ent-03--releaseprojectslotusecase) · [ActivateSubscription](#uc-ent-04--activatesubscriptionusecase) · [ExpireSubscriptions](#uc-ent-05--expiresubscriptionsusecase) |
 | `payments` | [CreatePayment](#uc-pay-01--createpaymentusecase) · [GetPayment](#uc-pay-02--getpaymentusecase) · [ListPayments](#uc-pay-03--listpaymentsusecase) · [HandlePaymentNotification](#uc-pay-04--handlepaymentnotificationusecase) · [ConfirmPayment](#uc-pay-05--confirmpaymentusecase) · [ReconcilePayment](#uc-pay-06--reconcilepaymentusecase) |
 | `audit` | [RecordAuditEvent](#uc-aud-01--recordauditeventusecase) · [ListAuditEvents](#uc-aud-02--listauditeventsusecase) |
@@ -74,7 +76,7 @@ erro específico; decisão `GOV-15`), e a autorização segue a
 
 Os identificadores `UC-ACC-NN` seguem a **capacidade** (Memberships, Roles & Invitations), não o
 módulo. Conforme o Blueprint v3.1, `UC-ACC-01` pertence ao módulo `access` (tenant resolver e
-matriz de permissões) e `UC-ACC-02` a `UC-ACC-07` pertencem ao módulo `organizations`, dono de
+matriz de permissões) e `UC-ACC-02` a `UC-ACC-08` pertencem ao módulo `organizations`, dono de
 memberships e convites.
 
 ### UC-ACC-01 — ResolveTenantAccessUseCase
@@ -155,6 +157,17 @@ memberships e convites.
 | Alternativas | A1. Remover o último OWNER → conflito. A2. ADMIN remove OWNER → negado (ADMIN remove qualquer membro não-owner, inclusive outro ADMIN; `GOV-16`). A3. Remoções concorrentes dos dois últimos OWNERs → no máximo uma tem sucesso |
 | Pós-condições | Membership inativa; acesso negado a partir da próxima requisição |
 
+### UC-ACC-08 — CountCollaboratorsUseCase
+
+| Campo | Descrição |
+|---|---|
+| Ator | Outro módulo, em nome da pessoa (hoje, `GetOrganizationSummaryUseCase`) |
+| Requisitos | FR-WEB-03 |
+| Fluxo principal | 1. Conferir se o papel pode ver os colaboradores. 2. Contar as memberships ativas da organização, na transação de quem pediu |
+| Alternativas | A1. Papel sem essa permissão (VIEWER) → ausência de valor, sem consultar o banco |
+| Pós-condições | Nenhuma alteração |
+| Regras de negócio | Quem pede recebe só o número: a tabela de memberships continua lida apenas pelo módulo dono |
+
 ---
 
 ## Projects
@@ -221,6 +234,17 @@ memberships e convites.
 | Alternativas | A1. Já arquivado → sem efeito (idempotente), sem liberar vaga novamente. A2. Versão divergente → `412` |
 | Pós-condições | Projeto preservado para leitura; consumo decrementado em 1 |
 | Regras de negócio | Não há exclusão física; a mesma ordem de locks da criação é respeitada |
+
+### UC-PRJ-07 — GetOrganizationSummaryUseCase
+
+| Campo | Descrição |
+|---|---|
+| Ator | Todos os papéis, cada um sobre o que pode ler |
+| Requisitos | FR-WEB-03 |
+| Fluxo principal | Em uma transação de leitura: 1. Autorizar a leitura de projetos e de tarefas. 2. Contar, numa única instrução, os projetos por estado e as tarefas dos projetos ativos por situação, com as atrasadas em relação ao dia informado por quem lê. 3. Pedir o número de membros a `CountCollaboratorsUseCase` |
+| Alternativas | A1. Dia ausente ou malformado → `400`. A2. Papel que não vê os colaboradores → número de membros ausente, e não zero |
+| Pós-condições | Nenhuma alteração |
+| Regras de negócio | O recorte é o mesmo da lista de projetos: um total nunca conta um projeto que a pessoa não pode abrir ([resumo da organização](../architecture/ORGANIZATION_SUMMARY.md)) |
 
 ### UC-TSK-01 — CreateTaskUseCase
 
