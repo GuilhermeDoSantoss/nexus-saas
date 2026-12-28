@@ -30,6 +30,7 @@ import { createOrganization } from '../../shared/api/organizations-api.js';
 import { createIdempotentIntent } from '../../shared/api/idempotency.js';
 import { openAppPage, showContent } from '../../shared/components/app-page.js';
 import { setButtonBusy } from '../../shared/components/busy-button.js';
+import { textField } from '../../shared/components/fields.js';
 import { bindForm } from '../../shared/components/form.js';
 import { ORGANIZATIONS_PATH, overviewAddress } from '../../shared/utils/app-routes.js';
 import { el } from '../../shared/utils/dom.js';
@@ -73,32 +74,6 @@ const MESSAGES = {
     message: 'Atualize a página e preencha o formulário de novo.',
   },
 };
-
-/**
- * A labelled text field with its help text.
- *
- * @param {object} options
- * @param {string} options.name name of the field, the one the API uses
- * @param {string} options.label visible label
- * @param {string} options.help what to type, shown under the field and read with it
- * @param {Record<string, string | boolean>} [options.attrs] other attributes of the input
- * @returns {{ group: HTMLElement, input: HTMLInputElement }} the block and its input
- */
-function textField({ name, label, help, attrs = {} }) {
-  const id = `organization-${name}`;
-  const input = /** @type {HTMLInputElement} */ (
-    el('input', {
-      className: 'form-control',
-      attrs: { id, name, type: 'text', required: true, 'aria-describedby': `${id}-help`, ...attrs },
-    })
-  );
-  const group = el('div', {}, [
-    el('label', { className: 'form-label', text: label, attrs: { for: id } }),
-    input,
-    el('div', { className: 'form-text', text: help, attrs: { id: `${id}-help` } }),
-  ]);
-  return { group, input };
-}
 
 /**
  * Keeps the short name following the name until the person writes one of their own.
@@ -164,12 +139,14 @@ function validate(values) {
 function showForm({ session, organizations }) {
   const first = organizations.length === 0;
   const name = textField({
+    idPrefix: 'organization',
     name: 'name',
     label: 'Nome da organização',
     help: 'Como a equipe conhece a empresa, a área ou o cliente.',
     attrs: { autocomplete: 'organization' },
   });
   const slug = textField({
+    idPrefix: 'organization',
     name: 'slug',
     label: 'Identificador',
     // Only what the backend does: the short name is unique, and a later change of the

@@ -228,3 +228,35 @@ determinística com duas transações; fica protegida por revisão e por este do
 | Reusar o DTO administrativo na visão de colaboração | MEMBER passa a ver papel, status e datas | Teste HTTP dos campos; mutação M13 |
 | Dar `UPDATE` em `revoked_at` ou `DELETE` à runtime | Remoção sem registro de quando, ou apagada | `MembershipRowLevelSecurityIntegrationTest` |
 | Auditar antes da escrita ou fora da transação | Evento sem mudança, ou mudança sem evento | `aFailingAuditRollsTheChangeBack`; mutação M7 |
+
+## 8. A tela (`WEB-06`, 2026-12-28)
+
+A página de membros (`/members?organization=<id>`) usa a lista administrativa, a alteração de papel
+e a remoção desta capacidade ([interface web](WEB_FRONTEND.md), seção 3.3). Nada mudou neste
+backend. O que vale lembrar ao mexer em qualquer um dos dois lados:
+
+- **A tela não decide nada.** Ela oferece o que o papel lido ao abrir a página permite; a decisão
+  é a deste documento, a cada pedido, com o papel relido sob lock. Por isso a tela trata cada
+  recusa (`organization.last_owner`, `organization.membership_changed_concurrently`,
+  `organization.membership_already_revoked`, `organization.member_not_found`) e lê a lista de novo.
+- **O último OWNER não é escondido na tela.** Quantos proprietários ativos existem é um fato que
+  só a transação da seção 4 conhece; a tela deixa a tentativa acontecer e explica a recusa.
+- **Removidos aparecem sem nome.** A lista administrativa responde `displayName` nulo para
+  membership revogada (seção 2, `GOV-27`). A tela mostra "Pessoa removida (final …)", com o papel
+  e as datas, e explica o motivo na própria vista.
+- **Consequências ditas antes, com o alcance de cada uma.** O que a remoção e o rebaixamento
+  fazem junto na mesma transação (convites revogados, tarefas desatribuídas, saída dos projetos) é
+  dito na confirmação, porque não se desfaz devolvendo o papel. Os dois textos são diferentes
+  porque as regras são: a remoção desatribui **todas** as tarefas da pessoa, concluídas e de
+  projetos arquivados inclusive; o papel de leitor, só as abertas de projetos ativos
+  ([tarefas](TASKS.md), seção 4).
+- **Nenhuma repetição automática.** As rotas não aceitam chave de idempotência; uma alteração que
+  terminou sem resposta é relatada como não confirmada, e a lista é lida de novo.
+- **O diálogo de alteração de papel não pode ser deixado durante o pedido.** A resposta aparece
+  nele e em nenhum outro lugar, e a alteração não pode ser chamada de volta; a espera é limitada
+  pelo tempo máximo de todo pedido da interface.
+- **A leitura também traz notícia.** A lista que recebe `403 tenant.suspended` ou
+  `404 tenant.not_found` (ao trocar de vista, ao paginar, ao reler) entrega a recusa à página, que
+  troca as duas listas pelo estado correspondente e não pede mais nada àquela organização.
+- **Sessão encerrada não relê nada.** Sem sessão nada mudou e nada pode ser lido: a página avisa
+  uma vez e deixa as listas como estavam.

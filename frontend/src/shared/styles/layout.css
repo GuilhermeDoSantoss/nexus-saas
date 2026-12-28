@@ -66,6 +66,58 @@
   }
 }
 
+/* ------------------------------------------------------------- organization navigation */
+
+/*
+ * The pages of the organization on screen, right under the header and not sticky: the header
+ * keeps the context while scrolling, and the list scrolls sideways on a narrow screen instead of
+ * wrapping into a second row.
+ */
+.nx-section-nav {
+  overflow-x: auto;
+  background-color: var(--nx-color-surface);
+  border-bottom: 1px solid var(--nx-color-border);
+}
+
+.nx-section-nav__list {
+  display: flex;
+  gap: var(--nx-space-5);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+/*
+ * The mark of the page on screen is drawn inside the link (an inset shadow), so the links keep
+ * the same height whether marked or not and the row never moves.
+ */
+.nx-section-nav__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--nx-control-height-lg);
+  font-size: var(--nx-font-size-md);
+  font-weight: var(--nx-font-weight-medium);
+  color: var(--nx-color-text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nx-section-nav__link:hover {
+  color: var(--nx-color-text);
+}
+
+/* The current page is said by the attribute; the color and the line only draw it. */
+.nx-section-nav__link[aria-current='page'] {
+  color: var(--nx-color-text);
+  box-shadow: inset 0 -2px 0 var(--nx-color-primary);
+}
+
+/* The ring is drawn inside the link: the row clips whatever is drawn outside it. */
+.nx-section-nav__link:focus-visible {
+  outline: 2px solid var(--nx-color-focus);
+  outline-offset: -2px;
+}
+
 /* ------------------------------------------------------------------------------- brand */
 .nx-brand {
   display: inline-flex;
@@ -162,6 +214,15 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: var(--nx-space-6);
   align-items: start;
+}
+
+/* The title of a section of a page with the control that acts on it, wrapping when narrow. */
+.nx-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-3);
+  align-items: center;
+  justify-content: space-between;
 }
 
 /* The buttons that end a form or a card: side by side, wrapping on a narrow screen. */

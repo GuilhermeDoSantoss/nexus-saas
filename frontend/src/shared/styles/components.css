@@ -657,3 +657,237 @@
 .nx-invitation__outcome:empty {
   display: none;
 }
+
+/* -------------------------------------------------------------------------- segmented control */
+
+/*
+ * A choice among two or three views of the same list, applied as soon as it is made. The inputs
+ * are real radio buttons, hidden from sight and not from the keyboard: the arrow keys move the
+ * choice, and the ring is drawn on the label of the one in focus.
+ */
+.nx-segmented {
+  display: inline-flex;
+  gap: var(--nx-space-1);
+  min-width: 0;
+  padding: var(--nx-space-1);
+  margin: 0;
+  background-color: var(--nx-color-surface-sunken);
+  border: 0;
+  border-radius: var(--nx-radius-md);
+}
+
+.nx-segmented__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.nx-segmented__option {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--nx-control-height-sm);
+  padding-inline: var(--nx-space-3);
+  font-size: var(--nx-font-size-sm);
+  font-weight: var(--nx-font-weight-medium);
+  color: var(--nx-color-text-muted);
+  cursor: pointer;
+
+  /* Room for the edge of the chosen option, so choosing one moves nothing. */
+  border: 1px solid transparent;
+  border-radius: var(--nx-radius-sm);
+}
+
+.nx-segmented__option:hover {
+  color: var(--nx-color-text);
+}
+
+/*
+ * The view on screen. The surface of the chosen option differs from the track by a shade (about
+ * 1.2:1), which alone would be told apart by few people: what marks it is an edge the other
+ * options do not have, with more than 3:1 against the track and against its own surface. The
+ * raised surface and the full-strength text only add to it.
+ */
+.nx-segmented__input:checked + .nx-segmented__option {
+  color: var(--nx-color-text);
+  background-color: var(--nx-color-surface);
+  border-color: var(--nx-color-primary);
+  box-shadow: var(--nx-shadow-sm);
+}
+
+.nx-segmented__input:focus-visible + .nx-segmented__option {
+  box-shadow: var(--nx-focus-ring);
+}
+
+/* ------------------------------------------------------------------------------- people list */
+
+/*
+ * People and invitations, one entry each: who, what is known about them, and what can be done.
+ * Three columns where there is room; on a narrow screen the role and the actions go under the
+ * name, so nothing is cut and no entry scrolls sideways.
+ */
+.nx-people {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.nx-people__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--nx-space-3) var(--nx-space-4);
+  align-items: center;
+  padding-block: var(--nx-space-4);
+  border-top: 1px solid var(--nx-color-border);
+}
+
+.nx-people__item:first-child {
+  padding-top: var(--nx-space-2);
+  border-top: 0;
+}
+
+.nx-people__item:last-child {
+  padding-bottom: 0;
+}
+
+/* Stands where the avatar stands in an entry that is not a person yet. */
+.nx-people__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--nx-color-text-muted);
+  background-color: var(--nx-color-surface-sunken);
+  border-radius: 50%;
+}
+
+.nx-people__body {
+  min-width: 0;
+}
+
+/* A name or an address somebody typed: a long one wraps instead of pushing the entry wide. */
+.nx-people__name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-2);
+  align-items: center;
+  margin: 0;
+  font-weight: var(--nx-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.nx-people__meta {
+  margin: 0;
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-muted);
+}
+
+.nx-people__aside {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: var(--nx-space-2) var(--nx-space-3);
+  align-items: center;
+}
+
+.nx-people__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-2);
+}
+
+@media (width >= 768px) {
+  .nx-people__item {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .nx-people__aside {
+    grid-column: auto;
+    justify-content: flex-end;
+  }
+}
+
+/* A line that explains the list under it, in the voice of secondary text. */
+.nx-people__note {
+  margin: 0 0 var(--nx-space-2);
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-muted);
+}
+
+/* The focus a redraw leaves on the list itself is shown like any other. */
+.nx-people:focus-visible,
+.nx-paged-list__region:focus-visible {
+  border-radius: var(--nx-radius-sm);
+  outline: 2px solid var(--nx-color-focus);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------------------ choice group */
+
+/* A group of exclusive choices, each with the explanation of what choosing it means. */
+.nx-choice-group {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.nx-choice + .nx-choice {
+  margin-top: var(--nx-space-3);
+}
+
+.nx-choice__label {
+  font-weight: var(--nx-font-weight-medium);
+}
+
+.nx-choice__description {
+  padding-left: var(--nx-space-1);
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-muted);
+}
+
+/* ------------------------------------------------------------------------------ consequences */
+
+/* What else an action changes, shown before the person confirms. Takes no room while empty. */
+.nx-consequences {
+  padding: var(--nx-space-3) var(--nx-space-4);
+  background-color: var(--nx-color-warning-subtle);
+  border: 1px solid var(--nx-color-warning-border);
+  border-radius: var(--nx-radius-md);
+}
+
+.nx-consequences:empty {
+  display: none;
+}
+
+.nx-consequences__title {
+  margin: 0 0 var(--nx-space-1);
+  font-size: var(--nx-font-size-sm);
+  font-weight: var(--nx-font-weight-semibold);
+  color: var(--nx-color-warning-text);
+}
+
+.nx-consequences__list {
+  padding-left: var(--nx-space-5);
+  margin: 0;
+  font-size: var(--nx-font-size-sm);
+}
+
+/* -------------------------------------------------------------------------------- copy field */
+
+/* A value to copy with the button that copies it: side by side, stacked on a narrow screen. */
+.nx-copy-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-2);
+  margin-bottom: var(--nx-space-2);
+}
+
+.nx-copy-field > .form-control {
+  flex: 1 1 14rem;
+  min-width: 0;
+}

@@ -3,7 +3,11 @@
  * address is only ever built from, or read as, a well-formed identifier.
  */
 import { describe, expect, it } from 'vitest';
-import { organizationInAddress, overviewAddress } from '../../src/shared/utils/app-routes.js';
+import {
+  membersAddress,
+  organizationInAddress,
+  overviewAddress,
+} from '../../src/shared/utils/app-routes.js';
 
 const AURORA = '7f3c1d52-9a4e-4b6f-8d21-0c5e9a7b3f10';
 const BOREAL = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed';
@@ -26,6 +30,25 @@ describe('overviewAddress', () => {
     'refuses to build an address from %j',
     (value) => {
       expect(() => overviewAddress(value)).toThrow(TypeError);
+    },
+  );
+});
+
+describe('membersAddress', () => {
+  it('names the organization in the query of the page', () => {
+    expect(membersAddress(AURORA)).toBe(`/members?organization=${AURORA}`);
+  });
+
+  it('is read back as the same organization', () => {
+    expect(
+      organizationInAddress(new URL(membersAddress(BOREAL), 'https://nexus.test').search),
+    ).toBe(BOREAL);
+  });
+
+  it.each(['', 'estudio-aurora', `${AURORA}&organization=${BOREAL}`, `${AURORA}/../x`, null])(
+    'refuses to build an address from %j',
+    (value) => {
+      expect(() => membersAddress(value)).toThrow(TypeError);
     },
   );
 });

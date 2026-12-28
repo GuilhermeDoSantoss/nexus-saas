@@ -23,14 +23,17 @@
  * scope: a page opened on one organization cannot ask for another, whatever happens in another
  * tab. Whether the person may see it is the backend's decision, made again on every request.
  */
-import { SearchX, TriangleAlert } from 'lucide';
 import { readOrganization } from '../../shared/api/organizations-api.js';
 import { createOrganizationScope } from '../../shared/api/organization-scope.js';
 import { ApiError } from '../../shared/api/problem.js';
 import { openAppPage, organizationsLink, showContent } from '../../shared/components/app-page.js';
-import { emptyState } from '../../shared/components/empty-state.js';
 import { errorState } from '../../shared/components/error-state.js';
-import { icon } from '../../shared/components/icon.js';
+import {
+  SUSPENDED_CODE,
+  isOrganizationNotFound,
+  organizationNotFound,
+  organizationSuspended,
+} from '../../shared/components/organization-states.js';
 import { showToast } from '../../shared/components/toast.js';
 import { organizationInAddress, overviewAddress } from '../../shared/utils/app-routes.js';
 import { isCancellation } from '../../shared/utils/cancellation.js';
@@ -39,11 +42,7 @@ import { describeRole } from '../../shared/utils/roles.js';
 
 const content = /** @type {HTMLElement} */ (document.getElementById('overview-content'));
 const header = /** @type {HTMLElement} */ (document.getElementById('app-header'));
-
-const SUSPENDED_CODE = 'tenant.suspended';
-
-/** Refusal of an identifier the backend does not take as one; shown exactly like "not found". */
-const INVALID_IDENTIFIER_CODE = 'tenant.invalid_identifier';
+const navigation = /** @type {HTMLElement} */ (document.getElementById('section-nav'));
 
 /**
  * Marks left in the address by the page the person came from, and what to say about each. Read
@@ -188,63 +187,11 @@ function showOrganization(organization, organizationId) {
       el('h2', { className: 'nx-note__title', text: 'Em construção', attrs: { id: 'next-title' } }),
       el('p', {
         className: 'nx-note__text',
-        text: 'As telas de membros e convites, projetos, tarefas, planos e auditoria desta organização ainda estão sendo construídas. As regras de cada papel já são aplicadas pelo servidor.',
+        text: 'As telas de projetos, tarefas, planos e auditoria desta organização ainda estão sendo construídas. As regras de cada papel já são aplicadas pelo servidor.',
       }),
     ]),
   );
   confirmArrival(organization, organizationId);
-}
-
-/**
- * Renders the suspended state.
- *
- * The name comes from the person's own list, where a suspended organization still appears; the
- * refusal itself carries nothing about the organization.
- *
- * @param {import('../../shared/api/organizations-api.js').MyOrganization | undefined} listed the
- *   entry of the person's list for this organization, when there is one
- * @returns {void}
- */
-function showSuspended(listed) {
-  const title = listed ? `${listed.name} está suspensa` : 'Esta organização está suspensa';
-  showContent(
-    content,
-    el('div', { className: 'alert alert-warning nx-alert', attrs: { role: 'alert' } }, [
-      icon(TriangleAlert, { className: 'nx-alert__icon' }),
-      el('div', { className: 'nx-alert__content' }, [
-        el('h1', { className: 'alert-heading', text: title }),
-        el('p', {
-          text: 'Os dados estão preservados, mas a organização não aceita operações enquanto durar a suspensão. Nada pode ser consultado ou alterado até a reativação.',
-        }),
-        // Said so that it is true for every role: the owner reading this is "who administers" it,
-        // and the one who can lift the suspension is the platform operator, not somebody in the
-        // organization (docs/operations/runbooks/organization-suspension.md).
-        el('p', {
-          text: 'Só a equipe que opera o Nexus suspende e reativa uma organização: quem administra esta pode pedir a ela o motivo e a reativação.',
-        }),
-      ]),
-    ]),
-    el('div', { className: 'nx-error-state__actions' }, [organizationsLink()]),
-  );
-}
-
-/** Renders the state for an address that names no organization this person can see. */
-function showNotFound() {
-  showContent(
-    content,
-    el('div', { className: 'card' }, [
-      el('div', { className: 'card-body' }, [
-        emptyState({
-          iconNode: SearchX,
-          title: 'Não encontramos esta organização',
-          description:
-            'O endereço pode estar incompleto, ou você não participa dela. Se alguém convidou você, abra o link do convite.',
-          actions: [organizationsLink()],
-          headingLevel: 1,
-        }),
-      ]),
-    ]),
-  );
 }
 
 /**
@@ -257,7 +204,7 @@ function showNotFound() {
  */
 async function load(page, organizationId) {
   if (organizationId === null) {
-    showNotFound();
+    showContent(content, ...organizationNotFound());
     return;
   }
   const scope = createOrganizationScope(organizationId);
@@ -270,14 +217,16 @@ async function load(page, organizationId) {
       return;
     }
     if (error instanceof ApiError && error.code === SUSPENDED_CODE) {
-      showSuspended(page.organizations.find((listed) => listed.id === organizationId));
+      showContent(
+        content,
+        ...organizationSuspended(page.organizations.find((listed) => listed.id === organizationId)),
+      );
       return;
     }
-    if (
-      error instanceof ApiError &&
-      (error.status === 404 || error.code === INVALID_IDENTIFIER_CODE)
-    ) {
-      showNotFound();
+    // What was asked for here is the organization itself, so any `404` is about it, with or
+    // without the code a page of members or projects needs to tell it from a missing entry.
+    if (error instanceof ApiError && (error.status === 404 || isOrganizationNotFound(error))) {
+      showContent(content, ...organizationNotFound());
       return;
     }
     showContent(
@@ -292,7 +241,13 @@ async function load(page, organizationId) {
 }
 
 const organizationId = organizationInAddress();
-const page = await openAppPage({ header, content, organizationId });
+const page = await openAppPage({
+  header,
+  content,
+  organizationId,
+  navigation,
+  section: 'overview',
+});
 if (page) {
   await load(page, organizationId);
 }

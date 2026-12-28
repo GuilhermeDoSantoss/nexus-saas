@@ -38,7 +38,13 @@ class WebFrontendConfigurationTest {
 
     assertThat(((SimpleUrlHandlerMapping) mapping).getUrlMap())
         .containsOnlyKeys(
-            "/", "/home", "/organizations", "/new-organization", "/overview", "/invitation")
+            "/",
+            "/home",
+            "/organizations",
+            "/new-organization",
+            "/overview",
+            "/members",
+            "/invitation")
         .allSatisfy((path, handler) -> assertThat(handler).isInstanceOf(StaticPageHandler.class));
   }
 

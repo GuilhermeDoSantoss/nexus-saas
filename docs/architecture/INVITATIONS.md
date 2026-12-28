@@ -374,10 +374,36 @@ Duas observações sobre as recusas, do ponto de vista de quem aceita:
   da membership revogada, que o aceite reativa (seção 11.1). A página diz que a participação foi
   registrada pelo outro pedido e aponta a lista de organizações.
 
-A emissão ainda não tem tela: até `WEB-06`, o link é montado por quem chama a API, com o token da
-resposta de criação. **Provas da página:** `invitation.spec.js` (backend simulado: cada estado e
+A emissão pela interface chegou com `WEB-06` (seção 14). **Provas da página:** `invitation.spec.js` (backend simulado: cada estado e
 cada recusa, um aceite por mais que o botão seja acionado, o token só no corpo do aceite, em nenhum
 endereço pedido pela página nem no `Referer`, o convite do endereço atual quando outro link é
 colado na aba), `keyboard.spec.js` (o link de pular para o conteúdo não altera o endereço do
 convite) e `onboarding.spec.js` (aplicação e Keycloak reais: o convite recusado para a conta errada
 continua válido, e a pessoa convidada entra pela outra aba, aceita e passa a ver a organização).
+
+## 14. Emissão, lista e revogação pela interface (`WEB-06`, 2026-12-28)
+
+A página de membros (`/members?organization=<id>`) passou a emitir, listar e revogar convites
+([interface web](WEB_FRONTEND.md), seção 3.3). Nada mudou neste backend: a tela usa as três rotas
+da seção 6, implementadas na seção 10, como elas são.
+
+| Regra deste documento | Como a tela a respeita |
+|---|---|
+| O token é devolvido uma única vez, e só o hash é guardado (seção 3) | O link `/invitation#token=<token>` é montado no navegador e mostrado uma vez, no mesmo diálogo que criou o convite. Desde o envio da criação o diálogo não fecha por Escape, por clique fora, por botão de fechar nem por "Cancelar" (fechado durante o pedido, existiria um convite cujo link ninguém viu); com o link na tela, só "Já copiei o link" o fecha. O link não vai para web storage, cookie, endereço, aviso nem console. A resposta sem um token na forma esperada é tratada como alteração sem confirmação |
+| Nenhum e-mail é enviado: a entrega do P0 é o token mostrado uma vez a quem convida (seção 3, premissa A8) | O formulário diz isso antes do envio, e o diálogo do link diz que a entrega é de quem convidou |
+| Um link perdido não é recuperável (seção 3) | A tela orienta a revogar o convite e criar outro |
+| Um convite pendente por endereço (seção 5) | `409 invitation.already_pending` aparece no campo do e-mail, com a orientação de revogar o pendente na lista |
+| OWNER convida qualquer papel; ADMIN, qualquer um menos OWNER; os demais não convidam (matriz, N1) | O formulário só oferece os papéis que a pessoa pode conceder; gestor não vê a lista de convites, e membro e leitor não leem a página. Isso é cortesia: quem decide é a API, e a recusa é explicada |
+| O convite vale 7 dias, até um instante (seção 5, `GOV-28`) | O diálogo do link e a entrada do convite pendente mostram o dia **e a hora** do vencimento, no fuso do navegador: dito só como dia, a tela prometeria horas que o backend não dá |
+| O e-mail convidado é guardado normalizado, sem espaços em volta e em caixa baixa (seções 4 e 8) | A lista mostra o endereço como o backend o guardou, e não como foi digitado |
+| Só o aceite cria a participação (seção 11) | A lista mostra o convite como "Pendente", com o vencimento, até a pessoa aceitar |
+| No aceite, a conferência do destinatário vem antes da do estado (seção 11): link aberto por outra conta responde `404 invitation.not_found`, revogado ou não | O cenário contra a aplicação real que prova a revogação usa a conta para a qual o convite foi emitido, e confere `409 invitation.not_pending` e o texto "Este convite não está mais disponível" |
+| Perda de autoridade revoga os convites emitidos (`GOV-33`, seção 12) | A confirmação de remover alguém e o diálogo de alterar papel avisam antes, e as duas listas são lidas de novo depois da alteração (quando o diálogo fecha), de modo que os convites revogados aparecem como "Revogado" |
+
+**Provas da tela:** `members.spec.js` das páginas (backend simulado: cada papel, cada recusa, o
+link mostrado uma vez e ausente de web storage, cookie, endereço e avisos, e do documento depois que
+o diálogo fecha; um pedido por mais que o botão seja acionado), a regra de lint que proíbe escrever
+no console e `members.spec.js` contra a aplicação e o Keycloak reais (a proprietária
+convida, recebe o link uma vez, a pessoa convidada aceita com a conta dela, e um convite revogado
+na tela é recusado à própria pessoa convidada com `409 invitation.not_pending`). O convite vencido só é exercitado com resposta simulada e nos testes
+deste backend: reproduzi-lo no ambiente real exigiria esperar os 7 dias.

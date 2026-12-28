@@ -14,8 +14,10 @@
 > screens: the start router, the list of the person's organizations, the creation form, the page
 > of one organization and the acceptance of an invitation, with a header that names the
 > organization on screen and switches to another. The organization is part of the address, so two
-> tabs work on two organizations without interfering. The other screens (members, projects,
-> tasks, plans, payments) come in the next deliveries.
+> tabs work on two organizations without interfering. `WEB-06` delivered the members and
+> invitations screen: the list of members with the role of each one, role change and removal with
+> their consequences said before the confirmation, and invitations whose link is shown once and
+> kept nowhere. The other screens (projects, tasks, plans, payments) come in the next deliveries.
 
 Decisão: [ADR-010](../adr/ADR-010-framework-free-frontend.md). Regras de código:
 [`guidelines_frontend.md`](../../.junie/guidelines_frontend.md). Sessão e login:
@@ -31,30 +33,40 @@ Decisão: [ADR-010](../adr/ADR-010-framework-free-frontend.md). Regras de códig
 | `/organizations` | `frontend/organizations.html` | As organizações da pessoa, com o papel dela e a situação de cada uma. Escolher uma é seguir um link | Idem |
 | `/new-organization` | `frontend/new-organization.html` | Criação de uma organização: a primeira tela de quem ainda não participa de nenhuma e o caminho para mais uma | Idem |
 | `/overview?organization=<id>` | `frontend/overview.html` | Página de uma organização: nome, identificador, situação e o papel da pessoa. Organização suspensa e organização que não é da pessoa têm estado próprio | Idem; quem não participa da organização recebe "não encontrada" |
+| `/members?organization=<id>` | `frontend/members.html` | Membros e convites de uma organização (seção 3.3): quem participa e com que papel, alteração de papel, remoção, criação de convite com o link mostrado uma única vez, lista de convites e revogação | Idem; o que a página oferece segue o papel da pessoa, e quem decide cada pedido é a API |
 | `/invitation#token=<token>` | `frontend/invitation.html` | Aceite de um convite recebido por link | Qualquer pessoa abre; só aceita quem entrou com o e-mail convidado e confirmado |
 | `/styleguide.html` | `frontend/styleguide.html` | Referência do Design System, com cada componente e seus estados | Só o servidor de desenvolvimento; não entra no build nem na imagem |
 
-Quem entra hoje cria uma organização, alterna entre as de que participa e aceita um convite
-recebido por link (seção 3.2). Membros, emissão de convites, projetos, tarefas, planos e auditoria
-ainda não têm tela.
+Quem entra hoje cria uma organização, alterna entre as de que participa, aceita um convite
+recebido por link (seção 3.2), convida pessoas e administra os membros (seção 3.3). Projetos,
+tarefas, planos e auditoria ainda não têm tela.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links das seções e o botão Entrar; a faixa 'Em construção', que diz que hoje a pessoa entra com a sua conta, cria organizações, alterna entre elas e aceita um convite recebido; título 'Projetos e tarefas da sua empresa em um só lugar'; botões Entrar e Conhecer os recursos; à direita, a ilustração de um projeto com quatro tarefas e o uso do plano, com a legenda 'Ilustração com dados de exemplo. Esta tela ainda não está disponível.'."><br><sub>Landing page: o que o visitante vê ao abrir.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links das seções e o botão Entrar; a faixa 'Em construção', que diz que hoje a pessoa entra com a sua conta, cria organizações, alterna entre elas, convida pessoas, administra os membros e aceita um convite recebido; título 'Projetos e tarefas da sua empresa em um só lugar'; botões Entrar e Conhecer os recursos; à direita, a ilustração de um projeto com quatro tarefas e o uso do plano, com a legenda 'Ilustração com dados de exemplo. Esta tela ainda não está disponível.'."><br><sub>Landing page: o que o visitante vê ao abrir.</sub></td>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-organization-creation.light.png" alt="Formulário de primeiro acesso em 1440 px, depois do login pelo Keycloak: cabeçalho com a marca, o seletor 'Organizações' e o menu da conta com o nome da pessoa sintética; título 'Crie sua organização' com as boas-vindas; campo 'Nome da organização' preenchido com Agência Lume Digital; campo 'Identificador' com agencia-lume-digital, derivado do nome, e a ajuda de que ele é único na plataforma e não pode ser alterado depois; botão 'Criar organização'; quadro 'O que acontece ao criar': a pessoa passa a ser a proprietária, a organização começa no plano FREE com até 5 projetos ativos, e a criação fica na trilha de auditoria."><br><sub>Primeiro acesso: quem não participa de nenhuma organização chega direto ao formulário.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-organization-switcher.light.png" alt="Página de uma organização em 1440 px com o seletor do cabeçalho aberto: sob 'Suas organizações', Agência Lume Digital com o papel Proprietário e a marca de atual, e Vértice Serviços Empresariais com o papel Gestor; abaixo, 'Ver todas as organizações' e 'Nova organização'. Atrás do menu, a página mostra o papel da pessoa, os dados da organização com a situação Ativa e a nota 'Em construção'."><br><sub>Seletor de organização: trocar é seguir um link, e a organização da tela é sempre a do endereço.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-organization-switcher.light.png" alt="Página de uma organização em 1440 px com o seletor do cabeçalho aberto: sob 'Suas organizações', Agência Lume Digital com o papel Proprietário e a marca de atual, e Vértice Serviços Empresariais com o papel Gestor; abaixo, 'Ver todas as organizações' e 'Nova organização'. Atrás do menu, a página mostra a navegação da organização (Visão geral, marcada, e Membros, em parte coberta pelo menu), o papel da pessoa, os dados da organização com a situação Ativa e a nota 'Em construção'."><br><sub>Seletor de organização: trocar é seguir um link, e a organização da tela é sempre a do endereço.</sub></td>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-organization-suspended.light.png" alt="Página de uma organização suspensa em 1440 px: o seletor do cabeçalho mostra Vértice Serviços Empresariais; no lugar dos dados, um aviso com o título 'Vértice Serviços Empresariais está suspensa', a explicação de que os dados estão preservados mas nada pode ser consultado ou alterado até a reativação, e de que só a equipe que opera o Nexus suspende e reativa; abaixo, o botão 'Ver suas organizações'."><br><sub>Organização suspensa: continua visível, com explicação e sem acesso aos dados.</sub></td>
   </tr>
   <tr>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-members-and-invitations.light.png" alt="Página de membros da Agência Lume Digital em 1440 px, vista pela proprietária: cabeçalho com o seletor da organização e o menu da conta; navegação da organização com 'Visão geral' e 'Membros', esta marcada; título 'Membros', o texto 'Quem participa desta organização, com qual papel, e quem foi convidado.' e o botão 'Convidar pessoa'. No cartão 'Pessoas da organização', o filtro com Ativos e Removidos e três pessoas, cada uma com a data em que entrou, o papel e os botões 'Alterar papel' e 'Remover': Bruno Synthetic, Administrador; Ana Synthetic, com a marca 'Você', Proprietário, e 'Sair da organização' no lugar de 'Remover'; Carla Synthetic, Gestor. No cartão 'Convites', a nota de que o Nexus não envia e-mail, de que o link aparece uma única vez e vale por 7 dias, e quatro convites para endereços sintéticos, cada um com a data de criação e quem criou: um pendente para Membro, com a data e a hora em que vence e o botão 'Revogar'; um revogado para Leitor; e dois aceitos, para Gestor e para Administrador."><br><sub>Membros e convites, como a proprietária vê (seção 3.3). <a href="../assets/screenshots/web-members-mobile.light.png">Em 390 px</a>.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-invitation-creation.light.png" alt="Diálogo 'Convidar pessoa' sobre a página de membros de Vértice Serviços Empresariais, em 1440 px: campo 'E-mail da pessoa' preenchido com um endereço sintético e a ajuda de que, para aceitar, a pessoa precisa entrar no Nexus com esse e-mail, já verificado; grupo 'Papel na organização' com os cinco papéis e a descrição de cada um, Gestor escolhido e com o anel de foco; a nota de que o Nexus não envia e-mail e de que no próximo passo o link do convite aparece uma única vez; botões 'Criar convite' e 'Cancelar'."><br><sub>Criação de convite. O passo seguinte, que mostra o link uma única vez, não é capturado: o link carrega o token.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-member-role-change.light.png" alt="Diálogo 'Alterar o papel de Carla Synthetic' sobre a página de membros, em 1440 px: grupo 'Novo papel' com os cinco papéis e a descrição de cada um, Leitor escolhido; quadro 'O que mais muda', que avisa que as tarefas abertas atribuídas a essa pessoa em projetos ativos ficam sem responsável e que voltar a outro papel depois não as devolve; botões 'Salvar papel' e 'Cancelar'."><br><sub>Alteração de papel: o que mais muda é dito antes de salvar.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-members-manager-view.light.png" alt="A página de membros da Agência Lume Digital vista por quem é Gestor, em 1440 px: o texto sob o título é 'Quem participa desta organização e com qual papel.' e não há botão 'Convidar pessoa'; o cartão 'Pessoas da organização' lista Bruno Synthetic, Administrador, Ana Synthetic, Proprietário, e Carla Synthetic, com a marca 'Você', Gestor, sem nenhum botão de alteração; o cartão 'Convites' diz que quem é proprietário ou administrador convida novas pessoas e altera papéis e que, com o papel dela, a pessoa consulta a lista de membros."><br><sub>A mesma página para quem é Gestor: só a lista de membros.</sub></td>
+  </tr>
+  <tr>
     <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-invitation-acceptance-mobile.light.png" width="260" alt="Aceite de convite em 390 px, para quem já tem sessão: título 'Aceitar convite'; o texto diz com que conta a pessoa entrou e que, ao aceitar, ela passa a participar da organização que enviou o convite, com o papel definido por quem convidou; a nota diz que o convite vale para o e-mail que o recebeu e só pode ser usado uma vez; botões 'Aceitar convite' e 'Agora não'."><br><sub>Convite aberto pelo link, em 390 px: abrir não aceita nada.</sub></td>
-    <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-invitation-accepted-mobile.light.png" width="260" alt="Depois do aceite, em 390 px: página de Vértice Serviços Empresariais com o papel Gestor e a descrição dele, os dados da organização com a situação Ativa e, sobre o fim da página, o aviso 'Convite aceito', que diz que a pessoa agora participa de Vértice Serviços Empresariais como Gestor."><br><sub>Depois do aceite: a pessoa chega à organização que convidou, com o papel recebido.</sub></td>
+    <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-invitation-accepted-mobile.light.png" width="260" alt="Depois do aceite, em 390 px: página de Vértice Serviços Empresariais com a navegação da organização (Visão geral e Membros), o papel Gestor e a descrição dele, os dados da organização com a situação Ativa e, sobre o fim da página, o aviso 'Convite aceito', que diz que a pessoa agora participa de Vértice Serviços Empresariais como Gestor."><br><sub>Depois do aceite: a pessoa chega à organização que convidou, com o papel recebido.</sub></td>
   </tr>
 </table>
 
 Capturas reais do ambiente do Compose (imagem da aplicação e Keycloak), com as pessoas sintéticas
-do realm local e as duas organizações fictícias do projeto. A figura que aparece dentro da landing
+do realm local e as duas organizações fictícias do projeto. Os endereços de e-mail dos convites
+são sintéticos (`example.test` não resolve para lugar nenhum). A figura que aparece dentro da landing
 é uma ilustração da própria página, rotulada como tal (seção 3.1). Origem de cada captura:
 [capturas](../assets/screenshots/README.md).
 
@@ -70,7 +82,7 @@ URL.
 frontend/
 ├── index.html, home.html,         páginas do produto (entradas do build)
 │   organizations.html, new-organization.html,
-│   overview.html, invitation.html
+│   overview.html, members.html, invitation.html
 ├── styleguide.html                referência do Design System (só desenvolvimento)
 ├── content-security-policy.js     política dos documentos, espelho da que o backend envia
 ├── src/
@@ -78,20 +90,22 @@ frontend/
 │   │   ├── entry/                 landing page: módulo, estilos e, à parte, os das ilustrações
 │   │   ├── home/                  início de quem entrou: para onde cada pessoa segue
 │   │   ├── organizations/         lista, criação e página de uma organização
-│   │   ├── members/               aceite de convite
+│   │   ├── members/               membros e convites de uma organização; aceite de convite
 │   │   └── styleguide/            referência do Design System
 │   └── shared/
 │       ├── api/                   cliente HTTP, CSRF, Problem Details, mensagens de erro, sessão,
 │       │                          organizações, escopo de organização, paginação por cursor,
 │       │                          idempotência
 │       ├── components/            início comum das páginas internas, cabeçalho com seletor de
-│       │                          organização, avatar, botão ocupado, confirmação, estado vazio,
-│       │                          estado de erro, formulário, paginação, sessão encerrada,
-│       │                          ícone, toast
+│       │                          organização, navegação e estados de uma organização, avatar,
+│       │                          botão ocupado, confirmação, diálogo, campos, estado vazio,
+│       │                          estado de erro, formulário, paginação, lista paginada, sessão
+│       │                          encerrada, ícone, toast
 │       ├── styles/                tokens, tema do Bootstrap, base, layout, componentes, fontes
 │       ├── brand/                 símbolo do Nexus (também é o favicon)
 │       └── utils/                 construção segura de DOM, cancelamento, página restaurada,
-│                                  endereços das páginas, identificadores, papéis
+│                                  endereços das páginas, identificadores, papéis, permissões por
+│                                  papel, datas
 └── tests/
     ├── unit/                      Vitest + jsdom
     └── e2e/                       Playwright: pages/ (backend simulado) e runtime/ (aplicação real)
@@ -217,7 +231,7 @@ de entrada quando o navegador já tem sessão e mostra o aviso de sessão encerr
 
 | Bloco | Âncora | O que traz |
 |---|---|---|
-| Aviso de disponibilidade | — | "Em construção": o que funciona hoje (a entrada com a conta, a criação de organizações, a troca entre elas e o aceite de um convite recebido) e que a emissão de convites e as telas de membros, projetos e tarefas ainda estão sendo construídas |
+| Aviso de disponibilidade | — | "Em construção": o que funciona hoje (a entrada com a conta, a criação de organizações, a troca entre elas, os convites, a administração de membros e o aceite de um convite recebido) e que as telas de projetos e tarefas ainda estão sendo construídas |
 | Apresentação | — | Título, resumo, "Entrar", "Conhecer os recursos", o limite do FREE e a ilustração de um projeto |
 | Recursos | `#features` | Projetos com participantes, tarefas com responsável, prazo e situação, arquivamento e uso do plano aberto à equipe |
 | Colaboração | `#collaboration` | Três passos (criação da organização, convite por link, aceite pela pessoa convidada), a ilustração da lista de membros e o que cada um dos cinco papéis pode fazer |
@@ -238,9 +252,10 @@ Regras da página, que valem para qualquer texto público do produto:
 - **Diz o que funciona hoje.** As regras descritas já são aplicadas pelo servidor, mas quem entra
   ainda não encontra todas as telas. Por isso o aviso "Em construção" é a primeira coisa do
   conteúdo, os passos da colaboração são descritos, e não escritos como ações que a página
-  oferece, e a chamada final promete só o que existe: a entrada e a criação da organização. O
-  aviso encurta a cada tela entregue (encurtou com `WEB-04`; faltam `WEB-05` a `WEB-10`) e sai com
-  a última; a revisão `WEB-11` confere.
+  oferece, e a chamada final promete só o que existe: a entrada, a criação da organização, os
+  convites e a administração de membros. O aviso encurta a cada tela entregue (encurtou com
+  `WEB-04` e com `WEB-06`; faltam `WEB-05` e `WEB-07` a `WEB-10`) e sai com a última; a revisão
+  `WEB-11` confere.
 - **Não promete mais do que a aplicação garante.** A senha fica no provedor de identidade, que faz
   parte do produto: a página diz que a aplicação não a recebe, e não que ela não é guardada. A
   auditoria é imutável para a aplicação; quem administra o banco está fora dessa garantia
@@ -249,12 +264,14 @@ Regras da página, que valem para qualquer texto público do produto:
 - **Nada inventado.** Nenhum cliente, depoimento, número de usuários, certificação ou resultado
   comercial.
 - **Ilustração é rotulada.** As duas figuras do produto são desenhadas com os componentes do
-  Design System e dados de exemplo, porque as telas que representam chegam com `WEB-06` e
-  `WEB-07`. Cada uma é uma imagem única para tecnologia assistiva (`role="img"` com descrição) e
-  traz a legenda "Ilustração com dados de exemplo. Esta tela ainda não está disponível.". A
-  descrição diz o que a figura mostra, inclusive a tarefa sem responsável. O CSS delas fica num
-  arquivo à parte (`entry-illustrations.css`), que sai junto com a marcação quando houver capturas
-  reais.
+  Design System e dados de exemplo. Cada uma é uma imagem única para tecnologia assistiva
+  (`role="img"` com descrição) e traz uma legenda. A do projeto diz "Ilustração com dados de
+  exemplo. Esta tela ainda não está disponível.", porque a tela chega com `WEB-07`. A da lista de
+  membros diz só "Ilustração com dados de exemplo.": a tela existe desde `WEB-06` (seção 3.3), e
+  a figura continua sendo um desenho, e não uma captura, porque o desenho acompanha a largura da
+  página e as capturas reais da tela ficam na documentação (seção 1). A descrição diz o que a
+  figura mostra, inclusive a tarefa sem responsável. O CSS delas fica num arquivo à parte
+  (`entry-illustrations.css`).
 - **Um número, um só valor.** O limite do FREE e a validade do convite aparecem em mais de um
   lugar (texto, figura e descrição da figura). Um teste confere que todos dizem o mesmo e que
   nenhum outro prazo ou limite escrito em algarismos aparece na página.
@@ -267,7 +284,7 @@ Regras da página, que valem para qualquer texto público do produto:
 | PRO por R$ 49,90, 30 dias, pagamento único, sem renovação automática | Decisão `GOV-38` do [checklist](../PROJECT_CHECKLIST.md), aprovada para desenvolvimento e homologação, sem cobrança real. O preço ainda não está no catálogo: é texto da página até `WEB-08` |
 | Fim do PRO devolve a organização ao FREE, com os dados preservados; acima do limite, novos projetos só voltam a ser criados quando o número de ativos fica abaixo dele | [Planos e limites](ENTITLEMENTS.md), [ADR-012](../adr/ADR-012-subscription-expiration-and-reversals.md), `GOV-38` |
 | Arquivar libera a vaga e não pode ser desfeito | [Arquivamento de projetos](PROJECT_ARCHIVING.md) |
-| Convite por link, mostrado uma vez, válido por 7 dias, sem envio de e-mail, aceito só pelo e-mail convidado e verificado | [Convites](INVITATIONS.md), `Invitation.VALIDITY`. O backend devolve o token uma única vez, na resposta da criação; a apresentação como link é da tela `WEB-06` |
+| Convite por link, mostrado uma vez, válido por 7 dias, sem envio de e-mail, aceito só pelo e-mail convidado e verificado | [Convites](INVITATIONS.md), `Invitation.VALIDITY`. O backend devolve o token uma única vez, na resposta da criação; a tela de membros o apresenta como link, uma única vez (seção 3.3) |
 | O que cada papel pode fazer e quem vê quais projetos | [Matriz de permissões](../product/ACCESS_CONTROL_MATRIX.md) |
 | Separação aplicada pelo banco em cada consulta | [RLS por organização](TENANT_ROW_LEVEL_SECURITY.md) |
 | Auditoria que a aplicação não edita nem apaga, lida por proprietários e administradores | [Auditoria](AUDIT.md): a role da aplicação só insere, e gatilhos recusam alteração, exclusão e esvaziamento |
@@ -429,6 +446,194 @@ A regra do convite (quem pode aceitar, validade, papel) é toda do backend
 ([convites](INVITATIONS.md)); a forma do token conferida na tela (43 caracteres) só evita um
 pedido para um link cortado.
 
+### 3.3 Membros e convites (`WEB-06`)
+
+A página `/members?organization=<id>` reúne duas listas e as alterações que cada uma aceita: quem
+participa da organização e com que papel, e quem foi convidado. As regras são todas do backend
+([administração de membros](MEMBER_ADMINISTRATION.md), [convites](INVITATIONS.md),
+[matriz de permissões](../product/ACCESS_CONTROL_MATRIX.md)); a tela mostra o que o papel da
+pessoa permite, diz as consequências antes de cada alteração e trata cada recusa pelo código.
+
+**O que cada papel encontra.** O papel vem da lista de organizações lida quando a página abriu
+(`shared/utils/permissions.js`). Isso é cortesia, e nunca controle: o backend julga cada pedido
+com o papel em vigor naquele instante, e a tela trata a recusa.
+
+| Papel | Membros | Convites |
+|---|---|---|
+| Proprietário | Lê, altera qualquer papel e remove qualquer pessoa, inclusive a si | Lê, cria para qualquer papel e revoga qualquer pendente |
+| Administrador | Lê; altera e remove quem não é proprietário; não concede o papel de proprietário | Lê, cria para qualquer papel menos proprietário e revoga os pendentes que não são para proprietário |
+| Gestor | Lê | Não vê a lista: uma nota diz quem convida. Nenhum pedido de convites sai do navegador |
+| Membro e Leitor | Não leem: a página diz "Seu papel não dá acesso aos membros", com o papel da pessoa e o caminho de volta. Nenhum pedido de membros sai do navegador | Idem |
+
+O cabeçalho da página e o da visão geral ganharam a navegação da organização
+(`shared/components/organization-nav.js`): "Visão geral" e "Membros", com a atual marcada por
+`aria-current`. Só aparece quando há mais de uma seção a oferecer: para membro e leitor, para uma
+organização suspensa e para um endereço que não é de uma organização da pessoa, ela não é
+desenhada.
+
+| Estado da página | Quando | O que mostra |
+|---|---|---|
+| Carregando | Até a sessão e as organizações chegarem | O esqueleto que já está no documento |
+| Conteúdo | Papel que lê membros | As duas listas (ou a lista e a nota, para gestor), cada uma com carregamento, vazio, erro com nova tentativa e paginação próprios (`shared/components/paged-list.js`) |
+| Sem permissão | Membro ou leitor | A explicação, sem pedir nada à API |
+| Suspensa | A organização está suspensa: ao abrir, ou descoberto depois por uma alteração ou pela leitura de uma das listas (`403 tenant.suspended`) | O mesmo estado da visão geral (`shared/components/organization-states.js`): nome, explicação e nenhum dado |
+| Não encontrada | Endereço sem organização da pessoa, ou `404 tenant.not_found` no meio do uso, numa alteração ou numa leitura (a pessoa foi removida) | O mesmo estado da visão geral |
+
+Quando a página passa a "suspensa" ou "não encontrada" por causa de uma resposta, o que estava em
+curso é cancelado, um diálogo aberto é fechado sem repetir a notícia, a navegação da organização
+sai, o título do documento deixa de citar a organização e o foco do teclado vai para o conteúdo
+da página, e não para o documento. Qualquer pedido descobre isso, e não só uma alteração: trocar
+para "Removidos", ir para a página seguinte ou a releitura depois de uma mudança chegam à página
+pelo mesmo caminho (`onFailure` da lista), e o estado é desenhado uma vez mesmo quando as duas
+listas recebem a recusa. Daí em diante a página não pede mais nada àquela organização: uma
+alteração que ainda estava em curso diz o que fez, mas não manda reler listas que não existem
+mais. Só o código decide a troca de estado: sob uma organização, `404` também é a resposta para
+um membro ou um convite que não existe mais (`organization.member_not_found`,
+`invitation.not_found`), e esses casos atualizam a lista em vez de trocar a página. O seletor de
+organizações do cabeçalho continua mostrando a organização até a próxima carga da página (seção
+9).
+
+**Lista de membros.** Nome, a marca "Você" na própria pessoa, a data de entrada e o papel, 25 por
+página, com "Anterior" e "Próxima" sobre a paginação por cursor do cliente (seção 5.2). O único
+filtro é o que a API oferece: a situação, "Ativos" ou "Removidos", num controle de duas opções
+(botões de rádio reais, operados pelas setas) aplicado assim que é escolhido. Não há busca por
+nome: o contrato não tem esse parâmetro, e filtrar só a página carregada esconderia pessoas sem
+avisar. Quem não tem nome gravado aparece como "Pessoa sem nome (final 9da4)", com os quatro
+últimos caracteres do identificador para distinguir duas pessoas assim. **Quem foi removido aparece
+sem nome**, como "Pessoa removida (final …)", com o papel que tinha e as datas de entrada e de
+saída ("Saiu em"): o backend só responde o nome de quem participa da organização naquele momento
+(`GOV-27`), e a vista "Removidos" explica isso numa linha acima da lista, para que a ausência não
+pareça defeito.
+
+**Alterar papel.** Um diálogo com os papéis que a pessoa pode conceder, cada um com o que permite
+(as mesmas frases da landing), e o atual já marcado. Ao escolher outro, o diálogo mostra, e
+anuncia a quem usa leitor de tela, o que mais muda junto (`features/members/role-change.js`):
+
+| Mudança | O que o diálogo avisa |
+|---|---|
+| De proprietário ou administrador para gestor, membro ou leitor | Os convites pendentes que a pessoa emitiu são revogados (`GOV-33`) |
+| De proprietário para administrador | Só os convites pendentes para o papel de proprietário são revogados |
+| Para leitor | As tarefas abertas atribuídas à pessoa em projetos ativos ficam sem responsável, e voltar a outro papel depois não as devolve |
+| O próprio papel | A mudança vale na hora, e só quem tiver autoridade poderá desfazê-la |
+
+Salvar o papel que a pessoa já tem não envia nada: o diálogo pede outro papel ou o cancelamento.
+Depois de salvar, um aviso confirma e, quando o diálogo fecha, as duas listas são lidas de novo
+(rebaixar alguém revoga convites). Quem altera o próprio papel deixa de ter a página que está
+vendo: se o papel novo ainda lê membros, a página é recarregada com ele; se não, o navegador vai
+para a visão geral.
+
+**Remover.** Sempre confirmado antes, com as consequências na pergunta: a pessoa perde o acesso
+na hora, sai dos projetos de que participa, **todas** as tarefas atribuídas a ela ficam sem
+responsável, inclusive as concluídas, e os convites pendentes que emitiu são revogados; o
+histórico é preservado, e para voltar ela precisa de outro convite. A remoção é mais ampla que o
+papel de leitor, que só desatribui as tarefas abertas de projetos ativos
+([tarefas](TASKS.md), seção 4), e a pergunta diz isso com as palavras do que acontece. Na própria linha o botão se chama "Sair da organização", e depois da saída o
+navegador vai para a lista de organizações, porque nada daquela organização pode continuar na
+tela. A única pessoa proprietária ativa não é rebaixada nem removida: o backend responde
+`409 organization.last_owner`, e a tela diz para dar o papel de proprietário a outra pessoa antes.
+A tela não esconde esses botões por conta própria: quantos proprietários existem é um fato de
+todas as páginas da lista, que só o backend conhece inteiro.
+
+**Convidar.** O formulário pede o e-mail e o papel (só os que a pessoa pode conceder) e avisa,
+antes do envio, que o Nexus não manda e-mail. Criado o convite, **o mesmo diálogo passa a mostrar
+o link, uma única vez**:
+
+- O link é `/invitation#token=<token>`, montado no navegador com o token que a API devolve só na
+  resposta da criação. Resposta sem um token na forma esperada é tratada como alteração sem
+  confirmação, e nunca como convite criado sem link.
+- O diálogo deixa de fechar por Escape, por clique fora, pelo botão de fechar e por "Cancelar"
+  **a partir do envio da criação**, e não só depois da resposta: fechado durante o pedido, ele
+  levaria consigo o único lugar em que o link aparece, e existiria um convite cujo link ninguém
+  viu. Com o link na tela, só o botão "Já copiei o link" o fecha. O texto diz que o link aparece
+  somente agora.
+- "Copiar link" usa a área de transferência do navegador e confirma no próprio botão e numa
+  mensagem. Sem área de transferência (permissão negada, navegador antigo), o link fica
+  selecionado no campo e a tela diz como copiar com o teclado ou pelo menu do aparelho; o botão
+  não afirma uma cópia que não aconteceu.
+- O link não é guardado em lugar nenhum: não vai para web storage, cookie, endereço nem aviso
+  (toast), e sai do documento com o diálogo (um teste confere cada um desses lugares). Escrever no
+  console é proibido pelo lint em todo o código da interface. Um link perdido se resolve revogando
+  o convite e criando outro, e a tela diz isso.
+- Junto do link: até quando ele vale (o dia **e a hora** que a API devolveu, no fuso do
+  navegador: o convite vence num instante, e não no fim de um dia), com que e-mail a pessoa
+  precisa entrar, e que a entrega é de quem convidou.
+
+As recusas do formulário vão para o campo quando são dele: `invitation.already_pending` ("Já
+existe um convite pendente para este e-mail. Revogue-o na lista antes de criar outro.") e
+`invitation.invalid_email`. O endereço é conferido na tela só para pegar um deslize antes do
+pedido; espaços em volta dele são retirados, inclusive o espaço invisível que uma cópia de planilha
+ou de mensagem traz e que o campo de e-mail do navegador não retira sozinho.
+
+**Lista de convites.** E-mail, data de criação ("por você" quando foi a própria pessoa: o contrato
+identifica quem emitiu por identificador, e esse é o único nome que a tela pode afirmar), papel e
+situação, sempre com palavra além da cor: Pendente (com o dia e a hora do vencimento), Aceito,
+Revogado ou Vencido. Um convite pendente que a pessoa pode revogar tem o botão "Revogar", confirmado antes
+("O link entregue a … deixa de funcionar agora").
+
+**Recusas e respostas que não chegam.** Nenhuma alteração desta página é repetida pela tela, e
+nenhuma dessas rotas aceita chave de idempotência. Por isso:
+
+| Resposta | O que a pessoa lê | O que a tela faz |
+|---|---|---|
+| `409 organization.last_owner` | "A organização precisa de uma pessoa proprietária" | Lê as listas de novo |
+| `409 organization.membership_already_revoked`, `404 organization.member_not_found` | A pessoa já foi removida ou não está entre os membros; nada foi alterado | Idem |
+| `409 organization.membership_changed_concurrently` | "Seu papel mudou durante a ação": nada foi alterado | Idem |
+| `409 invitation.not_pending`, `404 invitation.not_found` | O convite já foi aceito, revogado ou venceu, ou não está entre os convites; nada foi alterado | Idem |
+| `403 authorization.permission_denied` | Texto compartilhado de falta de permissão (seção 5.1) | Idem |
+| `429 request.rate_limited` | "Muitas tentativas em pouco tempo", com os segundos a aguardar | Idem |
+| `403 tenant.suspended`, `404 tenant.not_found` | O estado da página muda (tabela acima) | Cancela o que está em curso e não pede mais nada à organização |
+| Sem resposta, `5xx` | "Não foi possível confirmar a ação", com a orientação de conferir antes de repetir | Lê as listas de novo: é assim que a pessoa descobre o que aconteceu |
+| `401` | O aviso de sessão encerrada (seção 5.3), uma vez | Nada é lido de novo: sem sessão nada mudou e nada pode ser lido. As listas ficam como estavam e o formulário aberto mantém o que foi digitado |
+
+Os textos das recusas dizem o que aconteceu e que nada foi alterado; nenhum afirma que a lista já
+foi atualizada, porque o mesmo texto aparece num aviso sobre a página e dentro de um diálogo, e no
+diálogo a releitura só acontece quando ele fecha.
+
+Num diálogo de formulário (papel, convite), as regras estão num só lugar
+(`openChangeDialog`, em `features/members/people-view.js`):
+
+- **Enquanto o pedido está em curso, o diálogo não pode ser deixado**: Escape, o clique fora e o
+  botão de fechar não fazem nada, e "Cancelar" fica desabilitado. A alteração não pode ser
+  chamada de volta, e a resposta aparece nesse diálogo e em nenhum outro lugar. A espera é
+  limitada pelo tempo máximo de todo pedido (30 segundos, seção 5.1).
+- A recusa libera o diálogo e aparece nele, com o que foi digitado mantido.
+- As listas são lidas de novo quando o diálogo fecha, nunca por baixo dele: redesenhar a lista
+  tiraria da página o botão que abriu o diálogo, e o foco não teria para onde voltar.
+
+Nas ações confirmadas (remover, revogar) a recusa é um aviso que não some sozinho. Cada botão fica
+ocupado enquanto o pedido está em curso, e um segundo acionamento não envia outro pedido. Quando
+uma lista é redesenhada e o botão que tinha o foco sai dela, o foco fica na própria lista.
+
+**Um diálogo por acionamento.** O botão que abre um diálogo perde o foco no mesmo instante, antes
+de o diálogo aparecer. O fundo escurecido já impede um segundo clique; para o teclado não havia
+nada equivalente, e Enter repetido sobre o botão ainda com foco abria um diálogo sobre o outro
+(medido no Chromium: três toques, três diálogos, com a armadilha de foco de todos quebrada). A
+correção está nos dois componentes de diálogo (`dialog.js` e `confirm-dialog.js`), e vale para
+todas as telas.
+
+**Listas e leitor de tela.** As páginas desenham o conteúdo numa região que anuncia o que chega
+(`aria-live`), o que é certo para o primeiro conteúdo e errado para uma lista: a cada alteração,
+filtro e troca de página, todas as entradas seriam lidas de novo. A lista paginada sai dessa
+região (`aria-live="off"`) e diz ela mesma o que importa: o carregamento (um status), a falha (um
+alerta) e o que a paginação mudou. Isso foi verificado pela árvore de acessibilidade, e não com um
+leitor de tela real (seção 9).
+
+**A vista escolhida do filtro** é marcada por uma borda na cor primária, com mais de 3:1 contra a
+trilha e contra a própria superfície; só a diferença de tom entre a opção escolhida e a trilha
+(cerca de 1,2:1) seria percebida por pouca gente. Um teste mede esse contraste no navegador.
+
+**Componentes que esta tela acrescentou a `shared/`**, para as próximas usarem:
+
+| Módulo | Responsabilidade |
+|---|---|
+| `components/dialog.js` | Diálogo com conteúdo da página (`openDialog`): título, troca de conteúdo sem fechar, modo que não fecha por acidente (fixo ou por um período, `setDismissible`), quem abriu perde o foco na hora, e o foco volta a quem abriu ou, se esse elemento saiu da página, ao conteúdo principal |
+| `components/fields.js` | Campo de texto e grupo de escolha (rádios com descrição) com rótulo, ajuda e erro ligados por `aria-describedby`, prontos para `bindForm` |
+| `components/paged-list.js` | Lista paginada por cursor numa região nomeada e focável: carregamento, vazio, erro com nova tentativa, aviso de lista reiniciada, redesenho que conserva o foco e não é lido em voz alta, e a falha oferecida antes à tela (`onFailure`), que pode assumi-la |
+| `components/organization-nav.js` | Navegação entre as seções de uma organização, conforme o papel |
+| `components/organization-states.js` | Estados "suspensa" e "não encontrada", e o predicado que reconhece a recusa da própria organização pelo código |
+| `utils/permissions.js` | O que cada papel pode pedir nesta tela, espelho da matriz, usado só para decidir o que oferecer |
+| `utils/dates.js` | Datas em português a partir do instante da API, com `<time datetime>`, com a hora quando o instante é um limite pelo qual a pessoa age, e sem inventar data para valor inválido |
+
 ## 4. Como a aplicação entrega a interface
 
 O jar não contém a interface e a imagem não contém Node.js. O build do frontend (`dist/`) é
@@ -538,7 +743,9 @@ textos da tabela (`client.refusal_without_body`), em vez de cair em "resposta fo
   membership ativa em toda requisição
   ([resolução de tenant](TENANT_ACCESS_RESOLUTION.md)).
 - **Listas.** `createCursorPager` guarda em memória os cursores das páginas visitadas, o que
-  permite "Anterior" sem que a API tenha esse conceito. Só o movimento mais recente conta. Cursor
+  permite "Anterior" sem que a API tenha esse conceito. As telas o usam por `pagedList`
+  (`shared/components/paged-list.js`), que acrescenta os estados da lista; as de membros e de
+  convites são as primeiras (seção 3.3). Só o movimento mais recente conta. Cursor
   recusado pela API (`400 *.invalid_cursor`) faz a lista voltar à primeira página uma vez, e a
   página informa (`restarted`) para a tela dizer por quê. Página vazia depois de uma remoção vira a
   página anterior.
@@ -646,7 +853,9 @@ faltou.
    `NexusReadLatencyHigh` e dos dois painéis correspondentes. `ObservabilityConfigurationFilesTest`
    falha enquanto isso não for feito (seção 8).
 5. Escrever os testes de navegador da página em `tests/e2e/pages/` e acrescentá-la aos de largura
-   (`responsive.spec.js`) e aos de teclado (`keyboard.spec.js`).
+   (`responsive.spec.js`), aos de teclado (`keyboard.spec.js`) e, nos cenários contra a aplicação
+   real, às páginas que devolvem o visitante sem sessão à entrada e aos arquivos que o catálogo
+   recusa (`runtime/sign-in.spec.js`).
 6. Incluir o endereço na lista `pages` de `scripts/smoke-test.sh`, que confere na imagem empacotada
    que a página é servida, com a política de conteúdo e com todos os arquivos que carrega.
 7. Rever os textos da landing que dizem o que já funciona (seção 3.1).
@@ -657,12 +866,12 @@ O `Dockerfile` copia os arquivos `*.html` por padrão e não precisa mudar.
 
 | Camada | O que prova | Onde | Quantidade |
 |---|---|---|---|
-| Módulos (Vitest, jsdom) | Cliente HTTP (CSRF, limite de tempo, cancelamento, versões, idempotência, sessão perdida), Problem Details, mensagens de erro, escopo de organização, paginação por cursor, sessão, construção de DOM sem interpretar marcação, componentes (formulário, estado de erro, paginação, sessão encerrada, diálogo de confirmação, avisos), recarga de página restaurada pelo histórico, contraste dos tokens, regras de lint; destino de quem entra, endereços das páginas e organização lida do endereço, identificadores, papéis, identificador derivado do nome, token do convite, cabeçalho com o seletor, API de organizações e o limite do FREE igual na landing e no formulário | `frontend/tests/unit/` | 714 em 26 arquivos |
-| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento, onde os quatro componentes que trabalham com a API são operados de verdade | `frontend/tests/e2e/pages/` | 393 executados nos projetos desktop e mobile; 85 pulados no mobile, de propósito (teclado, iteração de larguras e os dois testes do próprio verificador de acessibilidade rodam no desktop) |
-| Navegador, aplicação real (Playwright) | A entrega: páginas e arquivos da imagem sob a política que a aplicação envia, login no Keycloak, sessão, cookie `HttpOnly`, nada em web storage, saída nas duas pontas. O contrato de que o cliente depende: token CSRF aceito, `ETag` devolvido, `412` para versão antiga e `428` sem versão, lista real percorrida por cursor, cursor recusado, `404` para organização alheia, sessão perdida anunciada uma vez e retomada por login em outra aba. A jornada de onboarding: organização criada pelo formulário, troca pelo seletor com duas abas em organizações diferentes, convite recusado para a conta errada e ainda válido, aceite pela pessoa convidada depois de entrar em outra aba, sessão perdida fechando as páginas; e as quatro páginas internas devolvendo o visitante sem sessão à entrada | `frontend/tests/e2e/runtime/` | 15 |
-| Entrega pelo backend (integração, PostgreSQL real) | Catálogo fechado, cabeçalhos, cache, `304`, compressão, métodos recusados, travessia de diretório, destino do login, sessão não renovada por página | `StaticPageDeliveryIntegrationTest` | 77 |
+| Módulos (Vitest, jsdom) | Cliente HTTP (CSRF, limite de tempo, cancelamento, versões, idempotência, sessão perdida), Problem Details, mensagens de erro, escopo de organização, paginação por cursor, sessão, construção de DOM sem interpretar marcação, componentes (formulário, estado de erro, paginação, sessão encerrada, diálogo de confirmação, avisos), recarga de página restaurada pelo histórico, contraste dos tokens, regras de lint; destino de quem entra, endereços das páginas e organização lida do endereço, identificadores, papéis, identificador derivado do nome, token do convite, cabeçalho com o seletor, API de organizações e o limite do FREE igual na landing e no formulário; datas, o que cada papel pode pedir na tela de membros, as regras da troca de papel, API de membros e convites, diálogo de formulário que não fecha com o pedido em curso, lista paginada e a apresentação de pessoas e convites | `frontend/tests/unit/` | 1.054 em 32 arquivos |
+| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento, onde os quatro componentes que trabalham com a API são operados de verdade | `frontend/tests/e2e/pages/` | 588 aprovados nos projetos desktop e mobile; 104 pulados no mobile, de propósito (teclado, iteração de larguras e os dois testes do próprio verificador de acessibilidade rodam no desktop) |
+| Navegador, aplicação real (Playwright) | A entrega: páginas e arquivos da imagem sob a política que a aplicação envia, login no Keycloak, sessão, cookie `HttpOnly`, nada em web storage, saída nas duas pontas. O contrato de que o cliente depende: token CSRF aceito, `ETag` devolvido, `412` para versão antiga e `428` sem versão, lista real percorrida por cursor, cursor recusado, `404` para organização alheia, sessão perdida anunciada uma vez e retomada por login em outra aba. A jornada de onboarding: organização criada pelo formulário, troca pelo seletor com duas abas em organizações diferentes, convite recusado para a conta errada e ainda válido, aceite pela pessoa convidada depois de entrar em outra aba, sessão perdida fechando as páginas; e as cinco páginas internas devolvendo o visitante sem sessão à entrada. A jornada de membros e convites, numa organização criada para ela: convite emitido na tela com o link lido uma única vez; o único proprietário sem poder se rebaixar nem sair; aceite pela pessoa convidada, que passa a ler os membros com o papel recebido; troca de papel refletida na página de quem mudou; remoção com perda imediata do acesso; convite revogado na tela, cujo link passa a ser recusado. A criação de organizações respeita o limite de produção: com ele esgotado, os cenários que dependem de uma organização nova se declaram pulados, com o motivo | `frontend/tests/e2e/runtime/` | 22 |
+| Entrega pelo backend (integração, PostgreSQL real) | Catálogo fechado, cabeçalhos, cache, `304`, compressão, métodos recusados, travessia de diretório, destino do login, sessão não renovada por página | `StaticPageDeliveryIntegrationTest` | 88 |
 | Backend, unidade | Configuração obrigatória, entity tag, integridade do build na subida, espelho da política | `bootstrap/web/*Test` | 30 |
-| Smoke do ambiente | Páginas, política, cache e todos os arquivos referenciados, na imagem empacotada | `scripts/smoke-test.sh`, seção "Interface" | 16 verificações (as seis páginas do catálogo) |
+| Smoke do ambiente | Páginas, política, cache e todos os arquivos referenciados, na imagem empacotada | `scripts/smoke-test.sh`, seção "Interface" | 18 verificações (as sete páginas do catálogo) |
 
 Resposta simulada prova a tela, não a integração; o projeto `runtime` prova a integração dos
 fluxos que cobre. Nenhum substitui o outro. Os testes de navegador contra a aplicação real ainda
@@ -697,18 +906,49 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
 
 ## 9. Limitações conhecidas
 
-- Existem a landing e as cinco páginas de quem entrou (seção 1). A página de uma organização
-  ainda não tem indicadores (`WEB-05`) nem leva a membros, projetos, tarefas, planos ou auditoria:
-  ela diz isso numa nota "Em construção".
+- Existem a landing e as seis páginas de quem entrou (seção 1). A página de uma organização
+  ainda não tem indicadores (`WEB-05`) nem leva a projetos, tarefas, planos ou auditoria: ela diz
+  isso numa nota "Em construção".
 - A landing descreve capacidades que o backend já impõe, mas cujas telas ainda não existem na
-  interface (membros e emissão de convites, projetos, tarefas, planos e auditoria chegam de
-  `WEB-05` a `WEB-10`). Quem entra hoje cria organizações, alterna entre elas e aceita um convite
-  recebido, e a página diz isso no aviso "Em construção", nas legendas das figuras, na primeira
-  pergunta e na chamada final. Esses quatro textos precisam ser encurtados a cada tela entregue e
-  removidos com a última; o texto todo volta a ser conferido contra o produto na revisão `WEB-11`.
-- Um convite só pode ser aceito pela interface; emiti-lo ainda exige a API
-  (`POST /organizations/{id}/invitations`), até a tela de membros (`WEB-06`). É ela que passa a
-  montar o link `/invitation#token=<token>` a partir do token que a API devolve uma única vez.
+  interface (projetos, tarefas, planos e auditoria chegam com `WEB-05` e de `WEB-07` a `WEB-10`).
+  Quem entra hoje cria organizações, alterna entre elas, convida pessoas, administra os membros e
+  aceita um convite recebido, e a página diz isso no aviso "Em construção", na legenda da figura
+  do projeto, na primeira pergunta e na chamada final. Esses textos precisam ser encurtados a cada
+  tela entregue e removidos com a última; o texto todo volta a ser conferido contra o produto na
+  revisão `WEB-11`.
+- O Nexus não envia e-mail: quem convida entrega o link, que a tela mostra uma única vez. Um link
+  perdido não é recuperável (o backend guarda só o hash do token); a saída é revogar o convite e
+  criar outro, e a tela diz isso.
+- A lista de membros não tem busca por nome nem outro filtro além da situação: o contrato não
+  oferece, e filtrar só a página carregada esconderia pessoas sem avisar. Fica como extensão a
+  decidir, no backend primeiro.
+- Quem foi removido aparece sem nome na vista "Removidos" (regra `GOV-27` do backend, explicada
+  na tela), e a lista de convites só diz quem emitiu quando foi a própria pessoa ("por você"): o
+  contrato identifica o emissor por identificador, sem nome.
+- A tela não esconde os botões de alterar e remover da única pessoa proprietária: só o backend
+  sabe quantos proprietários ativos existem em todas as páginas da lista. A tentativa é recusada
+  (`409 organization.last_owner`) e explicada.
+- O papel que decide o que a página oferece é o lido quando ela abriu. Se o papel da pessoa muda
+  com a página aberta, os botões continuam como estavam até a recarga; o backend recusa o que o
+  papel novo não permite, e a tela explica e atualiza as listas.
+- A cópia automática do link usa a área de transferência do navegador, que só existe em contexto
+  seguro (HTTPS ou `localhost`) e com permissão. Fora disso a tela seleciona o link e diz como
+  copiar à mão.
+- Um diálogo de formulário não pode ser deixado enquanto o pedido está em curso (seção 3.3). Com
+  uma conexão que emudece, a espera vai até o limite de 30 segundos de todo pedido; depois dele o
+  diálogo é liberado com o aviso de que a alteração não foi confirmada.
+- Quando a página descobre, no meio do uso, que a organização foi suspensa ou deixou de ser da
+  pessoa, o conteúdo, a navegação da organização e o título mudam na hora, mas o seletor do
+  cabeçalho continua mostrando a organização até a próxima carga: a lista de organizações é lida
+  uma vez, quando a página abre.
+- Se duas pessoas removem o mesmo membro quase ao mesmo tempo, a segunda recebe
+  `409 organization.membership_already_revoked`, lê "Esta pessoa já foi removida" e vê a lista
+  atualizada. O mesmo vale para um convite revogado duas vezes (`409 invitation.not_pending`).
+- A lista fora da região que anuncia o conteúdo (`aria-live="off"`) e a borda da vista escolhida
+  do filtro foram conferidas pela árvore de acessibilidade e pelo contraste medido no Chromium.
+  Não houve verificação com leitor de tela real nem em `forced-colors`; ficam para `WEB-11`.
+- O convite vencido não foi reproduzido contra a aplicação real (exigiria esperar os 7 dias): a
+  situação "Vencido" é coberta com resposta simulada e nos testes do backend.
 - Quem abre um convite sem sessão entra em outra aba. Se essa pessoa ainda não participa de
   nenhuma organização, a aba do login termina no formulário de criação, que avisa que basta voltar
   à aba do convite. Um login na própria aba perderia o token, que não é guardado em lugar nenhum
@@ -722,8 +962,10 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
   exige um operador da plataforma cadastrado no banco.
 - A recusa `auth.session_expired` não é reproduzida contra a aplicação real: exigiria esperar o
   limite de 30 minutos. Está coberta com resposta simulada e nos testes do backend.
-- As duas figuras da landing são ilustrações rotuladas, e não capturas: as telas que representam
-  não existem. Devem ser trocadas por capturas reais quando `WEB-06` e `WEB-07` forem entregues.
+- As duas figuras da landing são ilustrações rotuladas, e não capturas. A do projeto representa
+  uma tela que ainda não existe (`WEB-07`). A da lista de membros continua ilustração mesmo com a
+  tela entregue, por decisão desta entrega: uma captura dentro da landing não acompanha a largura
+  da página e envelhece a cada mudança da tela; as capturas reais estão na seção 1 e no README.
 - O preço e o período do PRO são texto da página (decisão `GOV-38`), porque o catálogo de planos
   ainda não tem preço. Passam a vir do backend com `WEB-08` e `WEB-09`.
 - Abaixo de 992 px o cabeçalho da landing não mostra os links das seções; o rodapé os repete.
@@ -737,10 +979,10 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
   redirecionamento; é o comportamento esperado do navegador para uma resposta `401`.
 - Das peças de `shared/api`, as telas já usam o cliente, a sessão, as organizações, o escopo e a
   idempotência; dos quatro componentes de dados, o formulário, o estado de erro e o aviso de
-  sessão. A paginação por cursor, as versões (`ETag` e `If-Match`) e o controle de paginação
-  ainda não têm tela de produto: os primeiros consumidores chegam com `WEB-06` e `WEB-07`. Até
-  lá, o que os prova são os testes de módulo, a referência do Design System e os cenários contra a
-  aplicação real.
+  sessão. A paginação por cursor e o controle de paginação passaram a ter tela de produto com a
+  de membros (`WEB-06`). As versões (`ETag` e `If-Match`) ainda não: o primeiro consumidor chega
+  com `WEB-07`, e até lá o que as prova são os testes de módulo, a referência do Design System e os
+  cenários contra a aplicação real.
 - Depois do login em outra aba a pessoa volta à mesma página, mas um login feito na própria aba
   (pelo botão "Ir para a página de entrada") termina em `/home`, que a encaminha para a lista ou
   para a sua organização, e não no endereço em que ela estava: o destino depois do login é fixo
@@ -756,10 +998,10 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
   diálogo de sessão por cima; a diretriz de frontend proíbe esse outro modo.
 - As mensagens existem só em português do Brasil, e os textos compartilhados são genéricos por
   natureza: cada tela precisa nomear as causas que conhece (limite do plano, projeto arquivado).
-- Os cenários do cliente contra a aplicação real que exercitam versões e paginação rodam os
-  módulos a partir do servidor de desenvolvimento, e não do pacote: o pacote só passa a conter
-  essas peças em uso quando existir tela que as importe. Os cenários de onboarding rodam sobre as
-  páginas da imagem.
+- Os cenários do cliente contra a aplicação real que exercitam versões e a paginação de uma lista
+  longa rodam os módulos a partir do servidor de desenvolvimento, e não do pacote: as versões só
+  entram no pacote quando existir tela que as importe. Os cenários de onboarding e os de membros e
+  convites rodam sobre as páginas da imagem.
 - Uma página com dados da sessão se recarrega quando o navegador a restaura do histórico (cache de
   voltar e avançar), para não mostrar os dados de uma sessão encerrada. A regra tem teste de
   módulo, mas não foi observada em navegador: no Chromium dos testes a página não é restaurada

@@ -16,12 +16,17 @@ import {
   withCsrfCookie,
 } from '../support/backend.js';
 import { focusIndicator, rememberRestingStyles, stopsNeverFocused } from '../support/focus.js';
+import { simulatePeople } from '../support/people.js';
 
 const INVITATION = `/invitation#token=${INVITATION_TOKEN}`;
 
+/** Presses of Tab in the walk of a page that does not say how many it needs. */
+const DEFAULT_PRESSES = 20;
+
 /**
  * The pages, how each is prepared, and what tells that it is ready. The walk presses Tab more
- * times than any of them has stops, and its last assertion proves it reached them all.
+ * times than the page has stops (`presses`, for a page with more of them than the default), and
+ * its last assertion proves it reached them all.
  */
 const PAGES = [
   {
@@ -46,6 +51,22 @@ const PAGES = [
     ready: (page) => page.getByRole('region', { name: 'Seu papel' }),
   },
   {
+    name: 'members',
+    path: `/members?organization=${AURORA.id}`,
+    prepare: async (page) => {
+      await signedInWith(page, { organizations: [AURORA, LUME, VERTICE] });
+      await simulatePeople(page, AURORA.id);
+    },
+    // Both lists drawn: a control created after the resting styles are recorded has no record.
+    ready: (page) =>
+      page
+        .getByRole('main')
+        .filter({ has: page.getByRole('list', { name: 'Membros ativos' }) })
+        .filter({ has: page.getByRole('list', { name: 'Convites' }) }),
+    // Two buttons per member and one per pending invitation, besides the header and the filter.
+    presses: 45,
+  },
+  {
     name: 'invitation',
     path: INVITATION,
     prepare: (page) => signedInWith(page),
@@ -66,7 +87,7 @@ test.describe('internal pages with the keyboard', () => {
     await withCsrfCookie(context, baseURL);
   });
 
-  for (const { name, path, prepare, ready } of PAGES) {
+  for (const { name, path, prepare, ready, presses = DEFAULT_PRESSES } of PAGES) {
     test(`${name}: every keyboard stop shows a focus indicator`, async ({ page }) => {
       await prepare(page);
       await page.goto(path);
@@ -74,8 +95,8 @@ test.describe('internal pages with the keyboard', () => {
       await rememberRestingStyles(page);
       const withoutIndicator = [];
 
-      // More presses than any of these pages has stops.
-      for (let press = 0; press < 20; press += 1) {
+      // More presses than the page has stops.
+      for (let press = 0; press < presses; press += 1) {
         await page.keyboard.press('Tab');
         const focused = await focusIndicator(page);
         if (focused && !focused.visible) {

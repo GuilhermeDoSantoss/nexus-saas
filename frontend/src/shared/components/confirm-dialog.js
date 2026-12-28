@@ -7,6 +7,10 @@
  *   place.
  * - Escape, the close button and a click outside all mean "cancel". The destructive action is
  *   never the default: focus starts on the cancel button.
+ * - The control that opened it loses the focus at once, before the dialog is even on screen. The
+ *   backdrop keeps a second click away from the page, and nothing does the same for the keyboard:
+ *   a second Enter on a button that still had the focus would ask the same question a second
+ *   time, over the first, and two dialogs at once break the focus trap of both.
  * - The answer is "confirmed" only when the confirm button is what closed the dialog. A click on
  *   it while the dialog is still opening is ignored, as Bootstrap ignores it, and is never
  *   remembered: a person who then cancels has cancelled.
@@ -44,6 +48,11 @@ export function confirmAction({
   const titleId = `nx-confirm-title-${sequence}`;
   const messageId = `nx-confirm-message-${sequence}`;
   const opener = document.activeElement;
+  // Until the dialog takes the focus, no control of the page may hold it: a key pressed again
+  // would activate the opener again.
+  if (opener instanceof HTMLElement) {
+    opener.blur();
+  }
 
   const cancel = el('button', {
     className: 'btn btn-secondary',

@@ -1,10 +1,10 @@
 /**
  * Calls to the real API made by a runtime scenario on behalf of the person signed in on a page.
  *
- * They set a scenario up through the contract when no screen does it yet (issuing an invitation
- * belongs to the members screen, which is not built) or when the screen is not what the scenario
- * is about. They go out with the cookies of the page's browser, as a request of the page would,
- * and carry the CSRF token the application issued to it: nothing here bypasses a control.
+ * They set a scenario up, or put the environment back as a run found it, through the contract
+ * when the screen that does the same is not what the scenario is about. They go out with the
+ * cookies of the page's browser, as a request of the page would, and carry the CSRF token the
+ * application issued to it: nothing here bypasses a control.
  */
 import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
@@ -42,17 +42,26 @@ export async function listOrganizations(page) {
 }
 
 /**
- * Creates an organization owned by the person signed in on the page.
+ * Creates an organization owned by the person signed in on the page, unless the creation limit of
+ * that person is spent.
+ *
+ * The limit is a production value that no test relaxes. A scenario that needs an organization and
+ * finds the limit spent is reported as skipped, never as failed and never as passed.
  *
  * @param {import('@playwright/test').Page} page
  * @param {{ name: string, slug: string }} organization
- * @returns {Promise<{ id: string, name: string, slug: string }>} the organization created
+ * @returns {Promise<{ id: string, name: string, slug: string } | null>} the organization created,
+ *   or null when the application refused the creation with `429 request.rate_limited`
  */
-export async function createOrganization(page, organization) {
+export async function createOrganizationWithinLimit(page, organization) {
   const answer = await page.request.post(`${API}/organizations`, {
     headers: { ...(await csrfHeader(page)), 'Idempotency-Key': randomUUID() },
     data: organization,
   });
+  if (answer.status() === 429) {
+    expect((await answer.json()).code).toBe('request.rate_limited');
+    return null;
+  }
   expect(answer.status(), await answer.text()).toBe(201);
   return answer.json();
 }
@@ -72,4 +81,67 @@ export async function issueInvitation(page, tenantId, invitation) {
   });
   expect(answer.status(), await answer.text()).toBe(201);
   return (await answer.json()).token;
+}
+
+/**
+ * The members of an organization in one situation, as the application lists them.
+ *
+ * @param {import('@playwright/test').Page} page a page signed in as somebody who reads members
+ * @param {string} tenantId the organization
+ * @param {'ACTIVE' | 'REVOKED'} [status] the situation; the members in force when omitted
+ * @returns {Promise<Array<{ identityId: string, displayName: string | null, role: string, status: string }>>}
+ *   the first page of the list, which is all a laboratory organization has
+ */
+export async function listMembers(page, tenantId, status = 'ACTIVE') {
+  const answer = await page.request.get(
+    `${API}/organizations/${tenantId}/members?status=${status}&limit=100`,
+  );
+  expect(answer.status(), await answer.text()).toBe(200);
+  return (await answer.json()).items;
+}
+
+/**
+ * Removes a member, as an owner or administrator of the organization.
+ *
+ * @param {import('@playwright/test').Page} page a page signed in as somebody who may remove
+ * @param {string} tenantId the organization
+ * @param {string} identityId the member
+ * @returns {Promise<void>}
+ */
+export async function removeMember(page, tenantId, identityId) {
+  const answer = await page.request.delete(
+    `${API}/organizations/${tenantId}/members/${identityId}`,
+    { headers: await csrfHeader(page) },
+  );
+  expect(answer.status(), await answer.text()).toBe(204);
+}
+
+/**
+ * The invitations of an organization, as the application lists them.
+ *
+ * @param {import('@playwright/test').Page} page a page signed in as somebody who may invite
+ * @param {string} tenantId the organization
+ * @returns {Promise<Array<{ id: string, email: string, role: string, status: string }>>} the first
+ *   page of the list, newest first
+ */
+export async function listInvitations(page, tenantId) {
+  const answer = await page.request.get(`${API}/organizations/${tenantId}/invitations?limit=100`);
+  expect(answer.status(), await answer.text()).toBe(200);
+  return (await answer.json()).items;
+}
+
+/**
+ * Revokes a pending invitation, as an owner or administrator of the organization.
+ *
+ * @param {import('@playwright/test').Page} page a page signed in as somebody who may revoke
+ * @param {string} tenantId the organization
+ * @param {string} invitationId the invitation
+ * @returns {Promise<void>}
+ */
+export async function revokeInvitation(page, tenantId, invitationId) {
+  const answer = await page.request.delete(
+    `${API}/organizations/${tenantId}/invitations/${invitationId}`,
+    { headers: await csrfHeader(page) },
+  );
+  expect(answer.status(), await answer.text()).toBe(204);
 }

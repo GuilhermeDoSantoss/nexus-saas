@@ -495,6 +495,27 @@ describe('confirmAction', () => {
     await expect(answer).resolves.toBe(false);
   });
 
+  /**
+   * The dialog only takes the focus once it is on screen. Until then a key pressed again would
+   * activate again whatever still had it, and ask the same question a second time over the first.
+   */
+  it('takes the focus away from the control that asked, and gives it back with the answer', async () => {
+    vi.useFakeTimers();
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+
+    const answer = ask();
+
+    expect(document.activeElement).not.toBe(opener);
+
+    vi.runAllTimers();
+    button('Cancelar').click();
+    vi.runAllTimers();
+    await answer;
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('answers true when the confirm button closes it, and removes itself', async () => {
     vi.useFakeTimers();
     const answer = ask();

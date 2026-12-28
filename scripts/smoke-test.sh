@@ -143,7 +143,7 @@ header_of() { # header_of <name> <curl args...>: first value of a response heade
 # the session. A page added to the catalog is added here, so that the packaged image is proven to
 # serve it: an image built from an older tree answers 401 for an address its catalog does not
 # have, as it does for any address outside the catalog.
-pages="/ /home /organizations /new-organization /overview /invitation"
+pages="/ /home /organizations /new-organization /overview /members /invitation"
 for page in $pages; do
   expect_status "page $page is served" 200 "$APP_URL$page"
 done
