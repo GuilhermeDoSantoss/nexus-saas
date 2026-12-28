@@ -3,7 +3,7 @@
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
 > in every delivery. As of the last update `main`
-> (`db21dc7`, pull requests up to 102 merged) holds the whole backend planned before payments
+> (`cfa8ef4`, pull requests up to 103 merged) holds the whole backend planned before payments
 > (identity, isolation, organizations with suspension, members, invitations, projects, tasks, plans
 > and usage, audit, the partner read API, the OpenAPI 3.1 contract, HTTP abuse protection and
 > observability), the interface foundation (`WEB-01`: two pages served by the application, the
@@ -19,14 +19,15 @@
 > processing. `WEB-01`, `WEB-02`, `WEB-03` and `WEB-04` are merged but their formal acceptance is
 > not recorded. The members and invitations screen (`WEB-06`) was merged by pull request 102 on
 > 2026-12-28 (merge `db21dc7`, pipeline green); its formal acceptance is not recorded either. The
-> projects screens, first part of `WEB-07`, are in review on `feat/web-projects`; the task screens
-> are the second part. No payment integration exists yet. `main` is the default branch
+> projects screens, first part of `WEB-07`, were merged by pull request 103 on 2026-12-28 (merge
+> `cfa8ef4`, pipeline green); the task screens are the second part, on branch `feat/web-tasks`.
+> No payment integration exists yet. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2026-12-28 · **Estado do repositório:** `main` em `db21dc7` (PRs até o 102
+**Última atualização:** 2026-12-28 · **Estado do repositório:** `main` em `cfa8ef4` (PRs até o 103
 integrados pelo responsável), com o pipeline verde: 10 de 10 check runs, incluídos a imagem e o
-smoke test ([verificação](#verificação-da-main-depois-do-pr-102)). No merge do PR 100, 1 dos 474
+smoke test ([verificação](#verificação-da-main-depois-do-pr-103)). No merge do PR 100, 1 dos 474
 testes de navegador tinha falhado por um defeito do verificador de acessibilidade dos próprios
 testes, e não de uma tela; o PR 101 corrigiu o verificador, que passou a analisar a página em
 repouso ([causa e correção](#verificação-da-main-depois-do-pr-100)). A `main` tem todo o backend previsto antes de
@@ -45,8 +46,10 @@ seletor e aceite de convite) foram integradas no PR 100. O aceite formal do `WEB
 do `WEB-03` e do `WEB-04` ainda não foi registrado. A tela de membros e convites (`WEB-06`) foi
 integrada no PR 102, em 2026-12-28 ([registro](#membros-e-convites-web-06),
 [verificação da `main`](#verificação-da-main-depois-do-pr-102)); o aceite formal dela também não
-foi registrado. As telas de projetos, primeira parte do `WEB-07`, estão em revisão na branch
-`feat/web-projects` ([registro](#projetos-web-07-primeira-parte)); as de tarefas são a segunda parte.
+foi registrado. As telas de projetos, primeira parte do `WEB-07`, foram integradas no PR 103, em
+2026-12-28 ([registro](#projetos-web-07-primeira-parte),
+[verificação da `main`](#verificação-da-main-depois-do-pr-103)); as de tarefas, segunda parte, são
+feitas na branch `feat/web-tasks`.
 Ainda não existe integração de pagamento. `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
 
@@ -273,7 +276,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | WEB-04 | Autenticação, onboarding e seletor de organização | Jornada de primeiro acesso completa | WEB-02, ORG-03 | `Entregue para revisão` | **Integrado na `main` em 2026-12-27** pelo responsável (PR 100, merge `54a1647`; conteúdo igual ao revisado. No pipeline do merge, 1 dos 474 testes de navegador falhou por um defeito do verificador de acessibilidade dos testes, e não da tela: [verificação](#verificação-da-main-depois-do-pr-100); corrigido pelo PR 101, com o pipeline da `main` verde em `2b479b9`: [verificação](#verificação-da-main-depois-do-pr-101)). O aceite formal ainda não foi registrado, por isso o status não muda e o item não entra nos indicadores. **Implementado em 2026-12-27** (branch `feat/web-onboarding-and-organization-switcher`; [interface web](architecture/WEB_FRONTEND.md), seção 3.2; [página de aceite](architecture/INVITATIONS.md), seção 13; [registro](#autenticação-onboarding-e-seletor-de-organização-web-04)). Primeiras telas do produto, sobre os contratos que o backend já tinha. **Depois do login** a pessoa chega a `/home`, que só encaminha: sem organização, ao formulário de criação; com uma organização ativa, à página dela; nos demais casos, à lista. **Criação** (`/new-organization`): nome e identificador conferidos antes do envio com as regras do backend, chave de idempotência derivada do conteúdo (reenviar depois de uma resposta que não chegou não cria duas), recusas do backend postas no campo a que se referem; a atomicidade (organização, `OWNER`, plano FREE, consumo inicial e auditoria) continua sendo a do `ORG-02`, sem mudança. **Lista e seletor** (`/organizations` e o cabeçalho de toda página interna): cada organização com o papel da pessoa; a suspensa continua visível, rotulada e explicada. **Página da organização** (`/overview?organization=<id>`): papel, dados e situação lidos da resposta; suspensa, inexistente ou alheia têm estado próprio, e alheia é indistinguível de inexistente. **A organização da tela vem do endereço** e nada é compartilhado entre abas: duas abas trabalham em organizações diferentes sem interferência. **Aceite de convite** (`/invitation#token=…`): o token fica no fragmento, que o navegador não envia ao servidor; abrir o link não aceita nada; quem está sem sessão entra em outra aba e volta; o aceite é um pedido explícito, e as recusas finais dizem o motivo sem revelar a organização. **Sair** encerra a sessão da aplicação e a do Keycloak; **sessão encerrada** é anunciada uma vez e preserva o que foi digitado. Nenhuma autenticação paralela ao Keycloak. **Backend:** a sessão passa a publicar `displayName` (contrato OpenAPI atualizado); quatro páginas novas no catálogo de páginas, com a mesma política de conteúdo; seletores dos alertas e painéis estendidos a elas. Nenhuma migration, nenhuma dependência nova. **Executado:** lint sem achados; 714 testes de módulos (eram 589); 391 de navegador sobre o build (eram 162) e 15 contra o ambiente real com o Keycloak (eram 7); smoke da imagem com 50 verificações (eram 42), agora nas seis páginas; seis larguras de 1440 a 360 px; axe em cada página e estado; gate completo do backend com 2.864 testes (eram 2.835). As mutações estão no registro. **A revisão independente achou 15 defeitos, nenhum alto, todos corrigidos antes do primeiro commit**; os três de maior efeito eram na página do convite (o link de pular para o conteúdo e a troca de link na mesma aba perdiam ou trocavam o token) e no texto de ajuda do identificador. **Herdado do `WEB-03`, feito:** o aviso "Em construção", a primeira pergunta e a chamada final da landing passaram a dizer o que existe hoje. **Jornada de primeiro acesso completa:** atendido de ponta a ponta no navegador contra o ambiente real (entrar, criar a organização, chegar à página dela como proprietária; ser convidado, entrar a partir do convite, aceitar e chegar à organização). **Limite na data da entrega:** o convite era emitido pela API; a tela de emissão foi entregue para revisão com o `WEB-06`. As demais limitações e as decisões tomadas estão no registro |
 | WEB-05 | Dashboard | Somente dados reais do backend | WEB-07, ENT-05 | `Pendente` | — |
 | WEB-06 | Membros e convites | Conforme matriz; autorização efetiva no backend | WEB-04, ACC-04 | `Entregue para revisão` | **Integrado na `main` em 2026-12-28** pelo responsável (PR 102, merge `db21dc7`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-102)). O aceite formal ainda não foi registrado, por isso o status. Implementado em 2026-12-28 ([interface web](architecture/WEB_FRONTEND.md), seção 3.3; [administração de membros](architecture/MEMBER_ADMINISTRATION.md), seção 8; [convites](architecture/INVITATIONS.md), seção 14; [registro](#membros-e-convites-web-06)). Página `/members?organization=<id>`, sobre os contratos que o backend já tinha, sem alteração neles. **Membros:** lista de ativos e de removidos, com nome, papel e datas; troca de papel e remoção, cada uma com as consequências ditas antes da confirmação (convites revogados pela perda de autoridade, tarefas que ficam sem responsável, o que muda para quem altera o próprio papel ou sai). **Convites:** lista com a situação de cada um (pendente, aceito, revogado, vencido), criação e revogação. O link do convite aparece uma única vez, no diálogo que o criou, com o aviso de copiar antes de fechar; o diálogo não fecha enquanto o pedido está em curso; o token não é guardado, registrado nem posto em aviso. O Nexus não envia e-mail, e a tela diz isso. **Conforme a matriz:** o que cada papel encontra segue a matriz de permissões (proprietário, administrador, gestor; membro e leitor não leem a lista), e nenhum pedido que o papel não pode fazer sai do navegador. **Autorização efetiva no backend:** a tela não decide nada; cada pedido é julgado de novo, e cada recusa (último proprietário, papel que mudou no meio, pessoa já removida, convite que deixou de estar pendente, organização suspensa) tem texto próprio. Nenhuma alteração é repetida sozinha: a falha é relatada, e as listas são lidas de novo. **Backend:** só a página nova no catálogo de páginas, nos seletores dos alertas e no smoke test; nenhuma migration, rota, permissão ou mudança de contrato. **Executado:** lint sem achados; 1.054 testes de módulos (eram 714); 588 de navegador sobre o build (eram 393) e 22 contra o ambiente real com o Keycloak (eram 15); 60 de 60 mutações detectadas; smoke com 52 verificações (eram 50), nas sete páginas; seis larguras de 1440 a 360 px; axe em cada estado; gate completo do backend com 2.875 testes (eram 2.864). **A revisão independente, antes do primeiro commit, teve 18 achados (1 alto, 4 médios, 13 baixos): 16 corrigidos com teste e 2 aceitos com o motivo registrado.** O alto: um diálogo podia ser fechado com o pedido em curso, e o link de um convite já gravado se perdia. **Herdado do `WEB-03`:** o aviso "Em construção", a legenda da figura e a chamada final da landing foram revistos; a figura da lista de membros **continua ilustração rotulada, por decisão desta entrega** (uma captura dentro da landing não acompanha a largura da página e envelhece a cada mudança da tela), com as capturas reais no README e na documentação da interface. Cabe ao responsável confirmar ou pedir a troca. **Limites:** sem busca por nome e sem nome de quem foi removido (o contrato não os oferece); convite vencido só com backend simulado; leitor de tela e alto contraste não verificados; o risco `R-19` continua aberto e, nesta tela, custa mais na criação de convite. As demais limitações e as decisões tomadas estão no registro |
-| WEB-07 | Projetos, detalhes e tarefas | CRUD, estados, conflitos de versão tratados | WEB-04, TSK-03 | `Em andamento` | **Primeira parte, projetos, em revisão** (`feat/web-projects`; [interface web](architecture/WEB_FRONTEND.md), seção 3.4; [registro](#projetos-web-07-primeira-parte)): páginas `/projects` (lista, uso do plano, criação) e `/project` (dados, edição, arquivamento, participantes), sobre os contratos que o backend já tinha, sem alteração neles. Conflito de versão tratado: num `412` o que foi digitado fica, a versão atual é mostrada e nada é reenviado sozinho. **Falta a segunda parte, tarefas** (quadro, lista equivalente, estados, responsável, prazo, filtros): o item não está concluído sem ela. **Executado:** 1.290 testes de módulos (eram 1.054), 862 de navegador sobre o build (eram 588), 29 contra o ambiente real (eram 22), 79 de 79 mutações, smoke com 56 verificações, gate com 2.893 testes. Revisão independente: nenhum bloqueador, 7 achados corrigidos. Herdado do `WEB-03`: o aviso "Em construção" foi revisto; a figura do projeto na landing continua ilustração rotulada, com as capturas reais no README |
+| WEB-07 | Projetos, detalhes e tarefas | CRUD, estados, conflitos de versão tratados | WEB-04, TSK-03 | `Em andamento` | **Primeira parte, projetos, integrada na `main` em 2026-12-28** pelo responsável (PR 103, merge `cfa8ef4`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-103); [interface web](architecture/WEB_FRONTEND.md), seção 3.4; [registro](#projetos-web-07-primeira-parte)): páginas `/projects` (lista, uso do plano, criação) e `/project` (dados, edição, arquivamento, participantes), sobre os contratos que o backend já tinha, sem alteração neles. Conflito de versão tratado: num `412` o que foi digitado fica, a versão atual é mostrada e nada é reenviado sozinho. **Falta a segunda parte, tarefas** (quadro, lista equivalente, estados, responsável, prazo, filtros): o item não está concluído sem ela. **Executado:** 1.290 testes de módulos (eram 1.054), 862 de navegador sobre o build (eram 588), 29 contra o ambiente real (eram 22), 79 de 79 mutações, smoke com 56 verificações, gate com 2.893 testes. Revisão independente: nenhum bloqueador, 7 achados corrigidos. Herdado do `WEB-03`: o aviso "Em construção" foi revisto; a figura do projeto na landing continua ilustração rotulada, com as capturas reais no README |
 | WEB-08 | Planos, consumo e limites | Comparação FREE × PRO; consumo real | WEB-04, ENT-05 | `Pendente` | Herda do `WEB-03`: o preço e o período do PRO na landing são texto da página (`GOV-38`); passam a ter uma única fonte quando o catálogo trouxer o preço (`PAY-01`) |
 | WEB-09 | Checkout, acompanhamento e histórico | Três meios; retomada após recarga; sem envio duplicado | WEB-08, PAY-10 | `Pendente` | — |
 | WEB-10 | Auditoria, configurações e estados de erro | Acesso negado e erros compreensíveis | WEB-04, AUD-03 | `Pendente` | Herda do `WEB-03`: com a última tela, sai o aviso "Em construção" da landing |
@@ -1246,6 +1249,9 @@ não é restaurada desse cache); a revisão independente não cobriu o CSS nem a
 
 ### Projetos (`WEB-07`, primeira parte)
 
+Integrado na `main` pelo responsável em 2026-12-28 (PR 103, merge `cfa8ef4`;
+[verificação](#verificação-da-main-depois-do-pr-103)). Os números abaixo são os da entrega.
+
 Branch `feat/web-projects`, criada da `main` em `db21dc7` (merge do PR 102). O `WEB-07` foi dividido
 em duas entregas, um PR por vez: esta, com a lista, o uso do plano, a página de um projeto e os
 participantes; e a seguinte, com as tarefas. O desenho das páginas, o que cada papel encontra e o que
@@ -1686,6 +1692,21 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 103
+
+Sobre `cfa8ef4`, merge das telas de projetos (`feat/web-projects`, primeira parte do `WEB-07`) feito
+pelo responsável em 2026-12-28.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff 37e4853 origin/main` | Vazio: a `main` é igual ao último commit revisado no PR 103 |
+| Pipeline do commit de merge | GitHub Actions, check runs de `cfa8ef4` | **10 de 10 com sucesso.** [`CI`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52252866827): os oito jobs, incluídos os dois da interface. [`CodeQL`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52252866995): as duas análises |
+| PRs abertos | `GET /pulls?state=open` | Nenhum no momento da verificação |
+
+O `WEB-07` continua `Em andamento`: falta a segunda parte, as tarefas. Os indicadores do projeto não
+mudam por causa do merge. As decisões que a entrega deixou registradas para o responsável continuam
+valendo como descritas ([registro](#projetos-web-07-primeira-parte)).
 
 ### Verificação da `main` depois do PR 102
 

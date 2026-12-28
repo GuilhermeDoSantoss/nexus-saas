@@ -728,7 +728,10 @@ com o pipeline da `main` verde nos 10 check runs
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-101)). A tela de membros e
 convites (`WEB-06`, seção 13.7) foi integrada em 2026-12-28 (PR 102, merge `db21dc7`), também com
 os 10 check runs verdes
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-102)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-102)). As telas de projetos
+(primeira parte do `WEB-07`, seção 13.8) foram integradas no mesmo dia (PR 103, merge `cfa8ef4`),
+com os 10 check runs verdes
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-103)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram
