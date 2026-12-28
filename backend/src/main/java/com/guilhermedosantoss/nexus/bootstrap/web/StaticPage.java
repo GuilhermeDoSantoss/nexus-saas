@@ -43,6 +43,24 @@ public enum StaticPage {
   ORGANIZATION_OVERVIEW("/overview", "overview.html"),
 
   /**
+   * The projects of one organization, named in the query string like the overview. The document is
+   * public and empty: which projects a person is answered (every project for an owner or an
+   * administrator, the ones they participate in for the other roles) and who may create one are
+   * decided by the browser API on every request, as is the plan limit a creation is checked
+   * against.
+   */
+  ORGANIZATION_PROJECTS("/projects", "projects.html"),
+
+  /**
+   * One project. The organization and the project are named in the query string ({@code
+   * ?organization=<id>&project=<id>}), ignored when the document is served. The browser API answers
+   * a project that does not exist, one of another organization and one the person does not
+   * participate in with the same refusal, so an identifier typed by hand does not even reveal
+   * whether a project exists.
+   */
+  PROJECT("/project", "project.html"),
+
+  /**
    * The members and the invitations of one organization, named in the query string like the
    * overview. The document is public and empty for the same reason: who may read the list, change a
    * role, remove someone or invite is decided by the browser API on every request, against the

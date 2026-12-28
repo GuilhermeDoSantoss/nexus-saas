@@ -1,6 +1,7 @@
 /**
  * The internal pages with the keyboard alone: the skip link comes first, every stop shows the
- * focus indicator, and no control is left out of the walk. The backend answers are simulated
+ * focus indicator, no control is left out of the walk, and a dialog that is still opening keeps
+ * the keys away from the page behind it. The backend answers are simulated
  * (tests/e2e/support/backend.js).
  */
 import { expect, test } from '@playwright/test';
@@ -17,8 +18,20 @@ import {
 } from '../support/backend.js';
 import { focusIndicator, rememberRestingStyles, stopsNeverFocused } from '../support/focus.js';
 import { simulatePeople } from '../support/people.js';
+import { PORTAL_ID, simulateWorkspace } from '../support/workspace.js';
 
 const INVITATION = `/invitation#token=${INVITATION_TOKEN}`;
+const PROJECT = `/project?organization=${AURORA.id}&project=${PORTAL_ID}`;
+
+/** The session and the simulated projects of the pages of projects. */
+async function withProjects(page) {
+  await signedInWith(page, { organizations: [AURORA, LUME, VERTICE] });
+  return simulateWorkspace(page, AURORA.id);
+}
+
+/** The participants of the project, drawn with their names. */
+const participants = (page) =>
+  page.getByRole('list', { name: 'Participantes do projeto' }).getByRole('listitem');
 
 /** Presses of Tab in the walk of a page that does not say how many it needs. */
 const DEFAULT_PRESSES = 20;
@@ -65,6 +78,23 @@ const PAGES = [
         .filter({ has: page.getByRole('list', { name: 'Convites' }) }),
     // Two buttons per member and one per pending invitation, besides the header and the filter.
     presses: 45,
+  },
+  {
+    name: 'projects',
+    path: `/projects?organization=${AURORA.id}`,
+    prepare: withProjects,
+    // The list and the usage drawn: both arrive after the page.
+    ready: (page) =>
+      page
+        .getByRole('main')
+        .filter({ has: page.getByRole('list', { name: 'Projetos' }) })
+        .filter({ has: page.getByRole('meter') }),
+  },
+  {
+    name: 'project',
+    path: PROJECT,
+    prepare: withProjects,
+    ready: (page) => participants(page).nth(2),
   },
   {
     name: 'invitation',
@@ -157,5 +187,65 @@ test.describe('internal pages with the keyboard', () => {
       };
     });
     expect(ring).toEqual({ style: 'solid', width: 2, covers: true, own: 'none' });
+  });
+
+  // Bootstrap traps the focus only when a modal has finished opening (about 450 ms). Until then
+  // the backdrop keeps the mouse away from the page, and src/shared/components/modal-opening.js
+  // does the same for Tab. Without it, the three keys below open a second dialog over the first.
+  test.describe('while a dialog is still opening', () => {
+    test('a dialog with content keeps Tab and Enter away from the page behind it', async ({
+      page,
+    }) => {
+      const workspace = await withProjects(page);
+      await page.goto(PROJECT);
+      await expect(participants(page)).toHaveCount(3);
+
+      // The control right after this one in the page is "Sair do projeto".
+      await page.getByRole('button', { name: 'Adicionar participantes' }).focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByRole('button', { name: 'Concluir' })).toBeFocused();
+      await expect(page.locator('.modal')).toHaveCount(1);
+      await expect(dialog).toHaveAccessibleName('Adicionar participantes a Portal do cliente');
+      expect(workspace.changes()).toEqual([]);
+    });
+
+    test('a question keeps Tab and Enter away from the page behind it', async ({ page }) => {
+      const workspace = await withProjects(page);
+      await page.goto(PROJECT);
+      await expect(participants(page)).toHaveCount(3);
+
+      // The control right after this one in the page is "Adicionar participantes".
+      await page.getByRole('button', { name: 'Arquivar', exact: true }).focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+
+      const question = page.getByRole('dialog');
+      await expect(question.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+      await expect(page.locator('.modal')).toHaveCount(1);
+      await expect(question).toHaveAccessibleName('Arquivar o projeto Portal do cliente?');
+      // Nothing was asked of the backend, and the keyboard works again once the question is up.
+      expect(workspace.changes()).toEqual([]);
+      await page.keyboard.press('Tab');
+      await expect(question.getByRole('button', { name: 'Arquivar projeto' })).toBeFocused();
+    });
+
+    test('Tab walks the dialog, and only the dialog, once it is on screen', async ({ page }) => {
+      await withProjects(page);
+      await page.goto(PROJECT);
+      await expect(participants(page)).toHaveCount(3);
+
+      await page.getByRole('button', { name: 'Editar' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByLabel('Nome')).toBeFocused();
+      await page.keyboard.press('Tab');
+
+      // The hold ended with the opening: the next field takes the focus.
+      await expect(dialog.getByLabel('Descrição (opcional)')).toBeFocused();
+    });
   });
 });

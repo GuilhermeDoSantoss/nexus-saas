@@ -23,16 +23,16 @@
  * Every request goes through the scope of the organization on screen (organization-scope.js), so
  * none of them can address another organization and all of them are cancelled when the person
  * leaves. An identifier received in a response is checked for form before it becomes part of a
- * path. None of the changes carries an idempotency key, because the API offers none for them: a
- * change that ends without an answer is never repeated here, and the screen tells the person to
- * check the list first.
+ * path (resource-path.js). None of the changes carries an idempotency key, because the API offers
+ * none for them: a change that ends without an answer is never repeated here, and the screen tells
+ * the person to check the list first.
  *
  * Who may do what is decided by the backend on each request, with the role the person has at
  * that moment.
  */
 import { withQuery } from '../../shared/api/http-client.js';
 import { ApiError, UNEXPECTED_RESPONSE_CODE } from '../../shared/api/problem.js';
-import { isResourceId } from '../../shared/utils/identifiers.js';
+import { resourcePath } from '../../shared/api/resource-path.js';
 import { invitationLink } from './invitation-token.js';
 
 /** @typedef {import('../../shared/api/organization-scope.js').OrganizationScope} OrganizationScope */
@@ -68,21 +68,6 @@ import { invitationLink } from './invitation-token.js';
  * @property {string} link the link to deliver, with the token in its fragment. It exists only in
  *   this value: the API never answers it again
  */
-
-/**
- * The path of one resource, from an identifier received in a response.
- *
- * @param {string} collection path of the collection, for instance `/members`
- * @param {unknown} id identifier of the resource
- * @returns {string} the path of the resource under the organization
- * @throws {TypeError} when `id` does not have the form of an identifier
- */
-function resourcePath(collection, id) {
-  if (!isResourceId(id)) {
-    throw new TypeError('A resource path needs the identifier the backend listed');
-  }
-  return `${collection}/${id}`;
-}
 
 /**
  * Reads one page of the members of the organization.

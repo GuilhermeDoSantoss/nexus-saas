@@ -7,9 +7,10 @@
  * dialog must follow in one place:
  *
  * - Modal: focus moves into the dialog, stays inside it while it is open (Bootstrap's focus trap)
- *   and returns to the control that opened it when it closes. When that control is no longer in
- *   the page (the list it belonged to was redrawn meanwhile), focus goes to the main content, so
- *   a keyboard user is never sent back to the top of the document.
+ *   and returns to the control that opened it when it closes. When that control can no longer
+ *   take it (the list it belonged to was redrawn meanwhile, or what it offered ended while the
+ *   dialog was open and it is hidden or disabled), focus goes to the main content, so a keyboard
+ *   user is never sent back to the top of the document.
  * - Named by its title (`aria-labelledby`). The role and `aria-modal` are written by Bootstrap on
  *   every modal it shows.
  * - Focus starts where the caller says, by default on the first field or button of the content;
@@ -18,7 +19,8 @@
  *   backdrop keeps a second click away from the page, and nothing does the same for the keyboard:
  *   a second Enter on a button that still had the focus would open a second dialog over the
  *   first, and two dialogs at once break the focus trap of both (measured in Chromium: three key
- *   presses, three dialogs).
+ *   presses, three dialogs). For the same reason Tab is held until the dialog is on screen
+ *   (modal-opening.js): it would give the focus to another control of the page behind.
  * - While it is dismissible, Escape, the close button and a click outside all close it. A dialog
  *   showing something the person would lose by closing it by accident is not dismissible: it has
  *   no close button, ignores Escape and the click outside, and is closed only by a control of
@@ -36,6 +38,8 @@
  */
 import Modal from 'bootstrap/js/src/modal.js';
 import { el, render } from '../utils/dom.js';
+import { returnFocus } from './focus-return.js';
+import { holdTabWhileOpening } from './modal-opening.js';
 
 let sequence = 0;
 
@@ -130,10 +134,7 @@ export function openDialog(view) {
   /** Draws a view; focus follows only when the dialog is already on screen. */
   function show({ title: text, content, dismissible: mayDismiss = true, initialFocus = null }) {
     title.textContent = text;
-    render(
-      body,
-      ...content.filter((node) => node !== null && node !== undefined && node !== false),
-    );
+    render(body, ...content);
     setDismissible(mayDismiss);
     wantedFocus = initialFocus;
     if (shown) {
@@ -176,18 +177,14 @@ export function openDialog(view) {
       () => {
         modal.dispose();
         element.remove();
-        if (opener instanceof HTMLElement && opener.isConnected) {
-          opener.focus();
-        } else {
-          // Every page has its main content as a focus target (the skip link uses it too).
-          document.querySelector('main')?.focus({ preventScroll: true });
-        }
+        returnFocus(opener);
         resolve();
       },
       { once: true },
     );
   });
 
+  holdTabWhileOpening(element);
   modal.show();
 
   return {

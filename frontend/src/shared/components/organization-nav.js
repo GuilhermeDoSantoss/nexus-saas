@@ -11,9 +11,9 @@
  * read when the page opened, the backend judges every request again, and a page reached by typing
  * its address shows the refusal like any other.
  *
- * With a single entry there is nowhere to go, and the navigation is not drawn at all.
+ * An organization that is not active has no navigation: none of its pages would show anything.
  */
-import { membersAddress, overviewAddress } from '../utils/app-routes.js';
+import { membersAddress, overviewAddress, projectsAddress } from '../utils/app-routes.js';
 import { el, render } from '../utils/dom.js';
 import { canListMembers } from '../utils/permissions.js';
 
@@ -29,10 +29,12 @@ import { canListMembers } from '../utils/permissions.js';
  */
 const SECTIONS = [
   { key: 'overview', label: 'Visão geral', address: overviewAddress, offered: () => true },
+  // Every role reads projects; which ones a role is answered is the backend's decision.
+  { key: 'projects', label: 'Projetos', address: projectsAddress, offered: () => true },
   { key: 'members', label: 'Membros', address: membersAddress, offered: canListMembers },
 ];
 
-/** @typedef {'overview' | 'members'} OrganizationSection */
+/** @typedef {'overview' | 'projects' | 'members'} OrganizationSection */
 
 /**
  * Draws the navigation of an organization into its container, or hides the container when there
@@ -48,15 +50,12 @@ const SECTIONS = [
  */
 export function renderOrganizationNav(container, { organization, current }) {
   // A suspended organization accepts no operation: every one of its pages would be a refusal.
-  const sections =
-    organization && organization.status === 'ACTIVE'
-      ? SECTIONS.filter((section) => section.offered(organization.role))
-      : [];
-  if (!organization || sections.length < 2) {
+  if (!organization || organization.status !== 'ACTIVE') {
     render(container);
     container.hidden = true;
     return;
   }
+  const sections = SECTIONS.filter((section) => section.offered(organization.role));
   render(
     container,
     el('div', { className: 'nx-container' }, [

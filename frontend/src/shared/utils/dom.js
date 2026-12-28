@@ -46,13 +46,21 @@ export function el(tag, { className, text, attrs = {} } = {}, children = []) {
   if (text !== undefined && text !== null) {
     node.textContent = String(text);
   }
-  for (const child of children) {
-    if (child === null || child === undefined || child === false) {
-      continue;
-    }
-    node.append(child);
-  }
+  node.append(...present(children));
   return node;
+}
+
+/**
+ * The children that are really there. `replaceChildren` and `append` write anything that is not a
+ * node as text, so a `condition && node` left in would put the word "false" on the page.
+ *
+ * @param {Array<Node | string | null | undefined | false>} children
+ * @returns {Array<Node | string>}
+ */
+function present(children) {
+  return /** @type {Array<Node | string>} */ (
+    children.filter((child) => child !== null && child !== undefined && child !== false)
+  );
 }
 
 /**
@@ -60,9 +68,10 @@ export function el(tag, { className, text, attrs = {} } = {}, children = []) {
  * the old and the new content together.
  *
  * @param {Element} target the container to refill
- * @param {...(Node | string)} children the new content
+ * @param {...(Node | string | null | undefined | false)} children the new content; empty values are
+ *     skipped, as in `el`
  * @returns {void}
  */
 export function render(target, ...children) {
-  target.replaceChildren(...children);
+  target.replaceChildren(...present(children));
 }

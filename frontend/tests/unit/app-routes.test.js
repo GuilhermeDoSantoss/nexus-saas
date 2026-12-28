@@ -7,10 +7,14 @@ import {
   membersAddress,
   organizationInAddress,
   overviewAddress,
+  projectAddress,
+  projectInAddress,
+  projectsAddress,
 } from '../../src/shared/utils/app-routes.js';
 
 const AURORA = '7f3c1d52-9a4e-4b6f-8d21-0c5e9a7b3f10';
 const BOREAL = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed';
+const PORTAL = 'd1000000-0000-4000-8000-000000000001';
 
 describe('overviewAddress', () => {
   it('names the organization in the query of the page', () => {
@@ -51,6 +55,71 @@ describe('membersAddress', () => {
       expect(() => membersAddress(value)).toThrow(TypeError);
     },
   );
+});
+
+describe('projectsAddress', () => {
+  it('names the organization in the query of the page', () => {
+    expect(projectsAddress(AURORA)).toBe(`/projects?organization=${AURORA}`);
+  });
+
+  it.each(['', 'estudio-aurora', `${AURORA}&organization=${BOREAL}`, `${AURORA}/../x`, null])(
+    'refuses to build an address from %j',
+    (value) => {
+      expect(() => projectsAddress(value)).toThrow(TypeError);
+    },
+  );
+});
+
+describe('projectAddress', () => {
+  it('names the organization and the project in the query of the page', () => {
+    expect(projectAddress(AURORA, PORTAL)).toBe(
+      `/project?organization=${AURORA}&project=${PORTAL}`,
+    );
+  });
+
+  it('is read back as the same organization and the same project', () => {
+    const { search } = new URL(projectAddress(BOREAL, PORTAL), 'https://nexus.test');
+
+    expect(organizationInAddress(search)).toBe(BOREAL);
+    expect(projectInAddress(search)).toBe(PORTAL);
+  });
+
+  it.each(['', 'portal-do-cliente', `${PORTAL}&project=${AURORA}`, `${PORTAL}/../x`, null])(
+    'refuses to build an address from the project %j',
+    (value) => {
+      expect(() => projectAddress(AURORA, value)).toThrow(TypeError);
+    },
+  );
+
+  it('refuses an organization that is no identifier', () => {
+    expect(() => projectAddress('estudio-aurora', PORTAL)).toThrow(TypeError);
+  });
+});
+
+describe('projectInAddress', () => {
+  it('reads the project of the address, in lower case', () => {
+    expect(projectInAddress(`?organization=${AURORA}&project=${PORTAL.toUpperCase()}`)).toBe(
+      PORTAL,
+    );
+  });
+
+  it.each([
+    ['no project', `?organization=${AURORA}`],
+    ['an empty one', `?organization=${AURORA}&project=`],
+    ['one that is no identifier', `?organization=${AURORA}&project=portal`],
+    ['a path', `?organization=${AURORA}&project=..%2F..%2Fusage`],
+    ['a repeated one', `?organization=${AURORA}&project=${PORTAL}&project=${PORTAL}`],
+  ])('answers null for an address with %s', (_, search) => {
+    expect(projectInAddress(search)).toBeNull();
+  });
+
+  it('reads the address of the page when given none', () => {
+    window.history.replaceState(null, '', `/project?organization=${AURORA}&project=${PORTAL}`);
+
+    expect(projectInAddress()).toBe(PORTAL);
+
+    window.history.replaceState(null, '', '/');
+  });
 });
 
 describe('organizationInAddress', () => {

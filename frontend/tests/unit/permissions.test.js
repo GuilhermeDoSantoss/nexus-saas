@@ -9,8 +9,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   canAdministerMember,
+  canContractPlan,
+  canCreateProject,
+  canListCollaborators,
   canListMembers,
   canManageInvitations,
+  canManageProject,
   canRevokeInvitation,
   grantableRoles,
 } from '../../src/shared/utils/permissions.js';
@@ -31,6 +35,29 @@ describe('canListMembers', () => {
 
   it.each(NOT_A_ROLE)('offers nothing to %j, which is no role', (role) => {
     expect(canListMembers(role)).toBe(false);
+  });
+});
+
+/**
+ * The rules of the projects screens, one row per role: who creates a project, who changes one
+ * they can read, who is answered the names of the people, and who is shown the way to contract a
+ * plan.
+ */
+describe.each([
+  ['canCreateProject', canCreateProject, ['OWNER', 'ADMIN', 'MANAGER']],
+  ['canManageProject', canManageProject, ['OWNER', 'ADMIN', 'MANAGER']],
+  ['canListCollaborators', canListCollaborators, ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER']],
+  ['canContractPlan', canContractPlan, ['OWNER']],
+])('%s', (_, rule, offeredTo) => {
+  it.each(ROLE_CODES.map((role) => [role, offeredTo.includes(role)]))(
+    'for %s is %s',
+    (role, offered) => {
+      expect(rule(role)).toBe(offered);
+    },
+  );
+
+  it.each(NOT_A_ROLE)('offers nothing to %j, which is no role', (role) => {
+    expect(rule(role)).toBe(false);
   });
 });
 

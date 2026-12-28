@@ -10,7 +10,9 @@
  * - The control that opened it loses the focus at once, before the dialog is even on screen. The
  *   backdrop keeps a second click away from the page, and nothing does the same for the keyboard:
  *   a second Enter on a button that still had the focus would ask the same question a second
- *   time, over the first, and two dialogs at once break the focus trap of both.
+ *   time, over the first, and two dialogs at once break the focus trap of both. For the same
+ *   reason Tab is held until the dialog is on screen (modal-opening.js): it would give the focus
+ *   to another control of the page behind.
  * - The answer is "confirmed" only when the confirm button is what closed the dialog. A click on
  *   it while the dialog is still opening is ignored, as Bootstrap ignores it, and is never
  *   remembered: a person who then cancels has cancelled.
@@ -23,6 +25,8 @@
  */
 import Modal from 'bootstrap/js/src/modal.js';
 import { el } from '../utils/dom.js';
+import { returnFocus } from './focus-return.js';
+import { holdTabWhileOpening } from './modal-opening.js';
 
 let sequence = 0;
 
@@ -113,13 +117,12 @@ export function confirmAction({
       () => {
         modal.dispose();
         dialog.remove();
-        if (opener instanceof HTMLElement && opener.isConnected) {
-          opener.focus();
-        }
+        returnFocus(opener);
         resolve(confirmed);
       },
       { once: true },
     );
+    holdTabWhileOpening(dialog);
     modal.show();
   });
 }

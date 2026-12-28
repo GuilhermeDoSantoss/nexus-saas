@@ -9,7 +9,7 @@
  *   delivers it. The screen says so before and after the creation.
  * - The link carries the token and exists only in the answer to the creation. It is shown in the
  *   same dialog that created it, which cannot be closed by Escape, by a click outside or by a
- *   close button from the moment the creation is sent (people-view.js) until the person presses
+ *   close button from the moment the creation is sent (change-dialog.js) until the person presses
  *   the control that says the link was copied. It is kept nowhere: not in a variable that
  *   outlives the dialog, not in storage, not in a toast, not in a log. A link that is lost is
  *   replaced by revoking the invitation and creating another.
@@ -21,10 +21,12 @@
  *   answers an identifier, not a name.
  */
 import { Check, Copy, Mail, MailPlus, UserPlus } from 'lucide';
+import { attempt, openChangeDialog } from '../../shared/components/change-dialog.js';
 import { confirmAction } from '../../shared/components/confirm-dialog.js';
 import { emptyState } from '../../shared/components/empty-state.js';
 import { choiceField, textField } from '../../shared/components/fields.js';
 import { icon } from '../../shared/components/icon.js';
+import { dated, metaLine } from '../../shared/components/meta-line.js';
 import { pagedList } from '../../shared/components/paged-list.js';
 import { showToast } from '../../shared/components/toast.js';
 import { formatDateTime } from '../../shared/utils/dates.js';
@@ -33,14 +35,7 @@ import { isResourceId } from '../../shared/utils/identifiers.js';
 import { canRevokeInvitation, grantableRoles } from '../../shared/utils/permissions.js';
 import { describeRole } from '../../shared/utils/roles.js';
 import { createInvitation, listInvitations, revokeInvitation } from './members-api.js';
-import {
-  ACTOR_CHANGED,
-  attempt,
-  dated,
-  metaLine,
-  openChangeDialog,
-  roleBadge,
-} from './people-view.js';
+import { ACTOR_CHANGED, roleBadge } from './people-view.js';
 
 /** @typedef {import('./members-api.js').Invitation} Invitation */
 /** @typedef {import('../../shared/utils/roles.js').RoleCode} RoleCode */
@@ -267,7 +262,7 @@ export function createInvitationList({ session, organization, scope, page }) {
         messages: CREATION_MESSAGES,
       },
       // Whatever refuses the creation, the lists are read again when the dialog closes
-      // (people-view.js): an invitation may exist behind the refusal (an answer that never
+      // (change-dialog.js): an invitation may exist behind the refusal (an answer that never
       // arrived, or one another administrator created), and the list is where the person finds
       // it and revokes it.
       send: (values) =>

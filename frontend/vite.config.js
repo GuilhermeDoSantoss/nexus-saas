@@ -32,6 +32,8 @@ const PAGES = {
   organizations: resolve(root, 'organizations.html'),
   'new-organization': resolve(root, 'new-organization.html'),
   overview: resolve(root, 'overview.html'),
+  projects: resolve(root, 'projects.html'),
+  project: resolve(root, 'project.html'),
   members: resolve(root, 'members.html'),
   invitation: resolve(root, 'invitation.html'),
 };

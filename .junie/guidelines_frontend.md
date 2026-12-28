@@ -64,6 +64,7 @@ frontend/
   ```js
   import { withQuery } from '../../shared/api/http-client.js';
   import { createOrganizationScope } from '../../shared/api/organization-scope.js';
+  import { resourcePath } from '../../shared/api/resource-path.js';
   import { organizationInAddress } from '../../shared/utils/app-routes.js';
 
   // A organização é a que o endereço da página nomeia (`?organization=<id>`), conferida pela
@@ -74,9 +75,11 @@ frontend/
   // Leitura de uma lista: parâmetros por `withQuery`, nunca por concatenação.
   const page = await scope.request(withQuery('/projects', { limit: 25, cursor }), { signal });
 
-  // Recurso com versão: a leitura devolve a tag, a alteração a envia como recebeu.
-  const { value, etag } = await scope.requestVersioned(`/projects/${projectId}`);
-  await scope.requestVersioned(`/projects/${projectId}`, {
+  // Recurso com versão: a leitura devolve a tag, a alteração a envia como recebeu. O caminho de
+  // um recurso é montado por `resourcePath`, que recusa o que não tem a forma de um identificador.
+  const path = resourcePath('/projects', projectId);
+  const { value, etag } = await scope.requestVersioned(path);
+  await scope.requestVersioned(path, {
     method: 'PATCH',
     body: { name },
     ifMatch: etag,
@@ -120,18 +123,29 @@ frontend/
   - Diálogo e painel lateral são sempre `Modal` e `Offcanvas` do Bootstrap, com o conteúdo que a
     tela redesenha dentro de `.modal-body` ou `.offcanvas-body`: é pelos eventos deles que o aviso
     de sessão sabe onde se desenhar, e é fora do corpo que ele fica a salvo de um redesenho.
+  - Um diálogo é aberto por `openDialog` ou `confirmAction`, nunca por `new Modal` na tela: são
+    eles que tiram o foco de quem abriu (um diálogo por acionamento) e que retêm o Tab enquanto o
+    diálogo abre (`holdTabWhileOpening`). O Bootstrap só prende o foco quando a abertura termina;
+    sem a retenção, Tab e Enter nesse intervalo acionam um controle da página atrás do diálogo.
+  - Alteração pedida por um formulário num diálogo usa `openChangeDialog`; alteração pedida pelo
+    botão de um item de lista usa `attempt` (os dois em `shared/components/change-dialog.js`). As
+    partes de uma página de organização recebem um `createOrganizationPageHost`, e é por ele que
+    pedem a releitura da página e relatam uma falha: a recusa que encerra o que a página pode
+    mostrar (organização suspensa, recurso que sumiu) é tratada num só lugar.
   - Botão que fica ocupado usa `setButtonBusy` ou `runWhileBusy`, nunca `disabled` direto: o
     navegador tira o foco de um controle desabilitado, e são eles que o devolvem.
 - Tratamento padrão por status: `401` → aviso de sessão encerrada (a tela não trata); `403` →
   sem permissão, ou organização suspensa; `404` → não encontrado, sem distinguir do que não é da
-  pessoa; `409` → a tela nomeia a causa pelo código; `412` → preservar o que foi digitado e
-  oferecer a versão atual; `428` → recarregar; `400` com `details` → mensagem em cada campo;
+  pessoa; `409` → a tela nomeia a causa pelo código; `412` → preservar o que foi digitado, ler e
+  mostrar a versão atual (`mergeWithCurrent`, em `shared/utils/version-merge.js`) e nunca reenviar
+  sozinha; `428` → recarregar; `400` com `details` → mensagem em cada campo;
   `429` → espera informada pelo servidor; `5xx` → mensagem genérica com código de suporte e opção
   de tentar novamente, só em leitura. Exceção: o `503 platform.dependency_unavailable` da
   aplicação pode ser repetido também em alteração, porque o contrato garante que nada foi
   alterado.
 - `ETag` recebido é guardado junto do recurso e devolvido em `If-Match` nas alterações, sem
-  edição.
+  edição. Uma edição envia só os campos que a pessoa mudou (`changedFields`): o campo em que ela
+  não mexeu nunca sobrescreve o que outra pessoa fez nele.
 - `Idempotency-Key` em criação de organização e de pagamento, por `createIdempotentIntent()`: a
   mesma chave enquanto o conteúdo é o mesmo, chave nova quando a pessoa edita, intenção encerrada
   na confirmação. Só um formulário que envia essa chave passa `safeToRepeat` a `bindForm`; é o que

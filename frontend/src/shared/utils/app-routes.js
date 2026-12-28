@@ -15,7 +15,7 @@
  * The addresses below are the ones the backend serves (the StaticPage catalog). The entry page and
  * the page a sign-in lands on are in session-api.js, next to the navigation that starts a sign-in.
  */
-import { isOrganizationId } from './identifiers.js';
+import { isOrganizationId, isResourceId } from './identifiers.js';
 
 /** The organizations of the signed-in person: where one is chosen. */
 export const ORGANIZATIONS_PATH = '/organizations';
@@ -26,6 +26,12 @@ export const NEW_ORGANIZATION_PATH = '/new-organization';
 /** One organization; which one is named by {@link ORGANIZATION_PARAMETER}. */
 export const OVERVIEW_PATH = '/overview';
 
+/** The projects of one organization, named by {@link ORGANIZATION_PARAMETER}. */
+export const PROJECTS_PATH = '/projects';
+
+/** One project; which one is named by {@link PROJECT_PARAMETER}, next to its organization. */
+export const PROJECT_PATH = '/project';
+
 /** Members and invitations of one organization, named by {@link ORGANIZATION_PARAMETER}. */
 export const MEMBERS_PATH = '/members';
 
@@ -34,6 +40,9 @@ export const INVITATION_PATH = '/invitation';
 
 /** Query parameter that names the organization of a page. */
 export const ORGANIZATION_PARAMETER = 'organization';
+
+/** Query parameter that names the project of a page, inside its organization. */
+export const PROJECT_PARAMETER = 'project';
 
 /**
  * The address of one of the pages of an organization.
@@ -77,6 +86,49 @@ export function overviewAddress(tenantId, extra = {}) {
  */
 export function membersAddress(tenantId) {
   return organizationPageAddress(MEMBERS_PATH, tenantId);
+}
+
+/**
+ * The address of the projects of an organization.
+ *
+ * @param {string} tenantId identifier of the organization, as the backend listed it
+ * @returns {string} a same-origin path with its query string
+ * @throws {TypeError} when `tenantId` is not a canonical version 4 UUID
+ */
+export function projectsAddress(tenantId) {
+  return organizationPageAddress(PROJECTS_PATH, tenantId);
+}
+
+/**
+ * The address of the page of one project.
+ *
+ * @param {string} tenantId identifier of the organization, as the backend listed it
+ * @param {string} projectId identifier of the project, as the API answered it
+ * @returns {string} a same-origin path with its query string
+ * @throws {TypeError} when either identifier does not have the form of one
+ */
+export function projectAddress(tenantId, projectId) {
+  if (!isResourceId(projectId)) {
+    throw new TypeError('The address of a project needs the identifier the API answered');
+  }
+  return organizationPageAddress(PROJECT_PATH, tenantId, { [PROJECT_PARAMETER]: projectId });
+}
+
+/**
+ * The project the current address names.
+ *
+ * Read like the organization: a missing parameter, a repeated one and a value that is not an
+ * identifier are all "no project", and nothing of a malformed value becomes part of a request.
+ *
+ * @param {string} [search] the query string of the address; defaults to the current one
+ * @returns {string | null} the identifier in lower case, or null when the address names none
+ */
+export function projectInAddress(search = window.location.search) {
+  const values = new URLSearchParams(search).getAll(PROJECT_PARAMETER);
+  if (values.length !== 1 || !isResourceId(values[0])) {
+    return null;
+  }
+  return values[0].toLowerCase();
 }
 
 /**

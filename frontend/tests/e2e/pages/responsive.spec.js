@@ -18,8 +18,15 @@ import {
   signedOut,
   withCsrfCookie,
 } from '../support/backend.js';
-import { ANA, invitations, members, simulatePeople } from '../support/people.js';
+import { ANA, CARLA, invitations, members, simulatePeople } from '../support/people.js';
 import { DEVELOPMENT_URL } from '../support/servers.js';
+import {
+  ARCHIVE_ID,
+  PORTAL_ID,
+  collaborators,
+  projects,
+  simulateWorkspace,
+} from '../support/workspace.js';
 
 const WIDTHS = [1440, 1366, 1024, 768, 390, 360];
 
@@ -55,6 +62,35 @@ const LONG_PEOPLE = {
       : invitation,
   ),
 };
+
+/** A project with a name and a description as hard for a layout as the name of the organization. */
+const LONG_PROJECT_NAME = 'Reestruturação-do-atendimento-ao-cliente-corporativo-e-governamental';
+
+/**
+ * The projects of the pages of projects: one long name, one long participant, and the plan at
+ * its limit, which is when the usage card shows the most text.
+ */
+const LONG_WORKSPACE = {
+  projects: projects().map((project) =>
+    project.id === PORTAL_ID
+      ? {
+          ...project,
+          name: LONG_PROJECT_NAME,
+          description: `${LONG_PROJECT_NAME}-`.repeat(4),
+        }
+      : project,
+  ),
+  collaborators: collaborators().map((person) =>
+    person.identityId === CARLA.identityId
+      ? { ...person, displayName: 'Carla-Beatriz-Mendes-de-Albuquerque-Vasconcelos-Montenegro' }
+      : person,
+  ),
+  otherActiveProjects: 3,
+};
+
+/** The participants of a project, drawn. */
+const participantsOf = (page) =>
+  page.getByRole('list', { name: 'Participantes do projeto' }).getByRole('listitem').first();
 
 /**
  * The pages and where each is served. `origin` is given only for the design system reference,
@@ -136,6 +172,58 @@ const PAGES = [
     },
     ready: 'Membros',
     drawn: (page) => page.getByRole('list', { name: 'Membros ativos' }),
+  },
+  {
+    name: 'projects',
+    path: `/projects?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulateWorkspace(page, LONG_NAME.id, LONG_WORKSPACE);
+    },
+    ready: 'Projetos',
+    drawn: (page) =>
+      page
+        .getByRole('main')
+        .filter({ has: page.getByRole('list', { name: 'Projetos' }) })
+        .filter({ has: page.getByRole('meter') }),
+  },
+  {
+    name: 'projects-empty',
+    path: `/projects?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await answerOrganizations(page, [{ ...LONG_NAME, role: 'MEMBER' }, VERTICE]);
+      await simulateWorkspace(page, LONG_NAME.id, { projects: [] });
+    },
+    ready: 'Projetos',
+    drawn: (page) =>
+      page
+        .getByRole('main')
+        .filter({ hasText: 'Você ainda não participa de nenhum projeto' })
+        .filter({ has: page.getByRole('meter') }),
+  },
+  {
+    name: 'project',
+    path: `/project?organization=${LONG_NAME.id}&project=${PORTAL_ID}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulateWorkspace(page, LONG_NAME.id, LONG_WORKSPACE);
+    },
+    ready: LONG_PROJECT_NAME,
+    drawn: participantsOf,
+  },
+  {
+    name: 'project-archived',
+    path: `/project?organization=${LONG_NAME.id}&project=${ARCHIVE_ID}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulateWorkspace(page, LONG_NAME.id, LONG_WORKSPACE);
+    },
+    ready: 'Migração do site antigo',
+    drawn: participantsOf,
   },
   {
     name: 'invitation',

@@ -187,7 +187,7 @@ function showOrganization(organization, organizationId) {
       el('h2', { className: 'nx-note__title', text: 'Em construção', attrs: { id: 'next-title' } }),
       el('p', {
         className: 'nx-note__text',
-        text: 'As telas de projetos, tarefas, planos e auditoria desta organização ainda estão sendo construídas. As regras de cada papel já são aplicadas pelo servidor.',
+        text: 'As telas de tarefas, planos e auditoria desta organização ainda estão sendo construídas. As regras de cada papel já são aplicadas pelo servidor.',
       }),
     ]),
   );

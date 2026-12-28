@@ -92,6 +92,9 @@ class StaticPageDeliveryIntegrationTest {
         .contains("New organization page fixture");
     assertThat(http.get(StaticPage.ORGANIZATION_OVERVIEW.path()).body())
         .contains("Overview page fixture");
+    assertThat(http.get(StaticPage.ORGANIZATION_PROJECTS.path()).body())
+        .contains("Projects page fixture");
+    assertThat(http.get(StaticPage.PROJECT.path()).body()).contains("Project page fixture");
     assertThat(http.get(StaticPage.ORGANIZATION_MEMBERS.path()).body())
         .contains("Members page fixture");
     assertThat(http.get(StaticPage.INVITATION.path()).body()).contains("Invitation page fixture");
@@ -111,6 +114,12 @@ class StaticPageDeliveryIntegrationTest {
         "/overview?organization=..%2F..%2Factuator%2Fenv",
         "/overview?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&organization=other",
         "/overview?unknown=1",
+        "/projects?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d",
+        "/projects?organization=..%2F..%2Factuator%2Fenv",
+        "/project?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d"
+            + "&project=5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60",
+        "/project?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&project=..%2F..%2Factuator",
+        "/project?project=5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60",
         "/members?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d",
         "/members?organization=00000000-0000-4000-8000-000000000000",
         "/members?organization=..%2F..%2Factuator%2Fenv",
@@ -140,6 +149,8 @@ class StaticPageDeliveryIntegrationTest {
         "/organizations",
         "/new-organization",
         "/overview",
+        "/projects",
+        "/project",
         "/members",
         "/invitation",
         SCRIPT,
@@ -282,6 +293,13 @@ class StaticPageDeliveryIntegrationTest {
         "/organizations/new",
         "/organization",
         "/overview/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d",
+        "/projects.html",
+        "/projects/",
+        "/projects/5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60",
+        "/project.html",
+        "/project/",
+        "/project/5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60",
+        "/Projects",
         "/members.html",
         "/members/",
         "/members/5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60",

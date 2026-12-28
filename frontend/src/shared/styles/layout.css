@@ -191,6 +191,28 @@
   color: var(--nx-color-text-muted);
 }
 
+/* The buttons that act on what the page is about, next to its title; they wrap when narrow. */
+.nx-page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-3);
+  align-items: center;
+}
+
+/* The way back to the list a page belongs to, where the eyebrow of the title would be. */
+.nx-back-link {
+  display: inline-flex;
+  gap: var(--nx-space-1);
+  align-items: center;
+  color: var(--nx-color-text-muted);
+  text-decoration: none;
+}
+
+.nx-back-link:hover {
+  color: var(--nx-color-primary);
+  text-decoration: underline;
+}
+
 @media (width >= 768px) {
   .nx-page-header__title {
     font-size: var(--nx-font-size-3xl);
@@ -214,6 +236,29 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: var(--nx-space-6);
   align-items: start;
+}
+
+/*
+ * The main part of a page with a narrower one beside it (a list and what summarizes it). The
+ * summary comes first in the document: in one column it stays above a list that may be long,
+ * where it would otherwise be out of sight. With room for both, it sits beside the main part, at
+ * the end of the row.
+ */
+.nx-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--nx-space-6);
+  align-items: start;
+}
+
+@media (width >= 992px) {
+  .nx-split {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .nx-split__aside {
+    order: 1;
+  }
 }
 
 /* The title of a section of a page with the control that acts on it, wrapping when narrow. */

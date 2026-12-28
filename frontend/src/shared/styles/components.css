@@ -780,7 +780,7 @@
   overflow-wrap: anywhere;
 }
 
-.nx-people__meta {
+.nx-meta-line {
   margin: 0;
   font-size: var(--nx-font-size-sm);
   color: var(--nx-color-text-muted);
@@ -818,9 +818,11 @@
   color: var(--nx-color-text-muted);
 }
 
-/* The focus a redraw leaves on the list itself is shown like any other. */
+/* The focus a redraw leaves on a list, or on the usage card, is shown like any other. */
 .nx-people:focus-visible,
-.nx-paged-list__region:focus-visible {
+.nx-project-list:focus-visible,
+.nx-paged-list__region:focus-visible,
+.nx-usage:focus-visible {
   border-radius: var(--nx-radius-sm);
   outline: 2px solid var(--nx-color-focus);
   outline-offset: 2px;
@@ -890,4 +892,191 @@
 .nx-copy-field > .form-control {
   flex: 1 1 14rem;
   min-width: 0;
+}
+
+/* ------------------------------------------------------------------------------ project list */
+
+/*
+ * The projects of an organization, one entry each: the name, which leads to the project, what it
+ * is about in one line, when it was created and, at the side, its status.
+ */
+.nx-project-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.nx-project-list__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--nx-space-2) var(--nx-space-4);
+  align-items: start;
+  padding-block: var(--nx-space-4);
+  border-top: 1px solid var(--nx-color-border);
+}
+
+.nx-project-list__item:first-child {
+  padding-top: var(--nx-space-2);
+  border-top: 0;
+}
+
+.nx-project-list__item:last-child {
+  padding-bottom: 0;
+}
+
+.nx-project-list__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-1);
+  min-width: 0;
+}
+
+/* A name somebody typed: a long one wraps instead of pushing the entry wide. */
+.nx-project-list__name {
+  margin: 0;
+  font-weight: var(--nx-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.nx-project-list__link {
+  color: var(--nx-color-text);
+  text-decoration: none;
+}
+
+.nx-project-list__link:hover {
+  color: var(--nx-color-primary);
+  text-decoration: underline;
+}
+
+/* One line of the description, cut with an ellipsis: the whole text is on the project's page. */
+.nx-project-list__description {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--nx-color-text-muted);
+  white-space: nowrap;
+}
+
+/* -------------------------------------------------------------------------------- plan usage */
+
+/* How much of the plan is in use: the number, a bar that repeats it, and what to do about it. */
+.nx-usage__figure {
+  margin: 0;
+  color: var(--nx-color-text-muted);
+}
+
+.nx-usage__count {
+  font-size: var(--nx-font-size-2xl);
+  font-weight: var(--nx-font-weight-bold);
+  line-height: var(--nx-line-height-tight);
+  color: var(--nx-color-text);
+}
+
+/*
+ * The bar is a native <meter>, so its value needs no inline style. Each engine draws it with its
+ * own pseudo-elements, which is why they are named one by one.
+ */
+.nx-usage__meter {
+  display: block;
+  width: 100%;
+  height: var(--nx-space-2);
+  appearance: none;
+  background: var(--nx-color-surface-sunken);
+  border: 0;
+  border-radius: var(--nx-radius-pill);
+}
+
+.nx-usage__meter::-webkit-meter-bar {
+  height: var(--nx-space-2);
+  background: var(--nx-color-surface-sunken);
+  border: 0;
+  border-radius: var(--nx-radius-pill);
+}
+
+.nx-usage__meter::-webkit-meter-optimum-value,
+.nx-usage__meter::-webkit-meter-suboptimum-value,
+.nx-usage__meter::-webkit-meter-even-less-good-value {
+  background: var(--nx-color-primary);
+  border-radius: var(--nx-radius-pill);
+}
+
+.nx-usage__meter::-moz-meter-bar {
+  background: var(--nx-color-primary);
+  border-radius: var(--nx-radius-pill);
+}
+
+/* At the limit the bar takes the colour of the warning under it; the words say it too. */
+.nx-usage__meter--full::-webkit-meter-optimum-value,
+.nx-usage__meter--full::-webkit-meter-suboptimum-value,
+.nx-usage__meter--full::-webkit-meter-even-less-good-value {
+  background: var(--nx-color-warning-text);
+}
+
+.nx-usage__meter--full::-moz-meter-bar {
+  background: var(--nx-color-warning-text);
+}
+
+.nx-usage__note {
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-muted);
+}
+
+.nx-usage__note p {
+  margin: 0 0 var(--nx-space-2);
+}
+
+.nx-usage__note p:last-child {
+  margin-bottom: 0;
+}
+
+.nx-usage__note--warning {
+  padding: var(--nx-space-3) var(--nx-space-4);
+  color: var(--nx-color-warning-text);
+  background-color: var(--nx-color-warning-subtle);
+  border: 1px solid var(--nx-color-warning-border);
+  border-radius: var(--nx-radius-md);
+}
+
+/* ----------------------------------------------------------------------------------- project */
+
+/* The status and the dates of a project, under its name. */
+.nx-project__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nx-space-2) var(--nx-space-3);
+  align-items: center;
+  margin-top: var(--nx-space-2);
+}
+
+/* A description keeps the line breaks the person typed and never pushes the page wide. */
+.nx-project__description-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/*
+ * What the current version of a project holds, shown inside the form that was refused because
+ * somebody else changed the project in the meantime.
+ */
+.nx-version-notice {
+  padding: var(--nx-space-3) var(--nx-space-4);
+  font-size: var(--nx-font-size-sm);
+  background-color: var(--nx-color-surface-subtle);
+  border: 1px solid var(--nx-color-border);
+  border-radius: var(--nx-radius-md);
+}
+
+.nx-version-notice p {
+  margin: 0 0 var(--nx-space-2);
+}
+
+.nx-version-notice .nx-detail-list {
+  margin-bottom: var(--nx-space-2);
+}
+
+.nx-version-notice__value {
+  font-weight: var(--nx-font-weight-medium);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }

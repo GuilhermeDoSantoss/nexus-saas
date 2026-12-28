@@ -262,8 +262,11 @@ test.describe('members page', () => {
         'href',
         `/overview?organization=${AURORA.id}`,
       );
-      // A single page to go to: no navigation between pages is offered.
-      await expect(page.getByRole('navigation', { name: 'Seções da organização' })).toBeHidden();
+      // The sections of the organization are the ones this role has, and none is marked: the
+      // page on screen is not one of them.
+      const nav = page.getByRole('navigation', { name: 'Seções da organização' });
+      await expect(nav.getByRole('link')).toHaveText(['Visão geral', 'Projetos']);
+      await expect(nav.locator('[aria-current]')).toHaveCount(0);
       expect(people.requests).toEqual([]);
       await expectAccessible(page);
       console.expectClean();
