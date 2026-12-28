@@ -58,6 +58,7 @@
   --nx-amber-50: #fff6e5;
   --nx-amber-200: #f7d99a;
   --nx-amber-500: #f0a020;
+  --nx-amber-600: #d08410;
   --nx-amber-800: #8a4b08;
   --nx-red-50: #fdeced;
   --nx-red-200: #f5bcc0;
@@ -123,6 +124,17 @@
   --nx-color-info-text: var(--nx-indigo-700);
   --nx-color-info-subtle: var(--nx-indigo-50);
   --nx-color-info-border: var(--nx-indigo-200);
+
+  /*
+   * The parts of a proportion, one per state of a task (share-bar.js). Each is the color its state
+   * has elsewhere, in the tone that reads as a filled shape. In the order they are drawn,
+   * neighbours stay apart under the three forms of color blindness. What waits is gray: it is
+   * context.
+   */
+  --nx-color-share-done: var(--nx-green-600);
+  --nx-color-share-progress: var(--nx-indigo-500);
+  --nx-color-share-blocked: var(--nx-amber-600);
+  --nx-color-share-waiting: var(--nx-neutral-400);
 
   /* Triplets of the colors Bootstrap needs in translucent form; keep them equal to the hex above. */
   --nx-neutral-900-rgb: 19, 25, 40;

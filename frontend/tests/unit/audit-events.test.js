@@ -1,0 +1,146 @@
+/**
+ * The events of the audit trail in words: every action of the contract has a sentence, nobody is
+ * shown a code, and an event leads only to a project it really names.
+ */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  KNOWN_ACTIONS,
+  actorName,
+  describeAction,
+  projectOf,
+} from '../../src/shared/utils/audit-events.js';
+
+const ANA = '5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60';
+const BIA = '6b2f1d3e-8c4e-4d9b-8f70-2e3d4c5b6a71';
+const PORTAL = 'd1000000-0000-4000-8000-000000000001';
+
+const event = (overrides = {}) => ({
+  id: 'e1000000-0000-4000-8000-000000000001',
+  occurredAt: '2027-01-20T12:00:00Z',
+  action: 'project.created',
+  resourceType: 'project',
+  resourceId: PORTAL,
+  actor: { kind: 'IDENTITY', identityId: ANA, currentDisplayName: 'Ana Souza' },
+  previousRole: null,
+  newRole: null,
+  ...overrides,
+});
+
+/** The actions the contract lists for an event, read from the OpenAPI document itself. */
+function contractActions() {
+  const contract = readFileSync(resolve(process.cwd(), '../openapi/nexus-api.yaml'), 'utf8');
+  const [, schema] = contract.split('\n    AuditEventResponse:\n');
+  // The first property of the schema is `action`; the list ends where the next one begins.
+  const [action] = schema.split('\n        actor:');
+  return [...action.matchAll(/^ {10}- (\S+)$/gm)].map(([, code]) => code);
+}
+
+describe('the catalog of actions', () => {
+  it('has words for exactly the actions of the contract', () => {
+    const actions = contractActions();
+
+    expect(actions.length).toBeGreaterThan(20);
+    expect([...KNOWN_ACTIONS].sort()).toEqual([...actions].sort());
+  });
+
+  it('never shows a code, for a known action or for one it does not know', () => {
+    for (const action of [...KNOWN_ACTIONS, 'payment.confirmed', 'constructor']) {
+      expect(describeAction(event({ action }))).toMatch(/^[a-zçãáéíóú]+ [^._]+$/i);
+    }
+    expect(describeAction(event({ action: 'payment.confirmed' }))).toBe(
+      'fez uma ação que esta tela ainda não sabe descrever',
+    );
+    expect(describeAction(event({ action: 'constructor' }))).toBe(
+      'fez uma ação que esta tela ainda não sabe descrever',
+    );
+  });
+});
+
+describe('describeAction', () => {
+  const membership = (overrides) =>
+    event({ resourceType: 'membership', resourceId: BIA, ...overrides });
+
+  it('names the roles of a change of role', () => {
+    const change = { action: 'membership.role_changed', previousRole: 'MEMBER', newRole: 'ADMIN' };
+
+    expect(describeAction(membership(change))).toBe(
+      'alterou o papel de uma pessoa, de Membro para Administrador',
+    );
+    expect(describeAction(membership({ ...change, resourceId: ANA }))).toBe(
+      'alterou o próprio papel, de Membro para Administrador',
+    );
+  });
+
+  it('says only that a role changed when the event does not carry both', () => {
+    expect(describeAction(membership({ action: 'membership.role_changed' }))).toBe(
+      'alterou o papel de uma pessoa',
+    );
+  });
+
+  it('tells leaving from being removed', () => {
+    const removal = { action: 'membership.removed' };
+
+    expect(describeAction(membership(removal))).toBe('removeu uma pessoa da organização');
+    expect(describeAction(membership({ ...removal, resourceId: ANA }))).toBe('saiu da organização');
+  });
+
+  it('does not take the operator, who has no identity, for the person of the event', () => {
+    const operator = { kind: 'PLATFORM_OPERATOR', identityId: null, currentDisplayName: null };
+
+    expect(
+      describeAction(
+        membership({ action: 'membership.removed', actor: operator, resourceId: null }),
+      ),
+    ).toBe('removeu uma pessoa da organização');
+  });
+});
+
+describe('actorName', () => {
+  it('is the current name of the person', () => {
+    expect(actorName(event(), BIA)).toBe('Ana Souza');
+  });
+
+  it('is "Você" for the person looking at the screen', () => {
+    expect(actorName(event(), ANA)).toBe('Você');
+  });
+
+  it.each([[null], [''], ['   '], [undefined]])(
+    'tells unnamed people apart by the end of the identifier (name %j)',
+    (currentDisplayName) => {
+      const actor = { kind: 'IDENTITY', identityId: ANA, currentDisplayName };
+
+      expect(actorName(event({ actor }), BIA)).toBe('Pessoa (final 5f60)');
+    },
+  );
+
+  it('names the team that operates the platform, and never a login', () => {
+    const actor = { kind: 'PLATFORM_OPERATOR', identityId: null, currentDisplayName: null };
+
+    expect(actorName(event({ actor }), ANA)).toBe('A equipe que opera o Nexus');
+  });
+
+  it('says so when the event names nobody, even to a session without an identity', () => {
+    expect(actorName(event({ actor: undefined }), undefined)).toBe('Pessoa não identificada');
+  });
+});
+
+describe('projectOf', () => {
+  it('is the project of an event of a project or of its participants', () => {
+    expect(projectOf(event())).toBe(PORTAL);
+    expect(
+      projectOf(event({ resourceType: 'project_member', resourceId: `${PORTAL}:${BIA}` })),
+    ).toBe(PORTAL);
+  });
+
+  it.each([
+    ['a task, whose event does not name the project', 'task', PORTAL],
+    ['a membership', 'membership', BIA],
+    ['an identifier with another form', 'project', '../usage'],
+    ['a participant without a project', 'project_member', `:${BIA}`],
+    ['no identifier', 'project', null],
+  ])('is null for %s', (_, resourceType, resourceId) => {
+    expect(projectOf(event({ resourceType, resourceId }))).toBeNull();
+  });
+});

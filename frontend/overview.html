@@ -3,7 +3,7 @@
   The page of one organization. Which one is named in the address (`?organization=<id>`), which
   the server ignores when serving this document: the script reads it and asks the browser API, and
   the API decides whether the signed-in person may see that organization
-  (src/features/organizations/overview-page.js).
+  (src/features/dashboard/dashboard-page.js).
 
   The document itself holds no data: it is the same for everyone and is served without a session.
   What the person sees comes from the browser API, which requires the session cookie; with no
@@ -20,7 +20,7 @@
     <title>Organização · Nexus</title>
     <link rel="icon" type="image/svg+xml" href="/src/shared/brand/nexus-mark.svg" />
     <link rel="stylesheet" href="/src/shared/styles/main.css" />
-    <script type="module" src="/src/features/organizations/overview-page.js"></script>
+    <script type="module" src="/src/features/dashboard/dashboard-page.js"></script>
   </head>
   <body>
     <a class="nx-skip-link" href="#main">Ir para o conteúdo</a>

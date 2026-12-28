@@ -15,6 +15,7 @@
 import { ApiError } from '../../shared/api/problem.js';
 import { today } from '../../shared/utils/dates.js';
 import { el } from '../../shared/utils/dom.js';
+import { TASK_STATUS_NAMES } from '../../shared/utils/task-statuses.js';
 import { DESCRIPTION_MAX_LENGTH, PROJECT_MESSAGES } from './project-view.js';
 
 /** @typedef {import('./tasks-api.js').Task} Task */
@@ -33,7 +34,8 @@ export const TITLE_MAX_LENGTH = 150;
  */
 
 /**
- * The states, in the order a task goes through them, which is the order of the columns.
+ * The states, in the order a task goes through them, which is the order of the columns. Their
+ * names are shared with the indicators of the organization (task-statuses.js).
  *
  * `moves` are the changes offered from the state. The first is the one a person most often wants
  * next, and is the one the entry of a task shows without opening it.
@@ -42,8 +44,7 @@ export const TITLE_MAX_LENGTH = 150;
  */
 const STATUSES = {
   TODO: {
-    label: 'A fazer',
-    plural: 'A fazer',
+    ...TASK_STATUS_NAMES.TODO,
     badge: '',
     moves: [
       { to: 'IN_PROGRESS', label: 'Iniciar', done: 'Tarefa iniciada' },
@@ -51,8 +52,7 @@ const STATUSES = {
     ],
   },
   IN_PROGRESS: {
-    label: 'Em andamento',
-    plural: 'Em andamento',
+    ...TASK_STATUS_NAMES.IN_PROGRESS,
     badge: 'nx-badge--primary',
     moves: [
       { to: 'DONE', label: 'Concluir', done: 'Tarefa concluída' },
@@ -62,8 +62,7 @@ const STATUSES = {
     ],
   },
   BLOCKED: {
-    label: 'Bloqueada',
-    plural: 'Bloqueadas',
+    ...TASK_STATUS_NAMES.BLOCKED,
     badge: 'nx-badge--warning',
     moves: [
       { to: 'IN_PROGRESS', label: 'Retomar', done: 'Tarefa retomada' },
@@ -72,12 +71,11 @@ const STATUSES = {
     ],
   },
   DONE: {
-    label: 'Concluída',
-    plural: 'Concluídas',
+    ...TASK_STATUS_NAMES.DONE,
     badge: 'nx-badge--success',
     moves: [{ to: 'IN_PROGRESS', label: 'Reabrir', done: 'Tarefa reaberta' }],
   },
-  CANCELED: { label: 'Cancelada', plural: 'Canceladas', badge: '', moves: [] },
+  CANCELED: { ...TASK_STATUS_NAMES.CANCELED, badge: '', moves: [] },
 };
 
 /** The states, as the API names them, in the order of the columns. */

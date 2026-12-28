@@ -49,12 +49,21 @@ import {
   organizationSuspended,
 } from '../../shared/components/organization-states.js';
 import { pagedList } from '../../shared/components/paged-list.js';
+import { createPlanUsage } from '../../shared/components/plan-usage.js';
 import { showToast } from '../../shared/components/toast.js';
-import { organizationInAddress, projectAddress } from '../../shared/utils/app-routes.js';
+import {
+  NEW_MARK,
+  organizationInAddress,
+  projectAddress,
+  takeAddressMark,
+} from '../../shared/utils/app-routes.js';
 import { el } from '../../shared/utils/dom.js';
 import { isResourceId } from '../../shared/utils/identifiers.js';
-import { canContractPlan, canCreateProject } from '../../shared/utils/permissions.js';
-import { createPlanUsage } from './plan-usage.js';
+import {
+  canContractPlan,
+  canCreateProject,
+  readsAllProjects,
+} from '../../shared/utils/permissions.js';
 import {
   DESCRIPTION_MAX_LENGTH,
   NAME_MAX_LENGTH,
@@ -113,8 +122,7 @@ const creationMessages = (role) => ({
  */
 function showProjects({ organization, scope }) {
   const creates = canCreateProject(organization.role);
-  // Proprietário and administrador are answered every project; the others, their own.
-  const readsAll = organization.role === 'OWNER' || organization.role === 'ADMIN';
+  const readsAll = readsAllProjects(organization.role);
 
   // What the parts ask of the page. Declared before them and using them: the functions only run
   // after both exist.
@@ -270,6 +278,7 @@ function showProjects({ organization, scope }) {
   });
   const usage = createPlanUsage({ organization, scope, page });
   usage.element.classList.add('nx-split__aside');
+  const create = creates ? createButton('btn btn-primary') : null;
 
   // The name was typed by whoever created the organization: written as text everywhere.
   document.title = `Projetos · ${organization.name} · Nexus`;
@@ -286,7 +295,7 @@ function showProjects({ organization, scope }) {
             : 'Os projetos de que você participa nesta organização, dos mais recentes aos mais antigos.',
         }),
       ]),
-      creates && createButton('btn btn-primary'),
+      create,
     ]),
     // The usage comes first in the document: a narrow screen shows it above a list that may be
     // long, and a wide one beside the list (layout.css).
@@ -306,6 +315,12 @@ function showProjects({ organization, scope }) {
   );
   projects.open();
   usage.open();
+  // A shortcut of another page asked for the creation. The mark leaves the address even when the
+  // role does not create, and the button takes the focus first: the dialog gives it back there.
+  if (takeAddressMark(NEW_MARK) && create) {
+    create.focus();
+    create.click();
+  }
 }
 
 /**

@@ -34,14 +34,14 @@ describe('the limit of the FREE plan', () => {
 });
 
 describe('the limit of the PRO plan', () => {
-  it('is the same on the landing page and in the usage card of the projects page', () => {
+  it('is the same on the landing page and in the usage card', () => {
     const limits = [
       ...read('../../index.html').matchAll(
         /<p class="nx-entry__plan-limit">Até (\d+) projetos ativos<\/p>/g,
       ),
     ].map(([, limit]) => limit);
     const [, cardLimit] =
-      read('../../src/features/projects/plan-usage.js').match(
+      read('../../src/shared/components/plan-usage.js').match(
         /const PRO_ACTIVE_PROJECT_LIMIT = (\d+);/,
       ) ?? [];
 

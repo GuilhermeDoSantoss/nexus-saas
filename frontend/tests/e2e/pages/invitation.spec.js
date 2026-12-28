@@ -11,7 +11,6 @@ import {
   INVITATION_TOKEN as TOKEN,
   LUME,
   SESSION,
-  answerOrganization,
   answerOrganizations,
   answerSession,
   answerSignOut,
@@ -23,6 +22,7 @@ import {
   withCsrfCookie,
 } from '../support/backend.js';
 import { watchConsole } from '../support/console.js';
+import { simulateOverview } from '../support/overview.js';
 
 const LINK = `/invitation#token=${TOKEN}`;
 
@@ -82,7 +82,7 @@ test.describe('invitation page', () => {
     const addresses = addressesAskedFor(page);
     await signedInWith(page, { organizations: [AURORA, LUME] });
     const acceptances = await answerAcceptance(page, accepted());
-    await answerOrganization(page, LUME.id, LUME);
+    await simulateOverview(page, LUME);
 
     await page.goto(LINK);
 
@@ -110,7 +110,7 @@ test.describe('invitation page', () => {
   test('takes the used link out of the history of the tab', async ({ page }) => {
     await signedInWith(page, { organizations: [AURORA, LUME] });
     await answerAcceptance(page, accepted());
-    await answerOrganization(page, LUME.id, LUME);
+    await simulateOverview(page, LUME);
     await page.goto('/organizations');
     await page.goto(LINK);
 
@@ -133,7 +133,7 @@ test.describe('invitation page', () => {
       await held;
       await route.fulfill(accepted());
     });
-    await answerOrganization(page, LUME.id, LUME);
+    await simulateOverview(page, LUME);
     await page.goto(LINK);
     const button = page.getByRole('button', { name: 'Aceitar convite' });
 
@@ -237,7 +237,7 @@ test.describe('invitation page', () => {
   }) => {
     await signedInWith(page);
     const acceptances = await answerAcceptance(page, accepted());
-    await answerOrganization(page, LUME.id, LUME);
+    await simulateOverview(page, LUME);
     // The test runner waits for a navigation in flight to end before it looks at anything, so
     // the interval between the answer of the acceptance and the departure cannot be observed
     // from outside. The page keeps the record itself: each change of the document writes down
@@ -292,7 +292,7 @@ test.describe('invitation page', () => {
     await signedInWith(page);
     let answer = problem(503, 'platform.dependency_unavailable');
     const acceptances = await answerAcceptance(page, () => answer);
-    await answerOrganization(page, LUME.id, LUME);
+    await simulateOverview(page, LUME);
     await page.goto(LINK);
 
     await page.getByRole('button', { name: 'Aceitar convite' }).click();
@@ -472,7 +472,7 @@ test.describe('invitation page', () => {
   test('follows the address when another link is opened in the same tab', async ({ page }) => {
     await signedInWith(page);
     const acceptances = await answerAcceptance(page, accepted());
-    await answerOrganization(page, LUME.id, LUME);
+    await simulateOverview(page, LUME);
     // A link cut when it was copied, then pasted whole over it in the same tab.
     await page.goto(`/invitation#token=${TOKEN.slice(0, 30)}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(

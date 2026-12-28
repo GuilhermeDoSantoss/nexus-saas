@@ -1,13 +1,8 @@
 /**
- * Organization contract of the interface: the person's list, the creation and the read of one.
+ * Organization contract of the interface: the person's list and the creation of one.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  createOrganization,
-  listMyOrganizations,
-  readOrganization,
-} from '../../src/shared/api/organizations-api.js';
-import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';
+import { createOrganization, listMyOrganizations } from '../../src/shared/api/organizations-api.js';
 import { UNEXPECTED_RESPONSE_CODE } from '../../src/shared/api/problem.js';
 
 const AURORA = {
@@ -113,15 +108,5 @@ describe('createOrganization', () => {
     await expect(
       createOrganization(AURORA, { idempotencyKey: `key-${'k'.repeat(20)}` }),
     ).rejects.toMatchObject({ status: 409, code: 'organization.slug_unavailable' });
-  });
-});
-
-describe('readOrganization', () => {
-  it('reads the organization of the scope and no other', async () => {
-    fetch.mockResolvedValue(json(AURORA, { headers: { ETag: '"3"' } }));
-    const scope = createOrganizationScope(AURORA.id);
-
-    await expect(readOrganization(scope)).resolves.toEqual(AURORA);
-    expect(fetch.mock.calls[0][0]).toBe(`/app/api/v1/organizations/${AURORA.id}`);
   });
 });

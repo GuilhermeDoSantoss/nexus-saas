@@ -3,8 +3,9 @@
  *
  * The palette is read from tokens.css itself, so the numbers checked here are the ones the product
  * ships: 4.5:1 for text against its surface (success criterion 1.4.3) and 3:1 for the boundary of
- * a control, for the focus indicator and for an icon (1.4.11). A color changed in tokens.css
- * either still passes or fails this test with the pair and the ratio it reached.
+ * a control, for the focus indicator, for an icon and for a part of a drawing (1.4.11). A color
+ * changed in tokens.css either still passes or fails this test with the pair and the ratio it
+ * reached.
  *
  * Runs in the Node environment: it reads files of the project and needs no DOM.
  *
@@ -96,6 +97,10 @@ const BOUNDARIES = [
   ['--nx-color-danger', '--nx-color-surface'],
   ['--nx-color-success', '--nx-color-surface'],
   ['--nx-color-icon-on-brand', '--nx-color-surface-brand-raised'],
+  ['--nx-color-share-done', '--nx-color-surface'],
+  ['--nx-color-share-progress', '--nx-color-surface'],
+  ['--nx-color-share-blocked', '--nx-color-surface'],
+  ['--nx-color-share-waiting', '--nx-color-surface'],
 ];
 
 describe('design tokens', () => {
@@ -104,7 +109,7 @@ describe('design tokens', () => {
   });
 
   it.each(BOUNDARIES)(
-    '%s on %s reaches 3:1 (control boundary, focus or icon)',
+    '%s on %s reaches 3:1 (control boundary, focus, icon or drawn part)',
     (foreground, background) => {
       expect(contrast(foreground, background)).toBeGreaterThanOrEqual(3);
     },

@@ -18,6 +18,7 @@ import {
   withCsrfCookie,
 } from '../support/backend.js';
 import { watchConsole } from '../support/console.js';
+import { simulateOverview } from '../support/overview.js';
 
 test.describe('organizations page', () => {
   test.beforeEach(async ({ context, baseURL }) => {
@@ -84,9 +85,7 @@ test.describe('organizations page', () => {
 
   test('the whole entry opens the organization', async ({ page }) => {
     await signedInWith(page);
-    await page.route(`**/app/api/v1/organizations/${LUME.id}`, (route) =>
-      route.fulfill({ json: LUME }),
-    );
+    await simulateOverview(page, LUME);
     await page.goto('/organizations');
 
     // The lower right corner of the entry, far from the words of the link: the entry is one

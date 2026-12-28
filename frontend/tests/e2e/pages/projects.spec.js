@@ -15,7 +15,6 @@ import {
   CSRF_TOKEN,
   LUME,
   VERTICE,
-  answerOrganization,
   answerSession,
   problem,
   sessionExpired,
@@ -24,6 +23,7 @@ import {
   withCsrfCookie,
 } from '../support/backend.js';
 import { watchConsole } from '../support/console.js';
+import { simulateOverview } from '../support/overview.js';
 import {
   ARCHIVE_ID,
   CAMPAIGN_ID,
@@ -159,7 +159,7 @@ test.describe('projects page', () => {
     page,
   }) => {
     await openAs(page);
-    await answerOrganization(page, AURORA.id, AURORA);
+    await simulateOverview(page, AURORA);
     const nav = page.getByRole('navigation', { name: 'Seções da organização' });
 
     await expect(nav.getByRole('link')).toHaveText(['Visão geral', 'Projetos', 'Membros']);

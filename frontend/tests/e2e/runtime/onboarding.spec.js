@@ -108,6 +108,13 @@ test('a person creates an organization through the form and becomes its owner', 
   await expect(
     page.getByRole('button', { name: `Organização atual: ${organization.name}` }),
   ).toBeVisible();
+  // Nothing to count yet: the page says what to do first, and what already happened.
+  const steps = page.getByRole('region', { name: 'Primeiros passos' });
+  await expect(steps).toContainText('0 de 3 feitos');
+  await expect(steps.getByRole('link')).toHaveText(['Criar projeto', 'Convidar pessoas']);
+  await expect(
+    page.getByRole('region', { name: 'Atividades recentes' }).getByRole('listitem'),
+  ).toContainText('Você criou a organização');
   console.expectClean();
 
   // Loaded again: the same organization, under the policy, and no second confirmation.
@@ -335,7 +342,7 @@ test('an invited person signs in from the invitation, accepts it and joins the o
   }
 });
 
-test('the person who invited sees nothing change for her, and a lost session closes the pages', async ({
+test('the person who invited sees the step completed, and a lost session closes the pages', async ({
   page,
   context,
 }) => {
@@ -344,6 +351,13 @@ test('the person who invited sees nothing change for her, and a lost session clo
   await page.goto(`/overview?organization=${created.id}`);
   await expect(page.getByRole('region', { name: 'Seu papel' })).toContainText('Proprietário');
   await expect(page.getByRole('button', { name: `Menu da conta de ${ANA.name}` })).toBeVisible();
+  // The accepted invitation completed a step, and the trail says who entered.
+  await expect(page.getByRole('region', { name: 'Primeiros passos' })).toContainText(
+    '1 de 3 feitos',
+  );
+  await expect(
+    page.getByRole('region', { name: 'Atividades recentes' }).getByRole('listitem').first(),
+  ).toContainText(`${BRUNO.name} aceitou um convite e entrou na organização`);
 
   // The session ends while the page is open; here, by losing its cookie. The next load of any
   // internal page finds no session and leaves for the entry page.

@@ -10,14 +10,19 @@ import { expect, test } from '@playwright/test';
 import {
   AURORA,
   VERTICE,
-  answerOrganization,
   answerOrganizations,
   answerSession,
-  problem,
   signedIn,
   signedOut,
   withCsrfCookie,
 } from '../support/backend.js';
+import {
+  USAGE,
+  emptySummaryOf,
+  latestEvents,
+  simulateOverview,
+  summaryOf,
+} from '../support/overview.js';
 import { ANA, CARLA, invitations, members, simulatePeople } from '../support/people.js';
 import { DEVELOPMENT_URL } from '../support/servers.js';
 import {
@@ -97,6 +102,32 @@ const LONG_WORKSPACE = {
   },
 };
 
+/** An organization with no slot left: the usage card with the most text it shows. */
+const AT_THE_LIMIT = {
+  summary: { ...summaryOf('OWNER'), projects: { active: 5, archived: 1 } },
+  usage: { ...USAGE, activeProjects: 5, slotsLeft: 0 },
+};
+
+/** An organization just created: nothing in it yet but its creation. */
+const JUST_CREATED = {
+  summary: emptySummaryOf('OWNER'),
+  usage: { ...USAGE, activeProjects: 0, slotsLeft: 5 },
+  audit: {
+    items: [
+      { ...latestEvents()[0], action: 'organization.provisioned', resourceType: 'organization' },
+    ],
+    nextCursor: null,
+  },
+};
+
+/** The overview with its numbers, the usage of the plan and the activity drawn. */
+const overviewDrawn = (page) =>
+  page
+    .getByRole('main')
+    .filter({ has: page.getByRole('region', { name: 'Andamento das tarefas' }) })
+    .filter({ has: page.getByRole('meter') })
+    .filter({ hasText: 'arquivou um projeto' });
+
 /** The participants of a project, drawn. */
 const participantsOf = (page) =>
   page.getByRole('list', { name: 'Participantes do projeto' }).getByRole('listitem').first();
@@ -151,18 +182,48 @@ const PAGES = [
     session: signedIn,
     prepare: async (page) => {
       await withOrganizations(page);
-      await answerOrganization(page, LONG_NAME.id, LONG_NAME);
+      await simulateOverview(page, LONG_NAME, AT_THE_LIMIT);
     },
     ready: LONG_NAME.name,
+    drawn: overviewDrawn,
+  },
+  {
+    // The first access of whoever creates an organization.
+    name: 'overview-first-access',
+    path: `/overview?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulateOverview(page, LONG_NAME, JUST_CREATED);
+    },
+    ready: LONG_NAME.name,
+    drawn: (page) =>
+      page
+        .getByRole('main')
+        .filter({ hasText: 'Primeiros passos' })
+        .filter({ has: page.getByRole('meter') }),
+  },
+  {
+    // Three numbers and no activity: what a leitor is answered.
+    name: 'overview-reader',
+    path: `/overview?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await answerOrganizations(page, [{ ...LONG_NAME, role: 'VIEWER' }, VERTICE]);
+      await simulateOverview(page, { ...LONG_NAME, role: 'VIEWER' });
+    },
+    ready: LONG_NAME.name,
+    drawn: (page) =>
+      page
+        .getByRole('main')
+        .filter({ has: page.getByRole('region', { name: 'Andamento das tarefas' }) })
+        .filter({ has: page.getByRole('meter') }),
   },
   {
     name: 'overview-suspended',
     path: `/overview?organization=${VERTICE.id}`,
     session: signedIn,
-    prepare: async (page) => {
-      await withOrganizations(page);
-      await answerOrganization(page, VERTICE.id, problem(403, 'tenant.suspended'));
-    },
+    prepare: withOrganizations,
     ready: `${VERTICE.name} está suspensa`,
   },
   {

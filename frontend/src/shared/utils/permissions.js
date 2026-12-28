@@ -32,6 +32,7 @@
  *   of a task             tasks assigned to them, and nothing else about those; leitor, never
  *   names of the people   every role but leitor (the list of collaborators)
  *   contract the plan     proprietário
+ *   read the audit trail  proprietário and administrador
  */
 import { ROLE_CODES } from './roles.js';
 
@@ -40,7 +41,10 @@ import { ROLE_CODES } from './roles.js';
 /** Roles that see the administrative list of members (role, status and dates). */
 const MEMBER_LIST_ROLES = new Set(['OWNER', 'ADMIN', 'MANAGER']);
 
-/** Roles that change roles, remove members and work with invitations. */
+/**
+ * Roles that change roles, remove members, work with invitations, and read every project and the
+ * audit trail.
+ */
 const ADMINISTRATION_ROLES = new Set(['OWNER', 'ADMIN']);
 
 /** Roles that create projects and manage the ones they can read. */
@@ -164,6 +168,27 @@ export function canChangeTaskStatus(role, assigned) {
  */
 export function canListCollaborators(role) {
   return ROLE_CODES.includes(/** @type {RoleCode} */ (role)) && role !== 'VIEWER';
+}
+
+/**
+ * Whether a role is answered every project of the organization, and not only the ones the person
+ * participates in.
+ *
+ * @param {unknown} role the person's role in the organization
+ * @returns {boolean}
+ */
+export function readsAllProjects(role) {
+  return ADMINISTRATION_ROLES.has(/** @type {string} */ (role));
+}
+
+/**
+ * Whether a role is answered the audit trail of the organization: who did what, and when.
+ *
+ * @param {unknown} role the person's role in the organization
+ * @returns {boolean}
+ */
+export function canReadAudit(role) {
+  return ADMINISTRATION_ROLES.has(/** @type {string} */ (role));
 }
 
 /**

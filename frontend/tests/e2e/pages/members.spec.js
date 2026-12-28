@@ -15,7 +15,6 @@ import {
   LUME,
   SESSION,
   VERTICE,
-  answerOrganization,
   answerSession,
   problem,
   sessionExpired,
@@ -24,6 +23,7 @@ import {
   withCsrfCookie,
 } from '../support/backend.js';
 import { watchConsole } from '../support/console.js';
+import { simulateOverview } from '../support/overview.js';
 import {
   ANA,
   BRUNO,
@@ -166,7 +166,7 @@ test.describe('members page', () => {
     page,
   }) => {
     await openAs(page);
-    await answerOrganization(page, AURORA.id, AURORA);
+    await simulateOverview(page, AURORA);
     const nav = page.getByRole('navigation', { name: 'Seções da organização' });
 
     await expect(nav.getByRole('link', { name: 'Membros' })).toHaveAttribute(
@@ -699,10 +699,8 @@ test.describe('members page', () => {
       await page.route('**/app/api/v1/organizations', (route) =>
         route.fulfill({ json: { items: [{ ...AURORA, role: state.role }] } }),
       );
-      await page.route(`**/app/api/v1/organizations/${AURORA.id}`, (route) =>
-        route.fulfill({ json: { ...AURORA, role: state.role }, headers: { ETag: '"2.e2e"' } }),
-      );
       await simulatePeople(page, AURORA.id);
+      await simulateOverview(page, { ...AURORA, role: 'VIEWER' });
       await page.goto(MEMBERS);
 
       await entry(activeMembers(page), 'Bruno Lima')
