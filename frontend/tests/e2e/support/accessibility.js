@@ -4,18 +4,43 @@
  * Automated rules find a share of the problems (contrast, names, roles, structure); keyboard
  * operation and focus order are tested explicitly in the specs, and reading order and wording
  * still need a person.
+ *
+ * The page is analyzed at rest, never in the middle of a change of state (see `stillMoving`): a
+ * notice that is fading in is fainter than its colors say, and a reading taken at that moment
+ * reports a contrast the person never has to read.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 
 /**
+ * Longest wait for the page to come to rest. The slowest transition of the interface lasts about
+ * a third of a second (a panel sliding in); a page still moving after this long is stuck, and
+ * that is reported instead of analyzed.
+ */
+const REST_TIMEOUT_MILLISECONDS = 5_000;
+
+/**
  * Fails on every violation axe reports and on every text whose contrast axe left undecided and
  * that turns out to be too low, or impossible to measure, when measured (see `measureContrast`).
+ *
+ * Waits first for what is on the page to finish appearing or disappearing, and fails, naming what
+ * is still moving, when that does not happen. The caller still has to wait for what it expects to
+ * be on the page: the check cannot know that a notice is about to be created.
  *
  * @param {import('@playwright/test').Page} page
  * @returns {Promise<void>}
  */
 export async function expectAccessible(page) {
+  // Short first intervals: a transition of the interface ends within a few hundred milliseconds,
+  // and the analysis should start as soon as it does.
+  await expect
+    .poll(() => page.evaluate(stillMoving), {
+      message: 'the page did not come to rest before the accessibility analysis',
+      intervals: [50, 100, 250],
+      timeout: REST_TIMEOUT_MILLISECONDS,
+    })
+    .toEqual([]);
+
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
     .analyze();
@@ -50,6 +75,50 @@ export async function expectAccessible(page) {
   }
 
   expect(summary).toEqual([]);
+}
+
+/**
+ * What is still changing state on the page, one line per element; empty when the page is at rest.
+ *
+ * A component that appears or disappears is, for a moment, neither hidden nor shown: Bootstrap
+ * draws a notice with no opacity, waits the length of a transition and only then fades it in.
+ * Playwright already calls the notice visible at the first of those moments (an element without
+ * opacity has a box), so a check that follows `toBeVisible` may read any of them. Measured on the
+ * notice of this interface: about 150 ms without opacity and 150 ms of fade.
+ *
+ * Two signals are needed, because neither covers both stages:
+ *
+ * - the classes Bootstrap keeps on a component between its two states (`showing`, `hiding`,
+ *   `collapsing`). During the wait that precedes the fade no transition is running, so the class
+ *   is the only sign that the notice is not yet as it will be read;
+ * - a transition or an animation that is running and has an end. One that repeats forever (a
+ *   spinner, a loading skeleton) is how that element rests, and is not waited for.
+ *
+ * Runs in the browser, so it cannot use anything from this module.
+ *
+ * @returns {string[]} what is moving and why, for the message of a page that never rests
+ */
+function stillMoving() {
+  const nameOf = (element) => {
+    // `className` of an SVG element is not a string; the attribute always is.
+    const classes = (element.getAttribute('class') ?? '').trim().split(/\s+/).filter(Boolean);
+    return [element.localName, ...classes].join('.');
+  };
+  const moving = new Set();
+  for (const element of document.querySelectorAll('.showing, .hiding, .collapsing')) {
+    moving.add(`${nameOf(element)}: between two states`);
+  }
+  for (const animation of document.getAnimations()) {
+    const ends = Number.isFinite(animation.effect?.getComputedTiming().endTime);
+    if (animation.playState === 'running' && ends) {
+      // The target of an effect on `::after` is the element; the pseudo-element is named apart.
+      const { target, pseudoElement } = animation.effect;
+      const where = target ? `${nameOf(target)}${pseudoElement ?? ''}` : 'no element';
+      const what = animation.transitionProperty ?? animation.animationName ?? 'animation';
+      moving.add(`${where}: ${what} in progress`);
+    }
+  }
+  return [...moving];
 }
 
 /**

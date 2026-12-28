@@ -3,23 +3,32 @@
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
 > in every delivery. As of the last update `main`
-> (`1c53173`, pull requests up to 99 merged) holds the whole backend planned before payments
+> (`54a1647`, pull requests up to 100 merged) holds the whole backend planned before payments
 > (identity, isolation, organizations with suspension, members, invitations, projects, tasks, plans
 > and usage, audit, the partner read API, the OpenAPI 3.1 contract, HTTP abuse protection and
 > observability), the interface foundation (`WEB-01`: two pages served by the application, the
 > initial design system and the frontend pipeline), the HTTP client with the shared components
-> every screen will use (`WEB-02`) and the landing page (`WEB-03`). Its CI and CodeQL are green.
+> every screen will use (`WEB-02`), the landing page (`WEB-03`) and the first product screens
+> (`WEB-04`: start page that routes, organization list and creation, organization page with the
+> switcher, invitation acceptance). CodeQL is green on that commit; its CI failed in one browser
+> test out of 474 and skipped the image job that depends on it. The cause is a defect of the
+> accessibility check of the tests themselves (it could read a notice in the middle of its
+> fade-in), not of a screen: the same tree had passed the 11 checks of the pull request. It is
+> reproduced and fixed on the branch `fix/accessibility-check-page-at-rest`.
 > On 2026-12-27 the project owner accepted `OBS-07`, `FND-08` and, conditionally, the PostgreSQL
 > VEX, accepted ADR-010 and authorized the frontend, payments and, after the P0, asynchronous
-> processing. `WEB-01`, `WEB-02` and `WEB-03` are merged but their formal acceptance is not
-> recorded. The first product screens (`WEB-04`: start page that routes, organization list and
-> creation, organization page with the switcher, invitation acceptance) are in review on their
-> branch, not in `main`. No payment integration exists yet. `main` is the default branch
+> processing. `WEB-01`, `WEB-02`, `WEB-03` and `WEB-04` are merged but their formal acceptance is
+> not recorded. No payment integration exists yet. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2026-12-27 · **Estado do repositório:** `main` em `1c53173` (PRs até o 99
-integrados pelo responsável), com CI e CodeQL verdes. A `main` tem todo o backend previsto antes de
+**Última atualização:** 2026-12-27 · **Estado do repositório:** `main` em `54a1647` (PRs até o 100
+integrados pelo responsável). O CodeQL desse commit está verde; no CI, 1 dos 474 testes de
+navegador falhou e o job da imagem, que depende dele, foi pulado. A causa é um defeito do
+verificador de acessibilidade dos próprios testes, e não de uma tela: a mesma árvore tinha passado
+nos 11 checks do PR 100. Está reproduzido e corrigido na branch
+`fix/accessibility-check-page-at-rest`
+([verificação](#verificação-da-main-depois-do-pr-100)). A `main` tem todo o backend previsto antes de
 pagamentos (identidade, isolamento, organizações com suspensão, membros, convites, projetos,
 tarefas, plano e consumo, auditoria, API de integração de leitura, contrato OpenAPI 3.1, proteção
 da borda HTTP e observabilidade), a fundação da interface e o cliente HTTP com os componentes
@@ -29,10 +38,10 @@ VEX do PostgreSQL; aceitou o ADR-010 e autorizou, em sequência, frontend, pagam
 aceite do P0, processamento assíncrono (`GOV-37` a `GOV-41`). A fundação da interface (`WEB-01`)
 foi integrada no PR 97: duas páginas servidas pela aplicação, o Design System inicial e o pipeline
 do frontend. O cliente HTTP e os componentes compartilhados que toda tela vai usar (`WEB-02`) foram
-integrados no PR 98. A landing page (`WEB-03`) foi integrada no PR 99. O aceite formal do `WEB-01`,
-do `WEB-02` e do `WEB-03` ainda não foi registrado. As primeiras telas de produto (`WEB-04`: início
-que encaminha, lista e criação de organização, página da organização com o seletor e aceite de
-convite) estão em revisão na branch da entrega, e não na `main`. Ainda não existe integração de
+integrados no PR 98. A landing page (`WEB-03`) foi integrada no PR 99. As primeiras telas de produto
+(`WEB-04`: início que encaminha, lista e criação de organização, página da organização com o
+seletor e aceite de convite) foram integradas no PR 100. O aceite formal do `WEB-01`, do `WEB-02`,
+do `WEB-03` e do `WEB-04` ainda não foi registrado. Ainda não existe integração de
 pagamento. `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
 
@@ -256,7 +265,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | WEB-01 | Projeto Vite, lint e testes | `npm ci`, lint, testes de módulos e build executam | FND-01 | `Entregue para revisão` | **Integrado na `main` em 2026-12-27** pelo responsável (PR 97, merge `6915497`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-97)). O aceite formal ainda não foi registrado, por isso o status não muda e o item não entra nos indicadores. **Implementado em 2026-12-27** (branch `feat/web-frontend-foundation`; [interface web](architecture/WEB_FRONTEND.md)). Projeto em `frontend/` (Vite 7.3.8, Bootstrap 5.3.9, ES Modules, Node.js 22.23.5, lockfile versionado); tokens de design, identidade visual própria e os primeiros componentes do Design System; página de entrada (`/`) e página de início (`/home`) servidas pela aplicação, na mesma origem, com CSP `default-src 'none'`, cache e cadeia de segurança própria; o login termina em `/home`, destino fixo; cliente HTTP único com CSRF e Problem Details. **Executado:** `npm ci`, lint (ESLint, Stylelint, html-validate, Prettier), 148 testes de módulos, build e `npm audit` sem achados, na sessão e nas imagens fixadas do pipeline; 88 testes de navegador sobre o build e 4 contra o ambiente do Compose com o Keycloak real; 52 testes de entrega e 31 unitários novos no backend; gate completo com 2.835 testes e 0 falhas; smoke test com a seção da interface. **Além do critério original**, por autorização de 2026-12-27 (`GOV-37`): CSP desde a fundação, job do frontend e análise CodeQL de JavaScript no pipeline. Achados da revisão corrigidos na entrega e limitações: [registro](#fundação-da-interface-web-web-01). Os dois checks novos ainda não são obrigatórios (`EXT-08`) |
 | WEB-02 | Cliente HTTP e componentes compartilhados | CSRF, Problem Details, componentes reutilizáveis | WEB-01, IAM-02 | `Entregue para revisão` | **Integrado na `main` em 2026-12-27** pelo responsável (PR 98, merge `9bbfc1a`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-98)). O aceite formal ainda não foi registrado, por isso o status não muda e o item não entra nos indicadores. **Implementado em 2026-12-27** (branch `feat/web-http-client-and-components`; [interface web](architecture/WEB_FRONTEND.md), seção 5). Só interface e documentação: nenhum arquivo do backend, nenhuma dependência nova. **Cliente HTTP** (`shared/api`): uma única camada sobre Fetch para `/app/api/v1`, com sessão por cookie, token CSRF só em mutações e só para a própria origem, Problem Details como erro tipado, limite de tempo de 30 s, cancelamento, `ETag`/`If-Match` (`requestVersioned`), `Idempotency-Key` por intenção, paginação por cursor com retomada quando o cursor é recusado, escopo de organização que cancela e retém respostas ao ser fechado, e aviso único de sessão perdida. **Nada é repetido sozinho**, nem leitura; a única exceção é uma repetição depois de `403 auth.csrf_rejected`, recusa dada antes de qualquer controller. Erro de escrita sem resposta, com falha do servidor ou com `2xx` ilegível é marcado como resultado desconhecido, e a mensagem manda conferir antes de repetir; o `503 platform.dependency_unavailable` da aplicação é a exceção, porque o contrato garante que nada foi alterado. **Mensagens**: texto em português escolhido pela interface a partir de `code` e `status` para `400`, `401`, `403`, `404`, `409`, `412`, `413`, `422`, `428`, `429`, `503` e falha inesperada; `detail` e as mensagens de campo do servidor nunca chegam à tela; código de suporte só em falha do serviço. **Componentes**: formulário com envio único e erro por campo, estado de erro de uma região, paginação, aviso de sessão encerrada com entrada em outra aba e retomada sem perder a página (diálogo próprio, ou alerta dentro do diálogo que já estiver aberto; identidade conferida a cada retorno à aba), botão ocupado. **Lint**: direção dos imports (`features` → `shared`; `shared/api` sem `components`) passou de regra de revisão a regra imposta, com teste. Provado contra a aplicação real e o Keycloak em três cenários novos. Limitações: nenhuma tela de produto consome a camada ainda (primeiro consumo no `WEB-04`); o retorno à página de origem depois de entrar na mesma aba fica para o `WEB-04`. Registro: [Cliente HTTP e componentes compartilhados](#cliente-http-e-componentes-compartilhados-web-02) |
 | WEB-03 | Landing e apresentação do produto | Responsivas e acessíveis | WEB-01 | `Entregue para revisão` | **Integrado na `main` em 2026-12-27** pelo responsável (PR 99, merge `1c53173`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-99)). O aceite formal ainda não foi registrado, por isso o status não muda e o item não entra nos indicadores. **Implementado em 2026-12-27** (branch `feat/web-landing-page`; [interface web](architecture/WEB_FRONTEND.md), seção 3.1; [registro](#landing-page-web-03)). Só interface e documentação: nenhum arquivo do backend, nenhuma dependência nova. A página `/` passa a ser a landing do produto: cabeçalho fixo com as seções e a entrada, apresentação, recursos, colaboração (convite por link e os cinco papéis), segurança, FREE e PRO lado a lado, sete perguntas, chamada final e rodapé. Estática: completa sem JavaScript e sob a política de conteúdo de produção. **Só afirma o que o backend já impõe**, com a fonte de cada afirmação registrada, e diz na própria página o que ainda não existe: aviso "Em construção" no topo (hoje funcionam a entrada e a página de início), figuras rotuladas como ilustração de tela ainda não disponível, PRO com o preço da homologação, sem contratação e sem cobrança. Nenhum cliente, depoimento, número ou certificação. **Executado:** lint sem achados; 589 testes de módulos; 162 de navegador sobre o build (eram 135) e 7 contra o ambiente real com o Keycloak; 44 mutações, todas detectadas; seis larguras de 1440 a 360 px; axe e medição própria de contraste nos dois estados de sessão; gate completo do backend com 2.835 testes. **A revisão independente achou dois defeitos altos, corrigidos antes do primeiro commit:** a página anunciava um fluxo que a interface ainda não oferece, e os botões primário e secundário não tinham anel de foco do teclado desde o `WEB-01`. **Responsivas e acessíveis:** atendido no que é verificável por teste; a revisão manual de acessibilidade é a `WEB-11`. **Pendências que esta entrega deixa** estão nas linhas `WEB-04`, `WEB-06`, `WEB-07`, `WEB-08`, `WEB-10` e `WEB-11` |
-| WEB-04 | Autenticação, onboarding e seletor de organização | Jornada de primeiro acesso completa | WEB-02, ORG-03 | `Entregue para revisão` | **Implementado em 2026-12-27** (branch `feat/web-onboarding-and-organization-switcher`; [interface web](architecture/WEB_FRONTEND.md), seção 3.2; [página de aceite](architecture/INVITATIONS.md), seção 13; [registro](#autenticação-onboarding-e-seletor-de-organização-web-04)). Primeiras telas do produto, sobre os contratos que o backend já tinha. **Depois do login** a pessoa chega a `/home`, que só encaminha: sem organização, ao formulário de criação; com uma organização ativa, à página dela; nos demais casos, à lista. **Criação** (`/new-organization`): nome e identificador conferidos antes do envio com as regras do backend, chave de idempotência derivada do conteúdo (reenviar depois de uma resposta que não chegou não cria duas), recusas do backend postas no campo a que se referem; a atomicidade (organização, `OWNER`, plano FREE, consumo inicial e auditoria) continua sendo a do `ORG-02`, sem mudança. **Lista e seletor** (`/organizations` e o cabeçalho de toda página interna): cada organização com o papel da pessoa; a suspensa continua visível, rotulada e explicada. **Página da organização** (`/overview?organization=<id>`): papel, dados e situação lidos da resposta; suspensa, inexistente ou alheia têm estado próprio, e alheia é indistinguível de inexistente. **A organização da tela vem do endereço** e nada é compartilhado entre abas: duas abas trabalham em organizações diferentes sem interferência. **Aceite de convite** (`/invitation#token=…`): o token fica no fragmento, que o navegador não envia ao servidor; abrir o link não aceita nada; quem está sem sessão entra em outra aba e volta; o aceite é um pedido explícito, e as recusas finais dizem o motivo sem revelar a organização. **Sair** encerra a sessão da aplicação e a do Keycloak; **sessão encerrada** é anunciada uma vez e preserva o que foi digitado. Nenhuma autenticação paralela ao Keycloak. **Backend:** a sessão passa a publicar `displayName` (contrato OpenAPI atualizado); quatro páginas novas no catálogo de páginas, com a mesma política de conteúdo; seletores dos alertas e painéis estendidos a elas. Nenhuma migration, nenhuma dependência nova. **Executado:** lint sem achados; 714 testes de módulos (eram 589); 391 de navegador sobre o build (eram 162) e 15 contra o ambiente real com o Keycloak (eram 7); smoke da imagem com 50 verificações (eram 42), agora nas seis páginas; seis larguras de 1440 a 360 px; axe em cada página e estado; gate completo do backend com 2.864 testes (eram 2.835). As mutações estão no registro. **A revisão independente achou 15 defeitos, nenhum alto, todos corrigidos antes do primeiro commit**; os três de maior efeito eram na página do convite (o link de pular para o conteúdo e a troca de link na mesma aba perdiam ou trocavam o token) e no texto de ajuda do identificador. **Herdado do `WEB-03`, feito:** o aviso "Em construção", a primeira pergunta e a chamada final da landing passaram a dizer o que existe hoje. **Jornada de primeiro acesso completa:** atendido de ponta a ponta no navegador contra o ambiente real (entrar, criar a organização, chegar à página dela como proprietária; ser convidado, entrar a partir do convite, aceitar e chegar à organização). **Limite:** o convite ainda é emitido pela API; a tela de emissão é do `WEB-06`. As demais limitações e as decisões tomadas estão no registro |
+| WEB-04 | Autenticação, onboarding e seletor de organização | Jornada de primeiro acesso completa | WEB-02, ORG-03 | `Entregue para revisão` | **Integrado na `main` em 2026-12-27** pelo responsável (PR 100, merge `54a1647`; conteúdo igual ao revisado. No pipeline do merge, 1 dos 474 testes de navegador falhou por um defeito do verificador de acessibilidade dos testes, e não da tela: [verificação](#verificação-da-main-depois-do-pr-100)). O aceite formal ainda não foi registrado, por isso o status não muda e o item não entra nos indicadores. **Implementado em 2026-12-27** (branch `feat/web-onboarding-and-organization-switcher`; [interface web](architecture/WEB_FRONTEND.md), seção 3.2; [página de aceite](architecture/INVITATIONS.md), seção 13; [registro](#autenticação-onboarding-e-seletor-de-organização-web-04)). Primeiras telas do produto, sobre os contratos que o backend já tinha. **Depois do login** a pessoa chega a `/home`, que só encaminha: sem organização, ao formulário de criação; com uma organização ativa, à página dela; nos demais casos, à lista. **Criação** (`/new-organization`): nome e identificador conferidos antes do envio com as regras do backend, chave de idempotência derivada do conteúdo (reenviar depois de uma resposta que não chegou não cria duas), recusas do backend postas no campo a que se referem; a atomicidade (organização, `OWNER`, plano FREE, consumo inicial e auditoria) continua sendo a do `ORG-02`, sem mudança. **Lista e seletor** (`/organizations` e o cabeçalho de toda página interna): cada organização com o papel da pessoa; a suspensa continua visível, rotulada e explicada. **Página da organização** (`/overview?organization=<id>`): papel, dados e situação lidos da resposta; suspensa, inexistente ou alheia têm estado próprio, e alheia é indistinguível de inexistente. **A organização da tela vem do endereço** e nada é compartilhado entre abas: duas abas trabalham em organizações diferentes sem interferência. **Aceite de convite** (`/invitation#token=…`): o token fica no fragmento, que o navegador não envia ao servidor; abrir o link não aceita nada; quem está sem sessão entra em outra aba e volta; o aceite é um pedido explícito, e as recusas finais dizem o motivo sem revelar a organização. **Sair** encerra a sessão da aplicação e a do Keycloak; **sessão encerrada** é anunciada uma vez e preserva o que foi digitado. Nenhuma autenticação paralela ao Keycloak. **Backend:** a sessão passa a publicar `displayName` (contrato OpenAPI atualizado); quatro páginas novas no catálogo de páginas, com a mesma política de conteúdo; seletores dos alertas e painéis estendidos a elas. Nenhuma migration, nenhuma dependência nova. **Executado:** lint sem achados; 714 testes de módulos (eram 589); 391 de navegador sobre o build (eram 162) e 15 contra o ambiente real com o Keycloak (eram 7); smoke da imagem com 50 verificações (eram 42), agora nas seis páginas; seis larguras de 1440 a 360 px; axe em cada página e estado; gate completo do backend com 2.864 testes (eram 2.835). As mutações estão no registro. **A revisão independente achou 15 defeitos, nenhum alto, todos corrigidos antes do primeiro commit**; os três de maior efeito eram na página do convite (o link de pular para o conteúdo e a troca de link na mesma aba perdiam ou trocavam o token) e no texto de ajuda do identificador. **Herdado do `WEB-03`, feito:** o aviso "Em construção", a primeira pergunta e a chamada final da landing passaram a dizer o que existe hoje. **Jornada de primeiro acesso completa:** atendido de ponta a ponta no navegador contra o ambiente real (entrar, criar a organização, chegar à página dela como proprietária; ser convidado, entrar a partir do convite, aceitar e chegar à organização). **Limite:** o convite ainda é emitido pela API; a tela de emissão é do `WEB-06`. As demais limitações e as decisões tomadas estão no registro |
 | WEB-05 | Dashboard | Somente dados reais do backend | WEB-07, ENT-05 | `Pendente` | — |
 | WEB-06 | Membros e convites | Conforme matriz; autorização efetiva no backend | WEB-04, ACC-04 | `Pendente` | Herda do `WEB-03`: trocar a ilustração da lista de membros da landing por captura real da tela e rever o aviso "Em construção" |
 | WEB-07 | Projetos, detalhes e tarefas | CRUD, estados, conflitos de versão tratados | WEB-04, TSK-03 | `Pendente` | Herda do `WEB-03`: trocar a ilustração do projeto da landing por captura real da tela e rever o aviso "Em construção" |
@@ -1163,7 +1172,7 @@ Leitura dos resultados:
 | Saturação real do pool, resposta `403`, recusa por `readinessState`, erro de SQL em changeset novo | Nenhuma rota de negócio segura conexão ou nega por permissão; os demais exigem reconstruir a imagem | Seção "Não validado em runtime" de cada [runbook](operations/runbooks/README.md) |
 | Execução em arm64 | Só `linux/amd64` disponível | A definir |
 | Chamadas ao sandbox do PagBank | Sem credencial e sem autorização | `PAY-00`, `PAY-11` |
-| E2E de navegador das jornadas de produto | A fundação, os componentes, a landing e o onboarding são exercitados (391 testes sobre o build, 15 contra o ambiente real). As 24 jornadas positivas e as 16 negativas dependem das demais telas | `WEB-12`, `VAL-01` |
+| E2E de navegador das jornadas de produto | A fundação, os componentes, a landing e o onboarding são exercitados (393 testes sobre o build, 15 contra o ambiente real). As 24 jornadas positivas e as 16 negativas dependem das demais telas | `WEB-12`, `VAL-01` |
 | Testes de navegador contra o ambiente real, no pipeline | `npm run e2e:runtime` precisa do ambiente do Compose em execução; hoje roda localmente | `WEB-12` |
 | Firefox e WebKit | Só o Chromium é exercitado | `WEB-12` |
 | Landing em modo de alto contraste do sistema (`forced-colors`), no Safari e com leitor de tela | Nenhum teste cobre; o axe e a medição de contraste verificam só o que é automatizável no Chromium | `WEB-11` |
@@ -1484,6 +1493,66 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 100
+
+Sobre `54a1647`, merge do `WEB-04` feito pelo responsável em 2026-12-27.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff cf4ea3d origin/main` | Vazio: a `main` é igual ao último commit revisado no PR |
+| A mesma árvore antes do merge | Checks do PR 100 em `cf4ea3d` | 11 de 11 com sucesso, incluído o teste que depois falhou |
+| Pipeline do commit de merge | GitHub Actions | [`CodeQL`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52181124165) com sucesso nas duas análises. [`CI`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52181124129): **seis jobs com sucesso, um com falha e um pulado.** `Frontend lint, tests and build` falhou em 1 dos 474 testes de navegador (390 aprovados, 83 ignorados): `overview.spec.js`, "has no automatically detectable accessibility problem", no projeto de desktop, com `color-contrast` em `.nx-toast__title` e `.nx-toast__message`. `Container image, vulnerability scan and smoke test` não rodou, porque depende dele |
+| PRs abertos | `GET /pulls?state=open` | Nenhum no momento da verificação |
+
+**Causa raiz: o teste, e não a tela.** O aviso "Organização criada" não aparece de uma vez. O
+Bootstrap o desenha sem opacidade, espera a duração de uma transição e só então o faz surgir;
+medido em Chromium, são cerca de 150 ms sem opacidade e 150 ms de fade. O teste esperava o aviso
+com `toBeVisible`, que o Playwright dá como verdadeiro já no primeiro desses instantes (um elemento
+sem opacidade tem caixa), e chamava o axe em seguida. Quando a análise caía dentro do fade, o axe
+lia o texto esmaecido e acusava contraste insuficiente em um estado que ninguém lê. Em repouso o
+aviso passa. A falha é rara (80 execuções seguidas do teste passaram nesta máquina antes de
+qualquer mudança), por isso a prova foi forçada: com as transições desaceleradas pelo relógio de
+animações do navegador, a análise feita durante o fade reproduz, toda vez, exatamente o erro do
+pipeline.
+
+**Correção (branch `fix/accessibility-check-page-at-rest`), no verificador comum, e não só no
+teste que falhou:** `expectAccessible` passa a analisar a página em repouso. Antes do axe ele
+espera que nada esteja entre dois estados, por dois sinais, porque nenhum cobre as duas etapas: as
+classes que o Bootstrap mantém no componente (`showing`, `hiding`, `collapsing`), único indício da
+espera que antecede o fade, e toda transição ou animação em curso que tenha fim. A que se repete
+para sempre (indicador de carregamento, esqueleto) é o repouso do elemento e não é esperada. Se a
+página não para em cinco segundos, o teste falha dizendo o que ainda se move. Os 36 pontos em que
+os testes chamam o verificador ficam cobertos, e as próximas telas, com diálogos, painéis e avisos,
+nascem sem a corrida. Nenhuma regra do axe foi desligada, nenhum elemento foi excluído da análise e
+nenhum teste foi removido ou afrouxado: o contraste de repouso continua sendo medido como antes.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Reprodução da falha, antes da correção | Sondagem em Chromium com `Animation.setPlaybackRate` e análise durante o fade | O mesmo erro do pipeline: `color-contrast` em `.nx-toast__title` e `.nx-toast__message` |
+| Testes novos do verificador | `accessibility-check.spec.js` (2 testes, só no desktop) | Aprovados: a análise espera um aviso que ainda está surgindo, e a página que nunca para é recusada com o nome do que se move |
+| Mutações do verificador | 4, uma a uma: sem a espera; sem o sinal das classes; sem o sinal das animações; esperando também as animações sem fim | **4 de 4 detectadas**; arquivo restaurado e conferido byte a byte |
+| Lint da interface | `npm run lint` | Sem achados |
+| Testes de módulos | `npm test` | 714 em 26 arquivos, 0 falhas (inalterados) |
+| Navegador sobre o build | `npm run e2e -- --trace off` | **393 aprovados, 85 ignorados, 0 falhas** (eram 391 e 83: +2 testes, que o projeto de telefone pula) |
+| Repetição dos testes de acessibilidade | `npx playwright test -g "accessib" --repeat-each=10` | 320 aprovados, 20 ignorados, 0 falhas |
+| Repetição do teste que falhou no pipeline | `overview.spec.js:316`, projeto de desktop, `--repeat-each=100` | 100 de 100 aprovados |
+| Navegador contra o ambiente real | `npm run e2e:runtime`, imagem do commit `0b0ed77` (o código de produto da `main`) | 15 aprovados |
+
+**Achados do Code Review feito antes do commit, sobre os arquivos relidos do disco:**
+
+| Severidade | Achado | Correção |
+|---|---|---|
+| Média | Os dois testes novos tinham a própria corrida: o aviso fecha sozinho seis segundos depois de aparecer, e cada cenário o mantém na tela por vários segundos. Em uma máquina lenta o fechamento cairia no meio do cenário e decidiria o resultado. A folga era pequena por construção, e não por medição: o segundo cenário espera os cinco segundos do verificador, e o aviso fecha aos seis | O foco do teclado fica no botão de fechar do aviso, porque o Bootstrap só agenda o fechamento enquanto não há ponteiro sobre o aviso nem foco dentro dele. Sondado em Chromium: com o foco, o aviso continua na tela depois de 7,5 s; sem o foco, some |
+| Baixa | A afirmação final do primeiro teste ("o verificador só voltou com o aviso pronto") usava uma espera com novas tentativas, que passaria mesmo se o verificador tivesse voltado cedo | Leitura única da opacidade, sem espera |
+| Baixa | A mensagem de página que não para chamava de "pseudo-elemento" qualquer animação sem alvo, e não nomeava o pseudo-elemento quando ele existia | O alvo é nomeado com o pseudo-elemento (`button…::after`), e a ausência de alvo é dita como tal |
+
+Todas as verificações da tabela acima foram repetidas depois dessas correções, e os números são os
+da árvore final.
+
+O job que falhou na `main` não foi reexecutado: uma segunda execução verde não corrigiria a causa
+e apagaria da página do commit o sinal de que o teste é instável. A `main` volta a ter o pipeline
+completo, incluída a imagem e o smoke test, no commit de merge desta correção.
 
 ### Verificação da `main` depois do PR 99
 

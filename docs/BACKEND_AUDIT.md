@@ -571,10 +571,14 @@ Nada nesta seção altera código do backend além do que o `WEB-01` precisou pa
 | P0 completo | 65 / 116 (56,0%) | 67 / 116 (57,8%) | 68 / 116 (58,6%) | 69 / 116 (59,5%) | 70 / 116 (60,3%) |
 | Projeto completo | 65 / 127 (51,2%) | 67 / 127 (52,8%) | 68 / 127 (53,5%) | 69 / 127 (54,3%) | 70 / 127 (55,1%) |
 
-As três últimas colunas são projeção, não resultado. O `WEB-01`, o `WEB-02` e o `WEB-03` foram
-integrados na `main` pelo responsável em 2026-12-27 (PRs 97, 98 e 99, merges `6915497`, `9bbfc1a` e
-`1c53173`, pipelines verdes), mas o aceite formal de nenhum dos três foi registrado: nenhum conta
-ainda. Dentro do backend
+As três últimas colunas são projeção, não resultado. O `WEB-01`, o `WEB-02`, o `WEB-03` e o
+`WEB-04` foram integrados na `main` pelo responsável em 2026-12-27 (PRs 97 a 100, merges `6915497`,
+`9bbfc1a`, `1c53173` e `54a1647`), mas o aceite formal de nenhum dos quatro foi registrado: nenhum
+conta ainda. Com o aceite também do `WEB-04`, o P0 completo iria a 71 / 116 (61,2%) e o projeto
+completo a 71 / 127 (55,9%). Os pipelines dos três primeiros merges ficaram verdes; no do quarto,
+um teste de navegador falhou por um defeito do verificador de acessibilidade dos próprios testes,
+e não de uma tela (causa e correção no
+[checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-100)). Dentro do backend
 do P0, infraestrutura e segurança passaram de 20 para 22 de 35 (62,9%). Os três itens funcionais que
 faltam (`ISO-04`, `ISO-05` e `AUD-02`) fecham com as tabelas e os eventos de pagamentos.
 
@@ -645,9 +649,13 @@ precisaria existir. Corrigir o `R-19` continua recomendado.
 
 ### 13.7 Parecer
 
-**GO para a sequência de telas.** O `WEB-03` foi integrado em 2026-12-27 (PR 99, merge `1c53173`),
-com o pipeline do merge verde; o `WEB-04` está em revisão. Continuam com o responsável, sem travar
-as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
+**GO para a sequência de telas, depois de integrada a correção do verificador de acessibilidade
+dos testes.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge `54a1647`). No pipeline desse
+merge um teste de navegador falhou por analisar um aviso no meio do fade-in: defeito do teste,
+reproduzido e corrigido em branch própria
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-100)). A tela de membros e
+convites (`WEB-06`) só é publicada sobre uma `main` com o pipeline verde. Continuam com o
+responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04` toleram (seção 13.6) e que convém fechar
 antes das telas de membros, projetos e tarefas, cujas alterações não são todas de uso único.

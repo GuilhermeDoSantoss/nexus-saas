@@ -220,7 +220,11 @@ frontend/
   `expectAccessible` (`tests/e2e/support/accessibility.js`), e não o axe direto: o axe deixa sem
   decisão o texto sobre gradiente, imagem ou pseudo-elemento e o texto da mesma cor do fundo, e o
   verificador comum mede esses casos, por amostragem ao longo do gradiente, e reprova o que não
-  consegue medir (camada translúcida, opacidade reduzida, imagem atrás do texto).
+  consegue medir (camada translúcida, opacidade reduzida, imagem atrás do texto). Ele analisa a
+  página em repouso: espera terminar o que está aparecendo ou sumindo (as etapas intermediárias do
+  Bootstrap e toda transição que tem fim) e, se a página não parar, falha dizendo o que ainda se
+  move. Um aviso lido no meio do fade-in tem menos contraste do que em repouso, e `toBeVisible` já
+  vale com opacidade zero. O teste continua responsável por esperar o que ainda vai ser criado.
 - Imagens com `alt`; ícones decorativos com `aria-hidden="true"`.
 
 ## 7. CSS
