@@ -20,8 +20,10 @@
 > kept nowhere. The first part of `WEB-07` delivered the projects screens: the list with the usage
 > of the plan, creation, and the page of a project with edition, archiving and participants. An
 > edition that finds the project changed by someone else keeps what was typed, shows the current
-> version and is never sent again by the page. The other screens (tasks, dashboard, plans, audit,
-> payments) come in the next deliveries.
+> version and is never sent again by the page. The second part of `WEB-07` added the tasks to the page
+> of a project: a board and an equivalent list, filters kept in the address, creation, edition and the
+> changes of state the life cycle allows, by button, dialog or drag. The other screens (dashboard, plans,
+> audit, payments) come in the next deliveries.
 
 Decisão: [ADR-010](../adr/ADR-010-framework-free-frontend.md). Regras de código:
 [`guidelines_frontend.md`](../../.junie/guidelines_frontend.md). Sessão e login:
@@ -39,18 +41,17 @@ Decisão: [ADR-010](../adr/ADR-010-framework-free-frontend.md). Regras de códig
 | `/overview?organization=<id>` | `frontend/overview.html` | Página de uma organização: nome, identificador, situação e o papel da pessoa. Organização suspensa e organização que não é da pessoa têm estado próprio | Idem; quem não participa da organização recebe "não encontrada" |
 | `/members?organization=<id>` | `frontend/members.html` | Membros e convites de uma organização (seção 3.3): quem participa e com que papel, alteração de papel, remoção, criação de convite com o link mostrado uma única vez, lista de convites e revogação | Idem; o que a página oferece segue o papel da pessoa, e quem decide cada pedido é a API |
 | `/projects?organization=<id>` | `frontend/projects.html` | Projetos de uma organização (seção 3.4): a lista, com a situação de cada um, o uso do plano (quantos projetos ativos de quantos o plano permite) e a criação | Idem; proprietário e administrador veem todos os projetos, os demais papéis só aqueles de que participam |
-| `/project?organization=<id>&project=<id>` | `frontend/project.html` | Um projeto (seção 3.4): dados, edição, arquivamento e participantes. Uma edição que encontra o projeto alterado por outra pessoa mantém o que foi digitado e mostra a versão atual | Idem; projeto inexistente, de outra organização ou que o papel não lê recebe o mesmo "não encontramos este projeto" |
+| `/project?organization=<id>&project=<id>` | `frontend/project.html` | Um projeto (seção 3.4): dados, edição, arquivamento e participantes; e as suas tarefas (seção 3.5), em quadro ou em lista, com filtros, criação, edição e mudança de situação. Uma edição que encontra o projeto ou a tarefa alterados por outra pessoa mantém o que foi digitado e mostra a versão atual | Idem; projeto inexistente, de outra organização ou que o papel não lê recebe o mesmo "não encontramos este projeto" |
 | `/invitation#token=<token>` | `frontend/invitation.html` | Aceite de um convite recebido por link | Qualquer pessoa abre; só aceita quem entrou com o e-mail convidado e confirmado |
 | `/styleguide.html` | `frontend/styleguide.html` | Referência do Design System, com cada componente e seus estados | Só o servidor de desenvolvimento; não entra no build nem na imagem |
 
 Quem entra hoje cria uma organização, alterna entre as de que participa, aceita um convite
-recebido por link (seção 3.2), convida pessoas, administra os membros (seção 3.3) e cria e conduz
-projetos com os seus participantes (seção 3.4). Tarefas, dashboard, planos e auditoria ainda não
-têm tela.
+recebido por link (seção 3.2), convida pessoas, administra os membros (seção 3.3) e conduz projetos
+(seção 3.4) e as suas tarefas (seção 3.5). Dashboard, planos e auditoria ainda não têm tela.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links das seções e o botão Entrar; a faixa 'Em construção', que diz que hoje a pessoa entra com a sua conta, cria organizações, alterna entre elas, convida pessoas, administra os membros, aceita um convite recebido e cria e conduz projetos com os seus participantes; título 'Projetos e tarefas da sua empresa em um só lugar'; botões Entrar e Conhecer os recursos; à direita, a ilustração de um projeto com quatro tarefas e o uso do plano, com a legenda 'Ilustração com dados de exemplo. A tela de tarefas ainda não está disponível.'."><br><sub>Landing page: o que o visitante vê ao abrir.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links das seções e o botão Entrar; a faixa 'Em construção', que diz que hoje a pessoa entra com a sua conta, cria organizações, alterna entre elas, convida pessoas, administra os membros, aceita um convite recebido e conduz projetos com participantes e tarefas, e que as telas de planos e de auditoria ainda estão sendo construídas; título 'Projetos e tarefas da sua empresa em um só lugar'; botões Entrar e Conhecer os recursos; à direita, a ilustração de um projeto com quatro tarefas e o uso do plano, com a legenda 'Ilustração com dados de exemplo.'."><br><sub>Landing page: o que o visitante vê ao abrir.</sub></td>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-organization-creation.light.png" alt="Formulário de primeiro acesso em 1440 px, depois do login pelo Keycloak: cabeçalho com a marca, o seletor 'Organizações' e o menu da conta com o nome da pessoa sintética; título 'Crie sua organização' com as boas-vindas; campo 'Nome da organização' preenchido com Agência Lume Digital; campo 'Identificador' com agencia-lume-digital, derivado do nome, e a ajuda de que ele é único na plataforma e não pode ser alterado depois; botão 'Criar organização'; quadro 'O que acontece ao criar': a pessoa passa a ser a proprietária, a organização começa no plano FREE com até 5 projetos ativos, e a criação fica na trilha de auditoria."><br><sub>Primeiro acesso: quem não participa de nenhuma organização chega direto ao formulário.</sub></td>
   </tr>
   <tr>
@@ -70,12 +71,24 @@ têm tela.
     <td width="50%" valign="top"><img src="../assets/screenshots/web-project-version-conflict.light.png" alt="Diálogo 'Editar projeto' sobre a página do projeto, em 1440 px, depois de um salvamento recusado porque outra pessoa alterou o projeto. No topo, o aviso 'O projeto mudou enquanto você editava', que diz que as alterações ainda não foram salvas. Abaixo, um quadro diz que outra pessoa alterou o mesmo campo, mostra o nome atual, 'Portal de autoatendimento', avisa que salvar de novo substitui a versão atual e oferece o botão 'Usar a versão atual'. O campo 'Nome' continua com o que a pessoa tinha digitado, 'Portal do cliente e de parceiros'. No fim, os botões 'Salvar alterações' e 'Cancelar'."><br><sub>Duas pessoas editaram o mesmo projeto. O que foi digitado fica, a versão atual aparece no mesmo diálogo, e só um segundo envio, feito pela pessoa, a substitui.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-project-details.light.png" alt="Página do projeto Portal do cliente em 1440 px, vista pela proprietária: o caminho de volta para os projetos da organização, o nome, a situação 'Ativo', a data de criação e os botões 'Editar' e 'Arquivar'; o cartão 'Descrição'; o cartão 'Participantes', com o botão 'Adicionar participantes' e três pessoas com a data desde que participam: Carla Synthetic e Bruno Synthetic, com o botão 'Remover', e Ana Synthetic, com a marca 'Você' e o botão 'Sair do projeto'; por fim, a nota de que a tela de tarefas do projeto ainda está sendo construída."><br><sub>Página de um projeto. <a href="../assets/screenshots/web-project-archived-mobile.light.png">Um projeto arquivado, em 390 px</a>: só consulta, sem nenhum botão de alteração.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-project-details.light.png" alt="Página do projeto Portal do cliente em 1440 px, vista pela proprietária: o caminho de volta para os projetos da organização, o nome, a situação 'Ativo', a data de criação e os botões 'Editar' e 'Arquivar'; o cartão 'Descrição'; a seção 'Tarefas', com o botão 'Nova tarefa', o filtro por responsável, a escolha entre quadro e lista e as cinco colunas do quadro, ainda sem nenhuma tarefa; e o começo do cartão 'Participantes', com o botão 'Adicionar participantes' e as pessoas com a data desde que participam."><br><sub>Página de um projeto. <a href="../assets/screenshots/web-project-archived-mobile.light.png">Um projeto arquivado, em 390 px</a>: só consulta, sem nenhum botão de alteração.</sub></td>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-project-creation-plan-limit.light.png" alt="Diálogo 'Novo projeto' sobre a página de projetos, em 1440 px, depois de uma criação recusada: o aviso 'O plano não tem vaga para outro projeto ativo' diz que nada foi criado, que arquivar um projeto que não esteja mais em uso libera uma vaga, e que o plano PRO permite mais projetos ativos, com a contratação pelo Nexus ainda não disponível. O campo 'Nome' continua com 'Central de relatórios'. Atrás do diálogo, a lista de projetos e o cartão de uso do plano com o medidor cheio, em cor de atenção."><br><sub>O sexto projeto no plano FREE: a API recusa, e a tela diz o que libera uma vaga. Sobre o PRO, só o proprietário lê.</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-project-creation.light.png" alt="Diálogo 'Novo projeto' sobre a página de projetos, em 1440 px: campo 'Nome' preenchido com Portal do cliente e com o anel de foco, campo 'Descrição (opcional)' preenchido, a ajuda de cada campo com o limite de caracteres e os botões 'Criar projeto' e 'Cancelar'. No canto, três avisos 'Projeto criado', um de cada projeto criado logo antes."><br><sub>Criação de projeto.</sub></td>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-project-participants-addition.light.png" alt="Diálogo 'Adicionar participantes a Portal do cliente' sobre a página do projeto, em 1440 px: a explicação de que quem participa passa a ver o projeto e, se não tiver o papel de leitor, pode receber tarefas dele; a confirmação 'Bruno Synthetic agora participa de Portal do cliente.'; a lista de pessoas ativas da organização, com o botão 'Adicionar' para Carla Synthetic e o selo 'Já participa' para Ana Synthetic, com a marca 'Você', e para Bruno Synthetic; e o botão 'Concluir'."><br><sub>Participantes: o diálogo continua aberto para adicionar várias pessoas, e cada adição é confirmada nele.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-tasks-board.light.png" alt="Seção 'Tarefas' da página de um projeto em 1440 px, vista pela proprietária, no quadro: o botão 'Nova tarefa', o filtro 'Responsável' em 'Todos os responsáveis' e a escolha entre 'Quadro', marcado, e 'Lista'. Cinco colunas, cada uma com o número de tarefas: A fazer, 2; Em andamento, 2; Bloqueadas, 1; Concluídas, 1; Canceladas, 1. Cada cartão traz o título, o prazo, quando há, o responsável ou 'Sem responsável' e um botão com o passo mais comum: Iniciar, Concluir, Retomar ou Reabrir; a tarefa cancelada não tem botão. 'Aprovar o orçamento de mídia', em andamento e com prazo em 27 de dezembro de 2026, tem a marca 'Atrasada'. Abaixo começa o cartão 'Participantes'."><br><sub>Tarefas de um projeto em quadro. O cartão oferece o passo mais comum; as outras mudanças ficam no diálogo da tarefa, e arrastar é um extra para o mouse.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-tasks-list.light.png" alt="A mesma seção em 1440 px, na lista: os filtros 'Responsável' e 'Situação' e a escolha entre 'Quadro' e 'Lista', esta marcada. As mesmas sete tarefas, uma por linha, com o título, o prazo, quando há, o responsável ou 'Sem responsável', a situação em um selo e o mesmo botão que o cartão do quadro oferece; a cancelada não tem botão. 'Aprovar o orçamento de mídia' tem a marca 'Atrasada' ao lado do prazo."><br><sub>As mesmas tarefas em lista, com os mesmos botões. A vista e os filtros ficam no endereço: recarregar ou compartilhar o link mantém a escolha.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-task-details.light.png" alt="Diálogo de uma tarefa, 'Aprovar o orçamento de mídia', sobre o quadro, em 1440 px: situação 'Em andamento' com a marca 'Atrasada', responsável Carla Synthetic, prazo em 27 de dezembro de 2026, quando e por quem foi criada, quando foi atualizada e a frase 'Esta tarefa não tem descrição.'. Sob 'Mudar a situação', os botões 'Concluir', 'Bloquear', 'Voltar para A fazer' e 'Cancelar tarefa'; separado deles, o botão 'Editar tarefa'."><br><sub>Uma tarefa: só aparecem as mudanças que o ciclo de vida permite a partir da situação atual.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-task-creation.light.png" alt="Diálogo 'Nova tarefa' sobre a página do projeto, em 1440 px: campo 'Título' preenchido com Produzir as peças para redes sociais e com o anel de foco, campo 'Descrição (opcional)' preenchido, campo 'Responsável' com Bruno Synthetic e a ajuda de que podem receber tarefas os participantes do projeto, menos quem tem o papel de leitor, e campo 'Prazo (opcional)' com 04/01/2027 e a ajuda de que é o último dia para concluir e de que não há lembrete automático; botões 'Criar tarefa' e 'Cancelar'."><br><sub>Criação de tarefa: responsável e prazo são opcionais.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-task-version-conflict.light.png" alt="Diálogo 'Editar tarefa' sobre o quadro, em 1440 px, depois de um salvamento recusado porque outra pessoa alterou a tarefa. No topo, o aviso 'A tarefa mudou enquanto você editava', que diz que as alterações ainda não foram salvas. Abaixo, um quadro diz que outra pessoa alterou o mesmo e que o que foi escrito continua nos campos, mostra o prazo atual, 1 de janeiro de 2027, avisa que salvar de novo substitui a versão atual e oferece o botão 'Usar a versão atual'. Seguem os campos 'Título', 'Descrição' e 'Responsável'; o campo 'Prazo' começa no fim da área visível."><br><sub>Duas pessoas mudaram o prazo da mesma tarefa: o mesmo tratamento do projeto, com a versão atual no próprio diálogo.</sub></td>
+    <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-tasks-mobile.light.png" width="260" alt="Tarefas de um projeto em 390 px, vistas por Bruno Synthetic, que é Membro: o filtro 'Responsável' em 'Minhas tarefas', o filtro 'Situação', a lista marcada e a nota de que, com o papel de membro, a pessoa muda a situação das tarefas atribuídas a ela e as demais alterações ficam com quem administra o projeto. Três tarefas atribuídas a ele, uma abaixo da outra, com prazo, situação e o botão do próximo passo: Iniciar, Concluir e Reabrir. Não há botão 'Nova tarefa'."><br><sub>Quem é Membro, no telefone: as próprias tarefas, e só a situação delas para mudar.</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-invitation-acceptance-mobile.light.png" width="260" alt="Aceite de convite em 390 px, para quem já tem sessão: título 'Aceitar convite'; o texto diz com que conta a pessoa entrou e que, ao aceitar, ela passa a participar da organização que enviou o convite, com o papel definido por quem convidou; a nota diz que o convite vale para o e-mail que o recebeu e só pode ser usado uma vez; botões 'Aceitar convite' e 'Agora não'."><br><sub>Convite aberto pelo link, em 390 px: abrir não aceita nada.</sub></td>
@@ -111,19 +124,21 @@ frontend/
 │   │   ├── home/                  início de quem entrou: para onde cada pessoa segue
 │   │   ├── organizations/         lista, criação e página de uma organização
 │   │   ├── members/               membros e convites de uma organização; aceite de convite
-│   │   ├── projects/              lista de projetos com o uso do plano; página de um projeto
+│   │   ├── projects/              lista de projetos com o uso do plano; página de um projeto, com
+│   │   │                          as suas tarefas em quadro ou em lista
 │   │   └── styleguide/            referência do Design System
 │   └── shared/
 │       ├── api/                   cliente HTTP, CSRF, Problem Details, mensagens de erro, sessão,
-│       │                          organizações, escopo de organização, paginação por cursor,
-│       │                          idempotência, caminho de um recurso
+│       │                          organizações, membros de uma organização, escopo de organização,
+│       │                          paginação por cursor, idempotência, caminho de um recurso
 │       ├── components/            início comum das páginas internas, cabeçalho com seletor de
 │       │                          organização, navegação e estados de uma organização, avatar,
 │       │                          botão ocupado, confirmação, diálogo, campos, estado vazio,
 │       │                          estado de erro, formulário, paginação, lista paginada, sessão
-│       │                          encerrada, ícone, toast, diálogo de alteração, o que as partes
-│       │                          de uma página pedem a ela, Tab retido enquanto um modal abre,
-│       │                          linha de detalhes de um item, item de uma pessoa, retorno do foco
+│       │                          encerrada, ícone, toast, diálogo de alteração, diálogo de edição
+│       │                          com versão, o que as partes de uma página pedem a ela, Tab retido
+│       │                          enquanto um modal abre, linha de detalhes de um item, item de uma
+│       │                          pessoa, retorno do foco
 │       ├── styles/                tokens, tema do Bootstrap, base, layout, componentes, fontes
 │       ├── brand/                 símbolo do Nexus (também é o favicon)
 │       └── utils/                 construção segura de DOM, cancelamento, página restaurada,
@@ -254,7 +269,7 @@ de entrada quando o navegador já tem sessão e mostra o aviso de sessão encerr
 
 | Bloco | Âncora | O que traz |
 |---|---|---|
-| Aviso de disponibilidade | — | "Em construção": o que funciona hoje (a entrada com a conta, a criação de organizações, a troca entre elas, os convites, a administração de membros, o aceite de um convite recebido e os projetos com os seus participantes) e que a tela de tarefas ainda está sendo construída |
+| Aviso de disponibilidade | — | "Em construção": o que funciona hoje (a entrada com a conta, a criação de organizações, a troca entre elas, os convites, a administração de membros, o aceite de um convite recebido e os projetos com participantes e tarefas) e que as telas de planos e de auditoria ainda estão sendo construídas |
 | Apresentação | — | Título, resumo, "Entrar", "Conhecer os recursos", o limite do FREE e a ilustração de um projeto |
 | Recursos | `#features` | Projetos com participantes, tarefas com responsável, prazo e situação, arquivamento e uso do plano aberto à equipe |
 | Colaboração | `#collaboration` | Três passos (criação da organização, convite por link, aceite pela pessoa convidada), a ilustração da lista de membros e o que cada um dos cinco papéis pode fazer |
@@ -276,9 +291,10 @@ Regras da página, que valem para qualquer texto público do produto:
   ainda não encontra todas as telas. Por isso o aviso "Em construção" é a primeira coisa do
   conteúdo, os passos da colaboração são descritos, e não escritos como ações que a página
   oferece, e a chamada final promete só o que existe: a entrada, a criação da organização, os
-  convites, a administração de membros e os projetos. O aviso encurta a cada tela entregue
-  (encurtou com `WEB-04`, com `WEB-06` e com a primeira parte do `WEB-07`; faltam as tarefas do
-  `WEB-07`, `WEB-05` e `WEB-08` a `WEB-10`) e sai com a última; a revisão `WEB-11` confere.
+  convites, a administração de membros, os projetos e as tarefas, e diz que o PRO ainda não pode ser
+  contratado. O aviso encurta a cada tela entregue (encurtou com `WEB-04`, com `WEB-06` e com as duas
+  partes do `WEB-07`; faltam `WEB-05` e `WEB-08` a `WEB-10`) e sai com a última; a revisão `WEB-11`
+  confere.
 - **Não promete mais do que a aplicação garante.** A senha fica no provedor de identidade, que faz
   parte do produto: a página diz que a aplicação não a recebe, e não que ela não é guardada. A
   auditoria é imutável para a aplicação; quem administra o banco está fora dessa garantia
@@ -288,13 +304,11 @@ Regras da página, que valem para qualquer texto público do produto:
   comercial.
 - **Ilustração é rotulada.** As duas figuras do produto são desenhadas com os componentes do
   Design System e dados de exemplo. Cada uma é uma imagem única para tecnologia assistiva
-  (`role="img"` com descrição) e traz uma legenda. A do projeto mostra um projeto com as suas
-  tarefas e diz "Ilustração com dados de exemplo. A tela de tarefas ainda não está disponível.":
-  a página do projeto existe (seção 3.4), e as tarefas chegam com a segunda parte do `WEB-07`. A da lista de
-  membros diz só "Ilustração com dados de exemplo.": a tela existe desde `WEB-06` (seção 3.3), e
-  a figura continua sendo um desenho, e não uma captura, porque o desenho acompanha a largura da
-  página e as capturas reais da tela ficam na documentação (seção 1). A descrição diz o que a
-  figura mostra, inclusive a tarefa sem responsável. O CSS delas fica num arquivo à parte
+  (`role="img"` com descrição) e traz a legenda "Ilustração com dados de exemplo.". As telas que
+  elas representam já existem (a lista de membros, seção 3.3; o projeto com as suas tarefas, seções
+  3.4 e 3.5), e as figuras continuam sendo desenhos, e não capturas: o desenho acompanha a largura da
+  página, e as capturas reais ficam na documentação (seção 1). A descrição diz o que cada figura
+  mostra, inclusive a tarefa sem responsável. O CSS delas fica num arquivo à parte
   (`entry-illustrations.css`).
 - **Um número, um só valor.** O limite do FREE e a validade do convite aparecem em mais de um
   lugar (texto, figura e descrição da figura). Um teste confere que todos dizem o mesmo e que
@@ -665,8 +679,7 @@ trilha e contra a própria superfície; só a diferença de tom entre a opção 
 
 Duas páginas: `/projects?organization=<id>`, com a lista de projetos, o uso do plano e a criação, e
 `/project?organization=<id>&project=<id>`, com um projeto, a edição, o arquivamento e os
-participantes. As tarefas do projeto são a segunda parte do `WEB-07` e ainda não têm tela: a
-página do projeto diz isso numa nota, em vez de não mostrar nada. As regras são todas do backend
+participantes. As tarefas, na mesma página do projeto, estão na seção 3.5. As regras são todas do backend
 ([projetos](PROJECTS.md), [acesso a projetos](PROJECT_ACCESS.md),
 [arquivamento](PROJECT_ARCHIVING.md), [participantes](PROJECT_PARTICIPANTS.md),
 [planos e limites](ENTITLEMENTS.md)); a tela mostra o que o papel da pessoa permite, diz as
@@ -773,8 +786,8 @@ para consulta, deixa de contar no limite do plano e **o arquivamento não pode s
 pedido leva a tag da versão que estava na tela quando a pessoa confirmou. Um `412` nunca é
 respondido com outro arquivamento: a página lê a versão atual, diz "O projeto mudou antes do
 arquivamento", e a pessoa decide de novo; se o que a outra pessoa fez foi arquivar, a tela diz
-isso como fato, e não como falha. Um projeto arquivado não oferece alteração nenhuma, a
-proprietário inclusive, e traz uma nota que explica.
+isso como fato, e não como falha. Um projeto arquivado não oferece alteração nenhuma, nem ao
+proprietário, e traz uma nota que explica.
 
 **Participantes.** A API responde um participante como identificador e data. Os nomes vêm de
 outra leitura, a lista de pessoas da organização (`GET /collaborators`), feita por um diretório da
@@ -842,6 +855,143 @@ a usar os mesmos módulos:
 | `utils/version-merge.js` | O que acontece com um formulário quando o recurso mudou no intervalo: campos adotados, conflitos e o que um `PATCH` parcial envia |
 | `utils/permissions.js`, `utils/app-routes.js` | As regras por papel e os endereços das duas páginas |
 
+### 3.5 Tarefas (`WEB-07`, segunda parte)
+
+As tarefas ficam dentro da página do projeto, entre a descrição e os participantes, e não numa
+página própria: quem abre um projeto quer ver o trabalho, e a resposta para "o que está atrasado e
+quem está com o quê" não pode custar outra navegação. As regras são do backend
+([tarefas](TASKS.md)); a tela mostra o que o papel permite, nunca oferece uma mudança que o ciclo de
+vida recusa e trata cada recusa pelo código. Nada mudou no backend nesta entrega.
+
+**Quadro e lista.** Duas formas de ver as mesmas tarefas, com os mesmos botões e o mesmo diálogo.
+
+| | Quadro | Lista |
+|---|---|---|
+| Abre por padrão | A partir de 992 px, onde as cinco colunas cabem | Abaixo disso |
+| Organização | Uma coluna por situação: A fazer, Em andamento, Bloqueadas, Concluídas e Canceladas | Das mais recentes às mais antigas, com a situação escrita em cada item |
+| Paginação | Cada coluna é uma lista própria, lida com o filtro de situação da API, dez por página | Vinte e cinco por página |
+| Filtros | Responsável | Responsável e situação |
+| Mudar a situação | Botão do cartão, diálogo ou arrastar o cartão | Botão do item ou diálogo |
+
+O quadro lê cada coluna em separado porque a alternativa, ler uma página de tarefas e reparti-la,
+mostraria a primeira página do projeto como se fosse o projeto inteiro: um projeto com muitas tarefas
+concluídas teria "A fazer" vazia. O número ao lado do nome da coluna é quantas tarefas a primeira
+página trouxe, com "+" quando há mais; a API não informa total, e a tela não inventa um. Onde as
+colunas não cabem, o quadro rola dentro de si mesmo e a página não.
+
+**Filtros no endereço.** A forma de ver, o responsável e a situação ficam no endereço (`view`,
+`assignee`, `status`): recarregar mantém, um link leva a escolha a outra pessoa, e duas abas veem o
+mesmo projeto de dois jeitos. "Minhas tarefas" é escrita como `assignee=me`, e não com o
+identificador: o link significa as tarefas de quem o abre. O endereço é entrada como qualquer
+outra: o que não é um valor conhecido, ou não tem a forma do identificador de uma pessoa, conta como
+ausente e nunca chega a um pedido. **Não há filtro
+de atrasadas nem de "sem responsável"**, porque a API não tem (seção 9).
+
+**O que cada papel faz.**
+
+| Papel | Tarefas |
+|---|---|
+| Proprietário, Administrador e Gestor | Criam, editam, atribuem e mudam a situação de qualquer uma |
+| Membro | Muda a situação das tarefas atribuídas a ele, e só isso; uma nota acima das tarefas explica |
+| Leitor | Só lê, e vê cada responsável pelo final do identificador (seção 3.4) |
+| Qualquer papel, num projeto arquivado | Só lê |
+
+**Mudar a situação.** O cartão oferece só o passo mais comum, num clique; o diálogo da tarefa, todos
+os que o ciclo de vida permite.
+
+| Situação | No cartão | No diálogo |
+|---|---|---|
+| A fazer | Iniciar | Iniciar, Cancelar tarefa |
+| Em andamento | Concluir | Concluir, Bloquear, Voltar para A fazer, Cancelar tarefa |
+| Bloqueada | Retomar | Retomar, Concluir, Cancelar tarefa |
+| Concluída | Reabrir | Reabrir |
+| Cancelada | — | — |
+
+- Uma mudança envia a situação e nada mais: nunca sobrescreve o título, o responsável ou o que
+  outra pessoa editou ao mesmo tempo.
+- Cancelar é a única mudança sem volta, e por isso é a única confirmada antes. No diálogo, a pergunta
+  aparece no próprio diálogo; um segundo por cima quebraria a retenção do foco dos dois.
+- Depois de uma mudança, só as colunas envolvidas são lidas de novo. Até que elas estejam desenhadas,
+  o cartão continua ocupado e não aceita outro pedido, nem pelo botão nem arrastando: ele ainda
+  mostra a situação que a tarefa já deixou. O aviso da mudança é anunciado; as colunas relidas, não.
+- **Arrastar é um extra para quem usa mouse**, e nunca o único caminho: o gesto do navegador não
+  existe no teclado, e os navegadores diferem em iniciá-lo pelo toque. Só aceitam o cartão as colunas
+  para as quais o ciclo de vida permite ir, destacadas enquanto ele está no ar. Soltar chama a mesma
+  função do botão, com a mesma confirmação antes de um cancelamento; soltar em outro lugar não faz
+  nada.
+
+**A tarefa mudou antes do pedido.** Um item da lista não traz versão. Por isso o botão do cartão e o
+gesto de arrastar leem a tarefa primeiro, comparam a situação dela com a que está na tela e só então
+enviam a alteração, com a tag dessa leitura (`If-Match`). Sem essa comparação, "Iniciar" num cartão
+desatualizado de uma tarefa já concluída seria aceito pelo backend como reabertura, porque de
+`DONE` se vai para `IN_PROGRESS`. Quando a situação já é outra, a tela não altera nada, diz "A tarefa
+mudou antes do seu pedido", com a situação atual, e mostra a tarefa onde ela está. Se a situação já é
+a pedida, o aviso é "Não havia nada a mudar": pode ter sido a própria pessoa, em outra aba ou numa
+tentativa que ficou sem resposta, e a tela não atribui a mudança a ninguém. No diálogo a
+comparação é pela versão que ele mostrou; se ele encontra uma tarefa mais nova do que a da lista, as
+tarefas são lidas de novo quando ele fecha. O `409 task.invalid_transition` recebe o mesmo tratamento:
+o backend julga a transição antes da versão, e a causa, para a pessoa, é a mesma.
+
+**Editar.** Título, descrição, responsável e prazo; a situação fica de fora, para que corrigir um
+título nunca conclua uma tarefa. O conflito de versão é o da edição de projeto (seção 3.4), agora num
+componente comum (`shared/components/edit-dialog.js`): o que foi digitado fica, a versão atual aparece
+no mesmo diálogo, e só um segundo envio, feito pela pessoa, a substitui. Uma mudança fora dos campos
+do formulário também é dita: quem corrige o título precisa saber que a tarefa foi cancelada nesse
+meio-tempo.
+
+**Criar.** A tarefa nasce em "A fazer". A rota não aceita chave de idempotência; uma criação que
+termina sem resposta é dita como não confirmada, sem botão de repetir, e as tarefas são lidas de novo
+quando o diálogo fecha. Pelo mesmo motivo, um diálogo que está fechando não aceita mais nada: durante
+os 150 ms da animação, um segundo clique ou Enter criaria a segunda tarefa. A regra está no componente
+comum (`shared/components/dialog.js`) e protege também a criação de projeto. Quando os filtros em uso escondem a tarefa recém-criada, o aviso de sucesso
+diz isso.
+
+**Responsável.** As opções são os participantes do projeto que não são leitores. A lista de
+participantes não informa papel, então a tela cruza duas leituras (participantes e membros). O
+formulário não espera por elas: abre na hora, com "Sem responsável" e quem responde pela tarefa hoje,
+e as demais pessoas entram em seguida. Se a leitura falha, o campo mantém o responsável como está, diz
+por quê, e o resto da tarefa pode ser salvo. Quem responde pela tarefa continua entre as opções mesmo
+que hoje não pudesse ser escolhido: sem isso, o campo mostraria outro valor e salvar o título trocaria
+o responsável em silêncio.
+
+**Prazo e atraso.** O prazo é um dia do calendário, sem hora nem fuso. "Atrasada" é calculado na tela:
+o dia passou, no calendário de quem olha, e a tarefa está em A fazer, Em andamento ou Bloqueada. No
+próprio dia do prazo ela ainda não está atrasada. A conta nunca converte o dia num instante, o que o
+deslocaria para a véspera a oeste de Greenwich; os testes rodam em São Paulo, UTC e Auckland.
+
+**Recusas próprias das tarefas** (as demais são as da seção 3.4):
+
+| Resposta | O que a pessoa lê | O que a tela faz |
+|---|---|---|
+| `412 task.version_mismatch`, `409 task.invalid_transition` | "A tarefa mudou antes do seu pedido", com a situação atual; na edição, "A tarefa mudou enquanto você editava" | Mostra a versão atual; nunca reenvia |
+| `422 task.assignee_not_participant`, `task.assignee_not_eligible` | O motivo, no campo do responsável | Mantém o diálogo e o que foi digitado |
+| `422 task.assignee_not_eligible` ao reabrir | "O responsável não pode receber esta tarefa de volta": quem a concluiu é hoje leitor | Nada é alterado; o texto diz que outro responsável, ou nenhum, precisa ser definido antes |
+| `400 task.invalid_title`, `task.invalid_description`, `task.invalid_due_date` | O erro no campo | Mantém o diálogo |
+| `404 task.not_found` | "Não encontramos esta tarefa" | Ao abrir a tarefa, explica no diálogo; numa alteração, lê também a página de novo |
+| `409 project.archived` | "Este projeto está arquivado" | Fecha o diálogo de detalhes, e a página passa a somente leitura |
+
+A recusa de uma alteração pedida num diálogo aparece nele, com o código de suporte quando há um, e a página inteira
+é lida de novo quando ele fecha, nunca por baixo dele: o papel da pessoa ou a situação do projeto pode
+ter mudado.
+
+**Alvos de toque.** Em telas de toque, o título de cada tarefa e o botão "Fechar" dos diálogos têm ao
+menos 44 px. O "Fechar" era menor em todos os diálogos do produto desde a primeira entrega; a correção
+está no tema compartilhado e vale para todos.
+
+**O que esta entrega acrescentou a `shared/`:**
+
+| Módulo | Responsabilidade |
+|---|---|
+| `components/edit-dialog.js` | A edição de um recurso com versão num diálogo, com o tratamento do `412`. Extraído da página do projeto, que passou a usá-lo |
+| `components/dialog.js` | Um diálogo que começou a fechar não recebe mais clique nem tecla |
+| `components/busy-button.js` | Ganhou `holdUntilRedrawn`: o botão que já agiu fica ocupado até a tela mostrar o resultado, sem perder o foco |
+| `components/fields.js` | Ganhou o campo de escolha (`selectField`) |
+| `api/organization-members.js` | A leitura da lista de membros, que as telas de membros e de tarefas usam |
+| `utils/cancellation.js` | Ganhou `unlessAborted`: deixar de esperar uma leitura compartilhada sem cancelá-la para os outros |
+| `utils/identifiers.js` | Ganhou `isIdentityId`: a forma do identificador de uma pessoa, que a API exige no filtro de responsável |
+| `utils/dates.js` | Ganhou as regras de um dia do calendário: escrever, comparar com hoje, nunca converter em instante |
+| `utils/permissions.js` | Ganhou as duas regras de tarefas: quem as administra e quem muda a situação |
+
 ## 4. Como a aplicação entrega a interface
 
 O jar não contém a interface e a imagem não contém Node.js. O build do frontend (`dist/`) é
@@ -901,7 +1051,8 @@ JavaScript: a sessão é um cookie `HttpOnly`, e nada é gravado em `localStorag
 | `shared/utils/version-merge.js` | O que fazer com um formulário quando o recurso mudou no intervalo (`mergeWithCurrent`) e o que um `PATCH` parcial envia (`changedFields`); funções puras, sem DOM e sem rede |
 | `shared/utils/identifiers.js` | A forma de um identificador de organização (UUID v4), a que o backend aceita; usada pelo escopo, pelos endereços e pela lista |
 | `shared/utils/roles.js` | Os cinco papéis em português e o que cada um permite, com as mesmas frases da landing (um teste compara). Código desconhecido vira "Participante", nunca o código cru nem um papel conhecido |
-| `shared/utils/cancellation.js` | Só a tarefa mais recente entrega resultado (`createLatestOnly`); união de sinais de cancelamento |
+| `organization-members.js` | `listMembers` (pelo escopo), com o papel de cada pessoa; usada pela tela de membros e pela escolha do responsável de uma tarefa |
+| `shared/utils/cancellation.js` | Só a operação mais recente entrega resultado (`createLatestOnly`); união de sinais de cancelamento; deixar de esperar uma leitura sem cancelá-la para os outros (`unlessAborted`) |
 
 ### 5.1 Regras do cliente
 
@@ -961,8 +1112,8 @@ textos da tabela (`client.refusal_without_body`), em vez de cair em "resposta fo
   página anterior.
 - **Versões.** A leitura devolve a tag junto do valor; a alteração a envia. Em `412`, a tela
   preserva o que foi digitado, mostra a versão atual e só substitui o que outra pessoa fez num
-  segundo envio, decidido pela pessoa (o projeto é o primeiro recurso com esse tratamento, seção
-  3.4); o cliente nunca reenvia com a tag nova por conta própria.
+  segundo envio, decidido pela pessoa (o projeto, seção 3.4, e a tarefa, seção 3.5, pelo mesmo
+  componente); o cliente nunca reenvia com a tag nova por conta própria.
 
 ### 5.3 Sessão encerrada
 
@@ -1077,9 +1228,9 @@ O `Dockerfile` copia os arquivos `*.html` por padrão e não precisa mudar.
 
 | Camada | O que prova | Onde | Quantidade |
 |---|---|---|---|
-| Módulos (Vitest, jsdom) | Cliente HTTP (CSRF, limite de tempo, cancelamento, versões, idempotência, sessão perdida), Problem Details, mensagens de erro, escopo de organização, paginação por cursor, sessão, construção de DOM sem interpretar marcação, componentes (formulário, estado de erro, paginação, sessão encerrada, diálogo de confirmação, avisos), recarga de página restaurada pelo histórico, contraste dos tokens, regras de lint; destino de quem entra, endereços das páginas e organização lida do endereço, identificadores, papéis, identificador derivado do nome, token do convite, cabeçalho com o seletor, API de organizações e o limite do FREE igual na landing e no formulário; datas, o que cada papel pode pedir na tela de membros, as regras da troca de papel, API de membros e convites, diálogo de formulário que não fecha com o pedido em curso, lista paginada e a apresentação de pessoas e convites; endereço e caminho de um projeto, API de projetos, o que o cartão de uso diz a cada papel, o diretório de nomes, a mescla de versões depois de um `412`, a página que perde a organização ou o projeto, Tab retido enquanto um modal abre e o retorno do foco | `frontend/tests/unit/` | 1.290 em 44 arquivos |
-| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento, onde os quatro componentes que trabalham com a API são operados de verdade | `frontend/tests/e2e/pages/` | 862 aprovados nos projetos desktop e mobile; 138 pulados no mobile, de propósito (teclado, iteração de larguras e os dois testes do próprio verificador de acessibilidade rodam no desktop) |
-| Navegador, aplicação real (Playwright) | A entrega: páginas e arquivos da imagem sob a política que a aplicação envia, login no Keycloak, sessão, cookie `HttpOnly`, nada em web storage, saída nas duas pontas. O contrato de que o cliente depende: token CSRF aceito, `ETag` devolvido, `412` para versão antiga e `428` sem versão, lista real percorrida por cursor, cursor recusado, `404` para organização alheia, sessão perdida anunciada uma vez e retomada por login em outra aba. A jornada de onboarding: organização criada pelo formulário, troca pelo seletor com duas abas em organizações diferentes, convite recusado para a conta errada e ainda válido, aceite pela pessoa convidada depois de entrar em outra aba, sessão perdida fechando as páginas; e as páginas internas devolvendo o visitante sem sessão à entrada. A jornada de membros e convites, numa organização criada para ela: convite emitido na tela com o link lido uma única vez; o único proprietário sem poder se rebaixar nem sair; aceite pela pessoa convidada, que passa a ler os membros com o papel recebido; troca de papel refletida na página de quem mudou; remoção com perda imediata do acesso; convite revogado na tela, cujo link passa a ser recusado. A jornada de projetos: criação pela tela, uso do plano até o limite do FREE e a recusa do sexto projeto, participantes adicionados e removidos, o mesmo projeto editado em duas abas (a segunda recebe `412`, mantém o que digitou e só salva num segundo envio), arquivamento que devolve a vaga, e quem não participa sem ver o projeto. A criação de organizações respeita o limite de produção: com ele esgotado, os cenários que dependem de uma organização nova se declaram pulados, com o motivo | `frontend/tests/e2e/runtime/` | 29 |
+| Módulos (Vitest, jsdom) | Cliente HTTP (CSRF, limite de tempo, cancelamento, versões, idempotência, sessão perdida), Problem Details, mensagens de erro, escopo de organização, paginação por cursor, sessão, construção de DOM sem interpretar marcação, componentes (formulário, estado de erro, paginação, sessão encerrada, diálogo de confirmação, avisos), recarga de página restaurada pelo histórico, contraste dos tokens, regras de lint; destino de quem entra, endereços das páginas e organização lida do endereço, identificadores, papéis, identificador derivado do nome, token do convite, cabeçalho com o seletor, API de organizações e o limite do FREE igual na landing e no formulário; datas, o que cada papel pode pedir na tela de membros, as regras da troca de papel, API de membros e convites, diálogo de formulário que não fecha com o pedido em curso, lista paginada e a apresentação de pessoas e convites; endereço e caminho de um projeto, API de projetos, o que o cartão de uso diz a cada papel, o diretório de nomes, a mescla de versões depois de um `412`, a página que perde a organização ou o projeto, Tab retido enquanto um modal abre e o retorno do foco; ciclo de vida e atraso de uma tarefa, a mudança de situação sobre um cartão desatualizado, os filtros lidos do endereço, quem pode receber uma tarefa, dias do calendário em três fusos e o diálogo que não aceita entrada enquanto fecha | `frontend/tests/unit/` | 1.473 em 51 arquivos |
+| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento, onde os quatro componentes que trabalham com a API são operados de verdade | `frontend/tests/e2e/pages/` | 1.046 aprovados nos projetos desktop e mobile; 158 pulados num dos dois, de propósito (teclado, arrastar com o mouse, iteração de larguras e os dois testes do próprio verificador de acessibilidade rodam no desktop) |
+| Navegador, aplicação real (Playwright) | A entrega: páginas e arquivos da imagem sob a política que a aplicação envia, login no Keycloak, sessão, cookie `HttpOnly`, nada em web storage, saída nas duas pontas. O contrato de que o cliente depende: token CSRF aceito, `ETag` devolvido, `412` para versão antiga e `428` sem versão, lista real percorrida por cursor, cursor recusado, `404` para organização alheia, sessão perdida anunciada uma vez e retomada por login em outra aba. A jornada de onboarding: organização criada pelo formulário, troca pelo seletor com duas abas em organizações diferentes, convite recusado para a conta errada e ainda válido, aceite pela pessoa convidada depois de entrar em outra aba, sessão perdida fechando as páginas; e as páginas internas devolvendo o visitante sem sessão à entrada. A jornada de membros e convites, numa organização criada para ela: convite emitido na tela com o link lido uma única vez; o único proprietário sem poder se rebaixar nem sair; aceite pela pessoa convidada, que passa a ler os membros com o papel recebido; troca de papel refletida na página de quem mudou; remoção com perda imediata do acesso; convite revogado na tela, cujo link passa a ser recusado. A jornada de projetos: criação pela tela, uso do plano até o limite do FREE e a recusa do sexto projeto, participantes adicionados e removidos, o mesmo projeto editado em duas abas (a segunda recebe `412`, mantém o que digitou e só salva num segundo envio), arquivamento que devolve a vaga, e quem não participa sem ver o projeto. A jornada de tarefas: criação para uma pessoa que a inicia e conclui na própria sessão, a mesma tarefa editada em duas abas, o cartão desatualizado que não vira reabertura, o cartão arrastado, as tarefas abertas que saem de quem passa a leitor e o projeto arquivado só para consulta. A criação de organizações respeita o limite de produção: com ele esgotado, os cenários que dependem de uma organização nova se declaram pulados, com o motivo | `frontend/tests/e2e/runtime/` | 35 |
 | Entrega pelo backend (integração, PostgreSQL real) | Catálogo fechado, cabeçalhos, cache, `304`, compressão, métodos recusados, travessia de diretório, destino do login, sessão não renovada por página | `StaticPageDeliveryIntegrationTest` | 106 |
 | Backend, unidade | Configuração obrigatória, entity tag, integridade do build na subida, espelho da política | `bootstrap/web/*Test` | 30 |
 | Smoke do ambiente | Páginas, política, cache e todos os arquivos referenciados, na imagem empacotada | `scripts/smoke-test.sh`, seção "Interface" | 22 verificações (as nove páginas do catálogo) |
@@ -1118,18 +1269,31 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
 ## 9. Limitações conhecidas
 
 - Existem a landing e as oito páginas de quem entrou (seção 1). A página de uma organização
-  ainda não tem indicadores (`WEB-05`) nem leva a tarefas, planos ou auditoria: ela diz isso numa
-  nota "Em construção".
+  ainda não tem indicadores (`WEB-05`) nem leva a planos ou auditoria: ela diz isso numa nota "Em
+  construção".
 - A landing descreve capacidades que o backend já impõe, mas cujas telas ainda não existem na
-  interface (tarefas, dashboard, planos e auditoria chegam com a segunda parte do `WEB-07`, com
-  `WEB-05` e de `WEB-08` a `WEB-10`). Quem entra hoje cria organizações, alterna entre elas,
-  convida pessoas, administra os membros, aceita um convite recebido e cria e conduz projetos, e
-  a página diz isso no aviso "Em construção", na legenda da figura do projeto, na primeira
-  pergunta e na chamada final. Esses textos precisam ser encurtados a cada tela entregue e
+  interface (planos e auditoria chegam de `WEB-08` a `WEB-10`). Quem entra hoje cria organizações,
+  alterna entre elas, convida pessoas, administra os membros, aceita um convite recebido e conduz
+  projetos e tarefas, e a página diz isso no aviso "Em construção", na primeira pergunta e na chamada
+  final. Esses textos precisam ser encurtados a cada tela entregue e
   removidos com a última; o texto todo volta a ser conferido contra o produto na revisão `WEB-11`.
-- **As tarefas de um projeto ainda não têm tela** (segunda parte do `WEB-07`): a página do projeto
-  diz isso numa nota. As tarefas que já existem pela API continuam valendo, e as consequências
-  sobre elas (ficar sem responsável quando um participante sai) são ditas nas confirmações.
+- As tarefas não têm filtro de atrasadas nem de "sem responsável", nem busca ou ordenação por prazo:
+  `GET /projects/{projectId}/tasks` só recebe situação, responsável e paginação, sempre das mais
+  recentes às mais antigas. Filtrar só as páginas carregadas esconderia tarefas sem avisar. A marca
+  "Atrasada" aparece em cada tarefa, e quem procura as atrasadas de um projeto grande precisa
+  percorrer as páginas. Fica como extensão a decidir, no backend primeiro.
+- Uma mudança de situação pedida num cartão custa duas requisições (a leitura da versão e a
+  alteração), porque o item da lista não traz a tag.
+- Uma criação de tarefa que termina sem resposta não pode ser repetida com segurança, pelo mesmo
+  motivo da criação de projeto: a rota não aceita chave de idempotência.
+- A escolha do responsável lê até mil participantes e mil membros. Acima disso, quem ficou de fora
+  não aparece entre as opções.
+- Arrastar um cartão foi feito e testado para o mouse. Teclado e toque usam os botões e o diálogo, que
+  fazem tudo o que o arrastar faz.
+- Quando a lista está além da primeira página, o aviso de "Tarefa criada" não diz que a tarefa nova
+  está na primeira. É o comportamento das demais listas do produto.
+- As tarefas não se atualizam sozinhas: o que outra pessoa fez aparece na próxima leitura (recarga,
+  filtro ou alteração). O pedido feito sobre um cartão desatualizado é detectado (seção 3.5).
 - A lista de projetos não tem filtro por situação nem busca por nome: o contrato não oferece
   (`GET /projects` só recebe `limit` e `cursor`), e filtrar só a página carregada esconderia
   projetos sem avisar. Ativos e arquivados aparecem juntos, com a situação escrita em cada item.
@@ -1197,10 +1361,9 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
   exige um operador da plataforma cadastrado no banco.
 - A recusa `auth.session_expired` não é reproduzida contra a aplicação real: exigiria esperar o
   limite de 30 minutos. Está coberta com resposta simulada e nos testes do backend.
-- As duas figuras da landing são ilustrações rotuladas, e não capturas. A do projeto representa
-  uma tela que ainda não existe (`WEB-07`). A da lista de membros continua ilustração mesmo com a
-  tela entregue, por decisão desta entrega: uma captura dentro da landing não acompanha a largura
-  da página e envelhece a cada mudança da tela; as capturas reais estão na seção 1 e no README.
+- As duas figuras da landing são ilustrações rotuladas, e não capturas, mesmo com as telas entregues:
+  uma captura dentro da landing não acompanha a largura da página e envelhece a cada mudança da tela;
+  as capturas reais estão na seção 1 e no README.
 - O preço e o período do PRO são texto da página (decisão `GOV-38`), porque o catálogo de planos
   ainda não tem preço. Passam a vir do backend com `WEB-08` e `WEB-09`.
 - Abaixo de 992 px o cabeçalho da landing não mostra os links das seções; o rodapé os repete.
@@ -1216,7 +1379,7 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
   idempotência; dos quatro componentes de dados, o formulário, o estado de erro e o aviso de
   sessão. A paginação por cursor e o controle de paginação passaram a ter tela de produto com a
   de membros (`WEB-06`), e as versões (`ETag` e `If-Match`) com a página do projeto (`WEB-07`,
-  seção 3.4).
+  seções 3.4 e 3.5).
 - Depois do login em outra aba a pessoa volta à mesma página, mas um login feito na própria aba
   (pelo botão "Ir para a página de entrada") termina em `/home`, que a encaminha para a lista ou
   para a sua organização, e não no endereço em que ela estava: o destino depois do login é fixo
