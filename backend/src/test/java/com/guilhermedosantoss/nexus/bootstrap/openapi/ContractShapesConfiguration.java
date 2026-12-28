@@ -12,6 +12,7 @@ import com.guilhermedosantoss.nexus.organizations.domain.organization.Organizati
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationSlug;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationStatus;
 import com.guilhermedosantoss.nexus.organizations.domain.provisioning.IdempotencyKey;
+import com.guilhermedosantoss.nexus.projects.application.dto.ProjectReadScope;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectDescription;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectName;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectStatus;
@@ -92,6 +93,8 @@ class ContractShapesConfiguration {
           // Roles only on role changes; an operator has no identifier or name.
           Map.entry("AuditEventResponse", Set.of("previousRole", "newRole")),
           Map.entry("Actor", Set.of("identityId", "currentDisplayName")),
+          // A role that may not see the collaborators is not told how many there are.
+          Map.entry("OrganizationSummaryResponse", Set.of("activeMembers")),
           // The FREE baseline has no period.
           Map.entry("SubscriptionResponse", Set.of("period")));
 
@@ -138,6 +141,8 @@ class ContractShapesConfiguration {
               Map.of(
                   "role", names(MembershipRole.values()),
                   "status", names(OrganizationStatus.values()))),
+          Map.entry(
+              "OrganizationSummaryResponse", Map.of("scope", names(ProjectReadScope.values()))),
           Map.entry("ProjectResponse", Map.of("status", names(ProjectStatus.values()))),
           Map.entry("SubscriptionResponse", Map.of("plan", names(PlanCode.values()))),
           Map.entry("TaskResponse", Map.of("status", names(TaskStatus.values()))),

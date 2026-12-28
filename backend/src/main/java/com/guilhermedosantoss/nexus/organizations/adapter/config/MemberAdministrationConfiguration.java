@@ -7,8 +7,10 @@ import com.guilhermedosantoss.nexus.organizations.application.port.InvitationRep
 import com.guilhermedosantoss.nexus.organizations.application.port.MemberDirectory;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.ChangeMemberRoleUseCase;
+import com.guilhermedosantoss.nexus.organizations.application.usecase.CountCollaboratorsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.CurrentMemberDisplayNames;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.DefaultChangeMemberRoleUseCase;
+import com.guilhermedosantoss.nexus.organizations.application.usecase.DefaultCountCollaboratorsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.DefaultListCollaboratorsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.DefaultListMembersUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.DefaultRemoveMemberUseCase;
@@ -49,6 +51,13 @@ class MemberAdministrationConfiguration {
       MemberDirectory directory,
       DisplayNameDirectory displayNames) {
     return new DefaultListCollaboratorsUseCase(guard, transactions, directory, displayNames);
+  }
+
+  /** The size of the collaborators list, which the organization's summary shows (WEB-05). */
+  @Bean
+  CountCollaboratorsUseCase countCollaboratorsUseCase(
+      PermissionGuard guard, TenantTransactionRunner transactions, MemberDirectory directory) {
+    return new DefaultCountCollaboratorsUseCase(guard, transactions, directory);
   }
 
   /**

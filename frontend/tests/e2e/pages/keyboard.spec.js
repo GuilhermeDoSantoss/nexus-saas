@@ -10,13 +10,13 @@ import {
   INVITATION_TOKEN,
   LUME,
   VERTICE,
-  answerOrganization,
   answerSession,
   signedInWith,
   signedOut,
   withCsrfCookie,
 } from '../support/backend.js';
 import { focusIndicator, rememberRestingStyles, stopsNeverFocused } from '../support/focus.js';
+import { simulateOverview } from '../support/overview.js';
 import { simulatePeople } from '../support/people.js';
 import { PORTAL_ID, simulateWorkspace } from '../support/workspace.js';
 
@@ -71,9 +71,15 @@ const PAGES = [
     path: `/overview?organization=${AURORA.id}`,
     prepare: async (page) => {
       await signedInWith(page, { organizations: [AURORA, LUME, VERTICE] });
-      await answerOrganization(page, AURORA.id, AURORA);
+      await simulateOverview(page, AURORA);
     },
-    ready: (page) => page.getByRole('region', { name: 'Seu papel' }),
+    // Every part drawn: a control created after the resting styles are recorded has no record.
+    ready: (page) =>
+      page
+        .getByRole('main')
+        .filter({ has: page.getByRole('region', { name: 'Andamento das tarefas' }) })
+        .filter({ has: page.getByRole('meter') })
+        .filter({ hasText: 'arquivou um projeto' }),
   },
   {
     name: 'members',

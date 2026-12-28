@@ -547,8 +547,8 @@ seguem sem autorização.
 Registro dos aceites dados pelo responsável depois da seção 12 e do efeito deles nos indicadores.
 Nada nesta seção altera código do backend além do que o `WEB-01` precisou para servir a interface
 (seção 13.3), do que o `WEB-04` precisou para identificar a pessoa e servir as páginas novas
-(seção 13.6) e das páginas que o `WEB-06` e o `WEB-07` acrescentaram ao catálogo (seções 13.7 e
-13.8).
+(seção 13.6), das páginas que o `WEB-06` e o `WEB-07` acrescentaram ao catálogo (seções 13.7 e
+13.8) e da rota de resumo que o `WEB-05` criou para o dashboard (seção 13.9).
 
 ### 13.1 Aceites e decisões
 
@@ -718,7 +718,7 @@ e o que acontece se a pessoa repetir depende da operação:
 
 O caso da criação é mais um motivo para decidir o `R-19`.
 
-**Segunda parte, tarefas (em revisão).** Nenhuma mudança no backend: nem no catálogo de páginas, porque as
+**Segunda parte, tarefas.** Nenhuma mudança no backend: nem no catálogo de páginas, porque as
 tarefas ficam na página do projeto. A tela usa os contratos de `TSK-01` a `TSK-04` como estão. O que o
 `R-19` significa em cada operação sobre uma tarefa:
 
@@ -728,7 +728,31 @@ tarefas ficam na página do projeto. A tela usa os contratos de `TSK-01` a `TSK-
   depois de uma gravação confirmada cria uma segunda tarefa igual. As tarefas são lidas de novo quando o
   diálogo fecha, e a duplicada, que não pode ser apagada, pode ser cancelada.
 
-### 13.9 Parecer
+### 13.9 O que o `WEB-05` mudou no backend
+
+Uma rota de leitura nova, autorizada em 2026-12-27 (`GOV-41`):
+`GET /app/api/v1/organizations/{tenantId}/summary?today=AAAA-MM-DD`. É a primeira rota de negócio
+criada desde o encerramento do backend. Contrato, decisões e medições:
+[resumo da organização](architecture/ORGANIZATION_SUMMARY.md).
+
+| Condição do `GOV-41` | Como é cumprida | Prova |
+|---|---|---|
+| Respeitar tenant e permissões | A organização vem da rota e é conferida pela membership; o recorte dos projetos é decidido pela matriz e usa o mesmo predicado SQL da lista de projetos | Matriz de chamadores (28 rotas × 12 chamadores: 336 combinações, eram 324), organização alheia nunca contada, inclusive para quem pertence às duas |
+| Consultas eficientes, sem N+1 e sem carregar páginas | Uma instrução conta projetos e tarefas, outra os membros, na mesma transação de leitura; o número de instruções não depende do número de projetos | `EXPLAIN` com 1.053.500 tarefas: até 17,6 ms no maior caso; teste que limita as linhas examinadas às da própria organização |
+| Não revelar projeto sem autorização | Quem lê só os próprios projetos recebe totais só deles, e a resposta diz qual foi o recorte; o leitor recebe `null` no número de membros | Testes por papel em PostgreSQL real; 19 de 19 mutações do código detectadas |
+| Contrato atualizado | `openapi/nexus-api.yaml` regenerado, com o teste de conformidade da resposta | `OpenApiContractIntegrationTest`, `OpenApiResponseConformanceIntegrationTest` |
+
+Nenhuma migration, nenhuma tabela, nenhum índice e nenhuma permissão nova. O índice
+`tasks (tenant_id, status)`, que o modelo relacional propunha para estes totais, foi medido e não
+criado, porque o planejador não o usa em três dos quatro casos. `organizations` ganhou o caso de uso
+`CountCollaboratorsUseCase`: `projects` pede o número e continua sem ler a tabela de memberships. A API
+de integração não muda. O gate passou de 2.893 para 2.953 testes (26 unitários e 34 de integração a
+mais).
+
+O `R-19` não se aplica à rota, que só lê. O dashboard também não grava nada: os atalhos levam à página
+dona da criação.
+
+### 13.10 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -740,7 +764,10 @@ os 10 check runs verdes
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-102)). As telas de projetos
 (primeira parte do `WEB-07`, seção 13.8) foram integradas no mesmo dia (PR 103, merge `cfa8ef4`),
 com os 10 check runs verdes
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-103)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-103)). As de tarefas (segunda
+parte do `WEB-07`) vieram no PR 104 (merge `00a584e`), sem mudança no backend e também com os 10
+check runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-104)). O dashboard
+(`WEB-05`, seção 13.9) está em revisão. Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram

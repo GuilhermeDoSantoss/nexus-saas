@@ -45,6 +45,15 @@ export const ORGANIZATION_PARAMETER = 'organization';
 export const PROJECT_PARAMETER = 'project';
 
 /**
+ * Mark that asks a page to start by offering its creation: a new project on the projects page, an
+ * invitation on the members page. A shortcut on another page carries it.
+ *
+ * Anybody can type it into an address or send it in a link, so all it does is open a dialog the
+ * person could have opened with a button; nothing is created until they fill it in and confirm.
+ */
+export const NEW_MARK = 'new';
+
+/**
  * The address of one of the pages of an organization.
  *
  * Built with `URLSearchParams`, never by concatenation, and only from a well-formed identifier:
@@ -81,22 +90,26 @@ export function overviewAddress(tenantId, extra = {}) {
  * The address of the members and invitations of an organization.
  *
  * @param {string} tenantId identifier of the organization, as the backend listed it
+ * @param {Record<string, string>} [extra] other parameters of the address, for instance
+ *   {@link NEW_MARK}
  * @returns {string} a same-origin path with its query string
  * @throws {TypeError} when `tenantId` is not a canonical version 4 UUID
  */
-export function membersAddress(tenantId) {
-  return organizationPageAddress(MEMBERS_PATH, tenantId);
+export function membersAddress(tenantId, extra = {}) {
+  return organizationPageAddress(MEMBERS_PATH, tenantId, extra);
 }
 
 /**
  * The address of the projects of an organization.
  *
  * @param {string} tenantId identifier of the organization, as the backend listed it
+ * @param {Record<string, string>} [extra] other parameters of the address, for instance
+ *   {@link NEW_MARK}
  * @returns {string} a same-origin path with its query string
  * @throws {TypeError} when `tenantId` is not a canonical version 4 UUID
  */
-export function projectsAddress(tenantId) {
-  return organizationPageAddress(PROJECTS_PATH, tenantId);
+export function projectsAddress(tenantId, extra = {}) {
+  return organizationPageAddress(PROJECTS_PATH, tenantId, extra);
 }
 
 /**
@@ -112,6 +125,23 @@ export function projectAddress(tenantId, projectId) {
     throw new TypeError('The address of a project needs the identifier the API answered');
   }
   return organizationPageAddress(PROJECT_PATH, tenantId, { [PROJECT_PARAMETER]: projectId });
+}
+
+/**
+ * Reads a mark another page left in the address and takes it out, so that what it asks for happens
+ * once: a reload, the back button and a copied address do not repeat it.
+ *
+ * @param {string} mark the name of the parameter; it counts only with the value `1`
+ * @returns {boolean} whether the address carried the mark
+ */
+export function takeAddressMark(mark) {
+  const address = new URL(window.location.href);
+  if (address.searchParams.get(mark) !== '1') {
+    return false;
+  }
+  address.searchParams.delete(mark);
+  window.history.replaceState(null, '', `${address.pathname}${address.search}${address.hash}`);
+  return true;
 }
 
 /**

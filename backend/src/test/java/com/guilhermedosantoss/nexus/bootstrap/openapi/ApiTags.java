@@ -27,7 +27,9 @@ final class ApiTags {
           tag(
               SESSION,
               "Quem está conectado. O login e o logout são do BFF (ver a descrição geral)."),
-          tag(ORGANIZATIONS, "Criação idempotente, organizações da pessoa, leitura e nome."),
+          tag(
+              ORGANIZATIONS,
+              "Criação idempotente, organizações da pessoa, leitura, nome e resumo."),
           tag(MEMBERS, "Administração de membros e visão de colaboração."),
           tag(INVITATIONS, "Convites por e-mail, revogação e aceite pelo destinatário verificado."),
           tag(

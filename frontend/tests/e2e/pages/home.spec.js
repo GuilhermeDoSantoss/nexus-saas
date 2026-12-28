@@ -21,6 +21,7 @@ import {
   withCsrfCookie,
 } from '../support/backend.js';
 import { watchConsole } from '../support/console.js';
+import { simulateOverview } from '../support/overview.js';
 
 test.describe('start page', () => {
   test.beforeEach(async ({ context, baseURL }) => {
@@ -40,9 +41,7 @@ test.describe('start page', () => {
 
   test('sends a person with one active organization straight to it', async ({ page }) => {
     await signedInWith(page, { organizations: [AURORA] });
-    await page.route(`**/app/api/v1/organizations/${AURORA.id}`, (route) =>
-      route.fulfill({ json: AURORA }),
-    );
+    await simulateOverview(page, AURORA);
 
     await page.goto('/home');
 

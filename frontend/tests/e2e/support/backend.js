@@ -120,27 +120,6 @@ export async function answerOrganizations(page, answer) {
 }
 
 /**
- * Answers the read of one organization, as `GET /app/api/v1/organizations/{tenantId}` does.
- *
- * @param {import('@playwright/test').Page} page
- * @param {string} tenantId the organization of the route
- * @param {object} answer the organization, or what `route.fulfill` receives for a refusal
- * @returns {Promise<{ count: () => number }>} how many times it was read
- */
-export async function answerOrganization(page, tenantId, answer) {
-  let requests = 0;
-  await page.route(`**/app/api/v1/organizations/${tenantId}`, (route) => {
-    requests += 1;
-    return route.fulfill(
-      'status' in answer && typeof answer.status === 'number'
-        ? answer
-        : { json: answer, headers: { ETag: '"1.e2e"' } },
-    );
-  });
-  return { count: () => requests };
-}
-
-/**
  * A signed-in person with the given organizations: the two answers every internal page starts
  * from.
  *

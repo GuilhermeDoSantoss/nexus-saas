@@ -19,7 +19,8 @@
  */
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
-import { AURORA, answerOrganization, signedInWith, withCsrfCookie } from '../support/backend.js';
+import { AURORA, signedInWith, withCsrfCookie } from '../support/backend.js';
+import { simulateOverview } from '../support/overview.js';
 
 /**
  * Share of the normal speed at which transitions run in the slowed scenario: the 150 ms fade of a
@@ -43,7 +44,7 @@ const SLOWED_PLAYBACK_RATE = 0.05;
  */
 async function openPageWithNotice(page) {
   await signedInWith(page);
-  await answerOrganization(page, AURORA.id, AURORA);
+  await simulateOverview(page, AURORA);
   await page.goto(`/overview?organization=${AURORA.id}&created=1`);
   const notice = page.getByRole('status').filter({ hasText: 'Organização criada' });
   await expect(notice).toBeVisible();

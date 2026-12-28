@@ -21,12 +21,12 @@ import org.springframework.stereotype.Component;
  * {@link ProjectQueries} over {@code projects} and {@code project_members}.
  *
  * <p><b>One statement per page.</b> The scope chosen by the application becomes a predicate of the
- * keyset query itself: {@link ProjectReadScope#ASSIGNED} adds an {@code EXISTS} over the reader's
- * assignment (the primary key of {@code project_members}), {@link ProjectReadScope#ORGANIZATION}
- * adds nothing. The database therefore returns only readable rows, already ordered and limited, and
- * the page is never filtered in memory. The keyset predicate on {@code (created_at, id)} matches
- * the order by, so the next page starts strictly after the last row shown. Which roles get which
- * scope is not known here.
+ * keyset query itself ({@link ReadableProjects}): {@link ProjectReadScope#ASSIGNED} adds an {@code
+ * EXISTS} over the reader's assignment, {@link ProjectReadScope#ORGANIZATION} adds nothing. The
+ * database therefore returns only readable rows, already ordered and limited, and the page is never
+ * filtered in memory. The keyset predicate on {@code (created_at, id)} matches the order by, so the
+ * next page starts strictly after the last row shown. Which roles get which scope is not known
+ * here.
  *
  * <p>The statement text is chosen from constant fragments; every value is a bound parameter.
  */
@@ -36,14 +36,7 @@ final class JdbcProjectQueries implements ProjectQueries {
   private static final String FROM_ORGANIZATION =
       "select " + ProjectRows.COLUMNS + " from public.projects p where p.tenant_id = :tenantId";
 
-  // The reader's assignment, through the primary key (tenant_id, project_id, identity_id). Every
-  // fragment starts with a space: they are appended to one another.
-  private static final String ASSIGNED_TO_READER =
-      " and exists (select 1 from public.project_members pm"
-          + " where pm.tenant_id = p.tenant_id"
-          + " and pm.project_id = p.id"
-          + " and pm.identity_id = :reader)";
-
+  // Every fragment starts with a space: they are appended to one another.
   private static final String AFTER_POSITION = " and (p.created_at, p.id) < (:createdAt, :id)";
 
   private static final String NEWEST_FIRST = " order by p.created_at desc, p.id desc limit :rows";
@@ -90,7 +83,8 @@ final class JdbcProjectQueries implements ProjectQueries {
     guard.requireActive(tenantId);
     String sql =
         FROM_ORGANIZATION
-            + (assignedReader != null ? ASSIGNED_TO_READER : "")
+            + ReadableProjects.predicate(
+                assignedReader != null ? ProjectReadScope.ASSIGNED : ProjectReadScope.ORGANIZATION)
             + (page.after().isPresent() ? AFTER_POSITION : "")
             + NEWEST_FIRST;
     JdbcClient.StatementSpec statement =

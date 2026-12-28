@@ -58,7 +58,12 @@ import {
   organizationNotFound,
   organizationSuspended,
 } from '../../shared/components/organization-states.js';
-import { organizationInAddress, overviewAddress } from '../../shared/utils/app-routes.js';
+import {
+  NEW_MARK,
+  organizationInAddress,
+  overviewAddress,
+  takeAddressMark,
+} from '../../shared/utils/app-routes.js';
 import { el } from '../../shared/utils/dom.js';
 import { canListMembers, canManageInvitations } from '../../shared/utils/permissions.js';
 import { describeRole } from '../../shared/utils/roles.js';
@@ -107,6 +112,7 @@ function showPeople({ session, organization, scope }) {
   const invitations = canManageInvitations(organization.role)
     ? createInvitationList(context)
     : null;
+  const invite = invitations?.inviteButton('btn btn-primary');
 
   // The name was typed by whoever created the organization: written as text everywhere.
   document.title = `Membros · ${organization.name} · Nexus`;
@@ -123,7 +129,7 @@ function showPeople({ session, organization, scope }) {
             : 'Quem participa desta organização e com qual papel.',
         }),
       ]),
-      invitations?.inviteButton('btn btn-primary'),
+      invite,
     ]),
     el('section', { className: 'card', attrs: { 'aria-labelledby': 'members-title' } }, [
       el('div', { className: 'card-body nx-stack nx-stack--sm' }, [
@@ -169,6 +175,13 @@ function showPeople({ session, organization, scope }) {
   );
   members.open();
   invitations?.open();
+  // A shortcut of another page asked for an invitation. The mark is taken from the address before
+  // asking whether this role invites, so it does not stay there for a gestor, whose page has no
+  // such button. The button takes the focus first: the dialog gives it back there.
+  if (takeAddressMark(NEW_MARK) && invite) {
+    invite.focus();
+    invite.click();
+  }
 }
 
 /**

@@ -45,7 +45,7 @@ médio; baixa = impacto baixo no contexto de laboratório.
 | R-08 | Convites sem envio de e-mail geram atrito e baixa taxa de aceite | Média | Médio | Tornar explícito na interface que o link deve ser entregue por quem convida; reavaliar serviço de e-mail após o P0 | Produto | Aberto |
 | R-09 | Contratação por período sem renovação automática causa expiração por esquecimento | Média | Médio | Exibir validade em destaque; expiração preserva dados; avaliar aviso prévio na interface | Produto | Aberto |
 | R-10 | Mensagem de limite atingido frustra quem não é OWNER e não pode resolver | Média | Baixo | Mensagem indica quem pode contratar e a alternativa de arquivar | Produto | Mitigação planejada |
-| R-11 | Dashboard com poucos dados parece "vazio" em organizações novas | Média | Baixo | Estados vazios com orientação do próximo passo; nunca preencher com números fictícios | Produto | Mitigação planejada |
+| R-11 | Dashboard com poucos dados parece "vazio" em organizações novas | Média | Baixo | Estados vazios com orientação do próximo passo; nunca preencher com números fictícios | Produto | Mitigado no `WEB-05`: uma organização sem trabalho mostra os primeiros passos, marcados pelos números do backend. Se eles encurtam o caminho até a primeira tarefa só o uso real dirá |
 
 ## 3. Riscos de pagamentos e financeiros
 

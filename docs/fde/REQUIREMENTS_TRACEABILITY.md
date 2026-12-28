@@ -31,7 +31,7 @@
 | LUME-FR-07 Entender consumo e bloqueio de quota | ENT, WEB | Tela de consumo e limites; erro de quota com explicação e link para planos | P0 | UAT-LUME-07 |
 | LUME-FR-08 Contratar PRO via Pix | PAY, ENT | Checkout com QR Code e Pix Copia e Cola; ativação após confirmação verificada no servidor | P0 | UAT-LUME-08, UAT-LUME-09 |
 | LUME-FR-09 Arquivar e liberar quota | PRJ, ENT | Arquivamento preserva histórico e reduz o consumo de projetos ativos | P0 | UAT-LUME-11 |
-| LUME-FR-10 Painel com indicadores reais | WEB | Dashboard com projetos ativos, tarefas pendentes e concluídas, membros, quota e plano | P0 | UAT-LUME-12 |
+| LUME-FR-10 Painel com indicadores reais | WEB | Dashboard com projetos ativos, tarefas pendentes, atrasadas e concluídas, membros, quota, plano e atividades recentes, conforme o papel (`WEB-05`) | P0 | UAT-LUME-12 |
 | LUME-FR-11 Contato do cliente em leitura | ACC, PRJ | Papel VIEWER atribuído a um projeto | P0 (com restrição — ver 4) | UAT-LUME-13 |
 | LUME-FR-12 Prazo por tarefa e alerta | TSK | Não previsto no modelo de tarefas | Decisão pendente | — |
 | LUME-FR-13 Importar a planilha | IMP | Importação CSV com dry-run e relatório | P1 | — (fora do UAT do P0) |

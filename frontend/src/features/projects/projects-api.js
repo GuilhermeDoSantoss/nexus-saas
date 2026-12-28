@@ -1,6 +1,6 @@
 /**
- * The projects of an organization: the list, one project, its participants, and the two reads a
- * project screen needs from the organization (the usage of the plan and the names of its people).
+ * The projects of an organization: the list, one project, its participants, and the names of the
+ * people of the organization. The usage of the plan is read by plan-usage-api.js.
  *
  * Backend contract (openapi/nexus-api.yaml), every path under
  * `/app/api/v1/organizations/{tenantId}`:
@@ -27,8 +27,6 @@
  *   DELETE /projects/{id}/members/{identity}  removes a participant; in the same transaction the
  *                                             tasks the person had in the project lose their
  *                                             assignee. Repeating it changes nothing.
- *   GET    /usage                             plan in force, limit, active projects, slots left.
- *                                             Every role; nothing financial.
  *   GET    /collaborators?limit=&cursor=      the active members, identifier and name only. Every
  *                                             role but leitor.
  *
@@ -59,17 +57,6 @@ import { resourcePath } from '../../shared/api/resource-path.js';
  * @typedef {object} Participant
  * @property {string} identityId identifier of the person in the platform
  * @property {string} assignedAt instant the person became a participant
- */
-
-/**
- * @typedef {object} Usage
- * @property {'FREE' | 'PRO'} plan the plan whose limit is in force now
- * @property {number} activeProjectLimit how many active projects the plan allows
- * @property {number} activeProjects how many active projects the organization has
- * @property {number} slotsLeft how many more can be created; zero at or above the limit
- * @property {boolean} overLimit true when a plan that ended left more active projects than the
- *   plan in force allows
- * @property {string} asOf instant the numbers were read
  */
 
 /**
@@ -215,17 +202,6 @@ export function removeParticipant(scope, projectId, identityId) {
   return scope.request(resourcePath(projectPath(projectId, '/members'), identityId), {
     method: 'DELETE',
   });
-}
-
-/**
- * Reads the usage of the plan of the organization.
- *
- * @param {OrganizationScope} scope the organization on screen
- * @param {{ signal?: AbortSignal }} [options] `signal` cancels the request when aborted
- * @returns {Promise<Usage>}
- */
-export async function readUsage(scope, { signal } = {}) {
-  return /** @type {Usage} */ (await scope.request('/usage', { signal }));
 }
 
 /**

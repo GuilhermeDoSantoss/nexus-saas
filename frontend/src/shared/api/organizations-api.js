@@ -1,23 +1,15 @@
 /**
- * The organizations of the signed-in person: which ones they belong to, creating one and reading
- * one.
+ * The organizations of the signed-in person: which ones they belong to, and creating one.
  *
  * Backend contract (openapi/nexus-api.yaml):
  *
- *   GET  /app/api/v1/organizations             the organizations in which the person has an
- *                                              active membership, each with their role and its
- *                                              status. A suspended organization is listed, with
- *                                              `SUSPENDED`; one whose membership was revoked is
- *                                              not. Belonging to none is an empty list, not an
- *                                              error.
- *   POST /app/api/v1/organizations             creates an organization and makes the person its
- *                                              owner, in one transaction. Requires
- *                                              `Idempotency-Key`.
- *   GET  /app/api/v1/organizations/{tenantId}  one organization, when the person is an active
- *                                              member of it. `403 tenant.suspended` for a
- *                                              suspended one, `404 tenant.not_found` for anything
- *                                              else, without telling "does not exist" from "is not
- *                                              yours".
+ *   GET  /app/api/v1/organizations  the organizations in which the person has an active
+ *                                   membership, each with their role and its status. A suspended
+ *                                   organization is listed, with `SUSPENDED`; one whose membership
+ *                                   was revoked is not. Belonging to none is an empty list, not an
+ *                                   error.
+ *   POST /app/api/v1/organizations  creates an organization and makes the person its owner, in one
+ *                                   transaction. Requires `Idempotency-Key`.
  *
  * This list is where every organization identifier the interface uses comes from. The backend
  * resolves the organization of each request against the membership again, so a list that went
@@ -98,18 +90,4 @@ export function createOrganization({ name, slug }, { idempotencyKey }) {
   return /** @type {Promise<CreatedOrganization>} */ (
     request('/organizations', { method: 'POST', body: { name, slug }, idempotencyKey })
   );
-}
-
-/**
- * Reads one organization through its scope.
- *
- * Asked through the scope, not by path, so the request is cancelled and its answer discarded when
- * the person leaves that organization (organization-scope.js).
- *
- * @param {import('./organization-scope.js').OrganizationScope} scope the organization to read
- * @returns {Promise<MyOrganization>} the organization, with the person's role in it
- * @throws {ApiError} `403 tenant.suspended`, `404 tenant.not_found`, or a failure of the service
- */
-export function readOrganization(scope) {
-  return /** @type {Promise<MyOrganization>} */ (scope.request(''));
 }

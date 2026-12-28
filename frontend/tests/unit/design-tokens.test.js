@@ -3,8 +3,9 @@
  *
  * The palette is read from tokens.css itself, so the numbers checked here are the ones the product
  * ships: 4.5:1 for text against its surface (success criterion 1.4.3) and 3:1 for the boundary of
- * a control, for the focus indicator and for an icon (1.4.11). A color changed in tokens.css
- * either still passes or fails this test with the pair and the ratio it reached.
+ * a control, for the focus indicator, for an icon and for a part of a drawing (1.4.11). A color
+ * changed in tokens.css either still passes or fails this test with the pair and the ratio it
+ * reached.
  *
  * Runs in the Node environment: it reads files of the project and needs no DOM.
  *
@@ -42,17 +43,79 @@ function hex(name) {
 
 const channels = (name) => [0, 2, 4].map((at) => parseInt(hex(name).slice(at, at + 2), 16));
 
-/** Relative luminance as defined by WCAG 2.1. */
-function luminance(name) {
-  const [red, green, blue] = channels(name)
+/** The three channels as light intensities, from 0 to 1. */
+const linear = (name) =>
+  channels(name)
     .map((channel) => channel / 255)
     .map((channel) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4));
+
+/** Relative luminance as defined by WCAG 2.1. */
+function luminance(name) {
+  const [red, green, blue] = linear(name);
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
 function contrast(foreground, background) {
   const [lighter, darker] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
   return (lighter + 0.05) / (darker + 0.05);
+}
+
+const times = (matrix, vector) =>
+  matrix.map((row) => row.reduce((sum, factor, index) => sum + factor * vector[index], 0));
+
+/**
+ * How each form of color blindness, complete, sees a color: the matrices of Machado, Oliveira and
+ * Fernandes (2009), over light intensities. The first one is the vision of most people.
+ */
+const VISIONS = {
+  'full color vision': [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ],
+  protanopia: [
+    [0.152286, 1.052583, -0.204868],
+    [0.114503, 0.786281, 0.099216],
+    [-0.003882, -0.048116, 1.051998],
+  ],
+  deuteranopia: [
+    [0.367322, 0.860646, -0.227968],
+    [0.280085, 0.672501, 0.047413],
+    [-0.01182, 0.04294, 0.968881],
+  ],
+  tritanopia: [
+    [1.255528, -0.076749, -0.178779],
+    [-0.078411, 0.930809, 0.147602],
+    [0.004733, 0.691367, 0.3039],
+  ],
+};
+
+/** A color, as light intensities, in OKLab: a space in which distance follows what is perceived. */
+function oklab(intensities) {
+  const cones = times(
+    [
+      [0.4122214708, 0.5363325363, 0.0514459929],
+      [0.2119034982, 0.6806995451, 0.1073969566],
+      [0.0883024619, 0.2817188376, 0.6299787005],
+    ],
+    intensities,
+  ).map(Math.cbrt);
+  return times(
+    [
+      [0.2104542553, 0.793617785, -0.0040720468],
+      [1.9779984951, -2.428592205, 0.4505937099],
+      [0.0259040371, 0.7827717662, -0.808675766],
+    ],
+    cones,
+  );
+}
+
+/** How far apart two colors are for one kind of vision, in hundredths of the OKLab scale. */
+function separation(one, other, vision) {
+  const seen = (name) =>
+    oklab(times(VISIONS[vision], linear(name)).map((value) => Math.min(1, Math.max(0, value))));
+  const [a, b] = [seen(one), seen(other)];
+  return 100 * Math.hypot(...a.map((value, index) => value - b[index]));
 }
 
 const TEXT = [
@@ -96,6 +159,10 @@ const BOUNDARIES = [
   ['--nx-color-danger', '--nx-color-surface'],
   ['--nx-color-success', '--nx-color-surface'],
   ['--nx-color-icon-on-brand', '--nx-color-surface-brand-raised'],
+  ['--nx-color-share-done', '--nx-color-surface'],
+  ['--nx-color-share-progress', '--nx-color-surface'],
+  ['--nx-color-share-blocked', '--nx-color-surface'],
+  ['--nx-color-share-waiting', '--nx-color-surface'],
 ];
 
 describe('design tokens', () => {
@@ -104,11 +171,25 @@ describe('design tokens', () => {
   });
 
   it.each(BOUNDARIES)(
-    '%s on %s reaches 3:1 (control boundary, focus or icon)',
+    '%s on %s reaches 3:1 (control boundary, focus, icon or drawn part)',
     (foreground, background) => {
       expect(contrast(foreground, background)).toBeGreaterThanOrEqual(3);
     },
   );
+
+  // The parts of the proportion bar touch each other, and a part without tasks is not drawn: any
+  // two may be neighbours. 8 is the distance from which two filled shapes are told apart at a
+  // glance; the names and the numbers under the bar do not depend on it.
+  it.each(Object.keys(VISIONS))('tells every two parts of a proportion apart in %s', (vision) => {
+    const parts = Object.keys(tokens).filter((name) => name.startsWith('--nx-color-share-'));
+
+    expect(parts).toHaveLength(4);
+    for (const [index, one] of parts.entries()) {
+      for (const other of parts.slice(index + 1)) {
+        expect(separation(one, other, vision), `${one} and ${other}`).toBeGreaterThanOrEqual(8);
+      }
+    }
+  });
 
   it('keeps every rgb triplet equal to the color it mirrors', () => {
     const triplets = Object.keys(tokens).filter((name) => name.endsWith('-rgb'));

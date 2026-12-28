@@ -2,14 +2,16 @@
  * Addresses of the internal pages: the organization a page shows is named in its address, and an
  * address is only ever built from, or read as, a well-formed identifier.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
+  NEW_MARK,
   membersAddress,
   organizationInAddress,
   overviewAddress,
   projectAddress,
   projectInAddress,
   projectsAddress,
+  takeAddressMark,
 } from '../../src/shared/utils/app-routes.js';
 
 const AURORA = '7f3c1d52-9a4e-4b6f-8d21-0c5e9a7b3f10';
@@ -43,6 +45,12 @@ describe('membersAddress', () => {
     expect(membersAddress(AURORA)).toBe(`/members?organization=${AURORA}`);
   });
 
+  it('carries the mark that asks for an invitation', () => {
+    expect(membersAddress(AURORA, { [NEW_MARK]: '1' })).toBe(
+      `/members?organization=${AURORA}&new=1`,
+    );
+  });
+
   it('is read back as the same organization', () => {
     expect(
       organizationInAddress(new URL(membersAddress(BOREAL), 'https://nexus.test').search),
@@ -60,6 +68,12 @@ describe('membersAddress', () => {
 describe('projectsAddress', () => {
   it('names the organization in the query of the page', () => {
     expect(projectsAddress(AURORA)).toBe(`/projects?organization=${AURORA}`);
+  });
+
+  it('carries the mark that asks for a new project', () => {
+    expect(projectsAddress(AURORA, { [NEW_MARK]: '1' })).toBe(
+      `/projects?organization=${AURORA}&new=1`,
+    );
   });
 
   it.each(['', 'estudio-aurora', `${AURORA}&organization=${BOREAL}`, `${AURORA}/../x`, null])(
@@ -93,6 +107,49 @@ describe('projectAddress', () => {
 
   it('refuses an organization that is no identifier', () => {
     expect(() => projectAddress('estudio-aurora', PORTAL)).toThrow(TypeError);
+  });
+});
+
+describe('takeAddressMark', () => {
+  const open = (address) => window.history.replaceState(null, '', address);
+  const shown = () => `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+  afterEach(() => open('/'));
+
+  it('answers that the mark was there and leaves the rest of the address as it was', () => {
+    open(`/projects?organization=${AURORA}&new=1&page=2#list`);
+
+    expect(takeAddressMark(NEW_MARK)).toBe(true);
+
+    expect(shown()).toBe(`/projects?organization=${AURORA}&page=2#list`);
+  });
+
+  it('is there once: the second reading finds nothing', () => {
+    open(`/projects?organization=${AURORA}&new=1`);
+
+    expect([takeAddressMark(NEW_MARK), takeAddressMark(NEW_MARK)]).toEqual([true, false]);
+  });
+
+  it('adds no entry to the history, so the back button does not bring the mark back', () => {
+    open(`/projects?organization=${AURORA}&new=1`);
+    const entries = window.history.length;
+
+    takeAddressMark(NEW_MARK);
+
+    expect(window.history.length).toBe(entries);
+  });
+
+  it.each([
+    ['no mark', `/projects?organization=${AURORA}`],
+    ['another mark', `/projects?organization=${AURORA}&created=1`],
+    ['another value', `/projects?organization=${AURORA}&new=true`],
+    ['an empty value', `/projects?organization=${AURORA}&new=`],
+  ])('answers false for %s and does not touch the address', (_, address) => {
+    open(address);
+
+    expect(takeAddressMark(NEW_MARK)).toBe(false);
+
+    expect(shown()).toBe(address);
   });
 });
 

@@ -9,7 +9,6 @@ import {
   AURORA,
   CSRF_TOKEN,
   SESSION,
-  answerOrganization,
   answerSession,
   problem,
   sessionExpired,
@@ -19,6 +18,7 @@ import {
   withCsrfCookie,
 } from '../support/backend.js';
 import { watchConsole } from '../support/console.js';
+import { emptySummaryOf, simulateOverview } from '../support/overview.js';
 
 /** The organization the scenarios create, and the answer of the backend for it. */
 const CREATED = {
@@ -51,6 +51,25 @@ async function answerCreation(page, answer) {
 const created = () => ({ status: 201, json: CREATED });
 
 /**
+ * The backend once the organization exists: the page that opens after the creation finds it in
+ * the person's list, as its owner, with nothing in it yet. The form still reads the list the test
+ * gave, from before the creation.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @returns {Promise<void>}
+ */
+async function answerCreated(page) {
+  const owned = { ...CREATED, status: 'ACTIVE', role: 'OWNER' };
+  await page.route('**/app/api/v1/organizations', (route) => {
+    const from = new URL(route.request().frame().url()).pathname;
+    return route.request().method() === 'GET' && from === '/overview'
+      ? route.fulfill({ json: { items: [owned] } })
+      : route.fallback();
+  });
+  await simulateOverview(page, owned, { summary: emptySummaryOf('OWNER') });
+}
+
+/**
  * The message of the error of a field, read where the form writes it.
  *
  * The accessible description of a field joins its help text and its error; an assertion on the
@@ -71,7 +90,7 @@ test.describe('new organization page', () => {
     const console = watchConsole(page);
     await signedInWith(page, { organizations: [] });
     const creations = await answerCreation(page, created);
-    await answerOrganization(page, CREATED.id, { ...CREATED, status: 'ACTIVE', role: 'OWNER' });
+    await answerCreated(page);
     await page.goto('/new-organization');
 
     await page.getByLabel('Nome da organização').fill('  Oficina Boreal ');
@@ -188,7 +207,7 @@ test.describe('new organization page', () => {
     const creations = await answerCreation(page, (_, index) =>
       index === 0 ? problem(409, 'organization.slug_unavailable') : created(),
     );
-    await answerOrganization(page, CREATED.id, { ...CREATED, status: 'ACTIVE', role: 'OWNER' });
+    await answerCreated(page);
     await page.goto('/new-organization');
     const name = page.getByLabel('Nome da organização');
     const slug = page.getByLabel('Identificador');
@@ -234,7 +253,7 @@ test.describe('new organization page', () => {
       await held;
       return route.fulfill(created());
     });
-    await answerOrganization(page, CREATED.id, { ...CREATED, status: 'ACTIVE', role: 'OWNER' });
+    await answerCreated(page);
     await page.goto('/new-organization');
     await page.getByLabel('Nome da organização').fill('Oficina Boreal');
     const button = page.getByRole('button', { name: 'Criar organização' });
@@ -255,7 +274,7 @@ test.describe('new organization page', () => {
   }) => {
     await signedInWith(page, { organizations: [] });
     const creations = await answerCreation(page, (_, index) => (index === 0 ? 'abort' : created()));
-    await answerOrganization(page, CREATED.id, { ...CREATED, status: 'ACTIVE', role: 'OWNER' });
+    await answerCreated(page);
     await page.goto('/new-organization');
     await page.getByLabel('Nome da organização').fill('Oficina Boreal');
 
@@ -339,7 +358,7 @@ test.describe('new organization page', () => {
     test.skip(isMobile, 'Keyboard navigation is exercised in the desktop project.');
     await signedInWith(page, { organizations: [] });
     const creations = await answerCreation(page, created);
-    await answerOrganization(page, CREATED.id, { ...CREATED, status: 'ACTIVE', role: 'OWNER' });
+    await answerCreated(page);
     await page.goto('/new-organization');
     await expect(page.getByLabel('Nome da organização')).toBeVisible();
 

@@ -11,13 +11,13 @@ import {
   LUME,
   SESSION,
   VERTICE,
-  answerOrganization,
   answerSignOut,
   problem,
   signedInWith,
   withCsrfCookie,
 } from '../support/backend.js';
 import { watchConsole } from '../support/console.js';
+import { simulateOverview } from '../support/overview.js';
 
 const ACCOUNT_MENU = `Menu da conta de ${SESSION.displayName}`;
 
@@ -46,7 +46,7 @@ test.describe('application header', () => {
   }) => {
     const console = watchConsole(page);
     await signedInWith(page);
-    await answerOrganization(page, AURORA.id, AURORA);
+    await simulateOverview(page, AURORA);
     await page.goto(`/overview?organization=${AURORA.id}`);
 
     const trigger = page.getByRole('button', { name: `Organização atual: ${AURORA.name}` });
@@ -76,8 +76,8 @@ test.describe('application header', () => {
 
   test('choosing another organization opens the page of that organization', async ({ page }) => {
     await signedInWith(page);
-    await answerOrganization(page, AURORA.id, AURORA);
-    await answerOrganization(page, LUME.id, LUME);
+    await simulateOverview(page, AURORA);
+    await simulateOverview(page, LUME);
     await page.goto(`/overview?organization=${AURORA.id}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(AURORA.name);
 
@@ -104,7 +104,7 @@ test.describe('application header', () => {
   test('offers the switcher to the keyboard', async ({ page, isMobile }) => {
     test.skip(isMobile, 'Keyboard navigation is exercised in the desktop project.');
     await signedInWith(page);
-    await answerOrganization(page, LUME.id, LUME);
+    await simulateOverview(page, LUME);
     await page.goto('/organizations');
     const trigger = page.getByRole('banner').getByRole('button', { name: 'Organizações' });
 
@@ -128,7 +128,7 @@ test.describe('application header', () => {
   test('keeps a long organization name inside the header on a narrow screen', async ({ page }) => {
     const long = { ...AURORA, name: 'Associação Brasileira de Engenharia de Software Aplicada' };
     await signedInWith(page, { organizations: [long] });
-    await answerOrganization(page, long.id, long);
+    await simulateOverview(page, long);
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(`/overview?organization=${long.id}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(long.name);
@@ -295,7 +295,6 @@ test.describe('application header', () => {
 
   test('has no accessibility problem with the switcher open', async ({ page }) => {
     await signedInWith(page);
-    await answerOrganization(page, VERTICE.id, problem(403, 'tenant.suspended'));
     await page.goto(`/overview?organization=${VERTICE.id}`);
     await page.getByRole('button', { name: `Organização atual: ${VERTICE.name}` }).click();
     await expect(page.locator('.nx-org-switcher__menu')).toBeVisible();

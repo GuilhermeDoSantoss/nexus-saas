@@ -42,7 +42,7 @@ tags:
 - description: Quem está conectado. O login e o logout são do BFF (ver a descrição
     geral).
   name: Sessão
-- description: "Criação idempotente, organizações da pessoa, leitura e nome."
+- description: "Criação idempotente, organizações da pessoa, leitura, nome e resumo."
   name: Organizações
 - description: Administração de membros e visão de colaboração.
   name: Membros
@@ -8377,6 +8377,220 @@ paths:
       summary: Plano vigente
       tags:
       - Plano e consumo
+  /app/api/v1/organizations/{tenantId}/summary:
+    get:
+      description: "Totais para o dashboard, contados no banco sobre o que o papel\
+        \ pode ler. `scope` diz o recorte: `ORGANIZATION` (todos os projetos, OWNER\
+        \ e ADMIN) ou `ASSIGNED` (os projetos de que a pessoa participa). As tarefas\
+        \ são as dos projetos ativos; `overdue` são as abertas com prazo anterior\
+        \ a `today`, já contadas no próprio estado. `activeMembers` é `null` para\
+        \ quem não pode ver os colaboradores."
+      operationId: getOrganizationSummary
+      parameters:
+      - description: "O dia de hoje no calendário de quem lê (`AAAA-MM-DD`). Prazo\
+          \ é um dia sem fuso: só quem lê sabe que dia é."
+        example: 2026-12-28
+        in: query
+        name: today
+        required: true
+        schema:
+          type: string
+          format: date
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              example:
+                scope: ORGANIZATION
+                projects:
+                  active: 3
+                  archived: 1
+                tasks:
+                  todo: 7
+                  inProgress: 4
+                  blocked: 1
+                  done: 12
+                  canceled: 2
+                  overdue: 3
+                activeMembers: 6
+              schema:
+                $ref: "#/components/schemas/OrganizationSummaryResponse"
+          description: Totais no momento da leitura
+        "400":
+          content:
+            application/problem+json:
+              examples:
+                request.invalid_parameter:
+                  summary: request.invalid_parameter
+                  value:
+                    code: request.invalid_parameter
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/summary
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+                tenant.invalid_identifier:
+                  summary: tenant.invalid_identifier
+                  value:
+                    code: tenant.invalid_identifier
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/summary
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Requisição inválida. Códigos: `request.invalid_parameter`\
+            \ `tenant.invalid_identifier`. Significado de cada código no [catálogo\
+            \ de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - request.invalid_parameter
+          - tenant.invalid_identifier
+        "401":
+          content:
+            application/problem+json:
+              examples:
+                auth.authentication_required:
+                  summary: auth.authentication_required
+                  value:
+                    code: auth.authentication_required
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/summary
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+                auth.session_expired:
+                  summary: auth.session_expired
+                  value:
+                    code: auth.session_expired
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/summary
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Sem sessão válida. Códigos: `auth.authentication_required`\
+            \ `auth.session_expired`. Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - auth.authentication_required
+          - auth.session_expired
+        "403":
+          content:
+            application/problem+json:
+              examples:
+                tenant.suspended:
+                  summary: tenant.suspended
+                  value:
+                    code: tenant.suspended
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/summary
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Recusado. Códigos: `tenant.suspended`. Significado de cada\
+            \ código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - tenant.suspended
+        "404":
+          content:
+            application/problem+json:
+              examples:
+                tenant.not_found:
+                  summary: tenant.not_found
+                  value:
+                    code: tenant.not_found
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/summary
+                    status: 404
+                    title: Resource not found
+                    type: /problems/not-found
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Não encontrado. Códigos: `tenant.not_found`. Significado de\
+            \ cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - tenant.not_found
+        "429":
+          content:
+            application/problem+json:
+              examples:
+                request.rate_limited:
+                  summary: request.rate_limited
+                  value:
+                    code: request.rate_limited
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/summary
+                    status: 429
+                    title: Too many requests
+                    type: /problems/too-many-requests
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Limite de requisições esgotado; esperar os segundos de Retry-After.\
+            \ Códigos: `request.rate_limited`. Significado de cada código no [catá\
+            logo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          headers:
+            Retry-After:
+              description: "Segundos inteiros a esperar; quem espera esse tempo é\
+                \ admitido (RFC 9110, seção 10.2.3)"
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          x-problem-codes:
+          - request.rate_limited
+        "503":
+          content:
+            application/problem+json:
+              examples:
+                platform.dependency_unavailable:
+                  summary: platform.dependency_unavailable
+                  value:
+                    code: platform.dependency_unavailable
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/summary
+                    status: 503
+                    title: Service unavailable
+                    type: /problems/service-unavailable
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Indisponível; nada foi alterado e o pedido pode ser repetido.\
+            \ Códigos: `platform.dependency_unavailable`. Significado de cada código\
+            \ no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.dependency_unavailable
+      security:
+      - browserSession: []
+      summary: Resumo da organização
+      tags:
+      - Organizações
   /app/api/v1/organizations/{tenantId}/usage:
     get:
       description: "Plano cujo limite vale agora, limite e número de projetos ativos,\
@@ -9314,6 +9528,28 @@ components:
       - id
       - name
       - slug
+    OrganizationSummaryResponse:
+      type: object
+      properties:
+        activeMembers:
+          type:
+          - integer
+          - "null"
+          format: int64
+        projects:
+          $ref: "#/components/schemas/ProjectCounts"
+        scope:
+          type: string
+          enum:
+          - ORGANIZATION
+          - ASSIGNED
+        tasks:
+          $ref: "#/components/schemas/TaskCounts"
+      required:
+      - activeMembers
+      - projects
+      - scope
+      - tasks
     Period:
       type: object
       properties:
@@ -9377,6 +9613,18 @@ components:
       - status
       - title
       - type
+    ProjectCounts:
+      type: object
+      properties:
+        active:
+          type: integer
+          format: int64
+        archived:
+          type: integer
+          format: int64
+      required:
+      - active
+      - archived
     ProjectMember:
       type: object
       properties:
@@ -9486,6 +9734,34 @@ components:
       - asOf
       - period
       - plan
+    TaskCounts:
+      type: object
+      properties:
+        blocked:
+          type: integer
+          format: int64
+        canceled:
+          type: integer
+          format: int64
+        done:
+          type: integer
+          format: int64
+        inProgress:
+          type: integer
+          format: int64
+        overdue:
+          type: integer
+          format: int64
+        todo:
+          type: integer
+          format: int64
+      required:
+      - blocked
+      - canceled
+      - done
+      - inProgress
+      - overdue
+      - todo
     TaskPageResponse:
       type: object
       properties:

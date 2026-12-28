@@ -28,8 +28,8 @@ import org.springframework.stereotype.Component;
  * identity order, starting after the last identity of the previous page, so a page costs the same
  * however deep it is. The caller bounds the page size.
  *
- * <p><b>Two statements per method</b> (first page, next page) instead of a nullable parameter, so
- * each keeps a plain plan on the index.
+ * <p><b>Two statements per page method</b> (first page, next page) instead of a nullable parameter,
+ * so each keeps a plain plan on the index.
  */
 @Component
 final class JdbcMemberDirectory implements MemberDirectory {
@@ -78,6 +78,10 @@ final class JdbcMemberDirectory implements MemberDirectory {
        limit :size
       """;
 
+  // Stays inside the key range of one organization; the only use is one number per dashboard.
+  private static final String COUNT_ACTIVE =
+      "select count(*) from public.memberships where tenant_id = :tenantId and status = 'ACTIVE'";
+
   private final JdbcClient jdbc;
   private final TenantTransactionGuard guard;
 
@@ -112,6 +116,12 @@ final class JdbcMemberDirectory implements MemberDirectory {
     return statement
         .query((row, number) -> new IdentityId(row.getObject("identity_id", UUID.class)))
         .list();
+  }
+
+  @Override
+  public long countActiveMembers(TenantId tenantId) {
+    guard.requireActive(tenantId);
+    return jdbc.sql(COUNT_ACTIVE).param("tenantId", tenantId.value()).query(Long.class).single();
   }
 
   private static void requirePositive(int size) {

@@ -158,9 +158,10 @@
 ### UAT-LUME-12 — Painel com dados reais e uso pelo celular
 - **Persona:** MANAGER (Bianca).
 - **Pré-condições:** projetos e tarefas em estados variados.
-- **Passos:** 1) abrir o painel em desktop e conferir os números com as listas; 2) repetir em
+- **Passos:** 1) abrir o painel em desktop e conferir os números com as listas dos projetos de que
+  Bianca participa (é o que o papel dela lê, e a tela diz isso); 2) repetir em
   viewport de celular; 3) atualizar o status de uma tarefa pelo celular.
-- **Resultado esperado:** indicadores coincidem com os dados da organização; navegação e
+- **Resultado esperado:** indicadores coincidem com os dados desses projetos; navegação e
   atualização de tarefa utilizáveis no celular; a organização atual está identificada na tela.
 
 ### UAT-LUME-13 — Contato do cliente em modo leitura

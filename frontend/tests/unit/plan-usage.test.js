@@ -1,6 +1,6 @@
 /**
- * The usage card of the projects page: what it says for each situation of the plan and each
- * role, and that a failure to read it never becomes numbers on screen.
+ * The usage card of the projects page and of the overview: what it says for each situation of the
+ * plan and each role, and that a failure to read it never becomes numbers on screen.
  *
  * The wording per situation is a business rule: at the limit the card names what frees a slot,
  * only a proprietário is told about contracting, and nobody is told that contracting can already
@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';
 import { ApiError } from '../../src/shared/api/problem.js';
-import { createPlanUsage, usageGuidance } from '../../src/features/projects/plan-usage.js';
+import { createPlanUsage, usageGuidance } from '../../src/shared/components/plan-usage.js';
 import { ROLE_CODES } from '../../src/shared/utils/roles.js';
 
 const AURORA = {
@@ -279,7 +279,7 @@ describe('createPlanUsage', () => {
     expect(card.element.querySelector('h3')).toBeNull();
   });
 
-  it('says once, and plainly, that it could not read when the session ended', async () => {
+  it('says plainly that it could not read when the session ended, and how to read again', async () => {
     const lost = new ApiError({ status: 401, code: 'authentication.required' });
     lost.sessionLossAnnounced = true;
     // The request layer is what marks a loss as announced, so the scope is replaced by one that
@@ -291,10 +291,13 @@ describe('createPlanUsage', () => {
     card.open();
     await settled();
 
-    expect(card.element.querySelector('.nx-usage__note').textContent).toBe(
+    expect(card.element.querySelector('p').textContent).toBe(
       'O uso do plano não pôde ser lido agora.',
     );
-    expect(card.element.querySelector('button')).toBeNull();
+    expect(card.element.querySelector('h2').textContent).toBe('Uso do plano');
+    // The page announces that the session ended: the card does not say it again as an error.
+    expect(card.element.querySelector('.nx-error-state')).toBeNull();
+    expect(card.element.querySelector('button').textContent).toBe('Tentar novamente');
   });
 
   it('reads again on refresh and shows the new numbers', async () => {

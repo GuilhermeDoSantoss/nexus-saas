@@ -18,7 +18,6 @@ import {
   listParticipants,
   listProjects,
   readProject,
-  readUsage,
   removeParticipant,
   updateProject,
 } from '../../src/features/projects/projects-api.js';
@@ -284,25 +283,6 @@ describe('participants', () => {
     await expect(addParticipant(scope, PORTAL, ANA)).rejects.toMatchObject({
       code: 'project.member_not_found',
     });
-  });
-});
-
-describe('readUsage', () => {
-  it('reads the usage of the plan of the organization', async () => {
-    const usage = {
-      plan: 'FREE',
-      activeProjectLimit: 5,
-      activeProjects: 2,
-      slotsLeft: 3,
-      overLimit: false,
-      asOf: '2027-01-20T12:00:00Z',
-    };
-    fetch.mockResolvedValue(json(usage));
-
-    await expect(readUsage(scope)).resolves.toEqual(usage);
-
-    expect(sent().address).toBe(`${BASE}/usage`);
-    expect(sent().method).toBe('GET');
   });
 });
 

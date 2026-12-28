@@ -202,6 +202,11 @@ class OpenApiResponseConformanceIntegrationTest {
         "{\"role\":\"VIEWER\"}");
     get(owner, organization + "/collaborators", ORGANIZATION + "/collaborators");
 
+    // The summary: with a number of members for the owner and without one for a VIEWER, which the
+    // invitee is by now.
+    get(owner, organization + "/summary?today=2026-12-28", ORGANIZATION + "/summary");
+    get(invitee, organization + "/summary?today=2026-12-28", ORGANIZATION + "/summary");
+
     // Plan, usage and the audit trail (role change events carry roles, the others do not).
     get(owner, organization + "/subscription", ORGANIZATION + "/subscription");
     get(owner, organization + "/usage", ORGANIZATION + "/usage");

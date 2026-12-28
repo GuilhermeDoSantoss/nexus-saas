@@ -17,8 +17,10 @@ import {
   canManageInvitations,
   canManageProject,
   canManageTasks,
+  canReadAudit,
   canRevokeInvitation,
   grantableRoles,
+  readsAllProjects,
 } from '../../src/shared/utils/permissions.js';
 import { ROLE_CODES } from '../../src/shared/utils/roles.js';
 
@@ -41,15 +43,17 @@ describe('canListMembers', () => {
 });
 
 /**
- * The rules of the projects screens, one row per role: who creates a project, who changes one
- * they can read, who is answered the names of the people, and who is shown the way to contract a
- * plan.
+ * The rules of the projects screens and of the overview, one row per role: who creates a project,
+ * who changes one they can read, who is answered the names of the people, every project or the
+ * audit trail, and who is shown the way to contract a plan.
  */
 describe.each([
   ['canCreateProject', canCreateProject, ['OWNER', 'ADMIN', 'MANAGER']],
   ['canManageProject', canManageProject, ['OWNER', 'ADMIN', 'MANAGER']],
   ['canManageTasks', canManageTasks, ['OWNER', 'ADMIN', 'MANAGER']],
   ['canListCollaborators', canListCollaborators, ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER']],
+  ['readsAllProjects', readsAllProjects, ['OWNER', 'ADMIN']],
+  ['canReadAudit', canReadAudit, ['OWNER', 'ADMIN']],
   ['canContractPlan', canContractPlan, ['OWNER']],
 ])('%s', (_, rule, offeredTo) => {
   it.each(ROLE_CODES.map((role) => [role, offeredTo.includes(role)]))(

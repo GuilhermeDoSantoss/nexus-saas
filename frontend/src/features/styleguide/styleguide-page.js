@@ -10,12 +10,13 @@ import 'bootstrap/js/src/dropdown.js';
 import 'bootstrap/js/src/modal.js';
 import 'bootstrap/js/src/offcanvas.js';
 import Tooltip from 'bootstrap/js/src/tooltip.js';
-import { FolderOpen, Plus, RefreshCw } from 'lucide';
+import { FolderOpen, Plus, RefreshCw, TriangleAlert } from 'lucide';
 import { avatar } from '../../shared/components/avatar.js';
 import { runWhileBusy } from '../../shared/components/busy-button.js';
 import { confirmAction } from '../../shared/components/confirm-dialog.js';
 import { emptyState } from '../../shared/components/empty-state.js';
 import { icon } from '../../shared/components/icon.js';
+import { shareBar } from '../../shared/components/share-bar.js';
 import { showToast } from '../../shared/components/toast.js';
 import { el, render } from '../../shared/utils/dom.js';
 import { wireDataDemos } from './data-demos.js';
@@ -31,7 +32,7 @@ const PALETTE = [
   { name: 'Destaques', hue: 'violet', steps: [400, 500] },
   { name: 'Destaques (azul)', hue: 'sky', steps: [400, 500] },
   { name: 'Sucesso', hue: 'green', steps: [50, 600, 700] },
-  { name: 'Atenção', hue: 'amber', steps: [50, 500, 800] },
+  { name: 'Atenção', hue: 'amber', steps: [50, 500, 600, 800] },
   { name: 'Erro e ações destrutivas', hue: 'red', steps: [50, 600, 700] },
 ];
 
@@ -93,6 +94,21 @@ function renderComponents() {
           }),
         ],
       }),
+    );
+  }
+  document
+    .getElementById('sg-attention')
+    ?.prepend(icon(TriangleAlert, { className: 'nx-stats__sign' }));
+  const share = document.getElementById('sg-share');
+  if (share) {
+    render(
+      share,
+      ...shareBar([
+        { label: 'Concluídas', value: 18, tone: 'done' },
+        { label: 'Bloqueadas', value: 2, tone: 'blocked' },
+        { label: 'Em andamento', value: 5, tone: 'progress' },
+        { label: 'A fazer', value: 9, tone: 'waiting' },
+      ]),
     );
   }
   for (const holder of document.querySelectorAll('[data-sg-icon]')) {

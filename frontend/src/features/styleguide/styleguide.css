@@ -216,6 +216,10 @@
   background-color: var(--nx-amber-500);
 }
 
+.nx-sg-swatch__color--amber-600 {
+  background-color: var(--nx-amber-600);
+}
+
 .nx-sg-swatch__color--amber-800 {
   background-color: var(--nx-amber-800);
 }

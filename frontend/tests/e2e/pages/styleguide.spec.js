@@ -34,11 +34,12 @@ test.describe('design system', () => {
       'Badges e avatares',
       'Alertas',
       'Tabela, navegação e paginação',
+      'Números e proporção',
       'Carregamento e estado vazio',
       'Estado de erro',
       'Sobreposições e avisos',
     ]);
-    await expect(page.locator('.nx-sg-swatch')).toHaveCount(35);
+    await expect(page.locator('.nx-sg-swatch')).toHaveCount(36);
     console.expectClean();
   });
 

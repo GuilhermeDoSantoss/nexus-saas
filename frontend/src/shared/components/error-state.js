@@ -24,6 +24,21 @@ import { el } from '../utils/dom.js';
 import { icon } from './icon.js';
 
 /**
+ * The button that loads again what could not be read, the same wherever it is offered.
+ *
+ * @param {() => void} onRetry loads again
+ * @returns {HTMLElement}
+ */
+export function retryButton(onRetry) {
+  const retry = el('button', { className: 'btn btn-secondary', attrs: { type: 'button' } }, [
+    icon(RefreshCw),
+    el('span', { text: 'Tentar novamente' }),
+  ]);
+  retry.addEventListener('click', onRetry);
+  return retry;
+}
+
+/**
  * Builds the error state for a failed request.
  *
  * @param {unknown} error what the request threw
@@ -42,12 +57,7 @@ export function errorState(error, { onRetry, messages, headingLevel = 2, actions
 
   const buttons = [...actions];
   if (onRetry && description.retryable) {
-    const retry = el('button', { className: 'btn btn-secondary', attrs: { type: 'button' } }, [
-      icon(RefreshCw),
-      el('span', { text: 'Tentar novamente' }),
-    ]);
-    retry.addEventListener('click', onRetry);
-    buttons.unshift(retry);
+    buttons.unshift(retryButton(onRetry));
   }
 
   // Not announced a second time when the page is already saying that the session ended.
