@@ -156,6 +156,7 @@ class OrganizationSuspensionHttpIntegrationTest {
     refused.add(owner.get(org));
     refused.add(owner.get(projects));
     refused.add(owner.get(org + "/usage"));
+    refused.add(owner.get(org + "/summary?today=2026-12-28"));
     refused.add(owner.get(org + "/audit"));
     refused.add(owner.get(org + "/members"));
     refused.add(member.get(tasks + "/" + task));

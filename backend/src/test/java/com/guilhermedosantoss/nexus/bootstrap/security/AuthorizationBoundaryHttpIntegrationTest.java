@@ -19,6 +19,7 @@ import com.guilhermedosantoss.nexus.organizations.application.usecase.CreateInvi
 import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationEmail;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
+import com.guilhermedosantoss.nexus.projects.adapter.inbound.web.OrganizationSummaryAPI;
 import com.guilhermedosantoss.nexus.projects.adapter.inbound.web.ProjectAPI;
 import com.guilhermedosantoss.nexus.projects.adapter.inbound.web.TaskAPI;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectId;
@@ -70,7 +71,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p><b>The matrix.</b> Every route of the product is called by every kind of caller: the five
  * roles of organization A; a member of B only; a revoked ADMIN of A; the OWNER of a suspended
  * organization; nobody; and three service principals (linked to A, unlinked, linked without the
- * scope). Each of the 324 cells is a test of its own, named after the expected answer, which comes
+ * scope). Each of the 336 cells is a test of its own, named after the expected answer, which comes
  * from {@link AuthorizationBoundaryExpectations}, written by hand from the approved decisions.
  * Every write acts on a fresh target, so a cell never depends on another; every refused cell reads
  * the target's persisted state before and after and requires it unchanged.
@@ -169,7 +170,7 @@ class AuthorizationBoundaryHttpIntegrationTest {
 
   // -------------------------------------------------------------------------------- the matrix
 
-  /** One test per route and caller: 27 routes × 12 callers. */
+  /** One test per route and caller: 28 routes × 12 callers. */
   @TestFactory
   Stream<DynamicTest> everyRouteAnswersEveryCallerAsTheApprovedMatrixSays() {
     return Arrays.stream(Action.values())
@@ -408,6 +409,8 @@ class AuthorizationBoundaryHttpIntegrationTest {
             () -> text("select title || ' ' || version from public.tasks where id = ?", task),
             Request.NO_CHECK);
       }
+      case SUMMARY_READ ->
+          Request.read(path(OrganizationSummaryAPI.SUMMARY_PATH, tenant) + "?today=2026-12-28");
       case USAGE_READ -> Request.read(path(EntitlementAPI.USAGE_PATH, tenant));
       case SUBSCRIPTION_READ -> Request.read(path(EntitlementAPI.SUBSCRIPTION_PATH, tenant));
       case AUDIT_LIST ->

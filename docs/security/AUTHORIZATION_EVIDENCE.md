@@ -3,7 +3,7 @@
 > **English summary.** The authorization boundary of the whole browser API, proved over HTTP against
 > the real application, PostgreSQL and the test identity provider. Every route of the product is
 > called by every kind of caller (the five roles, a member of another organization only, a revoked
-> member, a member of a suspended organization, nobody, and three service principals): 324 cells,
+> member, a member of a suspended organization, nobody, and three service principals): 336 cells,
 > each a test of its own, each refused cell also proving that the persisted state did not change.
 > Scenarios cover what a matrix cannot express: an ADMIN creating or touching an OWNER, a role
 > raising itself, the last OWNER leaving, and identifiers of one organization used through another
@@ -13,11 +13,10 @@
 **Estado:** implementado em 2026-12-23 (`ACC-05`); estendido com a criação de projetos (`PRJ-01`) e
 com a listagem, a leitura e a alteração de projetos (`PRJ-02`, `PRJ-03`), com o arquivamento
 (`PRJ-04`), com os participantes de projeto (`PRJ-05`) e com criar, listar e ler tarefas (`TSK-02`), com
-alterar tarefas (`TSK-03`), com o cenário IDOR/BOLA de tarefas (`TSK-04`) e com as consultas de consumo
-e de assinatura (`ENT-05`, em revisão). Cobre as rotas
-que existem: sessão, organizações, membros, convites e projetos. **Não cobre tarefas**, que não têm
-rota; as permissões delas existem só na matriz e são provadas no nível de unidade
-(`RolePermissionMatrixTest`).
+alterar tarefas (`TSK-03`), com o cenário IDOR/BOLA de tarefas (`TSK-04`), com as consultas de consumo
+e de assinatura (`ENT-05`), com a trilha de auditoria (`AUD-03`) e com o resumo da organização
+(`WEB-05`). Cobre todas as rotas da API do navegador que existem; a exceção é o aceite de convite, que
+não depende de papel e tem suíte própria (seção 3).
 
 ## 1. Como ler
 
@@ -75,6 +74,7 @@ vínculo; **SP s/ escopo** = vinculado a A sem escopo. `…` abrevia `/app/api/v
 | `GET …/{tenantId}/projects/{projectId}/tasks` | 200 | 200 | 404 project.not_found | 404 project.not_found | 404 project.not_found | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `GET …/{tenantId}/projects/{projectId}/tasks/{taskId}` | 200 | 200 | 404 project.not_found | 404 project.not_found | 404 project.not_found | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `PATCH …/{tenantId}/projects/{projectId}/tasks/{taskId}` | 200 | 200 | 404 project.not_found | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 403 CSRF | 403 CSRF | 403 CSRF |
+| `GET …/{tenantId}/summary` | 200 | 200 | 200 | 200 | 200 | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `GET …/{tenantId}/usage` | 200 | 200 | 200 | 200 | 200 | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `GET …/{tenantId}/subscription` | 200 | 200 | 200 | 200 | 200 | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `GET …/{tenantId}/audit` | 200 | 200 | 403 permission_denied | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
@@ -87,9 +87,10 @@ Leituras da matriz que valem decisão de produto:
 - **Anônimo recebe `401` também nas escritas.** A sessão anônima obtém o cookie CSRF, então a
   recusa vem da autenticação e não só do CSRF.
 - **Um service principal nunca é uma sessão de navegador**, com ou sem vínculo, com ou sem escopo
-  (`IAM-05`). Como nunca tem o cookie CSRF, suas escritas param na primeira verificação. Não existe
-  rota M2M de negócio (`IntegrationRouteCatalog.production()` é vazio). O que distingue os três
-  service principals está provado numa rota de fixture da cadeia M2M (seção 3).
+  (`IAM-05`). Como nunca tem o cookie CSRF, suas escritas param na primeira verificação. As
+  rotas M2M de leitura de projetos e tarefas (`/api/v1`) têm suíte própria
+  (`IntegrationProjectApiHttpIntegrationTest`), e o que distingue os três service principals está
+  provado também numa rota de fixture da cadeia M2M (seção 3).
 
 ## 3. Cenários que a matriz não expressa
 
@@ -122,9 +123,10 @@ Cada mutação foi aplicada uma de cada vez no código de produção e desfeita 
 
 ## 5. Limites
 
-- **Projetos e tarefas:** as permissões existem na matriz, mas não há rota; a matriz HTTP não diz
-  nada sobre eles.
-- **Atributos do recurso:** nenhuma regra depende de atributos do recurso além de "o papel concedido
-  é OWNER" e "o alvo é OWNER", que têm cenário próprio.
+- **Atributos do recurso:** cada célula de projeto e de tarefa usa um projeto sem participantes, para
+  medir o papel isolado. O que depende da participação, da responsabilidade pela tarefa, da quota ou
+  de o alvo ser OWNER é provado nos cenários da seção 3 e nas suítes de projetos e tarefas.
+- **Resumo da organização:** a célula prova só quem lê. O que cada papel conta está em
+  `OrganizationSummaryIntegrationTest`.
 - **Autoridade recuperada:** resolvida pelo `GOV-33` (convites revogados na perda, sem reativação);
   provas na seção 3.

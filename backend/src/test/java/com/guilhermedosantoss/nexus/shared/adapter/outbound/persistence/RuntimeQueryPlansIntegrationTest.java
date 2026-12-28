@@ -27,8 +27,9 @@ import tools.jackson.databind.json.JsonMapper;
  * bound to one organization, so the Row-Level Security predicate is part of every plan.
  *
  * <p>The dataset mixes organization sizes: 1,000 organizations, one with 2,000 members (50 of them
- * removed), one with 3, and 298 with 20: 7,963 memberships. Statistics are collected before
- * planning.
+ * removed), one with 3, and 298 with 20: 7,963 memberships. Projects and tasks follow the same
+ * sizes: 40 projects (half of them archived) of 100 tasks, one of 3 tasks, and two of 50 tasks in
+ * each medium organization: 33,803 tasks. Statistics are collected before planning.
  *
  * <p>The assertions do not name plan nodes or indexes. Each one bounds the rows a statement
  * <em>examines</em> on the table (rows produced plus rows removed by filters, over all loops): a
@@ -54,6 +55,10 @@ class RuntimeQueryPlansIntegrationTest {
   private static final int MEDIUM_MEMBERS = 20;
   private static final int LARGE_INVITATIONS = 3_000;
   private static final int MEDIUM_INVITATIONS = 5;
+  private static final int LARGE_ACTIVE_PROJECTS = 20;
+  private static final int LARGE_PROJECT_TASKS = 100;
+  private static final int SMALL_PROJECT_TASKS = 3;
+  private static final int MEDIUM_PROJECT_TASKS = 50;
 
   private static UUID large;
   private static UUID small;
@@ -127,6 +132,37 @@ class RuntimeQueryPlansIntegrationTest {
               + " when o.n = 2 then 2 else "
               + MEDIUM_INVITATIONS
               + " end) i");
+      // Projects and tasks (WEB-05): odd projects of the large organization are active, even ones
+      // archived; every status in turn, a due date on one task in three.
+      statement.execute(
+          "create temporary table plan_project (org int not null, n int not null, tasks int not"
+              + " null, id uuid not null default gen_random_uuid())");
+      statement.execute(
+          "insert into plan_project (org, n, tasks) select o.n, p, case when o.n = 1 then "
+              + LARGE_PROJECT_TASKS
+              + " when o.n = 2 then "
+              + SMALL_PROJECT_TASKS
+              + " else "
+              + MEDIUM_PROJECT_TASKS
+              + " end from plan_org o, generate_series(1, case when o.n = 1 then "
+              + 2 * LARGE_ACTIVE_PROJECTS
+              + " when o.n = 2 then 1 else 2 end) p where o.n <= "
+              + (2 + MEDIUM_ORGANIZATIONS));
+      statement.execute(
+          "insert into public.projects (tenant_id, id, name, status, archived_at, created_by)"
+              + " select o.id, p.id, 'Plano ' || p.n,"
+              + " case when o.n = 1 and p.n % 2 = 0 then 'ARCHIVED' else 'ACTIVE' end,"
+              + " case when o.n = 1 and p.n % 2 = 0 then now() end, m.id"
+              + " from plan_project p join plan_org o on o.n = p.org"
+              + " join plan_member m on m.org = p.org and m.n = 1");
+      statement.execute(
+          "insert into public.tasks (tenant_id, id, project_id, title, status, due_date,"
+              + " created_by, created_at) select o.id, gen_random_uuid(), p.id, 'Plano ' || t,"
+              + " (array['TODO','IN_PROGRESS','BLOCKED','DONE','CANCELED'])[1 + t % 5],"
+              + " case when t % 3 = 0 then date '2026-12-01' + t end, m.id,"
+              + " timestamptz '2026-01-01 00:00:00+00' + t * interval '1 minute'"
+              + " from plan_project p join plan_org o on o.n = p.org"
+              + " join plan_member m on m.org = p.org and m.n = 1, generate_series(1, p.tasks) t");
       try (ResultSet row =
           statement.executeQuery(
               "select (select id from plan_org where n = 1), (select id from plan_org where n = 2),"
@@ -141,7 +177,8 @@ class RuntimeQueryPlansIntegrationTest {
         Statement statement = migrator.createStatement()) {
       statement.execute(
           "analyze public.tenants, public.memberships, public.identities,"
-              + " public.provisioning_requests, public.invitations");
+              + " public.provisioning_requests, public.invitations, public.projects,"
+              + " public.project_members, public.tasks");
     }
     LOGGER.info("PostgreSQL under test: {}", serverVersion());
   }
@@ -207,6 +244,58 @@ class RuntimeQueryPlansIntegrationTest {
 
     assertThat(plan.returned()).isEqualTo(LARGE_REMOVED);
     assertThat(plan.examined("memberships")).isLessThanOrEqualTo(LARGE_MEMBERS);
+  }
+
+  /**
+   * The size of the collaboration view ({@code WEB-05}): counting walks the memberships of the
+   * organization, removed ones included, and none of another.
+   */
+  @Test
+  void countingTheActiveMembersStaysInsideTheOrganization() throws SQLException {
+    String count =
+        "select count(*) from public.memberships where tenant_id = ? and status = 'ACTIVE'";
+
+    assertThat(asRuntime(large, count, large).examined("memberships"))
+        .isLessThanOrEqualTo(LARGE_MEMBERS);
+    assertThat(asRuntime(small, count, small).examined("memberships")).isEqualTo(3);
+  }
+
+  /**
+   * The indicators of the summary ({@code WEB-05}) examine the projects of the organization and, at
+   * worst, all of its tasks: PostgreSQL chooses between walking the active projects one by one and
+   * reading the tasks of the organization at once. Never a row of another organization, which is
+   * why no index of their own was created for them.
+   */
+  @Test
+  void theIndicatorsStayInsideTheOrganization() throws SQLException {
+    String indicators =
+        """
+        with visible as (select p.id, p.status from public.projects p where p.tenant_id = ?)
+        select (select count(*) from visible where status = 'ACTIVE') as active_projects,
+               (select count(*) from visible where status = 'ARCHIVED') as archived_projects,
+               count(*) filter (where t.status = 'TODO') as todo,
+               count(*) filter (where t.status = 'IN_PROGRESS') as in_progress,
+               count(*) filter (where t.status = 'BLOCKED') as blocked,
+               count(*) filter (where t.status = 'DONE') as done,
+               count(*) filter (where t.status = 'CANCELED') as canceled,
+               count(*) filter (where t.due_date < date '2026-12-28'
+                                  and t.status in ('TODO', 'IN_PROGRESS', 'BLOCKED')) as overdue
+          from visible v
+          join public.tasks t on t.tenant_id = ? and t.project_id = v.id
+         where v.status = 'ACTIVE'
+        """;
+
+    Plan ofLarge = asRuntime(large, indicators, large, large);
+    Plan ofSmall = asRuntime(small, indicators, small, small);
+
+    assertThat(ofLarge.returned()).isEqualTo(1);
+    assertThat(ofLarge.examined("projects")).isEqualTo(2 * LARGE_ACTIVE_PROJECTS);
+    assertThat(ofLarge.examined("tasks"))
+        .isBetween(
+            (long) LARGE_ACTIVE_PROJECTS * LARGE_PROJECT_TASKS,
+            2L * LARGE_ACTIVE_PROJECTS * LARGE_PROJECT_TASKS);
+    assertThat(ofSmall.examined("projects")).isEqualTo(1);
+    assertThat(ofSmall.examined("tasks")).isEqualTo(SMALL_PROJECT_TASKS);
   }
 
   /** The plan catalog ({@code ENT-01}) has two rows: measured, not bounded. */

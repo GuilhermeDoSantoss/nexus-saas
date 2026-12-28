@@ -42,6 +42,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -409,6 +410,28 @@ class MemberAdministrationUseCaseTest {
     assertThat(failure == null).isEqualTo(role != MembershipRole.VIEWER);
   }
 
+  /**
+   * The size of that view (WEB-05): the active members only, for the same roles. A VIEWER gets an
+   * empty answer, never a zero, and costs no transaction.
+   */
+  @ParameterizedTest
+  @EnumSource(MembershipRole.class)
+  void theNumberOfCollaboratorsIsKnownToWhoeverMaySeeThem(MembershipRole role) {
+    IdentityId reader = member(role);
+    member(MembershipRole.MEMBER);
+    store.revokeDirectly(member(MembershipRole.MEMBER));
+
+    OptionalLong seen =
+        new DefaultCountCollaboratorsUseCase(guard, runner, store).execute(access(reader, role));
+
+    if (role == MembershipRole.VIEWER) {
+      assertThat(seen).isEmpty();
+      assertThat(transactions).isEmpty();
+    } else {
+      assertThat(seen).hasValue(2);
+    }
+  }
+
   @Test
   void pagesFollowEachOtherWithoutOverlapAndTheLastHasNoContinuation() {
     IdentityId owner = member(MembershipRole.OWNER);
@@ -581,6 +604,11 @@ class MemberAdministrationUseCaseTest {
           .limit(size)
           .map(Membership::identityId)
           .toList();
+    }
+
+    @Override
+    public long countActiveMembers(TenantId tenantId) {
+      return rows.values().stream().filter(Membership::grantsAccess).count();
     }
 
     private List<Membership> ordered(Optional<IdentityId> after) {

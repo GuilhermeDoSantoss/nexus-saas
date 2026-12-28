@@ -45,4 +45,15 @@ public interface MemberDirectory {
    *     no tenant transaction for {@code tenantId} is active
    */
   List<IdentityId> activeMembers(TenantId tenantId, Optional<IdentityId> after, int size);
+
+  /**
+   * How many identities have an active membership in the organization, counted by the database: the
+   * size of the list {@link #activeMembers} walks, without reading its pages ({@code WEB-05}).
+   *
+   * @param tenantId the organization; the transaction must be bound to it
+   * @throws
+   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException if
+   *     no tenant transaction for {@code tenantId} is active
+   */
+  long countActiveMembers(TenantId tenantId);
 }

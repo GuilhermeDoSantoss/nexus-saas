@@ -85,6 +85,7 @@ final class AuthorizationBoundaryExpectations {
     TASK_LIST("GET …/{tenantId}/projects/{projectId}/tasks", false, true),
     TASK_READ("GET …/{tenantId}/projects/{projectId}/tasks/{taskId}", false, true),
     TASK_UPDATE("PATCH …/{tenantId}/projects/{projectId}/tasks/{taskId}", true, true),
+    SUMMARY_READ("GET …/{tenantId}/summary", false, true),
     USAGE_READ("GET …/{tenantId}/usage", false, true),
     SUBSCRIPTION_READ("GET …/{tenantId}/subscription", false, true),
     AUDIT_LIST("GET …/{tenantId}/audit", false, true);
@@ -212,6 +213,8 @@ final class AuthorizationBoundaryExpectations {
     // TSK-03: changing the title of a task in a project nobody is assigned to. MEMBER and VIEWER
     // never change details, so they are refused before looking; MANAGER does not see the project.
     roles(rows, Action.TASK_UPDATE, ok, ok, hidden, no, no);
+    // WEB-05, GOV-41: every role reads the summary, each over its own scope of projects.
+    roles(rows, Action.SUMMARY_READ, ok, ok, ok, ok, ok);
     // ENT-05, decision D3: every member reads the plan, limits, usage and period dates.
     roles(rows, Action.USAGE_READ, ok, ok, ok, ok, ok);
     roles(rows, Action.SUBSCRIPTION_READ, ok, ok, ok, ok, ok);

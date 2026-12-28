@@ -268,7 +268,6 @@ presença de `tenant_id` na chave é o que impede a referência cruzada.
 | `project_members (tenant_id, identity_id)` | "Projetos atribuídos a mim" para `MEMBER` e `VIEWER` |
 | `tasks (tenant_id, project_id, created_at, id)` | Listagem paginada de tarefas de um projeto |
 | `tasks (tenant_id, assignee_identity_id) WHERE assignee_identity_id IS NOT NULL` | Tarefas sob responsabilidade de um membro; verificação ao revogar membership |
-| `tasks (tenant_id, status)` | Indicadores do dashboard (concluídas e pendentes) |
 | `payments (tenant_id, created_at, id)` | Histórico de pagamentos paginado |
 | `payment_events (tenant_id, payment_id)` | Histórico de notificações de uma cobrança |
 | `audit_events (tenant_id, occurred_at, id)` | Consulta paginada da auditoria, mais recentes primeiro, e filtro por período |
@@ -278,6 +277,10 @@ presença de `tenant_id` na chave é o que impede a referência cruzada.
 Índices implícitos de PK e `UNIQUE` não foram repetidos. Cada índice deve ser confirmado com
 `EXPLAIN ANALYZE` sobre dados representativos antes de ser mantido; índice sem uso comprovado
 é removido.
+
+`tasks (tenant_id, status)`, proposto para os indicadores do dashboard, foi medido no `WEB-05` e **não
+foi criado**: os índices existentes bastam
+([resumo da organização](../ORGANIZATION_SUMMARY.md), seção 6).
 
 ## Regras e invariantes representadas
 
