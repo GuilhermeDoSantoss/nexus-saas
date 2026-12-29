@@ -123,7 +123,7 @@ risco residual.
 | Estorno e chargeback sem tratamento automatizado | Aceito para o P0; impede declarar prontidão financeira para produção |
 | Lista de origens da política de conteúdo do checkout incompleta: a documentação do provedor só confirma a origem do script do SDK e orienta não restringir domínios no desafio 3DS, o que colide com a política decidida (`GOV-20`) | Aberto — observar em sandbox com a política em modo somente-relatório; se as origens dos emissores não forem enumeráveis, o débito com 3DS exige nova decisão do responsável (ADR-007, seção 11) |
 | Script do SDK do provedor sem versão fixa nem hash de integridade publicados | Aberto — risco de cadeia de suprimentos; a política dedicada restringe o alcance à rota de checkout |
-| Prazo de retenção do registro de pagamento (sem dado do pagador) não definido | Aberto — definir antes da implementação (`GOV-19`, ADR-007, seção 10) |
+| Prazo de retenção do registro de pagamento (sem dado do pagador) não definido | Aberto — nada é apagado durante a homologação; definir antes de produção (`GOV-39`) |
 | Sessão e contadores de limite de taxa em memória | Aceito para o P0 com instância única; revisão obrigatória antes de escalar (ADR-019) |
 | Alertas sem canal de notificação | Aberto — escolher o canal é decisão do responsável |
 | Funções `SECURITY DEFINER` como superfície sensível | Mitigado por escopo mínimo, revisão dedicada e testes |

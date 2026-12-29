@@ -41,6 +41,7 @@ flowchart TD
     projects --> entitlements
     projects --> audit
 
+    payments --> organizations
     payments --> entitlements
     payments --> audit
 

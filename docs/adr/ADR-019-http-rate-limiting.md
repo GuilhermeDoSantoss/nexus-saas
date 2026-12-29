@@ -96,7 +96,7 @@ Restrições:
 - Testes que protegem a decisão: `TokenBucketTest` (aritmética, relógio que volta, 64 threads),
   `RateLimiterTest` (chaves independentes, recuperação, limite de memória), `RateLimitPolicyTest`
   (classificação, `X-Forwarded-For` ignorado, ordem dos fluxos sensíveis, rotas conferidas contra o
-  contrato publicado) e `RateLimitHttpIntegrationTest` (sete cenários em HTTP real: anônimo com
+  contrato publicado) e `RateLimitHttpIntegrationTest` (cenários em HTTP real: anônimo com
   recuperação pelo `Retry-After`, isolamento entre organizações, service principals, tokens
   forjados, fluxo sensível, início de login sem sessão criada, 20 requisições simultâneas) e
   `ProductionRateLimitsIntegrationTest` (os valores do `application.yaml` empacotado: esgotamento,

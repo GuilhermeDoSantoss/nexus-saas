@@ -34,8 +34,20 @@ navegador e armazenar dados de cartão.
   `PaymentMethod`, `ProviderReference`).
 - `PagBankPaymentGateway`: adapter real, usado em homologação de sandbox.
 - `SimulatedPaymentGateway`: adapter determinístico para desenvolvimento local e testes
-  automatizados. Selecionado por configuração explícita e **impedido de ser ativado** no profile
-  de produção.
+  automatizados. Selecionado por configuração explícita e **impedido de ser ativado** em produção.
+
+**Como ficou na implementação (`PAY-03`, 2026-12-29).** Três precisões, sem mudar a decisão:
+
+- **A resposta da criação tem cinco casos, e não três.** Além de aceita (à espera do pagador ou em
+  processamento), recusada e desconhecida, existe a **certamente não criada**: o provedor não chegou a
+  receber o pedido. Ela libera a organização na hora; tratá-la como desconhecida a bloquearia sem motivo,
+  e o contrário cobraria duas vezes. Na dúvida, o adapter responde desconhecida.
+- **O impedimento do provedor simulado não depende de um profile.** O projeto não tem um profile de produção,
+  e um profile copiado por engano não falha. A aplicação **não sobe** com o provedor simulado se o endereço
+  público dela, para onde o login redireciona, não for desta máquina ou de um nome que nunca existe na rede
+  pública. Sem configuração, não há provedor nenhum, e contratar responde `503`.
+- **Repetir a chamada com a mesma chave é trabalho do adapter real**, dentro da requisição original (seção 3).
+  O caso de uso pede uma vez e trata a resposta que não veio como desconhecida.
 - Um futuro adapter Cielo implementaria a mesma porta. Não será implementado sem necessidade de
   negócio.
 
@@ -51,7 +63,10 @@ navegador informa apenas plano e método. O valor é persistido em centavos inte
    (`Idempotency-Key` + hash do payload) e persistir o pagamento em `CREATED`.
 2. **Chamada ao provedor** — fora de qualquer transação, com timeout e identificador
    correlacionável ao pagamento interno.
-3. **Transação 2** — persistir a referência do provedor e o novo estado.
+3. **Transação 2** — persistir a referência do provedor e o novo estado. Se uma notificação já tiver
+   mudado o pagamento, a resposta é aplicada sobre o que ele é agora. Se o banco não a aceitar, a
+   resposta HTTP não diz "nada foi alterado", porque algo mudou no provedor
+   (`payment.result_not_stored`), e o pagamento em `CREATED` bloqueia outra cobrança.
 
 Resultado desconhecido (timeout, falha de rede, resposta perdida): o pagamento fica em
 `PROCESSING` e é **reconciliado** antes de qualquer nova tentativa que possa gerar outra
@@ -142,8 +157,16 @@ cobrança por acidente.
 | `CONFIRMED` com PRO vigente | Recusado (regra de nova contratação no ADR-012) |
 | Em aberto, mesmo método | Devolve a cobrança existente (retomada após recarregar a página) |
 | Em `AWAITING_PAYMENT`, método diferente | A existente é cancelada localmente e a nova é criada. O cancelamento no provedor de um Pix ainda não pago **não está documentado** (o endpoint de cancelamento é descrito como devolução ou desfazimento de pré-autorização); a mitigação é validade curta do QR Code e a regra de divergência financeira da seção 4 |
-| Em `PROCESSING` (resultado desconhecido) | Recusado até a reconciliação concluir |
+| Em `CREATED` ou `PROCESSING` (resultado desconhecido), método diferente | Recusado até a reconciliação concluir |
 | Terminal não confirmada (`DECLINED`, `EXPIRED`, `CANCELED`) | Nova cobrança permitida |
+
+**Lacuna encontrada no `PAY-03`, a decidir antes do adapter real.** Quem troca de método pode ter acabado de
+pagar o Pix, sem que a confirmação tenha chegado. Hoje o Pix é cancelado localmente e a segunda cobrança é
+criada: se o cartão passar, o cliente pagou duas vezes, e o primeiro dinheiro vira divergência a devolver. A
+referência do Pix está gravada e a porta sabe consultá-la, então **a proposta é perguntar ao provedor antes de
+desistir**, fora de qualquer transação, e recusar a troca (`payment.in_progress`) quando ele não responder que o
+Pix continua sem pagamento. Cabe no `PAY-06`, que já traz a consulta e o que fazer com cada resposta. Até lá não há
+dinheiro real em jogo: o único provedor é o simulado.
 
 ### 6. Notificação é gatilho, não evidência
 
@@ -246,8 +269,8 @@ Regras que valem para todas as linhas das tabelas abaixo:
   query string); é campo marcado como sensível no DTO de transporte, fora de `toString`, de
   mensagens de validação e de Problem Details.
 - **Log e auditoria:** nunca registrado em log, auditoria, métrica, trace ou mensagem de erro. A
-  auditoria da contratação registra quem solicitou, quando, o meio, o valor, o resultado e o
-  identificador interno do pagamento. Se uma tela precisar reapresentar o dado, somente em forma
+  auditoria da contratação registra quem solicitou, quando, o resultado e o identificador interno do
+  pagamento; o meio e o valor ficam no próprio pagamento. Se uma tela precisar reapresentar o dado, somente em forma
   mascarada; o P0 não prevê reapresentação, porque o dado não é guardado.
 - **Payload do provedor:** respostas e notificações do provedor devolvem os dados do cliente
   (`customer`, com documento completo) e, no Pix pago, os do pagador (`pix.holder`, com nome e
@@ -373,7 +396,7 @@ outro.
 | Preço, período e limite | PRO por 4990 centavos (`BRL`), 30 dias, 50 projetos ativos, pagamento único, sem renovação automática. Vêm do catálogo do backend | `PAY-01` |
 | Validade do Pix | 30 minutos, definidos pelo backend. A documentação não publica mínimo nem máximo: a proposta não é contradita, e a prova é em sandbox | `PAY-03`, `PAY-07` |
 | Início do período | Na confirmação válida do pagamento | `PAY-04` |
-| Contratação com PRO vigente | Recusada antes de qualquer chamada ao provedor | `PAY-03` |
+| Contratação com PRO vigente | Recusada antes de qualquer chamada ao provedor. O período é lido **depois** de gravar o pagamento novo, na mesma transação, porque a gravação pode ter esperado uma confirmação; havendo período, tudo é desfeito | `PAY-03` |
 | **Pagamento tardio:** o provedor mostra como paga uma cobrança que aqui está `EXPIRED`, `CANCELED` ou `DECLINED` | O estado não regride e nenhum período é criado. A confirmação financeira fica registrada como divergência, com auditoria, alerta e tratamento por runbook | `PAY-01` (domínio), `PAY-04`, `PAY-06` |
 | **Segunda cobrança do mesmo pagamento:** a criação foi repetida e o provedor fez duas cobranças | A que o pagamento acompanha segue o curso normal. O dinheiro da outra é registrado como divergência, em qualquer estado, e encaminhado para devolução. Depende da idempotência ainda não provada (seção 3) | `PAY-01` (domínio), `PAY-04` |
 | **Valor ou moeda diferentes** dos cobrados | Nunca confirma. Divergência registrada uma única vez, com o primeiro motivo | `PAY-01` (domínio), `PAY-04`, `PAY-06` |

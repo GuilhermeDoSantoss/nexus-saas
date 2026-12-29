@@ -184,8 +184,8 @@ esquema isolado como `https:` (`GOV-20`, ADR-007 seção 11). Demais headers:
 - Rate limit em login/callback, aceite de convite, criação de pagamento e endpoint de webhook.
   Implementado no `SEC-02` (ADR-019): token bucket por chamador (endereço antes da autenticação;
   pessoa, service principal ou anônimo depois) e limites próprios para início de login, criação de
-  organização e criação e aceite de convite. A chave nunca é a organização da rota. Pagamento e
-  webhook entram com as respectivas cadeias. Limite de corpo: 64 KB (`413`). Detalhes em
+  organização, criação e aceite de convite e contratação (`PAY-03`). A chave nunca é a organização da
+  rota. O webhook entra com a respectiva cadeia. Limite de corpo: 64 KB (`413`). Detalhes em
   `docs/security/RATE_LIMITING.md`.
 - Quota é verificada no banco sob lock; Redis nunca decide autorização, membership, quota ou
   confirmação financeira.

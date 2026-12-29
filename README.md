@@ -25,9 +25,10 @@ contratação de planos.
 > pages served by the application under a strict content security policy), the landing page and
 > the first product screens (sign-in through Keycloak, creating and switching organizations, the
 > dashboard of an organization, members and invitations, projects and tasks, plan and usage, audit
-> trail and settings). **No payment integration exists yet:** only the price in the plan catalog and
-> the domain of a charge, with its state machine. Every diagram below marks what is implemented and
-> what is only planned.
+> trail and settings). **No real payment is possible yet:** the backend creates charges through a
+> simulated provider that moves no money and that the application refuses to run at a public
+> address; confirming a payment, the checkout page and the real provider do not exist. Every diagram
+> below marks what is implemented and what is only planned.
 
 **Nesta página:** [o problema](#o-problema-que-o-nexus-resolve) ·
 [o que existe hoje](#o-que-existe-hoje) · [o sistema em imagens](#o-sistema-em-imagens) ·
@@ -99,10 +100,11 @@ distingue cores.
 | Tarefas: máquina de estados aprovada (`TODO`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `CANCELED`), prazo opcional, responsável que precisa participar do projeto e nunca é VIEWER, desatribuição auditada quando alguém sai ou é rebaixado | Domínio, criar, listar, ler, alterar, atribuir, regressão e isolamento integrados (`TSK-01` a `TSK-04`) | [tarefas](docs/architecture/TASKS.md), [visão 49](docs/architecture/diagrams/rendered/49-task-lifecycle.light.svg), [visão 51](docs/architecture/diagrams/rendered/51-task-change-and-assignment.light.svg) |
 | Consulta de consumo e de assinatura: plano vigente, limite, uso, vagas, "acima do limite" e validade do PRO, para todos os papéis | Concluído (`ENT-05`, aceito): as duas rotas do Blueprint, uma leitura consistente | [plano vigente](docs/architecture/ENTITLEMENTS.md#34-consulta-de-consumo-e-de-assinatura-ent-05) |
 | Histórico de auditoria: quem fez o quê, em qual recurso e quando, para OWNER e ADMIN; filtros por ação, recurso e período; autor pelo nome atual, sem e-mail; trilha imutável | Concluído (`AUD-03`, aceito): PostgreSQL real, 200 mil eventos medidos com `EXPLAIN ANALYZE`, HTTP, autorização para os 12 chamadores e laboratório com Keycloak real | [auditoria](docs/architecture/AUDIT.md#5-consulta-da-trilha-aud-03) |
-| Segurança da auditoria: catálogo fechado de 23 ações; identificadores só UUID, no código e no banco; nenhum nome, e-mail, token ou texto livre chega à trilha | Concluído (`AUD-04`, aceito): fluxo HTTP com dados pessoais em todos os campos livres, recusas do banco, varredura da trilha, documento conferido contra o código | [catálogo e segurança](docs/architecture/AUDIT.md#6-catálogo-de-ações-e-segurança-da-trilha-aud-04) |
-| Preço do PRO no catálogo do backend e domínio da cobrança: valor em centavos inteiros, sete estados com transições fechadas e um único caminho para a confirmação, que exige o valor e a moeda exatos | Implementado (`PAY-01`): os 49 pares de estados conferidos por teste. Ainda não há chamada ao provedor nem rota | [planos](docs/architecture/ENTITLEMENTS.md), [máquina de estados](docs/architecture/data/state-machines.md) |
-| Pagamentos gravados sem risco de cobrança dupla: a mesma tentativa nunca cria duas cobranças, uma organização tem uma em aberto por vez, o desfecho não volta atrás e nenhum registro financeiro pode ser apagado | Implementado (`PAY-02`), provado com concorrência real em PostgreSQL. Só a gravação: nada cobra ainda | [pagamentos](docs/architecture/PAYMENTS.md) |
-| Checkout do PRO e confirmação financeira | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
+| Segurança da auditoria: catálogo fechado de 26 ações; identificadores só UUID, no código e no banco; nenhum nome, e-mail, token ou texto livre chega à trilha | Concluído (`AUD-04`, aceito): fluxo HTTP com dados pessoais em todos os campos livres, recusas do banco, varredura da trilha, documento conferido contra o código | [catálogo e segurança](docs/architecture/AUDIT.md#6-catálogo-de-ações-e-segurança-da-trilha-aud-04) |
+| Preço do PRO no catálogo do backend e domínio da cobrança: valor em centavos inteiros, sete estados com transições fechadas e um único caminho para a confirmação, que exige o valor e a moeda exatos | Implementado (`PAY-01`): os 49 pares de estados conferidos por teste | [planos](docs/architecture/ENTITLEMENTS.md), [máquina de estados](docs/architecture/data/state-machines.md) |
+| Pagamentos gravados sem risco de cobrança dupla: a mesma tentativa nunca cria duas cobranças, uma organização tem uma em aberto por vez, o desfecho não volta atrás e nenhum registro financeiro pode ser apagado | Implementado (`PAY-02`), provado com concorrência real em PostgreSQL | [pagamentos](docs/architecture/PAYMENTS.md) |
+| Contratação do PRO pela API, só para o Proprietário: o preço é do servidor, o clique duplo não cobra duas vezes, nenhuma transação fica aberta enquanto o provedor responde e uma resposta perdida bloqueia outra cobrança | Implementado (`PAY-03`) **com um provedor simulado, que não move dinheiro** e não sobe em endereço público. A contratação ainda não ativa o plano | [pagamentos](docs/architecture/PAYMENTS.md#2-contratar-pay-03), [sequência](docs/architecture/sequence/checkout.md) |
+| Página de checkout, confirmação financeira e ativação do PRO | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
 | PagBank (sandbox) | Em validação: nenhuma chamada ao provedor foi feita | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md) |
 | Login pelo navegador (BFF, OIDC com PKCE), sessão no servidor, CSRF e logout | Implementado, provado contra o Keycloak real no smoke test | [sequência de autenticação](docs/architecture/sequence/authentication.md), [cadeias HTTP](docs/security/HTTP_SECURITY_CHAINS.md), [ADR-004](docs/adr/ADR-004-oidc-bff-and-resource-server.md) |
 | Sessão com prazo: 30 min sem uso ou 8 h desde o login encerram a sessão (`401 auth.session_expired`), inclusive antes de uma mutação; papel e acesso relidos a cada requisição | Implementado (`IAM-06`), provado com relógio controlado e contra o Keycloak real | [sessão do navegador](docs/security/BROWSER_SESSION.md), [visão 41](docs/architecture/diagrams/rendered/41-browser-session-lifecycle.light.svg) |
@@ -192,14 +194,14 @@ Um módulo por capacidade de negócio. Módulos só conversam por `application.u
 `application.dto` do módulo dono, ou pelo `shared`; nenhum lê tabelas de outro. Essas regras não
 são convenção: o ArchUnit as verifica a cada build, e uma violação quebra o build. Hoje há código
 em `bootstrap`, `shared`, `access`, `organizations`, `projects`, `entitlements` e `audit`;
-`payments` tem o domínio e a persistência da cobrança, sem caso de uso nem rota, e `integrations`,
-apenas a declaração do pacote.
+`payments` cria e consulta cobranças com um provedor simulado e ainda não as confirma, e `integrations`
+tem apenas a declaração do pacote.
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/05-modular-monolith-modules.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg" width="660" alt="Módulos do monólito modular. Implementados: bootstrap, que compõe a aplicação e contém segurança HTTP, erros HTTP, observabilidade e as páginas da interface web; shared, com contratos de use case, erros de domínio, contexto de tenant por transação e contrato de autorização; e os módulos access, organizations, projects, entitlements e audit, ligados por setas contínuas onde a dependência já existe no código. Planejado: payments, do qual existem só o domínio e a persistência. Futuro: integrations. Um bloco lista as regras verificadas pelo ArchUnit.">
+      <img src="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg" width="660" alt="Módulos do monólito modular. Implementados: bootstrap, que compõe a aplicação e contém segurança HTTP, erros HTTP, observabilidade e as páginas da interface web; shared, com contratos de use case, erros de domínio, contexto de tenant por transação e contrato de autorização; e os módulos access, organizations, projects, entitlements e audit, ligados por setas contínuas onde a dependência já existe no código. Em construção: payments, que cria cobranças com um provedor simulado e ainda não as confirma. Futuro: integrations. Um bloco lista as regras verificadas pelo ArchUnit.">
     </picture>
   </a>
 </p>
@@ -819,6 +821,6 @@ acompanham a largura da página.
   **fictícias** e todos os dados são sintéticos.
 - Metas de performance, métricas de produto e projeções financeiras presentes na documentação são
   **hipóteses**, não resultados.
-- Nenhuma cobrança real é realizada; a integração de pagamentos prevista usa exclusivamente
-  ambiente de sandbox.
+- Nenhuma cobrança real é realizada: o provedor de pagamento de hoje é simulado, e a integração
+  prevista usa exclusivamente ambiente de sandbox.
 - O projeto não declara conformidade com PCI DSS, LGPD ou qualquer outra norma.
