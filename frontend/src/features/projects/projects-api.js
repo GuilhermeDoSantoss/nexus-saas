@@ -1,6 +1,7 @@
 /**
- * The projects of an organization: the list, one project, its participants, and the names of the
- * people of the organization. The usage of the plan is read by plan-usage-api.js.
+ * The projects of an organization: the list, one project and its participants. The names of the
+ * people are read by organization-collaborators.js, and the usage of the plan by
+ * plan-usage-api.js.
  *
  * Backend contract (openapi/nexus-api.yaml), every path under
  * `/app/api/v1/organizations/{tenantId}`:
@@ -27,8 +28,6 @@
  *   DELETE /projects/{id}/members/{identity}  removes a participant; in the same transaction the
  *                                             tasks the person had in the project lose their
  *                                             assignee. Repeating it changes nothing.
- *   GET    /collaborators?limit=&cursor=      the active members, identifier and name only. Every
- *                                             role but leitor.
  *
  * Every request goes through the scope of the organization on screen (organization-scope.js), and
  * an identifier becomes part of a path only after its form was checked (resource-path.js). The
@@ -58,15 +57,6 @@ import { resourcePath } from '../../shared/api/resource-path.js';
  * @property {string} identityId identifier of the person in the platform
  * @property {string} assignedAt instant the person became a participant
  */
-
-/**
- * @typedef {object} Collaborator
- * @property {string} identityId identifier of the person in the platform
- * @property {string | null} displayName name from the person's last sign-in, when there is one
- */
-
-/** The most the API answers in one page (openapi/nexus-api.yaml, `limit`). */
-export const LARGEST_PAGE = 100;
 
 /** The path of a project, or of what belongs to it, from the identifier the API answered. */
 const projectPath = (projectId, rest = '') => `${resourcePath('/projects', projectId)}${rest}`;
@@ -202,19 +192,4 @@ export function removeParticipant(scope, projectId, identityId) {
   return scope.request(resourcePath(projectPath(projectId, '/members'), identityId), {
     method: 'DELETE',
   });
-}
-
-/**
- * Reads one page of the people of the organization: identifier and name.
- *
- * @param {OrganizationScope} scope the organization on screen
- * @param {object} page
- * @param {string | null} page.cursor position of the page; null for the first
- * @param {number} page.limit items per page
- * @param {AbortSignal} [page.signal] cancels the request when aborted
- * @returns {Promise<unknown>} `{ items: Collaborator[], nextCursor }`
- * @throws {import('../../shared/api/problem.js').ApiError} `403` for the role of leitor
- */
-export function listCollaborators(scope, { cursor, limit, signal }) {
-  return scope.request(withQuery('/collaborators', { limit, cursor }), { signal });
 }

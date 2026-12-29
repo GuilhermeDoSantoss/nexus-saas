@@ -25,6 +25,7 @@
  * - An archived project is read-only: its tasks are shown and nothing is offered.
  */
 import { Plus } from 'lucide';
+import { NAMES_UNAVAILABLE } from '../../shared/api/people-directory.js';
 import { holdUntilRedrawn } from '../../shared/components/busy-button.js';
 import { attempt } from '../../shared/components/change-dialog.js';
 import { icon } from '../../shared/components/icon.js';
@@ -32,7 +33,6 @@ import { showToast } from '../../shared/components/toast.js';
 import { createLatestOnly, isCancellation } from '../../shared/utils/cancellation.js';
 import { el, render } from '../../shared/utils/dom.js';
 import { canChangeTaskStatus, canManageTasks } from '../../shared/utils/permissions.js';
-import { NAMES_UNAVAILABLE } from './people-directory.js';
 import { readParticipantIds } from './project-people.js';
 import { createTaskBoard } from './task-board.js';
 import { openTaskDetails } from './task-details.js';
@@ -74,7 +74,7 @@ const ROLE_NOTES = {
  *   scope every request of the page goes through
  * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost} context.page
  *   what the section asks of the page
- * @param {import('./people-directory.js').PeopleDirectory} context.directory the names of the
+ * @param {import('../../shared/api/people-directory.js').PeopleDirectory} context.directory the names of the
  *   people of the organization
  * @param {() => Project} context.project the project as the page last read it; asked every time,
  *   because the page reads it again after each change

@@ -46,6 +46,7 @@
 import { Archive, ArrowLeft, Pencil, SearchX } from 'lucide';
 import { describeError } from '../../shared/api/error-messages.js';
 import { createOrganizationScope } from '../../shared/api/organization-scope.js';
+import { createPeopleDirectory } from '../../shared/api/people-directory.js';
 import { ApiError, isAnnouncedSessionLoss } from '../../shared/api/problem.js';
 import { openAppPage, showContent } from '../../shared/components/app-page.js';
 import { attempt } from '../../shared/components/change-dialog.js';
@@ -69,9 +70,9 @@ import {
 } from '../../shared/utils/app-routes.js';
 import { createLatestOnly, isCancellation } from '../../shared/utils/cancellation.js';
 import { el, render } from '../../shared/utils/dom.js';
+import { normalizeName } from '../../shared/utils/names.js';
 import { canListCollaborators, canManageProject } from '../../shared/utils/permissions.js';
 import { createParticipantList } from './participant-list.js';
-import { createPeopleDirectory } from './people-directory.js';
 import {
   DESCRIPTION_MAX_LENGTH,
   NAME_MAX_LENGTH,
@@ -81,7 +82,6 @@ import {
   descriptionProblem,
   nameProblem,
   normalizeDescription,
-  normalizeName,
   statusBadge,
 } from './project-view.js';
 import { archiveProject, readProject, updateProject } from './projects-api.js';

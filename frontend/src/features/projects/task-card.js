@@ -28,7 +28,7 @@ import { isOverdue, movesFrom, overdueBadge, taskStatusBadge } from './task-view
  *
  * @typedef {object} TaskActions
  * @property {string} ownId identifier of the signed-in person
- * @property {import('./people-directory.js').PeopleDirectory} directory the names of the people
+ * @property {import('../../shared/api/people-directory.js').PeopleDirectory} directory the names of the people
  * @property {(task: Task) => boolean} mayMove whether the person is offered a change of state of
  *   this task (permissions.js)
  * @property {(task: Task) => void} open shows the whole task

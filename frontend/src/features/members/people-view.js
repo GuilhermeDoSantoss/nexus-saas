@@ -25,13 +25,6 @@ import { describeRole } from '../../shared/utils/roles.js';
  *   what the list asks of the page
  */
 
-/** The role of whoever acts changed while the request ran: nothing was applied. */
-export const ACTOR_CHANGED = {
-  title: 'Seu papel mudou durante a ação',
-  message:
-    'Nada foi alterado. Atualize a página para ver o que o seu papel permite agora e tente de novo.',
-};
-
 /**
  * The name a member is shown by.
  *

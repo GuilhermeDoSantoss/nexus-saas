@@ -17,7 +17,9 @@ import {
   canManageInvitations,
   canManageProject,
   canManageTasks,
+  canOpenSettings,
   canReadAudit,
+  canRenameOrganization,
   canRevokeInvitation,
   grantableRoles,
   readsAllProjects,
@@ -43,9 +45,9 @@ describe('canListMembers', () => {
 });
 
 /**
- * The rules of the projects screens and of the overview, one row per role: who creates a project,
- * who changes one they can read, who is answered the names of the people, every project or the
- * audit trail, and who is shown the way to contract a plan.
+ * The rules of the other screens, one row per rule: who creates a project, who changes one they can
+ * read, who is answered the names of the people, every project or the audit trail, who opens the
+ * settings and changes the name of the organization, and who is shown the way to contract a plan.
  */
 describe.each([
   ['canCreateProject', canCreateProject, ['OWNER', 'ADMIN', 'MANAGER']],
@@ -54,6 +56,8 @@ describe.each([
   ['canListCollaborators', canListCollaborators, ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER']],
   ['readsAllProjects', readsAllProjects, ['OWNER', 'ADMIN']],
   ['canReadAudit', canReadAudit, ['OWNER', 'ADMIN']],
+  ['canOpenSettings', canOpenSettings, ['OWNER', 'ADMIN']],
+  ['canRenameOrganization', canRenameOrganization, ['OWNER']],
   ['canContractPlan', canContractPlan, ['OWNER']],
 ])('%s', (_, rule, offeredTo) => {
   it.each(ROLE_CODES.map((role) => [role, offeredTo.includes(role)]))(

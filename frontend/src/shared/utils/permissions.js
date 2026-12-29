@@ -33,6 +33,10 @@
  *   names of the people   every role but leitor (the list of collaborators)
  *   contract the plan     proprietário
  *   read the audit trail  proprietário and administrador
+ *   settings page         proprietário and administrador. The data on it are readable by every
+ *                         role, and the overview shows them: the page is for who administers
+ *   rename the            proprietário
+ *   organization
  */
 import { ROLE_CODES } from './roles.js';
 
@@ -42,8 +46,8 @@ import { ROLE_CODES } from './roles.js';
 const MEMBER_LIST_ROLES = new Set(['OWNER', 'ADMIN', 'MANAGER']);
 
 /**
- * Roles that change roles, remove members, work with invitations, and read every project and the
- * audit trail.
+ * Roles that change roles, remove members, work with invitations, open the settings, and read
+ * every project and the audit trail.
  */
 const ADMINISTRATION_ROLES = new Set(['OWNER', 'ADMIN']);
 
@@ -189,6 +193,26 @@ export function readsAllProjects(role) {
  */
 export function canReadAudit(role) {
   return ADMINISTRATION_ROLES.has(/** @type {string} */ (role));
+}
+
+/**
+ * Whether a role is offered the settings of the organization.
+ *
+ * @param {unknown} role the person's role in the organization
+ * @returns {boolean}
+ */
+export function canOpenSettings(role) {
+  return ADMINISTRATION_ROLES.has(/** @type {string} */ (role));
+}
+
+/**
+ * Whether a role is offered the change of name of the organization: only a proprietário makes it.
+ *
+ * @param {unknown} role the person's role in the organization
+ * @returns {boolean}
+ */
+export function canRenameOrganization(role) {
+  return role === 'OWNER';
 }
 
 /**

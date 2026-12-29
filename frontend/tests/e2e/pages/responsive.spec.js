@@ -7,6 +7,7 @@
  * layout can pass every assertion here and still look wrong.
  */
 import { expect, test } from '@playwright/test';
+import { auditEvent, simulateAudit } from '../support/audit.js';
 import {
   AURORA,
   VERTICE,
@@ -26,6 +27,7 @@ import {
 import { ANA, CARLA, invitations, members, simulatePeople } from '../support/people.js';
 import { DEVELOPMENT_URL } from '../support/servers.js';
 import { FREE_ABOVE_THE_LIMIT, PRO_IN_FORCE, simulatePlan } from '../support/plan.js';
+import { simulateSettings } from '../support/settings.js';
 import {
   ARCHIVE_ID,
   KICKOFF_ID,
@@ -70,6 +72,31 @@ const LONG_PEOPLE = {
       : invitation,
   ),
 };
+
+/**
+ * Events with the longest name as who acted and as who was acted upon, and enough of them for a
+ * second page.
+ */
+const LONG_EVENTS = Array.from({ length: 30 }, (_, index) => {
+  const actor = {
+    kind: 'IDENTITY',
+    identityId: ANA.identityId,
+    currentDisplayName: LONG_PEOPLE.members.find(({ identityId }) => identityId === ANA.identityId)
+      .displayName,
+  };
+  return index % 2 === 0
+    ? auditEvent(index, 'membership.role_changed', 'membership', ANA.identityId, actor, {
+        previousRole: 'ADMIN',
+        newRole: 'OWNER',
+      })
+    : auditEvent(
+        index,
+        'project.member_unassigned',
+        'project_member',
+        `${PORTAL_ID}:${ANA.identityId}`,
+        actor,
+      );
+});
 
 /** A project with a name and a description as hard for a layout as the name of the organization. */
 const LONG_PROJECT_NAME = 'Reestruturação-do-atendimento-ao-cliente-corporativo-e-governamental';
@@ -340,6 +367,40 @@ const PAGES = [
     drawn: (page) => page.getByRole('region', { name: 'Consumo' }),
   },
   {
+    name: 'audit',
+    path: `/audit?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulateAudit(page, LONG_NAME, { events: LONG_EVENTS, people: LONG_PEOPLE.members });
+    },
+    ready: 'Auditoria',
+    drawn: (page) => page.getByRole('list', { name: 'Eventos da organização' }),
+  },
+  {
+    // The note of a single item, with a name in it, above the events.
+    name: 'audit-of-one-item',
+    path: `/audit?organization=${LONG_NAME.id}&type=membership&item=${ANA.identityId}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulateAudit(page, LONG_NAME, { events: LONG_EVENTS, people: LONG_PEOPLE.members });
+    },
+    ready: 'Auditoria',
+    drawn: (page) => page.getByRole('list', { name: 'Eventos da organização' }),
+  },
+  {
+    name: 'settings',
+    path: `/settings?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulateSettings(page, LONG_NAME);
+    },
+    ready: 'Configurações',
+    drawn: (page) => page.getByRole('button', { name: 'Alterar nome' }),
+  },
+  {
     name: 'invitation',
     path: `/invitation#token=${TOKEN}`,
     session: signedIn,
@@ -397,11 +458,12 @@ test.describe('responsive layout', () => {
               return box.width > 0 && (box.right > root.clientWidth + 1 || box.left < -1);
             })
             // A scrollable table wrapper is allowed to hold content wider than the screen, and so
-            // is the board of tasks, which scrolls inside itself. The board itself is not.
+            // are the board of tasks and the row of sections, which scroll inside themselves. The
+            // board and the row are not.
             .filter(
               (element) =>
                 !element.closest(
-                  '.table-responsive, .nx-board *, .visually-hidden, .modal, .offcanvas',
+                  '.table-responsive, .nx-board *, .nx-section-nav *, .visually-hidden, .modal, .offcanvas',
                 ),
             )
             .map((element) => `${element.tagName.toLowerCase()}.${element.className}`);
@@ -413,11 +475,11 @@ test.describe('responsive layout', () => {
         if (touch) {
           const small = await page.evaluate((minimum) => {
             // Buttons and fields of every page, the links between the pages of an organization,
-            // the options of a filter and the title that opens a task, plus what a finger operates
-            // on the landing page: the questions and the footer links, the only links to its
-            // sections on a phone.
+            // the options of a filter, the title that opens a task and the links of an event and
+            // of a card, plus what a finger operates on the landing page: the questions and the
+            // footer links, the only links to its sections on a phone.
             const interactive =
-              'a.btn, button.btn, .form-control, .form-select, summary, .nx-entry__footer-link, .nx-section-nav__link, .nx-segmented__option, .nx-task__title';
+              'a.btn, button.btn, .form-control, .form-select, summary, .nx-entry__footer-link, .nx-section-nav__link, .nx-segmented__option, .nx-task__title, .nx-event-links a, .nx-card-more a';
             return [...document.querySelectorAll(interactive)]
               .filter((element) => !element.closest('.modal, .offcanvas, .dropdown-menu'))
               .map((element) => ({ element, box: element.getBoundingClientRect() }))

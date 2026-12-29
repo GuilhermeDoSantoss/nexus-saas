@@ -15,9 +15,6 @@
 export const SLUG_MIN_LENGTH = 3;
 export const SLUG_MAX_LENGTH = 63;
 
-/** Longest name the API accepts, counted in characters as a person counts them (code points). */
-export const NAME_MAX_LENGTH = 150;
-
 /** The form the API accepts: groups of lower-case letters and digits, joined by single hyphens. */
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 

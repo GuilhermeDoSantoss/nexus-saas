@@ -179,7 +179,7 @@ export function createPlanUsage({ organization, scope, page }) {
       ]),
       usageMeter(usage),
       usageNote(usageGuidance(usage, organization.role)),
-      el('p', { className: 'nx-usage__more' }, [
+      el('p', { className: 'nx-card-more' }, [
         el('a', { text: 'Ver plano e consumo', attrs: { href: planAddress(organization.id) } }),
       ]),
     ];

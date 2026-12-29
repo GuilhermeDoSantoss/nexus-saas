@@ -21,6 +21,8 @@
  */
 import { UserPlus, Users } from 'lucide';
 import { describeError } from '../../shared/api/error-messages.js';
+import { listCollaborators } from '../../shared/api/organization-collaborators.js';
+import { NAMES_UNAVAILABLE } from '../../shared/api/people-directory.js';
 import { ApiError, isAnnouncedSessionLoss } from '../../shared/api/problem.js';
 import { attempt } from '../../shared/components/change-dialog.js';
 import { confirmAction } from '../../shared/components/confirm-dialog.js';
@@ -36,18 +38,12 @@ import { isCancellation } from '../../shared/utils/cancellation.js';
 import { el, render } from '../../shared/utils/dom.js';
 import { isResourceId } from '../../shared/utils/identifiers.js';
 import { canManageProject } from '../../shared/utils/permissions.js';
-import { NAMES_UNAVAILABLE } from './people-directory.js';
 import { identifiersOf, readParticipantIds } from './project-people.js';
 import { PROJECT_MESSAGES } from './project-view.js';
-import {
-  addParticipant,
-  listCollaborators,
-  listParticipants,
-  removeParticipant,
-} from './projects-api.js';
+import { addParticipant, listParticipants, removeParticipant } from './projects-api.js';
 
 /** @typedef {import('./projects-api.js').Participant} Participant */
-/** @typedef {import('./projects-api.js').Collaborator} Collaborator */
+/** @typedef {import('../../shared/api/organization-collaborators.js').Collaborator} Collaborator */
 /** @typedef {import('./projects-api.js').Project} Project */
 
 /** What the list says above itself, by what became of the names (people-directory.js). */
@@ -68,7 +64,7 @@ const DIRECTORY_NOTES = {
  *   scope every request of the page goes through
  * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost} context.page
  *   what the list asks of the page
- * @param {import('./people-directory.js').PeopleDirectory} context.directory the names of the
+ * @param {import('../../shared/api/people-directory.js').PeopleDirectory} context.directory the names of the
  *   people of the organization
  * @param {() => Project} context.project the project as the page last read it; asked every time,
  *   because the page reads it again after each change
@@ -89,7 +85,7 @@ export function createParticipantList({ session, organization, scope, page, dire
 
   /** The line above the list that explains entries without a name; hidden when all is well. */
   const note = el('p', { className: 'nx-people__note', attrs: { hidden: true } });
-  /** @param {import('./people-directory.js').DirectoryState} state */
+  /** @param {import('../../shared/api/people-directory.js').DirectoryState} state */
   const showNote = (state) => {
     const text = DIRECTORY_NOTES[/** @type {keyof typeof DIRECTORY_NOTES} */ (state)];
     note.textContent = text ?? '';

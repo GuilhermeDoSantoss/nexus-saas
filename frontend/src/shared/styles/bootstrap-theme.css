@@ -314,14 +314,32 @@ textarea.form-control {
   padding-left: var(--nx-space-1);
 }
 
-/* Validation keeps the same focus indicator; only the border carries the status. */
-.form-control.is-invalid:focus,
-.form-control.is-invalid:focus-within,
-.form-select.is-invalid:focus,
-.form-control.is-valid:focus,
-.form-control.is-valid:focus-within,
-.form-select.is-valid:focus {
-  box-shadow: var(--nx-focus-ring);
+/*
+ * The status of a field that was validated is on its border in every state, and the focus is on
+ * the ring around it, so a field that is wrong and has the focus says both. Said here because the
+ * rules above set the border and the padding of every field and win over Bootstrap's: without
+ * these, only the message and a small icon told a refused field from the others, and the icon was
+ * drawn over the text and over the button of a date field.
+ */
+.form-control.is-invalid,
+.form-select.is-invalid {
+  border-color: var(--bs-form-invalid-border-color);
+}
+
+.form-control.is-valid,
+.form-select.is-valid {
+  border-color: var(--bs-form-valid-border-color);
+}
+
+/* Room for the icon of the status, on the right of what the field holds. */
+.form-control.is-invalid,
+.form-control.is-valid {
+  padding-right: var(--nx-space-10);
+}
+
+.form-select.is-invalid,
+.form-select.is-valid {
+  padding-right: calc(var(--nx-space-10) + var(--nx-space-6));
 }
 
 .invalid-feedback,

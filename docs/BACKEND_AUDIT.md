@@ -547,8 +547,9 @@ seguem sem autorização.
 Registro dos aceites dados pelo responsável depois da seção 12 e do efeito deles nos indicadores.
 Nada nesta seção altera código do backend além do que o `WEB-01` precisou para servir a interface
 (seção 13.3), do que o `WEB-04` precisou para identificar a pessoa e servir as páginas novas
-(seção 13.6), das páginas que o `WEB-06` e o `WEB-07` acrescentaram ao catálogo (seções 13.7 e
-13.8) e da rota de resumo que o `WEB-05` criou para o dashboard (seção 13.9).
+(seção 13.6), das páginas que o `WEB-06`, o `WEB-07`, o `WEB-08` e o `WEB-10` acrescentaram ao
+catálogo (seções 13.7, 13.8, 13.10 e 13.11) e da rota de resumo que o `WEB-05` criou para o dashboard
+(seção 13.9).
 
 ### 13.1 Aceites e decisões
 
@@ -772,7 +773,27 @@ regra, mas são duas requisições, e um período PRO que termina entre elas apa
 FREE na outra. A tela compara as duas e pede uma nova leitura quando diferem
 ([planos e limites](architecture/ENTITLEMENTS.md), seção 3.4).
 
-### 13.11 Parecer
+### 13.11 O que o `WEB-10` mudou no backend
+
+Até aqui, só o catálogo de páginas. A auditoria e as configurações da interface usam as rotas do `AUD-03` e
+do `ORG-03`, sem nenhuma alteração nelas.
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| `/audit` e `/settings` no catálogo de páginas estáticas | Só é servida a página do catálogo, com a política, o cache e a cadeia de segurança das existentes (seção 13.10) | `StaticPage`, fixtures `web-fixture/audit.html` e `settings.html`, `StaticPageDeliveryIntegrationTest` (de 116 para 136 testes), `WebFrontendConfigurationTest` |
+| Os dois endereços nos seletores que separam página estática de tráfego de negócio | As taxas de erro e de latência da API não contam a entrega de páginas | `infra/observability/prometheus/alerts.yml`, painel `nexus-overview.json`, com o teste de guarda que confere os dois contra o catálogo |
+| Os dois endereços na lista de páginas do smoke test | A imagem empacotada sem uma das páginas não passa | `scripts/smoke-test.sh` (seção da interface: de 24 para 28 verificações) |
+
+Nenhuma migration, nenhuma tabela, nenhuma permissão, nenhuma rota e nenhuma mudança no contrato OpenAPI.
+
+O `R-19` alcança a alteração do nome, com efeito menor que nas criações: se a resposta `503` esconde um nome
+já gravado, o segundo envio leva a versão antiga e recebe `412`, e o diálogo diz que a versão atual já tem o
+que a pessoa escreveu. Nada é gravado duas vezes.
+
+Continua pendente, para o segundo PR do `WEB-10`: a falha no retorno do login, o endereço fora do catálogo e
+a indisponibilidade respondem Problem Details em JSON também a quem está navegando.
+
+### 13.12 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -789,7 +810,8 @@ parte do `WEB-07`) vieram no PR 104 (merge `00a584e`), sem mudança no backend e
 check runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-104)). O dashboard
 (`WEB-05`, seção 13.9), com a rota de resumo, foi integrado no PR 105 (merge `44292ab`), com os 10 check
 runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-105)). A de plano e consumo
-(`WEB-08`, seção 13.10) foi entregue para revisão em 2026-12-28. Continuam com o
+(`WEB-08`, seção 13.10) foi integrada no PR 106 (merge `4180841`), em 2026-12-29, também com os 10 check
+runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-106)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram

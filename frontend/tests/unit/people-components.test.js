@@ -479,7 +479,7 @@ describe('renderOrganizationNav', () => {
       link.getAttribute('aria-current'),
     ]);
 
-  it.each(['OWNER', 'ADMIN', 'MANAGER'])('offers the members page to %s', (role) => {
+  it.each(['OWNER', 'ADMIN'])('offers every page to %s, who administers', (role) => {
     const nav = container();
 
     renderOrganizationNav(nav, { organization: { ...AURORA, role }, current: 'members' });
@@ -490,16 +490,40 @@ describe('renderOrganizationNav', () => {
       ['Projetos', `/projects?organization=${AURORA.id}`, null],
       ['Membros', `/members?organization=${AURORA.id}`, 'page'],
       ['Plano', `/plan?organization=${AURORA.id}`, null],
+      ['Auditoria', `/audit?organization=${AURORA.id}`, null],
+      ['Configurações', `/settings?organization=${AURORA.id}`, null],
     ]);
   });
 
-  it('marks the page the person is on, and only that one', () => {
+  it('offers the members to MANAGER, and neither the audit trail nor the settings', () => {
     const nav = container();
 
-    renderOrganizationNav(nav, { organization: AURORA, current: 'projects' });
+    renderOrganizationNav(nav, {
+      organization: { ...AURORA, role: 'MANAGER' },
+      current: 'members',
+    });
 
-    expect(links(nav).map(([, , current]) => current)).toEqual([null, 'page', null, null]);
+    expect(links(nav)).toEqual([
+      ['Visão geral', `/overview?organization=${AURORA.id}`, null],
+      ['Projetos', `/projects?organization=${AURORA.id}`, null],
+      ['Membros', `/members?organization=${AURORA.id}`, 'page'],
+      ['Plano', `/plan?organization=${AURORA.id}`, null],
+    ]);
   });
+
+  it.each(['overview', 'projects', 'members', 'plan', 'audit', 'settings'])(
+    'marks the page the person is on, and only that one: %s',
+    (current) => {
+      const nav = container();
+
+      renderOrganizationNav(nav, { organization: AURORA, current });
+
+      const marked = links(nav).filter(([, , mark]) => mark !== null);
+      expect(marked).toEqual([
+        [expect.any(String), `/${current}?organization=${AURORA.id}`, 'page'],
+      ]);
+    },
+  );
 
   it.each(['MEMBER', 'VIEWER'])(
     'offers the projects and the plan to %s, and not the members page their role cannot read',

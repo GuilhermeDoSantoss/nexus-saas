@@ -3,6 +3,7 @@
  * description are read from a form, and the texts of the refusals of a change to a project.
  */
 import { el } from '../../shared/utils/dom.js';
+import { nameLength } from '../../shared/utils/names.js';
 
 /** @typedef {import('./projects-api.js').Project} Project */
 
@@ -30,21 +31,6 @@ export function statusBadge(status) {
 }
 
 /**
- * The name of a project as the API stores it: composed characters, one space between words, none
- * around. Done here so that a name that only differs by spaces is not sent as a change; the
- * backend normalizes and validates again and is the only authority.
- *
- * @param {unknown} value what the field holds
- * @returns {string}
- */
-export function normalizeName(value) {
-  return String(value ?? '')
-    .normalize('NFC')
-    .replace(/\s+/gu, ' ')
-    .trim();
-}
-
-/**
  * The description of a project as the API stores it: composed characters, line breaks kept, no
  * blank around, and `null` for one that is empty, which is how the API names "no description".
  *
@@ -69,8 +55,7 @@ export function nameProblem(name) {
   if (name === '') {
     return 'Informe o nome do projeto.';
   }
-  // Counted in characters as a person sees them, as the API counts them.
-  if (Array.from(name).length > NAME_MAX_LENGTH) {
+  if (nameLength(name) > NAME_MAX_LENGTH) {
     return `O nome pode ter até ${NAME_MAX_LENGTH} caracteres.`;
   }
   return null;

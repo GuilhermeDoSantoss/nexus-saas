@@ -116,6 +116,24 @@ describe('createLoadedRegion', () => {
     expect(region.element.textContent).toBe('novo');
   });
 
+  it('shows the data a change brought, and nothing of a read that was on its way', async () => {
+    let answerOld;
+    read.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answerOld = resolve;
+      }),
+    );
+    open();
+
+    region.show({ value: 'alterado' });
+    answerOld({ value: 'antigo' });
+    // A whole task, so that whatever would be drawn of the old answer had the time to be.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(region.element.textContent).toBe('alterado');
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it('aborts and draws nothing of a read that was cancelled', async () => {
     let signal;
     read.mockImplementation((given) => {

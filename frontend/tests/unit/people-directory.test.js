@@ -5,8 +5,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';
+import { createPeopleDirectory } from '../../src/shared/api/people-directory.js';
 import { ApiError } from '../../src/shared/api/problem.js';
-import { createPeopleDirectory } from '../../src/features/projects/people-directory.js';
 
 const AURORA = '7f3c1d52-9a4e-4b6f-8d21-0c5e9a7b3f10';
 const BASE = `/app/api/v1/organizations/${AURORA}`;

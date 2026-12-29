@@ -69,7 +69,7 @@ const outcome = ({ variant, title, message, supportCode = null }) =>
  * @param {string} context.projectId identifier of the project
  * @param {Pick<Task, 'id' | 'title' | 'updatedAt'>} context.task the task, as the page listed it
  * @param {string} context.ownId identifier of the signed-in person
- * @param {import('./people-directory.js').PeopleDirectory} context.directory the names of the
+ * @param {import('../../shared/api/people-directory.js').PeopleDirectory} context.directory the names of the
  *   people
  * @param {(task: Task) => boolean} context.mayMove whether the person is offered a change of
  *   state of a task

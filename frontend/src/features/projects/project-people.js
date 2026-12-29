@@ -10,9 +10,10 @@
  * a task (`422 task.assignee_not_eligible`), and the list of participants does not say the role
  * of anybody: it comes from the list of members, which the roles that assign tasks can read.
  */
+import { LARGEST_PAGE } from '../../shared/api/cursor-pager.js';
 import { listMembers } from '../../shared/api/organization-members.js';
 import { isResourceId } from '../../shared/utils/identifiers.js';
-import { LARGEST_PAGE, listParticipants } from './projects-api.js';
+import { listParticipants } from './projects-api.js';
 
 /** @typedef {import('../../shared/api/organization-scope.js').OrganizationScope} OrganizationScope */
 

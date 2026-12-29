@@ -326,7 +326,7 @@ test.describe('project page', () => {
     // The organization is still there: its sections stay, and the title still names it.
     await expect(
       page.getByRole('navigation', { name: 'Seções da organização' }).getByRole('link'),
-    ).toHaveText(['Visão geral', 'Projetos', 'Membros', 'Plano']);
+    ).toHaveText(['Visão geral', 'Projetos', 'Membros', 'Plano', 'Auditoria', 'Configurações']);
     await expect(page).toHaveTitle(`Projeto · ${AURORA.name} · Nexus`);
     // The project was asked for once, and nothing that belongs to it.
     expect(workspace.requests.map(({ resource }) => resource)).toEqual([

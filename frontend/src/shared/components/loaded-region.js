@@ -30,10 +30,13 @@ import { el, render } from '../utils/dom.js';
 import { errorState, retryButton } from './error-state.js';
 
 /**
+ * @template [T=unknown]
  * @typedef {object} LoadedRegion
  * @property {HTMLElement} element the region, to be placed in the page
  * @property {() => void} open shows the skeleton and reads for the first time
  * @property {() => void} refresh reads again, keeping what is on screen until the answer arrives
+ * @property {(data: T) => void} show draws data that a change of this page brought, without
+ *   asking for them; a read on its way is dropped, because it may bring something older
  * @property {() => void} cancel drops what is in flight
  */
 
@@ -55,7 +58,7 @@ import { errorState, retryButton } from './error-state.js';
  *   for a region whose heading or card is part of what `draw` returns; by default nothing does
  * @param {import('./organization-page-host.js').OrganizationPageHost} options.page the page the
  *   region belongs to
- * @returns {LoadedRegion}
+ * @returns {LoadedRegion<T>}
  */
 export function createLoadedRegion({
   className = '',
@@ -80,7 +83,7 @@ export function createLoadedRegion({
    *
    * @param {Array<Node | null | false>} nodes the new content
    */
-  function show(nodes) {
+  function replace(nodes) {
     const heldFocus = element.contains(document.activeElement);
     render(element, ...nodes);
     if (heldFocus && !element.contains(document.activeElement)) {
@@ -89,7 +92,7 @@ export function createLoadedRegion({
   }
 
   function showLoading() {
-    show(
+    replace(
       frame(
         el(
           'div',
@@ -123,12 +126,12 @@ export function createLoadedRegion({
       if (!accepts(answer)) {
         throw new TypeError(`Unexpected answer for "${loadingLabel}"`);
       }
-      show(draw(/** @type {T} */ (answer)));
+      replace(draw(/** @type {T} */ (answer)));
     } catch (error) {
       if (isCancellation(error) || page.leavesPage(error)) {
         return;
       }
-      show(
+      replace(
         frame(
           isAnnouncedSessionLoss(error)
             ? el('div', { className: 'nx-stack nx-stack--sm' }, [
@@ -148,6 +151,10 @@ export function createLoadedRegion({
       void load();
     },
     refresh: () => void load(),
+    show(data) {
+      latest.cancel();
+      replace(draw(data));
+    },
     cancel: () => latest.cancel(),
   };
 }

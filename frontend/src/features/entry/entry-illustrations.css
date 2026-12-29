@@ -1,8 +1,8 @@
 /*
  * Product illustrations of the landing page: a project with its tasks, and the members of an
  * organization. They are drawn with the components of the design system (avatar, badge) and
- * example data: the screen of tasks is not built yet, and the members one exists but is shown
- * here as a drawing, which follows the theme and the width of the page as a capture would not.
+ * example data. Both screens exist; they are drawn here because a drawing follows the theme and
+ * the width of the page, as a capture would not.
  * Each one is a single image for assistive technology (`role="img"` in the markup) and carries a
  * visible caption saying it is an illustration.
  *

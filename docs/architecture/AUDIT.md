@@ -186,6 +186,21 @@ então esses índices nunca sofrem atualização.
 | Recuperação: cada organização lê só os próprios eventos; runtime sem `correlation_id`, sem alteração e sem exclusão | `scripts/operations/verify-restored-database.sh` |
 | Mutações: filtro de ação removido, desempate invertido, fim do período inclusivo, nomes não buscados, permissão removida, formato do recurso não validado, impressão digital do cursor ignorada, `correlation_id` concedido | 8 de 8 reprovadas (registro no checklist) |
 
+### 5.6 Na interface (`WEB-10`)
+
+A página `/audit` mostra esta consulta a proprietários e administradores, com os três filtros (recurso, ação
+e período) e o histórico de um item ([interface web](WEB_FRONTEND.md), seção 3.8). Nada mudou na rota. Três
+consequências do contrato aparecem na tela:
+
+- os itens são identificados pelo tipo e pelo final do identificador, porque a trilha não guarda nomes; só
+  as pessoas têm nome, o atual;
+- não há filtro por autor, porque a rota não recebe um;
+- o período é escolhido em dias, e a página o converte para os instantes `[from, to)` no fuso de quem
+  consulta.
+
+Os filtros da tela são comparados com o contrato OpenAPI, ação por ação
+(`frontend/tests/unit/audit-catalog.test.js`): uma ação nova no catálogo reprova o teste até ganhar um nome.
+
 ## 6. Catálogo de ações e segurança da trilha (`AUD-04`)
 
 **Estado:** **aceito em 2026-12-26**, com a `main` em `11dffec` (PR 76), CI 51884274656 e CodeQL

@@ -80,6 +80,22 @@ public enum StaticPage {
   ORGANIZATION_PLAN("/plan", "plan.html"),
 
   /**
+   * The audit trail of one organization, named in the query string like the overview, together with
+   * the filters in use. The document is public and empty: the browser API answers the trail to an
+   * owner or an administrator only, judged by the membership active at each request, and validates
+   * every filter again. Nothing the query string holds is read here, so it can neither select nor
+   * reveal an event.
+   */
+  ORGANIZATION_AUDIT("/audit", "audit.html"),
+
+  /**
+   * The settings of one organization, named in the query string like the overview: its data and the
+   * change of its name. The document is public and empty; the browser API accepts the change only
+   * from an owner, on the version of the organization that person saw.
+   */
+  ORGANIZATION_SETTINGS("/settings", "settings.html"),
+
+  /**
    * Acceptance of an invitation. The token of the invitation travels in the fragment of the address
    * ({@code #token=...}), which a browser never sends to a server: it reaches no access log, no
    * trace and no {@code Referer}, and arrives only in the body of the request that accepts it.

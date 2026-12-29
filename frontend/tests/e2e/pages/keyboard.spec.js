@@ -15,10 +15,12 @@ import {
   signedOut,
   withCsrfCookie,
 } from '../support/backend.js';
+import { simulateAudit } from '../support/audit.js';
 import { focusIndicator, rememberRestingStyles, stopsNeverFocused } from '../support/focus.js';
 import { simulateOverview } from '../support/overview.js';
 import { simulatePeople } from '../support/people.js';
 import { simulatePlan } from '../support/plan.js';
+import { simulateSettings } from '../support/settings.js';
 import { PORTAL_ID, simulateWorkspace } from '../support/workspace.js';
 
 const INVITATION = `/invitation#token=${INVITATION_TOKEN}`;
@@ -117,6 +119,26 @@ const PAGES = [
       await simulatePlan(page, AURORA.id);
     },
     ready: (page) => page.getByRole('meter'),
+  },
+  {
+    name: 'audit',
+    path: `/audit?organization=${AURORA.id}`,
+    prepare: async (page) => {
+      await signedInWith(page, { organizations: [AURORA, LUME, VERTICE] });
+      await simulateAudit(page, AURORA);
+    },
+    ready: (page) => page.getByRole('list', { name: 'Eventos da organização' }),
+    // The filters, with the parts of two dates and their calendars, and up to two links per event.
+    presses: 50,
+  },
+  {
+    name: 'settings',
+    path: `/settings?organization=${AURORA.id}`,
+    prepare: async (page) => {
+      await signedInWith(page, { organizations: [AURORA, LUME, VERTICE] });
+      await simulateSettings(page, AURORA);
+    },
+    ready: (page) => page.getByRole('button', { name: 'Alterar nome' }),
   },
   {
     name: 'project with the board of tasks',

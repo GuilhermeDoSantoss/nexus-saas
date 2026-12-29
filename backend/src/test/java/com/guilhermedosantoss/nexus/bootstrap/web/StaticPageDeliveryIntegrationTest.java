@@ -98,6 +98,10 @@ class StaticPageDeliveryIntegrationTest {
     assertThat(http.get(StaticPage.ORGANIZATION_MEMBERS.path()).body())
         .contains("Members page fixture");
     assertThat(http.get(StaticPage.ORGANIZATION_PLAN.path()).body()).contains("Plan page fixture");
+    assertThat(http.get(StaticPage.ORGANIZATION_AUDIT.path()).body())
+        .contains("Audit page fixture");
+    assertThat(http.get(StaticPage.ORGANIZATION_SETTINGS.path()).body())
+        .contains("Settings page fixture");
     assertThat(http.get(StaticPage.INVITATION.path()).body()).contains("Invitation page fixture");
   }
 
@@ -127,7 +131,14 @@ class StaticPageDeliveryIntegrationTest {
         "/members?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&status=REVOKED",
         "/plan?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d",
         "/plan?organization=..%2F..%2Factuator%2Fenv",
-        "/plan?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&plan=PRO"
+        "/plan?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&plan=PRO",
+        "/audit?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d",
+        "/audit?organization=..%2F..%2Factuator%2Fenv",
+        "/audit?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d"
+            + "&type=project&action=project.archived&from=2026-12-01&to=2026-12-31",
+        "/settings?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d",
+        "/settings?organization=..%2F..%2Factuator%2Fenv",
+        "/settings?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&name=other"
       })
   void theQueryStringOfAPageDoesNotChangeWhatIsServed(String address) {
     HttpResponse<String> plain = http.get(address.substring(0, address.indexOf('?')));
@@ -157,6 +168,8 @@ class StaticPageDeliveryIntegrationTest {
         "/project",
         "/members",
         "/plan",
+        "/audit",
+        "/settings",
         "/invitation",
         SCRIPT,
         STYLE_SHEET,
@@ -313,6 +326,14 @@ class StaticPageDeliveryIntegrationTest {
         "/plan/",
         "/plan/PRO",
         "/plans",
+        "/audit.html",
+        "/audit/",
+        "/audit/5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60",
+        "/audits",
+        "/settings.html",
+        "/settings/",
+        "/settings/name",
+        "/setting",
         "/new-organization.html",
         "/invitation/accept",
         "/invitations",

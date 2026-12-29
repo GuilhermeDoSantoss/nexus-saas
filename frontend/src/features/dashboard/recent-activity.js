@@ -1,17 +1,17 @@
 /**
  * What happened lately in the organization, for a proprietário or an administrador.
  *
- * The latest events of the audit trail, the same ones the person may query in full through the
- * API. Nobody else is answered the trail, so the page does not even create this card for another
- * role. The trail keeps no name of a project, of a task or of an invited person: an event says
- * what was done and by whom, and leads to the project when it names one.
+ * The latest events of the audit trail, and the way to the whole of it (the audit page). Nobody
+ * else is answered the trail, so the page does not even create this card for another role. The
+ * trail keeps no name of a project, of a task or of an invited person: an event says what was done
+ * and by whom, and leads to the project when it names one.
  */
+import { listAuditEvents } from '../../shared/api/audit-trail.js';
 import { createLoadedRegion } from '../../shared/components/loaded-region.js';
-import { projectAddress } from '../../shared/utils/app-routes.js';
+import { auditAddress, projectAddress } from '../../shared/utils/app-routes.js';
 import { actorName, describeAction, projectOf } from '../../shared/utils/audit-events.js';
 import { dateElement } from '../../shared/utils/dates.js';
 import { el } from '../../shared/utils/dom.js';
-import { readLatestEvents } from './dashboard-api.js';
 
 /** @typedef {import('../../shared/utils/audit-events.js').AuditEvent} AuditEvent */
 
@@ -66,7 +66,7 @@ export function createRecentActivity({ session, organization, scope, page }) {
   const region = createLoadedRegion({
     loadingLabel: 'Carregando as atividades recentes',
     unavailableText: 'As atividades recentes não puderam ser lidas agora.',
-    read: (signal) => readLatestEvents(scope, { limit: EVENTS_SHOWN, signal }),
+    read: (signal) => listAuditEvents(scope, { limit: EVENTS_SHOWN, signal }),
     accepts: (answer) => Array.isArray(/** @type {{ items?: unknown } | null} */ (answer)?.items),
     draw: (/** @type {{ items: AuditEvent[] }} */ { items }) => [
       items.length === 0
@@ -94,6 +94,12 @@ export function createRecentActivity({ session, organization, scope, page }) {
           }),
         ]),
         region.element,
+        el('p', { className: 'nx-card-more' }, [
+          el('a', {
+            text: 'Ver o histórico completo',
+            attrs: { href: auditAddress(organization.id) },
+          }),
+        ]),
       ]),
     ]),
   };
