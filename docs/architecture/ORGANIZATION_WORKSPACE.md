@@ -136,12 +136,14 @@ Não existe endpoint de "trocar organização", e não deve existir:
 - Uma revogação vale na requisição seguinte: a sessão continua válida, a organização some da lista e
   a rota responde `404`.
 
-**Como o frontend vai usar.** Depois do login: `GET /organizations`; lista vazia leva ao onboarding;
-com itens, o seletor mostra nome, papel e status (suspensa aparece desabilitada, com o motivo). A
-organização escolhida vai para a URL do frontend (por exemplo, `/o/{id}/...`), e cada chamada usa o
-`{tenantId}` da rota da API. O papel exibido é informativo; o que vale é a resposta do servidor a
-cada ação (`403` esconde ou desabilita a ação). Para editar o nome: `GET` para obter o `ETag`, `PATCH`
-com `If-Match`; em `412`, recarregar e mostrar o valor atual.
+**Como a interface usa** ([interface web](WEB_FRONTEND.md), seções 3.2 e 3.9). Depois do login,
+`GET /organizations`: a lista vazia leva à criação da primeira organização; com itens, o seletor mostra
+nome, papel e situação, e a suspensa continua visível, rotulada e explicada. A organização escolhida fica
+no endereço da página (`/overview?organization=<id>`), e cada chamada usa o `{tenantId}` da rota da API. O
+papel exibido é informativo; o que vale é a resposta do servidor a cada ação. O nome é alterado na página
+`/settings`: `GET` para obter o `ETag`, `PATCH` com `If-Match`; num `412`, o que foi digitado fica, o nome
+atual é mostrado e só um segundo envio, decidido pela pessoa, o substitui. Quem deixou de ser proprietário
+no intervalo recebe `403`, porque a permissão é julgada antes da versão, e a página acompanha o papel atual.
 
 ## 6. Desempenho (medido)
 

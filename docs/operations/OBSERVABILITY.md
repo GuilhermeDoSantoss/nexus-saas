@@ -163,8 +163,9 @@ continuam respondendo enquanto a API falha. Contados no total, repetiriam o defe
 carregamento de página soma várias requisições rápidas e bem-sucedidas ao denominador da taxa de
 erro e à distribuição de latência. As duas regras e os dois painéis passaram a deixar fora do total
 os endereços da interface (`uri!~"/|/home|/assets/.*"` naquela entrega; o filtro acompanha o
-catálogo de páginas, que desde o `WEB-08` tem dez: `/`, `/home`, `/organizations`,
-`/new-organization`, `/overview`, `/projects`, `/project`, `/members`, `/plan` e `/invitation`); um `5xx`
+catálogo de páginas, que desde o `WEB-10` tem doze: `/`, `/home`, `/organizations`,
+`/new-organization`, `/overview`, `/projects`, `/project`, `/members`, `/plan`, `/audit`,
+`/settings` e `/invitation`); um `5xx`
 em qualquer endereço continua contando como erro. Dois cenários novos do `promtool` provam os dois lados (a regra sem o filtro
 reprova), e `ObservabilityConfigurationFilesTest` falha se uma página for acrescentada ao catálogo
 sem entrar no filtro ou se o filtro citar um endereço que não é página. **O disparo real dos

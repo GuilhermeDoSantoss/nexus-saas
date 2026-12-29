@@ -3,7 +3,7 @@
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
 > in every delivery. As of the last update `main`
-> (`44292ab`, pull requests up to 105 merged) holds the whole backend planned before payments
+> (`4180841`, pull requests up to 106 merged) holds the whole backend planned before payments
 > (identity, isolation, organizations with suspension, members, invitations, projects, tasks, plans
 > and usage, audit, the partner read API, the OpenAPI 3.1 contract, HTTP abuse protection and
 > observability), the interface foundation (`WEB-01`: two pages served by the application, the
@@ -26,7 +26,8 @@
 > organization (`WEB-05`), over a new summary endpoint, was merged by pull request 105, also on
 > 2026-12-28 (merge `44292ab`, pipeline green); its formal acceptance is not recorded. The plan and
 > usage page (`WEB-08`) was merged by pull request 106 on 2026-12-29 (merge `4180841`, pipeline
-> green); its formal acceptance is not recorded.
+> green); its formal acceptance is not recorded. The audit trail and the organization settings, first
+> part of `WEB-10`, are delivered for review; the error pages, second part, are pending.
 > No payment integration exists yet. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
@@ -63,7 +64,9 @@ também em 2026-12-28 ([registro](#dashboard-da-organização-web-05),
 registrado. A página do plano e do consumo (`WEB-08`) foi integrada no PR 106, em 2026-12-29
 ([registro](#plano-e-consumo-web-08),
 [verificação da `main`](#verificação-da-main-depois-do-pr-106)); o aceite formal dela não foi
-registrado.
+registrado. A auditoria e as configurações, primeira parte do `WEB-10`, estão entregues para revisão
+([registro](#auditoria-e-configurações-web-10-primeira-parte)); as páginas de erro, segunda parte, estão
+pendentes.
 Ainda não existe integração de pagamento. `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
 
@@ -293,8 +296,8 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | WEB-07 | Projetos, detalhes e tarefas | CRUD, estados, conflitos de versão tratados | WEB-04, TSK-03 | `Entregue para revisão` | **Primeira parte, projetos, integrada na `main` em 2026-12-28** pelo responsável (PR 103, merge `cfa8ef4`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-103); [interface web](architecture/WEB_FRONTEND.md), seção 3.4; [registro](#projetos-web-07-primeira-parte)): páginas `/projects` (lista, uso do plano, criação) e `/project` (dados, edição, arquivamento, participantes), sobre os contratos que o backend já tinha, sem alteração neles. Conflito de versão tratado: num `412` o que foi digitado fica, a versão atual é mostrada e nada é reenviado sozinho. **Segunda parte, tarefas, integrada na `main` em 2026-12-28** pelo responsável (PR 104, merge `00a584e`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-104); aceite formal ainda não registrado; [interface web](architecture/WEB_FRONTEND.md), seção 3.5; [registro](#tarefas-web-07-segunda-parte)): quadro e lista equivalente na página do projeto, filtros por responsável e situação, criação, edição, situação, responsável e prazo, com o mesmo tratamento do `412`; nada mudou no backend. Executado na segunda parte: 1.473 testes de módulos, 1.046 de navegador sobre o build, 35 contra o ambiente real, 97 de 97 mutações detectadas, smoke com 56 verificações, gate com 2.893 testes; revisão independente com 1 achado alto, 3 médios e 7 baixos, tratados. **Executado na primeira parte:** 1.290 testes de módulos (eram 1.054), 862 de navegador sobre o build (eram 588), 29 contra o ambiente real (eram 22), 79 de 79 mutações, smoke com 56 verificações, gate com 2.893 testes. Revisão independente: nenhum bloqueador, 7 achados corrigidos. Herdado do `WEB-03`: o aviso "Em construção" foi revisto; a figura do projeto na landing continua ilustração rotulada, com as capturas reais no README |
 | WEB-08 | Planos, consumo e limites | Comparação FREE × PRO; consumo real | WEB-04, ENT-05 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 106, merge `4180841`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-106); aceite formal ainda não registrado; [interface web](architecture/WEB_FRONTEND.md), seção 3.7; [registro](#plano-e-consumo-web-08)). Página `/plan`, lida por todos os papéis: plano em vigor e vigência, limite, uso, vagas disponíveis e situação acima do limite, comparação FREE × PRO e o lugar da contratação, que diz a quem ela cabe e que ainda não está disponível. Plano e consumo vêm de duas rotas; um par que discorda é mostrado como falha de leitura, e não como dois planos. **Executado:** gate com 2.964 testes, 1.700 de módulos, 1.162 de navegador sobre o build, 42 contra o ambiente real, 64 de 64 mutações detectadas, smoke com 58 verificações; revisão independente sem bloqueador, com 2 achados médios e 7 baixos corrigidos. **Fica para o `PAY-01`:** o preço e o período do PRO estão escritos na interface (`GOV-38`), iguais por teste entre a landing e as telas; passam a ter uma única fonte quando o catálogo do backend os trouxer. Os limites já são comparados com o catálogo gravado. **Fica para o `WEB-09`:** o caminho da contratação |
 | WEB-09 | Checkout, acompanhamento e histórico | Três meios; retomada após recarga; sem envio duplicado | WEB-08, PAY-10 | `Pendente` | — |
-| WEB-10 | Auditoria, configurações e estados de erro | Acesso negado e erros compreensíveis | WEB-04, AUD-03 | `Pendente` | Herda do `WEB-05`: corrigir o estado de validação dos campos, que tem a borda cinza e, no prazo, o ícone sobre o botão do calendário ([detalhe](#dashboard-da-organização-web-05)). Herda do `WEB-03`: com a última tela, sai o aviso "Em construção" da landing |
-| WEB-11 | CSP, headers e acessibilidade | CSP sem inline; revisão de acessibilidade | WEB-10 | `Pendente` | Herda do `WEB-03`: conferir de novo o texto da landing contra o produto entregue; modo de alto contraste do sistema (`forced-colors`), marcador das perguntas no Safari e leitura com leitor de tela, que nenhum teste cobre. Sobra do `SEC-02`, que depende das páginas. **Entregue antes, no `WEB-01`:** CSP das páginas e cache dos estáticos. **Continua aqui:** política da rota de checkout (`GOV-20`, condicionada a `GOV-22`), `Permissions-Policy` e `Cross-Origin-Opener-Policy`, revisão de segurança e de acessibilidade do conjunto de telas ([proteção da borda HTTP](security/RATE_LIMITING.md), seção 7) |
+| WEB-10 | Auditoria, configurações e estados de erro | Acesso negado e erros compreensíveis | WEB-04, AUD-03 | `Em andamento` | **Primeira parte, auditoria e configurações, entregue para revisão em 2026-12-29** (branch `feat/web-audit-and-settings`; [interface web](architecture/WEB_FRONTEND.md), seções 3.8 e 3.9; [registro](#auditoria-e-configurações-web-10-primeira-parte)). Páginas `/audit` (quem fez o quê, em qual item e quando, com filtros por recurso, ação e período e o histórico de um item) e `/settings` (dados da organização e alteração do nome com controle de versão), para proprietário e administrador, sobre rotas que o backend já tinha. Inclui a correção do estado de validação dos campos, herdada do `WEB-05`. **Executado:** gate com 2.984 testes, 1.817 de módulos, 1.323 de navegador sobre o build, 49 contra o ambiente real, 69 de 69 mutações detectadas, smoke com 62 verificações; revisão independente sem bloqueador, com 1 achado médio e 8 baixos corrigidos. **Falta a segunda parte:** páginas próprias para a falha no retorno do login, o endereço que não existe e a indisponibilidade, que hoje respondem JSON a quem está navegando. **Fica para o `WEB-09`:** o aviso "Em construção" da landing sai com a contratação do PRO, a última tela que falta |
+| WEB-11 | CSP, headers e acessibilidade | CSP sem inline; revisão de acessibilidade | WEB-10 | `Pendente` | Herda do `WEB-03`: conferir de novo o texto da landing contra o produto entregue; modo de alto contraste do sistema (`forced-colors`), marcador das perguntas no Safari e leitura com leitor de tela, que nenhum teste cobre. Herda do `WEB-10`: o campo de nome de um projeto e o de título de uma tarefa cortam em silêncio um texto colado acima do limite; o das configurações já diz o problema. Sobra do `SEC-02`, que depende das páginas. **Entregue antes, no `WEB-01`:** CSP das páginas e cache dos estáticos. **Continua aqui:** política da rota de checkout (`GOV-20`, condicionada a `GOV-22`), `Permissions-Policy` e `Cross-Origin-Opener-Policy`, revisão de segurança e de acessibilidade do conjunto de telas ([proteção da borda HTTP](security/RATE_LIMITING.md), seção 7) |
 | WEB-12 | E2E Playwright | Desktop e mobile; jornadas principais e negativas | WEB-09 | `Pendente` | — |
 
 ### Payment Processing (`PAY`) — P0
@@ -1189,12 +1192,12 @@ Leitura dos resultados:
 | Reaproveitamento indevido de resultado de teste observado no CI | Só o mecanismo foi confirmado (build cache restaurado em toda execução); o defeito foi reproduzido localmente (`UP-TO-DATE`) | Encerrado por `FND-11` (o gate não usa mais o build cache) |
 | Verificação dos diagramas no CI | `scripts/render-diagrams.sh --check` instala o mermaid-cli pelo npm sem lockfile e precisa de um navegador; colocar isso no pipeline é uma decisão de cadeia de suprimentos ainda não tomada. Hoje a verificação é local | `DOC-03` |
 | Renderização dos diagramas em outra máquina ou sistema operacional | Só a sessão remota (Linux) foi usada; fontes diferentes podem deslocar rótulos | `DOC-03`, junto com `FND-10` |
-| Capturas de tela das telas de produto | Existem quarenta e uma capturas: landing (cinco), primeiras telas de produto (oito, do `WEB-04`: criação de organização, organização criada, seletor, lista com a suspensa, organização suspensa, convite, convite aceito e a página da organização no telefone), membros e convites (cinco, do `WEB-06`: a página de quem administra, a criação de convite, a troca de papel, a visão do gestor e a página no telefone), projetos (oito, da primeira parte do `WEB-07`), tarefas (seis, da segunda), dashboard (duas, do `WEB-05`), Design System (duas) e componentes de dados (três), e plano e consumo (duas, do `WEB-08`). O histórico completo de auditoria, as configurações e o checkout ainda não têm tela, e as duas figuras de produto dentro da landing são ilustrações rotuladas; os dashboards são conferidos por laboratório, não por imagem | `WEB-09`, `WEB-10` |
+| Capturas de tela das telas de produto | Existem quarenta e quatro capturas: landing (cinco), primeiras telas de produto (oito, do `WEB-04`: criação de organização, organização criada, seletor, lista com a suspensa, organização suspensa, convite, convite aceito e a página da organização no telefone), membros e convites (cinco, do `WEB-06`: a página de quem administra, a criação de convite, a troca de papel, a visão do gestor e a página no telefone), projetos (oito, da primeira parte do `WEB-07`), tarefas (seis, da segunda), dashboard (duas, do `WEB-05`), Design System (duas) e componentes de dados (três), plano e consumo (duas, do `WEB-08`), e auditoria e configurações (três, do `WEB-10`). O checkout ainda não tem tela, e as duas figuras de produto dentro da landing são ilustrações rotuladas; os dashboards são conferidos por laboratório, não por imagem | `WEB-09` |
 | `docker compose up --build` durante a validação dos runbooks | O build pelo Compose na sessão remota exige argumentos de proxy que o `compose.yaml` não carrega; toda subida usou `--no-build` sobre imagem construída antes. O build pelo Compose roda no CI | Job `Container image, vulnerability scan and smoke test` |
 | Saturação real do pool, resposta `403`, recusa por `readinessState`, erro de SQL em changeset novo | Nenhuma rota de negócio segura conexão ou nega por permissão; os demais exigem reconstruir a imagem | Seção "Não validado em runtime" de cada [runbook](operations/runbooks/README.md) |
 | Execução em arm64 | Só `linux/amd64` disponível | A definir |
 | Chamadas ao sandbox do PagBank | Sem credencial e sem autorização | `PAY-00`, `PAY-11` |
-| E2E de navegador das jornadas de produto | A fundação, os componentes, a landing, o onboarding, a tela de membros e convites, as telas de projetos e tarefas, o dashboard e a página do plano são exercitados (1.162 testes sobre o build, 42 contra o ambiente real). As 24 jornadas positivas e as 16 negativas dependem das demais telas | `WEB-12`, `VAL-01` |
+| E2E de navegador das jornadas de produto | A fundação, os componentes, a landing, o onboarding, a tela de membros e convites, as telas de projetos e tarefas, o dashboard e as páginas do plano, da auditoria e das configurações são exercitados (1.323 testes sobre o build, 49 contra o ambiente real). As 24 jornadas positivas e as 16 negativas dependem das demais telas | `WEB-12`, `VAL-01` |
 | Tela de membros com leitor de tela e em `forced-colors` | A lista fora da região que anuncia o conteúdo e a borda que marca a vista escolhida do filtro foram conferidas pela árvore de acessibilidade e pelo contraste medido no Chromium, não com tecnologia assistiva | `WEB-11` |
 | Convite vencido contra a aplicação real | Exigiria esperar os 7 dias de validade; a situação é coberta com resposta simulada e nos testes do backend | `WEB-12` |
 | Diálogos da tela de membros na varredura de larguras | A varredura mede a página; os diálogos foram lidos nas capturas de desktop e são exercitados no projeto de telefone, sem medição de rolagem | `WEB-11` |
@@ -1260,6 +1263,81 @@ Keycloak, sem a identidade visual; tema escuro não existe; a direção das depe
 histórico tem teste de módulo, mas não foi observada em navegador (no Chromium dos testes a página
 não é restaurada desse cache); a revisão independente não cobriu o CSS nem a documentação. O que não foi executado está na tabela
 "Não executado".
+
+### Auditoria e configurações (`WEB-10`, primeira parte)
+
+Branch `feat/web-audit-and-settings`, criada da `main` em `4180841` (merge do PR 106). Duas páginas novas,
+`/audit?organization=<id>` e `/settings?organization=<id>`, sobre a consulta do `AUD-03` e a leitura e a
+alteração de nome do `ORG-03`, sem nenhuma mudança nelas. O desenho, o que cada papel encontra e o que a
+trilha não permite mostrar: [interface web](architecture/WEB_FRONTEND.md), seções 3.8 e 3.9. No backend, duas
+entradas no catálogo de páginas ([auditoria](BACKEND_AUDIT.md), seção 13.11). Nenhuma migration, permissão,
+rota da API ou dependência nova. Código em `5bc6e68`; a documentação e as capturas vêm no commit seguinte.
+
+O `WEB-10` sai em dois PRs. Este não conclui o item: as páginas próprias para a falha no retorno do login, o
+endereço que não existe e a indisponibilidade ficam para o segundo.
+
+| O que foi pedido | Onde está |
+|---|---|
+| Histórico paginado | Vinte e cinco eventos por página, do mais recente ao mais antigo, pelo cursor da API |
+| Filtros | Recurso, ação e período; ficam no endereço da página e só valem quando a pessoa os aplica |
+| Ator atual, data e horário, recurso e ação | Uma frase por evento, com o nome atual de quem agiu, o item, a data com a hora e, numa troca de papel, os dois papéis |
+| Apresentação compreensível dos eventos | Nenhum código na tela; cada evento leva ao projeto, quando identifica um, e ao histórico do seu item |
+| Nenhum dado financeiro na auditoria geral | A trilha não tem nenhum hoje, e um tipo de evento que a interface não conhece é dito desconhecido, sem o código |
+| Dados da organização | Nome, identificador, situação, papel de quem lê e o código usado pelas integrações |
+| Alteração de nome | Só para o proprietário; muda em todos os lugares da página sem recarregar |
+| Tratamento de concorrência | Num `412`, o que foi digitado fica, o nome atual é mostrado e só um segundo envio, decidido pela pessoa, o substitui |
+| Restrições conforme papel | Os dois endereços só aparecem para proprietário e administrador; os demais leem de quem é a página, e nenhum pedido sai |
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Backend | `./gradlew clean check --no-build-cache` | **2.984 testes** (1.507 unitários e de arquitetura, 1.477 de integração), 0 falhas, 0 ignorados (eram 2.964). Os 20 a mais são da entrega das duas páginas: endereço, política, cache e endereços parecidos recusados |
+| Lint da interface | `npm run lint` (ESLint, Stylelint, html-validate, Prettier) | Sem achados |
+| Testes de módulos | `npm test` (Vitest 5.1.2, jsdom) | **1.817 testes em 71 arquivos**, 0 falhas, 0 ignorados (eram 1.700 em 64) |
+| Build de produção | `npm run build` | `dist/` com doze páginas (`audit` e `settings` são as novas) |
+| Navegador sobre o build, backend simulado | `npm run e2e -- --trace off` (Chromium, desktop e telefone) | **1.323 aprovados, 209 pulados, 0 falhas** (eram 1.162 e 186). `audit.spec.js` tem 40 cenários por projeto e `settings.spec.js`, 30 |
+| Navegador contra o ambiente real | Imagens construídas da árvore de `5bc6e68`, `docker compose up --detach --no-build --wait` sobre volume novo e `npm run e2e:runtime` | **49 aprovados** (eram 42). Cinco são da jornada nova: o nome alterado em duas abas (a segunda recebe `412` e só salva num segundo envio), as duas alterações na trilha sem o nome nelas, filtros, período e páginas respondidos pela aplicação, o que cada papel encontra; os outros dois, as duas páginas devolvendo à entrada quem não tem sessão |
+| Entrega pela aplicação | `scripts/smoke-test.sh` contra o ambiente em execução | **62 verificações aprovadas**, nenhuma falha (eram 58) |
+| Mutações da interface | 69, aplicadas uma a uma por script, em cópias da árvore | **69 de 69 detectadas.** A primeira rodada detectou 66: uma das três mostrou uma verificação que faltava num teste, corrigida; as outras duas estavam mal apontadas (uma retirava mais do que dizia, a outra rodava a suíte errada). Rodadas antes do último ajuste do texto do aviso de conflito, que não muda comportamento; as suítes de módulos, de navegador e do ambiente real rodaram depois dele |
+| Larguras | `responsive.spec.js` e leitura das telas | Sem rolagem horizontal da página em 1440, 1366, 1024, 768, 390 e 360 px. No telefone a linha de seções rola dentro de si, com a seção aberta à vista |
+| Acessibilidade | axe em cada estado das páginas | Sem violação nas regras WCAG 2.1 A e AA verificáveis automaticamente. Leitor de tela não foi usado |
+| Capturas | Jornada automatizada contra o ambiente real, com as imagens de `5bc6e68` | Três novas; 22 refeitas, porque a navegação ganhou duas seções, o aviso da landing mudou ou o estado de validação foi corrigido; 9 iguais pixel a pixel e 6 em que só mudaram datas ou a ordem das pessoas foram mantidas ([origem de cada uma](assets/screenshots/README.md)) |
+| Dependências | `npm audit --audit-level=high` | 0 vulnerabilidades; `package.json` e `package-lock.json` inalterados |
+
+**Revisão independente** (leitura da árvore antes do commit por um agente sem acesso às conclusões de quem
+implementou; cada achado foi conferido no código antes de corrigir). Nenhum bloqueador e nenhum achado
+alto; 1 médio e 8 baixos, todos corrigidos:
+
+| Severidade | Achado | Tratamento |
+|---|---|---|
+| Média | O cenário "o papel mudou no intervalo" simulava um `412` que o backend não dá: a permissão é julgada antes da versão, e a resposta é `403`. A tela tinha um texto só para esse caso, praticamente inalcançável, e a documentação repetia o engano | O texto saiu do código; o cenário usa a resposta real e confere o que foi digitado, o botão e o papel; documentação corrigida |
+| Baixa | "Ver todos os eventos" esvaziava os filtros e deixava a mensagem de erro num campo vazio | Os dois caminhos que limpam os filtros limpam também os erros; cenário novo |
+| Baixa | O campo do nome cortava em silêncio um nome colado com espaços a mais, e contava diferente da criação de organização | Sem `maxlength`; o limite é dito no campo, com a contagem do backend |
+| Baixa | O aviso de conflito dizia para refazer a mudança, e o diálogo logo abaixo dizia que ela continuava no campo | Texto próprio, que aponta para o que o diálogo mostra |
+| Baixa | A nota do item era reescrita a cada página e a mensagem de um filtro podia ser anunciada duas vezes por leitor de tela | A nota só é escrita quando muda, com cenário que conta as escritas; o formulário sai da região anunciada |
+| Baixa | Um cenário esperava um tempo fixo e passaria mesmo sem o cancelamento | Espera o pedido abandonado ser cancelado |
+| Baixa | Dois títulos de teste prometiam mais do que conferiam | Um conferia só que havia um alerta e agora lê o texto; o outro conta os avisos |
+| Baixa | A jornada real não provava o fim do período | Um período que terminou ontem não pode trazer o que a própria jornada criou |
+| Baixa | Três comentários da landing diziam que a tela de tarefas não existe | Reescritos |
+
+**Defeito herdado do `WEB-05`, corrigido aqui:** o tema dos campos apagava a borda e o espaço que indicam um
+campo recusado, em todos os formulários do produto. Só o texto e um ícone pequeno diziam qual campo estava
+errado, e no prazo de uma tarefa o ícone cobria o botão do calendário. A borda voltou, também com o campo em
+foco, e o ícone tem espaço próprio.
+
+**Decisões tomadas nesta entrega, para conhecimento do responsável:** (1) os filtros são aplicados por um
+botão, porque uma data digitada passa por outras no caminho; (2) os dias do período são os de quem consulta,
+no fuso dessa pessoa, com o último dia incluído; (3) não há filtro por autor, porque a API não tem um; (4) as
+configurações abrem só para proprietário e administrador, como no PRD, e os demais papéis encontram nome e
+identificador na visão geral; (5) projetos, tarefas e convites aparecem pelo final do identificador, e a tela
+diz por quê; (6) o dashboard ganhou o link para o histórico completo; (7) os links no fim de um cartão têm
+agora 44 px de altura no toque, em todas as páginas.
+
+**Limitações conhecidas:** não há filtro por autor nem busca por nome, e a trilha não é exportada; quem perde
+a administração com as configurações abertas deixa de ver o botão e a seção, e os dados, que todo papel pode
+ler, ficam na tela até a página ser recarregada; o campo de nome de um projeto e o de título de uma tarefa,
+anteriores a esta entrega, ainda cortam em silêncio um texto colado acima do limite (fica para o `WEB-11`); só o
+Chromium é exercitado; leitor de tela e alto contraste não foram verificados (`WEB-11`); os testes contra o
+ambiente real rodam localmente, e não no pipeline (`WEB-12`).
 
 ### Plano e consumo (`WEB-08`)
 
@@ -1398,7 +1476,8 @@ saem sozinhos com a primeira tarefa ou o primeiro projeto arquivado, e não há 
 anula o espaçamento e a borda que o Bootstrap dá ao estado de validação. A borda do campo recusado fica
 cinza, e no campo de prazo o ícone de erro cobre o botão do calendário, que continua funcionando. A
 mensagem, a ligação com o campo e o foco não são afetados. A correção muda todos os formulários e ficou no
-`WEB-10`, a próxima entrega com formulário.
+`WEB-10`, a próxima entrega com formulário, que a fez
+([registro](#auditoria-e-configurações-web-10-primeira-parte)).
 
 **Limitações conhecidas:** não há histórico nem tendência; a página não se atualiza sozinha; as tarefas
 atrasadas são contadas, e não listadas; a remoção de uma pessoa com muitas tarefas pode ocupar sozinha as
