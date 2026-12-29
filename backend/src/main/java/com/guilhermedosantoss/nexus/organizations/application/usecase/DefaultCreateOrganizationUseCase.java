@@ -15,10 +15,11 @@ import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRo
 import com.guilhermedosantoss.nexus.organizations.domain.organization.Organization;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationName;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationSlug;
-import com.guilhermedosantoss.nexus.organizations.domain.provisioning.IdempotencyKey;
 import com.guilhermedosantoss.nexus.organizations.domain.provisioning.ProvisioningFingerprint;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantProvisioning;
+import com.guilhermedosantoss.nexus.shared.domain.idempotency.IdempotencyKey;
+import com.guilhermedosantoss.nexus.shared.domain.idempotency.RequestFingerprint;
 import java.util.Objects;
 
 /**
@@ -74,7 +75,7 @@ public final class DefaultCreateOrganizationUseCase implements CreateOrganizatio
     IdempotencyKey key = IdempotencyKey.of(input.idempotencyKey());
     OrganizationName name = OrganizationName.of(input.name());
     OrganizationSlug slug = OrganizationSlug.of(input.slug());
-    ProvisioningFingerprint fingerprint = ProvisioningFingerprint.of(name, slug);
+    RequestFingerprint fingerprint = ProvisioningFingerprint.of(name, slug);
 
     return provisioning.inNewTenant(
         input.creator(),
@@ -96,7 +97,7 @@ public final class DefaultCreateOrganizationUseCase implements CreateOrganizatio
   private CreatedOrganization replay(
       TenantContext context,
       IdempotencyKey key,
-      ProvisioningFingerprint fingerprint,
+      RequestFingerprint fingerprint,
       OrganizationName name,
       OrganizationSlug slug) {
     PreviousProvisioning previous =

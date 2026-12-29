@@ -11,12 +11,13 @@ import com.guilhermedosantoss.nexus.organizations.application.port.ProvisioningR
 import com.guilhermedosantoss.nexus.organizations.domain.membership.Membership;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.InvalidOrganizationNameException;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.Organization;
-import com.guilhermedosantoss.nexus.organizations.domain.provisioning.IdempotencyKey;
-import com.guilhermedosantoss.nexus.organizations.domain.provisioning.InvalidIdempotencyKeyException;
 import com.guilhermedosantoss.nexus.organizations.domain.provisioning.ProvisioningFingerprint;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantProvisioning;
+import com.guilhermedosantoss.nexus.shared.domain.idempotency.IdempotencyKey;
+import com.guilhermedosantoss.nexus.shared.domain.idempotency.InvalidIdempotencyKeyException;
+import com.guilhermedosantoss.nexus.shared.domain.idempotency.RequestFingerprint;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.ArrayList;
@@ -129,7 +130,7 @@ class DefaultCreateOrganizationUseCaseTest {
         new ProvisioningRequestRegistry() {
           @Override
           public boolean register(
-              TenantContext context, IdempotencyKey key, ProvisioningFingerprint fingerprint) {
+              TenantContext context, IdempotencyKey key, RequestFingerprint fingerprint) {
             steps.add("register");
             return !keyAlreadyRegistered;
           }

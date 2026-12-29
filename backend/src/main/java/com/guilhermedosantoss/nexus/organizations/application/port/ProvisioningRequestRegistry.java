@@ -1,8 +1,8 @@
 package com.guilhermedosantoss.nexus.organizations.application.port;
 
-import com.guilhermedosantoss.nexus.organizations.domain.provisioning.IdempotencyKey;
-import com.guilhermedosantoss.nexus.organizations.domain.provisioning.ProvisioningFingerprint;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
+import com.guilhermedosantoss.nexus.shared.domain.idempotency.IdempotencyKey;
+import com.guilhermedosantoss.nexus.shared.domain.idempotency.RequestFingerprint;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.Optional;
 
@@ -23,7 +23,7 @@ public interface ProvisioningRequestRegistry {
    * and key, this call waits for it. Returns {@code true} if this attempt is now the registered
    * one, {@code false} if a committed registration with the same identity and key already exists.
    */
-  boolean register(TenantContext context, IdempotencyKey key, ProvisioningFingerprint fingerprint);
+  boolean register(TenantContext context, IdempotencyKey key, RequestFingerprint fingerprint);
 
   /**
    * The previous registration of the context's identity with this key, read through the restricted
@@ -32,5 +32,5 @@ public interface ProvisioningRequestRegistry {
   Optional<PreviousProvisioning> previous(TenantContext context, IdempotencyKey key);
 
   /** What an earlier attempt asked for and which organization it created. */
-  record PreviousProvisioning(ProvisioningFingerprint fingerprint, TenantId organization) {}
+  record PreviousProvisioning(RequestFingerprint fingerprint, TenantId organization) {}
 }

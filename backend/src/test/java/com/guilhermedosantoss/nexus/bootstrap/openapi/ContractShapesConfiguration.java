@@ -11,7 +11,6 @@ import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipSt
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationName;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationSlug;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationStatus;
-import com.guilhermedosantoss.nexus.organizations.domain.provisioning.IdempotencyKey;
 import com.guilhermedosantoss.nexus.projects.application.dto.ProjectReadScope;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectDescription;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectName;
@@ -19,6 +18,7 @@ import com.guilhermedosantoss.nexus.projects.domain.project.ProjectStatus;
 import com.guilhermedosantoss.nexus.projects.domain.task.TaskDescription;
 import com.guilhermedosantoss.nexus.projects.domain.task.TaskStatus;
 import com.guilhermedosantoss.nexus.projects.domain.task.TaskTitle;
+import com.guilhermedosantoss.nexus.shared.domain.idempotency.IdempotencyKey;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.media.Schema;
