@@ -52,7 +52,7 @@ const DESTINATIONS = ['/overview', '/organizations', '/new-organization'];
  * @param {import('@playwright/test').Page} page
  * @returns {Promise<void>}
  */
-function arrival(page) {
+export function arrival(page) {
   return page.waitForURL((url) => DESTINATIONS.includes(url.pathname));
 }
 

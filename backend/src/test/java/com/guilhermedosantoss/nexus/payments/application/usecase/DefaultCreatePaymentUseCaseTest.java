@@ -697,6 +697,11 @@ class DefaultCreatePaymentUseCaseTest {
     }
 
     @Override
+    public Optional<LockedPayment> lock(TenantId tenantId, PaymentId paymentId) {
+      throw new AssertionError("Only the confirmation locks a payment");
+    }
+
+    @Override
     public Optional<StoredPayment> findByKey(TenantId tenantId, IdempotencyKey key) {
       events.add("find by key");
       int index = keys.indexOf(key);

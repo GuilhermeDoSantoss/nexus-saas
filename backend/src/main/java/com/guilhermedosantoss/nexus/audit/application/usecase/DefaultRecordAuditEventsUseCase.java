@@ -5,6 +5,7 @@ import com.guilhermedosantoss.nexus.audit.application.port.AuditTrail;
 import com.guilhermedosantoss.nexus.audit.domain.event.AuditEvent;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -28,7 +29,7 @@ public final class DefaultRecordAuditEventsUseCase implements RecordAuditEventsU
                 new AuditEvent(
                     records.context().tenantId(),
                     UUID.randomUUID(),
-                    records.context().identityId(),
+                    Optional.of(records.context().identityId()),
                     records.action().code(),
                     records.resourceType(),
                     resourceId,

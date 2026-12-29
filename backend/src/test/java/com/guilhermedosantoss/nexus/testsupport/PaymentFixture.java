@@ -8,6 +8,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -38,6 +40,31 @@ public final class PaymentFixture {
       statement.setObject(3, owner.value());
       statement.setString(4, "fixture-" + id);
       assertThat(statement.executeUpdate()).isEqualTo(1);
+    }
+    return id;
+  }
+
+  /**
+   * A confirmed card payment of {@code tenant}, made by any of its members, whose period is still
+   * to be written by the caller.
+   */
+  public static UUID confirmed(TenantId tenant, Instant confirmedAt) throws SQLException {
+    UUID id = UUID.randomUUID();
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            superuser.prepareStatement(
+                "insert into public.payments (tenant_id, id, requested_by, plan_code, period_days,"
+                    + " amount_cents, currency, method, status, provider, provider_reference,"
+                    + " idempotency_key, payload_hash, confirmed_at)"
+                    + " select tenant_id, ?, identity_id, 'PRO', 30, 4990, 'BRL', 'CREDIT_CARD',"
+                    + " 'CONFIRMED', 'SIMULATED', ?, ?, repeat('0', 64), ?"
+                    + " from public.memberships where tenant_id = ? limit 1")) {
+      statement.setObject(1, id);
+      statement.setString(2, "fixture-" + id);
+      statement.setString(3, "fixture-" + id);
+      statement.setTimestamp(4, Timestamp.from(confirmedAt));
+      statement.setObject(5, tenant.value());
+      assertThat(statement.executeUpdate()).as("an organization with a member").isEqualTo(1);
     }
     return id;
   }

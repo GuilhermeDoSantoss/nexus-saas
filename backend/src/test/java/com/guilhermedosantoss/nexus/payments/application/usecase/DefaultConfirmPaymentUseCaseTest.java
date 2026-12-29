@@ -1,0 +1,645 @@
+package com.guilhermedosantoss.nexus.payments.application.usecase;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
+import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.dto.ActivateSubscriptionCommand;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.ActivateSubscriptionUseCase;
+import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentCommand;
+import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
+import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
+import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
+import com.guilhermedosantoss.nexus.payments.domain.payment.DivergenceReason;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentStatus;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PixCode;
+import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PurchaseFingerprint;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PurchaseTerms;
+import com.guilhermedosantoss.nexus.payments.domain.payment.ReceivedMoney;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Settlement;
+import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
+import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.domain.idempotency.IdempotencyKey;
+import com.guilhermedosantoss.nexus.shared.domain.idempotency.RequestFingerprint;
+import com.guilhermedosantoss.nexus.shared.domain.money.Money;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Currency;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Supplier;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+/**
+ * Confirming a payment (PAY-04) with the real aggregate and recording stand-ins for the store, the
+ * provider and the other modules: the order of the steps, that nothing is open while the provider
+ * is asked, and what each answer does to a payment in each status. The transaction, the locks and
+ * the concurrency are proven against PostgreSQL in {@code PaymentConfirmationIntegrationTest}.
+ */
+class DefaultConfirmPaymentUseCaseTest {
+
+  private static final TenantContext CONTEXT =
+      new TenantContext(new TenantId(UUID.randomUUID()), new IdentityId(UUID.randomUUID()));
+  private static final Instant DEADLINE = Instant.parse("2026-12-29T15:00:00Z");
+  private static final Instant BEFORE_IT = DEADLINE.minusNanos(1000);
+  private static final ProviderReference REFERENCE = new ProviderReference("CHARGE-1");
+  private static final Money PRICE = Money.brl(4990);
+
+  private final List<String> events = new ArrayList<>();
+  private final List<AuditRecord> audited = new ArrayList<>();
+  private final List<Settlement.Divergent> divergences = new ArrayList<>();
+  private final OnePaymentStore store = new OnePaymentStore();
+  private ActivateSubscriptionCommand activated;
+  private boolean freeToActivate = true;
+  private ChargeObservation shown;
+  private Instant lockedAt = BEFORE_IT;
+  private Runnable whileAsking = () -> {};
+
+  private final ConfirmPaymentUseCase confirm =
+      useCase(Optional.of(new RecordingGateway(PaymentProvider.SIMULATED)));
+
+  // -------------------------------------------------------------------------------- the money came
+
+  /** Everything that the confirmation does is between one begin and one commit. */
+  @Test
+  void theProviderIsAskedBetweenTheReadingAndTheOnlyTransactionThatWrites() {
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    shown = paid(PRICE);
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.ACTIVATED);
+
+    assertThat(events)
+        .containsExactly(
+            "begin read",
+            "find",
+            "commit",
+            "ask about CHARGE-1",
+            "begin",
+            "lock plan state",
+            "lock payment",
+            "update CONFIRMED",
+            "activate",
+            "audit payment.confirmed",
+            "commit");
+  }
+
+  /** The instant is the one read under the lock, for the payment and for the period alike. */
+  @ParameterizedTest
+  @EnumSource(PaymentMethod.class)
+  void thePeriodIsWhatThePaymentBoughtFromTheInstantOfItsConfirmation(PaymentMethod method) {
+    given(method, PaymentStatus.PROCESSING);
+    shown = paid(PRICE);
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.ACTIVATED);
+
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.CONFIRMED);
+    assertThat(store.payment().confirmedAt()).contains(lockedAt);
+    assertThat(activated)
+        .isEqualTo(
+            new ActivateSubscriptionCommand(CONTEXT, store.payment().id().value(), lockedAt, 30));
+    assertThat(divergences).isEmpty();
+  }
+
+  /** Nobody of the organization did any of this, whoever started it. */
+  @Test
+  void everyEventIsOfThePlatformAndOfThePayment() {
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    freeToActivate = false;
+    shown = paid(PRICE);
+
+    confirm();
+
+    assertThat(audited)
+        .hasSize(2)
+        .allSatisfy(event -> {
+          assertThat(event.bySystem()).isTrue();
+          assertThat(event.context()).isEqualTo(CONTEXT);
+          assertThat(event.resourceId()).isEqualTo(store.payment().id().toString());
+        });
+  }
+
+  /** The Pix is open here past its deadline and was paid: the money is what counts. */
+  @Test
+  void anOpenPixPaidAfterItsDeadlineIsConfirmed() {
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    lockedAt = DEADLINE.plusSeconds(60);
+    shown = paid(PRICE);
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.ACTIVATED);
+  }
+
+  /** The charge is in order; what does not fit is a second period (GOV-39). */
+  @Test
+  void aSecondPaymentIsConfirmedAndItsMoneyHasToGoBack() {
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    freeToActivate = false;
+    ReceivedMoney money = money(PRICE);
+    shown = new ChargeObservation.Paid(money);
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.CONFIRMED_WITHOUT_PERIOD);
+
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.CONFIRMED);
+    assertThat(divergences)
+        .containsExactly(new Settlement.Divergent(DivergenceReason.DUPLICATE_PAYMENT, money));
+    assertThat(auditedActions())
+        .containsExactly("payment.confirmed", "payment.divergence_detected");
+  }
+
+  /** The notification came before the answer to the creation, whose reference is known since. */
+  @Test
+  void aPaymentHeardOfForTheFirstTimeGoesThroughProcessing() {
+    given(PaymentMethod.CREDIT_CARD, PaymentStatus.CREATED);
+    shown = paid(PRICE);
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.ACTIVATED);
+
+    assertThat(events).containsSubsequence("update PROCESSING", "update CONFIRMED", "activate");
+  }
+
+  // ---------------------------------------------------------------------------- money that does
+  // not fit
+
+  @ParameterizedTest
+  @EnumSource(
+      value = PaymentStatus.class,
+      names = {"DECLINED", "EXPIRED", "CANCELED"})
+  void moneyForAPaymentThatIsOverIsRecordedAndActivatesNothing(PaymentStatus over) {
+    given(PaymentMethod.PIX, over);
+    ReceivedMoney money = money(PRICE);
+    shown = new ChargeObservation.Paid(money);
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.DIVERGENCE_RECORDED);
+
+    assertThat(store.payment().status()).isEqualTo(over);
+    assertThat(activated).isNull();
+    assertThat(divergences)
+        .containsExactly(new Settlement.Divergent(DivergenceReason.LATE_PAYMENT, money));
+    assertThat(auditedActions()).containsExactly("payment.divergence_detected");
+    assertThat(events).doesNotContain("update " + over);
+  }
+
+  @Test
+  void anotherAmountOrCurrencyConfirmsNothing() {
+    for (Money wrong :
+        List.of(Money.brl(4989), Money.brl(4991), new Money(4990, Currency.getInstance("USD")))) {
+      given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+      divergences.clear();
+      shown = paid(wrong);
+
+      assertThat(confirm()).isEqualTo(ConfirmationOutcome.DIVERGENCE_RECORDED);
+
+      assertThat(store.payment().status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
+      assertThat(activated).isNull();
+      assertThat(divergences)
+          .extracting(Settlement.Divergent::reason)
+          .containsExactly(DivergenceReason.AMOUNT_MISMATCH);
+    }
+  }
+
+  @Test
+  void moneyOfASecondChargeOfTheSamePaymentConfirmsNothing() {
+    given(PaymentMethod.CREDIT_CARD, PaymentStatus.PROCESSING);
+    shown =
+        new ChargeObservation.Paid(
+            new ReceivedMoney(store.payment().id(), new ProviderReference("CHARGE-2"), PRICE));
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.DIVERGENCE_RECORDED);
+
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.PROCESSING);
+    assertThat(divergences)
+        .extracting(Settlement.Divergent::reason)
+        .containsExactly(DivergenceReason.ANOTHER_CHARGE);
+  }
+
+  /** The provider shows the same money at every question. It is one event, not one for each. */
+  @Test
+  void theSameDivergenceIsAnEventOnlyOnce() {
+    given(PaymentMethod.PIX, PaymentStatus.EXPIRED);
+    shown = paid(PRICE);
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.DIVERGENCE_RECORDED);
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+    assertThat(auditedActions()).containsExactly("payment.divergence_detected");
+  }
+
+  /** A reference bound to the wrong payment: it is not known whose money it is. */
+  @Test
+  void moneyOfAnotherPaymentStopsEverything() {
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    shown = new ChargeObservation.Paid(new ReceivedMoney(PaymentId.generate(), REFERENCE, PRICE));
+
+    assertThatThrownBy(this::confirm).isInstanceOf(IllegalArgumentException.class);
+
+    assertThat(events).last().isEqualTo("rolled back");
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
+    assertThat(divergences).isEmpty();
+    assertThat(audited).isEmpty();
+  }
+
+  // ------------------------------------------------------------------------------- no money will
+  // come
+
+  @ParameterizedTest
+  @EnumSource(PaymentMethod.class)
+  void aRefusedChargeFreesTheOrganizationToTryAgain(PaymentMethod method) {
+    given(method, PaymentStatus.PROCESSING);
+    shown = new ChargeObservation.Declined();
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.CLOSED_UNPAID);
+
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.DECLINED);
+    assertThat(auditedActions()).containsExactly("payment.declined");
+    assertThat(activated).isNull();
+  }
+
+  /** The provider has one word for both. From the deadline on, it expired. */
+  @Test
+  void aChargeClosedByTheProviderIsCanceledUntilTheDeadlineAndExpiredFromItOn() {
+    shown = new ChargeObservation.Canceled();
+
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    lockedAt = BEFORE_IT;
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.CLOSED_UNPAID);
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.CANCELED);
+
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    lockedAt = DEADLINE;
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.CLOSED_UNPAID);
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.EXPIRED);
+
+    given(PaymentMethod.CREDIT_CARD, PaymentStatus.PROCESSING);
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.CLOSED_UNPAID);
+    assertThat(store.payment().status())
+        .as("a card has no deadline")
+        .isEqualTo(PaymentStatus.CANCELED);
+
+    assertThat(auditedActions())
+        .containsExactly("payment.canceled", "payment.expired", "payment.canceled");
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = PaymentStatus.class,
+      names = {"DECLINED", "EXPIRED", "CANCELED"})
+  void aPaymentThatIsOverStaysAsItEnded(PaymentStatus over) {
+    for (ChargeObservation unpaid :
+        List.of(new ChargeObservation.Declined(), new ChargeObservation.Canceled())) {
+      given(PaymentMethod.PIX, over);
+      lockedAt = DEADLINE.plusSeconds(1);
+      shown = unpaid;
+
+      assertThat(confirm()).isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+      assertThat(store.payment().status()).isEqualTo(over);
+      assertThat(audited).isEmpty();
+    }
+  }
+
+  // --------------------------------------------------------------------------------- nothing is
+  // known
+
+  /** No approval, no refusal and no transaction: there is nothing to write. */
+  @Test
+  void anAnswerThatSaysNothingChangesNothing() {
+    for (ChargeObservation nothing :
+        List.of(new ChargeObservation.Pending(), new ChargeObservation.Unknown())) {
+      given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+      lockedAt = DEADLINE.plusSeconds(3600);
+      events.clear();
+      shown = nothing;
+
+      assertThat(confirm()).isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+      assertThat(events).containsExactly("begin read", "find", "commit", "ask about CHARGE-1");
+    }
+  }
+
+  @Test
+  void whatCannotBeAskedAboutIsNotAsked() {
+    given(PaymentMethod.PIX, PaymentStatus.CONFIRMED);
+    shown = paid(PRICE);
+    assertThat(confirm()).as("already confirmed").isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+    givenWithoutReference();
+    assertThat(confirm()).as("no reference").isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    assertThat(useCase(Optional.empty()).execute(command()))
+        .as("no provider here")
+        .isEqualTo(ConfirmationOutcome.UNCHANGED);
+    assertThat(
+            useCase(Optional.of(new RecordingGateway(PaymentProvider.PAGBANK))).execute(command()))
+        .as("a payment of another provider")
+        .isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+    assertThat(events).doesNotContain("ask about CHARGE-1", "begin");
+  }
+
+  @Test
+  void aPaymentThatTheOrganizationDoesNotHaveIsNotFound() {
+    assertThatThrownBy(
+            () -> confirm.execute(new ConfirmPaymentCommand(CONTEXT, PaymentId.generate())))
+        .isInstanceOf(PaymentNotFoundException.class);
+    assertThat(events).doesNotContain("ask about CHARGE-1");
+  }
+
+  // ----------------------------------------------------------------- the payment moved in the
+  // meantime
+
+  /** What decides is the payment under the lock, and not the one that was read before asking. */
+  @Test
+  void aPaymentConfirmedWhileTheProviderAnsweredIsNotConfirmedAgain() {
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    shown = paid(PRICE);
+    whileAsking = () -> store.put(at(PaymentMethod.PIX, PaymentStatus.CONFIRMED));
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+    assertThat(activated).isNull();
+    assertThat(audited).isEmpty();
+  }
+
+  /** An older answer, or the money leaving: nobody knows which, so it is said and not decided. */
+  @Test
+  void aRefusalOfAConfirmedPaymentIsReportedAndNothingChanges() {
+    for (ChargeObservation leaving :
+        List.of(new ChargeObservation.Declined(), new ChargeObservation.Canceled())) {
+      given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+      lockedAt = DEADLINE.plusSeconds(1);
+      shown = leaving;
+      whileAsking = () -> store.put(at(PaymentMethod.PIX, PaymentStatus.CONFIRMED));
+
+      assertThat(confirm()).isEqualTo(ConfirmationOutcome.CONTRADICTED);
+
+      assertThat(store.payment().status()).isEqualTo(PaymentStatus.CONFIRMED);
+      assertThat(audited).isEmpty();
+    }
+  }
+
+  /** Whichever step fails, the caller hears of it and the transaction does not commit. */
+  @Test
+  void aFailureOfTheActivationOrOfTheTrailReachesTheCaller() {
+    IllegalStateException failure = new IllegalStateException("synthetic failure");
+    ActivateSubscriptionUseCase brokenActivation =
+        command -> {
+          throw failure;
+        };
+    RecordAuditEventUseCase brokenTrail =
+        record -> {
+          throw failure;
+        };
+
+    for (ConfirmPaymentUseCase broken :
+        List.of(useCase(brokenActivation, audited::add), useCase(command -> true, brokenTrail))) {
+      given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+      shown = paid(PRICE);
+
+      assertThatThrownBy(() -> broken.execute(command())).isSameAs(failure);
+      assertThat(events).last().isEqualTo("rolled back");
+      assertThat(audited).isEmpty();
+    }
+  }
+
+  /**
+   * The payment is locked, so nobody else can change it: a change that finds another version is a
+   * defect of this application. It must never go on as if the confirmation had been stored.
+   */
+  @Test
+  void aChangeThatWasNotStoredStopsEverything() {
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    shown = paid(PRICE);
+    store.losesChanges = true;
+
+    assertThatIllegalStateException().isThrownBy(this::confirm);
+
+    assertThat(events).last().isEqualTo("rolled back");
+    assertThat(activated).isNull();
+    assertThat(audited).isEmpty();
+  }
+
+  // --------------------------------------------------------------------------------- the stand-ins
+
+  private ConfirmationOutcome confirm() {
+    return confirm.execute(command());
+  }
+
+  private ConfirmPaymentCommand command() {
+    return new ConfirmPaymentCommand(CONTEXT, store.payment().id());
+  }
+
+  private List<String> auditedActions() {
+    return audited.stream().map(record -> record.action().code()).toList();
+  }
+
+  private ChargeObservation paid(Money amount) {
+    return new ChargeObservation.Paid(money(amount));
+  }
+
+  private ReceivedMoney money(Money amount) {
+    return new ReceivedMoney(store.payment().id(), REFERENCE, amount);
+  }
+
+  private void given(PaymentMethod method, PaymentStatus status) {
+    store.put(at(method, status));
+  }
+
+  /** The answer to the creation was lost, and nobody knows the charge. */
+  private void givenWithoutReference() {
+    store.put(payment(PaymentMethod.PIX, PaymentStatus.PROCESSING, Optional.empty()));
+  }
+
+  /** The payment of this test, always with the same identifier. */
+  private Payment at(PaymentMethod method, PaymentStatus status) {
+    return payment(method, status, Optional.of(REFERENCE));
+  }
+
+  private Payment payment(
+      PaymentMethod method, PaymentStatus status, Optional<ProviderReference> reference) {
+    return Payment.stored(
+        CONTEXT.tenantId(),
+        store.id,
+        CONTEXT.identityId(),
+        new PurchaseTerms(PaidPlan.PRO, PRICE, 30),
+        method,
+        status,
+        method.waitsForPayer() ? Optional.of(DEADLINE) : Optional.empty(),
+        reference,
+        status == PaymentStatus.CONFIRMED ? Optional.of(BEFORE_IT) : Optional.empty());
+  }
+
+  private ConfirmPaymentUseCase useCase(Optional<PaymentGateway> gateway) {
+    return useCase(
+        gateway,
+        command -> {
+          events.add("activate");
+          activated = freeToActivate ? command : null;
+          return freeToActivate;
+        },
+        record -> {
+          events.add("audit " + record.action().code());
+          audited.add(record);
+        });
+  }
+
+  private ConfirmPaymentUseCase useCase(
+      ActivateSubscriptionUseCase activation, RecordAuditEventUseCase trail) {
+    return useCase(Optional.of(new RecordingGateway(PaymentProvider.SIMULATED)), activation, trail);
+  }
+
+  private ConfirmPaymentUseCase useCase(
+      Optional<PaymentGateway> gateway,
+      ActivateSubscriptionUseCase activation,
+      RecordAuditEventUseCase trail) {
+    return new DefaultConfirmPaymentUseCase(
+        new RecordingRunner(),
+        store,
+        (tenant, divergence) -> {
+          assertThat(tenant).isEqualTo(CONTEXT.tenantId());
+          return !divergences.contains(divergence) && divergences.add(divergence);
+        },
+        gateway,
+        context -> events.add("lock plan state"),
+        activation,
+        trail);
+  }
+
+  private final class RecordingGateway implements PaymentGateway {
+
+    private final PaymentProvider name;
+
+    private RecordingGateway(PaymentProvider name) {
+      this.name = name;
+    }
+
+    @Override
+    public PaymentProvider provider() {
+      return name;
+    }
+
+    @Override
+    public ChargeOutcome requestCharge(Payment payment) {
+      throw new AssertionError("Confirming a payment never charges anybody");
+    }
+
+    @Override
+    public ChargeObservation findCharge(ProviderReference reference) {
+      assertThat(events).last().as("no transaction is open").isEqualTo("commit");
+      events.add("ask about " + reference.value());
+      whileAsking.run();
+      return shown;
+    }
+  }
+
+  private final class RecordingRunner implements TenantTransactionRunner {
+
+    @Override
+    public <T> T execute(TenantContext context, Supplier<T> work) {
+      return run("begin", context, work);
+    }
+
+    @Override
+    public <T> T read(TenantContext context, Supplier<T> work) {
+      return run("begin read", context, work);
+    }
+
+    private <T> T run(String begin, TenantContext context, Supplier<T> work) {
+      assertThat(context).isEqualTo(CONTEXT);
+      events.add(begin);
+      try {
+        T result = work.get();
+        events.add("commit");
+        return result;
+      } catch (RuntimeException failure) {
+        events.add("rolled back");
+        throw failure;
+      }
+    }
+  }
+
+  /** One payment, whose version moves with every change. */
+  private final class OnePaymentStore implements PaymentStore {
+
+    private final PaymentId id = PaymentId.generate();
+    private StoredPayment current;
+    private boolean losesChanges;
+
+    private Payment payment() {
+      return current.payment();
+    }
+
+    private void put(Payment changed) {
+      current =
+          new StoredPayment(
+              changed,
+              PaymentProvider.SIMULATED,
+              PurchaseFingerprint.of(PaidPlan.PRO, changed.method()),
+              Optional.empty(),
+              current == null ? 0 : current.version() + 1,
+              BEFORE_IT,
+              BEFORE_IT);
+    }
+
+    @Override
+    public Optional<StoredPayment> find(TenantId tenantId, PaymentId paymentId) {
+      events.add("find");
+      assertThat(tenantId).isEqualTo(CONTEXT.tenantId());
+      return Optional.ofNullable(current).filter(stored -> paymentId.equals(id));
+    }
+
+    @Override
+    public Optional<LockedPayment> lock(TenantId tenantId, PaymentId paymentId) {
+      events.add("lock payment");
+      assertThat(tenantId).isEqualTo(CONTEXT.tenantId());
+      assertThat(paymentId).isEqualTo(id);
+      return Optional.of(new LockedPayment(current, lockedAt));
+    }
+
+    @Override
+    public Optional<StoredPayment> update(
+        Payment changed, Optional<PixCode> learned, long readVersion) {
+      events.add("update " + changed.status());
+      assertThat(learned).isEmpty();
+      assertThat(readVersion).isEqualTo(current.version());
+      if (losesChanges) {
+        return Optional.empty();
+      }
+      put(changed);
+      return Optional.of(current);
+    }
+
+    @Override
+    public Optional<StoredPayment> insert(
+        Payment created,
+        PaymentProvider provider,
+        IdempotencyKey key,
+        RequestFingerprint fingerprint) {
+      throw new AssertionError("Confirming a payment never creates one");
+    }
+
+    @Override
+    public Optional<StoredPayment> findByKey(TenantId tenantId, IdempotencyKey key) {
+      throw new AssertionError("A confirmation has no key");
+    }
+
+    @Override
+    public Optional<StoredPayment> findOpen(TenantId tenantId) {
+      throw new AssertionError("A confirmation is about one payment");
+    }
+  }
+}

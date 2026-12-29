@@ -17,6 +17,7 @@ describe('describeItem', () => {
     ['project', PORTAL, 'Projeto (final a1b2)'],
     ['project_member', `${PORTAL}:${ANA}`, 'Participante: Ana Souza (projeto final a1b2)'],
     ['task', PORTAL, 'Tarefa (final a1b2)'],
+    ['subscription', PORTAL, 'Plano (final a1b2)'],
   ])('writes an item of type %s', (resourceType, resourceId, text) => {
     expect(describeItem({ resourceType, resourceId }, nameOf)).toBe(text);
   });

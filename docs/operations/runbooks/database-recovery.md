@@ -163,7 +163,7 @@ confere a superfície HTTP.
 - Exercitar a restauração periodicamente: um backup que nunca foi restaurado não está provado.
 - Toda capacidade nova que crie tabela entra automaticamente nas impressões digitais (catálogo e
   dados). Verificações de isolamento específicas entram na seção 3 do verificador junto com a
-  capacidade, como já entraram as de `memberships` (`ORG-06`) e as de pagamentos (`PAY-02`).
+  capacidade, como já entraram as de `memberships` (`ORG-06`) e as de pagamentos (`PAY-02`, `PAY-04`).
 
 ## Validação em runtime
 
@@ -191,6 +191,7 @@ antes da aplicação, na origem e no destino, e registra quantos changesets o jo
 | Repetição com a leitura da auditoria (`AUD-03`, 2026-12-25) | Origem com 54 changesets e 8 eventos de auditoria; catálogo idêntico (288 fatos) e dados idênticos (15 tabelas); 27 verificações `PASS`, duas novas: cada organização lê exatamente os próprios eventos de auditoria; a runtime não lê `correlation_id` nem altera ou apaga eventos. Controles negativos com as mesmas contagens da execução anterior |
 | Repetição com a segurança da auditoria (`AUD-04`, 2026-12-25) | Origem com 55 changesets; catálogo idêntico (289 fatos, a constraint `audit_events_resource_id_identifier` incluída) e dados idênticos; 27 verificações `PASS`. Um restore sem a constraint seria reprovado pela comparação do catálogo |
 | Repetição com pagamentos (`PAY-02`, 2026-12-29) | Origem com 78 changesets e 2 cobranças sintéticas de Pix (uma confirmada, com uma divergência financeira, e uma à espera do pagador); catálogo idêntico (444 fatos) e dados idênticos (20 tabelas); 34 verificações `PASS`, cinco novas: cada organização vê só os próprios pagamentos; o histórico termina no estado atual; a runtime não lê histórico nem divergências; uma confirmação não é desfeita; nenhum registro financeiro é apagado, nem pelo administrador. 15 recusas pela causa esperada (10 da restauração, 5 da verificação), uma nova: restore que perdeu parte do histórico de um pagamento. Restauração 2 s, verificação 16 s, exercício completo em 2 min 26 s |
+| Repetição com a ativação do PRO (`PAY-04`, 2026-12-29) | Origem com 81 changesets; a cobrança confirmada tem o período PRO que comprou e um evento de auditoria sem identidade. Catálogo idêntico (452 fatos) e dados idênticos (20 tabelas); 36 verificações `PASS`, duas novas: todo pagamento confirmado tem o seu período, ou a divergência que explica por que não; todo período PRO pertence a um pagamento confirmado. 17 recusas pela causa esperada (10 da restauração, 7 da verificação), duas novas: restore que perdeu o período de um pagamento confirmado; restore com um PRO cujo pagamento não foi confirmado. Restauração 3 s, verificação 17 s, exercício completo em 3 min 11 s |
 
 Dois defeitos encontrados pelo próprio exercício e corrigidos antes do registro:
 

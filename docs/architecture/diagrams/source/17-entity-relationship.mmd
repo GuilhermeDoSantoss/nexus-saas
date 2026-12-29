@@ -79,6 +79,7 @@ erDiagram
     text status "ACTIVE ou SUSPENDED"
     timestamptz starts_at "default now()"
     timestamptz ends_at "nulo no FREE"
+    uuid payment_id FK "só no PRO: um período por pagamento"
   }
   usage {
     uuid tenant_id PK, FK "RLS: policy canônica"
@@ -88,7 +89,8 @@ erDiagram
   audit_events {
     uuid tenant_id PK, FK "RLS; só INSERT, trigger recusa o resto"
     uuid id PK "UUID v4"
-    uuid actor_identity_id "por valor, sem FK"
+    text actor_kind "pessoa, operador ou a plataforma"
+    uuid actor_identity_id "por valor, sem FK; nulo só na plataforma"
     text action "vocabulário fechado"
     text resource_type "uma palavra"
     text resource_id "token sem espaços"

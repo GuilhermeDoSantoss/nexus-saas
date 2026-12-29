@@ -67,7 +67,7 @@ Quantidade de testes, commits ou linhas não entra no percentual.
 
 | Item | O que existe | O que falta |
 |---|---|---|
-| `AUD-02` | 21 ações em 5 capacidades, cada uma na transação da mudança; mais três de pagamento com o `PAY-03` | Confirmação do pagamento, ativação e vencimento do PRO (decisão D2), que dependem do `PAY-04` |
+| `AUD-02` | 21 ações em 5 capacidades, cada uma na transação da mudança; mais as de pagamento (`PAY-03`, `PAY-04`) e a ativação do PRO (`PAY-04`) | Vencimento do PRO (decisão D2): exige uma rotina periódica; proposta para o agendador do `PAY-06` |
 | `ISO-04` | Tabelas globais classificadas e verificadas | Fechar quando a última tabela global (pagamentos) existir |
 | `ISO-05` | Cenários adversariais de todas as tabelas de negócio existentes | Tabelas de pagamento |
 | `PAY-00` | Contrato do PagBank lido e conciliado em documento | Prova em sandbox (`EXT-03`, `EXT-04`) |
@@ -105,7 +105,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Nenhum módulo lê tabela de outro | Atendido | ArchUnit; comunicação por `application.usecase`/`dto` e `shared` |
 | Fluxo navegador → BFF → tenant resolver → módulos | Atendido | `IAM-02`, `ISO-06` |
 | Fluxo parceiro M2M → `/api/v1` com JWT → **mesmos use cases** | Atendido para leitura | Desde o `API-07` (PR 83): 4 rotas `GET` de projetos e tarefas em `/api/v1`, com scope exato e vínculo do service principal; escrita não foi autorizada (`D-A`) |
-| Módulo `payments` com porta `PaymentGateway` | Parcial | Domínio (`PAY-01`), persistência (`PAY-02`, seção 13.13), e a porta com o provedor simulado (`PAY-03`, seção 13.14); o adapter do PagBank depende do `EXT-03` |
+| Módulo `payments` com porta `PaymentGateway` | Parcial | Domínio (`PAY-01`), persistência (`PAY-02`, seção 13.13), a porta com o provedor simulado (`PAY-03`, seção 13.14) e a confirmação (`PAY-04`, seção 13.15); o adapter do PagBank depende do `EXT-03` |
 | ADRs: monólito, shared schema/RLS, autorização, quotas/cache/assíncrono | Atendido | `docs/adr/` (ADR-000 a ADR-017) |
 
 ### 2.3 Seção 04: modelo de dados e contratos
@@ -116,7 +116,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | `identities`: `UNIQUE(issuer, subject)` | Atendido | `IAM-04` |
 | `memberships` PK composta e papel; convites com hash, expiração e consumo único | Atendido | `ORG-06`, `ACC-03`, `ACC-04` |
 | `projects`/`tasks`: PK composta, FK composta, `version` para ETag | Atendido | `PRJ-01`, `TSK-01`, `API-04` |
-| Planos FREE 5 / PRO 50, quota com row lock, assinatura `ACTIVE`/`SUSPENDED`, PRO só com pagamento | Parcial | Catálogo, lock e vigência prontos (`ENT-01` a `ENT-05`); **a ativação do PRO não existe** porque depende de `PAY-04` (e não há atalho administrativo, por decisão) |
+| Planos FREE 5 / PRO 50, quota com row lock, assinatura `ACTIVE`/`SUSPENDED`, PRO só com pagamento | Parcial | Catálogo, lock e vigência prontos (`ENT-01` a `ENT-05`); a ativação do PRO existe desde o `PAY-04` (seção 13.15), só pela confirmação de um pagamento, e **nada a dispara ainda** (`PAY-05`, `PAY-06`); não há atalho administrativo, por decisão |
 | Auditoria com tenant, ator, ação, recurso, instante e `correlation_id`, sem payload sensível | Atendido | `AUD-01`, `AUD-04` |
 | Outbox com `event_id` único | Ausente (P1) | — |
 | `POST /organizations` com `Idempotency-Key` | Atendido | `ORG-02` |
@@ -223,7 +223,7 @@ conciliado (`PAY-00`), sem prova em sandbox.
 | D-C | `ORG-04` (suspensão) | O modelo e a resolução de acesso já tratam organização suspensa, mas não há como suspender | **Feito**: `ORG-04` integrado (PR 84); privilégio do operador em decisão (`GOV-35`) |
 | D-D | `R-17` `statement_timeout` | Pagamentos vão introduzir transações com mais etapas | **Feito**: 8 s no pool de runtime, aceito em 2026-12-26 |
 | D-E | Teste de upgrade de migration no CI | Exigido pelo Blueprint para a `main`; protege dados existentes | Job que aplica as migrations da última tag sobre a `main` |
-| D-F | `ISO-04`/`ISO-05`/`AUD-02` | Fecham só quando as tabelas de pagamento existirem | `ISO-04` e `ISO-05`: tabelas de pagamento cobertas no `PAY-02`, para o aceite do responsável. `AUD-02` continua: criação, recusa e cancelamento da cobrança com o `PAY-03`; confirmação e ativação com o `PAY-04` |
+| D-F | `ISO-04`/`ISO-05`/`AUD-02` | Fecham só quando as tabelas de pagamento existirem | `ISO-04` e `ISO-05`: tabelas de pagamento cobertas no `PAY-02`, para o aceite do responsável. `AUD-02` continua: criação, recusa e cancelamento da cobrança com o `PAY-03`; confirmação, divergência, expiração e ativação com o `PAY-04`; falta o vencimento do PRO |
 | `EXT-06`, `EXT-07` | Ação administrativa do responsável | Ver seção 3 | Passo a passo já documentado no checklist |
 
 ## 7. Pendências obrigatórias antes do frontend
@@ -466,7 +466,7 @@ depois das correções abaixo, todas na branch `fix/backend-closure`.
 | `SEC-04` | Triagem dos três alertas do CodeQL | **Só do responsável** (`EXT-07`), não de funcionalidade futura |
 | `OBS-06` | Runbooks de pagamento, webhook, Redis, RabbitMQ e rollback | `PAY`, `WHK`, `CCH`, `MSG`, `REL-04` |
 | `ISO-04`, `ISO-05` | Classificação e cenários adversariais das tabelas de pagamento | `PAY-02`; as tabelas atuais estão cobertas |
-| `AUD-02` | Eventos de assinatura e pagamento; vencimento do PRO | `PAY-04`; as ações que existem estão cobertas, incluídas as três de pagamento do `PAY-03` |
+| `AUD-02` | Vencimento do PRO na trilha | Rotina periódica, proposta para o `PAY-06`; as ações que existem estão cobertas, incluídas as de pagamento e a ativação do PRO (`PAY-03`, `PAY-04`) |
 | `FND-10` | Execução no notebook de 4 GB | **Só do responsável**; a simulação passou |
 
 ### 11.4 Limites que continuam
@@ -848,7 +848,24 @@ Fica um risco novo a decidir antes do provedor real, o `R-20`: trocar de meio se
 pago.
 Os indicadores não mudam: nenhum item foi concluído.
 
-### 13.15 Parecer
+### 13.15 O que a confirmação mudou no backend (`PAY-04`)
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| Uma rotina que confirma um pagamento: pergunta ao provedor sem transação aberta e aplica a resposta numa transação só | Pagamento confirmado sem plano, ou plano sem pagamento, seriam os dois piores estados possíveis | `DefaultConfirmPaymentUseCase`, `PaymentConfirmationIntegrationTest`, [pagamentos](architecture/PAYMENTS.md), seção 3 |
+| A porta do provedor recusa uma chamada feita com transação aberta | Uma transação esperando o provedor seguraria conexão e locks, e a transação do tenant é compartilhada em silêncio por quem roda dentro dela: um comentário não bastava | `NoOpenTransaction`, `ObservedPaymentGateway` |
+| Quem chama não diz que foi pago: só entrega o identificador | A notificação, a reconciliação e a página poderão disparar a mesma rotina sem que nenhuma precise ser confiável | `ConfirmPaymentCommand` |
+| `entitlements` ativa o período PRO, e só a pedido da confirmação | O plano continua com um dono só. Uma fonte única do período: 30 dias a partir da hora da confirmação | `ActivateSubscriptionUseCase`, `subscriptions.payment_id` |
+| Um período por pagamento, da mesma organização, sempre com pagamento e com fim, como constraints | Se os locks falharem um dia, o banco recusa o segundo período | Changeset `entitlements/paid-period-of-a-payment.sql`, `PaidPeriodPersistenceIntegrationTest` |
+| Dinheiro que não corresponde ao esperado (duplicado, tardio, de outro valor) nunca ativa nada e nunca se perde | Decisão do responsável (`GOV-39`): registrar e encaminhar para devolução | `payment_divergences`, evento `payment.divergence_detected`, `WARN` depois do commit |
+| **A trilha de auditoria passou a ter um autor que não é uma pessoa: a plataforma** (`SYSTEM`) | Ninguém da organização confirma um pagamento; atribuir a confirmação a quem contratou seria registrar algo que a pessoa não fez | Changeset `audit/audit-events-system-actor.sql`: o banco marca o autor pela ausência de identidade; a aplicação não pode escolhê-lo |
+| O verificador de recuperação procura pagamento sem período e período sem pagamento | Um restore que perdesse um dos dois deixaria um cliente que pagou sem o plano | `verify-restored-database.sh`, `recovery-lab.sh` |
+
+Nenhuma rota nova. No contrato OpenAPI, só a trilha de auditoria mudou: o autor `SYSTEM` e a ação
+`subscription.activated`, visível para Proprietário e Administrador, que diz que o plano mudou e nunca qual
+pagamento o mudou. Três changesets, em dois arquivos novos. Os indicadores não mudam: nenhum item foi concluído.
+
+### 13.16 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -872,7 +889,9 @@ runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr
 pagamentos (`PAY-01`, seção 13.12) foi integrada em seguida, no PR 109 (merge `99c8b14`), também com os 10
 check runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-109)), e a persistência
 (`PAY-02`, seção 13.13), no PR 110 (merge `a87438c`), do mesmo modo
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-110)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-110)). A criação de cobranças com
+provedor simulado (`PAY-03`, seção 13.14) foi integrada no PR 111 (merge `a0a4372`), também com os 10 check
+runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-111)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram

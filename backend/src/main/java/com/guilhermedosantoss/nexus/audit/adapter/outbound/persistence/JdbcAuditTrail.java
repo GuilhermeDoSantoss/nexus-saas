@@ -4,6 +4,7 @@ import com.guilhermedosantoss.nexus.audit.application.port.AuditTrail;
 import com.guilhermedosantoss.nexus.audit.domain.event.AuditEvent;
 import com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence.AfterCommit;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Types;
@@ -25,7 +26,8 @@ import org.springframework.stereotype.Component;
  * through every use case; outside a request it is absent. Only a value of the format the filter
  * accepts is stored, so nothing else can be smuggled into the column through the logging context. A
  * role change also stores the previous and the new role ({@code ACC-02}); other events store
- * neither.
+ * neither. An event without an actor is stored without one, and the database itself writes that the
+ * platform is its author ({@code PAY-04}): this role may not write the kind of author.
  *
  * <p>Business metric (OBS-02): every appended event is counted by action ({@code
  * nexus_audit_events_total}) <em>after</em> the transaction commits, through a transaction
@@ -81,7 +83,7 @@ final class JdbcAuditTrail implements AuditTrail {
     jdbc.sql(APPEND)
         .param("tenantId", event.tenantId().value())
         .param("id", event.id())
-        .param("actor", event.actor().value())
+        .param("actor", actorOf(event), Types.OTHER)
         .param("action", event.action())
         .param("resourceType", event.resourceType())
         .param("resourceId", event.resourceId())
@@ -111,7 +113,7 @@ final class JdbcAuditTrail implements AuditTrail {
     guard.requireActive(first.tenantId());
     jdbc.sql(APPEND_ALL)
         .param("tenantId", first.tenantId().value())
-        .param("actor", first.actor().value())
+        .param("actor", actorOf(first), Types.OTHER)
         .param("action", first.action())
         .param("resourceType", first.resourceType())
         .param("correlationId", currentCorrelationId())
@@ -119,6 +121,10 @@ final class JdbcAuditTrail implements AuditTrail {
         .param("resourceIds", events.stream().map(AuditEvent::resourceId).toArray(String[]::new))
         .update();
     countAfterCommit(first.action(), events.size());
+  }
+
+  private static UUID actorOf(AuditEvent event) {
+    return event.actor().map(IdentityId::value).orElse(null);
   }
 
   // Stored as the names the database checks (audit_events_role_change_valid); explicit, so renaming

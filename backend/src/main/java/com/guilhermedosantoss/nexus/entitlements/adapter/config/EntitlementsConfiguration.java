@@ -1,10 +1,13 @@
 package com.guilhermedosantoss.nexus.entitlements.adapter.config;
 
+import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.port.PlanCatalog;
 import com.guilhermedosantoss.nexus.entitlements.application.port.PlanUsageReader;
 import com.guilhermedosantoss.nexus.entitlements.application.port.ProjectQuotaRepository;
 import com.guilhermedosantoss.nexus.entitlements.application.port.SubscriptionRepository;
 import com.guilhermedosantoss.nexus.entitlements.application.port.UsageRepository;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.ActivateSubscriptionUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultActivateSubscriptionUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultGetEntitlementSummaryUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultIsPaidPlanInForceUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.DefaultLockProPlanOfferUseCase;
@@ -70,5 +73,13 @@ class EntitlementsConfiguration {
   @Bean
   IsPaidPlanInForceUseCase isPaidPlanInForceUseCase(PlanUsageReader reader) {
     return new DefaultIsPaidPlanInForceUseCase(reader);
+  }
+
+  @Bean
+  ActivateSubscriptionUseCase activateSubscriptionUseCase(
+      ProjectQuotaRepository quota,
+      SubscriptionRepository subscriptions,
+      RecordAuditEventUseCase audit) {
+    return new DefaultActivateSubscriptionUseCase(quota, subscriptions, audit);
   }
 }

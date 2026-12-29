@@ -4,12 +4,14 @@ import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.port.AuditTrail;
 import com.guilhermedosantoss.nexus.audit.domain.event.AuditEvent;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
  * Default {@link RecordAuditEventUseCase}: builds the event from the record, with the identity of
- * the tenant context as the actor, and appends it. Deliberately without a transaction runner: the
- * transaction must be the caller's, which {@link AuditTrail} enforces.
+ * the tenant context as the actor, or nobody when the platform did it by itself, and appends it.
+ * Deliberately without a transaction runner: the transaction must be the caller's, which {@link
+ * AuditTrail} enforces.
  */
 public final class DefaultRecordAuditEventUseCase implements RecordAuditEventUseCase {
 
@@ -26,7 +28,7 @@ public final class DefaultRecordAuditEventUseCase implements RecordAuditEventUse
         new AuditEvent(
             record.context().tenantId(),
             UUID.randomUUID(),
-            record.context().identityId(),
+            record.bySystem() ? Optional.empty() : Optional.of(record.context().identityId()),
             record.action().code(),
             record.resourceType(),
             record.resourceId(),

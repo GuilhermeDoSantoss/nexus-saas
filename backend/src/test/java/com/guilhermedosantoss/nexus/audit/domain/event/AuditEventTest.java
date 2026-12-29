@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -79,7 +80,7 @@ class AuditEventTest {
             new AuditEvent(
                 TENANT,
                 UUID.randomUUID(),
-                ACTOR,
+                Optional.of(ACTOR),
                 "membership.role_changed",
                 "membership",
                 ACTOR.toString(),
@@ -92,7 +93,7 @@ class AuditEventTest {
             new AuditEvent(
                 TENANT,
                 UUID.randomUUID(),
-                ACTOR,
+                Optional.of(ACTOR),
                 "membership.role_changed",
                 "membership",
                 ACTOR.toString(),
@@ -103,7 +104,7 @@ class AuditEventTest {
             new AuditEvent(
                 TENANT,
                 UUID.randomUUID(),
-                ACTOR,
+                Optional.of(ACTOR),
                 "membership.role_changed",
                 "membership",
                 ACTOR.toString(),

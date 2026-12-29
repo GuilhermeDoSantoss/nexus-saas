@@ -132,6 +132,20 @@ describe('actorName', () => {
     expect(actorName(event({ actor }), ANA)).toBe('A equipe que opera o Nexus');
   });
 
+  it('is the platform for what nobody did, and not an unidentified person', () => {
+    const actor = { kind: 'SYSTEM', identityId: null, currentDisplayName: null };
+    const activation = event({
+      action: 'subscription.activated',
+      resourceType: 'subscription',
+      actor,
+    });
+
+    expect(`${actorName(activation, ANA)} ${describeAction(activation)}`).toBe(
+      'O Nexus ativou o plano PRO',
+    );
+    expect(projectOf(activation)).toBeNull();
+  });
+
   it('says so when the event names nobody, even to a session without an identity', () => {
     expect(actorName(event({ actor: undefined }), undefined)).toBe('Pessoa não identificada');
   });

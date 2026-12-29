@@ -227,9 +227,11 @@ as_app $source_port "begin; select set_config('app.tenant_id', '$org1', true);
                        (tenant_id, id, actor_identity_id, action, resource_type, resource_id)
                      values ('$org1', gen_random_uuid(), '$creator', 'project.archived', 'project', '$archived');
                      commit;" >/dev/null
-# Payments (PAY-02), as the runtime role in organization 1, for the two situations a restore must not
-# lose: a Pix that was paid, with money of a second charge recorded as a divergence, and a Pix still
-# waiting for its payer. The simulated provider is named, so nothing here looks like a real charge.
+# Payments (PAY-02, PAY-04), as the runtime role in organization 1, for the two situations a restore
+# must not lose: a Pix that was paid, with the PRO period that it bought and money of a second charge
+# recorded as a divergence, and a Pix still waiting for its payer. The events of the confirmation have
+# no identity: the platform did it. The simulated provider is named, so nothing here looks like a real
+# charge.
 # The database writes the history of both; no statement below mentions it.
 payment() { # payment <reference> <changes made after the charge was created>
   local id
@@ -251,6 +253,13 @@ payment() { # payment <reference> <changes made after the charge was created>
 payment SIMULATED-CHARGE-1 "update public.payments
                                set status = 'CONFIRMED', confirmed_at = now(), pix_code = null
                              where tenant_id = '$org1' and id = 'PAYMENT_ID';
+                            insert into public.subscriptions
+                              (tenant_id, id, plan_code, payment_id, starts_at, ends_at)
+                            values ('$org1', gen_random_uuid(), 'PRO', 'PAYMENT_ID', now(),
+                                    now() + interval '30 days');
+                            insert into public.audit_events
+                              (tenant_id, id, action, resource_type, resource_id)
+                            values ('$org1', gen_random_uuid(), 'payment.confirmed', 'payment', 'PAYMENT_ID');
                             insert into public.payment_divergences
                               (tenant_id, id, payment_id, provider_reference, amount_cents, currency, reason)
                             values ('$org1', gen_random_uuid(), 'PAYMENT_ID', 'SIMULATED-CHARGE-2',
@@ -387,6 +396,26 @@ as_admin $target_port "alter table public.payment_status_changes disable trigger
                        insert into public.payment_status_changes select * from public.lab_kept;
                        drop table public.lab_kept;
                        alter table public.payment_status_changes enable trigger payment_status_changes_reject_direct_write" >/dev/null
+# An organization that paid and has no period (PAY-04): the payment came back and the plan did not.
+as_admin $target_port "create table public.lab_kept as select * from public.subscriptions where plan_code = 'PRO';
+                       delete from public.subscriptions where plan_code = 'PRO'" >/dev/null
+outcome=$(verify 2>&1 || true)
+case "$outcome" in
+  *"paid for and not delivered"*) record "refused as expected: verification of a restore that lost the period of a confirmed payment" ;;
+  *) record "NOT REFUSED: verification of a restore that lost the period of a confirmed payment"; lab_failures=$((lab_failures + 1)) ;;
+esac
+as_admin $target_port "insert into public.subscriptions select * from public.lab_kept;
+                       drop table public.lab_kept" >/dev/null
+# The opposite: a PRO period that hangs on the Pix that nobody has paid yet.
+as_admin $target_port "insert into public.subscriptions (tenant_id, id, plan_code, payment_id, starts_at, ends_at)
+                       select tenant_id, 'e0000000-0000-4000-8000-000000000001', 'PRO', id, now(), now() + interval '30 days'
+                         from public.payments where status = 'AWAITING_PAYMENT'" >/dev/null
+outcome=$(verify 2>&1 || true)
+case "$outcome" in
+  *"1 PRO period(s) that nobody paid for"*) record "refused as expected: verification of a restore with a PRO period whose payment is not confirmed" ;;
+  *) record "NOT REFUSED: verification of a restore with a PRO period whose payment is not confirmed"; lab_failures=$((lab_failures + 1)) ;;
+esac
+as_admin $target_port "delete from public.subscriptions where id = 'e0000000-0000-4000-8000-000000000001'" >/dev/null
 if verify >/dev/null 2>&1; then record "verification passes again once every change is undone"; else record "VERIFICATION STILL FAILING after undoing the changes"; lab_failures=$((lab_failures + 1)); fi
 as_admin $target_port "update public.tenants set name = name || ' (changed)' where slug = 'synthetic-org-1'" >/dev/null
 refused "verification of a restore whose data differs from the backup" verify

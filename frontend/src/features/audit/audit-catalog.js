@@ -10,7 +10,16 @@
  * These are the names of the filters. What happened, said of whoever did it ("arquivou um
  * projeto"), is in audit-events.js.
  */
-import { Building2, CircleHelp, FolderKanban, ListChecks, Mail, User, UserPlus } from 'lucide';
+import {
+  BadgeCheck,
+  Building2,
+  CircleHelp,
+  FolderKanban,
+  ListChecks,
+  Mail,
+  User,
+  UserPlus,
+} from 'lucide';
 import { isResourceId } from '../../shared/utils/identifiers.js';
 
 /**
@@ -19,7 +28,7 @@ import { isResourceId } from '../../shared/utils/identifiers.js';
  * @property {string} filter how the filter names it, in the plural when there are many of them
  * @property {string} label one of them, for the entry of an event
  * @property {string | null} history the words of the link to every event of one of them; null when
- *   the organization has only one, whose events are the ones of the type
+ *   it would show nothing new: the organization is only one, and a plan has a single event
  * @property {string} historyScope what those events cover, said above them: an item of one type
  *   may have related events under another
  * @property {import('lucide').IconNode} iconNode
@@ -111,6 +120,17 @@ export const RESOURCE_TYPES = [
       'task.reopened': 'Tarefa reaberta',
       'task.assigned': 'Responsável definido',
       'task.unassigned': 'Tarefa sem responsável',
+    },
+  },
+  {
+    code: 'subscription',
+    filter: 'Plano',
+    label: 'Plano',
+    history: null,
+    historyScope: '',
+    iconNode: BadgeCheck,
+    actions: {
+      'subscription.activated': 'Plano PRO ativado',
     },
   },
 ];

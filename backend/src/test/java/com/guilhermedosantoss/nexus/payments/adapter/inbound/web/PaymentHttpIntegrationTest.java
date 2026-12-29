@@ -223,7 +223,9 @@ class PaymentHttpIntegrationTest {
         b, "ACTIVE", now.minus(Duration.ofDays(1)), now.plus(Duration.ofDays(29)));
     assertProblem(
         buy("estranho", b, "compra-antecipada-1", PIX), 409, "payment.plan_already_in_force");
-    assertThat(PaymentFixture.of(b)).isEmpty();
+    assertThat(PaymentFixture.of(b))
+        .as("only the payment of the period in force")
+        .containsExactly("CREDIT_CARD CONFIRMED 4990 0");
   }
 
   /** FR-PAY-01, FR-PAY-18: only the OWNER buys, and only the OWNER sees what was bought. */

@@ -119,6 +119,29 @@ class AuditHttpIntegrationTest {
   }
 
   /**
+   * The plan began because a payment was confirmed, and nobody of the organization did it: the
+   * answer says so, instead of naming who once asked for the purchase. It has the period, and
+   * nothing that leads to the payment.
+   */
+  @Test
+  void whatThePlatformDidHasNoAuthor() {
+    String period = UUID.randomUUID().toString();
+    write(AuditRecord.bySystem(context(), AuditAction.PAYMENT_CONFIRMED, period));
+    write(AuditRecord.bySystem(context(), AuditAction.SUBSCRIPTION_ACTIVATED, period));
+
+    JsonNode items = JSON.readTree(owner.get(audit("")).body()).get("items");
+
+    assertThat(items).hasSize(1);
+    JsonNode event = items.get(0);
+    assertThat(event.get("action").asString()).isEqualTo("subscription.activated");
+    assertThat(event.get("resourceType").asString()).isEqualTo("subscription");
+    assertThat(event.get("resourceId").asString()).isEqualTo(period);
+    assertThat(event.get("actor").get("kind").asString()).isEqualTo("SYSTEM");
+    assertThat(event.get("actor").get("identityId").isNull()).isTrue();
+    assertThat(event.get("actor").get("currentDisplayName").isNull()).isTrue();
+  }
+
+  /**
    * Malformed filters are told apart from an empty result: each is a {@code 400} with its code, and
    * the rejected value is never echoed. A cursor issued for other filters is refused too.
    */
@@ -155,13 +178,15 @@ class AuditHttpIntegrationTest {
   }
 
   private void write(AuditAction action, String resource) {
-    TenantContext context = new TenantContext(a, ownerId);
-    transactions.execute(
-        context,
-        () -> {
-          record.execute(new AuditRecord(context, action, resource));
-          return null;
-        });
+    write(new AuditRecord(context(), action, resource));
+  }
+
+  private void write(AuditRecord event) {
+    transactions.run(event.context(), () -> record.execute(event));
+  }
+
+  private TenantContext context() {
+    return new TenantContext(a, ownerId);
   }
 
   private String audit(String query) {

@@ -81,3 +81,6 @@ payments-divergences-table|nexus|db/changelog/payments/payments.sql|9:ef788d659e
 payments-guard-change|nexus|db/changelog/payments/payments.sql|9:c66fcd1fc9845368d8b61fe5197ef273
 payments-record-status-change|nexus|db/changelog/payments/payments.sql|9:8acc2cc96e704d1f620b90f4ee60c90e
 payments-protect-records|nexus|db/changelog/payments/payments.sql|9:9ea7ef98d9f1e789b62a6119b13ab2f1
+entitlements-paid-period-of-a-payment|nexus|db/changelog/entitlements/paid-period-of-a-payment.sql|9:2dc8fbce5ff53b93ff597d2964b5f160
+audit-events-system-actor|nexus|db/changelog/audit/audit-events-system-actor.sql|9:7b17f5becc499c67f968c46e979ada48
+audit-events-system-actor-validated|nexus|db/changelog/audit/audit-events-system-actor.sql|9:a66bf5eeaba1f2e457ccc5a5365812dc

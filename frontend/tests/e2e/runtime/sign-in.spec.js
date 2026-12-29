@@ -15,7 +15,7 @@ import { expect, test } from '@playwright/test';
 import { DOCUMENT_CONTENT_SECURITY_POLICY } from '../../../content-security-policy.js';
 import { expectAccessible } from '../support/accessibility.js';
 import { watchConsole } from '../support/console.js';
-import { ANA, finishSignIn, signIn } from '../support/sign-in.js';
+import { ANA, arrival, finishSignIn, signIn } from '../support/sign-in.js';
 
 /** The pages behind the sign-in, by the address the application serves each one at. */
 const INTERNAL_PAGES = [
@@ -175,6 +175,9 @@ test.describe('pages of a refusal, sent in the place of what was asked for', () 
       await page.goto(address);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
       await page.getByRole('link', { name: 'Ir para o início' }).click();
+      // Not the account menu alone: the start page already has it, and is still leaving for the
+      // page it chose. The next address would be asked for in the middle of that.
+      await arrival(page);
       await expect(
         page.getByRole('button', { name: `Menu da conta de ${ANA.name}` }),
       ).toBeVisible();

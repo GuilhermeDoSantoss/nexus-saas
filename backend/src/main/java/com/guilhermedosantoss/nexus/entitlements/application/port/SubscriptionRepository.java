@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.entitlements.application.port;
 
 import com.guilhermedosantoss.nexus.entitlements.domain.plan.PlanCode;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -20,4 +21,22 @@ public interface SubscriptionRepository {
    * index.
    */
   void startBaseline(TenantId tenantId, UUID subscriptionId, PlanCode plan);
+
+  /**
+   * Starts the period of a paid plan that a payment bought. Called only with the plan state of the
+   * organization locked in the same transaction ({@link ProjectQuotaRepository#lockUsage}).
+   *
+   * <p>A second period for the same payment, a payment of another organization or of none, are
+   * refused by the constraints of the table, and the transaction can only be rolled back.
+   *
+   * @param startsAt first instant of the period
+   * @param endsAt first instant after it
+   */
+  void startPaidPeriod(
+      TenantId tenantId,
+      UUID subscriptionId,
+      PlanCode plan,
+      UUID paymentId,
+      Instant startsAt,
+      Instant endsAt);
 }

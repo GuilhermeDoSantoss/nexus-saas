@@ -65,3 +65,7 @@ databaseChangeLog:
       file: db/changelog/entitlements/plan-price-and-period.sql
   - include:
       file: db/changelog/payments/payments.sql
+  - include:
+      file: db/changelog/entitlements/paid-period-of-a-payment.sql
+  - include:
+      file: db/changelog/audit/audit-events-system-actor.sql

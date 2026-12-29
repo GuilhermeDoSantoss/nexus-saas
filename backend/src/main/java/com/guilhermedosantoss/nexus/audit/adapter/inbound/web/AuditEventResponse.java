@@ -6,7 +6,8 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 /**
  * One event of the trail as the browser API shows it (AUD-03). {@code actor.kind} says who did it:
  * {@code IDENTITY} for a person of the platform, {@code PLATFORM_OPERATOR} for the platform's
- * operator team (a suspension or a reactivation, ORG-04), whose identifier is not shown. For an
+ * operator team (a suspension or a reactivation, ORG-04), whose identifier is not shown, {@code
+ * SYSTEM} for what the platform did by itself (the plan activated by a payment, PAY-04). For an
  * identity, {@code actor.currentDisplayName} is the author's name now, or {@code null} when the
  * author is no longer an active member or has no name (decision D5): the identifier is there to
  * fall back on, and no historical name exists. {@code previousRole} and {@code newRole} are filled
@@ -24,7 +25,7 @@ public record AuditEventResponse(
 
   /**
    * Who did it: the kind of author; for an identity, its identifier and its current name when there
-   * is one; for a platform operator, neither ({@code null}).
+   * is one; for a platform operator or for the platform itself, neither ({@code null}).
    */
   public record Actor(String kind, String identityId, String currentDisplayName) {}
 

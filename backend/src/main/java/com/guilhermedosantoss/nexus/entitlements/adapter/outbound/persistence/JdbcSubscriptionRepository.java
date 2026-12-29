@@ -4,6 +4,8 @@ import com.guilhermedosantoss.nexus.entitlements.application.port.SubscriptionRe
 import com.guilhermedosantoss.nexus.entitlements.domain.plan.PlanCode;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -12,8 +14,9 @@ import org.springframework.stereotype.Component;
 /**
  * {@link SubscriptionRepository} over {@code subscriptions}.
  *
- * <p>Writes only the three columns the runtime role may insert; status and start come from the
- * database defaults, so no caller can backdate a period or start one suspended.
+ * <p>The FREE baseline takes its start from the database default. A paid period starts at the
+ * instant recorded as the confirmation of its payment, so the caller says it. No statement writes
+ * the status, and the runtime role could not: a period is never born suspended.
  */
 @Component
 final class JdbcSubscriptionRepository implements SubscriptionRepository {
@@ -22,6 +25,13 @@ final class JdbcSubscriptionRepository implements SubscriptionRepository {
       """
       insert into public.subscriptions (tenant_id, id, plan_code)
       values (:tenantId, :id, :planCode)
+      """;
+
+  private static final String START_PAID_PERIOD =
+      """
+      insert into public.subscriptions
+        (tenant_id, id, plan_code, payment_id, starts_at, ends_at)
+      values (:tenantId, :id, :planCode, :paymentId, :startsAt, :endsAt)
       """;
 
   private final JdbcClient jdbc;
@@ -41,6 +51,25 @@ final class JdbcSubscriptionRepository implements SubscriptionRepository {
         .param("tenantId", tenantId.value())
         .param("id", subscriptionId)
         .param("planCode", plan.name())
+        .update();
+  }
+
+  @Override
+  public void startPaidPeriod(
+      TenantId tenantId,
+      UUID subscriptionId,
+      PlanCode plan,
+      UUID paymentId,
+      Instant startsAt,
+      Instant endsAt) {
+    guard.requireActive(tenantId);
+    jdbc.sql(START_PAID_PERIOD)
+        .param("tenantId", tenantId.value())
+        .param("id", subscriptionId)
+        .param("planCode", plan.name())
+        .param("paymentId", paymentId)
+        .param("startsAt", startsAt.atOffset(ZoneOffset.UTC))
+        .param("endsAt", endsAt.atOffset(ZoneOffset.UTC))
         .update();
   }
 }

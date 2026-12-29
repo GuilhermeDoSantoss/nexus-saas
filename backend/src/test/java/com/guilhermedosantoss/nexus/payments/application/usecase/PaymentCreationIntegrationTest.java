@@ -1,5 +1,9 @@
 package com.guilhermedosantoss.nexus.payments.application.usecase;
 
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.await;
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.awaitLockWaiter;
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.result;
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.simultaneously;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -61,11 +65,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
-import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -85,8 +86,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  */
 @IntegrationTest
 class PaymentCreationIntegrationTest {
-
-  private static final Duration WAIT_LIMIT = Duration.ofSeconds(20);
 
   @Autowired private PermissionGuard guard;
   @Autowired private TenantTransactionRunner transactions;
@@ -375,13 +374,14 @@ class PaymentCreationIntegrationTest {
       lock(confirmation, "select 1 from public.usage where tenant_id = ? for update");
       Future<PaymentDetails> purchase =
           thread.submit(() -> create.execute(command(PaymentMethod.PIX)));
-      awaitLockWaiter();
+      awaitLockWaiter("%from public.usage%for update%");
       try (PreparedStatement period =
           confirmation.prepareStatement(
-              "insert into public.subscriptions (tenant_id, id, plan_code, status, starts_at,"
-                  + " ends_at) values (?, gen_random_uuid(), 'PRO', 'ACTIVE', now(),"
-                  + " now() + interval '30 days')")) {
+              "insert into public.subscriptions (tenant_id, id, plan_code, starts_at, ends_at,"
+                  + " payment_id) values (?, gen_random_uuid(), 'PRO', now(),"
+                  + " now() + interval '30 days', ?)")) {
         period.setObject(1, a.value());
+        period.setObject(2, PaymentFixture.confirmed(a, Instant.now()));
         period.executeUpdate();
       }
       confirmation.commit();
@@ -390,7 +390,9 @@ class PaymentCreationIntegrationTest {
     } finally {
       thread.shutdownNow();
     }
-    assertNothingHappened();
+    assertThat(provider.charges()).isZero();
+    assertThat(PaymentFixture.of(a)).containsExactly("CREDIT_CARD CONFIRMED 4990 0");
+    assertThat(PaymentFixture.audited(a)).isEmpty();
   }
 
   /** The Pix that would have given way is still there: the refusal undoes the whole step. */
@@ -404,7 +406,8 @@ class PaymentCreationIntegrationTest {
     assertThatThrownBy(() -> create.execute(command(PaymentMethod.CREDIT_CARD)))
         .isInstanceOf(PaidPlanInForceException.class);
 
-    assertThat(PaymentFixture.of(a)).containsExactly("PIX AWAITING_PAYMENT 4990 1");
+    assertThat(PaymentFixture.of(a))
+        .containsExactly("PIX AWAITING_PAYMENT 4990 1", "CREDIT_CARD CONFIRMED 4990 0");
     assertThat(PaymentFixture.audited(a)).hasSize(1);
     assertThat(provider.charges()).isEqualTo(1);
   }
@@ -526,58 +529,6 @@ class PaymentCreationIntegrationTest {
       statement.executeQuery().close();
     } catch (SQLException failure) {
       throw new AssertionError(failure);
-    }
-  }
-
-  /** PostgreSQL itself says that the purchase is waiting: no sleep decides anything. */
-  private static void awaitLockWaiter() throws SQLException {
-    long deadline = System.nanoTime() + WAIT_LIMIT.toNanos();
-    while (PaymentFixture.texts(
-            "select 'waiting' from pg_stat_activity where wait_event_type = 'Lock'"
-                + " and query like '%from public.usage%for update%'")
-        .isEmpty()) {
-      if (System.nanoTime() > deadline) {
-        throw new AssertionError("The purchase never waited for the plan state");
-      }
-      LockSupport.parkNanos(Duration.ofMillis(10).toNanos());
-    }
-  }
-
-  private static <T> List<T> simultaneously(int times, Function<Integer, T> work) throws Exception {
-    ExecutorService threads = Executors.newFixedThreadPool(times);
-    CountDownLatch start = new CountDownLatch(1);
-    try {
-      List<Future<T>> pending =
-          IntStream.range(0, times)
-              .mapToObj(i ->
-                  threads.submit(() -> {
-                    await(start);
-                    return work.apply(i);
-                  }))
-              .toList();
-      start.countDown();
-      List<T> results = new ArrayList<>();
-      for (Future<T> one : pending) {
-        results.add(result(one));
-      }
-      return results;
-    } finally {
-      threads.shutdownNow();
-    }
-  }
-
-  private static <T> T result(Future<T> future) throws Exception {
-    return future.get(WAIT_LIMIT.toSeconds(), TimeUnit.SECONDS);
-  }
-
-  private static void await(CountDownLatch latch) {
-    try {
-      if (!latch.await(WAIT_LIMIT.toSeconds(), TimeUnit.SECONDS)) {
-        throw new AssertionError("Nothing happened within the limit");
-      }
-    } catch (InterruptedException interrupted) {
-      Thread.currentThread().interrupt();
-      throw new AssertionError(interrupted);
     }
   }
 

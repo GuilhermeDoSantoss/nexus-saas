@@ -32,8 +32,8 @@ trilha (`AUD-04`), na seção 6.
 | Coluna | Origem | Regra |
 |---|---|---|
 | `tenant_id`, `id` | Contexto da transação; UUID gerado | PK `(tenant_id, id)`; FK para `tenants` |
-| `actor_identity_id` | A identidade do `TenantContext`, nunca um argumento separado | Por valor, sem FK: a trilha sobrevive a mudanças de membership |
-| `actor_kind` | `IDENTITY` para toda ação da aplicação (padrão; fora do `INSERT` da runtime) | `PLATFORM_OPERATOR` só pelo procedimento de ciclo de vida (`ORG-04`): então `actor_identity_id` é o operador, de outro espaço de identificadores, e a consulta não o expõe |
+| `actor_identity_id` | A identidade do `TenantContext`, nunca um argumento separado; vazia quando ninguém agiu (`SYSTEM`) | Por valor, sem FK: a trilha sobrevive a mudanças de membership |
+| `actor_kind` | `IDENTITY` para toda ação da aplicação (padrão; fora do `INSERT` da runtime) | `PLATFORM_OPERATOR` só pelo procedimento de ciclo de vida (`ORG-04`): então `actor_identity_id` é o operador, de outro espaço de identificadores, e a consulta não o expõe. `SYSTEM` é a plataforma agindo sozinha (`PAY-04`): quem o grava é um trigger, quando o evento não tem identidade; o `CHECK` `audit_events_only_the_system_has_no_identity` recusa os dois desencontros, inclusive um operador sem identificador |
 | `action` | Capacidade que registra | `organization.provisioned`: palavras minúsculas separadas por ponto, até 64 |
 | `resource_type`, `resource_id` | Capacidade que registra | Uma palavra; identificador sem espaços, até 128 |
 | `occurred_at` | `now()` do banco | A runtime não pode escolher (`42501`) |
@@ -64,7 +64,10 @@ ou foi removido por um `PATCH`; um evento por tarefa, na mesma transação, com 
 como autor. Do `PATCH` de tarefas (`TSK-03`), um evento por tipo de mudança: `task.updated`
 (título, descrição ou prazo), `task.status_changed`, `task.completed`, `task.canceled`,
 `task.reopened`, `task.assigned`; uma alteração sem efeito ou desfeita não deixa evento. `organization.renamed`
-(`ORG-03`), a alteração do nome da organização pelo OWNER, só com o identificador. A lista completa,
+(`ORG-03`), a alteração do nome da organização pelo OWNER, só com o identificador. Dos pagamentos, os
+eventos `payment.*` (`PAY-03`, `PAY-04`), que a consulta não devolve, e `subscription.activated` (`PAY-04`), que
+ela devolve. Na contratação, o autor é o OWNER que a pediu, inclusive quando o provedor recusa na hora; o que a
+confirmação grava depois tem autor `SYSTEM`. A lista completa,
 com o tipo de recurso e o formato de cada identificador, é o catálogo da seção 6, verificado contra o
 código.
 
@@ -113,8 +116,8 @@ ambiente.
 | Ordem | Mais recentes primeiro (`occurred_at desc`), desempate por `id desc`: determinística mesmo com vários eventos no mesmo instante (todos os eventos de uma transação compartilham o instante) |
 | Paginação | Cursor opaco do `API-02` (tipo `audit`): instante em microssegundos, identificador e uma impressão digital da organização e de **todos** os filtros. Cursor de outros filtros ou de outra organização: `400 audit.invalid_cursor` |
 | Filtros (D6) | Exatos e combinados por E: `action` e `resourceType` nos formatos fechados da trilha; `resourceId` como gravado; `from` inclusivo e `to` exclusivo, instantes ISO-8601. Formato inválido ou período invertido: `400 audit.invalid_filter`, sem ecoar o valor. Assim, um erro de digitação não se confunde com uma página vazia |
-| Resposta | `{items: [{id, occurredAt, action, resourceType, resourceId, actor: {kind, identityId, currentDisplayName}, previousRole, newRole}], nextCursor}`; `previousRole` e `newRole` só em troca de papel; `kind` é `IDENTITY` ou `PLATFORM_OPERATOR` (`ORG-04`), e um operador vem sem `identityId` nem nome |
-| O que é financeiro | **Nunca aparece, para nenhum papel:** os eventos `payment.*` são gravados e a consulta não os devolve, nem quando um filtro os pede pelo nome (a página vem vazia). A rota também é do ADMIN, que não vê nada financeiro (`GOV-25`; decisão do responsável, 2026-12-27). A exclusão está na instrução SQL, então uma página não fica curta por causa deles. O OWNER vê o que houve com um pagamento no próprio pagamento |
+| Resposta | `{items: [{id, occurredAt, action, resourceType, resourceId, actor: {kind, identityId, currentDisplayName}, previousRole, newRole}], nextCursor}`; `previousRole` e `newRole` só em troca de papel; `kind` é `IDENTITY`, `PLATFORM_OPERATOR` (`ORG-04`) ou `SYSTEM` (`PAY-04`), e só uma pessoa vem com `identityId` e nome |
+| O que é financeiro | **Nunca aparece, para nenhum papel:** os eventos `payment.*` são gravados e a consulta não os devolve, nem quando um filtro os pede pelo nome (a página vem vazia). A rota também é do ADMIN, que não vê nada financeiro (`GOV-25`; decisão do responsável, 2026-12-27). A exclusão está na instrução SQL, então uma página não fica curta por causa deles. O OWNER vê o que houve com um pagamento no próprio pagamento. `subscription.activated` aparece: diz que o plano começou, com o identificador do período, e nada do pagamento |
 | Cache | `Cache-Control: no-store` |
 | API de integração | Não exposta |
 | Ordem das verificações | Formato dos filtros e do cursor é conferido na borda HTTP, antes da permissão: um pedido malformado recebe `400` mesmo de quem não lê a trilha. Isso não revela dado (só o formato é julgado), e é o mesmo comportamento das listas de tarefas e projetos |
@@ -142,7 +145,7 @@ responde por membros ativos da organização da transação.
 | Isolamento | A mesma policy `audit_events_tenant_isolation`; cada organização lê só os próprios eventos (teste e verificador de recuperação) |
 | Imutabilidade | Nenhum `UPDATE`, `DELETE` ou `TRUNCATE` concedido; os triggers seguem recusando até o dono. O caso de uso de leitura não tem porta de escrita |
 | Sem N+1 | Duas consultas de negócio por página, depois do vínculo do tenant, qualquer que seja o tamanho: a página filtrada e um lote de nomes dos autores distintos |
-| Inventário | `EffectivePrivilegeInventoryIntegrationTest` lista as nove colunas e prova a ausência de `correlation_id`, `UPDATE`, `DELETE` e `TRUNCATE` (`ISO-04`) |
+| Inventário | `EffectivePrivilegeInventoryIntegrationTest` lista as colunas exibidas, uma a uma, e prova a ausência de `correlation_id`, `UPDATE`, `DELETE` e `TRUNCATE` (`ISO-04`) |
 
 Política de retenção (D6): **decisão pendente antes da produção**. Hoje nenhum evento é apagado, e
 a trilha imutável não tem mecanismo de expurgo. A decisão precisa definir o prazo, o mecanismo
@@ -180,7 +183,7 @@ então esses índices nunca sofrem atualização.
 | OWNER e ADMIN leem; MANAGER, MEMBER e VIEWER recusados antes da transação; duas consultas de negócio por página; nome atual ou vazio | `DefaultListAuditEventsUseCaseTest` (6) |
 | Cursor de ida e volta em microssegundos sem expor o identificador; de outra organização, de outros filtros ou editado, recusado | `AuditCursorCodecTest` (2) |
 | PostgreSQL: sete eventos no mesmo instante paginados sem lacuna nem repetição; cada filtro restringe; B nunca aparece em A; período `[from, to)` na fronteira exata; nome atual, vazio para quem saiu; troca de papel com os dois papéis; runtime não altera, não apaga, não lê `correlation_id` | `AuditTrailQueryIntegrationTest` (6) |
-| HTTP: três páginas pelo cursor; sem e-mail, `correlation_id` ou preço; `no-store`; seis filtros malformados com `audit.invalid_filter`; cursor de outro filtro com `audit.invalid_cursor`; `limit=101` com `request.validation_failed` | `AuditHttpIntegrationTest` (2) |
+| HTTP: três páginas pelo cursor; sem e-mail, `correlation_id` ou preço; `no-store`; seis filtros malformados com `audit.invalid_filter`; cursor de outro filtro com `audit.invalid_cursor`; `limit=101` com `request.validation_failed` | `AuditHttpIntegrationTest` (3) |
 | A rota para os 12 chamadores | `AuthorizationBoundaryHttpIntegrationTest` ([evidência](../security/AUTHORIZATION_EVIDENCE.md)) |
 | Privilégios efetivos por coluna | `EffectivePrivilegeInventoryIntegrationTest` |
 | Runtime: trilha lida pelo OWNER, trocas de papel com os dois papéis, autor que saiu sem nome, filtro malformado recusado | `scripts/member-administration-demo.sh` |
@@ -247,8 +250,12 @@ reexecuta esse teste sempre que este documento muda.
 | `task.assigned` | `task` | UUID | `TSK-03` | Responsável definido ou trocado |
 | `task.unassigned` | `task` | UUID | `TSK-01`, `TSK-03` | Tarefa sem responsável: saída do projeto ou da organização, rebaixamento a VIEWER ou `PATCH` |
 | `payment.created` | `payment` | UUID | `PAY-03` | Contratação iniciada por um OWNER; nunca o valor, o método nem a referência do provedor |
-| `payment.declined` | `payment` | UUID | `PAY-03` | Cobrança recusada pelo provedor ou pelo banco |
-| `payment.canceled` | `payment` | UUID | `PAY-03` | Cobrança encerrada sem pagamento: a organização escolheu outro método, ou está provado que o provedor não a criou |
+| `payment.declined` | `payment` | UUID | `PAY-03`, `PAY-04` | Cobrança recusada pelo provedor ou pelo banco |
+| `payment.canceled` | `payment` | UUID | `PAY-03`, `PAY-04` | Cobrança encerrada sem pagamento: a organização escolheu outro método, está provado que o provedor não a criou, ou o provedor a encerrou |
+| `payment.expired` | `payment` | UUID | `PAY-04` | Cobrança encerrada pelo provedor depois do prazo do Pix |
+| `payment.confirmed` | `payment` | UUID | `PAY-04` | Pagamento confirmado depois de o provedor ser consultado; autor `SYSTEM` |
+| `payment.divergence_detected` | `payment` | UUID | `PAY-04` | Dinheiro recebido que não corresponde ao que se esperava; uma vez por divergência, autor `SYSTEM` |
+| `subscription.activated` | `subscription` | UUID | `PAY-04` | Período do plano PRO iniciado; identificador do período, nunca o do pagamento; autor `SYSTEM` |
 <!-- audit-action-catalog:end -->
 
 Uma ação gravada nunca é removida nem renomeada: os eventos já armazenados ficariam órfãos.

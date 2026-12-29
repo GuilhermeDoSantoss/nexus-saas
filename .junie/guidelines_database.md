@@ -285,7 +285,10 @@ trava `usage` (`LockProjectQuotaUseCase`), depois o projeto, depois a membership
 devolve a vaga no fim (`ReleaseProjectSlotUseCase`). Os participantes (`PRJ-05`) travam o projeto e
 depois as associações de quem chama e do alvo (`FOR SHARE`, por identidade); a saída da organização
 apaga as atribuições segurando a associação `FOR UPDATE`, e por isso todo escritor de
-`project_members` trava antes a associação do alvo. Quem mudar atribuições de
+`project_members` trava antes a associação do alvo. A confirmação de um pagamento (`PAY-04`) trava
+`usage` e depois o pagamento (`FOR UPDATE`), e insere o período em `subscriptions` sem esperar por
+ninguém, porque todo fluxo que decide pelo plano da organização trava antes `usage`. Uma migration que trave
+essas tabelas segue a ordem de escrita da contratação: `payments` antes de `subscriptions`. Quem mudar atribuições de
 projeto trava antes a linha do projeto; a aplicação não trava linhas de `project_members` (não tem
 `UPDATE` nelas).
 Todo fluxo que precise de mais de um lock (criar, arquivar, importar, ativar assinatura) os

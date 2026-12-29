@@ -6,6 +6,7 @@ import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
+import com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence.NoOpenTransaction;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.util.Locale;
@@ -20,7 +21,9 @@ import org.slf4j.LoggerFactory;
  * long and how they ended ({@code nexus_payments_provider_requests_seconds}).
  *
  * <p>Around the gateway, and not inside each one, so that a new provider cannot be added without
- * being observed, and the simulated one is seen exactly like the real one.
+ * being observed, and the simulated one is seen exactly like the real one. For the same reason it
+ * is here that a call inside a transaction is refused, before the provider hears of it ({@link
+ * NoOpenTransaction}).
  *
  * <p>A call that ended in doubt, that never reached the provider or that broke here is also a
  * warning in the log, with our identifier of the payment and nothing else of it: a doubt blocks the
@@ -34,6 +37,8 @@ import org.slf4j.LoggerFactory;
 public final class ObservedPaymentGateway implements PaymentGateway {
 
   static final String REQUESTS_METER = "nexus.payments.provider.requests";
+
+  private static final String CALL = "the payment provider";
 
   private static final Logger LOG = LoggerFactory.getLogger(ObservedPaymentGateway.class);
 
@@ -52,6 +57,7 @@ public final class ObservedPaymentGateway implements PaymentGateway {
 
   @Override
   public ChargeOutcome requestCharge(Payment payment) {
+    NoOpenTransaction.requireFor(CALL);
     ChargeOutcome outcome;
     try {
       outcome =
@@ -88,6 +94,7 @@ public final class ObservedPaymentGateway implements PaymentGateway {
 
   @Override
   public ChargeObservation findCharge(ProviderReference reference) {
+    NoOpenTransaction.requireFor(CALL);
     ChargeObservation observation =
         measured(
             "find_charge",

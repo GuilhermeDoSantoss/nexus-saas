@@ -69,7 +69,7 @@ as colunas que conhece pelo nome, e nenhuma delas mudou.
 | Tabela | Pode | Não pode |
 |---|---|---|
 | `plans` | `SELECT (code, active_project_limit, requires_payment, price_cents, currency, period_days)`, policy `FOR SELECT USING (true)` | Qualquer escrita. Exceção **nominal** do ADR-014: o verificador de tabelas globais reprova qualquer outra tabela global que declare leitura da runtime (regra `GLOBAL_TABLE_RUNTIME_READ_NOT_NOMINAL`, com fixture) |
-| `subscriptions` | `INSERT (tenant_id, id, plan_code)` da organização da transação; desde o `ENT-02`, `SELECT (tenant_id, plan_code, status, starts_at, ends_at)` | Alterar, excluir; escolher `status` ou `starts_at`; ler `id` |
+| `subscriptions` | `INSERT (tenant_id, id, plan_code)` da organização da transação e, desde o `PAY-04`, `INSERT (starts_at, ends_at, payment_id)`; desde o `ENT-02`, `SELECT (tenant_id, plan_code, status, starts_at, ends_at)` | Alterar, excluir; escolher `status`; ler `id` ou `payment_id`; gravar um PRO sem pagamento ou sem fim, ou um FREE com um dos dois (`CHECK`) |
 | `usage` | `INSERT (tenant_id)` da organização da transação, com zero; desde o `ENT-02`, `SELECT (tenant_id, active_projects)` e `UPDATE (active_projects, updated_at)` | Excluir; mover o contador para outra organização (`tenant_id` não é alterável); escolher o valor inicial |
 
 A leitura do plano e do consumo para a interface (permissão `PLAN_READ_USAGE`, todos os papéis,
@@ -121,7 +121,14 @@ projetos, que seguem editáveis e arquiváveis; a criação fica recusada (`409
 entitlements.quota_exceeded`) enquanto `active_projects >= 5`, e cada arquivamento devolve
 exatamente uma vaga. `ProjectQuota.isOverLimit()` (estritamente acima do limite) e `slotsLeft()`
 (nunca negativo) descrevem essa situação para a consulta do `ENT-05`. A auditoria automática do
-vencimento fica para os pagamentos (decisão D2).
+vencimento fica para os pagamentos (decisão D2): exige uma rotina que o detecte, e a proposta é que entre
+com o agendador do `PAY-06`.
+
+**Início do PRO (`PAY-04`).** `ActivateSubscriptionUseCase` é o único meio de criar um período PRO, e só quem
+o usa é a confirmação de um pagamento, na transação dela e com a linha de `usage` já travada. O caso de uso
+lê os períodos sob a trava e decide: com um PRO em vigor, não cria outro e responde isso a quem chamou; sem um, grava
+o período que começa na hora da confirmação e termina os dias comprados depois, e registra
+`subscription.activated`. O pagamento é chave única do período ([pagamentos](PAYMENTS.md), seção 3).
 
 ## 3.4 Consulta de consumo e de assinatura (`ENT-05`)
 
@@ -160,8 +167,8 @@ FREE. **Extensão proposta, pendente de aprovação:**
 | Ausência de PRO significa FREE | Nenhuma linha no provisionamento | Menos uma escrita, mas "recebeu o FREE" deixa de ser verificável no banco e o provisionamento não teria o que associar |
 | Uma linha `ACTIVE` por organização (índice planejado) | Troca de linha ao contratar e ao vencer | Exige um processo que reescreve a linha no vencimento; incompatível com o vencimento derivado do ADR-012 |
 
-Consequência: o índice planejado `(tenant_id) WHERE status = 'ACTIVE'` não foi criado; a unicidade
-do período PRO por pagamento entra com a coluna de pagamento, na ativação (`PAY-04`).
+Consequência: o índice planejado `(tenant_id) WHERE status = 'ACTIVE'` não foi criado; a unicidade do
+período PRO por pagamento é do índice `subscriptions_one_period_per_payment` (`PAY-04`).
 
 ## 5. Evidências
 
@@ -172,6 +179,8 @@ do período PRO por pagamento entra com a coluna de pagamento, na ativação (`P
 | FREE base e contador zero gravados uma vez; segunda base recusada pelo índice (`23505`); escrita para outra organização recusada pela policy (`42501`); repositórios recusam transação de outra organização antes do banco; runtime sem leitura, alteração ou escolha de estado | `EntitlementsPersistenceIntegrationTest` (5) |
 | Ordem dentro da transação; catálogo sem FREE ou FREE pago não grava nada | `DefaultStartFreePlanUseCaseTest` (4), `PlanTest` (5) |
 | Regra nominal de leitura com fixture | `GlobalTableCatalogIntegrationTest` |
+| `PAY-04`: período PRO com início e fim exatos, nenhum enquanto há outro em vigor, evento da ativação com o período e nunca com o pagamento | `DefaultActivateSubscriptionUseCaseTest` |
+| `PAY-04`: no banco, um período por pagamento, da mesma organização, nunca sem pagamento e nunca sem fim | `PaidPeriodPersistenceIntegrationTest` |
 | Mutações: FREE pago aceito; regra nominal removida | Reprovadas (registro no checklist) |
 | `ENT-05`: FREE de organização nova (0 de 5), PRO vigente com datas e 50, plano cheio que não está acima do limite, depois do PRO 8 ativos acima do FREE, B nunca somado em A, `no-store` | `EntitlementHttpIntegrationTest` (3), `DefaultGetEntitlementSummaryUseCaseTest` (8), suíte de autorização (2 rotas × 12 chamadores) |
 | `ENT-04`: PRO futuro não vale; depois do PRO, 8 projetos ficam, um é renomeado, arquivar devolve uma vaga cada, criação recusada até 4 ativos; **criação cuja transação começou antes do fim do PRO e só obteve a trava depois decide como FREE**; controle sem vencimento passa; suspensão não para o período | `PlanValidityIntegrationTest` (6), `ProjectQuotaRulesTest` (+1) |
