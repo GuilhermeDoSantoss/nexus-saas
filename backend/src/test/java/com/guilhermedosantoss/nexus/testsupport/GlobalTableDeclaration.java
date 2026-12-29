@@ -81,10 +81,17 @@ public record GlobalTableDeclaration(
           NOMINAL_CATALOG_READ,
           new GlobalTableDeclaration(
               "The product's plan catalog, the same for every organization and free of customer,"
-                  + " personal or private financial data (ENT-01). The named read exception of"
+                  + " personal or private financial data (ENT-01); the price is the public price of"
+                  + " the plan (PAY-01, GOV-38). The named read exception of"
                   + " ADR-014: the runtime role selects the catalog columns and writes nothing; the"
                   + " catalog changes only by migration.",
-              Set.of("SELECT(code)", "SELECT(active_project_limit)", "SELECT(requires_payment)"),
+              Set.of(
+                  "SELECT(code)",
+                  "SELECT(active_project_limit)",
+                  "SELECT(requires_payment)",
+                  "SELECT(price_cents)",
+                  "SELECT(currency)",
+                  "SELECT(period_days)"),
               List.of(new RuntimePolicy("r", "true", null))),
           "platform_operators",
           new GlobalTableDeclaration(

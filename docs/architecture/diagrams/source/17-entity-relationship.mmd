@@ -1,8 +1,9 @@
-%% Nexus SaaS - entity-relationship model of the tables that exist in the migrated schema.
+%% Nexus SaaS - entity-relationship model of the core business tables of the migrated schema.
 %% Backed by: backend/src/main/resources/db/changelog/identity/global-identities.sql,
 %% backend/src/main/resources/db/changelog/organizations/tenants.sql,
 %% backend/src/main/resources/db/changelog/organizations/memberships.sql,
 %% backend/src/main/resources/db/changelog/entitlements/plan-catalog-and-entitlements.sql,
+%% backend/src/main/resources/db/changelog/entitlements/plan-price-and-period.sql,
 %% backend/src/main/resources/db/changelog/audit/audit-events.sql,
 %% backend/src/main/resources/db/changelog/organizations/provisioning-requests.sql,
 %% backend/src/main/resources/db/changelog/organizations/membership-administration.sql,
@@ -18,9 +19,10 @@
 erDiagram
   accTitle: Modelo entidade-relacionamento implementado
   accDescr {
-    As onze tabelas que existem no schema migrado. Três são globais: identities, a identidade
+    Onze das quinze tabelas do schema migrado. Três são globais: identities, a identidade
     global com o par único emissor e sujeito; plans, o catálogo FREE e PRO com o limite de
-    projetos ativos, lido pela aplicação e alterado só por migration; e provisioning_requests,
+    projetos ativos e, só no PRO, o preço em centavos, a moeda e os dias de um pagamento, lido
+    pela aplicação e alterado só por migration; e provisioning_requests,
     o registro de idempotência da criação de organizações, por identidade, operação e chave,
     com a organização criada, que a aplicação só insere. tenants é a organização, isolada por
     Row-Level Security sobre o próprio identificador. As tenant-scoped, isoladas pela policy
@@ -29,8 +31,10 @@ erDiagram
     de projetos ativos; e audit_events, a trilha de auditoria que só aceita inserção e, numa troca
     de papel, guarda o papel anterior e o novo; projects, os projetos com status, versão e quem
     criou; project_members, quem participa de cada projeto; e tasks, as tarefas do projeto com
-    status, prazo opcional, criador e responsável, que precisa participar do próprio projeto. As
-    demais tabelas do produto são planejadas e aparecem só no modelo relacional.
+    status, prazo opcional, criador e responsável, que precisa participar do próprio projeto.
+    Existem e não estão desenhadas invitations, service_principal_links, platform_operators e
+    organization_status_changes, descritas nos documentos das suas capacidades. As tabelas de
+    pagamento são planejadas e aparecem só no modelo relacional.
   }
 
   identities {
@@ -59,6 +63,9 @@ erDiagram
     text code PK "FREE ou PRO; global"
     int active_project_limit "FREE 5, PRO 50"
     boolean requires_payment "PRO só com pagamento"
+    bigint price_cents "PRO 4990; FREE nulo"
+    text currency "PRO BRL; FREE nulo"
+    int period_days "PRO 30; FREE nulo"
   }
   subscriptions {
     uuid tenant_id PK, FK "RLS: policy canônica"

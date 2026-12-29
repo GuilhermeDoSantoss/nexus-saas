@@ -36,11 +36,11 @@ abreviações que não sejam do domínio.
   compacto:
 
   ```java
-  public record Money(long amountInCents, Currency currency) {
+  public record Money(long cents, Currency currency) {
     public Money {
       Objects.requireNonNull(currency, "currency");
-      if (amountInCents < 0) {
-        throw new IllegalArgumentException("amountInCents must not be negative");
+      if (cents <= 0) {
+        throw new IllegalArgumentException("An amount of money is a positive number of cents");
       }
     }
   }

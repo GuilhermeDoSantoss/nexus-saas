@@ -7,13 +7,12 @@
  * the creation), which reads its own catalog. The price is never sent anywhere: what is charged
  * is calculated by the backend.
  *
- * The API has no route that answers the catalog, and the catalog of the backend has no price yet
- * (it comes with the payments, PAY-01). Until then these are the values the product owner
- * approved for development and homologation (decision GOV-38), and tests keep the copies equal:
- * the landing page, which is a static document, against this file
- * (tests/unit/product-facts.test.js), and the two limits against the catalog the backend stores
- * (PlanCatalogIntegrationTest, which reads this file as it is written: one plan per line, with the
- * limit first).
+ * The API has no route that answers the catalog, so the numbers are written here too: the ones
+ * the product owner approved for development and homologation (decision GOV-38). Tests keep the
+ * copies equal: the landing page, which is a static document, against this file
+ * (tests/unit/product-facts.test.js), and this file against the catalog the backend stores, with
+ * its limits, its price and its period (PlanCatalogIntegrationTest, which reads this file as it is
+ * written: one plan per line, with the three numbers in this order).
  */
 
 /**

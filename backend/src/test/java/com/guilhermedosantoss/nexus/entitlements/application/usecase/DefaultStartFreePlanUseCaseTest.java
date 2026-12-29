@@ -6,10 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.guilhermedosantoss.nexus.entitlements.application.port.PlanCatalog;
 import com.guilhermedosantoss.nexus.entitlements.application.port.SubscriptionRepository;
 import com.guilhermedosantoss.nexus.entitlements.application.port.UsageRepository;
+import com.guilhermedosantoss.nexus.entitlements.domain.plan.PaidTerms;
 import com.guilhermedosantoss.nexus.entitlements.domain.plan.Plan;
 import com.guilhermedosantoss.nexus.entitlements.domain.plan.PlanCode;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.ArrayList;
@@ -32,7 +34,7 @@ class DefaultStartFreePlanUseCaseTest {
 
   @Test
   void startsTheFreeBaselineAndOpensTheCounterInsideTheOrganizationsTransaction() {
-    useCase(Optional.of(new Plan(PlanCode.FREE, 5, false))).execute(context);
+    useCase(Optional.of(new Plan(PlanCode.FREE, 5, Optional.empty()))).execute(context);
 
     assertThat(events)
         .containsExactly(
@@ -52,8 +54,9 @@ class DefaultStartFreePlanUseCaseTest {
 
   @Test
   void aFreePlanThatWouldRequireAPaymentIsRefusedAndWritesNothing() {
-    assertThatThrownBy(
-            () -> useCase(Optional.of(new Plan(PlanCode.FREE, 5, true))).execute(context))
+    Plan paidFree = new Plan(PlanCode.FREE, 5, Optional.of(new PaidTerms(Money.brl(4990), 30)));
+
+    assertThatThrownBy(() -> useCase(Optional.of(paidFree)).execute(context))
         .isInstanceOf(IllegalStateException.class);
     assertThat(events).containsExactly("begin " + context.tenantId());
   }

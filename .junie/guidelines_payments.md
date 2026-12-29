@@ -48,10 +48,12 @@ registrado em `docs/api/` quando o adapter for implementado.
 
 ## 2. Dinheiro
 
-- `Money` = valor em **centavos inteiros (`long`)** + moeda (`BRL`). **Nunca `float` ou
-  `double`.** `BigDecimal` apenas com escala e arredondamento explícitos, se algum contrato
-  exigir.
-- No banco: `bigint` em centavos + `char(3)` de moeda, com `check (amount_cents > 0)`.
+- `Money` (`shared.domain.money`) = valor em **centavos inteiros (`long`)**, sempre positivo, +
+  moeda. **Nunca `float` ou `double`.** `BigDecimal` apenas com escala e arredondamento explícitos,
+  se algum contrato exigir. O produto só cobra em `BRL`; a moeda faz parte do valor para que um
+  recebimento informado em outra moeda seja diferente do cobrado, e não igual por engano.
+- No banco: `bigint` em centavos + moeda em `text`, com `check` de valor positivo e de moeda
+  `'BRL'` (`text` porque `char(3)` completa com espaços e ignora espaços na comparação).
 - Conversão para o formato do provedor acontece só no adapter **[validar]**.
 
 ## 3. Modelo de domínio
