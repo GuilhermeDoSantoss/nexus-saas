@@ -94,6 +94,8 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app lookup.migration_lock_held EXECUTE
       nexus_app lookup.missing_changesets EXECUTE
       nexus_app lookup.organizations_of_principal EXECUTE
+      nexus_app lookup.overdue_payments EXECUTE
+      nexus_app lookup.payments_to_check EXECUTE
       nexus_app lookup.provisioning_result EXECUTE
       nexus_app lookup.service_principal_link EXECUTE
       nexus_app memberships SELECT
@@ -102,6 +104,14 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app memberships.role UPDATE
       nexus_app memberships.status UPDATE
       nexus_app memberships.tenant_id INSERT
+      nexus_app payment_checks.checked_at SELECT
+      nexus_app payment_checks.checked_at UPDATE
+      nexus_app payment_checks.next_check_at SELECT
+      nexus_app payment_checks.next_check_at UPDATE
+      nexus_app payment_checks.payment_id INSERT
+      nexus_app payment_checks.payment_id SELECT
+      nexus_app payment_checks.tenant_id INSERT
+      nexus_app payment_checks.tenant_id SELECT
       nexus_app payment_divergences.amount_cents INSERT
       nexus_app payment_divergences.currency INSERT
       nexus_app payment_divergences.id INSERT
@@ -297,12 +307,20 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_lookup lookup.migration_lock_held EXECUTE
       nexus_lookup lookup.missing_changesets EXECUTE
       nexus_lookup lookup.organizations_of_principal EXECUTE
+      nexus_lookup lookup.overdue_payments EXECUTE
+      nexus_lookup lookup.payments_to_check EXECUTE
       nexus_lookup lookup.provisioning_result EXECUTE
       nexus_lookup lookup.service_principal_link EXECUTE
       nexus_lookup memberships.identity_id SELECT
       nexus_lookup memberships.role SELECT
       nexus_lookup memberships.status SELECT
       nexus_lookup memberships.tenant_id SELECT
+      nexus_lookup payment_checks.next_check_at SELECT
+      nexus_lookup payment_checks.payment_id SELECT
+      nexus_lookup payment_checks.tenant_id SELECT
+      nexus_lookup payments.created_at SELECT
+      nexus_lookup payments.expires_at SELECT
+      nexus_lookup payments.status SELECT
       nexus_lookup provisioning_requests.idempotency_key SELECT
       nexus_lookup provisioning_requests.identity_id SELECT
       nexus_lookup provisioning_requests.operation SELECT

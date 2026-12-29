@@ -8,9 +8,9 @@
  * compared with the one the application answers: the API has no route for the offer of the plans,
  * so nothing else would notice that the two had come to differ.
  *
- * Only FREE is seen here. A PRO period starts from a confirmed payment, which does not exist yet,
- * and no scenario makes one up: the PRO situations are proven with simulated answers
- * (../pages/plan.spec.js).
+ * Only FREE is seen here: the organization of these scenarios never buys. PRO in force, after a
+ * confirmed purchase, is seen in ./payments.spec.js, and the other situations of PRO with simulated
+ * answers (../pages/plan.spec.js).
  *
  * Preconditions and data: the ones of ./overview.spec.js. The scenarios run in order.
  */

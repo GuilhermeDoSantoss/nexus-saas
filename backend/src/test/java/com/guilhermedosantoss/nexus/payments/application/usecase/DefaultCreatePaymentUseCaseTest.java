@@ -134,8 +134,7 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(store.only().provider()).isEqualTo(PaymentProvider.SIMULATED);
   }
 
-  // ------------------------------------------------------------------------ refused before
-  // charging
+  // ---------------------------------------------------------------------- refused before charging
 
   @ParameterizedTest
   @EnumSource(value = TenantRole.class, mode = EnumSource.Mode.EXCLUDE, names = "OWNER")
@@ -694,6 +693,11 @@ class DefaultCreatePaymentUseCaseTest {
         throw findFailure;
       }
       return Optional.of(of(paymentId));
+    }
+
+    @Override
+    public Instant now() {
+      throw new AssertionError("The time of a purchase comes with the offer");
     }
 
     @Override

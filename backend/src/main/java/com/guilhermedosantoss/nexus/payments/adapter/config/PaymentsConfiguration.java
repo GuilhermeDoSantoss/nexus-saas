@@ -8,6 +8,7 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProject
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedPaymentGateway;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
@@ -15,10 +16,15 @@ import com.guilhermedosantoss.nexus.payments.application.usecase.ConfirmPaymentU
 import com.guilhermedosantoss.nexus.payments.application.usecase.CreatePaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultConfirmPaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultCreatePaymentUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultFindDuePaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultGetPaymentUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultReconcilePaymentUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.FindDuePaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.GetPaymentUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.ReconcilePaymentUseCase;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
+import com.guilhermedosantoss.nexus.shared.application.usecase.SystemTenantAccess;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.URI;
 import java.time.Clock;
@@ -30,6 +36,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Wires the payment use cases and chooses the provider of this environment (PAY-03).
@@ -38,8 +45,12 @@ import org.springframework.context.annotation.Configuration;
  * keeps it away from customers is not a convention: the application refuses to start when it is
  * chosen and the public address is not one of a laboratory ({@link LaboratoryAddress}). It also has
  * to be chosen by name, because the default is no provider at all.
+ *
+ * <p>Scheduling is enabled here because the reconciliation of payments (PAY-06) is the only routine
+ * of the application.
  */
 @Configuration(proxyBeanMethods = false)
+@EnableScheduling
 @EnableConfigurationProperties(PaymentSettings.class)
 class PaymentsConfiguration {
 
@@ -91,7 +102,25 @@ class PaymentsConfiguration {
 
   @Bean
   GetPaymentUseCase getPaymentUseCase(
-      PermissionGuard guard, TenantTransactionRunner transactions, PaymentStore store) {
-    return new DefaultGetPaymentUseCase(guard, transactions, store);
+      PermissionGuard guard,
+      TenantTransactionRunner transactions,
+      PaymentStore store,
+      PaymentCheckQueue checks) {
+    return new DefaultGetPaymentUseCase(guard, transactions, store, checks);
+  }
+
+  @Bean
+  FindDuePaymentsUseCase findDuePaymentsUseCase(PaymentCheckQueue checks) {
+    return new DefaultFindDuePaymentsUseCase(checks);
+  }
+
+  @Bean
+  ReconcilePaymentUseCase reconcilePaymentUseCase(
+      SystemTenantAccess access,
+      TenantTransactionRunner transactions,
+      PaymentCheckQueue checks,
+      PaymentStore store,
+      ConfirmPaymentUseCase confirmation) {
+    return new DefaultReconcilePaymentUseCase(access, transactions, checks, store, confirmation);
   }
 }

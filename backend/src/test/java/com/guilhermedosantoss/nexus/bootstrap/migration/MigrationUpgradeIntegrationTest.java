@@ -49,7 +49,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
  * applied changesets do not change, which the second test guards.
  *
  * <p>A new table created after the starting point has no rows here. A migration that transforms the
- * data of such a table must load rows for it at its own starting point.
+ * data of such a table must load rows for it at its own starting point, as the one that gives the
+ * existing payments their first check does ({@code PAY-06}).
  */
 @Tag("integration")
 class MigrationUpgradeIntegrationTest {
@@ -57,6 +58,9 @@ class MigrationUpgradeIntegrationTest {
   /** First changeset after the starting point: the schema before it is the one being upgraded. */
   private static final String FIRST_CHANGESET_OF_THE_UPGRADE =
       "organizations-platform-operators::nexus";
+
+  /** The payments existed before it, and nothing asked about them again. */
+  private static final String FIRST_CHANGESET_OF_THE_CHECKS = "payments-checks-table::nexus";
 
   private static final String BASELINE_DATA = "/db/fixture/migration-upgrade/baseline-data.sql";
   private static final String RELEASED_CHANGESETS = "/db/released-changesets.lock";
@@ -90,7 +94,7 @@ class MigrationUpgradeIntegrationTest {
     List<String> changesets = SchemaCurrencyCheck.expectedChangesets();
     int previous = changesets.indexOf(FIRST_CHANGESET_OF_THE_UPGRADE);
     assertThat(previous).as("starting point present in the changelog").isPositive();
-    applyFirst(previous);
+    applyNext(previous);
     loadBaselineData();
 
     Map<String, List<String>> columns = columnsByTable();
@@ -142,6 +146,60 @@ class MigrationUpgradeIntegrationTest {
   }
 
   /**
+   * Payments made before the reconciliation existed are asked about too, or money that nobody is
+   * looking for would stay unseen. All of them are due at once and the application decides what
+   * each one still needs, except the confirmed ones: about those there is nothing to find out.
+   */
+  @Test
+  void paymentsThatAlreadyExistedReceiveTheirFirstCheck() throws Exception {
+    List<String> changesets = SchemaCurrencyCheck.expectedChangesets();
+    int previous = changesets.indexOf(FIRST_CHANGESET_OF_THE_UPGRADE);
+    applyNext(previous);
+    loadBaselineData();
+    applyNext(changesets.indexOf(FIRST_CHANGESET_OF_THE_CHECKS) - previous);
+    String payment =
+        """
+        insert into public.payments (tenant_id, id, requested_by, plan_code, period_days,
+            amount_cents, currency, method, status, provider, provider_reference, idempotency_key,
+            payload_hash, confirmed_at)
+        select tenant_id, gen_random_uuid(), identity_id, 'PRO', 30, 4990, 'BRL', 'CREDIT_CARD',
+               '%1$s', 'SIMULATED', 'upgrade-%1$s', 'upgrade-%1$s-0000', repeat('0', 64),
+               case when '%1$s' = 'CONFIRMED' then now() end
+          from public.memberships where tenant_id = '%2$s' limit 1
+        """;
+    try (Connection admin = database.connectAsSuperuser();
+        Statement statement = admin.createStatement()) {
+      for (String status : List.of("PROCESSING", "CONFIRMED", "CANCELED")) {
+        assertThat(statement.executeUpdate(payment.formatted(status, ACTIVE_ORGANIZATION)))
+            .isEqualTo(1);
+      }
+      assertThat(statement.executeUpdate(payment.formatted("CREATED", SUSPENDED_ORGANIZATION)))
+          .isEqualTo(1);
+    }
+
+    migrate(database);
+
+    assertThat(
+            query(
+                """
+                select p.status, c.checked_at is null, c.next_check_at <= now()
+                  from public.payments p
+                  left join public.payment_checks c
+                    on (c.tenant_id, c.payment_id) = (p.tenant_id, p.id)
+                 order by 1
+                """))
+        .containsExactly("CANCELED|t|t", "CONFIRMED|t|null", "CREATED|t|t", "PROCESSING|t|t");
+    assertThat(
+            query(
+                """
+                select relname, relrowsecurity, relforcerowsecurity from pg_class
+                 where relname in ('payments', 'payment_checks') order by 1
+                """))
+        .as("the copy needed the owner to see the rows, and only while it lasted")
+        .containsExactly("payment_checks|t|t", "payments|t|t");
+  }
+
+  /**
    * Changesets are immutable once released: Liquibase identifies one by id, author and file and
    * refuses a database whose recorded checksum differs, so an edit, a rename or a reordering breaks
    * every existing database while an empty one still migrates. The versioned list holds what was
@@ -169,8 +227,8 @@ class MigrationUpgradeIntegrationTest {
         .containsExactlyElementsOf(released);
   }
 
-  /** Applies the first {@code count} changesets: the schema of the version that had them. */
-  private void applyFirst(int count) throws Exception {
+  /** Applies the next {@code count} changesets: the schema of the version that had them. */
+  private void applyNext(int count) throws Exception {
     try (Connection connection = database.connectAsMigrationRole()) {
       Database target =
           DatabaseFactory.getInstance()

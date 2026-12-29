@@ -73,9 +73,8 @@ final class JdbcPaymentStore implements PaymentStore {
 
   private static final String LOCK = FIND + " for update";
 
-  // In a statement of its own, after the lock: inside the locking statement it could be computed
-  // before the wait, and now() is the start of the transaction (decision D1).
-  private static final String CLOCK_AFTER_LOCK = "select clock_timestamp()";
+  // Not now(), which is the start of the transaction (decision D1).
+  private static final String CLOCK = "select clock_timestamp()";
 
   private static final String FIND_BY_KEY =
       SELECT + " where tenant_id = :tenantId and idempotency_key = :key";
@@ -148,14 +147,18 @@ final class JdbcPaymentStore implements PaymentStore {
   }
 
   @Override
+  public Instant now() {
+    return jdbc.sql(CLOCK).query(OffsetDateTime.class).single().toInstant();
+  }
+
+  @Override
   public Optional<LockedPayment> lock(TenantId tenantId, PaymentId paymentId) {
     guard.requireActive(tenantId);
+    // The clock is read in a statement of its own, after the lock: inside the locking statement it
+    // could be computed before the wait.
     return waiting(
             jdbc.sql(LOCK).param("tenantId", tenantId.value()).param("id", paymentId.value()))
-        .map(stored ->
-            new LockedPayment(
-                stored,
-                jdbc.sql(CLOCK_AFTER_LOCK).query(OffsetDateTime.class).single().toInstant()));
+        .map(stored -> new LockedPayment(stored, now()));
   }
 
   @Override

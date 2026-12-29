@@ -60,6 +60,12 @@ public interface PaymentStore {
   Optional<StoredPayment> find(TenantId tenantId, PaymentId paymentId);
 
   /**
+   * The database's time, which every instant of a payment comes from. The clock of the application
+   * is not compared with a deadline that the database wrote.
+   */
+  Instant now();
+
+  /**
    * The payment, locked until the transaction ends, and the time once it is. Nobody else changes it
    * in the meantime, so what is decided on it is stored without a second reading.
    *

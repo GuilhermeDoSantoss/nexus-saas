@@ -113,6 +113,32 @@ class PaymentHttpIntegrationTest {
         .containsExactly("payment.created " + id + " " + people.get("guilherme"));
   }
 
+  /**
+   * The page that waits for the payer only reads (PAY-06): the answer is what is stored, whoever
+   * reads never waits for the provider, and the next question to it comes sooner. A payment that is
+   * over has nobody waiting for it.
+   */
+  @Test
+  void readingAPaymentThatWaitsBringsItsNextCheckForward() throws SQLException {
+    JsonNode pix = JSON.readTree(buy("guilherme", a, "compra-que-espera-na-tela", PIX).body());
+    String id = pix.get("id").asString();
+    String isDue =
+        "select next_check_at <= clock_timestamp() from public.payment_checks"
+            + " where payment_id = ?::uuid";
+    assertThat(PaymentFixture.texts(isDue, id)).containsExactly("f");
+
+    HttpResponse<String> read = browsers.get("guilherme").get(path(a) + "/" + id);
+
+    assertThat(read.statusCode()).isEqualTo(200);
+    assertThat(JSON.readTree(read.body())).isEqualTo(pix);
+    assertThat(PaymentFixture.texts(isDue, id)).containsExactly("t");
+    assertThat(PaymentFixture.of(a)).containsExactly("PIX AWAITING_PAYMENT 4990 1");
+
+    UUID over = PaymentFixture.declined(a, people.get("guilherme"));
+    assertThat(browsers.get("guilherme").get(path(a) + "/" + over).statusCode()).isEqualTo(200);
+    assertThat(PaymentFixture.texts(isDue, over.toString())).containsExactly("f");
+  }
+
   /** A card is not known yet: 202, and the address where the result will be. */
   @Test
   void aCardIsAcceptedWithoutAResult() throws SQLException {

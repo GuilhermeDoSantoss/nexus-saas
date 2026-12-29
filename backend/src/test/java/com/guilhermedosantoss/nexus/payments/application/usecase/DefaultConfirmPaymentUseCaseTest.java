@@ -34,6 +34,7 @@ import com.guilhermedosantoss.nexus.shared.domain.idempotency.RequestFingerprint
 import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Currency;
@@ -67,8 +68,10 @@ class DefaultConfirmPaymentUseCaseTest {
   private ActivateSubscriptionCommand activated;
   private boolean freeToActivate = true;
   private ChargeObservation shown;
+  private Instant readAt = BEFORE_IT;
   private Instant lockedAt = BEFORE_IT;
   private Runnable whileAsking = () -> {};
+  private Runnable whileWaitingForTheLock = () -> {};
 
   private final ConfirmPaymentUseCase confirm =
       useCase(Optional.of(new RecordingGateway(PaymentProvider.SIMULATED)));
@@ -171,8 +174,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(events).containsSubsequence("update PROCESSING", "update CONFIRMED", "activate");
   }
 
-  // ---------------------------------------------------------------------------- money that does
-  // not fit
+  // ----------------------------------------------------------------------- money that does not fit
 
   @ParameterizedTest
   @EnumSource(
@@ -252,8 +254,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(audited).isEmpty();
   }
 
-  // ------------------------------------------------------------------------------- no money will
-  // come
+  // ---------------------------------------------------------------------------- no money will come
 
   @ParameterizedTest
   @EnumSource(PaymentMethod.class)
@@ -311,44 +312,201 @@ class DefaultConfirmPaymentUseCaseTest {
     }
   }
 
-  // --------------------------------------------------------------------------------- nothing is
-  // known
+  // ------------------------------------------------------------------------------ nothing is known
 
   /** No approval, no refusal and no transaction: there is nothing to write. */
   @Test
-  void anAnswerThatSaysNothingChangesNothing() {
-    for (ChargeObservation nothing :
-        List.of(new ChargeObservation.Pending(), new ChargeObservation.Unknown())) {
-      given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
-      lockedAt = DEADLINE.plusSeconds(3600);
-      events.clear();
-      shown = nothing;
+  void aChargeThatStillWaitsChangesNothing() {
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    shown = new ChargeObservation.Pending();
 
-      assertThat(confirm()).isEqualTo(ConfirmationOutcome.UNCHANGED);
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.UNCHANGED);
 
-      assertThat(events).containsExactly("begin read", "find", "commit", "ask about CHARGE-1");
-    }
+    assertThat(events).containsExactly("begin read", "find", "commit", "ask about CHARGE-1");
+  }
+
+  /** Silence is not an answer: however late it is, the Pix may have been paid. */
+  @Test
+  void aProviderThatDoesNotAnswerChangesNothingEvenLongAfterTheDeadline() {
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    itIs(DEADLINE.plus(Duration.ofDays(30)));
+    shown = new ChargeObservation.Unknown();
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.NOT_KNOWN);
+
+    assertThat(events).containsExactly("begin read", "find", "commit", "ask about CHARGE-1");
   }
 
   @Test
   void whatCannotBeAskedAboutIsNotAsked() {
+    itIs(DEADLINE.plus(Duration.ofDays(30)));
     given(PaymentMethod.PIX, PaymentStatus.CONFIRMED);
     shown = paid(PRICE);
     assertThat(confirm()).as("already confirmed").isEqualTo(ConfirmationOutcome.UNCHANGED);
 
-    givenWithoutReference();
-    assertThat(confirm()).as("no reference").isEqualTo(ConfirmationOutcome.UNCHANGED);
-
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
     assertThat(useCase(Optional.empty()).execute(command()))
         .as("no provider here")
-        .isEqualTo(ConfirmationOutcome.UNCHANGED);
+        .isEqualTo(ConfirmationOutcome.NOT_KNOWN);
     assertThat(
             useCase(Optional.of(new RecordingGateway(PaymentProvider.PAGBANK))).execute(command()))
         .as("a payment of another provider")
-        .isEqualTo(ConfirmationOutcome.UNCHANGED);
+        .isEqualTo(ConfirmationOutcome.NOT_KNOWN);
 
     assertThat(events).doesNotContain("ask about CHARGE-1", "begin");
+  }
+
+  // --------------------------------------------------------------------------- nobody paid the Pix
+
+  /** The first instant at which a Pix that is not shown as paid is given as unpaid. */
+  private static final Instant UNPAID_FROM = DEADLINE.plus(Duration.ofMinutes(2));
+
+  @ParameterizedTest
+  @EnumSource(
+      value = PaymentStatus.class,
+      names = {"AWAITING_PAYMENT", "PROCESSING"})
+  void aPixThatTheProviderStillShowsAsUnpaidExpiresAfterTheMargin(PaymentStatus open) {
+    shown = new ChargeObservation.Pending();
+
+    given(PaymentMethod.PIX, open);
+    itIs(UNPAID_FROM.minusNanos(1000));
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.UNCHANGED);
+    assertThat(store.payment().status()).isEqualTo(open);
+
+    itIs(UNPAID_FROM);
+    events.clear();
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.CLOSED_UNPAID);
+
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.EXPIRED);
+    assertThat(events)
+        .containsExactly(
+            "begin read",
+            "find",
+            "commit",
+            "ask about CHARGE-1",
+            "begin",
+            "lock plan state",
+            "lock payment",
+            "update EXPIRED",
+            "audit payment.expired",
+            "commit");
+  }
+
+  /** The payer may have paid between the question and now, and the answer would not know it. */
+  @Test
+  void anAnswerToAQuestionAskedBeforeTheMarginExpiresNothing() {
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    readAt = UNPAID_FROM.minusNanos(1000);
+    lockedAt = UNPAID_FROM.plusSeconds(60);
+    shown = new ChargeObservation.Pending();
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
+  }
+
+  /** The code to pay was in the answer that was lost, so nobody ever had it. */
+  @Test
+  void aPixThatNobodyCanAskAboutExpiresByTheClock() {
+    for (PaymentStatus open : List.of(PaymentStatus.CREATED, PaymentStatus.PROCESSING)) {
+      givenWithoutReference(PaymentMethod.PIX, open);
+      itIs(UNPAID_FROM.minusNanos(1000));
+      events.clear();
+      assertThat(confirm()).isEqualTo(ConfirmationOutcome.NOT_KNOWN);
+      assertThat(events).containsExactly("begin read", "find", "commit");
+
+      itIs(UNPAID_FROM);
+      events.clear();
+      assertThat(confirm()).isEqualTo(ConfirmationOutcome.CLOSED_UNPAID);
+
+      assertThat(store.payment().status()).isEqualTo(PaymentStatus.EXPIRED);
+      assertThat(events)
+          .doesNotContain("ask about CHARGE-1")
+          .endsWith("update EXPIRED", "audit payment.expired", "commit");
+      assertThat(events.contains("update PROCESSING"))
+          .as("one that never heard from the provider goes through PROCESSING")
+          .isEqualTo(open == PaymentStatus.CREATED);
+    }
+  }
+
+  /** Where nothing is sold any more, an old Pix must not hold the organization for ever. */
+  @Test
+  void aPixThatNobodyCanAskAboutExpiresWithoutAProviderToo() {
+    givenWithoutReference(PaymentMethod.PIX, PaymentStatus.PROCESSING);
+    itIs(UNPAID_FROM);
+
+    assertThat(useCase(Optional.empty()).execute(command()))
+        .isEqualTo(ConfirmationOutcome.CLOSED_UNPAID);
+  }
+
+  /** It may have been charged: only the provider or a person can tell (ADR-007, section 3). */
+  @ParameterizedTest
+  @EnumSource(value = PaymentMethod.class, mode = EnumSource.Mode.EXCLUDE, names = "PIX")
+  void noTimeEverClosesACard(PaymentMethod card) {
+    itIs(DEADLINE.plus(Duration.ofDays(365)));
+    shown = new ChargeObservation.Pending();
+
+    given(card, PaymentStatus.PROCESSING);
+    assertThat(confirm()).as("under analysis").isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+    for (PaymentStatus open : List.of(PaymentStatus.CREATED, PaymentStatus.PROCESSING)) {
+      givenWithoutReference(card, open);
+      assertThat(confirm()).as("lost answer").isEqualTo(ConfirmationOutcome.NOT_KNOWN);
+      assertThat(store.payment().status()).isEqualTo(open);
+    }
+    assertThat(events).doesNotContain("begin");
+  }
+
+  /** The late answer to the creation brought what was missing: now there is what to ask. */
+  @Test
+  void aReferenceLearnedWhileDecidingKeepsThePixOpen() {
+    givenWithoutReference(PaymentMethod.PIX, PaymentStatus.PROCESSING);
+    itIs(UNPAID_FROM);
+    whileWaitingForTheLock = () -> store.put(at(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT));
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.NOT_KNOWN);
+
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
+    assertThat(audited).isEmpty();
+  }
+
+  @Test
+  void aNewDeadlineLearnedWhileAskingIsWaitedFor() {
+    given(PaymentMethod.PIX, PaymentStatus.PROCESSING);
+    itIs(UNPAID_FROM);
+    shown = new ChargeObservation.Pending();
+    whileAsking =
+        () -> store.put(store.payment().awaitPayer(DEADLINE.plusNanos(1000)).orElseThrow());
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
+  }
+
+  /** The other answer was newer. Nothing is contradicted: ours only said "not yet". */
+  @Test
+  void aPixPaidWhileItWasBeingGivenAsUnpaidStaysPaid() {
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    itIs(UNPAID_FROM);
+    shown = new ChargeObservation.Pending();
+    whileAsking = () -> store.put(at(PaymentMethod.PIX, PaymentStatus.CONFIRMED));
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.CONFIRMED);
+    assertThat(audited).isEmpty();
+  }
+
+  /** A Pix that is over is still asked about, and "not paid" is the answer that ends the watch. */
+  @Test
+  void aPixThatIsOverAndStillUnpaidStaysAsItEnded() {
+    given(PaymentMethod.PIX, PaymentStatus.CANCELED);
+    itIs(UNPAID_FROM);
+    shown = new ChargeObservation.Pending();
+
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+    assertThat(events).doesNotContain("begin");
   }
 
   @Test
@@ -359,8 +517,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(events).doesNotContain("ask about CHARGE-1");
   }
 
-  // ----------------------------------------------------------------- the payment moved in the
-  // meantime
+  // ------------------------------------------------------------- the payment moved in the meantime
 
   /** What decides is the payment under the lock, and not the one that was read before asking. */
   @Test
@@ -460,8 +617,14 @@ class DefaultConfirmPaymentUseCaseTest {
   }
 
   /** The answer to the creation was lost, and nobody knows the charge. */
-  private void givenWithoutReference() {
-    store.put(payment(PaymentMethod.PIX, PaymentStatus.PROCESSING, Optional.empty()));
+  private void givenWithoutReference(PaymentMethod method, PaymentStatus status) {
+    store.put(payment(method, status, Optional.empty()));
+  }
+
+  /** The database's clock, before the provider is asked and under the lock. */
+  private void itIs(Instant now) {
+    readAt = now;
+    lockedAt = now;
   }
 
   /** The payment of this test, always with the same identifier. */
@@ -514,7 +677,10 @@ class DefaultConfirmPaymentUseCaseTest {
           return !divergences.contains(divergence) && divergences.add(divergence);
         },
         gateway,
-        context -> events.add("lock plan state"),
+        context -> {
+          events.add("lock plan state");
+          whileWaitingForTheLock.run();
+        },
         activation,
         trail);
   }
@@ -600,6 +766,11 @@ class DefaultConfirmPaymentUseCaseTest {
       events.add("find");
       assertThat(tenantId).isEqualTo(CONTEXT.tenantId());
       return Optional.ofNullable(current).filter(stored -> paymentId.equals(id));
+    }
+
+    @Override
+    public Instant now() {
+      return readAt;
     }
 
     @Override

@@ -69,3 +69,5 @@ databaseChangeLog:
       file: db/changelog/entitlements/paid-period-of-a-payment.sql
   - include:
       file: db/changelog/audit/audit-events-system-actor.sql
+  - include:
+      file: db/changelog/payments/payment-checks.sql

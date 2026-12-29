@@ -8,13 +8,14 @@ import java.util.Set;
  * Everything the lookup role ({@code nexus_lookup}) is allowed to own and read, declared object by
  * object ({@code ISO-03}, ADR-013).
  *
- * <p>Why a declaration: the restricted lookups are the only sanctioned path across tenants before a
- * tenant context exists. They are safe only while each one is exactly what was reviewed: a named
- * function with a fixed signature and result, reading named columns through read-only policies. The
- * catalog checks ({@link RestrictedLookupCatalog}, {@link TenantIsolationCatalog}) accept what is
- * declared here and report everything else, so a new function, a wider result, an extra column or a
- * write privilege for the lookup role fails the build until someone changes this declaration on
- * purpose, in a reviewed change. There is no exception by schema name or prefix.
+ * <p>Why a declaration: the restricted lookups are the only sanctioned path across tenants, before
+ * a tenant context exists or, for the reconciliation of payments, without any. They are safe only
+ * while each one is exactly what was reviewed: a named function with a fixed signature and result,
+ * reading named columns through read-only policies. The catalog checks ({@link
+ * RestrictedLookupCatalog}, {@link TenantIsolationCatalog}) accept what is declared here and report
+ * everything else, so a new function, a wider result, an extra column or a write privilege for the
+ * lookup role fails the build until someone changes this declaration on purpose, in a reviewed
+ * change. There is no exception by schema name or prefix.
  *
  * @param functions approved lookup functions: identity signature as {@code schema.name(argument
  *     types)} mapped to the result exactly as {@code pg_get_function_result} prints it; pinning the
@@ -70,6 +71,15 @@ public record ApprovedLookupAccess(
    *   <li>{@code lookup.migration_lock_held}: whether Liquibase's lock is held, one boolean, so the
    *       running application reports a stuck migration job ({@code OBS-07}). {@code
    *       databasechangeloglock (locked)} is what it reads: never who holds it, nor since when.
+   *   <li>{@code lookup.payments_to_check}: the payments, of any organization, that are due to be
+   *       asked about at the provider ({@code PAY-06}). The only function that lists work instead
+   *       of answering about something the caller names, so it is bounded and returns two
+   *       identifiers and nothing about the payment. {@code payment_checks (tenant_id, payment_id,
+   *       next_check_at)} is what it reads.
+   *   <li>{@code lookup.overdue_payments}: how many payments have been without an outcome for too
+   *       long, one number for the platform ({@code PAY-06}, {@code OBS-02}). {@code payments
+   *       (status, created_at, expires_at)} is what it reads: never whose, how much or which
+   *       charge.
    *   <li>{@code identities (id, issuer, subject, display_name)}: what the principal functions and
    *       the display name function read.
    *   <li>{@code tenants (id, status, name, slug)} and {@code memberships (tenant_id, identity_id,
@@ -79,19 +89,29 @@ public record ApprovedLookupAccess(
    */
   public static final ApprovedLookupAccess APPLICATION =
       new ApprovedLookupAccess(
-          Map.of(
-              "lookup.identity_of_principal(text, text)", "uuid",
-              "lookup.memberships_of_principal(text, text)",
-                  "TABLE(tenant_id uuid, role text, tenant_status text)",
-              "lookup.organizations_of_principal(text, text)",
-                  "TABLE(tenant_id uuid, name text, slug text, tenant_status text, role text)",
-              "lookup.provisioning_result(uuid, text, text)",
-                  "TABLE(payload_hash text, organization_id uuid)",
-              "lookup.display_names(uuid[])", "TABLE(identity_id uuid, display_name text)",
-              "lookup.service_principal_link(text, text, uuid)", "TABLE(tenant_status text)",
-              "lookup.invitation_by_token_hash(bytea)", "TABLE(tenant_id uuid, invitation_id uuid)",
-              "lookup.missing_changesets(text[])", "SETOF text",
-              "lookup.migration_lock_held()", "boolean"),
+          Map.ofEntries(
+              Map.entry("lookup.identity_of_principal(text, text)", "uuid"),
+              Map.entry(
+                  "lookup.memberships_of_principal(text, text)",
+                  "TABLE(tenant_id uuid, role text, tenant_status text)"),
+              Map.entry(
+                  "lookup.organizations_of_principal(text, text)",
+                  "TABLE(tenant_id uuid, name text, slug text, tenant_status text, role text)"),
+              Map.entry(
+                  "lookup.provisioning_result(uuid, text, text)",
+                  "TABLE(payload_hash text, organization_id uuid)"),
+              Map.entry(
+                  "lookup.display_names(uuid[])", "TABLE(identity_id uuid, display_name text)"),
+              Map.entry(
+                  "lookup.service_principal_link(text, text, uuid)", "TABLE(tenant_status text)"),
+              Map.entry(
+                  "lookup.invitation_by_token_hash(bytea)",
+                  "TABLE(tenant_id uuid, invitation_id uuid)"),
+              Map.entry("lookup.missing_changesets(text[])", "SETOF text"),
+              Map.entry("lookup.migration_lock_held()", "boolean"),
+              Map.entry(
+                  "lookup.payments_to_check(integer)", "TABLE(tenant_id uuid, payment_id uuid)"),
+              Map.entry("lookup.overdue_payments()", "bigint")),
           Map.of(
               "identities", Set.of("id", "issuer", "subject", "display_name"),
               "tenants", Set.of("id", "status", "name", "slug"),
@@ -106,7 +126,9 @@ public record ApprovedLookupAccess(
               "service_principal_links", Set.of("tenant_id", "issuer", "subject", "status"),
               "invitations", Set.of("tenant_id", "id", "token_hash"),
               "databasechangelog", Set.of("id", "author"),
-              "databasechangeloglock", Set.of("locked")));
+              "databasechangeloglock", Set.of("locked"),
+              "payment_checks", Set.of("tenant_id", "payment_id", "next_check_at"),
+              "payments", Set.of("status", "created_at", "expires_at")));
 
   public ApprovedLookupAccess {
     functions = Map.copyOf(functions);

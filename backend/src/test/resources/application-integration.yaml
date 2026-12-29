@@ -22,6 +22,10 @@ nexus:
     payment-creation: {burst: 1000000, requests: 1000000, per: 1s}
   payments:
     provider: simulated
+    # The tests ask when they want to: a routine running by itself would confirm the payments that
+    # they leave open on purpose. Its own test turns it on (PaymentReconciliationJobIntegrationTest).
+    reconciliation:
+      enabled: false
 
 management:
   endpoint:

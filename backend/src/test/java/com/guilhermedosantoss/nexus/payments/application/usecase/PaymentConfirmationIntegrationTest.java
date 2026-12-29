@@ -25,15 +25,12 @@ import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMember
 import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
-import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
-import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
-import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore.StoredPayment;
@@ -57,6 +54,7 @@ import com.guilhermedosantoss.nexus.shared.domain.idempotency.IdempotencyKey;
 import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import com.guilhermedosantoss.nexus.testsupport.ControlledPaymentGateway;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
@@ -68,7 +66,6 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -81,7 +78,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -132,7 +128,7 @@ class PaymentConfirmationIntegrationTest {
   @Autowired private IdentityRegistry identities;
   @Autowired private HikariDataSource pool;
 
-  private final ControlledGateway provider = new ControlledGateway();
+  private final ControlledPaymentGateway provider = new ControlledPaymentGateway();
 
   private TenantAccessScenario scenario;
   private ProjectQuotaScenario plans;
@@ -587,7 +583,7 @@ class PaymentConfirmationIntegrationTest {
   @Test
   void aLatePaymentIsRecordedOnceAndActivatesNothing() throws SQLException {
     PaymentId pix = buy(PaymentMethod.PIX);
-    provider.scenario = SimulatedScenario.DECLINED;
+    provider.follow(SimulatedScenario.DECLINED);
     buy(PaymentMethod.CREDIT_CARD);
 
     assertThat(confirm(pix)).isEqualTo(ConfirmationOutcome.DIVERGENCE_RECORDED);
@@ -603,7 +599,7 @@ class PaymentConfirmationIntegrationTest {
   @RepeatedTest(3)
   void eightConfirmationsOfTheSameLateMoneyAreOneDivergence() throws Exception {
     PaymentId pix = buy(PaymentMethod.PIX);
-    provider.scenario = SimulatedScenario.DECLINED;
+    provider.follow(SimulatedScenario.DECLINED);
     buy(PaymentMethod.CREDIT_CARD);
 
     List<ConfirmationOutcome> outcomes = simultaneously(8, i -> confirm(pix));
@@ -654,7 +650,7 @@ class PaymentConfirmationIntegrationTest {
     "CANCELED, PIX,         false, CLOSED_UNPAID, CANCELED,         payment.canceled SYSTEM",
     "CANCELED, PIX,         true,  CLOSED_UNPAID, EXPIRED,          payment.expired SYSTEM",
     "PENDING,  PIX,         true,  UNCHANGED,     AWAITING_PAYMENT, ",
-    "UNKNOWN,  CREDIT_CARD, false, UNCHANGED,     PROCESSING,       "
+    "UNKNOWN,  CREDIT_CARD, false, NOT_KNOWN,     PROCESSING,       "
   })
   void anAnswerWithoutMoneyActivatesNothing(
       String shown,
@@ -747,40 +743,6 @@ class PaymentConfirmationIntegrationTest {
   }
 
   // ------------------------------------------------------------------------------- the provider
-
-  /** The simulated provider, with whatever the test does while it answers. */
-  private static final class ControlledGateway implements PaymentGateway {
-
-    private volatile SimulatedScenario scenario = SimulatedScenario.APPROVED;
-    private volatile Function<ProviderReference, ChargeObservation> answer = this::simulated;
-
-    void whenAsked(Function<ProviderReference, ChargeObservation> answer) {
-      this.answer = answer;
-    }
-
-    ChargeObservation simulated(ProviderReference reference) {
-      return gateway().findCharge(reference);
-    }
-
-    private PaymentGateway gateway() {
-      return new SimulatedPaymentGateway(scenario, Clock.systemUTC());
-    }
-
-    @Override
-    public PaymentProvider provider() {
-      return PaymentProvider.SIMULATED;
-    }
-
-    @Override
-    public ChargeOutcome requestCharge(Payment payment) {
-      return gateway().requestCharge(payment);
-    }
-
-    @Override
-    public ChargeObservation findCharge(ProviderReference reference) {
-      return answer.apply(reference);
-    }
-  }
 
   private static void failIf(boolean now) {
     if (now) {

@@ -4,11 +4,11 @@
  *
  * It is created by the first run on an environment and found again by its identifier prefix on
  * later runs, so a run does not spend the limit of creations the application allows a person;
- * Bruno creates no other organization in the runtime project, so that limit is not shared with
- * the other files. A project is never deleted, so each run leaves its projects archived, where
- * they do not count in the plan: the organization grows by a few archived projects per run, which
- * is its nature. A run that was interrupted is put right by the next one, through the contract,
- * before its first scenario.
+ * besides it, Bruno creates only the one of each run of the purchase of a plan
+ * (../runtime/payments.spec.js), because this one has to stay on FREE. A project is never deleted,
+ * so each run leaves its projects archived, where they do not count in the plan: the organization
+ * grows by a few archived projects per run, which is its nature. A run that was interrupted is put
+ * right by the next one, through the contract, before its first scenario.
  */
 import { expect } from '@playwright/test';
 import {

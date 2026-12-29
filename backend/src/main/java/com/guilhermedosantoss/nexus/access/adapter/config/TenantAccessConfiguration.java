@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.access.adapter.config;
 
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultIntegrationAccessResolver;
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultPermissionGuard;
+import com.guilhermedosantoss.nexus.access.application.usecase.DefaultSystemTenantAccess;
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultTenantAccessResolver;
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultTenantJoining;
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultTenantProvisioning;
@@ -12,6 +13,7 @@ import com.guilhermedosantoss.nexus.organizations.application.usecase.FindServic
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.IntegrationAccessResolver;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
+import com.guilhermedosantoss.nexus.shared.application.usecase.SystemTenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantJoining;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantProvisioning;
@@ -25,9 +27,9 @@ import org.springframework.context.annotation.Configuration;
  * the permission guard ({@code ACC-01}), on the standard permission matrix.
  *
  * <p>Other modules depend only on the shared contracts wired here ({@link TenantAccessResolver},
- * {@link IntegrationAccessResolver}, {@link PermissionGuard}, {@link TenantProvisioning} and {@link
- * TenantJoining}); none of them imports this module. The HTTP edge of the resolver is registered by
- * {@code TenantAccessWebConfiguration}.
+ * {@link IntegrationAccessResolver}, {@link PermissionGuard}, {@link TenantProvisioning}, {@link
+ * TenantJoining} and {@link SystemTenantAccess}); none of them imports this module. The HTTP edge
+ * of the resolver is registered by {@code TenantAccessWebConfiguration}.
  */
 @Configuration(proxyBeanMethods = false)
 class TenantAccessConfiguration {
@@ -60,6 +62,12 @@ class TenantAccessConfiguration {
   TenantJoining tenantJoining(
       FindInvitationByTokenHashUseCase findInvitation, TenantTransactionRunner transactions) {
     return new DefaultTenantJoining(findInvitation, transactions);
+  }
+
+  /** The context of the platform's own routines, with nobody behind it (PAY-06). */
+  @Bean
+  SystemTenantAccess systemTenantAccess() {
+    return new DefaultSystemTenantAccess();
   }
 
   @Bean

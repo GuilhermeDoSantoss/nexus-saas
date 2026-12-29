@@ -1,0 +1,172 @@
+package com.guilhermedosantoss.nexus.payments.adapter.inbound.schedule;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
+import com.guilhermedosantoss.nexus.payments.application.dto.DuePayment;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.function.Function;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+
+/**
+ * One round of the reconciliation (PAY-06): one payment never stops the others, and what is counted
+ * and written to the log. That the application really runs it is proven in {@code
+ * PaymentReconciliationJobIntegrationTest}.
+ */
+@ExtendWith(OutputCaptureExtension.class)
+class PaymentReconciliationJobTest {
+
+  private static final DuePayment FIRST = due();
+  private static final DuePayment SECOND = due();
+  private static final DuePayment THIRD = due();
+
+  private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+  private final List<DuePayment> reconciled = new ArrayList<>();
+
+  /** A series born with its first event has nothing before it to be compared with. */
+  @Test
+  void everyOutcomeIsCountedFromZero() {
+    job(due -> Optional.empty());
+
+    assertThat(counted())
+        .containsOnlyKeys(
+            "activated",
+            "closed_unpaid",
+            "confirmed_without_period",
+            "contradicted",
+            "divergence_recorded",
+            "failed",
+            "not_known",
+            "unchanged")
+        .allSatisfy((outcome, count) -> assertThat(count).isZero());
+  }
+
+  @Test
+  void aPaymentThatFailsIsReportedAndDoesNotStopTheOthers(CapturedOutput output) {
+    PaymentReconciliationJob job =
+        job(due -> {
+          if (due.equals(SECOND)) {
+            throw new IllegalStateException("synthetic failure");
+          }
+          return Optional.of(ConfirmationOutcome.ACTIVATED);
+        });
+
+    job.round();
+
+    assertThat(reconciled).containsExactly(FIRST, SECOND, THIRD);
+    assertThat(counted()).containsEntry("activated", 2.0).containsEntry("failed", 1.0);
+    assertThat(output.getOut().lines())
+        .anySatisfy(line ->
+            assertThat(line)
+                .contains("WARN", "Payment " + SECOND.paymentId() + " could not be reconciled"));
+    assertThat(output).contains("synthetic failure");
+  }
+
+  /** Another worker has it, or there is nothing to find out: the provider was not asked. */
+  @Test
+  void aPaymentThatWasNotAskedAboutIsNotCounted(CapturedOutput output) {
+    job(due -> Optional.empty()).round();
+
+    assertThat(reconciled).hasSize(3);
+    assertThat(counted()).allSatisfy((outcome, count) -> assertThat(count).isZero());
+    assertThat(output.getOut()).doesNotContain(FIRST.paymentId().toString());
+  }
+
+  @ParameterizedTest
+  @EnumSource(ConfirmationOutcome.class)
+  void whatChangedIsWrittenToTheLogAndTheRestIsNot(
+      ConfirmationOutcome outcome, CapturedOutput output) {
+    job(due -> due.equals(FIRST) ? Optional.of(outcome) : Optional.empty()).round();
+
+    List<String> lines =
+        output
+            .getOut()
+            .lines()
+            .filter(line -> line.contains(FIRST.paymentId().toString()))
+            .toList();
+    switch (outcome) {
+      case ACTIVATED, CONFIRMED_WITHOUT_PERIOD, DIVERGENCE_RECORDED, CLOSED_UNPAID ->
+          assertThat(lines)
+              .singleElement()
+              .satisfies(line -> assertThat(line).contains("INFO", "reconciled: " + outcome));
+      case CONTRADICTED ->
+          assertThat(lines)
+              .singleElement()
+              .satisfies(
+                  line -> assertThat(line).contains("WARN", "refused or canceled at the provider"));
+      case UNCHANGED, NOT_KNOWN -> assertThat(lines).isEmpty();
+    }
+  }
+
+  /** The framework reports it, and the round is measured as one that did not succeed. */
+  @Test
+  void aRoundThatCannotFindThePaymentsFails() {
+    IllegalStateException failure = new IllegalStateException("synthetic failure");
+    PaymentReconciliationJob job =
+        new PaymentReconciliationJob(
+            () -> {
+              throw failure;
+            },
+            due -> Optional.empty(),
+            meters);
+
+    assertThatThrownBy(job::round).isSameAs(failure);
+  }
+
+  /** The payment in hand is finished, and the others stay due for whoever comes next. */
+  @Test
+  void anApplicationThatIsClosingTakesNoOtherPayment() {
+    PaymentReconciliationJob[] job = new PaymentReconciliationJob[1];
+    job[0] =
+        job(due -> {
+          if (due.equals(SECOND)) {
+            job[0].stop();
+          }
+          return Optional.of(ConfirmationOutcome.UNCHANGED);
+        });
+
+    job[0].round();
+    job[0].round();
+
+    assertThat(reconciled).containsExactly(FIRST, SECOND);
+    assertThat(counted()).containsEntry("unchanged", 2.0);
+  }
+
+  private PaymentReconciliationJob job(
+      Function<DuePayment, Optional<ConfirmationOutcome>> reconciliation) {
+    return new PaymentReconciliationJob(
+        () -> List.of(FIRST, SECOND, THIRD),
+        due -> {
+          reconciled.add(due);
+          return reconciliation.apply(due);
+        },
+        meters);
+  }
+
+  private Map<String, Double> counted() {
+    Map<String, Double> counts = new TreeMap<>();
+    meters
+        .find(PaymentReconciliationJob.CHECKS_METER)
+        .counters()
+        .forEach(counter -> counts.put(counter.getId().getTag("outcome"), counter.count()));
+    return counts;
+  }
+
+  private static DuePayment due() {
+    return new DuePayment(new TenantId(UUID.randomUUID()), PaymentId.generate());
+  }
+}

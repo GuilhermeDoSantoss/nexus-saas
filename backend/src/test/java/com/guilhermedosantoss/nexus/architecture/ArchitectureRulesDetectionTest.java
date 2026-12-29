@@ -32,7 +32,7 @@ class ArchitectureRulesDetectionTest {
 
   private static final String FIXTURE_ROOT = "com.guilhermedosantoss.architecturefixture";
   private static final Set<String> FIXTURE_MODULES =
-      Set.of("access", "billing", "catalog", "shared");
+      Set.of("access", "billing", "catalog", "payments", "shared");
 
   private static final String VIOLATING_ROOT = FIXTURE_ROOT + ".violating";
   private static final String COMPLIANT_ROOT = FIXTURE_ROOT + ".compliant";
@@ -121,6 +121,31 @@ class ArchitectureRulesDetectionTest {
                 "business module importing the access module",
                 VIOLATING_RULES.noModuleDependsOnTheAccessModule()),
             "AccessCoupledUseCase"),
+        arguments(
+            named(
+                "business module asking for a context without a person",
+                VIOLATING_RULES.contextWithoutAPersonIsOnlyForRoutines()),
+            "ContextWithoutPersonUseCase"),
+        arguments(
+            named(
+                "inbound adapter of the routines asking for a context without a person",
+                VIOLATING_RULES.contextWithoutAPersonIsOnlyForRoutines()),
+            "MembershipSkippingController"),
+        arguments(
+            named(
+                "use case that answers requests asking for a context without a person",
+                VIOLATING_RULES.contextWithoutAPersonIsOnlyForRoutines()),
+            "RequestDrivenUseCase"),
+        arguments(
+            named(
+                "controller starting a routine of the platform",
+                VIOLATING_RULES.routinesAreStartedOnlyByTheirSchedule()),
+            "RoutineStartingController"),
+        arguments(
+            named(
+                "another module listing payments of every organization",
+                VIOLATING_RULES.routinesAreStartedOnlyByTheirSchedule()),
+            "EveryOrganizationListingUseCase"),
         arguments(
             named(
                 "business module building an authenticated identity",

@@ -234,7 +234,8 @@ class RuntimeQueryPlansIntegrationTest {
       statement.execute(
           "analyze public.tenants, public.memberships, public.identities,"
               + " public.provisioning_requests, public.invitations, public.projects,"
-              + " public.project_members, public.tasks, public.payments");
+              + " public.project_members, public.tasks, public.payments,"
+              + " public.payment_checks");
     }
     LOGGER.info("PostgreSQL under test: {}", serverVersion());
   }
@@ -511,17 +512,7 @@ class RuntimeQueryPlansIntegrationTest {
   /** Changing a payment ({@code PAY-02}) examines its own row only; rolled back afterwards. */
   @Test
   void changingAPaymentExaminesItsOwnRow() throws SQLException {
-    UUID payment;
-    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
-        PreparedStatement statement =
-            superuser.prepareStatement(
-                "select id from public.payments where tenant_id = ? and status = 'PROCESSING'")) {
-      statement.setObject(1, large);
-      try (ResultSet row = statement.executeQuery()) {
-        row.next();
-        payment = row.getObject(1, UUID.class);
-      }
-    }
+    UUID payment = openPaymentOfLarge();
 
     Plan plan =
         asRuntime(
@@ -533,6 +524,72 @@ class RuntimeQueryPlansIntegrationTest {
 
     assertThat(plan.returned()).isEqualTo(1);
     assertThat(plan.examined("payments")).isEqualTo(1);
+  }
+
+  /**
+   * What the reconciliation asks every ten seconds ({@code PAY-06}), of all the organizations at
+   * once: only the checks it will return are read, in the order of the index, among many more that
+   * are due and all the ones that are not.
+   */
+  @Test
+  void findingThePaymentsToAskAboutReadsOnlyTheOnesReturned() throws SQLException {
+    Plan plan =
+        asLookupRoleAfter(
+            "update public.payment_checks c set next_check_at = case"
+                + " when p.status = 'PROCESSING' then now() - interval '1 minute' end"
+                + " from public.payments p"
+                + " where (p.tenant_id, p.id) = (c.tenant_id, c.payment_id)",
+            "select c.tenant_id, c.payment_id from public.payment_checks c"
+                + " where c.next_check_at <= statement_timestamp()"
+                + " order by c.next_check_at limit least(?, 100)",
+            20);
+
+    assertThat(plan.returned()).isEqualTo(20);
+    assertThat(plan.examined("payment_checks")).isEqualTo(20);
+  }
+
+  /**
+   * How many payments have no outcome for too long ({@code PAY-06}): the ones that are still open
+   * are read, at most one for each organization, however many payments were ever made.
+   */
+  @Test
+  void countingTheOverduePaymentsReadsOnlyTheOpenOnes() throws SQLException {
+    long open;
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        Statement statement = superuser.createStatement();
+        ResultSet row =
+            statement.executeQuery(
+                "select count(*) from public.payments"
+                    + " where status in ('CREATED', 'AWAITING_PAYMENT', 'PROCESSING')")) {
+      row.next();
+      open = row.getLong(1);
+    }
+
+    Plan plan =
+        asLookupRole(
+            "select count(*) from public.payments p"
+                + " where p.status in ('CREATED', 'AWAITING_PAYMENT', 'PROCESSING')"
+                + " and coalesce(p.expires_at, p.created_at)"
+                + " < statement_timestamp() - interval '15 minutes'");
+
+    assertThat(plan.examined("payments")).isEqualTo(open);
+  }
+
+  /** Taking the check of a payment ({@code PAY-06}) examines its own row only. */
+  @Test
+  void takingTheCheckOfAPaymentExaminesItsOwnRow() throws SQLException {
+    UUID payment = openPaymentOfLarge();
+
+    Plan plan =
+        asRuntime(
+            large,
+            "select payment_id from public.payment_checks where tenant_id = ? and payment_id = ?"
+                + " for update skip locked",
+            large,
+            payment);
+
+    assertThat(plan.returned()).isEqualTo(1);
+    assertThat(plan.examined("payment_checks")).isEqualTo(1);
   }
 
   /**
@@ -562,6 +619,20 @@ class RuntimeQueryPlansIntegrationTest {
     assertThat(plan.examined("invitations")).isEqualTo(1);
   }
 
+  /** The only payment of the large organization that has no outcome. */
+  private static UUID openPaymentOfLarge() throws SQLException {
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            superuser.prepareStatement(
+                "select id from public.payments where tenant_id = ? and status = 'PROCESSING'")) {
+      statement.setObject(1, large);
+      try (ResultSet row = statement.executeQuery()) {
+        row.next();
+        return row.getObject(1, UUID.class);
+      }
+    }
+  }
+
   /**
    * {@code EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)} as the runtime role, in a transaction bound to
    * {@code organization} and rolled back: the update measured above changes nothing.
@@ -586,9 +657,16 @@ class RuntimeQueryPlansIntegrationTest {
 
   /** The same, as the lookup role, which executes the body of the security definer functions. */
   private static Plan asLookupRole(String sql, Object... parameters) throws SQLException {
+    return asLookupRoleAfter("select 1", sql, parameters);
+  }
+
+  /** The same, over data that only this transaction sees: no other test finds it changed. */
+  private static Plan asLookupRoleAfter(String preparation, String sql, Object... parameters)
+      throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser()) {
       superuser.setAutoCommit(false);
       try (Statement role = superuser.createStatement()) {
+        role.execute(preparation);
         role.execute("set local role " + PostgresTestDatabase.LOOKUP_ROLE);
       }
       Plan plan = explain(superuser, sql, parameters);

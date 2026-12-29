@@ -11,6 +11,7 @@ import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMember
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
@@ -21,6 +22,7 @@ import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PurchaseTerms;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
+import com.guilhermedosantoss.nexus.shared.application.usecase.SystemTenantAccess;
 import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
@@ -147,6 +149,33 @@ class PaymentProviderSelectionTest {
         });
   }
 
+  /** What is packaged reconciles by itself: nobody has to remember to turn it on (PAY-06). */
+  @Test
+  void thePackagedApplicationReconcilesEveryTenSeconds() throws IOException {
+    List<PropertySource<?>> packaged =
+        new YamlPropertySourceLoader()
+            .load("packaged application.yaml", new ClassPathResource("application.yaml"));
+
+    assertThat(packaged)
+        .singleElement()
+        .satisfies(source -> {
+          assertThat(source.getProperty("nexus.payments.reconciliation.enabled")).isEqualTo(true);
+          assertThat(source.getProperty("nexus.payments.reconciliation.interval")).isEqualTo("10s");
+        });
+  }
+
+  /** A pause of milliseconds, or none, would keep a connection and a processor busy for nothing. */
+  @ParameterizedTest
+  @ValueSource(strings = {"999ms", "0s", "-10s", ""})
+  void aPauseTooShortBetweenRoundsStopsTheApplication(String interval) {
+    provider("none", "http://localhost:8080")
+        .withPropertyValues("nexus.payments.reconciliation.interval=" + interval)
+        .run(context -> assertThat(context).hasFailed());
+    provider("none", "http://localhost:8080")
+        .withPropertyValues("nexus.payments.reconciliation.interval=1s")
+        .run(context -> assertThat(context).hasNotFailed());
+  }
+
   /** The production wiring, with stand-ins for what the use cases need from the other modules. */
   private static ApplicationContextRunner application() {
     ApplicationContextRunner runner =
@@ -163,6 +192,8 @@ class PaymentProviderSelectionTest {
             LockMembershipRoleUseCase.class,
             PaymentStore.class,
             PaymentDivergenceLog.class,
+            PaymentCheckQueue.class,
+            SystemTenantAccess.class,
             LockProjectQuotaUseCase.class,
             ActivateSubscriptionUseCase.class,
             RecordAuditEventUseCase.class)) {
@@ -206,6 +237,8 @@ class PaymentProviderSelectionTest {
     return application.withPropertyValues(
         "nexus.payments.provider=" + name,
         "nexus.payments.simulated-scenario=approved",
+        "nexus.payments.reconciliation.enabled=true",
+        "nexus.payments.reconciliation.interval=10s",
         "nexus.security.browser-login.application-base-url=" + publicAddress);
   }
 }

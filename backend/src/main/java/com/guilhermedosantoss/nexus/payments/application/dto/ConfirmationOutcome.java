@@ -11,13 +11,21 @@ public enum ConfirmationOutcome {
   CONFIRMED_WITHOUT_PERIOD,
   /** Money arrived that does not settle the payment. Recorded now, for a person to treat. */
   DIVERGENCE_RECORDED,
-  /** The provider shows that no money will come: the payment is finished, and the plan is as is. */
+  /**
+   * No money will come: the provider shows it, or the time to pay a Pix is over and nothing shows
+   * it as paid. The payment is finished, and the plan is as is.
+   */
   CLOSED_UNPAID,
   /**
-   * Nothing new: the provider knows nothing yet or did not answer, or what it shows was already
-   * recorded.
+   * There is an answer, and nothing new in it: the charge still waits, or what the provider shows
+   * was already recorded.
    */
   UNCHANGED,
+  /**
+   * There is no answer: the provider gave none, or there is nothing to ask it by. What happened to
+   * the money is as unknown as before, and somebody has to ask again.
+   */
+  NOT_KNOWN,
   /**
    * The provider shows as refused or canceled a payment that is confirmed here. It is either the
    * answer to an older question or the money leaving, and the two cannot be told apart. Nothing

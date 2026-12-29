@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.payments.adapter.config;
 
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
+import java.time.Duration;
 import java.util.Objects;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -13,9 +14,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param provider the provider that charges are asked of
  * @param simulatedScenario what the simulated provider does with every charge; without effect with
  *     any other provider
+ * @param reconciliation the routine that asks the provider about the payments
  */
 @ConfigurationProperties("nexus.payments")
-record PaymentSettings(Provider provider, SimulatedScenario simulatedScenario) {
+record PaymentSettings(
+    Provider provider, SimulatedScenario simulatedScenario, Reconciliation reconciliation) {
 
   /** The providers that can be configured. PagBank enters with its adapter ({@code PAY-07}). */
   enum Provider {
@@ -25,8 +28,31 @@ record PaymentSettings(Provider provider, SimulatedScenario simulatedScenario) {
     SIMULATED
   }
 
+  /**
+   * The rounds of the reconciliation (PAY-06). They are not tied to the provider: an installation
+   * that stopped selling still has payments to finish.
+   *
+   * @param enabled whether this instance runs them. Off only where something else drives the
+   *     reconciliation, as in the tests
+   * @param interval the pause between two rounds. It is how long a payment waits after its time has
+   *     come, and not how often the provider is asked about it, which the domain decides
+   */
+  record Reconciliation(boolean enabled, Duration interval) {
+
+    private static final Duration SHORTEST_INTERVAL = Duration.ofSeconds(1);
+
+    Reconciliation {
+      Objects.requireNonNull(interval, "nexus.payments.reconciliation.interval");
+      if (interval.compareTo(SHORTEST_INTERVAL) < 0) {
+        throw new IllegalArgumentException(
+            "nexus.payments.reconciliation.interval must be at least one second");
+      }
+    }
+  }
+
   PaymentSettings {
     Objects.requireNonNull(provider, "nexus.payments.provider");
     Objects.requireNonNull(simulatedScenario, "nexus.payments.simulated-scenario");
+    Objects.requireNonNull(reconciliation, "nexus.payments.reconciliation");
   }
 }
