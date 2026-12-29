@@ -12,8 +12,8 @@
 > row of another organization. The payment tables joined on 2026-12-29 (`PAY-02`), and with them
 > every table of the migrated schema is classified here.
 
-**Estado:** consolidação na `main` desde 2026-12-23; tabelas de pagamento e atualização do inventário em
-revisão (`PAY-02`). Planos medidos de novo em 2026-12-29, PostgreSQL 17.12 (Testcontainers, Alpine), a
+**Estado:** consolidação na `main` desde 2026-12-23; tabelas de pagamento e atualização do inventário desde
+2026-12-29 (`PAY-02`, PR 110). Planos medidos de novo em 2026-12-29, PostgreSQL 17.12 (Testcontainers, Alpine), a
 mesma versão do `compose.yaml`.
 
 ## 1. Inventário do banco migrado (`ISO-04`)

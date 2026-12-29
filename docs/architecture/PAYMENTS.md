@@ -12,7 +12,7 @@
 > was bought. No column is meant for data of the payer or of a card. This delivery stores payments
 > and nothing else: there is no route, no provider call and no activation yet.
 
-**Estado:** `PAY-02` em revisão. O domínio (`PAY-01`) está na `main` desde 2026-12-29. **Nada aqui
+**Estado:** o domínio (`PAY-01`) e a persistência (`PAY-02`) estão na `main` desde 2026-12-29. **Nada aqui
 cobra:** não há rota, chamada ao provedor nem ativação do PRO.
 
 ## 1. O que o cliente ganha
