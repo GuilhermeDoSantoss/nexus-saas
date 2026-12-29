@@ -3,7 +3,7 @@
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
 > in every delivery. As of the last update `main`
-> (`a0a4372`, pull requests up to 111 merged) holds the whole backend planned before payments
+> (`b59798d`, pull requests up to 112 merged) holds the whole backend planned before payments
 > (identity, isolation, organizations with suspension, members, invitations, projects, tasks, plans
 > and usage, audit, the partner read API, the OpenAPI 3.1 contract, HTTP abuse protection and
 > observability), the interface foundation (`WEB-01`: two pages served by the application, the
@@ -37,14 +37,15 @@
 > its formal acceptance is not recorded. The creation of charges through a simulated gateway
 > (`PAY-03`) was merged by pull request 111, on the same day (merge `a0a4372`, pipeline green); its
 > formal acceptance is not recorded. The confirmation of a payment and the activation of the PRO plan,
-> in one transaction (`PAY-04`), are delivered for review; nothing triggers them yet.
+> in one transaction (`PAY-04`), were merged by pull request 112, on the same day (merge `b59798d`,
+> pipeline green); the formal acceptance is not recorded, and nothing triggers them yet.
 > No integration with a real payment provider exists yet. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2026-12-29 · **Estado do repositório:** `main` em `a0a4372` (PRs até o 111
+**Última atualização:** 2026-12-29 · **Estado do repositório:** `main` em `b59798d` (PRs até o 112
 integrados pelo responsável), com o pipeline verde: 10 de 10 check runs, incluídos a imagem e o
-smoke test ([verificação](#verificação-da-main-depois-do-pr-111)). No merge do PR 100, 1 dos 474
+smoke test ([verificação](#verificação-da-main-depois-do-pr-112)). No merge do PR 100, 1 dos 474
 testes de navegador tinha falhado por um defeito do verificador de acessibilidade dos próprios
 testes, e não de uma tela; o PR 101 corrigiu o verificador, que passou a analisar a página em
 repouso ([causa e correção](#verificação-da-main-depois-do-pr-100)). A `main` tem todo o backend previsto antes de
@@ -88,9 +89,10 @@ PR 110, também em 2026-12-29 ([registro](#persistência-de-pagamentos-pay-02),
 formal não foi registrado. A criação de cobranças com provedor simulado (`PAY-03`) foi integrada no
 PR 111, no mesmo dia ([registro](#criação-de-cobranças-com-provedor-simulado-pay-03),
 [verificação da `main`](#verificação-da-main-depois-do-pr-111)); o aceite formal não foi registrado. A
-confirmação do pagamento com a ativação do PRO, numa transação só (`PAY-04`), está entregue para revisão
-([registro](#confirmação-do-pagamento-e-ativação-do-pro-pay-04)); nada a dispara ainda. Não
-existe integração com um provedor real, e nenhuma chamada ao PagBank foi feita.
+confirmação do pagamento com a ativação do PRO, numa transação só (`PAY-04`), foi integrada no PR 112, no
+mesmo dia ([registro](#confirmação-do-pagamento-e-ativação-do-pro-pay-04),
+[verificação da `main`](#verificação-da-main-depois-do-pr-112)); o aceite formal não foi registrado, e nada
+a dispara ainda. Não existe integração com um provedor real, e nenhuma chamada ao PagBank foi feita.
 `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
 
@@ -332,7 +334,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | PAY-01 | Domínio de pagamentos | `Payment`, `Money`, estados e transições testados | GOV-04, GOV-05 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 109, merge `99c8b14`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-109); [registro](#preço-no-catálogo-e-domínio-de-pagamentos-pay-01)). Preço, moeda e período no catálogo `plans`, com o banco recusando um plano pago sem preço; `Money` em centavos inteiros; `Payment` com a máquina de estados comparada nos 49 pares, o Pix e os cartões com regras próprias e um único caminho para `CONFIRMED`, que exige o valor e a moeda exatos; dinheiro que não cabe na cobrança vira divergência, sem mudar o estado. Só domínio e catálogo: sem tabela de pagamentos, sem chamada ao provedor e sem rota |
 | PAY-02 | Persistência | RLS, constraints, idempotência, cobrança única em aberto | PAY-01, ISO-02 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 110, merge `a87438c`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-110); [registro](#persistência-de-pagamentos-pay-02), [desenho](architecture/PAYMENTS.md)). Três tabelas com RLS forçado: pagamentos, histórico de estados escrito pelo próprio banco e divergências financeiras; a mesma chave nunca cria dois pagamentos, uma organização tem uma cobrança em aberto por vez, o desfecho não volta atrás e nada financeiro é apagado. Sem caso de uso, rota, evento de auditoria ou chamada ao provedor |
 | PAY-03 | Criação de cobrança (gateway simulado) | Três passos sem transação aberta em HTTP; somente OWNER | PAY-02 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 111, merge `a0a4372`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-111); [registro](#criação-de-cobranças-com-provedor-simulado-pay-03), [desenho](architecture/PAYMENTS.md)). Contratar e consultar uma cobrança, só para o Proprietário, pelo preço do servidor; nenhuma transação aberta durante a chamada; clique duplo e corrida não cobram duas vezes; uma resposta perdida bloqueia outra cobrança. O provedor é simulado, não move dinheiro e não sobe em endereço público. A contratação ainda não ativa o plano (`PAY-04`) |
-| PAY-04 | Confirmação e ativação | Transação única; ativação idempotente | PAY-03, ENT-04 | `Entregue para revisão` | Branch `feat/payment-confirmation` ([registro](#confirmação-do-pagamento-e-ativação-do-pro-pay-04), [desenho](architecture/PAYMENTS.md), seção 3). O provedor é consultado sem transação aberta; confirmação, período PRO de 30 dias e auditoria são gravados juntos ou nenhum é; doze confirmações simultâneas geram uma ativação. Pagamento duplicado, tardio ou de outro valor fica registrado e não ativa nada. Organização suspensa recebe o que pagou e continua suspensa. **Nada dispara a confirmação ainda** (`PAY-05`, `PAY-06`), e o provedor é simulado |
+| PAY-04 | Confirmação e ativação | Transação única; ativação idempotente | PAY-03, ENT-04 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 112, merge `b59798d`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-112); [registro](#confirmação-do-pagamento-e-ativação-do-pro-pay-04), [desenho](architecture/PAYMENTS.md), seção 3). O provedor é consultado sem transação aberta; confirmação, período PRO de 30 dias e auditoria são gravados juntos ou nenhum é; doze confirmações simultâneas geram uma ativação. Pagamento duplicado, tardio ou de outro valor fica registrado e não ativa nada. Organização suspensa recebe o que pagou e continua suspensa. **Nada dispara a confirmação ainda** (`PAY-05`, `PAY-06`), e o provedor é simulado |
 | PAY-05 | Notificações financeiras | Autenticidade oficial; lookup restrito; consulta autenticada antes de ativar | PAY-04, PAY-00 | `Pendente` | — |
 | PAY-06 | Reconciliação | Resultado desconhecido resolvido por consulta; sem cobrança duplicada | PAY-04 | `Pendente` | Traz também o Pix vencido que libera a organização e, se aprovado, a consulta antes de trocar de meio (`R-20`) |
 | PAY-07 | Adapter PagBank — Pix | QR Code, copia e cola, validade, status | PAY-05, PAY-00 | `Pendente` | — |
@@ -2342,6 +2344,20 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 112
+
+Sobre `b59798d`, merge da confirmação do pagamento com a ativação do PRO (`feat/payment-confirmation`,
+`PAY-04`) feito pelo responsável em 2026-12-29.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff c19c40a origin/main` | Vazio: a `main` é igual ao último commit revisado no PR 112 |
+| Pipeline do commit de merge | GitHub Actions, check runs de `b59798d` | **10 de 10 com sucesso.** [`CI`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52503100851): os oito jobs, incluídos os dois da interface. [`CodeQL`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52503100996): as duas análises |
+| PRs abertos | `GET /pulls?state=open` | Nenhum no momento da verificação |
+
+O `PAY-04` fica `Entregue para revisão`, em `main`, até o aceite do responsável. Os indicadores do projeto não
+mudam por causa do merge.
 
 ### Verificação da `main` depois do PR 111
 

@@ -891,7 +891,9 @@ check runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois
 (`PAY-02`, seção 13.13), no PR 110 (merge `a87438c`), do mesmo modo
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-110)). A criação de cobranças com
 provedor simulado (`PAY-03`, seção 13.14) foi integrada no PR 111 (merge `a0a4372`), também com os 10 check
-runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-111)). Continuam com o
+runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-111)), e a confirmação com a
+ativação do PRO (`PAY-04`, seção 13.15), no PR 112 (merge `b59798d`), do mesmo modo
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-112)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram
