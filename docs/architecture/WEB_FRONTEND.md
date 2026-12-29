@@ -1280,7 +1280,7 @@ e a alteração aparece na auditoria. O nome em si não vai para a trilha.
 | `api/people-directory.js`, `api/organization-collaborators.js` | Os nomes das pessoas de uma organização, que eram da página do projeto |
 | `components/role-without-access.js` | O estado de uma página que o papel da pessoa não abre |
 | `components/organization-status.js` | O selo da situação de uma organização |
-| `components/organization-nav.js` | Ganhou as duas seções. No telefone a linha rola de lado, e a seção aberta fica sempre à vista |
+| `components/organization-nav.js` | Ganhou as duas seções. No telefone a linha rola de lado, e a seção aberta fica sempre à vista: a linha é posicionada ao ser desenhada e de novo quando a fonte chega, porque os nomes mudam de largura |
 | `components/loaded-region.js` | Uma região pode receber um valor já lido (`show`), sem pedir de novo |
 | `utils/names.js` | Como um nome é normalizado, igual ao que o backend faz |
 | `utils/dates.js` | O começo e o fim de um dia do calendário, no fuso da pessoa (`calendarDayBounds`) |

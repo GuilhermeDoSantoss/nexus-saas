@@ -39,14 +39,18 @@
 > formal acceptance is not recorded. The confirmation of a payment and the activation of the PRO plan,
 > in one transaction (`PAY-04`), were merged by pull request 112, on the same day (merge `b59798d`,
 > pipeline green); the formal acceptance is not recorded. What triggers them, the reconciliation of
-> payments without an outcome (first part of `PAY-06`), is under review.
+> payments without an outcome (first part of `PAY-06`), was merged by pull request 113, on the same day
+> (merge `6f5acb0`); the formal acceptance is not recorded. In that merge one browser test found a defect
+> of the interface that depends on when the typeface arrives, corrected in its own pull request.
 > No integration with a real payment provider exists yet. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2026-12-29 · **Estado do repositório:** `main` em `b59798d` (PRs até o 112
-integrados pelo responsável), com o pipeline verde: 10 de 10 check runs, incluídos a imagem e o
-smoke test ([verificação](#verificação-da-main-depois-do-pr-112)). No merge do PR 100, 1 dos 474
+**Última atualização:** 2026-12-29 · **Estado do repositório:** `main` em `6f5acb0` (PRs até o 113
+integrados pelo responsável). Nesse merge, 1 dos 1.600 testes de navegador falhou por um defeito real da
+interface no telefone, sem relação com o conteúdo do PR 113; a correção está na branch
+`fix/section-nav-late-typeface` ([causa e correção](#verificação-da-main-depois-do-pr-113)). O último commit
+com o pipeline verde é `b59798d` ([verificação](#verificação-da-main-depois-do-pr-112)). No merge do PR 100, 1 dos 474
 testes de navegador tinha falhado por um defeito do verificador de acessibilidade dos próprios
 testes, e não de uma tela; o PR 101 corrigiu o verificador, que passou a analisar a página em
 repouso ([causa e correção](#verificação-da-main-depois-do-pr-100)). A `main` tem todo o backend previsto antes de
@@ -93,9 +97,10 @@ PR 111, no mesmo dia ([registro](#criação-de-cobranças-com-provedor-simulado-
 confirmação do pagamento com a ativação do PRO, numa transação só (`PAY-04`), foi integrada no PR 112, no
 mesmo dia ([registro](#confirmação-do-pagamento-e-ativação-do-pro-pay-04),
 [verificação da `main`](#verificação-da-main-depois-do-pr-112)); o aceite formal não foi registrado. Quem a
-dispara é a reconciliação dos pagamentos sem desfecho, primeira parte do `PAY-06`, em revisão
-([registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte)). Não existe integração com
-um provedor real, e nenhuma chamada ao PagBank foi feita.
+dispara é a reconciliação dos pagamentos sem desfecho, primeira parte do `PAY-06`, integrada no PR 113, no
+mesmo dia ([registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte),
+[verificação da `main`](#verificação-da-main-depois-do-pr-113)); o aceite formal não foi registrado. Não
+existe integração com um provedor real, e nenhuma chamada ao PagBank foi feita.
 `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
 
@@ -339,7 +344,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | PAY-03 | Criação de cobrança (gateway simulado) | Três passos sem transação aberta em HTTP; somente OWNER | PAY-02 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 111, merge `a0a4372`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-111); [registro](#criação-de-cobranças-com-provedor-simulado-pay-03), [desenho](architecture/PAYMENTS.md)). Contratar e consultar uma cobrança, só para o Proprietário, pelo preço do servidor; nenhuma transação aberta durante a chamada; clique duplo e corrida não cobram duas vezes; uma resposta perdida bloqueia outra cobrança. O provedor é simulado, não move dinheiro e não sobe em endereço público. A contratação ainda não ativa o plano (`PAY-04`) |
 | PAY-04 | Confirmação e ativação | Transação única; ativação idempotente | PAY-03, ENT-04 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 112, merge `b59798d`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-112); [registro](#confirmação-do-pagamento-e-ativação-do-pro-pay-04), [desenho](architecture/PAYMENTS.md), seção 3). O provedor é consultado sem transação aberta; confirmação, período PRO de 30 dias e auditoria são gravados juntos ou nenhum é; doze confirmações simultâneas geram uma ativação. Pagamento duplicado, tardio ou de outro valor fica registrado e não ativa nada. Organização suspensa recebe o que pagou e continua suspensa. Quem dispara a confirmação é a reconciliação (`PAY-06`) e, depois, a notificação (`PAY-05`). O provedor é simulado |
 | PAY-05 | Notificações financeiras | Autenticidade oficial; lookup restrito; consulta autenticada antes de ativar | PAY-04, PAY-00 | `Pendente` | — |
-| PAY-06 | Reconciliação | Resultado desconhecido resolvido por consulta; sem cobrança duplicada | PAY-04 | `Em andamento` | **Primeira parte em revisão, em 2026-12-29** (branch `feat/payment-reconciliation`; [registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte), [desenho](architecture/PAYMENTS.md), seção 4): uma rotina da aplicação pergunta ao provedor por todo pagamento sem desfecho, com a concorrência resolvida no banco; o Pix que ninguém pagou libera a organização; quem espera com a página aberta tem resposta em segundos; dois alertas e o [runbook](operations/runbooks/payment-without-outcome.md). **Falta, na segunda parte:** o tratamento operacional auditado (divergência, devolução, chargeback e o cartão sem referência), o alerta das divergências e a auditoria do fim do PRO. O `R-20` não está incluído: aguarda decisão |
+| PAY-06 | Reconciliação | Resultado desconhecido resolvido por consulta; sem cobrança duplicada | PAY-04 | `Em andamento` | **Primeira parte integrada na `main` em 2026-12-29** pelo responsável (PR 113, merge `6f5acb0`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-113); [registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte), [desenho](architecture/PAYMENTS.md), seção 4): uma rotina da aplicação pergunta ao provedor por todo pagamento sem desfecho, com a concorrência resolvida no banco; o Pix que ninguém pagou libera a organização; quem espera com a página aberta tem resposta em segundos; dois alertas e o [runbook](operations/runbooks/payment-without-outcome.md). **Falta, na segunda parte:** o tratamento operacional auditado (divergência, devolução, chargeback e o cartão sem referência), o alerta das divergências e a auditoria do fim do PRO. O `R-20` não está incluído: aguarda decisão |
 | PAY-07 | Adapter PagBank — Pix | QR Code, copia e cola, validade, status | PAY-05, PAY-00 | `Pendente` | — |
 | PAY-08 | Adapter PagBank — crédito | Aprovação, recusa, consulta após timeout | PAY-07 | `Pendente` | — |
 | PAY-09 | Adapter PagBank — débito com 3DS | Desafio, recusa, alternativa de método | PAY-08 | `Pendente` | — |
@@ -2412,6 +2417,45 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 113
+
+Sobre `6f5acb0`, merge da reconciliação dos pagamentos sem desfecho (`feat/payment-reconciliation`, primeira
+parte do `PAY-06`) feito pelo responsável em 2026-12-29.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff 0018064 origin/main` | Vazio: a `main` é igual ao último commit revisado no PR 113 |
+| A mesma árvore antes do merge | Checks do PR 113 em `0018064` | 11 de 11 com sucesso, incluído o teste que depois falhou |
+| Pipeline do commit de merge | GitHub Actions, check runs de `6f5acb0` | [`CodeQL`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52620723827) com sucesso nas duas análises. [`CI`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52620723825): **seis jobs com sucesso, um com falha e um pulado.** `Frontend lint, tests and build` falhou em 1 dos 1.600 testes de navegador (1.367 aprovados, 232 ignorados): `settings.spec.js`, "is the last section of the organization, and stays in sight on a phone", no projeto de telefone. A imagem e o smoke test dependem desse job e por isso não rodaram |
+| PRs abertos | `GET /pulls?state=open` | Nenhum no momento da verificação |
+
+**Causa raiz: a tela, e não o teste.** No telefone, a linha com as seções da organização rola de lado, e a página
+a posiciona para que a seção aberta fique à vista. Ela fazia isso uma vez, ao ser desenhada, com as letras que
+houvesse. A Inter é servida com `font-display: swap`: enquanto não chega, o texto aparece na fonte reserva. Quando
+chega, os nomes mudam de largura e a linha continuava onde estava, com a seção aberta cortada na borda. No CI,
+68% de "Configurações" ficou visível. Depende de qual das duas coisas acontece primeiro, por isso a mesma árvore
+passou no PR. Para quem usa, é mais provável na primeira visita, quando a fonte ainda não está no navegador. O
+defeito existe desde o `WEB-10` (PR 107), que criou a sexta seção, e não tem relação com os pagamentos.
+
+**Correção (branch `fix/section-nav-late-typeface`):** a linha é posicionada de novo quando a fonte termina de
+carregar (`document.fonts.ready`), em `shared/components/organization-nav.js`, o componente de todas as páginas de
+uma organização. Se a fonte não chegar, nada muda: a linha já está no lugar. O teste novo não conta com a sorte:
+segura a fonte, usa uma reserva mais estreita, confere que a linha de fato alargou e só então mede.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Reprodução, antes da correção | `settings.spec.js`, "stays in sight on a phone when the typeface arrives after the page" | Reprova sempre, com a mensagem do CI: 47% da seção visível |
+| O mesmo teste e o que falhou no CI, com a correção | `npx playwright test ... --repeat-each 15`, projeto de telefone | 30 de 30 aprovados |
+| Lint da interface | `npm run lint` | Sem achados |
+| Testes de módulos | `npm test` | 1.819 em 71 arquivos, 0 falhas (inalterados) |
+| Navegador sobre o build | Os projetos de `npm run e2e`: desktop e telefone | **1.369 aprovados, 233 ignorados, 0 falhas** (eram 1.368 e 232: o teste novo roda no telefone e é pulado no desktop) |
+
+O job que falhou não foi reexecutado: uma segunda execução verde não corrigiria a causa e apagaria da página do
+commit o sinal do defeito. A imagem e o smoke test da `main` voltam a rodar no merge desta correção.
+
+A primeira parte do `PAY-06` fica em `main` até o aceite do responsável; o item continua `Em andamento` até a
+segunda parte. Os indicadores do projeto não mudam por causa do merge.
 
 ### Verificação da `main` depois do PR 112
 
