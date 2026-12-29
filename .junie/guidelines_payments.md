@@ -11,10 +11,11 @@ Ler junto com `guidelines_security.md` e `guidelines_database.md`.
 
 ## 0. Estado da verificação do provedor
 
-A documentação oficial do PagBank foi consultada em 2026-12-20. O resultado, com a URL de cada
-fonte, está em `docs/adr/ADR-007-payment-integration-strategy.md`, seção "Validação documental
-do contrato PagBank", que separa **fato documentado**, **inferência** e **não localizado**.
-Nenhuma chamada às APIs do provedor foi feita: **a integração não está homologada**.
+A documentação oficial do PagBank foi consultada em 2026-12-20 e reconferida em 2026-12-29. O
+resultado, com a URL de cada fonte, está em `docs/adr/ADR-007-payment-integration-strategy.md`,
+seção "Validação documental do contrato PagBank", que separa **fato documentado**, **inferência** e
+**não localizado**, e na "Reconferência de 2026-12-29", que lista onde as páginas do provedor divergem
+entre si. Nenhuma chamada às APIs do provedor foi feita: **a integração não está homologada**.
 
 A partir dessa validação, **[validar]** nestas diretrizes significa "conferir no ADR-007 e, se
 lá constar como inferência, parcial ou não localizado, provar em sandbox antes de implementar".
@@ -24,8 +25,8 @@ provedor a partir de memória ou de fontes não oficiais.
 Seguem **sem prova** (dependem de sandbox): header e comportamento de idempotência em
 `POST /orders`; mecanismo de autenticidade que acompanha as notificações de `notification_urls`
 e política de reenvio; pedido de débito com cartão cifrado e 3DS interno; cancelamento no
-provedor de Pix não pago; simulação de expiração de Pix e de cartão em análise; habilitação dos
-três meios na conta.
+provedor de Pix não pago; validade de 30 minutos do Pix; simulação de expiração de Pix e de cartão em
+análise; habilitação dos três meios na conta.
 
 O contrato detalhado do adapter (campos efetivamente usados, exemplos sem dados sensíveis) será
 registrado em `docs/api/` quando o adapter for implementado.
@@ -92,9 +93,12 @@ stateDiagram-v2
 - Reaplicar a mesma transição terminal é **no-op idempotente** (não erro), para tolerar
   notificação repetida e confirmação concorrente.
 - Notificação fora de ordem nunca regride estado: terminal não volta para não terminal.
-- Estornos e chargebacks: **documentados, não implementados no P0**. O comportamento-alvo
-  (estados adicionais e efeito na assinatura) fica em ADR antes de considerar o sistema
-  financeiramente pronto para produção.
+- **Dinheiro recebido e estado da cobrança são fatos separados** (`GOV-39`): pagamento tardio, em
+  duplicidade ou com valor divergente é registrado como divergência financeira, com auditoria e
+  alerta; o estado terminal não regride e nada é ativado por esse caminho.
+- Estornos e chargebacks: no P0, **procedimento operacional auditado**, sem automação e sem movimentar
+  dinheiro real. O comportamento-alvo está no ADR-012, e o sistema não está financeiramente pronto
+  para produção sem ele.
 
 ### Mapeamento com o provedor
 
@@ -102,6 +106,9 @@ stateDiagram-v2
   com os status oficiais **[validar]**.
 - Status desconhecido do provedor → manter `PROCESSING`, logar `WARN` e alertar. Nunca
   assumir aprovação.
+- Erro do provedor é classificado pelo **código do corpo**, e não só pelo status HTTP: o limite de
+  requisições pode chegar como `400` (`40004`). Corpo irreconhecível é resultado desconhecido, nunca
+  recusa.
 - Não inventar status e apresentá-lo como oficial.
 
 ## 4. Arquitetura
@@ -139,7 +146,8 @@ TX2: gravar ProviderReference + novo status → auditoria → commit
 - Falha entre `TX1` e `TX2` (crash, timeout, resposta perdida) deixa a cobrança em `CREATED`
   ou `PROCESSING` com referência interna conhecida. A documentação do provedor **não oferece
   consulta pela referência interna** (`reference_id`); as consultas exigem o identificador
-  gerado pelo provedor. Recuperação, conforme o ADR-007: repetir a mesma requisição com a mesma
+  gerado pelo provedor. Recuperação, conforme o ADR-007 (seção 3): **ainda dentro da requisição
+  original**, porque os dados do pagador não são guardados, repetir a mesma requisição com a mesma
   chave de idempotência do provedor **[validar em sandbox]**, usar a notificação (que traz a
   referência interna) para obter o identificador e, sem identificador, manter `PROCESSING` com
   alerta operacional.

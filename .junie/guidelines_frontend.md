@@ -200,8 +200,8 @@ frontend/
   não é guardado em lugar nenhum. Link que abre outra aba a partir de uma página assim leva
   `rel="noopener"`.
 - Abrir um link nunca executa uma alteração: a alteração sai de um botão que a pessoa aciona.
-- Dados de cartão: capturados e protegidos pelo mecanismo oficial do provedor (a validar na
-  documentação oficial); nunca enviados em claro ao backend do Nexus, nunca logados no console.
+- Dados de cartão: cifrados no navegador pelo mecanismo oficial do provedor (ADR-007, seção 9);
+  nunca enviados em claro ao backend do Nexus, nunca logados no console.
 - Sem `console.log` de dados de negócio em build de produção.
 
 ## 5. UX obrigatória

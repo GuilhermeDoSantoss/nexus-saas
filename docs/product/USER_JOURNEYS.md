@@ -222,9 +222,10 @@ flowchart TD
 
 **Objetivo:** ampliar a capacidade sem sair da plataforma e sem risco de cobrança duplicada.
 
-Preço fictício proposto: R$ 49,90 por 30 dias, pagamento único (pendente de aprovação). O
-comportamento específico do provedor (estados, 3DS, sandbox) ainda precisa ser confirmado na
-documentação oficial do PagBank.
+Preço fictício: R$ 49,90 por 30 dias, pagamento único (aprovado para desenvolvimento e homologação,
+`GOV-38`). O comportamento específico do provedor (estados, 3DS) foi conferido na documentação oficial
+do PagBank ([ADR-007](../adr/ADR-007-payment-integration-strategy.md)) e ainda precisa ser provado em
+sandbox.
 
 ### Tronco comum
 

@@ -253,7 +253,7 @@ módulos porque o registro de identidade e a resolução de tenant só fazem sen
 
 | # | Título proposto | Microtarefas | Depende de |
 |---|---|---|---|
-| 45 | `docs(payments): record verified provider contract and sandbox constraints` | PAY-00 | acesso à documentação e conta de sandbox |
+| 45 | `docs(payments): record verified provider contract and sandbox constraints`. Sai como commit próprio **no mesmo PR do item 46**, antes do código: é documentação que o domínio usa, e um PR só de documentos ficaria sem função. As provas em sandbox do `PAY-00` continuam pendentes | PAY-00 | acesso à documentação; a conta de sandbox só para as provas |
 | 46 | `feat(payments): model payment aggregate and state machine` | PAY-01 | 17 |
 | 47 | `feat(payments): persist payments with idempotency and tenant isolation` | PAY-02 | 46, 14 |
 | 48 | `feat(payments): create charges through a simulated gateway` | PAY-03 | 47 |

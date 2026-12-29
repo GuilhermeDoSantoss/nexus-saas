@@ -205,7 +205,7 @@ Logo:
 
 | Variável | Origem pretendida | Valor |
 |---|---|---|
-| Preço do PRO | Catálogo (proposta fictícia: R$ 49,90 por 30 dias) | Fictício, pendente de aprovação |
+| Preço do PRO | Catálogo (R$ 49,90 por 30 dias) | Fictício, aprovado para homologação (`GOV-38`); não validado com clientes |
 | Número de organizações | Cenários (pessimista, base, otimista) | A definir como cenário |
 | Conversão FREE → PRO | Métrica M7 ou premissa de cenário | Não medido |
 | Taxa de recontratação | Premissa de cenário | Não medido |

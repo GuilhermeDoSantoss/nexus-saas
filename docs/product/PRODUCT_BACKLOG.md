@@ -280,6 +280,6 @@ capacidade aprovada e replanejar datas em vez de reduzir testes (risco R-04 em
 | Dados do pagador (`GOV-19`) e política de conteúdo do checkout (`GOV-20`) — **decididas em 2026-12-20**; lista de origens do provedor a validar em sandbox | PAY-C, PAY-D, PAY-E, WEB-G | [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seções 10 e 11 |
 | Baseline de versões da stack | FND-A | ADR de baseline |
 | Aprovação da matriz de permissões | ACC-A e tudo que depende de autorização | [Matriz](ACCESS_CONTROL_MATRIX.md) |
-| Aprovação das máquinas de estado | TSK-B, PAY-A | [Regras de domínio](DOMAIN_RULES.md) |
-| Aprovação do preço e período fictícios do PRO | ENT-A, PAY-A | [Regras de domínio](DOMAIN_RULES.md) |
-| Conta sandbox e leitura da documentação do provedor | PAY-0 em diante | [ADR-007](../adr/ADR-007-payment-integration-strategy.md) |
+| Máquinas de estado — **tarefas decididas em 2026-12-25 (`GOV-05`); estados de pagamento aprovados em 2026-12-27** | TSK-B, PAY-A | [Regras de domínio](DOMAIN_RULES.md) |
+| Preço e período fictícios do PRO — **decididos em 2026-12-27 (`GOV-38`)** | ENT-A, PAY-A | [Regras de domínio](DOMAIN_RULES.md) |
+| Conta sandbox (**pendente**) e leitura da documentação do provedor (**feita em 2026-12-20, reconferida em 2026-12-29**) | PAY-0 em diante | [ADR-007](../adr/ADR-007-payment-integration-strategy.md) |

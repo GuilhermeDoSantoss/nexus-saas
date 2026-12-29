@@ -39,8 +39,9 @@ Cada execução registra o commit testado, a data, o ambiente e quem executou.
 - [ ] Testes adversariais de isolamento com PostgreSQL real aprovados.
 - [ ] Realm de desenvolvimento do Keycloak reproduzível, com usuários sintéticos.
 - [ ] Credenciais de sandbox do provedor configuradas fora do repositório.
-- [ ] Limitações conhecidas do sandbox registradas (métodos, cartões de teste, 3DS), conforme
-      documentação oficial do PagBank, a validar.
+- [ ] Limitações conhecidas do sandbox registradas (métodos, cartões de teste, 3DS). As publicadas pelo
+      PagBank estão no [ADR-007](../adr/ADR-007-payment-integration-strategy.md), conferidas em 2026-12-29;
+      faltam as que só o uso do sandbox revela.
 - [ ] Dados sintéticos das duas organizações definidos (seção 4).
 - [ ] Nenhum defeito crítico ou alto conhecido em aberto.
 
@@ -106,8 +107,9 @@ Status de todos os cenários: **Não executado**.
 | HML-NEG-16 | Organização suspensa | Toda operação de negócio na organização, leitura ou mutação, pelo BFF e pela API de integração, recebe `403` com código específico; os dados ficam preservados; a organização continua na lista da identidade, com o estado `SUSPENDED`; a assinatura não muda (decisão `GOV-15`). O procedimento para suspender no teste depende do ator e do contrato de suspensão, ainda não definidos |
 
 A simulação de respostas do provedor nos cenários HML-NEG-09 a HML-NEG-13 segue os recursos de sandbox
-descritos na documentação oficial do PagBank, **a validar**; o que o sandbox não permitir
-simular é coberto por testes automatizados com respostas controladas e registrado como limitação.
+descritos na documentação oficial do PagBank. No Pix, o simulador escolhe o resultado pelo **valor** da
+cobrança, e não há simulação publicada de expiração nem de pagamento tardio. O que o sandbox não
+permitir simular é coberto por testes automatizados com respostas controladas e registrado como limitação.
 
 ## 7. Evidências a coletar
 

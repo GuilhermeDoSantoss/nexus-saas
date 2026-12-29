@@ -68,7 +68,7 @@
 | VERT-NFR-01 Isolamento demonstrável | ISO | Autorização por membership + Row-Level Security; recurso de outro tenant responde `404` | P0 | UAT-VERT-15 |
 | VERT-NFR-02 Auditoria imutável | AUD | Trilha append-only | P0 | UAT-VERT-04, HML-22 |
 | VERT-NFR-03 Persistência e recuperação | OBS | Backup e restore validados em ambiente isolado | P0 | HML-23, HML-24 |
-| VERT-NFR-04 Sem armazenar dados de cartão | PAY | Captura protegida pelo mecanismo oficial do provedor, a validar na documentação do PagBank | P0 | HML-15 (inspeção) |
+| VERT-NFR-04 Sem armazenar dados de cartão | PAY | Cartão cifrado no navegador pelo mecanismo oficial do provedor (ADR-007, seção 9), a provar em sandbox | P0 | HML-15 (inspeção) |
 | VERT-NFR-05 Erros padronizados | API | Problem Details (RFC 9457) | P0 | UAT-VERT-07, UAT-VERT-08 |
 | VERT-NFR-06 Limites de requisição previsíveis | API | Limite documentado e resposta `429` | P0 (valor inicial definido no `SEC-02`: [limitação de taxa](../security/RATE_LIMITING.md)) | UAT-VERT-07 |
 

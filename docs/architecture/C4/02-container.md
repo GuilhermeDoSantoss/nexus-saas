@@ -125,7 +125,8 @@ flowchart TB
 ## Limitações desta visão
 
 - As interações do browser com o SDK do provedor (proteção de cartão e 3DS) e o formato da
-  notificação financeira dependem de validação na documentação oficial do PagBank.
+  notificação financeira foram conferidos na documentação oficial do PagBank; falta a prova em
+  sandbox.
 - A página de checkout é a única que carrega script de terceiro (o SDK do provedor). A política
   de conteúdo dedicada e mínima dessa rota foi decidida em 2026-12-20 (`GOV-20`) e ainda não
   está implementada: a documentação do provedor confirma só a origem do script; as origens de

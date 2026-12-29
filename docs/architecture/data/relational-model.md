@@ -327,8 +327,9 @@ foi criado**: os índices existentes bastam
 6. **Uma cobrança em aberto por organização:** o
    [ADR-007](../../adr/ADR-007-payment-integration-strategy.md) propõe um índice único parcial
    sobre estados não terminais, tornando a regra inviolável. Consequência aceita: trocar de
-   método com um Pix pendente exige cancelar a cobrança anterior no mesmo fluxo. O índice entra
-   na tabela acima quando o ADR for aceito.
+   método com um Pix pendente exige cancelar a cobrança anterior no mesmo fluxo. O controle de uma
+   cobrança aberta por organização foi pedido pelo responsável em 2026-12-27; o índice nasce com a
+   tabela, no `PAY-02`.
 7. **Representação de `subscriptions`:** o blueprint define o status armazenado como
    `ACTIVE`/`SUSPENDED`. O vencimento do período não é um status: o plano vigente é calculado
    pela vigência ([ADR-012](../../adr/ADR-012-subscription-expiration-and-reversals.md)). O

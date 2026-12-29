@@ -2,17 +2,18 @@
 
 > **Summary (EN):** State machines for Task, Payment, Organization, Invitation, Membership and
 > Subscription. Every transition not drawn here is invalid and must be rejected by the domain.
-> The machines are proposals pending approval, except what the project owner decided on
-> 2026-12-20: the effect of a suspended organization and the meaning of the subscription
-> statuses (`GOV-15`), and the role scopes used by the membership rules (`GOV-16`). Payment
-> states are internal; their mapping to the provider's official statuses is in ADR-007, validated
-> against the official documentation and not yet proven in the sandbox.
+> The machines are proposals pending approval, except what the project owner decided: the effect of
+> a suspended organization and the meaning of the subscription statuses (`GOV-15`), the role scopes
+> used by the membership rules (`GOV-16`), the task machine (`GOV-05`) and the payment states, of
+> which the last four are terminal (2026-12-27). Payment states are internal; their mapping to the
+> provider's official statuses is in ADR-007, validated against the official documentation and not
+> yet proven in the sandbox.
 
 Status: a máquina de tarefas (seção 1) foi **decidida em 2026-12-25** (`GOV-05`, com `BLOCKED →
-DONE`) e é implementada pelo `TSK-01`. As demais máquinas abaixo são **propostas pendentes de aprovação**,
-exceto o que foi **decidido em 2026-12-20**: o efeito da organização suspensa e o significado
-dos status da assinatura (`GOV-15`, seções 3, 6 e 7) e o alcance dos papéis nas regras de
-membership (`GOV-16`, seção 5).
+DONE`) e é implementada pelo `TSK-01`. A de pagamentos (seção 2) teve os estados **aprovados em
+2026-12-27**. As demais máquinas abaixo são **propostas pendentes de aprovação**, exceto o que foi
+**decidido em 2026-12-20**: o efeito da organização suspensa e o significado dos status da assinatura
+(`GOV-15`, seções 3, 6 e 7) e o alcance dos papéis nas regras de membership (`GOV-16`, seção 5).
 
 Regra comum: transição não desenhada é inválida. O domínio rejeita a transição com erro de
 domínio, a API responde com Problem Details e nenhum estado é alterado. Toda transição relevante
@@ -83,7 +84,7 @@ stateDiagram-v2
 | Estado | Significado | Terminal |
 |---|---|---|
 | `CREATED` | Intenção de cobrança persistida com sua `Idempotency-Key`; o provedor ainda não respondeu | Não |
-| `AWAITING_PAYMENT` | Cobrança existe no provedor e depende do pagador (pagar o Pix, concluir a autenticação do cartão) | Não |
+| `AWAITING_PAYMENT` | Cobrança existe no provedor e depende do pagador: um Pix gerado e ainda não pago. O desafio 3DS do débito acontece antes de a cobrança existir (ADR-007, seção 9), então não passa por aqui | Não |
 | `PROCESSING` | Resultado ainda não conhecido: análise do provedor, timeout ou resposta perdida. Exige reconciliação por consulta autenticada | Não |
 | `CONFIRMED` | Pagamento confirmado por evidência obtida diretamente do provedor | Sim |
 | `DECLINED` | Recusado pelo provedor ou pelo emissor | Sim |
@@ -99,6 +100,10 @@ Regras adicionais:
   `PROCESSING` e pela verificação.
 - **Estados terminais absorvem repetições:** notificação duplicada ou fora de ordem que chegue
   a um pagamento em estado terminal é um no-op idempotente, registrado mas sem efeito.
+- **Dinheiro recebido não é repetição** (`GOV-39`): se a consulta ao provedor mostra como paga uma
+  cobrança `DECLINED`, `EXPIRED` ou `CANCELED`, o estado não regride e nada é ativado, mas o
+  recebimento é registrado como divergência financeira, com auditoria e alerta. O mesmo vale para
+  valor ou moeda diferentes dos cobrados, que nunca confirmam o pagamento.
 - **`PROCESSING` bloqueia nova tentativa** que possa gerar outra cobrança até a reconciliação
   concluir.
 - **Ativação do PRO** ocorre na mesma transação da transição para `CONFIRMED`.
@@ -110,9 +115,10 @@ Limitações:
   [seção 4 do ADR-007](../../adr/ADR-007-payment-integration-strategy.md), validada na
   documentação oficial em 2026-12-20 e ainda não provada em sandbox. Nenhum estado do provedor é
   afirmado aqui.
-- Estorno e chargeback acontecem **depois** de `CONFIRMED` e não estão modelados nesta
-  proposta. O tratamento precisa ser definido antes de considerar o sistema financeiramente
-  pronto para produção.
+- Estorno e chargeback acontecem **depois** de `CONFIRMED` e não são estados desta máquina. No P0 o
+  tratamento é um procedimento operacional auditado (`GOV-39`); o comportamento-alvo da automação está
+  no [ADR-012](../../adr/ADR-012-subscription-expiration-and-reversals.md). Sem ela o sistema não está
+  financeiramente pronto para produção.
 
 ## 3. Organization
 
@@ -266,11 +272,11 @@ recusado.
 
 ## Pontos a confirmar com o responsável pelo projeto
 
-1. Conjunto de estados e transições de `Task` (inclusive a existência de `BLOCKED` e a
-   reabertura de `DONE`).
-2. Se `CANCELED` de `Task` deve permanecer terminal.
-3. Transições diretas de `Payment` (em especial `PROCESSING → AWAITING_PAYMENT` e
-   `CREATED → CANCELED`).
+1. ~~Conjunto de estados e transições de `Task`~~: decidido no `GOV-05` (seção 1).
+2. ~~Se `CANCELED` de `Task` deve permanecer terminal~~: decidido no `GOV-05`: sim.
+3. Transições diretas de `Payment`. Os estados e os terminais foram aprovados em 2026-12-27; as
+   transições, que o responsável pediu que fossem definidas explicitamente, são as do diagrama da
+   seção 2 e vão ao aceite com o `PAY-01`.
 4. ~~Ator e contrato da suspensão e da reativação de organização~~: decidido no `GOV-21`
    (operador da plataforma, por runbook, com histórico e auditoria na mesma transação) e
    implementado no `ORG-04` ([suspensão](../ORGANIZATION_SUSPENSION.md)).
@@ -278,15 +284,16 @@ recusado.
    fala em bloquear as operações de negócio, e a política única adotada nega leituras e
    mutações. É a alternativa a aplicar se o responsável preferir que os membros continuem
    consultando os dados enquanto a organização está suspensa.
-6. **Período do PRO durante a suspensão da organização.** Não decidido. Padrão documentado: o
-   período é de calendário e não é pausado; compensação comercial fica fora do P0
+6. ~~Período do PRO durante a suspensão da organização~~: decidido no `GOV-14`: o período é de
+   calendário e não é pausado; compensação comercial fica fora do P0
    ([ADR-012](../../adr/ADR-012-subscription-expiration-and-reversals.md)).
 7. **Saída de uma assinatura `SUSPENDED`.** Não decidido se a mesma assinatura pode voltar a
    `ACTIVE` (por exemplo, disputa revertida) nem se uma nova contratação deve ser bloqueada
    depois de um chargeback.
-8. **Fluxos de sistema durante a suspensão da organização** (confirmação de um pagamento
-   iniciado antes da suspensão, registro de vencimento). Não decidido. Continua valendo a regra
-   do ADR-007 de nunca descartar em silêncio um pagamento recebido.
+8. ~~Confirmação de um pagamento durante a suspensão da organização~~: decidido no `GOV-39`: o
+   pagamento válido é confirmado e o período ativado, com o bloqueio preservado. O registro de
+   vencimento durante a suspensão segue a mesma lógica: é do sistema, e não uma operação da
+   organização.
 
 Decidido em 2026-12-20 e retirado desta lista: os status armazenados da assinatura
 (`ACTIVE`/`SUSPENDED`), o significado de `SUSPENDED` e a relação com o vencimento do período

@@ -5,9 +5,14 @@
 > lookup by provider reference, queries the provider with authenticated credentials, verifies
 > reference, amount, currency and status, and only then — in one tenant transaction and under a
 > row lock — confirms the payment and activates PRO. Duplicate and out-of-order notifications
-> are no-ops. Reconciliation by polling covers the case where no notification arrives.
+> are no-ops. Money that arrives for a charge already closed here, or for an organization that already
+> has a PRO period, is recorded as a financial divergence and never activates anything by itself.
+> Reconciliation by polling covers the case where no notification arrives; the provider can only be
+> queried by its own identifiers.
 
-Status: Proposta inicial — sem código implementado.
+Status: desenho conciliado em 2026-12-29 com o contrato do provedor
+([ADR-007](../../adr/ADR-007-payment-integration-strategy.md)) e com as decisões financeiras `GOV-38` e
+`GOV-39`. Sem código de confirmação ainda (`PAY-04` a `PAY-06`).
 
 ## 1. Confirmação a partir da notificação do provedor
 
@@ -27,8 +32,8 @@ sequenceDiagram
     alt Notificação não autêntica ou malformada
         W-->>P: Rejeitada - nada é processado
     else Notificação aceita
-        W->>UC: Referência do provedor e identificador do evento
-        UC->>DB: Lookup restrito por provider + provider_reference
+        W->>UC: Identificadores da cobrança no provedor e referência interna
+        UC->>DB: Lookup restrito pela referência do provedor ou, se ela<br/>ainda é desconhecida aqui, pela referência interna
         alt Cobrança desconhecida
             DB-->>UC: Vazio
             UC-->>W: Ignorada e registrada para operação
@@ -36,32 +41,41 @@ sequenceDiagram
         else Cobrança localizada
             DB-->>UC: tenant_id e payment_id internos
             Note over UC,P: Nenhuma transação de banco aberta durante a consulta
-            UC->>G: Consulta autenticada de status pela referência
+            UC->>G: Consulta autenticada de status pelo identificador do provedor
             G->>P: Consulta com credenciais do recebedor
             P-->>G: Estado atual da cobrança
             G-->>UC: Referência, identificador, valor, moeda, status
             UC->>UC: Confere referência interna, payment id,<br/>valor, moeda BRL e status
             alt Qualquer divergência
+                UC->>DB: Registra a divergência e a auditoria, sem mudar o estado
                 UC-->>W: Não confirma - alerta de segurança
                 W-->>P: Recebida
             else Dados conferem
                 UC->>T: Transação no tenant obtido do banco
                 T->>DB: BEGIN e set_config app.tenant_id
                 UC->>DB: INSERT payment_events<br/>ON CONFLICT DO NOTHING
-                UC->>DB: SELECT payments FOR UPDATE
-                Note over UC,DB: O lock de linha serializa confirmações concorrentes
-                alt Pagamento já em estado terminal
+                UC->>DB: SELECT usage FOR UPDATE e depois payments FOR UPDATE
+                Note over UC,DB: Ordem de locks do ADR-006. O lock de linha<br/>serializa confirmações concorrentes
+                alt Pagamento já CONFIRMED, ou terminal e o provedor não mostra dinheiro recebido
                     T->>DB: COMMIT sem efeitos
                     Note over UC: No-op idempotente:<br/>notificação duplicada ou fora de ordem
+                else Pago no provedor, mas EXPIRED, CANCELED ou DECLINED aqui
+                    UC->>DB: INSERT da divergência financeira e auditoria
+                    T->>DB: COMMIT - o estado não regride e nada é ativado
+                    Note over UC: Pagamento tardio: alerta e runbook
                 else Status do provedor ainda não é pago
                     UC->>DB: UPDATE payments para o estado correspondente
                     T->>DB: COMMIT
                 else Pago e conferido
                     UC->>DB: UPDATE payments para CONFIRMED com confirmed_at
                     UC->>E: Ativar PRO pelo período contratado
-                    E->>DB: Encerra a assinatura vigente
-                    E->>DB: INSERT subscriptions PRO com payment_id e vigência
-                    UC->>DB: INSERT audit_events - pagamento confirmado e assinatura alterada
+                    alt Já existe período PRO vigente
+                        UC->>DB: INSERT da divergência financeira e auditoria
+                        Note over UC: Pagamento duplicado: nenhum segundo período,<br/>alerta e procedimento de devolução
+                    else Sem período PRO vigente
+                        E->>DB: INSERT subscriptions PRO com payment_id e vigência
+                        UC->>DB: INSERT audit_events - pagamento confirmado e assinatura alterada
+                    end
                     T->>DB: COMMIT
                 end
                 UC-->>W: Processada
@@ -92,17 +106,26 @@ sequenceDiagram
 
     opt Pagamento em CREATED, AWAITING_PAYMENT ou PROCESSING além do intervalo previsto
         J->>UC: Reconciliar o pagamento
-        UC->>G: Consulta autenticada de status pela referência interna
-        G->>P: Consulta
-        P-->>G: Estado atual ou cobrança inexistente
-        G-->>UC: Resultado
-        UC->>DB: Mesma transação de confirmação da seção 1<br/>lock de linha, transição idempotente, ativação se pago
+        alt Identificador do provedor já conhecido
+            UC->>G: Consulta autenticada de status por esse identificador
+            G->>P: Consulta
+            P-->>G: Estado atual da cobrança
+        else Identificador desconhecido - a resposta da criação se perdeu
+            Note over UC,P: O provedor não tem consulta pela referência interna, e a criação<br/>não pode ser repetida: os dados do pagador não são guardados
+            Note over UC,DB: Permanece em PROCESSING, com novas cobranças bloqueadas,<br/>esperando a notificação. Pix sem notificação vai a EXPIRED depois<br/>da validade com margem. Cartão, só por alerta e runbook
+        end
+        opt O provedor respondeu
+            G-->>UC: Resultado
+            UC->>DB: Mesma transação de confirmação da seção 1<br/>lock de linha, transição idempotente, ativação se pago
+        end
     end
 ```
 
 A reconciliação usa **exatamente o mesmo use case** e a mesma transação da seção 1. Ela existe
 porque a notificação pode não chegar (ambiente local sem URL pública, falha de entrega,
-indisponibilidade momentânea do endpoint).
+indisponibilidade momentânea do endpoint). A consulta usa sempre o identificador do provedor: não há
+consulta pela referência interna. Quando a resposta da criação se perde antes de ele ser gravado, a
+notificação é o único caminho automático (ADR-007, seção 3).
 
 ## Regras e invariantes representadas
 
@@ -119,6 +142,11 @@ indisponibilidade momentânea do endpoint).
 - **Unidade transacional da ativação:** localizar e travar a cobrança, transicionar para
   `CONFIRMED`, registrar a assinatura PRO e seu período, atualizar os entitlements e auditar —
   tudo confirma junto ou nada confirma.
+- **O dinheiro recebido nunca some.** Pagamento de uma cobrança já encerrada aqui, ou um segundo
+  pagamento com PRO vigente, é gravado como divergência financeira na mesma transação, com auditoria
+  (`GOV-39`). O estado da cobrança não regride e nenhum período é criado por esse caminho.
+- **Organização suspensa não perde o que pagou.** O pagamento é confirmado e o período ativado; o
+  bloqueio da organização continua (`GOV-39`).
 - **Ativação única.** Três barreiras: lock de linha em `payments`, estado terminal absorvendo
   repetições e índice único `(tenant_id, payment_id)` em `subscriptions`.
 - **Sem transação aberta durante HTTP externo.**
@@ -138,23 +166,28 @@ indisponibilidade momentânea do endpoint).
 | Duas confirmações concorrentes | A segunda espera o lock, encontra `CONFIRMED` e encerra sem efeitos |
 | Falha ao registrar a assinatura | `ROLLBACK`: o pagamento **não** fica `CONFIRMED` sem PRO ativo; nova tentativa pela reconciliação |
 | Pix vencido sem pagamento | Transição para `EXPIRED`; plano vigente preservado |
+| Pix pago depois de `EXPIRED` ou `CANCELED` aqui | O estado não muda e o PRO não é ativado; divergência registrada, alerta e runbook |
+| Segunda cobrança paga com PRO vigente | A cobrança fica `CONFIRMED`, porque o dinheiro entrou; nenhum segundo período; divergência registrada para devolução |
 | Notificação nunca chega | Reconciliação por consulta cobre o caso |
 
 ## Limitações e pontos a confirmar
 
-- **Contrato do provedor não validado.** O mecanismo oficial de autenticidade das
-  notificações, o formato do payload, a política de reenvio, o endpoint de consulta e os nomes
-  dos estados precisam ser confirmados na documentação oficial do PagBank. Os estados do
-  provedor não são nomeados aqui de propósito.
-- **Resposta HTTP ao provedor** em cada ramo (o que provoca ou evita reenvio) depende da
-  política de retry oficial.
-- **Disparo da reconciliação:** rotina agendada, verificação sob demanda quando o `OWNER`
-  consulta o status, ou ambas. Intervalos e limites de tentativas ainda não definidos.
+- **Contrato validado na documentação, não em sandbox.** Consultas, estados e formato da notificação
+  estão no ADR-007, com a fonte de cada um. Há dois mecanismos oficiais de autenticidade, e só o
+  sandbox mostra qual acompanha as notificações configuradas no pedido (`EXT-03`). Os estados do
+  provedor não são nomeados aqui de propósito: a tradução é do adapter.
+- **Resposta HTTP ao provedor** em cada ramo (o que provoca ou evita reenvio): a documentação não
+  publica política de reenvio nem resposta esperada. Por isso o sistema não depende da notificação.
+- **Disparo da reconciliação:** agendador dentro da aplicação (`GOV-40`) e verificação sob demanda,
+  com frequência limitada, quando o `OWNER` consulta o status. Intervalos e limites de tentativas: a
+  fixar no `PAY-06`.
 - **Processamento síncrono no P0.** Com a Transactional Outbox (P1), a notificação pode ser
   apenas enfileirada e confirmada por um worker.
-- **Estorno e chargeback** não estão modelados; devem ser definidos antes de considerar o
-  sistema financeiramente pronto para produção.
-- **Renovação com PRO vigente:** regra de extensão ou bloqueio ainda a definir.
+- **Estorno e chargeback** não são automatizados no P0: há um procedimento operacional auditado
+  (`GOV-39`), sem movimentar dinheiro real. Enquanto for assim, o sistema não está financeiramente
+  pronto para produção.
+- **Contratação com PRO vigente** é recusada no checkout (`GOV-38`). Duas cobranças abertas em momentos
+  diferentes ainda podem ser pagas as duas; é o caso de pagamento duplicado acima.
 
 ## ADRs relacionados
 
