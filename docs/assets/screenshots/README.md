@@ -4,8 +4,8 @@ Capturas reais do sistema em execução. Esta pasta guarda as imagens, as regras
 precisa cumprir e a origem de cada uma. Todas são da interface web: a landing page, as primeiras
 telas do produto (criação de organização, lista e seletor de organizações, dashboard, membros e
 convites, aceite de convite, organização suspensa, projetos e tarefas, plano e consumo, auditoria e
-configurações), a referência do Design System e os estados dos componentes que conversam com a API. As
-demais telas entram conforme forem entregues.
+configurações), as páginas de erro, a referência do Design System e os estados dos componentes que
+conversam com a API. As demais telas entram conforme forem entregues.
 
 As capturas da landing page são da página real. As duas figuras do produto que aparecem dentro dela
 são ilustrações desenhadas em HTML e CSS, rotuladas como tal na própria página (regra 1: a captura
@@ -17,8 +17,8 @@ as capturas reais delas são as desta pasta.
 > synthetic data only, no secret or personal data, and a recorded origin (commit, how it was
 > produced, date) for each image. They show the landing page, the first product screens
 > (organization creation, list and switcher, dashboard, members and invitations, invitation acceptance,
-> suspended organization, projects, tasks, plan and usage, audit trail, settings), the Design System
-> reference and the states of the data components.
+> suspended organization, projects, tasks, plan and usage, audit trail, settings), the error pages, the
+> Design System reference and the states of the data components.
 
 ## Regras
 
@@ -99,6 +99,9 @@ seguinte, de documentação.
 | `web-audit-trail.light.png` | Histórico da organização como a proprietária vê: os filtros por recurso, ação e período e os eventos mais recentes, cada um com quem fez, o que fez, quando e o caminho para o histórico do item | `5bc6e68` | Continuação: a mesma organização, depois das telas de tarefas; viewport de 1440 × 900. A jornada para se a primeira página não tiver 25 eventos. No Chromium completo, com a mesma sessão (ver abaixo) | 2026-12-29 |
 | `web-audit-project-history-mobile.light.png` | O histórico de um só projeto em 390 px: a nota que diz de qual projeto é e o que não entra, os filtros em uma coluna e os dois eventos, de pessoas diferentes | `5bc6e68` | Continuação: o endereço do histórico do projeto que Carla Synthetic editou no conflito de edição; viewport de 390 × 844, página inteira. No Chromium completo, com a mesma sessão (ver abaixo). Alta demais para ser incorporada a um documento: é referenciada por link | 2026-12-29 |
 | `web-organization-settings.light.png` | Configurações como a proprietária vê: os dados da organização com o botão "Alterar nome" e a nota do que pode mudar e por quem | `5bc6e68` | Continuação: a mesma organização na sessão de `ana.synthetic`; viewport de 1440 × 900 | 2026-12-29 |
+| `web-error-page-not-found.light.png` | Página de um endereço que não existe, para quem não tem sessão: o título, o que pode ter acontecido e o caminho para o início. O status da resposta é `401`, o mesmo de um endereço protegido | `8284680` | Ambiente do Compose recriado com volume novo, imagem construída com o jar e o build da interface desse commit; endereço `/organizacoes` aberto num navegador sem sessão; viewport de 1440 × 900 | 2026-12-29 |
+| `web-error-page-sign-in-failed-mobile.light.png` | Página de um login que não terminou, em 390 px: as situações em que isso acontece, os botões "Entrar novamente" e "Ir para o início" e o código de suporte | `8284680` | Idem, endereço de retorno do login aberto com um `state` que nenhuma entrada pendente tem; viewport de 390 × 844. O código é o identificador daquela resposta, sem valor fora do ambiente local | 2026-12-29 |
+| `web-error-page-unavailable.light.png` | Página da aplicação que não pode atender: o que aconteceu, o que fazer e o código de suporte | `8284680` | Idem, `/home` aberto enquanto vinte e quatro clientes esgotavam o limite de pedidos, com o valor de produção: a resposta foi `429` com `Retry-After: 1`. Os arquivos de estilo vieram do cache do navegador, como acontece com quem já estava usando o produto; viewport de 1440 × 900 | 2026-12-29 |
 | `web-design-system-tokens.light.png` | Referência do Design System: marca, cores e tipografia | `34891f8` | Servidor de desenvolvimento (`npm run dev`), `styleguide.html`, captura da seção de fundamentos. Refeita na entrega do dashboard (`WEB-05`): a escala de atenção ganhou o tom `amber-600`, da barra de andamento | 2026-12-28 |
 | `web-design-system-components.light.png` | Referência do Design System: botões, campos, formulário com envio, badges, avatares, alertas, tabela e lista paginada | `5bc6e68` | Servidor de desenvolvimento, `styleguide.html`, captura das seções de componentes. Os nomes e tarefas mostrados são fictícios e existem só nessa página. Refeita na entrega da auditoria e das configurações (`WEB-10`): o campo com erro e o campo válido voltaram a ter a borda na cor do estado, e o ícone do calendário deixou de ficar sob a marca de válido | 2026-12-29 |
 | `web-form-unknown-outcome.light.png` | Formulário depois de uma alteração que terminou sem confirmação: a mensagem manda conferir antes de repetir e o conteúdo digitado continua no campo | `30b224d` | Servidor de desenvolvimento, `styleguide.html`, seção do formulário com envio, em 1440 px. A resposta é simulada pela própria página ("Sem resposta: resultado desconhecido"); nenhum servidor foi chamado | 2026-12-27 |

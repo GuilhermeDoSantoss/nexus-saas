@@ -133,8 +133,9 @@ recusado pelo Keycloak (`400`, observado no ambiente local).
   seguinte é feito pela página, no navegador, e só para três caminhos fixos da própria origem,
   escolhidos pelo que a API respondeu. Quem entra para aceitar um convite faz o login em outra
   aba e continua na página do convite, porque o servidor não devolve o navegador ao endereço de
-  origem ([interface web](../WEB_FRONTEND.md), seção 3.2). Uma falha no retorno do provedor ainda
-  responde Problem Details em JSON, sem página própria (`WEB-10`).
+  origem ([interface web](../WEB_FRONTEND.md), seção 3.2).
+- Uma falha no retorno do provedor responde `401` ou `503` com uma página própria, que oferece um
+  login novo e não diz o motivo ([interface web](../WEB_FRONTEND.md), seção 3.10).
 - O realm local registra apenas `http://localhost:8080` como redirect URI.
 - Refresh token: não é usado; a sessão da aplicação é a credencial depois do login.
 

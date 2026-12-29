@@ -775,8 +775,8 @@ FREE na outra. A tela compara as duas e pede uma nova leitura quando diferem
 
 ### 13.11 O que o `WEB-10` mudou no backend
 
-Até aqui, só o catálogo de páginas. A auditoria e as configurações da interface usam as rotas do `AUD-03` e
-do `ORG-03`, sem nenhuma alteração nelas.
+**Primeira parte (PR 107): só o catálogo de páginas.** A auditoria e as configurações da interface usam as
+rotas do `AUD-03` e do `ORG-03`, sem nenhuma alteração nelas.
 
 | Mudança | Por quê | Onde |
 |---|---|---|
@@ -790,8 +790,20 @@ O `R-19` alcança a alteração do nome, com efeito menor que nas criações: se
 já gravado, o segundo envio leva a versão antiga e recebe `412`, e o diálogo diz que a versão atual já tem o
 que a pessoa escreveu. Nada é gravado duas vezes.
 
-Continua pendente, para o segundo PR do `WEB-10`: a falha no retorno do login, o endereço fora do catálogo e
-a indisponibilidade respondem Problem Details em JSON também a quem está navegando.
+**Segunda parte: a mesma recusa, em dois formatos.** A falha no retorno do login, o endereço fora do
+catálogo e a indisponibilidade respondiam Problem Details em JSON também a quem está navegando. Agora quem
+abre o endereço num navegador recebe uma página; status, cabeçalhos da falha, cookies, log e métrica são os
+mesmos ([catálogo de erros](api/ERROR_CATALOG.md), seção 1).
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| Escolha do formato, num ponto só, depois de a recusa estar decidida | Nenhuma cadeia, matcher ou regra de autorização muda. As APIs e os endereços operacionais continuam só em JSON | `ProblemRepresentation`, `BrowserNavigation`, chamados por `GlobalProblemHandler` e `ContainerErrorController` |
+| Os três documentos lidos do build da interface na subida e mantidos em memória | A página de indisponibilidade não pode depender de nada que também esteja falhando; faltando um deles, a aplicação recusa subir | `ErrorPage`, `ErrorPages`, `BuiltInterface` |
+| Cabeçalhos de segurança nas recusas anteriores às cadeias | **Defeito que já existia:** a recusa do firewall HTTP e a do limite de corpo (`413`) saíam sem nenhum deles, em JSON inclusive | `ApiResponseHeaders.addMissingTo`, chamado por `ContainerErrorController` e `ProblemTranslationFilter` |
+| O método que o cliente enviou, também durante o dispatch de erro | **Defeito que já existia:** o log de uma recusa do firewall dizia sempre `method=GET` | `OriginalRequest`, usado por `ProblemLogger`, `ProblemDetailFactory` e `BrowserNavigation` |
+
+Nenhuma migration, tabela, permissão ou rota nova, e nenhuma mudança no contrato OpenAPI, que descreve as
+APIs.
 
 ### 13.12 Parecer
 

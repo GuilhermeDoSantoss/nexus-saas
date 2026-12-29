@@ -3,14 +3,15 @@
 Contrato de erro HTTP do Nexus SaaS, conforme a
 [RFC 9457 — Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457).
 
-> **English summary.** Every error response is an `application/problem+json` document with the
-> members `type`, `title`, `status`, `detail`, `instance`, `code` and `correlationId`; validation
-> errors add `details`. Clients must branch on `code`, never on `detail`. Nothing internal (stack
-> trace, SQL, exception message, data of another tenant) is ever part of a response.
+> **English summary.** Every failure is an RFC 9457 problem with the members `type`, `title`,
+> `status`, `detail`, `instance`, `code` and `correlationId`; validation errors add `details`. A
+> program receives it as `application/problem+json`; a person who opened an address outside the APIs
+> in a browser receives a page of the interface, with the same status. Clients must branch on
+> `code`, never on `detail`. Nothing internal (stack trace, SQL, exception message, data of another
+> tenant) is ever part of a response.
 
-**Estado: implementado** na fundação da aplicação (microtarefa `API-01`). Ainda não existe endpoint
-de negócio; os códigos de negócio (`<módulo>.<motivo>`) entram neste catálogo junto com cada
-capacidade. As tabelas das seções 2 e 3 são verificadas por teste (`ProblemCatalogTest`): tipo,
+**Estado: implementado** na fundação da aplicação (microtarefa `API-01`); os códigos de negócio
+(`<módulo>.<motivo>`) entram neste catálogo junto com cada capacidade (seção 4). As tabelas das seções 2 e 3 são verificadas por teste (`ProblemCatalogTest`): tipo,
 título, status ou código divergente do código-fonte quebra o build. O restante do documento é
 prosa mantida em revisão; cada regra descrita tem o teste que a prova citado na seção 8.
 
@@ -18,7 +19,7 @@ prosa mantida em revisão; cada regra descrita tem o teste que a prova citado na
   <a href="../architecture/diagrams/rendered/33-http-error-contract.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="../architecture/diagrams/rendered/33-http-error-contract.dark.svg">
-      <img src="../architecture/diagrams/rendered/33-http-error-contract.light.svg" width="940" alt="Contrato de erros HTTP. Erros do Spring MVC, de filtros, da segurança e do container convergem: os três primeiros chegam ao GlobalProblemHandler, diretamente ou por pontes, e os do container ao ContainerErrorController. Ambos usam a ProblemDetailFactory e o ProblemLogger, que produzem a resposta application/problem+json e a linha de log com o mesmo correlation id. Os use cases de negócio que lançarão erros de domínio aparecem como planejados.">
+      <img src="../architecture/diagrams/rendered/33-http-error-contract.light.svg" width="940" alt="Contrato de erros HTTP. Erros do Spring MVC, de filtros, da segurança e do container convergem: os três primeiros chegam ao GlobalProblemHandler, diretamente ou por pontes, e os do container ao ContainerErrorController. Ambos usam a ProblemDetailFactory e o ProblemLogger, que produzem o problema e a linha de log com o mesmo correlation id. As exceções de negócio dos use cases chegam ao mesmo handler. No fim, a ProblemRepresentation decide só o formato: application/problem+json para programas, ou uma página HTML para quem abriu o endereço no navegador.">
     </picture>
   </a>
 </p>
@@ -66,6 +67,38 @@ apontando para lugar nenhum ou atrelaria o contrato a uma hospedagem. A referên
 resolvível quando a aplicação publicar este catálogo naquele caminho, sem alterar o identificador.
 Contrapartida aceita: a RFC alerta que nem todo consumidor resolve referências relativas; por isso
 o campo de decisão é `code`.
+
+### Quando a resposta é uma página
+
+Quem abre no navegador um endereço que não pode ser atendido recebe uma página da interface, e não o
+documento JSON (`WEB-10`). **Só o formato é negociado:** status, `Retry-After`, `Allow`,
+`X-Correlation-Id`, cookies, linha de log e métrica são os mesmos, então pedir HTML não abranda nem
+esconde uma recusa.
+
+A página sai quando as três condições valem ao mesmo tempo; em qualquer outro caso sai o JSON:
+
+| Condição | Por quê |
+|---|---|
+| O método é `GET` ou `HEAD` | Abrir um endereço não altera nada. Uma alteração recusada foi enviada por um programa |
+| O tipo nomeado com maior preferência no `Accept` é `text/html` | É o que um navegador pede ao abrir um endereço. `*/*`, `Accept` ausente ou ilegível e `application/json` são de programas, que continuam recebendo o que sempre receberam. O `User-Agent` não é lido. A exceção conhecida é o cliente HTTP de versões antigas do Java, que pede HTML sem que ninguém mande: fora das APIs, recebe a página, com o mesmo status |
+| O caminho não é de uma API nem operacional (`/app`, `/api`, `/actuator` e tudo abaixo) | O contrato dessas rotas publica um formato de erro só. Quem digita um endereço delas está inspecionando a API |
+
+São três páginas, e a escolha segue o que a pessoa pode fazer, não o motivo da recusa:
+
+| Página | Quando | O que oferece |
+|---|---|---|
+| `sign-in-failed.html` | Falha no retorno do provedor de identidade (`auth.login_failed` ou `503`) e sessão vencida (`auth.session_expired`) | Um login novo, ou voltar ao início. O retorno não pode ser repetido: o login pendente já foi gasto |
+| `unavailable.html` | `429` em qualquer endereço e os demais `5xx` | Aguardar e atualizar a página, ou voltar ao início |
+| `not-found.html` | Todas as outras recusas, incluído o `401` de um endereço que não existe | Voltar ao início |
+
+- **A página não diz o motivo.** Um endereço desconhecido e um protegido recebem a mesma página e o
+  mesmo `401`: um `404` só para o primeiro revelaria o que existe. O endereço pedido, os parâmetros e
+  o `code` nunca são escritos nela; só o código de suporte, que é o `correlationId`, escapado.
+- **A política de conteúdo é a dos documentos** (`PageResponseHeaders`), e só ela: a política mais
+  restrita das respostas JSON impediria a página de carregar o próprio estilo.
+- As páginas são lidas do build da interface na subida e ficam em memória, então enviá-las não
+  depende de nada que também possa estar falhando ([interface web](../architecture/WEB_FRONTEND.md),
+  seção 3.10).
 
 ## 2. Tipos de problema
 
@@ -122,7 +155,7 @@ aplicação; mensagens do framework nunca são repassadas.
 | `auth.csrf_rejected` | `/problems/access-denied` | `403` | Autorização | Requisição de alteração da superfície do navegador sem o token CSRF válido da sessão; o cliente lê a sessão de novo e repete |
 | `request.route_not_found` | `/problems/not-found` | `404` | Transporte | Nenhum recurso no caminho |
 | `request.method_not_allowed` | `/problems/method-not-allowed` | `405` | Transporte | Método não suportado |
-| `request.not_acceptable` | `/problems/not-acceptable` | `406` | Transporte | `Accept` não atendível. O erro é entregue como `application/problem+json` mesmo assim |
+| `request.not_acceptable` | `/problems/not-acceptable` | `406` | Transporte | `Accept` não atendível. O erro é entregue como `application/problem+json` mesmo assim, salvo quando a resposta é uma página (seção 1) |
 | `request.unsupported_media_type` | `/problems/unsupported-media-type` | `415` | Transporte | `Content-Type` não suportado |
 | `request.body_too_large` | `/problems/content-too-large` | `413` | Transporte | Corpo acima de 64 KB: recusado pelo `Content-Length` declarado, antes de qualquer outro filtro, ou durante a leitura, quando o corpo chega sem tamanho declarado |
 | `request.rate_limited` | `/problems/too-many-requests` | `429` | Limitação de taxa | Limite do chamador esgotado (por endereço, pessoa, service principal ou fluxo sensível); `Retry-After` em segundos |
@@ -162,8 +195,7 @@ Desafios `WWW-Authenticate` da API de integração (`/api/v1/**`, RFC 6750 seç�
 Na API de integração, uma rota que não está declarada no catálogo de operações responde `403`
 mesmo que não exista handler: a negação acontece antes do roteamento, então um token válido não
 distingue rota inexistente de rota não concedida. `request.route_not_found` só aparece dentro de
-um padrão declarado. Até o vínculo do service principal com o tenant (`IAM-05`), a produção não
-declara nenhuma operação.
+um padrão declarado. A produção declara as quatro leituras de projetos e tarefas (`API-07`).
 
 ## 4. Erros de negócio
 
@@ -318,11 +350,11 @@ identidade**: não é garantidamente único e não prova quem enviou a requisiç
 
 ## 7. Limites conhecidos
 
-- **Erros anteriores à aplicação.** Uma requisição que o container considera HTTP inválido (linha
-  de requisição ilegível, caractere proibido no alvo) é respondida pelo próprio container com `400`
-  e uma página HTML genérica; não segue este contrato nem recebe `X-Correlation-Id`, porque nenhum
-  filtro da aplicação chega a executar. O que se garante, por teste, é que a resposta não revela
-  versão do servidor nem stack trace.
+- **Recusas anteriores à aplicação saem sempre em JSON.** O que o container recusa ao ler a
+  requisição (cabeçalhos acima de 8 KB, `%2F` ou caractere proibido no caminho, linha ilegível) é
+  respondido pelo relatório de erro do container (`ContainerProblemReportValve`), com este contrato,
+  `X-Correlation-Id` e os cabeçalhos de segurança, mas sem página, mesmo para quem navega. Nenhum
+  link do produto leva a um endereço assim.
 - **`401` sem `WWW-Authenticate` fora da API de integração.** As rotas negadas por padrão, os
   endpoints operacionais e a superfície do navegador (`/app/**`, sessão por cookie criada pelo login
   OIDC) não oferecem esquema de autenticação HTTP e respondem `401` sem desafio. A RFC 9110 pede um
@@ -354,6 +386,11 @@ identidade**: não é garantidamente único e não prova quem enviou a requisiç
 | Classificação de toda exceção (`GlobalProblemHandler`) | `bootstrap/error` |
 | Exceções lançadas por filtros, antes dos controllers (`ProblemTranslationFilter`) | `bootstrap/error` |
 | Erros informados pelo container por `sendError` (`ContainerErrorController`) | `bootstrap/error` |
+| Recusas do container antes da aplicação (`ContainerProblemReportValve`) | `bootstrap/error` |
+| Formato da resposta, JSON ou página (`ProblemRepresentation`, `BrowserNavigation`) | `bootstrap/error` |
+| Método e caminho que o cliente enviou, também quando o container monta o erro num segundo dispatch (`OriginalRequest`) | `bootstrap/error` |
+| Cabeçalhos de segurança de uma recusa anterior às cadeias (`ApiResponseHeaders`) | `bootstrap/web` |
+| Páginas de erro lidas do build da interface (`ErrorPage`, `ErrorPages`) | `bootstrap/web` |
 | Correlation ID (regras e filtro) | `bootstrap/observability` |
 | Ponte entre o Spring Security e o handler global, e desafios fixos (`BearerChallenge`) | `bootstrap/security` |
 | Falha do login do navegador traduzida para o contrato (`BrowserLoginFailureHandler`, `BrowserLoginFailedException`) | `bootstrap/security`, `bootstrap/error` |
@@ -373,8 +410,10 @@ Testes que provam cada regra:
 | `instance` reduzido; `about:blank` com `type` e `title` | `ProblemDetailFactoryTest` |
 | `details`, falha de conversão e status `5xx` do framework preservado | `GlobalProblemHandlerValidationTest` |
 | Desafios fixos e recusa mantida quando nada é renderizado | `ProblemSecurityBridgesTest` |
+| O log conta o método do cliente, e a contagem de problemas existe desde a subida | `ProblemLoggerTest` |
 | O que o filtro de tradução assume e o que deixa para o container | `ProblemTranslationFilterTest`, `ContainerErrorControllerTest` |
 | Provedor de identidade fora do ar: `503`, sem desafio, um único log | `IdentityProviderOutageIntegrationTest` |
-| Requisição que o container recusa sozinho não revela o servidor | `ContainerLevelRejectionIntegrationTest` |
+| Requisição que o container recusa sozinho não revela o servidor; as recusas do firewall e do limite de corpo levam os cabeçalhos de segurança | `ContainerLevelRejectionIntegrationTest`, `RequestBodyLimitHttpIntegrationTest` |
+| Quem pede documento e quem pede JSON, a página de cada recusa e o que ela nunca contém | `BrowserNavigationTest`, `ProblemRepresentationTest`, `ErrorPagesTest`, `ErrorPageNegotiationIntegrationTest` |
 | Login recusado (`auth.login_failed`) em cada forma de retorno inválido; CSRF ausente (`auth.csrf_rejected`) | `BrowserLoginIntegrationTest`, `CrossSiteRequestExposureIntegrationTest` |
 | Falha de login por provedor inacessível × recusa | `BrowserLoginFailureHandlerTest` |

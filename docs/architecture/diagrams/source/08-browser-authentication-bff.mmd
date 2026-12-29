@@ -2,6 +2,7 @@
 %% identity registration before the session exists, CSRF on state-changing requests, local logout.
 %% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/bootstrap/security/HttpSecurityConfiguration.java,
 %% bootstrap/security/BrowserLoginFailureHandler.java, bootstrap/security/IdentityProviderKeyConfiguration.java,
+%% bootstrap/error/ProblemRepresentation.java,
 %% access/adapter/config/BrowserLoginConfiguration.java,
 %% access/adapter/inbound/security/IdentityRegisteringOidcUserService.java,
 %% access/adapter/inbound/web/SessionController.java,
@@ -19,9 +20,10 @@ sequenceDiagram
     (assinatura com as chaves obtidas com limite, emissor, audiência, expiração e nonce) e
     registra ou resolve a identidade global no PostgreSQL. Só então a sessão é autenticada, com
     um id novo, e o navegador recebe o cookie de sessão HttpOnly, Secure e SameSite Lax. Os
-    tokens ficam no servidor. Qualquer recusa responde 401 auth.login_failed sem sessão. A
-    sessão atual é lida em GET /app/api/v1/session, que nunca devolve token. Mutações exigem o
-    token CSRF no header. O logout encerra a sessão local e responde 204, o encerramento da
+    tokens ficam no servidor. Qualquer recusa responde 401 auth.login_failed sem sessão, e a
+    pessoa lê uma página que oferece um novo login, sem o motivo da recusa. A sessão
+    atual é lida em GET /app/api/v1/session, que nunca devolve token. Mutações exigem o token
+    CSRF no header. O logout encerra a sessão local e responde 204, o encerramento da
     sessão do Keycloak é uma navegação do navegador, sem id_token_hint. Depois do login o
     navegador chega à página de início da interface, em /home: destino fixo, que nenhum
     parâmetro da requisição altera. A página lê a sessão e as organizações da pessoa e segue
@@ -49,7 +51,7 @@ sequenceDiagram
   DB-->>Nexus: IdentityId, primeiro acesso ou não
   Note over Nexus: só agora a sessão é autenticada:<br/>id novo (session fixation), tokens na sessão
   Nexus-->>Browser: 302 para /home (página de início)<br/>NEXUS_SESSION HttpOnly, Secure, SameSite=Lax
-  Note over Browser,Nexus: recusa em qualquer passo: 401 auth.login_failed,<br/>nenhuma sessão autenticada (provedor fora: 503)
+  Note over Browser,Nexus: recusa em qualquer passo: 401 auth.login_failed,<br/>nenhuma sessão autenticada (provedor fora: 503).<br/>A pessoa lê uma página com um novo login
 
   Browser->>Nexus: GET /app/api/v1/session
   Nexus-->>Browser: 200 identityId, displayName, firstAccess,<br/>endereço de logout do provedor (sem token)<br/>cookie XSRF-TOKEN legível por script

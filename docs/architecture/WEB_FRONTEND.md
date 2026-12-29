@@ -29,7 +29,9 @@
 > plan in force and its period, the usage of its limit, FREE and PRO side by side, and who contracts
 > PRO, which is not possible yet and the page says so. `WEB-10` delivered the audit trail, with its
 > filters and the history of one item, and the settings of an organization, where the owner changes
-> its name. The payment screens come in the next deliveries.
+> its name. Its second part gave a page to the three moments in which the person had nowhere to go: a
+> sign-in that failed, an address that does not exist and an application that cannot answer. The
+> payment screens come in the next deliveries.
 
 Decisão: [ADR-010](../adr/ADR-010-framework-free-frontend.md). Regras de código:
 [`guidelines_frontend.md`](../../.junie/guidelines_frontend.md). Sessão e login:
@@ -52,6 +54,7 @@ Decisão: [ADR-010](../adr/ADR-010-framework-free-frontend.md). Regras de códig
 | `/settings?organization=<id>` | `frontend/settings.html` | Os dados que identificam uma organização e a alteração do nome (seção 3.9) | Idem; proprietário e administrador. Só o proprietário altera |
 | `/project?organization=<id>&project=<id>` | `frontend/project.html` | Um projeto (seção 3.4): dados, edição, arquivamento e participantes; e as suas tarefas (seção 3.5), em quadro ou em lista, com filtros, criação, edição e mudança de situação. Uma edição que encontra o projeto ou a tarefa alterados por outra pessoa mantém o que foi digitado e mostra a versão atual | Idem; projeto inexistente, de outra organização ou que o papel não lê recebe o mesmo "não encontramos este projeto" |
 | `/invitation#token=<token>` | `frontend/invitation.html` | Aceite de um convite recebido por link | Qualquer pessoa abre; só aceita quem entrou com o e-mail convidado e confirmado |
+| Sem endereço próprio | `frontend/not-found.html`, `sign-in-failed.html` e `unavailable.html` | O corpo de uma recusa (seção 3.10): endereço que não existe, login que não terminou e aplicação que não pode atender agora, cada um com o próximo passo | Quem abriu o endereço no navegador |
 | `/styleguide.html` | `frontend/styleguide.html` | Referência do Design System, com cada componente e seus estados | Só o servidor de desenvolvimento; não entra no build nem na imagem |
 
 Quem entra hoje cria uma organização, alterna entre as de que participa, aceita um convite
@@ -115,6 +118,13 @@ as configurações (seção 3.9). Os pagamentos ainda não têm tela.
   <tr>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-task-version-conflict.light.png" alt="Diálogo 'Editar tarefa' sobre o quadro, em 1440 px, depois de um salvamento recusado porque outra pessoa alterou a tarefa. No topo, o aviso 'A tarefa mudou enquanto você editava', que diz que as alterações ainda não foram salvas. Abaixo, um quadro diz que outra pessoa alterou o mesmo e que o que foi escrito continua nos campos, mostra o prazo atual, 1 de janeiro de 2027, avisa que salvar de novo substitui a versão atual e oferece o botão 'Usar a versão atual'. Seguem os campos 'Título', 'Descrição' e 'Responsável'; o campo 'Prazo' começa no fim da área visível."><br><sub>Duas pessoas mudaram o prazo da mesma tarefa: o mesmo tratamento do projeto, com a versão atual no próprio diálogo.</sub></td>
     <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-tasks-mobile.light.png" width="260" alt="Tarefas de um projeto em 390 px, vistas por Bruno Synthetic, que é Membro: o filtro 'Responsável' em 'Minhas tarefas', o filtro 'Situação', a lista marcada e a nota de que, com o papel de membro, a pessoa muda a situação das tarefas atribuídas a ela e as demais alterações ficam com quem administra o projeto. Três tarefas atribuídas a ele, uma abaixo da outra, com prazo, situação e o botão do próximo passo: Iniciar, Concluir e Reabrir. Não há botão 'Nova tarefa'."><br><sub>Quem é Membro, no telefone: as próprias tarefas, e só a situação delas para mudar.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-error-page-unavailable.light.png" alt="Página 'O Nexus não conseguiu atender agora' em 1440 px: cabeçalho só com a marca; no centro, um ícone de nuvem cortada, o título, a explicação de que o serviço está indisponível ou recebeu pedidos demais em pouco tempo e que é preciso aguardar alguns instantes e atualizar a página, o pedido de informar o código de suporte a quem administra o serviço se o problema continuar, o botão 'Ir para o início' e, abaixo, o código de suporte."><br><sub>Aplicação que não pode atender (seção 3.10).</sub></td>
+    <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-error-page-sign-in-failed-mobile.light.png" width="260" alt="Página 'Não foi possível concluir a entrada' em 390 px: cabeçalho só com a marca; o ícone de entrada, o título, as situações em que isso acontece (pedido de entrada expirado, cancelado ou já usado, sessão anterior terminada, serviço de entrada indisponível), o pedido de informar o código de suporte se o problema continuar, os botões 'Entrar novamente' e 'Ir para o início' e o código de suporte em duas linhas."><br><sub>Login que não terminou, em 390 px.</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top" align="center"><img src="../assets/screenshots/web-error-page-not-found.light.png" width="720" alt="Página 'Página não encontrada' em 1440 px: cabeçalho só com a marca; no centro, um ícone de lupa com um x, o título, o texto de que o endereço não existe ou não pode ser aberto, com a sugestão de conferir se está completo, e o botão 'Ir para o início'."><br><sub>Endereço que não existe, para quem não tem sessão.</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-invitation-acceptance-mobile.light.png" width="260" alt="Aceite de convite em 390 px, para quem já tem sessão: título 'Aceitar convite'; o texto diz com que conta a pessoa entrou e que, ao aceitar, ela passa a participar da organização que enviou o convite, com o papel definido por quem convidou; a nota diz que o convite vale para o e-mail que o recebeu e só pode ser usado uma vez; botões 'Aceitar convite' e 'Agora não'."><br><sub>Convite aberto pelo link, em 390 px: abrir não aceita nada.</sub></td>
@@ -1280,6 +1290,48 @@ e a alteração aparece na auditoria. O nome em si não vai para a trilha.
 
 E a visão geral ganhou o link "Ver o histórico completo", no cartão de atividades recentes.
 
+### 3.10 Páginas de erro (`WEB-10`, segunda parte)
+
+Antes desta entrega, três momentos deixavam a pessoa diante de um documento JSON: o login que o
+provedor de identidade não concluiu, um endereço que não existe e uma aplicação que não pode atender.
+Agora cada um tem uma página, com o próximo passo.
+
+| Página | Quando aparece | O que a pessoa pode fazer |
+|---|---|---|
+| "Página não encontrada" | Endereço que não existe, ou que não é uma página | "Ir para o início" (`/home`, que encaminha quem tem sessão e leva os demais à entrada) |
+| "Não foi possível concluir a entrada" | Login cancelado, recusado, vencido ou interrompido, provedor de identidade fora do ar na volta, e sessão que venceu | "Entrar novamente", que começa um login novo, ou "Ir para o início": quem já tinha entrado continua com a sessão |
+| "O Nexus não conseguiu atender agora" | Pedidos demais em pouco tempo (`429`), banco fora, defeito (`5xx`) | Aguardar e atualizar a página, ou "Ir para o início" |
+
+**O que cada uma não diz.** O motivo. A aplicação responde do mesmo jeito a um endereço que não existe e
+a um que a pessoa não pode abrir, e recusa um login sem explicar por quê; uma página que desse o motivo
+desfaria as duas proteções. As duas últimas mostram um código de suporte, que é o identificador de
+correlação da resposta e localiza a ocorrência no log. A primeira não mostra: um endereço errado não é
+caso de suporte.
+
+**Como funcionam.** Não têm endereço próprio nem script. São o corpo da resposta que recusou o pedido,
+com o status de sempre (`401`, `404`, `429`, `503`), e o endereço que a pessoa abriu continua na barra.
+
+**Por que a página de indisponibilidade pede para atualizar, e não oferece um botão.** O endereço aberto
+pode ser um convite (`/invitation#token=…`), e o trecho depois do `#` é o próprio convite. Um link para
+"o mesmo endereço" descarta esse trecho, e a pessoa cairia na tela de convite incompleto; atualizar a
+página o preserva. Pelo mesmo motivo ela é a única página sem o link "Ir para o conteúdo", que
+escreveria `#main` no lugar do convite: antes do conteúdo há um link só, o da marca.
+
+A escolha entre página e JSON é do backend, pelo que o pedido diz que quer receber; os scripts da
+interface e as integrações continuam recebendo o mesmo JSON ([catálogo de erros](../api/ERROR_CATALOG.md),
+seção 1).
+
+O ícone fica no próprio HTML, e não num arquivo: quando o limite de pedidos também recusa os arquivos de
+estilo, a página continua legível, só com texto e links. Isso foi conferido no navegador contra a
+aplicação real, com o limite de produção esgotado.
+
+| Peça | Onde |
+|---|---|
+| Os três documentos | `frontend/*.html`, declarados em `PAGES` (`vite.config.js`) |
+| Lista fechada dos documentos e leitura na subida | `ErrorPage` e `ErrorPages` (backend, `bootstrap/web`) |
+| Escolha do formato e da página | `ProblemRepresentation` e `BrowserNavigation` (backend, `bootstrap/error`) |
+| O código de suporte | A marca `{{supportCode}}` no HTML, trocada pelo backend no envio. É o único texto que o servidor escreve num documento da interface |
+
 ## 4. Como a aplicação entrega a interface
 
 O jar não contém a interface e a imagem não contém Node.js. O build do frontend (`dist/`) é
@@ -1292,7 +1344,8 @@ copiado para `/application/web/` na imagem, e a aplicação o encontra por `nexu
 | Páginas | Lidas uma vez na subida e servidas da memória, com `ETag` forte e `Cache-Control: no-cache`: o navegador revalida sempre e recebe `304` quando nada mudou | `StaticPageHandler` |
 | Arquivos | `/assets/**`, com nome que traz o hash do conteúdo: `Cache-Control: max-age=31536000, public, immutable` | `WebFrontendConfiguration` |
 | Compressão | gzip só para `text/css`, `text/javascript` e `image/svg+xml`. Nenhum tipo JSON: resposta de API nunca é comprimida, para que o tamanho do corpo não revele o que ele carrega | `application.yaml` |
-| Integridade | A aplicação recusa subir se uma página do catálogo não existe ou se uma página referencia um arquivo de `/assets/` que não está no build | `WebFrontendConfiguration` |
+| Páginas de erro | Lidas na subida e enviadas da memória, como corpo de uma recusa, nunca por um endereço: pedir `/unavailable.html` responde como qualquer endereço que não existe | `ErrorPages` |
+| Integridade | A aplicação recusa subir se uma página do catálogo ou uma página de erro não existe, ou se uma delas referencia um arquivo de `/assets/` que não está no build | `BuiltInterface` |
 | Segurança | Cadeia própria, só `GET` e `HEAD`, sem credencial, sem sessão e sem cookie; limite de taxa por endereço | `HttpSecurityConfiguration` |
 | Depois do login | O navegador chega em `/home`, destino fixo: nenhum parâmetro da requisição escolhe para onde ir. É a página que encaminha a pessoa, para um de três caminhos fixos da própria origem (seção 3.2) | `HttpSecurityConfiguration` |
 
@@ -1513,16 +1566,21 @@ faltou.
 
 O `Dockerfile` copia os arquivos `*.html` por padrão e não precisa mudar.
 
+Uma **página de erro** segue outro caminho: entra em `PAGES` e em `ErrorPage`, com o documento de
+exemplo em `web-fixture/`, e a regra que a escolhe em `ProblemRepresentation`. Não entra em `StaticPage`,
+em `app-routes.js` nem na lista `pages` do smoke, porque não tem endereço. Não pode ter script, nem
+depender de um arquivo para ser entendida (seção 3.10).
+
 ## 7. Testes
 
 | Camada | O que prova | Onde | Quantidade |
 |---|---|---|---|
 | Módulos (Vitest, jsdom) | Cliente HTTP (CSRF, limite de tempo, cancelamento, versões, idempotência, sessão perdida), Problem Details, mensagens de erro, escopo de organização, paginação por cursor, sessão, construção de DOM sem interpretar marcação, componentes (formulário, estado de erro, paginação, sessão encerrada, diálogo de confirmação, avisos), recarga de página restaurada pelo histórico, contraste dos tokens, regras de lint; destino de quem entra, endereços das páginas e organização lida do endereço, identificadores, papéis, identificador derivado do nome, token do convite, cabeçalho com o seletor, API de organizações e o limite do FREE igual na landing e no formulário; datas, o que cada papel pode pedir na tela de membros, as regras da troca de papel, API de membros e convites, diálogo de formulário que não fecha com o pedido em curso, lista paginada e a apresentação de pessoas e convites; endereço e caminho de um projeto, API de projetos, o que o cartão de uso diz a cada papel, o diretório de nomes, a mescla de versões depois de um `412`, a página que perde a organização ou o projeto, Tab retido enquanto um modal abre e o retorno do foco; ciclo de vida e atraso de uma tarefa, a mudança de situação sobre um cartão desatualizado, os filtros lidos do endereço, quem pode receber uma tarefa, dias do calendário em três fusos e o diálogo que não aceita entrada enquanto fecha; os números do dashboard conforme o papel, o primeiro acesso, as frases dos eventos de auditoria comparadas com o catálogo do contrato, as larguras da barra de andamento e a distinção das cores dela; o plano em vigor e o seu período, o que os números dizem em cada situação do limite, as duas respostas que discordam, a comparação dos planos, quem lê o quê sobre a contratação, e preço, período e limites iguais na landing e nas telas; os filtros da auditoria lidos do endereço, os dias do período convertidos em instantes em três fusos e na mudança de horário, as ações e os recursos comparados com o contrato, o item de cada evento, e o nome e a leitura da organização | `frontend/tests/unit/` | 1.817 em 71 arquivos |
-| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento, onde os quatro componentes que trabalham com a API são operados de verdade | `frontend/tests/e2e/pages/` | 1.323 aprovados nos projetos desktop e mobile; 209 pulados num dos dois, de propósito (teclado, arrastar com o mouse, iteração de larguras e os dois testes do próprio verificador de acessibilidade rodam no desktop) |
-| Navegador, aplicação real (Playwright) | A entrega: páginas e arquivos da imagem sob a política que a aplicação envia, login no Keycloak, sessão, cookie `HttpOnly`, nada em web storage, saída nas duas pontas. O contrato de que o cliente depende: token CSRF aceito, `ETag` devolvido, `412` para versão antiga e `428` sem versão, lista real percorrida por cursor, cursor recusado, `404` para organização alheia, sessão perdida anunciada uma vez e retomada por login em outra aba. A jornada de onboarding: organização criada pelo formulário, troca pelo seletor com duas abas em organizações diferentes, convite recusado para a conta errada e ainda válido, aceite pela pessoa convidada depois de entrar em outra aba, sessão perdida fechando as páginas; e as páginas internas devolvendo o visitante sem sessão à entrada. A jornada de membros e convites, numa organização criada para ela: convite emitido na tela com o link lido uma única vez; o único proprietário sem poder se rebaixar nem sair; aceite pela pessoa convidada, que passa a ler os membros com o papel recebido; troca de papel refletida na página de quem mudou; remoção com perda imediata do acesso; convite revogado na tela, cujo link passa a ser recusado. A jornada de projetos: criação pela tela, uso do plano até o limite do FREE e a recusa do sexto projeto, participantes adicionados e removidos, o mesmo projeto editado em duas abas (a segunda recebe `412`, mantém o que digitou e só salva num segundo envio), arquivamento que devolve a vaga, e quem não participa sem ver o projeto. A jornada de tarefas: criação para uma pessoa que a inicia e conclui na própria sessão, a mesma tarefa editada em duas abas, o cartão desatualizado que não vira reabertura, o cartão arrastado, as tarefas abertas que saem de quem passa a leitor e o projeto arquivado só para consulta. A jornada do dashboard: os números conferidos com o trabalho que a própria jornada criou, os de quem é Membro só dos projetos dele, e o atalho que cria um projeto. A jornada do plano: a tela mostra o limite que a aplicação devolve, o consumo acompanha os projetos criados e arquivados, e quem é Membro lê os números da organização inteira. A jornada da administração: o nome alterado em duas abas (a segunda recebe `412` e só salva num segundo envio), as duas alterações na trilha sem o nome nelas, os filtros, o período e as páginas que a aplicação responde, e o que cada papel encontra nas duas páginas. A criação de organizações respeita o limite de produção: com ele esgotado, os cenários que dependem de uma organização nova se declaram pulados, com o motivo | `frontend/tests/e2e/runtime/` | 49 |
+| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento, onde os quatro componentes que trabalham com a API são operados de verdade | `frontend/tests/e2e/pages/` | 1.366 aprovados nos projetos desktop e mobile; 232 pulados num dos dois, de propósito (teclado, arrastar com o mouse, iteração de larguras e os dois testes do próprio verificador de acessibilidade rodam no desktop) |
+| Navegador, aplicação real (Playwright) | A entrega: páginas e arquivos da imagem sob a política que a aplicação envia, login no Keycloak, sessão, cookie `HttpOnly`, nada em web storage, saída nas duas pontas. O contrato de que o cliente depende: token CSRF aceito, `ETag` devolvido, `412` para versão antiga e `428` sem versão, lista real percorrida por cursor, cursor recusado, `404` para organização alheia, sessão perdida anunciada uma vez e retomada por login em outra aba. A jornada de onboarding: organização criada pelo formulário, troca pelo seletor com duas abas em organizações diferentes, convite recusado para a conta errada e ainda válido, aceite pela pessoa convidada depois de entrar em outra aba, sessão perdida fechando as páginas; e as páginas internas devolvendo o visitante sem sessão à entrada. A jornada de membros e convites, numa organização criada para ela: convite emitido na tela com o link lido uma única vez; o único proprietário sem poder se rebaixar nem sair; aceite pela pessoa convidada, que passa a ler os membros com o papel recebido; troca de papel refletida na página de quem mudou; remoção com perda imediata do acesso; convite revogado na tela, cujo link passa a ser recusado. A jornada de projetos: criação pela tela, uso do plano até o limite do FREE e a recusa do sexto projeto, participantes adicionados e removidos, o mesmo projeto editado em duas abas (a segunda recebe `412`, mantém o que digitou e só salva num segundo envio), arquivamento que devolve a vaga, e quem não participa sem ver o projeto. A jornada de tarefas: criação para uma pessoa que a inicia e conclui na própria sessão, a mesma tarefa editada em duas abas, o cartão desatualizado que não vira reabertura, o cartão arrastado, as tarefas abertas que saem de quem passa a leitor e o projeto arquivado só para consulta. A jornada do dashboard: os números conferidos com o trabalho que a própria jornada criou, os de quem é Membro só dos projetos dele, e o atalho que cria um projeto. A jornada do plano: a tela mostra o limite que a aplicação devolve, o consumo acompanha os projetos criados e arquivados, e quem é Membro lê os números da organização inteira. A jornada da administração: o nome alterado em duas abas (a segunda recebe `412` e só salva num segundo envio), as duas alterações na trilha sem o nome nelas, os filtros, o período e as páginas que a aplicação responde, e o que cada papel encontra nas duas páginas. As recusas a quem navega: um endereço que não existe e um retorno de login que nenhum pedido espera respondem com a página e o status da recusa, e dela a pessoa chega à entrada ou a um login novo; nenhuma das duas encerra a sessão de quem já tinha entrado. A criação de organizações respeita o limite de produção: com ele esgotado, os cenários que dependem de uma organização nova se declaram pulados, com o motivo | `frontend/tests/e2e/runtime/` | 51 |
 | Entrega pelo backend (integração, PostgreSQL real) | Catálogo fechado, cabeçalhos, cache, `304`, compressão, métodos recusados, travessia de diretório, destino do login, sessão não renovada por página | `StaticPageDeliveryIntegrationTest` | 136 |
-| Backend, unidade | Configuração obrigatória, entity tag, integridade do build na subida, espelho da política | `bootstrap/web/*Test` | 30 |
-| Smoke do ambiente | Páginas, política, cache e todos os arquivos referenciados, na imagem empacotada | `scripts/smoke-test.sh`, seção "Interface" | 28 verificações (as doze páginas do catálogo) |
+| Backend, unidade | Configuração obrigatória, entity tag, integridade do build na subida, documentos de erro e o código de suporte escapado, espelho da política | `bootstrap/web/*Test` | 43 |
+| Smoke do ambiente | Páginas, política, cache e todos os arquivos referenciados, na imagem empacotada; e duas recusas a quem navega, com a página certa | `scripts/smoke-test.sh`, seção "Interface" | 30 verificações (as doze páginas do catálogo e duas de erro) |
 
 Resposta simulada prova a tela, não a integração; o projeto `runtime` prova a integração dos
 fluxos que cobre. Nenhum substitui o outro. Os testes de navegador contra a aplicação real ainda
@@ -1673,8 +1731,10 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
 - O contraste que os testes medem é uma amostragem sobre os estilos computados (seção 3), e os
   testes de navegador rodam só no Chromium. Não foram verificados o modo de alto contraste do
   sistema (`forced-colors`) nem o marcador das perguntas no Safari; ficam para a revisão `WEB-11`.
-- Falha no retorno do login responde JSON (`401 auth.login_failed`), e endereço fora do catálogo
-  responde JSON (`401`); páginas de erro próprias são a segunda parte do `WEB-10`.
+- Um endereço que o servidor recusa antes de a aplicação recebê-lo (`%2F` no caminho, cabeçalhos acima de
+  8 KB) responde JSON também a quem navega ([catálogo de erros](../api/ERROR_CATALOG.md), seção 7).
+- Com a aplicação fora do ar por completo não há página do Nexus: quem responde é o navegador ou, numa
+  implantação, o proxy à frente dela.
 - A tela de login é a do Keycloak, sem a identidade visual do Nexus.
 - Abrir `/home` sem sessão registra no console do navegador o `401` da consulta de sessão antes do
   redirecionamento; é o comportamento esperado do navegador para uma resposta `401`.
