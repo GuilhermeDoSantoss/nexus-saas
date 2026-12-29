@@ -838,7 +838,9 @@ runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr
 (`WEB-08`, seção 13.10) foi integrada no PR 106 (merge `4180841`), em 2026-12-29, também com os 10 check
 runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-106)). O `WEB-10` (seção
 13.11) foi integrado no mesmo dia, nos PRs 107 (merge `bfebc70`) e 108 (merge `e61637e`), com os 10 check
-runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-108)). Continuam com o
+runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-108)). A abertura dos
+pagamentos (`PAY-01`, seção 13.12) foi integrada em seguida, no PR 109 (merge `99c8b14`), também com os 10
+check runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-109)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram

@@ -27,15 +27,18 @@
 > 2026-12-28 (merge `44292ab`, pipeline green); its formal acceptance is not recorded. The plan and
 > usage page (`WEB-08`) was merged by pull request 106 on 2026-12-29 (merge `4180841`, pipeline
 > green); its formal acceptance is not recorded. The audit trail and the organization settings, first
-> part of `WEB-10`, were merged by pull request 107 on the same day (merge `bfebc70`, pipeline green);
-> the error pages, second part, are delivered for review.
+> part of `WEB-10`, were merged by pull request 107 on the same day (merge `bfebc70`, pipeline green),
+> and the error pages, second part, by pull request 108 (merge `e61637e`, pipeline green); the formal
+> acceptance of `WEB-10` is not recorded. The provider contract verified again (`PAY-00`, documentary
+> part), the price of the PRO plan and the payment domain (`PAY-01`) were merged by pull request 109,
+> also on 2026-12-29 (merge `99c8b14`, pipeline green); the formal acceptance is not recorded.
 > No payment integration exists yet. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2026-12-29 · **Estado do repositório:** `main` em `e61637e` (PRs até o 108
+**Última atualização:** 2026-12-29 · **Estado do repositório:** `main` em `99c8b14` (PRs até o 109
 integrados pelo responsável), com o pipeline verde: 10 de 10 check runs, incluídos a imagem e o
-smoke test ([verificação](#verificação-da-main-depois-do-pr-108)). No merge do PR 100, 1 dos 474
+smoke test ([verificação](#verificação-da-main-depois-do-pr-109)). No merge do PR 100, 1 dos 474
 testes de navegador tinha falhado por um defeito do verificador de acessibilidade dos próprios
 testes, e não de uma tela; o PR 101 corrigiu o verificador, que passou a analisar a página em
 repouso ([causa e correção](#verificação-da-main-depois-do-pr-100)). A `main` tem todo o backend previsto antes de
@@ -72,7 +75,8 @@ PR 108, no mesmo dia ([registro](#páginas-de-erro-web-10-segunda-parte),
 [verificação da `main`](#verificação-da-main-depois-do-pr-108)); o aceite formal do `WEB-10` ainda não
 foi registrado. Os pagamentos começaram em 2026-12-29 pelo contrato do provedor (`PAY-00`), pelo preço no
 catálogo e pelo domínio da cobrança (`PAY-01`, [registro](#preço-no-catálogo-e-domínio-de-pagamentos-pay-01)),
-entregues para revisão; ainda não existe integração de pagamento, e nenhuma chamada ao provedor foi feita.
+integrados no PR 109, no mesmo dia ([verificação da `main`](#verificação-da-main-depois-do-pr-109)); o aceite
+formal ainda não foi registrado. Não existe integração de pagamento, e nenhuma chamada ao provedor foi feita.
 `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
 
@@ -311,7 +315,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
 | PAY-00 | Verificação do contrato oficial do provedor | Os 13 tópicos do contrato respondidos com fonte; limitações de sandbox registradas; provas em sandbox executadas | EXT-03, EXT-04 | `Em andamento` | **Validação documental concluída em 2026-12-20** (31 referências no [ADR-007](adr/ADR-007-payment-integration-strategy.md)) e **reconferida em 2026-12-29**, antes do primeiro código: 278 páginas do portal baixadas, 2 das 31 referências alteradas no intervalo e 11 achados, com a consequência de cada um. Corrigida a divergência sobre a recuperação de uma resposta perdida: os diagramas de checkout e de confirmação consultavam o provedor pela referência interna, consulta que não existe; e a repetição da mesma requisição, prevista para a rotina periódica, só é possível dentro da requisição original, porque os dados do pagador não são guardados (`GOV-19`). Regras de `GOV-38` e `GOV-39` aplicadas ao ADR-007, ao ADR-012, às regras de domínio e às sequências. **Homologação em sandbox pendente**: as provas listadas no ADR dependem de token e de rede (`EXT-03`, `EXT-04`). A integração não está homologada |
-| PAY-01 | Domínio de pagamentos | `Payment`, `Money`, estados e transições testados | GOV-04, GOV-05 | `Entregue para revisão` | **Implementado em 2026-12-29** (branch `feat/payment-domain`; [registro](#preço-no-catálogo-e-domínio-de-pagamentos-pay-01)). Preço, moeda e período no catálogo `plans`, com o banco recusando um plano pago sem preço; `Money` em centavos inteiros; `Payment` com a máquina de estados comparada nos 49 pares, o Pix e os cartões com regras próprias e um único caminho para `CONFIRMED`, que exige o valor e a moeda exatos; dinheiro que não cabe na cobrança vira divergência, sem mudar o estado. Só domínio e catálogo: sem tabela de pagamentos, sem chamada ao provedor e sem rota |
+| PAY-01 | Domínio de pagamentos | `Payment`, `Money`, estados e transições testados | GOV-04, GOV-05 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 109, merge `99c8b14`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-109); [registro](#preço-no-catálogo-e-domínio-de-pagamentos-pay-01)). Preço, moeda e período no catálogo `plans`, com o banco recusando um plano pago sem preço; `Money` em centavos inteiros; `Payment` com a máquina de estados comparada nos 49 pares, o Pix e os cartões com regras próprias e um único caminho para `CONFIRMED`, que exige o valor e a moeda exatos; dinheiro que não cabe na cobrança vira divergência, sem mudar o estado. Só domínio e catálogo: sem tabela de pagamentos, sem chamada ao provedor e sem rota |
 | PAY-02 | Persistência | RLS, constraints, idempotência, cobrança única em aberto | PAY-01, ISO-02 | `Pendente` | — |
 | PAY-03 | Criação de cobrança (gateway simulado) | Três passos sem transação aberta em HTTP; somente OWNER | PAY-02 | `Pendente` | — |
 | PAY-04 | Confirmação e ativação | Transação única; ativação idempotente | PAY-03, ENT-04 | `Pendente` | — |
@@ -1272,6 +1276,8 @@ não é restaurada desse cache); a revisão independente não cobriu o CSS nem a
 
 ### Preço no catálogo e domínio de pagamentos (`PAY-01`)
 
+Integrado na `main` em 2026-12-29, no PR 109 (merge `99c8b14`). Os números abaixo são os da entrega.
+
 Branch `feat/payment-domain`, criada da `main` em `e61637e` (merge do PR 108). Abre os pagamentos por três
 partes que não dependem do sandbox do provedor: o contrato oficial reconferido (`PAY-00`, documental), o
 preço no catálogo do backend e o domínio da cobrança. **Nada aqui cobra:** não há tabela de pagamentos, rota
@@ -2137,6 +2143,20 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 109
+
+Sobre `99c8b14`, merge da abertura dos pagamentos (`feat/payment-domain`, `PAY-00` documental e `PAY-01`)
+feito pelo responsável em 2026-12-29.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff 1e4322d origin/main` | Vazio: a `main` é igual ao último commit revisado no PR 109 |
+| Pipeline do commit de merge | GitHub Actions, check runs de `99c8b14` | **10 de 10 com sucesso.** [`CI`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52460651093): os oito jobs, incluídos os dois da interface. [`CodeQL`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52460651084): as duas análises |
+| PRs abertos | `GET /pulls?state=open` | Nenhum no momento da verificação |
+
+O `PAY-01` fica `Entregue para revisão`, em `main`, até o aceite do responsável, e o `PAY-00` continua
+`Em andamento`: faltam as provas em sandbox. Os indicadores do projeto não mudam por causa do merge.
 
 ### Verificação da `main` depois do PR 108
 

@@ -253,8 +253,8 @@ módulos porque o registro de identidade e a resolução de tenant só fazem sen
 
 | # | Título proposto | Microtarefas | Depende de |
 |---|---|---|---|
-| 45 | `docs(payments): record verified provider contract and sandbox constraints`. Sai como commit próprio **no mesmo PR do item 46**, antes do código: é documentação que o domínio usa, e um PR só de documentos ficaria sem função. As provas em sandbox do `PAY-00` continuam pendentes | PAY-00 | acesso à documentação; a conta de sandbox só para as provas |
-| 46 | `feat(payments): model payment aggregate and state machine`. **Entregue para revisão em 2026-12-29:** preço, moeda e período do PRO no catálogo `plans`, `Money` no `shared` e o domínio da cobrança com a máquina de estados; sem tabela de pagamentos, provedor ou rota | PAY-01 | 17 |
+| 45 | `docs(payments): record verified provider contract and sandbox constraints`. **Integrado em 2026-12-29** como commit próprio no PR do item 46, antes do código: é documentação que o domínio usa, e um PR só de documentos ficaria sem função. As provas em sandbox do `PAY-00` continuam pendentes | PAY-00 | acesso à documentação; a conta de sandbox só para as provas |
+| 46 | `feat(payments): model payment aggregate and state machine`. **Integrado em 2026-12-29** (PR 109, merge `99c8b14`): preço, moeda e período do PRO no catálogo `plans`, `Money` no `shared` e o domínio da cobrança com a máquina de estados; sem tabela de pagamentos, provedor ou rota | PAY-01 | 17 |
 | 47 | `feat(payments): persist payments with idempotency and tenant isolation`. O modelo relacional desenhado ainda não tem o que o contrato do provedor e o domínio pedem: a chave de idempotência enviada ao provedor, a versão, o histórico de estados, o Copia e Cola para retomar o Pix e as divergências financeiras, únicas por pagamento, referência do provedor, valor e moeda. Os motivos aceitos pela tabela incluem o do pagamento duplicado (`GOV-39`), que só o `PAY-04` produz | PAY-02 | 46, 14 |
 | 48 | `feat(payments): create charges through a simulated gateway` | PAY-03 | 47 |
 | 49 | `feat(payments): confirm payments and activate pro atomically` | PAY-04 | 48, 33 |
