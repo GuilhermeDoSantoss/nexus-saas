@@ -27,7 +27,8 @@
 > 2026-12-28 (merge `44292ab`, pipeline green); its formal acceptance is not recorded. The plan and
 > usage page (`WEB-08`) was merged by pull request 106 on 2026-12-29 (merge `4180841`, pipeline
 > green); its formal acceptance is not recorded. The audit trail and the organization settings, first
-> part of `WEB-10`, are delivered for review; the error pages, second part, are pending.
+> part of `WEB-10`, were merged by pull request 107 on the same day (merge `bfebc70`, pipeline green);
+> the error pages, second part, are pending.
 > No payment integration exists yet. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
@@ -64,8 +65,9 @@ também em 2026-12-28 ([registro](#dashboard-da-organização-web-05),
 registrado. A página do plano e do consumo (`WEB-08`) foi integrada no PR 106, em 2026-12-29
 ([registro](#plano-e-consumo-web-08),
 [verificação da `main`](#verificação-da-main-depois-do-pr-106)); o aceite formal dela não foi
-registrado. A auditoria e as configurações, primeira parte do `WEB-10`, estão entregues para revisão
-([registro](#auditoria-e-configurações-web-10-primeira-parte)); as páginas de erro, segunda parte, estão
+registrado. A auditoria e as configurações, primeira parte do `WEB-10`, foram integradas no PR 107, em
+2026-12-29 ([registro](#auditoria-e-configurações-web-10-primeira-parte),
+[verificação da `main`](#verificação-da-main-depois-do-pr-107)); as páginas de erro, segunda parte, estão
 pendentes.
 Ainda não existe integração de pagamento. `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
@@ -296,7 +298,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | WEB-07 | Projetos, detalhes e tarefas | CRUD, estados, conflitos de versão tratados | WEB-04, TSK-03 | `Entregue para revisão` | **Primeira parte, projetos, integrada na `main` em 2026-12-28** pelo responsável (PR 103, merge `cfa8ef4`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-103); [interface web](architecture/WEB_FRONTEND.md), seção 3.4; [registro](#projetos-web-07-primeira-parte)): páginas `/projects` (lista, uso do plano, criação) e `/project` (dados, edição, arquivamento, participantes), sobre os contratos que o backend já tinha, sem alteração neles. Conflito de versão tratado: num `412` o que foi digitado fica, a versão atual é mostrada e nada é reenviado sozinho. **Segunda parte, tarefas, integrada na `main` em 2026-12-28** pelo responsável (PR 104, merge `00a584e`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-104); aceite formal ainda não registrado; [interface web](architecture/WEB_FRONTEND.md), seção 3.5; [registro](#tarefas-web-07-segunda-parte)): quadro e lista equivalente na página do projeto, filtros por responsável e situação, criação, edição, situação, responsável e prazo, com o mesmo tratamento do `412`; nada mudou no backend. Executado na segunda parte: 1.473 testes de módulos, 1.046 de navegador sobre o build, 35 contra o ambiente real, 97 de 97 mutações detectadas, smoke com 56 verificações, gate com 2.893 testes; revisão independente com 1 achado alto, 3 médios e 7 baixos, tratados. **Executado na primeira parte:** 1.290 testes de módulos (eram 1.054), 862 de navegador sobre o build (eram 588), 29 contra o ambiente real (eram 22), 79 de 79 mutações, smoke com 56 verificações, gate com 2.893 testes. Revisão independente: nenhum bloqueador, 7 achados corrigidos. Herdado do `WEB-03`: o aviso "Em construção" foi revisto; a figura do projeto na landing continua ilustração rotulada, com as capturas reais no README |
 | WEB-08 | Planos, consumo e limites | Comparação FREE × PRO; consumo real | WEB-04, ENT-05 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 106, merge `4180841`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-106); aceite formal ainda não registrado; [interface web](architecture/WEB_FRONTEND.md), seção 3.7; [registro](#plano-e-consumo-web-08)). Página `/plan`, lida por todos os papéis: plano em vigor e vigência, limite, uso, vagas disponíveis e situação acima do limite, comparação FREE × PRO e o lugar da contratação, que diz a quem ela cabe e que ainda não está disponível. Plano e consumo vêm de duas rotas; um par que discorda é mostrado como falha de leitura, e não como dois planos. **Executado:** gate com 2.964 testes, 1.700 de módulos, 1.162 de navegador sobre o build, 42 contra o ambiente real, 64 de 64 mutações detectadas, smoke com 58 verificações; revisão independente sem bloqueador, com 2 achados médios e 7 baixos corrigidos. **Fica para o `PAY-01`:** o preço e o período do PRO estão escritos na interface (`GOV-38`), iguais por teste entre a landing e as telas; passam a ter uma única fonte quando o catálogo do backend os trouxer. Os limites já são comparados com o catálogo gravado. **Fica para o `WEB-09`:** o caminho da contratação |
 | WEB-09 | Checkout, acompanhamento e histórico | Três meios; retomada após recarga; sem envio duplicado | WEB-08, PAY-10 | `Pendente` | — |
-| WEB-10 | Auditoria, configurações e estados de erro | Acesso negado e erros compreensíveis | WEB-04, AUD-03 | `Em andamento` | **Primeira parte, auditoria e configurações, entregue para revisão em 2026-12-29** (branch `feat/web-audit-and-settings`; [interface web](architecture/WEB_FRONTEND.md), seções 3.8 e 3.9; [registro](#auditoria-e-configurações-web-10-primeira-parte)). Páginas `/audit` (quem fez o quê, em qual item e quando, com filtros por recurso, ação e período e o histórico de um item) e `/settings` (dados da organização e alteração do nome com controle de versão), para proprietário e administrador, sobre rotas que o backend já tinha. Inclui a correção do estado de validação dos campos, herdada do `WEB-05`. **Executado:** gate com 2.984 testes, 1.817 de módulos, 1.323 de navegador sobre o build, 49 contra o ambiente real, 69 de 69 mutações detectadas, smoke com 62 verificações; revisão independente sem bloqueador, com 1 achado médio e 8 baixos corrigidos. **Falta a segunda parte:** páginas próprias para a falha no retorno do login, o endereço que não existe e a indisponibilidade, que hoje respondem JSON a quem está navegando. **Fica para o `WEB-09`:** o aviso "Em construção" da landing sai com a contratação do PRO, a última tela que falta |
+| WEB-10 | Auditoria, configurações e estados de erro | Acesso negado e erros compreensíveis | WEB-04, AUD-03 | `Em andamento` | **Primeira parte, auditoria e configurações, integrada na `main` em 2026-12-29** pelo responsável (PR 107, merge `bfebc70`; conteúdo igual ao revisado e pipeline verde: [verificação](#verificação-da-main-depois-do-pr-107); [interface web](architecture/WEB_FRONTEND.md), seções 3.8 e 3.9; [registro](#auditoria-e-configurações-web-10-primeira-parte)). Páginas `/audit` (quem fez o quê, em qual item e quando, com filtros por recurso, ação e período e o histórico de um item) e `/settings` (dados da organização e alteração do nome com controle de versão), para proprietário e administrador, sobre rotas que o backend já tinha. Inclui a correção do estado de validação dos campos, herdada do `WEB-05`. **Executado:** gate com 2.984 testes, 1.817 de módulos, 1.323 de navegador sobre o build, 49 contra o ambiente real, 69 de 69 mutações detectadas, smoke com 62 verificações; revisão independente sem bloqueador, com 1 achado médio e 8 baixos corrigidos. **Falta a segunda parte:** páginas próprias para a falha no retorno do login, o endereço que não existe e a indisponibilidade, que hoje respondem JSON a quem está navegando. **Fica para o `WEB-09`:** o aviso "Em construção" da landing sai com a contratação do PRO, a última tela que falta |
 | WEB-11 | CSP, headers e acessibilidade | CSP sem inline; revisão de acessibilidade | WEB-10 | `Pendente` | Herda do `WEB-03`: conferir de novo o texto da landing contra o produto entregue; modo de alto contraste do sistema (`forced-colors`), marcador das perguntas no Safari e leitura com leitor de tela, que nenhum teste cobre. Herda do `WEB-10`: o campo de nome de um projeto e o de título de uma tarefa cortam em silêncio um texto colado acima do limite; o das configurações já diz o problema. Sobra do `SEC-02`, que depende das páginas. **Entregue antes, no `WEB-01`:** CSP das páginas e cache dos estáticos. **Continua aqui:** política da rota de checkout (`GOV-20`, condicionada a `GOV-22`), `Permissions-Policy` e `Cross-Origin-Opener-Policy`, revisão de segurança e de acessibilidade do conjunto de telas ([proteção da borda HTTP](security/RATE_LIMITING.md), seção 7) |
 | WEB-12 | E2E Playwright | Desktop e mobile; jornadas principais e negativas | WEB-09 | `Pendente` | — |
 
@@ -1272,6 +1274,7 @@ alteração de nome do `ORG-03`, sem nenhuma mudança nelas. O desenho, o que ca
 trilha não permite mostrar: [interface web](architecture/WEB_FRONTEND.md), seções 3.8 e 3.9. No backend, duas
 entradas no catálogo de páginas ([auditoria](BACKEND_AUDIT.md), seção 13.11). Nenhuma migration, permissão,
 rota da API ou dependência nova. Código em `5bc6e68`; a documentação e as capturas vêm no commit seguinte.
+Integrada na `main` em 2026-12-29, no PR 107 (merge `bfebc70`). Os números abaixo são os da entrega.
 
 O `WEB-10` sai em dois PRs. Este não conclui o item: as páginas próprias para a falha no retorno do login, o
 endereço que não existe e a indisponibilidade ficam para o segundo.
@@ -2002,6 +2005,20 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 107
+
+Sobre `bfebc70`, merge da auditoria e das configurações (`feat/web-audit-and-settings`, primeira parte do
+`WEB-10`) feito pelo responsável em 2026-12-29.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff 7450d05 origin/main` | Vazio: a `main` é igual ao último commit revisado no PR 107 |
+| Pipeline do commit de merge | GitHub Actions, check runs de `bfebc70` | **10 de 10 com sucesso.** [`CI`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52430978080): os oito jobs, incluídos os dois da interface. [`CodeQL`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52430977933): as duas análises |
+| PRs abertos | `GET /pulls?state=open` | Nenhum no momento da verificação |
+
+O `WEB-10` continua `Em andamento`: falta a segunda parte. Os indicadores do projeto não mudam por causa
+do merge.
 
 ### Verificação da `main` depois do PR 106
 
