@@ -147,8 +147,8 @@ contrato completo, a matriz de privilégios e as provas estão em
 
 ### O que cada função pode revelar
 
-Cada função tem entrada exata e saída mínima. Não existe sobrecarga sem argumento, padrão de busca
-nem SQL dinâmico; `STRICT` faz argumento `NULL` devolver nenhuma linha.
+Cada função tem entrada exata e saída mínima, com a emenda descrita abaixo da tabela. Não existe sobrecarga
+que devolva linhas sem argumento, padrão de busca nem SQL dinâmico; `STRICT` faz argumento `NULL` devolver nenhuma linha.
 
 | Função | Entrada | Saída máxima |
 |---|---|---|
@@ -156,6 +156,8 @@ nem SQL dinâmico; `STRICT` faz argumento `NULL` devolver nenhuma linha.
 | Memberships da identidade autenticada | `issuer`, `subject` do token já validado | `tenant_id`, papel e status da organização de cada membership `ACTIVE` dessa identidade |
 | Convite a aceitar | hash do token do convite | `tenant_id` e id do convite |
 | Cobrança notificada | provedor e referência do provedor | `tenant_id` e id do pagamento |
+| Pagamentos a consultar (`PAY-06`, acrescentada) | quantos, no máximo 100 | `tenant_id` e id de cada pagamento cuja consulta ao provedor já venceu |
+| Pagamentos sem desfecho (`PAY-06`, acrescentada) | nenhuma | Um número para a plataforma inteira |
 
 O banco não tem como saber quem está chamando: a restrição "à identidade autenticada" é garantida
 pela aplicação, que só passa `issuer` e `subject` extraídos do token validado, nunca de entrada do
@@ -163,11 +165,37 @@ cliente. Isso é verificado no `ISO-06` (Tenant Resolver), o código que chama a
 lê o par só da sessão, uma regra ArchUnit impede outros módulos de construir o valor que o carrega,
 e testes provam que cabeçalhos, query e uma identidade de sessão divergente não mudam o resultado.
 
+**Emenda do `PAY-06` (2026-12-29), a confirmar pelo responsável.** Até aqui toda função respondia sobre algo que
+quem chama já conhecia: um principal, um hash, uma chave. A rotina de reconciliação não tem organização nem
+pessoa, e a pergunta dela é justamente *quais* pagamentos têm trabalho a fazer. `lookup.payments_to_check` é a
+primeira função que **lista** linhas de várias organizações, e por isso é mais estreita em tudo o mais:
+
+- devolve dois identificadores aleatórios por linha e nada sobre o pagamento: nem estado, valor, pessoa ou
+  cobrança. Ler ou mudar o pagamento continua a exigir uma transação da organização dele, sob RLS;
+- devolve só o que está vencido, no máximo 100 linhas, qualquer que seja o número pedido;
+- não altera nem reserva nada. Quem trata cada pagamento o pega na transação da organização.
+
+O que uma sessão da runtime comprometida ganha com ela: a relação de organizações com pagamento a consultar, sem
+nome nem dado do pagamento. O contexto de organização que a rotina usa depois é uma exceção nomeada, sem pessoa e
+sem permissão (`SystemTenantAccess`), que duas regras ArchUnit restringem à reconciliação e ao agendador dela.
+
+Alternativas descartadas: `BYPASSRLS` ou policy sem tenant para a runtime (proibidos pelo ADR-002); percorrer
+todas as organizações, uma transação para cada (custo proporcional ao número de clientes a cada dez segundos, e
+exigiria uma função que listasse **todas** elas); uma role de banco e um processo só para a rotina (mais uma
+credencial e um segundo pool para proteger dois identificadores; cabe reavaliar com o worker do P1).
+
+`lookup.overdue_payments` alimenta o alerta de pagamento sem desfecho. Devolve uma contagem, sem dizer de quem.
+
 ### Funções em produção
 
 | Função | Changeset | Desde |
 |---|---|---|
 | `lookup.identity_of_principal(text, text) returns uuid` | `identity-lookup-identity-of-principal` | `IAM-04`, 2026-12-21 |
+| `lookup.payments_to_check(integer) returns table (tenant_id uuid, payment_id uuid)` | `payments-lookup-payments-to-check` | `PAY-06`, em revisão |
+| `lookup.overdue_payments() returns bigint` | `payments-lookup-overdue-payments` | `PAY-06`, em revisão |
+
+A tabela traz só as funções cuja justificativa está neste ADR. A relação completa das onze, com assinatura, retorno
+e colunas lidas, é `ApprovedLookupAccess`, conferida contra o catálogo do banco a cada build.
 
 **Por que uma quarta função, não prevista na lista original.** O registro da identidade global
 (`IAM-04`) precisa do identificador de **um** principal antes de existir qualquer tenant: no
@@ -224,7 +252,8 @@ própria:
 | Decisão arquitetural | **Aprovada** (2026-12-21, `GOV-23`) | Este ADR; [checklist](../PROJECT_CHECKLIST.md#decisões-tomadas) |
 | Infraestrutura | **Implementada, em `main`** (PR 17) | Schema `lookup` no provisionamento; changeset `tenant-isolation-restricted-lookup-schema`; `RestrictedLookupCatalog` (17 regras) e `ApprovedLookupAccess` no build |
 | Validação com fixtures | **Concluída** (`ISO-03`) | Receita executada pelo Liquibase 5.0.5 em PostgreSQL 17.12: transferência, falha no meio sem resíduo, substituição, sequestro por `pg_temp`, enumeração ([lookup restrito](../architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)) |
-| Validação com tabela real | **Identidade e memberships concluídas**; convite e cobrança pendentes | `lookup.identity_of_principal` sobre `identities` (PR 19, em `main`). `lookup.memberships_of_principal` sobre `identities`, `memberships` e `tenants` (`ORG-06`, PR 34, em `main`), com 9 testes em PostgreSQL real e verificação no laboratório de recuperação. Convite e cobrança: `INV`, `PAY-05` |
+| Validação com tabela real | **Identidade, memberships, convite e pagamentos a consultar concluídos**; cobrança notificada pendente (`PAY-05`) | `lookup.identity_of_principal` sobre `identities` (PR 19, em `main`). `lookup.memberships_of_principal` sobre `identities`, `memberships` e `tenants` (`ORG-06`, PR 34, em `main`), com 9 testes em PostgreSQL real e verificação no laboratório de recuperação. `lookup.invitation_by_token_hash` sobre `invitations` (`ACC-04`, em `main`). `lookup.payments_to_check` e `lookup.overdue_payments` sobre `payment_checks` e `payments` (`PAY-06`, em revisão) |
+| Emenda do `PAY-06`: a primeira função que lista linhas de várias organizações | **Implementada; aguarda confirmação do responsável** | "O que cada função pode revelar", acima; `PaymentReconciliationIntegrationTest`, `EffectivePrivilegeInventoryIntegrationTest` |
 | Capacidade funcional | **Implementada no `ISO-06`** (em `main`) | O Tenant Resolver resolve o tenant da rota pela função de memberships e prova que só `issuer` e `subject` do token validado chegam a ela ([resolução do tenant](../architecture/TENANT_ACCESS_RESOLUTION.md)) |
 | Restauração de backup | **Procedimento implementado e exercitado em laboratório** (`VAL-03`, 2026-12-21) | Restauração pelo administrador do cluster, em uma transação, sem `--no-owner`; dono `nexus_lookup`, `SECURITY DEFINER`, `search_path` e `EXECUTE` da função conferidos por impressão digital do catálogo e pela sonda como `nexus_app` ([runbook](../operations/runbooks/database-recovery.md)) |
 

@@ -53,7 +53,9 @@ uma policy de Row-Level Security que compara `tenant_id` com um parâmetro da se
 - **`IdentityId`** (`shared.domain.tenant`): identificador interno de quem age. Nunca é lido de
   entrada do cliente, então um valor inválido é erro de programação, não erro publicado.
 - **`TenantContext`** (`shared.application.dto`): o par imutável (tenant, identidade) que
-  acompanha o `Input` de cada use case. O papel viaja ao lado, em `TenantAccess` (`ISO-06`, `ACC-01`).
+  acompanha o `Input` de cada use case. A identidade falta só no trabalho da própria plataforma (seção 4), e
+  então quem precisa saber quem age falha em vez de registrar alguém. O papel viaja ao lado, em
+  `TenantAccess` (`ISO-06`, `ACC-01`).
 
 Java puro: nenhum desses tipos conhece Spring, JDBC ou HTTP.
 
@@ -202,8 +204,10 @@ transação e confirma que ela não enxerga nem a transação nem o tenant. Cons
 
 - uma mensagem sem tenant não consegue ler dado de tenant;
 - o payload de um evento precisa carregar o tenant desde a origem (`Transactional Outbox`, P1);
-- quem pode criar o `TenantContext` de uma rotina sem usuário, e quem é o ator nesse caso, é
-  decisão a tomar com a primeira rotina desse tipo. Hoje a regra de arquitetura nega;
+- uma rotina sem usuário pede o contexto por `SystemTenantAccess`, implementado em `access` (`PAY-06`, a
+  primeira desse tipo). Ele vem sem identidade, papel ou permissão, e o ator na auditoria é `SYSTEM`. A
+  organização tem de vir de dado da própria plataforma: nada ali confere quem pede, e por isso só a rotina,
+  citada pelo nome, pode usá-lo, e só o agendador pode chamar a rotina;
 - o provisionamento de uma organização nova (`ORG-02`) precisa de uma transação para um tenant
   que ainda não tem membership. O ponto de emissão desse contexto também fica no módulo `access`
   e será desenhado em `ORG-02`.
@@ -270,6 +274,8 @@ Mudanças protegidas por regra de arquitetura (cada uma com violação deliberad
 |---|---|
 | Demarcar transação fora do adapter do `shared` | `transactionsAreDemarcatedOnlyByTheSharedPersistenceAdapter` |
 | Construir `TenantContext` fora do módulo `access` | `tenantContextIsCreatedOnlyByTheAccessModule` |
+| Pedir um contexto sem pessoa fora da rotina citada pelo nome | `contextWithoutAPersonIsOnlyForRoutines` |
+| Chamar a rotina de outro lugar que não o seu agendador | `routinesAreStartedOnlyByTheirSchedule` |
 | Nomear `app.tenant_id` ou `set_config` em outra classe | `TenantSettingOwnershipTest` |
 
 Oferecer `REQUIRES_NEW` ou enfraquecer qualquer uma dessas regras exige ADR.

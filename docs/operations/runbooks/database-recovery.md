@@ -4,7 +4,7 @@
 > restore into a new provisioned and empty database in a single transaction, and a verification
 > that compares the catalog and the data with fingerprints taken at backup time and probes the
 > isolation as the runtime role. Proven end to end in a disposable laboratory with real
-> migrations, synthetic data, ten refusal scenarios and five tampered restores. Durations
+> migrations, synthetic data, ten refusal scenarios and eight tampered restores. Durations
 > below are laboratory observations, not targets: no RTO or RPO is promised for production.
 
 **Estado:** procedimento implementado e executado em laboratório descartável (`VAL-03`), em
@@ -139,6 +139,9 @@ Reprova o banco restaurado se qualquer item falhar:
    diretamente; um período de plano não pode ser gravado para outra organização; a trilha de
    auditoria recusa alteração até do administrador (o trigger sobreviveu à restauração).
 4. Constraints ainda recusam dado inválido (em transação desfeita).
+5. Pagamentos: histórico coerente com o estado atual, período PRO de cada pagamento confirmado, e **a próxima
+   consulta ao provedor marcada em todo pagamento sem desfecho** (`PAY-06`). Um pagamento que perdesse essa linha
+   nunca mais seria consultado: o cliente teria pago, ou não conseguiria contratar, e ninguém saberia.
 
 ### 5. Aplicação
 
@@ -149,6 +152,13 @@ Rode o job de migrations contra o banco verificado e só depois suba a aplicaç�
 novo; com um backup de versão anterior, ele aplica só os changesets que faltam. A aplicação recebe
 apenas a credencial de runtime e recusa iniciar se algum changeset do seu changelog não estiver
 aplicado. Confira readiness `200`.
+
+**A verificação vem antes da aplicação, e nesta ordem por um motivo:** segundos depois de subir, a rotina de
+reconciliação começa a consultar o provedor pelos pagamentos sem desfecho e a remarcar as consultas, e o banco deixa
+de ser igual ao backup. É o que se quer numa recuperação de verdade: os pagamentos feitos depois do backup não
+voltam, mas os que estavam em aberto, com a cobrança conhecida, se resolvem sozinhos. Numa cópia para estudo ou
+comparação, suba a aplicação com `NEXUS_PAYMENTS_RECONCILIATION_ENABLED=false`. A rotina só consulta: nunca cria
+cobrança.
 
 ## Verificação
 
@@ -163,7 +173,8 @@ confere a superfície HTTP.
 - Exercitar a restauração periodicamente: um backup que nunca foi restaurado não está provado.
 - Toda capacidade nova que crie tabela entra automaticamente nas impressões digitais (catálogo e
   dados). Verificações de isolamento específicas entram na seção 3 do verificador junto com a
-  capacidade, como já entraram as de `memberships` (`ORG-06`) e as de pagamentos (`PAY-02`, `PAY-04`).
+  capacidade, como já entraram as de `memberships` (`ORG-06`) e as de pagamentos
+  (`PAY-02`, `PAY-04`, `PAY-06`).
 
 ## Validação em runtime
 
@@ -192,6 +203,7 @@ antes da aplicação, na origem e no destino, e registra quantos changesets o jo
 | Repetição com a segurança da auditoria (`AUD-04`, 2026-12-25) | Origem com 55 changesets; catálogo idêntico (289 fatos, a constraint `audit_events_resource_id_identifier` incluída) e dados idênticos; 27 verificações `PASS`. Um restore sem a constraint seria reprovado pela comparação do catálogo |
 | Repetição com pagamentos (`PAY-02`, 2026-12-29) | Origem com 78 changesets e 2 cobranças sintéticas de Pix (uma confirmada, com uma divergência financeira, e uma à espera do pagador); catálogo idêntico (444 fatos) e dados idênticos (20 tabelas); 34 verificações `PASS`, cinco novas: cada organização vê só os próprios pagamentos; o histórico termina no estado atual; a runtime não lê histórico nem divergências; uma confirmação não é desfeita; nenhum registro financeiro é apagado, nem pelo administrador. 15 recusas pela causa esperada (10 da restauração, 5 da verificação), uma nova: restore que perdeu parte do histórico de um pagamento. Restauração 2 s, verificação 16 s, exercício completo em 2 min 26 s |
 | Repetição com a ativação do PRO (`PAY-04`, 2026-12-29) | Origem com 81 changesets; a cobrança confirmada tem o período PRO que comprou e um evento de auditoria sem identidade. Catálogo idêntico (452 fatos) e dados idênticos (20 tabelas); 36 verificações `PASS`, duas novas: todo pagamento confirmado tem o seu período, ou a divergência que explica por que não; todo período PRO pertence a um pagamento confirmado. 17 recusas pela causa esperada (10 da restauração, 7 da verificação), duas novas: restore que perdeu o período de um pagamento confirmado; restore com um PRO cujo pagamento não foi confirmado. Restauração 3 s, verificação 17 s, exercício completo em 3 min 11 s |
+| Repetição com a reconciliação (`PAY-06`, 2026-12-29) | Origem com 86 changesets; as duas cobranças têm a sua linha na fila de consultas, e a que espera o pagador tem a próxima marcada. Catálogo idêntico (468 fatos) e dados idênticos (21 tabelas); 37 verificações `PASS`, uma nova: todo pagamento sem desfecho continua com a próxima consulta ao provedor marcada. 18 recusas pela causa esperada (10 da restauração, 8 da verificação), uma nova: restore que perdeu a próxima consulta de um pagamento. A aplicação do exercício sobe com a reconciliação desligada, para não mudar o banco que ainda será comparado. Restauração 2 s, verificação 16 s, exercício completo em 3 min 16 s |
 
 Dois defeitos encontrados pelo próprio exercício e corrigidos antes do registro:
 

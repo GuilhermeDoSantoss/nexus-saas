@@ -99,8 +99,8 @@ um chamador pode pedir.
 Desde o `PAY-02` o banco recusa as transições que não existem, também comparado nos 49 pares, e grava
 cada mudança num histórico que ninguém altera ([pagamentos](../PAYMENTS.md)). O `PAY-03` percorre as
 transições que partem de `CREATED` e a desistência do Pix, com o provedor simulado, e o `PAY-04`
-percorre as que levam a cada desfecho, inclusive `CONFIRMED` e `EXPIRED`. Nada dispara essa confirmação ainda
-na aplicação em execução (`PAY-05`, `PAY-06`).
+percorre as que levam a cada desfecho, inclusive `CONFIRMED` e `EXPIRED`. Quem as dispara na
+aplicação em execução é a rotina de reconciliação (`PAY-06`); as notificações do provedor são do `PAY-05`.
 
 Regras adicionais:
 
@@ -113,7 +113,8 @@ Regras adicionais:
   desconhecido e passa por `PROCESSING` antes que um prazo possa encerrá-lo.
 - **Só o Pix espera e só o Pix expira.** A cobrança de um cartão acontece na própria criação: ele nunca
   está em `AWAITING_PAYMENT` nem em `EXPIRED`, e sem resultado fica em `PROCESSING`. O Pix nasce com o
-  prazo pedido ao provedor, passa a valer **o que o provedor devolver**, e só expira a partir dele;
+  prazo pedido ao provedor, passa a valer **o que o provedor devolver**, e só expira a partir dele (com dois
+  minutos de margem, quando o provedor ainda o mostra à espera ou quando não há referência para perguntar);
   dinheiro que chega para uma cobrança ainda aberta confirma mesmo depois do prazo.
 - **Desistir não é o mesmo que verificar.** O OWNER só desiste de um Pix que espera o pagador
   (`giveUp`). Uma cobrança com resultado desconhecido só é encerrada pelo que o provedor mostra, ou pela

@@ -121,8 +121,8 @@ projetos, que seguem editáveis e arquiváveis; a criação fica recusada (`409
 entitlements.quota_exceeded`) enquanto `active_projects >= 5`, e cada arquivamento devolve
 exatamente uma vaga. `ProjectQuota.isOverLimit()` (estritamente acima do limite) e `slotsLeft()`
 (nunca negativo) descrevem essa situação para a consulta do `ENT-05`. A auditoria automática do
-vencimento fica para os pagamentos (decisão D2): exige uma rotina que o detecte, e a proposta é que entre
-com o agendador do `PAY-06`.
+vencimento fica para os pagamentos (decisão D2): exige uma rotina que o detecte, e entra
+com a segunda parte do `PAY-06`, que já tem o agendador.
 
 **Início do PRO (`PAY-04`).** `ActivateSubscriptionUseCase` é o único meio de criar um período PRO, e só quem
 o usa é a confirmação de um pagamento, na transação dela e com a linha de `usage` já travada. O caso de uso

@@ -54,7 +54,7 @@ porque depende do plano vigente no tempo.
 ### 3. Ordem global de aquisição de locks
 
 ```
-usage → subscriptions → payments → projects → memberships → invitations → project_members → tasks → tenants
+usage → subscriptions → payments → projects → memberships → invitations → project_members → tasks → tenants → payment_checks
 ```
 
 **Correção de registro em 2026-12-26** (revisão independente do backend). A ordem acima já era a
@@ -107,7 +107,10 @@ não forma ciclo porque todo outro escritor dessas linhas trava antes a associa�
 `subscriptions`. A linha nova é escrita depois da trava do pagamento, fora da ordem acima, e não
 forma ciclo: todo fluxo que decide pelo plano da organização trava antes `usage`, e nenhum trava
 linhas de `subscriptions`
-([pagamentos](../architecture/PAYMENTS.md), seção 3).
+([pagamentos](../architecture/PAYMENTS.md), seção 3). A fila da reconciliação (`payment_checks`, `PAY-06`,
+2026-12-29) vem por último: a linha nasce no mesmo comando que cria o pagamento, e depois disso só é
+travada em transações próprias, que não tomam nenhum outro lock. Quem a encontra travada segue adiante
+(`SKIP LOCKED`) em vez de esperar.
 
 ### 4. Concorrência otimista em projetos e tarefas
 

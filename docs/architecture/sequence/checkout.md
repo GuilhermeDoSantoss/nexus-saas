@@ -144,7 +144,7 @@ sequenceDiagram
 |---|---|
 | Clique duplo / retry HTTP | Mesma cobrança; nenhuma duplicidade |
 | Mesma chave com outro plano ou método | `409` |
-| Aplicação cai entre TX1 e a chamada ao provedor, ou depois da resposta e antes de TX2 | Pagamento fica `CREATED`, e daqui não dá para saber qual dos dois aconteceu. A reconciliação o leva a `PROCESSING` e espera a notificação. Ela não repete a chamada: os dados do pagador não foram guardados |
+| Aplicação cai entre TX1 e a chamada ao provedor, ou depois da resposta e antes de TX2 | Pagamento fica `CREATED`, e daqui não dá para saber qual dos dois aconteceu. A reconciliação não repete a chamada: os dados do pagador não foram guardados. Um cartão continua `CREATED`, bloqueando outra cobrança, até a notificação ou uma pessoa resolver. Um Pix expira depois da validade, passando por `PROCESSING` |
 | Timeout do provedor | A própria requisição repete a chamada com a mesma chave, em número limitado (no adapter real); sem resposta, `PROCESSING` |
 | Provedor fora do ar antes de receber o pedido | É certo que a cobrança não existe: `CANCELED`, e a organização pode tentar de novo na hora |
 | O provedor respondeu e o banco não aceitou a resposta | `503 payment.result_not_stored`. O pagamento continua `CREATED` e bloqueia outra cobrança. A resposta diz que a cobrança pode existir, em vez de "nada foi alterado", e a referência dela já está no log |

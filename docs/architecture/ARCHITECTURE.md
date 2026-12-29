@@ -66,7 +66,7 @@ capacidade.
 | `access` | Principal autenticado (issuer + subject), matriz de permissões, tenant resolver; consulta membership por porta, sem tabelas próprias | — | P0 |
 | `entitlements` | Planos FREE/PRO, assinaturas, consumo e limites atômicos; ativa o PRO após a confirmação de `payments`; feature flags por organização (P1) | `plans`, `subscriptions`, `usage` | P0 |
 | `projects` | Projetos, atribuição de membros, tarefas, status, responsável e versão; depende de `entitlements` para a quota | `projects`, `project_members`, `tasks` | P0 |
-| `payments` | Checkout, cobranças, confirmação, deduplicação, porta `PaymentGateway`, notificações financeiras | `payments`, `payment_status_changes`, `payment_divergences` ([pagamentos](PAYMENTS.md)); `payment_events` com o `PAY-05` | P0 |
+| `payments` | Checkout, cobranças, confirmação, deduplicação, porta `PaymentGateway`, notificações financeiras | `payments`, `payment_status_changes`, `payment_divergences`, `payment_checks` ([pagamentos](PAYMENTS.md)); `payment_events` com o `PAY-05` | P0 |
 | `audit` | Trilha append-only de ações de negócio; não decide permissão | `audit_events` | P0 |
 | `integrations` | Outbox, relay, jobs, consumers, importação CSV, webhooks de saída; não decide permissão | `outbox_events`, `processed_events`, ... | P1 |
 | `bootstrap` | `main`, composição da aplicação, configuração transversal (segurança HTTP, erros, observabilidade) | — | P0 |
@@ -213,8 +213,9 @@ código de produção que cria um `TenantContext`, e a matriz de permissões dec
   `JdbcTenantTransactionRunner`, usa `TransactionTemplate` e define o contexto como **primeiro
   comando** da transação, na mesma conexão em que o trabalho executa.
 - O `TenantContext(tenantId, identityId)` é o resultado de uma autorização, não um dado de
-  entrada: somente o módulo `access` pode criá-lo (regra ArchUnit). O papel do membro não entra no
-  contexto: viaja ao lado, em `TenantAccess`, e é interpretado pela matriz de permissões (`ACC-01`).
+  entrada: somente o módulo `access` pode criá-lo (regra ArchUnit). O de uma rotina da plataforma não tem
+  pessoa, e só a rotina o pede ([contexto de tenant](TENANT_TRANSACTION_CONTEXT.md), seção 4). O papel do
+  membro não entra no contexto: viaja ao lado, em `TenantAccess`, e é interpretado pela matriz de permissões (`ACC-01`).
 - O contexto é local à transação (terceiro argumento `true`): termina no `COMMIT`/`ROLLBACK` e não
   sobrevive à devolução da conexão ao pool.
 - Uma chamada aninhada participa da transação aberta **somente** para o mesmo tenant. Tenant

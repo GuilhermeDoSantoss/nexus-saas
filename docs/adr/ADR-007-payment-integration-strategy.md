@@ -101,11 +101,13 @@ fora de questão. O que sobra depois que a requisição termina:
 
 | Meio | O que pode ter acontecido no provedor | Como o caso se resolve |
 |---|---|---|
-| Pix | A cobrança pode existir, mas o QR Code nunca chegou a ninguém: a resposta que o trazia se perdeu | A notificação de cancelamento traz os identificadores. Se ela não vier, passada a validade com uma margem o pagamento vai a `EXPIRED` e a organização é liberada (**inferência de desenho**, a fixar no `PAY-06`). Se ainda assim houver dinheiro, vale a regra de divergência da seção 4 |
+| Pix | A cobrança pode existir, mas o QR Code nunca chegou a ninguém: a resposta que o trazia se perdeu | A notificação de cancelamento traz os identificadores. Se ela não vier, passada a validade com uma margem de **dois minutos** o pagamento vai a `EXPIRED` e a organização é liberada (**inferência de desenho**, fixada no `PAY-06`). Se ainda assim houver dinheiro, vale a regra de divergência da seção 4 |
 | Cartão | A cobrança pode ter sido **paga** no mesmo instante | Só a notificação ou a verificação manual respondem. Permanece em `PROCESSING`, bloqueado, com alerta e runbook. Nenhum prazo libera a organização sozinho |
 
-Um pagamento que a queda deixou em `CREATED` passa primeiro a `PROCESSING`: daqui não dá para saber se
-o provedor chegou a ser chamado, e `CREATED` não vai direto a um estado que dependa dessa resposta.
+Um pagamento que a queda deixou em `CREATED` só sai desse estado quando há o que registrar, e passa primeiro
+por `PROCESSING`: daqui não dá para saber se o provedor chegou a ser chamado, e `CREATED` não vai direto a um
+estado que dependa dessa resposta. É o que acontece com o Pix ao expirar. O cartão continua em `CREATED`, que
+bloqueia outra cobrança tanto quanto `PROCESSING`.
 
 O comportamento real da idempotência em `POST /orders` (header aceito, resposta repetida ou
 `409`, janela de retenção) **precisa ser provado em sandbox**: a página de referência do endpoint
@@ -165,8 +167,10 @@ pagar o Pix, sem que a confirmação tenha chegado. Hoje o Pix é cancelado loca
 criada: se o cartão passar, o cliente pagou duas vezes, e o primeiro dinheiro vira divergência a devolver. A
 referência do Pix está gravada e a porta sabe consultá-la, então **a proposta é perguntar ao provedor antes de
 desistir**, fora de qualquer transação, e recusar a troca (`payment.in_progress`) quando ele não responder que o
-Pix continua sem pagamento. Cabe no `PAY-06`, que já traz a consulta e o que fazer com cada resposta. Até lá não há
-dinheiro real em jogo: o único provedor é o simulado.
+Pix continua sem pagamento. A proposta aguarda decisão do responsável (`R-20`) e **não** entrou na reconciliação do
+`PAY-06`. O que a reconciliação já garante é achar o dinheiro depois: um Pix cancelado continua a ser consultado até
+24 horas além da validade, e o pagamento vira divergência. Até o adapter real não há dinheiro em jogo: o único
+provedor é o simulado.
 
 ### 6. Notificação é gatilho, não evidência
 
@@ -219,6 +223,14 @@ local não oferece (inferência; a documentação não trata do assunto). A pol�
 também não foi localizada. Por isso o sistema não pode depender de notificações. A mesma
 rotina de confirmação é acionada por: notificação; consulta de status feita pelo cliente
 (com limitação de frequência); varredura periódica de pagamentos não terminais.
+
+**Como ficou (`PAY-06`, 2026-12-29).** A varredura roda dentro da aplicação, a cada dez segundos, e trata até
+vinte pagamentos por rodada. Cada pagamento tem a sua próxima consulta marcada no banco, e quem a pega a remarca
+**antes** de chamar o provedor: duas instâncias nunca pegam a mesma, e uma queda no meio só adia a seguinte. O
+intervalo cresce com a idade do pagamento, de um minuto a uma hora, e não há limite de tentativas enquanto não
+houver desfecho. A leitura feita pelo cliente não consulta o provedor: ela antecipa a próxima consulta, com pausa
+mínima de quinze segundos. Um Pix encerrado sem pagamento ainda é consultado até 24 horas depois da validade, para
+achar dinheiro tardio. Desenho em [pagamentos](../architecture/PAYMENTS.md), seção 4.
 
 ### 9. Dados de cartão
 
@@ -397,7 +409,7 @@ outro.
 | Validade do Pix | 30 minutos, definidos pelo backend. A documentação não publica mínimo nem máximo: a proposta não é contradita, e a prova é em sandbox | `PAY-03`, `PAY-07` |
 | Início do período | Na confirmação válida do pagamento | `PAY-04` |
 | Contratação com PRO vigente | Recusada antes de qualquer chamada ao provedor. O período é lido **depois** de gravar o pagamento novo, na mesma transação, porque a gravação pode ter esperado uma confirmação; havendo período, tudo é desfeito | `PAY-03` |
-| **Pagamento tardio:** o provedor mostra como paga uma cobrança que aqui está `EXPIRED`, `CANCELED` ou `DECLINED` | O estado não regride e nenhum período é criado. A confirmação financeira fica registrada como divergência, com auditoria, alerta e tratamento por runbook | `PAY-01` (domínio), `PAY-04`, `PAY-06` |
+| **Pagamento tardio:** o provedor mostra como paga uma cobrança que aqui está `EXPIRED`, `CANCELED` ou `DECLINED` | O estado não regride e nenhum período é criado. A confirmação financeira fica registrada como divergência, com auditoria, alerta e tratamento por runbook (alerta e runbook na segunda parte do `PAY-06`) | `PAY-01` (domínio), `PAY-04`, `PAY-06` |
 | **Segunda cobrança do mesmo pagamento:** a criação foi repetida e o provedor fez duas cobranças | A que o pagamento acompanha segue o curso normal. O dinheiro da outra é registrado como divergência, em qualquer estado, e encaminhado para devolução. Depende da idempotência ainda não provada (seção 3) | `PAY-01` (domínio), `PAY-04` |
 | **Valor ou moeda diferentes** dos cobrados | Nunca confirma. Divergência registrada uma única vez, com o primeiro motivo | `PAY-01` (domínio), `PAY-04`, `PAY-06` |
 | **Pagamento duplicado:** uma segunda cobrança é paga quando já existe período PRO vigente | Nenhum segundo período. Registro da divergência e encaminhamento ao procedimento de devolução | `PAY-04`, `PAY-06` |
