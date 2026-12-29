@@ -36,7 +36,8 @@
 > organization) was merged by pull request 110, on the same day (merge `a87438c`, pipeline green);
 > its formal acceptance is not recorded. The creation of charges through a simulated gateway
 > (`PAY-03`) was merged by pull request 111, on the same day (merge `a0a4372`, pipeline green); its
-> formal acceptance is not recorded.
+> formal acceptance is not recorded. The confirmation of a payment and the activation of the PRO plan,
+> in one transaction (`PAY-04`), are delivered for review; nothing triggers them yet.
 > No integration with a real payment provider exists yet. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
@@ -86,7 +87,9 @@ PR 110, também em 2026-12-29 ([registro](#persistência-de-pagamentos-pay-02),
 [verificação da `main`](#verificação-da-main-depois-do-pr-110)); o aceite
 formal não foi registrado. A criação de cobranças com provedor simulado (`PAY-03`) foi integrada no
 PR 111, no mesmo dia ([registro](#criação-de-cobranças-com-provedor-simulado-pay-03),
-[verificação da `main`](#verificação-da-main-depois-do-pr-111)); o aceite formal não foi registrado. Não
+[verificação da `main`](#verificação-da-main-depois-do-pr-111)); o aceite formal não foi registrado. A
+confirmação do pagamento com a ativação do PRO, numa transação só (`PAY-04`), está entregue para revisão
+([registro](#confirmação-do-pagamento-e-ativação-do-pro-pay-04)); nada a dispara ainda. Não
 existe integração com um provedor real, e nenhuma chamada ao PagBank foi feita.
 `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
@@ -300,7 +303,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
 | AUD-01 | Trilha append-only | Sem grants de `UPDATE`/`DELETE`; RLS; use case de registro | ISO-02 | `Concluído` | **Aceito em 2026-12-23** pelo responsável: conteúdo na `main` desde `7adf83d`, critérios comprovados e `main` em `5db4de7` com CI (run 51230798983, tentativa 2) e CodeQL (run 51230799017) verdes. `audit_events` com policy canônica, runtime só com `INSERT` (sem `SELECT`, `UPDATE`, `DELETE`, `TRUNCATE`), trigger que recusa alteração e remoção até para o dono, vocabulário fechado validado no domínio e no banco, hora do banco e correlation id da requisição. `RecordAuditEventUseCase` só grava dentro da transação da mudança: rollback não deixa evento. Sem `metadata` livre. Consulta da trilha fora do escopo ([auditoria](architecture/AUDIT.md)) |
-| AUD-02 | Eventos por capacidade | Cada ação relevante registra evento na mesma transação | Cada capacidade | `Em andamento` | **21 ações em 5 capacidades, catalogadas no `AUD-04`** ([catálogo](architecture/AUDIT.md#61-catálogo)): organização (2), membros (2), convites (4), projetos e participantes (5), tarefas (8), cada uma na transação da mudança, com rollback provado pelas suítes donas. **Três de pagamento com o `PAY-03`** (PR 111; criada, recusada, cancelada), gravadas na transação da mudança e nunca devolvidas pela consulta geral, para nenhum papel ([auditoria](architecture/AUDIT.md), seção 5.1). **Toda ação existente está coberta. Falta, por depender de pagamentos:** confirmação do pagamento e ativação do PRO (`PAY-04`) e a auditoria automática do vencimento do PRO, adiada para pagamentos pela decisão D2. O vínculo de service principal (`IAM-05`) é procedimento operacional do runbook, fora da aplicação, e não passa pela trilha |
+| AUD-02 | Eventos por capacidade | Cada ação relevante registra evento na mesma transação | Cada capacidade | `Em andamento` | **21 ações em 5 capacidades, catalogadas no `AUD-04`** ([catálogo](architecture/AUDIT.md#61-catálogo)): organização (2), membros (2), convites (4), projetos e participantes (5), tarefas (8), cada uma na transação da mudança, com rollback provado pelas suítes donas. **Três de pagamento com o `PAY-03`** (PR 111; criada, recusada, cancelada), gravadas na transação da mudança e nunca devolvidas pela consulta geral, para nenhum papel ([auditoria](architecture/AUDIT.md), seção 5.1). **Quatro com o `PAY-04`**, gravadas pela plataforma (autor `SYSTEM`): confirmação, expiração e divergência, fora da consulta geral, e a ativação do PRO, que a consulta devolve sem nada que leve ao pagamento. **Toda ação existente está coberta. Falta** a auditoria automática do vencimento do PRO, adiada para pagamentos pela decisão D2 e proposta para o agendador do `PAY-06`. O vínculo de service principal (`IAM-05`) é procedimento operacional do runbook, fora da aplicação, e não passa pela trilha |
 | AUD-03 | Consulta | `GET /organizations/{tenantId}/audit` paginado e autorizado | AUD-01, API-02 | `Concluído` | **Aceito em 2026-12-25** pelo responsável, condicionado à integração do PR 75 e à `main` verde, ambos cumpridos: merge `ece1ad5` com conteúdo idêntico ao head `7729b8b`, CI 51863977030 e CodeQL 51863977020 verdes. **Implementado em 2026-12-25**, branch `feat/audit-trail-query` ([consulta da trilha](architecture/AUDIT.md#5-consulta-da-trilha-aud-03)). `GET /app/api/v1/organizations/{t}/audit`: cursor do `API-02` amarrado à organização e a todos os filtros; mais recentes primeiro com desempate por identificador; filtros exatos por ação, tipo e identificador de recurso e período `[from, to)` (D6); OWNER e ADMIN (`AUDIT_READ`, D7); autor com identificador e nome **atual**, sem e-mail, por um lote via `MemberDisplayNames` (D5; não existe nome histórico); `no-store`. Migration nova: `SELECT` por coluna para `nexus_app`, sem `correlation_id`, imutabilidade intacta (D4), e dois índices seletivos justificados pela medição. **Pendente antes da produção:** política de retenção (D6). Evidências no [registro](#consulta-da-trilha-de-auditoria-aud-03) |
 | AUD-04 | Ausência de dados sensíveis | Teste que inspeciona metadados registrados | AUD-02 | `Concluído` | **Aceito em 2026-12-26** pelo responsável, condicionado à integração do PR 76 e à `main` verde, ambos cumpridos: merge `11dffec` com conteúdo idêntico ao head `26bd90b`, CI 51884274656 e CodeQL 51884274648 verdes. **Implementado em 2026-12-25**, branch `feat/audit-security` ([catálogo e segurança](architecture/AUDIT.md#6-catálogo-de-ações-e-segurança-da-trilha-aud-04)). Catálogo fechado `AuditAction` (21 ações, tipo de recurso e formato do identificador); `AuditRecord` e `AuditRecords` só aceitam entradas do catálogo, identificador UUID ou par de UUIDs e papéis só na troca de papel, sempre os dois; a mensagem de erro não repete o valor recusado. Changeset novo `audit_events_resource_id_identifier`: o banco aplica o mesmo formato a qualquer caminho. Catálogo publicado no `AUDIT.md` e conferido contra o código nos dois sentidos. Índices do `AUD-03` confirmados com antes e depois reproduzíveis. Evidências no [registro](#segurança-da-auditoria-aud-04) |
 
@@ -329,7 +332,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | PAY-01 | Domínio de pagamentos | `Payment`, `Money`, estados e transições testados | GOV-04, GOV-05 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 109, merge `99c8b14`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-109); [registro](#preço-no-catálogo-e-domínio-de-pagamentos-pay-01)). Preço, moeda e período no catálogo `plans`, com o banco recusando um plano pago sem preço; `Money` em centavos inteiros; `Payment` com a máquina de estados comparada nos 49 pares, o Pix e os cartões com regras próprias e um único caminho para `CONFIRMED`, que exige o valor e a moeda exatos; dinheiro que não cabe na cobrança vira divergência, sem mudar o estado. Só domínio e catálogo: sem tabela de pagamentos, sem chamada ao provedor e sem rota |
 | PAY-02 | Persistência | RLS, constraints, idempotência, cobrança única em aberto | PAY-01, ISO-02 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 110, merge `a87438c`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-110); [registro](#persistência-de-pagamentos-pay-02), [desenho](architecture/PAYMENTS.md)). Três tabelas com RLS forçado: pagamentos, histórico de estados escrito pelo próprio banco e divergências financeiras; a mesma chave nunca cria dois pagamentos, uma organização tem uma cobrança em aberto por vez, o desfecho não volta atrás e nada financeiro é apagado. Sem caso de uso, rota, evento de auditoria ou chamada ao provedor |
 | PAY-03 | Criação de cobrança (gateway simulado) | Três passos sem transação aberta em HTTP; somente OWNER | PAY-02 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 111, merge `a0a4372`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-111); [registro](#criação-de-cobranças-com-provedor-simulado-pay-03), [desenho](architecture/PAYMENTS.md)). Contratar e consultar uma cobrança, só para o Proprietário, pelo preço do servidor; nenhuma transação aberta durante a chamada; clique duplo e corrida não cobram duas vezes; uma resposta perdida bloqueia outra cobrança. O provedor é simulado, não move dinheiro e não sobe em endereço público. A contratação ainda não ativa o plano (`PAY-04`) |
-| PAY-04 | Confirmação e ativação | Transação única; ativação idempotente | PAY-03, ENT-04 | `Pendente` | — |
+| PAY-04 | Confirmação e ativação | Transação única; ativação idempotente | PAY-03, ENT-04 | `Entregue para revisão` | Branch `feat/payment-confirmation` ([registro](#confirmação-do-pagamento-e-ativação-do-pro-pay-04), [desenho](architecture/PAYMENTS.md), seção 3). O provedor é consultado sem transação aberta; confirmação, período PRO de 30 dias e auditoria são gravados juntos ou nenhum é; doze confirmações simultâneas geram uma ativação. Pagamento duplicado, tardio ou de outro valor fica registrado e não ativa nada. Organização suspensa recebe o que pagou e continua suspensa. **Nada dispara a confirmação ainda** (`PAY-05`, `PAY-06`), e o provedor é simulado |
 | PAY-05 | Notificações financeiras | Autenticidade oficial; lookup restrito; consulta autenticada antes de ativar | PAY-04, PAY-00 | `Pendente` | — |
 | PAY-06 | Reconciliação | Resultado desconhecido resolvido por consulta; sem cobrança duplicada | PAY-04 | `Pendente` | Traz também o Pix vencido que libera a organização e, se aprovado, a consulta antes de trocar de meio (`R-20`) |
 | PAY-07 | Adapter PagBank — Pix | QR Code, copia e cola, validade, status | PAY-05, PAY-00 | `Pendente` | — |
@@ -1285,6 +1288,76 @@ Keycloak, sem a identidade visual; tema escuro não existe; a direção das depe
 histórico tem teste de módulo, mas não foi observada em navegador (no Chromium dos testes a página
 não é restaurada desse cache); a revisão independente não cobriu o CSS nem a documentação. O que não foi executado está na tabela
 "Não executado".
+
+### Confirmação do pagamento e ativação do PRO (`PAY-04`)
+
+Branch `feat/payment-confirmation`, criada da `main` em `a0a4372` (merge do PR 111). O sistema sabe confirmar um
+pagamento e ativar o PRO, tudo ou nada. **Nada dispara essa confirmação ainda**, de propósito: a notificação do
+provedor é o `PAY-05` e a reconciliação é o `PAY-06`. O único provedor continua simulado e nenhum dinheiro se
+move. O desenho: [pagamentos](architecture/PAYMENTS.md), seção 3; o que mudou no backend:
+[auditoria](BACKEND_AUDIT.md), seção 13.15.
+
+| O que foi pedido | Onde está |
+|---|---|
+| Confirmação, período PRO e auditoria atômicos | Uma transação só. Uma falha depois de cada passo desfaz os três, e o pagamento volta a poder ser confirmado |
+| Várias confirmações simultâneas, uma ativação | Doze ao mesmo tempo, cinco rodadas: um período, um evento de confirmação, um de ativação. Além dos locks, o banco recusa um segundo período para o mesmo pagamento |
+| Nenhuma transação aberta durante a chamada ao provedor | Provado com o provedor parado e mais confirmações do que conexões. Além disso, a porta do provedor recusa uma chamada feita com transação aberta |
+| Os 30 dias começam na confirmação válida | Início do período igual à hora da confirmação, lida do banco depois dos locks |
+| Pagamento duplicado | Confirmado, sem segundo período, com a divergência para devolver |
+| Pagamento tardio, de outro valor ou de outra moeda | Nada é ativado; a divergência fica gravada uma vez, com aviso no log. O alerta e o runbook entram com o `PAY-06` |
+| Organização suspensa | Recebe o período e continua suspensa |
+| Nada financeiro na auditoria geral | Proprietário e Administrador veem que o plano foi ativado, sem nada que leve ao pagamento; os demais eventos continuam fora da consulta |
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Backend | `./gradlew clean check --no-build-cache` | **3.729 testes, 0 falhas, 0 ignorados** (eram 3.621): 2.043 unitários e de arquitetura, 1.686 de integração com PostgreSQL real |
+| Confirmação em PostgreSQL real | `PaymentConfirmationIntegrationTest` (48) | Concorrência, rollback dos dois desfechos, provedor lento, corrida contra a troca de meio, uma compra e a criação de um projeto, dinheiro tardio e divergente, isolamento |
+| Regras do período no banco | `PaidPeriodPersistenceIntegrationTest` (8) | Um por pagamento, da mesma organização, nunca sem pagamento e nunca sem fim |
+| Autor da trilha | `AuditTrailIntegrationTest`, `AuditHttpIntegrationTest` | `SYSTEM` só sem identidade; operador sem identificador recusado; a aplicação não escolhe o autor |
+| Interface | `npm run lint && npm test` e `npm run e2e` | Lint limpo; 1.819 testes de módulos (eram 1.817); 1.368 testes de navegador aprovados (eram 1.366), 0 falhas, 232 ignorados |
+| Mutações | 48 defeitos introduzidos de propósito, um de cada vez, por script, em cópias isoladas | **48 de 48 detectados**, no código já corrigido pela revisão. Na primeira rodada, de 43, três passaram e mostraram testes que faltavam: o nível do aviso de divergência, uma gravação que não encontra a versão lida e a leitura do pagamento sem lock. Foram escritos |
+| Recuperação | `scripts/operations/recovery-lab.sh` | 36 verificações aprovadas no banco restaurado e 17 recusas pela causa esperada, duas novas: pagamento confirmado sem período e período sem pagamento confirmado ([runbook](operations/runbooks/database-recovery.md)) |
+| Ambiente real em volume novo | Imagens construídas desta árvore, `scripts/smoke-test.sh` e `npm run e2e:runtime` | 64 verificações do smoke test e **54 cenários** com a aplicação e o Keycloak reais, 0 falhas. Nenhum confirma um pagamento, porque nada na aplicação em execução o faz ainda |
+
+**Decisões que tomei, para o seu aceite:**
+
+1. **A trilha tem um autor novo, a plataforma** (`SYSTEM`). Ninguém da organização confirma um pagamento. Quem decide
+   é o banco, pela ausência de identidade; a aplicação não tem permissão para escolher.
+2. **O Administrador vê que o plano foi ativado**, sem valor, meio ou identificador do pagamento (FR-ENT-08). Tudo o
+   que é financeiro continua só do Proprietário.
+3. **O vencimento do PRO na trilha** (decisão D2) fica proposto para o `PAY-06`: o vencimento é calculado, não
+   agendado, e só uma rotina periódica pode registrá-lo.
+4. **A confirmação não tem rota**, nem para o Proprietário. Quem espera o pagamento consulta a situação; quem pergunta
+   ao provedor é a plataforma.
+
+**Defeitos encontrados antes da entrega, por mim:** um teste conferia que havia "WARN" em algum lugar do log, o que
+não provava o nível do aviso de divergência; outro dizia cobrir a falha da trilha e só exercitava a da ativação; e um
+documento dizia que um recuo do relógio do banco seria recusado, quando o código mostra o contrário. Os três foram
+corrigidos.
+
+**Revisão independente** (leitura do código, das migrations, dos scripts e dos documentos, sem executar nada): 18
+achados, nenhum bloqueador e nenhum defeito no caminho da confirmação. Cada um foi conferido no código antes de
+corrigir.
+
+| Severidade | Achado | Tratamento |
+|---|---|---|
+| Média | A migration do período travava `subscriptions` antes de `payments`, o contrário da contratação. Aplicada com uma compra em andamento, as duas se bloqueariam | **Reproduzido** num PostgreSQL descartável: a compra foi derrubada por deadlock. Com `payments` travada primeiro, as duas terminam. A ordem ficou escrita na migration e nas guidelines |
+| Média | A migration da trilha dizia segurar o lock "por um instante", e na verdade lia a trilha inteira com ele, parando toda operação auditada | As regras são criadas sem conferir o passado e conferidas em outro changeset, com um lock que deixa ler e gravar eventos. Um teste cobra que nenhuma constraint fique sem conferência |
+| Média | "Nunca chamar dentro de uma transação" era só um comentário | A porta do provedor recusa, para criar e para consultar; provado na unidade e em PostgreSQL real |
+| Média | Faltavam cenários: projeto que espera a confirmação; Pix trocado depois da resposta do provedor; rollback do pagamento duplicado; pagamento ainda `CREATED`; histórico de cada desfecho | Escritos, todos determinísticos |
+| Baixa | O verificador de recuperação não veria um período PRO se os pagamentos tivessem sumido, nem havia controle negativo para um PRO não pago | A pergunta é feita mesmo sem pagamentos, e o laboratório prova a recusa |
+| Baixa | Quem for disparar a confirmação não tem como criar o contexto: hoje só o `access` cria um, e só para membro ativo de organização não suspensa. E um desfecho contraditório não deixa rastro | Registrados como obrigação do item 50 do plano (`PAY-05`, `PAY-06`) |
+| Baixa | Um recuo do relógio do banco depois de uma ativação esconderia o período | Registrado como limite conhecido |
+| Baixa | O texto do aviso de divergência era falso para o pagamento duplicado; o contrato da ativação decidia algo ainda em aberto (estorno e nova compra) | Corrigidos |
+| Baixa | Sete imprecisões em documentos, entre elas a ordem das conferências no diagrama de sequência e o autor dos eventos da contratação | Corrigidas |
+
+**Defeito de teste encontrado na validação:** um cenário do ambiente real saía da página de passagem antes de ela
+terminar de redirecionar, e falhava às vezes. Vinha das páginas de erro (`WEB-10`), não desta entrega; passou a
+esperar a chegada, com o mesmo auxiliar do login.
+
+**Limitações conhecidas:** nada dispara a confirmação, e nada foi provado no PagBank (`EXT-03`). Uma divergência deixa
+um `WARN`, sem alerta nem runbook até o `PAY-06`. Devolver dinheiro é procedimento, feito por uma pessoa. Continuam
+abertos o `R-19` e o `R-20`.
 
 ### Criação de cobranças com provedor simulado (`PAY-03`)
 

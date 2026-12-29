@@ -74,7 +74,10 @@ Com o padrão, as métricas de uma aplicação morta continuavam no Prometheus, 
 levava mais de 8 minutos. A aplicação envia a cada 15 s, então 1 minuto tolera três envios perdidos.
 
 Os eventos gravados em SQL pelo procedimento do operador (suspensão e reativação) não passam pelo
-Java e não são contados. A ativação do PRO entra com o `PAY-04`.
+Java e não são contados. A confirmação de um pagamento (`payment.confirmed`), a ativação do PRO
+(`subscription.activated`) e o dinheiro que não confere (`payment.divergence_detected`) são contados. Cada
+divergência nova deixa também um `WARN` com o identificador do pagamento; o alerta e o runbook dela entram com a
+reconciliação (`PAY-06`).
 
 ### Logs
 

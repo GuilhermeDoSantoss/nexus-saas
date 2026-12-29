@@ -241,7 +241,8 @@ rate limit, resposta rápida.
 
 ## 8. Ativação do PRO (uma unidade transacional)
 
-1. Localizar a cobrança e bloquear a linha (`for update`).
+1. Travar o estado do plano (`usage`) e, depois, a linha da cobrança (`for update`), nesta ordem
+   (ADR-006): travar a cobrança primeiro pode dar impasse com uma contratação.
 2. Validar o estado (não terminal divergente).
 3. Marcar `CONFIRMED` idempotentemente.
 4. Registrar a assinatura PRO e o período (use case de `entitlements`).
@@ -254,7 +255,7 @@ reconciliação tenta novamente. A consulta ao provedor (seção 7, passo 4) aco
 abrir essa transação.
 
 Garantia a provar em teste: N confirmações concorrentes ou repetidas resultam em **exatamente
-uma** ativação e um evento de auditoria.
+uma** ativação, um evento de confirmação e um de ativação.
 
 ## 9. Meios de pagamento
 
@@ -287,8 +288,9 @@ uma** ativação e um evento de auditoria.
 - O hash de payload da idempotência nunca é calculado sobre dado do pagador em claro (um CPF é
   reversível por força bruta).
 - Credenciais do provedor só em variável de ambiente do backend; nunca no bundle do frontend.
-- Auditoria registra: cobrança criada, confirmada, recusada, cancelada, expirada, PRO ativado, **só com o
-  `payment_id`**: a trilha não tem coluna para valor ou método, que estão no pagamento e no histórico de
+- Auditoria registra: cobrança criada, confirmada, recusada, cancelada, expirada e divergência, **só com o
+  `payment_id`**, e PRO ativado, **só com o identificador do período**, nunca o do pagamento: é o único destes que a
+  consulta geral mostra. A trilha não tem coluna para valor ou método, que estão no pagamento e no histórico de
   estados. **A consulta geral da trilha nunca devolve eventos de pagamento** (`AuditAction.financial()`): ela
   também é do ADMIN, que não vê nada financeiro (`GOV-25`). Um tipo de recurso financeiro novo precisa entrar
   nessa regra.

@@ -102,7 +102,12 @@ associações de quem chama e do alvo juntas (`FOR SHARE`, em ordem de identidad
 saída de um membro da organização (`ACC-02`) apaga as atribuições dele segurando a associação
 `FOR UPDATE`, sem travar projetos: é a única escrita em `project_members` depois de `memberships`, e
 não forma ciclo porque todo outro escritor dessas linhas trava antes a associação do alvo
-([participantes de projetos](../architecture/PROJECT_PARTICIPANTS.md)).
+([participantes de projetos](../architecture/PROJECT_PARTICIPANTS.md)). A confirmação de um pagamento
+(`PAY-04`, 2026-12-29) trava `usage` e depois o pagamento (`FOR UPDATE`), e insere o período em
+`subscriptions`. A linha nova é escrita depois da trava do pagamento, fora da ordem acima, e não
+forma ciclo: todo fluxo que decide pelo plano da organização trava antes `usage`, e nenhum trava
+linhas de `subscriptions`
+([pagamentos](../architecture/PAYMENTS.md), seção 3).
 
 ### 4. Concorrência otimista em projetos e tarefas
 

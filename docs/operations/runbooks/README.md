@@ -78,7 +78,7 @@ identificadores são do [checklist do projeto](../../PROJECT_CHECKLIST.md).
 
 | Runbook pendente | Depende de |
 |---|---|
-| Pagamento não confirmado | Confirmação e reconciliação de pagamentos (`PAY-04`, `PAY-06`) |
+| Pagamento não confirmado; dinheiro recebido que não confere | Reconciliação de pagamentos (`PAY-06`); a confirmação que ela dispara existe (`PAY-04`) |
 | Webhook indisponível | Notificações financeiras (`PAY-05`); webhooks de integração (`WHK`, P1) |
 | Redis indisponível | Cache Redis tenant-scoped (`CCH`, P1) |
 | RabbitMQ indisponível | Transactional Outbox e mensageria (`MSG`, P1) |

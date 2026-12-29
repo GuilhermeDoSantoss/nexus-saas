@@ -13,7 +13,9 @@
 Status: desenho conciliado em 2026-12-29 com o contrato do provedor
 ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md)) e com as decisões financeiras `GOV-38` e
 `GOV-39`. As tabelas de pagamento, histórico e divergências existem desde o `PAY-02`
-([pagamentos](../PAYMENTS.md)); `payment_events` e o código de confirmação, ainda não (`PAY-04` a `PAY-06`).
+([pagamentos](../PAYMENTS.md)). O `PAY-04` implementou o `ConfirmPaymentUseCase` desenhado abaixo, da consulta
+ao provedor ao `COMMIT`, com o provedor simulado. Ainda não existem o que o dispara, o endpoint de notificações
+com `payment_events` (`PAY-05`) e a rotina de reconciliação (`PAY-06`), nem o adapter do PagBank.
 
 ## 1. Confirmação a partir da notificação do provedor
 
@@ -46,26 +48,29 @@ sequenceDiagram
             G->>P: Consulta com credenciais do recebedor
             P-->>G: Estado atual da cobrança
             G-->>UC: Referência, identificador, valor, moeda, status
-            UC->>UC: Confere referência interna, payment id,<br/>valor, moeda BRL e status
-            alt Qualquer divergência
-                UC->>DB: Registra a divergência e a auditoria, sem mudar o estado
-                UC-->>W: Não confirma - alerta de segurança
+            alt O provedor ainda espera o pagador, ou não soube responder
+                Note over UC: Nada muda, e nenhuma transação é aberta
+                UC-->>W: Processada
                 W-->>P: Recebida
-            else Dados conferem
+            else Pago, recusado ou cancelado no provedor
                 UC->>T: Transação no tenant obtido do banco
                 T->>DB: BEGIN e set_config app.tenant_id
                 UC->>DB: INSERT payment_events<br/>ON CONFLICT DO NOTHING
                 UC->>DB: SELECT usage FOR UPDATE e depois payments FOR UPDATE
                 Note over UC,DB: Ordem de locks do ADR-006. O lock de linha<br/>serializa confirmações concorrentes
-                alt Pagamento já CONFIRMED, ou terminal e o provedor não mostra dinheiro recebido
+                UC->>UC: Confere pagamento, cobrança, valor e moeda BRL<br/>contra o pagamento como ele está agora
+                alt A cobrança pertence a outro pagamento
+                    T->>DB: ROLLBACK
+                    Note over UC: Nada é gravado: não se sabe de quem é o dinheiro.<br/>Falha visível para a operação
+                else Já CONFIRMED pela mesma cobrança, ou já encerrado aqui e sem dinheiro no provedor
                     T->>DB: COMMIT sem efeitos
                     Note over UC: No-op idempotente:<br/>notificação duplicada ou fora de ordem
-                else Pago no provedor, mas EXPIRED, CANCELED ou DECLINED aqui
-                    UC->>DB: INSERT da divergência financeira e auditoria
-                    T->>DB: COMMIT - o estado não regride e nada é ativado
-                    Note over UC: Pagamento tardio: alerta e runbook
-                else Status do provedor ainda não é pago
-                    UC->>DB: UPDATE payments para o estado correspondente
+                else Dinheiro com outro valor, outra moeda ou de outra cobrança,<br/>ou recebido depois de EXPIRED, CANCELED ou DECLINED aqui
+                    UC->>DB: INSERT da divergência financeira e da auditoria, uma vez
+                    T->>DB: COMMIT - o estado não muda e nada é ativado
+                    Note over UC: Alerta e runbook
+                else Recusado ou cancelado no provedor
+                    UC->>DB: UPDATE payments para DECLINED, CANCELED ou EXPIRED,<br/>e auditoria
                     T->>DB: COMMIT
                 else Pago e conferido
                     UC->>DB: UPDATE payments para CONFIRMED com confirmed_at
@@ -75,7 +80,7 @@ sequenceDiagram
                         Note over UC: Pagamento duplicado: nenhum segundo período,<br/>alerta e procedimento de devolução
                     else Sem período PRO vigente
                         E->>DB: INSERT subscriptions PRO com payment_id e vigência
-                        UC->>DB: INSERT audit_events - pagamento confirmado e assinatura alterada
+                        UC->>DB: INSERT audit_events - pagamento confirmado e assinatura ativada
                     end
                     T->>DB: COMMIT
                 end

@@ -98,8 +98,9 @@ independente desta tabela e exercita pelo próprio pagamento, no Pix e em cada c
 um chamador pode pedir.
 Desde o `PAY-02` o banco recusa as transições que não existem, também comparado nos 49 pares, e grava
 cada mudança num histórico que ninguém altera ([pagamentos](../PAYMENTS.md)). O `PAY-03` percorre as
-transições que partem de `CREATED` e a desistência do Pix, com o provedor simulado; confirmar e expirar ainda
-não têm quem os peça (`PAY-04`, `PAY-06`).
+transições que partem de `CREATED` e a desistência do Pix, com o provedor simulado, e o `PAY-04`
+percorre as que levam a cada desfecho, inclusive `CONFIRMED` e `EXPIRED`. Nada dispara essa confirmação ainda
+na aplicação em execução (`PAY-05`, `PAY-06`).
 
 Regras adicionais:
 
