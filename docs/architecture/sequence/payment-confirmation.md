@@ -12,7 +12,8 @@
 
 Status: desenho conciliado em 2026-12-29 com o contrato do provedor
 ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md)) e com as decisões financeiras `GOV-38` e
-`GOV-39`. Sem código de confirmação ainda (`PAY-04` a `PAY-06`).
+`GOV-39`. As tabelas de pagamento, histórico e divergências existem desde o `PAY-02`
+([pagamentos](../PAYMENTS.md)); `payment_events` e o código de confirmação, ainda não (`PAY-04` a `PAY-06`).
 
 ## 1. Confirmação a partir da notificação do provedor
 

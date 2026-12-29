@@ -32,8 +32,8 @@ Legenda: A = `nexus_app` (runtime), L = `nexus_lookup`, R = `nexus_migrator` (do
 | `tenants` | **Implementada** (`ORG-01`, em `main`) | **Raiz do tenant** (não é global) | A organização é o próprio tenant: a chave do tenant é `id`, não `tenant_id` | `organizations` | `id`, `slug`, `name`, `status`, `version`, `created_at` | `SELECT` da própria organização; `INSERT (id, slug, name)` da organização do contexto | Ler outra organização; `UPDATE`, `DELETE`, `TRUNCATE`; escolher `status`, `version` ou `created_at` | `SELECT (id, status)`, só pela função de memberships, com a policy `tenants_lookup_read` (`FOR SELECT TO nexus_lookup USING (true)`) (`ORG-06`, [memberships](MEMBERSHIPS.md)) | `tenants_tenant_isolation`: canônica sobre `id`, `FOR ALL TO nexus_app`, `USING` e `WITH CHECK` | Regra **nominal** no verificador (`TenantRootDeclaration`), 5 testes do verificador e 11 de isolamento como `nexus_app` ([organização](ORGANIZATION.md)) |
 
 Tabelas de negócio com `tenant_id` (`memberships`, `invitations`, `subscriptions`, `usage`,
-`projects`, `project_members`, `tasks`, `payments`, `payment_events`, `audit_events`) seguem a
-forma canônica e não entram nesta matriz.
+`projects`, `project_members`, `tasks`, `payments`, `payment_status_changes`, `payment_divergences`,
+`payment_events`, `audit_events`) seguem a forma canônica e não entram nesta matriz.
 
 ## 3. Decisões e pontos abertos
 

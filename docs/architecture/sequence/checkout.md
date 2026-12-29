@@ -10,7 +10,8 @@
 
 Status: desenho conciliado em 2026-12-29 com o contrato do provedor
 ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md)) e com as decisões financeiras `GOV-38` e
-`GOV-39`. Sem código de checkout ainda (`PAY-03`).
+`GOV-39`. A gravação do pagamento existe desde o `PAY-02` ([pagamentos](../PAYMENTS.md)); o caso de uso, a
+rota e a chamada ao provedor, ainda não (`PAY-03`).
 
 ```mermaid
 sequenceDiagram
@@ -43,24 +44,30 @@ sequenceDiagram
             Note over UC,DB: TX1 - registrar a intenção
             UC->>T: Transação tenant-scoped
             T->>DB: BEGIN e set_config app.tenant_id
-            UC->>DB: INSERT payments com status CREATED,<br/>idempotency_key, payload_hash e a chave<br/>de idempotência que irá ao provedor
-            alt Chave já existente no tenant
-                DB-->>UC: Violação de unicidade
-                T->>DB: ROLLBACK
-                UC->>DB: Relê o pagamento da chave em nova transação
+            UC->>DB: INSERT payments com status CREATED, idempotency_key<br/>e payload_hash, ON CONFLICT DO NOTHING.<br/>Espera quem estiver criando ou encerrando outra cobrança
+            alt Chave já usada na organização
+                DB-->>UC: Nenhuma linha gravada
+                UC->>DB: Relê o pagamento da chave na mesma transação
                 alt Mesmo payload
                     UC-->>C: Pagamento original no estado atual
                     C-->>B: Mesma cobrança - sem nova chamada ao provedor
                 else Payload diferente
                     C-->>B: 409 Problem Details
                 end
+            else PRO vigente, lido DEPOIS do INSERT
+                T->>DB: ROLLBACK
+                C-->>B: Recusado - nada é cobrado
+            else Outra cobrança em aberto na organização
+                DB-->>UC: Nenhuma linha gravada
+                UC->>DB: Relê a cobrança em aberto
+                Note over UC: Segue a tabela do ADR-007, seção 5
             else Primeira execução
                 UC->>DB: INSERT audit_events - pagamento iniciado
                 T->>DB: COMMIT
             end
         end
         Note over UC,P: Nenhuma transação de banco aberta durante a chamada externa
-        UC->>G: Criar cobrança com referência interna = payment id<br/>e a chave de idempotência persistida
+        UC->>G: Criar cobrança com referência interna = payment id<br/>e a chave de idempotência derivada dele
         G->>P: Criar pedido com a cobrança
         alt Provedor respondeu com cobrança criada
             P-->>G: Referência do provedor e dados de pagamento

@@ -105,7 +105,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Nenhum módulo lê tabela de outro | Atendido | ArchUnit; comunicação por `application.usecase`/`dto` e `shared` |
 | Fluxo navegador → BFF → tenant resolver → módulos | Atendido | `IAM-02`, `ISO-06` |
 | Fluxo parceiro M2M → `/api/v1` com JWT → **mesmos use cases** | Atendido para leitura | Desde o `API-07` (PR 83): 4 rotas `GET` de projetos e tarefas em `/api/v1`, com scope exato e vínculo do service principal; escrita não foi autorizada (`D-A`) |
-| Módulo `payments` com porta `PaymentGateway` | Ausente | `PAY-01` em diante |
+| Módulo `payments` com porta `PaymentGateway` | Parcial | Domínio (`PAY-01`) e persistência (`PAY-02`, seção 13.13); a porta e o provedor simulado vêm com o `PAY-03` |
 | ADRs: monólito, shared schema/RLS, autorização, quotas/cache/assíncrono | Atendido | `docs/adr/` (ADR-000 a ADR-017) |
 
 ### 2.3 Seção 04: modelo de dados e contratos
@@ -223,7 +223,7 @@ conciliado (`PAY-00`), sem prova em sandbox.
 | D-C | `ORG-04` (suspensão) | O modelo e a resolução de acesso já tratam organização suspensa, mas não há como suspender | **Feito**: `ORG-04` integrado (PR 84); privilégio do operador em decisão (`GOV-35`) |
 | D-D | `R-17` `statement_timeout` | Pagamentos vão introduzir transações com mais etapas | **Feito**: 8 s no pool de runtime, aceito em 2026-12-26 |
 | D-E | Teste de upgrade de migration no CI | Exigido pelo Blueprint para a `main`; protege dados existentes | Job que aplica as migrations da última tag sobre a `main` |
-| D-F | `ISO-04`/`ISO-05`/`AUD-02` | Fecham só quando as tabelas de pagamento existirem | Manter em andamento e fechar junto com `PAY-02` |
+| D-F | `ISO-04`/`ISO-05`/`AUD-02` | Fecham só quando as tabelas de pagamento existirem | `ISO-04` e `ISO-05`: tabelas de pagamento cobertas no `PAY-02`, para o aceite do responsável. `AUD-02` continua: os eventos de pagamento nascem com os casos de uso (`PAY-03`, `PAY-04`) |
 | `EXT-06`, `EXT-07` | Ação administrativa do responsável | Ver seção 3 | Passo a passo já documentado no checklist |
 
 ## 7. Pendências obrigatórias antes do frontend
@@ -818,7 +818,20 @@ Só o domínio e o catálogo: nenhuma tabela de pagamentos, rota, permissão ou 
 mudança no contrato OpenAPI. O código `payment.invalid_transition` está no catálogo de erros, sem rota que
 o devolva. Os indicadores não mudam: nenhum item foi concluído.
 
-### 13.13 Parecer
+### 13.13 O que a persistência de pagamentos mudou no backend (`PAY-02`)
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| Três tabelas novas, todas com RLS habilitado e forçado: `payments`, `payment_status_changes`, `payment_divergences` | Um pagamento existe aqui antes de o provedor ser chamado; o histórico e o dinheiro que não cabe na cobrança não podem depender da memória da aplicação | Changeset `payments/payments.sql`, [pagamentos](architecture/PAYMENTS.md) |
+| Idempotência e cobrança única em aberto por organização como constraints | Só o banco vê todas as requisições simultâneas | `payments_idempotency_key_once`, `payments_one_open_per_organization`, `PaymentStoreIntegrationTest` |
+| Desfecho definitivo, só transições que existem e nada financeiro apagado, por trigger | O dano seria dinheiro: uma confirmação desfeita, uma segunda cobrança liberada ou uma evidência perdida | `payments_guard_change`, `payments_protect_records` |
+| Chave de idempotência e impressão da requisição em `shared.domain.idempotency` | Criar organização e comprar o PRO usam a mesma regra; duas cópias divergiriam. O código de erro publicado e as impressões já gravadas não mudaram | `IdempotencyKey`, `RequestFingerprint`, `ProvisioningFingerprint`, `PurchaseFingerprint` |
+| **Defeito que já existia, em teste:** dois limites de `RuntimeQueryPlansIntegrationTest` dependiam da ordem das suítes | O dataset fazia de ler a tabela inteira um plano sensato; o pipeline podia ficar vermelho sem defeito no produto | [Garantia de isolamento](architecture/ISOLATION_ASSURANCE.md), seção 3 |
+
+Nenhuma rota, permissão, evento de auditoria ou chamada ao provedor, e nenhuma mudança no contrato OpenAPI.
+Os indicadores não mudam: nenhum item foi concluído.
+
+### 13.14 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do

@@ -11,7 +11,8 @@ até agora: `identities` (`IAM-04`), `tenants` (`ORG-01`), `memberships` (`ORG-0
 administração do `ACC-02`), `plans`, `subscriptions` e `usage` (`ENT-01`), `audit_events`
 (`AUD-01`, com os papéis de troca do `ACC-02`), `provisioning_requests` (`ORG-02`), e `projects` e
 `project_members` (`PRJ-01` a `PRJ-05`: criação, leitura, alteração, arquivamento e participantes),
-e `tasks` (`TSK-01`: domínio e persistência). Para essas
+e `tasks` (`TSK-01`: domínio e persistência), e `payments`, `payment_status_changes` e
+`payment_divergences` (`PAY-02`, [pagamentos](../PAYMENTS.md)). Para essas
 tabelas a fonte de verdade são os changesets em `backend/src/main/resources/db/changelog/` e a
 visão 17 dos diagramas; as demais ainda não existem.
 
@@ -143,9 +144,30 @@ erDiagram
         text provider_reference
         text idempotency_key "UK com tenant_id"
         text payload_hash
-        timestamptz created_at
+        text pix_code "só no Pix em aberto"
+        timestamptz expires_at "só no Pix"
         timestamptz confirmed_at
-        timestamptz expires_at
+        timestamptz created_at
+        timestamptz updated_at
+        bigint version
+    }
+    payment_status_changes {
+        uuid tenant_id PK, FK
+        uuid payment_id PK, FK
+        bigint version PK
+        text from_status "nulo na criação"
+        text to_status
+        timestamptz changed_at
+    }
+    payment_divergences {
+        uuid tenant_id PK, FK
+        uuid id PK
+        uuid payment_id FK
+        text provider_reference
+        bigint amount_cents
+        text currency
+        text reason
+        timestamptz detected_at
     }
     payment_events {
         uuid tenant_id PK, FK
@@ -190,6 +212,8 @@ erDiagram
     memberships ||--o{ payments : "solicita"
     plans ||--o{ payments : "contratado"
     payments |o--o| subscriptions : "ativa"
+    payments ||--|{ payment_status_changes : "muda de estado"
+    payments ||--o{ payment_divergences : "diverge"
     payments ||--o{ payment_events : "recebe"
     tenants ||--o{ audit_events : "registra"
 ```
@@ -250,8 +274,10 @@ seção 2 e FK `tenant_id → tenants(id)`. A tabela `tenants` guarda a organiza
 | `projects` | `projects` | `(tenant_id, id)` | `tenant_id → tenants(id)`; `(tenant_id, created_by) → memberships(tenant_id, identity_id)` | **Implementada** (`PRJ-01`). `CHECK` de UUID v4, nome (NFC, 1 a 150, sem controle nem direção de texto), descrição (NFC, 1 a 2000, só quebra de linha como controle), `status IN ('ACTIVE','ARCHIVED')`, `archived_at` coerente com o status, `version >= 0`, `updated_at >= created_at`. Índice `projects_listing (tenant_id, created_at desc, id desc)` para a lista (`PRJ-02`, medido). Runtime: `INSERT` sem status, versão nem datas; `SELECT` das colunas da representação e do criador; `UPDATE` só de `name`, `description` e `status`. O trigger `projects_stamp_revision` grava versão + 1 e `updated_at` em toda alteração; `projects_stamp_archive` grava `archived_at` ao arquivar e recusa voltar de `ARCHIVED` (`PRJ-04`) ([criação](../PROJECTS.md), [consulta e alteração](../PROJECT_ACCESS.md), [arquivamento](../PROJECT_ARCHIVING.md)) |
 | `project_members` | `projects` | `(tenant_id, project_id, identity_id)` | `(tenant_id, project_id) → projects(tenant_id, id)`; `(tenant_id, identity_id) → memberships(tenant_id, identity_id)` | **Implementada** (`PRJ-01` e `PRJ-05`). A própria PK impede atribuição duplicada. Runtime: `INSERT`, `SELECT` (escopo da lista, fato de atribuição e lista de participantes com `assigned_at`) e `DELETE` (remoção de uma atribuição e de todas as de quem sai da organização); sem `UPDATE`. Índice `project_members_by_identity (tenant_id, identity_id)` para a saída ([participantes](../PROJECT_PARTICIPANTS.md)) |
 | `tasks` | `projects` | `(tenant_id, id)` | `(tenant_id, project_id) → projects(tenant_id, id)`; `(tenant_id, created_by) → memberships(tenant_id, identity_id)`; `(tenant_id, project_id, assignee_identity_id) → project_members(tenant_id, project_id, identity_id)`, `NO ACTION` | **Implementada** (`TSK-01`). `CHECK` de UUID v4, título (regra do nome de projeto), descrição (regra da descrição de projeto), `status` nos cinco estados do `GOV-05`, `version >= 0`, `updated_at >= created_at`; `due_date` opcional (`GOV-13`). Runtime: `INSERT` sem status, versão nem datas; `UPDATE` só de título, descrição, status, responsável e prazo; sem `DELETE`. Trigger `tasks_stamp_revision`. Índices `tasks_listing` e `tasks_by_assignee` (parcial) ([tarefas](../TASKS.md)) |
-| `payments` | `payments` | `(tenant_id, id)` | `(tenant_id, requested_by) → memberships(tenant_id, identity_id)`; `plan_code → plans(code)` | `UNIQUE (tenant_id, idempotency_key)`; índice único parcial `(provider, provider_reference) WHERE provider_reference IS NOT NULL`; `CHECK (amount_cents > 0)`; `CHECK (currency = 'BRL')`; `CHECK` de `method` e `status` |
-| `payment_events` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | `UNIQUE (provider, provider_event_id)` |
+| `payments` | `payments` | `(tenant_id, id)` | `(tenant_id, requested_by) → memberships(tenant_id, identity_id)`; `plan_code → plans(code)` | **Implementada** (`PAY-02`). Únicos `(tenant_id, idempotency_key)`, `(tenant_id)` parcial sobre os três estados em aberto e `(provider, provider_reference)` parcial; `CHECK` de cada invariante do domínio. Runtime: `SELECT`; `INSERT` sem estado, referência, versão nem datas; `UPDATE` só de estado, referência, Copia e Cola, prazo e confirmação; sem `DELETE`. Trigger `payments_guard_change`: desfecho e referência definitivos, só transições que existem, versão e data do banco ([pagamentos](../PAYMENTS.md)) |
+| `payment_status_changes` | `payments` | `(tenant_id, payment_id, version)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | **Implementada** (`PAY-02`). Append-only, escrita só pelo trigger de `payments`; runtime sem leitura |
+| `payment_divergences` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | **Implementada** (`PAY-02`). Append-only; única por pagamento, referência, valor e moeda; `CHECK` do motivo; runtime só com `INSERT` |
+| `payment_events` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | Planejada (`PAY-05`). `UNIQUE (provider, provider_event_id)` |
 | `audit_events` | `audit` | `(tenant_id, id)` | `tenant_id → tenants(id)`; ator referenciado por valor, para a trilha sobreviver a mudanças de membership | Append-only: runtime com `INSERT` das colunas gravadas e `SELECT` só das exibidas pela consulta, nunca de `correlation_id` (`AUD-03`); sem `UPDATE`/`DELETE`/`TRUNCATE`; trigger de rejeição até para o dono; `CHECK` de formato em `action`, `resource_type`, `resource_id` e `correlation_id`; sem `metadata` livre (`AUD-01`) Troca de papel com `previous_role` e `new_role` tipados, ambos ou nenhum (`ACC-02`) |
 
 Por que as foreign keys são compostas: com `(tenant_id, project_id) → projects(tenant_id, id)`
@@ -271,7 +297,7 @@ presença de `tenant_id` na chave é o que impede a referência cruzada.
 | `project_members (tenant_id, identity_id)` | "Projetos atribuídos a mim" para `MEMBER` e `VIEWER` |
 | `tasks (tenant_id, project_id, created_at, id)` | Listagem paginada de tarefas de um projeto |
 | `tasks (tenant_id, assignee_identity_id) WHERE assignee_identity_id IS NOT NULL` | Tarefas sob responsabilidade de um membro; verificação ao revogar membership |
-| `payments (tenant_id, created_at, id)` | Histórico de pagamentos paginado |
+| `payments (tenant_id, created_at, id)` | Histórico de pagamentos paginado; nasce com a consulta (`PAY-10`) |
 | `payment_events (tenant_id, payment_id)` | Histórico de notificações de uma cobrança |
 | `audit_events (tenant_id, occurred_at, id)` | Consulta paginada da auditoria, mais recentes primeiro, e filtro por período |
 | `audit_events (tenant_id, resource_type, resource_id, occurred_at, id)` | Histórico de um recurso (`AUD-03`); medido: 546 → 5 buffers em 20 mil eventos |
@@ -294,7 +320,9 @@ foi criado**: os índices existentes bastam
 | Uma membership por identidade em cada organização | `PRIMARY KEY (tenant_id, identity_id)` |
 | Um convite de uso único | `UNIQUE (token_hash)` + transição de estado sob lock de linha |
 | Uma assinatura vigente por organização | Índice único parcial em `subscriptions` |
-| Um pagamento ativa o PRO uma única vez | Índice único parcial `(tenant_id, payment_id)` em `subscriptions` |
+| Um pagamento ativa o PRO uma única vez | Índice único parcial `(tenant_id, payment_id)` em `subscriptions` (`PAY-04`) |
+| Uma cobrança sem desfecho por organização | Índice único parcial `payments_one_open_per_organization` |
+| Desfecho de um pagamento não volta atrás, e o histórico não é reescrito | Triggers `payments_guard_change` e `payments_protect_records` |
 | Idempotência de provisionamento e de pagamento | PK `(identity_id, operation, idempotency_key)` e `UNIQUE (tenant_id, idempotency_key)` + `payload_hash` |
 | Notificação financeira duplicada não é reprocessada | `UNIQUE (provider, provider_event_id)` |
 | Consumo nunca negativo | `CHECK (active_projects >= 0)` |
@@ -331,7 +359,7 @@ foi criado**: os índices existentes bastam
    [ADR-007](../../adr/ADR-007-payment-integration-strategy.md) propõe um índice único parcial
    sobre estados não terminais, tornando a regra inviolável. Consequência aceita: trocar de
    método com um Pix pendente exige cancelar a cobrança anterior no mesmo fluxo. O controle de uma
-   cobrança aberta por organização foi pedido pelo responsável em 2026-12-27; o índice nasce com a
+   cobrança aberta por organização foi pedido pelo responsável em 2026-12-27; o índice nasceu com a
    tabela, no `PAY-02`.
 7. **Representação de `subscriptions`:** o blueprint define o status armazenado como
    `ACTIVE`/`SUSPENDED`. O vencimento do período não é um status: o plano vigente é calculado

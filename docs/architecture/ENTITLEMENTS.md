@@ -161,7 +161,7 @@ FREE. **Extensão proposta, pendente de aprovação:**
 | Uma linha `ACTIVE` por organização (índice planejado) | Troca de linha ao contratar e ao vencer | Exige um processo que reescreve a linha no vencimento; incompatível com o vencimento derivado do ADR-012 |
 
 Consequência: o índice planejado `(tenant_id) WHERE status = 'ACTIVE'` não foi criado; a unicidade
-do período PRO por pagamento entra com a coluna de pagamento (`PAY-02`).
+do período PRO por pagamento entra com a coluna de pagamento, na ativação (`PAY-04`).
 
 ## 5. Evidências
 
