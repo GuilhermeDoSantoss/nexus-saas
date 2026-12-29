@@ -13,7 +13,7 @@
 **Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**;
 **aceito em 2026-12-23**, com a `main` em `5db4de7` e CI e CodeQL verdes. O plano e o consumo
 são lidos pelas rotas do `ENT-05` (seção 3.4) e mostrados pela página `/plan` ([interface web](WEB_FRONTEND.md), seção 3.7).
-O preço e o período do PRO entraram no catálogo com o `PAY-01`, em 2026-12-29 (entregue para revisão).
+O preço e o período do PRO entraram no catálogo com o `PAY-01`, em 2026-12-29 (PR 109, merge `99c8b14`).
 
 ## 1. O que existe
 
@@ -161,7 +161,7 @@ FREE. **Extensão proposta, pendente de aprovação:**
 | Uma linha `ACTIVE` por organização (índice planejado) | Troca de linha ao contratar e ao vencer | Exige um processo que reescreve a linha no vencimento; incompatível com o vencimento derivado do ADR-012 |
 
 Consequência: o índice planejado `(tenant_id) WHERE status = 'ACTIVE'` não foi criado; a unicidade
-do período PRO por pagamento entra com a coluna de pagamento (`PAY-02`).
+do período PRO por pagamento entra com a coluna de pagamento, na ativação (`PAY-04`).
 
 ## 5. Evidências
 

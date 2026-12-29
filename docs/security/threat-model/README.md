@@ -61,7 +61,7 @@ para o banco: por isso existe RLS.
 
 | ID | Ameaça | STRIDE | Vetor | Controle | Decisão | Status |
 |---|---|---|---|---|---|---|
-| T-01 | Vazamento cross-tenant por consulta sem filtro | I | Bug de aplicação | RLS forçado; contexto transacional; testes adversariais | ADR-002 | **Implementado.** `TenantIsolationCatalogIntegrationTest`, `BusinessTablesIsolationIntegrationTest`, `RuntimeQueryPlansIntegrationTest`; tabelas de pagamento entram com `PAY-02` |
+| T-01 | Vazamento cross-tenant por consulta sem filtro | I | Bug de aplicação | RLS forçado; contexto transacional; testes adversariais | ADR-002 | **Implementado.** `TenantIsolationCatalogIntegrationTest`, `BusinessTablesIsolationIntegrationTest`, `RuntimeQueryPlansIntegrationTest`; tabelas de pagamento incluídas no `PAY-02` |
 | T-02 | Contexto de tenant herdado de outra requisição | I, E | Conexão reutilizada do pool | `set_config(..., true)`; teste de reutilização de conexão | ADR-002 | **Implementado.** `JdbcTenantTransactionRunnerIntegrationTest` (pool de uma conexão), `TenantTransactionConcurrencyIntegrationTest` |
 | T-03 | BOLA/IDOR entre tenants | I, T | Troca de identificador na rota | Tenant validado por membership; `404`; foreign keys compostas | ADR-005 | **Implementado.** `AuthorizationBoundaryHttpIntegrationTest`, `TenantAccessHttpIntegrationTest`; FKs compostas em `BusinessTablesIsolationIntegrationTest` |
 | T-04 | IDOR dentro do tenant | I, T | Membro acessa projeto não atribuído | Política de escopo por recurso | ADR-005 | **Implementado.** `ProjectParticipantsHttpIntegrationTest`, `AuthorizationBoundaryHttpIntegrationTest` |

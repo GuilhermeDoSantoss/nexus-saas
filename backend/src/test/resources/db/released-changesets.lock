@@ -75,3 +75,9 @@ organizations-lifecycle-functions|nexus|db/changelog/organizations/organization-
 platform-missing-changesets-lookup|nexus|db/changelog/platform/migration-history-lookup.sql|9:a194b9827f694d9c9d18b76140d1b845
 platform-migration-lock-lookup|nexus|db/changelog/platform/migration-lock-lookup.sql|9:e9e885e55d78316529067eea314992a3
 entitlements-plan-price-and-period|nexus|db/changelog/entitlements/plan-price-and-period.sql|9:6deaac7618bbc2e6cd1654317336299c
+payments-table|nexus|db/changelog/payments/payments.sql|9:63b2034f2f505cb843776beb394110e3
+payments-status-changes-table|nexus|db/changelog/payments/payments.sql|9:e3985704ea77f87a5dcd008d86f46ea8
+payments-divergences-table|nexus|db/changelog/payments/payments.sql|9:ef788d659e7c55fd3f62a7333a0f0844
+payments-guard-change|nexus|db/changelog/payments/payments.sql|9:c66fcd1fc9845368d8b61fe5197ef273
+payments-record-status-change|nexus|db/changelog/payments/payments.sql|9:8acc2cc96e704d1f620b90f4ee60c90e
+payments-protect-records|nexus|db/changelog/payments/payments.sql|9:9ea7ef98d9f1e789b62a6119b13ab2f1

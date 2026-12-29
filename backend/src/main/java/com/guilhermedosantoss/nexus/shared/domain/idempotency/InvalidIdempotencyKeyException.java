@@ -1,11 +1,16 @@
-package com.guilhermedosantoss.nexus.organizations.domain.provisioning;
+package com.guilhermedosantoss.nexus.shared.domain.idempotency;
 
 import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCategory;
 import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 import java.io.Serial;
 
-/** The {@code Idempotency-Key} header is present but is not an acceptable key. */
+/**
+ * The {@code Idempotency-Key} header is present but is not an acceptable key.
+ *
+ * <p>The code keeps the name it was published with, when the only creation that took a key was the
+ * provisioning of an organization: clients match on it, and one header has one code.
+ */
 public final class InvalidIdempotencyKeyException extends NexusException {
 
   @Serial private static final long serialVersionUID = 1L;

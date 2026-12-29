@@ -1,10 +1,10 @@
 package com.guilhermedosantoss.nexus.organizations.adapter.outbound.persistence;
 
 import com.guilhermedosantoss.nexus.organizations.application.port.ProvisioningRequestRegistry;
-import com.guilhermedosantoss.nexus.organizations.domain.provisioning.IdempotencyKey;
-import com.guilhermedosantoss.nexus.organizations.domain.provisioning.ProvisioningFingerprint;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
+import com.guilhermedosantoss.nexus.shared.domain.idempotency.IdempotencyKey;
+import com.guilhermedosantoss.nexus.shared.domain.idempotency.RequestFingerprint;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.Objects;
 import java.util.Optional;
@@ -54,7 +54,7 @@ final class JdbcProvisioningRequestRegistry implements ProvisioningRequestRegist
 
   @Override
   public boolean register(
-      TenantContext context, IdempotencyKey key, ProvisioningFingerprint fingerprint) {
+      TenantContext context, IdempotencyKey key, RequestFingerprint fingerprint) {
     Objects.requireNonNull(key, "key");
     Objects.requireNonNull(fingerprint, "fingerprint");
     guard.requireActive(context.tenantId());
@@ -79,7 +79,7 @@ final class JdbcProvisioningRequestRegistry implements ProvisioningRequestRegist
         .param("key", key.value())
         .query((row, rowNumber) ->
             new PreviousProvisioning(
-                new ProvisioningFingerprint(row.getString("payload_hash")),
+                new RequestFingerprint(row.getString("payload_hash")),
                 new TenantId(row.getObject("organization_id", UUID.class))))
         .optional();
   }

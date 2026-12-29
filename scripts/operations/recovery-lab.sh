@@ -14,7 +14,8 @@
 #
 # The data is synthetic: two identities and two organizations written through the runtime role
 # into the real tables: identities, tenants, memberships, and what provisioning adds (plan period,
-# usage counter, audit event, idempotency record). Tables that do not exist yet are not exercised;
+# usage counter, audit event, idempotency record), plus projects, tasks, a suspension and payments.
+# Tables that do not exist yet are not exercised;
 # their checks join the verification when the capabilities exist.
 
 # shellcheck source-path=SCRIPTDIR
@@ -226,6 +227,35 @@ as_app $source_port "begin; select set_config('app.tenant_id', '$org1', true);
                        (tenant_id, id, actor_identity_id, action, resource_type, resource_id)
                      values ('$org1', gen_random_uuid(), '$creator', 'project.archived', 'project', '$archived');
                      commit;" >/dev/null
+# Payments (PAY-02), as the runtime role in organization 1, for the two situations a restore must not
+# lose: a Pix that was paid, with money of a second charge recorded as a divergence, and a Pix still
+# waiting for its payer. The simulated provider is named, so nothing here looks like a real charge.
+# The database writes the history of both; no statement below mentions it.
+payment() { # payment <reference> <changes made after the charge was created>
+  local id
+  id=$(as_admin $source_port "select gen_random_uuid()")
+  as_app $source_port "begin; select set_config('app.tenant_id', '$org1', true);
+                       insert into public.payments
+                         (tenant_id, id, requested_by, plan_code, period_days, amount_cents, currency,
+                          method, provider, idempotency_key, payload_hash, expires_at)
+                       values ('$org1', '$id', '$creator', 'PRO', 30, 4990, 'BRL', 'PIX', 'SIMULATED',
+                               'recovery-lab-$1', encode(sha256('PRO PIX'), 'hex'),
+                               now() + interval '30 minutes');
+                       update public.payments
+                          set status = 'AWAITING_PAYMENT', provider_reference = '$1',
+                              pix_code = 'synthetic-pix-code'
+                        where tenant_id = '$org1' and id = '$id';
+                       $(printf '%s' "$2" | sed "s/PAYMENT_ID/$id/g")
+                       commit;" >/dev/null
+}
+payment SIMULATED-CHARGE-1 "update public.payments
+                               set status = 'CONFIRMED', confirmed_at = now(), pix_code = null
+                             where tenant_id = '$org1' and id = 'PAYMENT_ID';
+                            insert into public.payment_divergences
+                              (tenant_id, id, payment_id, provider_reference, amount_cents, currency, reason)
+                            values ('$org1', gen_random_uuid(), 'PAYMENT_ID', 'SIMULATED-CHARGE-2',
+                                    4990, 'BRL', 'ANOTHER_CHARGE');"
+payment SIMULATED-CHARGE-3 ""
 # Suspension (ORG-04, GOV-35), by the operator procedure, the way the runbook runs it: an operator
 # is registered with an individual role in nexus_platform_operator, and the change runs with that role
 # as the session's user (the administrator switches the session authorization instead of logging in
@@ -239,7 +269,7 @@ org2=$(as_admin $source_port "select id from public.tenants where slug = 'synthe
 as_admin $source_port "set session authorization recovery_lab_operator;
                        select status from public.change_organization_status(
                          '$org2', 'SUSPENDED', 'CUSTOMER_REQUEST', 'RECOVERY-LAB-0001')" >/dev/null
-record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.projects") projects, $(as_admin $source_port "select count(*) from public.tasks") tasks, $(as_admin $source_port "select count(*) from public.subscriptions") plan periods, $(as_admin $source_port "select count(*) from public.audit_events") audit events, $(as_admin $source_port "select count(*) from public.provisioning_requests") idempotency records, $(as_admin $source_port "select count(*) from public.tenants where status = 'SUSPENDED'") suspended organization(s), $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
+record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.projects") projects, $(as_admin $source_port "select count(*) from public.tasks") tasks, $(as_admin $source_port "select count(*) from public.subscriptions") plan periods, $(as_admin $source_port "select count(*) from public.payments") payments, $(as_admin $source_port "select count(*) from public.payment_status_changes") changes of their status, $(as_admin $source_port "select count(*) from public.payment_divergences") financial divergence(s), $(as_admin $source_port "select count(*) from public.audit_events") audit events, $(as_admin $source_port "select count(*) from public.provisioning_requests") idempotency records, $(as_admin $source_port "select count(*) from public.tenants where status = 'SUSPENDED'") suspended organization(s), $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
 
 log "== 6-8. Backup and integrity"
 t=$(date +%s)
@@ -341,7 +371,23 @@ as_admin $target_port "revoke select on public.identities from nexus_app" >/dev/
 as_admin $target_port "alter table public.audit_events disable trigger audit_events_reject_update_delete" >/dev/null
 refused "verification of a restore where the audit trail trigger is disabled" verify
 as_admin $target_port "alter table public.audit_events enable trigger audit_events_reject_update_delete" >/dev/null
-if verify >/dev/null 2>&1; then record "verification passes again once both changes are undone"; else record "VERIFICATION STILL FAILING after undoing the changes"; lab_failures=$((lab_failures + 1)); fi
+# A payment whose history was lost: the status is there and nothing explains it (PAY-02). The guard is
+# lifted only to injure the data, and put back before the verification, so the data alone is judged.
+as_admin $target_port "alter table public.payment_status_changes disable trigger payment_status_changes_reject_direct_write;
+                       create table public.lab_kept as select * from public.payment_status_changes where to_status = 'CONFIRMED';
+                       delete from public.payment_status_changes where to_status = 'CONFIRMED';
+                       alter table public.payment_status_changes enable trigger payment_status_changes_reject_direct_write" >/dev/null
+# The data fingerprint refuses this too, so the answer of the payment check itself is required.
+outcome=$(verify 2>&1 || true)
+case "$outcome" in
+  *"that their history does not explain"*) record "refused as expected: verification of a restore that lost part of the history of a payment" ;;
+  *) record "NOT REFUSED: verification of a restore that lost part of the history of a payment"; lab_failures=$((lab_failures + 1)) ;;
+esac
+as_admin $target_port "alter table public.payment_status_changes disable trigger payment_status_changes_reject_direct_write;
+                       insert into public.payment_status_changes select * from public.lab_kept;
+                       drop table public.lab_kept;
+                       alter table public.payment_status_changes enable trigger payment_status_changes_reject_direct_write" >/dev/null
+if verify >/dev/null 2>&1; then record "verification passes again once every change is undone"; else record "VERIFICATION STILL FAILING after undoing the changes"; lab_failures=$((lab_failures + 1)); fi
 as_admin $target_port "update public.tenants set name = name || ' (changed)' where slug = 'synthetic-org-1'" >/dev/null
 refused "verification of a restore whose data differs from the backup" verify
 

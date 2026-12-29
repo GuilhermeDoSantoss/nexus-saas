@@ -4,7 +4,7 @@
 > restore into a new provisioned and empty database in a single transaction, and a verification
 > that compares the catalog and the data with fingerprints taken at backup time and probes the
 > isolation as the runtime role. Proven end to end in a disposable laboratory with real
-> migrations, synthetic data, twelve refusal scenarios and three tampered restores. Durations
+> migrations, synthetic data, ten refusal scenarios and five tampered restores. Durations
 > below are laboratory observations, not targets: no RTO or RPO is promised for production.
 
 **Estado:** procedimento implementado e executado em laboratório descartável (`VAL-03`), em
@@ -163,7 +163,7 @@ confere a superfície HTTP.
 - Exercitar a restauração periodicamente: um backup que nunca foi restaurado não está provado.
 - Toda capacidade nova que crie tabela entra automaticamente nas impressões digitais (catálogo e
   dados). Verificações de isolamento específicas entram na seção 3 do verificador junto com a
-  capacidade, como já entraram as de `memberships` (`ORG-06`).
+  capacidade, como já entraram as de `memberships` (`ORG-06`) e as de pagamentos (`PAY-02`).
 
 ## Validação em runtime
 
@@ -190,6 +190,7 @@ antes da aplicação, na origem e no destino, e registra quantos changesets o jo
 | Repetição com tarefas (`TSK-04`, 2026-12-25) | Origem com 52 changesets e 3 tarefas sintéticas (aberta, concluída, de projeto arquivado); catálogo idêntico (286 fatos) e dados idênticos (15 tabelas); 25 verificações `PASS`, três novas: cada organização vê só as próprias tarefas; alteração move a versão e nada é excluído; nenhuma tarefa aberta de projeto ativo com VIEWER responsável. Controle negativo da última à parte: rebaixamento injetado e desfeito, 600 desvios apontados |
 | Repetição com a leitura da auditoria (`AUD-03`, 2026-12-25) | Origem com 54 changesets e 8 eventos de auditoria; catálogo idêntico (288 fatos) e dados idênticos (15 tabelas); 27 verificações `PASS`, duas novas: cada organização lê exatamente os próprios eventos de auditoria; a runtime não lê `correlation_id` nem altera ou apaga eventos. Controles negativos com as mesmas contagens da execução anterior |
 | Repetição com a segurança da auditoria (`AUD-04`, 2026-12-25) | Origem com 55 changesets; catálogo idêntico (289 fatos, a constraint `audit_events_resource_id_identifier` incluída) e dados idênticos; 27 verificações `PASS`. Um restore sem a constraint seria reprovado pela comparação do catálogo |
+| Repetição com pagamentos (`PAY-02`, 2026-12-29) | Origem com 78 changesets e 2 cobranças sintéticas de Pix (uma confirmada, com uma divergência financeira, e uma à espera do pagador); catálogo idêntico (444 fatos) e dados idênticos (20 tabelas); 34 verificações `PASS`, cinco novas: cada organização vê só os próprios pagamentos; o histórico termina no estado atual; a runtime não lê histórico nem divergências; uma confirmação não é desfeita; nenhum registro financeiro é apagado, nem pelo administrador. 15 recusas pela causa esperada (10 da restauração, 5 da verificação), uma nova: restore que perdeu parte do histórico de um pagamento. Restauração 2 s, verificação 16 s, exercício completo em 2 min 26 s |
 
 Dois defeitos encontrados pelo próprio exercício e corrigidos antes do registro:
 
@@ -219,5 +220,5 @@ volume de dados, a rede e o tempo de decisão humana, que o laboratório não me
 - Recuperação para um instante (PITR) e arquivamento de WAL: não existem.
 - Agendamento, retenção, criptografia e cópia externa dos backups: decisões de operação que
   dependem do ambiente alvo.
-- Verificações de tabelas que ainda não existem (projetos, tarefas, pagamentos, auditoria): entram no verificador com cada capacidade; até lá, só as impressões digitais as
-  cobririam.
+- Verificações de tabelas que ainda não existem (as notificações do provedor de pagamento, no
+  `PAY-05`): entram no verificador com cada capacidade; até lá, só as impressões digitais as cobririam.

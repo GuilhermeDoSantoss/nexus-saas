@@ -12,8 +12,8 @@ flowchart TB
     audit recebe eventos e não depende de módulo de negócio. Todos podem usar o módulo
     shared. As setas mostram as dependências permitidas pela arquitetura documentada:
     contínuas onde já existe código, tracejadas onde ainda não. Os módulos access,
-    organizations, projects, entitlements e audit estão implementados; de payments só o
-    domínio existe, e o resto está planejado; integrations é uma evolução futura. As regras
+    organizations, projects, entitlements e audit estão implementados; de payments existem
+    o domínio e a persistência, e o resto está planejado; integrations é uma evolução futura. As regras
     de dependência são verificadas pelo ArchUnit a cada build.
   }
 
@@ -22,7 +22,7 @@ flowchart TB
   subgraph modules["Módulos"]
     access["`**access**<br/>principal, permissões,<br/>tenant resolver`"]
     projects["`**projects**<br/>projetos, membros,<br/>tarefas`"]
-    payments["`**payments**<br/>checkout, cobranças,<br/>PaymentGateway<br/>(só o domínio existe)`"]
+    payments["`**payments**<br/>checkout, cobranças,<br/>PaymentGateway<br/>(só domínio e persistência)`"]
     integrations["`**integrations**<br/>outbox, CSV,<br/>webhooks`"]
     organizations["`**organizations**<br/>tenant, identidade,<br/>membership, convite`"]
     entitlements["`**entitlements**<br/>planos, assinaturas,<br/>quotas`"]

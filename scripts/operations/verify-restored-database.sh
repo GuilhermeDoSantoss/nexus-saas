@@ -27,8 +27,11 @@
 #      exactly its own projects and every usage counter equals its active projects (PRJ-01,
 #      ENT-02); a project change moves its version by one and its archiving time cannot be written
 #      (PRJ-03, PRJ-04); an archived project cannot be reactivated, even by the administrator
-#      (PRJ-04); no project assignment belongs to a revoked membership (PRJ-05); the audit
-#      trail still refuses changes, even from the administrator (AUD-01).
+#      (PRJ-04); no project assignment belongs to a revoked membership (PRJ-05); each
+#      organization sees exactly its own payments, the history of every payment ends in its
+#      status, the runtime role reads neither history nor divergences, and no outcome is undone
+#      nor financial record removed, even by the administrator (PAY-02); the audit trail still
+#      refuses changes, even from the administrator (AUD-01).
 #   4. Constraints still reject invalid data (checked inside a transaction that is rolled back).
 # Output names tables and counts only: no row, identifier or secret is printed.
 
@@ -381,6 +384,64 @@ if [ "$projects" -gt 0 ]; then
     esac
   fi
 fi
+# Payments (PAY-02). A restore that lost one of these would cost money: a payment seen by another
+# organization, a history that no longer explains the status, a confirmation that can be undone, or
+# the evidence of money received that can be deleted. Every statement that could write is rolled
+# back. Skipped when there are no payments.
+payments=$(admin "select count(*) from public.payments")
+if [ "$payments" -gt 0 ]; then
+  isolated_payments=0
+  for tenant in $(admin "select distinct tenant_id from public.payments order by 1"); do
+    expected=$(admin "select count(*) from public.payments where tenant_id = '$tenant'")
+    seen=$(as_app "begin; select set_config('app.tenant_id', '$tenant', true) is null;
+                   select count(*) || ':' || count(*) filter (where tenant_id <> '$tenant')
+                     from public.payments;
+                   commit;" | sed -n 3p)
+    [ "$seen" = "$expected:0" ] && isolated_payments=$((isolated_payments + expected))
+  done
+  if [ "$isolated_payments" = "$payments" ]; then
+    pass "each organization sees exactly its own payments ($payments in total)"
+  else
+    fail "only $isolated_payments of $payments payments are visible to exactly their organization"
+  fi
+  unexplained=$(admin "select count(*) from public.payments p
+                        where p.status is distinct from (
+                          select c.to_status from public.payment_status_changes c
+                           where c.tenant_id = p.tenant_id and c.payment_id = p.id
+                           order by c.version desc limit 1)")
+  if [ "$unexplained" = "0" ]; then
+    pass "the history of every payment ends in its current status"
+  else
+    fail "$unexplained payment(s) are in a status that their history does not explain"
+  fi
+  history=$(as_app "select count(*) from public.payment_status_changes")
+  divergences=$(as_app "select count(*) from public.payment_divergences")
+  case "$history|$divergences" in
+    *"permission denied"*"|"*"permission denied"*) pass "the runtime role reads neither the history nor the divergences of payments" ;;
+    *) fail "the runtime role reads the history or the divergences of payments after the restore" ;;
+  esac
+  confirmed=$(admin "select id from public.payments where status = 'CONFIRMED' order by id limit 1")
+  if [ -n "$confirmed" ]; then
+    case "$(admin_expecting_error "begin; update public.payments set status = 'PROCESSING', confirmed_at = null where id = '$confirmed'; rollback;")" in
+      *"outcome of a payment is final"*) pass "a confirmed payment stays confirmed; the database refuses to undo it" ;;
+      *) fail "a confirmed payment could be undone after the restore" ;;
+    esac
+  fi
+  kept=0
+  for table in payments payment_status_changes payment_divergences; do
+    # Row triggers need a row to fire for: an empty table has nothing to protect.
+    if [ "$(admin "select count(*) from public.$table")" = 0 ]; then kept=$((kept + 1)); continue; fi
+    case "$(admin_expecting_error "begin; delete from public.$table; rollback;")" in
+      *"keeps financial records"*) kept=$((kept + 1)) ;;
+    esac
+  done
+  if [ "$kept" = 3 ]; then
+    pass "no payment, history or divergence can be deleted, even by the administrator"
+  else
+    fail "financial records can be deleted after the restore"
+  fi
+fi
+
 case "$(admin_expecting_error "begin; delete from public.audit_events; rollback;")" in
   *append-only*) pass "the audit trail still refuses changes, even from the administrator" ;;
   *) fail "the audit trail accepted a change after the restore" ;;

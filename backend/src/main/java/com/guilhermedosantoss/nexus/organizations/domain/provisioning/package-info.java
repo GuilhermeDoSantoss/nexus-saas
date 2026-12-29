@@ -1,6 +1,6 @@
 /**
- * Provisioning of an organization ({@code ORG-02}): the values that make creating an organization
- * safe to retry. An idempotency key identifies one attempt of one person; a fingerprint identifies
- * what that attempt asked for, without storing it.
+ * Provisioning of an organization ({@code ORG-02}): what a request to create one asked for, in the
+ * form that is compared when the request is repeated. The key of the attempt and the fingerprint
+ * itself are of {@code shared.domain.idempotency}.
  */
 package com.guilhermedosantoss.nexus.organizations.domain.provisioning;

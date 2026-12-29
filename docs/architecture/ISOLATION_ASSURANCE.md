@@ -9,14 +9,16 @@
 > person with no organization) pairs every refusal with the same person's legitimate access. The
 > runtime statements on the tables that exist were measured with `EXPLAIN (ANALYZE, BUFFERS)` as the
 > runtime role, inside a tenant transaction, over organizations of different sizes: none examines a
-> row of another organization. Invitations and service principals join when they exist.
+> row of another organization. The payment tables joined on 2026-12-29 (`PAY-02`), and with them
+> every table of the migrated schema is classified here.
 
-**Estado:** em revisão (PR desta entrega). Medido em 2026-12-23 sobre a `main` em `8a4881f`,
-PostgreSQL 17.12 (Testcontainers, Alpine) e o mesmo banco do `compose.yaml`.
+**Estado:** consolidação na `main` desde 2026-12-23; tabelas de pagamento e atualização do inventário em
+revisão (`PAY-02`). Planos medidos de novo em 2026-12-29, PostgreSQL 17.12 (Testcontainers, Alpine), a
+mesma versão do `compose.yaml`.
 
 ## 1. Inventário do banco migrado (`ISO-04`)
 
-Obtido do catálogo do PostgreSQL depois das 22 migrations (`pg_class`, `pg_attribute.attacl`,
+As dezoito tabelas da aplicação. Obtido do catálogo do PostgreSQL (`pg_class`, `pg_attribute.attacl`,
 `pg_proc`, `pg_namespace`, `pg_policies`, `pg_auth_members`). Dona de todos os objetos de dados:
 `nexus_migrator`; das funções de lookup: `nexus_lookup`.
 
@@ -26,12 +28,20 @@ Obtido do catálogo do PostgreSQL depois das 22 migrations (`pg_class`, `pg_attr
 | `memberships` | `organizations` | Tenant-scoped | `ENABLE` + `FORCE` | `SELECT`; `INSERT (tenant_id, identity_id, role)`; `UPDATE (role, status)` | `SELECT (tenant_id, identity_id, role, status)` | `memberships_tenant_isolation`, `memberships_lookup_read` |
 | `identities` | `organizations` | Global | `ENABLE` + `FORCE` | só `INSERT (id, issuer, subject)` | `SELECT (id, issuer, subject, display_name)` | `identities_runtime_registration`, `identities_lookup_read`; da role de escrita (ADR-015): `identities_profile_writer_read`, `identities_profile_writer_update` |
 | `provisioning_requests` | `organizations` | Global (`GOV-24`) | `ENABLE` + `FORCE` | só `INSERT` das cinco colunas | `SELECT` das cinco colunas | `provisioning_requests_runtime_registration`, `provisioning_requests_lookup_read` |
-| `plans` | `entitlements` | Global, exceção nominal de leitura (`GOV-24`) | `ENABLE` + `FORCE` | `SELECT (code, active_project_limit, requires_payment)` | — | `plans_catalog_read` |
+| `plans` | `entitlements` | Global, exceção nominal de leitura (`GOV-24`) | `ENABLE` + `FORCE` | `SELECT (code, active_project_limit, requires_payment, price_cents, currency, period_days)` | — | `plans_catalog_read` |
 | `invitations` | `organizations` | Tenant-scoped (`ACC-03`) | `ENABLE` + `FORCE` | `SELECT` de todas as colunas **menos `token_hash`**; `INSERT (tenant_id, id, email, role, token_hash, created_at, expires_at, invited_by)`; `UPDATE (status, accepted_by)` (`ACC-04`); sem `DELETE` | `SELECT (tenant_id, id, token_hash)`, só pela função do aceite (`ACC-04`) | `invitations_tenant_isolation`, `invitations_lookup_read`; trigger `invitations_guard_transition` (só `PENDING` muda, só para estado terminal) |
 | `service_principal_links` | `organizations` | Tenant-scoped (`IAM-05`, ADR-016) | `ENABLE` + `FORCE` | **nenhum** privilégio; só `EXECUTE` da função de lookup | `SELECT (tenant_id, issuer, subject, status)` | `service_principal_links_tenant_isolation` (canônica, sem efeito sem privilégio), `service_principal_links_lookup_read`; índice único parcial: um vínculo ativo por principal |
-| `subscriptions` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | só `INSERT (tenant_id, id, plan_code)` | — | `subscriptions_tenant_isolation` |
-| `usage` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | só `INSERT (tenant_id)` | — | `usage_tenant_isolation` |
-| `audit_events` | `audit` | Tenant-scoped, append-only | `ENABLE` + `FORCE` | `INSERT` das nove colunas gravadas e `SELECT` das nove exibidas, sem `correlation_id` (`AUD-03`) | — | `audit_events_tenant_isolation`; trigger `audit_events_reject_change` |
+| `subscriptions` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | `SELECT (tenant_id, plan_code, status, starts_at, ends_at)`; `INSERT (tenant_id, id, plan_code)` | — | `subscriptions_tenant_isolation` |
+| `usage` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | `SELECT (tenant_id, active_projects)`; `INSERT (tenant_id)`; `UPDATE (active_projects, updated_at)` | — | `usage_tenant_isolation` |
+| `projects` | `projects` | Tenant-scoped (`PRJ-01`) | `ENABLE` + `FORCE` | `SELECT` das colunas da representação; `INSERT (tenant_id, id, name, description, created_by)`; `UPDATE (name, description, status)`; sem `DELETE` | — | `projects_tenant_isolation`; triggers `projects_stamp_revision`, `projects_stamp_archive` |
+| `project_members` | `projects` | Tenant-scoped (`PRJ-05`) | `ENABLE` + `FORCE` | `SELECT`; `INSERT (tenant_id, project_id, identity_id)`; `DELETE`: a única tabela de que a aplicação apaga | — | `project_members_tenant_isolation` |
+| `tasks` | `projects` | Tenant-scoped (`TSK-01`) | `ENABLE` + `FORCE` | `SELECT` das colunas da representação; `INSERT` sem estado, versão nem datas; `UPDATE (title, description, status, assignee_identity_id, due_date)`; sem `DELETE` | — | `tasks_tenant_isolation`; trigger `tasks_stamp_revision` |
+| `payments` | `payments` | Tenant-scoped (`PAY-02`) | `ENABLE` + `FORCE` | `SELECT`; `INSERT` sem estado, referência, Copia e Cola, confirmação, versão nem datas; `UPDATE (status, provider_reference, pix_code, expires_at, confirmed_at)`; sem `DELETE` | — | `payments_tenant_isolation`; triggers `payments_guard_change`, `payments_record_creation`, `payments_record_status_change`, `payments_reject_delete`, `payments_reject_truncate` |
+| `payment_status_changes` | `payments` | Tenant-scoped, append-only (`PAY-02`) | `ENABLE` + `FORCE` | só `INSERT`, e só pelo trigger de `payments` | — | `payment_status_changes_tenant_isolation`; triggers que recusam escrita direta, alteração, remoção e `TRUNCATE` |
+| `payment_divergences` | `payments` | Tenant-scoped, append-only (`PAY-02`) | `ENABLE` + `FORCE` | só `INSERT` | — | `payment_divergences_tenant_isolation`; triggers que recusam alteração, remoção e `TRUNCATE` |
+| `organization_status_changes` | `organizations` | Tenant-scoped, append-only (`ORG-04`) | `ENABLE` + `FORCE` | nada; escrita e lida por `nexus_lifecycle` | — | `organization_status_changes_tenant_isolation`, `organization_status_changes_lifecycle`; triggers de recusa |
+| `platform_operators` | `organizations` | Global (`GOV-35`) | `ENABLE` + `FORCE` | nada; lida por `nexus_lifecycle` | — | `platform_operators_lifecycle_read`, `platform_operators_lifecycle_lock` |
+| `audit_events` | `audit` | Tenant-scoped, append-only | `ENABLE` + `FORCE` | `INSERT` das nove colunas gravadas e `SELECT` das nove exibidas, sem `correlation_id` (`AUD-03`) | — | `audit_events_tenant_isolation`; triggers `audit_events_reject_update_delete`, `audit_events_reject_truncate` |
 | `databasechangelog`, `databasechangeloglock` | Liquibase | Infraestrutura de migrations | — | nada | `SELECT (id, author)` de `databasechangelog`, só pela função `lookup.missing_changesets` (`GOV-36`); `SELECT (locked)` de `databasechangeloglock`, só pela função `lookup.migration_lock_held` (`OBS-07`) | — |
 | Schema `public` | — | — | — | `USAGE` | `USAGE` | — |
 | Schema `lookup` | `shared` (ADR-013) | Funções restritas | — | `USAGE` | — | — |
@@ -41,7 +51,7 @@ Obtido do catálogo do PostgreSQL depois das 22 migrations (`pg_class`, `pg_attr
 | `lookup.migration_lock_held()` | `bootstrap` (`OBS-07`) | Lookup restrito: devolve um booleano, se o lock de migração está tomado, para a métrica `nexus_migration_lock_held`; não diz quem o tomou nem quando | — | `EXECUTE` | dona | — |
 | `identity_profile.record_display_name` | `organizations` | Escrita restrita (`SECURITY DEFINER`, `VOLATILE`, `search_path` fixo, retorno `void`); dona `nexus_profile_writer`, que só lê `issuer`, `subject`, `display_name` e só altera `display_name` | — | `EXECUTE` | — | — |
 | `change_organization_status`, `organization_lifecycle_status`, `organization_lifecycle_history` | `organizations` (`ORG-04`, `GOV-35`) | Ciclo de vida (`SECURITY DEFINER`, `search_path` fixo); dona `nexus_lifecycle`, com privilégios por coluna e políticas presas a `app.tenant_id`; o operador é o login da sessão (`session_user`) | — | nada | nada | — |
-| `audit_events_reject_change()`, `memberships_stamp_revocation()` | `audit`, `organizations` | Funções de trigger | — | nada (`EXECUTE` só da dona) | nada | — |
+| Funções de trigger: `audit_events_reject_change()`, `memberships_stamp_revocation()`, as de projetos e tarefas, `payments_guard_change()`, `payments_record_status_change()`, `payments_protect_records()` | cada módulo dono | Funções de trigger, nenhuma `SECURITY DEFINER` | — | nada (`EXECUTE` só da dona) | nada | — |
 
 Roles: `nexus_app` e `nexus_migrator` com login; `nexus_lookup`, `nexus_profile_writer`,
 `nexus_lifecycle` e `nexus_platform_operator` sem login; nenhuma com `SUPERUSER`, `BYPASSRLS`,
@@ -71,9 +81,12 @@ dona.
 `nexus_profile_writer` e o schema `identity_profile`. **Convites (`ACC-03`):** classificados acima;
 o inventário efetivo lista 18 privilégios novos da runtime, e `token_hash` aparece só com `INSERT`.
 **Vínculos de service principal (`IAM-05`):** classificados acima; o inventário efetivo lista só
-`EXECUTE` da função para a runtime e quatro colunas para o lookup. **Pendente no `ISO-04`:**
-objetos que ainda não existem, classificados quando forem criados pelas entregas donas: `projects`
-e `tasks`.
+`EXECUTE` da função para a runtime e quatro colunas para o lookup. **Projetos e tarefas (`PRJ-01`,
+`PRJ-05`, `TSK-01`):** no inventário efetivo desde as entregas donas, e nesta tabela desde o `PAY-02`.
+**Pagamentos (`PAY-02`):** classificados acima; o inventário efetivo ganhou 49 privilégios da runtime, e o
+teste exige que nas tabelas de histórico e de divergências só existam `INSERT`. **Não falta classificar
+nenhuma tabela que exista.** Uma nova (`payment_events`, no `PAY-05`) entra com a própria entrega: sem isso o
+build falha.
 
 ## 2. Cenários de isolamento (`ISO-05`)
 
@@ -103,6 +116,7 @@ recusa tem um controle positivo da mesma pessoa em outra organização.
 | 17 | Configuração não atravessa tenants | Cenário: nome de B recusado para a OWNER de A; SQL: `aRenamesNoneOfBsOrganizationWithTheSettingsPrivilege`; ORG-03: `anOrganizationSuspendedDuringTheRenameIsNotRenamed` |
 | 18 | Convites isolados | SQL: `InvitationsTableIntegrationTest` (A não lê, não anexa, não revoga nem exclui convites de B; sem contexto, nada; o hash não é legível); caso de uso: `InvitationIntegrationTest.anInvitationOfAnotherOrganizationIsNotFound`; HTTP: `aForeignUnknownOrMalformedInvitationIsNotFound` |
 | 19 | Service principals isolados | Banco: `ServicePrincipalLinkIntegrationTest` (o vínculo responde só pela própria organização, emissor e sujeito; revogação vale na consulta seguinte; um vínculo ativo por principal; runtime sem privilégio na tabela, `42501`); HTTP: `IntegrationAccessHttpIntegrationTest` (vinculado a A não alcança B; claim de tenant ignorada, inclusive "rota B, claim A"; suspensa `403`) |
+| 20 | Pagamentos isolados (`PAY-02`) | SQL: `BusinessTablesIsolationIntegrationTest.aReachesNoneOfBsPaymentsAndCannotMixThemWithItsOwn` (A não lê, não altera, não confirma nem cancela cobranças de B; não escreve no histórico nem nas divergências de B; não compra em nome de alguém de B; a cobrança em aberto de B não impede a de A; sem contexto, nada); `PaymentStoreIntegrationTest` (a mesma chave em duas organizações são duas tentativas). Só banco: a rota vem com o `PAY-03` |
 
 Mutação verificada: MEMBER com permissão de listar membros na matriz reprovou o cenário; arquivo
 restaurado.
@@ -112,27 +126,37 @@ restaurado.
 `RuntimeQueryPlansIntegrationTest`: `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` como `nexus_app`, em
 transação ligada à organização medida (política de RLS incluída), desfeita no fim; o lookup de
 idempotência como `nexus_lookup`, a role que executa o corpo da função. Dataset: 1.000
-organizações; uma com 2.000 membros (50 removidos), uma com 3, 298 com 20 (7.963 memberships); 1.000
+organizações; uma com 2.000 membros (50 removidos), uma com 3, 298 com 60 (19.883 memberships); 1.000
 registros de idempotência; 4.492 convites (3.000 na organização grande, 5 em cada média, 2 na
-pequena); estatísticas coletadas.
+pequena); 1.995 pagamentos (500 na organização grande, 5 em cada uma das outras com membros);
+estatísticas coletadas.
+
+**Correção de 2026-12-29.** Com 20 membros por organização média, a organização grande tinha um quarto de
+todas as memberships e todas as participações em projetos, e ler a tabela inteira era um plano sensato para
+o PostgreSQL. Dois limites deste teste passavam ou falhavam conforme a ordem em que as suítes rodavam no
+banco compartilhado, **inclusive na `main`**. O dataset passou a ter 60 membros por organização média e
+participações em todas elas; nenhum limite foi afrouxado e nenhuma consulta da aplicação mudou.
 
 As asserções não citam nós nem índices: limitam as linhas **examinadas** (produzidas mais removidas
 por filtro) na tabela. Uma consulta de uma organização nunca examina linha de outra.
 
 | Consulta (código real) | Plano medido | Examinadas / devolvidas | Buffers | Execução |
 |---|---|---|---|---|
-| Ler a organização (`ORG-03`) | Index Scan `tenants_pkey` | 1 / 1 | 5 hit | 0,088 ms |
-| Renomear com versão (`ORG-03`) | ModifyTable ← Index Scan `tenants_pkey` | 1 / 1 | 55 hit | 0,534 ms |
-| Colaboradores, organização grande (`ACC-02`) | Limit ← Index Scan `memberships_pkey` | 51 / 51 | 52 hit | 0,101 ms |
-| Colaboradores, organização pequena | Sort ← Bitmap Heap Scan ← Bitmap Index Scan `memberships_pkey` | 3 / 3 | 6 hit | 0,089 ms |
-| Histórico de removidos, organização grande | Sort ← Bitmap Heap Scan (status filtrado) | 2.000 / 50 | 45 hit | 0,343 ms |
-| Catálogo de planos por código (`ENT-01`) | Index Scan `plans_pkey` | 1 / 1 | 2 hit | 0,054 ms |
-| Lookup de idempotência (`ORG-02`), como `nexus_lookup` | Index Scan `provisioning_requests_pkey` | 1 / 1 | 3 hit | 0,085 ms |
-| Convites, primeira página, organização grande (`ACC-03`) | Limit ← Index Scan `invitations_listing` | 51 / 51 | 4 hit | 0,127 ms |
-| Convites, página depois do cursor | Limit ← Index Scan `invitations_listing` | 51 / 51 | 6 hit | 0,148 ms |
-| Convites, organização pequena | Sort ← Bitmap Heap Scan ← Bitmap Index Scan `invitations_listing` | 2 / 2 | 9 hit | 0,153 ms |
-| Liberar o endereço de um convite vencido | ModifyTable ← Index Scan `invitations_one_pending_per_email` | 1 / 0 | 94 hit | 1,422 ms |
-| Aceite: convite pelo hash do token (`ACC-04`), como `nexus_lookup` | Index Scan `invitations_token_hash_key` | 1 / 1 | 3 hit | 0,071 ms |
+| Ler a organização (`ORG-03`) | Index Scan `tenants_pkey` | 1 / 1 | 5 hit | 0,071 ms |
+| Renomear com versão (`ORG-03`) | ModifyTable ← Index Scan `tenants_pkey` | 1 / 1 | 66 hit | 0,532 ms |
+| Colaboradores, organização grande (`ACC-02`) | Limit ← Index Scan `memberships_pkey` | 52 / 51 | 52 hit | 0,117 ms |
+| Colaboradores, organização pequena | Sort ← Bitmap Heap Scan ← Bitmap Index Scan `memberships_pkey` | 3 / 3 | 6 hit | 0,087 ms |
+| Histórico de removidos, organização grande | Sort ← Bitmap Heap Scan (status filtrado) | 2.000 / 50 | 47 hit | 0,378 ms |
+| Catálogo de planos por código (`ENT-01`) | Index Scan `plans_pkey` | 1 / 1 | 2 hit | 0,046 ms |
+| Lookup de idempotência (`ORG-02`), como `nexus_lookup` | Index Scan `provisioning_requests_pkey` | 1 / 1 | 3 hit | 0,089 ms |
+| Convites, primeira página, organização grande (`ACC-03`) | Limit ← Index Scan `invitations_listing` | 51 / 51 | 4 hit | 0,160 ms |
+| Convites, página depois do cursor | Limit ← Index Scan `invitations_listing` | 51 / 51 | 6 hit | 0,164 ms |
+| Convites, organização pequena | Limit ← Index Scan `invitations_listing` | 2 / 2 | 4 hit | 0,120 ms |
+| Liberar o endereço de um convite vencido | ModifyTable ← Index Scan `invitations_one_pending_per_email` | 1 / 0 | 94 hit | 1,148 ms |
+| Aceite: convite pelo hash do token (`ACC-04`), como `nexus_lookup` | Index Scan `invitations_token_hash_key` | 1 / 1 | 3 hit | 0,075 ms |
+| Pagamento de uma chave (`PAY-02`) | Index Scan `payments_idempotency_key_once` | 1 / 1 | 3 hit | 0,091 ms |
+| Cobrança em aberto da organização (`PAY-02`) | Index Scan `payments_one_open_per_organization` | 1 / 1 | 3 hit | 0,094 ms |
+| Alterar um pagamento, com o histórico (`PAY-02`) | ModifyTable ← Index Scan `payments_pkey` | 1 / 1 | 128 hit | 2,281 ms |
 
 Já medidos por testes anteriores, com o mesmo critério: lista de membros e lock da administração
 (`MemberAdministrationQueryPlanIntegrationTest`), organizações da pessoa
@@ -143,10 +167,13 @@ Já medidos por testes anteriores, com o mesmo critério: lista de membros e loc
 **Leitura dos resultados.** O predicado de RLS (`tenant_id = current_setting(...)`) entra como
 condição de índice nas chaves que começam por `tenant_id`; nenhuma consulta examina linhas de
 outra organização. O histórico de removidos examina todas as memberships da organização (2.000) para
-devolver 50: custo limitado à própria organização, medido em 0,34 ms; um índice por status só se
-justificaria com organizações muito maiores, e não foi criado. Assinatura, consumo e auditoria não
-têm leitura de runtime hoje (só inserção), por isso não há plano a medir.
+devolver 50: custo limitado à própria organização, medido em 0,38 ms; um índice por status só se
+justificaria com organizações muito maiores, e não foi criado.
+
+**Planos medidos fora daqui,** cada um no documento da própria capacidade: [projetos](PROJECTS.md),
+[participantes](PROJECT_PARTICIPANTS.md), [arquivamento](PROJECT_ARCHIVING.md), [tarefas](TASKS.md),
+[trilha de auditoria](AUDIT.md) e [resumo da organização](ORGANIZATION_SUMMARY.md).
 
 **Limites:** laboratório em contêiner, cache quente, sem concorrência de carga; tempos não são SLA
-nem previsão de produção. Projetos e tarefas entram quando existirem. O lookup do vínculo de
+nem previsão de produção. O lookup do vínculo de
 service principal é uma busca pela chave primária `(tenant_id, issuer, subject)`.

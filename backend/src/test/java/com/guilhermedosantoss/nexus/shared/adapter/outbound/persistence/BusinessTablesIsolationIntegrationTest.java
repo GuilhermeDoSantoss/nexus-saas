@@ -44,7 +44,8 @@ import org.springframework.jdbc.support.JdbcTransactionManager;
  *
  * <p>Tables covered: {@code tenants}, {@code memberships}, {@code subscriptions}, {@code usage},
  * {@code audit_events}, {@code provisioning_requests}, and since {@code PRJ-01} {@code projects}
- * and {@code project_members}, and since {@code TSK-04} {@code tasks}.
+ * and {@code project_members}, since {@code TSK-04} {@code tasks}, and since {@code PAY-02} {@code
+ * payments}, {@code payment_status_changes} and {@code payment_divergences}.
  */
 @IntegrationTest
 class BusinessTablesIsolationIntegrationTest {
@@ -432,6 +433,103 @@ class BusinessTablesIsolationIntegrationTest {
                 .update());
     assertThat(sqlState(withoutContext)).isEqualTo(INSUFFICIENT_PRIVILEGE);
     assertThat(runner.read(b, () -> taskState(taskOfB))).isEqualTo(stateOfB);
+  }
+
+  /**
+   * Payments ({@code PAY-02}): from A's transaction, B's payments are invisible and unreachable by
+   * every privilege the runtime role has on them; nothing can be written into B's payments, history
+   * or divergences; A cannot ask in the name of a person from B, nor record a divergence on B's
+   * payment as if it were its own; and an open payment of B does not get in the way of A's.
+   */
+  @Test
+  void aReachesNoneOfBsPaymentsAndCannotMixThemWithItsOwn() {
+    UUID paymentOfA = UUID.randomUUID();
+    UUID paymentOfB = UUID.randomUUID();
+    Map<String, Object> ids =
+        Map.of(
+            "a", a.tenantId().value(),
+            "b", b.tenantId().value(),
+            "paymentOfA", paymentOfA,
+            "paymentOfB", paymentOfB,
+            "ana", ana.identityId().value(),
+            "bruno", bruno.identityId().value());
+    String insert =
+        "insert into public.payments (tenant_id, id, requested_by, plan_code, period_days,"
+            + " amount_cents, currency, method, provider, idempotency_key, payload_hash) values"
+            + " (%s, %s, %s, 'PRO', 30, 4990, 'BRL', 'CREDIT_CARD', 'SIMULATED',"
+            + " gen_random_uuid()::text, repeat('0', 64))";
+    String divergence =
+        "insert into public.payment_divergences (tenant_id, id, payment_id, provider_reference,"
+            + " amount_cents, currency, reason)"
+            + " values (%s, gen_random_uuid(), %s, 'SIM-1', 4990, 'BRL', 'LATE_PAYMENT')";
+    String ofB = insert.formatted(":b", ":paymentOfB", ":bruno");
+    String ofA = insert.formatted(":a", ":paymentOfA", ":ana");
+    assertThat(runner.execute(b, () -> runtime.sql(ofB).params(ids).update())).isEqualTo(1);
+    assertThat(runner.execute(a, () -> runtime.sql(ofA).params(ids).update())).isEqualTo(1);
+    String stateOfB = runner.read(b, () -> paymentState(paymentOfB));
+
+    assertThat(
+            runner.read(
+                a, () -> runtime.sql("select id from public.payments").query(UUID.class).list()))
+        .containsExactly(paymentOfA);
+    for (String reaching :
+        List.of(
+            "update public.payments set status = 'CANCELED' where id = :paymentOfB",
+            "update public.payments set provider_reference = 'SIM-1' where tenant_id = :b",
+            "update public.payments set status = 'CONFIRMED', provider_reference = 'SIM-1',"
+                + " confirmed_at = now() where id = :paymentOfB")) {
+      assertThat(runner.execute(a, () -> runtime.sql(reaching).params(ids).update()))
+          .as(reaching)
+          .isZero();
+    }
+    for (String refused :
+        List.of(
+            insert.formatted(":b", "gen_random_uuid()", ":bruno"),
+            divergence.formatted(":b", ":paymentOfB"),
+            "insert into public.payment_status_changes (tenant_id, payment_id, version,"
+                + " from_status, to_status, changed_at)"
+                + " values (:b, :paymentOfB, 1, 'CREATED', 'CONFIRMED', now())",
+            "update public.payments set tenant_id = :b where id = :paymentOfA",
+            "delete from public.payments where id = :paymentOfB")) {
+      Throwable failure =
+          catchThrowable(() -> runner.run(a, () -> runtime.sql(refused).params(ids).update()));
+      assertThat(sqlState(failure)).as(refused).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    }
+    for (String dangling :
+        List.of(
+            insert.formatted(":a", "gen_random_uuid()", ":bruno"),
+            divergence.formatted(":a", ":paymentOfB"))) {
+      Throwable failure =
+          catchThrowable(() ->
+              runner.run(
+                  a,
+                  () -> {
+                    // A's own payment is finished first: the open one would be refused before the
+                    // reference to the person from B is looked at.
+                    runtime
+                        .sql(
+                            "update public.payments set status = 'CANCELED' where id = :paymentOfA")
+                        .params(ids)
+                        .update();
+                    runtime.sql(dangling).params(ids).update();
+                  }));
+      assertThat(sqlState(failure)).as(dangling).isEqualTo(FOREIGN_KEY_VIOLATION);
+    }
+    for (String withoutContext : List.of(ofA, divergence.formatted(":a", ":paymentOfA"))) {
+      Throwable failure = catchThrowable(() -> runtime.sql(withoutContext).params(ids).update());
+      assertThat(sqlState(failure)).as(withoutContext).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    }
+    assertThat(runner.read(b, () -> paymentState(paymentOfB))).isEqualTo(stateOfB);
+  }
+
+  private static String paymentState(UUID payment) {
+    return runtime
+        .sql(
+            "select status || '|' || coalesce(provider_reference, '-') || '|' || version"
+                + " from public.payments where id = :id")
+        .param("id", payment)
+        .query(String.class)
+        .single();
   }
 
   private static String taskState(TaskId task) {

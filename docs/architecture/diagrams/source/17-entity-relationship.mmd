@@ -12,6 +12,7 @@
 %% backend/src/main/resources/db/changelog/projects/project-archiving.sql,
 %% backend/src/main/resources/db/changelog/projects/project-participants.sql,
 %% backend/src/main/resources/db/changelog/tasks/tasks.sql,
+%% backend/src/main/resources/db/changelog/payments/payments.sql,
 %% docs/architecture/data/relational-model.md (the full planned model).
 %% Entity-relationship diagrams take their colours from theme/<theme>.json. Only implemented tables
 %% are drawn: the planned ones live in the relational model, so nothing here looks functional
@@ -19,7 +20,7 @@
 erDiagram
   accTitle: Modelo entidade-relacionamento implementado
   accDescr {
-    Onze das quinze tabelas do schema migrado. Três são globais: identities, a identidade
+    Catorze das dezoito tabelas do schema migrado. Três são globais: identities, a identidade
     global com o par único emissor e sujeito; plans, o catálogo FREE e PRO com o limite de
     projetos ativos e, só no PRO, o preço em centavos, a moeda e os dias de um pagamento, lido
     pela aplicação e alterado só por migration; e provisioning_requests,
@@ -32,9 +33,13 @@ erDiagram
     de papel, guarda o papel anterior e o novo; projects, os projetos com status, versão e quem
     criou; project_members, quem participa de cada projeto; e tasks, as tarefas do projeto com
     status, prazo opcional, criador e responsável, que precisa participar do próprio projeto.
+    De pagamentos são payments, cada tentativa de comprar o PRO, com valor em centavos, meio,
+    estado, provedor e chave de idempotência; payment_status_changes, o histórico de estados
+    que o próprio banco escreve; e payment_divergences, o dinheiro recebido que não cabe na
+    cobrança, registrado uma vez.
     Existem e não estão desenhadas invitations, service_principal_links, platform_operators e
-    organization_status_changes, descritas nos documentos das suas capacidades. As tabelas de
-    pagamento são planejadas e aparecem só no modelo relacional.
+    organization_status_changes, descritas nos documentos das suas capacidades. A tabela de
+    notificações do provedor, payment_events, é planejada e aparece só no modelo relacional.
   }
 
   identities {
@@ -126,6 +131,37 @@ erDiagram
     uuid created_by FK "membership da organização"
     bigint version "movida pelo trigger"
   }
+  payments {
+    uuid tenant_id PK, FK "RLS: policy canônica"
+    uuid id PK "UUID v4"
+    uuid requested_by FK "membership da organização"
+    text plan_code FK "nunca FREE"
+    bigint amount_cents "centavos, copiado do catálogo"
+    text method "PIX DEBIT_CARD CREDIT_CARD"
+    text status "sete estados; um em aberto por organização"
+    text provider "PAGBANK ou SIMULATED"
+    text provider_reference UK "com provider; nunca trocada"
+    text idempotency_key UK "com tenant_id"
+    text pix_code "só no Pix em aberto"
+    timestamptz confirmed_at "só quando CONFIRMED"
+    bigint version "movida pelo trigger"
+  }
+  payment_status_changes {
+    uuid tenant_id PK, FK "RLS; escrita só pelo trigger"
+    uuid payment_id PK, FK "pagamento da organização"
+    bigint version PK "a versão que a mudança produziu"
+    text from_status "nulo na criação"
+    text to_status "o novo estado"
+    timestamptz changed_at "o instante do pagamento"
+  }
+  payment_divergences {
+    uuid tenant_id PK, FK "RLS; só INSERT"
+    uuid id PK "UUID v4"
+    uuid payment_id FK, UK "com referência, valor e moeda"
+    text provider_reference UK "a cobrança no provedor"
+    bigint amount_cents UK "o que foi recebido"
+    text reason "tardio, valor, outra cobrança, duplicado"
+  }
   identities ||--o{ memberships : "participa"
   tenants ||--o{ memberships : "possui"
   tenants ||--|{ subscriptions : "tem período"
@@ -140,3 +176,7 @@ erDiagram
   memberships ||--o{ project_members : "participa"
   projects ||--o{ tasks : "contém"
   project_members |o--o{ tasks : "responsável"
+  memberships ||--o{ payments : "compra"
+  plans ||--o{ payments : "define o preço"
+  payments ||--|{ payment_status_changes : "muda de estado"
+  payments ||--o{ payment_divergences : "diverge"

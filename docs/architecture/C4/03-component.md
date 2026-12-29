@@ -66,7 +66,7 @@ flowchart TD
 | `access` | Principal (issuer + subject), matriz de permissões, implementação do `TenantAccessResolver` (`ISO-06`); consulta membership pelo use case publicado de `organizations` | — | P0 |
 | `entitlements` | Catálogo de planos, assinaturas, consumo e quota; ativa o PRO após confirmação de `payments`; feature flags por organização (P1) | `plans`, `subscriptions`, `usage` | P0 |
 | `projects` | Projetos, atribuição de membros, tarefas e máquina de estados | `projects`, `project_members`, `tasks` | P0 |
-| `payments` | Cobranças, máquina de estados, `PaymentGateway`, notificações, ativação | `payments`, `payment_events` | P0 |
+| `payments` | Cobranças, máquina de estados, `PaymentGateway`, notificações, ativação | `payments`, `payment_status_changes`, `payment_divergences`; `payment_events` com o `PAY-05` | P0 |
 | `audit` | Trilha append-only de ações de negócio | `audit_events` | P0 |
 | `integrations` | Outbox, relay, consumers, importação CSV, webhooks de saída | `outbox_events`, `processed_events` e outras | P1 |
 | `bootstrap` | `main`, composição, segurança HTTP, tratamento de erros, observabilidade | — | P0 |
