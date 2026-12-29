@@ -50,13 +50,16 @@ const details = (page) =>
  * Opens the page with the simulated backend and waits for the data.
  *
  * @param {import('@playwright/test').Page} page
- * @param {{ role?: string }} [options] the role of the person in the organization
+ * @param {object} [options]
+ * @param {string} [options.role] the role of the person in the organization
+ * @param {'load' | 'domcontentloaded'} [options.waitUntil] what the visit waits for before the
+ *   data; `load` includes the typeface
  */
-async function openSettings(page, { role = 'OWNER' } = {}) {
+async function openSettings(page, { role = 'OWNER', waitUntil = 'load' } = {}) {
   const organization = { ...AURORA, role };
   await signedInWith(page, { organizations: [organization, LUME, VERTICE] });
   const settings = await simulateSettings(page, organization);
-  await page.goto(settingsOf(AURORA));
+  await page.goto(settingsOf(AURORA), { waitUntil });
   await expect(heading(page)).toHaveText('Configurações');
   await expect(page.locator('main .placeholder-glow')).toHaveCount(0);
   return settings;
@@ -103,6 +106,42 @@ test.describe('settings of an organization', () => {
     await expect(current).toHaveAttribute('aria-current', 'page');
     await expect(current).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  /*
+   * The row is placed before the typeface arrives, with the letters of the fallback. Here the
+   * fallback is a narrow one and the typeface is held back, so the names always grow afterwards:
+   * left to chance, this only showed on a slow machine.
+   */
+  test('stays in sight on a phone when the typeface arrives after the page', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'the row only scrolls where the sections do not fit');
+    await page.addInitScript(() => {
+      document.addEventListener('readystatechange', () => {
+        document.documentElement.style.setProperty('--nx-font-sans', "'Inter Variable', FreeSerif");
+      });
+    });
+    let deliver;
+    const delivered = new Promise((resolve) => {
+      deliver = resolve;
+    });
+    await page.route('**/*.woff2', async (route) => {
+      await delivered;
+      await route.continue();
+    });
+    const rowWidth = () => nav(page).evaluate((row) => row.scrollWidth);
+
+    await openSettings(page, { waitUntil: 'domcontentloaded' });
+    const before = await rowWidth();
+    deliver();
+
+    // Without this the test would prove nothing where the fallback is as wide as the typeface.
+    await expect.poll(rowWidth).toBeGreaterThan(before);
+    await expect(nav(page).getByRole('link', { name: 'Configurações' })).toBeInViewport({
+      ratio: 1,
+    });
   });
 
   test('shows an administrador the same data, and offers no change', async ({ page }) => {

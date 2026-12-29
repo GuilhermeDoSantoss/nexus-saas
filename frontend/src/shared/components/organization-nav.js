@@ -90,6 +90,11 @@ export function renderOrganizationNav(container, { organization, current }) {
   );
   container.hidden = false;
   showCurrent(container);
+  // Again once the typeface arrives: the row was placed with the letters of the fallback, and in
+  // Inter the names have other widths, which can push the page on screen out of sight. Asked for
+  // after the first placement, whose measuring is what makes the browser want the typeface. If it
+  // never arrives the promise still settles, and the row is already where it should be.
+  document.fonts?.ready.then(() => showCurrent(container));
 }
 
 /**
