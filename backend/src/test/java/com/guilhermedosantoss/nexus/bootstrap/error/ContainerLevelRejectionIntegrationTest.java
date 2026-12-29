@@ -18,9 +18,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
 /**
- * Requests the servlet container refuses by itself, before the application is involved.
+ * Requests refused before a security chain is involved: by the servlet container itself, and by the
+ * HTTP firewall.
  *
- * <p>No filter and no controller runs for them, so the application cannot answer them. The
+ * <p>For the first ones no filter and no controller runs, so the application cannot answer. The
  * container's own error report ({@link ContainerProblemReportValve}) does, in the application's
  * error format and with the API security headers: before it, these answers were Tomcat's HTML page
  * without any security header (found by the adversarial campaign, {@code SEC-03}). Whatever the
@@ -79,6 +80,19 @@ class ContainerLevelRejectionIntegrationTest {
 
     assertThat(refusedByAChain.statusCode()).isEqualTo(401);
     assertSecurityHeaders(refusedByAChain);
+  }
+
+  /**
+   * The HTTP firewall refuses a request before a security chain is chosen, so none writes its
+   * headers. The refusal used to leave without any of them.
+   */
+  @Test
+  void aRefusalOfTheFirewallCarriesTheSecurityHeadersToo() {
+    HttpResponse<String> refusedByTheFirewall = http.get("/api/v1/organizations;a=b");
+
+    assertThat(refusedByTheFirewall.statusCode()).isEqualTo(400);
+    assertThat(ProblemDocument.of(refusedByTheFirewall).code()).isEqualTo("request.rejected");
+    assertSecurityHeaders(refusedByTheFirewall);
   }
 
   private static void assertSecurityHeaders(HttpResponse<String> response) {

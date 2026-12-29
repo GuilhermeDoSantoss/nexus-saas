@@ -22,9 +22,10 @@ import { DOCUMENT_CONTENT_SECURITY_POLICY } from './content-security-policy.js';
 const root = import.meta.dirname;
 
 /**
- * Pages of the production build. The backend's page catalog (the StaticPage enum) lists the same
- * documents; a page missing there is not served, and a page missing here fails the backend's
- * startup check.
+ * Pages of the production build. The backend lists the same documents in two catalogs: the pages
+ * that have an address (the StaticPage enum) and the ones it sends in the place of a refusal,
+ * which have none (ErrorPage). A page missing there is not served, and a page missing here fails
+ * the backend's startup check.
  */
 const PAGES = {
   index: resolve(root, 'index.html'),
@@ -39,6 +40,9 @@ const PAGES = {
   audit: resolve(root, 'audit.html'),
   settings: resolve(root, 'settings.html'),
   invitation: resolve(root, 'invitation.html'),
+  'not-found': resolve(root, 'not-found.html'),
+  'sign-in-failed': resolve(root, 'sign-in-failed.html'),
+  unavailable: resolve(root, 'unavailable.html'),
 };
 
 /**

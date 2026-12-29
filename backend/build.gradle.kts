@@ -141,6 +141,10 @@ tasks.test {
         // PageContentSecurityPolicyTest: the frontend's development server and the application send
         // the same content security policy for the pages.
         "frontend/content-security-policy.js",
+        // ErrorPagesTest: the real error documents carry the mark the application fills in.
+        "frontend/not-found.html",
+        "frontend/sign-in-failed.html",
+        "frontend/unavailable.html",
         // OpenApiExamplesConformanceTest: every example of the contract passes the real validation.
         "openapi/nexus-api.yaml",
         // ObservabilityConfigurationFilesTest: every alert names an existing runbook, and no

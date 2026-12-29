@@ -144,7 +144,7 @@ Regras completas em `guidelines_database.md`. Resumo inegociável:
 | SSRF (webhooks de saída, P1) | Allowlist, bloqueio de IP privado/loopback/link-local/metadata, validação após resolução DNS e após cada redirecionamento, timeout |
 | Formula injection (CSV, P1) | Prefixar células iniciadas por `=`, `+`, `-`, `@`, tab, CR |
 | Upload | Limite de tamanho, tipo validado pelo conteúdo, nome não confiável |
-| Resposta de erro | Problem Details sem stack trace, SQL, caminho interno ou dado de outro tenant |
+| Resposta de erro | Problem Details sem stack trace, SQL, caminho interno ou dado de outro tenant. As páginas de erro trazem da requisição só o identificador de correlação, escapado, e não dizem o motivo da recusa |
 
 Headers: `Content-Security-Policy` restritiva (sem `unsafe-inline`/`unsafe-eval`). A rota de
 checkout é a única com política dedicada: cada origem do provedor de pagamento listada

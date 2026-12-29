@@ -154,7 +154,7 @@ vigente, com ordem, matcher e revisão de CSRF de cada uma, é
 | BFF | `/app/**` e os endereços do login | OAuth2 Login (Authorization Code + PKCE), sessão, CSRF |
 | Páginas da interface | `/`, `/home`, `/assets/**` (catálogo `StaticPage`) | Públicas, só `GET` e `HEAD`, sem sessão e sem credencial; CSP de documento |
 | Notificações financeiras (planejada, `PAY-05`) | `/webhooks/payments/**` | Sem sessão, sem CSRF; autenticidade validada pelo mecanismo oficial do provedor |
-| Demais rotas | tudo o que nenhuma cadeia acima reivindica | Negadas: `401` em Problem Details |
+| Demais rotas | tudo o que nenhuma cadeia acima reivindica | Negadas: `401` em Problem Details, ou como página para quem abriu o endereço no navegador ([catálogo de erros](../docs/api/ERROR_CATALOG.md), seção 1) |
 
 Regras:
 

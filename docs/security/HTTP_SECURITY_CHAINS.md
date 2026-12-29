@@ -18,7 +18,8 @@ Código: [`HttpSecurityConfiguration`](../../backend/src/main/java/com/guilherme
 Visão gráfica: [diagrama 31](../architecture/diagrams/README.md) e, para o login, [diagrama
 38](../architecture/diagrams/README.md). Revisão executada em 2026-12-20 sobre `main` em
 `5683e33`; cadeia do navegador acrescentada em 2026-12-21 (`IAM-02`); cadeia das páginas da
-interface acrescentada em 2026-12-27 (`WEB-01`, seção 5.3).
+interface acrescentada em 2026-12-27 (`WEB-01`, seção 5.3); formato das recusas revisto em
+2026-12-29 (`WEB-10`, seção 5.4).
 
 ## 1. Inventário das cadeias
 
@@ -189,6 +190,32 @@ que nega tudo passou à ordem 5. O que foi conferido no código e por teste:
   qualquer caminho, 20 testes falham.
 
 A conclusão das seções 5.1 e 5.2 sobre os três alertas não muda; só as linhas.
+
+### 5.4 Páginas de erro para quem navega (`WEB-10`, 2026-12-29)
+
+Quem abre no navegador um endereço que não pode ser atendido recebe uma página, e não o JSON
+([catálogo de erros](../api/ERROR_CATALOG.md), seção 1). Nenhuma cadeia, matcher ou regra de
+autorização mudou: a recusa já aconteceu quando o formato é escolhido. O que foi conferido por teste:
+
+- **O status não muda.** Um endereço que não existe continua respondendo `401`, igual a um protegido,
+  com a mesma página: o corpo não serve para descobrir rotas.
+- **As APIs respondem só JSON**, a qualquer `Accept` (`/app`, `/api`, `/actuator` e tudo abaixo), e
+  toda alteração recusada também, seja por uma cadeia, seja pelo firewall. No segundo caso o container
+  apresenta a requisição como `GET` ao montar o erro; o método considerado é o que o cliente enviou
+  (`OriginalRequest`).
+- **A página sai com uma política de conteúdo só, a dos documentos.** Duas seriam aplicadas juntas, e
+  a das respostas JSON impediria o estilo. A página não tem script.
+- **Nada da requisição é escrito na página**, exceto o identificador de correlação, que tem alfabeto
+  restrito na entrada (`CorrelationIdFilter`) e é escapado na saída.
+
+**Defeito encontrado e corrigido.** Duas recusas saíam sem nenhum cabeçalho de segurança, em JSON
+inclusive, embora o código afirmasse o contrário: a do firewall HTTP (um `;` no caminho, por exemplo)
+e a do corpo declarado acima do limite (`413`). As duas acontecem antes de haver cadeia escolhida, e é
+a cadeia que escreve os cabeçalhos. Agora os dois pontos em que um erro começa a ser montado
+(`ContainerErrorController` e `ProblemTranslationFilter`) escrevem os que faltam, sem tocar nos que
+uma cadeia já escreveu, então um filtro novo que recuse antes das cadeias também fica coberto
+(`ContainerLevelRejectionIntegrationTest`, `RequestBodyLimitHttpIntegrationTest`). O corpo era o
+documento de erro, sem dado algum da requisição além do caminho.
 
 ### 5.2 Revisão de 2026-12-26 (`EXT-07`), sobre a `main` em `0c24a6f`
 

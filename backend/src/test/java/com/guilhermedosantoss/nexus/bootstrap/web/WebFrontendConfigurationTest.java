@@ -8,6 +8,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;
@@ -101,9 +103,34 @@ class WebFrontendConfigurationTest {
         .withMessageContaining("incomplete");
   }
 
+  /**
+   * The documents of a refusal are under the same check, and matter more: a missing one would only
+   * be noticed when something else had already failed.
+   */
+  @ParameterizedTest
+  @EnumSource(ErrorPage.class)
+  void refusesToStartWhenTheDocumentOfARefusalIsMissingOrIncomplete(ErrorPage page)
+      throws IOException {
+    writeCompleteBuild();
+    assertThat(errorPagesOver(build).document(page, "code")).isNotEmpty();
+
+    Files.writeString(build.resolve(page.file()), PAGE.replace("app.css", "gone.css"));
+    assertThatIllegalStateException()
+        .isThrownBy(() -> errorPagesOver(build))
+        .withMessageContaining("Page " + page.file() + " loads /assets/gone.css");
+
+    Files.delete(build.resolve(page.file()));
+    assertThatIllegalStateException()
+        .isThrownBy(() -> errorPagesOver(build))
+        .withMessageContaining("Page " + page.file() + " was not found under nexus.web.root");
+  }
+
   private void writeCompleteBuild() throws IOException {
     Files.createDirectories(build.resolve("assets"));
     for (StaticPage page : StaticPage.values()) {
+      Files.writeString(build.resolve(page.file()), PAGE);
+    }
+    for (ErrorPage page : ErrorPage.values()) {
       Files.writeString(build.resolve(page.file()), PAGE);
     }
     Files.writeString(build.resolve("assets/app.css"), "body{}");
@@ -111,8 +138,14 @@ class WebFrontendConfigurationTest {
   }
 
   private static HandlerMapping mappingOver(Path directory) {
-    WebFrontendSettings settings = new WebFrontendSettings(directory.toUri().toString());
-    return new WebFrontendConfiguration(settings)
-        .staticPageHandlerMapping(new DefaultResourceLoader());
+    return configurationOver(directory).staticPageHandlerMapping(new DefaultResourceLoader());
+  }
+
+  private static ErrorPages errorPagesOver(Path directory) {
+    return configurationOver(directory).errorPages(new DefaultResourceLoader());
+  }
+
+  private static WebFrontendConfiguration configurationOver(Path directory) {
+    return new WebFrontendConfiguration(new WebFrontendSettings(directory.toUri().toString()));
   }
 }

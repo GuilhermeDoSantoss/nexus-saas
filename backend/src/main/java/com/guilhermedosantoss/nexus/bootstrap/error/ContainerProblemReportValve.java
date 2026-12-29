@@ -29,8 +29,8 @@ import tools.jackson.databind.json.JsonMapper;
  * the promise of a single error format (found by the adversarial campaign, {@code SEC-03}).
  *
  * <p>What it writes: the problem {@link ProblemDetailFactory#forStatus} builds for the status, the
- * same document {@link ContainerErrorController} returns for a bare status, with a correlation id
- * generated here (the filter that assigns one never ran), and the headers of {@link
+ * same document {@link ContainerErrorController} sends a program for a bare status, with a
+ * correlation id generated here (the filter that assigns one never ran), and the headers of {@link
  * com.guilhermedosantoss.nexus.bootstrap.web.ApiResponseHeaders#outsideTheSecurityChains()}. The
  * refusal is also logged and counted like any other problem.
  *

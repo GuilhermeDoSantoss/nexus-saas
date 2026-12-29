@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.bootstrap.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.bootstrap.web.ErrorPages;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
@@ -38,7 +39,8 @@ class GlobalProblemHandlerValidationTest {
   private final GlobalProblemHandler handler =
       new GlobalProblemHandler(
           new ProblemDetailFactory(),
-          new ProblemLogger(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
+          new ProblemLogger(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()),
+          new ProblemRepresentation(new ErrorPages(file -> new byte[0])));
   private final MockHttpServletRequest request =
       new MockHttpServletRequest("POST", "/api/v1/sample");
 

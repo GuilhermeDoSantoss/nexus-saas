@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.bootstrap.error;
 
+import com.guilhermedosantoss.nexus.bootstrap.web.ApiResponseHeaders;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -103,6 +104,9 @@ class ProblemTranslationFilter extends OncePerRequestFilter {
     // Discards anything buffered before the failure, so the error document is the whole body.
     // The resolver then sets the status and the content type.
     response.resetBuffer();
+    // The filters between this one and the security chains refuse before a chain wrote anything. An
+    // exception that crossed a chain finds the headers written: the chain does it on the way out.
+    ApiResponseHeaders.addMissingTo(response);
     return exceptionResolver.resolveException(request, response, null, exception) != null;
   }
 }

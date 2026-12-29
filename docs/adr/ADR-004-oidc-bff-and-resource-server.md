@@ -60,10 +60,10 @@ provados em teste ([cadeias HTTP](../security/HTTP_SECURITY_CHAINS.md)):
 | Endpoints do provedor | Explícitos, sem descoberta na inicialização: o navegador usa a URL pública e a troca do código usa a rede interna; a aplicação sobe com o provedor fora do ar | Descoberta por `issuer-uri`: exige o provedor disponível na inicialização e não expressa dois endereços |
 | Escopo e userinfo | Só `openid`; o endpoint de userinfo não é chamado | `profile` e `email`: a plataforma não guarda nome nem e-mail |
 | Chaves do ID token | A mesma fonte de chaves limitada da API de integração (`SEC-06`): um só limite de taxa e um só cache | Decoder padrão do framework, com cliente HTTP sem limites |
-| Destino depois do login | Fixo (`/app/api/v1/session`), sem request cache | Voltar à URL pedida antes do login: abre redirecionamento aberto |
+| Destino depois do login | Fixo (`/home`, a página de início; era `/app/api/v1/session` antes de existir interface), sem request cache | Voltar à URL pedida antes do login: abre redirecionamento aberto |
 | Redirect URI | Montada da URL pública configurada (`NEXUS_PUBLIC_BASE_URL`) | `{baseUrl}` do framework, que vem do cabeçalho `Host` da requisição |
 | Logout | `POST /app/logout` com CSRF encerra a sessão local e responde `204`. O endereço de logout do provedor, publicado pelo endpoint de sessão, leva `client_id` e `post_logout_redirect_uri` e **nenhum `id_token_hint`**; o navegador navega até ele | Redirecionar ao provedor com `id_token_hint` (padrão do framework): o ID token iria para a URL, o histórico do navegador e os logs de proxy |
-| Falha de login | `401 auth.login_failed` para toda recusa, sem o motivo; `503` quando o provedor não pôde ser alcançado | Página de login gerada pelo framework, com o motivo na query string |
+| Falha de login | `401 auth.login_failed` para toda recusa, sem o motivo; `503` quando o provedor não pôde ser alcançado. A pessoa lê uma página da interface que oferece um login novo, também sem o motivo (`WEB-10`, [catálogo de erros](../api/ERROR_CATALOG.md), seção 1) | Página de login gerada pelo framework, com o motivo na query string |
 
 ## Decisões de implementação (`IAM-01`, `IAM-03`, 2026-12-21)
 

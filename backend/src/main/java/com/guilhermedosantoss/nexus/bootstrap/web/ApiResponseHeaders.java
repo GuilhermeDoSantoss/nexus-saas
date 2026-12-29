@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.bootstrap.web;
 
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -11,10 +12,11 @@ import java.util.Map;
  * <p>The security chains write them on every response they handle ({@code
  * HttpSecurityConfiguration} declares the policies below through the framework's header writers,
  * which also add {@code X-Content-Type-Options}, {@code X-Frame-Options} and {@code
- * Cache-Control}). A response the servlet container writes on its own, before any chain runs (a
- * request it refuses while reading it), gets the complete set from {@link
- * #outsideTheSecurityChains()}, so no answer of the application leaves without them. An integration
- * test compares both sets on real responses.
+ * Cache-Control}). Three refusals happen before any chain runs and get the complete set from {@link
+ * #outsideTheSecurityChains()}: a request the servlet container refuses while reading it, one whose
+ * body is declared above the limit, and one the HTTP firewall refuses before a chain is chosen. So
+ * no answer of the application leaves without them; integration tests compare the sets on real
+ * responses.
  */
 public final class ApiResponseHeaders {
 
@@ -32,6 +34,24 @@ public final class ApiResponseHeaders {
   public static final String CROSS_ORIGIN_RESOURCE_POLICY = "same-origin";
 
   private ApiResponseHeaders() {}
+
+  /**
+   * Gives an error answer the headers no chain wrote. What a chain did write is kept: the request
+   * failed inside it, under its own policy.
+   *
+   * <p>Called where the error rendering begins, on the two ways into it, and not in each filter
+   * that may refuse a request: a filter added tomorrow is covered without knowing about this.
+   *
+   * @param response the answer, not yet committed
+   */
+  public static void addMissingTo(HttpServletResponse response) {
+    outsideTheSecurityChains()
+        .forEach((name, value) -> {
+          if (!response.containsHeader(name)) {
+            response.setHeader(name, value);
+          }
+        });
+  }
 
   /**
    * The headers a response written outside the security chains must carry: the three policies above

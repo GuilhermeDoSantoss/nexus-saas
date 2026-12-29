@@ -116,6 +116,28 @@ class RateLimitHttpIntegrationTest {
   }
 
   /**
+   * A person whose address ran out of requests is shown a page, not JSON, with the same status and
+   * the same wait. It carries one content security policy, the one that lets it load its styles.
+   */
+  @Test
+  void aPersonRefusedByTheLimitIsShownAPage() {
+    Map<String, String> browser = Map.of("Accept", "text/html,*/*;q=0.8");
+    for (int i = 0; i < 60; i++) {
+      http.get("/home");
+    }
+
+    HttpResponse<String> refused = http.exchange("GET", "/home", browser, null);
+
+    assertThat(refused.statusCode()).isEqualTo(429);
+    assertThat(refused.body()).contains("Unavailable error fixture");
+    assertThat(refused.headers().firstValue("Retry-After")).isPresent();
+    assertThat(refused.headers().allValues("Content-Security-Policy"))
+        .containsExactly(PageResponseHeaders.CONTENT_SECURITY_POLICY);
+    assertThat(refused.headers().firstValue("Cache-Control"))
+        .hasValueSatisfying(cacheControl -> assertThat(cacheControl).contains("no-store"));
+  }
+
+  /**
    * Isolation: a person is limited by identity, never by organization. Alice spends her whole
    * budget on requests aimed at Bob's organization, which she cannot see; Bob's budget is intact
    * and he keeps working in his organization.

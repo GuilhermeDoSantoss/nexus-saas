@@ -2,7 +2,6 @@ package com.guilhermedosantoss.nexus.bootstrap.error;
 
 import com.guilhermedosantoss.nexus.bootstrap.observability.CorrelationId;
 import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
-import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.LinkedHashMap;
@@ -15,7 +14,8 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Component;
 
 /**
- * Builds every error body of the application, so the contract is defined in exactly one place.
+ * Builds every problem of the application, so the contract is defined in exactly one place. In
+ * which format a problem leaves is decided later ({@link ProblemRepresentation}).
  *
  * <p>Members written on every problem: {@code type}, {@code title}, {@code status}, {@code detail},
  * {@code instance} and the extensions {@code code} and {@code correlationId}. Validation problems
@@ -124,12 +124,11 @@ class ProblemDetailFactory {
    * <p>No length limit is applied here: the container already bounds the request line, and a
    * truncated path would name a different resource.
    *
-   * <p>During the container's ERROR dispatch the current path is the error page, so the original
-   * path is read from the attribute the Servlet specification defines for it.
+   * <p>The path is the one the client asked for, also while the container renders the error page
+   * ({@link OriginalRequest}).
    */
   private static URI instanceOf(HttpServletRequest request) {
-    Object forwardedFrom = request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI);
-    String rawPath = forwardedFrom instanceof String original ? original : request.getRequestURI();
+    String rawPath = OriginalRequest.pathOf(request);
     if (rawPath == null) {
       // A request the container refused before it could read the request line has no path.
       return null;

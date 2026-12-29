@@ -1,5 +1,6 @@
 /**
- * The single place where failures become HTTP responses, following RFC 9457 (Problem Details).
+ * The single place where failures become HTTP responses: problems of RFC 9457 (Problem Details),
+ * sent as they are to a program and as a page of the interface to a person who opened an address.
  *
  * <p>Modules throw transport-agnostic exceptions; this package owns the catalogue of problem types,
  * the mapping to status codes and the rule that nothing internal (stack trace, SQL, exception
