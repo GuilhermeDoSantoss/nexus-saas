@@ -58,8 +58,23 @@ registrado em `docs/api/` quando o adapter for implementado.
 
 ## 3. Modelo de domínio
 
-`Payment` (aggregate), `PaymentId`, `PaymentMethod` (`PIX`, `DEBIT_CARD`, `CREDIT_CARD`),
-`PaymentStatus`, `Money`, `ProviderReference`, `PaymentPeriod`.
+Em `payments.domain.payment`:
+
+| Tipo | Papel |
+|---|---|
+| `Payment` | Aggregate imutável de uma cobrança. Cada mudança devolve um pagamento novo, ou nada quando ele já está assim |
+| `PaymentId`, `ProviderReference` | O identificador interno (UUID v4) e o do provedor, opaco e de formato conferido |
+| `PaymentMethod` | `PIX`, `DEBIT_CARD`, `CREDIT_CARD`. **Só o Pix espera o pagador e só o Pix expira** |
+| `PaymentStatus` | A tabela de transições, fonte única da regra |
+| `PaidPlan`, `PurchaseTerms` | O que foi comprado: plano, preço e dias, copiados do catálogo no início da compra |
+| `ReceivedMoney` | O que o provedor mostrou como recebido, quando foi consultado: o nosso identificador **como aparece na cobrança de lá**, o identificador do provedor, o valor e a moeda. Nunca nasce de notificação, do navegador nem da resposta da criação |
+| `Settlement`, `DivergenceReason` | O que o dinheiro recebido faz com a cobrança: confirma, já estava confirmada, ou não cabe nela |
+
+`Payment.settle(ReceivedMoney, Instant)` é o **único** caminho para `CONFIRMED`. Quem chama registra
+antes, na mesma transação, o que ouviu do provedor: a referência (`identifyAs`) e, num pagamento ainda em
+`CREATED`, `startProcessing`. O mesmo dinheiro divergente volta a cada consulta, e o motivo pode mudar
+pelo caminho: a divergência é única por pagamento, referência do provedor, valor e moeda, e o primeiro
+motivo fica.
 
 Cada cobrança é vinculada a: ID interno, tenant, OWNER solicitante, plano, período, valor,
 moeda `BRL`, método, identificador do provedor, `Idempotency-Key`, status, data de criação e
@@ -93,8 +108,20 @@ stateDiagram-v2
 - `CONFIRMED`, `DECLINED`, `EXPIRED` e `CANCELED` são **terminais** no P0.
 - Transição é método de intenção do aggregate; transição inválida lança exceção de domínio.
 - Reaplicar a mesma transição terminal é **no-op idempotente** (não erro), para tolerar
-  notificação repetida e confirmação concorrente.
+  notificação repetida e confirmação concorrente. Qualquer observação atrasada sobre um pagamento
+  encerrado também, com uma exceção: recusa ou cancelamento de um `CONFIRMED` é reversão e lança
+  exceção, para nunca passar em silêncio.
+- **Desistência e verificação são métodos diferentes:** `giveUp` é o pedido do OWNER e só vale para um
+  Pix em `AWAITING_PAYMENT`; `cancelVerified` é o que o provedor mostrou, ou a prova de que a cobrança
+  nunca foi criada. Resultado desconhecido nunca é encerrado por um pedido.
 - Notificação fora de ordem nunca regride estado: terminal não volta para não terminal.
+- **Cartão nunca fica em `AWAITING_PAYMENT` nem em `EXPIRED`:** a cobrança dele acontece na própria
+  criação, então não há pagador a esperar nem prazo depois do qual ela certamente não foi paga. Cartão
+  sem resultado fica em `PROCESSING` até o provedor responder.
+- **O Pix só expira a partir do prazo que o provedor devolveu**, e não do que foi pedido. Quando a
+  referência é conhecida, o relógio sozinho não basta: consultar o provedor antes de expirar. Dinheiro
+  que chega para uma cobrança ainda aberta aqui confirma mesmo depois do prazo, que serve para parar de
+  esperar, não para recusar o que o provedor aceitou.
 - **Dinheiro recebido e estado da cobrança são fatos separados** (`GOV-39`): pagamento tardio, em
   duplicidade ou com valor divergente é registrado como divergência financeira, com auditoria e
   alerta; o estado terminal não regride e nada é ativado por esse caminho.

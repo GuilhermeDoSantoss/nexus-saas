@@ -11,7 +11,8 @@
 
 Status: a máquina de tarefas (seção 1) foi **decidida em 2026-12-25** (`GOV-05`, com `BLOCKED →
 DONE`) e é implementada pelo `TSK-01`. A de pagamentos (seção 2) teve os estados **aprovados em
-2026-12-27**. As demais máquinas abaixo são **propostas pendentes de aprovação**, exceto o que foi
+2026-12-27** e foi implementada no domínio pelo `PAY-01`, em 2026-12-29; as transições aguardam o
+aceite. As demais máquinas abaixo são **propostas pendentes de aprovação**, exceto o que foi
 **decidido em 2026-12-20**: o efeito da organização suspensa e o significado dos status da assinatura
 (`GOV-15`, seções 3, 6 e 7) e o alcance dos papéis nas regras de membership (`GOV-16`, seção 5).
 
@@ -69,7 +70,7 @@ stateDiagram-v2
     AWAITING_PAYMENT --> CONFIRMED : confirmação verificada no provedor
     AWAITING_PAYMENT --> DECLINED : recusa verificada
     AWAITING_PAYMENT --> EXPIRED : prazo vencido
-    AWAITING_PAYMENT --> CANCELED : cancelada pelo OWNER
+    AWAITING_PAYMENT --> CANCELED : desistência do OWNER ou cancelamento verificado
     PROCESSING --> AWAITING_PAYMENT : reconciliação indica cobrança ainda aguardando
     PROCESSING --> CONFIRMED : confirmação verificada no provedor
     PROCESSING --> DECLINED : recusa verificada
@@ -91,6 +92,12 @@ stateDiagram-v2
 | `EXPIRED` | Prazo de pagamento encerrado sem confirmação | Sim |
 | `CANCELED` | Cancelado antes da confirmação | Sim |
 
+**Implementação (`PAY-01`):** a tabela está em `PaymentStatus` e as regras em `Payment`
+(`payments.domain.payment`). `PaymentRulesTest` compara os **49 pares** de estados com uma cópia
+independente desta tabela e exercita pelo próprio pagamento, no Pix e em cada cartão, todo destino que
+um chamador pode pedir.
+Ainda não há persistência, chamada ao provedor nem rota.
+
 Regras adicionais:
 
 - **Só existe um caminho para `CONFIRMED`:** consulta autenticada ao provedor que confirme
@@ -98,12 +105,27 @@ Regras adicionais:
   ou notificação isolada não confirmam nada.
 - **Não há transição `CREATED → CONFIRMED`:** mesmo uma aprovação síncrona de cartão passa por
   `PROCESSING` e pela verificação.
+- **Não há transição `CREATED → EXPIRED`:** um pagamento que nunca ouviu o provedor tem resultado
+  desconhecido e passa por `PROCESSING` antes que um prazo possa encerrá-lo.
+- **Só o Pix espera e só o Pix expira.** A cobrança de um cartão acontece na própria criação: ele nunca
+  está em `AWAITING_PAYMENT` nem em `EXPIRED`, e sem resultado fica em `PROCESSING`. O Pix nasce com o
+  prazo pedido ao provedor, passa a valer **o que o provedor devolver**, e só expira a partir dele;
+  dinheiro que chega para uma cobrança ainda aberta confirma mesmo depois do prazo.
+- **Desistir não é o mesmo que verificar.** O OWNER só desiste de um Pix que espera o pagador
+  (`giveUp`). Uma cobrança com resultado desconhecido só é encerrada pelo que o provedor mostra, ou pela
+  prova de que nunca foi criada lá (`cancelVerified`): desistir de um cartão em `PROCESSING` liberaria a
+  organização para pagar duas vezes.
 - **Estados terminais absorvem repetições:** notificação duplicada ou fora de ordem que chegue
-  a um pagamento em estado terminal é um no-op idempotente, registrado mas sem efeito.
+  a um pagamento em estado terminal é um no-op idempotente, registrado mas sem efeito. Vale também para a
+  resposta da criação que chega depois de a notificação já ter confirmado o pagamento. **A exceção é a
+  recusa ou o cancelamento de um pagamento `CONFIRMED`:** é o dinheiro saindo, não uma repetição, e o
+  domínio não o absorve em silêncio (reversão, ADR-012).
 - **Dinheiro recebido não é repetição** (`GOV-39`): se a consulta ao provedor mostra como paga uma
   cobrança `DECLINED`, `EXPIRED` ou `CANCELED`, o estado não regride e nada é ativado, mas o
   recebimento é registrado como divergência financeira, com auditoria e alerta. O mesmo vale para
-  valor ou moeda diferentes dos cobrados, que nunca confirmam o pagamento.
+  valor ou moeda diferentes dos cobrados, que nunca confirmam o pagamento, e para uma **segunda
+  cobrança que o provedor tenha criado para o mesmo pagamento**, em qualquer estado. O mesmo dinheiro
+  é registrado uma vez só, com o primeiro motivo.
 - **`PROCESSING` bloqueia nova tentativa** que possa gerar outra cobrança até a reconciliação
   concluir.
 - **Ativação do PRO** ocorre na mesma transação da transição para `CONFIRMED`.
@@ -276,7 +298,7 @@ recusado.
 2. ~~Se `CANCELED` de `Task` deve permanecer terminal~~: decidido no `GOV-05`: sim.
 3. Transições diretas de `Payment`. Os estados e os terminais foram aprovados em 2026-12-27; as
    transições, que o responsável pediu que fossem definidas explicitamente, são as do diagrama da
-   seção 2 e vão ao aceite com o `PAY-01`.
+   seção 2, implementadas e testadas no `PAY-01`, e aguardam o aceite.
 4. ~~Ator e contrato da suspensão e da reativação de organização~~: decidido no `GOV-21`
    (operador da plataforma, por runbook, com histórico e auditoria na mesma transação) e
    implementado no `ORG-04` ([suspensão](../ORGANIZATION_SUSPENSION.md)).

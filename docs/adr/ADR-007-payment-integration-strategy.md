@@ -103,14 +103,15 @@ Os sete estados e o caráter terminal dos quatro últimos foram aprovados pelo r
 2026-12-27; a tabela completa de transições está em
 [máquinas de estado](../architecture/data/state-machines.md), seção 2. Transições inválidas são
 rejeitadas pelo domínio. Estados terminais não regridem: uma notificação fora de ordem ou repetida
-é absorvida sem efeito. A correspondência com os estados oficiais do provedor fica isolada no
+é absorvida sem efeito, exceto a recusa ou o cancelamento de um pagamento `CONFIRMED`, que é uma
+reversão e não uma repetição. A correspondência com os estados oficiais do provedor fica isolada no
 adapter.
 
 Correspondência com os estados oficiais de `charges[].status` (lista da página "Objeto Order"):
 
 | Estado PagBank | Significado documentado | Estado interno |
 |---|---|---|
-| `WAITING` | Cobrança aguardando pagamento | `AWAITING_PAYMENT` |
+| `WAITING` | Cobrança aguardando pagamento | Pix: `AWAITING_PAYMENT`, com o prazo que o provedor devolver. Cartão: `PROCESSING` — não esperado, porque a cobrança do cartão não espera ninguém; o identificador é gravado mesmo assim |
 | `IN_ANALYSIS` | Cartão de crédito em análise de risco pelo PagBank | `PROCESSING` |
 | `AUTHORIZED` | Cobrança pré-autorizada (não capturada) | `PROCESSING` — não esperado com `capture: true`; nunca ativa o plano |
 | `PAID` | Cobrança paga (capturada) | `CONFIRMED`, somente após conferir referência, valor, moeda e `amount.summary.paid` |
@@ -372,7 +373,9 @@ outro.
 | Validade do Pix | 30 minutos, definidos pelo backend. A documentação não publica mínimo nem máximo: a proposta não é contradita, e a prova é em sandbox | `PAY-03`, `PAY-07` |
 | Início do período | Na confirmação válida do pagamento | `PAY-04` |
 | Contratação com PRO vigente | Recusada antes de qualquer chamada ao provedor | `PAY-03` |
-| **Pagamento tardio:** o provedor mostra como paga uma cobrança que aqui está `EXPIRED` ou `CANCELED` | O estado não regride e nenhum período é criado. A confirmação financeira fica registrada como divergência, com auditoria, alerta e tratamento por runbook | `PAY-01` (domínio), `PAY-04`, `PAY-06` |
+| **Pagamento tardio:** o provedor mostra como paga uma cobrança que aqui está `EXPIRED`, `CANCELED` ou `DECLINED` | O estado não regride e nenhum período é criado. A confirmação financeira fica registrada como divergência, com auditoria, alerta e tratamento por runbook | `PAY-01` (domínio), `PAY-04`, `PAY-06` |
+| **Segunda cobrança do mesmo pagamento:** a criação foi repetida e o provedor fez duas cobranças | A que o pagamento acompanha segue o curso normal. O dinheiro da outra é registrado como divergência, em qualquer estado, e encaminhado para devolução. Depende da idempotência ainda não provada (seção 3) | `PAY-01` (domínio), `PAY-04` |
+| **Valor ou moeda diferentes** dos cobrados | Nunca confirma. Divergência registrada uma única vez, com o primeiro motivo | `PAY-01` (domínio), `PAY-04`, `PAY-06` |
 | **Pagamento duplicado:** uma segunda cobrança é paga quando já existe período PRO vigente | Nenhum segundo período. Registro da divergência e encaminhamento ao procedimento de devolução | `PAY-04`, `PAY-06` |
 | **Organização suspensa** | O pagamento válido é confirmado e o período contratado é ativado; o bloqueio da organização continua (`GOV-15`) | `PAY-04` |
 | **Estorno e chargeback** | Procedimento operacional auditado, sem movimentar dinheiro real e sem automação no P0 | Runbook, `PAY-06` |

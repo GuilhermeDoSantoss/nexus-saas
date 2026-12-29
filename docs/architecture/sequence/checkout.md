@@ -69,7 +69,7 @@ sequenceDiagram
                 Note over UC,DB: TX2 - registrar o resultado
                 UC->>T: Transação tenant-scoped
                 T->>DB: BEGIN e set_config app.tenant_id
-                UC->>DB: UPDATE payments com provider_reference,<br/>expires_at e status AWAITING_PAYMENT ou PROCESSING
+                UC->>DB: UPDATE payments com provider_reference, status<br/>AWAITING_PAYMENT ou PROCESSING e o expires_at devolvido pelo provedor.<br/>Se a notificação já concluiu o pagamento, nada muda
                 T->>DB: COMMIT
             end
             C-->>B: 201 com QR Code e Pix Copia e Cola,<br/>ou resultado inicial do cartão

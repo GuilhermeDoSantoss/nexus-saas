@@ -240,13 +240,18 @@ Regras:
 2. A transição para `CONFIRMED` exige consulta autenticada ao provedor que confira referência,
    identificador, valor, moeda e status. Retorno do navegador, exibição do QR Code ou mensagem de
    sucesso da interface **não** causam essa transição.
-3. Transições são idempotentes: aplicar novamente uma transição já efetivada não tem efeito.
+3. Transições são idempotentes: aplicar novamente uma transição já efetivada não tem efeito. O OWNER
+   só desiste de um Pix que ainda espera o pagador; uma cobrança com resultado desconhecido só é
+   encerrada pelo que o provedor mostra.
 4. Notificação fora de ordem não rebaixa estado terminal (por exemplo, uma notificação de
    "pendente" que chega depois da confirmação é ignorada). **Dinheiro recebido é a exceção que nunca é
    ignorada:** se a cobrança já estava encerrada sem confirmação, o estado continua o mesmo e o
-   recebimento é registrado como divergência financeira (seção 3.4).
+   recebimento é registrado como divergência financeira (seção 3.4). A recusa ou o cancelamento de um
+   pagamento já confirmado também não é ignorado: é uma reversão (seção 3.6).
 5. Cobrança em `PROCESSING` por resultado desconhecido é reconciliada antes de permitir nova
-   tentativa que possa gerar outra cobrança.
+   tentativa que possa gerar outra cobrança. Só o Pix tem prazo, e só ele passa por `AWAITING_PAYMENT`
+   ou `EXPIRED`: um cartão sem resultado nunca é encerrado pela passagem do tempo, porque pode ter sido
+   cobrado.
 6. Somente o OWNER cria cobrança; cada cobrança guarda tenant, OWNER solicitante, plano, período,
    valor, moeda (BRL), método, identificador do provedor, chave de idempotência, status e datas.
 7. Nenhuma transação de banco permanece aberta durante chamada ao provedor.
