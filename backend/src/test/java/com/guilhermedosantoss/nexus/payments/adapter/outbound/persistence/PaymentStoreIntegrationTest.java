@@ -1,5 +1,9 @@
 package com.guilhermedosantoss.nexus.payments.adapter.outbound.persistence;
 
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.await;
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.awaitLockWaiter;
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.result;
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.simultaneously;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -49,13 +53,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
@@ -78,7 +79,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class PaymentStoreIntegrationTest {
 
   private static final String INSUFFICIENT_PRIVILEGE = "42501";
-  private static final Duration WAIT_LIMIT = Duration.ofSeconds(20);
   private static final PurchaseTerms TERMS = new PurchaseTerms(PaidPlan.PRO, Money.brl(4990), 30);
   private static final PixCode PIX_CODE = new PixCode("codigo de pagamento de teste");
 
@@ -438,7 +438,7 @@ class PaymentStoreIntegrationTest {
     List<UUID> answers =
         simultaneously(
             8,
-            () ->
+            i ->
                 inA(() ->
                     insert(payment(a, ownerOfA, PaymentMethod.PIX), key)
                         .or(() -> payments.findByKey(a, key))
@@ -464,7 +464,7 @@ class PaymentStoreIntegrationTest {
     List<Boolean> stored =
         simultaneously(
             8,
-            () ->
+            i ->
                 inA(() ->
                     payments
                         .update(confirmed, Optional.empty(), identified.version())
@@ -869,7 +869,7 @@ class PaymentStoreIntegrationTest {
   void simultaneousReadingsOfTheSameMoneyRecordItOnce() throws Exception {
     Settlement.Divergent money = late(store(PaymentMethod.PIX), 4990);
 
-    assertThat(simultaneously(8, () -> inA(() -> divergences.register(a, money))))
+    assertThat(simultaneously(8, i -> inA(() -> divergences.register(a, money))))
         .hasSize(8)
         .containsOnlyOnce(true);
   }
@@ -1058,60 +1058,6 @@ class PaymentStoreIntegrationTest {
   private <T> T inOrganization(TenantId tenant, Function<TenantContext, T> work) {
     TenantContext context = new TenantContext(tenant, owner(tenant));
     return transactions.execute(context, () -> work.apply(context));
-  }
-
-  // ------------------------------------------------------------------------------- concurrency
-
-  private static <T> List<T> simultaneously(int times, Callable<T> work) throws Exception {
-    ExecutorService pool = Executors.newFixedThreadPool(times);
-    CountDownLatch start = new CountDownLatch(1);
-    try {
-      List<Future<T>> pending = new ArrayList<>();
-      for (int i = 0; i < times; i++) {
-        pending.add(
-            pool.submit(() -> {
-              await(start);
-              return work.call();
-            }));
-      }
-      start.countDown();
-      List<T> results = new ArrayList<>();
-      for (Future<T> one : pending) {
-        results.add(result(one));
-      }
-      return results;
-    } finally {
-      pool.shutdownNow();
-    }
-  }
-
-  private static <T> T result(Future<T> future) throws Exception {
-    return future.get(WAIT_LIMIT.toSeconds(), TimeUnit.SECONDS);
-  }
-
-  private static void await(CountDownLatch latch) {
-    try {
-      if (!latch.await(WAIT_LIMIT.toSeconds(), TimeUnit.SECONDS)) {
-        throw new AssertionError("Nothing happened within the limit");
-      }
-    } catch (InterruptedException interrupted) {
-      Thread.currentThread().interrupt();
-      throw new AssertionError(interrupted);
-    }
-  }
-
-  private static void awaitLockWaiter(String statement) throws SQLException {
-    long deadline = System.nanoTime() + WAIT_LIMIT.toNanos();
-    String waiting =
-        "select 1 from pg_stat_activity where wait_event_type = 'Lock' and query like '"
-            + statement
-            + "'";
-    while (query(waiting).isEmpty()) {
-      if (System.nanoTime() > deadline) {
-        throw new AssertionError("The second request never waited for the first");
-      }
-      LockSupport.parkNanos(Duration.ofMillis(10).toNanos());
-    }
   }
 
   // ------------------------------------------------------------------------------- reading back

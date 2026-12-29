@@ -16,5 +16,11 @@ public enum DivergenceReason {
    * payment does not follow. The creation is repeated with the same idempotency key when its answer
    * is lost, and it is not proven yet that the provider never makes two (ADR-007, section 3).
    */
-  ANOTHER_CHARGE
+  ANOTHER_CHARGE,
+  /**
+   * The charge is in order and is confirmed, but the organization already had a paid period in
+   * force. {@link Payment#settle} never answers it, because a payment does not know the plan: the
+   * reason is given by the confirmation, when no period could be started.
+   */
+  DUPLICATE_PAYMENT
 }

@@ -13,8 +13,8 @@ import java.util.Objects;
  *
  * <p>Fails closed: an organization without its FREE baseline is a broken provisioning, never "no
  * limit". Only the decision of the plan in force lives here (ENT-02, ENT-04). Renewal and expiry
- * notices are not implemented: a PRO period comes only from a confirmed payment, which the future
- * {@code payments} module records, and ends at its own date without renewal (GOV-14).
+ * notices are not implemented: a PRO period comes only from a confirmed payment, which the {@code
+ * payments} module records, and ends at its own date without renewal (GOV-14).
  */
 public final class EffectivePlan {
 

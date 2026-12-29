@@ -19,9 +19,9 @@ import java.util.UUID;
  * the stored result back as the container superuser, independently of the code under test.
  *
  * <p>An organization on FREE is opened through the real {@link StartFreePlanUseCase}, as
- * provisioning does. Everything a production path cannot do yet, such as a PRO period (only a
- * confirmed payment creates one) or projects that already exist, is written as the superuser here,
- * in tests only: no runtime path activates PRO.
+ * provisioning does. What would take a whole flow of another module to reach, such as a PRO period
+ * with the dates that a test needs, or projects that already exist, is written as the superuser
+ * here, in tests only: at runtime only a confirmed payment starts a PRO period (PAY-04).
  */
 public final class ProjectQuotaScenario {
 
@@ -60,17 +60,23 @@ public final class ProjectQuotaScenario {
         tenant.value());
   }
 
-  /** A PRO period of the organization, as a confirmed payment will create (PAY). Tests only. */
+  /**
+   * A PRO period of the organization with the payment that bought it, which some member of the
+   * organization made: the database accepts no period without one. Tests only.
+   */
   public static void paidPeriod(TenantId tenant, String status, Instant startsAt, Instant endsAt)
       throws SQLException {
+    UUID payment = PaymentFixture.confirmed(tenant, startsAt);
     update(
-        "insert into public.subscriptions (tenant_id, id, plan_code, status, starts_at, ends_at)"
-            + " values (?, gen_random_uuid(), 'PRO', ?, ?, ?)",
+        "insert into public.subscriptions"
+            + " (tenant_id, id, plan_code, status, starts_at, ends_at, payment_id)"
+            + " values (?, gen_random_uuid(), 'PRO', ?, ?, ?, ?)",
         1,
         tenant.value(),
         status,
         Timestamp.from(startsAt),
-        Timestamp.from(endsAt));
+        Timestamp.from(endsAt),
+        payment);
   }
 
   /** Removes the usage counter: a broken provisioning the reservation must fail closed on. */

@@ -30,8 +30,10 @@
 #      (PRJ-04); no project assignment belongs to a revoked membership (PRJ-05); each
 #      organization sees exactly its own payments, the history of every payment ends in its
 #      status, the runtime role reads neither history nor divergences, and no outcome is undone
-#      nor financial record removed, even by the administrator (PAY-02); the audit trail still
-#      refuses changes, even from the administrator (AUD-01).
+#      nor financial record removed, even by the administrator (PAY-02); every confirmed payment
+#      has the PRO period it bought, or the divergence that says why not, and every PRO period has
+#      a confirmed payment (PAY-04); the audit trail still refuses changes, even from the
+#      administrator (AUD-01).
 #   4. Constraints still reject invalid data (checked inside a transaction that is rolled back).
 # Output names tables and counts only: no row, identifier or secret is printed.
 
@@ -414,6 +416,21 @@ if [ "$payments" -gt 0 ]; then
   else
     fail "$unexplained payment(s) are in a status that their history does not explain"
   fi
+  # Payment and period are written in one transaction (PAY-04), so one without the other is damage.
+  # The one exception is a second payment while a period was in force: it buys nothing, and the
+  # divergence recorded with it says so.
+  undelivered=$(admin "select count(*) from public.payments p
+                        where p.status = 'CONFIRMED'
+                          and not exists (select 1 from public.subscriptions s
+                                           where s.tenant_id = p.tenant_id and s.payment_id = p.id)
+                          and not exists (select 1 from public.payment_divergences d
+                                           where d.tenant_id = p.tenant_id and d.payment_id = p.id
+                                             and d.reason = 'DUPLICATE_PAYMENT')")
+  if [ "$undelivered" = 0 ]; then
+    pass "every confirmed payment has its PRO period, or the divergence that says why not"
+  else
+    fail "$undelivered period(s) paid for and not delivered"
+  fi
   history=$(as_app "select count(*) from public.payment_status_changes")
   divergences=$(as_app "select count(*) from public.payment_divergences")
   case "$history|$divergences" in
@@ -440,6 +457,16 @@ if [ "$payments" -gt 0 ]; then
   else
     fail "financial records can be deleted after the restore"
   fi
+fi
+# The other direction is asked even when there is no payment at all, because that is how a restore
+# without the payments would look: a PRO period whose payment is missing or was never confirmed.
+unpaid=$(admin "select count(*) from public.subscriptions s
+                  left join public.payments p on (p.tenant_id, p.id) = (s.tenant_id, s.payment_id)
+                 where s.plan_code <> 'FREE' and p.status is distinct from 'CONFIRMED'")
+if [ "$unpaid" = 0 ]; then
+  pass "every PRO period belongs to a confirmed payment"
+else
+  fail "$unpaid PRO period(s) that nobody paid for"
 fi
 
 case "$(admin_expecting_error "begin; delete from public.audit_events; rollback;")" in

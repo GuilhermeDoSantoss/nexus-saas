@@ -34,6 +34,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -157,11 +158,12 @@ class AuditTrailQueryIntegrationTest {
   void whatHappenedToPaymentsIsRecordedAndNotShown() throws SQLException {
     String payment = UUID.randomUUID().toString();
     write(a, owner, AuditAction.PROJECT_CREATED, UUID.randomUUID().toString());
-    write(a, owner, AuditAction.PAYMENT_CREATED, payment);
-    write(a, owner, AuditAction.PAYMENT_DECLINED, payment);
+    List<AuditAction> financial =
+        Arrays.stream(AuditAction.values()).filter(AuditAction::financial).toList();
+    financial.forEach(action -> write(a, owner, action, payment));
     write(a, owner, AuditAction.PROJECT_CREATED, UUID.randomUUID().toString());
 
-    assertThat(PaymentFixture.audited(a)).as("recorded").hasSize(2);
+    assertThat(PaymentFixture.audited(a)).as("recorded").hasSize(financial.size()).hasSize(6);
     for (AuthenticatedIdentity reader : List.of(owner, admin)) {
       KeysetSlice<AuditEntry> page = page(reader, AuditFilter.none(), PageRequest.first(2));
       assertThat(page.items())

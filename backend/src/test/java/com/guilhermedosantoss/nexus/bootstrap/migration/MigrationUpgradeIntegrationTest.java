@@ -118,6 +118,9 @@ class MigrationUpgradeIntegrationTest {
         .containsExactly("ACTIVE|null|f", "SUSPENDED|UNRECORDED|t");
     assertThat(query("select distinct actor_kind from public.audit_events"))
         .containsExactly("IDENTITY");
+    assertThat(query("select conname from pg_constraint where not convalidated"))
+        .as("constraints that some migration created and never checked against the existing rows")
+        .isEmpty();
 
     startupCheck.afterPropertiesSet();
     try (Connection migrator = database.connectAsMigrationRole()) {

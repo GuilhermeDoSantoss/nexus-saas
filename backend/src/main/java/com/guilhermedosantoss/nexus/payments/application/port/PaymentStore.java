@@ -59,6 +59,15 @@ public interface PaymentStore {
   /** The payment, or empty when no payment of the organization has that identifier. */
   Optional<StoredPayment> find(TenantId tenantId, PaymentId paymentId);
 
+  /**
+   * The payment, locked until the transaction ends, and the time once it is. Nobody else changes it
+   * in the meantime, so what is decided on it is stored without a second reading.
+   *
+   * <p>The usage counter of the organization is locked before (ADR-006); that also bounds the wait
+   * here.
+   */
+  Optional<LockedPayment> lock(TenantId tenantId, PaymentId paymentId);
+
   /** The payment that this key created in the organization, whatever its status. */
   Optional<StoredPayment> findByKey(TenantId tenantId, IdempotencyKey key);
 
@@ -85,6 +94,20 @@ public interface PaymentStore {
    * @return the payment as stored, or empty when the version no longer matched
    */
   Optional<StoredPayment> update(Payment changed, Optional<PixCode> learned, long readVersion);
+
+  /**
+   * A payment that nobody else can change now.
+   *
+   * @param stored the payment, as the last transaction that changed it left it
+   * @param lockedAt the database's time, read after the wait for the lock
+   */
+  record LockedPayment(StoredPayment stored, Instant lockedAt) {
+
+    public LockedPayment {
+      Objects.requireNonNull(stored, "stored");
+      Objects.requireNonNull(lockedAt, "lockedAt");
+    }
+  }
 
   /**
    * A payment as stored.

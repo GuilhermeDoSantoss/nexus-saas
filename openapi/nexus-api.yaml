@@ -9734,6 +9734,7 @@ components:
           enum:
           - IDENTITY
           - PLATFORM_OPERATOR
+          - SYSTEM
       required:
       - currentDisplayName
       - identityId
@@ -9767,6 +9768,7 @@ components:
           - task.reopened
           - task.assigned
           - task.unassigned
+          - subscription.activated
         actor:
           $ref: "#/components/schemas/Actor"
         id:
@@ -9807,6 +9809,7 @@ components:
           - organization
           - project
           - project_member
+          - subscription
           - task
       required:
       - action

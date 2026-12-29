@@ -44,10 +44,24 @@ class DefaultRecordAuditEventUseCaseTest {
     assertThat(appended).hasSize(1);
     AuditEvent event = appended.get(0);
     assertThat(event.tenantId()).isEqualTo(context.tenantId());
-    assertThat(event.actor()).isEqualTo(context.identityId());
+    assertThat(event.actor()).contains(context.identityId());
     assertThat(event.action()).isEqualTo("organization.provisioned");
     assertThat(event.resourceType()).isEqualTo("organization");
     assertThat(event.resourceId()).isEqualTo(resource);
+  }
+
+  /** The person in the context did not do it, so the event does not name them. */
+  @Test
+  void anActionOfThePlatformHasNoActor() {
+    TenantContext context =
+        new TenantContext(new TenantId(UUID.randomUUID()), new IdentityId(UUID.randomUUID()));
+
+    useCase.execute(
+        AuditRecord.bySystem(context, AuditAction.PAYMENT_CONFIRMED, UUID.randomUUID().toString()));
+
+    assertThat(appended).hasSize(1);
+    assertThat(appended.get(0).tenantId()).isEqualTo(context.tenantId());
+    assertThat(appended.get(0).actor()).isEmpty();
   }
 
   @Test

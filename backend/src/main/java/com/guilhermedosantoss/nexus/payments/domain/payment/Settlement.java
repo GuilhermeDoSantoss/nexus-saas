@@ -9,7 +9,8 @@ import java.util.Objects;
  *
  * <p>A second <em>payment</em>, paid while the plan is already in force, is not one of the answers:
  * that charge is in order and is confirmed. Whether there is already a period is known by {@code
- * entitlements}, when the period is about to be created ({@code GOV-39}).
+ * entitlements}, when the period is about to be created ({@code GOV-39}); the confirmation then
+ * records the money with {@link DivergenceReason#DUPLICATE_PAYMENT}.
  */
 public sealed interface Settlement {
 

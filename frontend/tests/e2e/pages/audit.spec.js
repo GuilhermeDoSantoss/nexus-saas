@@ -118,6 +118,26 @@ test.describe('audit trail', () => {
     console.expectClean();
   });
 
+  test('says that the platform activated the plan, and nothing about the payment', async ({
+    page,
+  }) => {
+    const console = watchConsole(page);
+    const period = 'e4000000-0000-4000-8000-00000000b7c8';
+    const platform = { kind: 'SYSTEM', identityId: null, currentDisplayName: null };
+    await openAudit(page, {
+      state: {
+        events: [auditEvent(1, 'subscription.activated', 'subscription', period, platform)],
+      },
+    });
+
+    expect(await sentences(page)).toEqual(['O Nexus ativou o plano PRO']);
+    await expect(items(page).first().locator('.nx-meta-line')).toContainText('Plano (final b7c8)');
+    // Its only event is on screen already, so there is no history to lead to.
+    await expect(items(page).first().getByRole('link')).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText(/pagamento|cobrança|pix|cartão/i);
+    console.expectClean();
+  });
+
   test('is a section of the organization, reached from the navigation and kept in sight', async ({
     page,
   }) => {
@@ -333,7 +353,7 @@ test.describe('audit trail', () => {
 
   test('offers only the actions of the type chosen', async ({ page }) => {
     await openAudit(page);
-    await expect(action(page).locator('option')).toHaveCount(24);
+    await expect(action(page).locator('option')).toHaveCount(25);
     await action(page).selectOption({ label: 'Papel alterado' });
 
     await resource(page).selectOption({ label: 'Convites' });

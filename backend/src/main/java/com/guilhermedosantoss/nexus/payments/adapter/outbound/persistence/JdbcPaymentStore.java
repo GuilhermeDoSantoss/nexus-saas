@@ -71,6 +71,12 @@ final class JdbcPaymentStore implements PaymentStore {
 
   private static final String FIND = SELECT + " where tenant_id = :tenantId and id = :id";
 
+  private static final String LOCK = FIND + " for update";
+
+  // In a statement of its own, after the lock: inside the locking statement it could be computed
+  // before the wait, and now() is the start of the transaction (decision D1).
+  private static final String CLOCK_AFTER_LOCK = "select clock_timestamp()";
+
   private static final String FIND_BY_KEY =
       SELECT + " where tenant_id = :tenantId and idempotency_key = :key";
 
@@ -115,7 +121,7 @@ final class JdbcPaymentStore implements PaymentStore {
       throw new IllegalArgumentException("Only a payment that was just created is inserted");
     }
     guard.requireActive(created.tenantId());
-    return write(
+    return waiting(
         jdbc.sql(INSERT)
             .param("tenantId", created.tenantId().value())
             .param("id", created.id().value())
@@ -142,6 +148,17 @@ final class JdbcPaymentStore implements PaymentStore {
   }
 
   @Override
+  public Optional<LockedPayment> lock(TenantId tenantId, PaymentId paymentId) {
+    guard.requireActive(tenantId);
+    return waiting(
+            jdbc.sql(LOCK).param("tenantId", tenantId.value()).param("id", paymentId.value()))
+        .map(stored ->
+            new LockedPayment(
+                stored,
+                jdbc.sql(CLOCK_AFTER_LOCK).query(OffsetDateTime.class).single().toInstant()));
+  }
+
+  @Override
   public Optional<StoredPayment> findByKey(TenantId tenantId, IdempotencyKey key) {
     guard.requireActive(tenantId);
     return jdbc.sql(FIND_BY_KEY)
@@ -164,7 +181,7 @@ final class JdbcPaymentStore implements PaymentStore {
   public Optional<StoredPayment> update(
       Payment changed, Optional<PixCode> learned, long readVersion) {
     guard.requireActive(changed.tenantId());
-    return write(
+    return waiting(
         jdbc.sql(UPDATE)
             .param("tenantId", changed.tenantId().value())
             .param("id", changed.id().value())
@@ -179,11 +196,11 @@ final class JdbcPaymentStore implements PaymentStore {
   }
 
   /**
-   * Both writes can wait for another transaction of the same payment or organization. The store
-   * does not bound the wait, but a caller that already did, by locking the usage counter first
-   * (ADR-006), must see the same transient failure here as in the other modules.
+   * The lock and both writes can wait for another transaction of the same payment or organization.
+   * The store does not bound the wait, but a caller that already did, by locking the usage counter
+   * first (ADR-006), must see the same transient failure here as in the other modules.
    */
-  private static Optional<StoredPayment> write(JdbcClient.StatementSpec statement) {
+  private static Optional<StoredPayment> waiting(JdbcClient.StatementSpec statement) {
     try {
       return statement.query(JdbcPaymentStore::toStored).optional();
     } catch (DataAccessException failure) {

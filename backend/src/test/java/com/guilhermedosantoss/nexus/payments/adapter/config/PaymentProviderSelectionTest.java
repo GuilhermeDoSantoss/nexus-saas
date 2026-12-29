@@ -3,12 +3,15 @@ package com.guilhermedosantoss.nexus.payments.adapter.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.ActivateSubscriptionUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanInForceUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProjectQuotaUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
@@ -159,6 +162,9 @@ class PaymentProviderSelectionTest {
             IsPaidPlanInForceUseCase.class,
             LockMembershipRoleUseCase.class,
             PaymentStore.class,
+            PaymentDivergenceLog.class,
+            LockProjectQuotaUseCase.class,
+            ActivateSubscriptionUseCase.class,
             RecordAuditEventUseCase.class)) {
       runner = withStandIn(runner, neighbor);
     }

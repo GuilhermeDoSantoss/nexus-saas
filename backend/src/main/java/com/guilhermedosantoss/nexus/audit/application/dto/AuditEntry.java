@@ -12,7 +12,8 @@ import java.util.UUID;
  * resource type and the resource identifier are the closed shapes the trail stores, and the roles
  * of a role change are two closed values.
  *
- * @param actorKind which kind of author did it (ORG-04: a platform operator is not an identity)
+ * @param actorKind which kind of author did it (ORG-04: a platform operator is not an identity;
+ *     PAY-04: the platform itself has no person behind it)
  * @param actor the author's identity; present exactly when {@code actorKind} is {@code IDENTITY} (a
  *     platform operator's identifier stays out of the organization's view)
  * @param actorCurrentName the author's display name <b>now</b>, if the author is still an active

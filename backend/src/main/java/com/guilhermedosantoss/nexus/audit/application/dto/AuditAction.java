@@ -56,7 +56,14 @@ public enum AuditAction {
   // The charge ended without money: refused by the provider or the bank, or given up, either by
   // the organization or because the provider proved that it was never made.
   PAYMENT_DECLINED("payment.declined", "payment", IdentifierFormat.UUID),
-  PAYMENT_CANCELED("payment.canceled", "payment", IdentifierFormat.UUID);
+  PAYMENT_CANCELED("payment.canceled", "payment", IdentifierFormat.UUID),
+  PAYMENT_EXPIRED("payment.expired", "payment", IdentifierFormat.UUID),
+  PAYMENT_CONFIRMED("payment.confirmed", "payment", IdentifierFormat.UUID),
+  // Money arrived and buys nothing: late, of another amount, or of a second purchase (GOV-39).
+  PAYMENT_DIVERGENCE_DETECTED("payment.divergence_detected", "payment", IdentifierFormat.UUID),
+  // About the plan and not about the money, so the general trail shows it (FR-ENT-08): its
+  // resource is the period, and never the payment that bought it.
+  SUBSCRIPTION_ACTIVATED("subscription.activated", "subscription", IdentifierFormat.UUID);
 
   /** The type of every event about money. The type and not each action, so none can forget it. */
   public static final String FINANCIAL_RESOURCE_TYPE = "payment";
@@ -66,7 +73,7 @@ public enum AuditAction {
    * UUID.toString()} writes them: one spelling per resource, so filtering by identifier is exact.
    */
   public enum IdentifierFormat {
-    /** One generated identifier: an organization, member, invitation, project, task or payment. */
+    /** One generated identifier, as every resource has that is not an assignment. */
     UUID("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"),
     /** {@code <project>:<identity>}: an assignment, which has no identifier of its own. */
     UUID_PAIR(

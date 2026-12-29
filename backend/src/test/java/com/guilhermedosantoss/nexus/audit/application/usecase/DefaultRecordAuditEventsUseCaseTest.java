@@ -50,7 +50,7 @@ class DefaultRecordAuditEventsUseCaseTest {
     assertThat(batches.getFirst())
         .allSatisfy(event -> {
           assertThat(event.tenantId()).isEqualTo(context.tenantId());
-          assertThat(event.actor()).isEqualTo(context.identityId());
+          assertThat(event.actor()).contains(context.identityId());
           assertThat(event.action()).isEqualTo("invitation.revoked_on_authority_loss");
         });
     assertThat(batches.getFirst().get(0).id()).isNotEqualTo(batches.getFirst().get(1).id());

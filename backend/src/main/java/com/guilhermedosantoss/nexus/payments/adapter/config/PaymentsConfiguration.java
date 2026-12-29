@@ -1,14 +1,19 @@
 package com.guilhermedosantoss.nexus.payments.adapter.config;
 
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.ActivateSubscriptionUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanInForceUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProjectQuotaUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedPaymentGateway;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
+import com.guilhermedosantoss.nexus.payments.application.usecase.ConfirmPaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.CreatePaymentUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultConfirmPaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultCreatePaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultGetPaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.GetPaymentUseCase;
@@ -69,6 +74,19 @@ class PaymentsConfiguration {
       RecordAuditEventUseCase audit) {
     return new DefaultCreatePaymentUseCase(
         guard, transactions, planOffer, paidPlanInForce, membershipRole, store, gateway, audit);
+  }
+
+  @Bean
+  ConfirmPaymentUseCase confirmPaymentUseCase(
+      TenantTransactionRunner transactions,
+      PaymentStore store,
+      PaymentDivergenceLog divergences,
+      Optional<PaymentGateway> gateway,
+      LockProjectQuotaUseCase planState,
+      ActivateSubscriptionUseCase activation,
+      RecordAuditEventUseCase audit) {
+    return new DefaultConfirmPaymentUseCase(
+        transactions, store, divergences, gateway, planState, activation, audit);
   }
 
   @Bean

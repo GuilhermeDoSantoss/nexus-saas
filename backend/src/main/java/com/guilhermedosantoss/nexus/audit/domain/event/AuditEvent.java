@@ -4,6 +4,7 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -22,7 +23,7 @@ import java.util.UUID;
  *
  * @param tenantId the organization the event belongs to
  * @param id the event's identifier
- * @param actor the identity that performed the action
+ * @param actor the identity that performed the action; empty when the platform did it by itself
  * @param action what happened
  * @param resourceType the kind of resource acted upon
  * @param resourceId which resource
@@ -32,7 +33,7 @@ import java.util.UUID;
 public record AuditEvent(
     TenantId tenantId,
     UUID id,
-    IdentityId actor,
+    Optional<IdentityId> actor,
     String action,
     String resourceType,
     String resourceId,
@@ -54,7 +55,7 @@ public record AuditEvent(
     }
   }
 
-  /** An event that is not a role change. */
+  /** An event of a person that is not a role change. */
   public AuditEvent(
       TenantId tenantId,
       UUID id,
@@ -62,7 +63,7 @@ public record AuditEvent(
       String action,
       String resourceType,
       String resourceId) {
-    this(tenantId, id, actor, action, resourceType, resourceId, null, null);
+    this(tenantId, id, Optional.of(actor), action, resourceType, resourceId, null, null);
   }
 
   // The shapes are AuditShapes', shared with the query filters and mirrored by the constraints.

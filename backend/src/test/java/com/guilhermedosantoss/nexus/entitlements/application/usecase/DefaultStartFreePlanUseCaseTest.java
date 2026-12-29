@@ -14,6 +14,7 @@ import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRun
 import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -86,7 +87,23 @@ class DefaultStartFreePlanUseCaseTest {
         };
     PlanCatalog catalog = code -> code == PlanCode.FREE ? free : Optional.empty();
     SubscriptionRepository subscriptions =
-        (tenant, id, plan) -> events.add("baseline " + plan + " for " + tenant);
+        new SubscriptionRepository() {
+          @Override
+          public void startBaseline(TenantId tenant, UUID id, PlanCode plan) {
+            events.add("baseline " + plan + " for " + tenant);
+          }
+
+          @Override
+          public void startPaidPeriod(
+              TenantId tenant,
+              UUID id,
+              PlanCode plan,
+              UUID payment,
+              Instant startsAt,
+              Instant endsAt) {
+            throw new AssertionError("a new organization has paid for nothing");
+          }
+        };
     UsageRepository usage = tenant -> events.add("usage for " + tenant);
     return new DefaultStartFreePlanUseCase(transactions, catalog, subscriptions, usage);
   }

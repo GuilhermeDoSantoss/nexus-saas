@@ -146,6 +146,11 @@ class BusinessTablesIsolationIntegrationTest {
             "insert into public.subscriptions (tenant_id, id, plan_code) values ('"
                 + other
                 + "', gen_random_uuid(), 'FREE')",
+            "insert into public.subscriptions"
+                + " (tenant_id, id, plan_code, payment_id, starts_at, ends_at) values ('"
+                + other
+                + "', gen_random_uuid(), 'PRO', gen_random_uuid(), now(),"
+                + " now() + interval '30 days')",
             "insert into public.usage (tenant_id) values ('" + other + "')",
             "insert into public.audit_events (tenant_id, id, actor_identity_id, action,"
                 + " resource_type, resource_id) values ('"

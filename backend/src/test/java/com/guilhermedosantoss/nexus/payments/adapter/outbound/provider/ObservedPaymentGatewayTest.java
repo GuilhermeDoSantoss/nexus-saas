@@ -32,6 +32,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * What is seen of every call to a provider (PAY-03): one measure per call, named by how it ended, a
@@ -151,6 +152,30 @@ class ObservedPaymentGatewayTest {
     // The charge may have been made before the defect, and the payment is left in doubt.
     assertThat(output)
         .contains("WARN", "Nobody knows whether the charge of payment", PAYMENT.id().toString());
+  }
+
+  /** The provider is not even reached, and a defect of ours is not measured as one of its calls. */
+  @Test
+  void nothingIsAskedWhileATransactionIsOpen() {
+    PaymentGateway gateway =
+        observed(
+            () -> {
+              throw new AssertionError("The charge was requested");
+            },
+            () -> {
+              throw new AssertionError("The charge was asked about");
+            });
+    TransactionSynchronizationManager.setActualTransactionActive(true);
+    try {
+      assertThatThrownBy(() -> gateway.requestCharge(PAYMENT))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("A transaction is open and the payment provider can take seconds");
+      assertThatThrownBy(() -> gateway.findCharge(REFERENCE))
+          .isInstanceOf(IllegalStateException.class);
+    } finally {
+      TransactionSynchronizationManager.setActualTransactionActive(false);
+    }
+    assertThat(meters.getMeters()).isEmpty();
   }
 
   @Test

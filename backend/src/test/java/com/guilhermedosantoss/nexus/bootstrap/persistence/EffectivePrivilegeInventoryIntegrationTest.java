@@ -190,10 +190,13 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app schema identity_profile USAGE
       nexus_app schema lookup USAGE
       nexus_app schema public USAGE
+      nexus_app subscriptions.ends_at INSERT
       nexus_app subscriptions.ends_at SELECT
       nexus_app subscriptions.id INSERT
+      nexus_app subscriptions.payment_id INSERT
       nexus_app subscriptions.plan_code INSERT
       nexus_app subscriptions.plan_code SELECT
+      nexus_app subscriptions.starts_at INSERT
       nexus_app subscriptions.starts_at SELECT
       nexus_app subscriptions.status SELECT
       nexus_app subscriptions.tenant_id INSERT

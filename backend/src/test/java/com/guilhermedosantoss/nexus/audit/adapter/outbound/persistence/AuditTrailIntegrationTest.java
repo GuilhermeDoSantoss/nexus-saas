@@ -150,6 +150,11 @@ class AuditTrailIntegrationTest {
                 + "', gen_random_uuid(), '"
                 + actor
                 + "', 'organization.provisioned', 'organization', 'x', now() - interval '1 day')",
+            "insert into public.audit_events"
+                + " (tenant_id, id, actor_kind, action, resource_type, resource_id)"
+                + " values ('"
+                + a
+                + "', gen_random_uuid(), 'SYSTEM', 'payment.confirmed', 'payment', 'x')",
             "select * from public.audit_events",
             "update public.audit_events set action = 'organization.deleted'",
             "delete from public.audit_events",
@@ -161,6 +166,54 @@ class AuditTrailIntegrationTest {
     }
     assertThat(events(organizationA.tenantId())).isEmpty();
     assertThat(events(organizationB.tenantId())).isEmpty();
+  }
+
+  /**
+   * Nobody did it: the event has no identity, and the kind of its author is written by the
+   * database, because the runtime role may not write it (PAY-04).
+   */
+  @Test
+  void anEventOfThePlatformHasNoIdentityAndIsMarkedByTheDatabase() throws SQLException {
+    transactions.run(
+        organizationA,
+        () -> {
+          record.execute(AuditRecord.bySystem(organizationA, AuditAction.PAYMENT_CONFIRMED, R1));
+          record.execute(new AuditRecord(organizationA, AuditAction.PAYMENT_CREATED, R1));
+        });
+
+    assertThat(
+            query(
+                "select action || ' ' || actor_kind || ' ' || coalesce(actor_identity_id::text, '-')"
+                    + " from public.audit_events where tenant_id = ? order by action",
+                organizationA.tenantId()))
+        .containsExactly(
+            "payment.confirmed SYSTEM -",
+            "payment.created IDENTITY " + organizationA.identityId().value());
+  }
+
+  /**
+   * For whoever may write the kind, as the operator procedure does ({@code ORG-04}): the platform
+   * is never an identity, and an operator without one is refused, not recorded as the platform.
+   */
+  @Test
+  void theKindOfTheAuthorAndTheIdentityAlwaysAgree() throws SQLException {
+    for (String author : List.of("'SYSTEM', gen_random_uuid()", "'PLATFORM_OPERATOR', null")) {
+      try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+          PreparedStatement insert =
+              superuser.prepareStatement(
+                  "insert into public.audit_events (tenant_id, id, actor_kind, actor_identity_id,"
+                      + " action, resource_type, resource_id) values (?, gen_random_uuid(), "
+                      + author
+                      + ", 'organization.suspended', 'organization', '"
+                      + R1
+                      + "')")) {
+        insert.setObject(1, organizationA.tenantId().value());
+        Throwable failure = catchThrowable(insert::executeUpdate);
+        assertThat(sqlState(failure)).as(author).isEqualTo(CHECK_VIOLATION);
+        assertThat(failure).hasMessageContaining("audit_events_only_the_system_has_no_identity");
+      }
+    }
+    assertThat(events(organizationA.tenantId())).isEmpty();
   }
 
   /** Defense in depth: the owner holds every privilege, and the trigger still refuses. */
@@ -282,13 +335,17 @@ class AuditTrailIntegrationTest {
   }
 
   private static List<String> events(TenantId tenant) throws SQLException {
+    return query(
+        "select actor_identity_id || ' ' || action || ' ' || resource_type || ' '"
+            + " || resource_id || ' ' || coalesce(correlation_id, '-') || ' '"
+            + " || case when occurred_at is not null then 'stamped' else 'unstamped' end"
+            + " from public.audit_events where tenant_id = ? order by occurred_at, id",
+        tenant);
+  }
+
+  private static List<String> query(String sql, TenantId tenant) throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
-        PreparedStatement statement =
-            superuser.prepareStatement(
-                "select actor_identity_id || ' ' || action || ' ' || resource_type || ' '"
-                    + " || resource_id || ' ' || coalesce(correlation_id, '-') || ' '"
-                    + " || case when occurred_at is not null then 'stamped' else 'unstamped' end"
-                    + " from public.audit_events where tenant_id = ? order by occurred_at, id")) {
+        PreparedStatement statement = superuser.prepareStatement(sql)) {
       statement.setObject(1, tenant.value());
       try (ResultSet rows = statement.executeQuery()) {
         List<String> values = new ArrayList<>();

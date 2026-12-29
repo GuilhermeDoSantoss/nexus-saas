@@ -49,7 +49,29 @@ class AuditRecordTest {
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new AuditRecord(
-                context, AuditAction.MEMBERSHIP_ROLE_CHANGED, id, TenantRole.MEMBER, null))
+                context, AuditAction.MEMBERSHIP_ROLE_CHANGED, id, TenantRole.MEMBER, null, false))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  /** An action is of the person in the context unless the caller says that nobody did it. */
+  @Test
+  void onlyARecordThatSaysSoIsOfThePlatform() {
+    assertThat(new AuditRecord(context, AuditAction.PAYMENT_CREATED, id).bySystem()).isFalse();
+    assertThat(
+            AuditRecord.roleChange(
+                    context,
+                    AuditAction.MEMBERSHIP_ROLE_CHANGED,
+                    id,
+                    TenantRole.MEMBER,
+                    TenantRole.VIEWER)
+                .bySystem())
+        .isFalse();
+
+    AuditRecord confirmed = AuditRecord.bySystem(context, AuditAction.PAYMENT_CONFIRMED, id);
+
+    assertThat(confirmed.bySystem()).isTrue();
+    assertThat(confirmed.context()).isEqualTo(context);
+    assertThatThrownBy(() -> AuditRecord.bySystem(context, AuditAction.PAYMENT_CONFIRMED, "x y"))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

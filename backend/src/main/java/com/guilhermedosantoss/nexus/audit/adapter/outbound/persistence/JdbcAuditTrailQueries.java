@@ -96,7 +96,7 @@ final class JdbcAuditTrailQueries implements AuditTrailQueries {
         row.getString("resource_id"),
         kind,
         // A platform operator's identifier is read by nobody here: it is not an identity, and the
-        // organization does not see it.
+        // organization does not see it. The platform itself has none.
         kind == AuditActorKind.IDENTITY
             ? Optional.of(new IdentityId(row.getObject("actor_identity_id", UUID.class)))
             : Optional.empty(),
@@ -110,6 +110,7 @@ final class JdbcAuditTrailQueries implements AuditTrailQueries {
     return switch (stored) {
       case "IDENTITY" -> AuditActorKind.IDENTITY;
       case "PLATFORM_OPERATOR" -> AuditActorKind.PLATFORM_OPERATOR;
+      case "SYSTEM" -> AuditActorKind.SYSTEM;
       default -> throw new IllegalStateException("unknown audit actor kind: " + stored);
     };
   }

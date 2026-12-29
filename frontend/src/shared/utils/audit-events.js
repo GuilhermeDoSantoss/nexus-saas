@@ -19,8 +19,9 @@ import { describeRole } from './roles.js';
  * @property {string} action what happened, from the closed catalog of the backend
  * @property {string} resourceType what it was done to: `project`, `task`, `membership`...
  * @property {string} resourceId its identifier; for a participant, `<project>:<person>`
- * @property {{ kind: 'IDENTITY' | 'PLATFORM_OPERATOR', identityId: string | null, currentDisplayName: string | null }} actor
- *   who did it, with the name the person has now, when the application knows one
+ * @property {{ kind: 'IDENTITY' | 'PLATFORM_OPERATOR' | 'SYSTEM', identityId: string | null, currentDisplayName: string | null }} actor
+ *   who did it, with the name the person has now, when the application knows one; `SYSTEM` is the
+ *   platform itself, acting without anybody asking at that moment
  * @property {string | null} previousRole the role before, only for a change of role
  * @property {string | null} newRole the role after, only for a change of role
  */
@@ -52,6 +53,9 @@ const ACTIONS = {
   'task.reopened': 'reabriu uma tarefa',
   'task.assigned': 'definiu a pessoa responsável por uma tarefa',
   'task.unassigned': 'deixou uma tarefa sem responsável',
+  // Nobody of the organization does this: the platform does, when a payment is confirmed. The
+  // trail says that the plan began, and nothing about the payment.
+  'subscription.activated': 'ativou o plano PRO',
 };
 
 /** What the same action says when the person it was done to is the one who did it. */
@@ -111,6 +115,9 @@ function isOwnAct({ actor, resourceId }) {
 export function actorName({ actor }, signedInIdentityId) {
   if (actor?.kind === 'PLATFORM_OPERATOR') {
     return 'A equipe que opera o Nexus';
+  }
+  if (actor?.kind === 'SYSTEM') {
+    return 'O Nexus';
   }
   const identityId = typeof actor?.identityId === 'string' ? actor.identityId : '';
   if (identityId && identityId === signedInIdentityId) {

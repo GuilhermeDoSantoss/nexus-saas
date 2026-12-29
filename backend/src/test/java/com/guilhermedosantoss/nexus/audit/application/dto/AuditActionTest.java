@@ -78,7 +78,7 @@ class AuditActionTest {
         "3F2B8C1E-4D5A-4B6C-9E7F-0A1B2C3D4E5F",
         "{3f2b8c1e-4d5a-4b6c-9e7f-0a1b2c3d4e5f}",
         " 3f2b8c1e-4d5a-4b6c-9e7f-0a1b2c3d4e5f",
-        "x",
+        "q",
         ""
       })
   void sensitiveOrFreeValuesAreRefusedWithoutBeingRepeated(String value) {
