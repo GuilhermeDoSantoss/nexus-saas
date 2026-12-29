@@ -7,12 +7,12 @@
 > under the named exception of ADR-014 and writes nothing; any other global table declaring a
 > runtime read fails the build. Each organization gets a permanent, open-ended FREE baseline in
 > `subscriptions` and a usage counter at zero in `usage`, both written by
-> `StartFreePlanUseCase` inside the provisioning transaction. Price and period of PRO are not stored
-> yet: they are still undecided (`GOV-04`).
+> `StartFreePlanUseCase` inside the provisioning transaction. Price and period of PRO are decided for
+> development and homologation (`GOV-38`) but not stored yet: they come with the payments (`PAY-01`).
 
 **Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**;
-**aceito em 2026-12-23**, com a `main` em `5db4de7` e CI e CodeQL verdes. Nenhuma rota lê plano ou consumo ainda; o único chamador de produção é o
-provisionamento (`ORG-02`).
+**aceito em 2026-12-23**, com a `main` em `5db4de7` e CI e CodeQL verdes. O plano e o consumo
+são lidos pelas rotas do `ENT-05` (seção 3.4) e mostrados pela página `/plan` ([interface web](WEB_FRONTEND.md), seção 3.7).
 
 ## 1. O que existe
 
@@ -40,9 +40,14 @@ altera o limite da própria organização por dado enviado. Três barreiras evit
 3. A runtime não escreve no catálogo (`42501` provado para `INSERT`, `UPDATE`, `DELETE` e `TRUNCATE`).
 
 **Preço e período ficam fora.** O modelo relacional previa `price_cents`, `currency` e
-`period_days`, mas o valor e a duração do período do PRO ainda não foram decididos (`GOV-04`).
-Gravar números inventados seria decidir em migration. As colunas entram com o domínio de pagamentos
-(`PAY-01`), num changeset novo, sem alterar este.
+`period_days`, mas o valor e a duração do período do PRO ainda não tinham sido decididos quando o
+catálogo foi criado (`GOV-04`). Gravar números inventados seria decidir em migration. As
+colunas entram com o domínio de pagamentos (`PAY-01`), num changeset novo, sem alterar este. Desde 2026-12-27 há valores aprovados para
+desenvolvimento e homologação (`GOV-38`: R$ 49,90 por 30 dias). As telas os apresentam a partir de
+`frontend/src/shared/utils/plans.js`, e a landing, que é estática, de uma cópia que um teste compara com
+esse arquivo. Eles não decidem nada: o limite aplicado continua sendo o destas linhas, e
+`PlanCatalogIntegrationTest` falha se um limite apresentado diferir do gravado
+([interface web](WEB_FRONTEND.md), seção 3.7).
 
 **Mudança futura do catálogo.** `FORCE ROW LEVEL SECURITY` vale também para o dono, e nenhuma policy
 permite escrever em `plans`. Um changeset que altere o catálogo faz, na mesma transação, `NO FORCE`,
@@ -56,8 +61,8 @@ a escrita e `FORCE` de novo; como DDL é transacional, nenhuma outra sessão vê
 | `subscriptions` | `INSERT (tenant_id, id, plan_code)` da organização da transação; desde o `ENT-02`, `SELECT (tenant_id, plan_code, status, starts_at, ends_at)` | Alterar, excluir; escolher `status` ou `starts_at`; ler `id` |
 | `usage` | `INSERT (tenant_id)` da organização da transação, com zero; desde o `ENT-02`, `SELECT (tenant_id, active_projects)` e `UPDATE (active_projects, updated_at)` | Excluir; mover o contador para outra organização (`tenant_id` não é alterável); escolher o valor inicial |
 
-Leitura do plano e do consumo para a interface (permissão `PLAN_READ_USAGE`, todos os papéis,
-`GOV-25`) recebe o que precisar com o `ENT-05`.
+A leitura do plano e do consumo para a interface (permissão `PLAN_READ_USAGE`, todos os papéis,
+`GOV-25`) está na seção 3.4.
 
 ## 3.1 Reserva de quota de projetos (`ENT-02`)
 
@@ -127,6 +132,11 @@ snapshot. Não toma a trava de quota: ler não entra na fila de criações e arq
 vigente e o "acima do limite" saem das mesmas regras de domínio da reserva (`EffectivePlan`,
 `ProjectQuota`), então a tela nunca contradiz o que uma criação faria naquele instante. Sem
 contador ou sem linha FREE, falha fechada. Plano medido: 0,26 ms (laboratório).
+
+**Duas requisições são dois instantes.** Cada resposta é consistente em si, mas um período PRO que
+termina entre as duas é respondido como PRO por uma e como FREE pela outra. Quem precisa das duas
+juntas compara o `plan` delas; a página do plano (`WEB-08`) faz isso e pede uma nova leitura quando
+diferem ([interface web](WEB_FRONTEND.md), seção 3.7).
 
 ## 4. Decisão: o FREE como período base permanente
 

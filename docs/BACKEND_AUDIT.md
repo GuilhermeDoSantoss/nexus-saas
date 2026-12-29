@@ -752,7 +752,27 @@ mais).
 O `R-19` não se aplica à rota, que só lê. O dashboard também não grava nada: os atalhos levam à página
 dona da criação.
 
-### 13.10 Parecer
+### 13.10 O que o `WEB-08` mudou no backend
+
+Uma página a mais no catálogo de páginas e um teste a mais no de planos. A tela de plano e consumo usa
+as duas rotas do `ENT-05`, sem nenhuma alteração nelas.
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| `/plan` no catálogo de páginas estáticas | Só é servida a página do catálogo, com a política, o cache e a cadeia de segurança das existentes (seções 13.7 e 13.8) | `StaticPage`, fixture `web-fixture/plan.html`, `StaticPageDeliveryIntegrationTest` (de 106 para 116 testes), `WebFrontendConfigurationTest` |
+| `/plan` nos seletores que separam página estática de tráfego de negócio | As taxas de erro e de latência da API não contam a entrega de páginas | `infra/observability/prometheus/alerts.yml`, painel `nexus-overview.json`, com o teste de guarda que confere os dois contra o catálogo |
+| `/plan` na lista de páginas do smoke test | A imagem empacotada sem a página nova não passa | `scripts/smoke-test.sh` (seção da interface: de 22 para 24 verificações) |
+| Os limites que as telas apresentam são comparados com o catálogo gravado | Nenhuma rota publica o catálogo, então a interface tem a própria cópia. Uma migration que mude um limite sem mudar a tela passa a falhar o gate | `PlanCatalogIntegrationTest` (de 4 para 5 testes); `frontend/src/shared/utils/plans.js` declarado como entrada de `integrationTest` |
+
+Nenhuma migration, nenhuma tabela, nenhuma permissão, nenhuma rota e nenhuma mudança no contrato
+OpenAPI. A página só lê: o `R-19` não se aplica a ela, e nenhuma ação dela ativa um plano.
+
+Uma observação sobre o contrato, sem mudança de código: as duas rotas do `ENT-05` respondem pela mesma
+regra, mas são duas requisições, e um período PRO que termina entre elas aparece como PRO numa e como
+FREE na outra. A tela compara as duas e pede uma nova leitura quando diferem
+([planos e limites](architecture/ENTITLEMENTS.md), seção 3.4).
+
+### 13.11 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -768,7 +788,8 @@ com os 10 check runs verdes
 parte do `WEB-07`) vieram no PR 104 (merge `00a584e`), sem mudança no backend e também com os 10
 check runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-104)). O dashboard
 (`WEB-05`, seção 13.9), com a rota de resumo, foi integrado no PR 105 (merge `44292ab`), com os 10 check
-runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-105)). Continuam com o
+runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-105)). A de plano e consumo
+(`WEB-08`, seção 13.10) foi entregue para revisão em 2026-12-28. Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram
