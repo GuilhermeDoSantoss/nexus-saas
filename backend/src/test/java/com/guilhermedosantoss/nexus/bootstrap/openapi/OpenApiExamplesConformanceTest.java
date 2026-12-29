@@ -12,6 +12,9 @@ import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationEm
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationName;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationSlug;
+import com.guilhermedosantoss.nexus.payments.adapter.inbound.web.CreatePaymentRequest;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.projects.adapter.inbound.web.CreateProjectRequest;
 import com.guilhermedosantoss.nexus.projects.adapter.inbound.web.CreateTaskRequest;
 import com.guilhermedosantoss.nexus.projects.adapter.inbound.web.UpdateProjectRequest;
@@ -72,7 +75,8 @@ class OpenApiExamplesConformanceTest {
           "CreateProjectRequest", CreateProjectRequest.class,
           "UpdateProjectRequest", UpdateProjectRequest.class,
           "CreateTaskRequest", CreateTaskRequest.class,
-          "UpdateTaskRequest", UpdateTaskRequest.class);
+          "UpdateTaskRequest", UpdateTaskRequest.class,
+          "CreatePaymentRequest", CreatePaymentRequest.class);
 
   @Test
   @SuppressWarnings("rawtypes")
@@ -136,6 +140,15 @@ class OpenApiExamplesConformanceTest {
     assertThat(defects).isEmpty();
   }
 
+  /** An example shows a path as it would be answered, never the template of the route. */
+  @Test
+  void noExampleInstanceKeepsAnIdentifierOfTheTemplate() {
+    assertThat(RepositoryFiles.read(CONTRACT).lines())
+        .filteredOn(line -> line.strip().startsWith("instance: "))
+        .isNotEmpty()
+        .noneMatch(line -> line.contains("{"));
+  }
+
   // The domain's own checks for the fields that carry them, applied to the example values.
   private static void domain(String request, Map<String, Object> body) {
     switch (request) {
@@ -164,6 +177,10 @@ class OpenApiExamplesConformanceTest {
         TaskStatus.valueOf(text(body, "status"));
         assertThat(text(body, "assigneeId")).matches(CANONICAL_UUID);
         LocalDate.parse(text(body, "dueDate"));
+      }
+      case "CreatePaymentRequest" -> {
+        PaidPlan.valueOf(text(body, "plan"));
+        PaymentMethod.valueOf(text(body, "method"));
       }
       default -> {
         // AcceptInvitationRequest: an opaque token, judged only by the database lookup.

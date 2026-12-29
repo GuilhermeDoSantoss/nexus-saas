@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.audit.application.port;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditCursor;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditEntry;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditFilter;
@@ -19,6 +20,9 @@ public interface AuditTrailQueries {
    * first, ties by identifier descending, strictly after {@code page.after()} when present. One
    * statement: the filters are applied before the limit, so a filtered page is never short because
    * unmatched rows were counted. The author's name is left empty for the caller to fill.
+   *
+   * <p>Financial events ({@link AuditAction#financial()}) are never among them, not even when the
+   * filter names one: the answer is then empty, as for anything that did not happen.
    */
   List<AuditEntry> page(TenantId tenantId, AuditFilter filter, PageRequest<AuditCursor> page);
 }

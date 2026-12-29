@@ -19,6 +19,9 @@ nexus:
     organization-creation: {burst: 1000000, requests: 1000000, per: 1s}
     invitation-creation: {burst: 1000000, requests: 1000000, per: 1s}
     invitation-acceptance: {burst: 1000000, requests: 1000000, per: 1s}
+    payment-creation: {burst: 1000000, requests: 1000000, per: 1s}
+  payments:
+    provider: simulated
 
 management:
   endpoint:

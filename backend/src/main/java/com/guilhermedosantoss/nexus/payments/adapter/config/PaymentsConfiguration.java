@@ -1,0 +1,79 @@
+package com.guilhermedosantoss.nexus.payments.adapter.config;
+
+import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanInForceUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
+import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
+import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
+import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedPaymentGateway;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
+import com.guilhermedosantoss.nexus.payments.application.usecase.CreatePaymentUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultCreatePaymentUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultGetPaymentUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.GetPaymentUseCase;
+import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.net.URI;
+import java.time.Clock;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * Wires the payment use cases and chooses the provider of this environment (PAY-03).
+ *
+ * <p><b>The simulated provider and production.</b> It approves charges that nobody paid, so what
+ * keeps it away from customers is not a convention: the application refuses to start when it is
+ * chosen and the public address is not one of a laboratory ({@link LaboratoryAddress}). It also has
+ * to be chosen by name, because the default is no provider at all.
+ */
+@Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(PaymentSettings.class)
+class PaymentsConfiguration {
+
+  private static final Logger LOG = LoggerFactory.getLogger(PaymentsConfiguration.class);
+
+  @Bean
+  @ConditionalOnProperty(name = "nexus.payments.provider", havingValue = "simulated")
+  PaymentGateway simulatedPaymentGateway(
+      PaymentSettings settings,
+      @Value("${nexus.security.browser-login.application-base-url}") URI publicAddress,
+      Clock clock,
+      MeterRegistry meters) {
+    if (!LaboratoryAddress.matches(publicAddress)) {
+      throw new IllegalStateException(
+          "nexus.payments.provider=simulated approves payments that nobody made, and is refused at"
+              + " a public address. Choose another provider, or none.");
+    }
+    LOG.warn("Payments are SIMULATED in this environment: no money moves");
+    return new ObservedPaymentGateway(
+        new SimulatedPaymentGateway(settings.simulatedScenario(), clock), meters);
+  }
+
+  @Bean
+  CreatePaymentUseCase createPaymentUseCase(
+      PermissionGuard guard,
+      TenantTransactionRunner transactions,
+      LockProPlanOfferUseCase planOffer,
+      IsPaidPlanInForceUseCase paidPlanInForce,
+      LockMembershipRoleUseCase membershipRole,
+      PaymentStore store,
+      Optional<PaymentGateway> gateway,
+      RecordAuditEventUseCase audit) {
+    return new DefaultCreatePaymentUseCase(
+        guard, transactions, planOffer, paidPlanInForce, membershipRole, store, gateway, audit);
+  }
+
+  @Bean
+  GetPaymentUseCase getPaymentUseCase(
+      PermissionGuard guard, TenantTransactionRunner transactions, PaymentStore store) {
+    return new DefaultGetPaymentUseCase(guard, transactions, store);
+  }
+}

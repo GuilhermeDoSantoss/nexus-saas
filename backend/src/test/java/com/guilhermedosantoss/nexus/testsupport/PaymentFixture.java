@@ -1,0 +1,80 @@
+package com.guilhermedosantoss.nexus.testsupport;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Payments that already happened, and oracles that read the stored ones back as the container
+ * superuser, independently of the code under test (PAY-03).
+ */
+public final class PaymentFixture {
+
+  private PaymentFixture() {}
+
+  /**
+   * A declined card payment asked by {@code owner}: finished, so it neither blocks nor answers the
+   * next purchase of the organization.
+   */
+  public static UUID declined(TenantId tenant, IdentityId owner) throws SQLException {
+    UUID id = UUID.randomUUID();
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            superuser.prepareStatement(
+                "insert into public.payments (tenant_id, id, requested_by, plan_code, period_days,"
+                    + " amount_cents, currency, method, status, provider, idempotency_key,"
+                    + " payload_hash) values (?, ?, ?, 'PRO', 30, 4990, 'BRL', 'CREDIT_CARD',"
+                    + " 'DECLINED', 'SIMULATED', ?, repeat('0', 64))")) {
+      statement.setObject(1, tenant.value());
+      statement.setObject(2, id);
+      statement.setObject(3, owner.value());
+      statement.setString(4, "fixture-" + id);
+      assertThat(statement.executeUpdate()).isEqualTo(1);
+    }
+    return id;
+  }
+
+  /**
+   * The payments of {@code tenant} in the order they were created, each as {@code method status
+   * cents version}.
+   */
+  public static List<String> of(TenantId tenant) throws SQLException {
+    return texts(
+        "select concat_ws(' ', method, status, amount_cents, version) from public.payments"
+            + " where tenant_id = ? order by created_at, id",
+        tenant.value());
+  }
+
+  /** The audit events of the payments of {@code tenant}: {@code action resource actor}. */
+  public static List<String> audited(TenantId tenant) throws SQLException {
+    return texts(
+        "select concat_ws(' ', action, resource_id, actor_identity_id) from public.audit_events"
+            + " where tenant_id = ? and action like 'payment.%' order by occurred_at, action",
+        tenant.value());
+  }
+
+  /** The first column of every row, as text. */
+  public static List<String> texts(String sql, Object... parameters) throws SQLException {
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement = superuser.prepareStatement(sql)) {
+      for (int index = 0; index < parameters.length; index++) {
+        statement.setObject(index + 1, parameters[index]);
+      }
+      try (ResultSet rows = statement.executeQuery()) {
+        List<String> found = new ArrayList<>();
+        while (rows.next()) {
+          found.add(rows.getString(1));
+        }
+        return found;
+      }
+    }
+  }
+}

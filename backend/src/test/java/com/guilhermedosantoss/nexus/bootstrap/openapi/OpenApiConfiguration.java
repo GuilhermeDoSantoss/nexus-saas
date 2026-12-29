@@ -110,7 +110,9 @@ class OpenApiConfiguration {
           "identityId",
           "Identidade do membro.",
           "invitationId",
-          "Convite da organização.");
+          "Convite da organização.",
+          "paymentId",
+          "Pagamento da organização.");
   private static final String CATALOG =
       "https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md";
 
@@ -407,7 +409,8 @@ class OpenApiConfiguration {
         .replace("{projectId}", "4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d")
         .replace("{taskId}", "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f")
         .replace("{identityId}", "2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a")
-        .replace("{invitationId}", "6e7f8a9b-0c1d-4e2f-9a3b-4c5d6e7f8a9b");
+        .replace("{invitationId}", "6e7f8a9b-0c1d-4e2f-9a3b-4c5d6e7f8a9b")
+        .replace("{paymentId}", "5f2d7c1e-8a4b-4c3d-9e6f-1a2b3c4d5e6f");
   }
 
   private static void add(Map<Integer, Set<String>> codes, int status, String... values) {
@@ -426,7 +429,7 @@ class OpenApiConfiguration {
           new Example().summary(code).value(ProblemExamples.of(kind, status, code, instance)));
     }
     media.setExamples(examples);
-    StringBuilder description = new StringBuilder(kind.title()).append(". Códigos:");
+    StringBuilder description = new StringBuilder(kind.titleFor(codes)).append(". Códigos:");
     codes.forEach(code -> description.append(" `").append(code).append('`'));
     description
         .append(". Significado de cada código no [catálogo de erros](")

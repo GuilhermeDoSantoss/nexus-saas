@@ -1,0 +1,205 @@
+package com.guilhermedosantoss.nexus.payments.adapter.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanInForceUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
+import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
+import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
+import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
+import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PurchaseTerms;
+import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
+import com.guilhermedosantoss.nexus.shared.domain.money.Money;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.io.ClassPathResource;
+
+/**
+ * Which provider an environment gets (PAY-03, section 14.4 of the delivery: the simulated one is
+ * never used in production by accident).
+ *
+ * <p>The simulated provider approves payments that nobody made, so these tests are about the ways
+ * in which it could reach customers: by default, by a name written wrongly, or by a configuration
+ * copied from development.
+ */
+@ExtendWith(OutputCaptureExtension.class)
+class PaymentProviderSelectionTest {
+
+  private final ApplicationContextRunner application = application();
+
+  /** What is packaged sells nothing, and the simulated provider has to be asked for by name. */
+  @Test
+  void thePackagedApplicationHasNoProvider() throws IOException {
+    List<PropertySource<?>> packaged =
+        new YamlPropertySourceLoader()
+            .load("packaged application.yaml", new ClassPathResource("application.yaml"));
+
+    assertThat(packaged)
+        .extracting(source -> source.getProperty("nexus.payments.provider"))
+        .containsExactly("${NEXUS_PAYMENTS_PROVIDER:none}");
+    provider("none", "http://localhost:8080")
+        .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(PaymentGateway.class));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "http://localhost:8080",
+        "http://LOCALHOST:8080",
+        "http://127.0.0.1:8080",
+        "http://127.10.20.30",
+        "http://[::1]:8080",
+        "http://nexus.localhost",
+        "https://nexus.test",
+        "http://app.test.invalid"
+      })
+  void aLaboratoryMaySimulateAndIsToldSoAtStartup(String address, CapturedOutput output) {
+    provider("simulated", address)
+        .run(context -> {
+          assertThat(context).hasNotFailed().hasSingleBean(PaymentGateway.class);
+          assertThat(context.getBean(PaymentGateway.class).provider())
+              .isEqualTo(PaymentProvider.SIMULATED);
+        });
+    assertThat(output).contains("WARN", "Payments are SIMULATED in this environment");
+  }
+
+  /** Whatever the provider is, its calls are measured: a charge in doubt has to be noticed. */
+  @Test
+  void theChosenProviderIsObserved() {
+    provider("simulated", "http://localhost:8080")
+        .run(context ->
+            assertThat(context.getBean(PaymentGateway.class))
+                .isInstanceOf(ObservedPaymentGateway.class));
+  }
+
+  /** Anything that a customer could reach stops the application, with the reason. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "https://nexus.example.com",
+        "https://localhost.example.com",
+        "https://127.0.0.1.example.com",
+        "https://nexus-localhost",
+        "https://nexustest",
+        "http://10.0.0.8:8080",
+        "http://192.168.0.10",
+        "http://0.0.0.0:8080",
+        "http://app",
+        "https://localhost@nexus.example.com",
+        "mailto:localhost"
+      })
+  void aPublicAddressNeverStartsWithTheSimulatedProvider(String address) {
+    provider("simulated", address)
+        .run(context ->
+            assertThat(context)
+                .getFailure()
+                .rootCause()
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("approves payments that nobody made")
+                .hasMessageContaining("refused at a public address"));
+  }
+
+  /** A provider that does not exist is an error of whoever wrote it, not a silent "none". */
+  @ParameterizedTest
+  @ValueSource(strings = {"simulado", "pagbank", "true"})
+  void anUnknownNameStopsTheApplication(String name) {
+    provider(name, "http://localhost:8080").run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
+  void theScenarioIsTheOneConfigured() {
+    provider("simulated", "http://localhost:8080")
+        .withPropertyValues("nexus.payments.simulated-scenario=timeout")
+        .run(context -> {
+          assertThat(context.getBean(PaymentSettings.class).simulatedScenario())
+              .isEqualTo(SimulatedScenario.TIMEOUT);
+          assertThat(context.getBean(PaymentGateway.class).requestCharge(card()))
+              .isEqualTo(new ChargeOutcome.Unknown());
+        });
+  }
+
+  /** The production wiring, with stand-ins for what the use cases need from the other modules. */
+  private static ApplicationContextRunner application() {
+    ApplicationContextRunner runner =
+        new ApplicationContextRunner()
+            .withBean(Clock.class, Clock::systemUTC)
+            .withBean(MeterRegistry.class, SimpleMeterRegistry::new)
+            .withUserConfiguration(PaymentsConfiguration.class);
+    for (Class<?> neighbor :
+        List.of(
+            PermissionGuard.class,
+            TenantTransactionRunner.class,
+            LockProPlanOfferUseCase.class,
+            IsPaidPlanInForceUseCase.class,
+            LockMembershipRoleUseCase.class,
+            PaymentStore.class,
+            RecordAuditEventUseCase.class)) {
+      runner = withStandIn(runner, neighbor);
+    }
+    return runner;
+  }
+
+  /** Something of the right type that no test here may call. */
+  private static <T> ApplicationContextRunner withStandIn(
+      ApplicationContextRunner runner, Class<T> type) {
+    return runner.withBean(
+        type,
+        () ->
+            type.cast(
+                Proxy.newProxyInstance(
+                    type.getClassLoader(),
+                    new Class<?>[] {type},
+                    (proxy, method, arguments) -> {
+                      if (method.getDeclaringClass() == Object.class) {
+                        return switch (method.getName()) {
+                          case "hashCode" -> System.identityHashCode(proxy);
+                          case "equals" -> proxy == arguments[0];
+                          default -> type.getSimpleName();
+                        };
+                      }
+                      throw new AssertionError("Choosing a provider calls " + method);
+                    })));
+  }
+
+  private static Payment card() {
+    return Payment.create(
+        new TenantId(UUID.randomUUID()),
+        new IdentityId(UUID.randomUUID()),
+        new PurchaseTerms(PaidPlan.PRO, Money.brl(4990), 30),
+        PaymentMethod.CREDIT_CARD,
+        Optional.empty());
+  }
+
+  private ApplicationContextRunner provider(String name, String publicAddress) {
+    return application.withPropertyValues(
+        "nexus.payments.provider=" + name,
+        "nexus.payments.simulated-scenario=approved",
+        "nexus.security.browser-login.application-base-url=" + publicAddress);
+  }
+}

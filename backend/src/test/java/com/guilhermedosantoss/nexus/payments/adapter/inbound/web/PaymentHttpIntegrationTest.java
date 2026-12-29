@@ -1,0 +1,378 @@
+package com.guilhermedosantoss.nexus.payments.adapter.inbound.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
+import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
+import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationRepository;
+import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
+import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import com.guilhermedosantoss.nexus.testsupport.BrowserSession;
+import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
+import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
+import com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario;
+import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
+import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Buying PRO over real HTTP (PAY-03): the browser login, the session cookie, the CSRF token, the
+ * tenant resolver, the matrix, the simulated provider and the stored rows behind each answer. Every
+ * assertion about the outcome reads the tables back as the superuser.
+ *
+ * <p>Organization A is on FREE and belongs to Guilherme, with one member of each other role;
+ * organization B belongs to someone else.
+ */
+@IntegrationTest
+@ExtendWith(OutputCaptureExtension.class)
+class PaymentHttpIntegrationTest {
+
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final String PIX = "{\"plan\":\"PRO\",\"method\":\"PIX\"}";
+  private static final String CREDIT = "{\"plan\":\"PRO\",\"method\":\"CREDIT_CARD\"}";
+
+  private final int port;
+  private final TestIdentityProvider identityProvider = TestIdentityProvider.shared();
+
+  @Autowired private OrganizationRepository organizations;
+  @Autowired private MembershipRepository memberships;
+  @Autowired private TenantTransactionRunner transactions;
+  @Autowired private StartFreePlanUseCase startFreePlan;
+
+  private final Map<String, BrowserSession> browsers = new HashMap<>();
+  private final Map<String, IdentityId> people = new HashMap<>();
+  private TenantAccessScenario scenario;
+  private TenantId a;
+  private TenantId b;
+
+  PaymentHttpIntegrationTest(@Value("${local.server.port}") int port) {
+    this.port = port;
+  }
+
+  @BeforeEach
+  void organizations() {
+    scenario = new TenantAccessScenario(organizations, memberships, transactions);
+    ProjectQuotaScenario plans = new ProjectQuotaScenario(scenario, startFreePlan);
+    a = plans.organizationOnFree("Agência A");
+    b = plans.organizationOnFree("Agência B");
+    scenario.grant(a, signIn("guilherme"), MembershipRole.OWNER);
+    scenario.grant(b, signIn("estranho"), MembershipRole.OWNER);
+  }
+
+  /** What the page needs to show the Pix: the code, the price of the catalog and the deadline. */
+  @Test
+  void aPixIsCreatedAndCanBeReadAtItsAddress() throws SQLException {
+    Instant before = Instant.now();
+
+    HttpResponse<String> response = buy("guilherme", a, "compra-pix-da-agencia", PIX);
+
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+    JsonNode pix = JSON.readTree(response.body());
+    assertThat(pix.get("plan").asString()).isEqualTo("PRO");
+    assertThat(pix.get("method").asString()).isEqualTo("PIX");
+    assertThat(pix.get("status").asString()).isEqualTo("AWAITING_PAYMENT");
+    assertThat(pix.get("amountCents").asLong()).isEqualTo(4990);
+    assertThat(pix.get("currency").asString()).isEqualTo("BRL");
+    assertThat(pix.get("periodDays").asInt()).isEqualTo(30);
+    assertThat(pix.get("pixCode").asString()).startsWith("PIX SIMULADO");
+    assertThat(pix.get("confirmedAt").isNull()).isTrue();
+    assertThat(Instant.parse(pix.get("expiresAt").asString()))
+        .isBetween(before.plus(Duration.ofMinutes(29)), before.plus(Duration.ofMinutes(31)));
+    String id = pix.get("id").asString();
+    assertThat(response.headers().firstValue("Location")).contains(path(a) + "/" + id);
+    assertThat(response.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
+
+    HttpResponse<String> read = browsers.get("guilherme").get(path(a) + "/" + id);
+    assertThat(read.statusCode()).isEqualTo(200);
+    assertThat(JSON.readTree(read.body())).isEqualTo(pix);
+    assertThat(read.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
+    assertThat(PaymentFixture.of(a)).containsExactly("PIX AWAITING_PAYMENT 4990 1");
+    assertThat(PaymentFixture.audited(a))
+        .containsExactly("payment.created " + id + " " + people.get("guilherme"));
+  }
+
+  /** A card is not known yet: 202, and the address where the result will be. */
+  @Test
+  void aCardIsAcceptedWithoutAResult() throws SQLException {
+    HttpResponse<String> response = buy("guilherme", a, "compra-cartao-da-agencia", CREDIT);
+
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(202);
+    JsonNode card = JSON.readTree(response.body());
+    assertThat(card.get("status").asString()).isEqualTo("PROCESSING");
+    assertThat(card.get("pixCode").isNull()).isTrue();
+    assertThat(card.get("expiresAt").isNull()).isTrue();
+    assertThat(response.headers().firstValue("Location"))
+        .contains(path(a) + "/" + card.get("id").asString());
+    assertThat(PaymentFixture.of(a)).containsExactly("CREDIT_CARD PROCESSING 4990 1");
+  }
+
+  /** FR-PAY-02: whatever the page says about the price, the catalog's is charged. */
+  @Test
+  void aTamperedPriceChangesNothing() throws SQLException {
+    HttpResponse<String> response =
+        buy(
+            "guilherme",
+            a,
+            "compra-adulterada-1",
+            "{\"plan\":\"PRO\",\"method\":\"PIX\",\"amountCents\":1,\"amount\":0.01,"
+                + "\"currency\":\"USD\",\"periodDays\":3650}");
+
+    assertThat(response.statusCode()).isEqualTo(201);
+    JsonNode pix = JSON.readTree(response.body());
+    assertThat(pix.get("amountCents").asLong()).isEqualTo(4990);
+    assertThat(pix.get("currency").asString()).isEqualTo("BRL");
+    assertThat(pix.get("periodDays").asInt()).isEqualTo(30);
+    assertThat(PaymentFixture.of(a)).containsExactly("PIX AWAITING_PAYMENT 4990 1");
+  }
+
+  /** GOV-19: a request with a card is refused, and the number is in no answer and in no log. */
+  @Test
+  void aCardNumberIsRefusedAndNeverRepeated(CapturedOutput output) throws SQLException {
+    String number = "4111111111111111";
+
+    HttpResponse<String> response =
+        buy(
+            "guilherme",
+            a,
+            "compra-com-cartao",
+            "{\"plan\":\"PRO\",\"method\":\"CREDIT_CARD\",\"card\":{\"number\":\""
+                + number
+                + "\",\"securityCode\":\"987\"}}");
+
+    assertThat(assertProblem(response, 400, "payment.unexpected_field").rawBody())
+        .doesNotContain(number, "securityCode");
+    assertThat(output).doesNotContain(number).doesNotContain("securityCode");
+    assertThat(PaymentFixture.of(a)).isEmpty();
+  }
+
+  /** What is missing or unknown is refused before anything is stored. */
+  @Test
+  void anInvalidRequestBuysNothing() throws SQLException {
+    assertProblem(
+        buy("guilherme", a, "chave-valida-da-agencia", "{\"plan\":\"FREE\",\"method\":\"PIX\"}"),
+        400,
+        "payment.invalid_plan");
+    assertProblem(
+        buy("guilherme", a, "chave-valida-da-agencia", "{\"plan\":\"PRO\",\"method\":\"BOLETO\"}"),
+        400,
+        "payment.invalid_method");
+    assertProblem(
+        buy("guilherme", a, "chave-valida-da-agencia", "{\"plan\":\"PRO\"}"),
+        400,
+        "request.validation_failed");
+    for (String key : new String[] {null, "curta", "com espaco no meio da chave"}) {
+      assertThat(ProblemDocument.of(buy("guilherme", a, key, PIX)).status())
+          .as("key %s", key)
+          .isEqualTo(400);
+    }
+    assertProblem(buy("guilherme", a, "curta", PIX), 400, "provisioning.invalid_idempotency_key");
+    assertThat(PaymentFixture.of(a)).isEmpty();
+  }
+
+  /**
+   * The answer was lost and the page asks again: the same payment, the same status code. The same
+   * key for something else is an error of the client, and no other payment is shown.
+   */
+  @Test
+  void aRepeatedRequestIsTheSamePayment() throws SQLException {
+    HttpResponse<String> first = buy("guilherme", a, "compra-repetida-1", PIX);
+    HttpResponse<String> again = buy("guilherme", a, "compra-repetida-1", PIX);
+
+    assertThat(again.statusCode()).isEqualTo(first.statusCode()).isEqualTo(201);
+    assertThat(JSON.readTree(again.body())).isEqualTo(JSON.readTree(first.body()));
+    assertProblem(
+        buy("guilherme", a, "compra-repetida-1", CREDIT), 409, "payment.idempotency_key_reused");
+    assertThat(PaymentFixture.of(a)).hasSize(1);
+
+    // The key belongs to the organization: another one may use the same.
+    HttpResponse<String> other = buy("estranho", b, "compra-repetida-1", CREDIT);
+    assertThat(other.statusCode()).isEqualTo(202);
+    assertThat(other.body()).doesNotContain(JSON.readTree(first.body()).get("id").asString());
+  }
+
+  /** The conflicts that the page has to explain, each with its own code. */
+  @Test
+  void whatIsInTheWayIsSaid() throws SQLException {
+    buy("guilherme", a, "primeira-compra-1", CREDIT);
+    assertProblem(buy("guilherme", a, "segunda-compra-01", PIX), 409, "payment.in_progress");
+
+    Instant now = Instant.now();
+    ProjectQuotaScenario.paidPeriod(
+        b, "ACTIVE", now.minus(Duration.ofDays(1)), now.plus(Duration.ofDays(29)));
+    assertProblem(
+        buy("estranho", b, "compra-antecipada-1", PIX), 409, "payment.plan_already_in_force");
+    assertThat(PaymentFixture.of(b)).isEmpty();
+  }
+
+  /** FR-PAY-01, FR-PAY-18: only the OWNER buys, and only the OWNER sees what was bought. */
+  @Test
+  void onlyTheOwnerBuysAndReads() throws SQLException {
+    String payment =
+        JSON.readTree(buy("guilherme", a, "compra-da-proprietaria", PIX).body())
+            .get("id")
+            .asString();
+
+    for (MembershipRole role :
+        List.of(
+            MembershipRole.ADMIN,
+            MembershipRole.MANAGER,
+            MembershipRole.MEMBER,
+            MembershipRole.VIEWER)) {
+      String person = "papel-" + role;
+      scenario.grant(a, signIn(person), role);
+      assertProblem(
+          buy(person, a, "compra-do-papel-" + role, PIX), 403, "authorization.permission_denied");
+      assertProblem(
+          browsers.get(person).get(path(a) + "/" + payment),
+          403,
+          "authorization.permission_denied");
+    }
+    assertThat(PaymentFixture.of(a)).hasSize(1);
+  }
+
+  /** The general trail, which an ADMIN also reads, says nothing about it, not even that it is. */
+  @Test
+  void theGeneralAuditTrailDoesNotTellAboutPayments() throws SQLException {
+    buy("guilherme", a, "compra-fora-da-trilha", PIX);
+    scenario.grant(a, signIn("clara"), MembershipRole.ADMIN);
+    assertThat(PaymentFixture.audited(a)).hasSize(1);
+
+    for (String reader : List.of("guilherme", "clara")) {
+      for (String filter : List.of("", "?resourceType=payment", "?action=payment.created")) {
+        HttpResponse<String> trail =
+            browsers.get(reader).get("/app/api/v1/organizations/" + a + "/audit" + filter);
+        assertThat(trail.statusCode()).isEqualTo(200);
+        assertThat(trail.body()).as("%s %s", reader, filter).doesNotContain("payment");
+      }
+    }
+  }
+
+  /** A payment is found only in its own organization, and nowhere is it said that it exists. */
+  @Test
+  void aPaymentOfAnotherOrganizationDoesNotExist() throws SQLException {
+    String payment =
+        JSON.readTree(buy("guilherme", a, "compra-privada-da-a", PIX).body()).get("id").asString();
+    BrowserSession stranger = browsers.get("estranho");
+
+    assertProblem(stranger.get(path(a) + "/" + payment), 404, "tenant.not_found");
+    assertProblem(stranger.get(path(b) + "/" + payment), 404, "payment.not_found");
+    assertProblem(stranger.get(path(b) + "/" + UUID.randomUUID()), 404, "payment.not_found");
+    assertProblem(stranger.get(path(b) + "/nao-e-um-identificador"), 404, "payment.not_found");
+    assertProblem(buy("estranho", a, "compra-em-nome-alheio", PIX), 404, "tenant.not_found");
+    assertThat(PaymentFixture.of(a)).hasSize(1);
+    assertThat(PaymentFixture.of(b)).isEmpty();
+  }
+
+  /** A suspended organization starts no purchase; who left it does not even see it. */
+  @Test
+  void aSuspendedOrganizationAndAFormerOwnerBuyNothing() throws SQLException {
+    TenantAccessScenario.suspend(b);
+    assertProblem(buy("estranho", b, "compra-com-suspensao", PIX), 403, "tenant.suspended");
+
+    scenario.grant(a, signIn("segunda-dona"), MembershipRole.OWNER);
+    TenantAccessScenario.revoke(a, people.get("guilherme"));
+    assertProblem(buy("guilherme", a, "compra-de-quem-saiu", PIX), 404, "tenant.not_found");
+    assertThat(PaymentFixture.of(a)).isEmpty();
+    assertThat(PaymentFixture.of(b)).isEmpty();
+  }
+
+  /** Without a session, without the CSRF token or with the token of an integration: nothing. */
+  @Test
+  void onlyABrowserSessionWithItsTokenBuys() throws Exception {
+    Map<String, String> withoutCsrf = headers("compra-sem-csrf-01");
+    assertProblem(
+        new BrowserSession(port).send("POST", path(a), withoutCsrf, PIX),
+        403,
+        "auth.csrf_rejected");
+    assertProblem(
+        browsers.get("guilherme").send("POST", path(a), withoutCsrf, PIX),
+        403,
+        "auth.csrf_rejected");
+
+    String token = identityProvider.tokenWithScope("projects:read");
+    for (String route : List.of(path(a), "/api/v1/organizations/" + a + "/payments")) {
+      HttpResponse<String> response =
+          HttpClient.newHttpClient()
+              .send(
+                  HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + route))
+                      .POST(HttpRequest.BodyPublishers.ofString(PIX))
+                      .header("Content-Type", "application/json")
+                      .header(PaymentAPI.IDEMPOTENCY_KEY_HEADER, "compra-de-maquina")
+                      .header("Authorization", "Bearer " + token)
+                      .build(),
+                  HttpResponse.BodyHandlers.ofString());
+      assertThat(response.statusCode()).as(route).isBetween(400, 499);
+    }
+    assertThat(PaymentFixture.of(a)).isEmpty();
+  }
+
+  // ------------------------------------------------------------------------------ helpers
+
+  private HttpResponse<String> buy(String person, TenantId tenant, String key, String body) {
+    BrowserSession browser = browsers.get(person);
+    browser.get(BrowserSession.SESSION_PATH);
+    Map<String, String> headers = headers(key);
+    headers.put(
+        BrowserSession.CSRF_HEADER, browser.cookie(BrowserSession.CSRF_COOKIE).orElseThrow());
+    return browser.send("POST", path(tenant), headers, body);
+  }
+
+  private static Map<String, String> headers(String key) {
+    Map<String, String> headers = new HashMap<>();
+    headers.put("Content-Type", "application/json");
+    if (key != null) {
+      headers.put(PaymentAPI.IDEMPOTENCY_KEY_HEADER, key);
+    }
+    return headers;
+  }
+
+  private static String path(TenantId tenant) {
+    return "/app/api/v1/organizations/" + tenant + "/payments";
+  }
+
+  private IdentityId signIn(String label) {
+    BrowserSession browser = new BrowserSession(port);
+    assertThat(browser.signIn(identityProvider, label + "-" + UUID.randomUUID()).statusCode())
+        .isEqualTo(302);
+    IdentityId identity =
+        new IdentityId(
+            UUID.fromString(
+                JSON.readTree(browser.get(BrowserSession.SESSION_PATH).body())
+                    .get("identityId")
+                    .asString()));
+    browsers.put(label, browser);
+    people.put(label, identity);
+    return identity;
+  }
+
+  private static ProblemDocument assertProblem(
+      HttpResponse<String> response, int status, String code) {
+    ProblemDocument problem = ProblemDocument.of(response);
+    assertThat(problem.status()).as(response.body()).isEqualTo(status);
+    assertThat(problem.code()).as(response.body()).isEqualTo(code);
+    assertThat(problem.rawBody()).doesNotContainIgnoringCase("sql").doesNotContain("payments_");
+    return problem;
+  }
+}

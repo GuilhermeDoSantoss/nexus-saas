@@ -28,6 +28,9 @@ import org.springframework.web.bind.annotation.RequestParam;
  * audit.invalid_cursor}; {@code 403} for MANAGER, MEMBER and VIEWER; {@code 401} without a session;
  * {@code 404 tenant.not_found}; {@code 403 tenant.suspended}. Never cached.
  *
+ * <p>What happens to a payment is recorded in the trail and never listed here, for no role: this
+ * route is also an ADMIN's, who may not read anything financial ({@code GOV-25}).
+ *
  * <p>Read-only: the trail is append-only and nothing here changes it. Not exposed on the
  * integration API.
  */
@@ -42,7 +45,8 @@ public interface AuditAPI {
       description =
           "Eventos da organização, mais recentes primeiro, só para OWNER e ADMIN. Filtros exatos e"
               + " combinados: ação, tipo e identificador de recurso, período `[from, to)`. O autor"
-              + " vem com identificador e nome atual (`null` se saiu da organização); nunca e-mail.")
+              + " vem com identificador e nome atual (`null` se saiu da organização); nunca e-mail."
+              + " Os eventos de pagamento não aparecem aqui, para nenhum papel.")
   @ApiResponse(
       responseCode = "200",
       description = "Uma página da trilha",

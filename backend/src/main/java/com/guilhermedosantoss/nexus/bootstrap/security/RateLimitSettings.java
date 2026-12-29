@@ -18,7 +18,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *       person} (browser session, by issuer and subject) and {@code servicePrincipal} (integration
  *       token, by issuer and subject), plus stricter limits on the sensitive flows: starting a
  *       sign-in (by address, each start creates a server session), creating an organization,
- *       creating an invitation and accepting one (by person).
+ *       creating an invitation, accepting one and buying a plan (by person).
  * </ul>
  *
  * <p>Keys are never the organization: a limit per organization taken from the path would let an
@@ -36,6 +36,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param organizationCreation organizations created, per person
  * @param invitationCreation invitations created, per person
  * @param invitationAcceptance invitation acceptances attempted, per person
+ * @param paymentCreation purchases started, per person
  */
 @ConfigurationProperties("nexus.rate-limit")
 record RateLimitSettings(
@@ -48,7 +49,8 @@ record RateLimitSettings(
     RateLimit servicePrincipal,
     RateLimit organizationCreation,
     RateLimit invitationCreation,
-    RateLimit invitationAcceptance) {
+    RateLimit invitationAcceptance,
+    RateLimit paymentCreation) {
 
   RateLimitSettings {
     if (maxTrackedKeys < 1) {
@@ -62,5 +64,6 @@ record RateLimitSettings(
     Objects.requireNonNull(organizationCreation, "organization-creation");
     Objects.requireNonNull(invitationCreation, "invitation-creation");
     Objects.requireNonNull(invitationAcceptance, "invitation-acceptance");
+    Objects.requireNonNull(paymentCreation, "payment-creation");
   }
 }

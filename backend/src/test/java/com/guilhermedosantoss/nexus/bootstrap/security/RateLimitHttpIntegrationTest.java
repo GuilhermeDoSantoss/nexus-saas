@@ -64,7 +64,10 @@ import org.springframework.test.context.TestPropertySource;
       "nexus.rate-limit.invitation-creation.per=1h",
       "nexus.rate-limit.invitation-acceptance.burst=2",
       "nexus.rate-limit.invitation-acceptance.requests=2",
-      "nexus.rate-limit.invitation-acceptance.per=1h"
+      "nexus.rate-limit.invitation-acceptance.per=1h",
+      "nexus.rate-limit.payment-creation.burst=2",
+      "nexus.rate-limit.payment-creation.requests=2",
+      "nexus.rate-limit.payment-creation.per=1h"
     })
 class RateLimitHttpIntegrationTest {
 
@@ -268,6 +271,26 @@ class RateLimitHttpIntegrationTest {
   }
 
   /**
+   * Purchases have the budget of a person who changes their mind, not of a script: the third is
+   * refused before the application asks the provider for anything, and the page that follows a
+   * charge keeps reading it.
+   */
+  @Test
+  void purchasesHaveTheirOwnStricterBudget() {
+    BrowserSession erin = signedIn("rate-limit-erin-" + UUID.randomUUID());
+    String organization = createOrganization(erin);
+
+    assertThat(purchase(erin, organization).statusCode()).isEqualTo(201);
+    assertThat(purchase(erin, organization).statusCode()).isEqualTo(201);
+    HttpResponse<String> refused = purchase(erin, organization);
+
+    assertThat(refused.statusCode()).isEqualTo(429);
+    assertThat(refused.headers().firstValue("Retry-After")).isPresent();
+    // The landing request, the organization and two purchases spent four of five tokens.
+    assertThat(erin.get(ORGANIZATIONS + "/" + organization).statusCode()).isEqualTo(200);
+  }
+
+  /**
    * Starting a sign-in is limited per address, and a refused start creates no server session (the
    * limit is checked before the login filter stores the authorization request).
    */
@@ -328,6 +351,19 @@ class RateLimitHttpIntegrationTest {
     // The landing request of the sign-in gives the browser its CSRF cookie.
     assertThat(session.get(SESSION).statusCode()).isEqualTo(200);
     return session;
+  }
+
+  /** The same open Pix each time, whatever the key: what is measured is the limit. */
+  private static HttpResponse<String> purchase(BrowserSession owner, String organization) {
+    return owner.send(
+        "POST",
+        ORGANIZATIONS + "/" + organization + "/payments",
+        Map.of(
+            BrowserSession.CSRF_HEADER,
+            owner.cookie(BrowserSession.CSRF_COOKIE).orElseThrow(),
+            "Idempotency-Key",
+            UUID.randomUUID().toString()),
+        "{\"plan\":\"PRO\",\"method\":\"PIX\"}");
   }
 
   private static String createOrganization(BrowserSession owner) {

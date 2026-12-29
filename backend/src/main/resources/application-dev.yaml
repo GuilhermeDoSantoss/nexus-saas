@@ -16,6 +16,9 @@ nexus:
     # it first: `npm ci && npm run build` in frontend/. While changing the interface, use the
     # frontend's development server instead (docs/architecture/WEB_FRONTEND.md).
     root: ${NEXUS_WEB_ROOT:file:../frontend/dist/}
+  payments:
+    # No money moves on a developer's machine.
+    provider: ${NEXUS_PAYMENTS_PROVIDER:simulated}
 
 logging:
   structured:

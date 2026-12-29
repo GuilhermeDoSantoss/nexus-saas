@@ -1,5 +1,7 @@
 package com.guilhermedosantoss.nexus.bootstrap.openapi;
 
+import java.util.Set;
+
 /**
  * How the contract names each error status in a response description and what its example {@code
  * detail} says (API-03). The real {@code type} and {@code title} come from {@code ProblemTypes};
@@ -35,8 +37,15 @@ enum ProblemStatus {
     throw new IllegalArgumentException("No documented problem status " + status);
   }
 
-  String title() {
-    return title;
+  /**
+   * The wording of a response with these codes. A lost result of a charge is the one 503 after
+   * which something may have changed: promising the opposite would invite a second charge.
+   */
+  String titleFor(Set<String> codes) {
+    return codes.contains("payment.result_not_stored")
+        ? "Indisponível; nada foi alterado, exceto em `payment.result_not_stored`, em que a cobrança"
+            + " pode existir. Repita com a mesma `Idempotency-Key`"
+        : title;
   }
 
   /** The example's detail: a fixed sentence per code in the real API, described here. */

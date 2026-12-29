@@ -133,8 +133,13 @@ class RateLimitPolicyTest {
         .containsExactly("invitation-creation", "person");
     assertThat(names(chargesAfter("POST", "/app/api/v1/invitations/accept")))
         .containsExactly("invitation-acceptance", "person");
-    // Reading the same resources is not a sensitive flow.
+    String payments = "/app/api/v1/organizations/00000000-0000-0000-0000-000000000001/payments";
+    assertThat(names(chargesAfter("POST", payments))).containsExactly("payment-creation", "person");
+    // Reading the same resources is not a sensitive flow. The page of a Pix reads its payment again
+    // and again, so a purchase and its readings must not share the same few tokens.
     assertThat(names(chargesAfter("GET", "/app/api/v1/organizations"))).containsExactly("person");
+    assertThat(names(chargesAfter("GET", payments + "/00000000-0000-4000-8000-000000000002")))
+        .containsExactly("person");
   }
 
   /**
@@ -149,10 +154,12 @@ class RateLimitPolicyTest {
         .contains("  /app/api/v1/organizations:\n")
         .contains("  /app/api/v1/organizations/{tenantId}/invitations:\n")
         .contains("  /app/api/v1/invitations/accept:\n")
+        .contains("  /app/api/v1/organizations/{tenantId}/payments:\n")
         .contains("  /oauth2/authorization/keycloak:\n");
     assertThat(contract).contains("operationId: createOrganization");
     assertThat(contract).contains("operationId: createInvitation");
     assertThat(contract).contains("operationId: acceptInvitation");
+    assertThat(contract).contains("operationId: createPayment");
   }
 
   @Test
@@ -184,7 +191,8 @@ class RateLimitPolicyTest {
             "service-principal",
             "organization-creation",
             "invitation-creation",
-            "invitation-acceptance");
+            "invitation-acceptance",
+            "payment-creation");
 
     counted.recordRefusal(
         counted.charges(Stage.BEFORE_AUTHENTICATION, request("GET", "/")).getFirst().limiter());
@@ -192,7 +200,7 @@ class RateLimitPolicyTest {
             meters.get("nexus.rate.limit.refused").tag("limit", "client-address").counter().count())
         .as("the refusal increments the registered series, not another one")
         .isEqualTo(1);
-    assertThat(meters.find("nexus.rate.limit.refused").counters()).hasSize(8);
+    assertThat(meters.find("nexus.rate.limit.refused").counters()).hasSize(9);
   }
 
   private List<Charge> chargesAfter(String method, String path) {
@@ -227,7 +235,7 @@ class RateLimitPolicyTest {
 
   private static RateLimitSettings settings(boolean enabled) {
     return new RateLimitSettings(
-        enabled, 100, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT);
+        enabled, 100, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT);
   }
 
   private static Clock fixedClock() {

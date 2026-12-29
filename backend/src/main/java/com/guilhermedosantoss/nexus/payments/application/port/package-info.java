@@ -1,6 +1,5 @@
 /**
- * Outbound ports of the {@code payments} module: what the use cases need from the database, stated
- * without any persistence type. The port to the provider comes with the first use case that asks
- * for a charge.
+ * Outbound ports of the {@code payments} module: what the use cases need from the database and from
+ * the payment provider, stated without any type of either.
  */
 package com.guilhermedosantoss.nexus.payments.application.port;

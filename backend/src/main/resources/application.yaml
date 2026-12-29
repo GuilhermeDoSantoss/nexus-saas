@@ -219,6 +219,23 @@ nexus:
       burst: 10
       requests: 20
       per: 1m
+    # Purchases started by one person, across all their organizations. An organization buys at most
+    # once in 30 days; five at once cover an owner who tries the three methods after refusals, and
+    # one every three minutes afterwards is useless to a program that tests stolen cards.
+    payment-creation:
+      burst: 5
+      requests: 20
+      per: 1h
+
+  # Payment provider (PAY-03, ADR-007): `none` or `simulated`.
+  payments:
+    # None by default: an installation sells nothing until somebody says how, and purchases answer
+    # 503 payment.purchases_unavailable. `simulated` is for development and tests; it approves
+    # payments that nobody made, so the application refuses to start with it at a public address.
+    provider: ${NEXUS_PAYMENTS_PROVIDER:none}
+    # What the simulated provider does with every charge: approved, declined, pending, canceled,
+    # unrecognized, timeout or unavailable. No effect with another provider.
+    simulated-scenario: ${NEXUS_PAYMENTS_SIMULATED_SCENARIO:approved}
 
 management:
   endpoints:
