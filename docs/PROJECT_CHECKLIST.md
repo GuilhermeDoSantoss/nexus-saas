@@ -41,16 +41,17 @@
 > pipeline green); the formal acceptance is not recorded. What triggers them, the reconciliation of
 > payments without an outcome (first part of `PAY-06`), was merged by pull request 113, on the same day
 > (merge `6f5acb0`); the formal acceptance is not recorded. In that merge one browser test found a defect
-> of the interface that depends on when the typeface arrives, corrected in its own pull request.
+> of the interface that depends on when the typeface arrives, corrected by pull request 114 (merge
+> `d78cb9c`, pipeline green).
 > No integration with a real payment provider exists yet. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2026-12-29 · **Estado do repositório:** `main` em `6f5acb0` (PRs até o 113
-integrados pelo responsável). Nesse merge, 1 dos 1.600 testes de navegador falhou por um defeito real da
-interface no telefone, sem relação com o conteúdo do PR 113; a correção está na branch
-`fix/section-nav-late-typeface` ([causa e correção](#verificação-da-main-depois-do-pr-113)). O último commit
-com o pipeline verde é `b59798d` ([verificação](#verificação-da-main-depois-do-pr-112)). No merge do PR 100, 1 dos 474
+**Última atualização:** 2026-12-29 · **Estado do repositório:** `main` em `d78cb9c` (PRs até o 114
+integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-114)).
+No merge do PR 113, 1 dos 1.600 testes de navegador tinha falhado por um defeito real da interface no
+telefone, sem relação com o conteúdo do PR; o PR 114 o corrigiu
+([causa e correção](#verificação-da-main-depois-do-pr-113)). No merge do PR 100, 1 dos 474
 testes de navegador tinha falhado por um defeito do verificador de acessibilidade dos próprios
 testes, e não de uma tela; o PR 101 corrigiu o verificador, que passou a analisar a página em
 repouso ([causa e correção](#verificação-da-main-depois-do-pr-100)). A `main` tem todo o backend previsto antes de
@@ -2418,6 +2419,22 @@ na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
 
+### Verificação da `main` depois do PR 114
+
+Sobre `d78cb9c`, merge da correção da linha de seções no telefone (`fix/section-nav-late-typeface`) feito pelo
+responsável em 2026-12-29.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff 6da9e9e origin/main` | Vazio: a `main` é igual ao último commit revisado no PR 114 |
+| Pipeline do commit de merge | GitHub Actions, check runs de `d78cb9c` | [`CI`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52627862325) e [`CodeQL`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52627862280): 10 de 10 com sucesso |
+| O job que tinha falhado no merge do PR 113 | `Frontend lint, tests and build` | 1.369 testes de navegador aprovados, 233 ignorados, 0 falhas |
+| O job que não tinha rodado | `Container image, vulnerability scan and smoke test` | Imagem construída e verificada; smoke test com 64 verificações `PASS` |
+| PRs abertos | `GET /pulls?state=open` | Nenhum no momento da verificação |
+
+Com isso a `main` volta a ter o pipeline verde, agora com a reconciliação dos pagamentos (PR 113), cuja imagem
+não tinha sido verificada no próprio merge. Os indicadores do projeto não mudam.
+
 ### Verificação da `main` depois do PR 113
 
 Sobre `6f5acb0`, merge da reconciliação dos pagamentos sem desfecho (`feat/payment-reconciliation`, primeira
@@ -2452,7 +2469,8 @@ segura a fonte, usa uma reserva mais estreita, confere que a linha de fato alarg
 | Navegador sobre o build | Os projetos de `npm run e2e`: desktop e telefone | **1.369 aprovados, 233 ignorados, 0 falhas** (eram 1.368 e 232: o teste novo roda no telefone e é pulado no desktop) |
 
 O job que falhou não foi reexecutado: uma segunda execução verde não corrigiria a causa e apagaria da página do
-commit o sinal do defeito. A imagem e o smoke test da `main` voltam a rodar no merge desta correção.
+commit o sinal do defeito. A imagem e o smoke test da `main` voltaram a rodar no merge desta correção
+([verificação](#verificação-da-main-depois-do-pr-114)).
 
 A primeira parte do `PAY-06` fica em `main` até o aceite do responsável; o item continua `Em andamento` até a
 segunda parte. Os indicadores do projeto não mudam por causa do merge.
