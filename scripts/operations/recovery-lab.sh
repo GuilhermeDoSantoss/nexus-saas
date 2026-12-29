@@ -80,7 +80,8 @@ migrate() {
 }
 # start_application <database container>: the real image, after the migration job; it refuses to
 # start on a schema behind its code. The identity provider is not needed to start (keys are
-# fetched lazily).
+# fetched lazily). The reconciliation of payments is off (PAY-06): it would move the next check of
+# the payments on the restored database, which is compared with the backup again further on.
 start_application() {
   docker rm -f nexus-recovery-app >/dev/null 2>&1 || true
   # The runtime credential only: the application never holds the migration credential.
@@ -92,6 +93,7 @@ start_application() {
     -e NEXUS_OIDC_TOKEN_URI=http://identity-provider.invalid/token \
     -e NEXUS_BFF_CLIENT_SECRET=recovery-lab-unused \
     -e NEXUS_PUBLIC_BASE_URL="http://localhost:$app_port" \
+    -e NEXUS_PAYMENTS_RECONCILIATION_ENABLED=false \
     --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
     "$app_image" >/dev/null
   for _ in $(seq 1 90); do
@@ -416,6 +418,20 @@ case "$outcome" in
   *) record "NOT REFUSED: verification of a restore with a PRO period whose payment is not confirmed"; lab_failures=$((lab_failures + 1)) ;;
 esac
 as_admin $target_port "delete from public.subscriptions where id = 'e0000000-0000-4000-8000-000000000001'" >/dev/null
+# A Pix whose next check did not come back (PAY-06): nobody would ever ask the provider about it.
+as_admin $target_port "create table public.lab_kept as
+                         select c.* from public.payment_checks c
+                           join public.payments p on (p.tenant_id, p.id) = (c.tenant_id, c.payment_id)
+                          where p.status = 'AWAITING_PAYMENT';
+                       delete from public.payment_checks c using public.lab_kept k
+                        where (c.tenant_id, c.payment_id) = (k.tenant_id, k.payment_id)" >/dev/null
+outcome=$(verify 2>&1 || true)
+case "$outcome" in
+  *"1 payment(s) left out of the reconciliation"*) record "refused as expected: verification of a restore that lost the next check of a payment" ;;
+  *) record "NOT REFUSED: verification of a restore that lost the next check of a payment"; lab_failures=$((lab_failures + 1)) ;;
+esac
+as_admin $target_port "insert into public.payment_checks select * from public.lab_kept;
+                       drop table public.lab_kept" >/dev/null
 if verify >/dev/null 2>&1; then record "verification passes again once every change is undone"; else record "VERIFICATION STILL FAILING after undoing the changes"; lab_failures=$((lab_failures + 1)); fi
 as_admin $target_port "update public.tenants set name = name || ' (changed)' where slug = 'synthetic-org-1'" >/dev/null
 refused "verification of a restore whose data differs from the backup" verify

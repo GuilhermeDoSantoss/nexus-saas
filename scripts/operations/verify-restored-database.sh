@@ -32,7 +32,8 @@
 #      status, the runtime role reads neither history nor divergences, and no outcome is undone
 #      nor financial record removed, even by the administrator (PAY-02); every confirmed payment
 #      has the PRO period it bought, or the divergence that says why not, and every PRO period has
-#      a confirmed payment (PAY-04); the audit trail still refuses changes, even from the
+#      a confirmed payment (PAY-04); no payment without an outcome was left out of the
+#      reconciliation (PAY-06); the audit trail still refuses changes, even from the
 #      administrator (AUD-01).
 #   4. Constraints still reject invalid data (checked inside a transaction that is rolled back).
 # Output names tables and counts only: no row, identifier or secret is printed.
@@ -430,6 +431,19 @@ if [ "$payments" -gt 0 ]; then
     pass "every confirmed payment has its PRO period, or the divergence that says why not"
   else
     fail "$undelivered period(s) paid for and not delivered"
+  fi
+  # A payment without its next check is one that the provider is never asked about again: the
+  # customer paid, or cannot buy, and nothing in the application would notice (PAY-06).
+  forgotten=$(admin "select count(*) from public.payments p
+                       left join public.payment_checks c
+                         on (c.tenant_id, c.payment_id) = (p.tenant_id, p.id)
+                      where c.payment_id is null
+                         or (p.status in ('CREATED', 'AWAITING_PAYMENT', 'PROCESSING')
+                             and c.next_check_at is null)")
+  if [ "$forgotten" = 0 ]; then
+    pass "every payment without an outcome is still to be asked about at the provider"
+  else
+    fail "$forgotten payment(s) left out of the reconciliation"
   fi
   history=$(as_app "select count(*) from public.payment_status_changes")
   divergences=$(as_app "select count(*) from public.payment_divergences")
