@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   NEW_MARK,
+  auditAddress,
   membersAddress,
   planAddress,
   organizationInAddress,
@@ -12,6 +13,7 @@ import {
   projectAddress,
   projectInAddress,
   projectsAddress,
+  settingsAddress,
   takeAddressMark,
 } from '../../src/shared/utils/app-routes.js';
 
@@ -48,6 +50,24 @@ describe('planAddress', () => {
 
   it.each([undefined, null, '', 'aurora', '../members'])('refuses %s as an identifier', (value) => {
     expect(() => planAddress(value)).toThrow(TypeError);
+  });
+});
+
+describe('auditAddress and settingsAddress', () => {
+  it('name the organization in the query string', () => {
+    expect(auditAddress(AURORA)).toBe(`/audit?organization=${AURORA}`);
+    expect(settingsAddress(AURORA)).toBe(`/settings?organization=${AURORA}`);
+  });
+
+  it('carry the filters the audit page opens with', () => {
+    expect(auditAddress(AURORA, { type: 'project', item: PORTAL })).toBe(
+      `/audit?organization=${AURORA}&type=project&item=${PORTAL}`,
+    );
+  });
+
+  it.each([undefined, null, '', 'aurora', '../members'])('refuse %s as an identifier', (value) => {
+    expect(() => auditAddress(value)).toThrow(TypeError);
+    expect(() => settingsAddress(value)).toThrow(TypeError);
   });
 });
 

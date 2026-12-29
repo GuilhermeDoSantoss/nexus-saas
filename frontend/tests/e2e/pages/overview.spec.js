@@ -266,7 +266,11 @@ test.describe('organization overview', () => {
       `/project?organization=${AURORA.id}&project=${ARCHIVE_ID}`,
     );
     // A change of role, a task and the organization name no project: they lead nowhere.
-    await expect(activity(page).getByRole('link')).toHaveCount(2);
+    await expect(events.getByRole('link')).toHaveCount(2);
+    // The card shows the last events, and leads to all of them.
+    await expect(
+      activity(page).getByRole('link', { name: 'Ver o histórico completo' }),
+    ).toHaveAttribute('href', `/audit?organization=${AURORA.id}`);
     await expect(events.nth(0).locator('time')).toHaveAttribute(
       'datetime',
       '2027-01-20T11:00:00.000Z',

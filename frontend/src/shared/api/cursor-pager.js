@@ -27,7 +27,8 @@ import { createLatestOnly } from '../utils/cancellation.js';
 /** Items per page when the screen does not choose; the API accepts 1 to 100 and defaults to 50. */
 export const DEFAULT_PAGE_SIZE = 25;
 
-const MAX_PAGE_SIZE = 100;
+/** The most any list of the API answers in one page (openapi/nexus-api.yaml, `limit`). */
+export const LARGEST_PAGE = 100;
 
 /**
  * Codes with which the lists refuse a cursor: `project.invalid_cursor`,
@@ -66,7 +67,7 @@ const INVALID_CURSOR_CODE = /\.invalid_(?:[a-z]+_)*cursor$/;
  * @throws {RangeError} when `limit` is outside the range the API accepts
  */
 export function createCursorPager({ loadPage, limit = DEFAULT_PAGE_SIZE }) {
-  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_SIZE) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > LARGEST_PAGE) {
     throw new RangeError('A page holds 1 to 100 items');
   }
   const latest = createLatestOnly();

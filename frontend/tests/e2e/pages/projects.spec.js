@@ -162,7 +162,14 @@ test.describe('projects page', () => {
     await simulateOverview(page, AURORA);
     const nav = page.getByRole('navigation', { name: 'Seções da organização' });
 
-    await expect(nav.getByRole('link')).toHaveText(['Visão geral', 'Projetos', 'Membros', 'Plano']);
+    await expect(nav.getByRole('link')).toHaveText([
+      'Visão geral',
+      'Projetos',
+      'Membros',
+      'Plano',
+      'Auditoria',
+      'Configurações',
+    ]);
     await expect(nav.getByRole('link', { name: 'Projetos' })).toHaveAttribute(
       'aria-current',
       'page',

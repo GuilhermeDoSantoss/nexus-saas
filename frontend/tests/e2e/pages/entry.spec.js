@@ -369,8 +369,8 @@ test.describe('landing page', () => {
     await expect(notice).toHaveText(
       'Em construção. Hoje você entra com a sua conta, cria organizações, alterna entre elas, ' +
         'convida pessoas, administra os membros, aceita um convite recebido, conduz projetos ' +
-        'com participantes e tarefas e acompanha o plano e o consumo da organização. A ' +
-        'contratação do PRO e a tela de auditoria ainda estão sendo construídas.',
+        'com participantes e tarefas, acompanha o plano e o consumo e consulta a auditoria da ' +
+        'organização. A contratação do PRO ainda está sendo construída.',
     );
     const box = await notice.boundingBox();
     const action = page.getByRole('main').getByRole('link', { name: 'Entrar' }).first();
@@ -381,7 +381,8 @@ test.describe('landing page', () => {
       page.getByRole('region', { name: 'Organize os projetos da sua equipe no Nexus' }),
     ).toContainText(
       'A entrada com a sua conta, a criação da organização, os convites, a administração de ' +
-        'membros, os projetos e as tarefas já funcionam. A contratação do plano PRO ainda não.',
+        'membros, os projetos, as tarefas e a auditoria já funcionam. A contratação do plano PRO ' +
+        'ainda não.',
     );
 
     // And the questions say it in full.

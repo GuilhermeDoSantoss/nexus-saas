@@ -15,6 +15,9 @@
  * midnight in UTC, which in Brazil is still the evening of the day before: the screen would show,
  * and count as late, the wrong day. The functions for a day never go through an instant.
  *
+ * One use goes the other way: a person asks for what happened between two days, and the API takes
+ * instants. A day then becomes the instants at which it starts and ends where the person is.
+ *
  * The formatter is the browser's (`Intl`), not a table of month names kept here: it follows the
  * conventions of the language, and it costs no dependency.
  */
@@ -76,6 +79,29 @@ export function dateElement(instant, { withTime = false } = {}) {
 const CALENDAR_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
+ * The first moment of a day of the calendar where the person is.
+ *
+ * Built from its parts, in the time zone of the browser, and not by parsing the text, which would
+ * give midnight in UTC. Where the clocks skip midnight (the start of daylight saving time in some
+ * places), it is the first hour the day has.
+ *
+ * @param {unknown} day the day as the API writes it, `AAAA-MM-DD`
+ * @returns {Date | null} null when the value names no day of the calendar
+ */
+function startOf(day) {
+  const parts = typeof day === 'string' ? CALENDAR_DAY.exec(day) : null;
+  if (parts === null) {
+    return null;
+  }
+  const [year, month, date] = parts.slice(1).map(Number);
+  const local = new Date(year, month - 1, date);
+  // A day that does not exist (30 de fevereiro) would silently become another one.
+  const exists =
+    local.getFullYear() === year && local.getMonth() === month - 1 && local.getDate() === date;
+  return exists ? local : null;
+}
+
+/**
  * A day of the calendar as text ("12 de jan. de 2027").
  *
  * @param {unknown} day the day as the API sends it, `AAAA-MM-DD`
@@ -83,17 +109,28 @@ const CALENDAR_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
  *   day of the calendar
  */
 export function formatCalendarDay(day) {
-  const parts = typeof day === 'string' ? CALENDAR_DAY.exec(day) : null;
-  if (parts === null) {
+  const start = startOf(day);
+  return start === null ? null : DAY.format(start);
+}
+
+/**
+ * The instants between which a day passes where the person is: the first moment of the day, and
+ * the first moment of the next one, which is no longer part of it.
+ *
+ * The end is the start of the next day and not "24 hours later": a day in which the clocks change
+ * has 23 or 25.
+ *
+ * @param {unknown} day the day, `AAAA-MM-DD`
+ * @returns {{ start: string, end: string } | null} two ISO 8601 instants in UTC, as the API takes
+ *   them, or null when the value names no day of the calendar
+ */
+export function calendarDayBounds(day) {
+  const start = startOf(day);
+  if (start === null) {
     return null;
   }
-  const [year, month, date] = parts.slice(1).map(Number);
-  // Built from its parts, in the time zone of the browser, which is the one it is written in.
-  const local = new Date(year, month - 1, date);
-  // A day that does not exist (30 de fevereiro) would silently become another one.
-  const exists =
-    local.getFullYear() === year && local.getMonth() === month - 1 && local.getDate() === date;
-  return exists ? DAY.format(local) : null;
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
+  return { start: start.toISOString(), end: end.toISOString() };
 }
 
 /**

@@ -10,11 +10,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';
 import {
-  LARGEST_PAGE,
   addParticipant,
   archiveProject,
   createProject,
-  listCollaborators,
   listParticipants,
   listProjects,
   readProject,
@@ -282,27 +280,6 @@ describe('participants', () => {
 
     await expect(addParticipant(scope, PORTAL, ANA)).rejects.toMatchObject({
       code: 'project.member_not_found',
-    });
-  });
-});
-
-describe('listCollaborators', () => {
-  it('asks for one page of the people of the organization', async () => {
-    const page = { items: [{ identityId: ANA, displayName: 'Ana Souza' }], nextCursor: 'c100' };
-    fetch.mockResolvedValue(json(page));
-
-    await expect(listCollaborators(scope, { cursor: null, limit: LARGEST_PAGE })).resolves.toEqual(
-      page,
-    );
-
-    expect(sent().address).toBe(`${BASE}/collaborators?limit=100`);
-  });
-
-  it('reports the refusal the role of leitor gets', async () => {
-    fetch.mockResolvedValue(problem(403, 'authorization.permission_denied'));
-
-    await expect(listCollaborators(scope, { cursor: null, limit: 100 })).rejects.toMatchObject({
-      status: 403,
     });
   });
 });

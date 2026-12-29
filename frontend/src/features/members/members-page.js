@@ -49,24 +49,17 @@
  * - After a change both lists are read again: removing or demoting somebody revokes invitations.
  * - Names and e-mail addresses are data typed by people, written as text everywhere.
  */
-import { Lock } from 'lucide';
 import { createOrganizationScope } from '../../shared/api/organization-scope.js';
 import { openAppPage, showContent } from '../../shared/components/app-page.js';
-import { emptyState } from '../../shared/components/empty-state.js';
 import { createOrganizationPageHost } from '../../shared/components/organization-page-host.js';
 import {
   organizationNotFound,
   organizationSuspended,
 } from '../../shared/components/organization-states.js';
-import {
-  NEW_MARK,
-  organizationInAddress,
-  overviewAddress,
-  takeAddressMark,
-} from '../../shared/utils/app-routes.js';
+import { roleWithoutAccess } from '../../shared/components/role-without-access.js';
+import { NEW_MARK, organizationInAddress, takeAddressMark } from '../../shared/utils/app-routes.js';
 import { el } from '../../shared/utils/dom.js';
 import { canListMembers, canManageInvitations } from '../../shared/utils/permissions.js';
-import { describeRole } from '../../shared/utils/roles.js';
 import { INVITATION_VALIDITY, createInvitationList } from './invitation-list.js';
 import { createMemberList } from './member-list.js';
 
@@ -194,23 +187,11 @@ function showNoPermission(organization) {
   document.title = `Membros · ${organization.name} · Nexus`;
   showContent(
     content,
-    el('div', { className: 'card' }, [
-      el('div', { className: 'card-body' }, [
-        emptyState({
-          iconNode: Lock,
-          title: 'Seu papel não dá acesso aos membros',
-          description: `Em ${organization.name}, a lista de membros é de quem é proprietário, administrador ou gestor, e os convites, de quem é proprietário ou administrador. Seu papel aqui é ${describeRole(organization.role).label}.`,
-          actions: [
-            el('a', {
-              className: 'btn btn-secondary',
-              text: 'Voltar à visão geral',
-              attrs: { href: overviewAddress(organization.id) },
-            }),
-          ],
-          headingLevel: 1,
-        }),
-      ]),
-    ]),
+    roleWithoutAccess({
+      organization,
+      title: 'Seu papel não dá acesso aos membros',
+      whoHas: `Em ${organization.name}, a lista de membros é de quem é proprietário, administrador ou gestor, e os convites, de quem é proprietário ou administrador.`,
+    }),
   );
 }
 

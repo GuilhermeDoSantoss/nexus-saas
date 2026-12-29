@@ -59,6 +59,7 @@ import {
 } from '../../shared/utils/app-routes.js';
 import { el } from '../../shared/utils/dom.js';
 import { isResourceId } from '../../shared/utils/identifiers.js';
+import { normalizeName } from '../../shared/utils/names.js';
 import {
   canContractPlan,
   canCreateProject,
@@ -72,7 +73,6 @@ import {
   descriptionProblem,
   nameProblem,
   normalizeDescription,
-  normalizeName,
   statusBadge,
 } from './project-view.js';
 import { createProject, listProjects } from './projects-api.js';

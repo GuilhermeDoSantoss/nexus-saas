@@ -201,7 +201,14 @@ test.describe('plan and usage', () => {
   }) => {
     await openPlan(page);
     const nav = page.getByRole('navigation', { name: 'Seções da organização' });
-    await expect(nav.getByRole('link')).toHaveText(['Visão geral', 'Projetos', 'Membros', 'Plano']);
+    await expect(nav.getByRole('link')).toHaveText([
+      'Visão geral',
+      'Projetos',
+      'Membros',
+      'Plano',
+      'Auditoria',
+      'Configurações',
+    ]);
     await expect(nav.getByRole('link', { name: 'Plano' })).toHaveAttribute('aria-current', 'page');
 
     // Each simulation answers for the page about to open: the one registered last is asked first.

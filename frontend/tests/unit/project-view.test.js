@@ -1,7 +1,8 @@
 /**
- * What the screens of projects share: the status of a project, how a name and a description are
- * read from a form (the same normalization the API applies, so that a value that only differs by
- * spaces is never sent as a change), and the texts of the refusals.
+ * What the screens of projects share: the status of a project, how a description is read from a
+ * form (the same normalization the API applies, so that a value that only differs by spaces is
+ * never sent as a change), the checks of the name and of the description, and the texts of the
+ * refusals.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -13,7 +14,6 @@ import {
   descriptionProblem,
   nameProblem,
   normalizeDescription,
-  normalizeName,
   statusBadge,
 } from '../../src/features/projects/project-view.js';
 
@@ -30,23 +30,6 @@ describe('statusBadge', () => {
 
     expect(badge.textContent).toBe('Arquivado');
     expect(badge.classList.contains('nx-badge--success')).toBe(false);
-  });
-});
-
-describe('normalizeName', () => {
-  it.each([
-    ['  Portal do cliente  ', 'Portal do cliente'],
-    ['Portal   do\tcliente', 'Portal do cliente'],
-    ['Portal\ndo cliente', 'Portal do cliente'],
-    ['   ', ''],
-    [null, ''],
-    [undefined, ''],
-  ])('reads %j as %j', (typed, name) => {
-    expect(normalizeName(typed)).toBe(name);
-  });
-
-  it('composes characters, so the same name typed two ways is one name', () => {
-    expect(normalizeName('Migrac\u0327a\u0303o')).toBe('Migração');
   });
 });
 

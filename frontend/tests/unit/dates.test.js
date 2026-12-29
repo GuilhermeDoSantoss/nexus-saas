@@ -8,6 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  calendarDayBounds,
   calendarDayElement,
   dateElement,
   formatCalendarDay,
@@ -151,6 +152,43 @@ describe('formatCalendarDay', () => {
   ])('answers null for %s', (_, value) => {
     expect(formatCalendarDay(value)).toBeNull();
     expect(calendarDayElement(value)).toBeNull();
+    expect(calendarDayBounds(value)).toBeNull();
+  });
+});
+
+describe('calendarDayBounds', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ['America/Sao_Paulo', '2027-01-12T03:00:00.000Z', '2027-01-13T03:00:00.000Z'],
+    ['UTC', '2027-01-12T00:00:00.000Z', '2027-01-13T00:00:00.000Z'],
+    ['Pacific/Auckland', '2027-01-11T11:00:00.000Z', '2027-01-12T11:00:00.000Z'],
+  ])('goes from one midnight to the next, for a person in %s', (zone, start, end) => {
+    vi.stubEnv('TZ', zone);
+
+    expect(calendarDayBounds('2027-01-12')).toEqual({ start, end });
+  });
+
+  it('ends where the next day starts, also across a month and a year', () => {
+    vi.stubEnv('TZ', 'America/Sao_Paulo');
+
+    expect(calendarDayBounds('2026-12-31').end).toBe(calendarDayBounds('2027-01-01').start);
+    expect(calendarDayBounds('2027-02-28').end).toBe(calendarDayBounds('2027-03-01').start);
+  });
+
+  it('has the hours the day really has when the clocks change', () => {
+    const hours = ({ start, end }) => (Date.parse(end) - Date.parse(start)) / 3_600_000;
+    vi.stubEnv('TZ', 'America/New_York');
+
+    expect(hours(calendarDayBounds('2027-03-14'))).toBe(23);
+    expect(hours(calendarDayBounds('2027-11-07'))).toBe(25);
+
+    // In São Paulo the clocks went forward at midnight: the day started at one in the morning.
+    vi.stubEnv('TZ', 'America/Sao_Paulo');
+    expect(calendarDayBounds('2018-11-04')).toEqual({
+      start: '2018-11-04T03:00:00.000Z',
+      end: '2018-11-05T02:00:00.000Z',
+    });
   });
 });
 

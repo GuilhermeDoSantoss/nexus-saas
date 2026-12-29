@@ -19,13 +19,13 @@ import { openEditDialog } from '../../shared/components/edit-dialog.js';
 import { textAreaField, textField } from '../../shared/components/fields.js';
 import { isCancellation } from '../../shared/utils/cancellation.js';
 import { formatCalendarDay } from '../../shared/utils/dates.js';
+import { normalizeName as normalizeTitle } from '../../shared/utils/names.js';
 import { assigneeField } from './assignee-field.js';
 import { readAssignableMembers } from './project-people.js';
 import {
   DESCRIPTION_MAX_LENGTH,
   descriptionProblem,
   normalizeDescription,
-  normalizeName as normalizeTitle,
 } from './project-view.js';
 import {
   TASK_FIELDS_BY_CODE,
@@ -47,7 +47,7 @@ import { createTask, readTask, updateTask } from './tasks-api.js';
  *   organization on screen
  * @property {string} projectId identifier of the project
  * @property {string} ownId identifier of the signed-in person
- * @property {import('./people-directory.js').PeopleDirectory} directory the names of the people
+ * @property {import('../../shared/api/people-directory.js').PeopleDirectory} directory the names of the people
  * @property {Pick<import('../../shared/components/organization-page-host.js').OrganizationPageHost, 'refresh' | 'leavesPage'>} page
  *   what the dialog asks of the page; `refresh` runs once the dialog closed
  * @property {(error: ApiError) => void} onRefused called with every refusal, before the person is

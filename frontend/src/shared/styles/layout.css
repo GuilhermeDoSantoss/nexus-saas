@@ -87,6 +87,11 @@
   list-style: none;
 }
 
+/* Room after the last section when the row scrolls, where the padding around it is out of reach. */
+.nx-section-nav__list li:last-child {
+  padding-right: var(--nx-space-4);
+}
+
 /*
  * The mark of the page on screen is drawn inside the link (an inset shadow), so the links keep
  * the same height whether marked or not and the row never moves.

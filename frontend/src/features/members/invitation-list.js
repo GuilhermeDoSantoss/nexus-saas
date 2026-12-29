@@ -35,7 +35,7 @@ import { isResourceId } from '../../shared/utils/identifiers.js';
 import { canRevokeInvitation, grantableRoles } from '../../shared/utils/permissions.js';
 import { describeRole } from '../../shared/utils/roles.js';
 import { createInvitation, listInvitations, revokeInvitation } from './members-api.js';
-import { ACTOR_CHANGED, roleBadge } from './people-view.js';
+import { roleBadge } from './people-view.js';
 
 /** @typedef {import('./members-api.js').Invitation} Invitation */
 /** @typedef {import('../../shared/utils/roles.js').RoleCode} RoleCode */
@@ -64,7 +64,6 @@ const INVITATION_MESSAGES = {
     title: 'Não encontramos este convite',
     message: 'Ele não está entre os convites desta organização. Nada foi alterado.',
   },
-  'organization.membership_changed_concurrently': ACTOR_CHANGED,
 };
 
 /** The refusals of a creation that are about one field of the form, by error code. */
@@ -79,7 +78,6 @@ const INVITATION_FIELDS_BY_CODE = {
 
 /** Texts for the refusals of a creation that are about the form as a whole, by error code. */
 const CREATION_MESSAGES = {
-  'organization.membership_changed_concurrently': ACTOR_CHANGED,
   'organization.invalid_member_role': {
     title: 'Papel não aceito',
     message: 'Escolha um dos papéis da lista.',

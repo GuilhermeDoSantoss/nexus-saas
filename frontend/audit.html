@@ -1,0 +1,69 @@
+<!doctype html>
+<!--
+  The audit trail of one organization: who did what, and when. Which organization is named in the
+  address (`?organization=<id>`), together with the filters in use, and the server ignores both
+  when serving this document: the script reads them and asks the browser API, and the API answers
+  the trail to a proprietário or an administrador (src/features/audit/audit-page.js).
+
+  The document itself holds no data: it is the same for everyone and is served without a session.
+  What the person sees comes from the browser API, which requires the session cookie; with no
+  session the script sends the browser to the entry page. The skeleton below is what is on screen
+  until the answers arrive.
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="robots" content="noindex" />
+    <title>Auditoria · Nexus</title>
+    <link rel="icon" type="image/svg+xml" href="/src/shared/brand/nexus-mark.svg" />
+    <link rel="stylesheet" href="/src/shared/styles/main.css" />
+    <script type="module" src="/src/features/audit/audit-page.js"></script>
+  </head>
+  <body>
+    <a class="nx-skip-link" href="#main">Ir para o conteúdo</a>
+
+    <header class="nx-app-header" id="app-header">
+      <div class="nx-container nx-app-header__bar">
+        <a class="nx-brand" href="/home" aria-label="Nexus, página inicial">
+          <img
+            class="nx-brand__mark"
+            src="/src/shared/brand/nexus-mark.svg"
+            alt=""
+            width="28"
+            height="28"
+          />
+          <span class="nx-brand__name">Nexus</span>
+        </a>
+      </div>
+    </header>
+
+    <nav class="nx-section-nav" id="section-nav" aria-label="Seções da organização" hidden></nav>
+
+    <main class="nx-main" id="main" tabindex="-1">
+      <div class="nx-container">
+        <div class="nx-stack" id="audit-content" aria-live="polite" aria-busy="true">
+          <div class="placeholder-glow" role="status">
+            <span class="visually-hidden">Carregando a auditoria</span>
+            <span class="placeholder nx-skeleton nx-skeleton--title" aria-hidden="true"></span>
+          </div>
+          <div class="card" aria-hidden="true">
+            <div class="card-body placeholder-glow nx-stack nx-stack--sm">
+              <span class="placeholder nx-skeleton nx-skeleton--short"></span>
+              <span class="placeholder nx-skeleton nx-skeleton--text"></span>
+              <span class="placeholder nx-skeleton nx-skeleton--short"></span>
+            </div>
+          </div>
+        </div>
+        <noscript>
+          <div class="alert alert-warning mt-4" role="alert">
+            O Nexus precisa de JavaScript para mostrar seus dados. Ative-o no navegador e recarregue
+            a página.
+          </div>
+        </noscript>
+      </div>
+    </main>
+  </body>
+</html>

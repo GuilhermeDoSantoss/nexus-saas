@@ -42,6 +42,7 @@ import {
   organizationNotFound,
   organizationSuspended,
 } from '../../shared/components/organization-states.js';
+import { organizationStatusBadge } from '../../shared/components/organization-status.js';
 import { createPlanUsage } from '../../shared/components/plan-usage.js';
 import { showToast } from '../../shared/components/toast.js';
 import {
@@ -103,20 +104,6 @@ const ARRIVALS = {
     }),
   },
 };
-
-/**
- * How the status of an organization is shown. A status is never a color alone: the word says it.
- *
- * A suspended organization has its own state and never reaches the content of this page, but the
- * label is read from the answer and not assumed: a status this page does not know is shown as
- * unknown, never as active.
- */
-const STATUSES = {
-  ACTIVE: { label: 'Ativa', className: 'nx-badge--success' },
-  SUSPENDED: { label: 'Suspensa', className: 'nx-badge--warning' },
-};
-// The badge without a variant is the neutral one.
-const UNKNOWN_STATUS = { label: 'Não informada', className: '' };
 
 /**
  * Confirms what the person just did, when the address says they arrived from doing it.
@@ -182,10 +169,7 @@ function roleCard(role) {
 }
 
 /** The data that identify the organization. */
-function organizationCard({ name, slug, status: code }) {
-  const status = Object.hasOwn(STATUSES, code)
-    ? STATUSES[/** @type {keyof typeof STATUSES} */ (code)]
-    : UNKNOWN_STATUS;
+function organizationCard({ name, slug, status }) {
   return el('section', { className: 'card', attrs: { 'aria-labelledby': 'organization-title' } }, [
     el('div', { className: 'card-body nx-stack nx-stack--sm' }, [
       el('h2', {
@@ -196,13 +180,7 @@ function organizationCard({ name, slug, status: code }) {
       el('dl', { className: 'nx-detail-list' }, [
         detailItem('Nome', el('span', { text: name })),
         detailItem('Identificador', el('span', { className: 'nx-code', text: slug })),
-        detailItem(
-          'Situação',
-          el('span', { className: `badge nx-badge ${status.className}`.trim() }, [
-            el('span', { className: 'nx-badge__dot', attrs: { 'aria-hidden': 'true' } }),
-            status.label,
-          ]),
-        ),
+        detailItem('Situação', organizationStatusBadge(status)),
       ]),
     ]),
   ]);

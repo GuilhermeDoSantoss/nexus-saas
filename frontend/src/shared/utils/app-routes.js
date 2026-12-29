@@ -38,6 +38,12 @@ export const MEMBERS_PATH = '/members';
 /** The plan in force of one organization and its usage, named by {@link ORGANIZATION_PARAMETER}. */
 export const PLAN_PATH = '/plan';
 
+/** The audit trail of one organization, named by {@link ORGANIZATION_PARAMETER}. */
+export const AUDIT_PATH = '/audit';
+
+/** The data of one organization and what changes them, named by {@link ORGANIZATION_PARAMETER}. */
+export const SETTINGS_PATH = '/settings';
+
 /** Acceptance of an invitation; the token travels in the fragment (invitation-token.js). */
 export const INVITATION_PATH = '/invitation';
 
@@ -124,6 +130,29 @@ export function projectsAddress(tenantId, extra = {}) {
  */
 export function planAddress(tenantId) {
   return organizationPageAddress(PLAN_PATH, tenantId);
+}
+
+/**
+ * The address of the audit trail of an organization.
+ *
+ * @param {string} tenantId identifier of the organization, as the backend listed it
+ * @param {Record<string, string>} [extra] the filters the page opens with (audit-filters.js)
+ * @returns {string} a same-origin path with its query string
+ * @throws {TypeError} when `tenantId` is not a canonical version 4 UUID
+ */
+export function auditAddress(tenantId, extra = {}) {
+  return organizationPageAddress(AUDIT_PATH, tenantId, extra);
+}
+
+/**
+ * The address of the settings of an organization.
+ *
+ * @param {string} tenantId identifier of the organization, as the backend listed it
+ * @returns {string} a same-origin path with its query string
+ * @throws {TypeError} when `tenantId` is not a canonical version 4 UUID
+ */
+export function settingsAddress(tenantId) {
+  return organizationPageAddress(SETTINGS_PATH, tenantId);
 }
 
 /**

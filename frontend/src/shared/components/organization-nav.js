@@ -14,13 +14,15 @@
  * An organization that is not active has no navigation: none of its pages would show anything.
  */
 import {
+  auditAddress,
   membersAddress,
   overviewAddress,
   planAddress,
   projectsAddress,
+  settingsAddress,
 } from '../utils/app-routes.js';
 import { el, render } from '../utils/dom.js';
-import { canListMembers } from '../utils/permissions.js';
+import { canListMembers, canOpenSettings, canReadAudit } from '../utils/permissions.js';
 
 /**
  * The pages of an organization, in the order shown.
@@ -39,9 +41,11 @@ const SECTIONS = [
   { key: 'members', label: 'Membros', address: membersAddress, offered: canListMembers },
   // Every role reads the plan and its usage (`PLAN_READ_USAGE`); contracting is what is restricted.
   { key: 'plan', label: 'Plano', address: planAddress, offered: () => true },
+  { key: 'audit', label: 'Auditoria', address: auditAddress, offered: canReadAudit },
+  { key: 'settings', label: 'Configurações', address: settingsAddress, offered: canOpenSettings },
 ];
 
-/** @typedef {'overview' | 'projects' | 'members' | 'plan'} OrganizationSection */
+/** @typedef {'overview' | 'projects' | 'members' | 'plan' | 'audit' | 'settings'} OrganizationSection */
 
 /**
  * Draws the navigation of an organization into its container, or hides the container when there
@@ -85,4 +89,24 @@ export function renderOrganizationNav(container, { organization, current }) {
     ]),
   );
   container.hidden = false;
+  showCurrent(container);
+}
+
+/**
+ * Brings the page on screen into the visible part of the row, which scrolls sideways where the
+ * sections do not fit: on a phone the last ones start out of sight, and the row would not say
+ * where the person is.
+ *
+ * Only the row moves. `scrollIntoView` could also move the page.
+ *
+ * @param {HTMLElement} container the row
+ */
+function showCurrent(container) {
+  const current = container.querySelector('[aria-current="page"]');
+  if (current) {
+    const row = container.getBoundingClientRect();
+    const link = current.getBoundingClientRect();
+    // From the middle of the row to the middle of the link; the browser keeps it in range.
+    container.scrollLeft += link.left + link.width / 2 - (row.left + row.width / 2);
+  }
 }

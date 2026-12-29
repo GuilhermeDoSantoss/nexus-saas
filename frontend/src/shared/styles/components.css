@@ -724,7 +724,8 @@
 /* ------------------------------------------------------------------------------- people list */
 
 /*
- * People and invitations, one entry each: who, what is known about them, and what can be done.
+ * People, invitations and events of the audit trail, one entry each: who or what, what is known
+ * about it, and what can be done.
  * Three columns where there is room; on a narrow screen the role and the actions go under the
  * name, so nothing is cut and no entry scrolls sideways.
  */
@@ -816,6 +817,22 @@
   margin: 0 0 var(--nx-space-2);
   font-size: var(--nx-font-size-sm);
   color: var(--nx-color-text-muted);
+}
+
+/*
+ * The ways on from an event. They are links and not controls, so where they do not fit beside the
+ * text they continue it, under it, instead of starting a line of the entry.
+ */
+.nx-event-links {
+  grid-column: 2;
+  gap: var(--nx-space-1) var(--nx-space-4);
+  font-size: var(--nx-font-size-sm);
+}
+
+@media (width >= 768px) {
+  .nx-event-links {
+    grid-column: auto;
+  }
 }
 
 /* The focus a redraw leaves on a list, or on a region that loads itself, is shown like any other. */
@@ -1039,9 +1056,26 @@
   border-radius: var(--nx-radius-md);
 }
 
-.nx-usage__more {
+.nx-card-more {
   margin: 0;
   font-size: var(--nx-font-size-sm);
+}
+
+/*
+ * A line of text is too low for a finger. The links that stand on their own, at the end of a card
+ * or of an event, get the height of a control; the ones inside a sentence stay as text.
+ */
+@media (pointer: coarse) {
+  .nx-event-links {
+    row-gap: 0;
+  }
+
+  .nx-event-links a,
+  .nx-card-more a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--nx-control-height);
+  }
 }
 
 /* --------------------------------------------------------------------------------- statistics */

@@ -90,6 +90,13 @@ const BY_CODE = {
     title: 'Não foi possível validar o pedido',
     message: 'Atualize a página e tente novamente.',
   },
+  // The role of whoever acts changed while the request ran: nothing was applied. Any change to an
+  // organization, to its members or to its invitations may be answered this.
+  'organization.membership_changed_concurrently': {
+    title: 'Seu papel mudou durante a ação',
+    message:
+      'Nada foi alterado. Atualize a página para ver o que o seu papel permite agora e tente de novo.',
+  },
   'tenant.suspended': {
     title: 'Organização suspensa',
     message:

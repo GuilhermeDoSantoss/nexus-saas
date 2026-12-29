@@ -35,21 +35,19 @@ import { bindForm } from '../../shared/components/form.js';
 import { ORGANIZATIONS_PATH, overviewAddress } from '../../shared/utils/app-routes.js';
 import { el } from '../../shared/utils/dom.js';
 import { isOrganizationId } from '../../shared/utils/identifiers.js';
+import { normalizeName } from '../../shared/utils/names.js';
 import { PLANS } from '../../shared/utils/plans.js';
 import {
-  NAME_MAX_LENGTH,
-  SLUG_MAX_LENGTH,
-  SLUG_MIN_LENGTH,
-  isValidSlug,
-  suggestSlug,
-} from './slug.js';
+  NAME_FIELDS_BY_CODE,
+  NAME_FIELD_MESSAGES,
+  organizationNameProblem,
+} from './organization-name.js';
+import { SLUG_MAX_LENGTH, SLUG_MIN_LENGTH, isValidSlug, suggestSlug } from './slug.js';
 
 const content = /** @type {HTMLElement} */ (document.getElementById('new-organization-content'));
 const header = /** @type {HTMLElement} */ (document.getElementById('app-header'));
 
 const SLUG_RULE = `Use de ${SLUG_MIN_LENGTH} a ${SLUG_MAX_LENGTH} caracteres: letras minúsculas sem acento, números e hífens entre eles.`;
-
-const NAME_TOO_LONG = `Use até ${NAME_MAX_LENGTH} caracteres no nome.`;
 
 /** Texts for the refusals that are about one field of this form, by error code. */
 const FIELDS_BY_CODE = {
@@ -58,13 +56,7 @@ const FIELDS_BY_CODE = {
     message: 'Este identificador já está em uso. Escolha outro.',
   },
   'organization.invalid_slug': { field: 'slug', message: SLUG_RULE },
-  // The backend refuses a name for its length and also for control characters and characters
-  // that change the direction of the text, which arrive unseen in a pasted name. The code is the
-  // same for both, so the text covers both and says what to do about the second.
-  'organization.invalid_name': {
-    field: 'name',
-    message: `O nome precisa ter até ${NAME_MAX_LENGTH} caracteres e não pode ter caracteres de controle. Se ele foi colado, digite-o de novo.`,
-  },
+  ...NAME_FIELDS_BY_CODE,
 };
 
 /** Texts for the refusals about the form as a whole, by error code. */
@@ -113,16 +105,9 @@ function followName(name, slug) {
  */
 function validate(values) {
   const problems = {};
-  // Counted as the backend counts: composed characters, runs of white space as one space. A name
-  // the backend would accept is not refused here for how it was typed.
-  const name = String(values.get('name') ?? '')
-    .normalize('NFC')
-    .replace(/\s+/gu, ' ')
-    .trim();
-  if (name === '') {
-    problems.name = 'Informe o nome da organização.';
-  } else if (Array.from(name).length > NAME_MAX_LENGTH) {
-    problems.name = NAME_TOO_LONG;
+  const nameIssue = organizationNameProblem(normalizeName(values.get('name')));
+  if (nameIssue) {
+    problems.name = nameIssue;
   }
   if (!isValidSlug(String(values.get('slug') ?? '').trim())) {
     problems.slug = SLUG_RULE;
@@ -188,7 +173,7 @@ function showForm({ session, organizations }) {
   bindForm(form, {
     validate,
     fieldsByCode: FIELDS_BY_CODE,
-    fieldMessages: { name: FIELDS_BY_CODE['organization.invalid_name'].message, slug: SLUG_RULE },
+    fieldMessages: { ...NAME_FIELD_MESSAGES, slug: SLUG_RULE },
     messages: MESSAGES,
     // The key below is the same for the same content, so sending again after an answer that
     // never arrived cannot create a second organization.

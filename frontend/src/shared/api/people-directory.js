@@ -24,9 +24,10 @@
  * - The reads are bounded: an organization with more people than the bound has the others shown
  *   by the end of their identifier.
  */
-import { isCancellation, unlessAborted } from '../../shared/utils/cancellation.js';
-import { isResourceId } from '../../shared/utils/identifiers.js';
-import { LARGEST_PAGE, listCollaborators } from './projects-api.js';
+import { isCancellation, unlessAborted } from '../utils/cancellation.js';
+import { isResourceId } from '../utils/identifiers.js';
+import { LARGEST_PAGE } from './cursor-pager.js';
+import { listCollaborators } from './organization-collaborators.js';
 
 /**
  * How many pages of collaborators are read at most while the page is open: with the largest page
@@ -63,9 +64,9 @@ export const NAMES_UNAVAILABLE =
  * Creates the directory of the page.
  *
  * @param {object} options
- * @param {import('../../shared/api/organization-scope.js').OrganizationScope} options.scope the
+ * @param {import('./organization-scope.js').OrganizationScope} options.scope the
  *   organization on screen
- * @param {import('../../shared/api/session-api.js').Session} options.session the signed-in
+ * @param {import('./session-api.js').Session} options.session the signed-in
  *   session: the person's own name comes from it, for every role
  * @param {boolean} options.offered whether the person's role is answered the list of
  *   collaborators (permissions.js)

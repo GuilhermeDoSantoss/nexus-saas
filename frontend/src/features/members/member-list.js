@@ -37,7 +37,7 @@ import {
 } from '../../shared/utils/permissions.js';
 import { describeRole } from '../../shared/utils/roles.js';
 import { changeMemberRole, removeMember } from './members-api.js';
-import { ACTOR_CHANGED, nameOf, roleBadge } from './people-view.js';
+import { nameOf, roleBadge } from './people-view.js';
 import { roleChangeConsequences } from './role-change.js';
 
 /** @typedef {import('../../shared/api/organization-members.js').Member} Member */
@@ -64,7 +64,6 @@ const MEMBER_MESSAGES = {
     title: 'Não encontramos esta pessoa',
     message: 'Ela não está entre os membros desta organização. Nada foi alterado.',
   },
-  'organization.membership_changed_concurrently': ACTOR_CHANGED,
   'organization.invalid_member_role': {
     title: 'Papel não aceito',
     message: 'Escolha um dos papéis da lista.',
