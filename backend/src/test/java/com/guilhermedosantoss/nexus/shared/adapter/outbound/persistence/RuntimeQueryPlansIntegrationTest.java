@@ -27,7 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
  * bound to one organization, so the Row-Level Security predicate is part of every plan.
  *
  * <p>The dataset mixes organization sizes: 1,000 organizations, one with 2,000 members (50 of them
- * removed), one with 3, and 298 with 20: 7,963 memberships. Projects and tasks follow the same
+ * removed), one with 3, and 298 with 60: 19,883 memberships. Projects and tasks follow the same
  * sizes: 40 projects (half of them archived) of 100 tasks, one of 3 tasks, and two of 50 tasks in
  * each medium organization: 33,803 tasks. Statistics are collected before planning.
  *
@@ -37,8 +37,12 @@ import tools.jackson.databind.json.JsonMapper;
  * what the tenant-leading keys exist for, and it fails for a sequential scan of a large table, a
  * policy predicate the planner cannot use, or a missing key, whatever the plan is called. Tiny
  * tables (the two-row plan catalog) are measured and logged without a bound: a sequential scan is
- * the right plan there. Timings and buffers are logged for the record, never asserted: they are
- * laboratory figures from a test container, not production numbers.
+ * the right plan there. For the same reason a bounded table needs enough rows of other
+ * organizations, whatever the other suites left in the shared database: while the measured
+ * organization held a quarter of the memberships and all the participations, reading the whole
+ * table was a sensible plan, and two bounds passed or failed with the order of the suites. Timings
+ * and buffers are logged for the record, never asserted: they are laboratory figures from a test
+ * container, not production numbers.
  */
 @IntegrationTest
 class RuntimeQueryPlansIntegrationTest {
@@ -52,7 +56,7 @@ class RuntimeQueryPlansIntegrationTest {
   private static final int LARGE_MEMBERS = 2_000;
   private static final int LARGE_REMOVED = 50;
   private static final int MEDIUM_ORGANIZATIONS = 298;
-  private static final int MEDIUM_MEMBERS = 20;
+  private static final int MEDIUM_MEMBERS = 60;
   private static final int LARGE_INVITATIONS = 3_000;
   private static final int MEDIUM_INVITATIONS = 5;
   private static final int LARGE_ACTIVE_PROJECTS = 20;
@@ -61,6 +65,9 @@ class RuntimeQueryPlansIntegrationTest {
 
   /** Members of the large organization who participate in all of its projects. */
   private static final int LARGE_PARTICIPANTS = 5;
+
+  /** Members of each medium organization who participate in all of its projects. */
+  private static final int MEDIUM_PARTICIPANTS = 20;
 
   /**
    * The large organization's projects in which its last member participates, half of them active.
@@ -173,12 +180,15 @@ class RuntimeQueryPlansIntegrationTest {
               + " timestamptz '2026-01-01 00:00:00+00' + t * interval '1 minute'"
               + " from plan_project p join plan_org o on o.n = p.org"
               + " join plan_member m on m.org = p.org and m.n = 1, generate_series(1, p.tasks) t");
-      // The last member participates in the first projects; the ones before them, in every project.
+      // In the large organization, the last member participates in the first projects and the ones
+      // before them in every project; in the medium ones, the first members in every project.
       statement.execute(
           "insert into public.project_members (tenant_id, project_id, identity_id)"
               + " select o.id, p.id, m.id from plan_project p"
               + " join plan_org o on o.n = p.org"
-              + " join plan_member m on m.org = p.org and (m.n = "
+              + " join plan_member m on m.org = p.org and (p.org > 2 and m.n <= "
+              + MEDIUM_PARTICIPANTS
+              + " or p.org = 1 and (m.n = "
               + LARGE_MEMBERS
               + " and p.n <= "
               + ASSIGNED_PROJECTS
@@ -186,7 +196,7 @@ class RuntimeQueryPlansIntegrationTest {
               + (LARGE_MEMBERS - LARGE_PARTICIPANTS)
               + " and "
               + (LARGE_MEMBERS - 1)
-              + ") where p.org = 1");
+              + "))");
       try (ResultSet row =
           statement.executeQuery(
               "select (select id from plan_org where n = 1), (select id from plan_org where n = 2),"
