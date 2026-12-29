@@ -7,17 +7,20 @@
 # exist under the names the rules query and that the whole path delivers them in time.
 #
 # Usage, with the observability profile running and NEXUS_OTLP_ENABLED=true in .env:
-#   scripts/observability-alerts-demo.sh                 # every group, about 40 minutes
+#   scripts/observability-alerts-demo.sh                 # every group, about 55 minutes
 #   scripts/observability-alerts-demo.sh requests        # one group (or several)
 #
 # Groups, in this order because each one disturbs the environment in a different way:
 #   requests     first burst of refusals after a restart, refused tokens, migration lock left taken,
 #                Tempo stopped, telemetry lost: independent symptoms, provoked together;
 #   database     the projects table locked by another session: pool, server errors and latency;
+#   payments     a card charged at a provider that stops answering, and a reconciliation that cannot read
+#                what it has to ask (PAY-06); no money exists, the provider is the simulated one;
 #   application  the application stopped, then restarted repeatedly.
 #
 # What it does to the environment: restarts the application, stops Tempo, marks Liquibase's lock as
-# taken and locks a table. Everything is put back at the end, also when interrupted. Laboratory
+# taken, locks a table at a time, makes one payment older than it is and has the simulated provider
+# stop answering for a while. Everything is put back at the end, also when interrupted. Laboratory
 # environment only: while it runs, the application really is unavailable.
 #
 # "Fired" means visible in Prometheus and Grafana. Nothing is delivered to anyone: no Alertmanager
@@ -40,8 +43,25 @@ work=$(mktemp -d)
 failures=0
 background=()
 lock_taken=false
+silent_provider=false
 
 admin() { docker compose exec -T postgres psql -U postgres -d nexus -Atqc "$1"; }
+
+create_organization() { # create_organization <person> <name> <slug prefix>: prints its identifier
+  browser "$1" -X POST "$APP/app/api/v1/organizations" \
+    -H "X-XSRF-TOKEN: $(csrf_of "$1")" -H "Content-Type: application/json" \
+    -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
+    --data "{\"name\":\"$2\",\"slug\":\"$3-$laboratory_run\"}" \
+    | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'
+}
+
+hold_table() { # hold_table <table>: another session keeps it locked until release_database
+  docker compose exec -T -e PGAPPNAME=nexus-alerts-demo postgres psql -U postgres -d nexus -qc \
+    "begin; lock table public.$1 in access exclusive mode; select pg_sleep(1200);" \
+    > /dev/null 2>&1 &
+  background+=("$!")
+  sleep 2
+}
 
 release_database() {
   # Ends only the session this script opened, found by its application name.
@@ -54,6 +74,9 @@ cleanup() {
   release_database || true
   if [ "$lock_taken" = true ]; then
     admin "update public.databasechangeloglock set locked = false where id = 1" || true
+  fi
+  if [ "$silent_provider" = true ]; then
+    docker compose up --detach --no-build --no-deps app > /dev/null 2>&1 || true
   fi
   docker compose --profile observability start app tempo > /dev/null 2>&1 || true
   remove_laboratory_identities
@@ -151,6 +174,9 @@ browser() {
 
 sign_in() { # sign_in <person> <username>
   local authorization action callback
+  # A restarted application forgot the session and the provider did not: with the same cookies it
+  # would not show the form that this function fills.
+  rm -f "$work/$1"
   authorization=$(browser "$1" -o /dev/null -w '%{redirect_url}' "$APP/oauth2/authorization/keycloak")
   action=$(browser "$1" "$authorization" | tr -d '\n' \
     | sed -n 's/.*<form[^>]*id="kc-form-login"[^>]*action="\([^"]*\)".*/\1/p' | sed 's/&amp;/\&/g')
@@ -160,6 +186,8 @@ sign_in() { # sign_in <person> <username>
   browser "$1" -o /dev/null "$callback"
 }
 
+csrf_of() { awk '$6 == "XSRF-TOKEN" { v = $7 } END { print v }' "$work/$1"; }
+
 requests_group() {
   echo "== requests: the application restarts, so every counter starts again"
   local restarted burst locked tempo tokens
@@ -167,7 +195,7 @@ requests_group() {
   docker compose restart app > /dev/null 2>&1
   wait_for_application
   wait_for_new_process "$restarted"
-  check "PROM  the refusal counters exist before the first refusal" 8 \
+  check "PROM  the refusal counters exist before the first refusal" 9 \
     "$(value_of 'nexus_rate_limit_refused_total == 0')"
 
   # Three forged tokens per second until this group ends.
@@ -223,19 +251,11 @@ database_group() {
   wait_for_application
   create_laboratory_identities ana
   sign_in ana "$(username_of ana)"
-  organization=$(browser ana -X POST "$APP/app/api/v1/organizations" \
-    -H "X-XSRF-TOKEN: $(awk '$6 == "XSRF-TOKEN" { v = $7 } END { print v }' "$work/ana")" \
-    -H "Content-Type: application/json" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
-    --data "{\"name\":\"Alertas\",\"slug\":\"alertas-$laboratory_run\"}" \
-    | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+  organization=$(create_organization ana Alertas alertas)
   check "HTTP  the projects are readable before the lock" 200 \
     "$(browser ana -o /dev/null -w '%{http_code}' "$APP/app/api/v1/organizations/$organization/projects")"
 
-  docker compose exec -T -e PGAPPNAME=nexus-alerts-demo postgres psql -U postgres -d nexus -qc \
-    "begin; lock table public.projects in access exclusive mode; select pg_sleep(1200);" \
-    > /dev/null 2>&1 &
-  background+=("$!")
-  sleep 2
+  hold_table projects
   held=$(date +%s)
   # Sixteen readers for a pool of eight connections, each asking again as soon as it is answered.
   # They share one person, whose limit is 20 requests per second. The lock keeps them far below it
@@ -268,6 +288,61 @@ database_group() {
     "$(browser ana -o /dev/null -w '%{http_code}' "$APP/app/api/v1/organizations/$organization/projects")"
   for worker in "${background[@]}"; do kill "$worker" 2> /dev/null || true; done
   background=()
+}
+
+payments_group() {
+  echo "== payments: a card charged at a provider that stops answering"
+  local organization payment late stopped recovered _
+  create_laboratory_identities bia
+  sign_in bia "$(username_of bia)"
+  organization=$(create_organization bia Pagamentos pagamentos)
+  payment=$(browser bia -X POST "$APP/app/api/v1/organizations/$organization/payments" \
+    -H "X-XSRF-TOKEN: $(csrf_of bia)" -H "Content-Type: application/json" \
+    -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
+    --data '{"plan":"PRO","method":"CREDIT_CARD"}' | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+  # The first check comes a minute after the payment, and the provider is silent before that.
+  silent_provider=true
+  NEXUS_PAYMENTS_SIMULATED_SCENARIO="timeout" \
+    docker compose up --detach --no-build --no-deps app > /dev/null 2>&1
+  wait_for_application
+  # A payment never changes its date, and a trigger refuses it. Only here, only for this payment and
+  # only as the superuser of the laboratory, instead of waiting fifteen minutes.
+  check "SQL   the payment is now sixteen minutes old" 1 "$(admin "begin;
+    set local session_replication_role = replica;
+    with aged as (update public.payments set created_at = created_at - interval '16 minutes'
+      where id = '$payment' and status = 'PROCESSING' returning 1) select count(*) from aged;
+    commit;")"
+  late=$(date +%s)
+
+  echo "== payments: another session holds an exclusive lock on the queue of the reconciliation"
+  hold_table payment_checks
+  stopped=$(date +%s)
+
+  # The second rule looks ten minutes back, and an application this young is not judged before that.
+  fires NexusPaymentWithoutOutcome "$late" 300 350
+  fires NexusPaymentReconciliationStopped "$stopped" 570 660
+
+  echo "== payments: recovery, first of the reconciliation"
+  still_firing NexusPaymentWithoutOutcome NexusPaymentReconciliationStopped
+  release_database
+  recovered=$(date +%s)
+  clears NexusPaymentReconciliationStopped "$recovered" 90
+  still_firing NexusPaymentWithoutOutcome
+
+  echo "== payments: the provider answers again, and the owner opens the page of the payment"
+  docker compose up --detach --no-build --no-deps app > /dev/null 2>&1
+  silent_provider=false
+  wait_for_application
+  sign_in bia "$(username_of bia)"
+  recovered=$(date +%s)
+  for _ in $(seq 20); do
+    if grep -q '"status":"CONFIRMED"' <<< "$(browser bia \
+      "$APP/app/api/v1/organizations/$organization/payments/$payment")"; then break; fi
+    sleep 3
+  done
+  check "HTTP  the payment is confirmed without anybody touching it" CONFIRMED \
+    "$(admin "select status from public.payments where id = '$payment'")"
+  clears NexusPaymentWithoutOutcome "$recovered" 120
 }
 
 application_group() {
@@ -305,7 +380,7 @@ check "PROM  no alert before the symptoms" "" "$(firing)"
 check "PROM  no notification channel: a fired alert is seen, not delivered" 0 \
   "$(get "$PROM/api/v1/alertmanagers" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["data"]["activeAlertmanagers"]))')"
 
-for group in "${@:-requests database application}"; do
+for group in "${@:-requests database payments application}"; do
   for name in $group; do "${name}_group"; done
 done
 

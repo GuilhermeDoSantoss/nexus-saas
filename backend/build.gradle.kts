@@ -160,6 +160,7 @@ tasks.test {
         "docs/operations/runbooks/noisy-neighbor.md",
         "docs/operations/runbooks/authentication-diagnosis.md",
         "docs/operations/runbooks/migration-failure.md",
+        "docs/operations/runbooks/payment-without-outcome.md",
         "docs/operations/runbooks/observability-stack-failure.md",
     )
 }

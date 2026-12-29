@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <ul>
  *   <li>every alert names a runbook, and the runbook exists: an alert without a procedure is not
  *       created;
- *   <li>every dashboard panel states the question it answers, and dashboards have unique ids;
+ *   <li>every dashboard and panel says what it answers, and dashboards have unique ids;
  *   <li>no query of a dashboard or an alert groups or filters by a high-cardinality label (tenant,
  *       identity, project, user, raw path): such a label would multiply the series per customer and
  *       expose who is who in a shared tool;
@@ -86,6 +86,7 @@ class ObservabilityConfigurationFilesTest {
           .isFalse();
       for (JsonNode panel : dashboard.get("panels")) {
         String title = panel.get("title").asString();
+        assertThat(panel.get("description").asString()).as("question of %s", title).isNotBlank();
         assertThat(panel.get("targets")).as("queries of %s", title).isNotEmpty();
         for (JsonNode target : panel.get("targets")) {
           String expr = target.get("expr").asString();

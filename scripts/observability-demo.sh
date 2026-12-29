@@ -10,7 +10,7 @@
 #   logs:    the same request's structured log line is in Loki, joined by correlation and trace id;
 #            no credential, JWT or e-mail address appears in any line Loki holds (OBS-01);
 #   Grafana: the four dashboards and the three data sources are provisioned, as code;
-#   alerts:  the ten rules are loaded, each with its runbook, and the stack scrapes its own five
+#   alerts:  the twelve rules are loaded, each with its runbook, and the stack scrapes its own five
 #            components. That each alert really fires, and when, is measured by
 #            scripts/observability-alerts-demo.sh.
 #
@@ -110,9 +110,12 @@ check "PROM  problems by status and code" true \
   "$([ "$(series 'nexus_http_problems_total{code="auth.authentication_required"}')" -gt 0 ] && echo true || echo false)"
 check "PROM  the organization is counted as a business event" true \
   "$([ "$(series 'nexus_audit_events_total{action="organization.provisioned"} > 0')" -gt 0 ] && echo true || echo false)"
-check "PROM  a refusal counter for each of the eight limits, from zero" 8 \
+check "PROM  a refusal counter for each of the nine limits, from zero" 9 \
   "$(series 'nexus_rate_limit_refused_total')"
 check "PROM  the migration lock is reported, and free" 1 "$(series 'nexus_migration_lock_held == 0')"
+check "PROM  no payment is without an outcome for too long" 1 "$(series 'nexus_payments_overdue == 0')"
+check "PROM  the reconciliation of payments runs, and its rounds end well" true \
+  "$([ "$(series 'tasks_scheduled_execution_seconds_count{code_namespace=~".*PaymentReconciliationJob",outcome="SUCCESS"} > 0')" -gt 0 ] && echo true || echo false)"
 check "PROM  the stack scrapes the application's metrics and its own five components" 6 \
   "$(series 'up == 1')"
 check "PROM  no series carries a tenant, identity or user label" 0 \
@@ -161,7 +164,7 @@ check "GRAFANA Prometheus, Tempo and Loki data sources" "loki prometheus tempo" 
   "$(get "$GRAFANA/api/datasources" | python3 -c 'import json,sys; print(" ".join(sorted(d["uid"] for d in json.load(sys.stdin))))')"
 
 echo "== PROM  alert rules loaded, each with its runbook"
-check "PROM  ten alert rules" 10 \
+check "PROM  twelve alert rules" 12 \
   "$(get "$PROM/api/v1/rules" | python3 -c 'import json,sys; print(sum(len(g["rules"]) for g in json.load(sys.stdin)["data"]["groups"]))')"
 check "PROM  every rule names a runbook" 0 \
   "$(get "$PROM/api/v1/rules" | python3 -c '
