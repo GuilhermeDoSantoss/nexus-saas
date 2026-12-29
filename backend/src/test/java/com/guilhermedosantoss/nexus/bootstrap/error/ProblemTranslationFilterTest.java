@@ -3,8 +3,10 @@ package com.guilhermedosantoss.nexus.bootstrap.error;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.guilhermedosantoss.nexus.bootstrap.web.ApiResponseHeaders;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -72,6 +74,30 @@ class ProblemTranslationFilterTest {
     new ProblemTranslationFilter(rendering).doFilter(request, response, writesThenFails);
 
     assertThat(response.getContentAsString()).isEmpty();
+  }
+
+  /**
+   * A filter that refuses before the security chains leaves an answer no chain gave headers to.
+   * What a chain did write stays: a second policy would be enforced together with the first.
+   */
+  @Test
+  void securityHeadersNoChainWroteAreAddedAndTheOthersKept() throws Exception {
+    FilterChain refusedInsideAChain =
+        (req, res) -> {
+          ((HttpServletResponse) res).setHeader("Content-Security-Policy", "policy of the chain");
+          throw new IllegalStateException("refused");
+        };
+
+    new ProblemTranslationFilter(rendering).doFilter(request, response, refusedInsideAChain);
+
+    assertThat(response.getHeaders("Content-Security-Policy"))
+        .containsExactly("policy of the chain");
+    ApiResponseHeaders.outsideTheSecurityChains()
+        .forEach((name, value) -> {
+          if (!"Content-Security-Policy".equals(name)) {
+            assertThat(response.getHeaders(name)).as(name).containsExactly(value);
+          }
+        });
   }
 
   /** Nothing can be rewritten once the status line is on the wire; the container must decide. */

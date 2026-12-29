@@ -15,7 +15,7 @@ import { expect, test } from '@playwright/test';
 import { DOCUMENT_CONTENT_SECURITY_POLICY } from '../../../content-security-policy.js';
 import { expectAccessible } from '../support/accessibility.js';
 import { watchConsole } from '../support/console.js';
-import { ANA, signIn } from '../support/sign-in.js';
+import { ANA, finishSignIn, signIn } from '../support/sign-in.js';
 
 /** The pages behind the sign-in, by the address the application serves each one at. */
 const INTERNAL_PAGES = [
@@ -102,12 +102,82 @@ test.describe('interface served by the application', () => {
       '/audit.html',
       '/settings.html',
       '/invitation.html',
+      '/not-found.html',
+      '/sign-in-failed.html',
+      '/unavailable.html',
       '/styleguide',
       '/styleguide.html',
     ]) {
       const response = await request.get(path, { maxRedirects: 0 });
       expect(response.status(), path).toBeGreaterThanOrEqual(400);
       expect(await response.text(), path).not.toContain('<!doctype html>');
+    }
+  });
+});
+
+test.describe('pages of a refusal, sent in the place of what was asked for', () => {
+  test('an address that does not exist is a page that leads back to the start', async ({
+    page,
+  }) => {
+    const answer = await page.goto('/organizacoes?view=list');
+
+    // The address stays on screen and the status is the one a program receives: 401, because the
+    // application does not tell a visitor which addresses exist.
+    await expect(page).toHaveURL(/\/organizacoes\?view=list$/);
+    expect(answer?.status()).toBe(401);
+    expect(answer?.headers()['content-security-policy']).toBe(DOCUMENT_CONTENT_SECURITY_POLICY);
+    expect(answer?.headers()['cache-control']).toContain('no-store');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Página não encontrada');
+    // Its files arrived under that policy: the typeface is the last of them.
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => document.fonts.check('16px "Inter Variable"'))).toBe(true);
+    await expectAccessible(page);
+
+    await page.getByRole('link', { name: 'Ir para o início' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('link', { name: 'Entrar' }).first()).toBeVisible();
+  });
+
+  /**
+   * What a person meets when they return with a sign-in that is no longer pending: the "back" of
+   * the browser after signing in, a form left open for too long, an address kept in the history.
+   */
+  test('a sign-in that cannot be finished is a page from which the person signs in', async ({
+    page,
+  }) => {
+    const answer = await page.goto(
+      '/login/oauth2/code/keycloak?state=not-pending&code=already-used',
+    );
+
+    expect(answer?.status()).toBe(401);
+    expect(answer?.headers()['content-security-policy']).toBe(DOCUMENT_CONTENT_SECURITY_POLICY);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Não foi possível concluir a entrada',
+    );
+    // The code to give to support is the identifier of this very request.
+    await expect(page.locator('.nx-code')).toHaveText(answer?.headers()['x-correlation-id'] ?? '');
+    await expect(page.getByRole('main')).not.toContainText('already-used');
+    await expectAccessible(page);
+
+    await page.getByRole('link', { name: 'Entrar novamente' }).click();
+    await finishSignIn(page);
+    await expect(page.getByRole('button', { name: `Menu da conta de ${ANA.name}` })).toBeVisible();
+
+    // Signed in, an address that does not exist and an old return of the sign-in lead to the start
+    // of whoever has a session: neither refusal ended it.
+    for (const [address, title] of [
+      ['/endereco-antigo', 'Página não encontrada'],
+      [
+        '/login/oauth2/code/keycloak?state=not-pending&code=already-used',
+        'Não foi possível concluir a entrada',
+      ],
+    ]) {
+      await page.goto(address);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+      await page.getByRole('link', { name: 'Ir para o início' }).click();
+      await expect(
+        page.getByRole('button', { name: `Menu da conta de ${ANA.name}` }),
+      ).toBeVisible();
     }
   });
 });

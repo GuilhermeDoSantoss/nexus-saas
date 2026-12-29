@@ -1,0 +1,87 @@
+<!doctype html>
+<!--
+  What a person receives when the application could not answer the address they opened: a failure
+  of its own, a dependency that is down, or a limit of requests that was reached. The backend
+  sends it in the place of the page, with the status of the refusal and, when there is one, the
+  time to wait in the Retry-After header (ProblemRepresentation, in the backend).
+
+  One text for all of them because what the person can do is the same: wait and reload. Reloading is
+  asked for in words, and no link stands for it, because no link can do it: a reference to the same
+  address drops the fragment, which in an invitation link is the invitation itself. For the same
+  reason this page has no "skip to content" link, which would write its own fragment over that one;
+  there is a single link before the content.
+
+  This page may arrive when nothing else does, its style sheet included, so it is only text and
+  links and reads well without styles. No script. The mark in double braces is filled in by the
+  backend with the identifier of the request (ErrorPages).
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="robots" content="noindex" />
+    <title>O Nexus não conseguiu atender agora · Nexus</title>
+    <link rel="icon" type="image/svg+xml" href="/src/shared/brand/nexus-mark.svg" />
+    <link rel="stylesheet" href="/src/shared/styles/main.css" />
+  </head>
+  <body>
+    <header class="nx-app-header">
+      <div class="nx-container nx-app-header__bar">
+        <a class="nx-brand" href="/home" aria-label="Nexus, página inicial">
+          <img
+            class="nx-brand__mark"
+            src="/src/shared/brand/nexus-mark.svg"
+            alt=""
+            width="28"
+            height="28"
+          />
+          <span class="nx-brand__name">Nexus</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="nx-main">
+      <div class="nx-container nx-container--narrow">
+        <div class="nx-empty-state">
+          <span class="nx-empty-state__icon">
+            <svg
+              class="nx-icon nx-icon--lg"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              width="24"
+              height="24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057" />
+              <path d="M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78" />
+              <path d="m2 2 20 20" />
+            </svg>
+          </span>
+          <h1 class="nx-empty-state__title">O Nexus não conseguiu atender agora</h1>
+          <p class="nx-empty-state__description">
+            O serviço está indisponível ou recebeu pedidos demais em pouco tempo. Aguarde alguns
+            instantes e atualize a página.
+          </p>
+          <p class="nx-empty-state__description">
+            Se o problema continuar, informe o código de suporte a quem administra o serviço.
+          </p>
+          <div class="nx-empty-state__actions">
+            <a class="btn btn-secondary" href="/home">Ir para o início</a>
+          </div>
+          <p class="small nx-empty-state__description">
+            Código de suporte:
+            <span class="nx-code">{{supportCode}}</span>
+          </p>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

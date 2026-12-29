@@ -1,0 +1,79 @@
+<!doctype html>
+<!--
+  What a person receives when the address they opened leads nowhere. It has no address of its own:
+  the backend sends it in the place of the page that does not exist, with the status of the
+  refusal (ProblemRepresentation, in the backend).
+
+  No script: the page needs none, and an address that leads nowhere should not start the session
+  of the interface. The way out is /home, which is right with or without a session: it takes the
+  signed-in person to their organizations and everyone else to the entry page.
+
+  It says "does not exist or cannot be opened" because the backend does not tell the two apart to
+  whoever is not signed in, and the page must not claim more than the answer does.
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="robots" content="noindex" />
+    <title>Página não encontrada · Nexus</title>
+    <link rel="icon" type="image/svg+xml" href="/src/shared/brand/nexus-mark.svg" />
+    <link rel="stylesheet" href="/src/shared/styles/main.css" />
+  </head>
+  <body>
+    <a class="nx-skip-link" href="#main">Ir para o conteúdo</a>
+
+    <header class="nx-app-header">
+      <div class="nx-container nx-app-header__bar">
+        <a class="nx-brand" href="/home" aria-label="Nexus, página inicial">
+          <img
+            class="nx-brand__mark"
+            src="/src/shared/brand/nexus-mark.svg"
+            alt=""
+            width="28"
+            height="28"
+          />
+          <span class="nx-brand__name">Nexus</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="nx-main" id="main" tabindex="-1">
+      <div class="nx-container nx-container--narrow">
+        <div class="nx-empty-state">
+          <span class="nx-empty-state__icon">
+            <svg
+              class="nx-icon nx-icon--lg"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              width="24"
+              height="24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="m13.5 8.5-5 5" />
+              <path d="m8.5 8.5 5 5" />
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+          </span>
+          <h1 class="nx-empty-state__title">Página não encontrada</h1>
+          <p class="nx-empty-state__description">
+            Este endereço não existe ou não pode ser aberto. Confira se ele está completo ou volte
+            ao início.
+          </p>
+          <div class="nx-empty-state__actions">
+            <a class="btn btn-primary" href="/home">Ir para o início</a>
+          </div>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

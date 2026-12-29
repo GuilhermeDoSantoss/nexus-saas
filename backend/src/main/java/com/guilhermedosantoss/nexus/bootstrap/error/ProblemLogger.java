@@ -64,7 +64,7 @@ class ProblemLogger {
   void record(ProblemDetail problem, HttpServletRequest request, Throwable cause) {
     int status = problem.getStatus();
     Object code = problem.getProperties() == null ? null : problem.getProperties().get("code");
-    String method = request.getMethod();
+    String method = OriginalRequest.methodOf(request);
     String route = routeOf(request);
     problems(status, String.valueOf(code)).increment();
 

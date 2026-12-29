@@ -9,6 +9,7 @@ import ch.qos.logback.core.read.ListAppender;
 import com.guilhermedosantoss.nexus.bootstrap.security.IntegrationRoute;
 import com.guilhermedosantoss.nexus.bootstrap.security.IntegrationRouteCatalog;
 import com.guilhermedosantoss.nexus.bootstrap.security.IntegrationScope;
+import com.guilhermedosantoss.nexus.bootstrap.web.PageResponseHeaders;
 import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCategory;
 import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
@@ -563,6 +564,26 @@ class ProblemDetailsIntegrationTest {
     assertThat(problem.code()).isEqualTo("platform.internal_error");
     assertThat(problem.rawBody()).doesNotContain(INTERNAL_MARKER);
     assertThat(containerFailures()).isNotEmpty();
+  }
+
+  /**
+   * The same failure for a person who opened a page. The chain already wrote its own headers when
+   * the container renders the error, so this is where two content security policies could end up in
+   * one answer; the browser would enforce both, and the page would lose its styles.
+   */
+  @Test
+  void anErrorThatReachesTheContainerIsAnsweredToAPersonWithOnePolicy() {
+    HttpResponse<String> response =
+        http.exchange(
+            "GET", "/home", Map.of("Accept", "text/html", FailingFilter.TRIGGER, "error"), null);
+
+    assertThat(response.statusCode()).isEqualTo(500);
+    assertThat(response.body())
+        .contains("Unavailable error fixture")
+        .doesNotContain(INTERNAL_MARKER);
+    assertThat(response.headers().allValues("Content-Security-Policy"))
+        .containsExactly(PageResponseHeaders.CONTENT_SECURITY_POLICY);
+    assertThat(response.headers().allValues("X-Frame-Options")).containsExactly("DENY");
   }
 
   // ---------------------------------------------------------------- correlation id

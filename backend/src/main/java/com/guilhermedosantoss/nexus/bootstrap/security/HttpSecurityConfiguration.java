@@ -84,7 +84,8 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * except on the pages, which have their own ({@link #pageHeaders}). The request body limit applies
  * before any chain ({@link RequestBodyLimitFilter}).
  *
- * <p>A request refused by any chain is answered with the application's error document (RFC 9457).
+ * <p>A request refused by any chain is answered with the application's error document (RFC 9457),
+ * or with a page when a person opened the address in a browser; the status is the same either way.
  * The refusal happens before Spring MVC, so each chain delegates to the MVC exception resolver
  * through {@link ProblemAuthenticationEntryPoint} and {@link ProblemAccessDeniedHandler} instead of
  * writing a body of its own; the format is defined in one place only.

@@ -168,6 +168,20 @@ const PAGES = [
     prepare: (page) => answerSession(page, signedOut()),
     ready: (page) => page.getByRole('link', { name: 'Entrar em nova aba' }),
   },
+  // The pages of a refusal: static, so ready as soon as they are open.
+  ...[
+    ['not found', '/not-found', 'Ir para o início'],
+    ['sign-in failed', '/sign-in-failed', 'Entrar novamente'],
+    // Without a skip link on purpose: its fragment would replace the one of the address the person
+    // was opening, which may be an invitation.
+    ['unavailable', '/unavailable', 'Ir para o início', false],
+  ].map(([name, path, wayOut, skipLink]) => ({
+    name,
+    path,
+    prepare: async () => {},
+    ready: (page) => page.getByRole('link', { name: wayOut }),
+    skipLink,
+  })),
 ];
 
 test.describe('internal pages with the keyboard', () => {
@@ -177,7 +191,9 @@ test.describe('internal pages with the keyboard', () => {
     await withCsrfCookie(context, baseURL);
   });
 
-  for (const { name, path, prepare, ready, presses = DEFAULT_PRESSES } of PAGES) {
+  for (const entry of PAGES) {
+    const { name, path, prepare, ready, presses = DEFAULT_PRESSES, skipLink = true } = entry;
+
     test(`${name}: every keyboard stop shows a focus indicator`, async ({ page }) => {
       await prepare(page);
       await page.goto(path);
@@ -197,6 +213,10 @@ test.describe('internal pages with the keyboard', () => {
       expect(withoutIndicator).toEqual([]);
       expect(await stopsNeverFocused(page)).toEqual([]);
     });
+
+    if (!skipLink) {
+      continue;
+    }
 
     test(`${name}: the skip link is the first stop and leads to the content`, async ({ page }) => {
       await prepare(page);

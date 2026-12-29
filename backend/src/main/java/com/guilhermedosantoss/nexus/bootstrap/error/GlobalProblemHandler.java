@@ -40,8 +40,9 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
- * The only exception handler of the application: every failure, whatever its origin, leaves as an
- * RFC 9457 problem built by {@link ProblemDetailFactory}.
+ * The only exception handler of the application: every failure, whatever its origin, becomes an RFC
+ * 9457 problem built by {@link ProblemDetailFactory}. It leaves as that JSON document, or as a page
+ * when a person opened the address in a browser ({@link ProblemRepresentation}).
  *
  * <p>Failures are grouped by origin, and each group is translated differently:
  *
@@ -78,10 +79,15 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
 
   private final ProblemDetailFactory problems;
   private final ProblemLogger problemLogger;
+  private final ProblemRepresentation representation;
 
-  GlobalProblemHandler(ProblemDetailFactory problems, ProblemLogger problemLogger) {
+  GlobalProblemHandler(
+      ProblemDetailFactory problems,
+      ProblemLogger problemLogger,
+      ProblemRepresentation representation) {
     this.problems = problems;
     this.problemLogger = problemLogger;
+    this.representation = representation;
   }
 
   /**
@@ -111,6 +117,17 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
     passThroughIfCommitted(exception);
     return super.handleExceptionInternal(
         exception, problem, headers, HttpStatusCode.valueOf(problem.getStatus()), webRequest);
+  }
+
+  /**
+   * Last step of the base class, which would send the body as it is. The body is always the problem
+   * built above; what is decided here is the format it leaves in.
+   */
+  @Override
+  protected ResponseEntity<Object> createResponseEntity(
+      Object body, HttpHeaders headers, HttpStatusCode status, WebRequest webRequest) {
+    return representation.of(
+        (ProblemDetail) body, headers, ((ServletWebRequest) webRequest).getRequest());
   }
 
   /** Problem for a request the framework refused as a client error. */
@@ -151,8 +168,7 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
 
   /** Domain and application failures: the module already decided what the caller may know. */
   @ExceptionHandler(NexusException.class)
-  ResponseEntity<ProblemDetail> handleBusinessFailure(
-      NexusException failure, HttpServletRequest request) {
+  ResponseEntity<Object> handleBusinessFailure(NexusException failure, HttpServletRequest request) {
     ProblemType type = ProblemType.of(failure.category());
     ProblemDetail problem = problems.create(type, failure.code(), failure.detail(), request);
     return respond(problem, request, failure);
@@ -173,7 +189,7 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
    * BrowserSessionExpiredException}) is {@code auth.session_expired}.
    */
   @ExceptionHandler(AuthenticationException.class)
-  ResponseEntity<ProblemDetail> handleAuthenticationFailure(
+  ResponseEntity<Object> handleAuthenticationFailure(
       AuthenticationException failure, HttpServletRequest request) {
     PlatformError error =
         switch (failure) {
@@ -201,7 +217,7 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
    * operation denied by authorization cannot be retried.
    */
   @ExceptionHandler(AccessDeniedException.class)
-  ResponseEntity<ProblemDetail> handleAccessDenied(
+  ResponseEntity<Object> handleAccessDenied(
       AccessDeniedException failure, HttpServletRequest request) {
     PlatformError error =
         failure instanceof CsrfException
@@ -215,7 +231,7 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
    * controller (declared length) or while a converter read it. Same answer either way.
    */
   @ExceptionHandler(RequestBodyTooLargeException.class)
-  ResponseEntity<ProblemDetail> handleBodyTooLarge(
+  ResponseEntity<Object> handleBodyTooLarge(
       RequestBodyTooLargeException failure, HttpServletRequest request) {
     return respond(problems.create(PlatformError.BODY_TOO_LARGE, request), request, failure);
   }
@@ -225,14 +241,14 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
    * seconds to wait (RFC 9110, section 10.2.3); a client that waits that long is admitted.
    */
   @ExceptionHandler(RequestRateLimitedException.class)
-  ResponseEntity<ProblemDetail> handleRateLimited(
+  ResponseEntity<Object> handleRateLimited(
       RequestRateLimitedException failure, HttpServletRequest request) {
     ProblemDetail problem = problems.create(PlatformError.RATE_LIMITED, request);
     problemLogger.record(problem, request, failure);
     passThroughIfCommitted(failure);
-    return ResponseEntity.status(problem.getStatus())
-        .header(HttpHeaders.RETRY_AFTER, Long.toString(failure.retryAfterSeconds()))
-        .body(problem);
+    HttpHeaders headers = new HttpHeaders();
+    headers.set(HttpHeaders.RETRY_AFTER, Long.toString(failure.retryAfterSeconds()));
+    return representation.of(problem, headers, request);
   }
 
   /**
@@ -246,7 +262,7 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
    * provoke at will. The message is not published: it quotes the undecodable value.
    */
   @ExceptionHandler(InvalidParameterException.class)
-  ResponseEntity<ProblemDetail> handleUndecodableParameters(
+  ResponseEntity<Object> handleUndecodableParameters(
       InvalidParameterException failure, HttpServletRequest request) {
     HttpStatusCode reported = HttpStatusCode.valueOf(failure.getErrorCode());
     ProblemDetail problem =
@@ -270,7 +286,7 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
     CannotCreateTransactionException.class,
     TransientDataAccessException.class
   })
-  ResponseEntity<ProblemDetail> handleDependencyUnavailable(
+  ResponseEntity<Object> handleDependencyUnavailable(
       Exception failure, HttpServletRequest request) {
     return respond(
         problems.create(PlatformError.DEPENDENCY_UNAVAILABLE, request), request, failure);
@@ -281,15 +297,15 @@ class GlobalProblemHandler extends ResponseEntityExceptionHandler {
    * id; the exception goes to the log with its stack trace.
    */
   @ExceptionHandler(Exception.class)
-  ResponseEntity<ProblemDetail> handleUnexpected(Exception failure, HttpServletRequest request) {
+  ResponseEntity<Object> handleUnexpected(Exception failure, HttpServletRequest request) {
     return respond(problems.create(PlatformError.INTERNAL_ERROR, request), request, failure);
   }
 
-  private ResponseEntity<ProblemDetail> respond(
+  private ResponseEntity<Object> respond(
       ProblemDetail problem, HttpServletRequest request, Exception cause) {
     problemLogger.record(problem, request, cause);
     passThroughIfCommitted(cause);
-    return ResponseEntity.status(problem.getStatus()).body(problem);
+    return representation.of(problem, HttpHeaders.EMPTY, request);
   }
 
   /**

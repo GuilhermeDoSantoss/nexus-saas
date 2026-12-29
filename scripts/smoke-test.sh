@@ -187,6 +187,33 @@ else
     "$missing of $asset_count missing or not immutable"
 fi
 
+# The same refusal, asked for by a person who opened the address in a browser: a page of the
+# interface, with the status and under the policy of the pages, and the support code filled in. The
+# probes above ask for no format and are answered with JSON, which is the other half of the rule.
+expect_error_page() { # expect_error_page <description> <status> <title> <address>
+  description=$1
+  answer=$(curl -sS --noproxy '*' --max-time 10 -i -H 'Accept: text/html,*/*;q=0.8' "$4" \
+    | tr -d '\r' || true)
+  status=$(printf '%s\n' "$answer" | sed -n '1s/^[^ ]* \([0-9]*\).*/\1/p')
+  policies=$(printf '%s\n' "$answer" | grep -ci '^content-security-policy:' || true)
+  policy=$(printf '%s\n' "$answer" | sed -n 's/^[Cc]ontent-[Ss]ecurity-[Pp]olicy: *//p' | head -n 1)
+  if [ "$status" != "$2" ]; then
+    report fail "$description" "expected HTTP $2, got HTTP ${status:-<none>}"
+  elif ! printf '%s\n' "$answer" | grep -q "<title>$3"; then
+    report fail "$description" "the page titled '$3' was not served"
+  elif [ "$policies" != 1 ] || [ "$policy" != "$expected_policy" ]; then
+    report fail "$description" "$policies policies, the first '${policy:-<none>}'"
+  elif printf '%s\n' "$answer" | grep -q '{{'; then
+    report fail "$description" "the support code was not filled in"
+  else
+    report ok "$description" "HTTP $status, page '$3'"
+  fi
+}
+expect_error_page "an address that does not exist is a page for a person" 401 \
+  "Página não encontrada" "$APP_URL/console"
+expect_error_page "a refused sign-in is a page for a person" 401 \
+  "Não foi possível concluir a entrada" "$APP_URL/login/oauth2/code/keycloak?state=smoke&code=smoke"
+
 echo "== Identity provider"
 expect_status "realm discovery document is served" 200 "$REALM_URL/.well-known/openid-configuration"
 issuer=$(curl -sS --noproxy '*' --max-time 10 "$REALM_URL/.well-known/openid-configuration" \

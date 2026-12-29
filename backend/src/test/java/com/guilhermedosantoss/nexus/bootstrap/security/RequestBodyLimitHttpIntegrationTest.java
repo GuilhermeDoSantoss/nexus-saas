@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.bootstrap.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.bootstrap.web.ApiResponseHeaders;
 import com.guilhermedosantoss.nexus.testsupport.BrowserSession;
 import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
@@ -57,6 +58,10 @@ class RequestBodyLimitHttpIntegrationTest {
     ProblemDocument problem = ProblemDocument.of(response);
     assertThat(problem.type()).isEqualTo("/problems/content-too-large");
     assertThat(problem.code()).isEqualTo("request.body_too_large");
+    // No chain ran to write its headers, and the answer has them all the same.
+    ApiResponseHeaders.outsideTheSecurityChains()
+        .forEach((name, value) ->
+            assertThat(response.headers().allValues(name)).as(name).containsExactly(value));
   }
 
   /**

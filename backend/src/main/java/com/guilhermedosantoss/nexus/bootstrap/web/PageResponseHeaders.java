@@ -1,5 +1,8 @@
 package com.guilhermedosantoss.nexus.bootstrap.web;
 
+import java.nio.charset.StandardCharsets;
+import org.springframework.http.MediaType;
+
 /**
  * Security headers of the pages and of the files they load, where they differ from the ones of the
  * JSON answers ({@link ApiResponseHeaders}).
@@ -36,6 +39,10 @@ public final class PageResponseHeaders {
       "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
           + "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
           + "form-action 'none'";
+
+  /** Media type of every document of the interface, declared with its encoding. */
+  public static final MediaType CONTENT_TYPE =
+      new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8);
 
   private PageResponseHeaders() {}
 }

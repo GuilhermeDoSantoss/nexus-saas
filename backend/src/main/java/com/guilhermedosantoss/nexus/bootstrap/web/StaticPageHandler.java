@@ -3,7 +3,6 @@ package com.guilhermedosantoss.nexus.bootstrap.web;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -11,7 +10,6 @@ import java.util.List;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
 import org.springframework.web.HttpRequestHandler;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.context.request.ServletWebRequest;
@@ -36,9 +34,6 @@ final class StaticPageHandler implements HttpRequestHandler {
 
   private static final List<String> ALLOWED_METHODS =
       List.of(HttpMethod.GET.name(), HttpMethod.HEAD.name());
-
-  private static final String CONTENT_TYPE =
-      new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8).toString();
 
   private final byte[] document;
   private final String entityTag;
@@ -71,7 +66,7 @@ final class StaticPageHandler implements HttpRequestHandler {
     if (new ServletWebRequest(request, response).checkNotModified(entityTag)) {
       return;
     }
-    response.setContentType(CONTENT_TYPE);
+    response.setContentType(PageResponseHeaders.CONTENT_TYPE.toString());
     response.setContentLength(document.length);
     if (HttpMethod.GET.matches(request.getMethod())) {
       response.getOutputStream().write(document);

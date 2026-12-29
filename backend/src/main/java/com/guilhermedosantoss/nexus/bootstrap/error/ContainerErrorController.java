@@ -1,9 +1,12 @@
 package com.guilhermedosantoss.nexus.bootstrap.error;
 
+import com.guilhermedosantoss.nexus.bootstrap.web.ApiResponseHeaders;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.webmvc.error.ErrorController;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -33,10 +36,15 @@ class ContainerErrorController implements ErrorController {
 
   private final ProblemDetailFactory problems;
   private final ProblemLogger problemLogger;
+  private final ProblemRepresentation representation;
 
-  ContainerErrorController(ProblemDetailFactory problems, ProblemLogger problemLogger) {
+  ContainerErrorController(
+      ProblemDetailFactory problems,
+      ProblemLogger problemLogger,
+      ProblemRepresentation representation) {
     this.problems = problems;
     this.problemLogger = problemLogger;
+    this.representation = representation;
   }
 
   /**
@@ -52,7 +60,11 @@ class ContainerErrorController implements ErrorController {
    * @throws Exception the original failure, for the global handler to translate
    */
   @RequestMapping("${spring.web.error.path:/error}")
-  ResponseEntity<ProblemDetail> handle(HttpServletRequest request) throws Exception {
+  ResponseEntity<Object> handle(HttpServletRequest request, HttpServletResponse response)
+      throws Exception {
+    // The HTTP firewall refuses a request before a chain is chosen, and the filter that writes the
+    // security headers does not run again during this dispatch.
+    ApiResponseHeaders.addMissingTo(response);
     Throwable failure = (Throwable) request.getAttribute(RequestDispatcher.ERROR_EXCEPTION);
     while (failure instanceof ServletException wrapper && wrapper.getCause() != null) {
       // Filters report failures wrapped by the container; the cause is what must be classified.
@@ -66,7 +78,7 @@ class ContainerErrorController implements ErrorController {
     // during the ERROR dispatch leaves the caller with an empty response.
     ProblemDetail problem = problems.forStatus(statusOf(request, failure), request);
     problemLogger.record(problem, request, failure);
-    return ResponseEntity.status(problem.getStatus()).body(problem);
+    return representation.of(problem, HttpHeaders.EMPTY, request);
   }
 
   private static HttpStatusCode statusOf(HttpServletRequest request, Throwable failure) {

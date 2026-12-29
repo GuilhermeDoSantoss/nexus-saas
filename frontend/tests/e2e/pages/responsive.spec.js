@@ -414,6 +414,24 @@ const PAGES = [
     ready: 'Você recebeu um convite para o Nexus',
   },
   {
+    name: 'not-found',
+    path: '/not-found',
+    session: signedOut,
+    ready: 'Página não encontrada',
+  },
+  {
+    name: 'sign-in-failed',
+    path: '/sign-in-failed',
+    session: signedOut,
+    ready: 'Não foi possível concluir a entrada',
+  },
+  {
+    name: 'unavailable',
+    path: '/unavailable',
+    session: signedOut,
+    ready: 'O Nexus não conseguiu atender agora',
+  },
+  {
     name: 'styleguide',
     path: '/styleguide',
     origin: DEVELOPMENT_URL,
