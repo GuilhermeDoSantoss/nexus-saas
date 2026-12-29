@@ -73,15 +73,15 @@ flowchart LR
 
 ## 5. Premissas válidas para todos os artefatos
 
-1. Planos: FREE com até 5 projetos ativos; PRO com até 50. Preço fictício proposto do PRO:
-   R$ 49,90 por 30 dias, pagamento único antecipado, sem renovação automática (**proposta
-   pendente de aprovação**).
+1. Planos: FREE com até 5 projetos ativos; PRO com até 50. Preço fictício do PRO: R$ 49,90 por 30
+   dias, pagamento único antecipado, sem renovação automática (aprovado para desenvolvimento e
+   homologação, `GOV-38`; sem cobrança real).
 2. Somente o OWNER contrata o PRO; o plano só é ativado depois de confirmação financeira
    verificada no servidor.
 3. Pagamentos ocorrem exclusivamente em **sandbox**. Nenhuma cobrança real.
-4. Detalhes do PagBank (endpoints, cabeçalhos, estados, cartões de teste) **não foram
-   verificados** nesta sessão; onde aparecem, estão marcados como "conforme documentação oficial
-   do PagBank, a validar".
+4. Detalhes do PagBank (endpoints, cabeçalhos, estados, cartões de teste) foram conferidos na
+   documentação oficial ([ADR-007](../adr/ADR-007-payment-integration-strategy.md)) e **não foram provados
+   em sandbox**.
 5. Importação CSV, webhooks de saída e feature flags são P1; SSO por tenant e ABAC são P2.
 6. Critérios de sucesso são **metas**. Status de UAT e de homologação: **não executado**.
 

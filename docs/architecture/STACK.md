@@ -172,8 +172,8 @@ executam com JUnit 6.0.3, Testcontainers 2.0.5 e ArchUnit 1.5.1 (este usado como
 
 ### 4.6 Contrato do PagBank: validado em documentação, não em sandbox
 
-A documentação oficial foi lida em 2026-12-20 e o resultado, com 31 referências e a lista do que
-é evidência parcial, está no [ADR-007](../adr/ADR-007-payment-integration-strategy.md). Nenhuma
+A documentação oficial foi lida em 2026-12-20 e reconferida em 2026-12-29; o resultado, com 31
+referências e a lista do que é evidência parcial, está no [ADR-007](../adr/ADR-007-payment-integration-strategy.md). Nenhuma
 chamada à API foi feita: não há credencial de sandbox configurada e nenhuma dependência de
 pagamento no build. A integração **não está homologada** (`PAY-00` no checklist).
 

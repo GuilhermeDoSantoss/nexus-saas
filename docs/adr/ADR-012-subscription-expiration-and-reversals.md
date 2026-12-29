@@ -1,7 +1,8 @@
 # ADR-012 — Expiração de assinatura, estornos e chargebacks
 
-- **Status:** Aceito para o P0 em 2026-12-25 (`GOV-14`); reversões financeiras e as pendências
-  de pagamentos listadas em "Decisão de 2026-12-25" continuam abertas
+- **Status:** Aceito para o P0 em 2026-12-25 (`GOV-14`); as pendências de pagamentos listadas em
+  "Decisão de 2026-12-25" foram decididas em 2026-12-27 (`GOV-39`, emenda abaixo). A automação das
+  reversões financeiras continua posterior ao P0
 - **Data:** 2026-12-20
 - **Capacidades afetadas:** Plans, Subscriptions & Quotas; Payment Processing; Project Management
 - **Prioridade:** P0 (expiração) · posterior ao P0 (reversões financeiras)
@@ -37,6 +38,23 @@ por pagamento e de uma regra explícita para o segundo período.
   por uma transação iniciada antes do fim do PRO que só obtém a trava depois dele e decide como FREE
   (`PlanValidityIntegrationTest`).
 - **D2:** a rotina que audita o vencimento (item 5 abaixo) fica para os pagamentos (`PAY`).
+
+## Emenda de 2026-12-27 (`GOV-38` e `GOV-39`)
+
+As pendências deixadas pela decisão de 2026-12-25 foram decididas pelo responsável. Conciliadas aqui
+em 2026-12-29, antes do primeiro código de pagamento:
+
+| Pendência | Decisão |
+|---|---|
+| Confirmação tardia | A confirmação financeira e a divergência são registradas sem perder histórico; nenhum período incompatível é ativado automaticamente; alerta e tratamento operacional |
+| Pagamentos simultâneos e sobreposição de períodos | Um segundo pagamento não cria um segundo período; a divergência é registrada e encaminhada ao procedimento de devolução |
+| Organização suspensa | O pagamento válido é confirmado e o período ativado; o bloqueio da organização continua |
+| Estorno e chargeback | No P0, procedimento operacional auditado, sem movimentar dinheiro real. A tabela "Cancelamento, estorno e chargeback" descreve o comportamento-alvo da automação, posterior ao P0 |
+| Retenção | Nenhum registro financeiro é excluído durante a homologação. A política definitiva precisa ser decidida antes de qualquer produção |
+
+Como cada regra entra no desenho dos pagamentos: [ADR-007](ADR-007-payment-integration-strategy.md),
+seção 12. Continua sem decisão se uma assinatura `SUSPENDED` pode voltar a `ACTIVE` e se um chargeback
+deve bloquear nova contratação: nenhum fluxo do P0 grava `SUSPENDED` em `subscriptions`.
 
 ## Decisão proposta
 
@@ -92,9 +110,8 @@ A comparação lado a lado — onde cada estado vive, gatilho, efeito no acesso,
 dados, e como se sai dele — está em
 [máquinas de estado](../architecture/data/state-machines.md#7-estados-que-não-se-confundem).
 
-Detalhe **não decidido** pelo responsável: se o período do PRO continua correndo enquanto a
-organização está suspensa. Padrão documentado até haver decisão: o período é de calendário e
-**não é pausado**; qualquer compensação comercial fica fora do P0.
+O período do PRO continua correndo enquanto a organização está suspensa (decidido em 2026-12-25,
+`GOV-14`): ele é de calendário e **não é pausado**; qualquer compensação comercial fica fora do P0.
 
 ### Nova contratação
 
@@ -160,7 +177,6 @@ O uso de relógio injetável (`java.time.Clock`) nos use cases é requisito para
 - Gatilho de `SUSPENDED` para a assinatura: o blueprint não o define; foi decidido em
   2026-12-20 (`GOV-15`) — estorno ou chargeback confirmado. Como o tratamento automatizado de
   reversões é posterior ao P0, nenhum fluxo do P0 grava `SUSPENDED` em `subscriptions`.
-- Não decididos: se o período do PRO corre durante a suspensão da organização (padrão: corre);
-  se uma assinatura `SUSPENDED` pode voltar a `ACTIVE` (por exemplo, disputa revertida) ou se a
-  única saída é uma nova contratação; se a nova contratação deve ser bloqueada depois de um
-  chargeback.
+- Não decididos: se uma assinatura `SUSPENDED` pode voltar a `ACTIVE` (por exemplo, disputa
+  revertida) ou se a única saída é uma nova contratação; se a nova contratação deve ser bloqueada
+  depois de um chargeback.

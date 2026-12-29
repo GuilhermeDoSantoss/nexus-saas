@@ -75,9 +75,9 @@ flowchart TB
 ## Limitações desta visão
 
 Os detalhes da integração com o PagBank (endpoints, cabeçalhos, estados e mecanismo de
-autenticidade das notificações) **não foram validados** contra a documentação oficial e devem
-ser confirmados antes da implementação. Cielo é considerada apenas como adapter alternativo
-futuro e por isso não aparece no contexto.
+autenticidade das notificações) foram conferidos na documentação oficial
+([ADR-007](../../adr/ADR-007-payment-integration-strategy.md)) e **não foram provados em sandbox**. Cielo é
+considerada apenas como adapter alternativo futuro e por isso não aparece no contexto.
 
 ## ADRs relacionados
 

@@ -174,7 +174,7 @@ Todos os valores são **metas a medir**, não resultados obtidos.
 | Q2 | A criação de projetos e tarefas pela API M2M aceitará `Idempotency-Key`? | Retentativas do SGC após timeout podem duplicar registros | Engenharia (API) |
 | Q3 | Quais escopos a API M2M expõe e com que granularidade? | Define o privilégio mínimo da credencial do SGC | Engenharia (IAM). **Respondida em parte (2026-12-21):** `projects:read` e `tasks:read`, um por recurso e ação, pedidos explicitamente pelo client; nenhum scope de escrita. A criação de tarefas pelo SGC (`VERT-FR-07`) exigirá `tasks:write`, que só entra com a aprovação dessa necessidade e a rota de criação ([ADR-004](../adr/ADR-004-oidc-bff-and-resource-server.md)) |
 | Q4 | Qual é o limite de requisições da API de integração? | O SGC emite lotes de ordens no início do mês | Engenharia (API) |
-| Q5 | O débito com 3DS funciona em sandbox com o cartão de teste disponível? | Limitações de sandbox ou emissor podem impedir a homologação desse método | Engenharia (PAY), conforme documentação oficial do PagBank, a validar |
+| Q5 | O débito com 3DS funciona em sandbox com o cartão de teste disponível? | Limitações de sandbox ou emissor podem impedir a homologação desse método | Engenharia (PAY). A documentação publica cartões de teste com e sem desafio; a prova depende do acesso ao sandbox (`EXT-03`) |
 | Q6 | Uma pessoa pode ter papéis diferentes por contrato (MANAGER em um, MEMBER em outro)? | O papel é por organização; coordenadores que executam em outro contrato ficam com poder além do necessário | Responsável pelo produto |
 | Q7 | A auditoria pode ser exportada para anexar ao fechamento? | Sônia precisa de evidência fora da ferramenta | Responsável pelo produto |
 

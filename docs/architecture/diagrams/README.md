@@ -37,7 +37,7 @@ com os status que usa, e o título da legenda explica o significado das setas da
 | Status | Rótulo na legenda | Borda | Significado |
 |---|---|---|---|
 | `implemented` | Implementado | contínua, 2 px | Existe no código e é exercitado por teste ou pipeline. |
-| `planned` | Planejado (P0) | tracejada | Faz parte do P0 e ainda não tem código. |
+| `planned` | Planejado (P0) | tracejada | Faz parte do P0 e ainda não funciona: não tem código, ou tem só uma parte dele, que o texto do nó diz qual é. |
 | `validation` | Em validação | pontilhada, 2,6 px | Documentação validada; homologação com o provedor pendente. |
 | `future` | Futuro (P1/P2) | traço-ponto, texto atenuado | Evolução posterior ao P0. |
 | `person` | Pessoa | contínua, cantos arredondados | Papel humano. Não carrega status. |
@@ -125,7 +125,7 @@ sobrevivem a um `git clone`. Os bytes das imagens não são comparados (ver seç
    classes de status não se aplicam, as cores vêm de `theme/<tema>.json` e o status é dito nas
    notas e na descrição acessível. Ponto e vírgula separa comandos nessa gramática: não usar `;`
    em textos de um diagrama de sequência.
-3. Marcar **todo** nó com uma classe de status ou neutra. O que não tem código é `planned`,
+3. Marcar **todo** nó com uma classe de status ou neutra. O que ainda não funciona é `planned`,
    `validation` ou `future`, nunca `implemented`.
 4. Declarar `accTitle` e `accDescr`: viram `<title>` e `<desc>` do SVG.
 5. Incluir a legenda (`subgraph legend[...]`) só com os status usados.
@@ -288,12 +288,12 @@ para uso fora do GitHub.
 | 01 | Fundação executável, com a base da interface web; organizações e convites, projetos e tarefas, planos e quotas, auditoria; as garantias de isolamento e de controle de acesso. | Checkout do PRO; PagBank em validação. As telas de produto estão em construção, e a visão diz isso na seta de uso. |
 | 02 | Nexus SaaS como fundação; JWT Bearer em `/api/v1`, Client Credentials e validação por JWKS. | Acesso pelo navegador, login OIDC com PKCE e toda a integração com o PagBank (em validação). |
 | 03 | Aplicação Spring Boot com o BFF e a interface web servida por ela, PostgreSQL com roles separadas e RLS, Keycloak (login e validação de JWT), observabilidade em profile opcional. | PagBank em validação; worker, RabbitMQ e Redis futuros. |
-| 04 | `NexusApplication`, `bootstrap.security` com as cinco cadeias, `bootstrap.web` (páginas da interface), `bootstrap.error`, `bootstrap.observability` com métricas e tracing, configuração de runtime; `shared` com contratos de use case, erros de domínio, contexto de tenant e contrato de autorização; os módulos `organizations`, `access`, `projects`, `entitlements` e `audit`. | `payments`; `integrations` futuro. |
-| 05 | `bootstrap`, `shared`, os cinco módulos de negócio existentes e as dependências entre eles que o código de fato usa, todas verificadas pelo ArchUnit. | `payments`; as dependências permitidas que ainda não têm código (setas tracejadas); `integrations` futuro. |
+| 04 | `NexusApplication`, `bootstrap.security` com as cinco cadeias, `bootstrap.web` (páginas da interface), `bootstrap.error`, `bootstrap.observability` com métricas e tracing, configuração de runtime; `shared` com contratos de use case, erros de domínio, contexto de tenant e contrato de autorização; os módulos `organizations`, `access`, `projects`, `entitlements` e `audit`. | `payments`, do qual só o domínio existe; `integrations` futuro. |
+| 05 | `bootstrap`, `shared`, os cinco módulos de negócio existentes e as dependências entre eles que o código de fato usa, todas verificadas pelo ArchUnit. | `payments`, do qual só o domínio existe; as dependências permitidas que ainda não têm código (setas tracejadas); `integrations` futuro. |
 | 06 | As regras do ArchUnit de cada camada. | Os subpacotes de `adapter`, `application` e `domain` dos módulos de negócio. Só o `shared` tem código nas três camadas, e a visão diz isso em nota. |
 | 09 | Login humano pelo BFF; Client Credentials no Keycloak com os scopes `projects:read` e `tasks:read`; token mínimo (audiência `nexus-api`, sem papéis nem IP); API de integração com assinatura, expiração, emissor, audiência e scope exato; `403` para o resto; vínculo de cada service principal com uma organização, conferido a cada requisição (`IAM-05`). | As operações de negócio da API de integração. |
 | 12 | Requisição autenticada, `TenantTransactionRunner`, `set_config` local à transação, JdbcClient, pool `nexus-runtime` com a role `nexus_app`, policy canônica `USING`/`WITH CHECK` e a verificação de catálogo no build; os resultados de acesso próprio, cruzado e sem contexto, provados com tabelas de teste. | Tenant Resolver, autorização do use case e as tabelas de negócio com `tenant_id`. |
-| 17 | As oito tabelas migradas: as globais `identities`, `plans` e `provisioning_requests`, a raiz `tenants` e as tenant-scoped `memberships`, `subscriptions`, `usage` e `audit_events`, com chaves, unicidades e chaves estrangeiras como migradas, incluindo o papel anterior e o novo de uma troca de papel em `audit_events`. | Projetos, tarefas, convites, pagamentos e as demais tabelas planejadas; o modelo completo está no [modelo relacional](../data/relational-model.md). |
+| 17 | Onze das quinze tabelas migradas: as globais `identities`, `plans` (com preço, moeda e período do PRO) e `provisioning_requests`, a raiz `tenants` e as tenant-scoped `memberships`, `subscriptions`, `usage`, `audit_events`, `projects`, `project_members` e `tasks`, com chaves, unicidades e chaves estrangeiras como migradas. | Nada planejado é desenhado. Ficam de fora, embora existam, `invitations`, `service_principal_links`, `platform_operators` e `organization_status_changes`, descritas em [convites](../INVITATIONS.md), [service principals](../../adr/ADR-016-service-principal-links.md) e [suspensão](../ORGANIZATION_SUSPENSION.md). As tabelas de pagamento são planejadas e aparecem só no [modelo relacional](../data/relational-model.md). |
 | 27 | Os oito jobs do workflow `CI`, incluído o do frontend, e as duas análises do `CodeQL` (Java e JavaScript), com seus gatilhos. | Job `e2e`; não há deploy. |
 | 28 | Conjunto core do Compose: `app`, `postgres`, `keycloak` e o volume `postgres-data`. | Profile `observability`; profile `integration` e produção futuros (nenhum ambiente provisionado). |
 | 29 | Regras de arquitetura, guarda da infraestrutura, unitários, integração com PostgreSQL real, contexto de tenant e contrato de erros, smoke HTTP. | Unitários de domínio de negócio, isolamento adversarial, concorrência de quota e pagamento, contrato OpenAPI, E2E, carga; sandbox do PagBank em validação. |

@@ -191,7 +191,7 @@ sandbox.
 ### 4.10 PAY — Payment Processing
 
 O mapeamento entre os estados internos e os estados oficiais do PagBank foi **validado na
-documentação oficial** em 2026-12-20
+documentação oficial** em 2026-12-20 e reconferido em 2026-12-29
 ([ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 4 e "Validação documental do
 contrato PagBank"). **Não foi provado em sandbox**: a integração só é considerada homologada
 depois das provas listadas no ADR (`PAY-00`).
@@ -317,7 +317,7 @@ Implementados somente mediante ADR específico, critério de aceite e experiment
 | A1 | Os requisitos do briefing refletem o Blueprint v3.1 — **verificada em 2026-12-20**: conciliação feita; as duas divergências (`GOV-15`, `GOV-16`) foram decididas em 2026-12-20 | Retrabalho limitado às extensões ainda pendentes (`GOV-04`, `GOV-05`) |
 | A2 | Conta sandbox do PagBank disponível com Pix, débito e crédito habilitados | Homologação dos três meios fica parcial |
 | A3 | O sandbox permite simular aprovação, recusa, desafio 3DS e pagamento Pix | Cenários de teste precisam de alternativa documentada |
-| A4 | Preço fictício do PRO: R$ 49,90 (4990 centavos, BRL) por 30 dias, pagamento único, sem renovação automática — **proposta pendente de aprovação** | Ajuste de catálogo e documentação |
+| A4 | Preço fictício do PRO: R$ 49,90 (4990 centavos, BRL) por 30 dias, pagamento único, sem renovação automática — **aprovado em 2026-12-27 para desenvolvimento e homologação (`GOV-38`)** | Ajuste de catálogo e documentação |
 | A5 | Limites de 5 e 50 projetos ativos são valores de demonstração | Nenhum, se mantidos configuráveis no catálogo |
 | A6 | Matriz de permissões conforme a [matriz](ACCESS_CONTROL_MATRIX.md): escopo dos papéis decidido em 2026-12-20 (`GOV-16`); demais extensões seguem como proposta (`GOV-05`) | Regras de autorização e testes mudam nas células ainda pendentes |
 | A7 | Máquinas de estado conforme [proposta](DOMAIN_RULES.md) | Regras de transição e testes mudam |

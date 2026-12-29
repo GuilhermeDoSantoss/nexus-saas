@@ -805,7 +805,20 @@ mesmos ([catálogo de erros](api/ERROR_CATALOG.md), seção 1).
 Nenhuma migration, tabela, permissão ou rota nova, e nenhuma mudança no contrato OpenAPI, que descreve as
 APIs.
 
-### 13.12 Parecer
+### 13.12 O que a abertura dos pagamentos mudou no backend (`PAY-00`, `PAY-01`)
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| Preço, moeda e período em `plans`, legíveis pela role da aplicação e ainda sem nenhuma escrita | O preço é decidido pelo servidor (`GOV-38`). O banco recusa um plano pago sem as três condições e um plano grátis com qualquer uma delas | Changeset `entitlements/plan-price-and-period.sql`, `Plan`, `PaidTerms`, `JdbcPlanCatalog`, `PlanCatalogIntegrationTest` |
+| Espera por lock limitada na migration | Alterar uma tabela lida pela quota de projetos poderia parar as criações atrás de uma transação longa | O mesmo changeset; regra para as próximas em `.junie/guidelines_database.md`, seção 3 |
+| `Money` em centavos inteiros, com a moeda | Nunca `float` ou `double`; um valor em outra moeda é diferente, e não igual por engano | `shared.domain.money` |
+| Domínio da cobrança | Máquina de estados fechada, regras próprias do Pix e dos cartões, um único caminho para `CONFIRMED` e nenhum dinheiro recebido descartado | `payments.domain.payment`, `PaymentRulesTest` |
+
+Só o domínio e o catálogo: nenhuma tabela de pagamentos, rota, permissão ou chamada ao provedor, e nenhuma
+mudança no contrato OpenAPI. O código `payment.invalid_transition` está no catálogo de erros, sem rota que
+o devolva. Os indicadores não mudam: nenhum item foi concluído.
+
+### 13.13 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -823,7 +836,9 @@ check runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois
 (`WEB-05`, seção 13.9), com a rota de resumo, foi integrado no PR 105 (merge `44292ab`), com os 10 check
 runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-105)). A de plano e consumo
 (`WEB-08`, seção 13.10) foi integrada no PR 106 (merge `4180841`), em 2026-12-29, também com os 10 check
-runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-106)). Continuam com o
+runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-106)). O `WEB-10` (seção
+13.11) foi integrado no mesmo dia, nos PRs 107 (merge `bfebc70`) e 108 (merge `e61637e`), com os 10 check
+runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-108)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram

@@ -104,6 +104,9 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app memberships.tenant_id INSERT
       nexus_app plans.active_project_limit SELECT
       nexus_app plans.code SELECT
+      nexus_app plans.currency SELECT
+      nexus_app plans.period_days SELECT
+      nexus_app plans.price_cents SELECT
       nexus_app plans.requires_payment SELECT
       nexus_app project_members DELETE
       nexus_app project_members.assigned_at SELECT

@@ -18,7 +18,8 @@
 - Um caso só é `Aprovado` com evidência anexada. Defeitos seguem a política de severidade de
   [HOMOLOGATION_PLAN.md](HOMOLOGATION_PLAN.md#8-política-de-severidade-de-defeitos).
 - Detalhes de sandbox do provedor (cartões de teste, simulação de pagamento) seguem a
-  documentação oficial do PagBank, **a validar**.
+  documentação oficial do PagBank, conferida no
+  [ADR-007](../adr/ADR-007-payment-integration-strategy.md); **nada foi executado em sandbox ainda**.
 
 ## 2. Quadro de status
 
@@ -253,8 +254,7 @@
 
 ### UAT-VERT-09 — Contratar o PRO com cartão de crédito
 - **Persona:** OWNER (Roberto), com Sônia presente.
-- **Pré-condições:** plano FREE; cartão de teste de crédito do sandbox (a validar na
-  documentação oficial do PagBank).
+- **Pré-condições:** plano FREE; cartão de teste de crédito publicado pelo PagBank para o sandbox.
 - **Passos:** 1) abrir planos e escolher o PRO; 2) conferir o total à vista; 3) informar os
   dados do cartão de teste; 4) confirmar; 5) acompanhar o status; 6) abrir o histórico de
   pagamentos.
@@ -264,7 +264,7 @@
 ### UAT-VERT-10 — Contratar o PRO com débito e autenticação 3DS
 - **Persona:** OWNER (Roberto).
 - **Pré-condições:** organização de teste isolada no plano FREE; cartão de teste de débito com
-  3DS do sandbox (a validar na documentação oficial do PagBank).
+  3DS publicado pelo PagBank para o sandbox.
 - **Passos:** 1) escolher débito; 2) informar o cartão de teste; 3) concluir o desafio de
   autenticação; 4) acompanhar o status.
 - **Resultado esperado:** autenticação concluída; PRO ativo após a confirmação. Se o sandbox ou o

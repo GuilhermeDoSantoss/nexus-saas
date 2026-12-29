@@ -2,7 +2,7 @@
 
 > **Summary (EN):** Register of product and business risks with probability, impact, mitigation,
 > owner and status. The most severe are cross-tenant data exposure, PRO activation without real
-> payment confirmation, unverified PagBank contract details, an aggressive indicative schedule and
+> payment confirmation, PagBank behaviour not yet proven in the sandbox, an aggressive schedule and
 > the absence of any validation with real customers. Probability and impact are qualitative
 > judgements, not measurements.
 
@@ -51,7 +51,7 @@ médio; baixa = impacto baixo no contexto de laboratório.
 
 | ID | Risco | Prob. | Impacto | Mitigação | Dono | Status |
 |---|---|---|---|---|---|---|
-| R-12 | Detalhes do contrato do PagBank (estados, autenticidade das notificações, idempotência, 3DS, limites do sandbox) ainda **não verificados** na documentação oficial | Alta | Alto | Não tratar suposições como fatos; ler a documentação oficial antes da implementação; registrar no ADR de pagamentos; ajustar a máquina de estados se necessário | Engenharia | Aberto |
+| R-12 | O PagBank se comporta de forma diferente do que a documentação oficial descreve, ou ela é ambígua (idempotência em `POST /orders`, autenticidade das notificações, débito com cartão cifrado e 3DS) | Média | Alto | Documentação conferida em 2026-12-20 e 2026-12-29, com fato, inferência e lacuna separados ([ADR-007](../adr/ADR-007-payment-integration-strategy.md)); as ambiguidades viram provas de sandbox antes de concluir cada meio; o contrato do provedor fica só no adapter | Engenharia | Aberto: faltam as provas em sandbox (`EXT-03`) |
 | R-13 | Sandbox ou conta não permite homologar os três meios (em especial débito com 3DS) | Média | Alto | Verificar habilitação da conta logo no início; documentar a limitação real e seu impacto; adapter simulado para testes locais não substitui a homologação | Implantação | Aberto |
 | R-14 | Estorno, cancelamento e chargeback não implementados no P0 | Alta (se houver uso real) | Alto | Comportamento documentado; tratamento manual por runbook; declarar que o sistema não está financeiramente pronto para produção | Produto | Aceito para laboratório; bloqueia produção |
 | R-15 | Notificações do provedor não alcançam o ambiente local | Alta | Médio | Confirmação por consulta autenticada e reconciliação independem da notificação | Engenharia | Mitigação planejada |
@@ -77,8 +77,8 @@ O projeto permanece em laboratório. Antes de qualquer uso real, no mínimo:
 
 | Bloqueio | Risco relacionado |
 |---|---|
-| Extensões que o blueprint não define ainda pendentes de aprovação (`GOV-04`, `GOV-05`). As divergências `GOV-15` e `GOV-16` foram decididas em 2026-12-20 e deixaram de bloquear | R-01, R-03 |
-| Contrato do PagBank verificado e homologação dos três meios concluída | R-12, R-13 |
+| Extensões que o blueprint não define: preço e período (`GOV-04`), papéis e máquinas de estado (`GOV-05`) já decididos; resta o aceite das transições de pagamento, com o `PAY-01`. As divergências `GOV-15` e `GOV-16` foram decididas em 2026-12-20 e deixaram de bloquear | R-01, R-03 |
+| Homologação dos três meios concluída em sandbox (o contrato já foi conferido na documentação) | R-12, R-13 |
 | Tratamento implementado de estorno, cancelamento e chargeback | R-14 |
 | Validação de personas, proposta de valor e preço com clientes reais | R-02, R-07, R-20 |
 | Revisão do escopo de segurança de dados de cartão | R-16 |

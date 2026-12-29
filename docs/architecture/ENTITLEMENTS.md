@@ -1,63 +1,74 @@
-# Planos, assinatura e consumo (`ENT-01`)
+# Planos, assinatura e consumo (`ENT-01`, `PAY-01`)
 
 > **English summary.** The plan catalog is one global table, `plans`, with the two plans of the
 > Blueprint (FREE: 5 active projects, no payment; PRO: 50, activated by a confirmed payment). It is
-> the single source of the limits: the domain knows plan codes, never numbers, and a conformance test
-> compares the stored catalog with the documented one. The runtime role reads the catalog columns
-> under the named exception of ADR-014 and writes nothing; any other global table declaring a
-> runtime read fails the build. Each organization gets a permanent, open-ended FREE baseline in
+> the single source of the limits, of the price and of the period: the domain knows plan codes, never
+> numbers, and a conformance test compares the stored catalog with the documented one. The runtime
+> role reads the catalog columns under the named exception of ADR-014 and writes nothing; any other
+> global table declaring a runtime read fails the build. Each organization gets a permanent, open-ended FREE baseline in
 > `subscriptions` and a usage counter at zero in `usage`, both written by
-> `StartFreePlanUseCase` inside the provisioning transaction. Price and period of PRO are decided for
-> development and homologation (`GOV-38`) but not stored yet: they come with the payments (`PAY-01`).
+> `StartFreePlanUseCase` inside the provisioning transaction. PRO costs 4990 cents of Brazilian real for
+> 30 days (`GOV-38`, development and homologation only); a plan without payment has no price at all.
 
 **Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**;
 **aceito em 2026-12-23**, com a `main` em `5db4de7` e CI e CodeQL verdes. O plano e o consumo
 são lidos pelas rotas do `ENT-05` (seção 3.4) e mostrados pela página `/plan` ([interface web](WEB_FRONTEND.md), seção 3.7).
+O preço e o período do PRO entraram no catálogo com o `PAY-01`, em 2026-12-29 (entregue para revisão).
 
 ## 1. O que existe
 
 | Elemento | Onde | Papel |
 |---|---|---|
-| `PlanCode` (`FREE`, `PRO`), `Plan` | `entitlements.domain.plan` | Códigos e regras; nenhum limite numérico no código |
+| `PlanCode` (`FREE`, `PRO`), `Plan`, `PaidTerms` | `entitlements.domain.plan` | Códigos e regras; nenhum limite, preço ou período no código |
+| `Money` | `shared.domain.money` | Valor em centavos inteiros mais a moeda. Fica no `shared` porque `entitlements` diz o preço e `payments` o cobra |
 | `PlanCatalog` | `entitlements.application.port` | Leitura do catálogo |
 | `SubscriptionRepository`, `UsageRepository` | `entitlements.application.port` | Escrita tenant-scoped, sempre dentro da transação da mesma organização |
 | `StartFreePlanUseCase` | `entitlements.application.usecase` | Publicado para o provisionamento: lê FREE, recusa-o se exigir pagamento, cria o período base e abre o contador |
 | `plans`, `subscriptions`, `usage` | Changeset `entitlements/plan-catalog-and-entitlements.sql` | Persistência com Row-Level Security |
+| Preço, moeda e período em `plans` | Changeset `entitlements/plan-price-and-period.sql` | As condições de um pagamento, com constraints que recusam um plano pago sem preço e um plano grátis com preço |
 
 ## 2. Catálogo
 
-| Plano | Projetos ativos | Exige pagamento | Como começa |
-|---|---|---|---|
-| FREE | 5 | Não (sem cartão, sem cobrança) | Automaticamente, no provisionamento |
-| PRO | 50 | Sim, confirmado | Só com pagamento confirmado (`PAY`), um período por cobrança, sem renovação automática |
+| Plano | Projetos ativos | Exige pagamento | Preço | Período | Como começa |
+|---|---|---|---|---|---|
+| FREE | 5 | Não (sem cartão, sem cobrança) | Nenhum | Sem fim | Automaticamente, no provisionamento |
+| PRO | 50 | Sim, confirmado | 4990 centavos, `BRL` (R$ 49,90) | 30 dias | Só com pagamento confirmado (`PAY`), um período por cobrança, sem renovação automática |
 
-**Uma fonte para os números.** Os limites existem só nas linhas de `plans`, gravadas por migration.
-O domínio não tem constante de limite, e nenhum `Plan` nasce fora do catálogo, então nenhum cliente
-altera o limite da própria organização por dado enviado. Três barreiras evitam divergência:
+O preço e o período valem para desenvolvimento e homologação (`GOV-38`): nenhuma cobrança real está
+autorizada.
+
+**Uma fonte para os números.** Limites, preço e período existem só nas linhas de `plans`, gravadas por
+migration. O domínio não tem constante de nenhum deles, e nenhum `Plan` nasce fora do catálogo, então
+nenhum cliente altera o limite da própria organização, nem o que ela paga, por dado enviado. Três
+barreiras evitam divergência:
 
 1. `CHECK (code IN ('FREE', 'PRO'))` no banco e o enum `PlanCode`: um teste compara os dois conjuntos.
 2. Um teste de conformidade compara as linhas gravadas com o catálogo documentado aqui.
 3. A runtime não escreve no catálogo (`42501` provado para `INSERT`, `UPDATE`, `DELETE` e `TRUNCATE`).
 
-**Preço e período ficam fora.** O modelo relacional previa `price_cents`, `currency` e
-`period_days`, mas o valor e a duração do período do PRO ainda não tinham sido decididos quando o
-catálogo foi criado (`GOV-04`). Gravar números inventados seria decidir em migration. As
-colunas entram com o domínio de pagamentos (`PAY-01`), num changeset novo, sem alterar este. Desde 2026-12-27 há valores aprovados para
-desenvolvimento e homologação (`GOV-38`: R$ 49,90 por 30 dias). As telas os apresentam a partir de
+**Plano grátis não tem preço, em vez de ter preço zero.** Um zero poderia ser cobrado por engano; a
+ausência, não. `Money` recusa valor que não seja positivo, `Plan` só exige pagamento quando tem as
+condições de um (`PaidTerms`), e a constraint `plans_paid_terms_complete` amarra as três colunas a
+`requires_payment`: o banco recusa um plano pago sem preço, sem moeda ou sem período, e um plano grátis
+com qualquer um deles, inclusive para o superusuário.
+
+**A oferta que as telas mostram.** Nenhuma rota responde o catálogo. As telas o apresentam a partir de
 `frontend/src/shared/utils/plans.js`, e a landing, que é estática, de uma cópia que um teste compara com
-esse arquivo. Eles não decidem nada: o limite aplicado continua sendo o destas linhas, e
-`PlanCatalogIntegrationTest` falha se um limite apresentado diferir do gravado
+esse arquivo. Nada disso decide: o limite aplicado e o valor cobrado saem destas linhas, e
+`PlanCatalogIntegrationTest` falha se um limite, um preço ou um período apresentado diferir do gravado
 ([interface web](WEB_FRONTEND.md), seção 3.7).
 
 **Mudança futura do catálogo.** `FORCE ROW LEVEL SECURITY` vale também para o dono, e nenhuma policy
 permite escrever em `plans`. Um changeset que altere o catálogo faz, na mesma transação, `NO FORCE`,
-a escrita e `FORCE` de novo; como DDL é transacional, nenhuma outra sessão vê a tabela sem `FORCE`.
+a escrita e `FORCE` de novo; como DDL é transacional, nenhuma outra sessão vê a tabela sem `FORCE`. Foi
+assim que o preço entrou. A versão anterior da aplicação continua funcionando durante a troca: ela lê
+as colunas que conhece pelo nome, e nenhuma delas mudou.
 
 ## 3. Acesso da runtime
 
 | Tabela | Pode | Não pode |
 |---|---|---|
-| `plans` | `SELECT (code, active_project_limit, requires_payment)`, policy `FOR SELECT USING (true)` | Qualquer escrita. Exceção **nominal** do ADR-014: o verificador de tabelas globais reprova qualquer outra tabela global que declare leitura da runtime (regra `GLOBAL_TABLE_RUNTIME_READ_NOT_NOMINAL`, com fixture) |
+| `plans` | `SELECT (code, active_project_limit, requires_payment, price_cents, currency, period_days)`, policy `FOR SELECT USING (true)` | Qualquer escrita. Exceção **nominal** do ADR-014: o verificador de tabelas globais reprova qualquer outra tabela global que declare leitura da runtime (regra `GLOBAL_TABLE_RUNTIME_READ_NOT_NOMINAL`, com fixture) |
 | `subscriptions` | `INSERT (tenant_id, id, plan_code)` da organização da transação; desde o `ENT-02`, `SELECT (tenant_id, plan_code, status, starts_at, ends_at)` | Alterar, excluir; escolher `status` ou `starts_at`; ler `id` |
 | `usage` | `INSERT (tenant_id)` da organização da transação, com zero; desde o `ENT-02`, `SELECT (tenant_id, active_projects)` e `UPDATE (active_projects, updated_at)` | Excluir; mover o contador para outra organização (`tenant_id` não é alterável); escolher o valor inicial |
 
@@ -156,9 +167,10 @@ do período PRO por pagamento entra com a coluna de pagamento (`PAY-02`).
 
 | Evidência | Onde |
 |---|---|
-| Catálogo gravado igual ao documentado; códigos do banco iguais aos do domínio; runtime lê só as colunas do catálogo e não escreve | `PlanCatalogIntegrationTest` (4) |
+| Catálogo gravado igual ao documentado; códigos do banco iguais aos do domínio; runtime lê só as colunas do catálogo e não escreve; limite, preço e período mostrados pelas telas iguais aos gravados; dez combinações incoerentes de preço recusadas pelo banco (`23514`) | `PlanCatalogIntegrationTest` (15) |
+| Valor só em centavos inteiros e positivos; um centavo ou outra moeda é outro valor; nenhum tipo de ponto flutuante entra ou sai | `MoneyTest` (7) |
 | FREE base e contador zero gravados uma vez; segunda base recusada pelo índice (`23505`); escrita para outra organização recusada pela policy (`42501`); repositórios recusam transação de outra organização antes do banco; runtime sem leitura, alteração ou escolha de estado | `EntitlementsPersistenceIntegrationTest` (5) |
-| Ordem dentro da transação; catálogo sem FREE ou FREE pago não grava nada | `DefaultStartFreePlanUseCaseTest` (4), `PlanTest` (3) |
+| Ordem dentro da transação; catálogo sem FREE ou FREE pago não grava nada | `DefaultStartFreePlanUseCaseTest` (4), `PlanTest` (5) |
 | Regra nominal de leitura com fixture | `GlobalTableCatalogIntegrationTest` |
 | Mutações: FREE pago aceito; regra nominal removida | Reprovadas (registro no checklist) |
 | `ENT-05`: FREE de organização nova (0 de 5), PRO vigente com datas e 50, plano cheio que não está acima do limite, depois do PRO 8 ativos acima do FREE, B nunca somado em A, `no-store` | `EntitlementHttpIntegrationTest` (3), `DefaultGetEntitlementSummaryUseCaseTest` (8), suíte de autorização (2 rotas × 12 chamadores) |

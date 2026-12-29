@@ -365,7 +365,7 @@ Regras da página, que valem para qualquer texto público do produto:
 | Afirmação da página | Fonte |
 |---|---|
 | FREE com 5 projetos ativos, PRO com 50 | Catálogo de planos (`plan-catalog-and-entitlements.sql`), [planos e limites](ENTITLEMENTS.md) |
-| PRO por R$ 49,90, 30 dias, pagamento único, sem renovação automática | Decisão `GOV-38` do [checklist](../PROJECT_CHECKLIST.md), aprovada para desenvolvimento e homologação, sem cobrança real. O preço ainda não está no catálogo do backend: a página o escreve, e um teste o confere contra `shared/utils/plans.js` (seção 3.7) até o `PAY-01` |
+| PRO por R$ 49,90, 30 dias, pagamento único, sem renovação automática | Decisão `GOV-38` do [checklist](../PROJECT_CHECKLIST.md), aprovada para desenvolvimento e homologação, sem cobrança real. A página é estática e escreve o preço; um teste o confere contra `shared/utils/plans.js`, e outro confere esse arquivo contra o catálogo gravado (seção 3.7) |
 | Fim do PRO devolve a organização ao FREE, com os dados preservados; acima do limite, novos projetos só voltam a ser criados quando o número de ativos fica abaixo dele | [Planos e limites](ENTITLEMENTS.md), [ADR-012](../adr/ADR-012-subscription-expiration-and-reversals.md), `GOV-38` |
 | Arquivar libera a vaga e não pode ser desfeito | [Arquivamento de projetos](PROJECT_ARCHIVING.md) |
 | Convite por link, mostrado uma vez, válido por 7 dias, sem envio de e-mail, aceito só pelo e-mail convidado e verificado | [Convites](INVITATIONS.md), `Invitation.VALIDITY`. O backend devolve o token uma única vez, na resposta da criação; a tela de membros o apresenta como link, uma única vez (seção 3.3) |
@@ -1170,14 +1170,13 @@ proprietário. Nenhuma ação da página, nem o endereço dela, ativa um plano.
 
 **De onde vêm os números da oferta.** O limite em vigor vem sempre do backend. O que cada plano oferece
 (limites, preço e período) está escrito uma vez nos scripts, em `shared/utils/plans.js`, porque a API não
-publica o catálogo e ele ainda não tem preço (`PAY-01`). Os testes prendem as cópias:
+publica o catálogo. Os testes prendem as cópias, da landing até o banco:
 
 | Cópia | Conferida contra | Onde |
 |---|---|---|
 | Limites, preço e período escritos na landing, que é estática | `plans.js` | `tests/unit/product-facts.test.js` |
-| Limites do FREE e do PRO em `plans.js` | O catálogo gravado no banco, lido pela role de runtime | `PlanCatalogIntegrationTest`, no gate do backend |
+| Limites, preço e período do FREE e do PRO em `plans.js` | O catálogo gravado no banco, lido pela role de runtime | `PlanCatalogIntegrationTest`, no gate do backend |
 | Limite do FREE na tela | O que a aplicação real responde para uma organização FREE | `tests/e2e/runtime/plan.spec.js` |
-| Preço e período do PRO em `plans.js` | Nada ainda: eles não existem no backend | `PAY-01` |
 
 **O que esta entrega acrescentou a `shared/`:**
 
@@ -1724,9 +1723,8 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
   uma captura dentro da landing não acompanha a largura da página e envelhece a cada mudança da tela;
   as capturas reais estão na seção 1 e no README.
 - O preço, o período e o limite do PRO que a interface mostra estão escritos nela (decisão `GOV-38`):
-  uma vez nos scripts, em `plans.js`, e na landing, com um teste que as mantém iguais (seção 3.7). Os
-  limites são comparados com o catálogo do banco; o preço e o período, com nada, porque ainda não existem
-  no backend. Passam a vir dele quando o catálogo tiver preço (`PAY-01`).
+  uma vez nos scripts, em `plans.js`, e na landing. Testes as mantêm iguais entre si e ao catálogo do
+  banco (seção 3.7), mas quem mudar o catálogo ainda precisa mudar as duas cópias no mesmo PR.
 - Abaixo de 992 px o cabeçalho da landing não mostra os links das seções; o rodapé os repete.
 - O contraste que os testes medem é uma amostragem sobre os estilos computados (seção 3), e os
   testes de navegador rodam só no Chromium. Não foram verificados o modo de alto contraste do

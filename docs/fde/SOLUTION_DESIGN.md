@@ -20,7 +20,7 @@
 | Acesso de sistemas | API de integração (`/api/v1`) com JWT Bearer obtido por Client Credentials |
 | Papéis | OWNER, ADMIN, MANAGER, MEMBER, VIEWER — [`../product/ACCESS_CONTROL_MATRIX.md`](../product/ACCESS_CONTROL_MATRIX.md) |
 | Tarefas | Estados propostos: `TODO`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `CANCELED` |
-| Planos | FREE (5 projetos ativos) e PRO (50); PRO por R$ 49,90 / 30 dias, valor fictício proposto |
+| Planos | FREE (5 projetos ativos) e PRO (50); PRO por R$ 49,90 / 30 dias, valor fictício aprovado para homologação (`GOV-38`) |
 | Erros | Problem Details (RFC 9457) com `code` e `correlationId` |
 
 Decisões de arquitetura que sustentam o desenho: [`../adr/README.md`](../adr/README.md).
@@ -90,8 +90,9 @@ sequenceDiagram
 ```
 
 O retorno do navegador ou a exibição do QR Code não ativam o plano; somente a confirmação
-verificada no servidor. Os nomes de endpoints, cabeçalhos e estados do provedor seguem a
-documentação oficial do PagBank, **a validar**.
+verificada no servidor. Os nomes de endpoints, cabeçalhos e estados do provedor foram conferidos na
+documentação oficial do PagBank ([ADR-007](../adr/ADR-007-payment-integration-strategy.md)) e ainda não
+foram provados em sandbox.
 
 Dados do pagador (decisão `GOV-19`): no Pix, o checkout pede apenas o CPF ou CNPJ do pagador,
 que é repassado ao provedor e não fica guardado no Nexus.
@@ -216,7 +217,7 @@ O conector nunca registra o token nem o segredo em log.
 | Quem executa | Roberto (OWNER), com Sônia presente — contorno da lacuna VERT-FR-16 |
 | Método principal | Cartão de crédito, à vista |
 | Método alternativo | Débito, com autenticação 3DS |
-| Dados de cartão | Capturados e protegidos pelo mecanismo oficial do provedor no navegador; número completo e CVV não trafegam nem são armazenados em claro pelo Nexus — mecanismo exato conforme documentação oficial do PagBank, **a validar** |
+| Dados de cartão | Capturados e protegidos pelo mecanismo oficial do provedor no navegador; número completo e CVV não trafegam nem são armazenados em claro pelo Nexus — o cartão é cifrado no navegador pelo SDK do PagBank (ADR-007, seção 9), a provar em sandbox |
 | Dados do pagador | CPF ou CNPJ do pagador e nome do portador do cartão; no débito, também nome, e-mail, telefone celular e endereço de cobrança, exigidos pela autenticação 3DS. Pedidos só para o meio escolhido, repassados ao provedor e não guardados pelo Nexus (decisão `GOV-19`, [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 10). Roberto precisa ter esses dados à mão na contratação |
 | Evidência para a controller | Histórico de pagamentos e eventos de auditoria; não há documento fiscal |
 | Limitações | Disponibilidade de 3DS em sandbox e comportamento de emissores de teste **a verificar**; a limitação real será registrada |

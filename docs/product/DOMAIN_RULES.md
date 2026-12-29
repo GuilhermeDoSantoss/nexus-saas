@@ -99,7 +99,7 @@ projetos que a pessoa pode ler ([resumo da organização](../architecture/ORGANI
 | Plano | Limite de projetos ativos | Preço | Período | Como é obtido |
 |---|---|---|---|---|
 | FREE | 5 | Sem cobrança | Indeterminado | Atribuído no provisionamento |
-| PRO | 50 | **R$ 49,90 (4990 centavos, BRL) — valor fictício, proposta pendente de aprovação** | 30 dias, pagamento único, sem renovação automática | Pagamento confirmado |
+| PRO | 50 | **R$ 49,90 (4990 centavos, BRL)** — valor fictício, aprovado para desenvolvimento e homologação (`GOV-38`), sem cobrança real | 30 dias, pagamento único, sem renovação automática | Pagamento confirmado |
 
 - Limites são valores de demonstração.
 - Preço, moeda, limite e período pertencem ao catálogo controlado pelo backend. Nenhum desses
@@ -140,8 +140,15 @@ decisão de quota.
   confirma o pagamento.
 - Período: começa na data da confirmação e dura 30 dias.
 - Ativação é idempotente: o mesmo pagamento nunca gera dois períodos.
-- Contratar com PRO vigente: **proposta** — não gerar nova cobrança enquanto houver período
-  vigente pago; a extensão antecipada do período fica fora do escopo inicial.
+- Contratar com PRO vigente: recusado, sem gerar cobrança (`GOV-14`, `GOV-38`). A extensão antecipada
+  do período fica fora do P0.
+- **Pagamento tardio** (dinheiro recebido para uma cobrança que já estava encerrada): a confirmação
+  financeira e a divergência são registradas, nada é ativado automaticamente e o caso vai para
+  tratamento operacional (`GOV-39`).
+- **Pagamento duplicado** (segunda cobrança paga com PRO vigente): nenhum segundo período; divergência
+  registrada e encaminhada para devolução (`GOV-39`).
+- **Organização suspensa:** o pagamento válido é confirmado e o período ativado; o bloqueio da
+  organização continua (`GOV-39`).
 
 ### 3.5 Expiração do PRO
 
@@ -156,17 +163,19 @@ decisão de quota.
 
 ### 3.6 Cancelamento, estorno e chargeback
 
-**Comportamento documentado, não implementado no P0. Lacuna de prontidão para produção.**
+**No P0, estorno e chargeback são um procedimento operacional auditado, sem automação e sem
+movimentar dinheiro real (`GOV-39`). Lacuna de prontidão para produção.**
 
-| Evento | Comportamento proposto |
+| Evento | Comportamento-alvo |
 |---|---|
 | Cancelamento antes da confirmação | Cobrança vai a `CANCELED`; plano inalterado |
 | Estorno após confirmação | Após verificação autenticada junto ao provedor: assinatura PRO passa a `SUSPENDED`, limite efetivo volta ao FREE (regras da seção 3.5), evento auditado |
 | Chargeback | Mesmo tratamento do estorno, com registro distinto na auditoria |
 | Dados do cliente | Preservados em todos os casos |
 
-Enquanto não implementado, o tratamento é manual, descrito em runbook, e o sistema **não deve ser
-considerado financeiramente pronto para produção**.
+Enquanto a automação não existir, o tratamento é manual, por runbook, e o sistema **não deve ser
+considerado financeiramente pronto para produção**. Nenhum registro financeiro é excluído durante a
+homologação; a política definitiva de retenção é decisão pendente antes de qualquer produção.
 
 ### 3.7 Estados que não se confundem
 
@@ -218,7 +227,7 @@ stateDiagram-v2
 | Estado | Significado interno | Ativa PRO |
 |---|---|:-:|
 | `CREATED` | Cobrança registrada internamente, antes da resposta do provedor | Não |
-| `AWAITING_PAYMENT` | Aguardando ação do pagador (pagar o Pix, concluir a autenticação do cartão) | Não |
+| `AWAITING_PAYMENT` | Aguardando o pagador: um Pix gerado e ainda não pago | Não |
 | `PROCESSING` | Provedor está processando ou o resultado é desconhecido e precisa de reconciliação | Não |
 | `CONFIRMED` | Pagamento verificado junto ao provedor por consulta autenticada | **Sim** |
 | `DECLINED` | Recusado pelo provedor ou emissor | Não |
@@ -231,11 +240,18 @@ Regras:
 2. A transição para `CONFIRMED` exige consulta autenticada ao provedor que confira referência,
    identificador, valor, moeda e status. Retorno do navegador, exibição do QR Code ou mensagem de
    sucesso da interface **não** causam essa transição.
-3. Transições são idempotentes: aplicar novamente uma transição já efetivada não tem efeito.
+3. Transições são idempotentes: aplicar novamente uma transição já efetivada não tem efeito. O OWNER
+   só desiste de um Pix que ainda espera o pagador; uma cobrança com resultado desconhecido só é
+   encerrada pelo que o provedor mostra.
 4. Notificação fora de ordem não rebaixa estado terminal (por exemplo, uma notificação de
-   "pendente" que chega depois da confirmação é ignorada).
+   "pendente" que chega depois da confirmação é ignorada). **Dinheiro recebido é a exceção que nunca é
+   ignorada:** se a cobrança já estava encerrada sem confirmação, o estado continua o mesmo e o
+   recebimento é registrado como divergência financeira (seção 3.4). A recusa ou o cancelamento de um
+   pagamento já confirmado também não é ignorado: é uma reversão (seção 3.6).
 5. Cobrança em `PROCESSING` por resultado desconhecido é reconciliada antes de permitir nova
-   tentativa que possa gerar outra cobrança.
+   tentativa que possa gerar outra cobrança. Só o Pix tem prazo, e só ele passa por `AWAITING_PAYMENT`
+   ou `EXPIRED`: um cartão sem resultado nunca é encerrado pela passagem do tempo, porque pode ter sido
+   cobrado.
 6. Somente o OWNER cria cobrança; cada cobrança guarda tenant, OWNER solicitante, plano, período,
    valor, moeda (BRL), método, identificador do provedor, chave de idempotência, status e datas.
 7. Nenhuma transação de banco permanece aberta durante chamada ao provedor.
@@ -250,24 +266,23 @@ Regras:
 
 ### 4.1 Correspondência com os estados do PagBank
 
-**Não verificada.** A documentação oficial do PagBank não pôde ser acessada no ambiente em que
-este documento foi produzido. Portanto:
+**Verificada na documentação oficial** em 2026-12-20 e de novo em 2026-12-29; **não provada em
+sandbox**. A tabela completa está no [ADR-007](../adr/ADR-007-payment-integration-strategy.md),
+seção 4, e a tradução é responsabilidade do adapter: nenhum estado do provedor chega ao domínio.
 
-- este documento **não lista** estados do provedor como fatos;
-- a tabela de correspondência (estado do provedor → estado interno), o mecanismo oficial de
-  autenticidade das notificações, o suporte a idempotência e as limitações do sandbox devem ser
-  preenchidos a partir da documentação oficial antes da implementação
-  ([ADR-007](../adr/ADR-007-payment-integration-strategy.md));
-- se algum estado interno não tiver correspondente real, a máquina acima deve ser revista em vez
-  de forçar um mapeamento.
+Dois estados internos não têm correspondente no provedor, e isso é proposital:
+
+- `CREATED`: a cobrança existe aqui antes de o provedor ser chamado;
+- `EXPIRED`: o provedor não tem estado de expiração. Um Pix não pago até a validade aparece lá como
+  cancelado; aqui ele é `EXPIRED` quando a validade venceu sem pedido de cancelamento.
 
 ### 4.2 Particularidades por método (comportamento esperado do produto)
 
-| Método | Caminho feliz esperado | Pontos de atenção a confirmar com o provedor |
-|---|---|---|
-| Pix | `CREATED` → `AWAITING_PAYMENT` → `CONFIRMED` | Prazo de validade; como simular pagamento no sandbox |
-| Débito | `CREATED` → `AWAITING_PAYMENT` (autenticação 3DS) → `PROCESSING` → `CONFIRMED` | Obrigatoriedade e fluxo do 3DS; cartões de teste; aceitação por emissor |
-| Crédito | `CREATED` → `PROCESSING` → `CONFIRMED` | Captura; somente à vista no escopo inicial |
+| Método | Caminho feliz esperado | O que a documentação confirma | A provar em sandbox |
+|---|---|---|---|
+| Pix | `CREATED` → `AWAITING_PAYMENT` → `CONFIRMED` | QR Code de uso único, com validade definida na criação (30 minutos, `GOV-38`); no simulador, o valor da cobrança decide o resultado | A validade de 30 minutos e o que acontece quando ela vence: não há simulação documentada |
+| Débito | `CREATED` → `PROCESSING` → `CONFIRMED` | 3DS obrigatório e concluído no navegador **antes** da criação da cobrança; nenhum estado da cobrança espera pelo desafio | O pedido de débito com cartão cifrado e 3DS do provedor; as origens do desafio na política de conteúdo (`GOV-22`) |
+| Crédito | `CREATED` → `PROCESSING` → `CONFIRMED` | À vista, em uma operação (`capture: true`, uma parcela) | A análise de risco (`IN_ANALYSIS`): não há simulação documentada |
 
 ## 5. Convites
 
@@ -284,12 +299,13 @@ proposta de 7 dias (**a confirmar**); `ACCEPTED`, `REVOKED` e `EXPIRED` são ter
 
 ## 6. Decisões pendentes
 
-| # | Decisão | Proposta |
+| # | Decisão | Proposta ou decisão |
 |---|---|---|
-| D1 | Preço e período do PRO | R$ 49,90 por 30 dias, pagamento único |
-| D2 | Máquina de estados de tarefas | Conforme seção 2 |
-| D3 | Desarquivamento de projeto | Fora do escopo |
-| D4 | Contratação com PRO vigente | Não gerar nova cobrança |
+| D1 | Preço e período do PRO | **Decidido em 2026-12-27** (`GOV-38`): R$ 49,90 por 30 dias, pagamento único |
+| D2 | Máquina de estados de tarefas | **Decidido em 2026-12-25** (`GOV-05`): conforme seção 2 |
+| D3 | Desarquivamento de projeto | **Decidido em 2026-12-25** (`GOV-14`): fora do P0 |
+| D4 | Contratação com PRO vigente | **Decidido em 2026-12-25** (`GOV-14`): recusada, sem gerar cobrança |
 | D5 | Validade do convite | 7 dias |
 | D6 | Contagem de `CANCELED` no dashboard | Fora de "concluídas" e "pendentes" |
-| D7 | Mapeamento de estados do PagBank | Pendente de verificação na documentação oficial |
+| D7 | Mapeamento de estados do PagBank | **Verificado na documentação oficial** (seção 4.1); prova em sandbox pendente |
+| D8 | Prazo definitivo de retenção dos registros financeiros | Pendente. Nada é excluído durante a homologação (`GOV-39`); exigido antes de qualquer produção |

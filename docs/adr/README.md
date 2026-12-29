@@ -25,12 +25,12 @@
 | [ADR-004](ADR-004-oidc-bff-and-resource-server.md) | OAuth2/OIDC com BFF de sessão e Resource Server | Proposto | P0 |
 | [ADR-005](ADR-005-contextual-rbac.md) | RBAC contextual por tenant e por recurso | Proposto | P0 |
 | [ADR-006](ADR-006-transactions-and-quota-enforcement.md) | Transações, concorrência e quota atômica | Proposto | P0 |
-| [ADR-007](ADR-007-payment-integration-strategy.md) | Estratégia de integração de pagamentos | Proposto | P0 |
+| [ADR-007](ADR-007-payment-integration-strategy.md) | Estratégia de integração de pagamentos | Proposto, conciliado em 2026-12-29 com `GOV-38` e `GOV-39`; sandbox pendente | P0 |
 | [ADR-008](ADR-008-transactional-outbox-and-rabbitmq.md) | Transactional Outbox e RabbitMQ | **Aceito** em 2026-12-27 como direção; implementação só depois do aceite do P0 | P1 |
 | [ADR-009](ADR-009-tenant-scoped-redis-cache.md) | Cache Redis tenant-scoped | **Aceito** em 2026-12-27, condicionado a necessidade medida; nunca como autoridade de autorização, quota ou confirmação financeira | P1 |
 | [ADR-010](ADR-010-framework-free-frontend.md) | Frontend HTML/CSS/JavaScript sem framework | **Aceito** em 2026-12-27; fundação implementada no `WEB-01` e cliente HTTP no `WEB-02` ([interface web](../architecture/WEB_FRONTEND.md)) | P0 |
 | [ADR-011](ADR-011-deployment-and-observability.md) | Deployment por profiles e observabilidade | Proposto | P0 |
-| [ADR-012](ADR-012-subscription-expiration-and-reversals.md) | Expiração de assinatura, estornos e chargebacks | Proposto | P0 |
+| [ADR-012](ADR-012-subscription-expiration-and-reversals.md) | Expiração de assinatura, estornos e chargebacks | Aceito para o P0 (`GOV-14`), com a emenda de `GOV-38` e `GOV-39`; automação de estornos posterior ao P0 | P0 |
 | [ADR-013](ADR-013-lookup-function-ownership.md) | Propriedade e privilégios das funções de lookup anteriores ao contexto de tenant | **Aceito** em 2026-12-21 (`GOV-23`). Mecanismo em `main` e validado com fixtures (`ISO-03`); primeira função de produção (`IAM-04`); função de memberships e Tenant Resolver pendentes (`ORG-02`, `ISO-06`) | P0 |
 | [ADR-014](ADR-014-runtime-access-to-planned-global-tables.md) | Acesso da runtime às tabelas globais planejadas (`provisioning_requests` e `plans`) | **Aceito** em 2026-12-21 (`GOV-24`); as tabelas entram com `ORG-02` e `ENT-01` | P0 |
 | [ADR-015](ADR-015-display-name-writer.md) | Escrita restrita do nome de exibição (função `SECURITY DEFINER` de role própria, escopo dedicado no realm) | **Aceito** em 2026-12-23 (`GOV-27`, alternativa W1); implementado no PR que o introduz |

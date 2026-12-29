@@ -47,6 +47,9 @@ transação. Ler junto com `guidelines_security.md`.
   o DDL executado.
 - Toda tabela tenant-scoped nasce, **no mesmo changeset**, com `tenant_id`, RLS habilitado e
   forçado, policies e grants. Não existe janela em que a tabela exista sem proteção.
+- Migration que altera uma tabela que já existe começa com `set local lock_timeout = '5s';`. O DDL
+  precisa da tabela só para si, e enquanto espera por uma transação longa toda consulta nova entra na
+  fila atrás dele. Com o limite, a migration falha sem mudar nada e pode ser repetida.
 - Mudança incompatível em deploys separados (expandir → migrar → contrair); nunca renomear
   ou remover coluna em uso no mesmo release.
 - Estratégia de recuperação documentada no PR: o que fazer se o changeset falhar no meio

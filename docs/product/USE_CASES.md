@@ -356,7 +356,7 @@ memberships e convites.
 | Requisitos | FR-PAY-01..09, FR-PAY-16 |
 | Pré-condições | Membership OWNER ativa; `Idempotency-Key`; método escolhido (Pix, débito, crédito) |
 | Fluxo principal | 1. Autorizar. 2. Obter plano, valor, moeda e período do catálogo. 3. **Transação 1:** verificar a chave de idempotência e a existência de cobrança em aberto ou já confirmada para o período; registrar a cobrança em `CREATED`. 4. **Fora de transação:** solicitar a cobrança ao provedor pela porta `PaymentGateway`. 5. **Transação 2:** registrar o identificador do provedor e o novo estado; auditar. 6. Retornar os dados para o acompanhamento (QR Code e copia e cola no Pix; dados para autenticação no débito) |
-| Alternativas | A1. Não-OWNER → negado. A2. Mesma chave e payload → resultado original. A3. Mesma chave, payload diferente → conflito. A4. Já existe pagamento confirmado para o período vigente → nenhuma cobrança nova. A5. Existe cobrança pendente → proposta: retornar a cobrança existente. A6. Timeout ou resposta perdida do provedor → `PROCESSING`; reconciliação obrigatória antes de nova tentativa. A7. Recusa imediata → `DECLINED` |
+| Alternativas | A1. Não-OWNER → negado. A2. Mesma chave e payload → resultado original. A3. Mesma chave, payload diferente → conflito. A4. Já existe pagamento confirmado para o período vigente → nenhuma cobrança nova. A5. Existe cobrança em aberto → com o mesmo meio, retornar a existente; com outro meio, cancelar a existente se ela aguarda o pagador, ou recusar se o resultado ainda é desconhecido (ADR-007, seção 5). A6. Timeout ou resposta perdida do provedor → `PROCESSING`; reconciliação obrigatória antes de nova tentativa. A7. Recusa imediata → `DECLINED` |
 | Pós-condições | Cobrança registrada e vinculada a tenant, OWNER, plano, período, valor, método e chave; plano inalterado |
 | Regras de negócio | Valor nunca vem do browser; nenhuma transação de banco aberta durante a chamada externa; dados de cartão nunca persistidos nem registrados. Dados do pagador: somente os que o contrato do provedor exige para o meio escolhido, repassados ao provedor e nunca persistidos nem registrados (`GOV-19`, [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 10) |
 
@@ -396,8 +396,8 @@ memberships e convites.
 | Ator | Sistema (acionado por notificação, reconciliação ou consulta de acompanhamento) |
 | Requisitos | FR-PAY-13, FR-PAY-15, FR-PAY-17 |
 | Fluxo principal | 1. **Fora de transação:** consultar o provedor de forma autenticada. 2. Conferir referência, identificador, valor, moeda e status com a cobrança original. 3. **Em uma única transação do tenant, com lock na cobrança:** validar o estado atual; transicionar para `CONFIRMED`; chamar `ActivateSubscriptionUseCase`; auditar; confirmar |
-| Alternativas | A1. Provedor ainda não confirma → sem alteração. A2. Valor ou moeda divergente → não confirma; registra divergência. A3. Cobrança já `CONFIRMED` → sem efeito. A4. Estado terminal diferente → não regride. A5. Confirmações concorrentes → uma efetiva, as demais sem efeito. A6. Falha na ativação → rollback total; cobrança permanece no estado anterior para nova tentativa. A7. Provedor indica recusa ou expiração → transição para `DECLINED` ou `EXPIRED`, sem ativação |
-| Pós-condições | Pagamento `CONFIRMED` e assinatura PRO ativa, ou nenhum dos dois |
+| Alternativas | A1. Provedor ainda não confirma → sem alteração. A2. Valor ou moeda divergente → não confirma; registra divergência. A3. Cobrança já `CONFIRMED` → sem efeito. A4. Estado terminal diferente → não regride; se o provedor mostra dinheiro recebido, registra a divergência financeira, sem ativar (`GOV-39`). A5. Confirmações concorrentes → uma efetiva, as demais sem efeito. A6. Falha na ativação → rollback total; cobrança permanece no estado anterior para nova tentativa. A7. Provedor indica recusa ou expiração → transição para `DECLINED` ou `EXPIRED`, sem ativação |
+| Pós-condições | Pagamento `CONFIRMED` e assinatura PRO ativa, ou nenhum dos dois. Única exceção: um segundo pagamento com PRO vigente fica `CONFIRMED` sem criar outro período, com a divergência registrada para devolução (`GOV-39`) |
 | Regras de negócio | Ativação exatamente uma vez; evidência é sempre a consulta autenticada |
 
 ### UC-PAY-06 — ReconcilePaymentUseCase
@@ -407,7 +407,7 @@ memberships e convites.
 | Ator | Sistema (agendado e sob demanda) |
 | Requisitos | FR-PAY-16, FR-PAY-17 |
 | Fluxo principal | 1. Selecionar cobranças em estado não terminal além do tempo esperado. 2. Consultar o provedor. 3. Aplicar a transição correspondente via `ConfirmPaymentUseCase` ou marcar `EXPIRED`/`DECLINED` |
-| Alternativas | A1. Provedor indisponível → nova tentativa posterior; estado preservado. A2. Cobrança não encontrada no provedor após resultado desconhecido → tratamento conforme o contrato do provedor (a confirmar) |
+| Alternativas | A1. Provedor indisponível → nova tentativa posterior; estado preservado. A2. Identificador do provedor desconhecido, porque a resposta da criação se perdeu → manter `PROCESSING` e esperar a notificação; o provedor não tem consulta pela referência interna, e a criação não pode ser repetida sem os dados do pagador, que não são guardados. Pix sem notificação expira depois da validade; cartão vai para alerta e runbook (ADR-007, seção 3) |
 | Regras de negócio | Recupera resposta perdida e falha parcial; garante progresso mesmo sem receber notificações |
 
 ---
@@ -447,6 +447,6 @@ Serão detalhados quando as capacidades forem iniciadas. Nomes previstos: `Publi
 |---|---|---|
 | 1 | Cadastro e vínculo de service principal a um tenant (caso de uso administrativo) | [Matriz de acesso](ACCESS_CONTROL_MATRIX.md), seção 3.5 |
 | 2 | Tratamento das tarefas de um membro removido | Matriz de acesso, Q6 |
-| 3 | Comportamento com cobrança pendente ao contratar novamente | [Regras de domínio](DOMAIN_RULES.md), D4 |
+| 3 | ~~Comportamento com cobrança pendente ao contratar novamente~~ | Definido no [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 5 |
 | 4 | Suspensão de organização: quem executa e por qual caso de uso | O **efeito** da suspensão foi decidido em 2026-12-20 (`GOV-15`, [máquinas de estado](../architecture/data/state-machines.md), seção 3). Ator e contrato seguem não definidos: o blueprint não dá acesso implícito ao operador da plataforma |
-| 5 | Detalhes dependentes do provedor em UC-PAY-01, 04, 05 e 06 | [ADR-007](../adr/ADR-007-payment-integration-strategy.md), após leitura da documentação oficial |
+| 5 | Detalhes dependentes do provedor em UC-PAY-01, 04, 05 e 06 | [ADR-007](../adr/ADR-007-payment-integration-strategy.md): conferidos na documentação oficial; as provas em sandbox estão listadas lá |

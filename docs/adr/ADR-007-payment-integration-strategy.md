@@ -1,7 +1,9 @@
 # ADR-007 — Estratégia de integração de pagamentos
 
-- **Status:** Proposto — contrato do provedor **validado documentalmente em 2026-12-20**;
-  **homologação em sandbox pendente** (ver "Validação documental do contrato PagBank")
+- **Status:** Proposto, aguardando aceite formal (`GOV-11`) — contrato do provedor **validado
+  documentalmente em 2026-12-20** e **reconferido em 2026-12-29**; **homologação em sandbox
+  pendente** (ver "Validação documental do contrato PagBank"). Conciliado em 2026-12-29 com as
+  decisões financeiras do responsável (`GOV-38`, `GOV-39` e `GOV-40`)
 - **Data:** 2026-12-20
 - **Capacidades afetadas:** Payment Processing; Plans, Subscriptions & Quotas; Web Frontend
 - **Prioridade:** P0
@@ -20,7 +22,8 @@ navegador e armazenar dados de cartão.
 > As decisões 1 a 9 continuam independentes de provedor; os ajustes que a documentação impôs
 > estão marcados como "Ajuste após a validação documental". As seções 10 e 11 registram duas
 > decisões do responsável pelo projeto, de 2026-12-20 (`GOV-19` e `GOV-20`), aplicadas ao
-> contrato do PagBank; a implementação de ambas fica na capacidade de checkout.
+> contrato do PagBank; a implementação de ambas fica na capacidade de checkout. A seção 12 traz as
+> decisões financeiras de 2026-12-27 (`GOV-38` e `GOV-39`) aplicadas a este desenho.
 
 ## Decisão
 
@@ -64,7 +67,8 @@ A recuperação passa a ser, nesta ordem:
 1. Antes da chamada, persistir o `reference_id` enviado (o identificador interno do pagamento,
    até 64 caracteres) e a chave de idempotência enviada ao provedor.
 2. Repetir **a mesma requisição com a mesma chave de idempotência**, com número limitado de
-   tentativas. Resposta de sucesso devolve os identificadores e o fluxo segue normalmente.
+   tentativas e **somente dentro da requisição original**. Resposta de sucesso devolve os
+   identificadores e o fluxo segue normalmente.
 3. Resposta `409` com erro `40005 idempotency_key_in_use` indica que o provedor conhece a
    chave, mas não devolve o pedido: aguardar a notificação, cujo payload traz `id`,
    `reference_id` e `charges[].id`.
@@ -72,6 +76,20 @@ A recuperação passa a ser, nesta ordem:
    pela notificação: o pagamento permanece em `PROCESSING`, novas cobranças do tenant continuam
    bloqueadas e um alerta operacional aciona o runbook (verificação manual no painel do
    provedor). Nunca criar outra cobrança às cegas.
+
+**Limite da repetição (corrigido em 2026-12-29).** O passo 2 não serve para a rotina periódica nem
+para depois de uma queda da aplicação. Repetir a mesma requisição exige os mesmos dados, e o documento
+do pagador e o cartão cifrado existem apenas em memória, durante a requisição original (seção 10).
+Guardá-los para poder repetir seria trocar uma regra de privacidade por conveniência, e por isso está
+fora de questão. O que sobra depois que a requisição termina:
+
+| Meio | O que pode ter acontecido no provedor | Como o caso se resolve |
+|---|---|---|
+| Pix | A cobrança pode existir, mas o QR Code nunca chegou a ninguém: a resposta que o trazia se perdeu | A notificação de cancelamento traz os identificadores. Se ela não vier, passada a validade com uma margem o pagamento vai a `EXPIRED` e a organização é liberada (**inferência de desenho**, a fixar no `PAY-06`). Se ainda assim houver dinheiro, vale a regra de divergência da seção 4 |
+| Cartão | A cobrança pode ter sido **paga** no mesmo instante | Só a notificação ou a verificação manual respondem. Permanece em `PROCESSING`, bloqueado, com alerta e runbook. Nenhum prazo libera a organização sozinho |
+
+Um pagamento que a queda deixou em `CREATED` passa primeiro a `PROCESSING`: daqui não dá para saber se
+o provedor chegou a ser chamado, e `CREATED` não vai direto a um estado que dependa dessa resposta.
 
 O comportamento real da idempotência em `POST /orders` (header aceito, resposta repetida ou
 `409`, janela de retenção) **precisa ser provado em sandbox**: a página de referência do endpoint
@@ -81,15 +99,19 @@ não declara o header. Esta é a principal incerteza técnica remanescente do de
 
 `CREATED → AWAITING_PAYMENT → PROCESSING → CONFIRMED | DECLINED | EXPIRED | CANCELED`
 
-Transições inválidas são rejeitadas pelo domínio. Estados terminais não regridem: uma
-notificação fora de ordem ou repetida é absorvida sem efeito. A correspondência com os estados
-oficiais do provedor fica isolada no adapter.
+Os sete estados e o caráter terminal dos quatro últimos foram aprovados pelo responsável em
+2026-12-27; a tabela completa de transições está em
+[máquinas de estado](../architecture/data/state-machines.md), seção 2. Transições inválidas são
+rejeitadas pelo domínio. Estados terminais não regridem: uma notificação fora de ordem ou repetida
+é absorvida sem efeito, exceto a recusa ou o cancelamento de um pagamento `CONFIRMED`, que é uma
+reversão e não uma repetição. A correspondência com os estados oficiais do provedor fica isolada no
+adapter.
 
 Correspondência com os estados oficiais de `charges[].status` (lista da página "Objeto Order"):
 
 | Estado PagBank | Significado documentado | Estado interno |
 |---|---|---|
-| `WAITING` | Cobrança aguardando pagamento | `AWAITING_PAYMENT` |
+| `WAITING` | Cobrança aguardando pagamento | Pix: `AWAITING_PAYMENT`, com o prazo que o provedor devolver. Cartão: `PROCESSING` — não esperado, porque a cobrança do cartão não espera ninguém; o identificador é gravado mesmo assim |
 | `IN_ANALYSIS` | Cartão de crédito em análise de risco pelo PagBank | `PROCESSING` |
 | `AUTHORIZED` | Cobrança pré-autorizada (não capturada) | `PROCESSING` — não esperado com `capture: true`; nunca ativa o plano |
 | `PAID` | Cobrança paga (capturada) | `CONFIRMED`, somente após conferir referência, valor, moeda e `amount.summary.paid` |
@@ -110,7 +132,9 @@ e alerta operacional, para tratamento por runbook (ativação manual ou devoluç
 
 ### 5. Uma cobrança em aberto por tenant
 
-Índice único parcial impede dois pagamentos não terminais para o mesmo tenant e plano.
+Índice único parcial impede dois pagamentos não terminais para o mesmo tenant. A regra é por
+organização, e não por plano: só o PRO é pago, e um segundo plano pago não pode abrir uma segunda
+cobrança por acidente.
 
 | Pedido de nova cobrança quando já existe uma... | Comportamento |
 |---|---|
@@ -276,9 +300,10 @@ Inferências de desenho e pontos em aberto:
   pagador em claro: um CPF tem entropia baixa e um hash simples dele é reversível por força
   bruta. O hash cobre plano e meio de pagamento, ou é calculado com chave (inferência de
   desenho, a fixar na implementação).
-- O **prazo de retenção do registro de pagamento** (identificadores, valor, estado e datas, sem
-  dado do pagador) ainda não foi definido; é decisão a tomar antes da implementação. O provedor
-  mantém a cópia dele sob as regras dele ([R28] cita consulta por até 36 meses).
+- **Retenção do registro de pagamento** (identificadores, valor, estado e datas, sem dado do
+  pagador): nenhum registro é excluído durante a homologação (`GOV-39`). O prazo definitivo é
+  decisão pendente, exigida antes de qualquer produção. O provedor mantém a cópia dele sob as
+  regras dele ([R28] cita consulta por até 36 meses).
 - Esta seção registra minimização de dados. Não é afirmação de conformidade com nenhuma norma
   ou lei.
 
@@ -335,6 +360,27 @@ prevalece: o Nexus não libera curinga para acomodar o 3DS. Consequências:
   por emissores reais. **Inferência:** as origens observadas nele podem não representar as de
   produção; essa limitação acompanha qualquer lista que saia da homologação.
 
+### 12. Regras financeiras do P0 (decididas em 2026-12-27, `GOV-38` e `GOV-39`)
+
+O que as decisões do responsável mudam ou completam neste desenho. O dinheiro recebido e o estado da
+cobrança são **dois fatos separados**: o estado diz o que o Nexus concluiu sobre a cobrança; a
+divergência financeira registra o dinheiro que chegou e não coube nesse estado. Um nunca apaga o
+outro.
+
+| Situação | Regra | Onde entra |
+|---|---|---|
+| Preço, período e limite | PRO por 4990 centavos (`BRL`), 30 dias, 50 projetos ativos, pagamento único, sem renovação automática. Vêm do catálogo do backend | `PAY-01` |
+| Validade do Pix | 30 minutos, definidos pelo backend. A documentação não publica mínimo nem máximo: a proposta não é contradita, e a prova é em sandbox | `PAY-03`, `PAY-07` |
+| Início do período | Na confirmação válida do pagamento | `PAY-04` |
+| Contratação com PRO vigente | Recusada antes de qualquer chamada ao provedor | `PAY-03` |
+| **Pagamento tardio:** o provedor mostra como paga uma cobrança que aqui está `EXPIRED`, `CANCELED` ou `DECLINED` | O estado não regride e nenhum período é criado. A confirmação financeira fica registrada como divergência, com auditoria, alerta e tratamento por runbook | `PAY-01` (domínio), `PAY-04`, `PAY-06` |
+| **Segunda cobrança do mesmo pagamento:** a criação foi repetida e o provedor fez duas cobranças | A que o pagamento acompanha segue o curso normal. O dinheiro da outra é registrado como divergência, em qualquer estado, e encaminhado para devolução. Depende da idempotência ainda não provada (seção 3) | `PAY-01` (domínio), `PAY-04` |
+| **Valor ou moeda diferentes** dos cobrados | Nunca confirma. Divergência registrada uma única vez, com o primeiro motivo | `PAY-01` (domínio), `PAY-04`, `PAY-06` |
+| **Pagamento duplicado:** uma segunda cobrança é paga quando já existe período PRO vigente | Nenhum segundo período. Registro da divergência e encaminhamento ao procedimento de devolução | `PAY-04`, `PAY-06` |
+| **Organização suspensa** | O pagamento válido é confirmado e o período contratado é ativado; o bloqueio da organização continua (`GOV-15`) | `PAY-04` |
+| **Estorno e chargeback** | Procedimento operacional auditado, sem movimentar dinheiro real e sem automação no P0 | Runbook, `PAY-06` |
+| Reconciliação | Agendador mínimo dentro da aplicação, protegido contra execução concorrente no banco, sem RabbitMQ (`GOV-40`) | `PAY-06` |
+
 ## Alternativas consideradas
 
 | Alternativa | Vantagens | Desvantagens | Motivo do descarte |
@@ -356,8 +402,8 @@ prevalece: o Nexus não libera curinga para acomodar o 3DS. Consequências:
   provedor, um resultado desconhecido na criação pode terminar em intervenção manual, e o
   tenant fica impedido de abrir nova cobrança até a resolução. O risco é aceito no P0 porque a
   alternativa (criar outra cobrança) pode cobrar duas vezes.
-- Não coberto no P0: estorno e chargeback (comportamento definido no ADR-012, implementação
-  posterior).
+- Não automatizado no P0: estorno e chargeback. O tratamento é um procedimento operacional
+  auditado (`GOV-39`); o comportamento-alvo está no ADR-012.
 
 ## Invariantes e impacto de mudança
 
@@ -395,6 +441,9 @@ prevalece: o Nexus não libera curinga para acomodar o 3DS. Consequências:
 - **Alcance da evidência:** documentação descreve o contrato; não prova o comportamento do
   sandbox. Itens marcados como "provar em sandbox" permanecem abertos até a microtarefa de
   homologação, que depende de credenciais fornecidas pelo responsável pelo projeto.
+- **Reconferência:** em 2026-12-29 as mesmas páginas foram baixadas de novo; o que mudou e o que
+  faltava está em "Reconferência de 2026-12-29". Onde esta tabela e a reconferência divergirem,
+  vale a reconferência.
 
 Convenção: **Fato** = afirmado pela documentação, com referência. **Inferência** = conclusão de
 desenho do Nexus. **Não localizado** = procurado nas páginas indicadas e ausente.
@@ -430,6 +479,43 @@ desenho do Nexus. **Não localizado** = procurado nas páginas indicadas e ausen
 | 9 | Cartões de teste, simulação de Pix pago e limitações do sandbox | Verificado quanto ao que está publicado; cenários de expiração e análise sem simulação documentada | [R25], [R26] |
 | 10 | Cancelamento, estorno e notificação de disputas | Parcialmente verificado: `POST /charges/{charge_id}/cancel` devolve valor total ou parcial (prazos: crédito e débito 350 dias, débito Mastercard 180, Pix 90); disputas chegam por evento pós-transacional ou pela API de Notificação. Fora do P0 (ADR-012) | [R6], [R16], [R17], [R20] |
 | 11 | Requisitos de homologação para produção | Verificado; fora do escopo deste projeto (nenhuma operação em produção) | [R27], [R29] |
+
+### Reconferência de 2026-12-29
+
+Feita antes de escrever código de pagamento, porque o contrato é de terceiro e muda sem aviso. As 278
+páginas em Markdown listadas no índice do portal foram baixadas (todas com HTTP 200) e cada uma traz
+a data da última alteração. As 31 referências abaixo continuam publicadas; **só duas mudaram depois
+de 2026-12-20**: "Criar um pedido" ([R7]) e "Objeto Order" ([R8]), ambas em 2026-12-21. As duas foram
+relidas, e as páginas que sustentam o desenho (Pix, cartão, 3DS, idempotência, notificações e sua
+autenticidade, consultas, cancelamento, erros e simulador) foram comparadas com o que este ADR afirma.
+Continua sem nenhuma chamada à API e sem credencial.
+
+**O que continua igual e sustenta o desenho:** as consultas existem só por identificador do provedor
+(`GET /orders/{order_id}`, `GET /orders?charge_id=`, `GET /charges/{charge_id}`), sem consulta por
+`reference_id`; os seis estados de `charges[].status`; `BRL` e centavos inteiros; `reference_id` de até
+64 caracteres; Pix não pago cancelado automaticamente, com notificação; débito com 3DS obrigatório;
+sessão 3DS de 30 minutos.
+
+**O que faltava ou diverge entre as próprias páginas do provedor:**
+
+| # | Achado | Referência | Consequência para o Nexus |
+|---|---|---|---|
+| 1 | O esquema de `POST /orders` **não declara** `pix.expiration_date`; o guia do Pix e o exemplo oficial da mesma página o usam. "Objeto Order" ainda diz que o objeto `pix` só é criado no pagamento | [R7], [R8], [R9] | A validade é enviada como no guia do Pix, e o que vale é a data devolvida na resposta, e não a pedida. Provar em sandbox |
+| 2 | Não há validade mínima nem máxima publicada para o Pix | [R7], [R9] | Os 30 minutos aprovados (`GOV-38`) não são contraditos nem garantidos. Provar em sandbox |
+| 3 | O limite de requisições aparece com dois status: `40004 rate_limit` com **HTTP 400** na tabela de erros da API de Pedidos e `429` no guia geral | [R21], [R22] | O adapter classifica o erro pelo **código**, e não só pelo status HTTP. Um `400` por limite não é recusa da cobrança |
+| 4 | O corpo de erro tem dois formatos: `error` e `description` no pedido, `code` e `description` na cobrança | [R22] | O adapter lê os dois. Corpo irreconhecível vira resultado desconhecido, nunca recusa |
+| 5 | `40010 pix_key_not_found` (HTTP 400) quando a conta não tem chave Pix ativa | [R22] | É erro de configuração do Nexus: a cobrança não foi criada, e quem precisa saber é a operação, não quem está comprando |
+| 6 | O esquema marca como obrigatórios `card.exp_month`, `card.exp_year` e `authentication_method.eci`; os exemplos com cartão cifrado e com 3DS do PagBank não os enviam | [R7], [R10], [R11] | Seguir os exemplos do fluxo adotado. Provar em sandbox antes de concluir o crédito e o débito |
+| 7 | As imagens do QR Code são endereços no host da API do provedor | [R9] | A página de checkout desenha o QR Code a partir de `qr_code.text`, sem carregar imagem externa. A política de conteúdo não precisa de exceção em `img-src` (seção 11) |
+| 8 | O exemplo de notificação da página de webhooks ainda traz `qr_code` como lista no topo do pedido; o guia do Pix mostra a notificação paga com `charges[].qr_code` | [R9], [R17] | A notificação só fornece identificadores para a consulta. Nada mais é lido dela, então o formato antigo não quebra o fluxo |
+| 9 | Datas aparecem com `Z` e com deslocamento `-03:00` | [R8], [R9] | Ler como instante com deslocamento, nunca como hora local |
+| 10 | A idempotência continua descrita de formas diferentes: "mesma resposta" no guia de chaves, "já está em uso" no guia de status. `x-idempotency-key` só é declarado em pagamentos recorrentes | [R3], [R21], [R31] | Mantida a recuperação da seção 3. Provar em sandbox |
+| 11 | A chave pública de notificações aparece em dois caminhos (`/public-keys?type=webhook` e `/public-keys/{type}`), e precisa ser criada antes da primeira notificação no modelo novo | [R19], [R20], [R30] | Caminho em configuração. Criar a chave é um passo da preparação do sandbox (`EXT-03`) |
+
+O que foi procurado e **continua não localizado:** consulta por referência interna; cancelamento de
+um Pix ainda não pago (no guia do Pix, o link `CHARGE.CANCEL` só aparece na cobrança paga); política de
+reenvio de notificações e resposta esperada; simulação de expiração do Pix; qualquer menção a política
+de conteúdo do navegador.
 
 ### Requisitos novos revelados pela documentação
 
@@ -475,7 +561,7 @@ locais, e seus stubs só podem usar campos listados como Fato nesta seção.
 
 ## Referências
 
-Todas consultadas em 2026-12-20, no host `developer.pagbank.com.br`.
+Todas consultadas em 2026-12-20 e de novo em 2026-12-29, no host `developer.pagbank.com.br`.
 
 - [R1] Ambientes disponíveis: https://developer.pagbank.com.br/docs/ambientes-disponiveis
 - [R2] Token de autenticação: https://developer.pagbank.com.br/docs/token-de-autenticacao
