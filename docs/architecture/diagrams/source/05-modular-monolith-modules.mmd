@@ -12,9 +12,10 @@ flowchart TB
     audit recebe eventos e não depende de módulo de negócio. Todos podem usar o módulo
     shared. As setas mostram as dependências permitidas pela arquitetura documentada:
     contínuas onde já existe código, tracejadas onde ainda não. Os módulos access,
-    organizations, projects, entitlements e audit estão implementados; de payments existem
-    o domínio e a persistência, e o resto está planejado; integrations é uma evolução futura. As regras
-    de dependência são verificadas pelo ArchUnit a cada build.
+    organizations, projects, entitlements e audit estão implementados; payments está em
+    construção: cria cobranças com um provedor simulado, e a confirmação e o provedor real
+    estão planejados; integrations é uma evolução futura. As regras de dependência são
+    verificadas pelo ArchUnit a cada build.
   }
 
   bootstrap["`**bootstrap**<br/>main, composição, segurança HTTP,<br/>erros HTTP, observabilidade e<br/>páginas da interface web<br/>ninguém depende dele`"]
@@ -22,7 +23,7 @@ flowchart TB
   subgraph modules["Módulos"]
     access["`**access**<br/>principal, permissões,<br/>tenant resolver`"]
     projects["`**projects**<br/>projetos, membros,<br/>tarefas`"]
-    payments["`**payments**<br/>checkout, cobranças,<br/>PaymentGateway<br/>(só domínio e persistência)`"]
+    payments["`**payments**<br/>checkout, cobranças,<br/>PaymentGateway<br/>(com provedor simulado)`"]
     integrations["`**integrations**<br/>outbox, CSV,<br/>webhooks`"]
     organizations["`**organizations**<br/>tenant, identidade,<br/>membership, convite`"]
     entitlements["`**entitlements**<br/>planos, assinaturas,<br/>quotas`"]
@@ -32,10 +33,11 @@ flowchart TB
     projects --> organizations
     projects --> entitlements
     organizations --> entitlements
-    payments -.-> entitlements
+    payments --> organizations
+    payments --> entitlements
     organizations --> audit
     projects --> audit
-    payments -.-> audit
+    payments --> audit
     entitlements -.-> audit
     integrations -.-> audit
   end

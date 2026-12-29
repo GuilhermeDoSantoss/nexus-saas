@@ -50,14 +50,23 @@ public enum AuditAction {
   TASK_CANCELED("task.canceled", "task", IdentifierFormat.UUID),
   TASK_REOPENED("task.reopened", "task", IdentifierFormat.UUID),
   TASK_ASSIGNED("task.assigned", "task", IdentifierFormat.UUID),
-  TASK_UNASSIGNED("task.unassigned", "task", IdentifierFormat.UUID);
+  TASK_UNASSIGNED("task.unassigned", "task", IdentifierFormat.UUID),
+  // Financial: recorded here and never listed by the general trail (see financial()).
+  PAYMENT_CREATED("payment.created", "payment", IdentifierFormat.UUID),
+  // The charge ended without money: refused by the provider or the bank, or given up, either by
+  // the organization or because the provider proved that it was never made.
+  PAYMENT_DECLINED("payment.declined", "payment", IdentifierFormat.UUID),
+  PAYMENT_CANCELED("payment.canceled", "payment", IdentifierFormat.UUID);
+
+  /** The type of every event about money. The type and not each action, so none can forget it. */
+  public static final String FINANCIAL_RESOURCE_TYPE = "payment";
 
   /**
    * The shapes a resource identifier may take. Lower-case canonical UUIDs, as {@code
    * UUID.toString()} writes them: one spelling per resource, so filtering by identifier is exact.
    */
   public enum IdentifierFormat {
-    /** One generated identifier: an organization, member, invitation, project or task. */
+    /** One generated identifier: an organization, member, invitation, project, task or payment. */
     UUID("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"),
     /** {@code <project>:<identity>}: an assignment, which has no identifier of its own. */
     UUID_PAIR(
@@ -110,6 +119,15 @@ public enum AuditAction {
   /** Whether the event carries the previous and the new role; only a role change does. */
   public boolean carriesRoles() {
     return carriesRoles;
+  }
+
+  /**
+   * Whether the event is about money. It is recorded like any other, and the general trail does not
+   * show it to anybody: an ADMIN reads that trail and may not read payments ({@code GOV-25}). An
+   * OWNER sees what happened to a payment in the payment itself.
+   */
+  public boolean financial() {
+    return resourceType.equals(FINANCIAL_RESOURCE_TYPE);
   }
 
   /**

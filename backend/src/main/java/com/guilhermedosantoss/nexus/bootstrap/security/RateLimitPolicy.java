@@ -34,9 +34,9 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  *       (docs/security/RATE_LIMITING.md).
  * </ul>
  *
- * <p>The sensitive flows (sign-in start, organization creation, invitation creation and acceptance)
- * are charged first, so a request refused by their stricter limit does not also spend the general
- * budget of the caller.
+ * <p>The sensitive flows (sign-in start, organization creation, invitation creation and acceptance,
+ * purchase of a plan) are charged first, so a request refused by their stricter limit does not also
+ * spend the general budget of the caller.
  */
 final class RateLimitPolicy {
 
@@ -58,6 +58,8 @@ final class RateLimitPolicy {
       route(HttpMethod.POST, "/app/api/v1/organizations/*/invitations");
   private static final RequestMatcher INVITATION_ACCEPTANCE =
       route(HttpMethod.POST, "/app/api/v1/invitations/accept");
+  private static final RequestMatcher PAYMENT_CREATION =
+      route(HttpMethod.POST, "/app/api/v1/organizations/*/payments");
 
   private static final String REFUSALS_METER = "nexus.rate.limit.refused";
 
@@ -71,6 +73,7 @@ final class RateLimitPolicy {
   private final RateLimiter organizationCreation;
   private final RateLimiter invitationCreation;
   private final RateLimiter invitationAcceptance;
+  private final RateLimiter paymentCreation;
 
   /**
    * Creates the policy and one limiter per limit.
@@ -97,6 +100,8 @@ final class RateLimitPolicy {
         new RateLimiter("invitation-creation", settings.invitationCreation(), maxKeys, nanos);
     this.invitationAcceptance =
         new RateLimiter("invitation-acceptance", settings.invitationAcceptance(), maxKeys, nanos);
+    this.paymentCreation =
+        new RateLimiter("payment-creation", settings.paymentCreation(), maxKeys, nanos);
     // Every refusal counter exists from start-up, at zero. Born with its first increment, a counter
     // gives Prometheus nothing to compare with: the first burst of refusals after a start would
     // read as no change and the alert on refusals would stay silent (OBS-07).
@@ -108,7 +113,8 @@ final class RateLimitPolicy {
             servicePrincipal,
             organizationCreation,
             invitationCreation,
-            invitationAcceptance)
+            invitationAcceptance,
+            paymentCreation)
         .forEach(this::refusals);
   }
 
@@ -126,8 +132,8 @@ final class RateLimitPolicy {
 
   /**
    * Counts one refusal by {@code limiter} ({@code nexus_rate_limit_refused_total}, OBS-02). The
-   * label is the limit's name, one of eight; the key that was refused (an address or an identity)
-   * is never a label, so the counter's cardinality is fixed and no caller is identified by it.
+   * label is the limit's name, one of nine; the key that was refused (an address or an identity) is
+   * never a label, so the counter's cardinality is fixed and no caller is identified by it.
    */
   void recordRefusal(RateLimiter limiter) {
     refusals(limiter).increment();
@@ -166,6 +172,9 @@ final class RateLimitPolicy {
     }
     if (INVITATION_ACCEPTANCE.matches(request)) {
       return invitationAcceptance;
+    }
+    if (PAYMENT_CREATION.matches(request)) {
+      return paymentCreation;
     }
     return null;
   }

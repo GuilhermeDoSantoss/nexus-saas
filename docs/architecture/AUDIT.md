@@ -114,6 +114,7 @@ ambiente.
 | Paginação | Cursor opaco do `API-02` (tipo `audit`): instante em microssegundos, identificador e uma impressão digital da organização e de **todos** os filtros. Cursor de outros filtros ou de outra organização: `400 audit.invalid_cursor` |
 | Filtros (D6) | Exatos e combinados por E: `action` e `resourceType` nos formatos fechados da trilha; `resourceId` como gravado; `from` inclusivo e `to` exclusivo, instantes ISO-8601. Formato inválido ou período invertido: `400 audit.invalid_filter`, sem ecoar o valor. Assim, um erro de digitação não se confunde com uma página vazia |
 | Resposta | `{items: [{id, occurredAt, action, resourceType, resourceId, actor: {kind, identityId, currentDisplayName}, previousRole, newRole}], nextCursor}`; `previousRole` e `newRole` só em troca de papel; `kind` é `IDENTITY` ou `PLATFORM_OPERATOR` (`ORG-04`), e um operador vem sem `identityId` nem nome |
+| O que é financeiro | **Nunca aparece, para nenhum papel:** os eventos `payment.*` são gravados e a consulta não os devolve, nem quando um filtro os pede pelo nome (a página vem vazia). A rota também é do ADMIN, que não vê nada financeiro (`GOV-25`; decisão do responsável, 2026-12-27). A exclusão está na instrução SQL, então uma página não fica curta por causa deles. O OWNER vê o que houve com um pagamento no próprio pagamento |
 | Cache | `Cache-Control: no-store` |
 | API de integração | Não exposta |
 | Ordem das verificações | Formato dos filtros e do cursor é conferido na borda HTTP, antes da permissão: um pedido malformado recebe `400` mesmo de quem não lê a trilha. Isso não revela dado (só o formato é julgado), e é o mesmo comportamento das listas de tarefas e projetos |
@@ -178,7 +179,7 @@ então esses índices nunca sofrem atualização.
 |---|---|
 | OWNER e ADMIN leem; MANAGER, MEMBER e VIEWER recusados antes da transação; duas consultas de negócio por página; nome atual ou vazio | `DefaultListAuditEventsUseCaseTest` (6) |
 | Cursor de ida e volta em microssegundos sem expor o identificador; de outra organização, de outros filtros ou editado, recusado | `AuditCursorCodecTest` (2) |
-| PostgreSQL: sete eventos no mesmo instante paginados sem lacuna nem repetição; cada filtro restringe; B nunca aparece em A; período `[from, to)` na fronteira exata; nome atual, vazio para quem saiu; troca de papel com os dois papéis; runtime não altera, não apaga, não lê `correlation_id` | `AuditTrailQueryIntegrationTest` (5) |
+| PostgreSQL: sete eventos no mesmo instante paginados sem lacuna nem repetição; cada filtro restringe; B nunca aparece em A; período `[from, to)` na fronteira exata; nome atual, vazio para quem saiu; troca de papel com os dois papéis; runtime não altera, não apaga, não lê `correlation_id` | `AuditTrailQueryIntegrationTest` (6) |
 | HTTP: três páginas pelo cursor; sem e-mail, `correlation_id` ou preço; `no-store`; seis filtros malformados com `audit.invalid_filter`; cursor de outro filtro com `audit.invalid_cursor`; `limit=101` com `request.validation_failed` | `AuditHttpIntegrationTest` (2) |
 | A rota para os 12 chamadores | `AuthorizationBoundaryHttpIntegrationTest` ([evidência](../security/AUTHORIZATION_EVIDENCE.md)) |
 | Privilégios efetivos por coluna | `EffectivePrivilegeInventoryIntegrationTest` |
@@ -199,7 +200,11 @@ consequências do contrato aparecem na tela:
   consulta.
 
 Os filtros da tela são comparados com o contrato OpenAPI, ação por ação
-(`frontend/tests/unit/audit-catalog.test.js`): uma ação nova no catálogo reprova o teste até ganhar um nome.
+(`frontend/tests/unit/audit-catalog.test.js`): uma ação nova na consulta reprova o teste até ganhar um nome. O
+mesmo teste recusa qualquer nome financeiro na tela.
+
+Que os eventos de pagamento são gravados e não aparecem está provado com o PostgreSQL
+(`AuditTrailQueryIntegrationTest`) e por HTTP, para o OWNER e para o ADMIN (`PaymentHttpIntegrationTest`).
 
 ## 6. Catálogo de ações e segurança da trilha (`AUD-04`)
 
@@ -241,9 +246,15 @@ reexecuta esse teste sempre que este documento muda.
 | `task.reopened` | `task` | UUID | `TSK-03` | Tarefa concluída reaberta |
 | `task.assigned` | `task` | UUID | `TSK-03` | Responsável definido ou trocado |
 | `task.unassigned` | `task` | UUID | `TSK-01`, `TSK-03` | Tarefa sem responsável: saída do projeto ou da organização, rebaixamento a VIEWER ou `PATCH` |
+| `payment.created` | `payment` | UUID | `PAY-03` | Contratação iniciada por um OWNER; nunca o valor, o método nem a referência do provedor |
+| `payment.declined` | `payment` | UUID | `PAY-03` | Cobrança recusada pelo provedor ou pelo banco |
+| `payment.canceled` | `payment` | UUID | `PAY-03` | Cobrança encerrada sem pagamento: a organização escolheu outro método, ou está provado que o provedor não a criou |
 <!-- audit-action-catalog:end -->
 
 Uma ação gravada nunca é removida nem renomeada: os eventos já armazenados ficariam órfãos.
+
+As ações do tipo `payment` são gravadas e não aparecem na consulta geral (seção 5.1). O que decide é o tipo do
+recurso, e não uma lista de ações: um evento de pagamento novo fica de fora sem que alguém precise se lembrar.
 
 ### 6.2 Por que só UUIDs
 

@@ -42,6 +42,13 @@ class AuditActionTest {
     assertThat(AuditAction.ofCode("organization.deleted")).isEmpty();
   }
 
+  /** Both ways: whatever is called a payment is financial, and nothing else is. */
+  @ParameterizedTest
+  @EnumSource(AuditAction.class)
+  void theEventsOfAPaymentAreTheFinancialOnes(AuditAction action) {
+    assertThat(action.financial()).isEqualTo(action.name().startsWith("PAYMENT_"));
+  }
+
   @Test
   void identifierShapesAcceptGeneratedIdentifiers() {
     String uuid = UUID.randomUUID().toString();

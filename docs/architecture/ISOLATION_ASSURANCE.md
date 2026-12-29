@@ -12,8 +12,8 @@
 > row of another organization. The payment tables joined on 2026-12-29 (`PAY-02`), and with them
 > every table of the migrated schema is classified here.
 
-**Estado:** consolidação na `main` desde 2026-12-23; tabelas de pagamento e atualização do inventário em
-revisão (`PAY-02`). Planos medidos de novo em 2026-12-29, PostgreSQL 17.12 (Testcontainers, Alpine), a
+**Estado:** consolidação na `main` desde 2026-12-23; tabelas de pagamento e atualização do inventário desde
+2026-12-29 (`PAY-02`, PR 110). Planos medidos de novo em 2026-12-29, PostgreSQL 17.12 (Testcontainers, Alpine), a
 mesma versão do `compose.yaml`.
 
 ## 1. Inventário do banco migrado (`ISO-04`)
@@ -116,7 +116,7 @@ recusa tem um controle positivo da mesma pessoa em outra organização.
 | 17 | Configuração não atravessa tenants | Cenário: nome de B recusado para a OWNER de A; SQL: `aRenamesNoneOfBsOrganizationWithTheSettingsPrivilege`; ORG-03: `anOrganizationSuspendedDuringTheRenameIsNotRenamed` |
 | 18 | Convites isolados | SQL: `InvitationsTableIntegrationTest` (A não lê, não anexa, não revoga nem exclui convites de B; sem contexto, nada; o hash não é legível); caso de uso: `InvitationIntegrationTest.anInvitationOfAnotherOrganizationIsNotFound`; HTTP: `aForeignUnknownOrMalformedInvitationIsNotFound` |
 | 19 | Service principals isolados | Banco: `ServicePrincipalLinkIntegrationTest` (o vínculo responde só pela própria organização, emissor e sujeito; revogação vale na consulta seguinte; um vínculo ativo por principal; runtime sem privilégio na tabela, `42501`); HTTP: `IntegrationAccessHttpIntegrationTest` (vinculado a A não alcança B; claim de tenant ignorada, inclusive "rota B, claim A"; suspensa `403`) |
-| 20 | Pagamentos isolados (`PAY-02`) | SQL: `BusinessTablesIsolationIntegrationTest.aReachesNoneOfBsPaymentsAndCannotMixThemWithItsOwn` (A não lê, não altera, não confirma nem cancela cobranças de B; não escreve no histórico nem nas divergências de B; não compra em nome de alguém de B; a cobrança em aberto de B não impede a de A; sem contexto, nada); `PaymentStoreIntegrationTest` (a mesma chave em duas organizações são duas tentativas). Só banco: a rota vem com o `PAY-03` |
+| 20 | Pagamentos isolados (`PAY-02`) | SQL: `BusinessTablesIsolationIntegrationTest.aReachesNoneOfBsPaymentsAndCannotMixThemWithItsOwn` (A não lê, não altera, não confirma nem cancela cobranças de B; não escreve no histórico nem nas divergências de B; não compra em nome de alguém de B; a cobrança em aberto de B não impede a de A; sem contexto, nada); `PaymentStoreIntegrationTest` (a mesma chave em duas organizações são duas tentativas). HTTP (`PAY-03`): `PaymentHttpIntegrationTest` (o Proprietário de A não lê a cobrança de B, com `404` igual ao de uma que não existe, nem contrata por B) |
 
 Mutação verificada: MEMBER com permissão de listar membros na matriz reprovou o cenário; arquivo
 restaurado.

@@ -1,9 +1,8 @@
 /**
- * Payments module: checkout, charges, confirmation and deduplication. Only the domain ({@link
- * com.guilhermedosantoss.nexus.payments.domain.payment}) and the storage ({@link
- * com.guilhermedosantoss.nexus.payments.application.port.PaymentStore}) are written: no use case
- * creates a payment, asks a provider for a charge or exposes a route yet, and the {@code
- * PaymentGateway} outbound port does not exist.
+ * Payments module: checkout, charges, confirmation and deduplication. An OWNER can start a purchase
+ * and read it, and the provider behind {@link
+ * com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway} is the simulated one.
+ * Nothing confirms a payment yet, so no purchase activates the plan ({@code PAY-04}).
  *
  * <p>No provider call may happen inside a database transaction. See ADR-007.
  */

@@ -11,6 +11,9 @@ import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipSt
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationName;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationSlug;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationStatus;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentStatus;
 import com.guilhermedosantoss.nexus.projects.application.dto.ProjectReadScope;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectDescription;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectName;
@@ -19,6 +22,7 @@ import com.guilhermedosantoss.nexus.projects.domain.task.TaskDescription;
 import com.guilhermedosantoss.nexus.projects.domain.task.TaskStatus;
 import com.guilhermedosantoss.nexus.projects.domain.task.TaskTitle;
 import com.guilhermedosantoss.nexus.shared.domain.idempotency.IdempotencyKey;
+import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.media.Schema;
@@ -95,6 +99,9 @@ class ContractShapesConfiguration {
           Map.entry("Actor", Set.of("identityId", "currentDisplayName")),
           // A role that may not see the collaborators is not told how many there are.
           Map.entry("OrganizationSummaryResponse", Set.of("activeMembers")),
+          // Only a Pix that can still be paid has a code, only a Pix has a deadline, and only a
+          // confirmed payment has the instant of its confirmation.
+          Map.entry("PaymentResponse", Set.of("pixCode", "expiresAt", "confirmedAt")),
           // The FREE baseline has no period.
           Map.entry("SubscriptionResponse", Set.of("period")));
 
@@ -105,13 +112,10 @@ class ContractShapesConfiguration {
           Map.entry(
               "AuditEventResponse",
               Map.of(
-                  "action", Arrays.stream(AuditAction.values()).map(AuditAction::code).toList(),
+                  // A financial event is never in this answer, so its names are not promised.
+                  "action", listed().map(AuditAction::code).toList(),
                   "resourceType",
-                      Arrays.stream(AuditAction.values())
-                          .map(AuditAction::resourceType)
-                          .distinct()
-                          .sorted()
-                          .toList(),
+                      listed().map(AuditAction::resourceType).distinct().sorted().toList(),
                   "previousRole", names(TenantRole.values()),
                   "newRole", names(TenantRole.values()))),
           Map.entry("Actor", Map.of("kind", names(AuditActorKind.values()))),
@@ -143,6 +147,13 @@ class ContractShapesConfiguration {
                   "status", names(OrganizationStatus.values()))),
           Map.entry(
               "OrganizationSummaryResponse", Map.of("scope", names(ProjectReadScope.values()))),
+          Map.entry(
+              "PaymentResponse",
+              Map.of(
+                  "plan", names(PaidPlan.values()),
+                  "method", names(PaymentMethod.values()),
+                  "status", names(PaymentStatus.values()),
+                  "currency", List.of(Money.BRL.getCurrencyCode()))),
           Map.entry("ProjectResponse", Map.of("status", names(ProjectStatus.values()))),
           Map.entry("SubscriptionResponse", Map.of("plan", names(PlanCode.values()))),
           Map.entry("TaskResponse", Map.of("status", names(TaskStatus.values()))),
@@ -150,6 +161,9 @@ class ContractShapesConfiguration {
           // Requests.
           Map.entry("ChangeMemberRoleRequest", Map.of("role", names(MembershipRole.values()))),
           Map.entry("CreateInvitationRequest", Map.of("role", names(MembershipRole.values()))),
+          Map.entry(
+              "CreatePaymentRequest",
+              Map.of("plan", names(PaidPlan.values()), "method", names(PaymentMethod.values()))),
           Map.entry("UpdateTaskRequest", Map.of("status", names(TaskStatus.values()))));
 
   /** Real limits of the request fields: minimum and maximum length, from the domain. */
@@ -263,7 +277,8 @@ class ContractShapesConfiguration {
     }
   }
 
-  // The header organization creation requires: the domain's accepted shape (a UUID fits).
+  // The header that creating an organization and starting a purchase require: the domain's accepted
+  // shape (a UUID fits).
   private static void shapeIdempotencyKey(OpenAPI openApi) {
     openApi.getPaths().values().stream()
         .flatMap(path -> path.readOperations().stream())
@@ -369,6 +384,11 @@ class ContractShapesConfiguration {
 
   private static Schema<?> property(Map<String, Schema> schemas, String schema, String field) {
     return (Schema<?>) schemas.get(schema).getProperties().get(field);
+  }
+
+  /** The actions that the general audit trail can answer with. */
+  private static Stream<AuditAction> listed() {
+    return Arrays.stream(AuditAction.values()).filter(action -> !action.financial());
   }
 
   private static List<String> names(Enum<?>[] values) {

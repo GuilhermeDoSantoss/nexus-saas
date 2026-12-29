@@ -219,7 +219,7 @@ O conector nunca registra o token nem o segredo em log.
 | Método alternativo | Débito, com autenticação 3DS |
 | Dados de cartão | Capturados e protegidos pelo mecanismo oficial do provedor no navegador; número completo e CVV não trafegam nem são armazenados em claro pelo Nexus — o cartão é cifrado no navegador pelo SDK do PagBank (ADR-007, seção 9), a provar em sandbox |
 | Dados do pagador | CPF ou CNPJ do pagador e nome do portador do cartão; no débito, também nome, e-mail, telefone celular e endereço de cobrança, exigidos pela autenticação 3DS. Pedidos só para o meio escolhido, repassados ao provedor e não guardados pelo Nexus (decisão `GOV-19`, [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 10). Roberto precisa ter esses dados à mão na contratação |
-| Evidência para a controller | Histórico de pagamentos e eventos de auditoria; não há documento fiscal |
+| Evidência para a controller | Histórico de pagamentos, aberto por Roberto: só o OWNER o vê, e a auditoria que Sônia consulta não mostra pagamentos. Não há documento fiscal |
 | Limitações | Disponibilidade de 3DS em sandbox e comportamento de emissores de teste **a verificar**; a limitação real será registrada |
 
 O Nexus não possui e não alega certificação PCI DSS; o escopo de dados de cartão é documentado

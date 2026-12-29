@@ -88,6 +88,8 @@ final class AuthorizationBoundaryExpectations {
     SUMMARY_READ("GET …/{tenantId}/summary", false, true),
     USAGE_READ("GET …/{tenantId}/usage", false, true),
     SUBSCRIPTION_READ("GET …/{tenantId}/subscription", false, true),
+    PAYMENT_CREATE("POST …/{tenantId}/payments", true, true),
+    PAYMENT_READ("GET …/{tenantId}/payments/{paymentId}", false, true),
     AUDIT_LIST("GET …/{tenantId}/audit", false, true);
 
     private final String route;
@@ -218,6 +220,9 @@ final class AuthorizationBoundaryExpectations {
     // ENT-05, decision D3: every member reads the plan, limits, usage and period dates.
     roles(rows, Action.USAGE_READ, ok, ok, ok, ok, ok);
     roles(rows, Action.SUBSCRIPTION_READ, ok, ok, ok, ok, ok);
+    // PAY-03, FR-PAY-01: what the organization pays is the OWNER's alone, reading included.
+    roles(rows, Action.PAYMENT_CREATE, created, no, no, no, no);
+    roles(rows, Action.PAYMENT_READ, ok, no, no, no, no);
     // AUD-03, decision D7: OWNER and ADMIN read the trail (AUDIT_READ); everyone else is refused.
     roles(rows, Action.AUDIT_LIST, ok, ok, no, no, no);
 

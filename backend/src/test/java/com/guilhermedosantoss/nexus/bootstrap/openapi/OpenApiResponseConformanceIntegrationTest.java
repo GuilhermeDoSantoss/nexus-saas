@@ -207,6 +207,13 @@ class OpenApiResponseConformanceIntegrationTest {
     get(owner, organization + "/summary?today=2026-12-28", ORGANIZATION + "/summary");
     get(invitee, organization + "/summary?today=2026-12-28", ORGANIZATION + "/summary");
 
+    // Payments: a Pix with its code and deadline (201), and a card that takes its place, still
+    // without a result and with neither (202). Read again, the Pix is over and has no code.
+    String payments = organization + "/payments";
+    String pix = field(purchase(owner, payments, "PIX", 201), "id");
+    purchase(owner, payments, "CREDIT_CARD", 202);
+    get(owner, payments + "/" + pix, ORGANIZATION + "/payments/{paymentId}");
+
     // Plan, usage and the audit trail (role change events carry roles, the others do not).
     get(owner, organization + "/subscription", ORGANIZATION + "/subscription");
     get(owner, organization + "/usage", ORGANIZATION + "/usage");
@@ -263,6 +270,16 @@ class OpenApiResponseConformanceIntegrationTest {
     Map<String, String> all = new HashMap<>(csrf(browser));
     all.putAll(headers);
     return check(method, template, browser.send(method, path, all, body));
+  }
+
+  /** A purchase: its status says whether the result is known, so it is asserted too. */
+  private JsonNode purchase(BrowserSession browser, String path, String method, int status) {
+    Map<String, String> headers = new HashMap<>(csrf(browser));
+    headers.put("Idempotency-Key", UUID.randomUUID().toString());
+    HttpResponse<String> response =
+        browser.send("POST", path, headers, "{\"plan\":\"PRO\",\"method\":\"" + method + "\"}");
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
+    return check("POST", ORGANIZATION + "/payments", response);
   }
 
   private void integration(HttpProbe http, String bearer, String path, String template) {

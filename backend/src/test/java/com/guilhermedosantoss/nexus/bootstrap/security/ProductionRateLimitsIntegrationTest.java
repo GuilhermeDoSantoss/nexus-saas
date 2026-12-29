@@ -86,7 +86,8 @@ class ProductionRateLimitsIntegrationTest {
                 new RateLimit(300, 3000, Duration.ofMinutes(1)),
                 new RateLimit(5, 10, Duration.ofHours(1)),
                 new RateLimit(30, 100, Duration.ofHours(1)),
-                new RateLimit(10, 20, Duration.ofMinutes(1))));
+                new RateLimit(10, 20, Duration.ofMinutes(1)),
+                new RateLimit(5, 20, Duration.ofHours(1))));
   }
 
   /**

@@ -19,6 +19,7 @@ import com.guilhermedosantoss.nexus.organizations.application.usecase.CreateInvi
 import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
 import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationEmail;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
+import com.guilhermedosantoss.nexus.payments.adapter.inbound.web.PaymentAPI;
 import com.guilhermedosantoss.nexus.projects.adapter.inbound.web.OrganizationSummaryAPI;
 import com.guilhermedosantoss.nexus.projects.adapter.inbound.web.ProjectAPI;
 import com.guilhermedosantoss.nexus.projects.adapter.inbound.web.TaskAPI;
@@ -32,6 +33,7 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.testsupport.BrowserSession;
 import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
 import com.guilhermedosantoss.nexus.testsupport.PlatformOperators;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
@@ -71,7 +73,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p><b>The matrix.</b> Every route of the product is called by every kind of caller: the five
  * roles of organization A; a member of B only; a revoked ADMIN of A; the OWNER of a suspended
  * organization; nobody; and three service principals (linked to A, unlinked, linked without the
- * scope). Each of the 336 cells is a test of its own, named after the expected answer, which comes
+ * scope). Each of the 360 cells is a test of its own, named after the expected answer, which comes
  * from {@link AuthorizationBoundaryExpectations}, written by hand from the approved decisions.
  * Every write acts on a fresh target, so a cell never depends on another; every refused cell reads
  * the target's persisted state before and after and requires it unchanged.
@@ -170,7 +172,7 @@ class AuthorizationBoundaryHttpIntegrationTest {
 
   // -------------------------------------------------------------------------------- the matrix
 
-  /** One test per route and caller: 28 routes × 12 callers. */
+  /** One test per route and caller: 30 routes × 12 callers. */
   @TestFactory
   Stream<DynamicTest> everyRouteAnswersEveryCallerAsTheApprovedMatrixSays() {
     return Arrays.stream(Action.values())
@@ -413,6 +415,27 @@ class AuthorizationBoundaryHttpIntegrationTest {
           Request.read(path(OrganizationSummaryAPI.SUMMARY_PATH, tenant) + "?today=2026-12-28");
       case USAGE_READ -> Request.read(path(EntitlementAPI.USAGE_PATH, tenant));
       case SUBSCRIPTION_READ -> Request.read(path(EntitlementAPI.SUBSCRIPTION_PATH, tenant));
+      case PAYMENT_CREATE -> {
+        String key = "acc05-" + UUID.randomUUID();
+        yield new Request(
+            "POST",
+            path(PaymentAPI.PAYMENTS_PATH, tenant),
+            Map.of(PaymentAPI.IDEMPOTENCY_KEY_HEADER, key),
+            "{\"plan\":\"PRO\",\"method\":\"PIX\"}",
+            () ->
+                text(
+                    "select count(*)::text from public.payments"
+                        + " where tenant_id = ? and idempotency_key = ?",
+                    tenant.value(),
+                    key),
+            Request.NO_CHECK);
+      }
+      case PAYMENT_READ ->
+          Request.read(
+              path(PaymentAPI.PAYMENT_PATH, tenant)
+                  .replace(
+                      "{paymentId}",
+                      PaymentFixture.declined(tenant, owners.get(tenant).identityId()).toString()));
       case AUDIT_LIST ->
           Request.read(path(AuditAPI.AUDIT_PATH, tenant))
               .whenSucceeded(

@@ -168,7 +168,7 @@ sandbox.
 | ID | Requisito | Persona | Critério de aceite |
 |---|---|---|---|
 | FR-AUD-01 | Registro append-only de ações de negócio: provisionamento, convites, aceite, papéis, revogações, projetos, arquivamento, alterações relevantes de tarefas, contratação, confirmação de pagamento, mudanças de assinatura | OWNER, ADMIN | **Dado** uma ação auditável concluída, **quando** a transação confirma, **então** existe um evento com tenant, ator, ação, recurso, data e correlation ID; **dado** rollback da ação, **então** o evento não existe |
-| FR-AUD-02 | Consulta paginada e autorizada: `GET /organizations/{tenantId}/audit` | OWNER, ADMIN | **Dado** OWNER ou ADMIN, **quando** consulta, **então** recebe apenas eventos da própria organização, paginados; **dado** outro papel, **então** `403` |
+| FR-AUD-02 | Consulta paginada e autorizada: `GET /organizations/{tenantId}/audit` | OWNER, ADMIN | **Dado** OWNER ou ADMIN, **quando** consulta, **então** recebe apenas eventos da própria organização, paginados, e nenhum de pagamento (`GOV-25`); **dado** outro papel, **então** `403` |
 | FR-AUD-03 | Eventos não contêm dados sensíveis | Operação | **Dado** qualquer evento, **quando** é inspecionado, **então** não há senha, token, cookie, secret, CVV, número completo de cartão nem payload sensível |
 | FR-AUD-04 | Registros de auditoria são imutáveis para a aplicação | Operação | **Dado** a role de runtime, **quando** tenta `UPDATE` ou `DELETE` em eventos de auditoria, **então** o banco rejeita |
 

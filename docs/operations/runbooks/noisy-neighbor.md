@@ -46,7 +46,7 @@ curl -sS 'http://127.0.0.1:9090/api/v1/query' \
 | `sign-in` | Inícios de login acima de 30/min | Endereço |
 | `person` | Uma pessoa acima de 20 req/s | Issuer e subject |
 | `service-principal` | Um cliente de integração acima de 50 req/s | Issuer e subject |
-| `organization-creation`, `invitation-creation`, `invitation-acceptance` | Fluxo sensível acima do seu limite | Pessoa |
+| `organization-creation`, `invitation-creation`, `invitation-acceptance`, `payment-creation` | Fluxo sensível acima do seu limite. Em `payment-creation`, desconfiar de teste de cartões: comparar com as recusas do provedor (`nexus_payments_provider_requests_seconds_count{outcome="declined"}`) | Pessoa |
 
 ### 2. Quem é o chamador
 

@@ -16,9 +16,9 @@ flowchart TB
     módulos organizations (identidade global, organização, memberships e convites), access
     (login, sessão, tenant resolver e matriz de permissões), projects (projetos, participantes
     e tarefas), entitlements (planos, vigência e quota) e audit (trilha de auditoria) estão
-    implementados. Do módulo payments só o domínio existe, com a máquina de estados da
-    cobrança; o resto está planejado. O módulo integrations é uma evolução futura de
-    prioridade P1.
+    implementados. O módulo payments está em construção: cria cobranças com um provedor
+    simulado, que não move dinheiro; a confirmação do pagamento e o provedor real estão
+    planejados. O módulo integrations é uma evolução futura de prioridade P1.
   }
 
   subgraph bootstrap["bootstrap"]
@@ -39,7 +39,7 @@ flowchart TB
     access["`**access**<br/>login, sessão, tenant resolver<br/>e matriz de permissões`"]
     projects["`**projects**<br/>projetos, participantes<br/>e tarefas`"]
     entitlements["`**entitlements**<br/>planos, vigência<br/>e quota de projetos`"]
-    payments["`**payments**<br/>cobrança do plano PRO<br/>(só o domínio existe)`"]
+    payments["`**payments**<br/>cobrança do plano PRO<br/>(com provedor simulado)`"]
     audit["`**audit**<br/>trilha de auditoria<br/>por organização`"]
     integrations["`**integrations**`"]
     organizations ~~~ payments

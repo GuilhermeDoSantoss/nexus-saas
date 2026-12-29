@@ -130,7 +130,7 @@
   o pagamento no sandbox; 6) acompanhar o status; 7) criar o sexto projeto.
 - **Resultado esperado:** QR Code, Pix Copia e Cola, valor e validade exibidos; após a
   confirmação verificada no servidor, plano PRO ativo com limite de 50; sexto projeto criado;
-  pagamento e ativação na auditoria.
+  pagamento no histórico de pagamentos, e não na auditoria geral, que não mostra nada financeiro.
 
 ### UAT-LUME-09 — Pix pendente ou expirado não ativa o PRO
 - **Persona:** OWNER (Marina).
@@ -215,7 +215,8 @@
 - **Passos:** 1) abrir a auditoria; 2) localizar quem alterou o papel de um membro e quando;
   3) navegar pelas páginas; 4) Vera (VIEWER) tenta abrir a auditoria.
 - **Resultado esperado:** eventos com ator, ação, recurso e horário; paginação estável; nenhum
-  token, senha ou dado de cartão; não existe ação de edição ou exclusão; Vera não acessa.
+  token, senha ou dado de cartão; o pagamento feito antes não aparece, porque Sônia não é OWNER; não
+  existe ação de edição ou exclusão; Vera não acessa.
 
 ### UAT-VERT-05 — Projeto de contrato com equipe atribuída
 - **Persona:** MANAGER (Denise).

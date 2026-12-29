@@ -5,7 +5,8 @@
 > application spend on authentication itself. After authentication, each kind of caller has its own
 > budget: anonymous callers by address, people by the issuer and subject of their ID token, service
 > principals by the issuer and subject of their token. The sensitive flows (sign-in start,
-> organization creation, invitation creation and acceptance) have stricter budgets, charged first.
+> organization creation, invitation creation and acceptance, purchase) have stricter budgets, charged
+> first.
 > Keys are never the organization, so one organization cannot slow down another. Exceeding a budget
 > answers `429 request.rate_limited` with `Retry-After`. Bodies above 64 KB answer `413
 > request.body_too_large`, declared or chunked. Every answer carries the security headers of a JSON
@@ -28,6 +29,7 @@ antes de escalar horizontalmente.
 | | `organization-creation` | Pessoa | Nada mais limita quantas organizações uma pessoa cria; cada criação também sonda o espaço global de slugs |
 | | `invitation-creation` | Pessoa | Volume de convites (e, no futuro, de e-mails) |
 | | `invitation-acceptance` | Pessoa | Tentativas de adivinhar tokens de convite |
+| | `payment-creation` | Pessoa | Contratações (`PAY-03`). Cada uma pode virar uma chamada ao provedor, e uma contratação em massa é o jeito de testar cartões roubados |
 
 **Isolamento entre organizações.** A chave nunca é a organização. Um limite por organização tirado
 da rota deixaria um estranho gastar o orçamento de outra organização com requisições recusadas, o
@@ -60,11 +62,12 @@ teste ou laboratório passar.**
 | `organization-creation` | 5 | 10/h (uma a cada 6 min) | Um cliente cria uma; um consultor montando pilotos cria algumas em sequência. Cada organização é permanente e cada tentativa sonda o espaço global de slugs. Um script obtém no máximo 15 na primeira hora e 245 em 24 h |
 | `invitation-creation` | 30 | 100/h | Convidar uma equipe inteira de uma vez cabe na rajada |
 | `invitation-acceptance` | 10 | 20/min | Uma pessoa aceita um convite por vez |
+| `payment-creation` | 5 | 20/h (uma a cada 3 min) | Uma organização contrata no máximo uma vez em 30 dias. A rajada cobre quem tenta os três meios depois de recusas; o sustentado não serve a um programa que testa cartões. Vale para a pessoa em todas as organizações dela |
 
 **Evidência para os demais valores.** Na medição de carga (`VAL-02`), quatro pessoas a 12,5 req/s
 cada, a partir de um só endereço a 50 req/s, não tiveram nenhuma recusa em 64.897 requisições. É
 mais do que uma pessoa produz usando o produto, então `person` e `client-address` não atrapalham o
-uso legítimo. Os valores de `anonymous`, `sign-in`, `service-principal` e dos convites não têm
+uso legítimo. Os valores de `anonymous`, `sign-in`, `service-principal`, dos convites e das contratações não têm
 evidência de uso real, só o raciocínio da tabela e o laboratório de abuso.
 
 **Correção de 2026-12-26.** `organization-creation` chegou a ser 30 de rajada e 60/h, porque os
@@ -162,13 +165,13 @@ A CSP de API desta entrega continua valendo para todas as rotas de API quando as
 |---|---|---|
 | Aritmética do bucket, relógio que volta, recuperação, 64 threads disputando 10 fichas | `TokenBucketTest` (5) | Exatamente 10 admitidas; nenhum token gasto duas vezes; tempo anterior não cria ficha |
 | Chaves independentes, recuperação pelo tempo informado, limite de memória | `RateLimiterTest` (4) | Chave nova recusada com o mapa cheio de chamadores drenados; buckets cheios descartados depois |
-| Classificação dos chamadores, `X-Forwarded-For` ignorado, ordem dos fluxos sensíveis, rotas conferidas contra o contrato publicado | `RateLimitPolicyTest` (10) | Inclui os oito contadores de recusa existindo em zero antes da primeira recusa |
+| Classificação dos chamadores, `X-Forwarded-For` ignorado, ordem dos fluxos sensíveis, rotas conferidas contra o contrato publicado | `RateLimitPolicyTest` (10) | Inclui os nove contadores de recusa existindo em zero antes da primeira recusa |
 | `Retry-After` arredondado para cima | `RequestRateLimitedExceptionTest` | — |
-| Sete cenários em HTTP real, com limites pequenos | `RateLimitHttpIntegrationTest` (7) | Anônimo recusado e readmitido exatamente após o `Retry-After`; pessoa de A esgotada sem afetar B; service principal; 60 tokens forjados recusados como `401` e o seguinte como `429`; aceite de convite com orçamento próprio, sem gastar o geral; início de login recusado sem criar sessão; 20 requisições simultâneas com 4 fichas: exatamente 4 admitidas |
-| **Os valores de produção**, lidos do `application.yaml` empacotado, não copiados | `ProductionRateLimitsIntegrationTest` (5) | Os oito valores conferidos; 5 organizações criadas e a 6ª recusada; `Retry-After` de até 360 s, recusa 5 s antes do prazo e aceite no prazo com a mesma chave de idempotência; volta uma ficha, não a rajada; 15 criações na primeira hora de quem não para de tentar; 12 criações simultâneas: exatamente 5 admitidas; outra pessoa mantém as 5 dela |
+| Dez cenários em HTTP real, com limites pequenos | `RateLimitHttpIntegrationTest` (10) | Anônimo recusado e readmitido exatamente após o `Retry-After`; pessoa de A esgotada sem afetar B; service principal; 60 tokens forjados recusados como `401` e o seguinte como `429`; quem navega recebe uma página na recusa; páginas e arquivos da interface limitados só pelo endereço; aceite de convite e contratação do PRO com orçamento próprio, sem gastar o geral; início de login recusado sem criar sessão; 20 requisições simultâneas com 4 fichas: exatamente 4 admitidas |
+| **Os valores de produção**, lidos do `application.yaml` empacotado, não copiados | `ProductionRateLimitsIntegrationTest` (5) | Os nove valores conferidos; 5 organizações criadas e a 6ª recusada; `Retry-After` de até 360 s, recusa 5 s antes do prazo e aceite no prazo com a mesma chave de idempotência; volta uma ficha, não a rajada; 15 criações na primeira hora de quem não para de tentar; 12 criações simultâneas: exatamente 5 admitidas; outra pessoa mantém as 5 dela |
 | Limite de corpo | `RequestBodyLimitHttpIntegrationTest` (5) | `413` antes da autenticação; corpo de exatamente 64 KB lido; chunked acima do limite `413`; chunked dentro do limite processado; 2.000 níveis de JSON `400` |
 | Headers em todas as cadeias | `HttpSecurityIntegrationTest` (4 superfícies) | — |
-| Contrato | `openapi/nexus-api.yaml` | `429` com `Retry-After` nas 34 operações; `413` nas 9 com corpo; nenhuma resposta existente alterada |
+| Contrato | `openapi/nexus-api.yaml` | `429` com `Retry-After` nas 37 operações; `413` nas 10 com corpo (eram 34 e 9 no `SEC-02`) |
 | Mutações | Cinco, cada uma revertida | Marcador compartilhado entre os dois filtros da cadeia de integração; pessoa contada por endereço; orçamento geral antes do sensível; corpo chunked sem contagem; sessão de login pendente sem timeout curto. Todas reprovadas |
 | Runtime com o Keycloak real e os limites de produção | `scripts/http-abuse-protection-demo.sh` | Headers nas quatro superfícies; `413` anônimo; 5 organizações criadas e a 6ª recusada com cerca de 6 min de espera, sem afetar outra pessoa; enxurrada de 600 requisições de uma pessoa: 304 admitidas e 296 recusadas, enquanto outra pessoa é admitida no mesmo instante; service principal limitado; probes limitados por endereço; início de login recusado sem cookie; 1.500 tokens forjados: 1.252 recusados antes da verificação; aplicação saudável depois |
 

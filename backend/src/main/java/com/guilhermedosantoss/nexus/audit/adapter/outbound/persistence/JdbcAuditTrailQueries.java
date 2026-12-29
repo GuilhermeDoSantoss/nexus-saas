@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.audit.adapter.outbound.persistence;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditActorKind;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditCursor;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditEntry;
@@ -36,7 +37,9 @@ final class JdbcAuditTrailQueries implements AuditTrailQueries {
 
   private static final String PAGE =
       "select id, occurred_at, action, resource_type, resource_id, actor_kind, actor_identity_id,"
-          + " previous_role, new_role from public.audit_events where tenant_id = :tenantId";
+          + " previous_role, new_role from public.audit_events where tenant_id = :tenantId"
+          // In the statement and not over its result, so a page is never short because of them.
+          + " and resource_type <> :financial";
   private static final String BY_ACTION = " and action = :action";
   private static final String BY_RESOURCE_TYPE = " and resource_type = :resourceType";
   private static final String BY_RESOURCE_ID = " and resource_id = :resourceId";
@@ -68,6 +71,7 @@ final class JdbcAuditTrailQueries implements AuditTrailQueries {
     JdbcClient.StatementSpec statement =
         jdbc.sql(sql.toString())
             .param("tenantId", tenantId.value())
+            .param("financial", AuditAction.FINANCIAL_RESOURCE_TYPE)
             .param("rows", page.rowsToRead());
     filter.action().ifPresent(value -> statement.param("action", value));
     filter.resourceType().ifPresent(value -> statement.param("resourceType", value));

@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.payments.domain.payment;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -16,6 +17,25 @@ public record PaymentId(UUID value) {
     Objects.requireNonNull(value, "value");
     if (value.version() != 4) {
       throw new IllegalArgumentException("A payment identifier is a UUID version 4");
+    }
+  }
+
+  /**
+   * The identifier named by {@code text}, when it is one that this API could have issued: a
+   * canonical, lower-case UUID version 4. Anything else names no payment, so callers answer it as a
+   * payment that does not exist instead of as a malformed request.
+   */
+  public static Optional<PaymentId> parse(String text) {
+    if (text == null) {
+      return Optional.empty();
+    }
+    try {
+      UUID value = UUID.fromString(text);
+      // UUID.fromString accepts shortened groups and upper case; only the canonical form is ours.
+      // Another version is refused by the constructor, as anywhere else.
+      return value.toString().equals(text) ? Optional.of(new PaymentId(value)) : Optional.empty();
+    } catch (IllegalArgumentException notOurs) {
+      return Optional.empty();
     }
   }
 

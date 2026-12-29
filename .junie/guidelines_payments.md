@@ -153,22 +153,31 @@ PaymentAPI/Controller ─► Create/Get/ConfirmPaymentUseCase ─► PaymentRepo
 - `PaymentGateway` é porta de saída em `payments/application/port`, com vocabulário do
   domínio (criar cobrança, consultar cobrança). Devolve tipos próprios; nenhum tipo, nome de
   campo ou status do provedor atravessa a porta.
-- Resultado da criação é um tipo selado: aceito (com dados para o pagador), recusado,
-  **desconhecido** (timeout/erro de comunicação).
+- Resultado da criação é um tipo selado (`ChargeOutcome`): à espera do pagador (com os dados para ele),
+  em processamento, recusado, **certamente não criado** (o pedido não chegou ao provedor) e
+  **desconhecido** (timeout, erro de comunicação, resposta irreconhecível). Só o adapter sabe distinguir os
+  dois últimos; na dúvida, desconhecido. O primeiro libera a organização, o segundo a bloqueia.
+- O adapter responde com um valor, aconteça o que acontecer no provedor. Exceção é defeito nosso, e o caso
+  de uso deixa o pagamento em dúvida (`PROCESSING`), como em um timeout.
 - Um provedor por vez. A Cielo é alternativa arquitetural (outro adapter da mesma porta); não
   implementar dois provedores sem necessidade de negócio.
-- O adapter simulado é determinístico e cobre aprovado, pendente, recusado, expirado, timeout
-  e resposta perdida.
+- O adapter simulado é determinístico e cobre aprovado, pendente, recusado, cancelado, expirado, resposta
+  desconhecida, timeout e indisponibilidade. **Nunca flexibilizar a recusa de subir** com ele em um endereço
+  público (`PaymentsConfiguration`, `LaboratoryAddress`): é o que impede vender sem cobrar.
+- Todo adapter é embrulhado por `ObservedPaymentGateway`, que mede a chamada, avisa quando ninguém sabe se a
+  cobrança existe e **grava no log a referência da cobrança antes de o banco gravá-la**: sem ela o provedor não
+  responde. O código do Pix nunca vai para o log.
 - A ativação do PRO é feita chamando o use case do módulo `entitlements`; `payments` não
   escreve em `subscriptions`.
 
 ## 5. Fluxo de criação (sem transação aberta durante HTTP)
 
 ```
-TX1: validar OWNER + idempotência → inserir Payment(CREATED) com Idempotency-Key e hash do
-     payload → commit
+TX1: lock do plano (usage) e preço → chave → cobrança em aberto → inserir Payment(CREATED) com
+     Idempotency-Key e hash do payload → há PRO vigente? (lido DEPOIS de inserir) → papel de quem
+     pede, relido sob lock → auditoria → commit
 HTTP: chamar o provedor (timeout explícito, chave de idempotência do provedor [validar])
-TX2: gravar ProviderReference + novo status → auditoria → commit
+TX2: gravar ProviderReference + novo status, sobre o pagamento como ele está agora → auditoria → commit
 ```
 
 - **Nunca** manter transação de banco aberta durante a chamada ao provedor.
@@ -185,7 +194,8 @@ TX2: gravar ProviderReference + novo status → auditoria → commit
 - Nova cobrança para o mesmo tenant considera as existentes (tabela completa no ADR-007):
   `CONFIRMED` com PRO vigente → rejeitar; em aberto com o mesmo método → devolver a existente
   (permite retomar após recarregar a página); `AWAITING_PAYMENT` com método diferente →
-  cancelar a existente e criar a nova; `PROCESSING` → rejeitar até reconciliar.
+  cancelar a existente e criar a nova; `CREATED` ou `PROCESSING` com método diferente → rejeitar até
+  reconciliar.
 - Dinheiro recebido pelo provedor para cobrança local `EXPIRED` ou `CANCELED` **nunca é
   descartado em silêncio**: o estado não regride e o plano não é ativado automaticamente, mas a
   divergência é registrada, auditada e alertada para tratamento por runbook.
@@ -277,8 +287,11 @@ uma** ativação e um evento de auditoria.
 - O hash de payload da idempotência nunca é calculado sobre dado do pagador em claro (um CPF é
   reversível por força bruta).
 - Credenciais do provedor só em variável de ambiente do backend; nunca no bundle do frontend.
-- Auditoria registra: cobrança criada, confirmada, recusada, expirada, PRO ativado — com
-  `payment_id`, método, valor e status; sem dado de cartão e sem dado do pagador.
+- Auditoria registra: cobrança criada, confirmada, recusada, cancelada, expirada, PRO ativado, **só com o
+  `payment_id`**: a trilha não tem coluna para valor ou método, que estão no pagamento e no histórico de
+  estados. **A consulta geral da trilha nunca devolve eventos de pagamento** (`AuditAction.financial()`): ela
+  também é do ADMIN, que não vê nada financeiro (`GOV-25`). Um tipo de recurso financeiro novo precisa entrar
+  nessa regra.
 - Escopo de segurança de dados de cartão e limitações: `docs/security/`.
 
 ## 11. Testes

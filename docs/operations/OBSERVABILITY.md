@@ -60,9 +60,10 @@ Sem o profile, o conjunto core sobe como antes e nada é exportado.
 | `hikaricp_connections_{active,idle,pending,max}`, `..._acquire_seconds_*`, `..._usage_seconds_*`, `..._timeout_total` | HikariCP | `pool` | Saturação do pool de runtime (8) |
 | `jvm_memory_used_bytes`, `process_cpu_usage`, `system_cpu_usage`, `process_uptime_seconds`, `process_start_time_seconds` | Micrometer | `area`, `id` | JVM, CPU, reinícios |
 | `nexus_http_problems_total` | `ProblemLogger` | `status`, `code` | Recusas por motivo: autenticação, autorização, tenant, quota, limitação, 5xx |
-| `nexus_rate_limit_refused_total` | `RateLimitPolicy` | `limit` (8 valores) | Qual limite está recusando, sem identificar o chamador |
+| `nexus_rate_limit_refused_total` | `RateLimitPolicy` | `limit` (9 valores) | Qual limite está recusando, sem identificar o chamador |
 | `nexus_migration_lock_held` | `MigrationLockGauge`, pela função `lookup.migration_lock_held()` | nenhum | Se o lock de migração do Liquibase está preso agora (0 ou 1) |
-| `nexus_audit_events_total` | `JdbcAuditTrail`, **depois do commit** | `action` (catálogo de auditoria) | Eventos de negócio: organizações provisionadas, convites, projetos, tarefas |
+| `nexus_audit_events_total` | `JdbcAuditTrail`, **depois do commit** | `action` (catálogo de auditoria) | Eventos de negócio: organizações provisionadas, convites, projetos, tarefas, contratações |
+| `nexus_payments_provider_requests_seconds_{count,sum,max}` | `ObservedPaymentGateway`, em toda chamada ao provedor de pagamento | `provider` (`simulated`), `operation` (`request_charge`, `find_charge`), `outcome` | Quanto o provedor demora e como responde. `unknown` é a cobrança que ninguém sabe se existe: bloqueia a organização e deixa um `WARN` com o identificador do pagamento. `failed` é defeito do nosso lado, com o mesmo `WARN`. A referência de cada cobrança criada sai em `INFO` com o identificador do pagamento, antes de o banco gravá-la: é com ela que se pergunta ao provedor |
 
 As recusas por código e por limite são registradas **em zero na subida**. Sem isso, a primeira recusa
 criava a série já com valor, o Prometheus não tinha ponto anterior para comparar, e a primeira rajada
@@ -73,7 +74,7 @@ Com o padrão, as métricas de uma aplicação morta continuavam no Prometheus, 
 levava mais de 8 minutos. A aplicação envia a cada 15 s, então 1 minuto tolera três envios perdidos.
 
 Os eventos gravados em SQL pelo procedimento do operador (suspensão e reativação) não passam pelo
-Java e não são contados. Pagamentos e ativação do PRO entram com o `PAY`.
+Java e não são contados. A ativação do PRO entra com o `PAY-04`.
 
 ### Logs
 
@@ -218,5 +219,7 @@ depois do ajuste do Tempo; eram 1.120 MiB). **Não** é a medição no notebook 
 - Sem Alertmanager: alertas não notificam.
 - Retenção de 2 dias em Prometheus, Tempo e Loki: é um laboratório, não produção.
 - O collector lê só a partir do início dele (`start_at: end`): linhas anteriores não vão ao Loki.
-- Métricas de pagamentos, outbox, Redis e RabbitMQ entram com as respectivas capacidades.
+- Os pagamentos têm métrica (`PAY-03`), mas ainda não têm painel nem alerta: a cobrança sem resultado é tratada na
+  reconciliação (`PAY-06`), que traz os dois e o runbook. Métricas de outbox, Redis e RabbitMQ entram com as
+  respectivas capacidades.
 - Runbooks ainda não escritos, porque dependem de capacidades futuras: [lista](runbooks/README.md).

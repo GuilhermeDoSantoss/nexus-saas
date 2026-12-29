@@ -139,6 +139,10 @@ services:
       NEXUS_OIDC_TOKEN_URI: http://keycloak:8080/realms/nexus/protocol/openid-connect/token
       NEXUS_BFF_CLIENT_SECRET: ${NEXUS_BFF_CLIENT_SECRET:?set NEXUS_BFF_CLIENT_SECRET in .env}
       NEXUS_PUBLIC_BASE_URL: http://localhost:${NEXUS_HTTP_PORT:-8080}
+      # Payments (PAY-03): the laboratory charges nobody. The application itself refuses this
+      # provider at a public address, and its own default is no provider at all.
+      NEXUS_PAYMENTS_PROVIDER: ${NEXUS_PAYMENTS_PROVIDER:-simulated}
+      NEXUS_PAYMENTS_SIMULATED_SCENARIO: ${NEXUS_PAYMENTS_SIMULATED_SCENARIO:-approved}
       # Telemetry (OBS-02, OBS-03): pushed to the collector of the observability profile only when
       # NEXUS_OTLP_ENABLED=true; without the profile there is no collector to push to. The
       # laboratory records every trace.

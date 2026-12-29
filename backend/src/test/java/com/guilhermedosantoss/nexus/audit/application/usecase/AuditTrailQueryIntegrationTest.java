@@ -24,6 +24,7 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
@@ -145,6 +146,35 @@ class AuditTrailQueryIntegrationTest {
     assertThat(page(owner, AuditFilter.none(), PageRequest.first(100)).items())
         .extracting(AuditEntry::actor)
         .doesNotContain(Optional.of(ownerOfB.identityId()));
+  }
+
+  /**
+   * What happened to a payment is recorded and is not shown here to anybody: an ADMIN reads this
+   * trail and may not read payments ({@code GOV-25}). Asking for it by name finds nothing, and a
+   * page is as full as if the payments were not there.
+   */
+  @Test
+  void whatHappenedToPaymentsIsRecordedAndNotShown() throws SQLException {
+    String payment = UUID.randomUUID().toString();
+    write(a, owner, AuditAction.PROJECT_CREATED, UUID.randomUUID().toString());
+    write(a, owner, AuditAction.PAYMENT_CREATED, payment);
+    write(a, owner, AuditAction.PAYMENT_DECLINED, payment);
+    write(a, owner, AuditAction.PROJECT_CREATED, UUID.randomUUID().toString());
+
+    assertThat(PaymentFixture.audited(a)).as("recorded").hasSize(2);
+    for (AuthenticatedIdentity reader : List.of(owner, admin)) {
+      KeysetSlice<AuditEntry> page = page(reader, AuditFilter.none(), PageRequest.first(2));
+      assertThat(page.items())
+          .extracting(AuditEntry::action)
+          .containsExactly("project.created", "project.created");
+      for (AuditFilter asked :
+          List.of(
+              filter("payment.created", null, null, null, null),
+              filter(null, "payment", null, null, null),
+              filter(null, null, payment, null, null))) {
+        assertThat(page(reader, asked, PageRequest.first(100)).items()).isEmpty();
+      }
+    }
   }
 
   /**

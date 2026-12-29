@@ -80,7 +80,7 @@ para qualquer papel, na resolução do contexto de tenant (invariante I9).
 | Ler plano vigente, limite e consumo (informação operacional, sem dado financeiro; `GOV-25` B) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Contratar PRO / criar pagamento | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Consultar pagamento / histórico de pagamentos (`GOV-25` E) | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Ler auditoria | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Ler auditoria (sem os eventos de pagamento, que são gravados e não aparecem para nenhum papel) | ✅ | ✅ | ❌ | ❌ | ❌ |
 
 ### 3.2 Membros e convites
 

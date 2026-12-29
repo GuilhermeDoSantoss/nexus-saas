@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.guilhermedosantoss.nexus.shared.domain.idempotency.RequestFingerprint;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
@@ -53,5 +54,18 @@ class PurchaseValuesTest {
     assertThatThrownBy(() -> new PixCode(text)).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> new PixCode("x".repeat(1025)))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  /** An identifier in a path is ours or nothing: one text for each payment, and of version 4. */
+  @Test
+  void onlyTheCanonicalFormOfAnIdentifierIsRead() {
+    PaymentId id = PaymentId.generate();
+
+    assertThat(PaymentId.parse(id.toString())).contains(id);
+    assertThat(PaymentId.parse(id.toString().toUpperCase(Locale.ROOT))).isEmpty();
+    assertThat(PaymentId.parse("1-1-4000-8000-1")).isEmpty();
+    assertThat(PaymentId.parse("00000000-0000-1000-8000-000000000001")).isEmpty();
+    assertThat(PaymentId.parse(id + " ")).isEmpty();
+    assertThat(PaymentId.parse("")).isEmpty();
   }
 }

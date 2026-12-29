@@ -56,6 +56,8 @@ tags:
   name: Tarefas
 - description: "Plano vigente, limites e consumo, sem dado financeiro."
   name: Plano e consumo
+- description: "Contratação do PRO e situação de cada cobrança, só para OWNER."
+  name: Pagamentos
 - description: "Trilha de auditoria da organização, só para OWNER e ADMIN."
   name: Auditoria
 - description: "API de integração (`/api/v1`) para sistemas parceiros: leitura de\
@@ -2330,7 +2332,8 @@ paths:
       description: "Eventos da organização, mais recentes primeiro, só para OWNER\
         \ e ADMIN. Filtros exatos e combinados: ação, tipo e identificador de recurso,\
         \ período `[from, to)`. O autor vem com identificador e nome atual (`null`\
-        \ se saiu da organização); nunca e-mail."
+        \ se saiu da organização); nunca e-mail. Os eventos de pagamento não aparecem\
+        \ aqui, para nenhum papel."
       operationId: listAuditEvents
       parameters:
       - description: "Ação exata do catálogo, ex. `project.created`."
@@ -4593,6 +4596,672 @@ paths:
       summary: Trocar o papel de um membro
       tags:
       - Membros
+  /app/api/v1/organizations/{tenantId}/payments:
+    post:
+      description: "Somente OWNER. O preço, a moeda e o período vêm do catálogo; um\
+        \ valor enviado é ignorado. Idempotente pela `Idempotency-Key`. Com uma cobranç\
+        a em aberto do mesmo método, devolve essa cobrança. Com um Pix à espera de\
+        \ pagamento e outro método, desiste do Pix e cria a nova. Não ativa o plano:\
+        \ isso depende da confirmação do provedor."
+      operationId: createPayment
+      parameters:
+      - description: UUID gerado pelo cliente por intenção de compra; a repetição
+          com a mesma chave e o mesmo corpo devolve o mesmo pagamento e não cobra
+          de novo.
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{16,128}$"
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePaymentRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              example:
+                id: 5f2d7c1e-8a4b-4c3d-9e6f-1a2b3c4d5e6f
+                plan: PRO
+                method: PIX
+                status: AWAITING_PAYMENT
+                amountCents: 4990
+                currency: BRL
+                periodDays: 30
+                pixCode: codigo-pix-copia-e-cola
+                expiresAt: 2026-12-29T15:00:00Z
+                confirmedAt: null
+                createdAt: 2026-12-29T14:30:00Z
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+          description: "A situação é conhecida: Pix à espera de pagamento ou cobranç\
+            a encerrada (`status` diz como)"
+          headers:
+            Location:
+              description: URL do recurso criado
+              schema:
+                type: string
+              style: simple
+        "202":
+          content:
+            application/json:
+              example:
+                id: 5f2d7c1e-8a4b-4c3d-9e6f-1a2b3c4d5e6f
+                plan: PRO
+                method: CREDIT_CARD
+                status: PROCESSING
+                amountCents: 4990
+                currency: BRL
+                periodDays: 30
+                pixCode: null
+                expiresAt: null
+                confirmedAt: null
+                createdAt: 2026-12-29T14:30:00Z
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+          description: O provedor ainda não disse o resultado. Leia o pagamento depois;
+            não inicie outra contratação para descobrir
+          headers:
+            Location:
+              description: URL do recurso criado
+              schema:
+                type: string
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              examples:
+                payment.invalid_method:
+                  summary: payment.invalid_method
+                  value:
+                    code: payment.invalid_method
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+                payment.invalid_plan:
+                  summary: payment.invalid_plan
+                  value:
+                    code: payment.invalid_plan
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+                payment.unexpected_field:
+                  summary: payment.unexpected_field
+                  value:
+                    code: payment.unexpected_field
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+                provisioning.invalid_idempotency_key:
+                  summary: provisioning.invalid_idempotency_key
+                  value:
+                    code: provisioning.invalid_idempotency_key
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+                request.invalid_parameter:
+                  summary: request.invalid_parameter
+                  value:
+                    code: request.invalid_parameter
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+                request.malformed_body:
+                  summary: request.malformed_body
+                  value:
+                    code: request.malformed_body
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+                request.validation_failed:
+                  summary: request.validation_failed
+                  value:
+                    code: request.validation_failed
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    details:
+                    - code: Size
+                      field: name
+                      message: size must be between 1 and 150
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 400
+                    title: Validation failed
+                    type: /problems/validation-failed
+                tenant.invalid_identifier:
+                  summary: tenant.invalid_identifier
+                  value:
+                    code: tenant.invalid_identifier
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Requisição inválida. Códigos: `payment.invalid_method` `payment.invalid_plan`\
+            \ `payment.unexpected_field` `provisioning.invalid_idempotency_key` `request.invalid_parameter`\
+            \ `request.malformed_body` `request.validation_failed` `tenant.invalid_identifier`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - payment.invalid_method
+          - payment.invalid_plan
+          - payment.unexpected_field
+          - provisioning.invalid_idempotency_key
+          - request.invalid_parameter
+          - request.malformed_body
+          - request.validation_failed
+          - tenant.invalid_identifier
+        "401":
+          content:
+            application/problem+json:
+              examples:
+                auth.authentication_required:
+                  summary: auth.authentication_required
+                  value:
+                    code: auth.authentication_required
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+                auth.session_expired:
+                  summary: auth.session_expired
+                  value:
+                    code: auth.session_expired
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Sem sessão válida. Códigos: `auth.authentication_required`\
+            \ `auth.session_expired`. Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - auth.authentication_required
+          - auth.session_expired
+        "403":
+          content:
+            application/problem+json:
+              examples:
+                auth.csrf_rejected:
+                  summary: auth.csrf_rejected
+                  value:
+                    code: auth.csrf_rejected
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+                authorization.permission_denied:
+                  summary: authorization.permission_denied
+                  value:
+                    code: authorization.permission_denied
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+                tenant.suspended:
+                  summary: tenant.suspended
+                  value:
+                    code: tenant.suspended
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Recusado. Códigos: `auth.csrf_rejected` `authorization.permission_denied`\
+            \ `tenant.suspended`. Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - auth.csrf_rejected
+          - authorization.permission_denied
+          - tenant.suspended
+        "404":
+          content:
+            application/problem+json:
+              examples:
+                tenant.not_found:
+                  summary: tenant.not_found
+                  value:
+                    code: tenant.not_found
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 404
+                    title: Resource not found
+                    type: /problems/not-found
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Não encontrado. Códigos: `tenant.not_found`. Significado de\
+            \ cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - tenant.not_found
+        "409":
+          content:
+            application/problem+json:
+              examples:
+                payment.idempotency_key_reused:
+                  summary: payment.idempotency_key_reused
+                  value:
+                    code: payment.idempotency_key_reused
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 409
+                    title: Conflict
+                    type: /problems/conflict
+                payment.in_progress:
+                  summary: payment.in_progress
+                  value:
+                    code: payment.in_progress
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 409
+                    title: Conflict
+                    type: /problems/conflict
+                payment.plan_already_in_force:
+                  summary: payment.plan_already_in_force
+                  value:
+                    code: payment.plan_already_in_force
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 409
+                    title: Conflict
+                    type: /problems/conflict
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Conflito com o estado atual. Códigos: `payment.idempotency_key_reused`\
+            \ `payment.in_progress` `payment.plan_already_in_force`. Significado de\
+            \ cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - payment.idempotency_key_reused
+          - payment.in_progress
+          - payment.plan_already_in_force
+        "413":
+          content:
+            application/problem+json:
+              examples:
+                request.body_too_large:
+                  summary: request.body_too_large
+                  value:
+                    code: request.body_too_large
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 413
+                    title: Content too large
+                    type: /problems/content-too-large
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Corpo acima de 64 KB. Códigos: `request.body_too_large`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - request.body_too_large
+        "429":
+          content:
+            application/problem+json:
+              examples:
+                request.rate_limited:
+                  summary: request.rate_limited
+                  value:
+                    code: request.rate_limited
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 429
+                    title: Too many requests
+                    type: /problems/too-many-requests
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Limite de requisições esgotado; esperar os segundos de Retry-After.\
+            \ Códigos: `request.rate_limited`. Significado de cada código no [catá\
+            logo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          headers:
+            Retry-After:
+              description: "Segundos inteiros a esperar; quem espera esse tempo é\
+                \ admitido (RFC 9110, seção 10.2.3)"
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          x-problem-codes:
+          - request.rate_limited
+        "503":
+          content:
+            application/problem+json:
+              examples:
+                payment.purchases_unavailable:
+                  summary: payment.purchases_unavailable
+                  value:
+                    code: payment.purchases_unavailable
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 503
+                    title: Service unavailable
+                    type: /problems/service-unavailable
+                payment.result_not_stored:
+                  summary: payment.result_not_stored
+                  value:
+                    code: payment.result_not_stored
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 503
+                    title: Service unavailable
+                    type: /problems/service-unavailable
+                platform.dependency_unavailable:
+                  summary: platform.dependency_unavailable
+                  value:
+                    code: platform.dependency_unavailable
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 503
+                    title: Service unavailable
+                    type: /problems/service-unavailable
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Indisponível; nada foi alterado, exceto em `payment.result_not_stored`,\
+            \ em que a cobrança pode existir. Repita com a mesma `Idempotency-Key`.\
+            \ Códigos: `payment.purchases_unavailable` `payment.result_not_stored`\
+            \ `platform.dependency_unavailable`. Significado de cada código no [catá\
+            logo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - payment.purchases_unavailable
+          - payment.result_not_stored
+          - platform.dependency_unavailable
+      security:
+      - browserSession: []
+        csrfToken: []
+      summary: Iniciar a contratação do PRO
+      tags:
+      - Pagamentos
+  /app/api/v1/organizations/{tenantId}/payments/{paymentId}:
+    get:
+      description: "Somente OWNER. O pagamento como está gravado, com o código de\
+        \ um Pix ainda sem desfecho. Compare `expiresAt` com o relógio: passado o\
+        \ prazo, o código não pode mais ser pago, embora o pagamento continue `AWAITING_PAYMENT`\
+        \ até o provedor informar o que houve. Um pagamento inexistente ou de outra\
+        \ organização responde o mesmo `404 payment.not_found`."
+      operationId: getPayment
+      parameters:
+      - description: Pagamento da organização.
+        in: path
+        name: paymentId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              example:
+                id: 5f2d7c1e-8a4b-4c3d-9e6f-1a2b3c4d5e6f
+                plan: PRO
+                method: PIX
+                status: AWAITING_PAYMENT
+                amountCents: 4990
+                currency: BRL
+                periodDays: 30
+                pixCode: codigo-pix-copia-e-cola
+                expiresAt: 2026-12-29T15:00:00Z
+                confirmedAt: null
+                createdAt: 2026-12-29T14:30:00Z
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+          description: O pagamento
+        "400":
+          content:
+            application/problem+json:
+              examples:
+                tenant.invalid_identifier:
+                  summary: tenant.invalid_identifier
+                  value:
+                    code: tenant.invalid_identifier
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments/5f2d7c1e-8a4b-4c3d-9e6f-1a2b3c4d5e6f
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Requisição inválida. Códigos: `tenant.invalid_identifier`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - tenant.invalid_identifier
+        "401":
+          content:
+            application/problem+json:
+              examples:
+                auth.authentication_required:
+                  summary: auth.authentication_required
+                  value:
+                    code: auth.authentication_required
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments/5f2d7c1e-8a4b-4c3d-9e6f-1a2b3c4d5e6f
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+                auth.session_expired:
+                  summary: auth.session_expired
+                  value:
+                    code: auth.session_expired
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments/5f2d7c1e-8a4b-4c3d-9e6f-1a2b3c4d5e6f
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Sem sessão válida. Códigos: `auth.authentication_required`\
+            \ `auth.session_expired`. Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - auth.authentication_required
+          - auth.session_expired
+        "403":
+          content:
+            application/problem+json:
+              examples:
+                authorization.permission_denied:
+                  summary: authorization.permission_denied
+                  value:
+                    code: authorization.permission_denied
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments/5f2d7c1e-8a4b-4c3d-9e6f-1a2b3c4d5e6f
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+                tenant.suspended:
+                  summary: tenant.suspended
+                  value:
+                    code: tenant.suspended
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments/5f2d7c1e-8a4b-4c3d-9e6f-1a2b3c4d5e6f
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Recusado. Códigos: `authorization.permission_denied` `tenant.suspended`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - authorization.permission_denied
+          - tenant.suspended
+        "404":
+          content:
+            application/problem+json:
+              examples:
+                payment.not_found:
+                  summary: payment.not_found
+                  value:
+                    code: payment.not_found
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments/5f2d7c1e-8a4b-4c3d-9e6f-1a2b3c4d5e6f
+                    status: 404
+                    title: Resource not found
+                    type: /problems/not-found
+                tenant.not_found:
+                  summary: tenant.not_found
+                  value:
+                    code: tenant.not_found
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments/5f2d7c1e-8a4b-4c3d-9e6f-1a2b3c4d5e6f
+                    status: 404
+                    title: Resource not found
+                    type: /problems/not-found
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Não encontrado. Códigos: `payment.not_found` `tenant.not_found`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - payment.not_found
+          - tenant.not_found
+        "429":
+          content:
+            application/problem+json:
+              examples:
+                request.rate_limited:
+                  summary: request.rate_limited
+                  value:
+                    code: request.rate_limited
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments/5f2d7c1e-8a4b-4c3d-9e6f-1a2b3c4d5e6f
+                    status: 429
+                    title: Too many requests
+                    type: /problems/too-many-requests
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Limite de requisições esgotado; esperar os segundos de Retry-After.\
+            \ Códigos: `request.rate_limited`. Significado de cada código no [catá\
+            logo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          headers:
+            Retry-After:
+              description: "Segundos inteiros a esperar; quem espera esse tempo é\
+                \ admitido (RFC 9110, seção 10.2.3)"
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          x-problem-codes:
+          - request.rate_limited
+        "503":
+          content:
+            application/problem+json:
+              examples:
+                platform.dependency_unavailable:
+                  summary: platform.dependency_unavailable
+                  value:
+                    code: platform.dependency_unavailable
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments/5f2d7c1e-8a4b-4c3d-9e6f-1a2b3c4d5e6f
+                    status: 503
+                    title: Service unavailable
+                    type: /problems/service-unavailable
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Indisponível; nada foi alterado e o pedido pode ser repetido.\
+            \ Códigos: `platform.dependency_unavailable`. Significado de cada código\
+            \ no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.dependency_unavailable
+      security:
+      - browserSession: []
+      summary: Ler pagamento
+      tags:
+      - Pagamentos
   /app/api/v1/organizations/{tenantId}/projects:
     get:
       description: "Mais recentes primeiro. OWNER e ADMIN veem todos; os demais papé\
@@ -9262,6 +9931,28 @@ components:
       required:
       - name
       - slug
+    CreatePaymentRequest:
+      type: object
+      properties:
+        method:
+          type: string
+          enum:
+          - PIX
+          - DEBIT_CARD
+          - CREDIT_CARD
+          example: PIX
+          maxLength: 32
+          minLength: 0
+        plan:
+          type: string
+          enum:
+          - PRO
+          example: PRO
+          maxLength: 32
+          minLength: 0
+      required:
+      - method
+      - plan
     CreateProjectRequest:
       type: object
       properties:
@@ -9550,6 +10241,71 @@ components:
       - projects
       - scope
       - tasks
+    PaymentResponse:
+      type: object
+      properties:
+        amountCents:
+          type: integer
+          format: int64
+        confirmedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        currency:
+          type: string
+          enum:
+          - BRL
+        expiresAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        method:
+          type: string
+          enum:
+          - PIX
+          - DEBIT_CARD
+          - CREDIT_CARD
+        periodDays:
+          type: integer
+          format: int32
+        pixCode:
+          type:
+          - string
+          - "null"
+        plan:
+          type: string
+          enum:
+          - PRO
+        status:
+          type: string
+          enum:
+          - CREATED
+          - AWAITING_PAYMENT
+          - PROCESSING
+          - CONFIRMED
+          - DECLINED
+          - EXPIRED
+          - CANCELED
+      required:
+      - amountCents
+      - confirmedAt
+      - createdAt
+      - currency
+      - expiresAt
+      - id
+      - method
+      - periodDays
+      - pixCode
+      - plan
+      - status
     Period:
       type: object
       properties:

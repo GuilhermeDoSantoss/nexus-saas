@@ -107,7 +107,7 @@ flowchart TD
     access --> organizations
     organizations --> entitlements & audit
     projects --> organizations & entitlements & audit
-    payments --> entitlements & audit
+    payments --> organizations & entitlements & audit
     entitlements --> audit
     integrations --> audit
     organizations & access & projects & entitlements & payments & audit & integrations --> shared
