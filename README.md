@@ -24,10 +24,10 @@ contratação de planos.
 > contract and an OpenAPI 3.1 contract; the foundation of the web interface (build, design system,
 > pages served by the application under a strict content security policy), the landing page and
 > the first product screens (sign-in through Keycloak, creating and switching organizations, the
-> dashboard of an organization, members and invitations, projects and tasks, plan and usage). **The
-> screens for the full audit trail and settings are still to be built, and no payment integration
-> exists yet.** Every diagram below marks what is implemented and what is only
-> planned.
+> dashboard of an organization, members and invitations, projects and tasks, plan and usage, audit
+> trail and settings). **No payment integration exists yet:** only the price in the plan catalog and
+> the domain of a charge, with its state machine. Every diagram below marks what is implemented and
+> what is only planned.
 
 **Nesta página:** [o problema](#o-problema-que-o-nexus-resolve) ·
 [o que existe hoje](#o-que-existe-hoje) · [o sistema em imagens](#o-sistema-em-imagens) ·
@@ -100,6 +100,7 @@ distingue cores.
 | Consulta de consumo e de assinatura: plano vigente, limite, uso, vagas, "acima do limite" e validade do PRO, para todos os papéis | Concluído (`ENT-05`, aceito): as duas rotas do Blueprint, uma leitura consistente | [plano vigente](docs/architecture/ENTITLEMENTS.md#34-consulta-de-consumo-e-de-assinatura-ent-05) |
 | Histórico de auditoria: quem fez o quê, em qual recurso e quando, para OWNER e ADMIN; filtros por ação, recurso e período; autor pelo nome atual, sem e-mail; trilha imutável | Concluído (`AUD-03`, aceito): PostgreSQL real, 200 mil eventos medidos com `EXPLAIN ANALYZE`, HTTP, autorização para os 12 chamadores e laboratório com Keycloak real | [auditoria](docs/architecture/AUDIT.md#5-consulta-da-trilha-aud-03) |
 | Segurança da auditoria: catálogo fechado de 23 ações; identificadores só UUID, no código e no banco; nenhum nome, e-mail, token ou texto livre chega à trilha | Concluído (`AUD-04`, aceito): fluxo HTTP com dados pessoais em todos os campos livres, recusas do banco, varredura da trilha, documento conferido contra o código | [catálogo e segurança](docs/architecture/AUDIT.md#6-catálogo-de-ações-e-segurança-da-trilha-aud-04) |
+| Preço do PRO no catálogo do backend e domínio da cobrança: valor em centavos inteiros, sete estados com transições fechadas e um único caminho para a confirmação, que exige o valor e a moeda exatos | Implementado, em revisão (`PAY-01`): os 49 pares de estados conferidos por teste. Ainda não há tabela de pagamentos, chamada ao provedor nem rota | [planos](docs/architecture/ENTITLEMENTS.md), [máquina de estados](docs/architecture/data/state-machines.md) |
 | Checkout do PRO e confirmação financeira | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
 | PagBank (sandbox) | Em validação: nenhuma chamada ao provedor foi feita | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md) |
 | Login pelo navegador (BFF, OIDC com PKCE), sessão no servidor, CSRF e logout | Implementado, provado contra o Keycloak real no smoke test | [sequência de autenticação](docs/architecture/sequence/authentication.md), [cadeias HTTP](docs/security/HTTP_SECURITY_CHAINS.md), [ADR-004](docs/adr/ADR-004-oidc-bff-and-resource-server.md) |
@@ -190,13 +191,13 @@ Um módulo por capacidade de negócio. Módulos só conversam por `application.u
 `application.dto` do módulo dono, ou pelo `shared`; nenhum lê tabelas de outro. Essas regras não
 são convenção: o ArchUnit as verifica a cada build, e uma violação quebra o build. Hoje há código
 em `bootstrap`, `shared`, `access`, `organizations`, `projects`, `entitlements` e `audit`;
-`payments` e `integrations` têm apenas a declaração do pacote.
+`payments` tem só o domínio da cobrança, e `integrations`, apenas a declaração do pacote.
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/05-modular-monolith-modules.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg" width="660" alt="Módulos do monólito modular. Implementados: bootstrap, que compõe a aplicação e contém segurança HTTP, erros HTTP, observabilidade e as páginas da interface web; shared, com contratos de use case, erros de domínio, contexto de tenant por transação e contrato de autorização; e os módulos access, organizations, projects, entitlements e audit, ligados por setas contínuas onde a dependência já existe no código. Planejado: payments. Futuro: integrations. Um bloco lista as regras verificadas pelo ArchUnit.">
+      <img src="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg" width="660" alt="Módulos do monólito modular. Implementados: bootstrap, que compõe a aplicação e contém segurança HTTP, erros HTTP, observabilidade e as páginas da interface web; shared, com contratos de use case, erros de domínio, contexto de tenant por transação e contrato de autorização; e os módulos access, organizations, projects, entitlements e audit, ligados por setas contínuas onde a dependência já existe no código. Planejado: payments, do qual só o domínio existe. Futuro: integrations. Um bloco lista as regras verificadas pelo ArchUnit.">
     </picture>
   </a>
 </p>
