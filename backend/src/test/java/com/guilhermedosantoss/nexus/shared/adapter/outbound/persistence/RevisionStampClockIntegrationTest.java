@@ -14,9 +14,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The change stamps of tasks, projects and memberships are taken when the row changes, not when the
- * changing transaction began, so a transaction that waited for a lock can change a row created
- * after it began.
+ * The change stamps of tasks, projects, memberships and payments are taken when the row changes,
+ * not when the changing transaction began, so a transaction that waited for a lock can change a row
+ * created after it began.
  *
  * <p>The defect this guards: the four stamping triggers used {@code now()}, the start of the
  * transaction. A member removal that began, waited for the member's row while a task was created
@@ -149,6 +149,49 @@ class RevisionStampClockIntegrationTest {
       older.commit();
     }
     assertThat(stampedAfterCreation("memberships", "revoked_at", "identity_id", member)).isTrue();
+  }
+
+  /**
+   * A payment created after the changing transaction began ({@code PAY-02}): its change, and the
+   * line of history that the change writes, are stamped after the creation. No constraint demands
+   * it there, so without the right clock the history would read out of order in silence.
+   */
+  @Test
+  void aPaymentCreatedAfterTheChangingTransactionBeganKeepsItsHistoryInOrder() throws Exception {
+    UUID payment = UUID.randomUUID();
+    try (Connection older = olderTransaction();
+        Connection newer = PostgresTestDatabase.shared().connectAsSuperuser()) {
+      execute(
+          newer,
+          "insert into public.payments (tenant_id, id, requested_by, plan_code, period_days,"
+              + " amount_cents, currency, method, provider, idempotency_key, payload_hash)"
+              + " values (?::uuid, ?::uuid, ?::uuid, 'PRO', 30, 4990, 'BRL', 'CREDIT_CARD',"
+              + " 'SIMULATED', ?, repeat('0', 64))",
+          tenant,
+          payment,
+          owner,
+          UUID.randomUUID());
+
+      execute(
+          older,
+          "update public.payments set status = 'DECLINED'"
+              + " where tenant_id = ?::uuid and id = ?::uuid",
+          tenant,
+          payment);
+      older.commit();
+    }
+    assertThat(stampedAfterCreation("payments", "updated_at", "id", payment)).isTrue();
+    try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            admin.prepareStatement(
+                "select string_agg(to_status, ' ' order by changed_at)"
+                    + " from public.payment_status_changes where payment_id = ?::uuid")) {
+      statement.setString(1, payment.toString());
+      try (ResultSet result = statement.executeQuery()) {
+        result.next();
+        assertThat(result.getString(1)).isEqualTo("CREATED DECLINED");
+      }
+    }
   }
 
   // A transaction whose now() is fixed by a first statement, then held open while the newer one

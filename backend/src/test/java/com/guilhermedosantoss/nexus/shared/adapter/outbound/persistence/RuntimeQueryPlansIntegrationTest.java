@@ -29,7 +29,9 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>The dataset mixes organization sizes: 1,000 organizations, one with 2,000 members (50 of them
  * removed), one with 3, and 298 with 60: 19,883 memberships. Projects and tasks follow the same
  * sizes: 40 projects (half of them archived) of 100 tasks, one of 3 tasks, and two of 50 tasks in
- * each medium organization: 33,803 tasks. Statistics are collected before planning.
+ * each medium organization: 33,803 tasks. Payments are more than any real organization will have:
+ * 500 in the large one and 5 in each of the others with members, 1,995 in all, one of them open in
+ * each organization. Statistics are collected before planning.
  *
  * <p>The assertions do not name plan nodes or indexes. Each one bounds the rows a statement
  * <em>examines</em> on the table (rows produced plus rows removed by filters, over all loops): a
@@ -75,6 +77,8 @@ class RuntimeQueryPlansIntegrationTest {
   private static final int ASSIGNED_PROJECTS = 4;
 
   private static final int MEDIUM_PROJECT_TASKS = 50;
+  private static final int LARGE_PAYMENTS = 500;
+  private static final int OTHER_PAYMENTS = 5;
 
   private static UUID large;
   private static UUID small;
@@ -180,6 +184,20 @@ class RuntimeQueryPlansIntegrationTest {
               + " timestamptz '2026-01-01 00:00:00+00' + t * interval '1 minute'"
               + " from plan_project p join plan_org o on o.n = p.org"
               + " join plan_member m on m.org = p.org and m.n = 1, generate_series(1, p.tasks) t");
+      // Payments (PAY-02): the first of each organization is open, the others were declined.
+      statement.execute(
+          "insert into public.payments (tenant_id, id, requested_by, plan_code, period_days,"
+              + " amount_cents, currency, method, status, provider, idempotency_key,"
+              + " payload_hash, created_at) select o.id, gen_random_uuid(), m.id, 'PRO', 30, 4990,"
+              + " 'BRL', 'CREDIT_CARD', case when p = 1 then 'PROCESSING' else 'DECLINED' end,"
+              + " 'SIMULATED', 'plan-runtime-payment-' || p, repeat('0', 64),"
+              + " timestamptz '2026-01-01 00:00:00+00' + p * interval '1 minute'"
+              + " from plan_org o join plan_member m on m.org = o.n and m.n = 1,"
+              + " generate_series(1, case when o.n = 1 then "
+              + LARGE_PAYMENTS
+              + " else "
+              + OTHER_PAYMENTS
+              + " end) p");
       // In the large organization, the last member participates in the first projects and the ones
       // before them in every project; in the medium ones, the first members in every project.
       statement.execute(
@@ -216,7 +234,7 @@ class RuntimeQueryPlansIntegrationTest {
       statement.execute(
           "analyze public.tenants, public.memberships, public.identities,"
               + " public.provisioning_requests, public.invitations, public.projects,"
-              + " public.project_members, public.tasks");
+              + " public.project_members, public.tasks, public.payments");
     }
     LOGGER.info("PostgreSQL under test: {}", serverVersion());
   }
@@ -461,6 +479,60 @@ class RuntimeQueryPlansIntegrationTest {
             OffsetDateTime.parse("2027-01-01T00:00:00Z"));
 
     assertThat(plan.examined("invitations")).isLessThanOrEqualTo(1);
+  }
+
+  /**
+   * What a purchase looks for before and after it inserts ({@code PAY-02}): the payment of a key
+   * and the open payment of the organization, each one row through its own unique index, however
+   * many payments the organization has had.
+   */
+  @Test
+  void thePaymentOfAKeyAndTheOpenPaymentAreOneRowEach() throws SQLException {
+    Plan ofKey =
+        asRuntime(
+            large,
+            "select id, status, payload_hash from public.payments"
+                + " where tenant_id = ? and idempotency_key = ?",
+            large,
+            "plan-runtime-payment-250");
+    Plan open =
+        asRuntime(
+            large,
+            "select id, status, version from public.payments where tenant_id = ?"
+                + " and status in ('CREATED', 'AWAITING_PAYMENT', 'PROCESSING')",
+            large);
+
+    assertThat(ofKey.returned()).isEqualTo(1);
+    assertThat(ofKey.examined("payments")).isEqualTo(1);
+    assertThat(open.returned()).isEqualTo(1);
+    assertThat(open.examined("payments")).isEqualTo(1);
+  }
+
+  /** Changing a payment ({@code PAY-02}) examines its own row only; rolled back afterwards. */
+  @Test
+  void changingAPaymentExaminesItsOwnRow() throws SQLException {
+    UUID payment;
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            superuser.prepareStatement(
+                "select id from public.payments where tenant_id = ? and status = 'PROCESSING'")) {
+      statement.setObject(1, large);
+      try (ResultSet row = statement.executeQuery()) {
+        row.next();
+        payment = row.getObject(1, UUID.class);
+      }
+    }
+
+    Plan plan =
+        asRuntime(
+            large,
+            "update public.payments set status = 'CANCELED', pix_code = null"
+                + " where tenant_id = ? and id = ? and version = 0 returning version",
+            large,
+            payment);
+
+    assertThat(plan.returned()).isEqualTo(1);
+    assertThat(plan.examined("payments")).isEqualTo(1);
   }
 
   /**

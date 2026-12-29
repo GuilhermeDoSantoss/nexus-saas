@@ -102,6 +102,55 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app memberships.role UPDATE
       nexus_app memberships.status UPDATE
       nexus_app memberships.tenant_id INSERT
+      nexus_app payment_divergences.amount_cents INSERT
+      nexus_app payment_divergences.currency INSERT
+      nexus_app payment_divergences.id INSERT
+      nexus_app payment_divergences.payment_id INSERT
+      nexus_app payment_divergences.provider_reference INSERT
+      nexus_app payment_divergences.reason INSERT
+      nexus_app payment_divergences.tenant_id INSERT
+      nexus_app payment_status_changes.changed_at INSERT
+      nexus_app payment_status_changes.from_status INSERT
+      nexus_app payment_status_changes.payment_id INSERT
+      nexus_app payment_status_changes.tenant_id INSERT
+      nexus_app payment_status_changes.to_status INSERT
+      nexus_app payment_status_changes.version INSERT
+      nexus_app payments.amount_cents INSERT
+      nexus_app payments.amount_cents SELECT
+      nexus_app payments.confirmed_at SELECT
+      nexus_app payments.confirmed_at UPDATE
+      nexus_app payments.created_at SELECT
+      nexus_app payments.currency INSERT
+      nexus_app payments.currency SELECT
+      nexus_app payments.expires_at INSERT
+      nexus_app payments.expires_at SELECT
+      nexus_app payments.expires_at UPDATE
+      nexus_app payments.id INSERT
+      nexus_app payments.id SELECT
+      nexus_app payments.idempotency_key INSERT
+      nexus_app payments.idempotency_key SELECT
+      nexus_app payments.method INSERT
+      nexus_app payments.method SELECT
+      nexus_app payments.payload_hash INSERT
+      nexus_app payments.payload_hash SELECT
+      nexus_app payments.period_days INSERT
+      nexus_app payments.period_days SELECT
+      nexus_app payments.pix_code SELECT
+      nexus_app payments.pix_code UPDATE
+      nexus_app payments.plan_code INSERT
+      nexus_app payments.plan_code SELECT
+      nexus_app payments.provider INSERT
+      nexus_app payments.provider SELECT
+      nexus_app payments.provider_reference SELECT
+      nexus_app payments.provider_reference UPDATE
+      nexus_app payments.requested_by INSERT
+      nexus_app payments.requested_by SELECT
+      nexus_app payments.status SELECT
+      nexus_app payments.status UPDATE
+      nexus_app payments.tenant_id INSERT
+      nexus_app payments.tenant_id SELECT
+      nexus_app payments.updated_at SELECT
+      nexus_app payments.version SELECT
       nexus_app plans.active_project_limit SELECT
       nexus_app plans.code SELECT
       nexus_app plans.currency SELECT
@@ -334,7 +383,8 @@ class EffectivePrivilegeInventoryIntegrationTest {
    * The runtime role cannot read, list or search identities or idempotency records, whose rows
    * belong to every customer at once. Of the audit trail it reads exactly the columns the trail
    * query shows (AUD-03, decision D4), never the correlation id, and it still cannot change or
-   * remove any event: no UPDATE, DELETE or TRUNCATE on {@code audit_events}.
+   * remove any event: no UPDATE, DELETE or TRUNCATE on {@code audit_events}. The history and the
+   * divergences of payments (PAY-02) are written and never read back, changed or removed.
    */
   @Test
   void theRuntimeRoleReadsNoIdentityOrIdempotencyRecordAndOnlyTheShownAuditColumns()
@@ -364,6 +414,11 @@ class EffectivePrivilegeInventoryIntegrationTest {
                 && (line.endsWith(" UPDATE")
                     || line.endsWith(" DELETE")
                     || line.endsWith(" TRUNCATE")));
+    assertThat(runtime)
+        .filteredOn(line ->
+            line.contains(" payment_status_changes") || line.contains(" payment_divergences"))
+        .isNotEmpty()
+        .allMatch(line -> line.endsWith(" INSERT"));
   }
 
   private static List<String> effectivePrivileges() throws SQLException {

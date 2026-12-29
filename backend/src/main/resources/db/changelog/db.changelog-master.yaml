@@ -63,3 +63,5 @@ databaseChangeLog:
       file: db/changelog/platform/migration-lock-lookup.sql
   - include:
       file: db/changelog/entitlements/plan-price-and-period.sql
+  - include:
+      file: db/changelog/payments/payments.sql
