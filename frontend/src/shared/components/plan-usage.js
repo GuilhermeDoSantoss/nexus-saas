@@ -2,8 +2,10 @@
  * The usage of the plan of the organization on screen: how many active projects it has and how
  * many the plan in force allows.
  *
- * A card of two pages, the projects of the organization and its overview. Every role reads it
- * (`GET /usage`), and nothing in it is financial. What it must get right:
+ * A card of two pages, the projects of the organization and its overview, and the pieces it is
+ * made of (the meter and what the situation means), which the page of the plan shows with more
+ * room (features/plan). Every role reads the usage (`GET /usage`), and nothing in it is financial.
+ * What it must get right:
  *
  * - The numbers are the backend's, read when the page opens and again after every change that
  *   may have moved them (a project created or archived). Nothing is counted here.
@@ -16,35 +18,36 @@
  *   card and replaces nothing else (loaded-region.js); a change that moves the numbers is
  *   announced by its own notice, and not by the card.
  */
-import { readUsage } from '../api/plan-usage-api.js';
+import { isUsage, readUsage } from '../api/plan-usage-api.js';
+import { planAddress } from '../utils/app-routes.js';
 import { el } from '../utils/dom.js';
 import { canContractPlan, canManageProject } from '../utils/permissions.js';
+import { PLANS } from '../utils/plans.js';
 import { createLoadedRegion } from './loaded-region.js';
 
 /** @typedef {import('../api/plan-usage-api.js').Usage} Usage */
 
-/** How many active projects the PRO plan allows, as the catalog of plans defines it. */
-const PRO_ACTIVE_PROJECT_LIMIT = 50;
+/**
+ * @typedef {object} UsageGuidance
+ * @property {'neutral' | 'warning'} tone `warning` when no project can be created now
+ * @property {string[]} lines what the numbers mean, one paragraph each
+ */
 
 /** "1 projeto ativo", "3 projetos ativos". */
 const activeProjects = (count) => (count === 1 ? '1 projeto ativo' : `${count} projetos ativos`);
 
 /**
- * What the card says under the numbers, for the situation of the plan and the person's role.
+ * What the numbers mean, for the situation of the plan and the person's role: how many slots are
+ * left, or why there is none and what frees one.
  *
- * Exported for its tests: the wording per situation and per role is the business rule of this
- * card.
+ * The wording per situation and per role is a business rule, the same wherever the usage is shown.
  *
  * @param {Usage} usage the usage as the API answered it
  * @param {unknown} role the person's role in the organization
- * @returns {{ tone: 'neutral' | 'warning', lines: string[] }}
+ * @returns {UsageGuidance}
  */
-export function usageGuidance(usage, role) {
+export function usageSituation(usage, role) {
   const manages = canManageProject(role);
-  const upgrade =
-    usage.plan === 'FREE' && canContractPlan(role)
-      ? `O plano PRO permite até ${PRO_ACTIVE_PROJECT_LIMIT} projetos ativos. A contratação pelo Nexus ainda não está disponível.`
-      : null;
   if (usage.overLimit) {
     return {
       tone: 'warning',
@@ -53,8 +56,7 @@ export function usageGuidance(usage, role) {
         manages
           ? 'Novos projetos voltam a ser criados quando o número de ativos ficar abaixo do limite: arquive os que não estão mais em uso.'
           : 'Novos projetos voltam a ser criados quando o número de ativos ficar abaixo do limite.',
-        upgrade,
-      ].filter((line) => line !== null),
+      ],
     };
   }
   if (usage.slotsLeft <= 0) {
@@ -64,8 +66,7 @@ export function usageGuidance(usage, role) {
         manages
           ? 'O limite de projetos ativos do plano foi atingido. Para criar outro, arquive um projeto que não esteja mais em uso: o arquivamento libera a vaga.'
           : 'O limite de projetos ativos do plano foi atingido. Arquivar um projeto libera a vaga para um novo.',
-        upgrade,
-      ].filter((line) => line !== null),
+      ],
     };
   }
   return {
@@ -79,24 +80,61 @@ export function usageGuidance(usage, role) {
 }
 
 /**
- * Whether an answer has the numbers the card writes. Anything else is not drawn: a card with
- * "undefined de undefined" would be worse than a card that says it could not be read.
+ * What the card says under the numbers: the situation and, for a proprietário whose plan is full,
+ * that the PRO plan allows more.
  *
- * @param {unknown} usage what the API answered
- * @returns {usage is Usage}
+ * @param {Usage} usage the usage as the API answered it
+ * @param {unknown} role the person's role in the organization
+ * @returns {UsageGuidance}
  */
-function isUsage(usage) {
-  const {
-    plan,
-    activeProjectLimit,
-    activeProjects: active,
-    slotsLeft,
-  } = /** @type {Record<string, unknown>} */ (usage ?? {});
-  return (
-    (plan === 'FREE' || plan === 'PRO') &&
-    Number.isInteger(activeProjectLimit) &&
-    Number.isInteger(active) &&
-    Number.isInteger(slotsLeft)
+export function usageGuidance(usage, role) {
+  const { tone, lines } = usageSituation(usage, role);
+  const offersPro = tone === 'warning' && usage.plan === 'FREE' && canContractPlan(role);
+  return {
+    tone,
+    lines: offersPro
+      ? [
+          ...lines,
+          `O plano PRO permite até ${PLANS.PRO.activeProjectLimit} projetos ativos. A contratação pelo Nexus ainda não está disponível.`,
+        ]
+      : lines,
+  };
+}
+
+/**
+ * How much of the limit is in use, drawn. The numbers are always next to it as text: the bar
+ * repeats them and is never the only place where they are.
+ *
+ * @param {Usage} usage
+ * @returns {HTMLElement}
+ */
+export function usageMeter({ activeProjects: active, activeProjectLimit: limit, slotsLeft }) {
+  const figure = `${active} de ${limit} projetos ativos`;
+  return el('meter', {
+    className: slotsLeft <= 0 ? 'nx-usage__meter nx-usage__meter--full' : 'nx-usage__meter',
+    text: figure,
+    attrs: {
+      min: 0,
+      max: limit,
+      // Above the limit the bar is simply full: the numbers next to it say by how much.
+      value: Math.min(active, limit),
+      'aria-label': 'Projetos ativos em relação ao limite do plano',
+      'aria-valuetext': figure,
+    },
+  });
+}
+
+/**
+ * What the numbers mean, drawn; a warning stands out from an ordinary situation.
+ *
+ * @param {UsageGuidance} guidance
+ * @returns {HTMLElement}
+ */
+export function usageNote({ tone, lines }) {
+  return el(
+    'div',
+    { className: tone === 'warning' ? 'nx-usage__note nx-usage__note--warning' : 'nx-usage__note' },
+    lines.map((line) => el('p', { text: line })),
   );
 }
 
@@ -127,43 +165,23 @@ export function createPlanUsage({ organization, scope, page }) {
     ]);
 
   /**
-   * The numbers, a meter that repeats them and what to do about them.
+   * The numbers, a meter that repeats them, what to do about them, and the way to the plan.
    *
    * @param {Usage} usage
    * @returns {Node[]}
    */
   function usageContent(usage) {
-    const guidance = usageGuidance(usage, organization.role);
-    const figure = `${usage.activeProjects} de ${usage.activeProjectLimit} projetos ativos`;
-    const full = usage.slotsLeft <= 0;
     return [
       heading(usage.plan),
       el('p', { className: 'nx-usage__figure' }, [
         el('strong', { className: 'nx-usage__count', text: String(usage.activeProjects) }),
         ` de ${usage.activeProjectLimit} projetos ativos`,
       ]),
-      el('meter', {
-        className: full ? 'nx-usage__meter nx-usage__meter--full' : 'nx-usage__meter',
-        text: figure,
-        attrs: {
-          min: 0,
-          max: usage.activeProjectLimit,
-          // Above the limit the bar is simply full: the numbers next to it say by how much.
-          value: Math.min(usage.activeProjects, usage.activeProjectLimit),
-          'aria-label': 'Projetos ativos em relação ao limite do plano',
-          'aria-valuetext': figure,
-        },
-      }),
-      el(
-        'div',
-        {
-          className:
-            guidance.tone === 'warning'
-              ? 'nx-usage__note nx-usage__note--warning'
-              : 'nx-usage__note',
-        },
-        guidance.lines.map((line) => el('p', { text: line })),
-      ),
+      usageMeter(usage),
+      usageNote(usageGuidance(usage, organization.role)),
+      el('p', { className: 'nx-usage__more' }, [
+        el('a', { text: 'Ver plano e consumo', attrs: { href: planAddress(organization.id) } }),
+      ]),
     ];
   }
 

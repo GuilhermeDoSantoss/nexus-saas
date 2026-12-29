@@ -167,11 +167,21 @@ describe('describeError', () => {
 
     expect(description).toEqual({
       title: 'Algo deu errado do nosso lado',
-      message: expect.any(String),
+      // There is no code on the screen, so the person is not told to pass one on.
+      message:
+        'Tente novamente em instantes. Se o problema continuar, avise quem administra o serviço.',
       supportCode: null,
       retryable: true,
     });
-    expect(description.message).not.toContain('PSQLException');
+  });
+
+  it('does not ask for a support code that a failure of the service came without', () => {
+    const description = describeError(
+      new ApiError({ status: 500, code: 'platform.internal_error' }),
+    );
+
+    expect(description.supportCode).toBeNull();
+    expect(description.message).not.toContain('código de suporte');
   });
 });
 

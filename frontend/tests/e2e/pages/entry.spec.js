@@ -368,9 +368,9 @@ test.describe('landing page', () => {
     await expect(notice).toBeInViewport();
     await expect(notice).toHaveText(
       'Em construção. Hoje você entra com a sua conta, cria organizações, alterna entre elas, ' +
-        'convida pessoas, administra os membros, aceita um convite recebido e conduz projetos ' +
-        'com participantes e tarefas. As telas de planos e de auditoria descritas nesta página ' +
-        'ainda estão sendo construídas.',
+        'convida pessoas, administra os membros, aceita um convite recebido, conduz projetos ' +
+        'com participantes e tarefas e acompanha o plano e o consumo da organização. A ' +
+        'contratação do PRO e a tela de auditoria ainda estão sendo construídas.',
     );
     const box = await notice.boundingBox();
     const action = page.getByRole('main').getByRole('link', { name: 'Entrar' }).first();

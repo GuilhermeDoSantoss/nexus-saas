@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   NEW_MARK,
   membersAddress,
+  planAddress,
   organizationInAddress,
   overviewAddress,
   projectAddress,
@@ -38,6 +39,16 @@ describe('overviewAddress', () => {
       expect(() => overviewAddress(value)).toThrow(TypeError);
     },
   );
+});
+
+describe('planAddress', () => {
+  it('names the organization in the query string', () => {
+    expect(planAddress(AURORA)).toBe(`/plan?organization=${AURORA}`);
+  });
+
+  it.each([undefined, null, '', 'aurora', '../members'])('refuses %s as an identifier', (value) => {
+    expect(() => planAddress(value)).toThrow(TypeError);
+  });
 });
 
 describe('membersAddress', () => {

@@ -489,6 +489,7 @@ describe('renderOrganizationNav', () => {
       ['Visão geral', `/overview?organization=${AURORA.id}`, null],
       ['Projetos', `/projects?organization=${AURORA.id}`, null],
       ['Membros', `/members?organization=${AURORA.id}`, 'page'],
+      ['Plano', `/plan?organization=${AURORA.id}`, null],
     ]);
   });
 
@@ -497,11 +498,11 @@ describe('renderOrganizationNav', () => {
 
     renderOrganizationNav(nav, { organization: AURORA, current: 'projects' });
 
-    expect(links(nav).map(([, , current]) => current)).toEqual([null, 'page', null]);
+    expect(links(nav).map(([, , current]) => current)).toEqual([null, 'page', null, null]);
   });
 
   it.each(['MEMBER', 'VIEWER'])(
-    'offers the projects to %s, and not the members page their role cannot read',
+    'offers the projects and the plan to %s, and not the members page their role cannot read',
     (role) => {
       const nav = container();
 
@@ -511,6 +512,7 @@ describe('renderOrganizationNav', () => {
       expect(links(nav)).toEqual([
         ['Visão geral', `/overview?organization=${AURORA.id}`, 'page'],
         ['Projetos', `/projects?organization=${AURORA.id}`, null],
+        ['Plano', `/plan?organization=${AURORA.id}`, null],
       ]);
     },
   );

@@ -9,7 +9,8 @@
 > part of the question, because a due date has no time zone and only the reader knows what day it is.
 > A new index was measured and not created.
 
-**Estado:** entregue para revisão em 2026-12-28 (`WEB-05`, branch `feat/web-dashboard`).
+**Estado:** integrado na `main` em 2026-12-28 (`WEB-05`, PR 105, merge `44292ab`); aceite formal ainda
+não registrado.
 
 ## 1. O que o cliente ganha
 

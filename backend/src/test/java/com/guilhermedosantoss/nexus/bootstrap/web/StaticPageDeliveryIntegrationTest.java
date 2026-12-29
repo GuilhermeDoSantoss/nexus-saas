@@ -97,6 +97,7 @@ class StaticPageDeliveryIntegrationTest {
     assertThat(http.get(StaticPage.PROJECT.path()).body()).contains("Project page fixture");
     assertThat(http.get(StaticPage.ORGANIZATION_MEMBERS.path()).body())
         .contains("Members page fixture");
+    assertThat(http.get(StaticPage.ORGANIZATION_PLAN.path()).body()).contains("Plan page fixture");
     assertThat(http.get(StaticPage.INVITATION.path()).body()).contains("Invitation page fixture");
   }
 
@@ -123,7 +124,10 @@ class StaticPageDeliveryIntegrationTest {
         "/members?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d",
         "/members?organization=00000000-0000-4000-8000-000000000000",
         "/members?organization=..%2F..%2Factuator%2Fenv",
-        "/members?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&status=REVOKED"
+        "/members?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&status=REVOKED",
+        "/plan?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d",
+        "/plan?organization=..%2F..%2Factuator%2Fenv",
+        "/plan?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&plan=PRO"
       })
   void theQueryStringOfAPageDoesNotChangeWhatIsServed(String address) {
     HttpResponse<String> plain = http.get(address.substring(0, address.indexOf('?')));
@@ -152,6 +156,7 @@ class StaticPageDeliveryIntegrationTest {
         "/projects",
         "/project",
         "/members",
+        "/plan",
         "/invitation",
         SCRIPT,
         STYLE_SHEET,
@@ -304,6 +309,10 @@ class StaticPageDeliveryIntegrationTest {
         "/members/",
         "/members/5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60",
         "/member",
+        "/plan.html",
+        "/plan/",
+        "/plan/PRO",
+        "/plans",
         "/new-organization.html",
         "/invitation/accept",
         "/invitations",

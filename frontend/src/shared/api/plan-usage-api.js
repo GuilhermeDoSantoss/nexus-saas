@@ -5,8 +5,8 @@
  * /app/api/v1/organizations/{tenantId}/usage`, answered to every role of the organization. It has
  * the plan in force, its limit of active projects and how many are in use; nothing financial.
  *
- * Shared because two pages show the same card (plan-usage.js): the projects of the organization
- * and its overview.
+ * Shared because three pages read it: the projects of the organization and its overview, which show
+ * the same card (plan-usage.js), and the page of the plan.
  */
 
 /**
@@ -31,4 +31,29 @@
  */
 export async function readUsage(scope, { signal } = {}) {
   return /** @type {Usage} */ (await scope.request('/usage', { signal }));
+}
+
+/**
+ * Whether an answer has the plan, the numbers and the situation a page writes. Anything else is not
+ * drawn: "undefined de undefined", or an excess that nobody is told about, would be worse than
+ * saying that the usage could not be read.
+ *
+ * @param {unknown} usage what the API answered
+ * @returns {usage is Usage}
+ */
+export function isUsage(usage) {
+  const {
+    plan,
+    activeProjectLimit,
+    activeProjects: active,
+    slotsLeft,
+    overLimit,
+  } = /** @type {Record<string, unknown>} */ (usage ?? {});
+  return (
+    (plan === 'FREE' || plan === 'PRO') &&
+    Number.isInteger(activeProjectLimit) &&
+    Number.isInteger(active) &&
+    Number.isInteger(slotsLeft) &&
+    typeof overLimit === 'boolean'
+  );
 }

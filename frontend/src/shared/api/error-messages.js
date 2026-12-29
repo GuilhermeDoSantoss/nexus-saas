@@ -44,11 +44,19 @@ const OUTCOME_UNKNOWN = {
     'Não recebemos a confirmação do servidor, então não sabemos se a alteração foi salva. Atualize a página e confira antes de tentar de novo.',
 };
 
+/** What nobody expected. */
 const UNEXPECTED = {
   title: 'Algo deu errado do nosso lado',
   message:
-    'Tente novamente em instantes. Se o problema continuar, informe o código de suporte a quem administra o serviço.',
+    'Tente novamente em instantes. Se o problema continuar, avise quem administra o serviço.',
 };
+
+/**
+ * The same, when the failure has a support code. Apart because the two are not the same request:
+ * asking for a code that is not on the screen would leave the person looking for it.
+ */
+const UNEXPECTED_WITH_SUPPORT_CODE =
+  'Tente novamente em instantes. Se o problema continuar, informe o código de suporte a quem administra o serviço.';
 
 /**
  * The same situation for a creation sent with an idempotency key (idempotency.js). The API carries
@@ -190,13 +198,21 @@ export function describeError(error, { messages = {}, safeToRepeat = false } = {
   }
   const own = entry(messages, error.code);
   const text = own ?? entry(BY_CODE, error.code) ?? entry(BY_STATUS, error.status) ?? UNEXPECTED;
+  // Only for what support would look up: a failure of the service, or an answer nobody expected.
+  // A refusal the person can understand and act on needs no code.
+  const supportCode = error.status >= 500 || text === UNEXPECTED ? error.correlationId : null;
+
+  let { message } = text;
+  if (error.status === 429 && !own) {
+    // The wait is announced with the server's number unless the screen wrote its own text.
+    message = rateLimitMessage(error);
+  } else if (text === UNEXPECTED && supportCode) {
+    message = UNEXPECTED_WITH_SUPPORT_CODE;
+  }
   return {
     title: text.title,
-    // The wait is announced with the server's number unless the screen wrote its own text.
-    message: error.status === 429 && !own ? rateLimitMessage(error) : text.message,
-    // Only for what support would look up: a failure of the service, or an answer nobody
-    // expected. A refusal the person can understand and act on needs no code.
-    supportCode: error.status >= 500 || text === UNEXPECTED ? error.correlationId : null,
+    message,
+    supportCode,
     retryable: RETRYABLE_STATUS.has(error.status) || text === UNEXPECTED,
   };
 }

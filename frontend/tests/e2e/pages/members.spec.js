@@ -268,7 +268,7 @@ test.describe('members page', () => {
       // The sections of the organization are the ones this role has, and none is marked: the
       // page on screen is not one of them.
       const nav = page.getByRole('navigation', { name: 'Seções da organização' });
-      await expect(nav.getByRole('link')).toHaveText(['Visão geral', 'Projetos']);
+      await expect(nav.getByRole('link')).toHaveText(['Visão geral', 'Projetos', 'Plano']);
       await expect(nav.locator('[aria-current]')).toHaveCount(0);
       expect(people.requests).toEqual([]);
       await expectAccessible(page);

@@ -26,6 +26,7 @@ import { ApiError } from '../api/problem.js';
 import { el, render } from '../utils/dom.js';
 import { changedFields, mergeWithCurrent } from '../utils/version-merge.js';
 import { openChangeDialog } from './change-dialog.js';
+import { detailItem } from './detail-list.js';
 
 /**
  * A field of the form, and how its value is read, written and said.
@@ -146,14 +147,9 @@ export function openEditDialog({
         { className: 'nx-detail-list' },
         merge.conflicts.map(({ field: name, theirs }) => {
           const field = /** @type {EditField} */ (fields.find((known) => known.name === name));
-          return el('div', {}, [
-            el('dt', { className: 'nx-detail-list__term', text: field.currentLabel }),
-            // Data typed by somebody else: written as text.
-            el('dd', {
-              className: 'nx-detail-list__value nx-version-notice__value',
-              text: field.describe(theirs),
-            }),
-          ]);
+          return detailItem(field.currentLabel, field.describe(theirs), {
+            className: 'nx-version-notice__value',
+          });
         }),
       ),
       merge.adopted.length > 0 &&

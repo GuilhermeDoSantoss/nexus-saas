@@ -8,6 +8,7 @@ import com.guilhermedosantoss.nexus.entitlements.domain.plan.Plan;
 import com.guilhermedosantoss.nexus.entitlements.domain.plan.PlanCode;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
+import com.guilhermedosantoss.nexus.testsupport.RepositoryFiles;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -32,6 +33,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * activated by payment), written by hand. It is the bridge between documentation and database: if a
  * migration changes a limit without the documentation and this test changing with it, the build
  * fails.
+ *
+ * <p>The interface presents what each plan offers from a file of its own, because no route answers
+ * the catalog. Its limits are compared here too: a person must not read an offer that the
+ * application would not honor.
  */
 @IntegrationTest
 class PlanCatalogIntegrationTest {
@@ -42,6 +47,13 @@ class PlanCatalogIntegrationTest {
       Map.of(
           PlanCode.FREE, new Plan(PlanCode.FREE, 5, false),
           PlanCode.PRO, new Plan(PlanCode.PRO, 50, true));
+
+  /** What the pages present as the offer of each plan. */
+  private static final String INTERFACE_OFFER_FILE = "frontend/src/shared/utils/plans.js";
+
+  /** One plan of that file: its code, and the limit written first inside it. */
+  private static final Pattern INTERFACE_OFFER =
+      Pattern.compile("(\\w+): Object\\.freeze\\(\\{ activeProjectLimit: (\\d+),");
 
   @Autowired private PlanCatalog catalog;
   @Autowired private JdbcClient runtime;
@@ -67,6 +79,26 @@ class PlanCatalogIntegrationTest {
       }
     }
     assertThat(stored).isEqualTo(DOCUMENTED_CATALOG);
+  }
+
+  /**
+   * Compared with what the runtime role reads, and not with the list above, so that the file of the
+   * pages follows the database. Every plan of the domain must be found: a file written in another
+   * way fails here instead of leaving nothing to compare.
+   */
+  @Test
+  void theInterfacePresentsTheLimitsOfTheStoredCatalog() {
+    Map<PlanCode, Integer> presented = new HashMap<>();
+    Matcher offer = INTERFACE_OFFER.matcher(RepositoryFiles.read(INTERFACE_OFFER_FILE));
+    while (offer.find()) {
+      presented.put(PlanCode.valueOf(offer.group(1)), Integer.parseInt(offer.group(2)));
+    }
+
+    assertThat(presented).containsOnlyKeys(PlanCode.values());
+    presented.forEach((code, limit) ->
+        assertThat(catalog.find(code).orElseThrow().activeProjectLimit())
+            .as("limit of %s presented by %s", code, INTERFACE_OFFER_FILE)
+            .isEqualTo(limit));
   }
 
   /** The database's list of codes and the domain's enum are the same set, in both directions. */

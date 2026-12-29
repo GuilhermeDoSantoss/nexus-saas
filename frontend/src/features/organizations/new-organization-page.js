@@ -35,6 +35,7 @@ import { bindForm } from '../../shared/components/form.js';
 import { ORGANIZATIONS_PATH, overviewAddress } from '../../shared/utils/app-routes.js';
 import { el } from '../../shared/utils/dom.js';
 import { isOrganizationId } from '../../shared/utils/identifiers.js';
+import { PLANS } from '../../shared/utils/plans.js';
 import {
   NAME_MAX_LENGTH,
   SLUG_MAX_LENGTH,
@@ -241,7 +242,9 @@ function showForm({ session, organizations }) {
       }),
       el('ul', { className: 'nx-note__list' }, [
         el('li', { text: 'Você passa a ser a pessoa proprietária da organização.' }),
-        el('li', { text: 'Ela começa no plano FREE, com até 5 projetos ativos.' }),
+        el('li', {
+          text: `Ela começa no plano FREE, com até ${PLANS.FREE.activeProjectLimit} projetos ativos.`,
+        }),
         el('li', { text: 'A criação fica registrada na trilha de auditoria da organização.' }),
       ]),
       el('p', {

@@ -25,6 +25,7 @@ import {
 } from '../support/overview.js';
 import { ANA, CARLA, invitations, members, simulatePeople } from '../support/people.js';
 import { DEVELOPMENT_URL } from '../support/servers.js';
+import { FREE_ABOVE_THE_LIMIT, PRO_IN_FORCE, simulatePlan } from '../support/plan.js';
 import {
   ARCHIVE_ID,
   KICKOFF_ID,
@@ -42,10 +43,10 @@ const TOUCH_WIDTH_LIMIT = 768;
 const MINIMUM_TARGET = 44;
 
 /**
- * A long name without a space, the hardest case for a layout: it has to wrap or be cut, never to
- * widen the page.
+ * The hardest name the product accepts: 150 characters (the limit of the form) with no space nor
+ * hyphen, so a browser has nowhere to break it. It has to wrap or be cut, never to widen the page.
  */
-const LONG_NAME = { ...AURORA, name: 'Cooperativa-Agroindustrial-do-Vale-do-Jequitinhonha' };
+const LONG_NAME = { ...AURORA, name: 'Agroindustrial'.repeat(11).slice(0, 150) };
 
 /** A token of the right form for the invitation link. */
 const TOKEN = 'Ab-_'.repeat(11).slice(0, 43);
@@ -314,6 +315,29 @@ const PAGES = [
     },
     ready: 'Migração do site antigo',
     drawn: participantsOf,
+  },
+  {
+    // The longest texts of the page: the two instants of a period, and the end of it again.
+    name: 'plan-pro',
+    path: `/plan?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulatePlan(page, LONG_NAME.id, PRO_IN_FORCE);
+    },
+    ready: 'Plano e consumo',
+    drawn: (page) => page.getByRole('region', { name: 'Consumo' }),
+  },
+  {
+    name: 'plan-above-the-limit',
+    path: `/plan?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulatePlan(page, LONG_NAME.id, FREE_ABOVE_THE_LIMIT);
+    },
+    ready: 'Plano e consumo',
+    drawn: (page) => page.getByRole('region', { name: 'Consumo' }),
   },
   {
     name: 'invitation',

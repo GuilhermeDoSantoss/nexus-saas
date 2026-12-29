@@ -18,6 +18,7 @@ import {
 import { focusIndicator, rememberRestingStyles, stopsNeverFocused } from '../support/focus.js';
 import { simulateOverview } from '../support/overview.js';
 import { simulatePeople } from '../support/people.js';
+import { simulatePlan } from '../support/plan.js';
 import { PORTAL_ID, simulateWorkspace } from '../support/workspace.js';
 
 const INVITATION = `/invitation#token=${INVITATION_TOKEN}`;
@@ -107,6 +108,15 @@ const PAGES = [
         .getByRole('main')
         .filter({ has: page.getByRole('list', { name: 'Projetos' }) })
         .filter({ has: page.getByRole('meter') }),
+  },
+  {
+    name: 'plan',
+    path: `/plan?organization=${AURORA.id}`,
+    prepare: async (page) => {
+      await signedInWith(page, { organizations: [AURORA, LUME, VERTICE] });
+      await simulatePlan(page, AURORA.id);
+    },
+    ready: (page) => page.getByRole('meter'),
   },
   {
     name: 'project with the board of tasks',

@@ -35,6 +35,7 @@
 import { FolderPlus, UserPlus } from 'lucide';
 import { createOrganizationScope } from '../../shared/api/organization-scope.js';
 import { openAppPage, showContent } from '../../shared/components/app-page.js';
+import { detailItem } from '../../shared/components/detail-list.js';
 import { icon } from '../../shared/components/icon.js';
 import { createOrganizationPageHost } from '../../shared/components/organization-page-host.js';
 import {
@@ -167,14 +168,6 @@ function shortcuts({ id, role }) {
   ]);
 }
 
-/** One label and value pair of a detail list. */
-function detail(term, value) {
-  return el('div', {}, [
-    el('dt', { className: 'nx-detail-list__term', text: term }),
-    el('dd', { className: 'nx-detail-list__value' }, [value]),
-  ]);
-}
-
 /** The person's role in the organization and what it allows. */
 function roleCard(role) {
   return el('section', { className: 'card', attrs: { 'aria-labelledby': 'role-title' } }, [
@@ -201,9 +194,9 @@ function organizationCard({ name, slug, status: code }) {
         attrs: { id: 'organization-title' },
       }),
       el('dl', { className: 'nx-detail-list' }, [
-        detail('Nome', el('span', { text: name })),
-        detail('Identificador', el('span', { className: 'nx-code', text: slug })),
-        detail(
+        detailItem('Nome', el('span', { text: name })),
+        detailItem('Identificador', el('span', { className: 'nx-code', text: slug })),
+        detailItem(
           'Situação',
           el('span', { className: `badge nx-badge ${status.className}`.trim() }, [
             el('span', { className: 'nx-badge__dot', attrs: { 'aria-hidden': 'true' } }),
