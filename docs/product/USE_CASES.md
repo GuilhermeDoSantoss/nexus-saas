@@ -366,7 +366,7 @@ memberships e convites.
 |---|---|
 | Ator | OWNER |
 | Requisitos | FR-PAY-10, FR-PAY-16 |
-| Fluxo principal | 1. Autorizar. 2. Carregar a cobrança do tenant. 3. Se estiver em estado não terminal e a política de atualização permitir, disparar a reconciliação (`ReconcilePaymentUseCase`; vem com o `PAY-06`). 4. Retornar o estado atual e os dados de acompanhamento |
+| Fluxo principal | 1. Autorizar. 2. Carregar a cobrança do tenant. 3. Se estiver em estado não terminal, antecipar a próxima consulta da reconciliação (`ReconcilePaymentUseCase`), com pausa mínima de 15 segundos; quem lê não espera pelo provedor. 4. Retornar o estado atual e os dados de acompanhamento |
 | Alternativas | A1. Cobrança de outro tenant → inexistente. A2. Outro papel → negado |
 | Regras de negócio | A frequência de consulta ao provedor é controlada pelo backend, não pelo browser |
 
@@ -406,8 +406,8 @@ memberships e convites.
 |---|---|
 | Ator | Sistema (agendado e sob demanda) |
 | Requisitos | FR-PAY-16, FR-PAY-17 |
-| Fluxo principal | 1. Selecionar cobranças em estado não terminal além do tempo esperado. 2. Consultar o provedor. 3. Aplicar a transição correspondente via `ConfirmPaymentUseCase` ou marcar `EXPIRED`/`DECLINED` |
-| Alternativas | A1. Provedor indisponível → nova tentativa posterior; estado preservado. A2. Identificador do provedor desconhecido, porque a resposta da criação se perdeu → manter `PROCESSING` e esperar a notificação; o provedor não tem consulta pela referência interna, e a criação não pode ser repetida sem os dados do pagador, que não são guardados. Pix sem notificação expira depois da validade; cartão vai para alerta e runbook (ADR-007, seção 3) |
+| Fluxo principal | 1. Buscar os pagamentos com a consulta vencida: os que não têm desfecho e, até 24 horas depois da validade, o Pix que terminou sem pagamento. 2. Marcar a consulta seguinte, antes de chamar o provedor. 3. Consultar o provedor e aplicar a resposta via `ConfirmPaymentUseCase`, que também expira o Pix vencido |
+| Alternativas | A1. Provedor indisponível → nova tentativa posterior; estado preservado. A2. Identificador do provedor desconhecido, porque a resposta da criação se perdeu → manter como está e esperar a notificação; o provedor não tem consulta pela referência interna, e a criação não pode ser repetida sem os dados do pagador, que não são guardados. Pix sem notificação expira depois da validade; cartão vai para alerta e runbook (ADR-007, seção 3) |
 | Regras de negócio | Recupera resposta perdida e falha parcial; garante progresso mesmo sem receber notificações |
 
 ---

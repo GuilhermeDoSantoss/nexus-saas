@@ -49,6 +49,21 @@ import java.util.function.Function;
  * money that arrives late is found. A confirmed one is not, because what could change it, a
  * reversal, is not automated ({@code GOV-39}). A payment without a reference cannot be asked about,
  * and neither can one of a provider that is not the one of this environment.
+ *
+ * <p><b>What an unpaid Pix needs to expire</b> ({@link Payment#unpaidFrom}), so that the
+ * organization can buy again. In both cases the time was already over when the question was asked;
+ * otherwise a payment made while the answer travelled would be missed.
+ *
+ * <ul>
+ *   <li>With a reference, the provider has to show it as not paid. No answer is not an answer: the
+ *       payment stays open and is asked about again.
+ *   <li>Without one, there is nobody to ask, and the clock is enough: the code to pay came in the
+ *       same answer that was lost, so nobody ever had it. If money appears anyway, the notification
+ *       brings the reference and the money is a divergence.
+ * </ul>
+ *
+ * <p>A card never expires: the charge happens at once, and it may have been paid (ADR-007, section
+ * 3).
  */
 public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase {
 
@@ -85,11 +100,15 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
     Objects.requireNonNull(command, "command");
     TenantContext context = command.context();
     PaymentId id = command.paymentId();
-    StoredPayment known =
-        transactions
-            .read(context, () -> store.find(context.tenantId(), id))
-            .orElseThrow(PaymentNotFoundException::new);
-
+    Known known = transactions.read(context, () -> read(context, id));
+    if (known.payment().status() == PaymentStatus.CONFIRMED) {
+      return ConfirmationOutcome.UNCHANGED;
+    }
+    if (known.payment().providerReference().isEmpty()) {
+      return known.timeToPayIsOver()
+          ? onLocked(context, id, locked -> expireWithoutAsking(context, locked))
+          : ConfirmationOutcome.NOT_KNOWN;
+    }
     return switch (ask(known)) {
       case ChargeObservation.Paid paid ->
           onLocked(context, id, locked -> settle(context, locked, paid.received()));
@@ -100,18 +119,37 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
               context,
               id,
               locked -> close(context, locked, payment -> canceled(payment, locked.lockedAt())));
-      case ChargeObservation.Pending pending -> ConfirmationOutcome.UNCHANGED;
-      case ChargeObservation.Unknown nothing -> ConfirmationOutcome.UNCHANGED;
+      case ChargeObservation.Pending pending ->
+          known.timeToPayIsOver()
+              ? onLocked(context, id, locked -> expire(context, locked))
+              : ConfirmationOutcome.UNCHANGED;
+      case ChargeObservation.Unknown nothing -> ConfirmationOutcome.NOT_KNOWN;
     };
   }
 
-  /** No transaction is open here. What cannot be asked about is not known. */
-  private ChargeObservation ask(StoredPayment known) {
-    if (known.payment().status() == PaymentStatus.CONFIRMED) {
-      return new ChargeObservation.Unknown();
+  /** The payment before the provider is asked, and the database's time at that moment. */
+  private record Known(StoredPayment stored, Instant at) {
+
+    Payment payment() {
+      return stored.payment();
     }
+
+    /** Whether an open Pix can be given as unpaid, if nothing shows it as paid. */
+    boolean timeToPayIsOver() {
+      return !payment().status().isTerminal() && canBeUnpaid(payment(), at);
+    }
+  }
+
+  private Known read(TenantContext context, PaymentId id) {
+    StoredPayment stored =
+        store.find(context.tenantId(), id).orElseThrow(PaymentNotFoundException::new);
+    return new Known(stored, store.now());
+  }
+
+  /** No transaction is open here. What cannot be asked about is not known. */
+  private ChargeObservation ask(Known known) {
     return gateway
-        .filter(provider -> provider.provider() == known.provider())
+        .filter(provider -> provider.provider() == known.stored().provider())
         .flatMap(provider -> known.payment().providerReference().map(provider::findCharge))
         .orElseGet(ChargeObservation.Unknown::new);
   }
@@ -131,10 +169,10 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
   }
 
   /**
-   * A payment that is still {@code CREATED} has just been heard about for the first time: the
-   * answer to its creation was lost, and its reference arrived in another way. It is stored as in
-   * progress before anything else, because a payment is never confirmed straight from its creation
-   * ({@link Payment#settle}) and the history keeps each step.
+   * A payment that is still {@code CREATED} is one whose creation was never answered. It leaves
+   * that state here either because its reference arrived in another way, or because it is a Pix
+   * whose time is over. It is stored as in progress before anything else: a payment is neither
+   * confirmed nor expired straight from its creation, and the history keeps each step.
    */
   private LockedPayment heard(LockedPayment locked) {
     StoredPayment stored = locked.stored();
@@ -194,15 +232,19 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
       TenantContext context,
       LockedPayment locked,
       Function<Payment, Optional<Payment>> observation) {
-    StoredPayment stored = locked.stored();
-    if (stored.payment().status() == PaymentStatus.CONFIRMED) {
-      return ConfirmationOutcome.CONTRADICTED;
-    }
-    Optional<Payment> closed = observation.apply(stored.payment());
+    Payment payment = locked.stored().payment();
+    return payment.status() == PaymentStatus.CONFIRMED
+        ? ConfirmationOutcome.CONTRADICTED
+        : finish(context, locked, observation.apply(payment));
+  }
+
+  /** Stores the payment that ended without money; empty when it had already ended. */
+  private ConfirmationOutcome finish(
+      TenantContext context, LockedPayment locked, Optional<Payment> closed) {
     if (closed.isEmpty()) {
       return ConfirmationOutcome.UNCHANGED;
     }
-    store(closed.get(), stored);
+    store(closed.get(), locked.stored());
     record(context, eventOf(closed.get().status()), closed.get().id());
     return ConfirmationOutcome.CLOSED_UNPAID;
   }
@@ -212,6 +254,31 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
     boolean deadlinePassed =
         payment.expiresAt().filter(deadline -> !now.isBefore(deadline)).isPresent();
     return deadlinePassed ? payment.expire(now) : payment.cancelVerified();
+  }
+
+  /** The reference may have been stored while we were deciding, and then there is what to ask. */
+  private ConfirmationOutcome expireWithoutAsking(TenantContext context, LockedPayment locked) {
+    return locked.stored().payment().providerReference().isPresent()
+        ? ConfirmationOutcome.NOT_KNOWN
+        : expire(context, locked);
+  }
+
+  /**
+   * Gives a Pix as unpaid, if that still holds for the payment as it is now: its deadline may have
+   * been replaced, and it may even have been confirmed, by a newer answer than ours.
+   */
+  private ConfirmationOutcome expire(TenantContext context, LockedPayment locked) {
+    Payment payment = locked.stored().payment();
+    return finish(
+        context,
+        locked,
+        canBeUnpaid(payment, locked.lockedAt())
+            ? payment.expire(locked.lockedAt())
+            : Optional.empty());
+  }
+
+  private static boolean canBeUnpaid(Payment payment, Instant now) {
+    return payment.unpaidFrom().filter(moment -> !now.isBefore(moment)).isPresent();
   }
 
   private static AuditAction eventOf(PaymentStatus unpaid) {

@@ -45,7 +45,8 @@ import org.springframework.jdbc.support.JdbcTransactionManager;
  * <p>Tables covered: {@code tenants}, {@code memberships}, {@code subscriptions}, {@code usage},
  * {@code audit_events}, {@code provisioning_requests}, and since {@code PRJ-01} {@code projects}
  * and {@code project_members}, since {@code TSK-04} {@code tasks}, and since {@code PAY-02} {@code
- * payments}, {@code payment_status_changes} and {@code payment_divergences}.
+ * payments}, {@code payment_status_changes} and {@code payment_divergences}, and since {@code
+ * PAY-06} {@code payment_checks}.
  */
 @IntegrationTest
 class BusinessTablesIsolationIntegrationTest {
@@ -525,6 +526,81 @@ class BusinessTablesIsolationIntegrationTest {
       assertThat(sqlState(failure)).as(withoutContext).isEqualTo(INSUFFICIENT_PRIVILEGE);
     }
     assertThat(runner.read(b, () -> paymentState(paymentOfB))).isEqualTo(stateOfB);
+  }
+
+  /**
+   * When the payments of B are asked about at the provider ({@code PAY-06}) is not A's to see or to
+   * decide: postponing a check would leave B waiting for what it has already paid. The one place
+   * where both appear is the lookup of the routine, which tells the two identifiers and nothing
+   * else.
+   */
+  @Test
+  void aNeitherSeesNorMovesTheChecksOfBsPayments() {
+    UUID paymentOfB = UUID.randomUUID();
+    Map<String, Object> ids =
+        Map.of(
+            "a", a.tenantId().value(),
+            "b", b.tenantId().value(),
+            "paymentOfB", paymentOfB,
+            "bruno", bruno.identityId().value());
+    runner.run(
+        b,
+        () -> {
+          runtime
+              .sql(
+                  "update public.payments set status = 'CANCELED' where status in ('CREATED',"
+                      + " 'AWAITING_PAYMENT', 'PROCESSING')")
+              .update();
+          runtime
+              .sql(
+                  "insert into public.payments (tenant_id, id, requested_by, plan_code, period_days,"
+                      + " amount_cents, currency, method, provider, idempotency_key, payload_hash)"
+                      + " values (:b, :paymentOfB, :bruno, 'PRO', 30, 4990, 'BRL', 'CREDIT_CARD',"
+                      + " 'SIMULATED', gen_random_uuid()::text, repeat('0', 64))")
+              .params(ids)
+              .update();
+        });
+    String check =
+        "select next_check_at::text from public.payment_checks where payment_id = :paymentOfB";
+    String nextOfB =
+        runner.read(b, () -> runtime.sql(check).params(ids).query(String.class).single());
+
+    assertThat(runner.read(a, () -> runtime.sql(check).params(ids).query(String.class).list()))
+        .isEmpty();
+    for (String reaching :
+        List.of(
+            "update public.payment_checks set next_check_at = null where payment_id = :paymentOfB",
+            "update public.payment_checks set checked_at = now() where tenant_id = :b")) {
+      assertThat(runner.execute(a, () -> runtime.sql(reaching).params(ids).update()))
+          .as(reaching)
+          .isZero();
+    }
+    for (String refused :
+        List.of(
+            "insert into public.payment_checks (tenant_id, payment_id) values (:b, :paymentOfB)",
+            "update public.payment_checks set tenant_id = :b",
+            "delete from public.payment_checks where payment_id = :paymentOfB")) {
+      Throwable failure =
+          catchThrowable(() -> runner.run(a, () -> runtime.sql(refused).params(ids).update()));
+      assertThat(sqlState(failure)).as(refused).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    }
+    Throwable dangling =
+        catchThrowable(() ->
+            runner.run(
+                a,
+                () ->
+                    runtime
+                        .sql(
+                            "insert into public.payment_checks (tenant_id, payment_id)"
+                                + " values (:a, :paymentOfB)")
+                        .params(ids)
+                        .update()));
+    assertThat(sqlState(dangling)).isEqualTo(FOREIGN_KEY_VIOLATION);
+    assertThat(runtime.sql(check).params(ids).query(String.class).list())
+        .as("no tenant context, no rows")
+        .isEmpty();
+    assertThat(runner.read(b, () -> runtime.sql(check).params(ids).query(String.class).single()))
+        .isEqualTo(nextOfB);
   }
 
   private static String paymentState(UUID payment) {

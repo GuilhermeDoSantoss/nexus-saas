@@ -98,7 +98,7 @@ memberships ativas, então um não membro recebe `404`. O `404` nunca repete o i
 | `TenantAccessResolver`, `TenantNotFoundException`, `TenantSuspendedException` | `shared.application.usecase` | Contrato que controllers e use cases de qualquer módulo chamam; inbound adapters só podem chamar use cases |
 | `AuthenticatedIdentity`, `TenantAccess` | `shared.application.dto` | Valores trocados com o contrato |
 | `TenantRole` | `shared.domain.tenant` | A matriz do `ACC-01` é domínio de `access` e só pode depender de domínio |
-| `DefaultTenantAccessResolver` | `access.application.usecase` | Única implementação; único lugar que constrói `TenantContext` em produção |
+| `DefaultTenantAccessResolver` | `access.application.usecase` | Única implementação; único lugar que constrói o `TenantContext` de alguém que já é membro. As exceções são contratos próprios de `access`: criar uma organização, aceitar um convite e o trabalho da própria plataforma ([contexto de tenant](TENANT_TRANSACTION_CONTEXT.md), seção 4) |
 | `TenantAccessArgumentResolver` | `access.adapter.inbound.web` | Borda HTTP; conhece a sessão do BFF e o token de integração |
 | `FindActiveMembershipUseCase`, `ActiveMembershipLookup`, `JdbcActiveMembershipLookup` | `organizations` | Dono das memberships e do lookup restrito |
 

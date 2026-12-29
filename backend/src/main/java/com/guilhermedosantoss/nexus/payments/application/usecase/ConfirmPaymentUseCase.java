@@ -12,9 +12,12 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
  * organization has all of them or none. However many times this runs for the same payment, and
  * however many at the same time, one period begins.
  *
- * <p>Whoever calls it only says that it is time to ask: a notification of the provider, the
- * periodic reconciliation, or somebody who is waiting for the result. None of them is believed.
- * Nothing calls it yet: the triggers come with {@code PAY-05} and {@code PAY-06}.
+ * <p>It is also what frees an organization from a Pix that nobody paid: once the time to pay it is
+ * over, and nothing shows it as paid, the payment expires ({@code PAY-06}).
+ *
+ * <p>Whoever calls it only says that it is time to ask, and is not believed. Today it is the
+ * reconciliation ({@link ReconcilePaymentUseCase}); the notifications of the provider come with
+ * {@code PAY-05}.
  *
  * <p>It asks for no permission, because it obeys nobody: the answer depends only on what the
  * provider shows. The caller is responsible for how often it asks.

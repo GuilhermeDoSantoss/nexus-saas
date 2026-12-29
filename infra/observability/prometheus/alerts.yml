@@ -121,6 +121,40 @@ groups:
           summary: The database migration lock has been held for five minutes
           runbook_url: docs/operations/runbooks/migration-failure.md
 
+  # The money of the customers (PAY-06). Both call a person because nothing else would: a payment
+  # that nobody resolves shows no error to anyone but the organization that cannot buy.
+  - name: nexus-payments
+    rules:
+      - alert: NexusPaymentWithoutOutcome
+        # At least one payment has been without an outcome for longer than it should: fifteen minutes
+        # past the deadline of a Pix, or past the creation of a card (lookup.overdue_payments). The
+        # number is already late when it rises; the five minutes only keep a payment that is being
+        # resolved right now from calling anyone. Each instance reports the same number: the largest,
+        # never the sum. A database that does not answer is not a number, and compares as false.
+        expr: max(nexus_payments_overdue) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: A payment has been without an outcome for too long
+          runbook_url: docs/operations/runbooks/payment-without-outcome.md
+
+      - alert: NexusPaymentReconciliationStopped
+        # No round of the reconciliation ended well in ten minutes, and one begins every ten seconds:
+        # nobody asks the provider, and what customers paid is not confirmed. A round that fails
+        # counts with another outcome. Written as the absence of success, and not as a count that
+        # stopped, so that a routine that never ran is seen too. An application that started less than
+        # ten minutes ago has not had the time to be judged, and with none running
+        # NexusTelemetryMissing is the signal.
+        expr: |
+          max(process_uptime_seconds) > 600
+            unless sum(increase(tasks_scheduled_execution_seconds_count{code_namespace="com.guilhermedosantoss.nexus.payments.adapter.inbound.schedule.PaymentReconciliationJob",outcome="SUCCESS"}[10m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: No round of the payment reconciliation has succeeded in ten minutes
+          runbook_url: docs/operations/runbooks/payment-without-outcome.md
+
   # The observability stack watching itself: without these, a component that stops leaves empty
   # dashboards and silent alerts, which look like a healthy system.
   - name: nexus-observability

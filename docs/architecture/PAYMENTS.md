@@ -1,10 +1,11 @@
-# Pagamentos: contratar, confirmar e o que fica gravado (`PAY-02` a `PAY-04`)
+# Pagamentos: contratar, confirmar, reconciliar e o que fica gravado
 
 > **English summary.** A payment is one attempt of an organization to buy the PRO plan. It is stored
 > before the provider is called, so a failure never leaves a charge there that nobody knows here.
-> Three tables, all isolated by organization with forced Row-Level Security: `payments`,
-> `payment_status_changes` (append-only history, written by the database itself) and
-> `payment_divergences` (money that arrived and does not fit its payment, recorded once). What only
+> Four tables, all isolated by organization with forced Row-Level Security: `payments`,
+> `payment_status_changes` (append-only history, written by the database itself),
+> `payment_divergences` (money that arrived and does not fit its payment, recorded once) and
+> `payment_checks` (when each payment is to be asked about again). What only
 > the database can guarantee, because it sees every concurrent request, is a constraint: the same
 > `Idempotency-Key` never creates two payments, an organization has one charge without an outcome at
 > a time, and a charge of the provider belongs to at most one payment. An outcome is final, a
@@ -16,14 +17,15 @@
 > however many confirmations arrive together, one period begins. Money that does not settle its payment
 > is recorded and activates nothing. The only provider so far is a simulated one, which the application
 > refuses to run at any public address, and an installation has no provider until somebody chooses one.
-> Nothing triggers a confirmation yet: the notifications (`PAY-05`) and the reconciliation (`PAY-06`)
-> will.
+> A routine inside the application asks the provider about every payment without an outcome until it has
+> one, releases an organization whose Pix was not paid, and keeps looking for late money for a day. The
+> next question is written down before the provider is called, so two instances never take the same one
+> and a crash only delays it. The provider's notifications (`PAY-05`) do not exist yet.
 
 **Estado:** o domínio (`PAY-01`) e a persistência (`PAY-02`) estão na `main` desde 2026-12-29. A contratação
-(`PAY-03`, seção 2) funciona **só com o provedor simulado: nenhum dinheiro se move**. A confirmação e a
-ativação do PRO (`PAY-04`, seção 3) estão prontas e provadas, mas **nada as dispara ainda na aplicação em
-execução**: isso é das notificações (`PAY-05`) e da reconciliação (`PAY-06`). Até lá, uma contratação não
-muda o plano.
+(`PAY-03`, seção 2) funciona **só com o provedor simulado: nenhum dinheiro se move**. A confirmação ativa o PRO
+(`PAY-04`, seção 3), e quem a dispara é a reconciliação (`PAY-06`, seção 4). As notificações do provedor
+(`PAY-05`) e o tratamento operacional de divergências (segunda parte do `PAY-06`) ainda não existem.
 
 ## 1. O que o cliente ganha
 
@@ -111,14 +113,13 @@ responde a tempo ou está fora do ar. O código do Pix dele começa com "PIX SIM
 
 ### 2.5 Limites desta entrega
 
-- **Uma cobrança cuja resposta se perdeu fica bloqueada até alguém resolver.** A notificação (`PAY-05`) e a
-  reconciliação (`PAY-06`) ainda não existem, e o tempo sozinho não prova que um cartão não foi cobrado.
-- **Um Pix vencido e não pago continua em aberto**, e pedir outro Pix devolve o mesmo, com o prazo já passado. Ele
-  pode ter sido pago no último segundo, e só o provedor sabe; perguntar é da reconciliação (`PAY-06`). Até lá, a
-  saída é escolher outro meio.
+- **Uma cobrança de cartão cuja resposta se perdeu fica bloqueada até alguém resolver** (seção 4.6): o tempo
+  sozinho não prova que um cartão não foi cobrado.
+- **Um Pix vencido e não pago continua em aberto por mais alguns minutos**, até o provedor confirmar que não foi
+  pago (seção 4.1). Nesse intervalo, pedir outro Pix devolve o mesmo, com o prazo já passado.
 - **Trocar de meio cancela o Pix sem perguntar ao provedor se ele acabou de ser pago.** Se foi, o dinheiro vira
-  divergência e é devolvido por procedimento (`GOV-39`), mas a pessoa pagou duas vezes. A proposta para o `PAY-06` é
-  perguntar antes de desistir (ADR-007, seção 5).
+  divergência e é devolvido por procedimento (`GOV-39`), mas a pessoa pagou duas vezes. A proposta de
+  perguntar antes de desistir aguarda decisão (`R-20`; ADR-007, seção 5).
 - **Falha de conexão no instante exato do `COMMIT`** da primeira transação recebe a resposta geral da plataforma,
   "nada foi alterado", sem certeza (`R-19`). Aqui a `Idempotency-Key` protege: repetir com a mesma chave encontra o
   pagamento, se ele tiver sido gravado.
@@ -157,7 +158,9 @@ enquanto o período está nascendo, e que faz o sexto projeto ser aceito no inst
 | O mesmo, com um PRO já em vigor | `CONFIRMED`, **sem segundo período**, e a divergência `DUPLICATE_PAYMENT` para devolver | `CONFIRMED_WITHOUT_PERIOD` |
 | Pago, com outro valor, outra moeda ou outra cobrança; ou pago depois de encerrado aqui | O estado não muda, nada é ativado, a divergência fica gravada uma vez | `DIVERGENCE_RECORDED` |
 | Recusado ou cancelado | `DECLINED`, `CANCELED`, ou `EXPIRED` se o prazo do Pix já passou | `CLOSED_UNPAID` |
-| Ainda à espera, desconhecido, fora do ar, ou já aplicado | Nada | `UNCHANGED` |
+| Ainda à espera, e a validade do Pix acabou há mais de dois minutos quando a pergunta foi feita | `EXPIRED`: a organização pode comprar de novo | `CLOSED_UNPAID` |
+| Ainda à espera, ou já aplicado | Nada | `UNCHANGED` |
+| Nada: fora do ar, resposta desconhecida, ou pagamento sem referência para perguntar | Nada. A exceção é o Pix sem referência já vencido, que expira pelo relógio (seção 4.1) | `NOT_KNOWN` |
 | Encerrado sem pagamento, enquanto outra confirmação já o confirmou | Nada: um desfecho não volta atrás | `CONTRADICTED` |
 
 Se o provedor mostrar a cobrança como de **outro** pagamento, a confirmação falha e nada é gravado: ninguém
@@ -189,29 +192,108 @@ desencontros (pago sem período, período sem pagamento) depois de cada restaura
 
 ### 3.5 Limites desta entrega
 
-- **Nada dispara a confirmação ainda** (`PAY-05`, `PAY-06`). Não há rota para isso, de propósito: o navegador nunca
-  confirma um pagamento. Quem for disparar precisa antes de um contexto de organização **sem pessoa**: hoje só o
-  módulo `access` cria um contexto, e só para um membro ativo de uma organização que não está suspensa.
-- **`CONTRADICTED` não deixa rastro por si.** O resultado é devolvido a quem chamou, e nenhum chamador existe. Registrar
-  o `WARN` é obrigação do primeiro que existir (`PAY-06`).
+- **Não há rota que confirme um pagamento**, de propósito: o navegador nunca o faz. Quem dispara é a reconciliação
+  (seção 4).
+- **`CONTRADICTED` não deixa rastro por si.** O resultado é devolvido a quem chamou, e o `WARN` é obrigação de cada
+  chamador. A reconciliação o registra.
 - **A hora é a do relógio do banco, e nada trata um recuo dele.** Se o relógio do servidor for atrasado logo depois de
   uma ativação, o período recém-criado fica no futuro até a hora alcançá-lo: nesse intervalo a organização é vista
   como FREE, e um segundo pagamento confirmado então ganharia outro período. É improvável, porque exige um ajuste
   brusco do relógio e dois pagamentos da mesma organização, e fica registrado como limite conhecido.
-- **Uma divergência ainda não gera alerta nem tem runbook**, só o `WARN`. Os dois entram com a reconciliação
-  (`PAY-06`), que é quem as produzirá em operação.
 - **Devolver dinheiro é procedimento**, feito por uma pessoa. O sistema registra que há o que devolver.
-- **Voltar à versão anterior da aplicação depois da primeira ativação** quebraria a consulta da trilha: aquela
-  versão não conhece o autor `SYSTEM`. Hoje isso não pode acontecer, porque nada dispara uma confirmação.
+- **Voltar a aplicação para antes do `PAY-04` depois da primeira ativação** quebraria a consulta da trilha: aquelas
+  versões não conhecem o autor `SYSTEM`. Desde a reconciliação, a primeira ativação pode acontecer a qualquer momento.
 - **A migration falha se existir um período PRO inserido à mão**, sem pagamento. É o comportamento desejado: nenhum
   caminho da aplicação cria um.
 
-## 4. Tabelas
+## 4. Reconciliar (`PAY-06`)
 
-Changesets em `payments/payments.sql`. As três seguem a forma canônica: `ENABLE` + `FORCE`, uma policy por
-`tenant_id` com `USING` e `WITH CHECK`, chaves compostas.
+Uma rotina dentro da aplicação pergunta ao provedor, por conta própria, sobre os pagamentos que ainda podem
+mudar, e aplica cada resposta pela confirmação da seção 3. Com ela, uma contratação chega ao desfecho sem
+depender de notificação, de alguém com a página aberta ou de a aplicação ter ficado no ar o tempo todo.
 
-### 4.1 `payments`
+A cada dez segundos ela busca até vinte pagamentos com a consulta vencida, o mais atrasado primeiro, e os
+trata um a um. Uma falha num deles é contada, vai para o log com o identificador e não impede os outros.
+
+### 4.1 Quando perguntar de novo
+
+| Situação do pagamento | Próxima pergunta |
+|---|---|
+| Recém-criado | Um minuto depois |
+| Sem desfecho | Depois de tanto tempo quanto ele já tem de vida: 1, 2, 4, 8 minutos, até o máximo de uma hora. Não há limite de tentativas: desistir deixaria a organização sem poder comprar e ninguém mais perguntando |
+| Pix prestes a vencer | No instante em que pode ser dado como não pago: a validade mais dois minutos. A espera crescente não passa por cima dele |
+| Pix que terminou sem pagamento | Continua, até uma última pergunta 24 horas depois da validade: é assim que um dinheiro tardio aparece |
+| Cartão recusado ou cancelado, pagamento confirmado, Pix sem referência já encerrado | Nenhuma: não há mais o que descobrir, ou não há a quem perguntar |
+
+A regra é do domínio (`PaymentCheck`). O **Pix vencido e não pago libera a organização**: passados os dois
+minutos de margem, se o provedor ainda o mostra à espera, ele vira `EXPIRED`. Se o provedor não responde, ele
+continua em aberto. Um Pix cuja criação ficou sem resposta expira só pelo relógio, porque o código se perdeu com
+a resposta e ninguém o recebeu. **Um cartão nunca é encerrado pelo tempo:** ele pode ter sido cobrado.
+
+### 4.2 Duas instâncias, e uma queda no meio
+
+Cada pagamento tem uma linha em `payment_checks`, com a hora da próxima pergunta. Quem vai perguntar **remarca a
+próxima antes de chamar o provedor**, numa transação curta. Daí saem as três garantias:
+
+- **Duas instâncias não pegam a mesma pergunta.** A segunda encontra a linha travada, ou já remarcada, e passa ao
+  próximo pagamento sem esperar.
+- **Uma queda só adia.** Nada fica reservado para alguém liberar: a pergunta seguinte já está marcada.
+- **Um pagamento que sempre falha não trava a fila.** Ele volta na hora dele, e não na frente dos outros. Um que nem
+  pode ser lido, e para o qual nada foi remarcado, é adiado por um minuto em outra transação.
+
+Se duas respostas sobre o mesmo pagamento chegarem juntas mesmo assim, valem as três barreiras da seção 3.3. A
+linha nasce por trigger, no comando que cria o pagamento: nenhum caminho da aplicação cria uma cobrança que
+ninguém vá consultar.
+
+### 4.3 Quem está com a página aberta
+
+Consultar um pagamento em aberto **não chama o provedor**: antecipa a próxima pergunta da rotina, com uma pausa
+mínima de quinze segundos entre duas perguntas sobre o mesmo pagamento. Quem acabou de pagar vê o resultado em
+segundos, e uma página que consulta sem parar não gera mais perguntas do que uma que consulta a cada quinze.
+Antecipar é cortesia: se não for possível, quem consultou recebe o pagamento do mesmo jeito.
+
+### 4.4 Trabalho sem pessoa
+
+A rotina não tem usuário nem organização. O que isso exigiu, e como fica limitado:
+
+- **Descobrir o que fazer.** `lookup.payments_to_check` devolve só os identificadores dos pagamentos vencidos, no
+  máximo cem. É a primeira função restrita que lista linhas de várias organizações, e a emenda ao
+  [ADR-013](../adr/ADR-013-lookup-function-ownership.md) aguarda confirmação do responsável.
+- **Entrar na organização.** `SystemTenantAccess` cria um contexto sem pessoa, papel ou permissão, confinado por
+  RLS como qualquer outro. Duas regras de arquitetura o cercam: só a rotina, citada pelo nome, pode pedi-lo, e só o
+  agendador pode chamar a rotina. Nenhum controller chega a ele, nem por dentro do módulo. Uma organização suspensa
+  não é recusada: o que ela pagou é confirmado (`GOV-39`).
+
+### 4.5 Quem fica sabendo
+
+- **A operação**, por `nexus_payments_checks_total` (o que cada pergunta mudou), por `nexus_payments_overdue`
+  (quantos seguem sem desfecho quinze minutos depois da validade do Pix, ou da criação do cartão) e por dois
+  alertas, um para pagamento sem desfecho e outro para rotina parada. O que fazer está no
+  [runbook](../operations/runbooks/payment-without-outcome.md).
+- **O log**, com um `INFO` por pagamento resolvido e um `WARN` quando o provedor recusa ou cancela uma cobrança já
+  confirmada aqui (`CONTRADICTED`): pode ser o dinheiro saindo.
+
+### 4.6 Limites desta entrega
+
+- **Um cartão cuja resposta de criação se perdeu continua bloqueando a organização.** Não há referência para
+  perguntar, e o provedor não oferece consulta pela nossa. O alerta chama uma pessoa; registrar aqui o que ela
+  apurar é da segunda parte do `PAY-06`.
+- **Uma divergência ainda não gera alerta nem tem tratamento**, só o `WARN` e a auditoria, e uma falha ao aplicar a
+  resposta (`failed`) não tem alerta próprio. Os dois são da segunda parte.
+- **As perguntas de uma rodada são feitas em sequência.** Um provedor lento atrasa a fila de todas as organizações.
+  O tempo máximo de cada chamada é do adapter real (`PAY-07`), e precisa ficar abaixo de 30 segundos: vinte chamadas
+  mais longas que isso passariam de dez minutos numa rodada, e o alerta de rotina parada dispararia com ela andando.
+- **Dinheiro que apareça mais de 24 horas depois da validade não é procurado.** Só a notificação (`PAY-05`) ou a
+  conferência com o extrato do provedor o acharia.
+- **Com o provedor simulado no cenário padrão, todo Pix é pago sozinho**: a rotina o confirma em cerca de um minuto,
+  ou em segundos se a página o consultar, e o PRO é ativado. Nos cenários de espera isso não acontece.
+
+## 5. Tabelas
+
+Changesets em `payments/payments.sql` e `payments/payment-checks.sql`. As quatro seguem a forma canônica: `ENABLE` +
+`FORCE`, uma policy por `tenant_id` com `USING` e `WITH CHECK`, chaves compostas.
+
+### 5.1 `payments`
 
 | Coluna | Regra |
 |---|---|
@@ -231,7 +313,7 @@ Changesets em `payments/payments.sql`. As três seguem a forma canônica: `ENABL
 Pix espera ou expira, o que pode ser pago tem referência, a confirmação e o seu instante andam juntos. Um
 escritor que ignore o domínio é recusado do mesmo jeito.
 
-### 4.2 `payment_status_changes`
+### 5.2 `payment_status_changes`
 
 Uma linha na criação e uma por mudança de estado, com a versão, o estado anterior, o novo e o mesmo instante
 gravado no pagamento. **Quem escreve é um trigger de `payments`, na transação da mudança:** nenhum caminho da
@@ -240,7 +322,7 @@ aplicação move um pagamento e esquece o histórico, e nenhum escreve no histó
 Ela não diz quem pediu nem por qual requisição. Isso é evento da [trilha de auditoria](AUDIT.md), gravado pelo
 caso de uso na mesma transação (seção 2.4).
 
-### 4.3 `payment_divergences`
+### 5.3 `payment_divergences`
 
 Dinheiro que o provedor recebeu e que não cabe na cobrança (`GOV-39`): tardio (`LATE_PAYMENT`), de valor ou
 moeda diferente (`AMOUNT_MISMATCH`), de uma segunda cobrança do mesmo pagamento (`ANOTHER_CHARGE`) ou pago com
@@ -250,7 +332,18 @@ O provedor mostra o mesmo dinheiro a cada consulta, e o motivo pode mudar nesse 
 divergência é única por pagamento, referência, valor e moeda: vale o primeiro motivo, e só a primeira vez é
 novidade para a auditoria e para o alerta.
 
-## 5. O que só o banco pode garantir
+### 5.4 `payment_checks`
+
+Uma linha por pagamento: `next_check_at`, quando perguntar de novo (nulo quando não há mais o que descobrir), e
+`checked_at`, a última vez em que alguém pegou a pergunta. Não são colunas de `payments` porque toda alteração de um
+pagamento move a versão e a data dele, e ser consultado não muda nada nele. Um índice parcial sobre `next_check_at`
+atende a busca do que está vencido.
+
+A migration marcou os pagamentos que já existiam para consulta imediata, menos os confirmados. O trigger que cria a
+linha e essa cópia são um changeset só, que segura a tabela `payments` até terminar: nenhum pagamento pode nascer
+entre os dois.
+
+## 6. O que só o banco pode garantir
 
 | Garantia | Como | Sem ela |
 |---|---|---|
@@ -260,6 +353,7 @@ novidade para a auditoria e para o alerta.
 | O desfecho não volta atrás | Trigger `payments_guard_change` | Uma notificação antiga desfaz uma confirmação, ou libera outra cobrança |
 | Só existem as transições do domínio | O mesmo trigger; um teste compara os 49 pares | O histórico, que ninguém corrige, guardaria uma confirmação que nunca passou pelo provedor |
 | Um pagamento dá origem a no máximo um período PRO, da mesma organização | Único parcial e FK `(tenant_id, payment_id)` em `subscriptions` | Um defeito na confirmação daria 60 dias por um pagamento |
+| Todo pagamento nasce com a sua primeira consulta marcada | Trigger `payments_schedule_first_check` | Uma cobrança que ninguém jamais consultaria |
 | Nada financeiro é apagado ou reescrito | A role da aplicação não tem o privilégio; triggers recusam também o dono e o superusuário | A evidência de um dinheiro recebido desapareceria |
 
 A gravação de um pagamento novo **espera** quando outra transação está criando ou encerrando a cobrança que
@@ -272,13 +366,14 @@ esperando no lock do plano, que é onde uma confirmação a encontra primeiro, e
 Cada alteração compara a versão lida: de oito confirmações simultâneas decididas sobre a mesma versão, uma é
 gravada e as outras recebem vazio.
 
-## 6. Privilégios da aplicação
+## 7. Privilégios da aplicação
 
 | Tabela | Pode | Não pode |
 |---|---|---|
 | `payments` | Ler; inserir sem estado, referência, confirmação, versão nem datas; alterar só estado, referência, Pix Copia e Cola, prazo e confirmação | Trocar o que foi comprado, por quem, por quanto e com qual chave; escolher versão ou datas; apagar |
 | `payment_status_changes` | Inserir, e só pelo trigger: uma instrução direta é recusada | Ler, alterar, apagar |
 | `payment_divergences` | Inserir | Ler, alterar, apagar |
+| `payment_checks` | Ler; inserir sem escolher a hora, que é a do banco; alterar as duas horas | Apagar; trocar o pagamento de uma linha |
 | `subscriptions` | Inserir o período, com início, fim e pagamento; ler o que decide o plano | Alterar ou apagar um período; ler qual pagamento o originou |
 
 `PUBLIC` e as demais roles não têm nada. A lista completa é conferida contra o catálogo do PostgreSQL, nos dois
@@ -288,33 +383,40 @@ sentidos ([garantia de isolamento](ISOLATION_ASSURANCE.md), seção 1).
 aplicação, ao custo de uma função privilegiada a mais para revisar. O trigger comum, com a recusa de escrita
 direta, dá a mesma garantia sem ampliar privilégio.
 
-## 7. Dados do pagador (`GOV-19`)
+## 8. Dados do pagador (`GOV-19`)
 
 Nenhuma coluna é destinada a documento, nome, telefone, e-mail, endereço ou cartão. Um teste compara as colunas
-das três tabelas com uma lista fechada: uma coluna nova falha ali, para alguém fazer essa pergunta. O que se
+das quatro tabelas com uma lista fechada: uma coluna nova falha ali, para alguém fazer essa pergunta. O que se
 escreve nas colunas que existem é responsabilidade dos value objects: `PixCode` e `IdempotencyKey` não aparecem
 em texto (`toString` devolve `[redacted]`).
 
 A contratação aceita só `plan` e `method`. Um campo que o checkout não prevê é recusado
 (`payment.unexpected_field`), e um teste confere que o número de cartão enviado por engano não aparece no log.
 
-## 8. Desempenho medido
+## 9. Desempenho medido
 
-`EXPLAIN (ANALYZE, BUFFERS)` como `nexus_app`, no contexto da organização, sobre 1.995 pagamentos: 500 na
-organização medida e 5 em cada uma das outras 299 com membros (`RuntimeQueryPlansIntegrationTest`, 2026-12-29).
+`EXPLAIN (ANALYZE, BUFFERS)` sobre 1.995 pagamentos: 500 na organização medida e 5 em cada uma das outras 299 com
+membros, com um em aberto em cada organização (`RuntimeQueryPlansIntegrationTest`, 2026-12-29). As instruções de
+uma organização rodam como `nexus_app`, no contexto dela; as duas consultas da plataforma inteira, como
+`nexus_lookup`, que executa o corpo das funções restritas.
 
 | Instrução | Plano | Linhas examinadas | Tempo | Buffers |
 |---|---|---|---|---|
 | Pagamento de uma chave | Index Scan `payments_idempotency_key_once` | 1 | 0,091 ms | 3 |
 | Cobrança em aberto | Index Scan `payments_one_open_per_organization` | 1 | 0,094 ms | 3 |
 | Alterar, com o histórico escrito pelo trigger | ModifyTable ← Index Scan `payments_pkey` | 1 | 2,281 ms | 128 |
+| O que perguntar agora (`payments_to_check`), com 300 consultas vencidas e rodada de 20 | Limit ← Index Scan `payment_checks_due` | 20 | 0,051 ms | 4 |
+| Assumir a consulta de um pagamento | LockRows ← Index Scan `payment_checks_pkey` | 1 | 0,073 ms | 4 |
+| Quantos estão sem desfecho há tempo demais (`overdue_payments`) | Aggregate ← Bitmap Heap Scan ← `payments_one_open_per_organization` | 300 | 0,219 ms | 52 |
 
-O custo não cresce com a quantidade de pagamentos da organização. Números de laboratório, não de produção.
+Nas instruções de uma organização, o custo não cresce com a quantidade de pagamentos dela. A rodada lê só o que
+devolve, qualquer que seja a fila. A contagem lê os pagamentos **em aberto**, no máximo um por organização, e nunca os
+encerrados. Números de laboratório, não de produção.
 
 `requested_by` e `plan_code` ficam sem índice de propósito: uma chave estrangeira só o usa quando a linha
 apontada é apagada ou troca de chave, e memberships e planos não fazem nem uma coisa nem outra.
 
-## 9. Provas
+## 10. Provas
 
 | Tema | Teste |
 |---|---|
@@ -334,14 +436,20 @@ apontada é apagada ou troca de chave, e memberships e planos não fazem nem uma
 | Confirmar em PostgreSQL real: doze confirmações simultâneas com uma ativação, rollback de tudo, provedor lento com mais confirmações do que conexões, corrida contra a troca de meio e contra uma compra, sexto projeto logo depois, suspensão, dinheiro tardio ou de outro valor, isolamento | `PaymentConfirmationIntegrationTest` |
 | O período no banco: um por pagamento, da mesma organização, com fim | `PaidPeriodPersistenceIntegrationTest` |
 | O autor `SYSTEM`: marcado pelo banco, nunca com uma pessoa; um operador sem identificador é recusado | `AuditTrailIntegrationTest`, `AuditHttpIntegrationTest` |
-| Pagamento e período voltam juntos de um backup | `scripts/operations/recovery-lab.sh` |
+| Quando perguntar de novo: a espera que cresce, a validade do Pix, a última pergunta | `PaymentCheckTest` |
+| Reconciliar: quantos por rodada, o que é perguntado, o que cada resposta muda, falha de um que não impede os outros | `DefaultFindDuePaymentsUseCaseTest`, `DefaultReconcilePaymentUseCaseTest`, `PaymentReconciliationJobTest` |
+| Reconciliar em PostgreSQL real: duas instâncias sobre a mesma fila, remarcação antes da chamada, linha criada por trigger, funções restritas, isolamento | `PaymentReconciliationIntegrationTest`, `PaymentReconciliationJobIntegrationTest` |
+| Contagem dos pagamentos sem desfecho e a métrica que a publica | `OverduePaymentsGaugeIntegrationTest` |
+| Quem pode criar um contexto sem pessoa | `ModularMonolithArchitectureTest`, `ArchitectureRulesDetectionTest` |
+| Alertas: quando disparam, quando não, e por qual expressão | `infra/observability/prometheus/alerts.test.yml`, `scripts/observability-alerts-demo.sh payments` |
+| Pagamento e período voltam juntos de um backup, e todo pagamento sem desfecho volta com a próxima pergunta marcada | `scripts/operations/recovery-lab.sh` |
 
-## 10. O que ainda não existe
+## 11. O que ainda não existe
 
 | Falta | Entra com |
 |---|---|
 | Notificações (`payment_events`), localização do pagamento sem contexto de organização, pela referência do provedor ou pelo nosso identificador (que precisará de um índice único em `payments (id)`) | `PAY-05` |
-| Reconciliação periódica das cobranças sem desfecho; alerta e runbook das divergências | `PAY-06` |
+| Tratamento operacional auditado: divergência, devolução, chargeback e a cobrança de cartão sem referência; alerta e runbook das divergências; auditoria do fim do PRO | `PAY-06`, segunda parte |
 | Histórico para o Proprietário: índice da listagem e leitura das divergências | `PAY-10` |
 
 **Pendente de decisão:** a retenção definitiva dos registros financeiros, exigida antes de produção (`GOV-39`).

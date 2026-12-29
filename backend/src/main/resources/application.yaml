@@ -236,6 +236,14 @@ nexus:
     # What the simulated provider does with every charge: approved, declined, pending, canceled,
     # unrecognized, timeout or unavailable. No effect with another provider.
     simulated-scenario: ${NEXUS_PAYMENTS_SIMULATED_SCENARIO:approved}
+    # The routine that asks the provider about payments without an outcome (PAY-06). It runs inside
+    # the application, in every instance: which one asks about each payment is settled in the
+    # database. It runs without a provider too, because an unpaid Pix still has to expire.
+    reconciliation:
+      enabled: true
+      # The pause between two rounds, and so how long a payment waits after its time has come. How
+      # often each payment is asked about is a rule of the domain (PaymentCheck).
+      interval: 10s
 
 management:
   endpoints:

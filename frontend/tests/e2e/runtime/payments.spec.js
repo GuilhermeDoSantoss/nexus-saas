@@ -1,21 +1,29 @@
 /**
  * The purchase of a plan, end to end, against the real application with the real identity
- * provider and the simulated payment provider of the laboratory: an owner starts a purchase and
- * finds it again, nobody else sees it, and the plan does not change before a confirmation.
+ * provider and the simulated payment provider of the laboratory: an owner starts a purchase, the
+ * application finds out by itself that it was paid, the plan becomes PRO on the page that shows
+ * it, and nobody but an owner sees the payment.
  *
- * There is no page for this yet: the scenarios speak the contract with the session of a signed-in
- * browser, as the checkout page will. No money moves, and nothing here claims that the real
- * provider would answer the same.
+ * There is no checkout page yet: the purchase speaks the contract with the session of a signed-in
+ * browser, as that page will. No money moves, and nothing here claims that the real provider would
+ * answer the same.
  *
- * Preconditions and data: the ones of ./overview.spec.js. The open purchase stays in the
- * organization, and a later run finds the same one, which is the rule of the product. A person may
- * start five purchases and then one every three minutes: a run that finds that limit spent is
- * reported as skipped.
+ * Preconditions: the ones of ./overview.spec.js. Data: an organization of its own on every run,
+ * because the paid plan lasts thirty days and cannot be bought twice meanwhile, and because the
+ * organization that the other files share has to stay on FREE. That spends one of the creations
+ * that the application allows to Bruno, and one of his purchases: a run that finds either limit
+ * spent is reported as skipped.
  */
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { changeMemberRole, csrfHeader } from '../support/runtime-api.js';
-import { LIMIT_SPENT, laboratory, withCarlaAsMember } from '../support/runtime-laboratory.js';
+import { PLANS } from '../../../src/shared/utils/plans.js';
+import { watchConsole } from '../support/console.js';
+import {
+  changeMemberRole,
+  createOrganizationWithinLimit,
+  csrfHeader,
+} from '../support/runtime-api.js';
+import { withCarlaAsMember } from '../support/runtime-laboratory.js';
 import { BRUNO, CARLA, signIn } from '../support/sign-in.js';
 
 test.describe.configure({ mode: 'serial' });
@@ -50,8 +58,12 @@ test('an owner starts a purchase at the price of the server, and repeating it is
   browser,
 }) => {
   await signIn(page, BRUNO);
-  organization = (await laboratory(page, RUN)) ?? undefined;
-  test.skip(!organization, LIMIT_SPENT);
+  organization =
+    (await createOrganizationWithinLimit(page, {
+      name: 'Laboratório de Pagamentos',
+      slug: `laboratorio-de-pagamentos-${RUN}`,
+    })) ?? undefined;
+  test.skip(!organization, 'The creation limit of this person is spent.');
   carlaId = await withCarlaAsMember(page, browser, organization.id);
   const key = randomUUID();
 
@@ -74,21 +86,55 @@ test('an owner starts a purchase at the price of the server, and repeating it is
   expect(repeated.status(), await repeated.text()).toBe(201);
   expect((await repeated.json()).id).toBe(bought.id);
   payment = bought;
-});
 
-test('the purchase is read again at its address, and the plan is still FREE', async ({ page }) => {
-  test.skip(!payment, NEEDS_PURCHASE);
-  await signIn(page, BRUNO);
-
-  const read = await page.request.get(`${apiOf(organization.id)}/payments/${payment.id}`);
-  expect(read.status(), await read.text()).toBe(200);
-  expect(await read.json()).toEqual(payment);
-
+  // Nobody has asked the provider yet: the purchase alone changes no plan.
   const subscription = await page.request.get(`${apiOf(organization.id)}/subscription`);
   expect((await subscription.json()).plan).toBe('FREE');
 });
 
-test('an administrator neither buys, nor reads the purchase, nor learns of it in the audit trail', async ({
+test('the application finds the money by itself, and the plan page shows PRO', async ({ page }) => {
+  test.skip(!payment, NEEDS_PURCHASE);
+  await signIn(page, BRUNO);
+  const address = `${apiOf(organization.id)}/payments/${payment.id}`;
+  const read = async () => {
+    const answer = await page.request.get(address);
+    expect(answer.status(), await answer.text()).toBe(200);
+    return answer.json();
+  };
+
+  // Reading never confirms: it only makes the routine of the application ask sooner. The routine
+  // runs every ten seconds, and without anybody reading it would ask a minute after the purchase.
+  await expect
+    .poll(async () => (await read()).status, { timeout: 40_000, intervals: [2_000] })
+    .toBe('CONFIRMED');
+  const confirmed = await read();
+  expect(confirmed).toMatchObject({ id: payment.id, amountCents: 4990, pixCode: null });
+
+  const subscription = await page.request.get(`${apiOf(organization.id)}/subscription`);
+  const { plan, period } = await subscription.json();
+  expect(plan).toBe('PRO');
+  expect(period.startsAt).toBe(confirmed.confirmedAt);
+  expect(Date.parse(period.endsAt) - Date.parse(period.startsAt)).toBe(
+    PLANS.PRO.periodInDays * 24 * 60 * 60 * 1000,
+  );
+
+  const console = watchConsole(page);
+  await page.goto(`/plan?organization=${organization.id}`);
+  await expect(page.getByRole('region', { name: 'Plano em vigor' })).toContainText('PRO');
+  await expect(
+    page.getByRole('region', { name: 'Consumo' }).locator('.nx-stats__value'),
+  ).toHaveText([String(PLANS.PRO.activeProjectLimit), '0', String(PLANS.PRO.activeProjectLimit)]);
+  await expect(page.getByRole('region', { name: 'FREE e PRO' })).toContainText(
+    'Uma nova contratação só é possível depois do fim do período.',
+  );
+  console.expectClean();
+
+  const another = await buy(page, randomUUID());
+  expect(another.status()).toBe(409);
+  expect((await another.json()).code).toBe('payment.plan_already_in_force');
+});
+
+test('an administrator learns that the plan changed, and nothing about the payment', async ({
   page,
   browser,
 }) => {
@@ -110,6 +156,9 @@ test('an administrator neither buys, nor reads the purchase, nor learns of it in
     const events = (await trail.json()).items;
     // The trail does answer her: the change of her own role is in it.
     expect(events.map(({ action }) => action)).toContain('membership.role_changed');
+    // Nobody of the organization activated the plan: the application did.
+    const activated = events.find(({ action }) => action === 'subscription.activated');
+    expect(activated?.actor.kind).toBe('SYSTEM');
     expect(events.filter(({ resourceType }) => resourceType === 'payment')).toEqual([]);
     expect(JSON.stringify(events)).not.toContain(payment.id);
   } finally {

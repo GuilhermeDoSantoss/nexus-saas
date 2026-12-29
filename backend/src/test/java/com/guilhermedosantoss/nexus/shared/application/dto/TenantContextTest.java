@@ -1,14 +1,16 @@
 package com.guilhermedosantoss.nexus.shared.application.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** A context without a tenant or without an actor must be impossible to build. */
+/** A context without a tenant, or that forgot its actor, must be impossible to build. */
 class TenantContextTest {
 
   private static final TenantId TENANT = new TenantId(UUID.randomUUID());
@@ -25,6 +27,21 @@ class TenantContextTest {
   @Test
   void requiresBothComponents() {
     assertThatNullPointerException().isThrownBy(() -> new TenantContext(null, IDENTITY));
-    assertThatNullPointerException().isThrownBy(() -> new TenantContext(TENANT, null));
+    assertThatNullPointerException()
+        .isThrownBy(() -> new TenantContext(TENANT, (IdentityId) null))
+        .withMessage("identityId");
+    assertThatNullPointerException()
+        .isThrownBy(() -> new TenantContext(TENANT, (Optional<IdentityId>) null))
+        .withMessage("identity");
+  }
+
+  /** Nobody is behind the work of a routine, and whoever asks for a name is told so. */
+  @Test
+  void workOfThePlatformHasNobodyToName() {
+    TenantContext context = new TenantContext(TENANT, Optional.empty());
+
+    assertThat(context.tenantId()).isEqualTo(TENANT);
+    assertThat(context.identity()).isEmpty();
+    assertThatIllegalStateException().isThrownBy(context::identityId);
   }
 }

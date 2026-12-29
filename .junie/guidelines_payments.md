@@ -235,9 +235,10 @@ rate limit, resposta rápida.
 
 - Divergência de valor ou moeda → **não confirmar**, registrar log de segurança e alertar.
 - Cobrança desconhecida → responder sem revelar detalhes; log de segurança.
-- Ambiente sem URL pública (desenvolvimento local): o mesmo passo 4 é acionado pela consulta de
-  status da cobrança (polling controlado) e por reconciliação periódica. O webhook acelera; a
-  consulta autenticada é a autoridade.
+- O mesmo passo 4 é acionado pela reconciliação periódica (`PAY-06`), que não depende de notificação:
+  o webhook acelera; a consulta autenticada é a autoridade. A leitura do pagamento pelo cliente nunca
+  chama o provedor: antecipa a próxima consulta da rotina, com pausa mínima. Quem consulta marca a
+  consulta seguinte **antes** de chamar o provedor.
 
 ## 8. Ativação do PRO (uma unidade transacional)
 

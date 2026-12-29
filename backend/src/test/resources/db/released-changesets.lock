@@ -84,3 +84,8 @@ payments-protect-records|nexus|db/changelog/payments/payments.sql|9:9ea7ef98d9f1
 entitlements-paid-period-of-a-payment|nexus|db/changelog/entitlements/paid-period-of-a-payment.sql|9:2dc8fbce5ff53b93ff597d2964b5f160
 audit-events-system-actor|nexus|db/changelog/audit/audit-events-system-actor.sql|9:7b17f5becc499c67f968c46e979ada48
 audit-events-system-actor-validated|nexus|db/changelog/audit/audit-events-system-actor.sql|9:a66bf5eeaba1f2e457ccc5a5365812dc
+payments-checks-table|nexus|db/changelog/payments/payment-checks.sql|9:6dbc40570b810941b02a1eb347f7c66c
+payments-schedule-first-check|nexus|db/changelog/payments/payment-checks.sql|9:4fe4ffc67bd1eaf90a3a5af2eb6bfea3
+payments-checks-lookup-reads|nexus|db/changelog/payments/payment-checks.sql|9:3a684014e83b28419093a838d76e72bd
+payments-lookup-payments-to-check|nexus|db/changelog/payments/payment-checks.sql|9:67dff2c21e23743d57525da5c3637e6c
+payments-lookup-overdue-payments|nexus|db/changelog/payments/payment-checks.sql|9:b7003d1c0386058daee7747142002097

@@ -36,6 +36,10 @@ tests:
         values: 0+3x120
       - series: nexus_migration_lock_held
         values: 0x20 1x4 0x95
+      - series: nexus_payments_overdue
+        values: 0x120
+      - series: 'tasks_scheduled_execution_seconds_count{code_namespace="com.guilhermedosantoss.nexus.payments.adapter.inbound.schedule.PaymentReconciliationJob",outcome="SUCCESS"}'
+        values: 0+1x120
       - series: up{job="nexus-backend"}
         values: 1x120
       - series: up{job="tempo"}
@@ -53,6 +57,8 @@ tests:
       - {eval_time: 30m, alertname: NexusAuthenticationFailures, exp_alerts: []}
       - {eval_time: 6m, alertname: NexusMigrationLockHeld, exp_alerts: []}
       - {eval_time: 11m, alertname: NexusMigrationLockHeld, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusPaymentWithoutOutcome, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusPaymentReconciliationStopped, exp_alerts: []}
       - {eval_time: 30m, alertname: NexusObservabilityTargetDown, exp_alerts: []}
       - {eval_time: 5m, alertname: NexusTelemetryDataLost, exp_alerts: []}
       - {eval_time: 30m, alertname: NexusTelemetryDataLost, exp_alerts: []}
@@ -368,6 +374,71 @@ tests:
               summary: The database migration lock has been held for five minutes
               runbook_url: docs/operations/runbooks/migration-failure.md
       - {eval_time: 11m30s, alertname: NexusMigrationLockHeld, exp_alerts: []}
+
+  # Two payments become overdue at 1m and are resolved at 11m. Two instances of the application
+  # report the same two: one alert, not one for each.
+  - interval: 15s
+    input_series:
+      - series: nexus_payments_overdue{instance="one"}
+        values: 0x3 2x40 0x20
+      - series: nexus_payments_overdue{instance="two"}
+        values: 0x3 2x40 0x20
+    alert_rule_test:
+      - {eval_time: 5m45s, alertname: NexusPaymentWithoutOutcome, exp_alerts: []}
+      - eval_time: 6m
+        alertname: NexusPaymentWithoutOutcome
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: A payment has been without an outcome for too long
+              runbook_url: docs/operations/runbooks/payment-without-outcome.md
+      - {eval_time: 11m30s, alertname: NexusPaymentWithoutOutcome, exp_alerts: []}
+
+  # The database does not answer, so nobody knows how many there are: not a number is no payment
+  # overdue. A database that is down has its own alert.
+  - interval: 1m
+    input_series:
+      - series: nexus_payments_overdue
+        values: 0 NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN
+    alert_rule_test:
+      - {eval_time: 10m, alertname: NexusPaymentWithoutOutcome, exp_alerts: []}
+
+  # The rounds begin to fail at 5m, in an application that has been running for long, and one ends
+  # well again at 20m. The last success, at 5m, leaves the ten minutes just before 15m.
+  - interval: 15s
+    input_series:
+      - series: process_uptime_seconds
+        values: 1000+15x100
+      - series: 'tasks_scheduled_execution_seconds_count{code_namespace="com.guilhermedosantoss.nexus.payments.adapter.inbound.schedule.PaymentReconciliationJob",outcome="SUCCESS"}'
+        values: 0+1x20 20x59 21x20
+      - series: 'tasks_scheduled_execution_seconds_count{code_namespace="com.guilhermedosantoss.nexus.payments.adapter.inbound.schedule.PaymentReconciliationJob",outcome="ERROR"}'
+        values: _x20 1+1x59 60x20
+    alert_rule_test:
+      - {eval_time: 14m30s, alertname: NexusPaymentReconciliationStopped, exp_alerts: []}
+      - eval_time: 15m
+        alertname: NexusPaymentReconciliationStopped
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: No round of the payment reconciliation has succeeded in ten minutes
+              runbook_url: docs/operations/runbooks/payment-without-outcome.md
+      - {eval_time: 20m15s, alertname: NexusPaymentReconciliationStopped, exp_alerts: []}
+
+  # A routine that never ran leaves no series at all. It is judged once the application is ten
+  # minutes old: a start is not a stopped routine.
+  - interval: 15s
+    input_series:
+      - series: process_uptime_seconds
+        values: 0+15x60
+    alert_rule_test:
+      - {eval_time: 10m, alertname: NexusPaymentReconciliationStopped, exp_alerts: []}
+      - eval_time: 10m15s
+        alertname: NexusPaymentReconciliationStopped
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: No round of the payment reconciliation has succeeded in ten minutes
+              runbook_url: docs/operations/runbooks/payment-without-outcome.md
 
   # Tempo stops from 1m to 6m; the other components answer.
   - interval: 15s

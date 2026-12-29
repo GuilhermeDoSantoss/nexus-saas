@@ -275,7 +275,8 @@ Implementado no `ENT-02` (`JdbcProjectQuotaRepository`), na transação da cria�
 **Ordem global de locks (ADR-006):**
 `usage` → `subscriptions` → `payments` → `projects` → `memberships` → `invitations` →
 `project_members` → `tasks` → `tenants` (linha da própria organização: alteração de configurações,
-aceite de convite, suspensão). Emenda aprovada em 2026-12-25: `memberships` antes de
+aceite de convite, suspensão) → `payment_checks` (fila da reconciliação, sempre em transação própria e
+com `SKIP LOCKED`). Emenda aprovada em 2026-12-25: `memberships` antes de
 `project_members` e `tasks`; correção de registro em 2026-12-26: `invitations` logo depois de
 `memberships`, e a exceção de tarefas antes de participações na remoção (ADR-006, seção 3).
 A criação de projeto trava `usage` e depois a membership de quem cria (`FOR SHARE`); projeto e
@@ -334,7 +335,8 @@ Zero linhas afetadas → recarregar: inexistente → `404`; versão diferente �
   Mesma chave e payload → resultado original; payload diferente → `409`.
 - Convite de uso único: `update ... set status = 'ACCEPTED' where token_hash = :h and
   status = 'PENDING' and expires_at > :now` e conferir linhas afetadas.
-- Fila em tabela (outbox, P1): `for update skip locked`.
+- Fila em tabela (`payment_checks`, `PAY-06`; outbox, P1): `for update skip locked`, e a próxima
+  tentativa gravada **antes** de executar o trabalho, para que uma queda só o adie.
 
 ## 8. Consultas e índices
 

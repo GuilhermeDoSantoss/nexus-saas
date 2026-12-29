@@ -67,7 +67,7 @@ Quantidade de testes, commits ou linhas não entra no percentual.
 
 | Item | O que existe | O que falta |
 |---|---|---|
-| `AUD-02` | 21 ações em 5 capacidades, cada uma na transação da mudança; mais as de pagamento (`PAY-03`, `PAY-04`) e a ativação do PRO (`PAY-04`) | Vencimento do PRO (decisão D2): exige uma rotina periódica; proposta para o agendador do `PAY-06` |
+| `AUD-02` | 21 ações em 5 capacidades, cada uma na transação da mudança; mais as de pagamento (`PAY-03`, `PAY-04`) e a ativação do PRO (`PAY-04`) | Vencimento do PRO (decisão D2): exige uma rotina periódica; proposta para a segunda parte do `PAY-06`, com o agendador que a primeira criou |
 | `ISO-04` | Tabelas globais classificadas e verificadas | Fechar quando a última tabela global (pagamentos) existir |
 | `ISO-05` | Cenários adversariais de todas as tabelas de negócio existentes | Tabelas de pagamento |
 | `PAY-00` | Contrato do PagBank lido e conciliado em documento | Prova em sandbox (`EXT-03`, `EXT-04`) |
@@ -89,7 +89,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | OpenAPI 3.1, springdoc 3.x, Bean Validation, RFC 9457 | Atendido | `API-01`, `API-03` |
 | JUnit, Mockito, Testcontainers, ArchUnit, Spotless | Atendido | 2.614 testes no gate; regras ArchUnit em todo build |
 | Keycloak 26, Actuator | Atendido | Realm reproduzível (`IAM-01`) |
-| Micrometer, OpenTelemetry Collector, Prometheus, Grafana, Tempo, Loki | Atendido | Profile `observability` com os cinco serviços, métricas e traces por OTLP, logs redigidos no Loki, 4 dashboards e 10 alertas ([observabilidade](operations/OBSERVABILITY.md)) |
+| Micrometer, OpenTelemetry Collector, Prometheus, Grafana, Tempo, Loki | Atendido | Profile `observability` com os cinco serviços, métricas e traces por OTLP, logs redigidos no Loki, 4 dashboards e 12 alertas ([observabilidade](operations/OBSERVABILITY.md)) |
 | Trivy, Gitleaks, CodeQL, SBOM CycloneDX, imagens por digest | Atendido | Jobs do CI; `InfrastructureImagePinningTest` |
 | MVC, Tomcat 11, OAuth2 Client e Resource Server, JdbcClient, PostgreSQL 17, Liquibase, HikariCP | Atendido | Código e lockfile |
 | Proibições (microsserviços, MongoDB, Kafka, ORM, JWT no `localStorage`, Undertow) | Atendido | Lockfile sem esses artefatos; sessão por cookie sem JWT (`IAM-02`) |
@@ -116,7 +116,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | `identities`: `UNIQUE(issuer, subject)` | Atendido | `IAM-04` |
 | `memberships` PK composta e papel; convites com hash, expiração e consumo único | Atendido | `ORG-06`, `ACC-03`, `ACC-04` |
 | `projects`/`tasks`: PK composta, FK composta, `version` para ETag | Atendido | `PRJ-01`, `TSK-01`, `API-04` |
-| Planos FREE 5 / PRO 50, quota com row lock, assinatura `ACTIVE`/`SUSPENDED`, PRO só com pagamento | Parcial | Catálogo, lock e vigência prontos (`ENT-01` a `ENT-05`); a ativação do PRO existe desde o `PAY-04` (seção 13.15), só pela confirmação de um pagamento, e **nada a dispara ainda** (`PAY-05`, `PAY-06`); não há atalho administrativo, por decisão |
+| Planos FREE 5 / PRO 50, quota com row lock, assinatura `ACTIVE`/`SUSPENDED`, PRO só com pagamento | Parcial | Catálogo, lock e vigência prontos (`ENT-01` a `ENT-05`); a ativação do PRO existe desde o `PAY-04` (seção 13.15), só pela confirmação de um pagamento, que a reconciliação dispara (`PAY-06`, seção 13.16); não há atalho administrativo, por decisão |
 | Auditoria com tenant, ator, ação, recurso, instante e `correlation_id`, sem payload sensível | Atendido | `AUD-01`, `AUD-04` |
 | Outbox com `event_id` único | Ausente (P1) | — |
 | `POST /organizations` com `Idempotency-Key` | Atendido | `ORG-02` |
@@ -160,7 +160,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Release tag | Ausente | `REL-04` |
 | Compose core limitado, profiles, secrets externos, `.env.example`, healthchecks, backup/restore | Atendido | `FND-06`, `VAL-03`; medição na máquina de 4 GB pendente (`FND-10`); simulada com limite de cgroup: pico residente de 2,1 GiB dentro de 4 GiB e de 2,75 GiB, sem OOM |
 | Entregáveis do repositório | Parcial | Existem README, C4, sequências, STACK, ADRs, PRD, threat model, testing, runbooks, checklist, `SECURITY.md`, `compose.yaml`, workflows, scripts, `openapi/`. Nomes diferentes do Blueprint: discovery e métricas em `docs/fde/DISCOVERY_BRIEF_*` e `docs/product/HYPOTHESES_AND_METRICS.md`; onboarding em `docs/fde/ONBOARDING_PLAN.md`. **Sem documento de handoff** (`DOC-02`) |
-| Dashboard RED por rota, rejeições de autorização, pool, quota, backlog | Atendido | 4 dashboards e 10 alertas (`OBS-02` a `OBS-04`, PR 90); o painel de backlog depende de mensageria (P1) |
+| Dashboard RED por rota, rejeições de autorização, pool, quota, backlog | Atendido | 4 dashboards e 12 alertas (`OBS-02` a `OBS-04`, PR 90; os dois de pagamento com o `PAY-06`); o painel de backlog depende de mensageria (P1) |
 | Runbooks: cross-tenant, noisy neighbor, quota, migração, restauração; RTO/RPO | Atendido para as capacidades existentes | Cross-tenant, noisy neighbor, quota, migração e restauração escritos e validados; RTO e RPO medidos só no laboratório de restauração |
 
 ### 2.6 Seção 08: checkout PRO
@@ -466,7 +466,7 @@ depois das correções abaixo, todas na branch `fix/backend-closure`.
 | `SEC-04` | Triagem dos três alertas do CodeQL | **Só do responsável** (`EXT-07`), não de funcionalidade futura |
 | `OBS-06` | Runbooks de pagamento, webhook, Redis, RabbitMQ e rollback | `PAY`, `WHK`, `CCH`, `MSG`, `REL-04` |
 | `ISO-04`, `ISO-05` | Classificação e cenários adversariais das tabelas de pagamento | `PAY-02`; as tabelas atuais estão cobertas |
-| `AUD-02` | Vencimento do PRO na trilha | Rotina periódica, proposta para o `PAY-06`; as ações que existem estão cobertas, incluídas as de pagamento e a ativação do PRO (`PAY-03`, `PAY-04`) |
+| `AUD-02` | Vencimento do PRO na trilha | Rotina periódica, proposta para a segunda parte do `PAY-06`; as ações que existem estão cobertas, incluídas as de pagamento e a ativação do PRO (`PAY-03`, `PAY-04`) |
 | `FND-10` | Execução no notebook de 4 GB | **Só do responsável**; a simulação passou |
 
 ### 11.4 Limites que continuam
@@ -865,7 +865,23 @@ Nenhuma rota nova. No contrato OpenAPI, só a trilha de auditoria mudou: o autor
 `subscription.activated`, visível para Proprietário e Administrador, que diz que o plano mudou e nunca qual
 pagamento o mudou. Três changesets, em dois arquivos novos. Os indicadores não mudam: nenhum item foi concluído.
 
-### 13.16 Parecer
+### 13.16 O que a reconciliação mudou no backend (`PAY-06`, primeira parte)
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| **A aplicação passou a ter uma rotina agendada**, a primeira: a cada 10 s pergunta ao provedor pelos pagamentos cuja consulta venceu | Uma resposta perdida ou uma notificação que não chega não podem deixar o cliente que pagou sem o plano. Decisão do responsável (`GOV-40`): agendador mínimo no P0, sem RabbitMQ | `PaymentReconciliationJob`, `DefaultReconcilePaymentUseCase`, [pagamentos](architecture/PAYMENTS.md), seção 4 |
+| A fila é uma tabela, e a proteção contra concorrência é o lock da linha | Vale com duas instâncias, sem lock em memória. A próxima consulta é gravada antes da chamada: uma queda adia o pagamento, nunca o perde | `payment_checks`, changesets de `payments/payment-checks.sql`, `PaymentReconciliationIntegrationTest` |
+| **Um contexto de organização sem pessoa** | Só um membro ativo obtinha um contexto, e a rotina não é ninguém. Vem sem papel e sem permissão, só para a rotina, que só o agendador chama, por duas regras ArchUnit | `SystemTenantAccess`, [contexto de tenant](architecture/TENANT_TRANSACTION_CONTEXT.md), seção 4 |
+| **Duas funções restritas leem mais de uma organização**: a que lista identificadores do que está vencido e a que conta pagamentos sem desfecho | A rotina precisa descobrir em quais organizações há trabalho sem que a role de runtime atravesse o RLS. Emenda ao ADR-013, **a confirmar pelo responsável** | `lookup.payments_to_check`, `lookup.overdue_payments`, [ADR-013](adr/ADR-013-lookup-function-ownership.md) |
+| O Pix que ninguém pagou vence dois minutos depois do prazo e libera a organização; por mais 24 h a rotina ainda pergunta por ele | A organização ficava presa até trocar de meio. Dinheiro tardio não pode passar sem ser visto (`GOV-39`) | `Payment.expire`, `PaymentCheck` |
+| Ler um pagamento em aberto antecipa a consulta dele; a leitura nunca chama o provedor | Quem acabou de pagar vê a confirmação em segundos, sem que o navegador confirme nada nem dite o ritmo das chamadas | `DefaultGetPaymentUseCase` |
+| Dois alertas, painéis e runbook | Dinheiro sem dono precisa de alguém avisado antes do cliente reclamar | `alerts.yml`, [runbook](operations/runbooks/payment-without-outcome.md) |
+| O verificador de recuperação exige que todo pagamento sem desfecho tenha consulta marcada | Um restore que perdesse a fila deixaria pagamentos que ninguém mais consulta | `verify-restored-database.sh`, `recovery-lab.sh` |
+
+Nenhuma rota nova e nenhuma mudança de contrato. Cinco changesets, num arquivo novo. Os indicadores não mudam: o
+`PAY-06` só termina com a segunda parte.
+
+### 13.17 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -891,7 +907,9 @@ check runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois
 (`PAY-02`, seção 13.13), no PR 110 (merge `a87438c`), do mesmo modo
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-110)). A criação de cobranças com
 provedor simulado (`PAY-03`, seção 13.14) foi integrada no PR 111 (merge `a0a4372`), também com os 10 check
-runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-111)). Continuam com o
+runs verdes ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-111)), e a confirmação com a
+ativação do PRO (`PAY-04`, seção 13.15), no PR 112 (merge `b59798d`), do mesmo modo
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-112)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram

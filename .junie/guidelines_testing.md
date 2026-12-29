@@ -87,6 +87,8 @@ Regras mínimas, todas como falha de build:
   `shared.adapter.outbound.persistence` e de `bootstrap` depende de
   `org.springframework.transaction` ou `jakarta.transaction`;
 - `TenantContext` só é criado (construtor ou referência a construtor) dentro do módulo `access`;
+- o contexto sem pessoa (`SystemTenantAccess`) só é pedido pela rotina, citada pelo nome, e a rotina só é
+  chamada pelo seu agendador: nenhum controller, use case de requisição ou outro módulo chega a ela;
 - `app.tenant_id` e `set_config` só existem no bytecode de `JdbcTenantTransactionRunner`
   (`TenantSettingOwnershipTest`, varredura das classes compiladas);
 - proibições: `java.util.Date` no domínio, `float`/`double` em tipos de dinheiro, uso de

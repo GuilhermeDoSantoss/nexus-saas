@@ -7,15 +7,16 @@
 > row lock — confirms the payment and activates PRO. Duplicate and out-of-order notifications
 > are no-ops. Money that arrives for a charge already closed here, or for an organization that already
 > has a PRO period, is recorded as a financial divergence and never activates anything by itself.
-> Reconciliation by polling covers the case where no notification arrives; the provider can only be
-> queried by its own identifiers.
+> Reconciliation by polling covers the case where no notification arrives, and it is what confirms a
+> payment today; the provider can only be queried by its own identifiers.
 
 Status: desenho conciliado em 2026-12-29 com o contrato do provedor
 ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md)) e com as decisões financeiras `GOV-38` e
 `GOV-39`. As tabelas de pagamento, histórico e divergências existem desde o `PAY-02`
 ([pagamentos](../PAYMENTS.md)). O `PAY-04` implementou o `ConfirmPaymentUseCase` desenhado abaixo, da consulta
-ao provedor ao `COMMIT`, com o provedor simulado. Ainda não existem o que o dispara, o endpoint de notificações
-com `payment_events` (`PAY-05`) e a rotina de reconciliação (`PAY-06`), nem o adapter do PagBank.
+ao provedor ao `COMMIT`, com o provedor simulado, e o `PAY-06` a rotina de reconciliação da seção 2, que é quem o
+dispara hoje. Ainda não existem o endpoint de notificações com `payment_events` (`PAY-05`), desenhado na seção 1,
+nem o adapter do PagBank.
 
 ## 1. Confirmação a partir da notificação do provedor
 
@@ -98,7 +99,7 @@ sequenceDiagram
     autonumber
     participant B as Browser - OWNER
     participant C as PaymentController
-    participant J as Rotina de reconciliação
+    participant J as Rotina de reconciliação, a cada 10 s
     participant UC as ConfirmPaymentUseCase
     participant G as PaymentGateway
     participant P as Provedor de pagamentos
@@ -107,27 +108,38 @@ sequenceDiagram
     loop Atualização controlada do status
         B->>C: GET .../payments/{paymentId}
         C->>DB: Lê o pagamento no tenant autorizado
+        opt Ainda sem desfecho
+            C->>DB: Antecipa a próxima consulta, com pausa mínima de 15 s
+        end
         C-->>B: Estado persistido
     end
 
-    opt Pagamento em CREATED, AWAITING_PAYMENT ou PROCESSING além do intervalo previsto
-        J->>UC: Reconciliar o pagamento
-        alt Identificador do provedor já conhecido
-            UC->>G: Consulta autenticada de status por esse identificador
-            G->>P: Consulta
-            P-->>G: Estado atual da cobrança
-        else Identificador desconhecido - a resposta da criação se perdeu
-            Note over UC,P: O provedor não tem consulta pela referência interna, e a criação<br/>não pode ser repetida: os dados do pagador não são guardados
-            Note over UC,DB: Permanece em PROCESSING, com novas cobranças bloqueadas,<br/>esperando a notificação. Pix sem notificação vai a EXPIRED depois<br/>da validade com margem. Cartão, só por alerta e runbook
-        end
-        opt O provedor respondeu
-            G-->>UC: Resultado
-            UC->>DB: Mesma transação de confirmação da seção 1<br/>lock de linha, transição idempotente, ativação se pago
+    J->>DB: Função restrita: até 20 pagamentos com a consulta vencida
+    DB-->>J: Só identificadores
+    loop Cada um, no contexto da sua organização e sem pessoa
+        J->>DB: Transação curta: trava a consulta e marca a seguinte
+        alt Outra instância já a pegou
+            Note over J,DB: Passa ao próximo, sem esperar
+        else Consulta desta instância
+            J->>UC: Confirmar o pagamento
+            alt Identificador do provedor já conhecido
+                UC->>G: Consulta autenticada de status por esse identificador, sem transação aberta
+                G->>P: Consulta
+                P-->>G: Estado atual da cobrança
+                G-->>UC: Resultado
+                opt O resultado muda alguma coisa
+                    UC->>DB: Mesma transação de confirmação da seção 1<br/>lock de linha, transição idempotente, ativação se pago.<br/>Um Pix ainda à espera, vencido há mais de 2 min, vai a EXPIRED
+                end
+            else Identificador desconhecido - a resposta da criação se perdeu
+                Note over UC,P: O provedor não tem consulta pela referência interna, e a criação<br/>não pode ser repetida: os dados do pagador não são guardados
+                Note over UC,DB: Novas cobranças seguem bloqueadas, esperando a notificação.<br/>Um Pix vai a EXPIRED depois da validade com margem.<br/>Um cartão, só por alerta e runbook
+            end
         end
     end
 ```
 
-A reconciliação usa **exatamente o mesmo use case** e a mesma transação da seção 1. Ela existe
+A reconciliação usa **exatamente o mesmo use case** e a mesma transação da seção 1. A consulta seguinte é marcada
+antes de o provedor ser chamado, então uma queda no meio só a adia. Ela existe
 porque a notificação pode não chegar (ambiente local sem URL pública, falha de entrega,
 indisponibilidade momentânea do endpoint). A consulta usa sempre o identificador do provedor: não há
 consulta pela referência interna. Quando a resposta da criação se perde antes de ele ser gravado, a
@@ -184,9 +196,9 @@ notificação é o único caminho automático (ADR-007, seção 3).
   provedor não são nomeados aqui de propósito: a tradução é do adapter.
 - **Resposta HTTP ao provedor** em cada ramo (o que provoca ou evita reenvio): a documentação não
   publica política de reenvio nem resposta esperada. Por isso o sistema não depende da notificação.
-- **Disparo da reconciliação:** agendador dentro da aplicação (`GOV-40`) e verificação sob demanda,
-  com frequência limitada, quando o `OWNER` consulta o status. Intervalos e limites de tentativas: a
-  fixar no `PAY-06`.
+- **Disparo da reconciliação:** agendador dentro da aplicação (`GOV-40`), antecipado quando o `OWNER` consulta o
+  status. O intervalo cresce com a idade do pagamento, de um minuto a uma hora, sem limite de tentativas enquanto não
+  houver desfecho ([pagamentos](../PAYMENTS.md), seção 4.1).
 - **Processamento síncrono no P0.** Com a Transactional Outbox (P1), a notificação pode ser
   apenas enfileirada e confirmada por um worker.
 - **Estorno e chargeback** não são automatizados no P0: há um procedimento operacional auditado

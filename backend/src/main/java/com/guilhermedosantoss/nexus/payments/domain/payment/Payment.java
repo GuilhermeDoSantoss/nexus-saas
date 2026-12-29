@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.payments.domain.payment;
 
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
@@ -45,6 +46,14 @@ import java.util.Optional;
  * GOV-19}). The instants come from the caller, which reads them from the database clock.
  */
 public final class Payment {
+
+  /**
+   * How long after its deadline a Pix without payment is taken as unpaid ({@link #unpaidFrom}).
+   * Somebody can pay in the last second, and the provider needs a moment to show it; two minutes
+   * also cover a small difference between its clock and ours. For the organization, which waits to
+   * be able to buy again, they are nothing next to the validity of the code.
+   */
+  static final Duration UNPAID_MARGIN = Duration.ofMinutes(2);
 
   private final TenantId tenantId;
   private final PaymentId id;
@@ -247,7 +256,8 @@ public final class Payment {
    *
    * <p>The clock alone does not know whether the Pix was paid. When the reference is known, the
    * caller asks the provider first, and only expires what the provider does not show as paid;
-   * otherwise money that arrived in time would be reported as late.
+   * otherwise money that arrived in time would be reported as late. Unless the provider itself says
+   * that the charge is over, the caller also waits for {@link #unpaidFrom}.
    *
    * @param now the current instant, which must not be before the deadline: until then the payer can
    *     still pay
@@ -378,6 +388,14 @@ public final class Payment {
   /** Until when a Pix can be paid; empty for a card. */
   public Optional<Instant> expiresAt() {
     return Optional.ofNullable(expiresAt);
+  }
+
+  /**
+   * From when a Pix that is not shown as paid can be given as unpaid: its deadline and a margin.
+   * Empty for a card, which no passage of time closes: it may have been charged.
+   */
+  public Optional<Instant> unpaidFrom() {
+    return expiresAt().map(deadline -> deadline.plus(UNPAID_MARGIN));
   }
 
   /** The charge at the provider; empty until the provider is heard. */

@@ -90,7 +90,7 @@ rebaixamento a VIEWER não toca tarefas de projetos arquivados.
 ## 5. Ordem de locks (ADR-006, emenda de 2026-12-25 e correção de 2026-12-26)
 
 ```
-usage → subscriptions → payments → projects → memberships → invitations → project_members → tasks → tenants
+usage → subscriptions → payments → projects → memberships → invitations → project_members → tasks → tenants → payment_checks
 ```
 
 Na remoção de participante e na saída da organização, as tarefas são desatribuídas **antes** de

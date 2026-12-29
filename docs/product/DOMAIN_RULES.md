@@ -251,7 +251,9 @@ Regras:
 5. Cobrança em `PROCESSING` por resultado desconhecido é reconciliada antes de permitir nova
    tentativa que possa gerar outra cobrança. Só o Pix tem prazo, e só ele passa por `AWAITING_PAYMENT`
    ou `EXPIRED`: um cartão sem resultado nunca é encerrado pela passagem do tempo, porque pode ter sido
-   cobrado.
+   cobrado. Um Pix que o provedor ainda mostra sem pagamento expira dois minutos depois da validade e
+   libera a organização; o provedor continua sendo consultado por 24 horas, para achar um dinheiro tardio
+   (`PAY-06`).
 6. Somente o OWNER cria cobrança; cada cobrança guarda tenant, OWNER solicitante, plano, período,
    valor, moeda (BRL), método, identificador do provedor, chave de idempotência, status e datas.
 7. Nenhuma transação de banco permanece aberta durante chamada ao provedor.
