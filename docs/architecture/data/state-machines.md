@@ -70,7 +70,7 @@ stateDiagram-v2
     AWAITING_PAYMENT --> CONFIRMED : confirmação verificada no provedor
     AWAITING_PAYMENT --> DECLINED : recusa verificada
     AWAITING_PAYMENT --> EXPIRED : prazo vencido
-    AWAITING_PAYMENT --> CANCELED : desistência do OWNER ou cancelamento verificado
+    AWAITING_PAYMENT --> CANCELED : cancelamento verificado
     PROCESSING --> AWAITING_PAYMENT : reconciliação indica cobrança ainda aguardando
     PROCESSING --> CONFIRMED : confirmação verificada no provedor
     PROCESSING --> DECLINED : recusa verificada
@@ -98,8 +98,7 @@ independente desta tabela e exercita pelo próprio pagamento, no Pix e em cada c
 um chamador pode pedir.
 Desde o `PAY-02` o banco recusa as transições que não existem, também comparado nos 49 pares, e grava
 cada mudança num histórico que ninguém altera ([pagamentos](../PAYMENTS.md)). O `PAY-03` percorre as
-transições que partem de `CREATED` e a desistência do Pix, com o provedor simulado, e o `PAY-04`
-percorre as que levam a cada desfecho, inclusive `CONFIRMED` e `EXPIRED`. Quem as dispara na
+transições que partem de `CREATED`, com o provedor simulado, e o `PAY-04` percorre as que levam a cada desfecho, inclusive `CONFIRMED` e `EXPIRED`. Quem as dispara na
 aplicação em execução é a rotina de reconciliação (`PAY-06`), que uma notificação do provedor só antecipa (`PAY-05`).
 
 Regras adicionais:
@@ -116,10 +115,10 @@ Regras adicionais:
   prazo pedido ao provedor, passa a valer **o que o provedor devolver**, e só expira a partir dele (com dois
   minutos de margem, quando o provedor ainda o mostra à espera ou quando não há referência para perguntar);
   dinheiro que chega para uma cobrança ainda aberta confirma mesmo depois do prazo.
-- **Desistir não é o mesmo que verificar.** O OWNER só desiste de um Pix que espera o pagador
-  (`giveUp`). Uma cobrança com resultado desconhecido só é encerrada pelo que o provedor mostra, ou pela
-  prova de que nunca foi criada lá (`cancelVerified`): desistir de um cartão em `PROCESSING` liberaria a
-  organização para pagar duas vezes.
+- **Ninguém encerra uma cobrança por vontade** (`R-20`, `GOV-43`). Ela só termina pelo que o provedor
+  mostra, pela prova de que nunca foi criada lá (`cancelVerified`) ou, no Pix, pelo prazo com margem
+  (`expire`). O código de um Pix continua podendo ser pago no provedor, e um cartão em `PROCESSING` pode ter
+  sido cobrado: desistir só deste lado liberaria a organização para pagar duas vezes.
 - **Estados terminais absorvem repetições:** notificação duplicada ou fora de ordem que chegue
   a um pagamento em estado terminal é um no-op idempotente, registrado mas sem efeito. Vale também para a
   resposta da criação que chega depois de a notificação já ter confirmado o pagamento. **A exceção é a

@@ -390,7 +390,8 @@ foi criado**: os índices existentes bastam
 6. **Uma cobrança em aberto por organização:** o
    [ADR-007](../../adr/ADR-007-payment-integration-strategy.md) propõe um índice único parcial
    sobre estados não terminais, tornando a regra inviolável. Consequência aceita: trocar de
-   método com um Pix pendente exige cancelar a cobrança anterior no mesmo fluxo. O controle de uma
+   método com uma cobrança em aberto exige saber antes, do provedor, que ela terminou sem
+   dinheiro (`GOV-43`). O controle de uma
    cobrança aberta por organização foi pedido pelo responsável em 2026-12-27; o índice nasceu com a
    tabela, no `PAY-02`.
 7. **Representação de `subscriptions`:** o blueprint define o status armazenado como

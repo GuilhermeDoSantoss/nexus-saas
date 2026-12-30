@@ -111,9 +111,12 @@ stateDiagram-v2
   notificação repetida e confirmação concorrente. Qualquer observação atrasada sobre um pagamento
   encerrado também, com uma exceção: recusa ou cancelamento de um `CONFIRMED` é reversão e lança
   exceção, para nunca passar em silêncio.
-- **Desistência e verificação são métodos diferentes:** `giveUp` é o pedido do OWNER e só vale para um
-  Pix em `AWAITING_PAYMENT`; `cancelVerified` é o que o provedor mostrou, ou a prova de que a cobrança
-  nunca foi criada. Resultado desconhecido nunca é encerrado por um pedido.
+- **Ninguém encerra uma cobrança por vontade** (`R-20`, `GOV-43`): `cancelVerified` é o que o provedor
+  mostrou, ou a prova de que a cobrança nunca foi criada. Não existe método para o OWNER desistir: o que
+  foi gerado no provedor continua podendo ser pago lá.
+- **Trocar de método com uma cobrança aberta pergunta ao provedor antes**, sem transação aberta, e decide
+  de novo sobre o que ficou gravado. "Pendente" ou sem resposta recusa a troca
+  (`409 payment.in_progress`): "pendente" não garante que a cobrança nunca será paga.
 - Notificação fora de ordem nunca regride estado: terminal não volta para não terminal.
 - **Cartão nunca fica em `AWAITING_PAYMENT` nem em `EXPIRED`:** a cobrança dele acontece na própria
   criação, então não há pagador a esperar nem prazo depois do qual ela certamente não foi paga. Cartão
@@ -199,9 +202,10 @@ TX2: gravar ProviderReference + novo status, sobre o pagamento como ele está ag
   tentativa que possa gerar outra cobrança: consultar/reconciliar a anterior.
 - Nova cobrança para o mesmo tenant considera as existentes (tabela completa no ADR-007):
   `CONFIRMED` com PRO vigente → rejeitar; em aberto com o mesmo método → devolver a existente
-  (permite retomar após recarregar a página); `AWAITING_PAYMENT` com método diferente →
-  cancelar a existente e criar a nova; `CREATED` ou `PROCESSING` com método diferente → rejeitar até
-  reconciliar.
+  (permite retomar após recarregar a página); em aberto com método diferente → consultar o
+  provedor sobre a existente, fora de transação, e decidir pelo que ficou gravado: só uma
+  cobrança encerrada sem dinheiro libera a nova (`GOV-43`); cobrança anunciada pelo provedor e
+  ainda sem resposta → rejeitar até a reconciliação perguntar por ela.
 - Dinheiro recebido pelo provedor para cobrança local `EXPIRED` ou `CANCELED` **nunca é
   descartado em silêncio**: o estado não regride e o plano não é ativado automaticamente, mas a
   divergência é registrada, auditada e alertada para tratamento por runbook.

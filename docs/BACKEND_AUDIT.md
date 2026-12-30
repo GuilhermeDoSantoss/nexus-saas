@@ -844,8 +844,8 @@ Os indicadores não mudam: nenhum item foi concluído.
 | Métrica por chamada ao provedor, aviso quando ninguém sabe se a cobrança existe, e a referência de cada cobrança no log antes de o banco gravá-la | A dúvida bloqueia a organização e pede alguém; e o provedor só responde por essa referência | `ObservedPaymentGateway`, [observabilidade](operations/OBSERVABILITY.md) |
 
 O contrato OpenAPI ganhou as duas rotas; nas existentes, só a descrição da auditoria mudou. Nenhuma migration.
-Fica um risco novo a resolver antes do provedor real, o `R-20`: trocar de meio sem perguntar se o Pix acabou de ser
-pago. A correção foi aprovada em 2026-12-30 (`GOV-43`).
+Ficou um risco a resolver antes do provedor real, o `R-20`: trocar de meio sem perguntar se o Pix acabou de ser pago. A
+correção foi aprovada em 2026-12-30 (`GOV-43`) e está na seção 13.21.
 Os indicadores não mudam: nenhum item foi concluído.
 
 ### 13.15 O que a confirmação mudou no backend (`PAY-04`)
@@ -873,7 +873,7 @@ pagamento o mudou. Três changesets, em dois arquivos novos. Os indicadores não
 | A fila é uma tabela, e a proteção contra concorrência é o lock da linha | Vale com duas instâncias, sem lock em memória. A próxima consulta é gravada antes da chamada: uma queda adia o pagamento, nunca o perde | `payment_checks`, changesets de `payments/payment-checks.sql`, `PaymentReconciliationIntegrationTest` |
 | **Um contexto de organização sem pessoa** | Só um membro ativo obtinha um contexto, e a rotina não é ninguém. Vem sem papel e sem permissão, só para a rotina, que só o agendador chama, por duas regras ArchUnit | `SystemTenantAccess`, [contexto de tenant](architecture/TENANT_TRANSACTION_CONTEXT.md), seção 4 |
 | **Duas funções restritas leem mais de uma organização**: a que lista identificadores do que está vencido e a que conta pagamentos sem desfecho | A rotina precisa descobrir em quais organizações há trabalho sem que a role de runtime atravesse o RLS. Emenda ao ADR-013, **a confirmar pelo responsável** | `lookup.payments_to_check`, `lookup.overdue_payments`, [ADR-013](adr/ADR-013-lookup-function-ownership.md) |
-| O Pix que ninguém pagou vence dois minutos depois do prazo e libera a organização; por mais 24 h a rotina ainda pergunta por ele | A organização ficava presa até trocar de meio. Dinheiro tardio não pode passar sem ser visto (`GOV-39`) | `Payment.expire`, `PaymentCheck` |
+| O Pix que ninguém pagou vence dois minutos depois do prazo e libera a organização; por mais 24 h a rotina ainda pergunta por ele | Sem isso a organização ficaria presa. Dinheiro tardio não pode passar sem ser visto (`GOV-39`) | `Payment.expire`, `PaymentCheck` |
 | Ler um pagamento em aberto antecipa a consulta dele; a leitura nunca chama o provedor | Quem acabou de pagar vê a confirmação em segundos, sem que o navegador confirme nada nem dite o ritmo das chamadas | `DefaultGetPaymentUseCase` |
 | Dois alertas, painéis e runbook | Dinheiro sem dono precisa de alguém avisado antes do cliente reclamar | `alerts.yml`, [runbook](operations/runbooks/payment-without-outcome.md) |
 | O verificador de recuperação exige que todo pagamento sem desfecho tenha consulta marcada | Um restore que perdesse a fila deixaria pagamentos que ninguém mais consulta | `verify-restored-database.sh`, `recovery-lab.sh` |
@@ -946,7 +946,20 @@ O endereço fica fora do contrato OpenAPI, que é dos nossos clientes. Cinco cha
 **Nenhuma notificação verdadeira chegou:** falta a conta (`EXT-03`) e uma URL pública (`EXT-04`), e qual dos dois mecanismos
 de origem a conta usa só se descobre lá. Os indicadores não mudam: só o aceite do responsável conclui um item.
 
-### 13.21 Parecer
+### 13.21 O que a troca de meio de pagamento mudou no backend (`R-20`)
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| **Escolher outro meio não cancela mais a cobrança aberta.** O provedor é consultado sobre ela, sem transação aberta, e a compra é decidida de novo sobre o que ficou gravado | O código de um Pix continua podendo ser pago no provedor. Cancelar só deste lado deixava a organização pagar duas vezes | `DefaultCreatePaymentUseCase`, [ADR-007](adr/ADR-007-payment-integration-strategy.md), seção 5 |
+| "Pendente", sem resposta ou de outro valor recusa a troca (`409 payment.in_progress`) | "Pendente" não garante que a cobrança nunca será paga. O provedor não documenta como invalidar um Pix não pago, então a alternativa é esperar o vencimento confirmado | `PaymentMethodChangeIntegrationTest` |
+| **Uma cobrança que o provedor anunciou e pela qual ainda não respondeu impede qualquer compra**, mesmo sem pagamento em aberto | Um pagamento pode ter mais de uma cobrança no provedor. A primeira recusada não diz nada sobre a segunda, que pode ter sido paga | `NotifiedCharges.unsettled`, `PaymentMethodChangeIntegrationTest` |
+| Código novo `503 payment.purchase_not_decided` | Se o banco para de responder depois da consulta, o pagamento anterior pode já ter mudado. A resposta geral diria que nada foi alterado | `PurchaseNotDecidedException`, [catálogo de erros](api/ERROR_CATALOG.md) |
+| O domínio perdeu a desistência (`giveUp`) | Ninguém encerra uma cobrança por vontade. `CANCELED` passa a ser só o que o provedor mostra ou prova | `Payment` |
+
+Nenhuma migration e nenhuma rota nova; no contrato OpenAPI mudaram a descrição da criação e os códigos do `503` dela.
+**A consequência é de produto:** quem gerou um Pix e mudou de ideia espera até cerca de 32 minutos. Nada foi provado no provedor real (`EXT-03`).
+
+### 13.22 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do

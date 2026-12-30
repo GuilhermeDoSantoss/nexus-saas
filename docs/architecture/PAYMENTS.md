@@ -78,6 +78,19 @@ para trás toda espera que uma confirmação poderia encerrar; não havendo, o r
 rotina ainda não o fez ([planos](ENTITLEMENTS.md)); e, por último, o papel de quem pede, relido sob lock.
 Quem perdeu o papel enquanto a requisição viajava não contrata.
 
+**Com uma cobrança em aberto por outro meio, há um passo antes** (`R-20`; ADR-007, seção 5). A primeira transação
+termina sem mudar nada, o provedor é consultado sobre essa cobrança sem transação aberta, pelo mesmo caso de uso que
+confirma qualquer pagamento, e a primeira transação roda de novo, uma única vez. O que decide é o que ficou gravado, e
+não o que a consulta respondeu: entre uma coisa e outra, uma notificação pode ter chegado. O prazo do Pix sozinho não
+encerra nada por este caminho quando a referência da cobrança se perdeu: isso é da reconciliação, que sabe se o
+provedor anunciou alguma.
+
+**Uma cobrança anunciada e ainda sem resposta também impede a nova, por qualquer meio.** Um pagamento pode ter mais de
+uma cobrança no provedor. Se a que conhecemos foi recusada e ele já avisou de outra (seção 4.8), a outra pode ter sido
+paga: a compra espera, em geral segundos, até a rotina perguntar por ela. Sem resposta, a espera termina em 24 horas,
+a mesma do dinheiro atrasado. Não seguram ninguém a própria cobrança de um pagamento que o provedor encerrou, como a
+notificação de um cartão recusado, e as divergências que já têm registro e esperam a devolução.
+
 ### 2.2 O que a organização recebe
 
 | Situação | Resposta |
@@ -88,9 +101,12 @@ Quem perdeu o papel enquanto a requisição viajava não contrata.
 | Mesma chave, mesmo pedido | O pagamento original como está agora; o provedor não é chamado |
 | Mesma chave, outro pedido | `409 payment.idempotency_key_reused` |
 | Já há cobrança em aberto do mesmo meio | A cobrança que existe |
-| Já há um Pix à espera, e o pedido é por outro meio | O Pix é cancelado aqui e a nova cobrança é criada |
-| Já há uma cobrança sem resultado, e o pedido é por outro meio | `409 payment.in_progress`: ela pode ter sido paga |
-| PRO em vigor | `409 payment.plan_already_in_force`; o provedor não é chamado e nada fica gravado, nem o cancelamento do Pix anterior |
+| Já há cobrança em aberto de outro meio, e o provedor a mostra encerrada sem dinheiro | Ela é encerrada e a nova cobrança é criada |
+| Já há cobrança em aberto de outro meio, e o provedor a mostra paga | Ela ativa o plano; o pedido recebe `409 payment.plan_already_in_force` e nada mais é cobrado |
+| Já há cobrança em aberto de outro meio que ainda espera, ou sobre a qual não há resposta | `409 payment.in_progress`: ela ainda pode ser paga. Nada é cobrado |
+| O provedor anunciou uma cobrança da organização e ainda não respondeu por ela | `409 payment.in_progress`, mesmo sem nada em aberto: ela pode ter sido paga |
+| A cobrança em aberto foi consultada e, em seguida, o banco não respondeu | `503 payment.purchase_not_decided`: nada foi cobrado, mas aquela cobrança pode ter mudado. Repetir com a mesma chave é seguro |
+| PRO em vigor, sem cobrança em aberto | `409 payment.plan_already_in_force`; o provedor não é chamado e nada fica gravado |
 | Ambiente sem provedor | `503 payment.purchases_unavailable`; nada fica gravado |
 | O provedor respondeu e a resposta não pôde ser gravada | `503 payment.result_not_stored`: a cobrança pode existir, e a resposta diz isso em vez de "nada foi alterado". O pagamento continua `CREATED` e bloqueia outra cobrança |
 
@@ -133,9 +149,11 @@ responde a tempo ou está fora do ar. O código do Pix dele começa com "PIX SIM
   sozinho não prova que um cartão não foi cobrado.
 - **Um Pix vencido e não pago continua em aberto por mais alguns minutos**, até o provedor confirmar que não foi
   pago (seção 4.1). Nesse intervalo, pedir outro Pix devolve o mesmo, com o prazo já passado.
-- **Trocar de meio cancela o Pix sem perguntar ao provedor se ele acabou de ser pago.** Se foi, o dinheiro vira
-  divergência e é devolvido por procedimento (`GOV-39`), mas a pessoa pagou duas vezes. A correção, perguntar antes de
-  desistir, foi aprovada com garantias (`GOV-43`; `R-20`; ADR-007, seção 5) e ainda não está implementada.
+- **Quem gerou um Pix e quer outro meio espera ele vencer**, até cerca de 32 minutos: o provedor não documenta como
+  invalidar um Pix não pago, e cancelar só deste lado deixaria pagar duas vezes (`R-20`; ADR-007, seção 5).
+- **Suspender a organização durante a consulta não impede a compra que já estava em andamento.** O papel de quem pede é
+  relido no fim, a suspensão não. Foi aceito por escrito: a janela é a de uma chamada ao provedor, e um pagamento
+  confirmado de organização suspensa já ativa o período sem desbloqueá-la.
 - **Falha de conexão no instante exato do `COMMIT`** da primeira transação recebe a resposta geral da plataforma,
   "nada foi alterado", sem certeza (`R-19`). Aqui a `Idempotency-Key` protege: repetir com a mesma chave encontra o
   pagamento, se ele tiver sido gravado.
@@ -252,8 +270,8 @@ desencontros (pago sem período, período sem pagamento) depois de cada restaura
 
 ### 3.5 Limites desta entrega
 
-- **Não há rota que confirme um pagamento**, de propósito: o navegador nunca o faz. Quem dispara é a reconciliação
-  (seção 4).
+- **Não há rota que confirme um pagamento**, de propósito: o navegador nunca o faz. Quem pergunta ao provedor é a
+  reconciliação (seção 4) ou uma compra por outro meio, sobre a cobrança que estava em aberto (seção 2.1).
 - **`CONTRADICTED` deixa um `WARN` e uma contagem, e nenhum alerta.** É o único sinal automático de que o dinheiro de um
   pagamento confirmado pode estar saindo, e hoje depende de alguém olhar o log ou o painel. A linha é escrita no ponto
   em que a contradição é encontrada, antes de qualquer passo que possa falhar.
@@ -345,7 +363,8 @@ A rotina não tem usuário nem organização. O que isso exigiu, e como fica lim
 - **Quem estiver olhando os alertas**, que são quatro: pagamento sem desfecho, rotina parada, consultas que falham
   ([runbook](../operations/runbooks/payment-without-outcome.md)) e divergência sem tratamento
   ([runbook](../operations/runbooks/payment-treatment.md)).
-- **O log**, com um `INFO` por pagamento resolvido e um `WARN` quando o provedor recusa ou cancela uma cobrança já
+- **O log**, com um `INFO` por pagamento resolvido, outro por cobrança consultada antes de uma compra por outro meio
+  (essa consulta não entra em `nexus_payments_checks_total`, que é da rotina), e um `WARN` quando o provedor recusa ou cancela uma cobrança já
   confirmada aqui (`CONTRADICTED`): pode ser o dinheiro saindo.
 
 ### 4.6 O que uma pessoa resolve
@@ -396,6 +415,18 @@ motivo. Os quatro eventos financeiros (`payment.divergence_treated`, `payment.re
   conferência com o extrato do provedor o acharia. Quem o achar informa a cobrança (seção 4.6), e ele é registrado.
 - **Uma cobrança conhecida sobre a qual o provedor nunca se decide mantém a organização sem poder contratar.** Nenhum
   operador pode encerrá-la: aqui ninguém sabe se ela será paga. O alerta fica aceso, e a saída é o provedor.
+- **Trocar o provedor de um ambiente exige zero pagamentos em aberto do anterior.** O novo não conhece as cobranças do
+  outro: elas nunca teriam resposta, e a organização não poderia contratar. É condição para ligar o adapter real
+  (`PAY-07`) onde o simulado já foi usado, e só acontece fora de produção, que recusa o simulado. Antes da troca, esta
+  consulta precisa voltar vazia, com o provedor novo no lugar de `PAGBANK`:
+
+  ```sql
+  select provider, status, count(*)
+    from public.payments
+   where status in ('CREATED', 'AWAITING_PAYMENT', 'PROCESSING') and provider <> 'PAGBANK'
+   group by provider, status;
+  ```
+
 - **A devolução e a contestação aparecem no histórico (seção 2.6), e não na leitura de um pagamento só**, que
   continua `CONFIRMED`. Essa leitura serve a quem acompanha uma contratação em andamento.
 - **Com o provedor simulado no cenário padrão, todo Pix é pago sozinho**: a rotina o confirma em cerca de um minuto,
@@ -666,8 +697,9 @@ apontada é apagada ou troca de chave, e memberships e planos não fazem nem uma
 | Situações em ordem quando a transação que altera começou antes da criação | `RevisionStampClockIntegrationTest` |
 | Planos medidos | `RuntimeQueryPlansIntegrationTest` |
 | Contratar: decisões, papel relido, repetição, resposta que chega tarde ou não chega, defeito do adapter | `DefaultCreatePaymentUseCaseTest` |
-| Contratar em PostgreSQL real: nenhuma transação aberta durante a chamada, provedor lento com mais pedidos do que conexões, oito envios da mesma chave, dois Proprietários, dois meios ao mesmo tempo, corrida contra a confirmação, rollback da auditoria (26) | `PaymentCreationIntegrationTest` |
-| Contratar por HTTP: respostas, valor adulterado, cartão recusado e fora do log, só o Proprietário, organizações isoladas, suspensão, sessão e CSRF, trilha geral sem pagamentos (13) | `PaymentHttpIntegrationTest` |
+| Contratar em PostgreSQL real: nenhuma transação aberta durante a chamada, provedor lento com mais pedidos do que conexões, oito envios da mesma chave, dois Proprietários, corrida contra a confirmação, rollback da auditoria (20) | `PaymentCreationIntegrationTest` |
+| Trocar de meio em PostgreSQL real: cada resposta do provedor, prazo e margem, referência perdida, valor divergente, papel perdido durante a consulta, segunda cobrança anunciada, banco que para de responder depois da consulta, nada bloqueado enquanto o provedor responde, e corridas contra confirmação, vencimento, cancelamento e outra troca (41) | `PaymentMethodChangeIntegrationTest` |
+| Contratar por HTTP: respostas, valor adulterado, cartão recusado e fora do log, só o Proprietário, organizações isoladas, suspensão, sessão e CSRF, trilha geral sem pagamentos, meio trocado depois de o Pix ter sido pago (14) | `PaymentHttpIntegrationTest` |
 | Provedor simulado, medição e recusa de subir em endereço público | `SimulatedPaymentGatewayTest`, `ObservedPaymentGatewayTest`, `PaymentProviderSelectionTest` |
 | Preço e período lidos sob o lock do plano | `ProPlanPurchaseTest` |
 | Confirmar: cada resposta do provedor, a ordem dos passos, o que é e o que não é perguntado | `DefaultConfirmPaymentUseCaseTest`, `DefaultActivateSubscriptionUseCaseTest` |
@@ -681,7 +713,7 @@ apontada é apagada ou troca de chave, e memberships e planos não fazem nem uma
 | Tratar em PostgreSQL real, executando os blocos do runbook: cada ato e cada recusa, atomicidade com a auditoria, registro que não se altera, grupos separados, nenhum acesso direto às tabelas, nenhum caminho para confirmar ou ativar, dois operadores ao mesmo tempo, corrida com a confirmação e com a criação de projetos (39) | `PaymentTreatmentIntegrationTest` |
 | O que cada role e cada função do operador podem, comparado com o aprovado | `OperatorAccessCatalogIntegrationTest`, `EffectivePrivilegeInventoryIntegrationTest` |
 | Quem enviou a notificação: só a prova em vigor, sobre os bytes que chegaram, com chaves geradas pelo teste; o que se lê da mensagem; o que nunca vai para o log | `PagBankAuthenticityTest`, `PagBankMessageTest`, `PagBankNotificationControllerTest` |
-| Notificar por HTTP: recusa sem prova e sem pista, resposta igual com e sem pagamento, corpo de formulário assinado, tamanho, nenhum outro método ou endereço (17) | `PagBankNotificationHttpIntegrationTest` |
+| Notificar por HTTP: recusa sem prova e sem pista, resposta igual com e sem pagamento, corpo de formulário assinado, tamanho, nenhum outro método ou endereço (18) | `PagBankNotificationHttpIntegrationTest` |
 | Notificar em PostgreSQL real: cobrança perdida encontrada e PRO ativado, cartão recusado que libera a organização, aviso que chega antes da resposta da criação, oito cópias simultâneas numa linha só, seis mensagens e seis rotinas ao mesmo tempo com uma ativação, segunda cobrança paga, dinheiro tardio, cobrança de outro pagamento, organização tirada da cobrança, cobrança ainda em decisão, consulta que falha, espera de um dia (48) | `PaymentNotificationIntegrationTest` |
 | Quem pode criar um contexto sem pessoa | `ModularMonolithArchitectureTest`, `ArchitectureRulesDetectionTest` |
 | Alertas: quando disparam, quando não, e por qual expressão | `infra/observability/prometheus/alerts.test.yml`, `scripts/observability-alerts-demo.sh payments treatment` |

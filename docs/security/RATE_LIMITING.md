@@ -29,7 +29,7 @@ antes de escalar horizontalmente.
 | | `organization-creation` | Pessoa | Nada mais limita quantas organizações uma pessoa cria; cada criação também sonda o espaço global de slugs |
 | | `invitation-creation` | Pessoa | Volume de convites (e, no futuro, de e-mails) |
 | | `invitation-acceptance` | Pessoa | Tentativas de adivinhar tokens de convite |
-| | `payment-creation` | Pessoa | Contratações (`PAY-03`). Cada uma pode virar uma chamada ao provedor, e uma contratação em massa é o jeito de testar cartões roubados |
+| | `payment-creation` | Pessoa | Contratações (`PAY-03`). Cada uma pode virar até duas chamadas ao provedor, a consulta de uma cobrança aberta por outro meio e a criação da nova, e uma contratação em massa é o jeito de testar cartões roubados. A tentativa recusada também conta: quem insiste em trocar de meio enquanto o Pix não vence gasta o mesmo limite |
 
 **Isolamento entre organizações.** A chave nunca é a organização. Um limite por organização tirado
 da rota deixaria um estranho gastar o orçamento de outra organização com requisições recusadas, o

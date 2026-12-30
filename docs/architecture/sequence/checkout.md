@@ -54,14 +54,28 @@ sequenceDiagram
                 else Payload diferente
                     C-->>B: 409 Problem Details
                 end
-            else Cobrança em aberto do mesmo meio, ou sem resultado
+            else Cobrança em aberto do mesmo meio
                 DB-->>UC: A cobrança em aberto
-                C-->>B: A mesma cobrança, ou 409 se ela pode ter sido paga
-            else Nada em aberto, ou só um Pix à espera, que é cancelado aqui
+                C-->>B: A mesma cobrança
+            else Cobrança em aberto de outro meio
+                DB-->>UC: A cobrança em aberto
+                T->>DB: COMMIT - nada mudou
+                UC->>G: Consultar a cobrança original, sem transação aberta
+                G-->>UC: Paga, encerrada, pendente ou desconhecida
+                Note over UC,DB: O caso de uso de confirmação grava o que o provedor mostrou.<br/>TX1 roda de novo, uma única vez, e decide pelo que ficou gravado
+                alt Foi paga
+                    C-->>B: 409 - PRO já em vigor, ativado pela cobrança original
+                else Ainda pode ser paga, ou ninguém sabe
+                    C-->>B: 409 payment.in_progress - nada é cobrado
+                else Encerrada sem dinheiro
+                    Note over UC,DB: Segue como se nada estivesse em aberto
+                end
+            else Nada em aberto
                 UC->>DB: INSERT payments com status CREATED, idempotency_key<br/>e payload_hash. Espera quem estiver confirmando outra cobrança
                 UC->>DB: Há PRO vigente? Lido DEPOIS do INSERT
                 UC->>DB: Relê sob lock o papel de quem pede
-                opt PRO vigente, ou papel perdido no caminho
+                UC->>DB: O provedor anunciou cobrança ainda sem resposta?
+                opt PRO vigente, papel perdido no caminho ou cobrança anunciada
                     T->>DB: ROLLBACK
                     C-->>B: Recusado - nada é gravado nem cobrado
                 end
@@ -149,6 +163,8 @@ sequenceDiagram
 | Timeout do provedor | A própria requisição repete a chamada com a mesma chave, em número limitado (no adapter real); sem resposta, `PROCESSING` |
 | Provedor fora do ar antes de receber o pedido | É certo que a cobrança não existe: `CANCELED`, e a organização pode tentar de novo na hora |
 | O provedor respondeu e o banco não aceitou a resposta | `503 payment.result_not_stored`. O pagamento continua `CREATED` e bloqueia outra cobrança. A resposta diz que a cobrança pode existir, em vez de "nada foi alterado", e a referência dela já está no log |
+| O provedor anunciou uma segunda cobrança do pagamento e ainda não respondeu por ela | `409 payment.in_progress`, por qualquer meio e mesmo sem cobrança em aberto: ela pode ter sido paga. A reconciliação pergunta em segundos; sem resposta, libera em 24 horas |
+| O provedor foi consultado sobre a cobrança em aberto e, em seguida, o banco não respondeu | `503 payment.purchase_not_decided`. Nada foi cobrado, mas a consulta pode ter ativado o PRO ou encerrado aquela cobrança. Repetir com a mesma chave é seguro |
 | Quem pede perde o papel de Proprietário no meio da requisição | Recusado antes de o provedor ser chamado; nada fica gravado |
 | O identificador do provedor nunca chega, em um Pix | O QR Code não foi entregue a ninguém. Vencida a validade com margem, `EXPIRED`, e a organização pode tentar de novo |
 | O identificador do provedor nunca chega, em um cartão | A cobrança pode ter sido paga. Continua `PROCESSING`, novas cobranças da organização seguem bloqueadas, alerta operacional e runbook. O bloqueio é aceito porque a alternativa é cobrar duas vezes |
@@ -168,10 +184,10 @@ sequenceDiagram
   desenhado aqui porque depende também da política de conteúdo (`GOV-22`).
 - **Código de resposta** da criação (fixado no `PAY-03`): não depende do método, e sim de o resultado ser
   conhecido. `202` com o pagamento em `CREATED` ou `PROCESSING`, `201` em qualquer outra situação.
-- **Cobrança em aberto:** uma por organização. Pedir de novo com o mesmo meio devolve a existente;
-  trocar de meio com a cobrança em `AWAITING_PAYMENT` cancela a anterior aqui e cria outra; em `CREATED` ou
-  `PROCESSING` o pedido é recusado (tabela completa no ADR-007, seção 5). O provedor não documenta como
-  cancelar um Pix não pago: se o antigo for pago, vira divergência financeira (`GOV-39`).
+- **Cobrança em aberto:** uma por organização. Pedir de novo com o mesmo meio devolve a existente. Pedir
+  por outro meio consulta o provedor sobre ela, e só cria outra se ele a mostrar encerrada sem dinheiro
+  (`R-20`; tabela completa no ADR-007, seção 5). O provedor não documenta como invalidar um Pix não pago,
+  então quem muda de ideia espera ele vencer.
 - **Escopo de segurança de dados de cartão:** a implementação não implica certificação PCI
   DSS; o escopo e as limitações devem ser documentados.
 

@@ -246,9 +246,10 @@ Regras:
 2. A transição para `CONFIRMED` exige consulta autenticada ao provedor que confira referência,
    identificador, valor, moeda e status. Retorno do navegador, exibição do QR Code ou mensagem de
    sucesso da interface **não** causam essa transição.
-3. Transições são idempotentes: aplicar novamente uma transição já efetivada não tem efeito. O OWNER
-   só desiste de um Pix que ainda espera o pagador; uma cobrança com resultado desconhecido só é
-   encerrada pelo que o provedor mostra.
+3. Transições são idempotentes: aplicar novamente uma transição já efetivada não tem efeito. Uma
+   cobrança em aberto só é encerrada pelo que o provedor mostra, nunca por um pedido do OWNER: escolher
+   outro método consulta o provedor sobre a cobrança existente, e a nova só é feita se aquela terminou
+   sem dinheiro (`R-20`, `GOV-43`).
 4. Notificação fora de ordem não rebaixa estado terminal (por exemplo, uma notificação de
    "pendente" que chega depois da confirmação é ignorada). **Dinheiro recebido é a exceção que nunca é
    ignorada:** se a cobrança já estava encerrada sem confirmação, o estado continua o mesmo e o

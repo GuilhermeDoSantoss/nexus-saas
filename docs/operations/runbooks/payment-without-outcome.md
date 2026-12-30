@@ -149,6 +149,7 @@ linha. Não use `docker compose logs` para isso: ele perde o que veio antes de o
 | `The provider did not say what happened to charge …` | Consulta sem resposta. A linha traz a referência da cobrança, e não o pagamento |
 | `Nobody knows whether the charge of payment … was made` | Criação sem resposta: é o caso `has_reference` = `f` |
 | `Payment … reconciled: ACTIVATED` | Resolvido: pago, com o PRO ativo |
+| `Payment … was asked about before a purchase by another method: …` | Alguém escolheu outro meio, e a cobrança aberta foi consultada na hora. O fim da linha diz o que mudou, com as mesmas palavras de `reconciled:`. Essa consulta não aparece em `nexus_payments_checks_total` |
 | `Payment … reconciled: DIVERGENCE_RECORDED` | Chegou dinheiro que não confere. Só a primeira resposta escreve esta linha |
 | `Payment … could not be reconciled` | Erro ao ler o pagamento ou ao aplicar a resposta |
 | `The next check of payment … could not be brought forward` | Alguém consultou o pagamento e a pergunta não pôde ser antecipada, em geral pela fila trancada. Quem consultou recebeu a resposta |
@@ -236,7 +237,8 @@ select payment_id, provider_reference, received_at
 - A lista do passo 2 fica vazia.
 - As rodadas voltam a `SUCCESS`, e `NexusPaymentReconciliationStopped` apaga em seguida (31 segundos, na medição abaixo).
 - `NexusPaymentWithoutOutcome` apaga quando o último pagamento atrasado chega ao desfecho.
-- No pagamento resolvido, a linha `reconciled:` no log, e o plano da organização na página **Plano**.
+- No pagamento resolvido, a linha `reconciled:` no log (ou `was asked about before a purchase`, se foi uma compra por
+  outro meio que o resolveu), e o plano da organização na página **Plano**.
 
 ## Prevenção
 
