@@ -153,12 +153,12 @@ vigente, com ordem, matcher e revisão de CSRF de cada uma, é
 | Integração M2M | `/api/v1/**` | OAuth2 Resource Server (JWT), stateless, sem sessão, sem CSRF |
 | BFF | `/app/**` e os endereços do login | OAuth2 Login (Authorization Code + PKCE), sessão, CSRF |
 | Páginas da interface | `/`, `/home`, `/assets/**` (catálogo `StaticPage`) | Públicas, só `GET` e `HEAD`, sem sessão e sem credencial; CSP de documento |
-| Notificações financeiras (planejada, `PAY-05`) | `/webhooks/payments/**` | Sem sessão, sem CSRF; autenticidade validada pelo mecanismo oficial do provedor |
+| Notificações do provedor de pagamentos (`PAY-05`) | Só `POST /webhooks/payments/pagbank`; o resto de `/webhooks` é negado pela última cadeia | Sem sessão; a única operação é dispensada da conferência de CSRF, e o filtro continua na cadeia; autenticidade validada no endpoint, pelo mecanismo oficial do provedor |
 | Demais rotas | tudo o que nenhuma cadeia acima reivindica | Negadas: `401` em Problem Details, ou como página para quem abriu o endereço no navegador ([catálogo de erros](../docs/api/ERROR_CATALOG.md), seção 1) |
 
 Regras:
 
-- Deny-by-default: `anyRequest().authenticated()` (ou `denyAll()` na cadeia de webhooks para
+- Deny-by-default: `anyRequest().authenticated()` (ou `denyAll()` na cadeia das notificações, para
   rotas não listadas). Liberar rota pública exige justificativa no PR.
 - BFF: cookie de sessão `HttpOnly`, `SameSite=Lax`, `Secure` em HTTPS; troca do ID de sessão no
   login (proteção contra session fixation); logout que invalida a sessão e encerra a sessão no

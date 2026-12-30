@@ -20,7 +20,7 @@
 erDiagram
   accTitle: Modelo entidade-relacionamento implementado
   accDescr {
-    Catorze das dezoito tabelas do schema migrado. Três são globais: identities, a identidade
+    Catorze das vinte e uma tabelas do schema migrado. Três são globais: identities, a identidade
     global com o par único emissor e sujeito; plans, o catálogo FREE e PRO com o limite de
     projetos ativos e, só no PRO, o preço em centavos, a moeda e os dias de um pagamento, lido
     pela aplicação e alterado só por migration; e provisioning_requests,
@@ -38,8 +38,10 @@ erDiagram
     que o próprio banco escreve; e payment_divergences, o dinheiro recebido que não cabe na
     cobrança, registrado uma vez.
     Existem e não estão desenhadas invitations, service_principal_links, platform_operators e
-    organization_status_changes, descritas nos documentos das suas capacidades. A tabela de
-    notificações do provedor, payment_events, é planejada e aparece só no modelo relacional.
+    organization_status_changes, descritas nos documentos das suas capacidades, e três de
+    pagamentos, descritas no modelo relacional: payment_checks, quando perguntar de novo ao
+    provedor; payment_treatments, o que um operador registrou; e payment_notifications, as
+    cobranças que o provedor anunciou.
   }
 
   identities {

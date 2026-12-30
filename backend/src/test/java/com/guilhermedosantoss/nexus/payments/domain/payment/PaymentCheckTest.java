@@ -132,8 +132,7 @@ class PaymentCheckTest {
       assertThat(
               PaymentCheck.after(
                   payment(PaymentMethod.PIX, over, Optional.empty()),
-                  CREATED_AT,
-                  Optional.empty(),
+                  since(Optional.empty(), Optional.empty()),
                   now))
           .as("a Pix that nobody can be asked about")
           .isEmpty();
@@ -195,7 +194,7 @@ class PaymentCheckTest {
         }
         Payment finished = payment(method, over, Optional.of(REFERENCE));
 
-        assertThat(PaymentCheck.after(finished, CREATED_AT, Optional.of(asked), asked))
+        assertThat(PaymentCheck.after(finished, sinceLocated(asked), asked))
             .as(method + " " + over)
             .isEqualTo(
                 over == PaymentStatus.CONFIRMED
@@ -212,9 +211,81 @@ class PaymentCheckTest {
     Instant asked = CREATED_AT.plusSeconds(300);
     Instant lastLook = DEADLINE.plus(Duration.ofHours(24));
 
-    assertThat(
-            PaymentCheck.after(givenUp, CREATED_AT, Optional.of(asked), lastLook.minusSeconds(1)))
+    assertThat(PaymentCheck.after(givenUp, sinceLocated(asked), lastLook.minusSeconds(1)))
         .contains(new PaymentCheck(lastLook, false));
+  }
+
+  /**
+   * The provider said that something happened to the charge (PAY-05). It is asked about whatever
+   * the payment is, confirmed included, and one answer is enough.
+   */
+  @ParameterizedTest
+  @EnumSource(PaymentMethod.class)
+  void aFinishedPaymentIsAskedAboutUntilTheProviderAnswersWhatItAnnounced(PaymentMethod method) {
+    Instant announced = CREATED_AT.plus(Duration.ofDays(9));
+
+    for (PaymentStatus over : statusesOf(method)) {
+      if (!over.isTerminal()) {
+        continue;
+      }
+      for (Optional<ProviderReference> known : List.of(Optional.of(REFERENCE), noReference())) {
+        if (over == PaymentStatus.CONFIRMED && known.isEmpty()) {
+          continue; // Money is always of a charge: such a payment does not exist.
+        }
+        Payment finished = payment(method, over, known);
+        PaymentCheck.Since since = since(Optional.empty(), Optional.of(announced));
+
+        assertThat(PaymentCheck.after(finished, since, announced))
+            .as(method + " " + over + " " + known)
+            .contains(new PaymentCheck(announced.plusSeconds(60), true));
+        assertThat(PaymentCheck.after(finished, since, announced.plus(Duration.ofHours(5))))
+            .as("without an answer each wait is as long as the time already spent")
+            .contains(new PaymentCheck(announced.plus(Duration.ofHours(10)), true));
+      }
+    }
+  }
+
+  /** The watch for late money is about the payment, and an announcement does not replace it. */
+  @Test
+  void anAnnouncementDoesNotEndTheWatchOfAPixThatIsOver() {
+    Payment expired = payment(PaymentMethod.PIX, PaymentStatus.EXPIRED, Optional.of(REFERENCE));
+    Instant announced = DEADLINE.plus(Duration.ofHours(3));
+    Instant lastLook = DEADLINE.plus(Duration.ofHours(24));
+    PaymentCheck.Since since = since(Optional.empty(), Optional.of(announced));
+
+    assertThat(PaymentCheck.after(expired, since, announced))
+        .contains(new PaymentCheck(announced.plusSeconds(60), false));
+    assertThat(PaymentCheck.after(expired, since, lastLook.minusSeconds(1)))
+        .contains(new PaymentCheck(lastLook, false));
+  }
+
+  /** After hours it was asked about once an hour; what was just announced is answered soon. */
+  @Test
+  void anOpenPaymentIsAskedAboutSoonAgainWhenItsChargeIsAnnounced() {
+    Payment open = payment(PaymentMethod.CREDIT_CARD, PaymentStatus.PROCESSING, noReference());
+    Instant announced = CREATED_AT.plus(Duration.ofDays(9));
+
+    assertThat(PaymentCheck.after(open, since(Optional.empty(), Optional.of(announced)), announced))
+        .contains(new PaymentCheck(announced.plusSeconds(60), false));
+  }
+
+  /** Of the two, the one that was said last is the one that may be answered soon. */
+  @Test
+  void theNewestReasonToAskIsTheOneThatCounts() {
+    Payment open = payment(PaymentMethod.CREDIT_CARD, PaymentStatus.PROCESSING, noReference());
+    Instant first = CREATED_AT.plus(Duration.ofHours(9));
+    Instant last = first.plusSeconds(600);
+    Instant now = last.plusSeconds(120);
+    PaymentCheck soon = new PaymentCheck(now.plusSeconds(120), false);
+
+    assertThat(PaymentCheck.after(open, since(Optional.of(first), Optional.of(last)), now))
+        .contains(soon);
+    assertThat(PaymentCheck.after(open, since(Optional.of(last), Optional.of(first)), now))
+        .contains(soon);
+  }
+
+  private static Optional<ProviderReference> noReference() {
+    return Optional.empty();
   }
 
   /** A card is never waiting for a payer, and never expires. */
@@ -229,7 +300,7 @@ class PaymentCheckTest {
   private static Optional<PaymentCheck> located(
       PaymentMethod method, PaymentStatus status, Instant located, Instant now) {
     return PaymentCheck.after(
-        payment(method, status, Optional.empty()), CREATED_AT, Optional.of(located), now);
+        payment(method, status, Optional.empty()), sinceLocated(located), now);
   }
 
   private static Instant next(PaymentStatus status, Instant now) {
@@ -239,7 +310,17 @@ class PaymentCheckTest {
   private static Optional<PaymentCheck> checkOf(
       PaymentMethod method, PaymentStatus status, Instant now) {
     return PaymentCheck.after(
-        payment(method, status, Optional.of(REFERENCE)), CREATED_AT, Optional.empty(), now);
+        payment(method, status, Optional.of(REFERENCE)),
+        since(Optional.empty(), Optional.empty()),
+        now);
+  }
+
+  private static PaymentCheck.Since sinceLocated(Instant located) {
+    return since(Optional.of(located), Optional.empty());
+  }
+
+  private static PaymentCheck.Since since(Optional<Instant> located, Optional<Instant> announced) {
+    return new PaymentCheck.Since(CREATED_AT, located, announced);
   }
 
   private static Payment payment(

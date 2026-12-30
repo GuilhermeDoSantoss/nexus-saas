@@ -109,3 +109,8 @@ entitlements-lookup-expirations-to-record|nexus|db/changelog/entitlements/plan-e
 payments-history-index|nexus|db/changelog/payments/payment-history.sql|9:7d965191acb8e48ee08b9f01e8441863
 payments-history-reads-divergences|nexus|db/changelog/payments/payment-history.sql|9:5b6512ccc403acbe4a9b2accbb1137fd
 payments-history-reads-treatments|nexus|db/changelog/payments/payment-history.sql|9:a154d23d552bde741d4eb1f0e0c3bd19
+payments-notifications-table|nexus|db/changelog/payments/payment-notifications.sql|9:ca2a307eb784ed46ccec8e7364bc46b8
+payments-identifier-index|nexus|db/changelog/payments/payment-notifications.sql|9:26d231e264190dac1510c5d4d31944ef
+payments-notification-lookup-reads|nexus|db/changelog/payments/payment-notifications.sql|9:0edcb8d4c5d3b8a15d90f1bb98c618c0
+payments-lookup-payment-of-charge|nexus|db/changelog/payments/payment-notifications.sql|9:82403a64845356d74a395d8d26a09a95
+payments-lookup-payment-by-identifier|nexus|db/changelog/payments/payment-notifications.sql|9:3370e71121a7e332d49d6ffef16d9265

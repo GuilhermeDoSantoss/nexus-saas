@@ -69,6 +69,28 @@ public final class PaymentFixture {
     return id;
   }
 
+  /**
+   * A card payment of {@code tenant} made with PagBank, by any of its members, whose creation was
+   * never answered: nobody knows its charge.
+   */
+  public static UUID withoutItsCharge(TenantId tenant) throws SQLException {
+    UUID id = UUID.randomUUID();
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            superuser.prepareStatement(
+                "insert into public.payments (tenant_id, id, requested_by, plan_code, period_days,"
+                    + " amount_cents, currency, method, status, provider, idempotency_key,"
+                    + " payload_hash) select tenant_id, ?, identity_id, 'PRO', 30, 4990, 'BRL',"
+                    + " 'CREDIT_CARD', 'PROCESSING', 'PAGBANK', ?, repeat('0', 64)"
+                    + " from public.memberships where tenant_id = ? limit 1")) {
+      statement.setObject(1, id);
+      statement.setString(2, "fixture-" + id);
+      statement.setObject(3, tenant.value());
+      assertThat(statement.executeUpdate()).as("an organization with a member").isEqualTo(1);
+    }
+    return id;
+  }
+
   /** Money that arrived for {@code payment} and that nobody dealt with yet; its identifier. */
   public static UUID diverged(TenantId tenant, UUID payment) throws SQLException {
     UUID id = UUID.randomUUID();

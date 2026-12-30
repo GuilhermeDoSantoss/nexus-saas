@@ -1,0 +1,671 @@
+package com.guilhermedosantoss.nexus.payments.application.usecase;
+
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.simultaneously;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
+import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
+import com.guilhermedosantoss.nexus.payments.application.dto.NotificationOutcome;
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentNotification;
+import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
+import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
+import com.guilhermedosantoss.nexus.payments.domain.payment.ReceivedMoney;
+import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
+import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
+import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException;
+import com.guilhermedosantoss.nexus.shared.domain.money.Money;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
+import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/**
+ * Notifications of the provider on PostgreSQL and as the runtime role (PAY-05), with payments made
+ * with the real provider's name and a provider that the test controls: which payment each one
+ * reaches, that it changes nothing by itself, and what the reconciliation does about it.
+ */
+@IntegrationTest
+class PaymentNotificationIntegrationTest extends PaymentJourney {
+
+  /** What the provider shows about charges that the simulated one does not know. */
+  private final Map<ProviderReference, ChargeObservation> shown = new ConcurrentHashMap<>();
+
+  private ReceivePaymentNotificationUseCase receive;
+
+  PaymentNotificationIntegrationTest() {
+    super(PaymentProvider.PAGBANK);
+  }
+
+  @BeforeEach
+  void theProviderSendsNotifications() {
+    receive =
+        new DefaultReceivePaymentNotificationUseCase(
+            PaymentProvider.PAGBANK, announcements, checks, systemAccess, transactions);
+    provider.whenAsked(reference -> {
+      asked.incrementAndGet();
+      ChargeObservation answer = shown.get(reference);
+      return answer == null ? provider.simulated(reference) : answer;
+    });
+  }
+
+  // ------------------------------------------------------------------------- a reason to ask
+
+  /** The message is not the confirmation: until the provider is asked, nobody has PRO. */
+  @ParameterizedTest
+  @EnumSource(PaymentMethod.class)
+  void aNotificationOnlyMakesThePaymentDue(PaymentMethod method) throws SQLException {
+    PaymentId payment = buy(method);
+    ProviderReference charge = chargeOf(payment);
+    List<String> before = PaymentFixture.of(a);
+    List<String> trail = events();
+    assertThat(nextCheck(payment).orElseThrow()).isAfter(Instant.now());
+
+    assertThat(announce(charge, payment)).isEqualTo(NotificationOutcome.RECORDED);
+
+    assertThat(PaymentFixture.of(a)).isEqualTo(before);
+    assertThat(events()).isEqualTo(trail);
+    assertThat(paidPeriods(a)).isEmpty();
+    assertThat(asked).hasValue(0);
+    assertThat(checks.due(100)).contains(due(a, payment));
+
+    assertThat(reconcile.execute(due(a, payment))).containsExactly(ConfirmationOutcome.ACTIVATED);
+
+    assertThat(PaymentFixture.of(a)).containsExactly(method + " CONFIRMED 4990 2");
+    assertThat(paidPeriods(a)).containsExactly(payment.toString());
+    assertThat(asked).as("the announced charge is its own: one question").hasValue(1);
+    assertThat(waiting(payment)).isEmpty();
+  }
+
+  /** The organization is suspended, and what it bought is still delivered. */
+  @Test
+  void aNotificationReachesASuspendedOrganization() throws SQLException {
+    PaymentId payment = buy(PaymentMethod.PIX);
+    TenantAccessScenario.suspend(a);
+
+    assertThat(announce(chargeOf(payment), payment)).isEqualTo(NotificationOutcome.RECORDED);
+
+    assertThat(reconcile.execute(due(a, payment))).containsExactly(ConfirmationOutcome.ACTIVATED);
+  }
+
+  /** A message that lies about the state only costs a question. */
+  @Test
+  void aChargeThatTheProviderStillShowsAsUnpaidChangesNothing() throws SQLException {
+    provider.follow(SimulatedScenario.PENDING);
+    PaymentId payment = buy(PaymentMethod.PIX);
+
+    announce(chargeOf(payment), payment);
+
+    assertThat(reconcile.execute(due(a, payment))).containsExactly(ConfirmationOutcome.UNCHANGED);
+    assertThat(PaymentFixture.of(a)).containsExactly("PIX AWAITING_PAYMENT 4990 1");
+    assertThat(waiting(payment)).as("it was answered about").isEmpty();
+    assertThat(nextCheck(payment)).as("and is still being asked about").isPresent();
+  }
+
+  /** The provider announces each change, so two messages a second apart are one question. */
+  @Test
+  void aMessageRightAfterAQuestionWaitsForThePause() throws SQLException {
+    provider.follow(SimulatedScenario.PENDING);
+    PaymentId payment = buy(PaymentMethod.PIX);
+    isDue(payment);
+    reconcile.execute(due(a, payment));
+    Instant asked = lastCheck(payment).orElseThrow();
+    assertThat(nextCheck(payment).orElseThrow()).isAfter(asked.plusSeconds(15));
+
+    announce(chargeOf(payment), payment);
+
+    assertThat(nextCheck(payment)).contains(asked.plusSeconds(15));
+  }
+
+  // ---------------------------------------------------------------- the charge that was lost
+
+  /** The only automatic way to a payment whose creation was never answered (ADR-007, section 3). */
+  @ParameterizedTest
+  @EnumSource(PaymentMethod.class)
+  void theLostChargeComesBackAndActivatesPro(PaymentMethod method) throws SQLException {
+    provider.follow(SimulatedScenario.TIMEOUT);
+    PaymentId payment = buy(method);
+    ProviderReference lost = order();
+    shown.put(lost, paid(payment, lost));
+    assertThat(PaymentFixture.of(a)).containsExactly(method + " PROCESSING 4990 1");
+
+    assertThat(announce(lost, payment)).isEqualTo(NotificationOutcome.RECORDED);
+    assertThat(PaymentFixture.of(a)).containsExactly(method + " PROCESSING 4990 1");
+    assertThat(reconcile.execute(due(a, payment)))
+        .as("then the payment itself, which is confirmed by now")
+        .containsExactly(ConfirmationOutcome.ACTIVATED, ConfirmationOutcome.UNCHANGED);
+
+    assertThat(chargeOf(payment)).isEqualTo(lost);
+    assertThat(historyOf(payment)).endsWith("PROCESSING", "CONFIRMED");
+    assertThat(paidPeriods(a)).containsExactly(payment.toString());
+    assertThat(asked).as("the provider is not asked twice").hasValue(1);
+  }
+
+  /** The card was refused, and nobody of the organization had a way to know. */
+  @Test
+  void theLostChargeThatWasRefusedFreesTheOrganizationToBuyAgain() throws SQLException {
+    PaymentId card = lostCard();
+    ProviderReference lost = order();
+    shown.put(lost, new ChargeObservation.Declined(card));
+
+    announce(lost, card);
+
+    assertThat(reconcile.execute(due(a, card))).contains(ConfirmationOutcome.CLOSED_UNPAID);
+    assertThat(buy(PaymentMethod.PIX)).isNotEqualTo(card);
+  }
+
+  /**
+   * The Pix was given as unpaid, and the message says that its code is being paid. The provider may
+   * take a moment to show it, and nobody would look at that payment again.
+   */
+  @Test
+  void aChargeStillBeingDecidedKeepsAFinishedPaymentLookedAt() throws SQLException {
+    PaymentId pix = lostPixThatExpired();
+    ProviderReference lost = order();
+    shown.put(lost, new ChargeObservation.Pending(pix));
+    announce(lost, pix);
+    isDue(pix);
+
+    assertThat(reconcile.execute(due(a, pix))).containsExactly(ConfirmationOutcome.NOT_KNOWN);
+    assertThat(waiting(pix)).containsExactly(lost.value());
+    assertThat(nextCheck(pix)).isPresent();
+
+    shown.put(lost, paid(pix, lost));
+    isDue(pix);
+    assertThat(reconcile.execute(due(a, pix)))
+        .containsExactly(ConfirmationOutcome.DIVERGENCE_RECORDED);
+    assertThat(reasonsOf(pix)).containsExactly("LATE_PAYMENT");
+    assertThat(waiting(pix)).isEmpty();
+  }
+
+  /** Somebody looked at the provider's panel. That is worth a question, whatever else waits. */
+  @Test
+  void theChargeThatAPersonLocatedIsAskedAboutWhileAnotherHasNoAnswer() throws SQLException {
+    PaymentId card = lostCard();
+    announce(order(), card);
+    ProviderReference right = order();
+    shown.put(right, paid(card, right));
+    located(card, right);
+    isDue(card);
+
+    assertThat(reconcile.execute(due(a, card)))
+        .containsExactly(ConfirmationOutcome.NOT_KNOWN, ConfirmationOutcome.ACTIVATED);
+    assertThat(chargeOf(card)).isEqualTo(right);
+  }
+
+  /**
+   * Its money may be in the charge that nobody could be asked about, so the clock alone does not
+   * give the Pix as unpaid. A person cannot end a Pix, so this cannot last for ever either.
+   */
+  @Test
+  void anAnnouncedChargeWithoutAnAnswerHoldsAPixForADay() throws SQLException {
+    provider.follow(SimulatedScenario.TIMEOUT);
+    PaymentId pix = buy(PaymentMethod.PIX);
+    passed(pix, Duration.ofMinutes(40));
+    ProviderReference unknown = order();
+    announce(unknown, pix);
+    located(pix, order());
+    isDue(pix);
+
+    assertThat(reconcile.execute(due(a, pix)))
+        .containsExactly(ConfirmationOutcome.NOT_KNOWN, ConfirmationOutcome.NOT_KNOWN);
+    assertThat(PaymentFixture.of(a)).containsExactly("PIX PROCESSING 4990 1");
+
+    update(
+        "update public.payment_notifications set received_at = received_at - interval '1 day'"
+            + " where payment_id = ?",
+        pix.value());
+    isDue(pix);
+    assertThat(reconcile.execute(due(a, pix)))
+        .containsExactly(ConfirmationOutcome.NOT_KNOWN, ConfirmationOutcome.CLOSED_UNPAID);
+    assertThat(waiting(pix)).as("it is still to be asked about").containsExactly(unknown.value());
+    assertThat(nextCheck(pix)).isPresent();
+  }
+
+  /**
+   * Whoever knows the identifier of a payment, and could sign, names a charge of somebody else. The
+   * provider says whose it is, and the payment keeps waiting for its own.
+   */
+  @Test
+  void theChargeOfAnotherPaymentIsNotTiedToTheOneThatTheMessageNames() throws SQLException {
+    PaymentId card = lostCard();
+    ProviderReference ofSomebodyElse = order();
+    shown.put(ofSomebodyElse, paid(PaymentId.generate(), ofSomebodyElse));
+
+    announce(ofSomebodyElse, card);
+
+    assertThat(reconcile.execute(due(a, card)))
+        .containsExactly(ConfirmationOutcome.UNCHANGED, ConfirmationOutcome.NOT_KNOWN);
+    assertThat(PaymentFixture.texts(REFERENCE_OF, card.value())).containsExactly((String) null);
+    assertThat(paidPeriods(a)).isEmpty();
+    assertThat(divergencesOf(card)).isEmpty();
+    assertThat(waiting(card)).isEmpty();
+    assertThat(nextCheck(card)).isPresent();
+  }
+
+  /** The provider was faster than its own answer to the creation: the row has no charge yet. */
+  @Test
+  void aNotificationThatArrivesBeforeTheCreationIsAnsweredIsNotLost() throws SQLException {
+    provider.beforeAnsweringACreation(outcome -> {
+      ProviderReference charge = outcome.chargeReference().orElseThrow();
+      ChargeObservation.Answer answer = (ChargeObservation.Answer) provider.simulated(charge);
+      assertThat(announce(charge, answer.payment())).isEqualTo(NotificationOutcome.RECORDED);
+    });
+
+    PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
+
+    assertThat(waiting(payment)).containsExactly(chargeOf(payment).value());
+    assertThat(reconcile.execute(due(a, payment))).containsExactly(ConfirmationOutcome.ACTIVATED);
+    assertThat(paidPeriods(a)).containsExactly(payment.toString());
+  }
+
+  /** Even the money may be faster. What the creation hears afterwards takes nothing back. */
+  @ParameterizedTest
+  @EnumSource(PaymentMethod.class)
+  void aPaymentConfirmedBeforeItsCreationIsAnsweredStaysConfirmed(PaymentMethod method)
+      throws SQLException {
+    provider.beforeAnsweringACreation(outcome -> {
+      ProviderReference charge = outcome.chargeReference().orElseThrow();
+      PaymentId payment = ((ChargeObservation.Answer) provider.simulated(charge)).payment();
+      announce(charge, payment);
+      assertThat(reconcile.execute(due(a, payment)))
+          .containsExactly(ConfirmationOutcome.ACTIVATED, ConfirmationOutcome.UNCHANGED);
+    });
+
+    PaymentId payment = buy(method);
+
+    assertThat(historyOf(payment)).containsExactly("CREATED", "PROCESSING", "CONFIRMED");
+    assertThat(paidPeriods(a)).containsExactly(payment.toString());
+    assertThat(chargeOf(payment).value()).startsWith("SIM-PAID-");
+    assertThat(divergencesOf(payment)).isEmpty();
+  }
+
+  // ----------------------------------------------------------- repeated, late and out of order
+
+  /** The provider does not publish when it repeats a message: any number has to be harmless. */
+  @RepeatedTest(5)
+  void eightTimesTheSameMessageAreOneChargeToAskAbout() throws Exception {
+    provider.follow(SimulatedScenario.TIMEOUT);
+    PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
+    ProviderReference lost = order();
+
+    assertThat(simultaneously(8, i -> announce(lost, payment)))
+        .containsOnly(NotificationOutcome.RECORDED);
+
+    assertThat(waiting(payment)).containsExactly(lost.value());
+  }
+
+  /** Messages and workers at once, on a payment that did not know its charge: one period. */
+  @RepeatedTest(5)
+  void messagesAndWorkersAtTheSameMomentActivateOnce() throws Exception {
+    provider.follow(SimulatedScenario.TIMEOUT);
+    PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
+    ProviderReference lost = order();
+    shown.put(lost, paid(payment, lost));
+    announce(lost, payment);
+
+    simultaneously(
+        12, i -> i % 2 == 0 ? announce(lost, payment) : reconcile.execute(due(a, payment)));
+    isDue(payment);
+    reconcile.execute(due(a, payment));
+
+    assertThat(paidPeriods(a)).containsExactly(payment.toString());
+    assertThat(PaymentFixture.of(a)).containsExactly("CREDIT_CARD CONFIRMED 4990 3");
+    assertThat(divergencesOf(payment)).isEmpty();
+    assertThat(events()).filteredOn("payment.confirmed SYSTEM"::equals).hasSize(1);
+    assertThat(waiting(payment)).isEmpty();
+  }
+
+  /** The payment is over and was forgotten. The message brings it back for one question. */
+  @Test
+  void aMessageAboutAConfirmedPaymentIsOneMoreQuestionAndNothingElse() throws SQLException {
+    PaymentId payment = paid();
+    isDue(payment);
+    assertThat(reconcile.execute(due(a, payment))).isEmpty();
+    assertThat(nextCheck(payment)).isEmpty();
+    List<String> trail = events();
+
+    assertThat(announce(chargeOf(payment), payment)).isEqualTo(NotificationOutcome.RECORDED);
+    assertThat(nextCheck(payment).orElseThrow())
+        .isBetween(Instant.now().minusSeconds(5), Instant.now().plusSeconds(15));
+    isDue(payment);
+
+    assertThat(reconcile.execute(due(a, payment))).containsExactly(ConfirmationOutcome.UNCHANGED);
+    assertThat(nextCheck(payment)).as("forgotten again").isEmpty();
+    assertThat(events()).isEqualTo(trail);
+    assertThat(paidPeriods(a)).hasSize(1);
+  }
+
+  /** One question for each announcement: none without it, and another when it comes again. */
+  @Test
+  void aChargeIsAskedAboutOnceForEachTimeItIsAnnounced() throws SQLException {
+    PaymentId payment = paid();
+    ProviderReference charge = chargeOf(payment);
+    asked.set(0);
+
+    for (int announcements = 1; announcements <= 2; announcements++) {
+      announce(charge, payment);
+      isDue(payment);
+      assertThat(reconcile.execute(due(a, payment))).containsExactly(ConfirmationOutcome.UNCHANGED);
+      assertThat(asked).hasValue(announcements);
+
+      isDue(payment);
+      assertThat(reconcile.execute(due(a, payment))).as("already answered").isEmpty();
+      assertThat(asked).hasValue(announcements);
+    }
+  }
+
+  /** The payer paid the code of a Pix that the organization had already given up. */
+  @Test
+  void aMessageAboutLateMoneyRecordsTheDivergenceWithoutWaitingForTheWatch() throws SQLException {
+    PaymentId pix = buy(PaymentMethod.PIX);
+    provider.follow(SimulatedScenario.DECLINED);
+    buy(PaymentMethod.CREDIT_CARD);
+
+    announce(chargeOf(pix), pix);
+
+    assertThat(reconcile.execute(due(a, pix)))
+        .containsExactly(ConfirmationOutcome.DIVERGENCE_RECORDED);
+    assertThat(reasonsOf(pix)).containsExactly("LATE_PAYMENT");
+    assertThat(paidPeriods(a)).isEmpty();
+  }
+
+  /** The creation was repeated and the provider made both charges. Both were paid. */
+  @Test
+  void aSecondPaidChargeOfTheSamePaymentIsADivergenceAndNotASecondPeriod() throws SQLException {
+    PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
+    ProviderReference second = order();
+    shown.put(second, paid(payment, second));
+
+    announce(second, payment);
+
+    assertThat(reconcile.execute(due(a, payment)))
+        .containsExactly(ConfirmationOutcome.DIVERGENCE_RECORDED, ConfirmationOutcome.ACTIVATED);
+    assertThat(reasonsOf(payment)).containsExactly("ANOTHER_CHARGE");
+    assertThat(paidPeriods(a)).containsExactly(payment.toString());
+    assertThat(chargeOf(payment)).as("it keeps its own").isNotEqualTo(second);
+  }
+
+  /** What was asked before the message arrived does not answer it. */
+  @Test
+  void aChargeAnnouncedAgainWhileItIsBeingAskedAboutIsAskedAboutAgain() throws SQLException {
+    PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
+    ProviderReference charge = chargeOf(payment);
+    announce(charge, payment);
+    provider.whenAsked(reference -> {
+      if (asked.incrementAndGet() == 1) {
+        announce(charge, payment);
+        return new ChargeObservation.Pending(payment);
+      }
+      return paid(payment, charge);
+    });
+
+    assertThat(reconcile.execute(due(a, payment))).containsExactly(ConfirmationOutcome.UNCHANGED);
+
+    assertThat(waiting(payment)).containsExactly(charge.value());
+    assertThat(nextCheck(payment).orElseThrow()).isBefore(Instant.now().plusSeconds(16));
+    isDue(payment);
+    assertThat(reconcile.execute(due(a, payment))).containsExactly(ConfirmationOutcome.ACTIVATED);
+    assertThat(waiting(payment)).isEmpty();
+  }
+
+  /** One charge that nobody can make sense of does not hide the money of the next. */
+  @Test
+  void aQuestionThatFailsDoesNotSilenceTheOthers() throws SQLException {
+    PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
+    ProviderReference own = chargeOf(payment);
+    ProviderReference second = order();
+    shown.put(own, paid(PaymentId.generate(), own));
+    shown.put(second, paid(payment, second));
+    announce(own, payment);
+    announce(second, payment);
+
+    assertThatThrownBy(() -> reconcile.execute(due(a, payment)))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    assertThat(reasonsOf(payment)).containsExactly("ANOTHER_CHARGE");
+    assertThat(waiting(payment)).containsExactly(own.value());
+    assertThat(nextCheck(payment)).isPresent();
+  }
+
+  /**
+   * Six questions to a slow provider may last longer than the time until the next check. A message
+   * that arrives then finds the payment due already and moves nothing, and the worker that ends the
+   * last look must not take that check away.
+   */
+  @Test
+  void aCheckWhoseTimeHasComeIsNotTakenAwayByTheEndOfTheLastLook() throws SQLException {
+    PaymentId payment = paid();
+    Instant past = Instant.now().minusSeconds(60).truncatedTo(ChronoUnit.MICROS);
+    TenantContext context = new TenantContext(a, Optional.empty());
+    transactions.run(
+        context, () -> checks.schedule(a, payment, past.minusSeconds(60), Optional.of(past)));
+    announce(chargeOf(payment), payment);
+    assertThat(nextCheck(payment)).contains(past);
+
+    transactions.run(context, () -> checks.finish(a, payment, past));
+
+    assertThat(nextCheck(payment)).contains(past);
+  }
+
+  // ------------------------------------------------------------------- what is not a payment
+
+  @Test
+  void aChargeOfNoPaymentWritesNothing() throws SQLException {
+    String rows = "select count(*) from public.payment_notifications";
+    List<String> before = PaymentFixture.texts(rows);
+
+    assertThat(announce(order(), PaymentId.generate()))
+        .isEqualTo(NotificationOutcome.UNKNOWN_CHARGE);
+    assertThat(receive.execute(new PaymentNotification(order(), Optional.empty())))
+        .isEqualTo(NotificationOutcome.UNKNOWN_CHARGE);
+
+    assertThat(PaymentFixture.texts(rows)).isEqualTo(before);
+  }
+
+  /** A laboratory's payment is not of the provider that sends the message. */
+  @Test
+  void aPaymentMadeWithAnotherProviderIsNotReached() throws SQLException {
+    UUID simulated = PaymentFixture.confirmed(a, Instant.now());
+
+    assertThat(announce(new ProviderReference("fixture-" + simulated), new PaymentId(simulated)))
+        .isEqualTo(NotificationOutcome.UNKNOWN_CHARGE);
+  }
+
+  /** The charge decides which organization it is, whatever else the message says. */
+  @Test
+  void theOrganizationComesFromTheChargeAndNotFromTheMessage() throws SQLException {
+    TenantId b = plans.organizationOnFree("Outra");
+    TenantAccess ownerOfB = owner(b);
+    PaymentId ofA = buy(PaymentMethod.PIX);
+    PaymentId ofB = buy(ownerOfB, PaymentMethod.PIX);
+
+    assertThat(announce(chargeOf(ofA), ofB)).isEqualTo(NotificationOutcome.RECORDED);
+
+    assertThat(waiting(ofA)).containsExactly(chargeOf(ofA).value());
+    assertThat(waiting(ofB)).isEmpty();
+    assertThat(nextCheck(ofB).orElseThrow()).isAfter(Instant.now().plusSeconds(20));
+  }
+
+  /** Our identifier alone has to lead to one payment, whatever the organization. */
+  @Test
+  void noTwoOrganizationsHaveAPaymentWithTheSameIdentifier() throws SQLException {
+    PaymentId ofA = buy(PaymentMethod.PIX);
+    TenantId b = plans.organizationOnFree("Outra");
+
+    assertThatThrownBy(() -> PaymentFixture.texts(COPY, b.value(), ofA.value()))
+        .isInstanceOf(SQLException.class)
+        .hasMessageContaining("payments_identifier_once");
+  }
+
+  /** The payment's own charge is always asked about, however full the list is. */
+  @Test
+  void chargesWithoutAnAnswerAreBoundedAndNeverPutTheRealOneAside() throws SQLException {
+    PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
+    ProviderReference first = order();
+    announce(first, payment);
+    for (int i = 0; i < 4; i++) {
+      assertThat(announce(order(), payment)).isEqualTo(NotificationOutcome.RECORDED);
+    }
+
+    assertThat(announce(order(), payment)).isEqualTo(NotificationOutcome.TOO_MANY_CHARGES);
+    assertThat(announce(first, payment)).as("known").isEqualTo(NotificationOutcome.RECORDED);
+    assertThat(announce(chargeOf(payment), payment)).isEqualTo(NotificationOutcome.RECORDED);
+    assertThat(waiting(payment)).hasSize(6);
+
+    assertThat(reconcile.execute(due(a, payment)))
+        .containsOnlyOnce(ConfirmationOutcome.ACTIVATED)
+        .hasSize(6);
+    assertThat(waiting(payment)).as("the provider did not know the others").hasSize(5);
+    assertThat(nextCheck(payment)).as("so they are still to be asked about").isPresent();
+  }
+
+  /** A stranger's charge does not take the place of a check that is already soon. */
+  @Test
+  void aChargeThatDoesNotFitDoesNotMakeThePaymentDue() throws SQLException {
+    PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
+    for (int i = 0; i < 5; i++) {
+      announce(order(), payment);
+    }
+    reconcile.execute(due(a, payment));
+    assertThat(waiting(payment)).hasSize(5);
+    Instant next = nextCheck(payment).orElseThrow();
+
+    assertThat(announce(order(), payment)).isEqualTo(NotificationOutcome.TOO_MANY_CHARGES);
+
+    assertThat(nextCheck(payment)).contains(next);
+  }
+
+  /** The limit is about what is still to be asked. A charge that was answered about is done. */
+  @Test
+  void anAnsweredChargeLeavesItsPlaceToAnother() throws SQLException {
+    PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
+    for (int i = 0; i < 5; i++) {
+      ProviderReference refused = order();
+      shown.put(refused, new ChargeObservation.Declined(payment));
+      announce(refused, payment);
+    }
+    reconcile.execute(due(a, payment));
+    assertThat(waiting(payment)).isEmpty();
+
+    assertThat(announce(order(), payment)).isEqualTo(NotificationOutcome.RECORDED);
+  }
+
+  /** The two lookups work without an organization. What was announced is only of one. */
+  @Test
+  void whatWasAnnouncedIsReachedOnlyInATransactionOfItsOrganization() throws SQLException {
+    PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
+    ProviderReference charge = chargeOf(payment);
+
+    assertThatExceptionOfType(TenantTransactionViolationException.class)
+        .isThrownBy(() -> announcements.announce(a, payment, charge, 5));
+    assertThatExceptionOfType(TenantTransactionViolationException.class)
+        .isThrownBy(() -> announcements.unanswered(a, payment));
+    assertThatExceptionOfType(TenantTransactionViolationException.class)
+        .isThrownBy(() -> announcements.answered(a, payment, charge, Instant.now()));
+  }
+
+  /** The value goes into the address of a request, so the table refuses what is not one. */
+  @ParameterizedTest
+  @ValueSource(strings = {"", "a/b", "a b", "../orders", "a?b"})
+  void theTableRefusesWhatIsNotAReference(String unusable) throws SQLException {
+    PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
+
+    assertThatThrownBy(() -> PaymentFixture.texts(WRITE, a.value(), payment.value(), unusable))
+        .isInstanceOfSatisfying(
+            SQLException.class, refusal -> assertThat(refusal.getSQLState()).isEqualTo("23514"));
+    assertThatThrownBy(
+            () -> PaymentFixture.texts(WRITE, a.value(), payment.value(), "a".repeat(65)))
+        .isInstanceOfSatisfying(
+            SQLException.class, refusal -> assertThat(refusal.getSQLState()).isEqualTo("23514"));
+    assertThat(PaymentFixture.texts(WRITE, a.value(), payment.value(), "a".repeat(64))).hasSize(1);
+  }
+
+  // --------------------------------------------------------------------------------- the scenario
+
+  /** The same payment in another organization, with a charge of its own. */
+  private static final String COPY =
+      "insert into public.payments"
+          + " select (jsonb_populate_record(p, jsonb_build_object("
+          + "   'tenant_id', ?::uuid, 'provider_reference', 'another-charge'))).*"
+          + " from public.payments p where p.id = ? returning id::text";
+
+  private static final String WRITE =
+      "insert into public.payment_notifications (tenant_id, payment_id, provider_reference)"
+          + " values (?, ?, ?) returning provider_reference";
+
+  private static final String REFERENCE_OF =
+      "select provider_reference from public.payments where id = ?";
+
+  private NotificationOutcome announce(ProviderReference charge, PaymentId payment) {
+    return receive.execute(new PaymentNotification(charge, Optional.of(payment)));
+  }
+
+  /** An order that the platform never heard of. */
+  private static ProviderReference order() {
+    return new ProviderReference("ORDE_" + UUID.randomUUID());
+  }
+
+  private static ChargeObservation paid(PaymentId payment, ProviderReference charge) {
+    return new ChargeObservation.Paid(new ReceivedMoney(payment, charge, Money.brl(4990)));
+  }
+
+  private static ProviderReference chargeOf(PaymentId payment) throws SQLException {
+    return new ProviderReference(PaymentFixture.texts(REFERENCE_OF, payment.value()).getFirst());
+  }
+
+  /** A Pix whose creation was never answered, given as unpaid and forgotten. */
+  private PaymentId lostPixThatExpired() throws SQLException {
+    provider.follow(SimulatedScenario.TIMEOUT);
+    PaymentId pix = buy(PaymentMethod.PIX);
+    passed(pix, Duration.ofMinutes(40));
+    assertThat(reconcile.execute(due(a, pix))).containsExactly(ConfirmationOutcome.CLOSED_UNPAID);
+    isDue(pix);
+    assertThat(reconcile.execute(due(a, pix))).isEmpty();
+    assertThat(nextCheck(pix)).isEmpty();
+    return pix;
+  }
+
+  /**
+   * What an operator leaves here, without the operator ({@code PaymentTreatmentIntegrationTest}).
+   */
+  private static void located(PaymentId payment, ProviderReference charge) throws SQLException {
+    update(
+        "update public.payment_checks set located_charge = ?, located_at = clock_timestamp()"
+            + " where payment_id = ?",
+        charge.value(),
+        payment.value());
+  }
+
+  /** The charges of {@code payment} that wait for an answer. */
+  private static List<String> waiting(PaymentId payment) throws SQLException {
+    return PaymentFixture.texts(
+        "select provider_reference from public.payment_notifications"
+            + " where payment_id = ? and answered_at is null order by received_at",
+        payment.value());
+  }
+
+  private static List<String> reasonsOf(PaymentId payment) throws SQLException {
+    return PaymentFixture.texts(
+        "select reason from public.payment_divergences where payment_id = ?", payment.value());
+  }
+}

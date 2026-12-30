@@ -19,8 +19,10 @@ import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.Simulated
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.DuePayment;
+import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
@@ -72,6 +74,7 @@ abstract class PaymentJourney {
   @Autowired ActivateSubscriptionUseCase activation;
   @Autowired PaymentStore store;
   @Autowired PaymentCheckQueue checks;
+  @Autowired NotifiedCharges announcements;
   @Autowired PaymentDivergenceLog divergences;
   @Autowired RecordAuditEventUseCase audit;
   @Autowired TenantAccessResolver resolver;
@@ -80,7 +83,7 @@ abstract class PaymentJourney {
   @Autowired MembershipRepository memberships;
   @Autowired IdentityRegistry identities;
 
-  final ControlledPaymentGateway provider = new ControlledPaymentGateway();
+  final ControlledPaymentGateway provider;
   final AtomicInteger asked = new AtomicInteger();
 
   TenantAccessScenario scenario;
@@ -89,6 +92,15 @@ abstract class PaymentJourney {
   ReconcilePaymentUseCase reconcile;
   TenantId a;
   TenantAccess owner;
+
+  PaymentJourney() {
+    this(PaymentProvider.SIMULATED);
+  }
+
+  /** For what depends on which provider the payments were made with. */
+  PaymentJourney(PaymentProvider name) {
+    this.provider = new ControlledPaymentGateway(name);
+  }
 
   /**
    * The database is shared, and the list of what is due has a limit of its own, whatever the caller
@@ -124,6 +136,7 @@ abstract class PaymentJourney {
             systemAccess,
             transactions,
             checks,
+            announcements,
             store,
             new DefaultConfirmPaymentUseCase(
                 transactions,

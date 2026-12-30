@@ -216,35 +216,44 @@ Persistida no banco, protegida por constraint única `(tenant_id, idempotency_ke
 | Mesma chave, payload diferente | `409` |
 | Duas requisições simultâneas com a mesma chave | Uma insere; a outra lê a existente (`on conflict do nothing` + releitura) |
 | Clique duplo / retry HTTP | Coberto pelas linhas acima; o frontend também bloqueia o botão |
-| Notificação duplicada | Deduplicada por identificador do evento/cobrança; processamento idempotente |
+| Notificação duplicada | A mesma linha de `payment_notifications`, uma por cobrança: a mensagem oficial não traz identificador de evento. Processamento idempotente |
 | Confirmação concorrente | Lock na linha do pagamento; a segunda encontra `CONFIRMED` e vira no-op |
 
 ## 7. Notificações financeiras (webhook de entrada)
 
-Endpoint isolado: `POST /webhooks/payments/pagbank` — sem sessão, sem CSRF, corpo limitado,
+Endpoint isolado: `POST /webhooks/payments/pagbank` — sem sessão, dispensado de CSRF (só ele), corpo limitado,
 rate limit, resposta rápida.
 
-1. Validar a autenticidade pelo **mecanismo oficial do provedor** **[validar]**, sobre o corpo
-   bruto. **É proibido inventar esquema HMAC ou qualquer assinatura não documentada pelo
-   provedor.** Notificação não autêntica → rejeitar e registrar log de segurança (sem payload).
-2. Extrair apenas o identificador da cobrança no provedor.
+1. Validar a autenticidade pelo **mecanismo oficial do provedor**, sobre o corpo
+   bruto (`PagBankAuthenticity`). A instalação nomeia **um** em `NEXUS_PAGBANK_NOTIFICATION_PROOF`; o da API de
+   Pedidos é `x-authenticity-token`, e qual a conta entrega de fato, **[validar]**. É proibido aceitar um mecanismo
+   alternativo só porque a credencial dele existe, e nenhum formato de mensagem é aceito sem prova.
+   **É proibido inventar esquema HMAC ou qualquer assinatura não documentada pelo provedor.** Notificação não autêntica → rejeitar e registrar log de segurança (sem payload).
+2. Extrair apenas dois identificadores: o da cobrança no provedor e o nosso. Estado e valor da mensagem
+   não são lidos.
 3. Localizar a cobrança interna por **lookup restrito** (função `SECURITY DEFINER` de
-   propósito único: referência do provedor → `tenant_id` + `payment_id`). **O tenant vem dessa
-   associação interna**, nunca de campo do payload.
-4. **Consultar o provedor de forma autenticada** e validar, contra a cobrança original:
+   propósito único: referência do provedor → `tenant_id` + `payment_id`; sem ela, o nosso
+   identificador). **O tenant vem dessa associação interna**, nunca de campo do payload.
+4. Anotar a cobrança em `payment_notifications`, antecipar a consulta na mesma transação e responder. O
+   endpoint **não chama o provedor**: quem pergunta é a rotina do `PAY-06`.
+5. **Consultar o provedor de forma autenticada** e validar, contra a cobrança original:
    referência, identificador do pagamento, **valor**, **moeda**, **status**, conta do recebedor
    quando aplicável e associação com a contratação.
-5. Aplicar a transição e, se confirmado, ativar o PRO (seção 8).
-6. Responder sucesso apenas quando o evento foi processado ou persistido de forma durável para
-   processamento; caso contrário, erro, para o provedor reenviar **[validar: política de
-   reenvio]**.
+6. Aplicar a transição e, se confirmado, ativar o PRO (seção 8).
+7. Responder sucesso apenas quando a cobrança foi anotada de forma durável, ou quando reenviar não
+   mudaria nada (cobrança desconhecida, evento posterior à venda); caso contrário, erro, para o
+   provedor reenviar **[validar: política de reenvio]**.
 
 - Divergência de valor ou moeda → **não confirmar**, registrar log de segurança e alertar.
-- Cobrança desconhecida → responder sem revelar detalhes; log de segurança.
-- O mesmo passo 4 é acionado pela reconciliação periódica (`PAY-06`), que não depende de notificação:
+- Cobrança desconhecida → responder como a qualquer outra, sem revelar que não existe; contada na métrica.
+- O mesmo passo 5 é acionado pela reconciliação periódica (`PAY-06`), que não depende de notificação:
   o webhook acelera; a consulta autenticada é a autoridade. A leitura do pagamento pelo cliente nunca
   chama o provedor: antecipa a próxima consulta da rotina, com pausa mínima. Quem consulta marca a
   consulta seguinte **antes** de chamar o provedor.
+- Uma cobrança anunciada só é dada por respondida com uma resposta que encerra o assunto. "Ainda em decisão" não
+  encerra o de um pagamento já finalizado sem dinheiro, nem o de uma segunda cobrança: ninguém mais olharia para elas.
+- A falha de uma consulta não impede as outras do mesmo pagamento. O que só o log conta (um estorno visto na consulta)
+  é escrito onde é encontrado, antes de qualquer passo que possa falhar.
 
 ## 8. Ativação do PRO (uma unidade transacional)
 
@@ -258,7 +267,7 @@ rate limit, resposta rápida.
 7. Commit.
 
 Falha em qualquer passo → rollback completo; a cobrança permanece confirmável e a
-reconciliação tenta novamente. A consulta ao provedor (seção 7, passo 4) acontece **antes** de
+reconciliação tenta novamente. A consulta ao provedor (seção 7, passo 5) acontece **antes** de
 abrir essa transação.
 
 Garantia a provar em teste: N confirmações concorrentes ou repetidas resultam em **exatamente

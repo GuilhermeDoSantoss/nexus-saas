@@ -139,28 +139,38 @@ class ArchitectureRulesDetectionTest {
         arguments(
             named(
                 "controller starting a routine of the platform",
-                VIOLATING_RULES.routinesAreStartedOnlyByTheirSchedule()),
+                VIOLATING_RULES.routinesAreStartedOnlyFromTheirOwnAdapter()),
             "RoutineStartingController"),
         arguments(
             named(
                 "another module listing payments of every organization",
-                VIOLATING_RULES.routinesAreStartedOnlyByTheirSchedule()),
+                VIOLATING_RULES.routinesAreStartedOnlyFromTheirOwnAdapter()),
             "EveryOrganizationListingUseCase"),
         arguments(
             named(
                 "controller starting the second routine of the platform",
-                VIOLATING_RULES.routinesAreStartedOnlyByTheirSchedule()),
+                VIOLATING_RULES.routinesAreStartedOnlyFromTheirOwnAdapter()),
             "ExpirationStartingController"),
         arguments(
             named(
                 "controller listing the organizations whose plan ended",
-                VIOLATING_RULES.routinesAreStartedOnlyByTheirSchedule()),
+                VIOLATING_RULES.routinesAreStartedOnlyFromTheirOwnAdapter()),
             "ExpirationListingController"),
         arguments(
             named(
                 "schedule of a module starting the routine of another",
-                VIOLATING_RULES.routinesAreStartedOnlyByTheirSchedule()),
+                VIOLATING_RULES.routinesAreStartedOnlyFromTheirOwnAdapter()),
             "ForeignRoutineSchedule"),
+        arguments(
+            named(
+                "controller writing down a notification of the payment provider",
+                VIOLATING_RULES.routinesAreStartedOnlyFromTheirOwnAdapter()),
+            "NotificationForgingController"),
+        arguments(
+            named(
+                "adapter of the notifications starting the reconciliation",
+                VIOLATING_RULES.routinesAreStartedOnlyFromTheirOwnAdapter()),
+            "ReconcilingNotificationAdapter"),
         arguments(
             named(
                 "another use case of the second module with a routine asking for its context",

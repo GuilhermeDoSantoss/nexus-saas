@@ -297,6 +297,14 @@ Desligar uma delas num arquivo exige justificativa no PR.
 - Playwright cobre: login, onboarding, troca de organização, membros e convites, projetos e
   tarefas, limite do FREE, checkout (com adapter simulado), acesso negado e erros HTTP.
 - Sem espera por tempo fixo; seletores por role/label acessível.
+- Botão que fecha um diálogo (as respostas de uma pergunta de confirmação e o "Fechar") é
+  acionado com `pressToClose` (`tests/e2e/support/dialogs.js`), e não com um clique direto: o
+  Bootstrap ignora o pedido de fechar enquanto o diálogo abre, e a abertura começa com o botão
+  parado por alguns milissegundos, o que o Playwright toma por pronto. Escape logo depois de abrir
+  espera por `waitUntilOpen` ou pelo foco que o diálogo recebe. Botão que envia um formulário não
+  precisa disso. A espera é pelo evento de abertura do próprio Bootstrap (`shown.bs.modal`), e não por
+  tempo nem por animação: por isso o arquivo de teste que usa esses auxiliares importa `test` e
+  `expect` de `tests/e2e/support/test.js`, que registra o evento em toda página.
 - O Prettier do projeto ignora espaço em branco no HTML (`htmlWhitespaceSensitivity: "ignore"`).
   Pontuação logo depois de um elemento em linha vai para a linha seguinte e aparece na tela com
   um espaço antes ("e-mail ,"). A pontuação fica dentro do elemento; um teste da landing
@@ -309,7 +317,7 @@ Desligar uma delas num arquivo exige justificativa no PR.
 
 ## 9. Documentação no código
 
-Comentários em inglês técnico, acima do módulo, da função ou do bloco (regra geral em
+Comentários em português brasileiro, acima do módulo, da função ou do bloco (regra geral em
 `guidelines_java.md`, seção 8, aplicada ao JavaScript com JSDoc).
 
 - **Módulo de feature e componente de interface**: bloco JSDoc no topo dizendo a

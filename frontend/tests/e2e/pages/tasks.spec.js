@@ -14,7 +14,6 @@
  * What they cannot prove is that the backend enforces any of it; that is proven by the backend's
  * own suites and, end to end, by tests/e2e/runtime/tasks.spec.js.
  */
-import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
 import {
   AURORA,
@@ -27,8 +26,9 @@ import {
   withCsrfCookie,
 } from '../support/backend.js';
 import { watchConsole } from '../support/console.js';
-import { middleOf, pressAgain, slowDialogs } from '../support/dialogs.js';
+import { middleOf, pressAgain, pressToClose, slowDialogs } from '../support/dialogs.js';
 import { ANA, BRUNO, CARLA, DAVI, ELISA, members } from '../support/people.js';
+import { expect, test } from '../support/test.js';
 import {
   ARCHIVE_ID,
   CAMPAIGN_ID,
@@ -919,7 +919,7 @@ test.describe('tasks of a project', () => {
       expect(workspace.changes()).toEqual([]);
 
       await movesOffered(page).filter({ hasText: 'Cancelar tarefa' }).click();
-      await dialog(page).getByRole('button', { name: 'Cancelar tarefa' }).click();
+      await pressToClose(dialog(page), 'Cancelar tarefa');
 
       await expect(toast(page, 'Tarefa cancelada')).toContainText(CONTRACT);
       await expect(task(page, CONTRACT).getByText('Cancelada')).toBeVisible();
@@ -1319,7 +1319,7 @@ test.describe('tasks of a project', () => {
       await task(page, LOGIN).dragTo(columnBox(page, 'Canceladas'));
 
       await expect(dialog(page)).toHaveAccessibleName(`Cancelar a tarefa ${LOGIN}?`);
-      await dialog(page).getByRole('button', { name: 'Voltar' }).click();
+      await pressToClose(dialog(page), 'Voltar');
       await expect(page.locator('.modal')).toHaveCount(0);
       expect(workspace.changes()).toEqual([]);
     });
@@ -1763,7 +1763,7 @@ test.describe('tasks of a project', () => {
     await expect(task(page, REPORT)).toContainText('Carla Mendes');
 
     await page.getByRole('button', { name: 'Remover Carla Mendes' }).click();
-    await dialog(page).getByRole('button', { name: 'Remover do projeto' }).click();
+    await pressToClose(dialog(page), 'Remover do projeto');
 
     await expect(task(page, REPORT)).toContainText('Sem responsável');
     await expect(assigneeFilter(page).locator('option', { hasText: 'Carla Mendes' })).toHaveCount(

@@ -82,7 +82,7 @@ identificadores são do [checklist do projeto](../../PROJECT_CHECKLIST.md).
 
 | Runbook pendente | Depende de |
 |---|---|
-| Webhook indisponível | Notificações financeiras (`PAY-05`); webhooks de integração (`WHK`, P1) |
+| Webhook indisponível | Webhooks de integração (`WHK`, P1). As notificações do provedor de pagamento estão em [pagamento sem desfecho](payment-without-outcome.md), passo 4 |
 | Redis indisponível | Cache Redis tenant-scoped (`CCH`, P1) |
 | RabbitMQ indisponível | Transactional Outbox e mensageria (`MSG`, P1) |
 | Backlog elevado | Transactional Outbox e mensageria (`MSG`, P1) |

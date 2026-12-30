@@ -43,8 +43,10 @@ endpoints, frontend, pagamentos, webhooks, logs, secrets, dependências ou CI. N
 
 ### Notificações financeiras (`/webhooks/payments/pagbank`)
 
-- Sem sessão e sem CSRF. Autenticidade validada pelo **mecanismo oficial do provedor** (a
-  validar na documentação oficial). É proibido inventar esquema de assinatura.
+- Sem sessão. Dispensa de CSRF para essa operação exata, nunca para um prefixo. Autenticidade validada pelo **mecanismo oficial do provedor**, sobre os bytes
+  que chegaram e antes de qualquer leitura (`PagBankAuthenticity`, `PAY-05`). Vale um só mecanismo, nomeado na
+  configuração; sem ele, toda notificação é recusada. Sessão, cookie e Bearer não dão autoridade ali. É proibido inventar
+  esquema de assinatura ou aceitar uma prova alternativa.
 - A notificação é apenas um gatilho: o estado financeiro é confirmado por consulta autenticada
   ao provedor. Ver `guidelines_payments.md`.
 
@@ -188,8 +190,9 @@ esquema isolado como `https:` (`GOV-20`, ADR-007 seção 11). Demais headers:
   Implementado no `SEC-02` (ADR-019): token bucket por chamador (endereço antes da autenticação;
   pessoa, service principal ou anônimo depois) e limites próprios para início de login, criação de
   organização, criação e aceite de convite e contratação (`PAY-03`). A chave nunca é a organização da
-  rota. O webhook entra com a respectiva cadeia. Limite de corpo: 64 KB (`413`). Detalhes em
-  `docs/security/RATE_LIMITING.md`.
+  rota. As notificações do provedor gastam os limites por endereço, como qualquer anônimo. Limite de corpo: 64 KB
+  (`413`), de qualquer tipo; a leitura de `multipart` pelo container fica desligada, e uma operação que receba arquivos
+  precisa trazer o próprio limite antes de ligá-la. Detalhes em `docs/security/RATE_LIMITING.md`.
 - Quota é verificada no banco sob lock; Redis nunca decide autorização, membership, quota ou
   confirmação financeira.
 - Noisy neighbor: paginação obrigatória, pool limitado, métricas sem label de tenant bruto.

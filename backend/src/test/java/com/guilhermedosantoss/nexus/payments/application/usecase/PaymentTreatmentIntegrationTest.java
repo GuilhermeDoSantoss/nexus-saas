@@ -41,7 +41,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -138,7 +137,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     isDue(payment);
     assertThat(reconcile.execute(due(a, payment)))
         .as("the provider goes on showing the money that was already treated")
-        .isIn(Optional.empty(), Optional.of(ConfirmationOutcome.UNCHANGED));
+        .isIn(List.of(), List.of(ConfirmationOutcome.UNCHANGED));
     assertThat(divergencesOf(payment)).hasSize(1);
     assertThat(buy(method)).isNotEqualTo(payment);
   }
@@ -412,7 +411,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
       } catch (SQLException failure) {
         throw new IllegalStateException(failure);
       }
-      return new ChargeObservation.Declined();
+      return new ChargeObservation.Declined(PaymentId.generate());
     });
 
     assertThat(reconcile.execute(due(a, card))).contains(ConfirmationOutcome.UNCHANGED);
@@ -964,7 +963,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
 
       session.commit();
 
-      assertThat(result(answer)).isEqualTo(Optional.of(ConfirmationOutcome.DIVERGENCE_RECORDED));
+      assertThat(result(answer)).isEqualTo(List.of(ConfirmationOutcome.DIVERGENCE_RECORDED));
     } finally {
       thread.shutdownNow();
     }

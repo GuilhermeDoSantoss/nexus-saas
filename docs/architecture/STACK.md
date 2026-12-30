@@ -194,7 +194,8 @@ de configuração, é decisão aberta (`SEC-05`).
 
 Observado em teste de integração: com CSRF habilitado, um `POST` anônimo recebia `Set-Cookie:
 JSESSIONID`, apesar de `SessionCreationPolicy.STATELESS`. Por isso o CSRF está desabilitado nas
-três cadeias stateless, e um teste impede a criação de sessão nelas. A cadeia do BFF (`IAM-02`),
+três cadeias stateless, e um teste impede a criação de sessão nelas. A das notificações do provedor mantém o
+filtro porque só atende a operação que ele dispensa. A cadeia do BFF (`IAM-02`),
 a única que autentica por cookie, tem CSRF habilitado ([cadeias HTTP](../security/HTTP_SECURITY_CHAINS.md)).
 
 ### 4.9 O pgjdbc não sinaliza o `COMMIT` de uma transação abortada

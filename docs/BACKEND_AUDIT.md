@@ -124,7 +124,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Projetos: lista por cursor, criação com quota, `If-Match`, arquivar em vez de excluir | Atendido | `PRJ-01` a `PRJ-04` |
 | Tarefas: autorização por projeto, responsável membro, status válido | Atendido | `TSK-01` a `TSK-04` |
 | `GET /usage`, `/audit`, `/subscription` | Atendido | `ENT-05`, `AUD-03` |
-| `POST`/`GET /payments` | Parcial | Criar, consultar e listar cobranças, com o provedor simulado (`PAY-03` e `PAY-10`, seções 13.14 e 13.19); falta o provedor real |
+| `POST`/`GET /payments` | Parcial | Criar, consultar e listar cobranças, com o provedor simulado (`PAY-03` e `PAY-10`, seções 13.14 e 13.19), e receber as notificações do provedor real (`PAY-05`, seção 13.20); falta integrá-lo |
 | Erros 400/401/403/404/409/412 | Atendido | Catálogo de erros e contrato |
 | Erro **429** (limite) | Atendido | `SEC-02`, ADR-019: limitação por chamador, `429 request.rate_limited` com `Retry-After`; branch `feat/http-abuse-protection` |
 | Rotas equivalentes em `/api/v1` para parceiros | Atendido para leitura | `API-07` (PR 83); escrita não autorizada (`D-A`) |
@@ -141,7 +141,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | RBAC de 5 papéis, operador sem acesso implícito, revogação a cada operação | Atendido | `ACC-01`, `ISO-06` |
 | Último OWNER protegido | Atendido | `ACC-02`, inclusive sob concorrência |
 | Quota com lock na mesma transação | Atendido | `ENT-03`, `ENT-04` (relógio lido depois do lock) |
-| Webhook HMAC + timestamp, allowlist, dedup | Ausente | `PAY-05`; webhooks de saída são P1 |
+| Webhook HMAC + timestamp, allowlist, dedup | Parcial | Recebimento das notificações do provedor: `PAY-05` (seção 13.20), com o mecanismo oficial dele, que não usa HMAC nem traz instante; a repetição não tem efeito. Webhooks de saída são P1 |
 | Teste: 20 criações com quota 5 → 5 sucessos | Atendido | `ENT-03` |
 | Teste: convite concorrente → um consumo | Atendido | `ACC-04` |
 | Integração PG: A não lê/altera B, insert falso, FK cruzada, sem contexto, pool A/B, sem bypass | Atendido | `ISO-02`, `ISO-05` |
@@ -844,8 +844,8 @@ Os indicadores não mudam: nenhum item foi concluído.
 | Métrica por chamada ao provedor, aviso quando ninguém sabe se a cobrança existe, e a referência de cada cobrança no log antes de o banco gravá-la | A dúvida bloqueia a organização e pede alguém; e o provedor só responde por essa referência | `ObservedPaymentGateway`, [observabilidade](operations/OBSERVABILITY.md) |
 
 O contrato OpenAPI ganhou as duas rotas; nas existentes, só a descrição da auditoria mudou. Nenhuma migration.
-Fica um risco novo a decidir antes do provedor real, o `R-20`: trocar de meio sem perguntar se o Pix acabou de ser
-pago.
+Fica um risco novo a resolver antes do provedor real, o `R-20`: trocar de meio sem perguntar se o Pix acabou de ser
+pago. A correção foi aprovada em 2026-12-30 (`GOV-43`).
 Os indicadores não mudam: nenhum item foi concluído.
 
 ### 13.15 O que a confirmação mudou no backend (`PAY-04`)
@@ -930,7 +930,23 @@ a role da aplicação lê seis colunas de `payment_treatments`.
 Uma rota nova no contrato OpenAPI, com o erro `payment.invalid_cursor`. Três changesets, num arquivo novo, sem role
 nova. Falta a tela, que é do `WEB-09`. Os indicadores não mudam: só o aceite do responsável conclui um item.
 
-### 13.20 Parecer
+### 13.20 O que as notificações do provedor mudaram no backend (`PAY-05`)
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| **Um endereço recebe o que o provedor avisa**, sem sessão nem token, e só aceita o que traz a prova oficial de origem, conferida sobre os bytes que chegaram, por um mecanismo só, nomeado na configuração | O aviso acelera a confirmação e, para uma cobrança cuja criação ficou sem resposta, é o único caminho automático | `PagBankNotificationController`, `PagBankAuthenticity`, sexta cadeia de segurança |
+| **A mensagem não decide nada.** Dela saem dois identificadores; a cobrança é anotada e a próxima consulta, antecipada | Um aviso forjado ou velho consegue, no máximo, uma pergunta. O endereço não chama o provedor | `DefaultReceivePaymentNotificationUseCase`, [pagamentos](architecture/PAYMENTS.md), seção 4.8 |
+| Uma tabela nova, por cobrança anunciada, e não por evento | A mensagem oficial não traz identificador de evento. A tabela `payment_events` planejada não existe mais no modelo | `payment_notifications`, `payments/payment-notifications.sql` |
+| **Mais duas funções restritas** localizam o pagamento, pela cobrança ou pelo nosso identificador | A organização vem da associação gravada na compra, e nunca da mensagem. Entram na mesma confirmação pendente da emenda ao ADR-013 | `lookup.payment_of_charge`, `lookup.payment_by_identifier`, [ADR-013](adr/ADR-013-lookup-function-ownership.md) |
+| Uma cobrança apontada por um operador ou pelo provedor passa a ser do pagamento com qualquer resposta que a mostre como dele, e não só quando está paga | Um cartão recusado cuja resposta se perdeu bloqueava a organização até alguém agir. Agora se encerra sozinho | `DefaultConfirmPaymentUseCase` |
+| A falha de uma consulta não cala as outras do mesmo pagamento, e o estorno visto numa consulta vai para o log onde é encontrado | São perguntas sobre dinheiro diferente, e a resposta pode não se repetir | `DefaultReconcilePaymentUseCase` |
+| **Um corpo `multipart` deixou de escapar do limite de 64 KB** | Defeito que já estava na `main`, em todo endereço aberto: até 10 MB por requisição iam para o disco antes de qualquer conferência, e um corpo sem `boundary` respondia `500`. Achado na revisão independente desta entrega | `spring.servlet.multipart.enabled: false`, `RequestBodyLimitHttpIntegrationTest` |
+
+O endereço fica fora do contrato OpenAPI, que é dos nossos clientes. Cinco changesets, num arquivo novo, sem role nova.
+**Nenhuma notificação verdadeira chegou:** falta a conta (`EXT-03`) e uma URL pública (`EXT-04`), e qual dos dois mecanismos
+de origem a conta usa só se descobre lá. Os indicadores não mudam: só o aceite do responsável conclui um item.
+
+### 13.21 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -967,7 +983,9 @@ interface falhou por um defeito da própria interface, sem relação com o backe
 do `PAY-06`, seção 13.17) foi integrado no PR 115 (merge `6e93829`), também com os 10 check runs verdes
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-115)), e o fim do PRO na trilha (última parte do
 `PAY-06`, seção 13.18), no PR 116 (merge `fb1aaa1`), do mesmo modo
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-116)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-116)). O histórico de pagamentos (`PAY-10`, seção
+13.19) foi integrado no PR 117 (merge `b6a46f5`), também com os 10 check runs verdes
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-117)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram

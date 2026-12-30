@@ -100,6 +100,14 @@ public record ApprovedLookupAccess(
    *       payments_to_check}, it lists work, so it is bounded; it returns the organization and
    *       nothing about the period. {@code subscriptions (tenant_id, status, ends_at,
    *       expiration_recorded_at)} is what it reads: never which plan, nor which payment.
+   *   <li>{@code lookup.payment_of_charge}: which payment has exactly the given charge at the given
+   *       provider ({@code PAY-05}). A notification cannot be trusted to name an organization, so
+   *       the organization comes from what the platform associated to the charge. It returns two
+   *       identifiers and nothing about the payment. {@code payments (provider,
+   *       provider_reference)} is what it compares with, and never what it answers.
+   *   <li>{@code lookup.payment_by_identifier}: the organization of the one payment, made with the
+   *       given provider, that has the given identifier ({@code PAY-05}): how the notification of a
+   *       charge that this platform never heard of reaches its payment.
    *   <li>{@code identities (id, issuer, subject, display_name)}: what the principal functions and
    *       the display name function read.
    *   <li>{@code tenants (id, status, name, slug)} and {@code memberships (tenant_id, identity_id,
@@ -131,6 +139,11 @@ public record ApprovedLookupAccess(
               Map.entry("lookup.migration_lock_held()", "boolean"),
               Map.entry(
                   "lookup.payments_to_check(integer)", "TABLE(tenant_id uuid, payment_id uuid)"),
+              Map.entry(
+                  "lookup.payment_of_charge(text, text)", "TABLE(tenant_id uuid, payment_id uuid)"),
+              Map.entry(
+                  "lookup.payment_by_identifier(text, uuid)",
+                  "TABLE(tenant_id uuid, payment_id uuid)"),
               Map.entry("lookup.overdue_payments()", "bigint"),
               Map.entry("lookup.untreated_divergences()", "bigint"),
               Map.entry("lookup.expirations_to_record(integer)", "TABLE(tenant_id uuid)"),
@@ -157,7 +170,15 @@ public record ApprovedLookupAccess(
               Map.entry("databasechangeloglock", Set.of("locked")),
               Map.entry("payment_checks", Set.of("tenant_id", "payment_id", "next_check_at")),
               Map.entry(
-                  "payments", Set.of("tenant_id", "id", "status", "created_at", "expires_at")),
+                  "payments",
+                  Set.of(
+                      "tenant_id",
+                      "id",
+                      "status",
+                      "created_at",
+                      "expires_at",
+                      "provider",
+                      "provider_reference")),
               Map.entry(
                   "payment_divergences",
                   Set.of("tenant_id", "id", "payment_id", "reason", "detected_at")),

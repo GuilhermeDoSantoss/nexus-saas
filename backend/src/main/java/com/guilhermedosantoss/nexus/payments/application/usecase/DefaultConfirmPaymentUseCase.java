@@ -49,15 +49,24 @@ import org.slf4j.LoggerFactory;
  * </ol>
  *
  * <p><b>What is asked.</b> A payment that finished without money is asked about too: that is how
- * money that arrives late is found. A confirmed one is not, because what could change it, a
- * reversal, is not automated ({@code GOV-39}). A payment of a provider that is not the one of this
+ * money that arrives late is found. A confirmed one is asked about only when the provider itself
+ * announced something ({@code PAY-05}): what could change it, a reversal, is not automated ({@code
+ * GOV-39}), but it has to be noticed. A payment of a provider that is not the one of this
  * environment cannot be asked about.
  *
- * <p><b>A payment without a reference</b>, because the answer to its creation was lost, is asked
- * about only when somebody says which charge is its own. The provider is asked about that charge,
- * and only one answer counts: money, received for this very payment. Then the reference is stored
- * and the money is settled like any other. Any other answer says nothing about whose charge it is,
- * so nothing changes, and another claim may still be right.
+ * <p><b>A charge that somebody else names</b>, a person or the provider's notification, is only a
+ * claim: the provider is asked about it, and what counts is the payment that the answer shows it as
+ * belonging to.
+ *
+ * <ul>
+ *   <li>This payment, which does not know its charge because the answer to its creation was lost:
+ *       the reference is stored, and the answer applies like any other. A refused card frees the
+ *       organization without anybody having to look at the provider's panel.
+ *   <li>This payment, which already has another charge: the first one stays, and money of the
+ *       second is recorded as what it is. While the second is still being decided, there is no
+ *       answer yet.
+ *   <li>Another payment: nothing changes here, and another claim may still be right.
+ * </ul>
  *
  * <p><b>What an unpaid Pix needs to expire</b> ({@link Payment#unpaidFrom}), so that the
  * organization can buy again. In both cases the time was already over when the question was asked;
@@ -66,13 +75,20 @@ import org.slf4j.LoggerFactory;
  * <ul>
  *   <li>With a reference, the provider has to show it as not paid. No answer is not an answer: the
  *       payment stays open and is asked about again.
- *   <li>Without one, there is nobody to ask, and the clock is enough: the code to pay came in the
- *       same answer that was lost, so nobody ever had it. If money appears anyway, the notification
- *       brings the reference and the money is a divergence.
+ *   <li>Without one, there is nothing to ask by, and the clock is enough: the code to pay came in
+ *       the same answer that was lost, so nobody ever had it. If money appears anyway, the
+ *       notification brings the charge and the money is a divergence. While the provider has not
+ *       answered about a charge that it announced, there is something to ask by, and the clock
+ *       decides nothing ({@link ConfirmPaymentCommand#mayHaveAnotherCharge}).
  * </ul>
  *
  * <p>A card never expires: the charge happens at once, and it may have been paid (ADR-007, section
  * 3).
+ *
+ * <p><b>A charge that is still being decided</b> changes nothing. For an open payment that is an
+ * answer, since it is asked about again anyway. For one that ended without money it is not, when
+ * the provider has just announced the charge: nobody else would look at it, and its money may be on
+ * the way.
  */
 public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase {
 
@@ -111,30 +127,34 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
     Objects.requireNonNull(command, "command");
     TenantContext context = command.context();
     PaymentId id = command.paymentId();
+    Optional<ProviderReference> announced = command.notified();
     Known known = transactions.read(context, () -> read(context, id));
-    if (known.payment().status() == PaymentStatus.CONFIRMED) {
+    Optional<ProviderReference> own = known.payment().providerReference();
+    if (known.payment().status() == PaymentStatus.CONFIRMED && announced.isEmpty()) {
       return ConfirmationOutcome.UNCHANGED;
     }
-    Optional<ProviderReference> own = known.payment().providerReference();
-    if (own.isEmpty()) {
-      return withoutReference(context, known, command.located());
+    Optional<ProviderReference> charge = announced.or(() -> own).or(command::located);
+    if (charge.isEmpty()) {
+      return withNothingToAskBy(command, known);
     }
-    return switch (ask(known, own.get())) {
-      case ChargeObservation.Paid paid ->
-          onLocked(context, id, locked -> settle(context, locked, paid.received()));
-      case ChargeObservation.Declined declined ->
-          onLocked(context, id, locked -> close(context, locked, Payment::decline));
-      case ChargeObservation.Canceled canceled ->
-          onLocked(
-              context,
-              id,
-              locked -> close(context, locked, payment -> canceled(payment, locked.lockedAt())));
-      case ChargeObservation.Pending pending ->
-          known.timeToPayIsOver()
-              ? onLocked(context, id, locked -> expire(context, locked))
-              : ConfirmationOutcome.UNCHANGED;
-      case ChargeObservation.Unknown nothing -> ConfirmationOutcome.NOT_KNOWN;
-    };
+    ChargeObservation observed = ask(known, charge.get());
+    if (observed instanceof ChargeObservation.Answer answer) {
+      if (answer.payment().equals(id)) {
+        return apply(command, known, charge.get(), answer);
+      }
+      if (charge.equals(own)) {
+        throw new IllegalArgumentException("The provider shows the charge as of another payment");
+      }
+      // Not an incident of the platform: somebody named the charge of another payment. Nothing
+      // changes here, and this line says why.
+      LOG.warn("The charge said to be of payment {} belongs to another payment", id);
+    }
+    if (own.isEmpty() && announced.isEmpty() && known.timeToPayIsOver()) {
+      return withNothingToAskBy(command, known);
+    }
+    return observed instanceof ChargeObservation.Unknown
+        ? ConfirmationOutcome.NOT_KNOWN
+        : ConfirmationOutcome.UNCHANGED;
   }
 
   /** The payment before the provider is asked, and the database's time at that moment. */
@@ -164,40 +184,93 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
         .orElseGet(ChargeObservation.Unknown::new);
   }
 
-  private ConfirmationOutcome withoutReference(
-      TenantContext context, Known known, Optional<ProviderReference> located) {
-    PaymentId id = known.payment().id();
-    ChargeObservation observed =
-        located.map(charge -> ask(known, charge)).orElseGet(ChargeObservation.Unknown::new);
-    if (observed instanceof ChargeObservation.Paid(ReceivedMoney received)) {
-      if (received.payment().equals(id)) {
-        return onLocked(
-            context, id, locked -> settle(context, identified(locked, received), received));
-      }
-      // Not an incident of the platform: somebody typed the charge of another payment. The operator
-      // sees that nothing changed; this line says why.
-      LOG.warn("The charge located for payment {} was paid for another payment", id);
+  /** Nobody knows which charge to ask about: only the time to pay a Pix can decide something. */
+  private ConfirmationOutcome withNothingToAskBy(ConfirmPaymentCommand command, Known known) {
+    TenantContext context = command.context();
+    return known.timeToPayIsOver() && !command.mayHaveAnotherCharge()
+        ? onLocked(context, known.payment().id(), locked -> expireWithoutAsking(context, locked))
+        : ConfirmationOutcome.NOT_KNOWN;
+  }
+
+  /** Applies what the provider shows about a charge that it says to be of this payment. */
+  private ConfirmationOutcome apply(
+      ConfirmPaymentCommand command,
+      Known known,
+      ProviderReference charge,
+      ChargeObservation.Answer answer) {
+    boolean itsOwn = known.payment().providerReference().filter(charge::equals).isPresent();
+    if (itsOwn && answer instanceof ChargeObservation.Pending && !known.timeToPayIsOver()) {
+      // What the reconciliation hears most of the time: nothing to write, so nothing to lock.
+      return undecided(command, known.payment());
     }
-    if (known.timeToPayIsOver()) {
-      return onLocked(context, id, locked -> expireWithoutAsking(context, locked));
-    }
-    return observed instanceof ChargeObservation.Unknown
+    return onLocked(
+        command.context(),
+        known.payment().id(),
+        locked -> {
+          LockedPayment tied = tie(locked, charge);
+          return isTheChargeOf(tied, charge)
+              ? applyToIts(command, known, tied, answer)
+              : applyToASecond(command.context(), tied, answer);
+        });
+  }
+
+  /** The provider has not decided yet, and it matters whether there is money to wait for. */
+  private static ConfirmationOutcome undecided(ConfirmPaymentCommand command, Payment payment) {
+    PaymentStatus status = payment.status();
+    boolean endedWithoutMoney = status.isTerminal() && status != PaymentStatus.CONFIRMED;
+    return command.notified().isPresent() && endedWithoutMoney
         ? ConfirmationOutcome.NOT_KNOWN
         : ConfirmationOutcome.UNCHANGED;
   }
 
+  private ConfirmationOutcome applyToIts(
+      ConfirmPaymentCommand command,
+      Known known,
+      LockedPayment locked,
+      ChargeObservation.Answer answer) {
+    TenantContext context = command.context();
+    return switch (answer) {
+      case ChargeObservation.Paid paid -> settle(context, locked, paid.received());
+      case ChargeObservation.Declined declined -> close(context, locked, Payment::decline);
+      case ChargeObservation.Canceled canceled ->
+          close(context, locked, payment -> canceled(payment, locked.lockedAt()));
+      case ChargeObservation.Pending pending ->
+          known.timeToPayIsOver()
+              ? expire(context, locked)
+              : undecided(command, locked.stored().payment());
+    };
+  }
+
   /**
-   * The payment with the charge that the provider showed as its own. If it learned another one
-   * while we were asking, it keeps that one, and the money is settled as what it is: of a second
-   * charge.
+   * A second charge of a payment that follows another one. Only its money matters here: refused or
+   * canceled, it says nothing about the payment. While it may still be paid there is no answer, and
+   * it has to be asked about again: nothing else would ever look at it.
    */
-  private LockedPayment identified(LockedPayment locked, ReceivedMoney received) {
+  private ConfirmationOutcome applyToASecond(
+      TenantContext context, LockedPayment locked, ChargeObservation.Answer answer) {
+    return switch (answer) {
+      case ChargeObservation.Paid paid -> settle(context, locked, paid.received());
+      case ChargeObservation.Declined declined -> ConfirmationOutcome.UNCHANGED;
+      case ChargeObservation.Canceled canceled -> ConfirmationOutcome.UNCHANGED;
+      case ChargeObservation.Pending pending -> ConfirmationOutcome.NOT_KNOWN;
+    };
+  }
+
+  /**
+   * The payment with the charge that the provider shows as its own. If it already has one, or
+   * learned it while we were asking, it keeps that one.
+   */
+  private LockedPayment tie(LockedPayment locked, ProviderReference charge) {
     Payment payment = locked.stored().payment();
     if (payment.providerReference().isPresent()) {
       return locked;
     }
-    Payment identified = payment.identifyAs(received.reference()).orElseThrow();
+    Payment identified = payment.identifyAs(charge).orElseThrow();
     return new LockedPayment(store(identified, locked.stored()), locked.lockedAt());
+  }
+
+  private static boolean isTheChargeOf(LockedPayment locked, ProviderReference charge) {
+    return locked.stored().payment().providerReference().filter(charge::equals).isPresent();
   }
 
   private ConfirmationOutcome onLocked(
@@ -216,7 +289,7 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
 
   /**
    * A payment that is still {@code CREATED} is one whose creation was never answered. It leaves
-   * that state here either because its charge was located in another way, or because it is a Pix
+   * that state here either because its charge became known in another way, or because it is a Pix
    * whose time is over. It is stored as in progress before anything else: a payment is neither
    * confirmed nor expired straight from its creation, and the history keeps each step.
    */
@@ -279,9 +352,15 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
       LockedPayment locked,
       Function<Payment, Optional<Payment>> observation) {
     Payment payment = locked.stored().payment();
-    return payment.status() == PaymentStatus.CONFIRMED
-        ? ConfirmationOutcome.CONTRADICTED
-        : finish(context, locked, observation.apply(payment));
+    if (payment.status() == PaymentStatus.CONFIRMED) {
+      // The money may be leaving, and nothing else tells anybody about it. It is written here, and
+      // not by who receives the outcome: by then the question may be marked as answered, and a
+      // failure in between would leave no trace of the only answer.
+      LOG.warn(
+          "Payment {} is confirmed here and refused or canceled at the provider", payment.id());
+      return ConfirmationOutcome.CONTRADICTED;
+    }
+    return finish(context, locked, observation.apply(payment));
   }
 
   /** Stores the payment that ended without money; empty when it had already ended. */

@@ -61,12 +61,14 @@ final class JdbcPaymentCheckQueue implements PaymentCheckQueue {
          and next_check_at <= clock_timestamp()
       """;
 
+  // A check whose time has come while the questions were being asked is left as it is: whoever
+  // wanted it sooner found it due already, and changed nothing that could be seen here.
   private static final String FINISH =
       """
       update public.payment_checks
          set next_check_at = null
        where tenant_id = :tenantId and payment_id = :paymentId
-         and next_check_at = :scheduled
+         and next_check_at = :scheduled and next_check_at > clock_timestamp()
       """;
 
   // A null next_check_at compares as unknown, so a payment with nothing to find out stays that way.
@@ -84,6 +86,18 @@ final class JdbcPaymentCheckQueue implements PaymentCheckQueue {
         from waiting w
        where c.tenant_id = w.tenant_id and c.payment_id = w.payment_id
          and c.next_check_at > w.sooner
+      """;
+
+  // Both functions ignore nulls: without a last check the time is now, and a payment that had
+  // nothing left to find out gets its next check back.
+  private static final String REOPEN =
+      """
+      update public.payment_checks
+         set next_check_at =
+               least(
+                 next_check_at,
+                 greatest(clock_timestamp(), checked_at + make_interval(secs => :pause)))
+       where tenant_id = :tenantId and payment_id = :paymentId
       """;
 
   private final JdbcClient jdbc;
@@ -146,6 +160,11 @@ final class JdbcPaymentCheckQueue implements PaymentCheckQueue {
   @Override
   public void bringForward(TenantId tenantId, PaymentId paymentId, Duration pause) {
     on(BRING_FORWARD, tenantId, paymentId).param("pause", pause.toSeconds()).update();
+  }
+
+  @Override
+  public void reopen(TenantId tenantId, PaymentId paymentId, Duration pause) {
+    on(REOPEN, tenantId, paymentId).param("pause", pause.toSeconds()).update();
   }
 
   private JdbcClient.StatementSpec on(String statement, TenantId tenantId, PaymentId paymentId) {

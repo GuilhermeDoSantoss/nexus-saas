@@ -1,25 +1,25 @@
-# Nexus SaaS local environment.
+# Ambiente local do Nexus SaaS.
 #
-# Core services (always started): PostgreSQL, Keycloak, the migration job and the backend. Memory
-# limits are sized for the 4 GB reference machine (about 1.7 GB in total; the migration job runs for
-# a few seconds before the backend starts and then exits). Optional services come through Compose
-# profiles:
-#   `observability` (OBS-03): OpenTelemetry Collector, Prometheus, Tempo, Loki and Grafana, about
-#   1.1 GB more. Start it with `docker compose --profile observability up --detach --wait` and set
-#   NEXUS_OTLP_ENABLED=true in .env, so the backend pushes metrics and traces to the collector.
-#   Grafana: http://localhost:3000 (read-only, no login); Prometheus: http://localhost:9090.
-#   `integration` (Redis, RabbitMQ, worker): reserved for P1, no service yet.
+# Serviços básicos (sempre iniciados): PostgreSQL, Keycloak, o job de migração e o backend. Os
+# limites de memória são dimensionados para a máquina de referência de 4 GB (cerca de 1,7 GB no
+# total; o job de migração roda por alguns segundos antes do backend e termina). Os serviços
+# opcionais entram por profiles do Compose:
+#   `observability` (OBS-03): OpenTelemetry Collector, Prometheus, Tempo, Loki e Grafana, cerca de
+#   1,1 GB a mais. Suba com `docker compose --profile observability up --detach --wait` e defina
+#   NEXUS_OTLP_ENABLED=true no .env, para o backend enviar métricas e traces ao coletor.
+#   Grafana: http://localhost:3000 (somente leitura, sem login); Prometheus: http://localhost:9090.
+#   `integration` (Redis, RabbitMQ, worker): reservado para o P1, ainda sem serviço.
 #
-# Lighter alternative on a constrained machine: start only the infrastructure, apply the migrations
-# with the same job from the host, and run the backend on the host with the `dev` Spring profile:
+# Alternativa mais leve em uma máquina limitada: subir só a infraestrutura, aplicar as migrations
+# com o mesmo job a partir do host e rodar o backend no host com o profile `dev` do Spring:
 #   docker compose up --detach --wait postgres keycloak
 #   set -a; . ./.env; set +a
 #   ./gradlew :backend:migrateDatabase
 #   SPRING_PROFILES_ACTIVE=dev ./gradlew :backend:bootRun
 #
-# Every value marked as required comes from `.env` (see `.env.example`; generate one with
-# `scripts/generate-local-env.sh`). Ports are published on 127.0.0.1 only.
-# Images are pinned by tag AND digest; InfrastructureImagePinningTest fails the build otherwise.
+# Todo valor marcado como obrigatório vem do `.env` (ver `.env.example`; gere um com
+# `scripts/generate-local-env.sh`). As portas são publicadas só em 127.0.0.1. As imagens são fixadas
+# por tag E digest; sem isso, InfrastructureImagePinningTest reprova o build.
 
 name: nexus-saas
 
@@ -30,7 +30,7 @@ services:
       POSTGRES_DB: nexus
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set POSTGRES_SUPERUSER_PASSWORD in .env}
-      # Consumed only by infra/postgres/init to create the application roles.
+      # Usadas só por infra/postgres/init, para criar as roles da aplicação.
       NEXUS_DB_MIGRATOR_PASSWORD: ${NEXUS_DB_MIGRATOR_PASSWORD:?set NEXUS_DB_MIGRATOR_PASSWORD in .env}
       NEXUS_DB_APP_PASSWORD: ${NEXUS_DB_APP_PASSWORD:?set NEXUS_DB_APP_PASSWORD in .env}
     command: ["postgres", "-c", "shared_buffers=96MB", "-c", "max_connections=40"]
@@ -40,8 +40,8 @@ services:
     ports:
       - "127.0.0.1:${NEXUS_DB_PORT:-5432}:5432"
     healthcheck:
-      # TCP on purpose: during first initialisation the image runs a temporary server that only
-      # listens on the Unix socket, and that server must not be reported as healthy.
+      # TCP de propósito: na primeira inicialização, a imagem roda um servidor temporário que só
+      # escuta no socket Unix, e esse servidor não pode ser dado como saudável.
       test: ["CMD-SHELL", "pg_isready --host 127.0.0.1 --username postgres --dbname nexus"]
       interval: 5s
       timeout: 3s
@@ -52,21 +52,23 @@ services:
 
   keycloak:
     image: keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
-    # Development mode with an in-memory store: the realm is rebuilt from the versioned import
-    # file on every start, which keeps the local identity provider reproducible and disposable.
+    # Modo de desenvolvimento com armazenamento em memória: o realm é refeito a partir do arquivo de
+    # importação versionado a cada início, o que mantém o provedor de identidade local reproduzível
+    # e descartável.
     command: ["start-dev", "--import-realm"]
     environment:
       KC_DB: dev-mem
       KC_HTTP_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"
-      # Fixed public URL: tokens always carry the same `iss`, whether they were requested from the
-      # host or from another container. Backchannel calls may still use the service name.
+      # URL pública fixa: os tokens trazem sempre o mesmo `iss`, tenham sido pedidos do host ou de
+      # outro contêiner. As chamadas internas ainda podem usar o nome do serviço.
       KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8081}
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
       JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=65"
-      # Substituted into the realm import file; client secrets are never written in the repository.
+      # Substituídos no arquivo de importação do realm; segredos de clientes nunca são escritos no
+      # repositório.
       NEXUS_BFF_CLIENT_SECRET: ${NEXUS_BFF_CLIENT_SECRET:?set NEXUS_BFF_CLIENT_SECRET in .env}
       NEXUS_M2M_CLIENT_SECRET: ${NEXUS_M2M_CLIENT_SECRET:?set NEXUS_M2M_CLIENT_SECRET in .env}
       NEXUS_SYNTHETIC_USER_PASSWORD: ${NEXUS_SYNTHETIC_USER_PASSWORD:?set NEXUS_SYNTHETIC_USER_PASSWORD in .env}
@@ -75,8 +77,8 @@ services:
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"
     healthcheck:
-      # The image ships neither curl nor wget; the readiness endpoint of the management port is
-      # read through bash's /dev/tcp.
+      # A imagem não traz curl nem wget; o endpoint de prontidão da porta de gerência é lido pelo
+      # /dev/tcp do bash.
       test:
         - CMD-SHELL
         - >-
@@ -90,12 +92,12 @@ services:
     mem_limit: 768m
     restart: unless-stopped
 
-  # Migration job (GOV-36): applies the changelog with the migration role and exits. The only
-  # service that receives the migration credential. Same image as the backend, another entry point;
-  # one job at a time is guaranteed by the database (advisory lock), so a second `up` is harmless.
-  # Exit status non-zero stops the backend from starting (depends_on below). Built from the same
-  # Dockerfile as the backend (the second build reuses every cached layer); Compose names the
-  # image nexus-saas-migrate, as it names the backend's nexus-saas-app.
+  # Job de migração (GOV-36): aplica o changelog com a role de migração e termina. É o único serviço
+  # que recebe a credencial de migração. Usa a mesma imagem do backend, com outro ponto de entrada;
+  # um job por vez é garantido pelo banco (advisory lock), então um segundo `up` não faz mal. Saída
+  # diferente de zero impede o backend de subir (depends_on abaixo). É construído do mesmo
+  # Dockerfile do backend (o segundo build aproveita todas as camadas em cache); o Compose chama
+  # esta imagem de nexus-saas-migrate e a do backend de nexus-saas-app.
   migrate:
     build:
       context: .
@@ -110,7 +112,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    # A job, not a server: no health endpoint to probe, never restarted after it exits.
+    # Um job, e não um servidor: não há endpoint de saúde a consultar, e ele nunca é reiniciado
+    # depois de terminar.
     healthcheck:
       disable: true
     restart: "no"
@@ -126,42 +129,50 @@ services:
   app:
     build:
       context: .
-    # The runtime credential only (GOV-36): the migration credential never reaches this container.
+    # Só a credencial de execução (GOV-36): a de migração nunca chega a este contêiner.
     environment:
       NEXUS_DB_URL: jdbc:postgresql://postgres:5432/nexus
       NEXUS_DB_APP_PASSWORD: ${NEXUS_DB_APP_PASSWORD:?set NEXUS_DB_APP_PASSWORD in .env}
-      # `iss` expected in tokens (the public Keycloak URL) and where the signing keys are fetched
-      # from inside the Compose network.
+      # O `iss` esperado nos tokens (a URL pública do Keycloak) e onde as chaves de assinatura são
+      # buscadas dentro da rede do Compose.
       NEXUS_OIDC_ISSUER_URI: http://localhost:${KEYCLOAK_PORT:-8081}/realms/nexus
       NEXUS_OIDC_JWK_SET_URI: http://keycloak:8080/realms/nexus/protocol/openid-connect/certs
-      # Browser login (IAM-02): the code is exchanged over the Compose network; redirects use the
-      # public URLs. The realm registers port 8080 as the only redirect URI.
+      # Entrada pelo navegador (IAM-02): o código é trocado pela rede do Compose; os
+      # redirecionamentos usam as URLs públicas. O realm registra a porta 8080 como única URI de
+      # retorno.
       NEXUS_OIDC_TOKEN_URI: http://keycloak:8080/realms/nexus/protocol/openid-connect/token
       NEXUS_BFF_CLIENT_SECRET: ${NEXUS_BFF_CLIENT_SECRET:?set NEXUS_BFF_CLIENT_SECRET in .env}
       NEXUS_PUBLIC_BASE_URL: http://localhost:${NEXUS_HTTP_PORT:-8080}
-      # Payments (PAY-03): the laboratory charges nobody. The application itself refuses this
-      # provider at a public address, and its own default is no provider at all.
+      # Pagamentos (PAY-03): o laboratório não cobra ninguém. A própria aplicação recusa este
+      # provedor em um endereço público, e o padrão dela é não ter provedor.
       NEXUS_PAYMENTS_PROVIDER: ${NEXUS_PAYMENTS_PROVIDER:-simulated}
       NEXUS_PAYMENTS_SIMULATED_SCENARIO: ${NEXUS_PAYMENTS_SIMULATED_SCENARIO:-approved}
-      # Telemetry (OBS-02, OBS-03): pushed to the collector of the observability profile only when
-      # NEXUS_OTLP_ENABLED=true; without the profile there is no collector to push to. The
-      # laboratory records every trace.
+      # O que prova que uma notificação de pagamento vem do PagBank (PAY-05). Com `none` todas são
+      # recusadas, que é o certo para um laboratório que simula o provedor.
+      NEXUS_PAGBANK_NOTIFICATION_PROOF: ${NEXUS_PAGBANK_NOTIFICATION_PROOF:-none}
+      NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS: ${NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS:-}
+      NEXUS_PAGBANK_TOKEN: ${NEXUS_PAGBANK_TOKEN:-}
+      # Telemetria (OBS-02, OBS-03): enviada ao coletor do profile de observabilidade só com
+      # NEXUS_OTLP_ENABLED=true; sem o profile não há coletor a quem enviar. O laboratório grava
+      # todo trace.
       NEXUS_OTLP_ENABLED: ${NEXUS_OTLP_ENABLED:-false}
       NEXUS_TRACING_SAMPLING_PROBABILITY: "1.0"
-      # The same redacted JSON as stdout, also into a bounded rolling file on a volume, which the
-      # collector reads (no host path, no root user). Size limits are in application.yaml.
+      # O mesmo JSON com dados sensíveis removidos da saída padrão, também em um arquivo rotativo de
+      # tamanho limitado, em um volume que o coletor lê (sem caminho do host, sem usuário root). Os
+      # limites de tamanho estão em application.yaml.
       LOGGING_FILE_NAME: /var/log/nexus/app.log
     volumes:
       - app-logs:/var/log/nexus
     depends_on:
       postgres:
         condition: service_healthy
-      # Starts only after every pending migration was applied; a failed migration keeps it down.
+      # Só sobe depois de aplicada toda migration pendente; uma migration que falha o mantém parado.
       migrate:
         condition: service_completed_successfully
     ports:
       - "127.0.0.1:${NEXUS_HTTP_PORT:-8080}:8080"
-    # Container hardening: immutable root filesystem, no capabilities, no privilege escalation.
+    # Proteção do contêiner: sistema de arquivos raiz imutável, sem capabilities, sem escalada de
+    # privilégio.
     read_only: true
     tmpfs:
       - /tmp
@@ -172,10 +183,10 @@ services:
     mem_limit: 512m
     restart: unless-stopped
 
-  # ---------------------------------------------------------------- observability profile (OBS-03)
-  # Every service: pinned image, read-only root filesystem where the image allows, no capabilities,
-  # memory limit, ports on 127.0.0.1 only for the two user interfaces. Configuration as code under
-  # infra/observability.
+  # -------------------------------------------------------------- profile de observabilidade (OBS-03)
+  # Todo serviço: imagem fixada, sistema de arquivos raiz somente leitura onde a imagem permite, sem
+  # capabilities, limite de memória, portas só em 127.0.0.1 para as duas interfaces de usuário. A
+  # configuração é código, em infra/observability.
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
@@ -183,7 +194,7 @@ services:
     command: ["--config=/etc/otelcol/config.yaml"]
     volumes:
       - ./infra/observability/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
-      # The application's log file, read-only.
+      # O arquivo de log da aplicação, somente leitura.
       - app-logs:/var/log/nexus:ro
     read_only: true
     cap_drop:
@@ -224,8 +235,8 @@ services:
     profiles: [observability]
     command: ["-config.file=/etc/tempo/tempo.yaml"]
     environment:
-      # The Go runtime collects harder as the heap approaches this, below mem_limit, instead of
-      # growing until the kernel kills the container (VAL-02).
+      # O runtime do Go coleta com mais força conforme a memória se aproxima disto, abaixo de
+      # mem_limit, em vez de crescer até o kernel encerrar o contêiner (VAL-02).
       GOMEMLIMIT: 300MiB
     volumes:
       - ./infra/observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
@@ -257,19 +268,18 @@ services:
     image: grafana/grafana:12.4.18@sha256:89a5cff883122647a8e6bedd628d747264cc657c0bdedc04e9e281388bff8dcc
     profiles: [observability]
     environment:
-      # Dashboards and data sources are code (infra/observability/grafana): nobody needs to log in
-      # to change them, so the login form is off and visitors are read-only viewers. Explore stays
-      # available to them for ad hoc queries, without saving anything, through viewers_can_edit,
-      # which Grafana 12.4 marks deprecated: when it is removed, viewers keep the dashboards and lose
-      # Explore.
+      # Painéis e fontes de dados são código (infra/observability/grafana): ninguém precisa entrar
+      # para alterá-los, então o formulário de login fica desligado e os visitantes são só leitores.
+      # O Explore continua disponível a eles para consultas avulsas, sem gravar nada, por meio de
+      # viewers_can_edit, que o Grafana 12.4 marca como obsoleto: quando for removido, os leitores
+      # mantêm os painéis e perdem o Explore.
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
       GF_USERS_VIEWERS_CAN_EDIT: "true"
-      # No call home from a local laboratory.
-      # No outbound calls to grafana.com: Grafana 12 installs its "preinstalled" apps and downloads
-      # plugin signing keys at start-up; the laboratory installs no plugin and calls no external
-      # service.
+      # Nenhuma chamada a grafana.com: o Grafana 12 instala os seus aplicativos "pré-instalados" e
+      # baixa chaves de assinatura de plugins ao subir; o laboratório não instala plugin e não chama
+      # serviço externo.
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
       GF_PLUGINS_PUBLIC_KEY_RETRIEVAL_DISABLED: "true"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
@@ -296,7 +306,7 @@ services:
 
 volumes:
   postgres-data:
-  # The application's structured log file, shared read-only with the collector.
+  # O arquivo de log estruturado da aplicação, compartilhado com o coletor somente para leitura.
   app-logs:
   prometheus-data:
   tempo-data:

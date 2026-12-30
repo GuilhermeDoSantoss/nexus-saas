@@ -1,17 +1,18 @@
 # Cadeias de segurança HTTP e revisão de CSRF
 
-> **Summary (EN):** Inventory of the five Spring Security filter chains and the review of the
-> three CodeQL alerts "Disabled Spring CSRF protection" (`EXT-07`). The fifth chain, added with the
-> web interface (`WEB-01`), serves the public pages and their files on `GET` and `HEAD` only,
-> reads no credential and does not turn CSRF protection off. The three stateless chains
-> that do turn it off accept no credential the browser sends on its own (cookie, cached Basic or Negotiate credentials,
+> **Summary (EN):** Inventory of the six Spring Security filter chains and the review of the
+> CodeQL alerts "Disabled Spring CSRF protection" (`EXT-07`). The chain added with the
+> web interface (`WEB-01`) serves the public pages and their files on `GET` and `HEAD` only,
+> reads no credential and does not turn CSRF protection off. The chain of the payment provider's
+> notifications (`PAY-05`) serves a single `POST` address and exempts only that operation. The three
+> stateless chains that do turn the protection off accept no credential the browser sends on its own (cookie, cached Basic or Negotiate credentials,
 > client certificate), create no session, and read the bearer token from the `Authorization` header
 > only, which a page on another site cannot set without a CORS preflight that is never granted.
 > CSRF protection would protect nothing there, and enabling it would create an HTTP session for
 > every anonymous state-changing request. The browser chain of the backend-for-frontend (`IAM-02`)
 > is the opposite case: it authenticates with a session cookie, so it requires a CSRF token on every
 > state-changing request, proven against a real signed-in session. A tripwire fails the build if
-> any chain gains a browser credential without CSRF protection. Dismissing the three alerts is the
+> any chain gains a browser credential without CSRF protection. Dismissing the alerts is the
 > repository owner's decision.
 
 Código: [`HttpSecurityConfiguration`](../../backend/src/main/java/com/guilhermedosantoss/nexus/bootstrap/security/HttpSecurityConfiguration.java).
@@ -19,30 +20,28 @@ Visão gráfica: [diagrama 31](../architecture/diagrams/README.md) e, para o log
 38](../architecture/diagrams/README.md). Revisão executada em 2026-12-20 sobre `main` em
 `5683e33`; cadeia do navegador acrescentada em 2026-12-21 (`IAM-02`); cadeia das páginas da
 interface acrescentada em 2026-12-27 (`WEB-01`, seção 5.3); formato das recusas revisto em
-2026-12-29 (`WEB-10`, seção 5.4).
+2026-12-29 (`WEB-10`, seção 5.4); cadeia das notificações do provedor acrescentada em 2026-12-30
+(`PAY-05`, seção 5.5).
 
 ## 1. Inventário das cadeias
 
-| Atributo | `managementSecurityFilterChain` | `integrationApiSecurityFilterChain` | `browserSecurityFilterChain` | `staticPagesSecurityFilterChain` | `defaultSecurityFilterChain` |
-|---|---|---|---|---|---|
-| Ordem | 1 | 2 | 3 | 4 | 5 |
-| Request matcher | `/actuator/**` | `/api/v1/**` | `/app/**`, `/oauth2/authorization/**`, `/login/oauth2/code/**` | `GET` e `HEAD` de cada página do catálogo, pelo endereço exato (`/`, `/home`), e de `/assets/**` | Qualquer outra rota |
-| Endpoints atendidos | `GET /actuator/health`, `/health/liveness`, `/health/readiness` | API de integração M2M: só as operações declaradas em `IntegrationRouteCatalog`, cada uma com um scope. Em produção, as quatro leituras `GET` de projetos e tarefas (`API-07`), cada uma com a organização tirada do vínculo ativo do service principal, conferido a cada requisição (`IAM-05`) | Início do login, retorno do provedor, `GET /app/api/v1/session`, `POST /app/logout` | As páginas da interface (`StaticPage`) e os arquivos que elas carregam (`WEB-01`). Documentos públicos e sem dados: tudo o que uma página mostra vem de `/app/api/v1` | Nenhum. Reservado: notificações financeiras (`PAY-05`), documentação da API |
-| Autenticação | Nenhuma | OAuth2 Resource Server: JWT Bearer validado por assinatura, `exp`/`nbf`, `iss` e `aud`; autorização por scope exato (`projects:read`, `tasks:read`) e negação por padrão (`IAM-03`) | OAuth2 Login (OIDC): Authorization Code com PKCE S256, `state` e `nonce`; ID token validado por assinatura, `iss`, `aud`, `azp`, expiração e `nonce`; identidade registrada antes de a sessão existir | Nenhuma; a cadeia não lê credencial alguma | Nenhuma |
-| Política de sessão | `STATELESS` | `STATELESS` | `IF_REQUIRED`; id trocado no login; inatividade de 30 min | `STATELESS`; uma página pedida não cria nem renova sessão | `STATELESS` |
-| Credenciais aceitas | Nenhuma | Somente `Authorization: Bearer <JWT>` no cabeçalho. Token em corpo de formulário ou em query string é ignorado (padrão do Spring Security, provado por teste) | Somente o cookie `NEXUS_SESSION`; Bearer é ignorado | Nenhuma: o cookie de sessão que o navegador envia junto é ignorado, e a resposta é a mesma com ou sem ele | Nenhuma |
-| Cookies | Não emite, não lê | Não emite, não lê | `NEXUS_SESSION` (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`) e `XSRF-TOKEN` (legível por script, `Secure`, `SameSite=Strict`) | Não emite, não lê | Não emite, não lê |
-| CSRF | `csrf(AbstractHttpConfigurer::disable)` | `csrf(AbstractHttpConfigurer::disable)` | **Habilitado** (`csrf.spa()`): token no header `X-XSRF-TOKEN` em toda mutação; ausente ou errado `403` `auth.csrf_rejected` | Padrão do framework, sem chamada de desligamento: a cadeia só recebe `GET` e `HEAD`, que o filtro nunca confere; nenhuma mutação chega a ela | `csrf(AbstractHttpConfigurer::disable)` |
-| Requisição anônima | Probes: `200`. Demais rotas e métodos: `401` `auth.authentication_required` | `401` `auth.authentication_required` com `WWW-Authenticate: Bearer` | `GET`: `401` `auth.authentication_required`, sem redirecionamento e sem sessão. Mutação: `403` `auth.csrf_rejected` | Página: `200` com `Cache-Control: no-cache` e `ETag`. Arquivo: `200` imutável por um ano. Arquivo inexistente: `404` `request.route_not_found`. Outros métodos nem entram na cadeia: caem na última e recebem `401` | `401` `auth.authentication_required` |
-| Requisição autenticada | Não se aplica | Token válido com o scope da operação declarada segue para o controller; sem o scope, ou operação não declarada: `403` `auth.access_denied` com `Bearer error="insufficient_scope"`; token inválido `401` `auth.invalid_token`; provedor sem chave utilizável `503` (`SEC-06`) | Sessão válida segue para o controller. Login recusado `401` `auth.login_failed`; provedor inacessível no login `503` | Igual à anônima, byte a byte | Não se aplica: nenhuma credencial é reconhecida |
-| Limitação de taxa (`SEC-02`, ADR-019) | Endereço antes da autenticação; anônimo por endereço depois | Endereço **antes** da validação do token (limita a verificação de tokens forjados); service principal depois | Endereço; pessoa por issuer e subject; início de login, criação de organização, criação e aceite de convite com limites próprios | Só o limite por endereço (100 req/s, rajada de 200); o orçamento de anônimos (120/min) não é cobrado, porque uma visita pede vários arquivos de uma vez | Endereço; anônimo por endereço |
-| Headers (`SEC-02`) | CSP de API, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`, além dos padrões | Idem | Idem | CSP de documento (`PageResponseHeaders`): `default-src 'none'`, scripts, estilos e fontes só da própria origem, sem inline; `Referrer-Policy` e `Cross-Origin-Resource-Policy` iguais às demais | Idem |
-| Por que a escolha de CSRF está correta | Só há `GET` permitido, sem efeito colateral; nenhuma credencial | Nenhuma credencial automática; o cabeçalho `Authorization` exige preflight CORS, nunca concedido | O cookie de sessão é credencial automática: sem o token, um site terceiro poderia agir em nome da vítima | Só métodos seguros, nenhum efeito colateral e nenhuma credencial: não há o que forjar | Tudo é negado antes de qualquer handler |
+| Atributo | `managementSecurityFilterChain` | `integrationApiSecurityFilterChain` | `browserSecurityFilterChain` | `staticPagesSecurityFilterChain` | `providerNotificationSecurityFilterChain` | `defaultSecurityFilterChain` |
+|---|---|---|---|---|---|---|
+| Ordem | 1 | 2 | 3 | 4 | 5 | 6 |
+| Request matcher | `/actuator/**` | `/api/v1/**` | `/app/**`, `/oauth2/authorization/**`, `/login/oauth2/code/**` | `GET` e `HEAD` de cada página do catálogo, pelo endereço exato (`/`, `/home`), e de `/assets/**` | Só `POST /webhooks/payments/pagbank` | Qualquer outra rota, inclusive o resto de `/webhooks/**` |
+| Endpoints atendidos | `GET /actuator/health`, `/health/liveness`, `/health/readiness` | API de integração M2M: só as operações declaradas em `IntegrationRouteCatalog`, cada uma com um scope. Em produção, as quatro leituras `GET` de projetos e tarefas (`API-07`), cada uma com a organização tirada do vínculo ativo do service principal, conferido a cada requisição (`IAM-05`) | Início do login, retorno do provedor, `GET /app/api/v1/session`, `POST /app/logout` | As páginas da interface (`StaticPage`) e os arquivos que elas carregam (`WEB-01`). Documentos públicos e sem dados: tudo o que uma página mostra vem de `/app/api/v1` | `POST /webhooks/payments/pagbank` (`PAY-05`). Qualquer outro método ou endereço nem entra na cadeia | Nenhum. Reservado: documentação da API |
+| Autenticação | Nenhuma | OAuth2 Resource Server: JWT Bearer validado por assinatura, `exp`/`nbf`, `iss` e `aud`; autorização por scope exato (`projects:read`, `tasks:read`) e negação por padrão (`IAM-03`) | OAuth2 Login (OIDC): Authorization Code com PKCE S256, `state` e `nonce`; ID token validado por assinatura, `iss`, `aud`, `azp`, expiração e `nonce`; identidade registrada antes de a sessão existir | Nenhuma; a cadeia não lê credencial alguma | Nenhuma na cadeia. Quem prova a origem é o endpoint, sobre os bytes do corpo, por um só dos dois mecanismos oficiais do provedor, o que a instalação escolheu ([pagamentos](../architecture/PAYMENTS.md), seção 4.8) | Nenhuma |
+| Política de sessão | `STATELESS` | `STATELESS` | `IF_REQUIRED`; id trocado no login; inatividade de 30 min | `STATELESS`; uma página pedida não cria nem renova sessão | `STATELESS` | `STATELESS` |
+| Credenciais aceitas | Nenhuma | Somente `Authorization: Bearer <JWT>` no cabeçalho. Token em corpo de formulário ou em query string é ignorado (padrão do Spring Security, provado por teste) | Somente o cookie `NEXUS_SESSION`; Bearer é ignorado | Nenhuma: o cookie de sessão que o navegador envia junto é ignorado, e a resposta é a mesma com ou sem ele | Nenhuma que um navegador guarde: só o cabeçalho do mecanismo em vigor (`x-authenticity-token` ou `x-payload-signature`), calculado sobre aquele corpo | Nenhuma |
+| Cookies | Não emite, não lê | Não emite, não lê | `NEXUS_SESSION` (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`) e `XSRF-TOKEN` (legível por script, `Secure`, `SameSite=Strict`) | Não emite, não lê | Não emite, não lê | Não emite, não lê |
+| CSRF | `csrf(AbstractHttpConfigurer::disable)` | `csrf(AbstractHttpConfigurer::disable)` | **Habilitado** (`csrf.spa()`): token no header `X-XSRF-TOKEN` em toda mutação; ausente ou errado `403` `auth.csrf_rejected` | Padrão do framework, sem chamada de desligamento: a cadeia só recebe `GET` e `HEAD`, que o filtro nunca confere; nenhuma mutação chega a ela | Filtro ligado, com uma dispensa: `csrf.ignoringRequestMatchers` da única operação da cadeia (seção 5.5) | `csrf(AbstractHttpConfigurer::disable)` |
+| Requisição anônima | Probes: `200`. Demais rotas e métodos: `401` `auth.authentication_required` | `401` `auth.authentication_required` com `WWW-Authenticate: Bearer` | `GET`: `401` `auth.authentication_required`, sem redirecionamento e sem sessão. Mutação: `403` `auth.csrf_rejected` | Página: `200` com `Cache-Control: no-cache` e `ETag`. Arquivo: `200` imutável por um ano. Arquivo inexistente: `404` `request.route_not_found`. Outros métodos nem entram na cadeia: caem na última e recebem `401` | Sem prova: `401` `auth.authentication_required`, igual ao de uma rota que não existe. Com prova: `204`. Evento posterior à venda: a mesma regra, e sem efeito nos dois casos | `401` `auth.authentication_required` |
+| Requisição autenticada | Não se aplica | Token válido com o scope da operação declarada segue para o controller; sem o scope, ou operação não declarada: `403` `auth.access_denied` com `Bearer error="insufficient_scope"`; token inválido `401` `auth.invalid_token`; provedor sem chave utilizável `503` (`SEC-06`) | Sessão válida segue para o controller. Login recusado `401` `auth.login_failed`; provedor inacessível no login `503` | Igual à anônima, byte a byte | Não se aplica: Bearer e cookie são ignorados | Não se aplica: nenhuma credencial é reconhecida |
+| Limitação de taxa (`SEC-02`, ADR-019) | Endereço antes da autenticação; anônimo por endereço depois | Endereço **antes** da validação do token (limita a verificação de tokens forjados); service principal depois | Endereço; pessoa por issuer e subject; início de login, criação de organização, criação e aceite de convite com limites próprios | Só o limite por endereço (100 req/s, rajada de 200); o orçamento de anônimos (120/min) não é cobrado, porque uma visita pede vários arquivos de uma vez | Endereço; anônimo por endereço | Endereço; anônimo por endereço |
+| Headers (`SEC-02`) | CSP de API, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`, além dos padrões | Idem | Idem | CSP de documento (`PageResponseHeaders`): `default-src 'none'`, scripts, estilos e fontes só da própria origem, sem inline; `Referrer-Policy` e `Cross-Origin-Resource-Policy` iguais às demais | Idem | Idem |
+| Por que a escolha de CSRF está correta | Só há `GET` permitido, sem efeito colateral; nenhuma credencial | Nenhuma credencial automática; o cabeçalho `Authorization` exige preflight CORS, nunca concedido | O cookie de sessão é credencial automática: sem o token, um site terceiro poderia agir em nome da vítima | Só métodos seguros, nenhum efeito colateral e nenhuma credencial: não há o que forjar | O remetente é um servidor. O que a requisição precisa trazer é calculado com um segredo do provedor sobre o próprio corpo: um navegador não tem como anexá-lo, e quem o tem não precisa de um | Tudo é negado antes de qualquer handler |
 
-As notificações financeiras, quando existirem, terão cadeia própria **sem sessão e sem CSRF**, com
-autenticidade verificada pelo mecanismo oficial do provedor
-([`guidelines_springboot.md`](../../.junie/guidelines_springboot.md), seção 6). Endpoints
-administrativos não existem e não têm cadeia.
+Endpoints administrativos não existem e não têm cadeia.
 
 O limite de corpo (64 KB, `413`) vale antes de qualquer cadeia, num filtro do servlet
 (`RequestBodyLimitFilter`). Limites, chaves e justificativas: [proteção da borda
@@ -55,14 +54,14 @@ autentica se carregar uma credencial que o **navegador** anexa sozinho:
 
 | Ingrediente | Situação nas cadeias stateless | Prova |
 |---|---|---|
-| Cookie de sessão da aplicação | Só a cadeia do navegador cria sessão; as outras três nunca criam sessão nem cookie, nem em requisição autenticada. Na cadeia do navegador, uma mutação com o cookie verdadeiro de uma pessoa autenticada e sem o token é recusada, e a sessão continua válida | `anAuthenticatedRequestCreatesNoSession`; `aSignedInSessionCannotBeRiddenByAForgedRequest`; asserções de `Set-Cookie` em `HttpSecurityIntegrationTest` |
+| Cookie de sessão da aplicação | Só a cadeia do navegador cria sessão; as outras nunca criam sessão nem cookie, nem em requisição autenticada. Na cadeia do navegador, uma mutação com o cookie verdadeiro de uma pessoa autenticada e sem o token é recusada, e a sessão continua válida | `anAuthenticatedRequestCreatesNoSession`; `aSignedInSessionCannotBeRiddenByAForgedRequest`; asserções de `Set-Cookie` em `HttpSecurityIntegrationTest` |
 | Cookie de outro serviço do mesmo host | No ambiente local o Keycloak (porta 8081) define cookies que o navegador também envia para a porta 8080, porque cookies não são isolados por porta. Nenhuma cadeia os lê | `browserAttachedCredentialsAuthenticateNobody` com `JSESSIONID`, `SESSION`, `KEYCLOAK_SESSION` e `AUTH_SESSION_ID`, nas três cadeias |
 | Credencial HTTP Basic ou Negotiate em cache | Nenhuma cadeia configura `httpBasic`, Digest ou Negotiate | Mesmo teste, com `Authorization: Basic` e `Authorization: Negotiate` |
 | Certificado de cliente | Não há TLS na aplicação nem filtro de pré-autenticação | Tripwire (seção 4) |
 | Token Bearer enviado por formulário | O token só é lido do cabeçalho | `aValidTokenOutsideTheAuthorizationHeaderIsIgnored`, com token **válido** em corpo e em query |
 | Cabeçalho `Authorization` por script de outro site | Exige preflight; nenhuma origem é autorizada (sem configuração CORS) | `aCrossOriginPreflightIsNotGranted` |
 
-Conclusão: nas três cadeias stateless, nada que um site terceiro consiga fazer o navegador enviar
+Conclusão: nas cadeias stateless, nada que um site terceiro consiga fazer o navegador enviar
 autentica alguém, e a proteção CSRF não teria o que proteger. Na cadeia do navegador o cookie de
 sessão é exatamente esse ingrediente, e por isso a proteção está ligada.
 
@@ -80,10 +79,11 @@ Alternativas avaliadas:
 
 | Alternativa | Por que não |
 |---|---|
-| Habilitar CSRF nas três cadeias | Sessão por `POST` anônimo e quebra dos clientes M2M (acima) |
+| Habilitar CSRF nas cadeias stateless | Sessão por `POST` anônimo e quebra dos clientes M2M (acima) e das notificações do provedor, que também não tem como obter o token |
+| Atender um prefixo inteiro e dispensar só uma operação dele | Todo `POST` anônimo aos outros endereços do prefixo criaria uma sessão. Por isso a cadeia das notificações atende só a operação que dispensa (seção 5.5) |
 | Habilitar CSRF só onde há cookie (`requireCsrfProtectionMatcher` por cabeçalho `Cookie`) | Nenhuma cadeia lê cookie; a regra mudaria o código só para silenciar o scanner, sem reduzir risco |
 | Excluir a consulta do CodeQL ou suprimir no código | Esconderia o alerta também para a futura cadeia do BFF, onde ele seria legítimo |
-| **Manter desabilitado, provar por teste e travar a regressão** | **Adotada** |
+| **Manter desabilitado, provar por teste e travar a regressão** | **Adotada** nas três cadeias em que nenhuma alteração existe ou em que o cliente é uma máquina com Bearer |
 
 ## 4. Tripwire e cadeia do BFF
 
@@ -103,6 +103,7 @@ cadeias stateless. O tripwire passou a exigir também o lado positivo: exatament
 
 | Garantia | Teste |
 |---|---|
+| Na cadeia das notificações, só a operação do provedor é dispensada da conferência | `onlyTheNotificationOfTheProviderIsExemptFromTheCsrfCheck` |
 | Mutação forjada com cookies ambientes é recusada sem criar sessão | `aForgedStateChangingRequestToTheBrowserSurfaceIsRefusedWithoutCreatingASession` |
 | Mutação com a sessão verdadeira da vítima, sem token ou com o token de outra sessão, é recusada e a sessão continua válida | `aSignedInSessionCannotBeRiddenByAForgedRequest` |
 | Logout exige o token; com ele, encerra a sessão local e o id antigo não autentica mais | `logoutRequiresTheCsrfTokenAndEndsTheLocalSessionOnly` |
@@ -216,6 +217,61 @@ a cadeia que escreve os cabeçalhos. Agora os dois pontos em que um erro começa
 uma cadeia já escreveu, então um filtro novo que recuse antes das cadeias também fica coberto
 (`ContainerLevelRejectionIntegrationTest`, `RequestBodyLimitHttpIntegrationTest`). O corpo era o
 documento de erro, sem dado algum da requisição além do caminho.
+
+### 5.5 Cadeia das notificações do provedor (`PAY-05`, 2026-12-30)
+
+`providerNotificationSecurityFilterChain` entrou com a ordem 5; a que nega tudo passou à 6. Na primeira versão ela repetia
+o desligamento de CSRF das outras cadeias sem sessão, e o CodeQL abriu um quarto alerta, o de número 13.
+
+**O alerta não foi tomado por falso positivo.** As duas revisões dele, pedidas pelo responsável, mudaram o código três vezes:
+
+| Achado | Correção |
+|---|---|
+| **A exceção de CSRF era maior do que o necessário.** Valia para a cadeia inteira, `/webhooks/**` em qualquer método, quando só um `POST` de um endereço precisa dela | A cadeia atende só essa operação, e o filtro de CSRF fica ligado nela com essa única dispensa (`ignoringRequestMatchers`, o mecanismo do framework para isso). O resto de `/webhooks` cai na cadeia que nega tudo |
+| **A prova era permissiva.** Valia qualquer um dos dois mecanismos cuja credencial existisse. O token da conta, que o adapter vai precisar para chamar o provedor, ligaria sozinho o mais fraco | A instalação nomeia um, e o outro não prova nada (`PagBankAuthenticityTest`, `PaymentProviderSelectionTest`) |
+| **A mensagem posterior à venda recebia `204` sem prova.** Não tinha efeito, mas era uma exceção à regra | Recebe `401` como as outras (`PagBankNotificationControllerTest`) |
+
+**O que a redução do alcance muda, e o que não muda.** Não é ela que protege o endpoint: uma requisição forjada de outro site
+continua chegando a ele sem token de CSRF, e continua recusada porque não traz a prova. O que ela evita é o próximo erro:
+uma operação acrescentada a esta cadeia por engano nasce negada e com a conferência de CSRF, e não aberta. As duas partes
+andam juntas. Com o filtro ligado em `/webhooks/**`, cada `POST` anônimo a um endereço vizinho criaria uma sessão HTTP, o
+custo descrito na seção 3.
+
+O CodeQL aponta a chamada que desliga a proteção, e essa chamada deixou de existir aqui. Se o alerta fechar, é por isso, e
+não por supressão, exclusão de consulta ou mudança no scanner. A dispensa de uma operação continua, e a justificativa dela é
+esta seção.
+
+O que foi conferido no código e por teste:
+
+- **Só uma operação é dispensada.** O teste acha a cadeia que atende a notificação, confere que ela não atende nenhum dos
+  sete vizinhos e entrega ao filtro de CSRF dela as mesmas requisições: a notificação passa sem criar sessão, e as outras
+  param com `403` (`onlyTheNotificationOfTheProviderIsExemptFromTheCsrfCheck`). Cinco mutações, todas detectadas: cadeia de
+  volta a `/webhooks/**`, CSRF desligado de novo, dispensa para `/webhooks/**`, nenhuma dispensa e qualquer método.
+- **Nada que um navegador anexe sozinho autentica.** A cadeia não lê cookie, Basic, Negotiate, certificado nem Bearer. O
+  tripwire percorre as seis cadeias (`CrossSiteRequestExposureIntegrationTest`).
+- **Uma sessão autenticada não dá autoridade.** Com a sessão real de um Proprietário, que lê aquele pagamento, e com o token
+  de CSRF dela, a notificação recebe `401` e nada é gravado; com um Bearer válido da API, também. A sessão continua
+  válida depois (`PagBankNotificationHttpIntegrationTest`).
+- **O navegador continua protegido.** As mutações sob `/app/**` exigem o token de CSRF, na cadeia de ordem 3, que esta
+  entrega não tocou.
+- **Uma requisição forjada de outro site chega ao endpoint e é recusada nele**, porque não tem como calcular a prova sobre
+  o corpo. `401`, sem dizer o que faltou, e sem procurar pagamento algum
+  (`PagBankNotificationHttpIntegrationTest`).
+- **Só um endereço e um método.** As nove combinações vizinhas testadas por HTTP são recusadas como uma rota que não existe,
+  sem criar sessão.
+- **Nada é aceito sem prova.** A mensagem posterior à venda, que o provedor envia sem mecanismo documentado de
+  autenticidade, é contada e registrada mesmo recusada, para uma pessoa olhar o painel. Não há outro efeito.
+- **O corpo é limitado a 64 KB** antes de ser lido, de qualquer tipo, e nenhum dado dele nem o valor de um header vai para
+  o log.
+
+**Risco residual.** O mecanismo da API de Pedidos é um resumo com segredo compartilhado: quem obtiver o token da conta forja
+uma notificação. O efeito é uma consulta a mais ao provedor, porque a mensagem nunca confirma um pagamento. Se um dia a
+cadeia passar a ler cookie ou outra credencial do navegador, a dispensa deixa de se justificar.
+
+As chamadas que desligam a proteção voltaram a ser três, nas linhas 176 (`managementSecurityFilterChain`), 234
+(`integrationApiSecurityFilterChain`) e 479 (`defaultSecurityFilterChain`) de `HttpSecurityConfiguration.java`. A conclusão
+sobre elas não muda. Nelas a mesma redução não cabe: nenhuma operação de alteração existe para continuar protegida, e o
+filtro ligado criaria uma sessão a cada `POST` anônimo recusado.
 
 ### 5.2 Revisão de 2026-12-26 (`EXT-07`), sobre a `main` em `0c24a6f`
 

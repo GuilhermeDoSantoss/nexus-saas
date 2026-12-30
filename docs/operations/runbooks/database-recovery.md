@@ -212,6 +212,7 @@ antes da aplicação, na origem e no destino, e registra quantos changesets o jo
 | Repetição com o tratamento por um operador (`PAY-06`, 2026-12-29) | Origem com 100 changesets; o dinheiro que não conferia foi tratado por um operador de pagamentos antes do backup. Catálogo idêntico (527 fatos) e dados idênticos (22 tabelas); 39 verificações `PASS`, duas novas: todo tratamento voltou com o seu evento de auditoria; um operador ainda consegue registrar uma contestação, em transação desfeita, e a runtime não. 19 recusas pela causa esperada (10 da restauração, 9 da verificação), uma nova: restore que perdeu o evento de auditoria de um tratamento. Restauração 2 s, verificação 18 s, exercício completo em 3 min 49 s |
 | Repetição com o fim do PRO na auditoria (`PAY-06`, 2026-12-30) | Origem com 103 changesets e um período PRO que acabou e foi registrado na auditoria. Catálogo idêntico (532 fatos) e dados idênticos (22 tabelas); 40 verificações `PASS`, uma nova: todo fim registrado voltou com o seu evento de auditoria. 20 recusas pela causa esperada (10 da restauração, 10 da verificação), uma nova: restore que perdeu o evento do fim de um plano, que a rotina nunca mais gravaria, porque a marca voltou. Restauração 3 s, verificação 17 s, exercício completo em cerca de 4 min 30 s |
 | Repetição com o histórico de pagamentos (`PAY-10`, 2026-12-30) | Origem com 106 changesets. Catálogo idêntico (533 fatos) e dados idênticos (22 tabelas); 40 verificações `PASS`, duas alteradas, porque a role da aplicação passou a ler o que o Proprietário vê das divergências e dos tratamentos: cada organização vê só os próprios pagamentos e o que houve com o dinheiro deles; a runtime não lê as situações por que um pagamento passou, a cobrança no provedor, o operador nem o chamado. As mesmas 20 recusas pela causa esperada. Restauração 2 s, verificação 18 s, exercício completo em 4 min 24 s |
+| Repetição com as notificações do provedor (`PAY-05`, 2026-12-30) | Origem com 111 changesets. Catálogo idêntico (547 fatos) e dados idênticos (23 tabelas); 40 verificações `PASS`, duas alteradas: o que o provedor anunciou é visto só pela organização do pagamento, e um pagamento com cobrança anunciada e sem resposta volta com a próxima consulta marcada. 21 recusas pela causa esperada, uma nova: o restore que esqueceu essa consulta. Restauração 3 s, verificação 19 s, exercício completo em 4 min 44 s |
 
 Três defeitos encontrados pelo próprio exercício e corrigidos antes do registro:
 
@@ -244,5 +245,5 @@ volume de dados, a rede e o tempo de decisão humana, que o laboratório não me
 - Recuperação para um instante (PITR) e arquivamento de WAL: não existem.
 - Agendamento, retenção, criptografia e cópia externa dos backups: decisões de operação que
   dependem do ambiente alvo.
-- Verificações de tabelas que ainda não existem (as notificações do provedor de pagamento, no
-  `PAY-05`): entram no verificador com cada capacidade; até lá, só as impressões digitais as cobririam.
+- Verificações de tabelas que ainda não existem: entram no verificador com cada capacidade; até lá,
+  só as impressões digitais as cobririam.

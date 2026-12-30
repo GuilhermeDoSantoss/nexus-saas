@@ -1,4 +1,4 @@
-%% Nexus SaaS - HTTP security: the five SecurityFilterChain beans, their order and outcomes.
+%% Nexus SaaS - HTTP security: the six SecurityFilterChain beans, their order and outcomes.
 %% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/bootstrap/security/HttpSecurityConfiguration.java,
 %% bootstrap/security/ProblemAuthenticationEntryPoint.java, bootstrap/error/PlatformError.java,
 %% bootstrap/error/ProblemRepresentation.java,
@@ -6,12 +6,13 @@
 %% bootstrap/error/IdentityProviderOutageIntegrationTest.java, bootstrap/security/BrowserLoginIntegrationTest.java,
 %% bootstrap/security/CrossSiteRequestExposureIntegrationTest.java,
 %% bootstrap/web/StaticPage.java, bootstrap/web/StaticPageDeliveryIntegrationTest.java,
-%% .junie/guidelines_springboot.md (section 6, planned chains), scripts/smoke-test.sh.
+%% payments/adapter/inbound/notification/PagBankNotificationController.java,
+%% payments/adapter/inbound/notification/PagBankNotificationHttpIntegrationTest.java, scripts/smoke-test.sh.
 %% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
 flowchart LR
   accTitle: Cadeias de segurança HTTP do Nexus SaaS
   accDescr {
-    A aplicação tem cinco cadeias de segurança, avaliadas em ordem; a primeira cujo matcher
+    A aplicação tem seis cadeias de segurança, avaliadas em ordem; a primeira cujo matcher
     casa decide. A cadeia de gestão libera apenas as três probes de health e nega o restante
     de /actuator. A cadeia da API de integração exige um JWT válido em /api/v1, responde 401
     sem ele e 503 quando as chaves do Keycloak não podem ser obtidas; com token válido, só abre
@@ -20,29 +21,28 @@ flowchart LR
     atende o login OIDC com PKCE e a sessão em /app, exige o token CSRF em toda mutação,
     responde 401 sem sessão e 401 auth.login_failed a um login recusado. A cadeia das páginas
     entrega, só em GET e HEAD, as páginas do catálogo da interface e os arquivos de /assets,
-    sem ler credencial e sem criar sessão, com a política de conteúdo dos documentos. A
-    cadeia padrão nega todas as outras rotas. Toda recusa sai como documento application/problem+json
+    sem ler credencial e sem criar sessão, com a política de conteúdo dos documentos. A cadeia
+    das notificações financeiras atende uma única operação, um POST do provedor de pagamento, e só
+    ela é dispensada da conferência de CSRF. O provedor não tem sessão nem token: quem o atende confere a prova de origem sobre o corpo, responde
+    401 sem ela e 204 com ela, e a mensagem só provoca uma consulta ao provedor. A cadeia padrão
+    nega todas as outras rotas. Toda recusa sai como documento application/problem+json
     com code e correlationId ou, para quem abriu no navegador um endereço fora das APIs, como uma
-    página, com o mesmo status. A cadeia das notificações financeiras está planejada; hoje essas rotas
-    caem na cadeia padrão e recebem 401.
+    página, com o mesmo status.
   }
 
-  subgraph legend["Legenda<br/>seta contínua: existe hoje"]
+  subgraph legend["Legenda"]
     direction TB
-    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendOutcome["Resposta HTTP"]
+    legendImplemented["Implementado"] ~~~ legendOutcome["Resposta HTTP"]
   end
 
-  subgraph plannedChains["Cadeias planejadas"]
-    paymentNotifications["`**Notificações financeiras**<br/>matcher /webhooks/payments/**<br/>autenticidade do provedor`"]
-  end
-
-  subgraph chains["Cadeias implementadas"]
-    noteOrder["avaliadas em ordem: a primeira cujo<br/>matcher casa decide a resposta<br/>só a cadeia do navegador tem sessão e CSRF<br/>toda recusa: application/problem+json ou,<br/>para quem navega fora das APIs, uma página"]
+  subgraph chains["Cadeias de segurança"]
+    noteOrder["avaliadas em ordem: a primeira cujo<br/>matcher casa decide a resposta<br/>só a cadeia do navegador tem sessão<br/>toda recusa: application/problem+json ou,<br/>para quem navega fora das APIs, uma página"]
     management["`**managementSecurityFilterChain**<br/>@Order(1) · matcher /actuator/**`"]
     integrationApi["`**integrationApiSecurityFilterChain**<br/>@Order(2) · matcher /api/v1/**<br/>OAuth2 Resource Server (JWT)`"]
     browser["`**browserSecurityFilterChain**<br/>@Order(3) · /app/** e rotas de login OIDC<br/>OAuth2 Login com PKCE, sessão e CSRF`"]
     pages["`**staticPagesSecurityFilterChain**<br/>@Order(4) · GET e HEAD das páginas<br/>do catálogo e de /assets/** · sem credencial`"]
-    fallback["`**defaultSecurityFilterChain**<br/>@Order(5) · qualquer outra rota`"]
+    notifications["`**providerNotificationSecurityFilterChain**<br/>@Order(5) · só POST /webhooks/payments/pagbank<br/>única operação dispensada do filtro de CSRF<br/>sem sessão; prova de origem no controller`"]
+    fallback["`**defaultSecurityFilterChain**<br/>@Order(6) · qualquer outra rota`"]
   end
 
   probes["`**200**<br/>GET /actuator/health,<br/>liveness e readiness`"]
@@ -53,7 +53,8 @@ flowchart LR
   sessionAccepted["`**Segue para o controller**<br/>sessão NEXUS_SESSION válida<br/>mutação só com X-XSRF-TOKEN`"]
   browserRefused["`**401** sem sessão ou login recusado<br/>(auth.login_failed) · **403**<br/>auth.csrf_rejected sem token`"]
   pageServed["`**200** página (no-cache, ETag) ou<br/>arquivo imutável, com a CSP dos<br/>documentos · sem sessão e sem cookie`"]
-  denied["`**401** auth.authentication_required<br/>deny-by-default: inclui as<br/>rotas da cadeia planejada`"]
+  notificationAnswered["`**204** com a prova oficial sobre o corpo<br/>**401** sem ela · só POST<br/>só provoca a consulta ao provedor`"]
+  denied["`**401** auth.authentication_required<br/>deny-by-default`"]
 
   management --> probes
   management --> managementDenied
@@ -63,12 +64,11 @@ flowchart LR
   browser --> sessionAccepted
   browser --> browserRefused
   pages --> pageServed
+  notifications --> notificationAnswered
   fallback --> denied
 
-  class management,integrationApi,browser,pages,fallback,legendImplemented implemented
-  class paymentNotifications,legendPlanned planned
-  class probes,managementDenied,tokenAccepted,tokenRejected,keysUnavailable,sessionAccepted,browserRefused,pageServed,denied,legendOutcome neutral
+  class management,integrationApi,browser,pages,notifications,fallback,legendImplemented implemented
+  class probes,managementDenied,tokenAccepted,tokenRejected,keysUnavailable,sessionAccepted,browserRefused,pageServed,notificationAnswered,denied,legendOutcome neutral
   class noteOrder note
   class chains boundary
-  class plannedChains boundaryPlanned
   class legend legendBox

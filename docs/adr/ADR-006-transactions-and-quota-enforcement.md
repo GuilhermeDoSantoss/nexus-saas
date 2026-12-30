@@ -55,8 +55,11 @@ porque depende do plano vigente no tempo.
 ### 3. Ordem global de aquisição de locks
 
 ```
-usage → subscriptions → payments → projects → memberships → invitations → project_members → tasks → tenants → payment_checks
+usage → subscriptions → payments → projects → memberships → invitations → project_members → tasks → tenants → payment_notifications → payment_checks
 ```
+
+**`payment_notifications`** (`PAY-05`, 2026-12-30) entrou logo antes de `payment_checks`: receber uma notificação anota a
+cobrança e antecipa a consulta na mesma transação, e a rotina trava só a fila.
 
 **Correção de registro em 2026-12-26** (revisão independente do backend). A ordem acima já era a
 seguida pelo código, mas `invitations` não estava escrita: a criação e a revogação de convites

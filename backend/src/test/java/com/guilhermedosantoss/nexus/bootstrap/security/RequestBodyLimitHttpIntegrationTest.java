@@ -16,10 +16,13 @@ import java.net.http.HttpResponse;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Flow;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Value;
 
 /**
@@ -31,6 +34,8 @@ class RequestBodyLimitHttpIntegrationTest {
 
   private static final int LIMIT = 64 * 1024;
   private static final String ORGANIZATIONS = "/app/api/v1/organizations";
+  private static final String NOTIFICATIONS = "/webhooks/payments/pagbank";
+  private static final String MULTIPART = "multipart/form-data";
 
   private final int port;
   private final HttpProbe http;
@@ -108,6 +113,35 @@ class RequestBodyLimitHttpIntegrationTest {
   }
 
   /**
+   * Nothing here takes files, so a multipart body is a body like any other. Left to the framework,
+   * it would be written to disk before anybody looked at it, by a path that this limit does not
+   * see: up to 10 MB for each request, sent by anybody.
+   */
+  @Test
+  void aMultipartBodyIsNotTakenApartAndHasTheSameLimit() throws Exception {
+    String part = "--x\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n";
+    String body = part + "a".repeat(LIMIT) + "\r\n--x--\r\n";
+
+    HttpResponse<String> response =
+        sendChunked(
+            "POST", NOTIFICATIONS, Map.of("Content-Type", MULTIPART + "; boundary=x"), body);
+
+    assertThat(response.statusCode()).isEqualTo(413);
+    assertThat(ProblemDocument.of(response).code()).isEqualTo("request.body_too_large");
+  }
+
+  /** Without a boundary it could not even be taken apart, and that was a 500 for anybody. */
+  @ParameterizedTest
+  @CsvSource({"GET, /, 200", "POST, " + NOTIFICATIONS + ", 401"})
+  void aMultipartBodyThatCannotBeTakenApartIsNotAFailureOfOurs(
+      String method, String path, int expected) throws Exception {
+    HttpResponse<String> response =
+        sendChunked(method, path, Map.of("Content-Type", MULTIPART), "anything");
+
+    assertThat(response.statusCode()).isEqualTo(expected);
+  }
+
+  /**
    * Deep nesting inside the limit: the JSON parser's nesting bound refuses it as a malformed body
    * instead of recursing through it.
    */
@@ -142,28 +176,35 @@ class RequestBodyLimitHttpIntegrationTest {
         UUID.randomUUID().toString());
   }
 
-  // Java's client sends a body of unknown length (-1) with chunked transfer encoding.
   private HttpResponse<String> postChunked(BrowserSession owner, String body)
+      throws IOException, InterruptedException {
+    Map<String, String> headers = new HashMap<>(csrf(owner));
+    headers.put("Content-Type", "application/json");
+    headers.put(
+        "Cookie",
+        BrowserSession.SESSION_COOKIE
+            + "="
+            + owner.cookie(BrowserSession.SESSION_COOKIE).orElseThrow()
+            + "; "
+            + BrowserSession.CSRF_COOKIE
+            + "="
+            + owner.cookie(BrowserSession.CSRF_COOKIE).orElseThrow());
+    return sendChunked("POST", ORGANIZATIONS, headers, body);
+  }
+
+  // Java's client sends a body of unknown length (-1) with chunked transfer encoding.
+  private HttpResponse<String> sendChunked(
+      String method, String path, Map<String, String> headers, String body)
       throws IOException, InterruptedException {
     byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
     HttpRequest.BodyPublisher unknownLength =
         HttpRequest.BodyPublishers.fromPublisher((Flow.Subscriber<? super ByteBuffer> subscriber) ->
             HttpRequest.BodyPublishers.ofByteArray(bytes).subscribe(subscriber));
     HttpRequest.Builder request =
-        HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + ORGANIZATIONS))
+        HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
             .timeout(Duration.ofSeconds(10))
-            .header("Content-Type", "application/json")
-            .header(
-                "Cookie",
-                BrowserSession.SESSION_COOKIE
-                    + "="
-                    + owner.cookie(BrowserSession.SESSION_COOKIE).orElseThrow()
-                    + "; "
-                    + BrowserSession.CSRF_COOKIE
-                    + "="
-                    + owner.cookie(BrowserSession.CSRF_COOKIE).orElseThrow())
-            .POST(unknownLength);
-    csrf(owner).forEach(request::header);
+            .method(method, unknownLength);
+    headers.forEach(request::header);
     try (HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()) {
       return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }

@@ -156,6 +156,7 @@ que devolva linhas sem argumento, padrão de busca nem SQL dinâmico; `STRICT` f
 | Memberships da identidade autenticada | `issuer`, `subject` do token já validado | `tenant_id`, papel e status da organização de cada membership `ACTIVE` dessa identidade |
 | Convite a aceitar | hash do token do convite | `tenant_id` e id do convite |
 | Cobrança notificada | provedor e referência do provedor | `tenant_id` e id do pagamento |
+| Pagamento notificado sem cobrança conhecida (`PAY-05`, acrescentada) | provedor e identificador do pagamento | `tenant_id` e id do pagamento |
 | Pagamentos a consultar (`PAY-06`, acrescentada) | quantos, no máximo 100 | `tenant_id` e id de cada pagamento cuja consulta ao provedor já venceu |
 | Pagamentos sem desfecho (`PAY-06`, acrescentada) | nenhuma | Um número para a plataforma inteira |
 | Divergências sem tratamento (`PAY-06`, acrescentada) | nenhuma | Um número para a plataforma inteira |
@@ -205,6 +206,14 @@ e cobrança continuam fora, e só aparecem depois, dentro da organização. Fica
 que uma só role continue a ver mais de uma organização de cada vez. As três entram na mesma confirmação pendente da
 emenda.
 
+**A cobrança notificada são duas funções** (`PAY-05`, 2026-12-30). `lookup.payment_of_charge` é a prevista na lista
+original: provedor e referência exatos. `lookup.payment_by_identifier` foi acrescentada porque a referência pode não
+estar gravada: quando a resposta da criação se perde, a única pista que a notificação traz é o identificador que a
+plataforma enviou, um UUID aleatório. Ela recebe também o provedor, para que a mensagem de um não alcance o pagamento
+feito com outro. As duas devolvem dois identificadores e nada sobre o pagamento, e só são chamadas depois de provado
+quem enviou a mensagem ([pagamentos](../architecture/PAYMENTS.md), seção 4.8). Juntar as duas numa função só, com a
+regra de precedência dentro do banco, foi descartado: a regra é de negócio e fica no caso de uso, onde é testada.
+
 ### Funções em produção
 
 | Função | Changeset | Desde |
@@ -215,8 +224,10 @@ emenda.
 | `lookup.expirations_to_record(integer) returns table (tenant_id uuid)` | `entitlements-lookup-expirations-to-record` | `PAY-06`, em `main` (PR 116) |
 | `lookup.payments_to_treat(integer) returns table (tenant_id uuid, payment_id uuid, divergence_id uuid, reason text, since timestamptz)` | `payments-lookup-payments-to-treat` | `PAY-06`, em `main` (PR 115) |
 | `lookup.untreated_divergences() returns bigint` | `payments-lookup-untreated-divergences` | `PAY-06`, em `main` (PR 115) |
+| `lookup.payment_of_charge(text, text) returns table (tenant_id uuid, payment_id uuid)` | `payments-lookup-payment-of-charge` | `PAY-05`, em revisão |
+| `lookup.payment_by_identifier(text, uuid) returns table (tenant_id uuid, payment_id uuid)` | `payments-lookup-payment-by-identifier` | `PAY-05`, em revisão |
 
-A tabela traz só as funções cuja justificativa está neste ADR. A relação completa das quatorze, com assinatura, retorno
+A tabela traz só as funções cuja justificativa está neste ADR. A relação completa das dezesseis, com assinatura, retorno
 e colunas lidas, é `ApprovedLookupAccess`, conferida contra o catálogo do banco a cada build.
 
 **Por que uma quarta função, não prevista na lista original.** O registro da identidade global
@@ -274,7 +285,7 @@ própria:
 | Decisão arquitetural | **Aprovada** (2026-12-21, `GOV-23`) | Este ADR; [checklist](../PROJECT_CHECKLIST.md#decisões-tomadas) |
 | Infraestrutura | **Implementada, em `main`** (PR 17) | Schema `lookup` no provisionamento; changeset `tenant-isolation-restricted-lookup-schema`; `RestrictedLookupCatalog` (17 regras) e `ApprovedLookupAccess` no build |
 | Validação com fixtures | **Concluída** (`ISO-03`) | Receita executada pelo Liquibase 5.0.5 em PostgreSQL 17.12: transferência, falha no meio sem resíduo, substituição, sequestro por `pg_temp`, enumeração ([lookup restrito](../architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)) |
-| Validação com tabela real | **Identidade, memberships, convite e pagamentos a consultar concluídos**; cobrança notificada pendente (`PAY-05`) | `lookup.identity_of_principal` sobre `identities` (PR 19, em `main`). `lookup.memberships_of_principal` sobre `identities`, `memberships` e `tenants` (`ORG-06`, PR 34, em `main`), com 9 testes em PostgreSQL real e verificação no laboratório de recuperação. `lookup.invitation_by_token_hash` sobre `invitations` (`ACC-04`, em `main`). `lookup.payments_to_check` e `lookup.overdue_payments` sobre `payment_checks` e `payments` (`PAY-06`, PR 113, em `main`); `lookup.payments_to_treat` e `lookup.untreated_divergences` sobre `payments`, `payment_divergences` e `payment_treatments` (`PAY-06`, PR 115, em `main`); `lookup.expirations_to_record` sobre `subscriptions` (`PAY-06`, em revisão) |
+| Validação com tabela real | **Concluída para todas as funções** | `lookup.identity_of_principal` sobre `identities` (PR 19, em `main`). `lookup.memberships_of_principal` sobre `identities`, `memberships` e `tenants` (`ORG-06`, PR 34, em `main`), com 9 testes em PostgreSQL real e verificação no laboratório de recuperação. `lookup.invitation_by_token_hash` sobre `invitations` (`ACC-04`, em `main`). `lookup.payments_to_check` e `lookup.overdue_payments` sobre `payment_checks` e `payments` (`PAY-06`, PR 113, em `main`); `lookup.payments_to_treat` e `lookup.untreated_divergences` sobre `payments`, `payment_divergences` e `payment_treatments` (`PAY-06`, PR 115, em `main`); `lookup.expirations_to_record` sobre `subscriptions` (`PAY-06`, PR 116, em `main`); `lookup.payment_of_charge` e `lookup.payment_by_identifier` sobre `payments` (`PAY-05`, em revisão) |
 | Emenda do `PAY-06`: as três funções que listam linhas de várias organizações | **Implementada; aguarda confirmação do responsável** | "O que cada função pode revelar", acima; `PaymentReconciliationIntegrationTest`, `PaymentTreatmentIntegrationTest`, `PlanExpirationIntegrationTest`, `EffectivePrivilegeInventoryIntegrationTest` |
 | Capacidade funcional | **Implementada no `ISO-06`** (em `main`) | O Tenant Resolver resolve o tenant da rota pela função de memberships e prova que só `issuer` e `subject` do token validado chegam a ela ([resolução do tenant](../architecture/TENANT_ACCESS_RESOLUTION.md)) |
 | Restauração de backup | **Procedimento implementado e exercitado em laboratório** (`VAL-03`, 2026-12-21) | Restauração pelo administrador do cluster, em uma transação, sem `--no-owner`; dono `nexus_lookup`, `SECURITY DEFINER`, `search_path` e `EXECUTE` da função conferidos por impressão digital do catálogo e pela sonda como `nexus_app` ([runbook](../operations/runbooks/database-recovery.md)) |
@@ -351,7 +362,7 @@ própria:
 | Função de memberships no schema real | **Atendido** no `ORG-06`: criada no changeset de `memberships`, com a receita e a declaração em `ApprovedLookupAccess.APPLICATION` | `ORG-06` |
 | Tenant Resolver | **Atendido** no `ISO-06`: chama só com `issuer` e `subject` da sessão validada; testes e regra ArchUnit que provam isso | `ISO-06` |
 | Função de convite | Entrada: hash do token; saída: `tenant_id` e id do convite | `INV` |
-| Função de cobrança | Entrada: provedor e referência; saída: `tenant_id` e id do pagamento | `PAY-05` |
+| Função de cobrança | **Atendido**: provedor e referência, ou provedor e identificador do pagamento; saída: `tenant_id` e id do pagamento | `PAY-05` |
 | Custo das funções sob carga | `EXPLAIN ANALYZE` com volume | `ISO-05` |
 | Backup e restauração | Procedimento como superusuário, depois do provisionamento | `VAL-03` |
 

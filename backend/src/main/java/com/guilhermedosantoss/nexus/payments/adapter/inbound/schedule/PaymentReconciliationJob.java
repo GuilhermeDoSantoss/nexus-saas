@@ -89,7 +89,7 @@ class PaymentReconciliationJob {
     try {
       reconcilePayment
           .execute(due)
-          .ifPresent(outcome -> {
+          .forEach(outcome -> {
             checks(tag(outcome)).increment();
             report(due.paymentId(), outcome);
           });
@@ -103,11 +103,9 @@ class PaymentReconciliationJob {
     switch (outcome) {
       case ACTIVATED, CONFIRMED_WITHOUT_PERIOD, DIVERGENCE_RECORDED, CLOSED_UNPAID ->
           LOG.info("Payment {} reconciled: {}", payment, outcome);
-      // The money may be leaving. Nothing else tells anybody about it.
-      case CONTRADICTED ->
-          LOG.warn("Payment {} is confirmed here and refused or canceled at the provider", payment);
-      // The gateway already reports a provider that does not answer.
-      case UNCHANGED, NOT_KNOWN -> {}
+      // Reported already: a contradiction by the use case, before anything else could fail, and a
+      // provider that does not answer by the gateway.
+      case CONTRADICTED, NOT_KNOWN, UNCHANGED -> {}
     }
   }
 

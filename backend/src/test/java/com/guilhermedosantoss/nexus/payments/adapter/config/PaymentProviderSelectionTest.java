@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.payments.adapter.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.ActivateSubscriptionUseCase;
@@ -9,9 +10,11 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlan
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProjectQuotaUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEndedPeriodsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
+import com.guilhermedosantoss.nexus.payments.adapter.inbound.notification.PagBankAuthenticity;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
+import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
@@ -48,19 +51,19 @@ import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.ClassPathResource;
 
 /**
- * Which provider an environment gets (PAY-03, section 14.4 of the delivery: the simulated one is
- * never used in production by accident).
+ * Qual provedor um ambiente recebe (PAY-03) e o que prova a origem das notificações dele (PAY-05).
+ * O simulado nunca pode ser usado em produção por acidente.
  *
- * <p>The simulated provider approves payments that nobody made, so these tests are about the ways
- * in which it could reach customers: by default, by a name written wrongly, or by a configuration
- * copied from development.
+ * <p>O provedor simulado aprova pagamentos que ninguém fez, então estes testes tratam dos caminhos
+ * pelos quais ele chegaria a clientes: por padrão, por um nome escrito errado ou por uma
+ * configuração copiada do desenvolvimento.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class PaymentProviderSelectionTest {
 
   private final ApplicationContextRunner application = application();
 
-  /** What is packaged sells nothing, and the simulated provider has to be asked for by name. */
+  /** O que é empacotado não vende nada, e o provedor simulado precisa ser pedido pelo nome. */
   @Test
   void thePackagedApplicationHasNoProvider() throws IOException {
     List<PropertySource<?>> packaged =
@@ -96,7 +99,9 @@ class PaymentProviderSelectionTest {
     assertThat(output).contains("WARN", "Payments are SIMULATED in this environment");
   }
 
-  /** Whatever the provider is, its calls are measured: a charge in doubt has to be noticed. */
+  /**
+   * Seja qual for o provedor, as chamadas são medidas: uma cobrança em dúvida precisa ser vista.
+   */
   @Test
   void theChosenProviderIsObserved() {
     provider("simulated", "http://localhost:8080")
@@ -105,7 +110,7 @@ class PaymentProviderSelectionTest {
                 .isInstanceOf(ObservedPaymentGateway.class));
   }
 
-  /** Anything that a customer could reach stops the application, with the reason. */
+  /** Tudo o que um cliente possa alcançar impede a aplicação de subir, com o motivo. */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -132,7 +137,7 @@ class PaymentProviderSelectionTest {
                 .hasMessageContaining("refused at a public address"));
   }
 
-  /** A provider that does not exist is an error of whoever wrote it, not a silent "none". */
+  /** Um provedor que não existe é erro de quem o escreveu, e não um "none" silencioso. */
   @ParameterizedTest
   @ValueSource(strings = {"simulado", "pagbank", "true"})
   void anUnknownNameStopsTheApplication(String name) {
@@ -151,7 +156,7 @@ class PaymentProviderSelectionTest {
         });
   }
 
-  /** What is packaged reconciles by itself: nobody has to remember to turn it on (PAY-06). */
+  /** O que é empacotado reconcilia sozinho: ninguém precisa lembrar de ligar (PAY-06). */
   @Test
   void thePackagedApplicationReconcilesEveryTenSeconds() throws IOException {
     List<PropertySource<?>> packaged =
@@ -166,7 +171,7 @@ class PaymentProviderSelectionTest {
         });
   }
 
-  /** A pause of milliseconds, or none, would keep a connection and a processor busy for nothing. */
+  /** Uma pausa de milissegundos, ou nenhuma, ocuparia conexão e processador à toa. */
   @ParameterizedTest
   @ValueSource(strings = {"999ms", "0s", "-10s", ""})
   void aPauseTooShortBetweenRoundsStopsTheApplication(String interval) {
@@ -178,7 +183,7 @@ class PaymentProviderSelectionTest {
         .run(context -> assertThat(context).hasNotFailed());
   }
 
-  /** The production wiring, with stand-ins for what the use cases need from the other modules. */
+  /** A ligação de produção, com dublês do que os casos de uso precisam dos outros módulos. */
   private static ApplicationContextRunner application() {
     ApplicationContextRunner runner =
         new ApplicationContextRunner()
@@ -196,6 +201,7 @@ class PaymentProviderSelectionTest {
             PaymentStore.class,
             PaymentDivergenceLog.class,
             PaymentCheckQueue.class,
+            NotifiedCharges.class,
             PaymentHistoryQueries.class,
             SystemTenantAccess.class,
             LockProjectQuotaUseCase.class,
@@ -206,7 +212,7 @@ class PaymentProviderSelectionTest {
     return runner;
   }
 
-  /** Something of the right type that no test here may call. */
+  /** Algo do tipo certo, que nenhum teste daqui pode chamar. */
   private static <T> ApplicationContextRunner withStandIn(
       ApplicationContextRunner runner, Class<T> type) {
     return runner.withBean(
@@ -228,6 +234,96 @@ class PaymentProviderSelectionTest {
                     })));
   }
 
+  /** O que é empacotado recusa toda notificação até que alguém escolha como prová-las. */
+  @Test
+  void whatIsPackagedHasNoProofChosenAndNoCredentialOfPagBank() throws IOException {
+    List<PropertySource<?>> packaged =
+        new YamlPropertySourceLoader()
+            .load("packaged application.yaml", new ClassPathResource("application.yaml"));
+
+    assertThat(packaged)
+        .extracting(
+            source -> source.getProperty("nexus.payments.pagbank.notification-proof"),
+            source -> source.getProperty("nexus.payments.pagbank.webhook-public-keys"),
+            source -> source.getProperty("nexus.payments.pagbank.token"))
+        .containsExactly(
+            tuple(
+                "${NEXUS_PAGBANK_NOTIFICATION_PROOF:none}",
+                "${NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS:}",
+                "${NEXUS_PAGBANK_TOKEN:}"));
+    provider("none", "https://nexus.example.com")
+        .run(context -> {
+          assertThat(context).hasNotFailed();
+          assertThat(context.getBean(PaymentSettings.class).pagbank().webhookPublicKeys())
+              .isEmpty();
+        });
+  }
+
+  /**
+   * O nome do cabeçalho é o valor da configuração, e escolher sem a credencial, ou escrever um nome
+   * que não existe, impede a aplicação de subir: a alternativa é recusar tudo sem dizer por quê.
+   */
+  @Test
+  void theProofIsChosenByNameAndNeedsItsCredential() {
+    provider("none", "https://nexus.example.com")
+        .withPropertyValues(
+            "nexus.payments.pagbank.notification-proof=x-authenticity-token",
+            "nexus.payments.pagbank.token=synthetic-account")
+        .run(context -> {
+          assertThat(context).hasNotFailed().hasSingleBean(PagBankAuthenticity.class);
+          assertThat(context.getBean(PaymentSettings.class).pagbank().notificationProof())
+              .isEqualTo(PagBankAuthenticity.Mechanism.X_AUTHENTICITY_TOKEN);
+        });
+    for (String name : List.of("x-authenticity-token", "x-payload-signature", "hmac", "")) {
+      provider("none", "https://nexus.example.com")
+          .withPropertyValues("nexus.payments.pagbank.notification-proof=" + name)
+          .run(context -> assertThat(context).as(name).hasFailed());
+    }
+  }
+
+  /**
+   * O token também serve para chamar o provedor. Configurá-lo não pode passar a aceitar
+   * notificações provadas por ele sem que alguém tenha escolhido isso.
+   */
+  @Test
+  void theTokenAloneDoesNotTurnTheNotificationsOn() {
+    provider("none", "https://nexus.example.com")
+        .withPropertyValues("nexus.payments.pagbank.token=synthetic-account")
+        .run(context -> {
+          assertThat(context).hasNotFailed();
+          assertThat(context.getBean(PaymentSettings.class).pagbank().notificationProof())
+              .isEqualTo(PagBankAuthenticity.Mechanism.NONE);
+        });
+  }
+
+  /** A mensagem diz o que corrigir, e não repete o que foi configurado. */
+  @Test
+  void aWebhookKeyThatCannotBeReadStopsTheApplication() {
+    ApplicationContextRunner unreadable =
+        provider("none", "https://nexus.example.com")
+            .withPropertyValues(
+                "nexus.payments.pagbank.notification-proof=x-payload-signature",
+                "nexus.payments.pagbank.webhook-public-keys=not-a-public-key");
+    unreadable.run(context ->
+        assertThat(context).getFailure().rootCause().hasMessageNotContaining("not-a-public-key"));
+    unreadable.run(context ->
+        assertThat(context)
+            .getFailure()
+            .hasStackTraceContaining("A webhook public key is not the Base64"));
+  }
+
+  /** A configuração é um objeto como outro qualquer, e objetos acabam em logs e mensagens. */
+  @Test
+  void theTokenIsNotInTheTextOfTheSettings() {
+    provider("none", "https://nexus.example.com")
+        .withPropertyValues("nexus.payments.pagbank.token=synthetic-account")
+        .run(context -> {
+          PaymentSettings settings = context.getBean(PaymentSettings.class);
+          assertThat(settings.pagbank().token()).isEqualTo("synthetic-account");
+          assertThat(settings.toString()).contains("pagbank=").doesNotContain("synthetic-account");
+        });
+  }
+
   private static Payment card() {
     return Payment.create(
         new TenantId(UUID.randomUUID()),
@@ -243,6 +339,9 @@ class PaymentProviderSelectionTest {
         "nexus.payments.simulated-scenario=approved",
         "nexus.payments.reconciliation.enabled=true",
         "nexus.payments.reconciliation.interval=10s",
+        "nexus.payments.pagbank.notification-proof=none",
+        "nexus.payments.pagbank.webhook-public-keys=",
+        "nexus.payments.pagbank.token=",
         "nexus.security.browser-login.application-base-url=" + publicAddress);
   }
 }

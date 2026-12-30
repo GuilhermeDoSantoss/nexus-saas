@@ -11,7 +11,6 @@
  * refuses the stale version; that is proven by the backend's own suites and, end to end, by
  * tests/e2e/runtime/projects.spec.js.
  */
-import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
 import {
   AURORA,
@@ -26,7 +25,9 @@ import {
   withCsrfCookie,
 } from '../support/backend.js';
 import { watchConsole } from '../support/console.js';
+import { pressToClose } from '../support/dialogs.js';
 import { ANA, BRUNO, CARLA, DAVI, UNNAMED } from '../support/people.js';
+import { expect, test } from '../support/test.js';
 import {
   ARCHIVE_ID,
   CAMPAIGN_ID,
@@ -968,8 +969,7 @@ test.describe('project page', () => {
   // ------------------------------------------------------------------------------ archiving
 
   test.describe('archiving the project', () => {
-    const confirm = (page) =>
-      dialog(page).getByRole('button', { name: 'Arquivar projeto' }).click();
+    const confirm = (page) => pressToClose(dialog(page), 'Arquivar projeto');
 
     test('asks first, saying that it cannot be undone, and archives once', async ({ page }) => {
       const console = watchConsole(page);
@@ -1021,7 +1021,7 @@ test.describe('project page', () => {
       const workspace = await openAs(page);
 
       await archiveButton(page).click();
-      await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
+      await pressToClose(dialog(page), 'Cancelar');
 
       await expect(page.locator('.modal')).toHaveCount(0);
       await expect(archiveButton(page)).toBeFocused();
@@ -1035,7 +1035,7 @@ test.describe('project page', () => {
       // news that somebody archived it: the button that opened the question is hidden.
       const held = workspace.hold('GET', PORTAL_ROUTE);
       await page.getByRole('button', { name: 'Remover Carla Mendes' }).click();
-      await dialog(page).getByRole('button', { name: 'Remover do projeto' }).click();
+      await pressToClose(dialog(page), 'Remover do projeto');
       await expect(page.locator('.modal')).toHaveCount(0);
       await archiveButton(page).click();
       await expect(dialog(page).getByRole('button', { name: 'Cancelar' })).toBeFocused();
@@ -1459,7 +1459,7 @@ test.describe('project page', () => {
       await expectAccessible(page);
       expect(workspace.changes()).toEqual([]);
 
-      await question.getByRole('button', { name: 'Remover do projeto' }).click();
+      await pressToClose(question, 'Remover do projeto');
 
       await expect(toast(page, 'Participante removido')).toContainText(
         'Carla Mendes não participa mais de Portal do cliente.',
@@ -1483,7 +1483,7 @@ test.describe('project page', () => {
       const workspace = await openAs(page);
 
       await page.getByRole('button', { name: 'Remover Carla Mendes' }).click();
-      await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
+      await pressToClose(dialog(page), 'Cancelar');
 
       await expect(page.locator('.modal')).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Remover Carla Mendes' })).toBeFocused();
@@ -1499,7 +1499,7 @@ test.describe('project page', () => {
       await expect(dialog(page)).toContainText(
         'Você continua a ver o projeto, porque o seu papel lê todos os projetos da organização.',
       );
-      await dialog(page).getByRole('button', { name: 'Sair do projeto' }).click();
+      await pressToClose(dialog(page), 'Sair do projeto');
 
       await expect(toast(page, 'Você saiu do projeto')).toContainText(
         'Você não participa mais de Portal do cliente.',
@@ -1522,7 +1522,7 @@ test.describe('project page', () => {
       await expect(dialog(page)).toContainText(
         'Com o papel de gestor, você deixa de ver o projeto: para voltar, outra pessoa precisa adicionar você.',
       );
-      await dialog(page).getByRole('button', { name: 'Sair do projeto' }).click();
+      await pressToClose(dialog(page), 'Sair do projeto');
 
       await expect(page).toHaveURL(`/projects?organization=${AURORA.id}`);
       expect(changesOf(workspace)).toEqual([`DELETE ${PORTAL_ROUTE}/members/${BRUNO.identityId}`]);
@@ -1537,7 +1537,7 @@ test.describe('project page', () => {
       );
 
       await page.getByRole('button', { name: 'Remover Carla Mendes' }).click();
-      await dialog(page).getByRole('button', { name: 'Remover do projeto' }).click();
+      await pressToClose(dialog(page), 'Remover do projeto');
 
       await expect(toast(page, 'Seu papel não permite esta alteração')).toBeVisible();
       await expect(participantList(page).getByRole('listitem')).toHaveCount(3);
@@ -1551,7 +1551,7 @@ test.describe('project page', () => {
       workspace.refuseNext('DELETE', /\/members\//, problem(404, 'project.not_found'));
 
       await page.getByRole('button', { name: 'Remover Carla Mendes' }).click();
-      await dialog(page).getByRole('button', { name: 'Remover do projeto' }).click();
+      await pressToClose(dialog(page), 'Remover do projeto');
 
       await expect(title(page)).toHaveText('Não encontramos este projeto');
       await expect(page.locator('.toast')).toHaveCount(0);
@@ -1602,7 +1602,7 @@ test.describe('project page', () => {
     const rewritten = () => page.evaluate(() => globalThis.rewritten);
 
     await page.getByRole('button', { name: 'Remover Carla Mendes' }).click();
-    await dialog(page).getByRole('button', { name: 'Remover do projeto' }).click();
+    await pressToClose(dialog(page), 'Remover do projeto');
     await expect(participantList(page).getByRole('listitem')).toHaveCount(2);
     expect(await rewritten()).toEqual([]);
 
@@ -1623,7 +1623,7 @@ test.describe('project page', () => {
     workspace.refuseNext('GET', PORTAL_ROUTE, problem(404, 'project.not_found'));
 
     await page.getByRole('button', { name: 'Remover Carla Mendes' }).click();
-    await dialog(page).getByRole('button', { name: 'Remover do projeto' }).click();
+    await pressToClose(dialog(page), 'Remover do projeto');
 
     await expect(title(page)).toHaveText('Não encontramos este projeto');
     // The participants are not asked for after the project was found gone.

@@ -4,8 +4,8 @@
 > latency histograms, the connection pool, JVM and process) and with meters of its own: problems by
 > status and code, rate-limit refusals by limit, audited business events by action, counted after
 > commit, and, for payments, the calls to the provider, what each check of the reconciliation
-> changed, how many payments have been without an outcome for too long and how much money that fits
-> no payment waits for a person. Metrics and traces leave
+> changed, what became of each notification of the provider, how many payments have been without an
+> outcome for too long and how much money that fits no payment waits for a person. Metrics and traces leave
 > over OTLP to an OpenTelemetry Collector; the structured JSON logs, redacted at the source, are written to a bounded file the collector reads. The optional
 > Compose profile `observability` runs the collector, Prometheus, Tempo, Loki and Grafana with four
 > dashboards and fourteen alert rules as code, each alert pointing to a runbook. The stack also watches
@@ -68,7 +68,8 @@ Sem o profile, o conjunto core sobe como antes e nada é exportado.
 | `nexus_payments_provider_requests_seconds_{count,sum,max}` | `ObservedPaymentGateway`, em toda chamada ao provedor de pagamento | `provider` (`simulated`), `operation` (`request_charge`, `find_charge`), `outcome` | Quanto o provedor demora e como responde. `unknown` é a cobrança que ninguém sabe se existe: bloqueia a organização e deixa um `WARN` com o identificador do pagamento. `failed` é defeito do nosso lado, com o mesmo `WARN`. A referência de cada cobrança criada sai em `INFO` com o identificador do pagamento, antes de o banco gravá-la: é com ela que se pergunta ao provedor |
 | `nexus_payments_overdue` | `PaymentsAwaitingAttentionGauges`, pela função `lookup.overdue_payments()` | nenhum | Quantos pagamentos estão sem desfecho 15 min além do prazo, somando todas as organizações e sem dizer de quem (`PAY-06`) |
 | `nexus_payments_divergences_untreated` | `PaymentsAwaitingAttentionGauges`, pela função `lookup.untreated_divergences()` | nenhum | Quantas vezes chegou dinheiro que não confere e ninguém registrou o que fez com ele, somando todas as organizações e sem dizer de quem (`PAY-06`) |
-| `nexus_payments_checks_total` | `PaymentReconciliationJob`, a rotina que pergunta ao provedor | `outcome` (8 valores: `activated`, `confirmed_without_period`, `divergence_recorded`, `closed_unpaid`, `unchanged`, `not_known`, `contradicted`, `failed`) | O que a reconciliação descobriu em cada consulta |
+| `nexus_payments_checks_total` | `PaymentReconciliationJob`, a rotina que pergunta ao provedor | `outcome` (8 valores: `activated`, `confirmed_without_period`, `divergence_recorded`, `closed_unpaid`, `unchanged`, `not_known`, `contradicted`, `failed`) | O que a reconciliação descobriu em cada consulta. `contradicted` é um pagamento confirmado aqui e desfeito lá: deixa um `WARN` com o identificador, e nenhum alerta |
+| `nexus_payments_notifications_total` | `PagBankNotificationController`, o endereço que recebe o provedor de pagamento | `result` (7 valores: `recorded`, `unknown_charge`, `too_many_charges`, `refused`, `unrecognized`, `post_transactional`, `failed`) | O que foi feito de cada notificação (`PAY-05`). `refused` é a que nada provou: ou um estranho, ou a prova configurada não é a da conta. `post_transactional` conta com e sem prova; o log diz qual foi. `failed` é a provada que não pôde ser gravada. As recusadas pelo limite de requisições ou de corpo não chegam aqui: saem em `nexus_http_problems_total` |
 | `tasks_scheduled_execution_seconds_{count,sum,max}` | Spring, em toda rotina agendada | `code_namespace` (a classe da rotina), `code_function`, `outcome` (`SUCCESS`, `ERROR`), `exception` | Se cada rotina ainda roda, e se termina. São duas: a reconciliação de pagamentos e o registro do fim do PRO |
 
 As recusas por código e por limite são registradas **em zero na subida**. Sem isso, a primeira recusa

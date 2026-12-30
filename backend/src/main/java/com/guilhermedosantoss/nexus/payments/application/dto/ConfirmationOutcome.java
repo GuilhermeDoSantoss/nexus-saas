@@ -22,15 +22,17 @@ public enum ConfirmationOutcome {
    */
   UNCHANGED,
   /**
-   * There is no answer: the provider gave none, or there is nothing to ask it by. What happened to
-   * the money is as unknown as before, and somebody has to ask again.
+   * There is no answer: the provider gave none, or there is nothing to ask it by, or it is still
+   * deciding a charge that nobody would look at again (a second one of the payment, or the one of a
+   * payment that already ended). What happened to the money is as unknown as before, and somebody
+   * has to ask again.
    */
   NOT_KNOWN,
   /**
    * The provider shows as refused or canceled a payment that is confirmed here. It is either the
    * answer to an older question or the money leaving, and the two cannot be told apart. Nothing
-   * changes and nothing is recorded: whoever asked reports it, because a reversal is treated by a
-   * person (ADR-012).
+   * changes and nothing is recorded: it is written to the log where it is found, because a reversal
+   * is treated by a person (ADR-012).
    */
   CONTRADICTED
 }

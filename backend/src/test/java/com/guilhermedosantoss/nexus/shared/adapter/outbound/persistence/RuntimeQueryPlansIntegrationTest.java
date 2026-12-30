@@ -191,10 +191,12 @@ class RuntimeQueryPlansIntegrationTest {
       // Payments (PAY-02): the first of each organization is open, the others were declined.
       statement.execute(
           "insert into public.payments (tenant_id, id, requested_by, plan_code, period_days,"
-              + " amount_cents, currency, method, status, provider, idempotency_key,"
-              + " payload_hash, created_at) select o.id, gen_random_uuid(), m.id, 'PRO', 30, 4990,"
+              + " amount_cents, currency, method, status, provider, provider_reference,"
+              + " idempotency_key, payload_hash, created_at)"
+              + " select o.id, gen_random_uuid(), m.id, 'PRO', 30, 4990,"
               + " 'BRL', 'CREDIT_CARD', case when p = 1 then 'PROCESSING' else 'DECLINED' end,"
-              + " 'SIMULATED', 'plan-runtime-payment-' || p, repeat('0', 64),"
+              + " 'SIMULATED', 'plan-runtime-charge-' || o.n || '-' || p,"
+              + " 'plan-runtime-payment-' || p, repeat('0', 64),"
               + " timestamptz '2026-01-01 00:00:00+00' + p * interval '1 minute'"
               + " from plan_org o join plan_member m on m.org = o.n and m.n = 1,"
               + " generate_series(1, case when o.n = 1 then "
@@ -695,6 +697,38 @@ class RuntimeQueryPlansIntegrationTest {
 
     assertThat(plan.returned()).isEqualTo(100);
     assertThat(plan.examined("subscriptions")).isEqualTo(100);
+  }
+
+  /**
+   * What each notification of the provider asks ({@code PAY-05}), by the charge and by our own
+   * identifier: one payment is read, among the payments of all the organizations. The provider
+   * decides how often this happens; whoever cannot prove to be it does not get here.
+   *
+   * <p>What the bound does not see: without an index that begins with the identifier, PostgreSQL
+   * walks the whole primary key and still reports one row. That index is proven by what else it
+   * does, which is to refuse the same identifier twice ({@code
+   * PaymentNotificationIntegrationTest}).
+   */
+  @Test
+  void findingThePaymentOfANotificationExaminesOneRow() throws SQLException {
+    UUID payment = openPaymentOfLarge();
+
+    Plan byCharge =
+        asLookupRole(
+            "select p.tenant_id, p.id from public.payments p"
+                + " where p.provider = ? and p.provider_reference = ?",
+            "SIMULATED",
+            "plan-runtime-charge-1-1");
+    Plan byIdentifier =
+        asLookupRole(
+            "select p.tenant_id, p.id from public.payments p where p.id = ? and p.provider = ?",
+            payment,
+            "SIMULATED");
+
+    for (Plan plan : List.of(byCharge, byIdentifier)) {
+      assertThat(plan.returned()).isEqualTo(1);
+      assertThat(plan.examined("payments")).isEqualTo(1);
+    }
   }
 
   /** Taking the check of a payment ({@code PAY-06}) examines its own row only. */

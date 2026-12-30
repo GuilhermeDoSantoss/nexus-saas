@@ -1,304 +1,345 @@
-# Secure defaults for every environment. Values that differ per environment come from environment
-# variables; a missing mandatory variable (no default below) makes startup fail instead of running
-# with a guessed value. Secrets never have defaults and are never written in this file.
+# Padrões seguros para todo ambiente. O que muda de um ambiente para outro vem de variáveis de
+# ambiente; a falta de uma obrigatória (sem padrão abaixo) impede a aplicação de subir, em vez de
+# deixá-la rodar com um valor adivinhado. Segredos nunca têm padrão e nunca são escritos neste
+# arquivo.
 spring:
   application:
     name: nexus-backend
   jackson:
     read:
-      # A JSON document that repeats a member is refused (400 request.malformed_body) instead of
-      # silently keeping the last value: two parsers on the way (a proxy, a client library) could
-      # otherwise read different values from the same body (found by the adversarial campaign,
+      # Um documento JSON que repete um campo é recusado (400 request.malformed_body), em vez de
+      # ficar em silêncio com o último valor: dois leitores no caminho (um proxy, uma biblioteca do
+      # cliente) poderiam ler valores diferentes do mesmo corpo (achado da campanha adversarial,
       # SEC-03).
       strict-duplicate-detection: true
+  servlet:
+    multipart:
+      # Nada aqui recebe arquivos. Ligado (o padrão), o contêiner grava em disco qualquer corpo
+      # multipart, até 10 MB, antes de a aplicação olhar para ele e sem que o limite de corpo o
+      # veja, em todo endereço que qualquer um pode chamar; e um que não possa ser desmontado é
+      # respondido com 500. Uma operação que receba arquivo precisa trazer o seu próprio limite.
+      enabled: false
   datasource:
-    # Runtime pool: connects as the least-privileged role (no BYPASSRLS, owns no table).
+    # Pool de execução: conecta com a role de menor privilégio (sem BYPASSRLS, dona de nenhuma
+    # tabela).
     url: ${NEXUS_DB_URL}
     username: ${NEXUS_DB_APP_USERNAME:nexus_app}
     password: ${NEXUS_DB_APP_PASSWORD}
     hikari:
       pool-name: nexus-runtime
-      # Small and explicit: the reference machine has 4 GB and PostgreSQL connections are not free.
+      # Pequeno e explícito: a máquina de referência tem 4 GB, e conexões do PostgreSQL não são de
+      # graça.
       maximum-pool-size: ${NEXUS_DB_POOL_MAX_SIZE:8}
-      # Two warm connections: the first requests after an idle period do not pay for connection
-      # setup, and the pool still shrinks far below its maximum when there is no traffic.
+      # Duas conexões prontas: as primeiras requisições depois de um período parado não pagam pela
+      # abertura da conexão, e o pool ainda encolhe para bem abaixo do máximo quando não há tráfego.
       minimum-idle: 2
-      # Fail fast under saturation instead of queueing requests behind an exhausted pool.
+      # Sob saturação, falha logo em vez de enfileirar requisições atrás de um pool esgotado.
       connection-timeout: 3000
       validation-timeout: 2000
-      # Must stay below any idle/lifetime limit enforced by the database or the network.
+      # Precisa ficar abaixo de qualquer limite de ociosidade ou de vida imposto pelo banco ou pela
+      # rede.
       max-lifetime: 1500000
       data-source-properties:
         ApplicationName: nexus-backend
-        # Ceiling on every statement of the runtime pool (R-17), sent as a startup parameter so it
-        # is the session default of each pooled connection: no statement runs without it, nothing
-        # has to be restored when a connection returns to the pool, and the migration job (its own
-        # process and connection, GOV-36) is untouched. It is a ceiling against runaway statements,
-        # not a lock policy: adapters that expect contention set a transaction-local lock_timeout
-        # (5 s) below it, so a lock wait fails first as 55P03 and keeps its meaning. Why 8 s: above
-        # the 5 s lock budget with room for the statement's own work, and about 11 times the
-        # slowest legitimate statement measured (709 ms, a lock-bound insert during the concurrency
-        # laboratories; p99 4.7 ms over 2,939 statements). Measurement in docs/architecture/
-        # STACK.md, section on database timeouts. A cancelled statement aborts its transaction,
-        # which rolls back whole and answers 503 platform.dependency_unavailable.
+        # Teto de todo comando do pool de execução (R-17), enviado como parâmetro de conexão para
+        # ser o padrão da sessão em cada conexão do pool: nenhum comando roda sem ele, nada precisa
+        # ser restaurado quando a conexão volta ao pool, e o job de migração (processo e conexão
+        # próprios, GOV-36) não é afetado. É um teto contra comandos descontrolados, e não uma
+        # política de lock: os adaptadores que esperam disputa definem um lock_timeout local à
+        # transação (5 s) abaixo dele, então uma espera por lock falha antes, como 55P03, e mantém o
+        # seu significado. Por que 8 s: acima dos 5 s reservados ao lock, com folga para o trabalho
+        # do próprio comando, e cerca de 11 vezes o comando legítimo mais lento medido (709 ms, uma
+        # inserção à espera de lock nos laboratórios de concorrência; p99 de 4,7 ms em 2.939
+        # comandos). Medição em docs/architecture/STACK.md, seção sobre os limites de tempo do
+        # banco. Um comando cancelado aborta a sua transação, que é desfeita por inteiro e
+        # respondida com 503 platform.dependency_unavailable.
         options: "-c statement_timeout=${NEXUS_DB_STATEMENT_TIMEOUT:8s}"
   liquibase:
-    # Migrations never run inside the application (GOV-36): a separate job applies them with the
-    # migration role before the application starts (DatabaseMigrationJob, the migrate service of
-    # Compose). The application holds the runtime credential only, and refuses to start on a
-    # schema that is behind its code (SchemaCurrencyCheck).
+    # Migrations nunca rodam dentro da aplicação (GOV-36): um job separado as aplica com a role de
+    # migração antes de a aplicação subir (DatabaseMigrationJob, o serviço migrate do Compose). A
+    # aplicação tem só a credencial de execução, e se recusa a subir com um schema atrasado em
+    # relação ao código (SchemaCurrencyCheck).
     enabled: false
   security:
     oauth2:
       resourceserver:
         jwt:
-          # `iss` every token must carry. Keys are fetched lazily from jwk-set-uri, so an
-          # unavailable identity provider degrades authentication without blocking startup.
+          # O `iss` que todo token precisa trazer. As chaves são buscadas sob demanda em
+          # jwk-set-uri, então um provedor de identidade fora do ar degrada a autenticação sem
+          # impedir a aplicação de subir.
           issuer-uri: ${NEXUS_OIDC_ISSUER_URI}
           jwk-set-uri: ${NEXUS_OIDC_JWK_SET_URI}
-          # Fixed on purpose. The audience is part of the API contract, not environment
-          # configuration: an empty value would silently remove the audience check.
+          # Fixo de propósito. A audiência faz parte do contrato da API, e não da configuração do
+          # ambiente: um valor vazio removeria em silêncio a verificação de audiência.
           audiences: nexus-api
   web:
     error:
       whitelabel:
-        # No HTML error page: it would reveal the framework and is useless to an API client. Errors
-        # are rendered as RFC 9457 problem documents by the bootstrap.error package.
+        # Sem página de erro em HTML: ela revelaria o framework e não serve a um cliente de API. Os
+        # erros saem como documentos de problema da RFC 9457, pelo pacote bootstrap.error.
         enabled: false
 
 server:
   port: ${NEXUS_HTTP_PORT:8080}
   servlet:
     session:
-      # Browser sessions only (IAM-02); every other surface is stateless. This is the container's
-      # own timeout, a memory backstop only: it is the absolute limit (nexus.session), never the
-      # idle limit. The container drops an idle session on its own and the next request would then
-      # arrive with no session at all and answer 401 auth.authentication_required, without the
-      # session_expired answer and without clearing the cookie. Kept at the absolute limit, the
-      # container still holds every session the browser chain may have to expire, and the chain
-      # decides both limits exactly (IAM-06). The startup refuses a container timeout below it.
+      # Só para as sessões de navegador (IAM-02); todas as outras superfícies são sem estado. Este é
+      # o limite do próprio contêiner, só uma proteção de memória: vale o limite absoluto
+      # (nexus.session), nunca o de ociosidade. O contêiner descarta por conta própria uma sessão
+      # ociosa, e a requisição seguinte chegaria sem sessão nenhuma e receberia 401
+      # auth.authentication_required, sem a resposta session_expired e sem limpar o cookie. No
+      # limite absoluto, o contêiner ainda guarda toda sessão que a cadeia do navegador possa ter de
+      # expirar, e é a cadeia que decide os dois limites com exatidão (IAM-06). A inicialização
+      # recusa um limite do contêiner abaixo dele.
       timeout: ${NEXUS_SESSION_ABSOLUTE_TIMEOUT:8h}
-      # The id travels in a cookie only, never in a URL.
+      # O identificador viaja só em cookie, nunca em uma URL.
       tracking-modes: cookie
       cookie:
         name: NEXUS_SESSION
-        # Unreadable by JavaScript: a script injected into a page cannot steal the session.
+        # Ilegível para o JavaScript: um script injetado em uma página não consegue roubar a sessão.
         http-only: true
-        # Always Secure. Browsers treat http://localhost as a secure context, so local development
-        # works without an exception that could leak into another environment.
+        # Sempre Secure. Os navegadores tratam http://localhost como contexto seguro, então o
+        # desenvolvimento local funciona sem uma exceção que pudesse vazar para outro ambiente.
         secure: true
-        # Sent on top-level navigations (the return from the identity provider) but not on
-        # cross-site sub-requests or form posts.
+        # Enviado em navegações de topo (a volta do provedor de identidade), mas não em
+        # sub-requisições nem em envios de formulário vindos de outro site.
         same-site: lax
-  # Compression of the interface's text files only (WEB-01): style sheets, scripts and vector
-  # images, which a browser fetches once and then keeps for a year. The list is explicit, and
-  # deliberately leaves out every JSON type: an API answer is never compressed, so the length of a
-  # compressed body can never be used to guess a value it carries (BREACH). Fonts are already
-  # compressed. The pages themselves are a few kilobytes and carry a strong entity tag, which the
-  # container never compresses (the tag names the exact bytes).
+  # Compressão só dos arquivos de texto da interface (WEB-01): folhas de estilo, scripts e imagens
+  # vetoriais, que o navegador busca uma vez e guarda por um ano. A lista é explícita e deixa de
+  # fora, de propósito, todo tipo JSON: uma resposta da API nunca é comprimida, então o tamanho de
+  # um corpo comprimido nunca serve para adivinhar um valor que ele traz (BREACH). As fontes já vêm
+  # comprimidas. As páginas têm poucos kilobytes e trazem uma etiqueta de entidade forte, que o
+  # contêiner nunca comprime (a etiqueta identifica os bytes exatos).
   compression:
     enabled: true
     mime-types: text/css,text/javascript,image/svg+xml
     min-response-size: 1KB
-  # In-flight requests finish before the JVM stops, so a restart does not cut a transaction that
-  # was about to commit.
+  # As requisições em andamento terminam antes de a JVM parar, para que um reinício não corte uma
+  # transação prestes a ser confirmada.
   shutdown: graceful
 
 nexus:
   web:
-    # Where the built interface is (WEB-01): the pages of the catalog (StaticPage) and their
-    # assets/ directory. A Spring resource location ending in a slash. No default: the image sets
-    # it to the directory it copies the build to, and a deployment without it fails to start
-    # instead of starting without pages. See WebFrontendSettings.
+    # Onde está a interface construída (WEB-01): as páginas do catálogo (StaticPage) e o diretório
+    # assets/ delas. Um endereço de recurso do Spring terminado em barra. Sem padrão: a imagem
+    # aponta para o diretório em que copia o build, e uma implantação sem ele não sobe, em vez de
+    # subir sem páginas. Ver WebFrontendSettings.
     root: ${NEXUS_WEB_ROOT}
   identity:
-    # Identity providers whose principals may be registered as identities (IAM-04). The same
-    # variable that pins the `iss` of every token above, so the two cannot drift apart.
+    # Provedores de identidade cujos principais podem ser registrados como identidades (IAM-04). É a
+    # mesma variável que fixa o `iss` de todo token acima, para que as duas não possam se separar.
     trusted-issuers: ${NEXUS_OIDC_ISSUER_URI}
   session:
-    # Idle limit of a browser session (IAM-06): a session unused for this long is over and the next
-    # request answers 401 auth.session_expired. Approved value (GOV-31): 30 minutes, the identity
-    # provider's default single sign-on idle time.
+    # Limite de ociosidade de uma sessão de navegador (IAM-06): uma sessão sem uso por esse tempo
+    # acabou, e a próxima requisição recebe 401 auth.session_expired. Valor aprovado (GOV-31): 30
+    # minutos, o tempo de ociosidade padrão da sessão única do provedor de identidade.
     idle-timeout: ${NEXUS_SESSION_IDLE_TIMEOUT:30m}
-    # Absolute limit of a browser session (IAM-06): the session ends this long after sign-in,
-    # however active. Approved value (GOV-31): one working day, below the identity provider's
-    # default single sign-on lifetime (10 h).
+    # Limite absoluto de uma sessão de navegador (IAM-06): a sessão termina esse tempo depois da
+    # entrada, por mais ativa que esteja. Valor aprovado (GOV-31): um dia de trabalho, abaixo da
+    # duração padrão da sessão única do provedor de identidade (10 h).
     absolute-timeout: ${NEXUS_SESSION_ABSOLUTE_TIMEOUT:8h}
   security:
-    # Browser login of the backend-for-frontend (IAM-02). See BrowserLoginSettings for why every
-    # endpoint is explicit. The browser reaches the provider at its public address; the token
-    # exchange happens over the internal network.
+    # Entrada pelo navegador, no backend for frontend (IAM-02). Ver em BrowserLoginSettings por que
+    # cada endereço é explícito. O navegador alcança o provedor pelo endereço público; a troca do
+    # código pelo token acontece na rede interna.
     browser-login:
       client-id: ${NEXUS_BFF_CLIENT_ID:nexus-bff}
       client-secret: ${NEXUS_BFF_CLIENT_SECRET}
       issuer-uri: ${NEXUS_OIDC_ISSUER_URI}
-      # Keycloak's endpoint layout under the public issuer; override for another provider.
+      # Os endereços do Keycloak sob o emissor público; troque para usar outro provedor.
       authorization-uri: ${NEXUS_OIDC_AUTHORIZATION_URI:${NEXUS_OIDC_ISSUER_URI}/protocol/openid-connect/auth}
       end-session-uri: ${NEXUS_OIDC_END_SESSION_URI:${NEXUS_OIDC_ISSUER_URI}/protocol/openid-connect/logout}
       token-uri: ${NEXUS_OIDC_TOKEN_URI}
       application-base-url: ${NEXUS_PUBLIC_BASE_URL}
       connect-timeout: 2s
       read-timeout: 5s
-    # Bounds on fetching the identity provider's signing keys (SEC-06). The key id that selects a
-    # key comes from the token header, so these limits are what an anonymous client can make the
-    # application spend on the provider. See IdentityProviderKeySettings for the invariants.
-    # Largest request body accepted (SEC-02); above it, 413 request.body_too_large. The largest
-    # body the API still reads is a task or project with an 8,000-character description (the raw
-    # bound before normalization, so the domain can answer with its own code; the domain itself
-    # accepts 2,000): at most 32 KB in UTF-8, up to 48 KB if every character had to be escaped in
-    # JSON. 64 KB covers it with margin and keeps what one request can make the application buffer
-    # small.
+    # Maior corpo de requisição aceito (SEC-02); acima dele, 413 request.body_too_large. O maior
+    # corpo que a API ainda lê é uma tarefa ou um projeto com descrição de 8.000 caracteres (o
+    # limite bruto antes da normalização, para que o domínio responda com o seu próprio código; o
+    # domínio em si aceita 2.000): no máximo 32 KB em UTF-8, até 48 KB se todo caractere precisasse
+    # de escape em JSON. 64 KB cobrem isso com margem e mantêm pequeno o que uma requisição pode
+    # fazer a aplicação guardar em memória.
     request-body-limit: 64KB
+    # Limites da busca das chaves de assinatura do provedor de identidade (SEC-06). O identificador
+    # que escolhe a chave vem do cabeçalho do token, então estes limites são o que um cliente
+    # anônimo consegue fazer a aplicação gastar com o provedor. Ver as invariantes em
+    # IdentityProviderKeySettings.
     identity-provider-keys:
-      # A healthy provider answers the key set in milliseconds; a request thread never waits more
-      # than connect + read for it.
+      # Um provedor saudável responde o conjunto de chaves em milissegundos; uma thread de
+      # requisição nunca espera por ele mais do que conexão + leitura.
       connect-timeout: 2s
       read-timeout: 3s
-      # A realm publishes a handful of keys (a few KiB); anything far larger is not a key set.
+      # Um realm publica um punhado de chaves (poucos KiB); algo muito maior não é um conjunto de
+      # chaves.
       size-limit: 50KB
-      # Keys are re-read this often, so a key the provider withdraws stops being accepted soon.
+      # As chaves são relidas nesse intervalo, para que uma chave retirada pelo provedor deixe logo
+      # de ser aceita.
       time-to-live: 5m
-      # At most one request to the provider per interval, whatever triggers it.
+      # No máximo uma requisição ao provedor por intervalo, seja o que for que a provoque.
       minimum-refresh-interval: 30s
-      # While the provider is down, keys this old are still trusted; then tokens get 503.
+      # Com o provedor fora do ar, chaves de até essa idade ainda valem; depois disso os tokens
+      # recebem 503.
       maximum-staleness: 1h
 
-  # Rate limits of the HTTP surfaces (SEC-02, ADR-019): burst = requests admitted at once, then
-  # `requests` per `per` on average. The reasoning and the evidence for each value are in
-  # docs/security/RATE_LIMITING.md; they are recalibrated with the refusal metric (OBS-02), never to
-  # let a laboratory or a test pass. Exceeding one answers 429 request.rate_limited with Retry-After.
+  # Limites de requisições das superfícies HTTP (SEC-02, ADR-019): burst = requisições admitidas de
+  # uma vez, e depois `requests` a cada `per`, em média. O raciocínio e a evidência de cada valor
+  # estão em docs/security/RATE_LIMITING.md; eles são recalibrados com a métrica de recusas
+  # (OBS-02), nunca para fazer um laboratório ou um teste passar. Quem excede um deles recebe 429
+  # request.rate_limited com Retry-After.
   rate-limit:
     enabled: true
-    # Callers held in memory per limit (about 100 bytes each, so a few MB at most).
+    # Chamadores guardados em memória por limite (cerca de 100 bytes cada, então poucos MB no
+    # máximo).
     max-tracked-keys: 50000
-    # Every request, per client address, before authentication. Generous: many people may share
-    # one address behind a NAT, and the load target of the project (50 req/s) may come from one.
+    # Toda requisição, por endereço do cliente, antes da autenticação. Generoso: muitas pessoas
+    # podem dividir um endereço atrás de um NAT, e a meta de carga do projeto (50 req/s) pode vir de
+    # um só.
     client-address:
       burst: 200
       requests: 100
       per: 1s
-    # Requests with no authenticated caller (probes, sign-in, refusals), per client address. An
-    # orchestrator probes every few seconds; a person signs in a few times a day.
+    # Requisições sem chamador autenticado (probes, entrada, recusas), por endereço do cliente. Um
+    # orquestrador consulta a cada poucos segundos; uma pessoa entra poucas vezes por dia.
     anonymous:
       burst: 60
       requests: 120
       per: 1m
-    # Starts of a browser sign-in, per client address. Each start creates a server session; 30 per
-    # minute still lets an office behind one address sign in at the start of the day.
+    # Inícios de entrada pelo navegador, por endereço do cliente. Cada início cria uma sessão no
+    # servidor; 30 por minuto ainda deixam um escritório atrás de um só endereço entrar no começo do
+    # dia.
     sign-in:
       burst: 30
       requests: 30
       per: 1m
-    # A signed-in person. A page load fires a handful of requests together; 20 per second sustained
-    # is about twenty times what a person produces while using the product.
+    # Uma pessoa autenticada. Carregar uma página dispara várias requisições juntas; 20 por segundo
+    # de forma contínua é cerca de vinte vezes o que uma pessoa produz usando o produto.
     person:
       burst: 300
       requests: 1200
       per: 1m
-    # An integration client. Batch jobs send steady streams (a monthly synchronization, for
-    # instance), so the sustained rate is higher than a person's.
+    # Um cliente de integração. Jobs em lote enviam fluxos constantes (uma sincronização mensal, por
+    # exemplo), então a taxa contínua é maior que a de uma pessoa.
     service-principal:
       burst: 300
       requests: 3000
       per: 1m
-    # Organizations created by one person: nothing else bounds how many a person may create, each
-    # one is permanent (a tenant is never deleted) and each attempt also probes the global slug
-    # namespace. A customer creates one; a consultant setting up pilots creates a few in a row. Five
-    # at once and then one every six minutes cover both, and hold a script to 15 in the first hour.
+    # Organizações criadas por uma pessoa: nada mais limita quantas alguém pode criar, cada uma é
+    # permanente (uma organização nunca é apagada) e cada tentativa também sonda o espaço global de
+    # slugs. Um cliente cria uma; um consultor montando pilotos cria algumas seguidas. Cinco de uma
+    # vez e depois uma a cada seis minutos atendem os dois, e contêm um script em 15 na primeira
+    # hora.
     organization-creation:
       burst: 5
       requests: 10
       per: 1h
-    # Invitations created by one person, across all their organizations.
+    # Convites criados por uma pessoa, somando todas as organizações dela.
     invitation-creation:
       burst: 30
       requests: 100
       per: 1h
-    # Invitation acceptances attempted by one person; a person accepts one invitation at a time.
+    # Tentativas de aceite de convite de uma pessoa; ela aceita um convite por vez.
     invitation-acceptance:
       burst: 10
       requests: 20
       per: 1m
-    # Purchases started by one person, across all their organizations. An organization buys at most
-    # once in 30 days; five at once cover an owner who tries the three methods after refusals, and
-    # one every three minutes afterwards is useless to a program that tests stolen cards.
+    # Contratações iniciadas por uma pessoa, somando todas as organizações dela. Uma organização
+    # contrata no máximo uma vez a cada 30 dias; cinco de uma vez atendem um proprietário que tenta
+    # os três meios depois de recusas, e uma a cada três minutos a partir daí não serve a um
+    # programa que testa cartões roubados.
     payment-creation:
       burst: 5
       requests: 20
       per: 1h
 
   entitlements:
-    # The routine that writes into the audit trail that a paid period ended (PAY-06, ADR-012). It
-    # runs inside the application, in every instance: which one records each end is settled in the
-    # database. The plan itself does not depend on it: it changes at the exact end of the period.
+    # A rotina que escreve na trilha de auditoria que um período pago terminou (PAY-06, ADR-012).
+    # Roda dentro da aplicação, em toda instância: qual delas registra cada fim é decidido no banco.
+    # O plano em si não depende dela: ele muda no fim exato do período.
     expiration:
       enabled: true
-      # The pause between two rounds, and so how late the event usually is at most. It is later when
-      # the application was stopped, or when a round of the other routine takes long: they share one
+      # A pausa entre duas rodadas, e portanto o atraso máximo habitual do evento. É maior quando a
+      # aplicação esteve parada ou quando uma rodada da outra rotina demora: as duas dividem uma
       # thread.
       interval: 1m
 
-  # Payment provider (PAY-03, ADR-007): `none` or `simulated`.
+  # Provedor de pagamento (PAY-03, ADR-007): `none` ou `simulated`.
   payments:
-    # None by default: an installation sells nothing until somebody says how, and purchases answer
-    # 503 payment.purchases_unavailable. `simulated` is for development and tests; it approves
-    # payments that nobody made, so the application refuses to start with it at a public address.
+    # Nenhum por padrão: uma instalação não vende nada até que alguém diga como, e as contratações
+    # recebem 503 payment.purchases_unavailable. `simulated` é para desenvolvimento e testes; ele
+    # aprova pagamentos que ninguém fez, então a aplicação se recusa a subir com ele em um endereço
+    # público.
     provider: ${NEXUS_PAYMENTS_PROVIDER:none}
-    # What the simulated provider does with every charge: approved, declined, pending, canceled,
-    # unrecognized, timeout or unavailable. No effect with another provider.
+    # O que o provedor simulado faz com toda cobrança: approved, declined, pending, canceled,
+    # unrecognized, timeout ou unavailable. Sem efeito com outro provedor.
     simulated-scenario: ${NEXUS_PAYMENTS_SIMULATED_SCENARIO:approved}
-    # The routine that asks the provider about payments without an outcome (PAY-06). It runs inside
-    # the application, in every instance: which one asks about each payment is settled in the
-    # database. It runs without a provider too, because an unpaid Pix still has to expire.
+    # A rotina que pergunta ao provedor sobre pagamentos sem desfecho (PAY-06). Roda dentro da
+    # aplicação, em toda instância: qual delas pergunta sobre cada pagamento é decidido no banco.
+    # Roda também sem provedor, porque um Pix não pago ainda precisa vencer.
     reconciliation:
       enabled: true
-      # The pause between two rounds, and so how long a payment waits after its time has come. How
-      # often each payment is asked about is a rule of the domain (PaymentCheck).
+      # A pausa entre duas rodadas, e portanto quanto um pagamento espera depois de chegar a sua
+      # hora. De quanto em quanto tempo cada pagamento é consultado é regra do domínio
+      # (PaymentCheck).
       interval: 10s
+    # A conta no PagBank (PAY-05, ADR-007, seção 6).
+    pagbank:
+      # O único mecanismo que prova a origem de uma notificação, pelo nome do cabeçalho:
+      # `x-authenticity-token` (o que a documentação da API de Pedidos indica), `x-payload-signature`
+      # (o da API de Notificação) ou `none`, que recusa todas. É uma escolha à parte porque o token
+      # também serve para chamar o provedor: configurá-lo não pode abrir este endereço. Escolher um
+      # mecanismo sem a credencial dele impede a aplicação de subir.
+      notification-proof: ${NEXUS_PAGBANK_NOTIFICATION_PROOF:none}
+      # Para `x-payload-signature`: as chaves de GET /public-keys?type=webhook, separadas por
+      # vírgula. Duas enquanto o provedor troca a dele.
+      webhook-public-keys: ${NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS:}
+      # O token da conta, usado por `x-authenticity-token`. É um segredo: só do ambiente, nunca
+      # escrito aqui.
+      token: ${NEXUS_PAGBANK_TOKEN:}
 
 management:
   endpoints:
     web:
       exposure:
-        # Anything beyond health must be exposed deliberately, together with its security rule.
+        # Tudo além do health precisa ser exposto de propósito, junto com a sua regra de segurança.
         include: health
   endpoint:
     health:
-      # The probes are anonymous. Component names and details describe the internal topology, so
-      # callers only ever see the aggregate status.
+      # Os probes são anônimos. Nomes e detalhes de componentes descrevem a topologia interna, então
+      # quem chama só vê o estado agregado.
       show-details: never
       probes:
         enabled: true
       group:
         readiness:
-          # Ready means "can serve tenant traffic": the database is part of it. The identity
-          # provider is not, so its outage degrades login instead of removing the instance.
+          # Pronto quer dizer "consegue atender as organizações": o banco faz parte disso. O
+          # provedor de identidade não, então a queda dele degrada a entrada em vez de retirar a
+          # instância.
           include: readinessState,db
-  # Telemetry (OBS-02, OBS-03). Metrics and traces leave the application over OTLP, to the
-  # OpenTelemetry Collector of the observability profile; no metrics endpoint is opened on the
-  # application. Export is off unless NEXUS_OTLP_ENABLED is true: the core set has no collector,
-  # and an exporter pointed at nothing would log a failure every interval. The meters exist either
-  # way, so tests and the application measure the same things.
+  # Telemetria (OBS-02, OBS-03). Métricas e traces saem da aplicação por OTLP, para o OpenTelemetry
+  # Collector do profile de observabilidade; nenhum endpoint de métricas é aberto na aplicação. A
+  # exportação fica desligada, salvo com NEXUS_OTLP_ENABLED em true: o conjunto básico não tem
+  # coletor, e um exportador apontado para o nada registraria uma falha a cada intervalo. As
+  # métricas existem dos dois jeitos, então os testes e a aplicação medem as mesmas coisas.
   otlp:
     metrics:
       export:
         enabled: ${NEXUS_OTLP_ENABLED:false}
         url: ${NEXUS_OTLP_METRICS_URL:http://otel-collector:4318/v1/metrics}
-        # Prometheus scrapes the collector every 15 s; pushing at the same pace keeps the series
-        # smooth without sending more than is read.
+        # O Prometheus coleta do coletor a cada 15 s; enviar no mesmo ritmo mantém as séries
+        # regulares sem mandar mais do que é lido.
         step: 15s
-        # Prometheus conventions: durations in seconds (http_server_requests_seconds_*).
+        # Convenções do Prometheus: durações em segundos (http_server_requests_seconds_*).
         base-time-unit: seconds
   metrics:
     distribution:
-      # Latency buckets for the HTTP server timer, so p50, p95 and p99 per route can be computed
-      # in Prometheus (histogram_quantile) instead of being precomputed per instance.
+      # Faixas de latência do timer do servidor HTTP, para que p50, p95 e p99 por rota sejam
+      # calculados no Prometheus (histogram_quantile), em vez de pré-calculados em cada instância.
       percentiles-histogram:
         http.server.requests: true
   tracing:
     sampling:
-      # Share of new traces that are recorded. Production would sample; the laboratory records
-      # everything (compose sets 1.0). Spring Boot's default is kept as the application default.
+      # Parcela dos traces novos que é gravada. A produção amostraria; o laboratório grava tudo (o
+      # Compose define 1.0). O padrão do Spring Boot é mantido como padrão da aplicação.
       probability: ${NEXUS_TRACING_SAMPLING_PROBABILITY:0.1}
     export:
       otlp:
@@ -312,18 +353,19 @@ management:
 logging:
   structured:
     format:
-      # Structured JSON on stdout by default; the dev profile switches to human-readable output.
+      # JSON estruturado na saída padrão; o profile dev muda para uma saída legível por pessoas.
       console: ecs
-      # The same JSON into a file, when LOGGING_FILE_NAME names one (Compose does, for the collector).
+      # O mesmo JSON em um arquivo, quando LOGGING_FILE_NAME indica um (o Compose indica, para o
+      # coletor).
       file: ecs
     json:
-      # Every text value of every entry passes through the redactor (OBS-01): credentials, card
-      # numbers and e-mail addresses never reach the console or the log pipeline. A class name,
-      # not a bean: the logging system starts before the application context.
+      # Todo valor de texto de toda entrada passa pelo redator (OBS-01): credenciais, números de
+      # cartão e endereços de e-mail nunca chegam ao console nem ao pipeline de logs. É o nome de
+      # uma classe, e não um bean: o sistema de log sobe antes do contexto da aplicação.
       customizer: com.guilhermedosantoss.nexus.bootstrap.observability.RedactingJsonMembersCustomizer
   logback:
     rollingpolicy:
-      # The log file is bounded: at most about 50 MB on the volume, whatever the traffic.
+      # O arquivo de log é limitado: no máximo cerca de 50 MB no volume, seja qual for o tráfego.
       max-file-size: 10MB
       max-history: 3
       total-size-cap: 50MB

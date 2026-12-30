@@ -39,12 +39,16 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Currency;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 /**
  * Confirming a payment (PAY-04) with the real aggregate and recording stand-ins for the store, the
@@ -52,6 +56,7 @@ import org.junit.jupiter.params.provider.EnumSource;
  * is asked, and what each answer does to a payment in each status. The transaction, the locks and
  * the concurrency are proven against PostgreSQL in {@code PaymentConfirmationIntegrationTest}.
  */
+@ExtendWith(OutputCaptureExtension.class)
 class DefaultConfirmPaymentUseCaseTest {
 
   private static final TenantContext CONTEXT =
@@ -248,7 +253,7 @@ class DefaultConfirmPaymentUseCaseTest {
 
     assertThatThrownBy(this::confirm).isInstanceOf(IllegalArgumentException.class);
 
-    assertThat(events).last().isEqualTo("rolled back");
+    assertThat(events).as("nothing is locked nor written").last().isEqualTo("ask about CHARGE-1");
     assertThat(store.payment().status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
     assertThat(divergences).isEmpty();
     assertThat(audited).isEmpty();
@@ -260,7 +265,7 @@ class DefaultConfirmPaymentUseCaseTest {
   @EnumSource(PaymentMethod.class)
   void aRefusedChargeFreesTheOrganizationToTryAgain(PaymentMethod method) {
     given(method, PaymentStatus.PROCESSING);
-    shown = new ChargeObservation.Declined();
+    shown = declined();
 
     assertThat(confirm()).isEqualTo(ConfirmationOutcome.CLOSED_UNPAID);
 
@@ -272,7 +277,7 @@ class DefaultConfirmPaymentUseCaseTest {
   /** The provider has one word for both. From the deadline on, it expired. */
   @Test
   void aChargeClosedByTheProviderIsCanceledUntilTheDeadlineAndExpiredFromItOn() {
-    shown = new ChargeObservation.Canceled();
+    shown = canceled();
 
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
     lockedAt = BEFORE_IT;
@@ -299,8 +304,7 @@ class DefaultConfirmPaymentUseCaseTest {
       value = PaymentStatus.class,
       names = {"DECLINED", "EXPIRED", "CANCELED"})
   void aPaymentThatIsOverStaysAsItEnded(PaymentStatus over) {
-    for (ChargeObservation unpaid :
-        List.of(new ChargeObservation.Declined(), new ChargeObservation.Canceled())) {
+    for (ChargeObservation unpaid : List.of(declined(), canceled())) {
       given(PaymentMethod.PIX, over);
       lockedAt = DEADLINE.plusSeconds(1);
       shown = unpaid;
@@ -318,7 +322,7 @@ class DefaultConfirmPaymentUseCaseTest {
   @Test
   void aChargeThatStillWaitsChangesNothing() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
-    shown = new ChargeObservation.Pending();
+    shown = pending();
 
     assertThat(confirm()).isEqualTo(ConfirmationOutcome.UNCHANGED);
 
@@ -366,7 +370,7 @@ class DefaultConfirmPaymentUseCaseTest {
       value = PaymentStatus.class,
       names = {"AWAITING_PAYMENT", "PROCESSING"})
   void aPixThatTheProviderStillShowsAsUnpaidExpiresAfterTheMargin(PaymentStatus open) {
-    shown = new ChargeObservation.Pending();
+    shown = pending();
 
     given(PaymentMethod.PIX, open);
     itIs(UNPAID_FROM.minusNanos(1000));
@@ -398,7 +402,7 @@ class DefaultConfirmPaymentUseCaseTest {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
     readAt = UNPAID_FROM.minusNanos(1000);
     lockedAt = UNPAID_FROM.plusSeconds(60);
-    shown = new ChargeObservation.Pending();
+    shown = pending();
 
     assertThat(confirm()).isEqualTo(ConfirmationOutcome.UNCHANGED);
 
@@ -444,7 +448,7 @@ class DefaultConfirmPaymentUseCaseTest {
   @EnumSource(value = PaymentMethod.class, mode = EnumSource.Mode.EXCLUDE, names = "PIX")
   void noTimeEverClosesACard(PaymentMethod card) {
     itIs(DEADLINE.plus(Duration.ofDays(365)));
-    shown = new ChargeObservation.Pending();
+    shown = pending();
 
     given(card, PaymentStatus.PROCESSING);
     assertThat(confirm()).as("under analysis").isEqualTo(ConfirmationOutcome.UNCHANGED);
@@ -474,7 +478,7 @@ class DefaultConfirmPaymentUseCaseTest {
   void aNewDeadlineLearnedWhileAskingIsWaitedFor() {
     given(PaymentMethod.PIX, PaymentStatus.PROCESSING);
     itIs(UNPAID_FROM);
-    shown = new ChargeObservation.Pending();
+    shown = pending();
     whileAsking =
         () -> store.put(store.payment().awaitPayer(DEADLINE.plusNanos(1000)).orElseThrow());
 
@@ -488,7 +492,7 @@ class DefaultConfirmPaymentUseCaseTest {
   void aPixPaidWhileItWasBeingGivenAsUnpaidStaysPaid() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
     itIs(UNPAID_FROM);
-    shown = new ChargeObservation.Pending();
+    shown = pending();
     whileAsking = () -> store.put(at(PaymentMethod.PIX, PaymentStatus.CONFIRMED));
 
     assertThat(confirm()).isEqualTo(ConfirmationOutcome.UNCHANGED);
@@ -502,7 +506,7 @@ class DefaultConfirmPaymentUseCaseTest {
   void aPixThatIsOverAndStillUnpaidStaysAsItEnded() {
     given(PaymentMethod.PIX, PaymentStatus.CANCELED);
     itIs(UNPAID_FROM);
-    shown = new ChargeObservation.Pending();
+    shown = pending();
 
     assertThat(confirm()).isEqualTo(ConfirmationOutcome.UNCHANGED);
 
@@ -578,22 +582,56 @@ class DefaultConfirmPaymentUseCaseTest {
         .containsExactly(DivergenceReason.AMOUNT_MISMATCH);
   }
 
-  /**
-   * Anything but money received for this payment. It does not say whose charge it is, so taking it
-   * would let a typing mistake decide what happens to a customer who may have paid.
-   */
+  /** The provider says that the charge is of this payment, so the rest of the answer is too. */
   @Test
-  void aLocatedChargeWithoutMoneyOfThisPaymentChangesNothing() {
-    ChargeObservation ofAnotherPayment =
-        new ChargeObservation.Paid(new ReceivedMoney(PaymentId.generate(), REFERENCE, PRICE));
+  void aLocatedChargeWithoutMoneyIsTiedToThePaymentAndDecidesWhatIsStillOpen() {
+    Map<PaymentStatus, ChargeObservation> endings =
+        Map.of(
+            PaymentStatus.PROCESSING, pending(),
+            PaymentStatus.DECLINED, declined(),
+            PaymentStatus.CANCELED, canceled());
+    for (PaymentStatus open : List.of(PaymentStatus.CREATED, PaymentStatus.PROCESSING)) {
+      endings.forEach((ending, says) -> {
+        givenWithoutReference(PaymentMethod.CREDIT_CARD, open);
+        shown = says;
+
+        assertThat(confirmWith(REFERENCE))
+            .as(open + " and " + says)
+            .isEqualTo(
+                ending == PaymentStatus.PROCESSING
+                    ? ConfirmationOutcome.UNCHANGED
+                    : ConfirmationOutcome.CLOSED_UNPAID);
+
+        assertThat(store.payment().status()).isEqualTo(ending);
+        assertThat(store.payment().providerReference()).contains(REFERENCE);
+      });
+    }
+    assertThat(auditedActions())
+        .containsExactlyInAnyOrder(
+            "payment.declined", "payment.canceled", "payment.declined", "payment.canceled");
+  }
+
+  /** It is already over: the charge is worth knowing, and there is nothing left to decide. */
+  @Test
+  void aLocatedChargeWithoutMoneyOfAPaymentThatIsOverIsOnlyTied() {
+    for (ChargeObservation says : List.of(pending(), declined(), canceled())) {
+      givenWithoutReference(PaymentMethod.CREDIT_CARD, PaymentStatus.CANCELED);
+      shown = says;
+
+      assertThat(confirmWith(REFERENCE)).isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+      assertThat(store.payment().status()).isEqualTo(PaymentStatus.CANCELED);
+      assertThat(store.payment().providerReference()).contains(REFERENCE);
+    }
+    assertThat(audited).isEmpty();
+  }
+
+  /** A typing mistake must not decide what happens to a customer who may have paid. */
+  @Test
+  void aLocatedChargeOfAnotherPaymentChangesNothing() {
     for (PaymentStatus status :
         List.of(PaymentStatus.CREATED, PaymentStatus.PROCESSING, PaymentStatus.CANCELED)) {
-      for (ChargeObservation says :
-          List.of(
-              new ChargeObservation.Pending(),
-              new ChargeObservation.Declined(),
-              new ChargeObservation.Canceled(),
-              ofAnotherPayment)) {
+      for (ChargeObservation says : ofAnotherPayment()) {
         givenWithoutReference(PaymentMethod.CREDIT_CARD, status);
         shown = says;
 
@@ -621,16 +659,22 @@ class DefaultConfirmPaymentUseCaseTest {
   /** Its time is over and nothing shows that it was paid, whoever said what about its charge. */
   @Test
   void anOpenPixExpiresAlsoWhenTheLocatedChargeIsNotItsMoney() {
-    for (ChargeObservation says :
-        List.of(new ChargeObservation.Unknown(), new ChargeObservation.Pending())) {
+    List<ChargeObservation> answers = new ArrayList<>(ofAnotherPayment());
+    answers.add(new ChargeObservation.Unknown());
+    answers.add(pending());
+    for (ChargeObservation says : answers) {
       givenWithoutReference(PaymentMethod.PIX, PaymentStatus.CREATED);
       itIs(UNPAID_FROM);
       shown = says;
 
-      assertThat(confirmWith(REFERENCE)).isEqualTo(ConfirmationOutcome.CLOSED_UNPAID);
+      assertThat(confirmWith(REFERENCE))
+          .as(says.toString())
+          .isEqualTo(ConfirmationOutcome.CLOSED_UNPAID);
 
       assertThat(store.payment().status()).isEqualTo(PaymentStatus.EXPIRED);
-      assertThat(store.payment().providerReference()).isEmpty();
+      assertThat(store.payment().providerReference())
+          .as("known only if the provider said whose charge it is")
+          .isEqualTo(says.equals(pending()) ? Optional.of(REFERENCE) : Optional.empty());
     }
   }
 
@@ -638,7 +682,7 @@ class DefaultConfirmPaymentUseCaseTest {
   @Test
   void aPaymentThatKnowsItsChargeIgnoresTheLocatedOne() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
-    shown = new ChargeObservation.Pending();
+    shown = pending();
 
     assertThat(confirmWith(new ProviderReference("LOCATED-1")))
         .isEqualTo(ConfirmationOutcome.UNCHANGED);
@@ -667,6 +711,197 @@ class DefaultConfirmPaymentUseCaseTest {
         .containsExactly(DivergenceReason.ANOTHER_CHARGE);
   }
 
+  // ------------------------------------------------------- the charge that the provider announced
+
+  private static final ProviderReference ANNOUNCED = new ProviderReference("ANNOUNCED-1");
+
+  /** The answer to the creation was lost, and the notification is what brings the charge. */
+  @Test
+  void anAnnouncedChargeIsTheOneAskedAboutAndConfirmsThePaymentThatDidNotKnowIt() {
+    givenWithoutReference(PaymentMethod.CREDIT_CARD, PaymentStatus.CREATED);
+    shown = paidWith(ANNOUNCED);
+
+    assertThat(confirmAnnounced(ANNOUNCED)).isEqualTo(ConfirmationOutcome.ACTIVATED);
+
+    assertThat(events).contains("ask about ANNOUNCED-1");
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.CONFIRMED);
+    assertThat(store.payment().providerReference()).contains(ANNOUNCED);
+  }
+
+  /** Nothing else asks about a confirmed payment, and the provider would not speak for nothing. */
+  @Test
+  void aConfirmedPaymentIsAskedAboutWhenItsOwnChargeIsAnnounced() {
+    Map<ChargeObservation, ConfirmationOutcome> outcomes =
+        Map.of(
+            pending(),
+            ConfirmationOutcome.UNCHANGED,
+            declined(),
+            ConfirmationOutcome.CONTRADICTED,
+            canceled(),
+            ConfirmationOutcome.CONTRADICTED,
+            new ChargeObservation.Unknown(),
+            ConfirmationOutcome.NOT_KNOWN);
+    outcomes.forEach((says, outcome) -> {
+      given(PaymentMethod.PIX, PaymentStatus.CONFIRMED);
+      shown = says;
+
+      assertThat(confirmAnnounced(REFERENCE)).as(says.toString()).isEqualTo(outcome);
+    });
+    given(PaymentMethod.PIX, PaymentStatus.CONFIRMED);
+    shown = paid(PRICE);
+    assertThat(confirmAnnounced(REFERENCE)).isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.CONFIRMED);
+    assertThat(activated).isNull();
+    assertThat(divergences).isEmpty();
+    assertThat(audited).isEmpty();
+  }
+
+  /** The creation was repeated and the provider made two charges. The money of both is real. */
+  @ParameterizedTest
+  @EnumSource(value = PaymentStatus.class, mode = EnumSource.Mode.EXCLUDE, names = "CREATED")
+  void theMoneyOfASecondChargeIsADivergenceWhateverThePaymentIs(PaymentStatus status) {
+    given(PaymentMethod.PIX, status);
+    shown = paidWith(ANNOUNCED);
+
+    assertThat(confirmAnnounced(ANNOUNCED)).isEqualTo(ConfirmationOutcome.DIVERGENCE_RECORDED);
+
+    assertThat(store.payment().status()).isEqualTo(status);
+    assertThat(store.payment().providerReference()).contains(REFERENCE);
+    assertThat(activated).isNull();
+    assertThat(divergences)
+        .extracting(Settlement.Divergent::reason)
+        .containsExactly(DivergenceReason.ANOTHER_CHARGE);
+  }
+
+  /** What became of it says nothing about the payment, which follows its own charge. */
+  @Test
+  void aSecondChargeWithoutMoneyDecidesNothing() {
+    for (PaymentStatus status : List.of(PaymentStatus.AWAITING_PAYMENT, PaymentStatus.CONFIRMED)) {
+      for (ChargeObservation says : List.of(declined(), canceled())) {
+        given(PaymentMethod.PIX, status);
+        itIs(UNPAID_FROM);
+        shown = says;
+
+        assertThat(confirmAnnounced(ANNOUNCED)).isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+        assertThat(store.payment().status()).isEqualTo(status);
+        assertThat(store.payment().providerReference()).contains(REFERENCE);
+      }
+    }
+    assertThat(audited).isEmpty();
+  }
+
+  /** It may still be paid, and nothing else would look at it again. */
+  @Test
+  void aSecondChargeThatStillWaitsHasNoAnswerYet() {
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    itIs(UNPAID_FROM);
+    shown = pending();
+
+    assertThat(confirmAnnounced(ANNOUNCED)).isEqualTo(ConfirmationOutcome.NOT_KNOWN);
+
+    assertThat(store.payment().status())
+        .as("the payment follows its own charge, which nobody asked about")
+        .isEqualTo(PaymentStatus.AWAITING_PAYMENT);
+  }
+
+  /** The provider just said that something happened: giving the Pix as unpaid would be a guess. */
+  @Test
+  void anAnnouncedChargeWithoutAnAnswerNeverExpiresThePix() {
+    shown = new ChargeObservation.Unknown();
+
+    givenWithoutReference(PaymentMethod.PIX, PaymentStatus.PROCESSING);
+    itIs(UNPAID_FROM);
+    assertThat(confirmAnnounced(ANNOUNCED)).isEqualTo(ConfirmationOutcome.NOT_KNOWN);
+
+    given(PaymentMethod.PIX, PaymentStatus.PROCESSING);
+    assertThat(confirmAnnounced(ANNOUNCED)).isEqualTo(ConfirmationOutcome.NOT_KNOWN);
+    assertThat(confirmAnnounced(REFERENCE)).isEqualTo(ConfirmationOutcome.NOT_KNOWN);
+
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.PROCESSING);
+    assertThat(events).doesNotContain("begin");
+  }
+
+  /**
+   * The same when it is the payment itself that is asked about: a charge that the provider
+   * announced and did not answer about may be the one that nobody here knows. What a person located
+   * is still asked about, and its money counts.
+   */
+  @Test
+  void aPixThatMayHaveAnotherChargeIsNotGivenAsUnpaidByTheClock() {
+    for (Optional<ProviderReference> located :
+        List.of(Optional.<ProviderReference>empty(), Optional.of(ANNOUNCED))) {
+      List<ChargeObservation> answers = new ArrayList<>(ofAnotherPayment());
+      answers.add(new ChargeObservation.Unknown());
+      for (ChargeObservation says : answers) {
+        givenWithoutReference(PaymentMethod.PIX, PaymentStatus.PROCESSING);
+        itIs(UNPAID_FROM);
+        shown = says;
+
+        assertThat(confirmWhichMayHaveAnotherCharge(located))
+            .as(located + " " + says)
+            .isEqualTo(ConfirmationOutcome.NOT_KNOWN);
+
+        assertThat(store.payment().status()).isEqualTo(PaymentStatus.PROCESSING);
+      }
+    }
+    shown = paidWith(ANNOUNCED);
+    assertThat(confirmWhichMayHaveAnotherCharge(Optional.of(ANNOUNCED)))
+        .isEqualTo(ConfirmationOutcome.ACTIVATED);
+  }
+
+  /** Nobody else would look at it again, and the message says that something is happening. */
+  @ParameterizedTest
+  @EnumSource(
+      value = PaymentStatus.class,
+      names = {"DECLINED", "EXPIRED", "CANCELED"})
+  void anAnnouncedChargeStillBeingDecidedIsNotTheLastWordOnAPaymentThatIsOver(PaymentStatus over) {
+    shown = pending();
+
+    given(PaymentMethod.PIX, over);
+    assertThat(confirmAnnounced(REFERENCE)).isEqualTo(ConfirmationOutcome.NOT_KNOWN);
+    assertThat(confirm()).as("in the watch it is").isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+    givenWithoutReference(PaymentMethod.PIX, over);
+    assertThat(confirmAnnounced(REFERENCE)).isEqualTo(ConfirmationOutcome.NOT_KNOWN);
+
+    assertThat(store.payment().status()).isEqualTo(over);
+    assertThat(store.payment().providerReference()).as("tied all the same").contains(REFERENCE);
+    assertThat(audited).isEmpty();
+  }
+
+  /** The message named our payment, and the provider does not confirm it: nothing follows. */
+  @Test
+  void anAnnouncedChargeOfAnotherPaymentChangesNothing() {
+    for (PaymentStatus status :
+        List.of(PaymentStatus.CREATED, PaymentStatus.PROCESSING, PaymentStatus.EXPIRED)) {
+      for (ChargeObservation says : ofAnotherPayment()) {
+        givenWithoutReference(PaymentMethod.PIX, status);
+        itIs(UNPAID_FROM);
+        shown = says;
+
+        assertThat(confirmAnnounced(ANNOUNCED)).isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+        assertThat(store.payment().status()).isEqualTo(status);
+        assertThat(store.payment().providerReference()).isEmpty();
+      }
+    }
+    assertThat(events).doesNotContain("begin");
+  }
+
+  /** Its own charge, announced, answers exactly like in any other check. */
+  @Test
+  void theOwnChargeOfAnOpenPixAnnouncedAsUnpaidExpiresAfterTheMargin() {
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    itIs(UNPAID_FROM);
+    shown = pending();
+
+    assertThat(confirmAnnounced(REFERENCE)).isEqualTo(ConfirmationOutcome.CLOSED_UNPAID);
+
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.EXPIRED);
+  }
+
   // ------------------------------------------------------------- the payment moved in the meantime
 
   /** What decides is the payment under the lock, and not the one that was read before asking. */
@@ -684,9 +919,8 @@ class DefaultConfirmPaymentUseCaseTest {
 
   /** An older answer, or the money leaving: nobody knows which, so it is said and not decided. */
   @Test
-  void aRefusalOfAConfirmedPaymentIsReportedAndNothingChanges() {
-    for (ChargeObservation leaving :
-        List.of(new ChargeObservation.Declined(), new ChargeObservation.Canceled())) {
+  void aRefusalOfAConfirmedPaymentIsReportedAndNothingChanges(CapturedOutput output) {
+    for (ChargeObservation leaving : List.of(declined(), canceled())) {
       given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
       lockedAt = DEADLINE.plusSeconds(1);
       shown = leaving;
@@ -697,6 +931,13 @@ class DefaultConfirmPaymentUseCaseTest {
       assertThat(store.payment().status()).isEqualTo(PaymentStatus.CONFIRMED);
       assertThat(audited).isEmpty();
     }
+    assertThat(
+            output.getAll().lines().filter(line -> line.contains(store.payment().id().toString())))
+        .hasSize(2)
+        .allSatisfy(line ->
+            assertThat(line)
+                .contains(" WARN ")
+                .contains("is confirmed here and refused or canceled at the provider"));
   }
 
   /** Whichever step fails, the caller hears of it and the transaction does not commit. */
@@ -748,7 +989,19 @@ class DefaultConfirmPaymentUseCaseTest {
 
   private ConfirmationOutcome confirmWith(ProviderReference located) {
     return confirm.execute(
-        new ConfirmPaymentCommand(CONTEXT, store.payment().id(), Optional.of(located)));
+        ConfirmPaymentCommand.aboutItsCharge(
+            CONTEXT, store.payment().id(), Optional.of(located), false));
+  }
+
+  private ConfirmationOutcome confirmWhichMayHaveAnotherCharge(
+      Optional<ProviderReference> located) {
+    return confirm.execute(
+        ConfirmPaymentCommand.aboutItsCharge(CONTEXT, store.payment().id(), located, true));
+  }
+
+  private ConfirmationOutcome confirmAnnounced(ProviderReference charge) {
+    return confirm.execute(
+        ConfirmPaymentCommand.aboutTheAnnounced(CONTEXT, store.payment().id(), charge));
   }
 
   private ConfirmPaymentCommand command() {
@@ -757,6 +1010,32 @@ class DefaultConfirmPaymentUseCaseTest {
 
   private List<String> auditedActions() {
     return audited.stream().map(record -> record.action().code()).toList();
+  }
+
+  private ChargeObservation pending() {
+    return new ChargeObservation.Pending(store.id);
+  }
+
+  private ChargeObservation declined() {
+    return new ChargeObservation.Declined(store.id);
+  }
+
+  private ChargeObservation canceled() {
+    return new ChargeObservation.Canceled(store.id);
+  }
+
+  /** Every answer that says something, about a charge that turns out to be of another payment. */
+  private static List<ChargeObservation> ofAnotherPayment() {
+    PaymentId another = PaymentId.generate();
+    return List.of(
+        new ChargeObservation.Paid(new ReceivedMoney(another, REFERENCE, PRICE)),
+        new ChargeObservation.Pending(another),
+        new ChargeObservation.Declined(another),
+        new ChargeObservation.Canceled(another));
+  }
+
+  private ChargeObservation paidWith(ProviderReference charge) {
+    return new ChargeObservation.Paid(new ReceivedMoney(store.payment().id(), charge, PRICE));
   }
 
   private ChargeObservation paid(Money amount) {

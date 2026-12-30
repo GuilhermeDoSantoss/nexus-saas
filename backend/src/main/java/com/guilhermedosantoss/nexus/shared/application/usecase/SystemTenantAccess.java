@@ -8,8 +8,9 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
  *
  * <p>The problem it solves: every tenant transaction needs a {@link TenantContext}, and only the
  * {@code access} module creates one, after proving who the person is and that they belong to the
- * organization ({@link TenantAccessResolver}). A periodic routine has no person. Like {@link
- * TenantProvisioning} and {@link TenantJoining}, this is a narrow, named exception.
+ * organization ({@link TenantAccessResolver}). A periodic routine has no person, and neither has a
+ * message of the payment provider. Like {@link TenantProvisioning} and {@link TenantJoining}, this
+ * is a narrow, named exception.
  *
  * <p>What limits it:
  *
@@ -19,8 +20,11 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
  *   <li>It carries no role and grants no permission, and Row-Level Security confines it to that
  *       organization like any other.
  *   <li>The organization must come from the platform's own data, never from a request: nothing here
- *       checks who is asking. Architecture rules name the routines that may use this contract, and
- *       let only its own schedule start each of them. No controller is among them.
+ *       checks who is asking. Architecture rules name the use cases that may use this contract, and
+ *       from where each of them may be started: a routine only by its own schedule, and the
+ *       notification of the payment provider ({@code PAY-05}) only by the adapter that proves who
+ *       sent it. The organization of a notification is the one of the payment that the platform
+ *       finds, and never one that the message names. No operation of a person is among them.
  * </ul>
  *
  * <p>A suspended organization is not refused. The suspension stops its people from working, and

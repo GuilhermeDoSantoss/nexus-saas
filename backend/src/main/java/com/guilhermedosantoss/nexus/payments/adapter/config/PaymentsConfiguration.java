@@ -7,12 +7,15 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlan
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProjectQuotaUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEndedPeriodsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
+import com.guilhermedosantoss.nexus.payments.adapter.inbound.notification.PagBankAuthenticity;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedPaymentGateway;
+import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentHistoryQueries;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ConfirmPaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.CreatePaymentUseCase;
@@ -21,10 +24,12 @@ import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultCreatePa
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultFindDuePaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultGetPaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultListPaymentsUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultReceivePaymentNotificationUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultReconcilePaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.FindDuePaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.GetPaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ListPaymentsUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.ReceivePaymentNotificationUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ReconcilePaymentUseCase;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
@@ -42,12 +47,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires the payment use cases and chooses the provider of this environment (PAY-03).
+ * Liga os casos de uso de pagamento e escolhe o provedor deste ambiente (PAY-03).
  *
- * <p><b>The simulated provider and production.</b> It approves charges that nobody paid, so what
- * keeps it away from customers is not a convention: the application refuses to start when it is
- * chosen and the public address is not one of a laboratory ({@link LaboratoryAddress}). It also has
- * to be chosen by name, because the default is no provider at all.
+ * <p><b>O provedor simulado e a produção.</b> Ele aprova cobranças que ninguém pagou, então o que o
+ * mantém longe dos clientes não é uma convenção: a aplicação se recusa a subir quando ele é
+ * escolhido e o endereço público não é o de um laboratório ({@link LaboratoryAddress}). Ele também
+ * precisa ser escolhido pelo nome, porque o padrão é não haver provedor.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(PaymentSettings.class)
@@ -133,8 +138,29 @@ class PaymentsConfiguration {
       SystemTenantAccess access,
       TenantTransactionRunner transactions,
       PaymentCheckQueue checks,
+      NotifiedCharges announcements,
       PaymentStore store,
       ConfirmPaymentUseCase confirmation) {
-    return new DefaultReconcilePaymentUseCase(access, transactions, checks, store, confirmation);
+    return new DefaultReconcilePaymentUseCase(
+        access, transactions, checks, announcements, store, confirmation);
+  }
+
+  /** As notificações que esta plataforma recebe são as do PagBank (ADR-007). */
+  @Bean
+  ReceivePaymentNotificationUseCase receivePaymentNotificationUseCase(
+      NotifiedCharges charges,
+      PaymentCheckQueue checks,
+      SystemTenantAccess access,
+      TenantTransactionRunner transactions) {
+    return new DefaultReceivePaymentNotificationUseCase(
+        PaymentProvider.PAGBANK, charges, checks, access, transactions);
+  }
+
+  /** Sem um mecanismo escolhido, nenhuma mensagem é tida como enviada pelo PagBank. */
+  @Bean
+  PagBankAuthenticity pagBankAuthenticity(PaymentSettings settings) {
+    PaymentSettings.PagBank pagbank = settings.pagbank();
+    return PagBankAuthenticity.of(
+        pagbank.notificationProof(), pagbank.webhookPublicKeys(), pagbank.token());
   }
 }

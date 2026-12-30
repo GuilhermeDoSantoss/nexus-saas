@@ -104,7 +104,7 @@ A coluna que separa os casos é `has_reference`: se a aplicação sabe **qual** 
 |---|---|
 | `has_reference` = `t`, `asked_ago` recente | A rotina pergunta e o provedor não responde, ou responde que ainda não decidiu |
 | `has_reference` = `t`, `asked_ago` antigo e `asks_again_in` negativo | A rotina não está dando conta: volte ao passo 1 |
-| `has_reference` = `f` | A resposta da criação da cobrança se perdeu. Ninguém sabe se o cartão foi cobrado |
+| `has_reference` = `f` | A resposta da criação da cobrança se perdeu. Ninguém sabe se o cartão foi cobrado. Num Pix, com uma linha na consulta das notificações (passo 4), a aplicação espera até um dia por uma resposta sobre a cobrança que o provedor anunciou |
 | Qualquer um deles, com uma linha na consulta abaixo | **O dinheiro chegou e não confere** com o que foi cobrado. O pagamento fica em aberto, e a rotina só repete `unchanged` |
 
 Confira sempre a segunda consulta: sem ela, dinheiro recebido se confunde com provedor que ainda não decidiu. Ela mostra
@@ -152,16 +152,52 @@ linha. Não use `docker compose logs` para isso: ele perde o que veio antes de o
 | `Payment … reconciled: DIVERGENCE_RECORDED` | Chegou dinheiro que não confere. Só a primeira resposta escreve esta linha |
 | `Payment … could not be reconciled` | Erro ao ler o pagamento ou ao aplicar a resposta |
 | `The next check of payment … could not be brought forward` | Alguém consultou o pagamento e a pergunta não pôde ser antecipada, em geral pela fila trancada. Quem consultou recebeu a resposta |
-| `The charge located for payment … was paid for another payment` | Um operador informou a cobrança errada. Informar a certa ([tratar um pagamento](payment-treatment.md#cartão-cuja-resposta-se-perdeu)) |
+| `The charge said to be of payment … belongs to another payment` | Um operador, ou uma notificação, apontou a cobrança errada. Nada mudou. Se foi o operador, informar a certa ([tratar um pagamento](payment-treatment.md#cartão-cuja-resposta-se-perdeu)) |
 | `Payment … is confirmed here and refused or canceled at the provider` | Pode ser estorno ou contestação: conferir no painel do provedor e [registrar](payment-treatment.md#devolução-ou-contestação-de-um-pagamento-confirmado) |
+
+### 4. O provedor avisou de alguma coisa?
+
+As notificações aceleram a pergunta, e para um cartão cuja criação ficou sem resposta são o único caminho automático.
+O que foi feito de cada uma está em `nexus_payments_notifications_total`, por resultado:
+
+```bash
+curl -sS 'http://127.0.0.1:9090/api/v1/query' \
+  --data-urlencode 'query=sum by (result) (increase(nexus_payments_notifications_total[24h]))'
+```
+
+**Tudo em zero logo depois de a aplicação subir não prova que nada chegou.** A métrica sai a cada 15 segundos, e o que foi
+contado antes da primeira amostra não tem com que ser comparado. Nesse caso, consulte `nexus_payments_notifications_total`,
+que traz o total desde que a aplicação subiu. Vale também para a consulta do passo 3.
+
+| Resultado ou linha no log | Significa |
+|---|---|
+| `recorded`: `The payment provider announced something about charge …` | Anotada. A rotina pergunta em segundos, ou 15 segundos depois da última pergunta |
+| `refused`: `A payment notification was refused: nothing proves who sent it (proof in use: …, signature sent: …, digest sent: …)` | Um estranho, ou **a configuração não é a da conta**. Compare o mecanismo em vigor com o que chegou. `X_AUTHENTICITY_TOKEN` espera o `digest`; `X_PAYLOAD_SIGNATURE`, a `signature`. Se chega sempre o outro, corrija `NEXUS_PAGBANK_NOTIFICATION_PROOF`. Se chega o esperado e é recusado, a credencial é que está errada: `NEXUS_PAGBANK_TOKEN` ou `NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS`. `NONE` recusa todas |
+| `unknown_charge`: `The payment provider announced charge …, which no payment here has` | Cobrança de outro ambiente ou de outro sistema com a mesma conta |
+| `too_many_charges`: `Charge … was announced for a payment with too many charges waiting already` | Já há cinco cobranças do mesmo pagamento à espera de resposta: o provedor não está respondendo, ou alguém com a credencial está abusando dela |
+| `unrecognized`: `A notification of the payment provider names no charge that can be asked about` | Provada, mas sem o pedido (`ORDE_…`). Se virar rotina, o contrato do provedor mudou |
+| `post_transactional`: `Something after a sale was announced (sender proven: …). See it in the panel of the payment provider` | Devolução, contestação ou saldo. A mensagem não diz de qual cobrança: conferir no painel do provedor. Com `false`, ninguém provou que veio do PagBank e a resposta foi `401`; vale conferir do mesmo jeito, porque o provedor não documenta prova para esse formato. Uma contestação tem prazo |
+| `failed` | Provada e não gravada, com o motivo no log. Se o provedor não reenviar, um operador informa a cobrança |
+
+Nada disso aparece se a recusa foi pelo limite de requisições: essas contam em `nexus_http_problems_total`, com
+`429`. O que o provedor anunciou e ainda não teve resposta está no banco (somente leitura):
+
+```bash
+docker compose exec -T postgres psql -U postgres -d nexus -P pager=off -c "
+select payment_id, provider_reference, received_at
+  from public.payment_notifications
+ where answered_at is null
+ order by received_at"
+```
 
 ## Causas prováveis
 
 1. **Provedor indisponível ou sem decidir.** A rotina continua perguntando; o alerta só diz que está demorando.
 2. **Rotina parada**: tabela trancada por outra sessão, banco indisponível, ou a rotina desligada por configuração
    (`NEXUS_PAYMENTS_RECONCILIATION_ENABLED=false`).
-3. **Resposta da criação perdida, em cartão.** Não há referência para consultar, e o provedor não oferece busca pelo
-   nosso identificador ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md), seção 3).
+3. **Resposta da criação perdida, em cartão, e nenhuma notificação do provedor.** Não há referência para consultar, e o
+   provedor não oferece busca pelo nosso identificador ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md),
+   seção 3).
 4. **Dinheiro que não confere** com a cobrança, em valor, moeda ou número da cobrança (`payment_divergences`).
 5. **Defeito ao ler o pagamento ou aplicar a resposta** (`failed`).
 
@@ -232,4 +268,6 @@ Roteiro que repete as duas primeiras linhas e a quarta: `scripts/observability-a
 - **Procurar a cobrança no painel do provedor** pelo nosso identificador de pagamento, para o cartão sem referência.
 - Dinheiro de **outro valor**: só nos testes automatizados, porque o provedor simulado nunca devolve um valor errado. O
   dinheiro que chega tarde e `failed` foram provocados no laboratório do [tratamento](payment-treatment.md).
+- **Receber uma notificação do provedor.** Nenhuma chegou de verdade: isso exige uma URL pública (`EXT-04`) e a conta
+  (`EXT-03`). O passo 4 vem do código e dos testes automatizados, com mensagens no formato da documentação oficial.
 - Entrega da notificação do alerta a uma pessoa: o ambiente não tem canal configurado (`OBS-07`).

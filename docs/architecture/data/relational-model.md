@@ -13,7 +13,7 @@ administração do `ACC-02`), `plans`, `subscriptions` e `usage` (`ENT-01`), `au
 `project_members` (`PRJ-01` a `PRJ-05`: criação, leitura, alteração, arquivamento e participantes),
 e `tasks` (`TSK-01`: domínio e persistência), e `payments`, `payment_status_changes` e
 `payment_divergences` (`PAY-02`, [pagamentos](../PAYMENTS.md); a ligação do período PRO ao pagamento, `PAY-04`), e
-`payment_checks` e `payment_treatments` (`PAY-06`). Para essas
+`payment_checks` e `payment_treatments` (`PAY-06`), e `payment_notifications` (`PAY-05`). Para essas
 tabelas a fonte de verdade são os changesets em `backend/src/main/resources/db/changelog/` e a
 visão 17 dos diagramas; as demais ainda não existem.
 
@@ -27,7 +27,7 @@ token, expiração e consumo único; `projects` e `tasks` com `PK (tenant_id, id
 para o pai e para o responsável e `version` para ETag; `plans`/`subscriptions`/`usage` com
 FREE 5 e PRO 50, lock de linha na quota e assinatura `ACTIVE`/`SUSPENDED`; auditoria com
 `tenant_id`, ator, ação, recurso, instante e `correlation_id`. As demais tabelas e colunas
-(`provisioning_requests`, `project_members`, `payments`, `payment_events`, sufixo `_events`) são
+(`provisioning_requests`, `project_members`, `payments`, `payment_notifications`, sufixo `_events`) são
 **detalhamento proposto** para cumprir requisitos do próprio blueprint (idempotência, projetos
 atribuídos, checkout, deduplicação).
 
@@ -191,14 +191,12 @@ erDiagram
         text reference "número da solicitação"
         timestamptz treated_at
     }
-    payment_events {
+    payment_notifications {
         uuid tenant_id PK, FK
-        uuid id PK
-        uuid payment_id FK
-        text provider "UK com provider_event_id"
-        text provider_event_id
-        text type
-        timestamptz received_at
+        uuid payment_id PK, FK
+        text provider_reference PK "a cobrança anunciada"
+        timestamptz received_at "a última vez"
+        timestamptz answered_at "nulo enquanto falta perguntar"
     }
     audit_events {
         uuid tenant_id PK, FK
@@ -240,7 +238,7 @@ erDiagram
     payments ||--|| payment_checks : "é consultado"
     payments ||--o{ payment_treatments : "é tratado"
     payment_divergences |o--o| payment_treatments : "é resolvida por"
-    payments ||--o{ payment_events : "recebe"
+    payments ||--o{ payment_notifications : "é anunciado"
     tenants ||--o{ audit_events : "registra"
 ```
 
@@ -305,7 +303,7 @@ seção 2 e FK `tenant_id → tenants(id)`. A tabela `tenants` guarda a organiza
 | `payment_divergences` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | **Implementada** (`PAY-02`). Append-only; única por pagamento, referência, valor e moeda; `CHECK` do motivo; runtime com `INSERT` e `SELECT` do que o Proprietário vê, sem a referência da cobrança (`PAY-10`) |
 | `payment_checks` | `payments` | `(tenant_id, payment_id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | **Implementada** (`PAY-06`). Fila da reconciliação: quando perguntar de novo ao provedor. A linha nasce por trigger de `payments`; índice parcial `payment_checks_due (next_check_at)`; runtime sem `DELETE` e sem escolher a primeira hora. `located_charge` e `located_at`: a cobrança que um operador informou, que a runtime lê e não escreve |
 | `payment_treatments` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)`; `(tenant_id, payment_id, divergence_id) → payment_divergences(tenant_id, payment_id, id)`; `operator_id → platform_operators(id)` | **Implementada** (`PAY-06`). O que uma pessoa registrou sobre um pagamento. Append-only; uma divergência é tratada uma vez, e um pagamento é devolvido, contestado ou fechado como não cobrado uma vez cada (índices únicos parciais); `CHECK` do que cada tipo diz; sem texto livre; runtime só com `SELECT` do que o Proprietário vê, sem o operador nem o chamado (`PAY-10`) |
-| `payment_events` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | Planejada (`PAY-05`). `UNIQUE (provider, provider_event_id)` |
+| `payment_notifications` | `payments` | `(tenant_id, payment_id, provider_reference)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | **Implementada** (`PAY-05`). As cobranças que o provedor anunciou e a última resposta dele sobre cada uma. Substitui a `payment_events` planejada, que dependia de um identificador de evento que a mensagem oficial não traz. Runtime: `SELECT`; `INSERT` sem escolher a hora; `UPDATE` só das duas horas; sem `DELETE` ([pagamentos](../PAYMENTS.md), seção 5.6) |
 | `audit_events` | `audit` | `(tenant_id, id)` | `tenant_id → tenants(id)`; ator referenciado por valor, para a trilha sobreviver a mudanças de membership | Append-only: runtime com `INSERT` das colunas gravadas e `SELECT` só das exibidas pela consulta, nunca de `correlation_id` (`AUD-03`); sem `UPDATE`/`DELETE`/`TRUNCATE`; trigger de rejeição até para o dono; `CHECK` de formato em `action`, `resource_type`, `resource_id` e `correlation_id`; sem `metadata` livre (`AUD-01`). Troca de papel com `previous_role` e `new_role` tipados, ambos ou nenhum (`ACC-02`). `actor_identity_id` nulo só quando `actor_kind` é `SYSTEM`, que um trigger grava; a runtime não escreve `actor_kind` (`PAY-04`) |
 
 Por que as foreign keys são compostas: com `(tenant_id, project_id) → projects(tenant_id, id)`
@@ -326,7 +324,7 @@ presença de `tenant_id` na chave é o que impede a referência cruzada.
 | `tasks (tenant_id, project_id, created_at, id)` | Listagem paginada de tarefas de um projeto |
 | `tasks (tenant_id, assignee_identity_id) WHERE assignee_identity_id IS NOT NULL` | Tarefas sob responsabilidade de um membro; verificação ao revogar membership |
 | `payments (tenant_id, created_at, id)` | Histórico de pagamentos paginado; implementado com a consulta (`payments_history`, `PAY-10`) |
-| `payment_events (tenant_id, payment_id)` | Histórico de notificações de uma cobrança |
+| `payments (id)`, único | Achar o pagamento de uma notificação pelo nosso identificador, sem conhecer a organização; implementado (`payments_identifier_once`, `PAY-05`, medido) |
 | `audit_events (tenant_id, occurred_at, id)` | Consulta paginada da auditoria, mais recentes primeiro, e filtro por período |
 | `audit_events (tenant_id, resource_type, resource_id, occurred_at, id)` | Histórico de um recurso (`AUD-03`); medido: 546 → 5 buffers em 20 mil eventos |
 | `audit_events (tenant_id, action, occurred_at, id)` | Filtro por ação (`AUD-03`); medido: pior caso 546 → 3 buffers |
@@ -357,7 +355,7 @@ foi criado**: os índices existentes bastam
 | Uma pessoa nunca confirma um pagamento nem ativa um período | Policies de `nexus_payment_operations`: só gravam `CANCELED` e `SUSPENDED` |
 | Desfecho de um pagamento não volta atrás, e o histórico não é reescrito | Triggers `payments_guard_change` e `payments_protect_records` |
 | Idempotência de provisionamento e de pagamento | PK `(identity_id, operation, idempotency_key)` e `UNIQUE (tenant_id, idempotency_key)` + `payload_hash` |
-| Notificação financeira duplicada não é reprocessada | `UNIQUE (provider, provider_event_id)` |
+| Notificação repetida não é outra cobrança a consultar | PK `(tenant_id, payment_id, provider_reference)` de `payment_notifications`; a mensagem não traz identificador de evento, e o efeito é único porque a confirmação é idempotente |
 | Consumo nunca negativo | `CHECK (active_projects >= 0)` |
 | Valor monetário exato | `bigint` em centavos; nunca `float`/`double` |
 | Auditoria imutável | Ausência de `UPDATE`/`DELETE` para a role de runtime + trigger |
@@ -374,8 +372,9 @@ foi criado**: os índices existentes bastam
 
 ## Pontos a confirmar com o responsável pelo projeto
 
-1. **`payment_events.provider`:** a coluna foi acrescentada à lista original porque a
-   unicidade `(provider, provider_event_id)` depende dela.
+1. **`payment_notifications` no lugar de `payment_events`:** a tabela planejada guardaria um evento por linha,
+   com `UNIQUE (provider, provider_event_id)`. O contrato oficial não traz esse identificador, então a linha passou
+   a ser a cobrança anunciada (`PAY-05`). Não se guarda quantas mensagens cada pagamento recebeu.
 2. **`invitations.accepted_by`:** referencia `identities(id)`, e não uma membership, porque
    quem aceita ainda não tem membership no tenant no momento do aceite.
 3. **Reativação de membership:** com a `PK (tenant_id, identity_id)` definida pelo blueprint,

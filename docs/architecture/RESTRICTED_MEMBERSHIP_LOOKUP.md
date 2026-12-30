@@ -32,7 +32,7 @@ Visão: [da requisição aos dados isolados da organização](diagrams/rendered/
 | Função `lookup.memberships_of_principal` no schema real | **Implementado** (`ORG-06`): sobre `identities`, `memberships` e `tenants`, pela receita A2, declarada em `ApprovedLookupAccess.APPLICATION`; devolve `tenant_id`, `role` e `tenant_status` das memberships ativas | changeset `organizations-lookup-memberships-of-principal`; `MembershipLookupIntegrationTest`; [memberships](MEMBERSHIPS.md) |
 | Função `lookup.organizations_of_principal` no schema real | **Implementado** (`ORG-03`): a lista das organizações da pessoa (nome, slug, status, papel) numa instrução, pela mesma receita; a role de lookup passou a ler `name` e `slug` de `tenants` | `OrganizationWorkspaceIntegrationTest`, `OrganizationsOfPrincipalQueryPlanIntegrationTest`, catálogo (`ApprovedLookupAccess`); [espaço de trabalho](ORGANIZATION_WORKSPACE.md) |
 | Argumentos da função vindos só do token validado; `403`/`404` | **Implementado** (`ISO-06`): emissor e sujeito só da sessão do BFF; `404 tenant.not_found`, `403 tenant.suspended` | `TenantAccessHttpIntegrationTest`, `TenantAccessArgumentResolverTest`; [resolução do tenant](TENANT_ACCESS_RESOLUTION.md) |
-| Lookup de convite por hash e de cobrança por referência | **Pendente** (`INV`, `PAY-05`), mesma receita | — |
+| Lookup de convite por hash e de cobrança por referência | **Implementado** (`ACC-04`, `PAY-05`), pela mesma receita | `InvitationAcceptanceIntegrationTest`, `PaymentNotificationIntegrationTest`, `ApprovedLookupAccess` |
 
 O que foi provado com fixture usa tabelas criadas num schema de teste, nunca em `public`: criar
 `identities`, `tenants` e `memberships` agora anteciparia três microtarefas e deixaria tabelas
@@ -296,7 +296,7 @@ por decisão de produto.
 | Policies da runtime em `tenants`; leitura de identidades de membros do tenant corrente | `tenants`: **feito** no `ORG-01` (policy canônica sobre `id`, regra nominal no verificador). Identidades de membros: `identities` hoje é só inserção para a runtime | `ACC-02` |
 | Argumentos só do token validado; `403`/`404` | **Feito** no `ISO-06`: Tenant Resolver, borda HTTP e seus testes | `ISO-06` |
 | Lista de organizações com nome ou slug para a interface | Decidir entre ampliar o resultado desta função (e a declaração) ou criar uma função própria de listagem | `ORG-03` |
-| Convite por hash, cobrança por referência | Mesma receita, mesma verificação | `INV`, `PAY-05` |
+| Convite por hash, cobrança por referência | **Feito**, pela mesma receita e com a mesma verificação | `ACC-04`, `PAY-05` |
 
 ## 12. Alternativas consideradas nesta entrega
 
