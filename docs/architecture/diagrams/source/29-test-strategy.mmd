@@ -1,59 +1,64 @@
-%% Nexus SaaS - test strategy: the layers that run today and the layers still planned.
-%% Backed by: docs/testing/TEST_STRATEGY.md (sections 2 to 4), backend/src/test/java/** (architecture/*,
-%% bootstrap/**IntegrationTest), scripts/smoke-test.sh, .github/workflows/ci.yml, docs/adr/ADR-007.
-%% Test counts are deliberately absent: they go stale. See docs/PROJECT_CHECKLIST.md.
-%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+%% Nexus SaaS - estratégia de testes: o que roda no pipeline, o que roda por comando e o que falta.
+%% Sustentado por: docs/testing/TEST_STRATEGY.md (seções 2 a 4), backend/src/test/java/**,
+%% frontend/tests/**, scripts/smoke-test.sh, scripts/performance/load-test.sh,
+%% scripts/operations/recovery-lab.sh, .github/workflows/ci.yml, docs/adr/ADR-007.
+%% Sem contagem de testes, de propósito: envelhece. Ver docs/PROJECT_CHECKLIST.md.
+%% Cores e estilos de borda vêm de theme/<tema>.classes.mmd: nunca escrever uma cor aqui.
 flowchart TB
   accTitle: Estratégia de testes do Nexus SaaS
   accDescr {
-    Hoje rodam seis camadas: regras de arquitetura com ArchUnit, a guarda de versões
-    fixadas da infraestrutura, testes unitários dos value objects, do catálogo de erros
-    e dos filtros, a integração com PostgreSQL real por Testcontainers, os testes do
-    contexto de tenant e do contrato de erros sobre o mesmo PostgreSQL e o smoke HTTP
-    no ambiente composto. Estão planejados os unitários de domínio de negócio, o
-    isolamento adversarial entre organizações, a concorrência de quota e pagamento, o
-    contrato OpenAPI, os testes de navegador e os de carga e recuperação. A homologação
-    no sandbox do PagBank depende da validação com o provedor.
+    No pipeline rodam as regras de arquitetura com ArchUnit, a guarda de versões fixadas da
+    infraestrutura, os testes unitários do domínio e da matriz de permissões, os módulos da
+    interface, a integração com PostgreSQL real por Testcontainers, o isolamento adversarial
+    entre organizações, a concorrência de quota, provisionamento e pagamento, o contrato
+    OpenAPI, os testes de navegador sobre o build da interface, o smoke HTTP no ambiente
+    composto e, no mesmo ambiente, as jornadas de navegador com o Keycloak real. Por comando,
+    fora do pipeline, rodam a carga com k6 e o laboratório de backup e restore. Estão
+    planejadas as jornadas que faltam, com a tela de checkout, também em celular. A
+    homologação no sandbox do PagBank depende da validação com o provedor.
   }
 
-  subgraph today["Em execução hoje"]
+  subgraph today["No pipeline"]
     architecture["`**Regras de arquitetura**<br/>ArchUnit em :backend:test, sem Docker<br/>prova: camadas, módulos, ciclos, transações`"]
     pinning["`**Guarda da infraestrutura**<br/>:backend:test, sem Docker<br/>prova: imagens e actions fixadas`"]
-    unitToday["`**Unitários**<br/>:backend:test, sem Docker<br/>prova: TenantId, catálogo de erros, filtros`"]
+    unitToday["`**Unitários**<br/>:backend:test e npm test, sem Docker<br/>prova: domínio, matriz de permissões,<br/>módulos da interface`"]
     integration["`**Integração com PostgreSQL real**<br/>:backend:integrationTest, Testcontainers<br/>prova: segurança HTTP, roles, health`"]
     tenantContext["`**Contexto de tenant e contrato de erros**<br/>:backend:integrationTest, Testcontainers<br/>prova: pool de uma conexão, concorrência,<br/>Problem Details em cada recusa`"]
     smoke["`**Smoke HTTP no ambiente composto**<br/>scripts/smoke-test.sh, Docker Compose<br/>prova: probes, 401 e token do Keycloak`"]
-    architecture ~~~ integration
-    pinning ~~~ tenantContext
-    unitToday ~~~ smoke
+    runtime["`**Navegador com Keycloak real**<br/>npm run e2e:runtime, Docker Compose<br/>prova: jornadas de ponta a ponta`"]
+    isolation["`**Isolamento adversarial**<br/>:backend:integrationTest, Testcontainers<br/>prova: A não alcança B, RLS, IDOR`"]
+    concurrency["`**Concorrência**<br/>:backend:integrationTest, Testcontainers<br/>prova: quota, provisionamento,<br/>confirmação financeira`"]
+    contract["`**Contrato da API**<br/>:backend:integrationTest<br/>prova: OpenAPI × comportamento`"]
+    browser["`**Navegador sobre o build**<br/>npm run e2e, Playwright, sem backend<br/>prova: páginas, estados, acessibilidade`"]
+    architecture ~~~ integration ~~~ concurrency
+    pinning ~~~ tenantContext ~~~ contract
+    unitToday ~~~ isolation ~~~ browser
+    contract ~~~ smoke
+    browser ~~~ runtime
   end
 
-  subgraph planned["Planejadas"]
-    unit["`**Unitários de domínio**<br/>invariantes, estados,<br/>matriz de permissões`"]
-    isolation["`**Isolamento adversarial**<br/>organização A contra B,<br/>RLS, IDOR`"]
-    concurrency["`**Concorrência**<br/>quota, provisionamento,<br/>confirmação financeira`"]
-    contract["`**Contrato da API**<br/>OpenAPI × comportamento`"]
-    e2e["`**E2E no navegador**<br/>Playwright<br/>com Keycloak`"]
-    load["`**Carga e recuperação**<br/>k6, banco indisponível,<br/>backup e restore`"]
-    unit ~~~ contract
-    isolation ~~~ e2e
-    concurrency ~~~ load
+  subgraph onDemand["Por comando"]
+    direction LR
+    load["`**Carga**<br/>k6, scripts/performance`"] ~~~ recovery["`**Recuperação**<br/>recovery-lab.sh:<br/>backup e restore`"]
   end
+
+  journey["`**Jornadas que faltam no navegador**<br/>com a tela de checkout, desktop e mobile`"]
 
   sandbox["`**Homologação no sandbox do PagBank**<br/>manual, com autorização explícita`"]
 
-  subgraph legend["Legenda · seta tracejada: previsto"]
+  subgraph legend["Legenda"]
     direction LR
     legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendValidation["Em validação"]
   end
 
-  today -.->|"entram com cada capacidade"| planned
-  planned ~~~ sandbox
-  sandbox ~~~ legend
+  today ~~~ onDemand
+  onDemand ~~~ journey
+  onDemand ~~~ sandbox
+  journey ~~~ legend
 
-  class architecture,pinning,unitToday,integration,tenantContext,smoke,legendImplemented implemented
-  class unit,isolation,concurrency,contract,e2e,load,legendPlanned planned
+  class architecture,pinning,unitToday,integration,tenantContext,isolation,concurrency,contract,browser,smoke implemented
+  class runtime,load,recovery,legendImplemented implemented
+  class journey,legendPlanned planned
   class sandbox,legendValidation validation
-  class today boundary
-  class planned boundaryPlanned
+  class today,onDemand boundary
   class legend legendBox
