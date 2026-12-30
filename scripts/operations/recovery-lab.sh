@@ -80,8 +80,9 @@ migrate() {
 }
 # start_application <database container>: the real image, after the migration job; it refuses to
 # start on a schema behind its code. The identity provider is not needed to start (keys are
-# fetched lazily). The reconciliation of payments is off (PAY-06): it would move the next check of
-# the payments on the restored database, which is compared with the backup again further on.
+# fetched lazily). Both routines are off (PAY-06): the reconciliation would move the next check of
+# the payments on the restored database, which is compared with the backup again further on, and the
+# record of the plans that ended would write into it on the day that the source has one to record.
 start_application() {
   docker rm -f nexus-recovery-app >/dev/null 2>&1 || true
   # The runtime credential only: the application never holds the migration credential.
@@ -94,6 +95,7 @@ start_application() {
     -e NEXUS_BFF_CLIENT_SECRET=recovery-lab-unused \
     -e NEXUS_PUBLIC_BASE_URL="http://localhost:$app_port" \
     -e NEXUS_PAYMENTS_RECONCILIATION_ENABLED=false \
+    -e NEXUS_ENTITLEMENTS_EXPIRATION_ENABLED=false \
     --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
     "$app_image" >/dev/null
   for _ in $(seq 1 90); do
@@ -229,12 +231,12 @@ as_app $source_port "begin; select set_config('app.tenant_id', '$org1', true);
                        (tenant_id, id, actor_identity_id, action, resource_type, resource_id)
                      values ('$org1', gen_random_uuid(), '$creator', 'project.archived', 'project', '$archived');
                      commit;" >/dev/null
-# Payments (PAY-02, PAY-04), as the runtime role in organization 1, for the two situations a restore
-# must not lose: a Pix that was paid, with the PRO period that it bought and money of a second charge
-# recorded as a divergence, and a Pix still waiting for its payer. The events of the confirmation have
-# no identity: the platform did it. The simulated provider is named, so nothing here looks like a real
-# charge.
-# The database writes the history of both; no statement below mentions it.
+# Payments (PAY-02, PAY-04, PAY-06), as the runtime role in organization 1, for what a restore must
+# not lose: a Pix whose PRO period already ended, one that was paid, with the PRO period in force and
+# money of a second charge recorded as a divergence, and one still waiting for its payer. The events of
+# the confirmation and of the end have no identity: the platform did it. The simulated provider is
+# named, so nothing here looks like a real charge.
+# The database writes the history of all of them; no statement below mentions it.
 payment() { # payment <reference> <changes made after the charge was created>
   local id
   id=$(as_admin $source_port "select gen_random_uuid()")
@@ -252,6 +254,22 @@ payment() { # payment <reference> <changes made after the charge was created>
                        $(printf '%s' "$2" | sed "s/PAYMENT_ID/$id/g")
                        commit;" >/dev/null
 }
+# The PRO period that organization 1 had before (PAY-06): it ended, and the platform recorded that in
+# the audit trail. The restore must bring the mark and the event back together.
+payment SIMULATED-CHARGE-0 "update public.payments
+                               set status = 'CONFIRMED', confirmed_at = now(), pix_code = null
+                             where tenant_id = '$org1' and id = 'PAYMENT_ID';
+                            insert into public.subscriptions
+                              (tenant_id, id, plan_code, payment_id, starts_at, ends_at)
+                            values ('$org1', gen_random_uuid(), 'PRO', 'PAYMENT_ID',
+                                    now() - interval '31 days', now() - interval '1 day');
+                            update public.subscriptions set expiration_recorded_at = clock_timestamp()
+                             where tenant_id = '$org1' and ends_at <= now();
+                            insert into public.audit_events
+                              (tenant_id, id, action, resource_type, resource_id)
+                            select tenant_id, gen_random_uuid(), 'subscription.expired',
+                                   'subscription', id::text
+                              from public.subscriptions where expiration_recorded_at is not null;"
 payment SIMULATED-CHARGE-1 "update public.payments
                                set status = 'CONFIRMED', confirmed_at = now(), pix_code = null
                              where tenant_id = '$org1' and id = 'PAYMENT_ID';
@@ -451,6 +469,15 @@ as_admin $target_port "alter table public.audit_events disable trigger audit_eve
                        alter table public.audit_events enable trigger audit_events_reject_update_delete" >/dev/null
 refused "verification of a restore that lost the audit event of a treatment" \
   "1 treatment(s) of payments without their audit event" verify
+as_admin $target_port "insert into public.audit_events select * from public.lab_kept;
+                       drop table public.lab_kept" >/dev/null
+# A period whose end was recorded, without the event that says so (PAY-06): nobody would write it again.
+as_admin $target_port "alter table public.audit_events disable trigger audit_events_reject_update_delete;
+                       create table public.lab_kept as select * from public.audit_events where action = 'subscription.expired';
+                       delete from public.audit_events where action = 'subscription.expired';
+                       alter table public.audit_events enable trigger audit_events_reject_update_delete" >/dev/null
+refused "verification of a restore that lost the audit event of a plan that ended" \
+  "1 period(s) whose recorded end and audit event do not match" verify
 as_admin $target_port "insert into public.audit_events select * from public.lab_kept;
                        drop table public.lab_kept" >/dev/null
 if verify >/dev/null 2>&1; then record "verification passes again once every change is undone"; else record "VERIFICATION STILL FAILING after undoing the changes"; lab_failures=$((lab_failures + 1)); fi
