@@ -65,8 +65,9 @@ individuais, nunca compartilhados.
 Uma vez por pessoa da equipe de operação, como administrador, numa única transação
 (`psql --single-transaction -v handle=... -v login=...`). O bloco cria o login da pessoa, membro de
 `nexus_platform_operator`, e o registro que o liga ao operador; se qualquer parte falhar, nada é
-criado. O `handle` identifica o operador no histórico; o `login` segue o formato
-`^[a-z][a-z0-9_]{2,62}$`.
+criado. O `handle` identifica o operador no histórico e segue `^[a-z][a-z0-9.-]*[a-z0-9]$`, de 3 a 63
+caracteres; o `login` segue `^[a-z][a-z0-9_]{2,62}$`. Os dois não aceitam os mesmos sinais: `ana.souza` ou
+`ana-souza` no `handle`, `ana_souza` no `login`.
 
 <!-- runbook:register-operator -->
 ```sql
@@ -128,8 +129,8 @@ select * from public.organization_lifecycle_history(:'tenant_id');
 ## Desativar um operador (administrador)
 
 Numa única transação, como administrador. O operador desativado continua no histórico, não pode
-mais suspender, reativar nem consultar, e o login dele deixa de entrar no banco e de pertencer ao
-grupo. Uma mudança que o operador já tinha começado termina antes (a desativação espera por ela);
+mais suspender, reativar nem consultar, nem [tratar pagamentos](payment-treatment.md), e o login dele
+deixa de entrar no banco e de pertencer aos dois grupos. Uma mudança que o operador já tinha começado termina antes (a desativação espera por ela);
 uma que comece depois é recusada.
 
 <!-- runbook:disable-operator -->
@@ -141,7 +142,8 @@ do $$
 begin
   if current_setting('nexus.operator_login') <> '' then
     execute format('alter role %I nologin', current_setting('nexus.operator_login'));
-    execute format('revoke nexus_platform_operator from %I', current_setting('nexus.operator_login'));
+    execute format('revoke nexus_platform_operator, nexus_payment_operator from %I',
+      current_setting('nexus.operator_login'));
   end if;
 end
 $$;

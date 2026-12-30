@@ -22,6 +22,8 @@ transação. Ler junto com `guidelines_security.md`.
 | `nexus_migrator` | sim | Liquibase | Dona dos objetos; DDL |
 | `nexus_app` | sim | Runtime da aplicação | `SELECT/INSERT/UPDATE/DELETE` mínimos por tabela; `EXECUTE` nas funções de lookup; **sem** `BYPASSRLS`, **sem** `SUPERUSER`, **não** dona de tabela |
 | `nexus_lookup` | não | Dona das funções `SECURITY DEFINER` de lookup restrito | `SELECT` por coluna, apenas nas colunas que cada função lê, mais policy `FOR SELECT`; sem `BYPASSRLS`; sem `CREATE` permanente em qualquer schema |
+| `nexus_profile_writer`, `nexus_lifecycle`, `nexus_payment_operations` | não | Donas das funções `SECURITY DEFINER` que gravam: nome de exibição, ciclo de vida das organizações, tratamento de pagamentos | Só as colunas que as funções usam; o `WITH CHECK` da policy limita também o **valor** gravado (`nexus_payment_operations` só grava pagamento `CANCELED` e período `SUSPENDED`) |
+| `nexus_platform_operator`, `nexus_payment_operator` | não | Grupos dos operadores, cada pessoa com o próprio login | Só `EXECUTE` nas funções do seu grupo; nenhuma tabela |
 
 - Os nomes acima são a convenção proposta; o que importa é a separação.
 - As roles são criadas pela **infraestrutura** (script de inicialização em

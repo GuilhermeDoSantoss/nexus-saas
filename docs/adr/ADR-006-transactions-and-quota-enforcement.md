@@ -105,12 +105,16 @@ não forma ciclo porque todo outro escritor dessas linhas trava antes a associa�
 ([participantes de projetos](../architecture/PROJECT_PARTICIPANTS.md)). A confirmação de um pagamento
 (`PAY-04`, 2026-12-29) trava `usage` e depois o pagamento (`FOR UPDATE`), e insere o período em
 `subscriptions`. A linha nova é escrita depois da trava do pagamento, fora da ordem acima, e não
-forma ciclo: todo fluxo que decide pelo plano da organização trava antes `usage`, e nenhum trava
-linhas de `subscriptions`
+forma ciclo: todo fluxo que decide pelo plano da organização trava antes `usage`, e o único que trava uma
+linha de `subscriptions` (a devolução, abaixo) também a trava antes
 ([pagamentos](../architecture/PAYMENTS.md), seção 3). A fila da reconciliação (`payment_checks`, `PAY-06`,
 2026-12-29) vem por último: a linha nasce no mesmo comando que cria o pagamento, e depois disso só é
-travada em transações próprias, que não tomam nenhum outro lock. Quem a encontra travada segue adiante
-(`SKIP LOCKED`) em vez de esperar.
+travada em transações próprias, que não tomam nenhum outro lock, ou por último, quando um operador informa qual é a
+cobrança de um pagamento. A rotina que a encontra travada segue adiante (`SKIP LOCKED`) em vez de esperar. O tratamento
+de pagamentos por um operador (`PAY-06`, 2026-12-29) segue a mesma ordem dentro das funções do banco: registrar uma
+devolução ou contestação trava `usage`, o período e o pagamento; os outros atos travam só o pagamento. A linha do
+operador em `platform_operators` é travada antes de tudo, e nenhum outro fluxo a trava junto com estas tabelas
+([pagamentos](../architecture/PAYMENTS.md), seção 4.6).
 
 ### 4. Concorrência otimista em projetos e tarefas
 

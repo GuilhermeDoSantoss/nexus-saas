@@ -13,7 +13,7 @@ administração do `ACC-02`), `plans`, `subscriptions` e `usage` (`ENT-01`), `au
 `project_members` (`PRJ-01` a `PRJ-05`: criação, leitura, alteração, arquivamento e participantes),
 e `tasks` (`TSK-01`: domínio e persistência), e `payments`, `payment_status_changes` e
 `payment_divergences` (`PAY-02`, [pagamentos](../PAYMENTS.md); a ligação do período PRO ao pagamento, `PAY-04`), e
-`payment_checks` (`PAY-06`). Para essas
+`payment_checks` e `payment_treatments` (`PAY-06`). Para essas
 tabelas a fonte de verdade são os changesets em `backend/src/main/resources/db/changelog/` e a
 visão 17 dos diagramas; as demais ainda não existem.
 
@@ -175,6 +175,20 @@ erDiagram
         uuid payment_id PK, FK
         timestamptz checked_at "nulo até a primeira consulta"
         timestamptz next_check_at "nulo quando não há o que descobrir"
+        text located_charge "informada por um operador"
+        timestamptz located_at "nulo sem located_charge"
+    }
+    payment_treatments {
+        uuid tenant_id PK, FK
+        uuid id PK
+        uuid payment_id FK
+        text kind
+        uuid divergence_id FK "só quando trata uma divergência"
+        text outcome "só quando trata uma divergência"
+        text provider_reference "só quando informa a cobrança"
+        uuid operator_id FK
+        text reference "número da solicitação"
+        timestamptz treated_at
     }
     payment_events {
         uuid tenant_id PK, FK
@@ -223,6 +237,8 @@ erDiagram
     payments ||--|{ payment_status_changes : "muda de estado"
     payments ||--o{ payment_divergences : "diverge"
     payments ||--|| payment_checks : "é consultado"
+    payments ||--o{ payment_treatments : "é tratado"
+    payment_divergences |o--o| payment_treatments : "é resolvida por"
     payments ||--o{ payment_events : "recebe"
     tenants ||--o{ audit_events : "registra"
 ```
@@ -286,7 +302,8 @@ seção 2 e FK `tenant_id → tenants(id)`. A tabela `tenants` guarda a organiza
 | `payments` | `payments` | `(tenant_id, id)` | `(tenant_id, requested_by) → memberships(tenant_id, identity_id)`; `plan_code → plans(code)` | **Implementada** (`PAY-02`). Únicos `(tenant_id, idempotency_key)`, `(tenant_id)` parcial sobre os três estados em aberto e `(provider, provider_reference)` parcial; `CHECK` de cada invariante do domínio. Runtime: `SELECT`; `INSERT` sem estado, referência, versão nem datas; `UPDATE` só de estado, referência, Copia e Cola, prazo e confirmação; sem `DELETE`. Trigger `payments_guard_change`: desfecho e referência definitivos, só transições que existem, versão e data do banco ([pagamentos](../PAYMENTS.md)) |
 | `payment_status_changes` | `payments` | `(tenant_id, payment_id, version)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | **Implementada** (`PAY-02`). Append-only, escrita só pelo trigger de `payments`; runtime sem leitura |
 | `payment_divergences` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | **Implementada** (`PAY-02`). Append-only; única por pagamento, referência, valor e moeda; `CHECK` do motivo; runtime só com `INSERT` |
-| `payment_checks` | `payments` | `(tenant_id, payment_id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | **Implementada** (`PAY-06`). Fila da reconciliação: quando perguntar de novo ao provedor. A linha nasce por trigger de `payments`; índice parcial `payment_checks_due (next_check_at)`; runtime sem `DELETE` e sem escolher a primeira hora |
+| `payment_checks` | `payments` | `(tenant_id, payment_id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | **Implementada** (`PAY-06`). Fila da reconciliação: quando perguntar de novo ao provedor. A linha nasce por trigger de `payments`; índice parcial `payment_checks_due (next_check_at)`; runtime sem `DELETE` e sem escolher a primeira hora. `located_charge` e `located_at`: a cobrança que um operador informou, que a runtime lê e não escreve |
+| `payment_treatments` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)`; `(tenant_id, payment_id, divergence_id) → payment_divergences(tenant_id, payment_id, id)`; `operator_id → platform_operators(id)` | **Implementada** (`PAY-06`). O que uma pessoa registrou sobre um pagamento. Append-only; uma divergência é tratada uma vez, e um pagamento é devolvido, contestado ou fechado como não cobrado uma vez cada (índices únicos parciais); `CHECK` do que cada tipo diz; sem texto livre; runtime sem nenhum privilégio |
 | `payment_events` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | Planejada (`PAY-05`). `UNIQUE (provider, provider_event_id)` |
 | `audit_events` | `audit` | `(tenant_id, id)` | `tenant_id → tenants(id)`; ator referenciado por valor, para a trilha sobreviver a mudanças de membership | Append-only: runtime com `INSERT` das colunas gravadas e `SELECT` só das exibidas pela consulta, nunca de `correlation_id` (`AUD-03`); sem `UPDATE`/`DELETE`/`TRUNCATE`; trigger de rejeição até para o dono; `CHECK` de formato em `action`, `resource_type`, `resource_id` e `correlation_id`; sem `metadata` livre (`AUD-01`). Troca de papel com `previous_role` e `new_role` tipados, ambos ou nenhum (`ACC-02`). `actor_identity_id` nulo só quando `actor_kind` é `SYSTEM`, que um trigger grava; a runtime não escreve `actor_kind` (`PAY-04`) |
 
@@ -334,6 +351,8 @@ foi criado**: os índices existentes bastam
 | Um pagamento ativa o PRO uma única vez | Índice único parcial `(tenant_id, payment_id)` em `subscriptions`; `CHECK` que exige pagamento e fim em todo período que não é FREE (`PAY-04`, implementado) |
 | Uma cobrança sem desfecho por organização | Índice único parcial `payments_one_open_per_organization` |
 | Toda cobrança é consultada até ter desfecho, e duas instâncias nunca pegam a mesma consulta | Trigger `payments_schedule_first_check`; lock da linha de `payment_checks` com `SKIP LOCKED` |
+| Toda divergência é tratada no máximo uma vez, e quem a tratou fica registrado | Índice único parcial `payment_treatments_one_per_divergence`; `operator_id` obrigatório, lido do login da sessão |
+| Uma pessoa nunca confirma um pagamento nem ativa um período | Policies de `nexus_payment_operations`: só gravam `CANCELED` e `SUSPENDED` |
 | Desfecho de um pagamento não volta atrás, e o histórico não é reescrito | Triggers `payments_guard_change` e `payments_protect_records` |
 | Idempotência de provisionamento e de pagamento | PK `(identity_id, operation, idempotency_key)` e `UNIQUE (tenant_id, idempotency_key)` + `payload_hash` |
 | Notificação financeira duplicada não é reprocessada | `UNIQUE (provider, provider_event_id)` |

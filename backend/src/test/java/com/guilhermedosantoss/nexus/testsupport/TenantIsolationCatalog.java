@@ -418,9 +418,9 @@ public final class TenantIsolationCatalog {
       if (approvedLookupRead) {
         continue;
       }
-      // The owner of the lifecycle functions (GOV-35): only its declared policies, each bound to
-      // the organization of the transaction.
-      if (ApprovedLifecycleAccess.allowsPolicy(
+      // The owners of the operator functions (GOV-35, GOV-39): only their declared policies, each
+      // bound to the organization of the transaction.
+      if (ApprovedOperatorAccess.allowsPolicy(
           table.name(),
           policy.command(),
           policy.permissive(),
@@ -463,8 +463,8 @@ public final class TenantIsolationCatalog {
     for (Grant grant : grants) {
       if (grant.grantee().equals(table.owner())
           || isApprovedLookupRead(table, grant, lookupAccess)
-          || (grant.grantee().equals(ApprovedLifecycleAccess.ROLE)
-              && ApprovedLifecycleAccess.allowsGrant(table.name(), runtimeGrant(grant)))) {
+          || ApprovedOperatorAccess.allowsGrant(
+              grant.grantee(), table.name(), runtimeGrant(grant))) {
         continue;
       }
       if (grant.grantee().equals("public")) {

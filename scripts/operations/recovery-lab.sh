@@ -280,7 +280,19 @@ org2=$(as_admin $source_port "select id from public.tenants where slug = 'synthe
 as_admin $source_port "set session authorization recovery_lab_operator;
                        select status from public.change_organization_status(
                          '$org2', 'SUSPENDED', 'CUSTOMER_REQUEST', 'RECOVERY-LAB-0001')" >/dev/null
-record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.projects") projects, $(as_admin $source_port "select count(*) from public.tasks") tasks, $(as_admin $source_port "select count(*) from public.subscriptions") plan periods, $(as_admin $source_port "select count(*) from public.payments") payments, $(as_admin $source_port "select count(*) from public.payment_status_changes") changes of their status, $(as_admin $source_port "select count(*) from public.payment_divergences") financial divergence(s), $(as_admin $source_port "select count(*) from public.audit_events") audit events, $(as_admin $source_port "select count(*) from public.provisioning_requests") idempotency records, $(as_admin $source_port "select count(*) from public.tenants where status = 'SUSPENDED'") suspended organization(s), $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
+# The money of the second charge is treated by an operator of payments (PAY-06), with a login of the
+# other group: the restore must bring the record back with its audit event, and the procedure must
+# still work on the target.
+as_admin $source_port "create role recovery_lab_payments nologin in role nexus_payment_operator" >/dev/null
+as_admin $source_port "insert into public.platform_operators (id, handle, db_login)
+                       values (gen_random_uuid(), 'recovery-lab-payments', 'recovery_lab_payments')" >/dev/null
+as_admin $source_port "set session authorization recovery_lab_payments;
+                       select t.payment_status
+                         from public.payments_to_treat() w,
+                              public.treat_payment_divergence(w.organization_id, w.divergence_id,
+                                'MONEY_RETURNED', 'RECOVERY-LAB-0002') t
+                        where w.reason = 'ANOTHER_CHARGE'" >/dev/null
+record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.projects") projects, $(as_admin $source_port "select count(*) from public.tasks") tasks, $(as_admin $source_port "select count(*) from public.subscriptions") plan periods, $(as_admin $source_port "select count(*) from public.payments") payments, $(as_admin $source_port "select count(*) from public.payment_status_changes") changes of their status, $(as_admin $source_port "select count(*) from public.payment_divergences") financial divergence(s), $(as_admin $source_port "select count(*) from public.payment_treatments") treated by an operator, $(as_admin $source_port "select count(*) from public.audit_events") audit events, $(as_admin $source_port "select count(*) from public.provisioning_requests") idempotency records, $(as_admin $source_port "select count(*) from public.tenants where status = 'SUSPENDED'") suspended organization(s), $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
 
 log "== 6-8. Backup and integrity"
 t=$(date +%s)
@@ -304,13 +316,18 @@ restore() { # restore <port> <backup file> [confirm]: exit status of the restore
     --host 127.0.0.1 --port "$1" --database nexus --user postgres \
     --confirm-target "${3:-nexus@127.0.0.1:$1}"
 }
-refused() { # refused <description> <command...>: the command must fail; its reason is recorded
-  local reason
-  if reason=$("${@:2}" 2>&1 >/dev/null); then
+# refused <description> <cause> <command...>: the command must fail, and say so for that cause. A
+# script that breaks also fails, and would pass for a refusal if only the exit status were judged.
+refused() {
+  local output
+  if output=$("${@:3}" 2>&1); then
     record "NOT REFUSED: $1"
     lab_failures=$((lab_failures + 1))
+  elif [[ "$output" != *"$2"* ]]; then
+    record "FAILED FOR ANOTHER CAUSE: $1 -> $(sed -n 's/.*ERROR: //p' <<<"$output" | tail -n 1)"
+    lab_failures=$((lab_failures + 1))
   else
-    record "refused as expected: $1 -> $(printf '%s\n' "$reason" | sed -n 's/.*ERROR: //p' | tail -n 1)"
+    record "refused as expected: $1 -> $2"
   fi
 }
 verify() {
@@ -324,35 +341,39 @@ verify() {
 lab_failures=0
 
 log "== Failure scenarios (before the real restore, against the same empty target)"
-refused "missing backup file" restore $target_port "$backup_root/does-not-exist.dump"
+refused "missing backup file" "does not exist" restore $target_port "$backup_root/does-not-exist.dump"
 cp "$dump" "$backup_root/$base-tampered.dump"
 for ext in manifest catalog data; do cp "$backup_root/$base.$ext" "$backup_root/$base-tampered.$ext"; done
 (cd "$backup_root" && sha256_write "$base.dump" | sed "s/$base.dump/$base-tampered.dump/" >"$base-tampered.sha256")
 printf 'corrupted' | dd of="$backup_root/$base-tampered.dump" bs=1 seek=4096 conv=notrunc 2>/dev/null
-refused "corrupted backup (checksum mismatch)" restore $target_port "$backup_root/$base-tampered.dump"
+refused "corrupted backup (checksum mismatch)" "does not match" restore $target_port "$backup_root/$base-tampered.dump"
 head -c "$(($(file_bytes "$dump") * 2 / 3))" "$dump" >"$backup_root/$base-truncated.dump"
 for ext in manifest catalog data; do cp "$backup_root/$base.$ext" "$backup_root/$base-truncated.$ext"; done
 (cd "$backup_root" && sha256_write "$base-truncated.dump" >"$base-truncated.sha256")
-refused "truncated backup with a matching checksum (interrupted copy)" restore $target_port "$backup_root/$base-truncated.dump"
+refused "truncated backup with a matching checksum (interrupted copy)" \
+  "not a usable backup" restore $target_port "$backup_root/$base-truncated.dump"
 # Cut inside the data section: the table of contents still reads, so the restore starts, writes,
 # and fails on the missing data. The single transaction must leave the target empty.
 head -c "$(($(file_bytes "$dump") * 97 / 100))" "$dump" >"$backup_root/$base-cut-in-data.dump"
 for ext in manifest catalog data; do cp "$backup_root/$base.$ext" "$backup_root/$base-cut-in-data.$ext"; done
 (cd "$backup_root" && sha256_write "$base-cut-in-data.dump" >"$base-cut-in-data.sha256")
-refused "backup cut inside its data (restore starts and fails midway)" restore $target_port "$backup_root/$base-cut-in-data.dump"
+refused "backup cut inside its data (restore starts and fails midway)" \
+  "restore failed and was rolled back" restore $target_port "$backup_root/$base-cut-in-data.dump"
 record "target after the failed restores: $(as_admin $target_port "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('public','lookup')") application relations"
-refused "restore into the source cluster" restore $source_port "$dump"
-refused "target not confirmed by the operator" restore $target_port "$dump" "nexus@127.0.0.1:9999"
-refused "wrong administrator password" env POSTGRES_SUPERUSER_PASSWORD=wrong-password \
+refused "restore into the source cluster" "the target is the source cluster itself" restore $source_port "$dump"
+refused "target not confirmed by the operator" "--confirm-target must be exactly" restore $target_port "$dump" "nexus@127.0.0.1:9999"
+refused "wrong administrator password" "cannot connect to the target database" env POSTGRES_SUPERUSER_PASSWORD=wrong-password \
   bash -c "PGPASSWORD=wrong-password '$OPERATIONS_DIR/restore-postgres.sh' --backup '$dump' --host 127.0.0.1 --port $target_port --database nexus --user postgres --confirm-target nexus@127.0.0.1:$target_port"
-refused "server unreachable" restore 15499 "$dump"
+refused "server unreachable" "cannot connect to the target database" restore 15499 "$dump"
 start_database nexus-recovery-bare $bare_port no
-refused "target without the application roles (not provisioned)" restore $bare_port "$dump"
+refused "target without the application roles (not provisioned)" \
+  "the target is not provisioned" restore $bare_port "$dump"
 
 log "== 11-12. Restore"
 t=$(date +%s); restore $target_port "$dump"
 record "restore: $(elapsed "$t") s end to end"
-refused "second restore over a database that is no longer empty" restore $target_port "$dump"
+refused "second restore over a database that is no longer empty" \
+  "restore only into a new, empty database" restore $target_port "$dump"
 
 log "== 13-18. Verification"
 t=$(date +%s)
@@ -373,14 +394,17 @@ record "readiness $(probe "http://127.0.0.1:$app_port/actuator/health/readiness"
 log "== Negative controls: the verification must reject a tampered restore"
 docker rm -f nexus-recovery-app >/dev/null
 as_admin $target_port "alter table public.tenants no force row level security" >/dev/null
-refused "verification of a restore without FORCE ROW LEVEL SECURITY" verify
+refused "verification of a restore without FORCE ROW LEVEL SECURITY" \
+  "catalog differs from the backup" verify
 as_admin $target_port "alter table public.tenants force row level security" >/dev/null
 as_admin $target_port "grant select on public.identities to nexus_app" >/dev/null
-refused "verification of a restore where the runtime role can read identities" verify
+refused "verification of a restore where the runtime role can read identities" \
+  "the runtime role can read identities directly" verify
 as_admin $target_port "revoke select on public.identities from nexus_app" >/dev/null
 # A disabled trigger would silently lift the append-only protection of the audit trail (AUD-01).
 as_admin $target_port "alter table public.audit_events disable trigger audit_events_reject_update_delete" >/dev/null
-refused "verification of a restore where the audit trail trigger is disabled" verify
+refused "verification of a restore where the audit trail trigger is disabled" \
+  "audit_events_reject_update_delete" verify
 as_admin $target_port "alter table public.audit_events enable trigger audit_events_reject_update_delete" >/dev/null
 # A payment whose history was lost: the status is there and nothing explains it (PAY-02). The guard is
 # lifted only to injure the data, and put back before the verification, so the data alone is judged.
@@ -389,11 +413,8 @@ as_admin $target_port "alter table public.payment_status_changes disable trigger
                        delete from public.payment_status_changes where to_status = 'CONFIRMED';
                        alter table public.payment_status_changes enable trigger payment_status_changes_reject_direct_write" >/dev/null
 # The data fingerprint refuses this too, so the answer of the payment check itself is required.
-outcome=$(verify 2>&1 || true)
-case "$outcome" in
-  *"that their history does not explain"*) record "refused as expected: verification of a restore that lost part of the history of a payment" ;;
-  *) record "NOT REFUSED: verification of a restore that lost part of the history of a payment"; lab_failures=$((lab_failures + 1)) ;;
-esac
+refused "verification of a restore that lost part of the history of a payment" \
+  "that their history does not explain" verify
 as_admin $target_port "alter table public.payment_status_changes disable trigger payment_status_changes_reject_direct_write;
                        insert into public.payment_status_changes select * from public.lab_kept;
                        drop table public.lab_kept;
@@ -401,22 +422,16 @@ as_admin $target_port "alter table public.payment_status_changes disable trigger
 # An organization that paid and has no period (PAY-04): the payment came back and the plan did not.
 as_admin $target_port "create table public.lab_kept as select * from public.subscriptions where plan_code = 'PRO';
                        delete from public.subscriptions where plan_code = 'PRO'" >/dev/null
-outcome=$(verify 2>&1 || true)
-case "$outcome" in
-  *"paid for and not delivered"*) record "refused as expected: verification of a restore that lost the period of a confirmed payment" ;;
-  *) record "NOT REFUSED: verification of a restore that lost the period of a confirmed payment"; lab_failures=$((lab_failures + 1)) ;;
-esac
+refused "verification of a restore that lost the period of a confirmed payment" \
+  "paid for and not delivered" verify
 as_admin $target_port "insert into public.subscriptions select * from public.lab_kept;
                        drop table public.lab_kept" >/dev/null
 # The opposite: a PRO period that hangs on the Pix that nobody has paid yet.
 as_admin $target_port "insert into public.subscriptions (tenant_id, id, plan_code, payment_id, starts_at, ends_at)
                        select tenant_id, 'e0000000-0000-4000-8000-000000000001', 'PRO', id, now(), now() + interval '30 days'
                          from public.payments where status = 'AWAITING_PAYMENT'" >/dev/null
-outcome=$(verify 2>&1 || true)
-case "$outcome" in
-  *"1 PRO period(s) that nobody paid for"*) record "refused as expected: verification of a restore with a PRO period whose payment is not confirmed" ;;
-  *) record "NOT REFUSED: verification of a restore with a PRO period whose payment is not confirmed"; lab_failures=$((lab_failures + 1)) ;;
-esac
+refused "verification of a restore with a PRO period whose payment is not confirmed" \
+  "1 PRO period(s) that nobody paid for" verify
 as_admin $target_port "delete from public.subscriptions where id = 'e0000000-0000-4000-8000-000000000001'" >/dev/null
 # A Pix whose next check did not come back (PAY-06): nobody would ever ask the provider about it.
 as_admin $target_port "create table public.lab_kept as
@@ -425,16 +440,23 @@ as_admin $target_port "create table public.lab_kept as
                           where p.status = 'AWAITING_PAYMENT';
                        delete from public.payment_checks c using public.lab_kept k
                         where (c.tenant_id, c.payment_id) = (k.tenant_id, k.payment_id)" >/dev/null
-outcome=$(verify 2>&1 || true)
-case "$outcome" in
-  *"1 payment(s) left out of the reconciliation"*) record "refused as expected: verification of a restore that lost the next check of a payment" ;;
-  *) record "NOT REFUSED: verification of a restore that lost the next check of a payment"; lab_failures=$((lab_failures + 1)) ;;
-esac
+refused "verification of a restore that lost the next check of a payment" \
+  "1 payment(s) left out of the reconciliation" verify
 as_admin $target_port "insert into public.payment_checks select * from public.lab_kept;
+                       drop table public.lab_kept" >/dev/null
+# What an operator did about a payment, without the audit event of that act (PAY-06).
+as_admin $target_port "alter table public.audit_events disable trigger audit_events_reject_update_delete;
+                       create table public.lab_kept as select * from public.audit_events where action = 'payment.divergence_treated';
+                       delete from public.audit_events where action = 'payment.divergence_treated';
+                       alter table public.audit_events enable trigger audit_events_reject_update_delete" >/dev/null
+refused "verification of a restore that lost the audit event of a treatment" \
+  "1 treatment(s) of payments without their audit event" verify
+as_admin $target_port "insert into public.audit_events select * from public.lab_kept;
                        drop table public.lab_kept" >/dev/null
 if verify >/dev/null 2>&1; then record "verification passes again once every change is undone"; else record "VERIFICATION STILL FAILING after undoing the changes"; lab_failures=$((lab_failures + 1)); fi
 as_admin $target_port "update public.tenants set name = name || ' (changed)' where slug = 'synthetic-org-1'" >/dev/null
-refused "verification of a restore whose data differs from the backup" verify
+refused "verification of a restore whose data differs from the backup" \
+  "data differs from the backup in: public.tenants" verify
 
 log "== Summary"
 printf '%s\n' "${results[@]}"

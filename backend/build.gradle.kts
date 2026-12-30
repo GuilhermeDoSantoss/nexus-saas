@@ -161,6 +161,7 @@ tasks.test {
         "docs/operations/runbooks/authentication-diagnosis.md",
         "docs/operations/runbooks/migration-failure.md",
         "docs/operations/runbooks/payment-without-outcome.md",
+        "docs/operations/runbooks/payment-treatment.md",
         "docs/operations/runbooks/observability-stack-failure.md",
     )
 }
@@ -187,6 +188,8 @@ val integrationTest by tasks.registering(Test::class) {
         "docs/operations/runbooks/service-principal-link.md",
         // OrganizationSuspensionIntegrationTest: the operator runbook of ORG-04, executed verbatim.
         "docs/operations/runbooks/organization-suspension.md",
+        // PaymentTreatmentIntegrationTest: the operator runbook of PAY-06, executed verbatim.
+        "docs/operations/runbooks/payment-treatment.md",
         // OpenApiContractIntegrationTest: the versioned contract must be the one the code generates,
         // and every error code it names must be in the catalogue.
         "openapi/nexus-api.yaml",

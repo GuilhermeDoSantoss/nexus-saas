@@ -194,7 +194,7 @@ describe('auditFilterForm', () => {
       'Tarefas',
       'Plano',
     ]);
-    expect(actions()).toHaveLength(25);
+    expect(actions()).toHaveLength(26);
 
     choose('type', 'project');
 
@@ -291,7 +291,7 @@ describe('auditFilterForm', () => {
       '',
       '',
     ]);
-    expect(actions()).toHaveLength(25);
+    expect(actions()).toHaveLength(26);
     expect(form.element.textContent).not.toContain('A data final');
     expect(onClear).toHaveBeenCalledOnce();
     expect(onApply).not.toHaveBeenCalled();

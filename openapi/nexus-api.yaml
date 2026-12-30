@@ -9769,6 +9769,7 @@ components:
           - task.assigned
           - task.unassigned
           - subscription.activated
+          - subscription.suspended
         actor:
           $ref: "#/components/schemas/Actor"
         id:

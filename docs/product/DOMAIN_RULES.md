@@ -144,7 +144,7 @@ decisão de quota.
   do período fica fora do P0.
 - **Pagamento tardio** (dinheiro recebido para uma cobrança que já estava encerrada): a confirmação
   financeira e a divergência são registradas, nada é ativado automaticamente e o caso vai para
-  tratamento operacional (`GOV-39`).
+  tratamento operacional (`GOV-39`): um operador devolve o dinheiro no provedor e registra o que fez.
 - **Pagamento duplicado** (segunda cobrança paga com PRO vigente): nenhum segundo período; divergência
   registrada e encaminhada para devolução (`GOV-39`).
 - **Organização suspensa:** o pagamento válido é confirmado e o período ativado; o bloqueio da
@@ -173,7 +173,13 @@ movimentar dinheiro real (`GOV-39`). Lacuna de prontidão para produção.**
 | Chargeback | Mesmo tratamento do estorno, com registro distinto na auditoria |
 | Dados do cliente | Preservados em todos os casos |
 
-Enquanto a automação não existir, o tratamento é manual, por runbook, e o sistema **não deve ser
+**No P0 (`PAY-06`)** a verificação é de um operador de pagamentos, no painel do provedor; ele registra o fato pelo
+[runbook](../operations/runbooks/payment-treatment.md), e o efeito no plano é o da tabela, na mesma transação da
+auditoria. O pagamento continua `CONFIRMED`. O período interrompido não volta, e uma nova contratação é possível na
+hora; as duas coisas são a escolha atual, e não uma decisão definitiva
+([ADR-012](../adr/ADR-012-subscription-expiration-and-reversals.md)).
+
+Enquanto a detecção não for automática, o sistema **não deve ser
 considerado financeiramente pronto para produção**. Nenhum registro financeiro é excluído durante a
 homologação; a política definitiva de retenção é decisão pendente antes de qualquer produção.
 

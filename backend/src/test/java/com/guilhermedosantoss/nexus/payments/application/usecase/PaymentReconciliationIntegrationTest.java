@@ -7,69 +7,36 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
-import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
-import com.guilhermedosantoss.nexus.entitlements.application.usecase.ActivateSubscriptionUseCase;
-import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanInForceUseCase;
-import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
-import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProjectQuotaUseCase;
-import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
-import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegistry;
-import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
-import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationRepository;
-import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
-import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
-import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
-import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.DuePayment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
-import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
-import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue.TakenCheck;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
-import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
-import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
-import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
-import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
-import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException;
-import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
-import com.guilhermedosantoss.nexus.shared.application.usecase.SystemTenantAccess;
-import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
-import com.guilhermedosantoss.nexus.testsupport.ControlledPaymentGateway;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
-import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
-import com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario;
 import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
-import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
 import java.lang.reflect.Proxy;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * The reconciliation on PostgreSQL, as the runtime role (PAY-06): who takes a check when several
@@ -82,71 +49,7 @@ import org.springframework.beans.factory.annotation.Autowired;
  * about the list of what is due look for their own payments in it, never at the whole of it.
  */
 @IntegrationTest
-class PaymentReconciliationIntegrationTest {
-
-  @Autowired private PermissionGuard guard;
-  @Autowired private SystemTenantAccess systemAccess;
-  @Autowired private TenantTransactionRunner transactions;
-  @Autowired private LockProPlanOfferUseCase planOffer;
-  @Autowired private IsPaidPlanInForceUseCase paidPlanInForce;
-  @Autowired private LockMembershipRoleUseCase membershipRole;
-  @Autowired private LockProjectQuotaUseCase planState;
-  @Autowired private ActivateSubscriptionUseCase activation;
-  @Autowired private PaymentStore store;
-  @Autowired private PaymentCheckQueue checks;
-  @Autowired private PaymentDivergenceLog divergences;
-  @Autowired private RecordAuditEventUseCase audit;
-  @Autowired private TenantAccessResolver resolver;
-  @Autowired private StartFreePlanUseCase startFreePlan;
-  @Autowired private OrganizationRepository organizations;
-  @Autowired private MembershipRepository memberships;
-  @Autowired private IdentityRegistry identities;
-
-  private final ControlledPaymentGateway provider = new ControlledPaymentGateway();
-  private final AtomicInteger asked = new AtomicInteger();
-
-  private TenantAccessScenario scenario;
-  private ProjectQuotaScenario plans;
-  private CreatePaymentUseCase create;
-  private ReconcilePaymentUseCase reconcile;
-  private TenantId a;
-  private TenantAccess owner;
-
-  @BeforeEach
-  void anOrganizationOnFree() {
-    scenario = new TenantAccessScenario(organizations, memberships, transactions);
-    plans = new ProjectQuotaScenario(scenario, startFreePlan);
-    create =
-        new DefaultCreatePaymentUseCase(
-            guard,
-            transactions,
-            planOffer,
-            paidPlanInForce,
-            membershipRole,
-            store,
-            Optional.of(provider),
-            audit);
-    reconcile =
-        new DefaultReconcilePaymentUseCase(
-            systemAccess,
-            transactions,
-            checks,
-            store,
-            new DefaultConfirmPaymentUseCase(
-                transactions,
-                store,
-                divergences,
-                Optional.of(provider),
-                planState,
-                activation,
-                audit));
-    provider.whenAsked(reference -> {
-      asked.incrementAndGet();
-      return provider.simulated(reference);
-    });
-    a = plans.organizationOnFree("Reconciliação");
-    owner = owner(a);
-  }
+class PaymentReconciliationIntegrationTest extends PaymentJourney {
 
   // ------------------------------------------------------------------------------ what is due when
 
@@ -246,12 +149,12 @@ class PaymentReconciliationIntegrationTest {
     CountDownLatch release = new CountDownLatch(1);
     ExecutorService threads = Executors.newSingleThreadExecutor();
     try {
-      Future<Optional<Instant>> first =
+      Future<Optional<TakenCheck>> first =
           threads.submit(() ->
               transactions.execute(
                   owner.context(),
                   () -> {
-                    Optional<Instant> mine = checks.take(a, payment);
+                    Optional<TakenCheck> mine = checks.take(a, payment);
                     taken.countDown();
                     await(release);
                     return mine;
@@ -516,7 +419,7 @@ class PaymentReconciliationIntegrationTest {
     Instant before = nextCheck(ofB).orElseThrow();
 
     assertThat(reconcile.execute(due(a, ofB))).isEmpty();
-    transactions.run(owner.context(), () -> checks.finish(a, ofB));
+    transactions.run(owner.context(), () -> checks.finish(a, ofB, before));
     transactions.run(owner.context(), () -> checks.bringForward(a, ofB, Duration.ZERO));
 
     assertThat(nextCheck(ofB)).contains(before);
@@ -526,131 +429,5 @@ class PaymentReconciliationIntegrationTest {
         .isInstanceOf(TenantTransactionViolationException.class);
     assertThatThrownBy(() -> transactions.execute(owner.context(), () -> checks.take(b, ofB)))
         .isInstanceOf(TenantTransactionViolationException.class);
-  }
-
-  // ---------------------------------------------------------------------------------- the scenario
-
-  private static DuePayment due(TenantId tenant, PaymentId payment) {
-    return new DuePayment(tenant, payment);
-  }
-
-  private void bringForward(PaymentId payment) {
-    transactions.run(
-        new TenantContext(a, Optional.empty()),
-        () -> checks.bringForward(a, payment, DefaultGetPaymentUseCase.PAUSE));
-  }
-
-  private PaymentId buy(PaymentMethod method) {
-    return buy(owner, method);
-  }
-
-  private PaymentId buy(TenantAccess buyer, PaymentMethod method) {
-    return create
-        .execute(
-            new CreatePaymentCommand(buyer, "compra-" + UUID.randomUUID(), PaidPlan.PRO, method))
-        .id();
-  }
-
-  private TenantAccess owner(TenantId tenant) {
-    String subject = "proprietaria-" + UUID.randomUUID();
-    IdentityId identity =
-        identities
-            .register(new ExternalIdentity(TestIdentityProvider.ISSUER, subject))
-            .identityId();
-    scenario.grant(tenant, identity, MembershipRole.OWNER);
-    return resolver.resolve(
-        new AuthenticatedIdentity(identity, TestIdentityProvider.ISSUER, subject), tenant);
-  }
-
-  /**
-   * Time passes for the payment, which is due afterwards. The triggers are off for this one change:
-   * they refuse, with reason, to move the dates of a payment.
-   */
-  private static void passed(PaymentId payment, Duration time) throws SQLException {
-    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser()) {
-      try (var statement = superuser.createStatement()) {
-        statement.execute("set session_replication_role = replica");
-      }
-      try (PreparedStatement statement =
-          superuser.prepareStatement(
-              "update public.payments set created_at = created_at - make_interval(secs => ?),"
-                  + " expires_at = expires_at - make_interval(secs => ?) where id = ?")) {
-        statement.setDouble(1, time.toSeconds());
-        statement.setDouble(2, time.toSeconds());
-        statement.setObject(3, payment.value());
-        assertThat(statement.executeUpdate()).isEqualTo(1);
-      }
-    }
-    isDue(payment);
-  }
-
-  /** Due for so long that it comes before anything that another test left behind. */
-  private static void isDue(PaymentId payment) throws SQLException {
-    update(
-        "update public.payment_checks set next_check_at = timestamptz '2001-01-01 UTC'"
-            + " where payment_id = ?",
-        payment.value());
-  }
-
-  private static void update(String sql, Object... parameters) throws SQLException {
-    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
-        PreparedStatement statement = superuser.prepareStatement(sql)) {
-      for (int index = 0; index < parameters.length; index++) {
-        statement.setObject(index + 1, parameters[index]);
-      }
-      assertThat(statement.executeUpdate()).as(sql).isPositive();
-    }
-  }
-
-  // ------------------------------------------------------------------------------- reading back
-
-  private static Optional<Instant> nextCheck(PaymentId payment) throws SQLException {
-    return instant("select next_check_at from public.payment_checks where payment_id = ?", payment);
-  }
-
-  private static Optional<Instant> lastCheck(PaymentId payment) throws SQLException {
-    return instant("select checked_at from public.payment_checks where payment_id = ?", payment);
-  }
-
-  private static Instant createdAt(PaymentId payment) throws SQLException {
-    return instant("select created_at from public.payments where id = ?", payment).orElseThrow();
-  }
-
-  private static Instant deadline(PaymentId payment) throws SQLException {
-    return instant("select expires_at from public.payments where id = ?", payment).orElseThrow();
-  }
-
-  private static Optional<Instant> instant(String sql, PaymentId payment) throws SQLException {
-    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
-        PreparedStatement statement = superuser.prepareStatement(sql)) {
-      statement.setObject(1, payment.value());
-      try (var rows = statement.executeQuery()) {
-        assertThat(rows.next()).isTrue();
-        return Optional.ofNullable(rows.getObject(1, OffsetDateTime.class))
-            .map(OffsetDateTime::toInstant);
-      }
-    }
-  }
-
-  private static List<String> historyOf(PaymentId payment) throws SQLException {
-    return PaymentFixture.texts(
-        "select to_status from public.payment_status_changes where payment_id = ? order by version",
-        payment.value());
-  }
-
-  /** The payments of the PRO periods of {@code tenant}. */
-  private static List<String> paidPeriods(TenantId tenant) throws SQLException {
-    return PaymentFixture.texts(
-        "select payment_id from public.subscriptions where tenant_id = ? and plan_code = 'PRO'",
-        tenant.value());
-  }
-
-  /** What was recorded in A about payments and plans, and by whom. */
-  private List<String> events() throws SQLException {
-    return PaymentFixture.texts(
-        "select concat_ws(' ', action, actor_kind) from public.audit_events"
-            + " where tenant_id = ? and resource_type in ('payment', 'subscription')"
-            + " order by occurred_at, action",
-        a.value());
   }
 }

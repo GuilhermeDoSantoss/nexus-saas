@@ -164,7 +164,7 @@ check "GRAFANA Prometheus, Tempo and Loki data sources" "loki prometheus tempo" 
   "$(get "$GRAFANA/api/datasources" | python3 -c 'import json,sys; print(" ".join(sorted(d["uid"] for d in json.load(sys.stdin))))')"
 
 echo "== PROM  alert rules loaded, each with its runbook"
-check "PROM  twelve alert rules" 12 \
+check "PROM  fourteen alert rules" 14 \
   "$(get "$PROM/api/v1/rules" | python3 -c 'import json,sys; print(sum(len(g["rules"]) for g in json.load(sys.stdin)["data"]["groups"]))')"
 check "PROM  every rule names a runbook" 0 \
   "$(get "$PROM/api/v1/rules" | python3 -c '

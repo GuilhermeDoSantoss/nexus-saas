@@ -8,6 +8,7 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,7 +44,7 @@ class PaymentCheckTest {
     } while (!check.last());
 
     assertThat(asked)
-        .containsExactly(
+        .startsWith(
             "2026-12-29T12:01:00Z",
             "2026-12-29T12:02:00Z",
             "2026-12-29T12:04:00Z",
@@ -51,13 +52,12 @@ class PaymentCheckTest {
             "2026-12-29T12:16:00Z",
             // Two minutes after the deadline: it expires, and the organization can buy again.
             "2026-12-29T12:32:00Z",
-            // From here on only money that was late can be found.
+            // From here on only money that was late can be found, and once an hour is enough.
             "2026-12-29T13:04:00Z",
-            "2026-12-29T14:08:00Z",
-            "2026-12-29T16:16:00Z",
-            "2026-12-29T20:32:00Z",
-            "2026-12-30T05:04:00Z",
-            "2026-12-30T12:30:00Z");
+            "2026-12-29T14:04:00Z",
+            "2026-12-29T15:04:00Z")
+        .endsWith("2026-12-30T11:04:00Z", "2026-12-30T12:04:00Z", "2026-12-30T12:30:00Z")
+        .hasSize(31);
   }
 
   /** No outcome means that somebody cannot buy, so it is asked about for as long as it takes. */
@@ -131,10 +131,105 @@ class PaymentCheckTest {
       assertThat(checkOf(PaymentMethod.CREDIT_CARD, over, now)).as("a card " + over).isEmpty();
       assertThat(
               PaymentCheck.after(
-                  payment(PaymentMethod.PIX, over, Optional.empty()), CREATED_AT, now))
+                  payment(PaymentMethod.PIX, over, Optional.empty()),
+                  CREATED_AT,
+                  Optional.empty(),
+                  now))
           .as("a Pix that nobody can be asked about")
           .isEmpty();
     }
+  }
+
+  /**
+   * The organization gave the payment up, and a person found the charge later (GOV-39). Whatever
+   * the method is: what is watched is the charge, and not the deadline of the payer.
+   */
+  @ParameterizedTest
+  @EnumSource(PaymentMethod.class)
+  void aFinishedPaymentIsWatchedForADayFromTheMomentItsChargeWasLocated(PaymentMethod method) {
+    Instant located = CREATED_AT.plus(Duration.ofDays(9));
+    Instant lastLook = located.plus(Duration.ofHours(24));
+
+    for (PaymentStatus over : statusesOf(method)) {
+      if (!over.isTerminal() || over == PaymentStatus.CONFIRMED) {
+        continue;
+      }
+      assertThat(located(method, over, located, located))
+          .as("asked about again soon: the wait is the one of the question, not of the payment")
+          .contains(new PaymentCheck(located.plusSeconds(60), false));
+      assertThat(located(method, over, located, located.plus(Duration.ofHours(5))))
+          .contains(new PaymentCheck(located.plus(Duration.ofHours(6)), false));
+      assertThat(located(method, over, located, lastLook.minusSeconds(1)))
+          .contains(new PaymentCheck(lastLook, false));
+      assertThat(located(method, over, located, lastLook))
+          .contains(new PaymentCheck(lastLook.plus(Duration.ofHours(24)), true));
+    }
+  }
+
+  /** After hours without an answer it was asked about once an hour; now there is something new. */
+  @Test
+  void anOpenPaymentIsAskedAboutSoonAgainWhenItsChargeIsLocated() {
+    Instant located = CREATED_AT.plus(Duration.ofDays(9));
+
+    assertThat(located(PaymentMethod.CREDIT_CARD, PaymentStatus.PROCESSING, located, located))
+        .contains(new PaymentCheck(located.plusSeconds(60), false));
+    assertThat(
+            located(
+                PaymentMethod.CREDIT_CARD,
+                PaymentStatus.CREATED,
+                located,
+                located.plus(Duration.ofDays(2))))
+        .as("nobody can buy meanwhile, so it is asked about for as long as it takes")
+        .contains(new PaymentCheck(located.plus(Duration.ofHours(49)), false));
+  }
+
+  /** The money was seen at the provider after our last look, or for a card that was refused. */
+  @Test
+  void aPersonCanHaveAKnownChargeLookedAtAgain() {
+    Instant asked = CREATED_AT.plus(Duration.ofDays(9));
+
+    for (PaymentMethod method : PaymentMethod.values()) {
+      for (PaymentStatus over : statusesOf(method)) {
+        if (!over.isTerminal()) {
+          continue;
+        }
+        Payment finished = payment(method, over, Optional.of(REFERENCE));
+
+        assertThat(PaymentCheck.after(finished, CREATED_AT, Optional.of(asked), asked))
+            .as(method + " " + over)
+            .isEqualTo(
+                over == PaymentStatus.CONFIRMED
+                    ? Optional.empty()
+                    : Optional.of(new PaymentCheck(asked.plusSeconds(60), false)));
+      }
+    }
+  }
+
+  /** The organization changed its mind at once, and the code can still be paid for a while. */
+  @Test
+  void lookingAgainBeforeTheDeadlineDoesNotShortenTheWatch() {
+    Payment givenUp = payment(PaymentMethod.PIX, PaymentStatus.CANCELED, Optional.of(REFERENCE));
+    Instant asked = CREATED_AT.plusSeconds(300);
+    Instant lastLook = DEADLINE.plus(Duration.ofHours(24));
+
+    assertThat(
+            PaymentCheck.after(givenUp, CREATED_AT, Optional.of(asked), lastLook.minusSeconds(1)))
+        .contains(new PaymentCheck(lastLook, false));
+  }
+
+  /** A card is never waiting for a payer, and never expires. */
+  private static List<PaymentStatus> statusesOf(PaymentMethod method) {
+    return Arrays.stream(PaymentStatus.values())
+        .filter(status ->
+            method.waitsForPayer()
+                || status != PaymentStatus.AWAITING_PAYMENT && status != PaymentStatus.EXPIRED)
+        .toList();
+  }
+
+  private static Optional<PaymentCheck> located(
+      PaymentMethod method, PaymentStatus status, Instant located, Instant now) {
+    return PaymentCheck.after(
+        payment(method, status, Optional.empty()), CREATED_AT, Optional.of(located), now);
   }
 
   private static Instant next(PaymentStatus status, Instant now) {
@@ -143,7 +238,8 @@ class PaymentCheckTest {
 
   private static Optional<PaymentCheck> checkOf(
       PaymentMethod method, PaymentStatus status, Instant now) {
-    return PaymentCheck.after(payment(method, status, Optional.of(REFERENCE)), CREATED_AT, now);
+    return PaymentCheck.after(
+        payment(method, status, Optional.of(REFERENCE)), CREATED_AT, Optional.empty(), now);
   }
 
   private static Payment payment(

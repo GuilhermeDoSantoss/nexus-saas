@@ -54,7 +54,14 @@ em 2026-12-29, antes do primeiro código de pagamento:
 
 Como cada regra entra no desenho dos pagamentos: [ADR-007](ADR-007-payment-integration-strategy.md),
 seção 12. Continua sem decisão se uma assinatura `SUSPENDED` pode voltar a `ACTIVE` e se um chargeback
-deve bloquear nova contratação: nenhum fluxo do P0 grava `SUSPENDED` em `subscriptions`.
+deve bloquear nova contratação.
+
+**Como o procedimento entrou (`PAY-06`, 2026-12-29).** Um operador registra a devolução ou a contestação de um pagamento
+confirmado ([runbook](../operations/runbooks/payment-treatment.md)); o período que ele comprou, se ainda corre, passa a
+`SUSPENDED` naquele instante. É o único caminho que grava esse status, e ele não tem volta: a role que o grava não
+consegue gravar outro. As duas perguntas em aberto ficaram com a resposta mais conservadora para os dados e a menos
+restritiva para o cliente: **uma assinatura interrompida não volta, e uma contestação não impede nova contratação.**
+Mudar qualquer uma das duas exige decisão do responsável e uma migration.
 
 ## Decisão proposta
 
@@ -133,12 +140,12 @@ parte do P0.
 |---|---|---|
 | Cancelamento de cobrança ainda não paga | Pagamento → `CANCELED`; nenhum efeito no plano | P0 |
 | Cancelamento voluntário do PRO pelo cliente | Sem reembolso; o acesso vale até `ends_at` | P0 (apenas política documentada; não há ação de cancelar no produto) |
-| Estorno após confirmação | Verificação por consulta autenticada → pagamento marcado como estornado → assinatura passa a `SUSPENDED` na data do estorno → auditoria. Dados preservados; vale a regra de "acima do limite" | Posterior ao P0 |
-| Chargeback / disputa | Mesmo tratamento do estorno, com registro distinto e alerta operacional | Posterior ao P0 |
+| Estorno após confirmação | Verificação por consulta autenticada → pagamento marcado como estornado → assinatura passa a `SUSPENDED` na data do estorno → auditoria. Dados preservados; vale a regra de "acima do limite" | **P0: registrado por um operador**, que confere no painel do provedor (`PAY-06`). A detecção automática é posterior |
+| Chargeback / disputa | Mesmo tratamento do estorno, com registro distinto e alerta operacional | **P0: registrado por um operador**, com registro distinto (`PAY-06`). A detecção automática e o alerta são posteriores: só o provedor sabe da disputa |
 
-Enquanto as duas últimas linhas não forem implementadas, o tratamento é **manual**, por runbook,
-e o sistema **não deve ser considerado financeiramente pronto para produção**. Isso entra como
-risco residual explícito no checklist e no release.
+Enquanto a detecção for **manual**, uma contestação que ninguém viu no painel do provedor mantém o PRO ativo, e o
+sistema **não deve ser considerado financeiramente pronto para produção**. Isso entra como risco residual explícito no
+checklist e no release.
 
 ## Alternativas consideradas
 
@@ -175,8 +182,8 @@ O uso de relógio injetável (`java.time.Clock`) nos use cases é requisito para
   essa posição for confirmada, o item 4 da seção de expiração deixa de se aplicar.
 - Representação do FREE e dos períodos em `subscriptions` (decisão em `ENT-01`).
 - Gatilho de `SUSPENDED` para a assinatura: o blueprint não o define; foi decidido em
-  2026-12-20 (`GOV-15`) — estorno ou chargeback confirmado. Como o tratamento automatizado de
-  reversões é posterior ao P0, nenhum fluxo do P0 grava `SUSPENDED` em `subscriptions`.
+  2026-12-20 (`GOV-15`) — estorno ou chargeback confirmado. No P0, só o registro de um operador o
+  grava (`PAY-06`); o tratamento automatizado de reversões é posterior.
 - Não decididos: se uma assinatura `SUSPENDED` pode voltar a `ACTIVE` (por exemplo, disputa
   revertida) ou se a única saída é uma nova contratação; se a nova contratação deve ser bloqueada
   depois de um chargeback.

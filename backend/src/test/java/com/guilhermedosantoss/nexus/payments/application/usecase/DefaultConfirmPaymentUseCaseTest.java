@@ -517,6 +517,156 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(events).doesNotContain("ask about CHARGE-1");
   }
 
+  // ------------------------------------------------------------ the charge that a person located
+
+  /** The provider says whose charge it is, and only then does the payment take it as its own. */
+  @Test
+  void aLocatedChargeThatWasPaidForThePaymentConfirmsIt() {
+    givenWithoutReference(PaymentMethod.CREDIT_CARD, PaymentStatus.CREATED);
+    shown = paid(PRICE);
+
+    assertThat(confirmWith(REFERENCE)).isEqualTo(ConfirmationOutcome.ACTIVATED);
+
+    assertThat(events)
+        .containsExactly(
+            "begin read",
+            "find",
+            "commit",
+            "ask about CHARGE-1",
+            "begin",
+            "lock plan state",
+            "lock payment",
+            "update PROCESSING",
+            "update PROCESSING",
+            "update CONFIRMED",
+            "activate",
+            "audit payment.confirmed",
+            "commit");
+    assertThat(store.payment().providerReference()).contains(REFERENCE);
+  }
+
+  /** It ended here without money, and there was some: the reference and the divergence are kept. */
+  @Test
+  void aLocatedChargeOfAPaymentThatIsOverIsLateMoney() {
+    for (PaymentStatus over : List.of(PaymentStatus.DECLINED, PaymentStatus.CANCELED)) {
+      divergences.clear();
+      givenWithoutReference(PaymentMethod.DEBIT_CARD, over);
+      shown = paid(PRICE);
+
+      assertThat(confirmWith(REFERENCE)).isEqualTo(ConfirmationOutcome.DIVERGENCE_RECORDED);
+
+      assertThat(store.payment().status()).isEqualTo(over);
+      assertThat(store.payment().providerReference()).contains(REFERENCE);
+      assertThat(activated).isNull();
+      assertThat(divergences)
+          .containsExactly(new Settlement.Divergent(DivergenceReason.LATE_PAYMENT, money(PRICE)));
+    }
+  }
+
+  /** The reference is of this payment, and the amount is not: both are facts. */
+  @Test
+  void aLocatedChargeOfAnotherAmountIsKeptAndConfirmsNothing() {
+    givenWithoutReference(PaymentMethod.CREDIT_CARD, PaymentStatus.PROCESSING);
+    shown = paid(Money.brl(4989));
+
+    assertThat(confirmWith(REFERENCE)).isEqualTo(ConfirmationOutcome.DIVERGENCE_RECORDED);
+
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.PROCESSING);
+    assertThat(store.payment().providerReference()).contains(REFERENCE);
+    assertThat(divergences)
+        .extracting(Settlement.Divergent::reason)
+        .containsExactly(DivergenceReason.AMOUNT_MISMATCH);
+  }
+
+  /**
+   * Anything but money received for this payment. It does not say whose charge it is, so taking it
+   * would let a typing mistake decide what happens to a customer who may have paid.
+   */
+  @Test
+  void aLocatedChargeWithoutMoneyOfThisPaymentChangesNothing() {
+    ChargeObservation ofAnotherPayment =
+        new ChargeObservation.Paid(new ReceivedMoney(PaymentId.generate(), REFERENCE, PRICE));
+    for (PaymentStatus status :
+        List.of(PaymentStatus.CREATED, PaymentStatus.PROCESSING, PaymentStatus.CANCELED)) {
+      for (ChargeObservation says :
+          List.of(
+              new ChargeObservation.Pending(),
+              new ChargeObservation.Declined(),
+              new ChargeObservation.Canceled(),
+              ofAnotherPayment)) {
+        givenWithoutReference(PaymentMethod.CREDIT_CARD, status);
+        shown = says;
+
+        assertThat(confirmWith(REFERENCE))
+            .as(status + " and " + says)
+            .isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+        assertThat(store.payment().status()).isEqualTo(status);
+        assertThat(store.payment().providerReference()).isEmpty();
+      }
+    }
+    assertThat(events).doesNotContain("begin");
+  }
+
+  @Test
+  void aLocatedChargeThatTheProviderDoesNotAnswerAboutLeavesEverythingUnknown() {
+    givenWithoutReference(PaymentMethod.CREDIT_CARD, PaymentStatus.PROCESSING);
+    shown = new ChargeObservation.Unknown();
+
+    assertThat(confirmWith(REFERENCE)).isEqualTo(ConfirmationOutcome.NOT_KNOWN);
+
+    assertThat(events).doesNotContain("begin");
+  }
+
+  /** Its time is over and nothing shows that it was paid, whoever said what about its charge. */
+  @Test
+  void anOpenPixExpiresAlsoWhenTheLocatedChargeIsNotItsMoney() {
+    for (ChargeObservation says :
+        List.of(new ChargeObservation.Unknown(), new ChargeObservation.Pending())) {
+      givenWithoutReference(PaymentMethod.PIX, PaymentStatus.CREATED);
+      itIs(UNPAID_FROM);
+      shown = says;
+
+      assertThat(confirmWith(REFERENCE)).isEqualTo(ConfirmationOutcome.CLOSED_UNPAID);
+
+      assertThat(store.payment().status()).isEqualTo(PaymentStatus.EXPIRED);
+      assertThat(store.payment().providerReference()).isEmpty();
+    }
+  }
+
+  /** The payment has its charge, so what somebody typed is not even asked about. */
+  @Test
+  void aPaymentThatKnowsItsChargeIgnoresTheLocatedOne() {
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    shown = new ChargeObservation.Pending();
+
+    assertThat(confirmWith(new ProviderReference("LOCATED-1")))
+        .isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+    assertThat(events).contains("ask about CHARGE-1").doesNotContain("ask about LOCATED-1");
+  }
+
+  /**
+   * The answer to the creation arrived late, with another charge. The payment keeps the first one
+   * that it learned, and the money of the other is a second charge of the same purchase.
+   */
+  @Test
+  void aChargeLearnedWhileTheLocatedOneWasAskedAboutIsKept() {
+    givenWithoutReference(PaymentMethod.CREDIT_CARD, PaymentStatus.PROCESSING);
+    ProviderReference locatedCharge = new ProviderReference("LOCATED-1");
+    shown =
+        new ChargeObservation.Paid(new ReceivedMoney(store.payment().id(), locatedCharge, PRICE));
+    whileAsking = () -> store.put(at(PaymentMethod.CREDIT_CARD, PaymentStatus.PROCESSING));
+
+    assertThat(confirmWith(locatedCharge)).isEqualTo(ConfirmationOutcome.DIVERGENCE_RECORDED);
+
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.PROCESSING);
+    assertThat(store.payment().providerReference()).contains(REFERENCE);
+    assertThat(divergences)
+        .extracting(Settlement.Divergent::reason)
+        .containsExactly(DivergenceReason.ANOTHER_CHARGE);
+  }
+
   // ------------------------------------------------------------- the payment moved in the meantime
 
   /** What decides is the payment under the lock, and not the one that was read before asking. */
@@ -594,6 +744,11 @@ class DefaultConfirmPaymentUseCaseTest {
 
   private ConfirmationOutcome confirm() {
     return confirm.execute(command());
+  }
+
+  private ConfirmationOutcome confirmWith(ProviderReference located) {
+    return confirm.execute(
+        new ConfirmPaymentCommand(CONTEXT, store.payment().id(), Optional.of(located)));
   }
 
   private ConfirmPaymentCommand command() {

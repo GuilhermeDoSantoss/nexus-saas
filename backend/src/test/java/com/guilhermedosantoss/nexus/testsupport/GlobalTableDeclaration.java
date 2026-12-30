@@ -96,9 +96,10 @@ public record GlobalTableDeclaration(
           "platform_operators",
           new GlobalTableDeclaration(
               "The platform operators allowed to suspend and reactivate organizations (ORG-04,"
-                  + " GOV-21, GOV-35), each tied to one PostgreSQL login. Written only by the"
-                  + " database administrator through the runbook; read by the owner of the"
-                  + " lifecycle functions (ApprovedLifecycleAccess). The runtime role has no"
+                  + " GOV-21, GOV-35) or to treat payments (PAY-06, GOV-39), each tied to one"
+                  + " PostgreSQL login. Written only by the database administrator through the"
+                  + " runbooks; read by the owners of the operator functions"
+                  + " (ApprovedOperatorAccess). The runtime role has no"
                   + " privilege and no policy on it, so the application can neither list operators"
                   + " nor make one.",
               Set.of(),

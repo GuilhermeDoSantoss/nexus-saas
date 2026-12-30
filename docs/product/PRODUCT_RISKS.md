@@ -53,7 +53,7 @@ médio; baixa = impacto baixo no contexto de laboratório.
 |---|---|---|---|---|---|---|
 | R-12 | O PagBank se comporta de forma diferente do que a documentação oficial descreve, ou ela é ambígua (idempotência em `POST /orders`, autenticidade das notificações, débito com cartão cifrado e 3DS) | Média | Alto | Documentação conferida em 2026-12-20 e 2026-12-29, com fato, inferência e lacuna separados ([ADR-007](../adr/ADR-007-payment-integration-strategy.md)); as ambiguidades viram provas de sandbox antes de concluir cada meio; o contrato do provedor fica só no adapter | Engenharia | Aberto: faltam as provas em sandbox (`EXT-03`) |
 | R-13 | Sandbox ou conta não permite homologar os três meios (em especial débito com 3DS) | Média | Alto | Verificar habilitação da conta logo no início; documentar a limitação real e seu impacto; adapter simulado para testes locais não substitui a homologação | Implantação | Aberto |
-| R-14 | Estorno, cancelamento e chargeback não implementados no P0 | Alta (se houver uso real) | Alto | Comportamento documentado; tratamento manual por runbook; declarar que o sistema não está financeiramente pronto para produção | Produto | Aceito para laboratório; bloqueia produção |
+| R-14 | Estorno e chargeback não são detectados pela plataforma no P0: alguém precisa vê-los no painel do provedor | Alta (se houver uso real) | Alto | Registro auditado por um operador, que interrompe o PRO na hora ([runbook](../operations/runbooks/payment-treatment.md), `PAY-06`); declarar que o sistema não está financeiramente pronto para produção | Produto | Aceito para laboratório; bloqueia produção |
 | R-15 | Notificações do provedor não alcançam o ambiente local | Alta | Médio | Confirmação por consulta autenticada e reconciliação independem da notificação | Engenharia | Mitigação planejada |
 | R-16 | Interpretação equivocada do escopo de segurança de dados de cartão | Média | Alto | Usar o mecanismo oficial de proteção no browser; não persistir nem registrar dados de cartão; documentar o escopo; não alegar certificação PCI DSS | Engenharia | Mitigação planejada |
 | R-17 | Preço fictício tratado como preço real, ou cobrança real executada por engano | Baixa | Alto | Somente sandbox; credenciais de produção inexistentes no projeto; nenhuma cobrança real sem autorização explícita; preço rotulado como fictício | Responsável pelo projeto | Mitigação planejada |
@@ -79,7 +79,7 @@ O projeto permanece em laboratório. Antes de qualquer uso real, no mínimo:
 |---|---|
 | Extensões que o blueprint não define: preço e período (`GOV-04`), papéis e máquinas de estado (`GOV-05`) já decididos; resta o aceite das transições de pagamento, com o `PAY-01`. As divergências `GOV-15` e `GOV-16` foram decididas em 2026-12-20 e deixaram de bloquear | R-01, R-03 |
 | Homologação dos três meios concluída em sandbox (o contrato já foi conferido na documentação) | R-12, R-13 |
-| Tratamento implementado de estorno, cancelamento e chargeback | R-14 |
+| Detecção automática de estorno e chargeback | R-14 |
 | Validação de personas, proposta de valor e preço com clientes reais | R-02, R-07, R-20 |
 | Revisão do escopo de segurança de dados de cartão | R-16 |
 | Definição de termos de uso, privacidade e tratamento de dados pessoais (LGPD) — **não abordado neste projeto** | — |

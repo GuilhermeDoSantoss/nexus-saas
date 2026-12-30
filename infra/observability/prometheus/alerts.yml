@@ -121,8 +121,9 @@ groups:
           summary: The database migration lock has been held for five minutes
           runbook_url: docs/operations/runbooks/migration-failure.md
 
-  # The money of the customers (PAY-06). Both call a person because nothing else would: a payment
-  # that nobody resolves shows no error to anyone but the organization that cannot buy.
+  # The money of the customers (PAY-06). Each one calls a person because nothing else would: a payment
+  # that nobody resolves shows no error to anyone but the organization that cannot buy, and money that
+  # did not fit its payment shows none at all.
   - name: nexus-payments
     rules:
       - alert: NexusPaymentWithoutOutcome
@@ -153,6 +154,32 @@ groups:
           severity: critical
         annotations:
           summary: No round of the payment reconciliation has succeeded in ten minutes
+          runbook_url: docs/operations/runbooks/payment-without-outcome.md
+
+      - alert: NexusPaymentDivergenceUntreated
+        # A customer paid something that bought nothing: too late, another amount, or twice
+        # (lookup.untreated_divergences). No `for`: it is true from the moment it is recorded, and
+        # only the record of what a person did about the money ends it. The largest of the instances,
+        # never the sum. A database that does not answer is not a number, and compares as false.
+        expr: max(nexus_payments_divergences_untreated) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: Money received that did not fit its payment waits for a person
+          runbook_url: docs/operations/runbooks/payment-treatment.md
+
+      - alert: NexusPaymentChecksFailing
+        # The answer of the provider about a payment could not be read or applied, twice in three
+        # hours. The round goes on and ends well, so the rule above does not see it, and an unpaid
+        # Pix that is still watched for late money is not overdue either: this is the only signal.
+        # Three hours because no payment waits more than one hour between two checks, until its last
+        # look (PaymentCheck); a single failure is usually a connection that was lost, and the next
+        # check repairs it.
+        expr: sum(increase(nexus_payments_checks_total{outcome="failed"}[3h])) > 1.5
+        labels:
+          severity: warning
+        annotations:
+          summary: Checks of payments at the provider are failing
           runbook_url: docs/operations/runbooks/payment-without-outcome.md
 
   # The observability stack watching itself: without these, a component that stops leaves empty

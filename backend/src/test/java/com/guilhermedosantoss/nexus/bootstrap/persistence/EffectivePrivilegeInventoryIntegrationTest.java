@@ -21,7 +21,8 @@ import org.junit.jupiter.api.Test;
  * rule. This test asks PostgreSQL the other question: through every path it knows (a direct grant,
  * a column grant, {@code PUBLIC}, membership in another role), what may {@code nexus_app}, {@code
  * nexus_lookup}, {@code nexus_profile_writer} (ADR-015), {@code nexus_lifecycle} and {@code
- * nexus_platform_operator} (GOV-35) and {@code PUBLIC} do with each table, column, function and
+ * nexus_platform_operator} (GOV-35), {@code nexus_payment_operations} and {@code
+ * nexus_payment_operator} (PAY-06) and {@code PUBLIC} do with each table, column, function and
  * schema of {@code public}, {@code lookup} and {@code identity_profile}? The answer is compared,
  * line by line and in both directions, with the inventory below. A privilege gained by any route (a
  * careless {@code GRANT ... TO PUBLIC}, a role membership, a default privilege) or lost by a
@@ -98,6 +99,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app lookup.payments_to_check EXECUTE
       nexus_app lookup.provisioning_result EXECUTE
       nexus_app lookup.service_principal_link EXECUTE
+      nexus_app lookup.untreated_divergences EXECUTE
       nexus_app memberships SELECT
       nexus_app memberships.identity_id INSERT
       nexus_app memberships.role INSERT
@@ -106,6 +108,8 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app memberships.tenant_id INSERT
       nexus_app payment_checks.checked_at SELECT
       nexus_app payment_checks.checked_at UPDATE
+      nexus_app payment_checks.located_at SELECT
+      nexus_app payment_checks.located_charge SELECT
       nexus_app payment_checks.next_check_at SELECT
       nexus_app payment_checks.next_check_at UPDATE
       nexus_app payment_checks.payment_id INSERT
@@ -309,8 +313,10 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_lookup lookup.organizations_of_principal EXECUTE
       nexus_lookup lookup.overdue_payments EXECUTE
       nexus_lookup lookup.payments_to_check EXECUTE
+      nexus_lookup lookup.payments_to_treat EXECUTE
       nexus_lookup lookup.provisioning_result EXECUTE
       nexus_lookup lookup.service_principal_link EXECUTE
+      nexus_lookup lookup.untreated_divergences EXECUTE
       nexus_lookup memberships.identity_id SELECT
       nexus_lookup memberships.role SELECT
       nexus_lookup memberships.status SELECT
@@ -318,9 +324,18 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_lookup payment_checks.next_check_at SELECT
       nexus_lookup payment_checks.payment_id SELECT
       nexus_lookup payment_checks.tenant_id SELECT
+      nexus_lookup payment_divergences.detected_at SELECT
+      nexus_lookup payment_divergences.id SELECT
+      nexus_lookup payment_divergences.payment_id SELECT
+      nexus_lookup payment_divergences.reason SELECT
+      nexus_lookup payment_divergences.tenant_id SELECT
+      nexus_lookup payment_treatments.divergence_id SELECT
+      nexus_lookup payment_treatments.tenant_id SELECT
       nexus_lookup payments.created_at SELECT
       nexus_lookup payments.expires_at SELECT
+      nexus_lookup payments.id SELECT
       nexus_lookup payments.status SELECT
+      nexus_lookup payments.tenant_id SELECT
       nexus_lookup provisioning_requests.idempotency_key SELECT
       nexus_lookup provisioning_requests.identity_id SELECT
       nexus_lookup provisioning_requests.operation SELECT
@@ -335,6 +350,108 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_lookup tenants.name SELECT
       nexus_lookup tenants.slug SELECT
       nexus_lookup tenants.status SELECT
+      nexus_payment_operations audit_events.action INSERT
+      nexus_payment_operations audit_events.actor_identity_id INSERT
+      nexus_payment_operations audit_events.actor_kind INSERT
+      nexus_payment_operations audit_events.correlation_id INSERT
+      nexus_payment_operations audit_events.id INSERT
+      nexus_payment_operations audit_events.occurred_at INSERT
+      nexus_payment_operations audit_events.resource_id INSERT
+      nexus_payment_operations audit_events.resource_type INSERT
+      nexus_payment_operations audit_events.tenant_id INSERT
+      nexus_payment_operations lookup.payments_to_treat EXECUTE
+      nexus_payment_operations payment_checks.located_at UPDATE
+      nexus_payment_operations payment_checks.located_charge SELECT
+      nexus_payment_operations payment_checks.located_charge UPDATE
+      nexus_payment_operations payment_checks.next_check_at SELECT
+      nexus_payment_operations payment_checks.next_check_at UPDATE
+      nexus_payment_operations payment_checks.payment_id SELECT
+      nexus_payment_operations payment_checks.tenant_id SELECT
+      nexus_payment_operations payment_divergences.amount_cents SELECT
+      nexus_payment_operations payment_divergences.currency SELECT
+      nexus_payment_operations payment_divergences.detected_at SELECT
+      nexus_payment_operations payment_divergences.id SELECT
+      nexus_payment_operations payment_divergences.payment_id SELECT
+      nexus_payment_operations payment_divergences.provider_reference SELECT
+      nexus_payment_operations payment_divergences.reason SELECT
+      nexus_payment_operations payment_divergences.tenant_id SELECT
+      nexus_payment_operations payment_status_changes.changed_at INSERT
+      nexus_payment_operations payment_status_changes.changed_at SELECT
+      nexus_payment_operations payment_status_changes.from_status INSERT
+      nexus_payment_operations payment_status_changes.from_status SELECT
+      nexus_payment_operations payment_status_changes.payment_id INSERT
+      nexus_payment_operations payment_status_changes.payment_id SELECT
+      nexus_payment_operations payment_status_changes.tenant_id INSERT
+      nexus_payment_operations payment_status_changes.tenant_id SELECT
+      nexus_payment_operations payment_status_changes.to_status INSERT
+      nexus_payment_operations payment_status_changes.to_status SELECT
+      nexus_payment_operations payment_status_changes.version INSERT
+      nexus_payment_operations payment_status_changes.version SELECT
+      nexus_payment_operations payment_treatments.divergence_id INSERT
+      nexus_payment_operations payment_treatments.divergence_id SELECT
+      nexus_payment_operations payment_treatments.id INSERT
+      nexus_payment_operations payment_treatments.id SELECT
+      nexus_payment_operations payment_treatments.kind INSERT
+      nexus_payment_operations payment_treatments.kind SELECT
+      nexus_payment_operations payment_treatments.operator_id INSERT
+      nexus_payment_operations payment_treatments.operator_id SELECT
+      nexus_payment_operations payment_treatments.outcome INSERT
+      nexus_payment_operations payment_treatments.outcome SELECT
+      nexus_payment_operations payment_treatments.payment_id INSERT
+      nexus_payment_operations payment_treatments.payment_id SELECT
+      nexus_payment_operations payment_treatments.provider_reference INSERT
+      nexus_payment_operations payment_treatments.provider_reference SELECT
+      nexus_payment_operations payment_treatments.reference INSERT
+      nexus_payment_operations payment_treatments.reference SELECT
+      nexus_payment_operations payment_treatments.tenant_id INSERT
+      nexus_payment_operations payment_treatments.tenant_id SELECT
+      nexus_payment_operations payment_treatments.treated_at INSERT
+      nexus_payment_operations payment_treatments.treated_at SELECT
+      nexus_payment_operations payments.amount_cents SELECT
+      nexus_payment_operations payments.confirmed_at SELECT
+      nexus_payment_operations payments.created_at SELECT
+      nexus_payment_operations payments.currency SELECT
+      nexus_payment_operations payments.expires_at SELECT
+      nexus_payment_operations payments.id SELECT
+      nexus_payment_operations payments.method SELECT
+      nexus_payment_operations payments.pix_code UPDATE
+      nexus_payment_operations payments.provider SELECT
+      nexus_payment_operations payments.provider_reference SELECT
+      nexus_payment_operations payments.status SELECT
+      nexus_payment_operations payments.status UPDATE
+      nexus_payment_operations payments.tenant_id SELECT
+      nexus_payment_operations platform_operators.db_login SELECT
+      nexus_payment_operations platform_operators.handle SELECT
+      nexus_payment_operations platform_operators.id SELECT
+      nexus_payment_operations platform_operators.status SELECT
+      nexus_payment_operations platform_operators.status UPDATE
+      nexus_payment_operations public.acting_payment_operator EXECUTE
+      nexus_payment_operations public.close_uncharged_payment EXECUTE
+      nexus_payment_operations public.locate_payment_charge EXECUTE
+      nexus_payment_operations public.payment_to_treat EXECUTE
+      nexus_payment_operations public.payment_treatment_history EXECUTE
+      nexus_payment_operations public.payments_to_treat EXECUTE
+      nexus_payment_operations public.record_payment_operation EXECUTE
+      nexus_payment_operations public.record_payment_reversal EXECUTE
+      nexus_payment_operations public.treat_payment_divergence EXECUTE
+      nexus_payment_operations schema lookup USAGE
+      nexus_payment_operations schema public USAGE
+      nexus_payment_operations subscriptions.ends_at SELECT
+      nexus_payment_operations subscriptions.id SELECT
+      nexus_payment_operations subscriptions.payment_id SELECT
+      nexus_payment_operations subscriptions.status SELECT
+      nexus_payment_operations subscriptions.status UPDATE
+      nexus_payment_operations subscriptions.tenant_id SELECT
+      nexus_payment_operations usage.tenant_id SELECT
+      nexus_payment_operations usage.updated_at UPDATE
+      nexus_payment_operator public.close_uncharged_payment EXECUTE
+      nexus_payment_operator public.locate_payment_charge EXECUTE
+      nexus_payment_operator public.payment_to_treat EXECUTE
+      nexus_payment_operator public.payment_treatment_history EXECUTE
+      nexus_payment_operator public.payments_to_treat EXECUTE
+      nexus_payment_operator public.record_payment_reversal EXECUTE
+      nexus_payment_operator public.treat_payment_divergence EXECUTE
+      nexus_payment_operator schema public USAGE
       nexus_platform_operator public.change_organization_status EXECUTE
       nexus_platform_operator public.organization_lifecycle_history EXECUTE
       nexus_platform_operator public.organization_lifecycle_status EXECUTE
@@ -353,7 +470,9 @@ class EffectivePrivilegeInventoryIntegrationTest {
   private static final String EFFECTIVE_PRIVILEGES =
       """
       with roles(r) as (values ('nexus_app'), ('nexus_lookup'), ('nexus_profile_writer'),
-                               ('nexus_lifecycle'), ('nexus_platform_operator'), ('public')),
+                               ('nexus_lifecycle'), ('nexus_platform_operator'),
+                               ('nexus_payment_operations'), ('nexus_payment_operator'),
+                               ('public')),
            rels as (
              select c.oid, c.relname
                from pg_class c

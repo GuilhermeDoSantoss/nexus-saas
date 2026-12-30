@@ -41,16 +41,17 @@
 > pipeline green); the formal acceptance is not recorded. What triggers them, the reconciliation of
 > payments without an outcome (first part of `PAY-06`), was merged by pull request 113, on the same day
 > (merge `6f5acb0`); the formal acceptance is not recorded. In that merge one browser test found a defect
-> of the interface that depends on when the typeface arrives, corrected in its own pull request.
+> of the interface that depends on when the typeface arrives, corrected by pull request 114 (merge
+> `d78cb9c`, pipeline green).
 > No integration with a real payment provider exists yet. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2026-12-29 · **Estado do repositório:** `main` em `6f5acb0` (PRs até o 113
-integrados pelo responsável). Nesse merge, 1 dos 1.600 testes de navegador falhou por um defeito real da
-interface no telefone, sem relação com o conteúdo do PR 113; a correção está na branch
-`fix/section-nav-late-typeface` ([causa e correção](#verificação-da-main-depois-do-pr-113)). O último commit
-com o pipeline verde é `b59798d` ([verificação](#verificação-da-main-depois-do-pr-112)). No merge do PR 100, 1 dos 474
+**Última atualização:** 2026-12-29 · **Estado do repositório:** `main` em `d78cb9c` (PRs até o 114
+integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-114)).
+No merge do PR 113, 1 dos 1.600 testes de navegador tinha falhado por um defeito real da interface no
+telefone, sem relação com o conteúdo do PR; o PR 114 o corrigiu
+([causa e correção](#verificação-da-main-depois-do-pr-113)). No merge do PR 100, 1 dos 474
 testes de navegador tinha falhado por um defeito do verificador de acessibilidade dos próprios
 testes, e não de uma tela; o PR 101 corrigiu o verificador, que passou a analisar a página em
 repouso ([causa e correção](#verificação-da-main-depois-do-pr-100)). A `main` tem todo o backend previsto antes de
@@ -313,7 +314,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
 | AUD-01 | Trilha append-only | Sem grants de `UPDATE`/`DELETE`; RLS; use case de registro | ISO-02 | `Concluído` | **Aceito em 2026-12-23** pelo responsável: conteúdo na `main` desde `7adf83d`, critérios comprovados e `main` em `5db4de7` com CI (run 51230798983, tentativa 2) e CodeQL (run 51230799017) verdes. `audit_events` com policy canônica, runtime só com `INSERT` (sem `SELECT`, `UPDATE`, `DELETE`, `TRUNCATE`), trigger que recusa alteração e remoção até para o dono, vocabulário fechado validado no domínio e no banco, hora do banco e correlation id da requisição. `RecordAuditEventUseCase` só grava dentro da transação da mudança: rollback não deixa evento. Sem `metadata` livre. Consulta da trilha fora do escopo ([auditoria](architecture/AUDIT.md)) |
-| AUD-02 | Eventos por capacidade | Cada ação relevante registra evento na mesma transação | Cada capacidade | `Em andamento` | **21 ações em 5 capacidades, catalogadas no `AUD-04`** ([catálogo](architecture/AUDIT.md#61-catálogo)): organização (2), membros (2), convites (4), projetos e participantes (5), tarefas (8), cada uma na transação da mudança, com rollback provado pelas suítes donas. **Três de pagamento com o `PAY-03`** (PR 111; criada, recusada, cancelada), gravadas na transação da mudança e nunca devolvidas pela consulta geral, para nenhum papel ([auditoria](architecture/AUDIT.md), seção 5.1). **Quatro com o `PAY-04`**, gravadas pela plataforma (autor `SYSTEM`): confirmação, expiração e divergência, fora da consulta geral, e a ativação do PRO, que a consulta devolve sem nada que leve ao pagamento. **Toda ação existente está coberta. Falta** a auditoria automática do vencimento do PRO, adiada para pagamentos pela decisão D2 e proposta para a segunda parte do `PAY-06`. O vínculo de service principal (`IAM-05`) é procedimento operacional do runbook, fora da aplicação, e não passa pela trilha |
+| AUD-02 | Eventos por capacidade | Cada ação relevante registra evento na mesma transação | Cada capacidade | `Em andamento` | **21 ações em 5 capacidades, catalogadas no `AUD-04`** ([catálogo](architecture/AUDIT.md#61-catálogo)): organização (2), membros (2), convites (4), projetos e participantes (5), tarefas (8), cada uma na transação da mudança, com rollback provado pelas suítes donas. **Três de pagamento com o `PAY-03`** (PR 111; criada, recusada, cancelada), gravadas na transação da mudança e nunca devolvidas pela consulta geral, para nenhum papel ([auditoria](architecture/AUDIT.md), seção 5.1). **Quatro com o `PAY-04`**, gravadas pela plataforma (autor `SYSTEM`): confirmação, expiração e divergência, fora da consulta geral, e a ativação do PRO, que a consulta devolve sem nada que leve ao pagamento. **Cinco com o tratamento operacional do `PAY-06`**, gravadas pelo operador da plataforma na transação do ato: divergência tratada, devolução, contestação e cobrança informada, fora da consulta geral, e a interrupção do PRO, que a consulta devolve sem o motivo. **Toda ação existente está coberta. Falta** a auditoria automática do vencimento do PRO, adiada para pagamentos pela decisão D2: é o próximo PR do `PAY-06`. O vínculo de service principal (`IAM-05`) é procedimento operacional do runbook, fora da aplicação, e não passa pela trilha |
 | AUD-03 | Consulta | `GET /organizations/{tenantId}/audit` paginado e autorizado | AUD-01, API-02 | `Concluído` | **Aceito em 2026-12-25** pelo responsável, condicionado à integração do PR 75 e à `main` verde, ambos cumpridos: merge `ece1ad5` com conteúdo idêntico ao head `7729b8b`, CI 51863977030 e CodeQL 51863977020 verdes. **Implementado em 2026-12-25**, branch `feat/audit-trail-query` ([consulta da trilha](architecture/AUDIT.md#5-consulta-da-trilha-aud-03)). `GET /app/api/v1/organizations/{t}/audit`: cursor do `API-02` amarrado à organização e a todos os filtros; mais recentes primeiro com desempate por identificador; filtros exatos por ação, tipo e identificador de recurso e período `[from, to)` (D6); OWNER e ADMIN (`AUDIT_READ`, D7); autor com identificador e nome **atual**, sem e-mail, por um lote via `MemberDisplayNames` (D5; não existe nome histórico); `no-store`. Migration nova: `SELECT` por coluna para `nexus_app`, sem `correlation_id`, imutabilidade intacta (D4), e dois índices seletivos justificados pela medição. **Pendente antes da produção:** política de retenção (D6). Evidências no [registro](#consulta-da-trilha-de-auditoria-aud-03) |
 | AUD-04 | Ausência de dados sensíveis | Teste que inspeciona metadados registrados | AUD-02 | `Concluído` | **Aceito em 2026-12-26** pelo responsável, condicionado à integração do PR 76 e à `main` verde, ambos cumpridos: merge `11dffec` com conteúdo idêntico ao head `26bd90b`, CI 51884274656 e CodeQL 51884274648 verdes. **Implementado em 2026-12-25**, branch `feat/audit-security` ([catálogo e segurança](architecture/AUDIT.md#6-catálogo-de-ações-e-segurança-da-trilha-aud-04)). Catálogo fechado `AuditAction` (21 ações, tipo de recurso e formato do identificador); `AuditRecord` e `AuditRecords` só aceitam entradas do catálogo, identificador UUID ou par de UUIDs e papéis só na troca de papel, sempre os dois; a mensagem de erro não repete o valor recusado. Changeset novo `audit_events_resource_id_identifier`: o banco aplica o mesmo formato a qualquer caminho. Catálogo publicado no `AUDIT.md` e conferido contra o código nos dois sentidos. Índices do `AUD-03` confirmados com antes e depois reproduzíveis. Evidências no [registro](#segurança-da-auditoria-aud-04) |
 
@@ -344,7 +345,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | PAY-03 | Criação de cobrança (gateway simulado) | Três passos sem transação aberta em HTTP; somente OWNER | PAY-02 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 111, merge `a0a4372`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-111); [registro](#criação-de-cobranças-com-provedor-simulado-pay-03), [desenho](architecture/PAYMENTS.md)). Contratar e consultar uma cobrança, só para o Proprietário, pelo preço do servidor; nenhuma transação aberta durante a chamada; clique duplo e corrida não cobram duas vezes; uma resposta perdida bloqueia outra cobrança. O provedor é simulado, não move dinheiro e não sobe em endereço público. A contratação ainda não ativa o plano (`PAY-04`) |
 | PAY-04 | Confirmação e ativação | Transação única; ativação idempotente | PAY-03, ENT-04 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 112, merge `b59798d`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-112); [registro](#confirmação-do-pagamento-e-ativação-do-pro-pay-04), [desenho](architecture/PAYMENTS.md), seção 3). O provedor é consultado sem transação aberta; confirmação, período PRO de 30 dias e auditoria são gravados juntos ou nenhum é; doze confirmações simultâneas geram uma ativação. Pagamento duplicado, tardio ou de outro valor fica registrado e não ativa nada. Organização suspensa recebe o que pagou e continua suspensa. Quem dispara a confirmação é a reconciliação (`PAY-06`) e, depois, a notificação (`PAY-05`). O provedor é simulado |
 | PAY-05 | Notificações financeiras | Autenticidade oficial; lookup restrito; consulta autenticada antes de ativar | PAY-04, PAY-00 | `Pendente` | — |
-| PAY-06 | Reconciliação | Resultado desconhecido resolvido por consulta; sem cobrança duplicada | PAY-04 | `Em andamento` | **Primeira parte integrada na `main` em 2026-12-29** pelo responsável (PR 113, merge `6f5acb0`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-113); [registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte), [desenho](architecture/PAYMENTS.md), seção 4): uma rotina da aplicação pergunta ao provedor por todo pagamento sem desfecho, com a concorrência resolvida no banco; o Pix que ninguém pagou libera a organização; quem espera com a página aberta tem resposta em segundos; dois alertas e o [runbook](operations/runbooks/payment-without-outcome.md). **Falta, na segunda parte:** o tratamento operacional auditado (divergência, devolução, chargeback e o cartão sem referência), o alerta das divergências e a auditoria do fim do PRO. O `R-20` não está incluído: aguarda decisão |
+| PAY-06 | Reconciliação | Resultado desconhecido resolvido por consulta; sem cobrança duplicada | PAY-04 | `Em andamento` | **Primeira parte integrada na `main` em 2026-12-29** pelo responsável (PR 113, merge `6f5acb0`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-113); [registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte), [desenho](architecture/PAYMENTS.md), seção 4): uma rotina da aplicação pergunta ao provedor por todo pagamento sem desfecho, com a concorrência resolvida no banco; o Pix que ninguém pagou libera a organização; quem espera com a página aberta tem resposta em segundos; dois alertas e o [runbook](operations/runbooks/payment-without-outcome.md). **Tratamento operacional auditado em revisão** ([registro](#tratamento-operacional-dos-pagamentos-pay-06), [runbook](operations/runbooks/payment-treatment.md)): divergência, devolução, chargeback e o cartão cuja resposta se perdeu, registrados por um operador com o próprio login, sem mover dinheiro, com dois alertas novos. **Falta** a auditoria do fim do PRO, em PR próprio. O `R-20` não está incluído: aguarda decisão |
 | PAY-07 | Adapter PagBank — Pix | QR Code, copia e cola, validade, status | PAY-05, PAY-00 | `Pendente` | — |
 | PAY-08 | Adapter PagBank — crédito | Aprovação, recusa, consulta após timeout | PAY-07 | `Pendente` | — |
 | PAY-09 | Adapter PagBank — débito com 3DS | Desafio, recusa, alternativa de método | PAY-08 | `Pendente` | — |
@@ -360,7 +361,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | OBS-03 | Pipeline de telemetria | Collector, Prometheus, Tempo e Loki no profile `observability` | OBS-02 | `Concluído` | **Aceito pelo responsável em 2026-12-26**, depois da conferência dos critérios (PR de correções `fix/backend-closure`). **Implementado em 2026-12-26** (branch `feat/observability-stack`, [observabilidade](operations/OBSERVABILITY.md)). Profile `observability` do Compose: OTel Collector, Prometheus, Tempo, Loki e Grafana, imagens fixadas, limites de memória, portas em `127.0.0.1`. A aplicação empurra métricas e traces por OTLP (exportação desligada sem o profile) e não expõe `/actuator/prometheus`; o collector lê o arquivo JSON redigido para o Loki. `promtool` e `otelcol validate` aprovados; laboratório `scripts/observability-demo.sh`, que prepara os próprios dados |
 | OBS-04 | Dashboards Grafana | Versionados no repositório | OBS-03 | `Concluído` | **Aceito pelo responsável em 2026-12-26**, depois da conferência dos critérios (PR de correções `fix/backend-closure`). **Implementado em 2026-12-26** (branch `feat/observability-stack`, [observabilidade](operations/OBSERVABILITY.md)). Quatro dashboards provisionados como código, só leitura: saúde e RED por rota, recusas e abuso, banco/pool/JVM, eventos de negócio. Cada painel com a sua pergunta; `ObservabilityConfigurationFilesTest` cobra descrição, ids e rótulos de baixa cardinalidade. Dashboards de pagamentos ficam com o `PAY` |
 | OBS-05 | Runbooks | Lista de `.junie/guidelines_observability.md` coberta | OBS-04 | `Concluído` | **Aceito pelo responsável em 2026-12-26**, depois da conferência dos critérios (PR de correções `fix/backend-closure`). **Cobertura das capacidades existentes completa em 2026-12-26** (revisão final do backend). São 14 runbooks em [`operations/runbooks/`](operations/runbooks/README.md), cada um executado contra o Compose. Entraram problemas de autorização e falha de quota, validados com `403 authorization.permission_denied`, `404 tenant.not_found` e `409 entitlements.quota_exceeded` reais. A revisão achou essas duas entradas marcadas como "dependem de capacidades futuras", embora `ACC-01`, `ISO-06` e `ENT-02` já existissem, e backup e restore listados como pendentes, embora o runbook de recuperação os cubra. Da lista obrigatória restam pagamentos, webhooks, Redis, RabbitMQ (backlog e DLQ) e rollback de release, todos dependentes de capacidades que não existem (`OBS-06`) |
-| OBS-06 | Runbooks das capacidades futuras | Cada runbook da lista obrigatória entra na mesma entrega da capacidade de que depende, executado em ambiente de teste: problemas de autorização (`ACC-01`, `ISO-06`), noisy neighbor (`SEC-02`, `OBS-02`), falha de quota (`ENT-02`), pagamento não confirmado (`PAY-04`, `PAY-06`), webhook indisponível (`PAY-05`, `WHK`), Redis indisponível (`CCH`), RabbitMQ indisponível, backlog elevado e DLQ (`MSG`), backup e restore (`VAL-03`), rollback e recuperação (`REL-04`) | As capacidades citadas | `Em andamento` | Lista em [runbooks](operations/runbooks/README.md#runbooks-ainda-não-escritos). **Vizinho barulhento entregue em 2026-12-26** (`SEC-02` + `OBS-02`), validado em runtime com o laboratório de abuso. **2026-12-26:** problemas de autorização, falha de quota, noisy neighbor, backup e restore cobertos. **2026-12-29:** [pagamento sem desfecho](operations/runbooks/payment-without-outcome.md) (`PAY-06`), executado no laboratório. Restam os de divergência (`PAY-06`, segunda parte), `PAY-05`, `WHK`, `CCH`, `MSG` e `REL-04`. **O que depende de capacidade futura:** todos os cinco grupos; o runbook exige provocar a falha, e o componente não existe. Da capacidade atual nada falta |
+| OBS-06 | Runbooks das capacidades futuras | Cada runbook da lista obrigatória entra na mesma entrega da capacidade de que depende, executado em ambiente de teste: problemas de autorização (`ACC-01`, `ISO-06`), noisy neighbor (`SEC-02`, `OBS-02`), falha de quota (`ENT-02`), pagamento não confirmado (`PAY-04`, `PAY-06`), webhook indisponível (`PAY-05`, `WHK`), Redis indisponível (`CCH`), RabbitMQ indisponível, backlog elevado e DLQ (`MSG`), backup e restore (`VAL-03`), rollback e recuperação (`REL-04`) | As capacidades citadas | `Em andamento` | Lista em [runbooks](operations/runbooks/README.md#runbooks-ainda-não-escritos). **Vizinho barulhento entregue em 2026-12-26** (`SEC-02` + `OBS-02`), validado em runtime com o laboratório de abuso. **2026-12-26:** problemas de autorização, falha de quota, noisy neighbor, backup e restore cobertos. **2026-12-29:** [pagamento sem desfecho](operations/runbooks/payment-without-outcome.md) (`PAY-06`) e [tratamento de pagamentos](operations/runbooks/payment-treatment.md) (`PAY-06`), executados no laboratório. Restam os de `PAY-05`, `WHK`, `CCH`, `MSG` e `REL-04`. **O que depende de capacidade futura:** todos os cinco grupos; o runbook exige provocar a falha, e o componente não existe. Da capacidade atual nada falta |
 | OBS-07 | Sinais de operação que faltam | (a) rejeição `401` localizável pelo correlation id sem mudar o nível de log, por métrica ou linha resumida; (b) motivo da falha do Liquibase no evento `ERROR`, com o changeset; (c) lock de changelog preso detectável; (d) credencial de runtime errada detectada na subida local, que hoje termina verde com readiness `503`; (e) ciclo de reinício visível sem consultar `restartCount` | OBS-02 | `Concluído` | **Implementado em 2026-12-26** (branch `feat/observability-stack`, [observabilidade](operations/OBSERVABILITY.md)). (a) `401` achado no Tempo pelo correlation id (atributo `nexus.correlation_id`, nunca rótulo de métrica) e contado por código; (b) e (d) resolvidos pelo `GOV-36`; (e) alerta `NexusRestartLoop` e painel de tempo no ar; (c) **resolvido**: `NexusMigrationLockHeld`, pela função restrita `lookup.migration_lock_held()`, que devolve só um booleano. **Correções de 2026-12-26** (branch `fix/backend-closure`): `NexusTelemetryMissing` dispara em cerca de 3 min (eram mais de 8); a primeira rajada de recusas depois da subida é contada; a pilha se vigia (`NexusObservabilityTargetDown`, `NexusTelemetryDataLost`); o laboratório prepara os próprios dados. Dez alertas, cada um com runbook, cenários sintéticos que disparam e que ficam em silêncio (`AlertRulesIntegrationTest`) e disparo real medido (`scripts/observability-alerts-demo.sh`; tempos na [observabilidade](operations/OBSERVABILITY.md), seção 5). Alerta disparado não é notificação entregue: não há canal configurado. **Aceito em 2026-12-27** pelo responsável, mantendo documentadas três limitações: nenhuma notificação externa está configurada, o próprio Prometheus não é vigiado por outro sistema, e a recuperação do alerta de reinício ainda não foi medida. **Precisão registrada em 2026-12-27:** a tabela de tempos da observabilidade (seção 5.1) traz uma observação dessa recuperação (691 s depois da última subida, na repetição sobre a `main`), anterior ao aceite; o que continua faltando é o laboratório conferi-la, porque `scripts/observability-alerts-demo.sh` só verifica o disparo de `NexusRestartLoop` |
 | SEC-01 | Modelo de ameaças mantido | Atualizado a cada capacidade | — | `Em andamento` | Versão inicial em [`security/threat-model/`](security/threat-model/README.md). **Revisado contra o código em 2026-12-26** (branch `fix/backend-closure`): 17 ameaças com controle já implementado, e uma com controle parcial, ainda diziam "Planejado", e faltavam o operador da plataforma, a API de integração, o job de migração e a telemetria (T-30 a T-34). Cada controle cita o teste que o prova. **Depende de capacidade futura:** ameaças de pagamentos (`PAY`), das páginas (`WEB`) e do P1 |
 | SEC-02 | Headers, limites de corpo e rate limiting | Verificados por teste | WEB-10 | `Concluído` | **Aceito pelo responsável em 2026-12-26**, depois da conferência dos critérios (PR de correções `fix/backend-closure`). **Implementado em 2026-12-26** (branch `feat/http-abuse-protection`; dependência de `WEB-10` reduzida ao que é de página, que fica no `WEB-11`). Limitação por chamador em dois estágios, chaves por identidade e nunca por organização, `429 request.rate_limited` com `Retry-After` ([ADR-019](adr/ADR-019-http-rate-limiting.md), aceito para uma instância, com revisão obrigatória antes de escalar); limite de corpo de 64 KB com `413 request.body_too_large`, declarado ou chunked; CSP de API, `Referrer-Policy` e `Cross-Origin-Resource-Policy` em todas as cadeias; sessão de login não concluído com 30 min em vez de 8 h. Provas: 19 testes unitários, 13 de integração novos, 4 superfícies de headers, 5 mutações reprovadas, laboratório `scripts/http-abuse-protection-demo.sh` com o Keycloak real. **Limite de criação de organizações decidido em 2026-12-26:** rajada de 5 e reposição de 10 por hora; `ProductionRateLimitsIntegrationTest` (5) prova esgotamento, `Retry-After`, recuperação, concorrência e isolamento com os valores do `application.yaml` empacotado. [Proteção da borda HTTP](security/RATE_LIMITING.md) |
@@ -1299,6 +1300,79 @@ histórico tem teste de módulo, mas não foi observada em navegador (no Chromiu
 não é restaurada desse cache); a revisão independente não cobriu o CSS nem a documentação. O que não foi executado está na tabela
 "Não executado".
 
+### Tratamento operacional dos pagamentos (`PAY-06`)
+
+Branch `feat/payment-operational-treatment`, criada da `main` em `d78cb9c` (merge do PR 114). O que a plataforma não
+resolve sozinha passa a ter um procedimento auditado: um operador apura no painel do provedor e registra aqui o que foi
+feito. **Nenhum ato move dinheiro, confirma um pagamento ou ativa o PRO.** Não há tela nem rota nova. O único provedor
+continua simulado. O desenho: [pagamentos](architecture/PAYMENTS.md), seção 4.6; o procedimento:
+[runbook](operations/runbooks/payment-treatment.md); o que mudou no backend: [auditoria](BACKEND_AUDIT.md), seção 13.17.
+
+| O que foi pedido | Onde está |
+|---|---|
+| Estorno e chargeback: procedimento operacional auditado no P0, sem movimentar dinheiro real | `record_payment_reversal`: o pagamento continua confirmado, porque foi, e o período do PRO que ele comprou é interrompido na hora. Projetos e dados ficam; a organização volta ao limite do FREE |
+| Pagamento tardio: alertar e encaminhar para tratamento operacional | `NexusPaymentDivergenceUntreated` acende quando a divergência é gravada e só apaga quando alguém registra o que fez do dinheiro |
+| Pagamento duplicado: encaminhar para procedimento de devolução | A divergência entra na lista do operador, que devolve no provedor e registra. O plano em vigor, que é de outro pagamento, não é tocado |
+| Cartão cuja resposta se perdeu (limite declarado na primeira parte) | O operador informa a cobrança achada, e a aplicação pergunta ao provedor sobre ela; ou declara que não houve cobrança, e a organização volta a poder contratar |
+| Privilégios mínimos, sem superusuário, operador identificado (`GOV-35`) | Duas roles próprias, separadas das de suspensão de organizações. Quem age é o login da sessão, nunca um argumento. A role só consegue gravar `CANCELED` num pagamento e `SUSPENDED` num período |
+| Nada financeiro na auditoria geral | Os quatro eventos financeiros novos são gravados e nunca devolvidos. Só `subscription.suspended` aparece, sem o motivo |
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Backend | `./gradlew clean check --no-build-cache` | 3.905 testes, 0 falhas, 0 ignorados: 2.144 unitários e de arquitetura, 1.761 de integração. Eram 3.837 na entrega anterior do backend |
+| Tratar em PostgreSQL real, pelos blocos do próprio runbook | `PaymentTreatmentIntegrationTest` | 39 execuções aprovadas: cada ato e cada recusa, atomicidade com a auditoria, grupos separados, nenhum acesso direto às tabelas, cinco corridas entre operadores, confirmação e criação de projetos |
+| Privilégio efetivo de cada role e função | `EffectivePrivilegeInventoryIntegrationTest`, `OperatorAccessCatalogIntegrationTest` | Iguais ao inventário aprovado |
+| Banco que já existe | PostgreSQL provisionado e migrado pela `main`, depois atualizado com o bloco do [runbook](operations/runbooks/migration-failure.md) | O job para antes de alterar qualquer coisa enquanto faltam as duas roles; com elas, aplica os 14 changesets (100 no total). O catálogo fica igual ao de um banco criado do zero: 527 linhas, nenhuma diferença. Medido antes da revisão, que depois só mudou o corpo de uma função e um limite de espera |
+| Alertas | `promtool test rules` | 27 cenários, 14 alertas |
+| Tempo real dos alertas | `scripts/observability-alerts-demo.sh treatment` | Duas medições, a segunda com o código final. Consultas que falham: 21 s e 29 s (esperado 5 a 75). Divergência sem tratamento: 24 s e 21 s (até 75), e apagou 16 s e 15 s depois do tratamento |
+| Mutações | Um defeito por vez em cópias do código e da migration | 75 defeitos introduzidos, 75 detectados. Cinco só passaram a ser detectados com testes escritos depois de a execução mostrar a falta |
+| Interface | `npm run lint`, `npm test`, `npm run e2e` | Lint sem achados; 1.820 testes de módulos; navegador com 1.367 aprovados, 233 ignorados e 2 falhas na suíte completa. As duas eram o mesmo teste, no desktop e no telefone: ele conta as ações do filtro da auditoria, que ganhou uma. Corrigida a contagem, as 81 execuções da página passaram |
+| Recuperação | `scripts/operations/recovery-lab.sh` | 39 verificações aprovadas no banco restaurado, duas novas, e 19 recusas pela causa esperada, uma nova: restore que perdeu o evento de auditoria de um tratamento ([runbook](operations/runbooks/database-recovery.md)) |
+| Ambiente real em volume novo | Imagens construídas desta árvore, `scripts/smoke-test.sh` e `npm run e2e:runtime` | 64 verificações do smoke test e 54 de 54 cenários de navegador com o Keycloak. A consulta de divergências do [runbook](operations/runbooks/payment-without-outcome.md) foi executada à parte e mostrou só a não tratada |
+
+**Decisões que tomei, para o seu aceite:**
+
+1. **Dois PRs pequenos.** Este traz o tratamento; o próximo traz a auditoria automática do fim do PRO. O `PAY-06` só termina
+   com os dois.
+2. **Tratar pagamentos e suspender organizações são autorizações separadas.** A mesma pessoa pode ter as duas, dadas uma
+   a uma.
+3. **`subscription.suspended` aparece para o Proprietário e o Administrador** como "A equipe que opera o Nexus interrompeu
+   o plano PRO", sem dizer por quê. O motivo é financeiro, e o Administrador não vê nada financeiro.
+4. **Mais uma função restrita que lista linhas de várias organizações**, que a aplicação não executa. Entra na mesma
+   confirmação pendente da emenda ao [ADR-013](adr/ADR-013-lookup-function-ownership.md).
+5. **O Pix encerrado sem pagamento é consultado ao menos uma vez por hora durante as 24 horas.** Antes a espera dobrava.
+   São cerca de 25 consultas por Pix não pago, em vez de seis; em troca, o dinheiro tardio aparece em até uma hora.
+
+**Continuam em aberto, e são suas** ([ADR-012](adr/ADR-012-subscription-expiration-and-reversals.md)): se um período
+interrompido pode voltar, e se uma contestação deve impedir nova contratação. Hoje a resposta é não, para as duas.
+
+**Defeitos encontrados antes da entrega, por mim:** os runbooks não diziam o formato do identificador do operador, e o
+cadastro era recusado; os títulos de dois painéis do Grafana saíam cortados; e um teste dependia da ordem física das linhas no
+banco. O laboratório de recuperação achou um erro de SQL na verificação nova, e mostrou que quatro dos seus controles
+aceitavam uma verificação quebrada como se fosse uma recusa: agora toda recusa exige a sua causa. As mutações mostraram
+ainda cinco regras sem teste; o código estava certo, e as cinco ganharam um. As duas que mais importam: dois operadores
+que tratam divergências do mesmo pagamento ao mesmo tempo, sem que ninguém o encerre, e a contestação de um pagamento
+antigo, que não pode interromper o PRO comprado depois.
+
+**Revisão independente** (leitura do código, da migration, dos alertas, dos scripts e dos documentos, sem executar nada):
+14 achados e três detalhes, nenhum bloqueador nem grave. Não achou forma de um operador confirmar um pagamento, iniciar um plano ou agir
+em outra organização. Cada achado foi conferido no código antes de corrigir.
+
+| Severidade | Achado | Tratamento |
+|---|---|---|
+| Média | Um dos changesets alterava uma tabela existente sem limite de espera pela trava: a migração poderia esperar para sempre por uma sessão aberta | Limite de 5 s, como nos demais |
+| Média | Dinheiro que só aparece depois da última pergunta não tinha como ser registrado, e o runbook dizia que ele viraria divergência | O operador informa de novo a cobrança que o pagamento já tem, e a aplicação pergunta outra vez. O provedor continua decidindo. Um pagamento em aberto que o provedor nunca resolve segue sem saída por aqui, agora declarado |
+| Média | O alerta das consultas que falham não veria um Pix encerrado cuja resposta nunca pôde ser aplicada: as consultas ficavam a mais de três horas uma da outra | A espera passou a ter o teto de uma hora também depois do encerramento |
+| Baixa | O runbook mandava avisar a organização de que podia contratar mesmo quando nada tinha mudado para ela, e não dizia o que fazer de uma cobrança em análise que depois é recusada | Textos corrigidos |
+| Baixa | A consulta de diagnóstico misturava divergências já tratadas e lia valores com o superusuário | Mostra só as não tratadas, sem valores, e aponta para as consultas do operador |
+| Baixa | Dois textos diziam que o Proprietário vê a devolução no próprio pagamento, e ele não vê | Corrigidos; o limite está declarado em [pagamentos](architecture/PAYMENTS.md), seção 4.7 |
+| Baixa | Informar uma cobrança e encerrar antes da resposta deixa o cliente sem o PRO e com dinheiro a devolver | Aviso no runbook. Nada se perde: vira divergência, e há teste |
+| Baixa | Uma linha da tabela de esperas, dois Javadocs, uma contagem e um link | Corrigidos |
+
+**Limitações conhecidas:** o painel do provedor não foi exercitado, porque depende da conta de homologação (`EXT-03`). A
+plataforma não avisa a organização de que o plano foi interrompido; o runbook manda avisar o Proprietário. Uma devolução feita
+no provedor e não registrada aqui não é percebida. Continuam abertos o `R-19` e o `R-20`.
+
 ### Reconciliação dos pagamentos sem desfecho (`PAY-06`, primeira parte)
 
 Branch `feat/payment-reconciliation`, criada da `main` em `b59798d` (merge do PR 112). Uma contratação passa a chegar
@@ -1321,7 +1395,7 @@ Até aqui, confirmar existia e nada confirmava. O único provedor continua simul
 | Verificação | Comando | Resultado |
 |---|---|---|
 | Backend | `./gradlew clean check --no-build-cache` | **3.837 testes, 0 falhas, 0 ignorados** (eram 3.729): 2.119 unitários e de arquitetura, 1.718 de integração com PostgreSQL real; formatação e SBOM no mesmo comando |
-| Reconciliar em PostgreSQL real | `PaymentReconciliationIntegrationTest`, `PaymentReconciliationJobIntegrationTest`, `OverduePaymentsGaugeIntegrationTest` | 22 + 2 + 2 execuções aprovadas: duas instâncias sobre a mesma fila, queda no meio, pagamento que não pode ser lido, Pix vencido, dinheiro tardio, cartão nunca encerrado pelo tempo, isolamento |
+| Reconciliar em PostgreSQL real | `PaymentReconciliationIntegrationTest`, `PaymentReconciliationJobIntegrationTest`, `OverduePaymentsGaugeIntegrationTest` (hoje `PaymentsAwaitingAttentionGaugesIntegrationTest`) | 22 + 2 + 2 execuções aprovadas: duas instâncias sobre a mesma fila, queda no meio, pagamento que não pode ser lido, Pix vencido, dinheiro tardio, cartão nunca encerrado pelo tempo, isolamento |
 | Custo das consultas da rotina | `RuntimeQueryPlansIntegrationTest` | Com 300 consultas vencidas, a rodada lê as 20 que devolve; a contagem do alerta lê só os pagamentos em aberto |
 | Alertas | `promtool test rules` | 23 cenários, 12 alertas |
 | Tempo real dos alertas | `scripts/observability-alerts-demo.sh payments` | Rodado duas vezes. Pagamento sem desfecho: disparou em 323 s e 340 s (esperado 300 a 350). Rotina parada: 620 s e 622 s (esperado 570 a 660). Os dois apagaram depois da recuperação, e o pagamento foi confirmado sem ninguém tocar nele |
@@ -1355,14 +1429,15 @@ Cada um foi conferido no código, ou medido, antes de corrigir.
 | Média | Um pagamento que não pudesse ser lido voltava em primeiro lugar a cada rodada. Vinte deles parariam a fila de todos, com a rotina contada como saudável | É adiado por um minuto em outra transação, provado em PostgreSQL real |
 | Média | O runbook lia dinheiro que não confere como "o provedor ainda não decidiu" | Causa, consulta de divergências e a orientação de não pedir novo pagamento foram acrescentadas |
 | Média | A regra de arquitetura fechava o contexto sem pessoa, mas um controller podia chamar a rotina, que o obtém | A rotina é citada pelo nome e só o agendador pode chamá-la, com três violações de prova |
-| Baixa | Falha repetida ao aplicar a resposta não tem alerta próprio | Limite declarado; o alerta entra na segunda parte, com o de divergência |
+| Baixa | Falha repetida ao aplicar a resposta não tem alerta próprio | Limite declarado. Resolvido pelo [tratamento operacional](#tratamento-operacional-dos-pagamentos-pay-06), com alerta próprio |
 | Baixa | O painel mostrava `0` com o banco sem responder | **Reproduzido** no Grafana. Passou a mostrar "Sem resposta" |
 | Baixa | Dois links e uma tabela quebrados, uma contagem de alertas antiga, um Javadoc que ficou falso e quatro textos que prometiam mais que o código sobre duas instâncias | Corrigidos |
 
-**Limitações conhecidas:** um cartão cuja resposta de criação se perdeu continua bloqueando a organização e mantém o
-alerta aceso, até a segunda parte do `PAY-06`. Uma divergência ainda deixa só um `WARN` e o evento de auditoria. As
-perguntas de uma rodada são feitas em sequência, então um provedor lento atrasa a fila de todos. Nada foi provado no
-PagBank (`EXT-03`). Continuam abertos o `R-19` e o `R-20`.
+**Limitações conhecidas desta parte:** um cartão cuja resposta de criação se perdeu continua bloqueando a organização e
+mantém o alerta aceso, e uma divergência deixa só um `WARN` e o evento de auditoria. As duas foram resolvidas pelo
+[tratamento operacional](#tratamento-operacional-dos-pagamentos-pay-06). As perguntas de uma rodada são feitas em
+sequência, então um provedor lento atrasa a fila de todos. Nada foi provado no PagBank (`EXT-03`). Continuam abertos o
+`R-19` e o `R-20`.
 
 ### Confirmação do pagamento e ativação do PRO (`PAY-04`)
 
@@ -2418,6 +2493,22 @@ na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
 
+### Verificação da `main` depois do PR 114
+
+Sobre `d78cb9c`, merge da correção da linha de seções no telefone (`fix/section-nav-late-typeface`) feito pelo
+responsável em 2026-12-29.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff 6da9e9e origin/main` | Vazio: a `main` é igual ao último commit revisado no PR 114 |
+| Pipeline do commit de merge | GitHub Actions, check runs de `d78cb9c` | [`CI`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52627862325) e [`CodeQL`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52627862280): 10 de 10 com sucesso |
+| O job que tinha falhado no merge do PR 113 | `Frontend lint, tests and build` | 1.369 testes de navegador aprovados, 233 ignorados, 0 falhas |
+| O job que não tinha rodado | `Container image, vulnerability scan and smoke test` | Imagem construída e verificada; smoke test com 64 verificações `PASS` |
+| PRs abertos | `GET /pulls?state=open` | Nenhum no momento da verificação |
+
+Com isso a `main` volta a ter o pipeline verde, agora com a reconciliação dos pagamentos (PR 113), cuja imagem
+não tinha sido verificada no próprio merge. Os indicadores do projeto não mudam.
+
 ### Verificação da `main` depois do PR 113
 
 Sobre `6f5acb0`, merge da reconciliação dos pagamentos sem desfecho (`feat/payment-reconciliation`, primeira
@@ -2452,7 +2543,8 @@ segura a fonte, usa uma reserva mais estreita, confere que a linha de fato alarg
 | Navegador sobre o build | Os projetos de `npm run e2e`: desktop e telefone | **1.369 aprovados, 233 ignorados, 0 falhas** (eram 1.368 e 232: o teste novo roda no telefone e é pulado no desktop) |
 
 O job que falhou não foi reexecutado: uma segunda execução verde não corrigiria a causa e apagaria da página do
-commit o sinal do defeito. A imagem e o smoke test da `main` voltam a rodar no merge desta correção.
+commit o sinal do defeito. A imagem e o smoke test da `main` voltaram a rodar no merge desta correção
+([verificação](#verificação-da-main-depois-do-pr-114)).
 
 A primeira parte do `PAY-06` fica em `main` até o aceite do responsável; o item continua `Em andamento` até a
 segunda parte. Os indicadores do projeto não mudam por causa do merge.
@@ -2891,7 +2983,7 @@ Branch `feat/platform-operator-role`, criada da `main` em `23e56ac` (merge do PR
 | Verificação | Comando | Resultado |
 |---|---|---|
 | Procedimento e identidade | `OrganizationSuspensionIntegrationTest` (14) | Operador = login da sessão; membro do grupo sem registro, registro desativado, login desativado e administrador com `SET ROLE` recusados; operador sem acesso direto a tabela nenhuma nem objeto temporário; dois operadores ao mesmo tempo serializam; a desativação espera a mudança em andamento; falha na auditoria desfaz tudo; runtime sem `EXECUTE` em nenhuma das três funções |
-| Privilégios exatos | `LifecycleAccessCatalogIntegrationTest` (4), inventário de privilégios efetivos, verificadores de catálogo | Exatamente o declarado para `nexus_lifecycle`, nos dois sentidos; funções `SECURITY DEFINER` com `search_path` fixo, `EXECUTE` só para `nexus_platform_operator` |
+| Privilégios exatos | `LifecycleAccessCatalogIntegrationTest` (4; hoje `OperatorAccessCatalogIntegrationTest`), inventário de privilégios efetivos, verificadores de catálogo | Exatamente o declarado para `nexus_lifecycle`, nos dois sentidos; funções `SECURITY DEFINER` com `search_path` fixo, `EXECUTE` só para `nexus_platform_operator` |
 | Mutações | Cinco, cada uma revertida | `current_user` no lugar de `session_user`, sem trava do operador, `EXECUTE` para a runtime: reprovadas. Sem o filtro por login: equivalente (a política de trava só alcança o próprio login). Sem as duas barreiras: reprovada |
 | Upgrade de banco existente | Compose criado antes do `GOV-35` | Migração interrompida pela precondição, 0 changesets aplicados e lock livre; passo do runbook de falha de migração executado literalmente; 65 → 69 changesets |
 | Runbook com `psql` real | Blocos extraídos do runbook | Administrador cadastra em transação única; operador suspende, consulta, é recusado ao ler `tenants` direto, reativa e lê o histórico com o próprio `handle`; administrador desativa; o login desativado não entra; auditoria com `PLATFORM_OPERATOR` |

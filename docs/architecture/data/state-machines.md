@@ -131,6 +131,10 @@ Regras adicionais:
   valor ou moeda diferentes dos cobrados, que nunca confirmam o pagamento, e para uma **segunda
   cobrança que o provedor tenha criado para o mesmo pagamento**, em qualquer estado. O mesmo dinheiro
   é registrado uma vez só, com o primeiro motivo.
+- **Uma pessoa só leva um pagamento a `CANCELED`, e em dois casos** (`PAY-06`): um cartão cuja resposta se perdeu e que o
+  painel do provedor mostra não cobrado, ou uma cobrança em aberto cujo dinheiro não conferia e já foi tratado. Nenhum
+  operador confirma: a policy do banco recusa
+  ([pagamentos](../PAYMENTS.md), seção 4.6).
 - **`PROCESSING` bloqueia nova tentativa** que possa gerar outra cobrança até a reconciliação
   concluir.
 - **Ativação do PRO** ocorre na mesma transação da transição para `CONFIRMED`.
@@ -142,8 +146,9 @@ Limitações:
   [seção 4 do ADR-007](../../adr/ADR-007-payment-integration-strategy.md), validada na
   documentação oficial em 2026-12-20 e ainda não provada em sandbox. Nenhum estado do provedor é
   afirmado aqui.
-- Estorno e chargeback acontecem **depois** de `CONFIRMED` e não são estados desta máquina. No P0 o
-  tratamento é um procedimento operacional auditado (`GOV-39`); o comportamento-alvo da automação está
+- Estorno e chargeback acontecem **depois** de `CONFIRMED` e não são estados desta máquina: o pagamento continua
+  confirmado, e o fato fica em `payment_treatments`. No P0 quem o registra é um operador, por um procedimento
+  auditado (`GOV-39`, `PAY-06`); o comportamento-alvo da automação está
   no [ADR-012](../../adr/ADR-012-subscription-expiration-and-reversals.md). Sem ela o sistema não está
   financeiramente pronto para produção.
 
@@ -248,7 +253,7 @@ stateDiagram-v2
 | Status armazenado | Significado | Quem grava |
 |---|---|---|
 | `ACTIVE` | Assinatura válida. FREE no provisionamento; PRO na confirmação de um pagamento. Uma assinatura PRO vale como PRO somente enquanto `starts_at <= agora < ends_at` | Provisionamento e ativação por pagamento `CONFIRMED` |
-| `SUSPENDED` | Benefício PRO bloqueado por decisão operacional ou financeira: estorno ou chargeback confirmado. Vale o limite FREE. Suspender a organização **não** leva a este status | Tratamento de estorno e chargeback, posterior ao P0 (até lá, manual por runbook) |
+| `SUSPENDED` | Benefício PRO bloqueado por decisão operacional ou financeira: estorno ou chargeback confirmado. Vale o limite FREE. Suspender a organização **não** leva a este status | O registro de uma devolução ou contestação por um operador ([runbook](../../operations/runbooks/payment-treatment.md), `PAY-06`). A aplicação não tem esse privilégio |
 
 **Plano efetivo** — **DERIVADO**: não é coluna nem status; é calculado no PostgreSQL a cada
 decisão de quota, sob o lock de `usage`.
@@ -288,7 +293,7 @@ Cinco situações parecidas no nome e diferentes no efeito (decisão `GOV-15`, 2
 | Conceito | Onde vive | Gatilho | Efeito no acesso | Efeito no plano e na quota | Efeito nos dados | Como se sai |
 |---|---|---|---|---|---|---|
 | **Organização suspensa** | Aggregate `Organization`; `tenants.status = 'SUSPENDED'`; **armazenado**; módulo `organizations` | Procedimento `change_organization_status`, executado pelo operador da plataforma por runbook (`GOV-21`, `ORG-04`) | Toda operação de negócio da organização negada com `403` e `code` específico. Restam a autenticação e a lista de organizações da identidade | Nenhum: a assinatura não muda e o período segue o calendário (`GOV-21`) | Preservados; nada é excluído ou arquivado | Reativação: `SUSPENDED → ACTIVE` |
-| **Assinatura suspensa** | Aggregate `Subscription`; `subscriptions.status = 'SUSPENDED'`; **armazenado**; módulo `entitlements` | Estorno ou chargeback confirmado por consulta autenticada ao provedor (posterior ao P0) | Nenhum bloqueio: a organização continua `ACTIVE` | Plano efetivo FREE (5). Criação de projeto bloqueada enquanto os ativos forem 5 ou mais | Preservados; projetos e tarefas continuam legíveis e editáveis | Não definido se a mesma assinatura volta a `ACTIVE`; pela regra atual, uma nova contratação confirmada cria outro período (ponto a confirmar 7) |
+| **Assinatura suspensa** | Aggregate `Subscription`; `subscriptions.status = 'SUSPENDED'`; **armazenado**; módulo `entitlements` | Estorno ou chargeback conferido no provedor e registrado por um operador (`PAY-06`); a detecção automática é posterior ao P0 | Nenhum bloqueio: a organização continua `ACTIVE` | Plano efetivo FREE (5). Criação de projeto bloqueada enquanto os ativos forem 5 ou mais | Preservados; projetos e tarefas continuam legíveis e editáveis | Não definido se a mesma assinatura volta a `ACTIVE`; pela regra atual, uma nova contratação confirmada cria outro período (ponto a confirmar 7) |
 | **Assinatura expirada** | **Derivado, não armazenado**: a linha continua `ACTIVE` com `ends_at` no passado; calculado por `entitlements` | Passagem do tempo: `agora >= ends_at`. Sem rotina | Nenhum bloqueio | Plano efetivo FREE (5). Criação de projeto bloqueada enquanto os ativos forem 5 ou mais | Preservados; nada é excluído ou arquivado; o vencimento é registrado na auditoria | Nova contratação confirmada: o período começa na confirmação. Arquivar projetos libera a criação dentro do FREE |
 | **Pagamento pendente** | Aggregate `Payment`; `payments.status` em `CREATED`, `AWAITING_PAYMENT` ou `PROCESSING`; **armazenado**; módulo `payments` | Cobrança criada e ainda sem resultado final | Nenhum | Plano vigente preservado; o PRO não é ativado. Uma cobrança em aberto por organização (ADR-007) | Nenhum | Confirmação verificada no provedor, recusa, expiração ou cancelamento |
 | **Pagamento recusado** | Aggregate `Payment`; `payments.status = 'DECLINED'`; **armazenado**, terminal; módulo `payments` | Recusa do provedor ou do emissor, verificada | Nenhum | Plano vigente preservado; nenhuma assinatura é criada ou alterada | Nenhum; o evento é auditado | Terminal. Uma nova cobrança pode ser criada, com outra chave de idempotência e, se o OWNER quiser, outro meio |
@@ -316,7 +321,7 @@ recusado.
    ([ADR-012](../../adr/ADR-012-subscription-expiration-and-reversals.md)).
 7. **Saída de uma assinatura `SUSPENDED`.** Não decidido se a mesma assinatura pode voltar a
    `ACTIVE` (por exemplo, disputa revertida) nem se uma nova contratação deve ser bloqueada
-   depois de um chargeback.
+   depois de um chargeback. Até a decisão, a implementação responde não às duas.
 8. ~~Confirmação de um pagamento durante a suspensão da organização~~: decidido no `GOV-39`: o
    pagamento válido é confirmado e o período ativado, com o bloqueio preservado. O registro de
    vencimento durante a suspensão segue a mesma lógica: é do sistema, e não uma operação da

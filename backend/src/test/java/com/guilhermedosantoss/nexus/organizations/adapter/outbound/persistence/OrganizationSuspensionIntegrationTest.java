@@ -7,6 +7,7 @@ import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRep
 import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationRepository;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import com.guilhermedosantoss.nexus.testsupport.AuditTrailFault;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PlatformOperators;
 import com.guilhermedosantoss.nexus.testsupport.PlatformOperators.Operator;
@@ -17,7 +18,6 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -316,40 +316,11 @@ class OrganizationSuspensionIntegrationTest {
   /** No state change without its audit event: a failing audit insert undoes everything. */
   @Test
   void aFailingAuditInsertRollsBackTheWholeChange() throws SQLException {
-    // A fault injected for this organization only: the audit insert of the procedure fails. The
-    // trigger and its function are fixed text; the organization is named in a control table and
-    // bound as a parameter, so no statement is built from a value.
-    try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser();
-        Statement statement = admin.createStatement()) {
-      statement.execute("create table public.test_audit_fault (tenant_id uuid primary key)");
-      statement.execute(
-          // SECURITY DEFINER: the audit insert runs as the owner of the lifecycle functions, which
-          // must not need any privilege on this test table.
-          "create function public.test_audit_fault() returns trigger language plpgsql"
-              + " security definer set search_path = pg_catalog as $$"
-              + " begin if exists (select 1 from public.test_audit_fault f"
-              + " where f.tenant_id = new.tenant_id) then raise exception 'audit unavailable';"
-              + " end if; return new; end $$");
-      statement.execute(
-          "create trigger test_audit_fault before insert on public.audit_events"
-              + " for each row execute function public.test_audit_fault()");
-      try (PreparedStatement fault =
-          admin.prepareStatement("insert into public.test_audit_fault (tenant_id) values (?)")) {
-        fault.setObject(1, a.value());
-        fault.executeUpdate();
-      }
-    }
-    try {
-      assertThatThrownBy(() -> suspend(a, "TERMS_VIOLATION"))
-          .hasMessageContaining("audit unavailable");
-    } finally {
-      try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser();
-          Statement statement = admin.createStatement()) {
-        statement.execute("drop trigger test_audit_fault on public.audit_events");
-        statement.execute("drop function public.test_audit_fault()");
-        statement.execute("drop table public.test_audit_fault");
-      }
-    }
+    AuditTrailFault.during(
+        a,
+        () ->
+            assertThatThrownBy(() -> suspend(a, "TERMS_VIOLATION"))
+                .hasMessageContaining(AuditTrailFault.MESSAGE));
 
     assertThat(status(a)).isEqualTo("ACTIVE null null 0");
     assertThat(history(a)).isEmpty();

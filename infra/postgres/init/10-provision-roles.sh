@@ -25,6 +25,15 @@
 #                   else. Each operator has an individual login role, member of this group, created
 #                   by the administrator through the runbook; the functions identify the operator
 #                   by that login (session_user), never by an argument.
+#   nexus_payment_operations
+#                   NOLOGIN owner of the SECURITY DEFINER functions with which a person treats a
+#                   payment that the platform could not settle (PAY-06, GOV-39). It may record what
+#                   was done, cancel a payment and suspend the period that a payment bought; it can
+#                   never confirm a payment nor start a period.
+#   nexus_payment_operator
+#                   NOLOGIN group of the operators who treat payments: EXECUTE on those functions
+#                   and nothing else. Apart from nexus_platform_operator, so that treating payments
+#                   and suspending organizations are given to a person one by one.
 set -eu
 
 : "${NEXUS_DB_MIGRATOR_PASSWORD:?NEXUS_DB_MIGRATOR_PASSWORD must be set}"
@@ -72,6 +81,14 @@ grant nexus_lifecycle to nexus_migrator with inherit false, set true;
 create role nexus_platform_operator nologin
   nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
 
+-- Treatment of payments (PAY-06, GOV-39): the same arrangement, with roles of its own.
+create role nexus_payment_operations nologin
+  nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+grant nexus_payment_operations to nexus_migrator with inherit false, set true;
+
+create role nexus_payment_operator nologin
+  nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+
 -- Schema of the restricted lookups that run before a tenant context exists (ADR-013, ISO-03).
 -- Created here because creating a schema needs CREATE on the database, which the migration role
 -- deliberately lacks; it is owned by the migration role so that every later change (functions,
@@ -84,15 +101,15 @@ create schema lookup authorization nexus_migrator;
 -- holds only read-only functions, a rule the build enforces. It holds exactly one function.
 create schema identity_profile authorization nexus_migrator;
 
--- Only the two login roles and the operators' group may connect; PUBLIC loses CONNECT and
+-- Only the two login roles and the operators' groups may connect; PUBLIC loses CONNECT and
 -- TEMPORARY on the application database and CONNECT on the maintenance databases, so the
 -- application roles cannot open a session anywhere else in the cluster. Superusers are not
 -- affected.
 select format('revoke all on database %I from public', current_database()) \gexec
 revoke connect on database postgres from public;
 revoke connect on database template1 from public;
-select format('grant connect on database %I to nexus_migrator, nexus_app, nexus_platform_operator',
-              current_database()) \gexec
+select format('grant connect on database %I to nexus_migrator, nexus_app,'
+              ' nexus_platform_operator, nexus_payment_operator', current_database()) \gexec
 
 -- Migrations own the schema so they can create objects and manage its privileges.
 alter schema public owner to nexus_migrator;

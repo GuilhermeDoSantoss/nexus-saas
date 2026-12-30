@@ -128,6 +128,11 @@ stateDiagram-v2
 - Estornos e chargebacks: no P0, **procedimento operacional auditado**, sem automação e sem movimentar
   dinheiro real. O comportamento-alvo está no ADR-012, e o sistema não está financeiramente pronto
   para produção sem ele.
+- **O que uma pessoa registra passa só pelas funções do operador** (`PAY-06`,
+  `docs/operations/runbooks/payment-treatment.md`): login individual, uma transação com a auditoria, registro que não se
+  altera, sem texto livre. Nenhuma função nova pode confirmar um pagamento nem ativar ou devolver um período: as
+  policies de `nexus_payment_operations` só aceitam `CANCELED` e `SUSPENDED`, e afrouxá-las exige ADR. O que o operador
+  diz sobre uma cobrança é alegação: só a resposta do provedor muda o pagamento.
 
 ### Mapeamento com o provedor
 

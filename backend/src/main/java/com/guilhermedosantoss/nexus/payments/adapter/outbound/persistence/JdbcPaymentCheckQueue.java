@@ -3,8 +3,11 @@ package com.guilhermedosantoss.nexus.payments.adapter.outbound.persistence;
 import com.guilhermedosantoss.nexus.payments.application.dto.DuePayment;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
+import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -36,7 +39,7 @@ final class JdbcPaymentCheckQueue implements PaymentCheckQueue {
 
   private static final String TAKE =
       """
-      select clock_timestamp()
+      select clock_timestamp() as taken_at, located_charge, located_at
         from public.payment_checks
        where tenant_id = :tenantId and payment_id = :paymentId
          and next_check_at <= clock_timestamp()
@@ -63,6 +66,7 @@ final class JdbcPaymentCheckQueue implements PaymentCheckQueue {
       update public.payment_checks
          set next_check_at = null
        where tenant_id = :tenantId and payment_id = :paymentId
+         and next_check_at = :scheduled
       """;
 
   // A null next_check_at compares as unknown, so a payment with nothing to find out stays that way.
@@ -102,11 +106,22 @@ final class JdbcPaymentCheckQueue implements PaymentCheckQueue {
   }
 
   @Override
-  public Optional<Instant> take(TenantId tenantId, PaymentId paymentId) {
+  public Optional<TakenCheck> take(TenantId tenantId, PaymentId paymentId) {
     return on(TAKE, tenantId, paymentId)
-        .query(OffsetDateTime.class)
-        .optional()
-        .map(OffsetDateTime::toInstant);
+        .query((row, number) -> new TakenCheck(instant(row, "taken_at"), located(row)))
+        .optional();
+  }
+
+  /** The two columns are filled together, by a constraint of the table. */
+  private static Optional<LocatedCharge> located(ResultSet row) throws SQLException {
+    String charge = row.getString("located_charge");
+    return charge == null
+        ? Optional.empty()
+        : Optional.of(new LocatedCharge(new ProviderReference(charge), instant(row, "located_at")));
+  }
+
+  private static Instant instant(ResultSet row, String column) throws SQLException {
+    return row.getObject(column, OffsetDateTime.class).toInstant();
   }
 
   @Override
@@ -124,8 +139,8 @@ final class JdbcPaymentCheckQueue implements PaymentCheckQueue {
   }
 
   @Override
-  public void finish(TenantId tenantId, PaymentId paymentId) {
-    on(FINISH, tenantId, paymentId).update();
+  public void finish(TenantId tenantId, PaymentId paymentId, Instant scheduled) {
+    on(FINISH, tenantId, paymentId).param("scheduled", scheduled.atOffset(ZoneOffset.UTC)).update();
   }
 
   @Override

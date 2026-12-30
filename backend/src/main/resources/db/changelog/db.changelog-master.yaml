@@ -71,3 +71,5 @@ databaseChangeLog:
       file: db/changelog/audit/audit-events-system-actor.sql
   - include:
       file: db/changelog/payments/payment-checks.sql
+  - include:
+      file: db/changelog/payments/payment-treatments.sql
