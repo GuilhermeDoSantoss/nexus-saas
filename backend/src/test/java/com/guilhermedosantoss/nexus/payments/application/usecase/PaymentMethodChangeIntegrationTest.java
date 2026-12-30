@@ -8,6 +8,8 @@ import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.Simulated
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
+import com.guilhermedosantoss.nexus.payments.application.dto.NotificationOutcome;
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentNotification;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
@@ -28,6 +30,7 @@ import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
@@ -87,16 +90,20 @@ class PaymentMethodChangeIntegrationTest extends PaymentJourney {
 
   /**
    * "Pendente" não garante que o Pix nunca será pago. Ele fica como estava, continua na fila da
-   * reconciliação, e quando o provedor o encerra a organização pode escolher outro método.
+   * reconciliação, e quando o provedor o encerra a organização pode escolher outro método. O que
+   * impede a troca é o Pix, e não o cartão escolhido.
    */
-  @Test
-  void aPixThatStillWaitsIsKeptAndTheOrganizationIsFreeWhenItEnds() throws SQLException {
+  @ParameterizedTest
+  @EnumSource(
+      value = PaymentMethod.class,
+      names = {"CREDIT_CARD", "DEBIT_CARD"})
+  void aPixThatStillWaitsIsKeptAndTheOrganizationIsFreeWhenItEnds(PaymentMethod another)
+      throws SQLException {
     provider.follow(SimulatedScenario.PENDING);
     PaymentId pix = buy(PaymentMethod.PIX);
     List<String> before = wholeRow(pix);
 
-    assertThatThrownBy(() -> buy(PaymentMethod.CREDIT_CARD))
-        .isInstanceOf(PaymentInProgressException.class);
+    assertThatThrownBy(() -> buy(another)).isInstanceOf(PaymentInProgressException.class);
 
     assertThat(wholeRow(pix)).isEqualTo(before);
     assertThat(PaymentFixture.of(a)).hasSize(1);
@@ -107,9 +114,35 @@ class PaymentMethodChangeIntegrationTest extends PaymentJourney {
 
     passed(pix, Duration.ofMinutes(33));
     assertThat(reconcile.execute(due(a, pix))).contains(ConfirmationOutcome.CLOSED_UNPAID);
-    buy(PaymentMethod.CREDIT_CARD);
+    buy(another);
     assertThat(PaymentFixture.of(a))
-        .containsExactly("PIX EXPIRED 4990 2", "CREDIT_CARD PROCESSING 4990 1");
+        .containsExactly("PIX EXPIRED 4990 2", another + " PROCESSING 4990 1");
+  }
+
+  /**
+   * O provedor demora demais, primeiro na pergunta e depois na cobrança nova. Nos dois casos uma
+   * cobrança pode existir sem que se saiba: nenhum outro método é aceito, e nada é pedido de novo.
+   */
+  @Test
+  void aProviderThatTimesOutNeverFreesTheOrganization() throws SQLException {
+    PaymentId pix = buy(PaymentMethod.PIX);
+    provider.follow(SimulatedScenario.TIMEOUT);
+
+    assertThatThrownBy(() -> buy(PaymentMethod.CREDIT_CARD))
+        .isInstanceOf(PaymentInProgressException.class);
+    assertThat(asked).hasValue(1);
+    assertThat(charges).hasValue(1);
+
+    provider.whenAskedAbout(ChargeObservation.Canceled::new);
+    buy(PaymentMethod.CREDIT_CARD);
+    theProviderAnswersByItself();
+    assertThatThrownBy(() -> buy(PaymentMethod.DEBIT_CARD))
+        .isInstanceOf(PaymentInProgressException.class);
+
+    assertThat(historyOf(pix)).containsExactly("CREATED", "AWAITING_PAYMENT", "CANCELED");
+    assertThat(PaymentFixture.of(a))
+        .containsExactly("PIX CANCELED 4990 2", "CREDIT_CARD PROCESSING 4990 1");
+    assertThat(charges).hasValue(2);
   }
 
   /**
@@ -392,6 +425,30 @@ class PaymentMethodChangeIntegrationTest extends PaymentJourney {
     assertThat(charges).hasValue(1);
   }
 
+  /**
+   * A notificação chega enquanto o provedor ainda responde "pendente" à compra. Ela só anota a
+   * cobrança e antecipa a consulta: a compra é recusada, e é a rotina que encontra o dinheiro.
+   */
+  @Test
+  void aNotificationThatArrivesDuringTheQuestionIsNotLost() throws SQLException {
+    PaymentId pix = buy(PaymentMethod.PIX);
+    provider.whenAskedAbout(payment -> {
+      assertThat(notifyAbout(payment)).isEqualTo(NotificationOutcome.RECORDED);
+      return new ChargeObservation.Pending(payment);
+    });
+
+    assertThatThrownBy(() -> buy(PaymentMethod.CREDIT_CARD))
+        .isInstanceOf(PaymentInProgressException.class);
+    assertThat(paidPeriods(a)).isEmpty();
+
+    theProviderAnswersByItself();
+    isDue(pix);
+    assertThat(reconcile.execute(due(a, pix))).contains(ConfirmationOutcome.ACTIVATED);
+    assertThat(paidPeriods(a)).containsExactly(pix.toString());
+    assertThat(PaymentFixture.of(a)).containsExactly("PIX CONFIRMED 4990 2");
+    assertThat(charges).hasValue(1);
+  }
+
   /** Deixou de ser OWNER enquanto o provedor respondia: o Pix se encerra, e nada é comprado. */
   @Test
   void whoLosesTheRoleDuringTheQuestionBuysNothing() throws SQLException {
@@ -474,6 +531,35 @@ class PaymentMethodChangeIntegrationTest extends PaymentJourney {
     assertThat(outcomes)
         .allMatch(outcome -> List.of("plan in force", "ACTIVATED", "UNCHANGED").contains(outcome));
     assertThat(outcomes).filteredOn("plan in force"::equals).hasSize(4);
+    assertThat(PaymentFixture.of(a)).containsExactly("PIX CONFIRMED 4990 2");
+    assertThat(paidPeriods(a)).containsExactly(pix.toString());
+    assertThat(divergencesOf(pix)).isEmpty();
+    assertThat(charges).hasValue(1);
+  }
+
+  /**
+   * O Pix foi pago, e tudo acontece junto: a pessoa troca de método em mais de uma aba, o provedor
+   * notifica e a rotina pergunta. Um período, um pagamento, e nenhum dinheiro a devolver.
+   */
+  @RepeatedTest(5)
+  void changesNotificationsAndTheRoutineTogetherActivateOnePeriod() throws Exception {
+    PaymentId pix = buy(PaymentMethod.PIX);
+    passed(pix, Duration.ofMinutes(1));
+
+    List<String> outcomes =
+        simultaneously(
+            9,
+            i ->
+                switch (i % 3) {
+                  case 0 -> change(PaymentMethod.CREDIT_CARD);
+                  case 1 -> notifyAbout(pix).name();
+                  default -> reconcile.execute(due(a, pix)).toString();
+                });
+
+    assertThat(outcomes).filteredOn("plan in force"::equals).hasSize(3);
+    assertThat(outcomes).filteredOn("RECORDED"::equals).hasSize(3);
+    isDue(pix);
+    reconcile.execute(due(a, pix));
     assertThat(PaymentFixture.of(a)).containsExactly("PIX CONFIRMED 4990 2");
     assertThat(paidPeriods(a)).containsExactly(pix.toString());
     assertThat(divergencesOf(pix)).isEmpty();
@@ -564,6 +650,18 @@ class PaymentMethodChangeIntegrationTest extends PaymentJourney {
       return "plan in force";
     } catch (PaymentInProgressException refused) {
       return "in progress";
+    }
+  }
+
+  /** O provedor avisa que há algo a saber da cobrança do pagamento, com a origem já conferida. */
+  private NotificationOutcome notifyAbout(PaymentId payment) {
+    try {
+      ProviderReference charge = new ProviderReference(referenceOf(payment).getFirst());
+      return new DefaultReceivePaymentNotificationUseCase(
+              provider.provider(), announcements, checks, systemAccess, transactions)
+          .execute(new PaymentNotification(charge, Optional.of(payment)));
+    } catch (SQLException failure) {
+      throw new AssertionError(failure);
     }
   }
 
