@@ -11,6 +11,13 @@ spring:
       # otherwise read different values from the same body (found by the adversarial campaign,
       # SEC-03).
       strict-duplicate-detection: true
+  servlet:
+    multipart:
+      # Nothing here takes files. Left on (the default), the container writes any multipart body to
+      # disk, up to 10 MB, before the application looks at it and without the request body limit
+      # seeing it, on every address that anybody may call; and one that cannot be taken apart is
+      # answered 500. An operation that receives a file has to bring its own limit with it.
+      enabled: false
   datasource:
     # Runtime pool: connects as the least-privileged role (no BYPASSRLS, owns no table).
     url: ${NEXUS_DB_URL}

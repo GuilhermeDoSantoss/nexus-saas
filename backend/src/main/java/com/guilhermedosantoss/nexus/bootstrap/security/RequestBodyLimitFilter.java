@@ -37,6 +37,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *       plus one read.
  * </ul>
  *
+ * <p>The second path only sees what is read through the request. A multipart body would be read by
+ * the container behind it, and written to disk, before the application looked at it. Nothing here
+ * takes files, so the framework does not take them apart ({@code spring.servlet.multipart.enabled}
+ * in {@code application.yaml}), and such a body is read, and bounded, like any other. An operation
+ * that receives a file needs a limit of its own before that is turned on.
+ *
  * <p>Ordering: right after the error translation filter (which turns the exception into the error
  * document and logs it with the correlation id) and before the security filter chains, so an
  * oversized body is refused whoever sends it, at the cost of a length comparison.
