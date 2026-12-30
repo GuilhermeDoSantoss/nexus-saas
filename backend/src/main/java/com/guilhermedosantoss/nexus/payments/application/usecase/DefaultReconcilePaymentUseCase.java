@@ -4,9 +4,12 @@ import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentComma
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.dto.DuePayment;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue.LocatedCharge;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue.TakenCheck;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore.StoredPayment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentCheck;
+import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.SystemTenantAccess;
@@ -33,9 +36,10 @@ import java.util.Optional;
  * asking as well: both answers are applied under the locks of the confirmation, and one period
  * begins ({@link ConfirmPaymentUseCase}).
  *
- * <p>The one thing written after the answer is that nothing else is left to find out, for a Pix
+ * <p>The one thing written after the answer is that nothing else is left to find out, for a payment
  * that ended without money and whose last look was answered. It is lost without harm: the payment
- * is looked at once more.
+ * is looked at once more. It is not written over a check that somebody asked for while we waited: a
+ * person may have just said where the lost charge is.
  */
 public final class DefaultReconcilePaymentUseCase implements ReconcilePaymentUseCase {
 
@@ -68,19 +72,29 @@ public final class DefaultReconcilePaymentUseCase implements ReconcilePaymentUse
   public Optional<ConfirmationOutcome> execute(DuePayment due) {
     Objects.requireNonNull(due, "due");
     TenantContext context = access.contextOf(due.tenantId());
-    Optional<PaymentCheck> check = take(context, due);
-    if (check.isEmpty()) {
-      return Optional.empty();
-    }
-    ConfirmationOutcome outcome =
-        confirmation.execute(new ConfirmPaymentCommand(context, due.paymentId()));
-    if (check.get().last() && outcome != ConfirmationOutcome.NOT_KNOWN) {
-      transactions.run(context, () -> checks.finish(due.tenantId(), due.paymentId()));
-    }
-    return Optional.of(outcome);
+    return take(context, due).map(question -> ask(context, due, question));
   }
 
-  private Optional<PaymentCheck> take(TenantContext context, DuePayment due) {
+  /**
+   * What is about to be asked.
+   *
+   * @param check when it is asked again
+   * @param located the charge to ask about, when the payment does not know its own
+   */
+  private record Question(PaymentCheck check, Optional<ProviderReference> located) {}
+
+  private ConfirmationOutcome ask(TenantContext context, DuePayment due, Question question) {
+    ConfirmationOutcome outcome =
+        confirmation.execute(
+            new ConfirmPaymentCommand(context, due.paymentId(), question.located()));
+    PaymentCheck check = question.check();
+    if (check.last() && outcome != ConfirmationOutcome.NOT_KNOWN) {
+      transactions.run(context, () -> checks.finish(due.tenantId(), due.paymentId(), check.next()));
+    }
+    return outcome;
+  }
+
+  private Optional<Question> take(TenantContext context, DuePayment due) {
     try {
       return transactions.execute(context, () -> take(due));
     } catch (RuntimeException failure) {
@@ -99,18 +113,21 @@ public final class DefaultReconcilePaymentUseCase implements ReconcilePaymentUse
     }
   }
 
-  private Optional<PaymentCheck> take(DuePayment due) {
-    Optional<Instant> taken = checks.take(due.tenantId(), due.paymentId());
+  private Optional<Question> take(DuePayment due) {
+    Optional<TakenCheck> taken = checks.take(due.tenantId(), due.paymentId());
     if (taken.isEmpty()) {
       return Optional.empty();
     }
+    Instant now = taken.get().at();
+    Optional<LocatedCharge> located = taken.get().located();
     StoredPayment stored =
         store
             .find(due.tenantId(), due.paymentId())
             .orElseThrow(() -> new IllegalStateException("The payment is gone"));
     Optional<PaymentCheck> check =
-        PaymentCheck.after(stored.payment(), stored.createdAt(), taken.get());
-    checks.schedule(due.tenantId(), due.paymentId(), taken.get(), check.map(PaymentCheck::next));
-    return check;
+        PaymentCheck.after(
+            stored.payment(), stored.createdAt(), located.map(LocatedCharge::at), now);
+    checks.schedule(due.tenantId(), due.paymentId(), now, check.map(PaymentCheck::next));
+    return check.map(next -> new Question(next, located.map(LocatedCharge::charge)));
   }
 }

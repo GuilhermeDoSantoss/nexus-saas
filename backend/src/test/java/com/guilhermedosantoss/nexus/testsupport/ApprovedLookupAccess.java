@@ -21,9 +21,13 @@ import java.util.Set;
  *     types)} mapped to the result exactly as {@code pg_get_function_result} prints it; pinning the
  *     result makes a function that returns more columns a violation
  * @param readableColumns per table of the data schema, the only columns the lookup role may read
+ * @param otherExecutors the functions that the runtime role may not execute, each with the only
+ *     role that may; every other function is for the runtime role alone
  */
 public record ApprovedLookupAccess(
-    Map<String, String> functions, Map<String, Set<String>> readableColumns) {
+    Map<String, String> functions,
+    Map<String, Set<String>> readableColumns,
+    Map<String, String> otherExecutors) {
 
   /** The only policy shape the lookup role may receive: read-only, for itself alone. */
   static final String READ_POLICY_COMMAND = "r";
@@ -80,6 +84,17 @@ public record ApprovedLookupAccess(
    *       long, one number for the platform ({@code PAY-06}, {@code OBS-02}). {@code payments
    *       (status, created_at, expires_at)} is what it reads: never whose, how much or which
    *       charge.
+   *   <li>{@code lookup.untreated_divergences}: how much money that did not fit its payment waits
+   *       for a person, one number for the platform ({@code PAY-06}, {@code OBS-02}). {@code
+   *       payment_divergences (tenant_id, id)} and {@code payment_treatments (tenant_id,
+   *       divergence_id)} are what it reads.
+   *   <li>{@code lookup.payments_to_treat}: which payments, of any organization, wait for a person,
+   *       bounded, with identifiers, reason and instant ({@code PAY-06}, {@code GOV-39}). It is the
+   *       work list of the operators, so the only role that executes it is the owner of their
+   *       functions ({@link ApprovedOperatorAccess#PAYMENT_OPERATIONS}), which answers to an active
+   *       operator; the application cannot ask. {@code payment_divergences (tenant_id, id,
+   *       payment_id, reason, detected_at)}, {@code payment_treatments (tenant_id, divergence_id)}
+   *       and {@code payments (tenant_id, id, status, created_at, expires_at)} are what it reads.
    *   <li>{@code identities (id, issuer, subject, display_name)}: what the principal functions and
    *       the display name function read.
    *   <li>{@code tenants (id, status, name, slug)} and {@code memberships (tenant_id, identity_id,
@@ -111,28 +126,63 @@ public record ApprovedLookupAccess(
               Map.entry("lookup.migration_lock_held()", "boolean"),
               Map.entry(
                   "lookup.payments_to_check(integer)", "TABLE(tenant_id uuid, payment_id uuid)"),
-              Map.entry("lookup.overdue_payments()", "bigint")),
-          Map.of(
-              "identities", Set.of("id", "issuer", "subject", "display_name"),
-              "tenants", Set.of("id", "status", "name", "slug"),
-              "memberships", Set.of("tenant_id", "identity_id", "role", "status"),
-              "provisioning_requests",
+              Map.entry("lookup.overdue_payments()", "bigint"),
+              Map.entry("lookup.untreated_divergences()", "bigint"),
+              Map.entry(
+                  "lookup.payments_to_treat(integer)",
+                  "TABLE(tenant_id uuid, payment_id uuid, divergence_id uuid, reason text,"
+                      + " since timestamp with time zone)")),
+          Map.ofEntries(
+              Map.entry("identities", Set.of("id", "issuer", "subject", "display_name")),
+              Map.entry("tenants", Set.of("id", "status", "name", "slug")),
+              Map.entry("memberships", Set.of("tenant_id", "identity_id", "role", "status")),
+              Map.entry(
+                  "provisioning_requests",
                   Set.of(
                       "identity_id",
                       "operation",
                       "idempotency_key",
                       "payload_hash",
-                      "organization_id"),
-              "service_principal_links", Set.of("tenant_id", "issuer", "subject", "status"),
-              "invitations", Set.of("tenant_id", "id", "token_hash"),
-              "databasechangelog", Set.of("id", "author"),
-              "databasechangeloglock", Set.of("locked"),
-              "payment_checks", Set.of("tenant_id", "payment_id", "next_check_at"),
-              "payments", Set.of("status", "created_at", "expires_at")));
+                      "organization_id")),
+              Map.entry(
+                  "service_principal_links", Set.of("tenant_id", "issuer", "subject", "status")),
+              Map.entry("invitations", Set.of("tenant_id", "id", "token_hash")),
+              Map.entry("databasechangelog", Set.of("id", "author")),
+              Map.entry("databasechangeloglock", Set.of("locked")),
+              Map.entry("payment_checks", Set.of("tenant_id", "payment_id", "next_check_at")),
+              Map.entry(
+                  "payments", Set.of("tenant_id", "id", "status", "created_at", "expires_at")),
+              Map.entry(
+                  "payment_divergences",
+                  Set.of("tenant_id", "id", "payment_id", "reason", "detected_at")),
+              Map.entry("payment_treatments", Set.of("tenant_id", "divergence_id"))),
+          Map.of(
+              "lookup.payments_to_treat(integer)",
+              ApprovedOperatorAccess.PAYMENT_OPERATIONS.owner()));
 
   public ApprovedLookupAccess {
     functions = Map.copyOf(functions);
     readableColumns = Map.copyOf(readableColumns);
+    otherExecutors = Map.copyOf(otherExecutors);
+    if (!functions.keySet().containsAll(otherExecutors.keySet())) {
+      throw new IllegalArgumentException("An executor is declared for a function that is not");
+    }
+  }
+
+  /** Functions for the runtime role alone, as almost every lookup is. */
+  public ApprovedLookupAccess(
+      Map<String, String> functions, Map<String, Set<String>> readableColumns) {
+    this(functions, readableColumns, Map.of());
+  }
+
+  /** The only role that may execute {@code signature}. */
+  String executorOf(String signature) {
+    return otherExecutors.getOrDefault(signature, PostgresTestDatabase.RUNTIME_ROLE);
+  }
+
+  /** Whether {@code role} executes some lookup, and so needs to reach the schema of the lookups. */
+  boolean mayUseTheSchema(String role) {
+    return role.equals(PostgresTestDatabase.RUNTIME_ROLE) || otherExecutors.containsValue(role);
   }
 
   boolean allowsRead(String table, String column) {

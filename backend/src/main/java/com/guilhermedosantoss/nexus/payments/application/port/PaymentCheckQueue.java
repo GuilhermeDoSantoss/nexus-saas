@@ -2,10 +2,12 @@ package com.guilhermedosantoss.nexus.payments.application.port;
 
 import com.guilhermedosantoss.nexus.payments.application.dto.DuePayment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
+import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -22,6 +24,37 @@ import java.util.Optional;
 public interface PaymentCheckQueue {
 
   /**
+   * A check that belongs to the caller until the transaction ends.
+   *
+   * @param at the database's time when it was taken
+   * @param located the charge that a person said is the one of the payment, if any
+   */
+  record TakenCheck(Instant at, Optional<LocatedCharge> located) {
+
+    public TakenCheck {
+      Objects.requireNonNull(at, "at");
+      Objects.requireNonNull(located, "located");
+    }
+  }
+
+  /**
+   * What a platform operator found at the provider: the charge of a payment whose answer was lost,
+   * or something new in the one that the payment already knows ({@code GOV-39}). A claim, and no
+   * more than that: a mistyped one is as possible as a right one, so nothing about the payment
+   * changes before the provider confirms whose charge it is.
+   *
+   * @param charge the charge, as the operator typed it
+   * @param at when it was said; a later claim replaces it
+   */
+  record LocatedCharge(ProviderReference charge, Instant at) {
+
+    public LocatedCharge {
+      Objects.requireNonNull(charge, "charge");
+      Objects.requireNonNull(at, "at");
+    }
+  }
+
+  /**
    * The payments that are due now, of any organization, the longest wait first. It runs outside any
    * tenant transaction, takes nothing, and may answer the same payment to two workers.
    *
@@ -33,14 +66,14 @@ public interface PaymentCheckQueue {
    * Takes the check of a payment, if it is still due and nobody else is taking it. Never waits.
    * Until the transaction ends the check is the caller's, who then says when the next one is.
    *
-   * @return the database's time when it was taken, or empty when there is nothing to take
+   * @return empty when there is nothing to take
    */
-  Optional<Instant> take(TenantId tenantId, PaymentId paymentId);
+  Optional<TakenCheck> take(TenantId tenantId, PaymentId paymentId);
 
   /**
    * Writes down when the payment is asked about again.
    *
-   * @param takenAt what {@link #take} answered
+   * @param takenAt when the check was taken ({@link TakenCheck#at})
    * @param next empty when there is nothing else to find out about the payment
    */
   void schedule(TenantId tenantId, PaymentId paymentId, Instant takenAt, Optional<Instant> next);
@@ -51,8 +84,14 @@ public interface PaymentCheckQueue {
    */
   void putOff(TenantId tenantId, PaymentId paymentId, Duration pause);
 
-  /** There is nothing else to find out about the payment. */
-  void finish(TenantId tenantId, PaymentId paymentId);
+  /**
+   * There is nothing else to find out about the payment. Does nothing when its check is no longer
+   * the one that the caller wrote down: somebody asked for another in the meantime, because there
+   * is something new to find out.
+   *
+   * @param scheduled the next check, as the caller wrote it with {@link #schedule}
+   */
+  void finish(TenantId tenantId, PaymentId paymentId, Instant scheduled);
 
   /**
    * Somebody is waiting for the payment: its next check comes now, or as soon as {@code pause} has

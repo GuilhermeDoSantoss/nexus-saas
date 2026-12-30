@@ -24,13 +24,14 @@ import java.util.List;
  *
  * <ul>
  *   <li>the lookup schema exists, is owned by the migration role, grants nothing but {@code USAGE}
- *       to the runtime role, and holds functions only;
+ *       to the roles that execute an approved function, and holds functions only;
  *   <li>every function in it is declared in {@link ApprovedLookupAccess} with its exact signature
  *       and result, is owned by the lookup role, runs as {@code SECURITY DEFINER} with {@code
  *       search_path = pg_catalog, pg_temp}, is a plain {@code STABLE STRICT} SQL function (no
  *       procedural language, so no dynamic SQL; not volatile, so a data-modifying statement written
  *       in its body is rejected; STABLE alone does not make it read-only, see the rule below), and
- *       is executable by the runtime role alone;
+ *       is executable by its declared executor alone: the runtime role, unless the declaration
+ *       names another;
  *   <li>the lookup role reads only declared columns of declared tables, through read-only policies,
  *       owns nothing but the approved functions, and can create nothing anywhere.
  * </ul>
@@ -47,7 +48,6 @@ import java.util.List;
 public final class RestrictedLookupCatalog {
 
   public static final String LOOKUP_ROLE = PostgresTestDatabase.LOOKUP_ROLE;
-  public static final String RUNTIME_ROLE = PostgresTestDatabase.RUNTIME_ROLE;
   public static final String MIGRATION_ROLE = PostgresTestDatabase.MIGRATION_ROLE;
 
   /**
@@ -76,7 +76,7 @@ public final class RestrictedLookupCatalog {
     LOOKUP_SCHEMA_MISSING,
     /** Only the migration role may own it, so that only migrations change what it contains. */
     LOOKUP_SCHEMA_NOT_OWNED_BY_MIGRATION_ROLE,
-    /** Anything but USAGE for the runtime role: CREATE would let a role add its own functions. */
+    /** Anything but USAGE for a declared executor: CREATE would let a role add functions. */
     LOOKUP_SCHEMA_PRIVILEGE_NOT_ALLOWED,
     /** A table or view here would hold data outside the tenant isolation checks. */
     RELATION_IN_LOOKUP_SCHEMA,
@@ -106,7 +106,7 @@ public final class RestrictedLookupCatalog {
     LOOKUP_FUNCTION_VOLATILE,
     /** STRICT makes a NULL argument return nothing instead of matching anything. */
     LOOKUP_FUNCTION_NOT_STRICT,
-    /** EXECUTE for PUBLIC or another role, or not exactly for the runtime role. */
+    /** EXECUTE for PUBLIC or another role, or not exactly for the declared executor. */
     LOOKUP_FUNCTION_EXECUTE_NOT_ALLOWED,
     /** A table-level grant, an undeclared column, or any privilege other than SELECT. */
     LOOKUP_READ_NOT_APPROVED,
@@ -129,7 +129,7 @@ public final class RestrictedLookupCatalog {
       Connection connection, String lookupSchema, String dataSchema, ApprovedLookupAccess approved)
       throws SQLException {
     List<Violation> violations = new ArrayList<>();
-    checkLookupSchema(connection, lookupSchema, violations);
+    checkLookupSchema(connection, lookupSchema, approved, violations);
     checkRelationsIn(connection, lookupSchema, violations);
     checkFunctions(connection, lookupSchema, approved, violations);
     checkReads(connection, dataSchema, approved, violations);
@@ -140,7 +140,11 @@ public final class RestrictedLookupCatalog {
   }
 
   private static void checkLookupSchema(
-      Connection connection, String schema, List<Violation> violations) throws SQLException {
+      Connection connection,
+      String schema,
+      ApprovedLookupAccess approved,
+      List<Violation> violations)
+      throws SQLException {
     // A NULL ACL means the defaults for a schema: the owner alone. acldefault makes that explicit
     // instead of reading NULL as "nothing granted" by accident.
     try (PreparedStatement statement =
@@ -168,7 +172,8 @@ public final class RestrictedLookupCatalog {
                   schema, Rule.LOOKUP_SCHEMA_NOT_OWNED_BY_MIGRATION_ROLE, row.getString(1)));
         }
         for (String entry : strings(row.getArray(2))) {
-          if (!entry.equals(RUNTIME_ROLE + " USAGE")) {
+          boolean usage = entry.endsWith(" USAGE");
+          if (!usage || !approved.mayUseTheSchema(entry.substring(0, entry.indexOf(' ')))) {
             violations.add(new Violation(schema, Rule.LOOKUP_SCHEMA_PRIVILEGE_NOT_ALLOWED, entry));
           }
         }
@@ -304,7 +309,7 @@ public final class RestrictedLookupCatalog {
     if (!function.strict()) {
       violations.add(new Violation(signature, Rule.LOOKUP_FUNCTION_NOT_STRICT, ""));
     }
-    if (!function.acl().equals(List.of(RUNTIME_ROLE + " EXECUTE"))) {
+    if (!function.acl().equals(List.of(approved.executorOf(signature) + " EXECUTE"))) {
       violations.add(
           new Violation(
               signature, Rule.LOOKUP_FUNCTION_EXECUTE_NOT_ALLOWED, String.valueOf(function.acl())));

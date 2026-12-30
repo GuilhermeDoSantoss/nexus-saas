@@ -776,8 +776,9 @@ class PaymentStoreIntegrationTest {
 
   /**
    * No column is meant for data of the payer or of a card (ADR-007, section 10): the columns of the
-   * four tables are a closed list. A new one fails here, to be looked at with that question. What
-   * is written in the columns that exist is the business of their value objects.
+   * five tables are a closed list. A new one fails here, to be looked at with that question. What
+   * is written in the columns that exist is the business of their value objects, and of the
+   * constraints on what an operator types: the number of a request and the identifier of a charge.
    */
   @Test
   void noColumnIsMeantForDataOfThePayer() throws SQLException {
@@ -787,11 +788,14 @@ class PaymentStoreIntegrationTest {
                     + " from information_schema.columns where table_schema = 'public'"
                     + " and table_name like 'payment%' group by table_name order by table_name"))
         .containsExactly(
-            "payment_checks: checked_at next_check_at payment_id tenant_id",
+            "payment_checks: checked_at located_at located_charge next_check_at payment_id"
+                + " tenant_id",
             "payment_divergences: amount_cents currency detected_at id payment_id"
                 + " provider_reference reason tenant_id",
             "payment_status_changes: changed_at from_status payment_id tenant_id to_status"
                 + " version",
+            "payment_treatments: divergence_id id kind operator_id outcome payment_id"
+                + " provider_reference reference tenant_id treated_at",
             "payments: amount_cents confirmed_at created_at currency expires_at id"
                 + " idempotency_key method payload_hash period_days pix_code plan_code provider"
                 + " provider_reference requested_by status tenant_id updated_at version");

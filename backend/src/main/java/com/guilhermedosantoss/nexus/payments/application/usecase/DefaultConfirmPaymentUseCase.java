@@ -18,6 +18,7 @@ import com.guilhermedosantoss.nexus.payments.domain.payment.DivergenceReason;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentStatus;
+import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
 import com.guilhermedosantoss.nexus.payments.domain.payment.ReceivedMoney;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Settlement;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
@@ -26,6 +27,8 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Default {@link ConfirmPaymentUseCase}: read the payment, ask the provider with no transaction
@@ -47,8 +50,14 @@ import java.util.function.Function;
  *
  * <p><b>What is asked.</b> A payment that finished without money is asked about too: that is how
  * money that arrives late is found. A confirmed one is not, because what could change it, a
- * reversal, is not automated ({@code GOV-39}). A payment without a reference cannot be asked about,
- * and neither can one of a provider that is not the one of this environment.
+ * reversal, is not automated ({@code GOV-39}). A payment of a provider that is not the one of this
+ * environment cannot be asked about.
+ *
+ * <p><b>A payment without a reference</b>, because the answer to its creation was lost, is asked
+ * about only when somebody says which charge is its own. The provider is asked about that charge,
+ * and only one answer counts: money, received for this very payment. Then the reference is stored
+ * and the money is settled like any other. Any other answer says nothing about whose charge it is,
+ * so nothing changes, and another claim may still be right.
  *
  * <p><b>What an unpaid Pix needs to expire</b> ({@link Payment#unpaidFrom}), so that the
  * organization can buy again. In both cases the time was already over when the question was asked;
@@ -66,6 +75,8 @@ import java.util.function.Function;
  * 3).
  */
 public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase {
+
+  private static final Logger LOG = LoggerFactory.getLogger(DefaultConfirmPaymentUseCase.class);
 
   private final TenantTransactionRunner transactions;
   private final PaymentStore store;
@@ -104,12 +115,11 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
     if (known.payment().status() == PaymentStatus.CONFIRMED) {
       return ConfirmationOutcome.UNCHANGED;
     }
-    if (known.payment().providerReference().isEmpty()) {
-      return known.timeToPayIsOver()
-          ? onLocked(context, id, locked -> expireWithoutAsking(context, locked))
-          : ConfirmationOutcome.NOT_KNOWN;
+    Optional<ProviderReference> own = known.payment().providerReference();
+    if (own.isEmpty()) {
+      return withoutReference(context, known, command.located());
     }
-    return switch (ask(known)) {
+    return switch (ask(known, own.get())) {
       case ChargeObservation.Paid paid ->
           onLocked(context, id, locked -> settle(context, locked, paid.received()));
       case ChargeObservation.Declined declined ->
@@ -147,11 +157,47 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
   }
 
   /** No transaction is open here. What cannot be asked about is not known. */
-  private ChargeObservation ask(Known known) {
+  private ChargeObservation ask(Known known, ProviderReference charge) {
     return gateway
         .filter(provider -> provider.provider() == known.stored().provider())
-        .flatMap(provider -> known.payment().providerReference().map(provider::findCharge))
+        .map(provider -> provider.findCharge(charge))
         .orElseGet(ChargeObservation.Unknown::new);
+  }
+
+  private ConfirmationOutcome withoutReference(
+      TenantContext context, Known known, Optional<ProviderReference> located) {
+    PaymentId id = known.payment().id();
+    ChargeObservation observed =
+        located.map(charge -> ask(known, charge)).orElseGet(ChargeObservation.Unknown::new);
+    if (observed instanceof ChargeObservation.Paid(ReceivedMoney received)) {
+      if (received.payment().equals(id)) {
+        return onLocked(
+            context, id, locked -> settle(context, identified(locked, received), received));
+      }
+      // Not an incident of the platform: somebody typed the charge of another payment. The operator
+      // sees that nothing changed; this line says why.
+      LOG.warn("The charge located for payment {} was paid for another payment", id);
+    }
+    if (known.timeToPayIsOver()) {
+      return onLocked(context, id, locked -> expireWithoutAsking(context, locked));
+    }
+    return observed instanceof ChargeObservation.Unknown
+        ? ConfirmationOutcome.NOT_KNOWN
+        : ConfirmationOutcome.UNCHANGED;
+  }
+
+  /**
+   * The payment with the charge that the provider showed as its own. If it learned another one
+   * while we were asking, it keeps that one, and the money is settled as what it is: of a second
+   * charge.
+   */
+  private LockedPayment identified(LockedPayment locked, ReceivedMoney received) {
+    Payment payment = locked.stored().payment();
+    if (payment.providerReference().isPresent()) {
+      return locked;
+    }
+    Payment identified = payment.identifyAs(received.reference()).orElseThrow();
+    return new LockedPayment(store(identified, locked.stored()), locked.lockedAt());
   }
 
   private ConfirmationOutcome onLocked(
@@ -170,7 +216,7 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
 
   /**
    * A payment that is still {@code CREATED} is one whose creation was never answered. It leaves
-   * that state here either because its reference arrived in another way, or because it is a Pix
+   * that state here either because its charge was located in another way, or because it is a Pix
    * whose time is over. It is stored as in progress before anything else: a payment is neither
    * confirmed nor expired straight from its creation, and the history keeps each step.
    */

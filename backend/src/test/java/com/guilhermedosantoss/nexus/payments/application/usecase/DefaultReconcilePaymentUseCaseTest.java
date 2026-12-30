@@ -7,6 +7,8 @@ import com.guilhermedosantoss.nexus.access.application.usecase.DefaultSystemTena
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.dto.DuePayment;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue.LocatedCharge;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue.TakenCheck;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore.StoredPayment;
@@ -53,6 +55,7 @@ class DefaultReconcilePaymentUseCaseTest {
   private final List<String> events = new ArrayList<>();
   private StoredPayment stored;
   private Optional<Instant> taken = Optional.of(CREATED_AT.plusSeconds(60));
+  private Optional<LocatedCharge> located = Optional.empty();
   private Supplier<ConfirmationOutcome> answer = () -> ConfirmationOutcome.UNCHANGED;
   private Optional<RuntimeException> failureToRead = Optional.empty();
   private Optional<RuntimeException> failureToPutOff = Optional.empty();
@@ -67,7 +70,8 @@ class DefaultReconcilePaymentUseCaseTest {
             assertThat(events).last().as("no transaction is open").isEqualTo("commit");
             assertThat(command.paymentId()).isEqualTo(PAYMENT);
             assertThat(command.context()).isEqualTo(new TenantContext(TENANT, Optional.empty()));
-            events.add("ask");
+            events.add(
+                command.located().map(charge -> "ask about " + charge.value()).orElse("ask"));
             return answer.get();
           });
 
@@ -164,7 +168,7 @@ class DefaultReconcilePaymentUseCaseTest {
             "commit",
             "ask",
             "begin",
-            "finish",
+            "finish unless changed since 2026-12-31T13:00:00Z",
             "commit");
   }
 
@@ -177,12 +181,34 @@ class DefaultReconcilePaymentUseCaseTest {
 
     assertThat(reconcile.execute(DUE)).contains(ConfirmationOutcome.NOT_KNOWN);
 
+    assertThat(events).endsWith("next check at 2026-12-31T13:00:00Z", "commit", "ask");
+  }
+
+  /** What a person found goes along with the question, and the wait starts again from then. */
+  @Test
+  void theChargeThatAPersonLocatedIsTheOneToAskAbout() {
+    given(PaymentStatus.CANCELED, Optional.empty());
+    Instant said = CREATED_AT.plus(Duration.ofDays(9));
+    located = Optional.of(new LocatedCharge(new ProviderReference("LOCATED-1"), said));
+    taken = Optional.of(said.plusSeconds(120));
+
+    assertThat(reconcile.execute(DUE)).contains(ConfirmationOutcome.UNCHANGED);
+
     assertThat(events)
-        .endsWith("next check at 2026-12-31T13:00:00Z", "commit", "ask")
-        .doesNotContain("finish");
+        .containsExactly(
+            "begin",
+            "take",
+            "find",
+            "next check at " + said.plusSeconds(240),
+            "commit",
+            "ask about LOCATED-1");
   }
 
   private void given(PaymentStatus status) {
+    given(status, Optional.of(new ProviderReference("CHARGE-1")));
+  }
+
+  private void given(PaymentStatus status, Optional<ProviderReference> reference) {
     Payment payment =
         Payment.stored(
             TENANT,
@@ -192,7 +218,7 @@ class DefaultReconcilePaymentUseCaseTest {
             PaymentMethod.PIX,
             status,
             Optional.of(DEADLINE),
-            Optional.of(new ProviderReference("CHARGE-1")),
+            reference,
             status == PaymentStatus.CONFIRMED ? Optional.of(CREATED_AT) : Optional.empty());
     stored =
         new StoredPayment(
@@ -228,10 +254,10 @@ class DefaultReconcilePaymentUseCaseTest {
   private final class RecordingQueue implements PaymentCheckQueue {
 
     @Override
-    public Optional<Instant> take(TenantId tenantId, PaymentId paymentId) {
+    public Optional<TakenCheck> take(TenantId tenantId, PaymentId paymentId) {
       theOneThatIsDue(tenantId, paymentId);
       events.add("take");
-      return taken;
+      return taken.map(at -> new TakenCheck(at, located));
     }
 
     @Override
@@ -252,9 +278,9 @@ class DefaultReconcilePaymentUseCaseTest {
     }
 
     @Override
-    public void finish(TenantId tenantId, PaymentId paymentId) {
+    public void finish(TenantId tenantId, PaymentId paymentId, Instant scheduled) {
       theOneThatIsDue(tenantId, paymentId);
-      events.add("finish");
+      events.add("finish unless changed since " + scheduled);
     }
 
     @Override

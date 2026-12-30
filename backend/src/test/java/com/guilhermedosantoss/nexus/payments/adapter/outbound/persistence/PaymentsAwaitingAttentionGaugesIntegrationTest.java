@@ -17,20 +17,21 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * The number behind the alert of a payment without an outcome (PAY-06), read as the runtime role.
- * On a database of its own, because it is one number for the whole platform and other tests leave
- * payments open.
+ * The numbers behind the alerts that call a person about payments (PAY-06), read as the runtime
+ * role: payments without an outcome, and money that did not fit its payment. On a database of its
+ * own, because each is one number for the whole platform and other tests leave both behind.
  */
 @Tag("integration")
-class OverduePaymentsGaugeIntegrationTest {
+class PaymentsAwaitingAttentionGaugesIntegrationTest {
 
   private PostgresTestDatabase database;
   private JdbcClient runtime;
 
   /** Held here, as the application holds its bean: the registry only has a weak reference to it. */
-  private OverduePaymentsGauge measured;
+  private PaymentsAwaitingAttentionGauges measured;
 
-  private Gauge gauge;
+  private Gauge overdue;
+  private Gauge untreated;
 
   @BeforeEach
   void aNewInstallation() {
@@ -45,9 +46,10 @@ class OverduePaymentsGaugeIntegrationTest {
             new DriverManagerDataSource(
                 database.jdbcUrl(), PostgresTestDatabase.RUNTIME_ROLE, database.runtimePassword()));
     SimpleMeterRegistry meters = new SimpleMeterRegistry();
-    measured = new OverduePaymentsGauge(runtime);
+    measured = new PaymentsAwaitingAttentionGauges(runtime);
     measured.bindTo(meters);
-    gauge = meters.get("nexus.payments.overdue").gauge();
+    overdue = meters.get("nexus.payments.overdue").gauge();
+    untreated = meters.get("nexus.payments.divergences.untreated").gauge();
   }
 
   @AfterEach
@@ -62,7 +64,7 @@ class OverduePaymentsGaugeIntegrationTest {
    */
   @Test
   void whatHasBeenWithoutAnOutcomeForTooLongIsCounted() throws SQLException {
-    assertThat(gauge.value()).isZero();
+    assertThat(overdue.value()).isZero();
 
     payment("PIX", "AWAITING_PAYMENT", "44 minutes");
     payment("PIX", "PROCESSING", "44 minutes");
@@ -71,21 +73,63 @@ class OverduePaymentsGaugeIntegrationTest {
     payment("PIX", "EXPIRED", "10 days");
     payment("CREDIT_CARD", "DECLINED", "10 days");
     payment("CREDIT_CARD", "CONFIRMED", "10 days");
-    assertThat(gauge.value()).as("still on time, or over").isZero();
+    assertThat(overdue.value()).as("still on time, or over").isZero();
 
     payment("PIX", "AWAITING_PAYMENT", "46 minutes");
     payment("PIX", "PROCESSING", "46 minutes");
     payment("CREDIT_CARD", "PROCESSING", "16 minutes");
     payment("DEBIT_CARD", "CREATED", "16 minutes");
-    assertThat(gauge.value()).isEqualTo(4);
+    assertThat(overdue.value()).isEqualTo(4);
 
     execute(
         "update public.payments set status = 'DECLINED' where method = 'CREDIT_CARD'"
             + " and status = 'PROCESSING' and created_at < now() - interval '15 minutes'");
-    assertThat(gauge.value()).isEqualTo(3);
+    assertThat(overdue.value()).isEqualTo(3);
+    assertThat(untreated.value()).as("nothing arrived that did not fit").isZero();
     assertThat(runtime.sql("select count(*) from public.payments").query(Long.class).single())
         .as("the number is all that the runtime role learns")
         .isZero();
+  }
+
+  /**
+   * Whatever became of the payment. Only a record of what was done takes the money off the count.
+   */
+  @Test
+  void moneyThatDidNotFitIsCountedUntilSomebodyTreatsIt() throws SQLException {
+    payment("PIX", "CANCELED", "10 days");
+    payment("CREDIT_CARD", "CONFIRMED", "10 days");
+    assertThat(untreated.value()).isZero();
+
+    execute(
+        "insert into public.payment_divergences (tenant_id, id, payment_id, provider_reference,"
+            + " amount_cents, currency, reason) select tenant_id, gen_random_uuid(), id,"
+            + " 'SIM-LATE', 4990, 'BRL', 'LATE_PAYMENT' from public.payments"
+            + " where status = 'CANCELED'");
+    execute(
+        "insert into public.payment_divergences (tenant_id, id, payment_id, provider_reference,"
+            + " amount_cents, currency, reason) select tenant_id, gen_random_uuid(), id,"
+            + " 'SIM-SECOND', 4990, 'BRL', 'ANOTHER_CHARGE' from public.payments"
+            + " where status = 'CONFIRMED'");
+    assertThat(untreated.value()).isEqualTo(2);
+    assertThat(overdue.value()).as("both payments had an outcome").isZero();
+
+    execute(
+        "insert into public.platform_operators (id, handle, db_login)"
+            + " values (gen_random_uuid(), 'operator-of-payments', 'op_payments')");
+    execute(
+        "insert into public.payment_treatments (tenant_id, id, payment_id, kind, divergence_id,"
+            + " outcome, operator_id, reference, treated_at) select d.tenant_id, gen_random_uuid(),"
+            + " d.payment_id, 'DIVERGENCE', d.id, 'MONEY_RETURNED', o.id, 'PAG-TEST-0001', now()"
+            + " from public.payment_divergences d, public.platform_operators o"
+            + " where d.reason = 'LATE_PAYMENT'");
+    // Another act about the payment of the other one, which says nothing about that money.
+    execute(
+        "insert into public.payment_treatments (tenant_id, id, payment_id, kind, operator_id,"
+            + " reference, treated_at) select d.tenant_id, gen_random_uuid(), d.payment_id,"
+            + " 'REFUND', o.id, 'PAG-TEST-0002', now()"
+            + " from public.payment_divergences d, public.platform_operators o"
+            + " where d.reason = 'ANOTHER_CHARGE'");
+    assertThat(untreated.value()).isEqualTo(1);
   }
 
   /** Never 0: that would claim that nobody is waiting. */
@@ -93,7 +137,8 @@ class OverduePaymentsGaugeIntegrationTest {
   void aDatabaseThatDoesNotAnswerIsNotANumber() {
     database.stop();
 
-    assertThat(gauge.value()).isNaN();
+    assertThat(overdue.value()).isNaN();
+    assertThat(untreated.value()).isNaN();
   }
 
   /** A payment of a new organization, created {@code age} ago; a Pix is valid for 30 minutes. */

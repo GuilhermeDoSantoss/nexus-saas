@@ -53,17 +53,27 @@ public enum AuditAction {
   TASK_UNASSIGNED("task.unassigned", "task", IdentifierFormat.UUID),
   // Financial: recorded here and never listed by the general trail (see financial()).
   PAYMENT_CREATED("payment.created", "payment", IdentifierFormat.UUID),
-  // The charge ended without money: refused by the provider or the bank, or given up, either by
-  // the organization or because the provider proved that it was never made.
+  // The charge ended without buying anything: refused by the provider or the bank, or given up. The
+  // organization gives it up, or the provider proves that it was never made, or a platform operator
+  // finds it so there, or treats the wrong money that kept it open.
   PAYMENT_DECLINED("payment.declined", "payment", IdentifierFormat.UUID),
   PAYMENT_CANCELED("payment.canceled", "payment", IdentifierFormat.UUID),
   PAYMENT_EXPIRED("payment.expired", "payment", IdentifierFormat.UUID),
   PAYMENT_CONFIRMED("payment.confirmed", "payment", IdentifierFormat.UUID),
   // Money arrived and buys nothing: late, of another amount, or of a second purchase (GOV-39).
   PAYMENT_DIVERGENCE_DETECTED("payment.divergence_detected", "payment", IdentifierFormat.UUID),
+  // What a person did about a payment (PAY-06, GOV-39). Written by the operator procedures of the
+  // database, with the platform operator as the actor, as the two states of an organization are.
+  PAYMENT_DIVERGENCE_TREATED("payment.divergence_treated", "payment", IdentifierFormat.UUID),
+  PAYMENT_REFUND_RECORDED("payment.refund_recorded", "payment", IdentifierFormat.UUID),
+  PAYMENT_CHARGEBACK_RECORDED("payment.chargeback_recorded", "payment", IdentifierFormat.UUID),
+  PAYMENT_CHARGE_LOCATED("payment.charge_located", "payment", IdentifierFormat.UUID),
   // About the plan and not about the money, so the general trail shows it (FR-ENT-08): its
   // resource is the period, and never the payment that bought it.
-  SUBSCRIPTION_ACTIVATED("subscription.activated", "subscription", IdentifierFormat.UUID);
+  SUBSCRIPTION_ACTIVATED("subscription.activated", "subscription", IdentifierFormat.UUID),
+  // The period ended before its time, because its money left. Also written by a procedure, and also
+  // shown: the people of the organization need to know that the plan changed, and not why.
+  SUBSCRIPTION_SUSPENDED("subscription.suspended", "subscription", IdentifierFormat.UUID);
 
   /** The type of every event about money. The type and not each action, so none can forget it. */
   public static final String FINANCIAL_RESOURCE_TYPE = "payment";

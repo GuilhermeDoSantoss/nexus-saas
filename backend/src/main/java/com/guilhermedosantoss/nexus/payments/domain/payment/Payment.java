@@ -158,8 +158,9 @@ public final class Payment {
    * has it.
    *
    * <p>Not a transition, and accepted in every status: when the answer to the creation is lost, the
-   * reference arrives later, with a notification, and by then the payment may even have expired. It
-   * is still needed, to ask the provider whether money arrived.
+   * reference arrives later, with a notification or because a person located the charge, and by
+   * then the payment may even have expired. It is still needed, to ask the provider whether money
+   * arrived.
    *
    * <p>The caller has checked that the provider shows this payment as the owner of the charge. A
    * wrong reference bound here cannot confirm the payment, because {@link #settle} checks the owner

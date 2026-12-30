@@ -160,10 +160,9 @@ public final class GlobalTableCatalog {
       }
       String privilege =
           grant.privilege() + (grant.column().isEmpty() ? "" : "(" + grant.column() + ")");
-      // The owner of the lifecycle functions (GOV-35) reads the operator registry; its exact
-      // privileges are declared in ApprovedLifecycleAccess.
-      if (grant.grantee().equals(ApprovedLifecycleAccess.ROLE)
-          && ApprovedLifecycleAccess.allowsGrant(table, privilege)) {
+      // The owners of the operator functions (GOV-35, GOV-39) read the operator registry; their
+      // exact privileges are declared in ApprovedOperatorAccess.
+      if (ApprovedOperatorAccess.allowsGrant(grant.grantee(), table, privilege)) {
         continue;
       }
       if (grant.grantee().equals(PostgresTestDatabase.RUNTIME_ROLE)
@@ -210,7 +209,7 @@ public final class GlobalTableCatalog {
               policy.using(),
               policy.check());
       if (approvedLookupRead
-          || ApprovedLifecycleAccess.allowsPolicy(
+          || ApprovedOperatorAccess.allowsPolicy(
               table,
               policy.command(),
               policy.permissive(),

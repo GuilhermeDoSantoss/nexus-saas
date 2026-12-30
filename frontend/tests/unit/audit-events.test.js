@@ -146,6 +146,19 @@ describe('actorName', () => {
     expect(projectOf(activation)).toBeNull();
   });
 
+  it('tells who interrupted the plan, and nothing about the money that left', () => {
+    const actor = { kind: 'PLATFORM_OPERATOR', identityId: null, currentDisplayName: null };
+    const interruption = event({
+      action: 'subscription.suspended',
+      resourceType: 'subscription',
+      actor,
+    });
+
+    expect(`${actorName(interruption, ANA)} ${describeAction(interruption)}`).toBe(
+      'A equipe que opera o Nexus interrompeu o plano PRO',
+    );
+  });
+
   it('says so when the event names nobody, even to a session without an identity', () => {
     expect(actorName(event({ actor: undefined }), undefined)).toBe('Pessoa não identificada');
   });

@@ -71,11 +71,19 @@ public final class PlatformOperators {
    * Registers a new operator with the runbook's administrator block and gives its login a password.
    */
   public static Operator register() throws SQLException {
+    return register(RUNBOOK);
+  }
+
+  /**
+   * The same with the block of another runbook: each one puts the login in the group of what it is
+   * about ({@link PaymentOperators}).
+   */
+  static Operator register(OperatorRunbook runbook) throws SQLException {
     String suffix = HexFormat.of().formatHex(bytes(4));
     String handle = "op-" + suffix;
     String login = "op_" + suffix;
     String row =
-        RUNBOOK.query("register-operator", Map.of("handle", handle, "login", login)).getFirst();
+        runbook.query("register-operator", Map.of("handle", handle, "login", login)).getFirst();
     UUID id = UUID.fromString(row.substring(0, row.indexOf(' ')));
     String password = HexFormat.of().formatHex(bytes(24));
     try (Connection administrator = PostgresTestDatabase.shared().connectAsSuperuser()) {

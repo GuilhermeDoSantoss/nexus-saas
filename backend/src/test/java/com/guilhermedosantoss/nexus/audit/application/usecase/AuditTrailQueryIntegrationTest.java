@@ -163,7 +163,7 @@ class AuditTrailQueryIntegrationTest {
     financial.forEach(action -> write(a, owner, action, payment));
     write(a, owner, AuditAction.PROJECT_CREATED, UUID.randomUUID().toString());
 
-    assertThat(PaymentFixture.audited(a)).as("recorded").hasSize(financial.size()).hasSize(6);
+    assertThat(PaymentFixture.audited(a)).as("recorded").hasSize(financial.size()).hasSize(10);
     for (AuthenticatedIdentity reader : List.of(owner, admin)) {
       KeysetSlice<AuditEntry> page = page(reader, AuditFilter.none(), PageRequest.first(2));
       assertThat(page.items())
