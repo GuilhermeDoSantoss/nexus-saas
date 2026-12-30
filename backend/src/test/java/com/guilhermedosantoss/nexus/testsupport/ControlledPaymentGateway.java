@@ -14,9 +14,9 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * The simulated provider, with whatever a test does while it answers: another scenario for the next
- * purchase, another answer to the next question, or something that happens in the meantime. It can
- * also answer in the name of another provider, for what only exists there.
+ * O provedor simulado, com o que um teste fizer enquanto ele responde: outro cenário para a próxima
+ * compra, outra resposta para a próxima pergunta, ou algo que acontece nesse meio-tempo. Também
+ * pode responder em nome de outro provedor, para o que só existe lá.
  */
 public final class ControlledPaymentGateway implements PaymentGateway {
 
@@ -33,7 +33,7 @@ public final class ControlledPaymentGateway implements PaymentGateway {
     this.name = name;
   }
 
-  /** What the next purchases, and the questions answered by the simulated provider, find. */
+  /** O que as próximas compras, e as perguntas respondidas pelo provedor simulado, encontram. */
   public void follow(SimulatedScenario scenario) {
     this.scenario = scenario;
   }
@@ -42,26 +42,29 @@ public final class ControlledPaymentGateway implements PaymentGateway {
     this.answer = answer;
   }
 
-  /** What happens after the charge exists at the provider, and before the platform hears of it. */
+  /**
+   * O que acontece depois de a cobrança existir no provedor, e antes de a plataforma saber dela.
+   */
   public void beforeAnsweringACreation(Consumer<ChargeOutcome> meanwhile) {
     this.beforeAnswering = meanwhile;
   }
 
   /**
-   * Like {@link #whenAsked}, for an answer that shows the charge as of the payment it was made for.
+   * Como {@link #whenAsked}, para uma resposta que mostra a cobrança como do pagamento para o qual
+   * foi feita.
    */
   public void whenAskedAbout(Function<PaymentId, ChargeObservation> answer) {
     whenAsked(reference -> answer.apply(paymentOf(reference)));
   }
 
-  /** A simulated charge carries the payment in its own reference, at the end. */
+  /** Uma cobrança simulada leva o pagamento na própria referência, no fim. */
   private static PaymentId paymentOf(ProviderReference reference) {
     String hex = reference.value().substring(reference.value().lastIndexOf('-') + 1);
     return PaymentId.parse(hex.replaceFirst("(.{8})(.{4})(.{4})(.{4})(.{12})", "$1-$2-$3-$4-$5"))
         .orElseThrow();
   }
 
-  /** The answer that the simulated provider gives by itself. */
+  /** A resposta que o provedor simulado dá por conta própria. */
   public ChargeObservation simulated(ProviderReference reference) {
     return gateway().findCharge(reference);
   }

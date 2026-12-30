@@ -11,44 +11,43 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Storage of payments ({@code payments}, {@code PAY-02}).
+ * Armazenamento dos pagamentos ({@code payments}, {@code PAY-02}).
  *
- * <p>Every method runs inside a tenant transaction of the payment's organization and fails outside
- * one; the writes need the read-write one. The store writes what the domain decided and nothing
- * more. What it adds are the two guarantees that only the database can give, because it sees every
- * concurrent request: the same key never creates two payments, and an organization never has two
- * payments without an outcome.
+ * <p>Todo método roda dentro de uma transação da organização do pagamento e falha fora dela; as
+ * escritas exigem a de leitura e escrita. O repositório grava o que o domínio decidiu e nada mais.
+ * O que ele acrescenta são as duas garantias que só o banco pode dar, porque enxerga todas as
+ * requisições simultâneas: a mesma chave nunca cria dois pagamentos, e uma organização nunca tem
+ * dois pagamentos sem desfecho.
  *
- * <p>The history of statuses is written by the database with each change. The audit event, which
- * says who asked and through which request, is the caller's, in the same transaction ({@code
- * AUD-02}).
+ * <p>O histórico de estados é escrito pelo banco a cada mudança. O evento de auditoria, que diz
+ * quem pediu e por qual requisição, é de quem chama, na mesma transação ({@code AUD-02}).
  *
- * <p>The provider is never called while one of these transactions is open (ADR-007, section 3): a
- * payment is inserted and committed, the provider answers, and another transaction updates it.
+ * <p>O provedor nunca é chamado com uma dessas transações aberta (ADR-007, seção 3): o pagamento é
+ * inserido e gravado, o provedor responde, e outra transação o atualiza.
  */
 public interface PaymentStore {
 
   /**
-   * Stores a new payment, unless the key was already used in the organization or the organization
-   * already has a payment without an outcome. If another transaction is inserting a payment that
-   * conflicts, or finishing the one that is open, waits for it to end.
+   * Guarda um pagamento novo, a não ser que a chave já tenha sido usada na organização ou que ela
+   * já tenha um pagamento sem desfecho. Se outra transação está inserindo um pagamento que conflita
+   * com este, ou encerrando o que está aberto, espera que ela termine.
    *
-   * <p>When nothing is stored the transaction is still usable, and the caller looks for the reason
-   * with {@link #findByKey} and then {@link #findOpen}. Both can be empty: the payment that was in
-   * the way may have finished in between.
+   * <p>Quando nada é guardado a transação continua utilizável, e quem chama procura o motivo com
+   * {@link #findByKey} e depois {@link #findOpen}. Os dois podem vir vazios: o pagamento que estava
+   * no caminho pode ter terminado nesse meio-tempo.
    *
-   * <p><strong>The answer says nothing about a paid period.</strong> The payment that was in the
-   * way may have finished by being confirmed, while this method waited for it. The caller reads the
-   * period in force <em>after</em> this method, in the same transaction, and gives up the new
-   * payment if there is one; read before, it can be out of date, and the organization that has just
-   * paid would be charged again. Reading after is enough: the confirmation and the period are
-   * committed together. A repeated key is not a new payment: it is answered with the original.
+   * <p><strong>A resposta não diz nada sobre um período pago.</strong> O pagamento que estava no
+   * caminho pode ter terminado por ser confirmado, enquanto este método esperava por ele. Quem
+   * chama lê o período em vigor <em>depois</em> deste método, na mesma transação, e desiste do
+   * pagamento novo se houver um; lido antes, ele pode estar desatualizado, e a organização que
+   * acabou de pagar seria cobrada de novo. Ler depois basta: a confirmação e o período são gravados
+   * juntos. Uma chave repetida não é um pagamento novo: ela é respondida com o original.
    *
-   * @param created the payment, as {@link Payment#create} returned it
-   * @param provider who will be asked for the charge
-   * @param key the key of this attempt
-   * @param fingerprint what the attempt asks for, to compare with a repetition
-   * @return the payment as stored, or empty when nothing was stored
+   * @param created o pagamento, como {@link Payment#create} o devolveu
+   * @param provider a quem a cobrança será pedida
+   * @param key a chave desta tentativa
+   * @param fingerprint o que a tentativa pede, para comparar com uma repetição
+   * @return o pagamento como foi guardado, ou vazio quando nada foi guardado
    */
   Optional<StoredPayment> insert(
       Payment created,
@@ -56,56 +55,56 @@ public interface PaymentStore {
       IdempotencyKey key,
       RequestFingerprint fingerprint);
 
-  /** The payment, or empty when no payment of the organization has that identifier. */
+  /** O pagamento, ou vazio quando nenhum pagamento da organização tem esse identificador. */
   Optional<StoredPayment> find(TenantId tenantId, PaymentId paymentId);
 
   /**
-   * The database's time, which every instant of a payment comes from. The clock of the application
-   * is not compared with a deadline that the database wrote.
+   * O relógio do banco, de onde vem todo instante de um pagamento. O relógio da aplicação não é
+   * comparado com um prazo que o banco gravou.
    */
   Instant now();
 
   /**
-   * The payment, locked until the transaction ends, and the time once it is. Nobody else changes it
-   * in the meantime, so what is decided on it is stored without a second reading.
+   * O pagamento, bloqueado até a transação terminar, e a hora em que isso foi obtido. Ninguém mais
+   * o muda nesse intervalo, então o que é decidido sobre ele é guardado sem uma segunda leitura.
    *
-   * <p>The usage counter of the organization is locked before (ADR-006); that also bounds the wait
-   * here.
+   * <p>O contador de uso da organização é bloqueado antes (ADR-006); isso também limita a espera
+   * aqui.
    */
   Optional<LockedPayment> lock(TenantId tenantId, PaymentId paymentId);
 
-  /** The payment that this key created in the organization, whatever its status. */
+  /** O pagamento que esta chave criou na organização, qualquer que seja o estado dele. */
   Optional<StoredPayment> findByKey(TenantId tenantId, IdempotencyKey key);
 
-  /** The one payment of the organization that has no outcome yet. */
+  /** O único pagamento da organização que ainda não tem desfecho. */
   Optional<StoredPayment> findOpen(TenantId tenantId);
 
   /**
-   * Stores the changed payment only if the stored version is still {@code readVersion}. One call
-   * for each change of status: storing only the last of two steps would leave a history that never
-   * happened, and the database refuses the ones that the domain does not know.
+   * Guarda o pagamento mudado só se a versão guardada ainda for {@code readVersion}. Uma chamada
+   * para cada mudança de estado: guardar só o último de dois passos deixaria um histórico que nunca
+   * aconteceu, e o banco recusa os que o domínio não conhece.
    *
-   * <p>A Pix code that arrives after the payment has already moved is still news: the caller passes
-   * the payment as it was read, with the code.
+   * <p>Um código de Pix que chega depois de o pagamento já ter andado ainda é novidade: quem chama
+   * passa o pagamento como foi lido, com o código.
    *
-   * <p>The Pix code is erased by the change that finishes the payment, without being asked: from
-   * then on nobody should pay it.
+   * <p>O código do Pix é apagado pela mudança que encerra o pagamento, sem que se peça: dali em
+   * diante ninguém deve pagá-lo.
    *
-   * <p>A charge that already belongs to another payment is refused with an exception, and the
-   * transaction can only be rolled back, with everything else that it had stored.
+   * <p>Uma cobrança que já pertence a outro pagamento é recusada com uma exceção, e a transação só
+   * pode ser desfeita, com tudo o mais que ela tinha guardado.
    *
-   * @param changed the payment that a method of the domain returned
-   * @param learned the Pix code, when the provider has just given it; empty leaves the stored one
-   * @param readVersion the version that the change was decided on
-   * @return the payment as stored, or empty when the version no longer matched
+   * @param changed o pagamento que um método do domínio devolveu
+   * @param learned o código do Pix, quando o provedor acabou de dá-lo; vazio mantém o guardado
+   * @param readVersion a versão sobre a qual a mudança foi decidida
+   * @return o pagamento como foi guardado, ou vazio quando a versão já não era essa
    */
   Optional<StoredPayment> update(Payment changed, Optional<PixCode> learned, long readVersion);
 
   /**
-   * A payment that nobody else can change now.
+   * Um pagamento que ninguém mais pode mudar agora.
    *
-   * @param stored the payment, as the last transaction that changed it left it
-   * @param lockedAt the database's time, read after the wait for the lock
+   * @param stored o pagamento, como a última transação que o mudou o deixou
+   * @param lockedAt a hora do banco, lida depois da espera pelo lock
    */
   record LockedPayment(StoredPayment stored, Instant lockedAt) {
 
@@ -116,15 +115,15 @@ public interface PaymentStore {
   }
 
   /**
-   * A payment as stored.
+   * Um pagamento como está guardado.
    *
-   * @param payment the payment
-   * @param provider who was asked for the charge
-   * @param fingerprint what the request that created it asked for
-   * @param pixCode the code to pay, while a Pix is open and the provider has given one
-   * @param version the version a change must name
-   * @param createdAt when it was created, at the database's time
-   * @param updatedAt when it last changed, at the database's time
+   * @param payment o pagamento
+   * @param provider a quem a cobrança foi pedida
+   * @param fingerprint o que a requisição que o criou pediu
+   * @param pixCode o código para pagar, enquanto um Pix está aberto e o provedor já o deu
+   * @param version a versão que uma mudança precisa nomear
+   * @param createdAt quando foi criado, na hora do banco
+   * @param updatedAt quando mudou pela última vez, na hora do banco
    */
   record StoredPayment(
       Payment payment,

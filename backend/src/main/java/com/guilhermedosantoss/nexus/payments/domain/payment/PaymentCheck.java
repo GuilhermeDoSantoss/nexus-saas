@@ -8,73 +8,79 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * When the provider is asked again about a payment, decided at the moment it is being asked ({@code
- * PAY-06}). Nothing comes after a payment about which nothing else can be found out.
+ * Quando o provedor é consultado de novo sobre um pagamento, decidido no momento em que está sendo
+ * consultado ({@code PAY-06}). Nada vem depois de um pagamento sobre o qual nada mais se pode
+ * descobrir.
  *
- * <p><b>The wait grows with the age of the question.</b> The next one comes after as long as there
- * has been something to ask: at one minute, two, four, eight. For almost every payment that is
- * since it was created. For one whose charge a person located later, or the provider announced, it
- * is since then ({@link Since}). Most results arrive in the first minutes, and what has waited for
- * hours will not be decided in the next second.
+ * <p><b>A espera cresce com a idade da pergunta.</b> A próxima vem depois de tanto tempo quanto há
+ * o que perguntar: com um minuto, dois, quatro, oito. Para quase todo pagamento isso é desde que
+ * ele foi criado. Para aquele cuja cobrança uma pessoa localizou depois, ou o provedor anunciou, é
+ * desde então ({@link Since}). A maioria dos resultados chega nos primeiros minutos, e o que
+ * esperou horas não será decidido no próximo segundo.
  *
- * <p><b>It stops growing at one hour.</b> While there is no outcome the number of attempts is not
- * limited, because giving up would leave the organization unable to buy with nobody asking any
- * more; the alert calls a person long before that. The alert of the checks that fail also counts on
- * this limit: it looks a few hours back, and two failures of one payment have to fit in there.
+ * <p><b>Ela para de crescer em uma hora.</b> Enquanto não há desfecho o número de tentativas não
+ * tem limite, porque desistir deixaria a organização sem poder comprar e ninguém mais perguntando;
+ * o alerta chama uma pessoa muito antes disso. O alerta das consultas que falham também conta com
+ * este limite: ele olha algumas horas para trás, e duas falhas de um mesmo pagamento precisam caber
+ * ali.
  *
- * <p><b>Two moments are not left to chance</b>, and shorten the wait that would pass over them:
+ * <p><b>Dois momentos não são deixados ao acaso</b>, e encurtam a espera que passaria por cima
+ * deles:
  *
  * <ul>
- *   <li>when an open Pix can be given as unpaid ({@link Payment#unpaidFrom}), which is when the
- *       organization becomes free to buy again;
- *   <li>the last look at a Pix that ended without money. Its code may have been paid after we gave
- *       it up, and asking is the only way to find that money ({@link
- *       DivergenceReason#LATE_PAYMENT}). A card has no such code: refused or canceled, nobody can
- *       pay it any more.
+ *   <li>quando um Pix aberto pode ser dado como não pago ({@link Payment#unpaidFrom}), que é quando
+ *       a organização fica livre para comprar de novo;
+ *   <li>a última olhada em um Pix que terminou sem dinheiro. O código dele pode ter sido pago
+ *       depois de encerrado aqui, e perguntar é o único jeito de achar esse dinheiro ({@link
+ *       DivergenceReason#LATE_PAYMENT}). Um cartão não tem código assim: recusado ou cancelado,
+ *       ninguém mais pode pagá-lo.
  * </ul>
  *
- * <p><b>A finished payment whose charge a person located</b> is watched the same way, counted from
- * that moment: the answer that would have named the charge was lost, or the money was seen at the
- * provider after our last look ({@code GOV-39}).
+ * <p><b>Um pagamento encerrado cuja cobrança uma pessoa localizou</b> é observado do mesmo jeito,
+ * contado daquele momento: a resposta que teria dito qual era a cobrança se perdeu, ou o dinheiro
+ * foi visto no provedor depois da nossa última olhada ({@code GOV-39}).
  *
- * <p><b>A charge that the provider announced</b> ({@code PAY-05}) is asked about until there is an
- * answer, whatever the status of the payment, confirmed included: the provider would not have
- * spoken for nothing. One answer is enough. What the payment needs besides that does not change
- * with the announcement, or each refused card would be watched for a day. Until the answer comes,
- * it may also keep a Pix from being given as unpaid ({@link #mayBringMoney}).
+ * <p><b>Uma cobrança que o provedor anunciou</b> ({@code PAY-05}) é consultada até haver uma
+ * resposta, qualquer que seja o estado do pagamento, inclusive confirmado: o provedor não teria
+ * falado à toa. Uma resposta basta. Aquilo de que o pagamento precisa além disso não muda com o
+ * anúncio, ou cada cartão recusado seria observado por um dia. Até a resposta chegar, ele também
+ * pode impedir que um Pix seja dado como não pago ({@link #mayBringMoney}).
  *
- * <p><b>When the last look has no answer</b>, the payment is asked about again until there is one,
- * and each wait is then as long as the time already spent: a day, two, four. Nothing is lost to a
- * provider that was away, and a charge that it does not know, mistyped, costs almost nothing.
+ * <p><b>Quando a última olhada não tem resposta</b>, pergunta-se de novo pelo pagamento até haver
+ * uma, e cada espera é então tão longa quanto o tempo já gasto: um dia, dois, quatro. Nada se perde
+ * com um provedor que estava fora, e uma cobrança que ele não conhece, digitada errada, custa quase
+ * nada.
  *
- * @param next when to ask again. It holds even if this question is never answered, because it is
- *     written down before asking
- * @param last whether an answer obtained now leaves nothing else to find out, and {@code next} is
- *     only for when there is none
+ * @param next quando perguntar de novo. Vale mesmo que esta pergunta nunca seja respondida, porque
+ *     é gravado antes de perguntar
+ * @param last se uma resposta obtida agora não deixa mais nada a descobrir, e {@code next} só serve
+ *     para quando não há nenhuma
  */
 public record PaymentCheck(Instant next, boolean last) {
 
-  /** The shortest wait, also for a payment that has just been created. */
+  /** A espera mais curta, também para um pagamento que acabou de ser criado. */
   static final Duration SHORTEST_WAIT = Duration.ofMinutes(1);
 
-  /** The longest wait until the last look. */
+  /** A espera mais longa até a última olhada. */
   static final Duration LONGEST_WAIT = Duration.ofHours(1);
 
   /**
-   * For how long after its deadline a Pix that ended without money is still looked at. A code stops
-   * being payable at its deadline, so this is the time for the provider to show money that was
-   * already on its way, and not for somebody to pay. A charge located by a person has the same time
-   * from the moment it was located, for a provider that is out of reach just then.
+   * Por quanto tempo depois do prazo um Pix que terminou sem dinheiro ainda é observado. Um código
+   * deixa de poder ser pago no prazo, então este é o tempo para o provedor mostrar um dinheiro que
+   * já estava a caminho, e não para alguém pagar. Uma cobrança localizada por uma pessoa tem o
+   * mesmo tempo a partir do momento em que foi localizada, para um provedor que esteja fora de
+   * alcance bem nessa hora.
    */
   static final Duration LATE_MONEY_WATCH = Duration.ofHours(24);
 
   /**
-   * Since when there is something to ask about a payment, at the clock of the database.
+   * Desde quando há o que perguntar sobre um pagamento, no relógio do banco.
    *
-   * @param createdAt when the payment was created
-   * @param locatedAt when a person last said that the charge of the payment is to be looked at
-   * @param announcedAt when the provider last announced something about a charge of the payment
-   *     without having answered about it since
+   * @param createdAt quando o pagamento foi criado
+   * @param locatedAt quando uma pessoa disse pela última vez que a cobrança do pagamento deve ser
+   *     olhada
+   * @param announcedAt quando o provedor anunciou pela última vez algo sobre uma cobrança do
+   *     pagamento sem ter respondido por ela desde então
    */
   public record Since(
       Instant createdAt, Optional<Instant> locatedAt, Optional<Instant> announcedAt) {
@@ -85,7 +91,7 @@ public record PaymentCheck(Instant next, boolean last) {
       Objects.requireNonNull(announcedAt, "announcedAt");
     }
 
-    /** The newest reason: what was learned last is what may be decided soon. */
+    /** O motivo mais novo: o que se soube por último é o que pode ser decidido em breve. */
     private Instant latest() {
       return latestOf(Stream.of(Optional.of(createdAt), locatedAt, announcedAt)).orElseThrow();
     }
@@ -96,11 +102,11 @@ public record PaymentCheck(Instant next, boolean last) {
   }
 
   /**
-   * What comes after the question that is being asked at {@code now}.
+   * O que vem depois da pergunta que está sendo feita em {@code now}.
    *
-   * @param payment the payment as it is now
-   * @param since the reasons to ask, at the same clock as {@code now}
-   * @return empty when there is nothing to find out, and the provider is not even asked now
+   * @param payment o pagamento como está agora
+   * @param since os motivos para perguntar, no mesmo relógio de {@code now}
+   * @return vazio quando não há nada a descobrir, e o provedor nem é consultado agora
    */
   public static Optional<PaymentCheck> after(Payment payment, Since since, Instant now) {
     Objects.requireNonNull(payment, "payment");
@@ -122,22 +128,22 @@ public record PaymentCheck(Instant next, boolean last) {
   }
 
   /**
-   * Whether the money of a Pix that does not know its charge may still be in one that the provider
-   * announced at {@code announcedAt} and has not answered about. It has the same time as any other
-   * money that is late. After that the Pix ends like any unpaid one, because a person cannot end it
-   * and the organization cannot buy meanwhile; the charge is still asked about, and what it brings
-   * is late money.
+   * Se o dinheiro de um Pix que não conhece a própria cobrança ainda pode estar em uma que o
+   * provedor anunciou em {@code announcedAt} e pela qual não respondeu. Ela tem o mesmo tempo de
+   * qualquer outro dinheiro atrasado. Depois disso o Pix termina como qualquer outro não pago,
+   * porque uma pessoa não consegue encerrá-lo e a organização não pode comprar nesse meio-tempo; a
+   * cobrança continua sendo consultada, e o que ela trouxer é dinheiro atrasado.
    */
   public static boolean mayBringMoney(Instant announcedAt, Instant now) {
     return now.isBefore(announcedAt.plus(LATE_MONEY_WATCH));
   }
 
   /**
-   * From when the money of a payment that ended without it is watched for; empty when it cannot
-   * appear any more, or there is no charge to ask about. Of the deadline of the payer and what a
-   * person said, the later counts: looking again never shortens the watch. A confirmed payment is
-   * not watched: what could still happen to it, a reversal, is not automated (ADR-012), and is only
-   * asked about when the provider itself announces something.
+   * A partir de quando se observa o dinheiro de um pagamento que terminou sem ele; vazio quando não
+   * pode mais aparecer, ou quando não há cobrança por que perguntar. Entre o prazo de quem paga e o
+   * que uma pessoa disse, vale o que vier depois: olhar de novo nunca encurta a observação. Um
+   * pagamento confirmado não é observado: o que ainda poderia acontecer com ele, um estorno, não é
+   * automatizado (ADR-012), e só se pergunta por isso quando o próprio provedor anuncia algo.
    */
   private static Optional<Instant> watchedFrom(Payment finished, Optional<Instant> located) {
     if (finished.status() == PaymentStatus.CONFIRMED) {
@@ -152,7 +158,7 @@ public record PaymentCheck(Instant next, boolean last) {
     return moments.flatMap(Optional::stream).max(Comparator.naturalOrder());
   }
 
-  /** {@code next}, or {@code moment} when it is still ahead and comes first. */
+  /** {@code next}, ou {@code moment} quando este ainda está à frente e vem antes. */
   private static Instant notPassing(Optional<Instant> moment, Instant now, Instant next) {
     return moment.filter(ahead -> ahead.isAfter(now) && ahead.isBefore(next)).orElse(next);
   }
