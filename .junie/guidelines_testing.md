@@ -241,7 +241,7 @@ O nome do teste descreve o comportamento; o comentário explica o que o nome nã
 - **Assertion negativa**: quando o teste afirma ausência (nenhuma linha, nenhum cabeçalho,
   nenhum campo), o comentário diz o que a presença significaria.
 - **Fixtures e classes de suporte**: Javadoc com o propósito e o limite de uso (por exemplo,
-  "never used by production code").
+  "nunca usada pelo código de produção").
 - Teste trivial com nome suficiente não recebe comentário.
 
 ## 15. Checklist rápido

@@ -103,8 +103,9 @@ sobre os commits do push, gate de nomenclatura e gate completo, decididos pelo c
   packages, classes, métodos, branches, commits, PRs, diagramas, documentação, checklists,
   testes, interface do produto e configuração.
 - `P0`, `P1` e `P2` são usados **exclusivamente** como prioridade de produto.
-- Código, identificadores, commits e comentários em inglês técnico. Documentação pública em
-  PT-BR, com resumo em inglês quando pertinente.
+- Identificadores, contratos HTTP, códigos de erro, mensagens de log e commits em inglês técnico.
+  **Comentários em português brasileiro** (seção 4.1). Documentação pública em PT-BR, com resumo em
+  inglês quando pertinente.
 
 ### 4.1 Comentários e Javadoc (regra permanente)
 
@@ -112,7 +113,15 @@ O projeto precisa ser compreensível para quem navega pelo código no GitHub sem
 quem o escreveu. A regra completa está em `.junie/guidelines_java.md`, seção 8, e é detalhada
 por área nas guidelines de backend, banco, frontend, testes e Code Review.
 
-- Comentários em inglês técnico, **imediatamente acima** da classe, do método ou do bloco.
+- Todo comentário técnico de autoria do projeto é escrito em **português brasileiro** (decisão do
+  responsável em 2026-12-30, que substitui a orientação anterior de inglês), **imediatamente acima**
+  da classe, do método ou do bloco. Vale para Java, JavaScript, CSS, HTML, SQL, YAML, Dockerfile,
+  Compose, shell, workflows, testes, configuração e fontes de diagrama.
+- Continuam como são: nomes de classes, métodos, variáveis e pacotes, palavras reservadas, contratos,
+  termos técnicos oficiais, diretivas de ferramenta, licenças, código de terceiros e arquivos
+  gerados. **Changeset já aplicado não é alterado para traduzir comentário**: mudaria o checksum.
+- Arquivo tocado por uma correção sai com todos os seus comentários traduzidos e relidos. O restante
+  é traduzido em lotes próprios, sem mudança de comportamento no mesmo commit.
 - Explicam o que o componente faz, por que existe, quais invariantes protege, por que aquela
   estratégia foi escolhida, a ordem de execução obrigatória, o risco de modificá-lo, o
   comportamento em erro e os limites de segurança.

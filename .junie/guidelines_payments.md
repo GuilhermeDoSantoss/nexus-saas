@@ -225,7 +225,9 @@ Endpoint isolado: `POST /webhooks/payments/pagbank` — sem sessão, sem CSRF, c
 rate limit, resposta rápida.
 
 1. Validar a autenticidade pelo **mecanismo oficial do provedor**, sobre o corpo
-   bruto (`PagBankAuthenticity`: os dois documentados; qual acompanha a conta, **[validar]**).
+   bruto (`PagBankAuthenticity`). A instalação nomeia **um** em `NEXUS_PAGBANK_NOTIFICATION_PROOF`; o da API de
+   Pedidos é `x-authenticity-token`, e qual a conta entrega de fato, **[validar]**. É proibido aceitar um mecanismo
+   alternativo só porque a credencial dele existe, e nenhum formato de mensagem é aceito sem prova.
    **É proibido inventar esquema HMAC ou qualquer assinatura não documentada pelo provedor.** Notificação não autêntica → rejeitar e registrar log de segurança (sem payload).
 2. Extrair apenas dois identificadores: o da cobrança no provedor e o nosso. Estado e valor da mensagem
    não são lidos.

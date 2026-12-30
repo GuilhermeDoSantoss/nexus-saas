@@ -44,8 +44,9 @@ endpoints, frontend, pagamentos, webhooks, logs, secrets, dependências ou CI. N
 ### Notificações financeiras (`/webhooks/payments/pagbank`)
 
 - Sem sessão e sem CSRF. Autenticidade validada pelo **mecanismo oficial do provedor**, sobre os bytes
-  que chegaram e antes de qualquer leitura (`PagBankAuthenticity`, `PAY-05`). Sem credencial configurada, toda
-  notificação é recusada. É proibido inventar esquema de assinatura.
+  que chegaram e antes de qualquer leitura (`PagBankAuthenticity`, `PAY-05`). Vale um só mecanismo, nomeado na
+  configuração; sem ele, toda notificação é recusada. Sessão, cookie e Bearer não dão autoridade ali. É proibido inventar
+  esquema de assinatura ou aceitar uma prova alternativa.
 - A notificação é apenas um gatilho: o estado financeiro é confirmado por consulta autenticada
   ao provedor. Ver `guidelines_payments.md`.
 

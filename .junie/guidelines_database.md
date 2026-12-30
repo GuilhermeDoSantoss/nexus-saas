@@ -373,7 +373,7 @@ Zero linhas afetadas → recarregar: inexistente → `404`; versão diferente �
 ## 11. Documentação de migrations e SQL
 
 Uma migration é lida anos depois, por quem não participou da decisão, e não pode ser editada
-depois de aplicada. O comentário é escrito junto com o DDL, em inglês técnico (regra geral em
+depois de aplicada. O comentário é escrito junto com o DDL, em português (regra geral em
 `guidelines_java.md`, seção 8).
 
 - **Changeset**: a linha `--comment:` resume o propósito. Acima de cada instrução relevante, um

@@ -105,8 +105,22 @@ Os números são alertas, não metas: o critério é responsabilidade única.
 ## 8. Comentários e Javadoc
 
 Regra permanente: o código precisa ser compreensível para quem navega pelo repositório sem o
-contexto de quem o escreveu. Comentários em **inglês técnico**, posicionados **imediatamente
-acima** da classe, do método ou do bloco a que se referem.
+contexto de quem o escreveu. Comentários em **português brasileiro**, posicionados
+**imediatamente acima** da classe, do método ou do bloco a que se referem.
+
+**O que se traduz e o que não se traduz.** A decisão é do responsável (2026-12-30) e substitui a
+orientação anterior de inglês. O texto é português; o que é nome continua como é:
+
+| Fica em português | Fica como está |
+|---|---|
+| Javadoc, JSDoc, comentários de bloco e de linha em Java, JavaScript, CSS, HTML, SQL, YAML, Dockerfile, Compose, shell, workflows, testes, configuração e fontes de diagrama | Identificadores, palavras reservadas, contratos HTTP, códigos de erro, nomes de métrica e mensagens de log |
+| Descrição de `@param`, `@return`, `@throws`, `@returns` | As próprias marcações e as diretivas de ferramenta (`eslint-disable`, `noinspection`, `shellcheck`) |
+| Explicação de um termo técnico | O termo oficial, quando traduzi-lo dificultaria achar a documentação (`lock`, `rollback`, `webhook`) |
+| | Licenças, atribuições, código de terceiros e arquivos gerados |
+
+- **Changeset já aplicado não muda**, nem para traduzir: o comentário entra no checksum do Liquibase.
+- Arquivo tocado por uma correção sai com todos os seus comentários traduzidos. O restante é
+  traduzido em lotes coerentes, em commit sem mudança de comportamento.
 
 ### 8.1 O que o comentário precisa responder
 
@@ -150,26 +164,26 @@ Forma:
 
 ```java
 /**
- * Establishes the tenant context for the current transaction.
+ * Estabelece o contexto da organização na transação corrente.
  *
- * <p>The context must be initialized on the same database connection used by tenant-scoped
- * queries. Transaction-local configuration prevents tenant state from leaking through pooled
- * connections.
+ * <p>O contexto precisa ser iniciado na mesma conexão usada pelas consultas da organização. A
+ * configuração local à transação impede que o estado de uma organização vaze pelas conexões do
+ * pool.
  */
 ```
 
 ```java
-// Lock the usage row BEFORE touching projects. Every writer follows usage -> projects, so two
-// concurrent creations for the same tenant serialize here instead of deadlocking, and the
-// quota check below always sees the committed count.
+// Trava a linha de usage ANTES de tocar em projects. Todo escritor segue usage -> projects, então
+// duas criações simultâneas da mesma organização formam fila aqui em vez de travarem uma à outra, e
+// a conferência da quota abaixo sempre vê a contagem já confirmada.
 Usage usage = usageRepository.lockByTenant(tenantId);
 ```
 
 ### 8.3 O que não é comentário aceitável
 
-- Tradução da linha (`// increments counter`), comentário em getter, atribuição trivial ou
+- Repetição da linha (`// incrementa o contador`), comentário em getter, atribuição trivial ou
   import.
-- Diário de desenvolvimento: "changed", "fixed", "previously", datas, autores, histórico da
+- Diário de desenvolvimento: "alterado", "corrigido", "antes era", datas, autores, histórico da
   conversa. O histórico pertence ao Git.
 - Rótulo cronológico de trabalho (ver `guidelines_git.md`).
 - Código comentado e `TODO` sem item correspondente em `docs/PROJECT_CHECKLIST.md`.
@@ -183,7 +197,7 @@ Usage usage = usageRepository.lockByTenant(tenantId);
   segurança, transação, lock, idempotência ou isolamento, e `MEDIUM` nos demais casos.
 - Componente novo das categorias da seção 8.2 sem Javadoc não passa na revisão.
 - **Regra permanente:** todo código novo ou alterado é comentado acima das classes, métodos e
-  blocos relevantes, em inglês, explicando responsabilidade, regras de negócio, decisões
+  blocos relevantes, em português, explicando responsabilidade, regras de negócio, decisões
   arquiteturais, invariantes, concorrência e transação, controles de segurança e o motivo das
   escolhas técnicas, principalmente o **porquê**. Sem comentário que só traduz a sintaxe.
 - A cada alteração, reler os comentários existentes do código tocado e corrigir os que deixaram de

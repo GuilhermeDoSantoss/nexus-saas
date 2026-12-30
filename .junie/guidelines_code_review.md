@@ -38,7 +38,7 @@ Vale para todo commit, inclusive de documentação, e sobrevive a qualquer compa
 | 2 | Revisar `git diff` e `git diff --staged`: só o escopo pedido, nenhuma remoção não pedida (`git diff --numstat`) |
 | 3 | Conferir os requisitos e os critérios de aceite da microtarefa no checklist |
 | 4 | Verificar camadas, fronteiras de módulo, SOLID, DDD e Clean Architecture |
-| 5 | Procurar bugs, duplicação, código morto, complexidade desnecessária e comentários que deixaram de ser verdadeiros |
+| 5 | Procurar bugs, duplicação, código morto, complexidade desnecessária e comentários que deixaram de ser verdadeiros. Os comentários dos arquivos tocados estão em português brasileiro |
 | 6 | Revisar segurança, isolamento multi-tenant, concorrência, ordem de locks, transações e performance |
 | 7 | Procurar regressões e alterações acidentais em arquivos vizinhos |
 | 8 | Executar os testes relevantes ao que mudou |
@@ -70,7 +70,7 @@ aplicada, inclusive "nenhum achado" quando for o caso.
 | Exceções | Exceção engolida, `catch` genérico, erro interno exposto ao cliente |
 | Testes | Teste vazio, assertion irrelevante, mock escondendo o problema real, teste que não falharia se o código estivesse errado, inconsistência entre implementação e teste |
 | Documentação | README, ADR, OpenAPI, checklist ou guideline divergentes do código |
-| Comentários e Javadoc | Contrato público ou componente crítico sem Javadoc; comentário incorreto, desatualizado ou que contradiz o código; diário de desenvolvimento; comentário redundante (`guidelines_java.md`, seção 8) |
+| Comentários e Javadoc | Contrato público ou componente crítico sem Javadoc; comentário incorreto, desatualizado ou que contradiz o código; comentário em inglês em arquivo tocado pela entrega; diário de desenvolvimento; comentário redundante (`guidelines_java.md`, seção 8) |
 | Diagramas | Diagrama divergente do código, ou capacidade planejada apresentada como implementada |
 | Chamadas externas | Suíte normal atingindo provedor; ausência de timeout |
 | Nomenclatura | Rótulo cronológico proibido (ver `guidelines_git.md`) |
