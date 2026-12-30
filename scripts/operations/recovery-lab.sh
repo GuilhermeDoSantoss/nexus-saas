@@ -233,7 +233,8 @@ as_app $source_port "begin; select set_config('app.tenant_id', '$org1', true);
                      commit;" >/dev/null
 # Payments (PAY-02, PAY-04, PAY-06), as the runtime role in organization 1, for what a restore must
 # not lose: a Pix whose PRO period already ended, one that was paid, with the PRO period in force and
-# money of a second charge recorded as a divergence, and one still waiting for its payer. The events of
+# money of a second charge recorded as a divergence and a third one that the provider announced and has
+# not been asked about yet (PAY-05), and one still waiting for its payer. The events of
 # the confirmation and of the end have no identity: the platform did it. The simulated provider is
 # named, so nothing here looks like a real charge.
 # The database writes the history of all of them; no statement below mentions it.
@@ -283,7 +284,10 @@ payment SIMULATED-CHARGE-1 "update public.payments
                             insert into public.payment_divergences
                               (tenant_id, id, payment_id, provider_reference, amount_cents, currency, reason)
                             values ('$org1', gen_random_uuid(), 'PAYMENT_ID', 'SIMULATED-CHARGE-2',
-                                    4990, 'BRL', 'ANOTHER_CHARGE');"
+                                    4990, 'BRL', 'ANOTHER_CHARGE');
+                            insert into public.payment_notifications
+                              (tenant_id, payment_id, provider_reference)
+                            values ('$org1', 'PAYMENT_ID', 'SIMULATED-CHARGE-4');"
 payment SIMULATED-CHARGE-3 ""
 # Suspension (ORG-04, GOV-35), by the operator procedure, the way the runbook runs it: an operator
 # is registered with an individual role in nexus_platform_operator, and the change runs with that role
@@ -310,7 +314,7 @@ as_admin $source_port "set session authorization recovery_lab_payments;
                               public.treat_payment_divergence(w.organization_id, w.divergence_id,
                                 'MONEY_RETURNED', 'RECOVERY-LAB-0002') t
                         where w.reason = 'ANOTHER_CHARGE'" >/dev/null
-record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.projects") projects, $(as_admin $source_port "select count(*) from public.tasks") tasks, $(as_admin $source_port "select count(*) from public.subscriptions") plan periods, $(as_admin $source_port "select count(*) from public.payments") payments, $(as_admin $source_port "select count(*) from public.payment_status_changes") changes of their status, $(as_admin $source_port "select count(*) from public.payment_divergences") financial divergence(s), $(as_admin $source_port "select count(*) from public.payment_treatments") treated by an operator, $(as_admin $source_port "select count(*) from public.audit_events") audit events, $(as_admin $source_port "select count(*) from public.provisioning_requests") idempotency records, $(as_admin $source_port "select count(*) from public.tenants where status = 'SUSPENDED'") suspended organization(s), $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
+record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.projects") projects, $(as_admin $source_port "select count(*) from public.tasks") tasks, $(as_admin $source_port "select count(*) from public.subscriptions") plan periods, $(as_admin $source_port "select count(*) from public.payments") payments, $(as_admin $source_port "select count(*) from public.payment_status_changes") changes of their status, $(as_admin $source_port "select count(*) from public.payment_divergences") financial divergence(s), $(as_admin $source_port "select count(*) from public.payment_treatments") treated by an operator, $(as_admin $source_port "select count(*) from public.payment_notifications") charge(s) announced by the provider, $(as_admin $source_port "select count(*) from public.audit_events") audit events, $(as_admin $source_port "select count(*) from public.provisioning_requests") idempotency records, $(as_admin $source_port "select count(*) from public.tenants where status = 'SUSPENDED'") suspended organization(s), $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
 
 log "== 6-8. Backup and integrity"
 t=$(date +%s)
@@ -461,6 +465,19 @@ as_admin $target_port "create table public.lab_kept as
 refused "verification of a restore that lost the next check of a payment" \
   "1 payment(s) left out of the reconciliation" verify
 as_admin $target_port "insert into public.payment_checks select * from public.lab_kept;
+                       drop table public.lab_kept" >/dev/null
+# A confirmed payment with a charge that the provider announced, and no next check (PAY-05).
+as_admin $target_port "create table public.lab_kept as
+                         select c.* from public.payment_checks c
+                           join public.payment_notifications n
+                             on (n.tenant_id, n.payment_id) = (c.tenant_id, c.payment_id);
+                       update public.payment_checks c set next_check_at = null from public.lab_kept k
+                        where (c.tenant_id, c.payment_id) = (k.tenant_id, k.payment_id)" >/dev/null
+refused "verification of a restore that forgot a charge announced by the provider" \
+  "1 payment(s) left out of the reconciliation" verify
+as_admin $target_port "update public.payment_checks c set next_check_at = k.next_check_at
+                         from public.lab_kept k
+                        where (c.tenant_id, c.payment_id) = (k.tenant_id, k.payment_id);
                        drop table public.lab_kept" >/dev/null
 # What an operator did about a payment, without the audit event of that act (PAY-06).
 as_admin $target_port "alter table public.audit_events disable trigger audit_events_reject_update_delete;

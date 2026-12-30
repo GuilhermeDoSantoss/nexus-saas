@@ -397,16 +397,20 @@ if [ "$payments" -gt 0 ]; then
   for tenant in $(admin "select distinct tenant_id from public.payments order by 1"); do
     expected=$(admin "select count(*) from public.payments where tenant_id = '$tenant'")
     # The money that did not fit a payment and what an operator did about it, which the history of
-    # the organization shows (PAY-10), are as private as the payment.
+    # the organization shows (PAY-10), and the charges that the provider announced (PAY-05), are as
+    # private as the payment.
     expected_money=$(admin "select (select count(*) from public.payment_divergences
                                      where tenant_id = '$tenant')
                                    || ':' || (select count(*) from public.payment_treatments
+                                               where tenant_id = '$tenant')
+                                   || ':' || (select count(*) from public.payment_notifications
                                                where tenant_id = '$tenant')")
     seen=$(as_app "begin; select set_config('app.tenant_id', '$tenant', true) is null;
                    select (select count(*) || ':' || count(*) filter (where tenant_id <> '$tenant')
                              from public.payments)
                           || ':' || (select count(tenant_id) from public.payment_divergences)
-                          || ':' || (select count(tenant_id) from public.payment_treatments);
+                          || ':' || (select count(tenant_id) from public.payment_treatments)
+                          || ':' || (select count(*) from public.payment_notifications);
                    commit;" | sed -n 3p)
     [ "$seen" = "$expected:0:$expected_money" ] && isolated_payments=$((isolated_payments + expected))
   done
@@ -441,15 +445,20 @@ if [ "$payments" -gt 0 ]; then
     fail "$undelivered period(s) paid for and not delivered"
   fi
   # A payment without its next check is one that the provider is never asked about again: the
-  # customer paid, or cannot buy, and nothing in the application would notice (PAY-06).
+  # customer paid, or cannot buy, and nothing in the application would notice (PAY-06). The same for
+  # a charge that the provider announced and has not been asked about, whatever the payment is
+  # (PAY-05): nothing else would ever look at it.
   forgotten=$(admin "select count(*) from public.payments p
                        left join public.payment_checks c
                          on (c.tenant_id, c.payment_id) = (p.tenant_id, p.id)
                       where c.payment_id is null
-                         or (p.status in ('CREATED', 'AWAITING_PAYMENT', 'PROCESSING')
-                             and c.next_check_at is null)")
+                         or (c.next_check_at is null
+                             and (p.status in ('CREATED', 'AWAITING_PAYMENT', 'PROCESSING')
+                                  or exists (select 1 from public.payment_notifications n
+                                              where (n.tenant_id, n.payment_id) = (p.tenant_id, p.id)
+                                                and n.answered_at is null)))")
   if [ "$forgotten" = 0 ]; then
-    pass "every payment without an outcome is still to be asked about at the provider"
+    pass "every payment without an outcome, or with an announced charge, is still to be asked about at the provider"
   else
     fail "$forgotten payment(s) left out of the reconciliation"
   fi

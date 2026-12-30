@@ -103,6 +103,11 @@ expect_status "anonymous POST is denied" 401 -X POST "$APP_URL/console/api/v1/or
 echo "== Error contract (RFC 9457)"
 expect_problem "anonymous request is answered with a problem document" 401 \
   "auth.authentication_required" "$APP_URL/api/v1/smoke"
+# The address of the payment provider (PAY-05) is open to anyone and believes nobody: without the
+# provider's proof over the body there is no notification.
+expect_problem "a payment notification without the provider's proof is refused" 401 \
+  "auth.authentication_required" -X POST -H "Content-Type: application/json" \
+  --data '{"id":"ORDE_SMOKE","reference_id":"smoke"}' "$APP_URL/webhooks/payments/pagbank"
 expect_problem "catch-all denial is answered with a problem document" 401 \
   "auth.authentication_required" "$APP_URL/console"
 client_id="smoke-test-0123456789"
