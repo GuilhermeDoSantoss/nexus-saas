@@ -53,16 +53,17 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * What a person does about a payment that the platform could not settle ({@code PAY-06}, {@code
- * GOV-39}), through the operator runbook, executed verbatim against PostgreSQL by an operator
- * connected with their own login.
+ * O que uma pessoa faz a respeito de um pagamento que a plataforma não conseguiu resolver ({@code
+ * PAY-06}, {@code GOV-39}), pelo runbook do operador, executado literalmente contra o PostgreSQL
+ * por um operador conectado com o próprio login.
  *
- * <p>What it proves: each act writes its record, its consequence and its audit events in one
- * transaction; money that did not fit is treated once and frees the organization that was only
- * waiting for it; a refund or a chargeback ends the plan and nothing else; the charge that a person
- * located counts only for what the provider answers about it; nobody closes a card that may have
- * been charged by mistake of the clock; and no act, and no defect in one, confirms a payment or
- * starts a plan. Who may act, isolation and concurrency are proven here too.
+ * <p>O que prova: cada ato escreve o seu registro, a sua consequência e os seus eventos de
+ * auditoria em uma transação; o dinheiro que não conferia é tratado uma vez e libera a organização
+ * que só esperava por ele; uma devolução ou um chargeback encerra o plano e mais nada; a cobrança
+ * que uma pessoa localizou só vale pelo que o provedor responde sobre ela; ninguém encerra, por
+ * engano do relógio, um cartão que pode ter sido cobrado; e nenhum ato, nem um defeito em algum
+ * deles, confirma um pagamento ou inicia um plano. Quem pode agir, o isolamento e a concorrência
+ * também são provados aqui.
  */
 @IntegrationTest
 class PaymentTreatmentIntegrationTest extends PaymentJourney {
@@ -79,9 +80,9 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     operator = PaymentOperators.register();
   }
 
-  // ------------------------------------------------------------------------ money that did not fit
+  // --------------------------------------------------------------------- dinheiro que não conferia
 
-  /** A Pix given up for a card that was refused, and paid afterwards. */
+  /** Um Pix abandonado por um cartão que foi recusado, e pago depois. */
   @Test
   void lateMoneyWaitsForAPersonUntilWhatWasDoneIsRecorded() throws SQLException {
     PaymentId pix = latePix();
@@ -113,8 +114,8 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * Another amount than the price: the money never confirms the payment, and the provider, which
-   * shows it as paid, never ends it. Only the treatment lets the organization buy again.
+   * Outro valor que não o preço: o dinheiro nunca confirma o pagamento, e o provedor, que a mostra
+   * como paga, nunca a encerra. Só o tratamento deixa a organização comprar de novo.
    */
   @ParameterizedTest
   @ValueSource(strings = {"PIX", "CREDIT_CARD"})
@@ -142,7 +143,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(buy(method)).isNotEqualTo(payment);
   }
 
-  /** While one of them waits, the money of the charge is not explained yet. */
+  /** Enquanto um deles espera, o dinheiro da cobrança ainda não está explicado. */
   @Test
   void thePaymentStaysOpenUntilTheLastDivergenceOfItsChargeIsTreated() throws SQLException {
     PaymentId card = buy(PaymentMethod.CREDIT_CARD);
@@ -157,7 +158,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(treat(both.getLast())).startsWith(card + " CANCELED false ");
   }
 
-  /** The money of a second charge is another matter: nothing about it keeps this one open. */
+  /** O dinheiro de uma segunda cobrança é outro assunto: nada nele mantém esta aberta. */
   @Test
   void theMoneyOfASecondChargeDoesNotKeepThePaymentOpen() throws SQLException {
     PaymentId card = buy(PaymentMethod.CREDIT_CARD);
@@ -171,7 +172,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(treat(divergencesOf(card).getFirst())).startsWith(card + " CANCELED false ");
   }
 
-  /** The creation was repeated and made two charges. The one that is ours still has its result. */
+  /** A criação foi repetida e fez duas cobranças. A que é nossa ainda tem o próprio resultado. */
   @Test
   void theMoneyOfASecondChargeLeavesTheOpenPaymentToItsOwnCharge() throws SQLException {
     PaymentId card = buy(PaymentMethod.CREDIT_CARD);
@@ -186,7 +187,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(reconcile.execute(due(a, card))).contains(ConfirmationOutcome.ACTIVATED);
   }
 
-  /** The plan in force was bought by another payment. */
+  /** O plano em vigor foi comprado por outro pagamento. */
   @Test
   void theMoneyOfASecondPurchaseIsTreatedWithoutTouchingThePlan() throws SQLException {
     PaymentId second = buy(PaymentMethod.PIX);
@@ -201,9 +202,9 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(periods()).containsExactly("ACTIVE");
   }
 
-  // --------------------------------------------------------------------------- the money that left
+  // --------------------------------------------------------------------------- o dinheiro que saiu
 
-  /** Projects and data stay. What ends, at once, is what only PRO allows. */
+  /** Projetos e dados ficam. O que termina, na hora, é o que só o PRO permite. */
   @ParameterizedTest
   @ValueSource(strings = {"REFUND", "CHARGEBACK"})
   void moneyThatLeavesEndsThePlanAndNothingElse(String kind) throws SQLException {
@@ -225,7 +226,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThatThrownBy(this::createProject).isInstanceOf(ProjectQuotaExceededException.class);
   }
 
-  /** Nothing decided so far forbids it (ADR-012), and the new period is of the new payment. */
+  /** Nada decidido até aqui proíbe isso (ADR-012), e o novo período é do novo pagamento. */
   @Test
   void anOrganizationWhoseMoneyWasReturnedCanBuyAgain() throws SQLException {
     PaymentId returned = paid();
@@ -238,7 +239,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     createProject();
   }
 
-  /** A dispute may come months later, when the organization already pays for another period. */
+  /** Uma contestação pode chegar meses depois, quando a organização já paga por outro período. */
   @Test
   void theMoneyOfAnOlderPaymentDoesNotEndThePlanOfTheNewerOne() throws SQLException {
     PaymentId older = paid();
@@ -253,7 +254,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
         .startsWith(newer + " CONFIRMED true ");
   }
 
-  /** It happens when the payer disputes a charge that was already returned. */
+  /** Acontece quando quem pagou contesta uma cobrança que já tinha sido devolvida. */
   @Test
   void aPaymentMayHaveOneRefundAndOneChargeback() throws SQLException {
     PaymentId payment = paid();
@@ -270,7 +271,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(actsOf(operator)).hasSize(3);
   }
 
-  /** It ran to its end. Saying now that it was suspended would rewrite what happened. */
+  /** Ele chegou ao fim. Dizer agora que foi suspenso reescreveria o que aconteceu. */
   @Test
   void aPeriodThatIsAlreadyOverIsNotSuspended() throws SQLException {
     PaymentId payment = paid();
@@ -286,7 +287,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(actsOf(operator)).containsExactly("payment.chargeback_recorded " + payment);
   }
 
-  /** Money of any other payment is a divergence, and has its own treatment. */
+  /** O dinheiro de qualquer outro pagamento é uma divergência, e tem o próprio tratamento. */
   @Test
   void onlyTheMoneyOfAConfirmedPaymentCanLeave() throws SQLException {
     PaymentId open = buy(PaymentMethod.PIX);
@@ -297,9 +298,9 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(actsOf(operator)).isEmpty();
   }
 
-  // ------------------------------------------------------------------ a card whose answer was lost
+  // ------------------------------------------------------------- um cartão cuja resposta se perdeu
 
-  /** The operator says where to look. That the money is there, only the provider says. */
+  /** O operador diz onde olhar. Que o dinheiro está lá, só o provedor diz. */
   @Test
   void aLocatedChargeConfirmsThePaymentWhenTheProviderShowsItsMoney() throws SQLException {
     PaymentId card = lostCard();
@@ -324,7 +325,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertRefused(() -> operator.locate(a, card, charge, REFERENCE), "NXO03");
   }
 
-  /** Somebody else's payment is not taken, and the right charge is still accepted afterwards. */
+  /** O pagamento de outra pessoa não é tomado, e a cobrança certa ainda é aceita depois. */
   @Test
   void aMistypedChargeChangesNothingAndIsReplacedByTheNextOne() throws SQLException {
     PaymentId card = lostCard();
@@ -341,7 +342,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(treatments(card)).hasSize(2);
   }
 
-  /** The provider was away at that moment. What the operator found is not lost with the answer. */
+  /** O provedor estava fora naquele momento. O que o operador achou não se perde com a resposta. */
   @Test
   void aLocatedChargeIsAskedAboutUntilTheProviderAnswers() throws SQLException {
     PaymentId card = lostCard();
@@ -356,7 +357,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(reconcile.execute(due(a, card))).contains(ConfirmationOutcome.ACTIVATED);
   }
 
-  /** The panel shows no charge, or a refused one. */
+  /** O painel não mostra nenhuma cobrança, ou mostra uma recusada. */
   @Test
   void aCardThatWasNotChargedIsClosedAndFreesTheOrganization() throws SQLException {
     PaymentId card = lostCard();
@@ -375,7 +376,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     paid();
   }
 
-  /** The operator did not see it. The customer paid twice, and the first money is not lost. */
+  /** O operador não a viu. O cliente pagou duas vezes, e o primeiro dinheiro não se perde. */
   @Test
   void aChargeFoundAfterTheCardWasClosedIsLateMoney() throws SQLException {
     PaymentId card = lostCard();
@@ -392,8 +393,8 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * The last look at an older claim was being answered when the operator corrected it. Ending the
-   * watch then would leave the right charge without anybody asking about it.
+   * A última olhada em uma indicação antiga estava sendo respondida quando o operador a corrigiu.
+   * Encerrar a observação ali deixaria a cobrança certa sem ninguém perguntando por ela.
    */
   @Test
   void aChargeLocatedDuringTheLastLookIsStillAskedAbout() throws SQLException {
@@ -422,9 +423,8 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * The routine stopped asking a day after the deadline, and the statement of the provider shows
-   * the money later. The person who found it can have it recorded, and only the provider's answer
-   * makes it money.
+   * A rotina parou de perguntar um dia depois do prazo, e o extrato do provedor mostra o dinheiro
+   * mais tarde. Quem o achou consegue registrá-lo, e só a resposta do provedor faz dele dinheiro.
    */
   @Test
   void moneyThatShowsUpAfterTheLastLookIsRecordedWhenAPersonAsksForAnother() throws SQLException {
@@ -447,7 +447,10 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(periods()).isEmpty();
   }
 
-  /** Each one could be a card that is being charged at this moment, or has another way to end. */
+  /**
+   * Cada um poderia ser um cartão que está sendo cobrado neste momento, ou tem outro jeito de
+   * terminar.
+   */
   @Test
   void onlyAnOldCardThatNobodyCanAskAboutIsClosedByAPerson() throws SQLException {
     provider.follow(SimulatedScenario.TIMEOUT);
@@ -478,7 +481,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(actsOf(operator)).containsExactly("payment.canceled " + recent);
   }
 
-  /** What the alert counts is what the operator finds in the list. */
+  /** O que o alerta conta é o que o operador encontra na lista. */
   @Test
   void aPaymentWithoutOutcomeIsInTheListUntilItHasOne() throws SQLException {
     PaymentId card = lostCard();
@@ -492,8 +495,8 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * It may still be paid, or its answer may be on its way: fifteen minutes after the deadline, and
-   * not before, it is something for a person. Created in 2001, so that it would head the list.
+   * Ele ainda pode ser pago, ou a resposta pode estar a caminho: quinze minutos depois do prazo, e
+   * não antes, é assunto para uma pessoa. Criado em 2001, para ficar no topo da lista.
    */
   @Test
   void aPaymentThatStillHasTimeIsNotInTheList() throws SQLException {
@@ -516,11 +519,9 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(operator.waiting()).noneSatisfy(row -> assertThat(row).contains(pix.toString()));
   }
 
-  // ------------------------------------------------------------------------------------- refusals
+  // --------------------------------------------------------------------------------------- recusas
 
-  /**
-   * Said with the code that the runbook explains, and not with a failure of the first statement.
-   */
+  /** Dita com o código que o runbook explica, e não com uma falha do primeiro comando. */
   @Test
   void everyArgumentOfAnActIsRequired() throws SQLException {
     Map<String, List<String>> acts =
@@ -555,7 +556,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     PaymentId nobodys = PaymentId.generate();
     List<String> before = everything();
 
-    // The identifiers do not belong together, or belong to nobody.
+    // Os identificadores não são um do outro, ou não são de ninguém.
     assertRefused(() -> operator.treat(b, divergence, "MONEY_RETURNED", REFERENCE), "NXO02");
     assertRefused(() -> operator.reverse(b, payment, "REFUND", REFERENCE), "NXO02");
     assertRefused(() -> operator.locate(b, late, "CHARGE-2", REFERENCE), "NXO02");
@@ -578,7 +579,8 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * The trail cannot be written, so nothing happened: no record, no plan ended, no payment closed.
+   * A trilha não pode ser escrita, então nada aconteceu: nenhum registro, nenhum plano encerrado,
+   * nenhum pagamento fechado.
    */
   @Test
   void anActWithoutItsAuditEventsDoesNotHappen() throws SQLException {
@@ -589,7 +591,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
         () -> operator.reverse(a, payment, "REFUND", REFERENCE));
   }
 
-  /** The same for what a person says about a card whose answer was lost. */
+  /** O mesmo para o que uma pessoa diz sobre um cartão cuja resposta se perdeu. */
   @Test
   void whatIsSaidAboutALostCardIsNotKeptWithoutItsAuditEvents() throws SQLException {
     PaymentId card = lostCard();
@@ -611,9 +613,9 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * What the organization reads in its trail after every act that an operator can record: that its
-   * plan started and was interrupted, and by whom in general. Nothing about the money, which an
-   * ADMIN also reading this trail may not see (GOV-25).
+   * O que a organização lê na trilha depois de todo ato que um operador pode registrar: que o plano
+   * começou e foi interrompido, e por quem, em termos gerais. Nada sobre o dinheiro, que um ADMIN,
+   * que também lê essa trilha, não pode ver (GOV-25).
    */
   @Test
   void theTrailOfTheOrganizationShowsThePlanAndNothingOfTheMoney() throws SQLException {
@@ -637,7 +639,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
             "subscription.activated " + periodOf(payment) + " SYSTEM");
   }
 
-  /** As the other financial records: not even the administrator rewrites what was done. */
+  /** Como os outros registros financeiros: nem o administrador reescreve o que foi feito. */
   @Test
   void aTreatmentIsNeverRewritten() throws SQLException {
     PaymentId payment = paid();
@@ -654,10 +656,10 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(treatments(payment)).hasSize(1);
   }
 
-  // ------------------------------------------------------------------------------- who may do what
+  // ------------------------------------------------------------------------- quem pode fazer o quê
 
   /**
-   * Treating money and suspending an organization are two authorizations. One person may have both.
+   * Tratar dinheiro e suspender uma organização são duas autorizações. Uma pessoa pode ter as duas.
    */
   @Test
   void eachGroupOfOperatorsDoesOnlyItsOwnWork() throws SQLException {
@@ -683,7 +685,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     ofOrganizations.suspend(a.value(), "TERMS_VIOLATION", REFERENCE);
   }
 
-  /** Being in the group is not enough: the session is of somebody registered and active. */
+  /** Estar no grupo não basta: a sessão é de alguém registrado e ativo. */
   @Test
   void onlyTheLoginOfAnActiveOperatorActs() throws SQLException {
     PaymentId payment = paid();
@@ -717,9 +719,9 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * Neither the operator nor the application reaches what the functions reach. The application
-   * reads what the OWNER is shown of a treatment ({@code PAY-10}); it records none, and it is not
-   * told who did it or under which request.
+   * Nem o operador nem a aplicação alcançam o que as funções alcançam. A aplicação lê o que o OWNER
+   * vê de um tratamento ({@code PAY-10}); ela não registra nenhum, e não fica sabendo quem o fez
+   * nem por qual requisição.
    */
   @Test
   void nobodyReachesTheTablesOrTheHelpersDirectly() throws SQLException {
@@ -773,12 +775,12 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * The owner of the functions itself, as if one of them had a defect: with the organization bound
-   * and every privilege it has, it confirms no payment, starts or extends no plan, frees no quota
-   * and writes no history by hand.
+   * O próprio dono das funções, como se uma delas tivesse um defeito: com a organização vinculada e
+   * todo privilégio que tem, ele não confirma pagamento, não inicia nem estende plano, não libera
+   * quota e não escreve histórico à mão.
    *
-   * <p>The changes of status name the open payment: the organization also has the confirmed one of
-   * its period, whose own refusal is another, and the order of the rows would choose between them.
+   * <p>As mudanças de estado nomeiam o pagamento aberto: a organização também tem o pagamento
+   * confirmado do período dela, cuja recusa é outra, e a ordem das linhas escolheria entre os dois.
    */
   @Test
   void noDefectOfTheProceduresCanConfirmAPaymentOrStartAPlan() throws SQLException {
@@ -806,7 +808,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
             "select count(*) from public.audit_events")) {
       try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser()) {
         admin.setAutoCommit(false);
-        // The session is of a registered operator, so that the registry has a row within reach.
+        // A sessão é de um operador registrado, para que o cadastro tenha uma linha ao alcance.
         execute(
             admin,
             "insert into public.platform_operators (id, handle, db_login)"
@@ -829,9 +831,11 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(historyOf(open)).containsExactly("CREATED", "AWAITING_PAYMENT");
   }
 
-  // ---------------------------------------------------------------------------------- concurrency
+  // ---------------------------------------------------------------------------------- concorrência
 
-  /** Two people opened the same alert. One record, one set of events, and the other is told. */
+  /**
+   * Duas pessoas abriram o mesmo alerta. Um registro, um conjunto de eventos, e a outra é avisada.
+   */
   @Test
   void twoOperatorsTreatTheSameMoneyOnce() throws Exception {
     UUID divergence = divergenceOf(latePix());
@@ -853,7 +857,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(actsOf(both.getFirst()).size() + actsOf(both.getLast()).size()).isEqualTo(1);
   }
 
-  /** A creation that starts while the plan is ending waits, and then has the limit of FREE. */
+  /** Uma criação que começa enquanto o plano termina espera, e então tem o limite do FREE. */
   @Test
   void aProjectCreatedWhileThePlanEndsHasTheLimitThatIsLeft() throws Exception {
     PaymentId payment = paid();
@@ -876,9 +880,9 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * Each one treats one of the two divergences that keep a payment open. If both looked before the
-   * other had finished, each would leave the closing to the other, and the organization could never
-   * buy again.
+   * Cada uma trata uma das duas divergências que mantêm um pagamento aberto. Se as duas olhassem
+   * antes de a outra terminar, cada uma deixaria o encerramento para a outra, e a organização nunca
+   * mais poderia comprar.
    */
   @Test
   void twoOperatorsWhoShareThePaymentStillCloseIt() throws Exception {
@@ -914,7 +918,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     }
   }
 
-  /** And one that already has the counter ends first: it was allowed when it was asked for. */
+  /** E uma que já tem o contador termina primeiro: ela era permitida quando foi pedida. */
   @Test
   void thePlanEndsAfterTheCreationThatWasAlreadyThere() throws Exception {
     PaymentId payment = paid();
@@ -941,7 +945,8 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * The right money arrives at the very moment a person closes the payment: it is late, not lost.
+   * O dinheiro certo chega no exato momento em que uma pessoa encerra o pagamento: é atrasado, não
+   * perdido.
    */
   @Test
   void moneyThatArrivesWhileThePaymentIsClosedIsLate() throws Exception {
@@ -971,9 +976,9 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     assertThat(periods()).isEmpty();
   }
 
-  // --------------------------------------------------------------------------------- the scenario
+  // ------------------------------------------------------------------------------------- o cenário
 
-  /** How the simulated provider names a paid card charge of {@code payment}. */
+  /** Como o provedor simulado chama a cobrança paga de um cartão de {@code payment}. */
   private static String simulatedCharge(PaymentId payment) {
     return "SIM-PAID-4990-0-" + payment.toString().replace("-", "");
   }
@@ -1001,7 +1006,9 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     }
   }
 
-  /** The divergences of {@code payment} for so long that no other test has an older one. */
+  /**
+   * As divergências de {@code payment} por tanto tempo que nenhum outro teste tem uma mais antiga.
+   */
   private static void waitingSince2001(PaymentId payment) throws SQLException {
     asIfReplicated(
         "update public.payment_divergences set detected_at = timestamptz '2001-01-01 12:00 UTC'"
@@ -1009,7 +1016,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
         payment.value());
   }
 
-  // ------------------------------------------------------------------------------- reading back
+  // --------------------------------------------------------------------------------------- relendo
 
   private static List<String> treatments(PaymentId payment) throws SQLException {
     return PaymentFixture.texts(
@@ -1018,7 +1025,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
         payment.value());
   }
 
-  /** The events of the operator: what, about what, all with the reference of the request. */
+  /** Os eventos do operador: o quê, sobre o quê, todos com a referência da requisição. */
   private static List<String> actsOf(PaymentOperator operator) throws SQLException {
     return PaymentFixture.texts(
         "select action || ' ' || resource_id from public.audit_events"
@@ -1056,7 +1063,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
     return Long.parseLong(PaymentFixture.texts("select lookup.untreated_divergences()").getFirst());
   }
 
-  /** Every row that an act could write in A, whole. */
+  /** Toda linha que um ato poderia escrever em A, inteira. */
   private List<String> everything() throws SQLException {
     return PaymentFixture.texts(
         "select t::text from public.payments t where tenant_id = ?"
