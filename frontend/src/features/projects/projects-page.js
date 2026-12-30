@@ -1,39 +1,39 @@
 /**
- * The projects of one organization (`/projects?organization=<id>`).
+ * Os projetos de uma organização (`/projects?organization=<id>`).
  *
- * Two parts and one change:
+ * Duas partes e uma alteração:
  *
- *   list    the projects the person is answered, newest first, active and archived together,
- *           each one a link to its page. A proprietário and an administrador are answered every
- *           project; the other roles, the ones they participate in. The contract has no filter
- *           and no search, so the page offers none.
- *   usage   the plan in force and how much of its limit of active projects is in use
- *           (plan-usage.js).
- *   create  a proprietário, an administrador or a gestor creates a project, in a dialog.
+ *   list    os projetos que a pessoa recebe, do mais novo ao mais antigo, ativos e arquivados
+ *           juntos, cada um com um link para a sua página. Proprietário e administrador recebem
+ *           todos; os demais papéis, aqueles de que participam. O contrato não tem filtro nem
+ *           busca, então a página não oferece nenhum dos dois.
+ *   usage   o plano em vigor e quanto do limite de projetos ativos está em uso (plan-usage.js).
+ *   create  proprietário, administrador ou gestor cria um projeto, em um diálogo.
  *
- * Depends on `GET /app/api/v1/session` and `GET /app/api/v1/organizations` (app-page.js) and on
- * the projects and usage routes of the organization (projects-api.js). States of the page:
+ * Depende de `GET /app/api/v1/session` e `GET /app/api/v1/organizations` (app-page.js) e das rotas
+ * de projetos e de consumo da organização (projects-api.js). Estados da página:
  *
- *   loading        the skeleton already in the document;
- *   content        the list and the usage, each with its own loading, empty and error states;
- *   suspended      the organization is suspended: named, explained, nothing else shown;
- *   not found      the address names no organization of this person.
+ *   loading        o esqueleto que já está no documento;
+ *   content        a lista e o consumo, cada um com os seus estados de carregamento, vazio e erro;
+ *   suspended      a organização está suspensa: nomeada, explicada, e nada mais é mostrado;
+ *   not found      o endereço não nomeia nenhuma organização desta pessoa.
  *
- * Rules that matter when changing this:
+ * Regras que importam ao mudar isto:
  *
- * - What is offered follows the person's role (permissions.js), read from the list of their
- *   organizations when the page opened. That is a courtesy and never a control: the backend
- *   judges each request with the role in force at that moment, and every refusal is handled here.
- * - The limit of the plan is enforced by the backend, under a lock, when a project is created.
- *   The page never decides that a creation will be refused: the numbers on screen may be old, so
- *   the creation is always offered to who may create, and the refusal (`409
- *   entitlements.quota_exceeded`) is explained where it happens, with what frees a slot.
- * - A creation is never repeated by the page. The route takes no idempotency key, so a creation
- *   that ended without an answer is reported as unknown and the list is read again, which is how
- *   the person finds out whether the project exists before creating it a second time.
- * - After a creation both parts are read again: the list has a new entry and the usage moved.
- * - The organization may stop being shown while the page is open (organization-page-host.js).
- * - Names and descriptions are data typed by people, written as text everywhere.
+ * - O que é oferecido segue o papel da pessoa (permissions.js), lido da lista das organizações dela
+ *   quando a página abriu. É cortesia, nunca controle: o backend julga cada requisição com o papel em
+ *   vigor naquele momento, e toda recusa é tratada aqui.
+ * - Quem aplica o limite do plano é o backend, sob uma trava, quando um projeto é criado. A página
+ *   nunca decide que uma criação será recusada: os números na tela podem ser antigos, então a criação
+ *   é sempre oferecida a quem pode criar, e a recusa (`409 entitlements.quota_exceeded`) é explicada
+ *   onde acontece, com o que libera uma vaga e quem contrata um limite maior.
+ * - A página nunca repete uma criação. A rota não recebe chave de idempotência, então uma criação que
+ *   terminou sem resposta é informada como desconhecida e a lista é lida de novo: é assim que a pessoa
+ *   descobre se o projeto existe antes de criá-lo outra vez.
+ * - Depois de uma criação as duas partes são lidas de novo: a lista tem um item a mais e o consumo
+ *   mudou.
+ * - A organização pode deixar de ser mostrada com a página aberta (organization-page-host.js).
+ * - Nomes e descrições são dados digitados por pessoas, escritos como texto em todo lugar.
  */
 import { FolderKanban, FolderPlus } from 'lucide';
 import { createOrganizationScope } from '../../shared/api/organization-scope.js';
@@ -65,6 +65,7 @@ import {
   canCreateProject,
   readsAllProjects,
 } from '../../shared/utils/permissions.js';
+import { PLANS } from '../../shared/utils/plans.js';
 import {
   DESCRIPTION_MAX_LENGTH,
   NAME_MAX_LENGTH,
@@ -83,25 +84,30 @@ const content = /** @type {HTMLElement} */ (document.getElementById('projects-co
 const header = /** @type {HTMLElement} */ (document.getElementById('app-header'));
 const navigation = /** @type {HTMLElement} */ (document.getElementById('section-nav'));
 
-/** The title the document has while it names no organization, as projects.html declares it. */
+/** O título do documento enquanto ele não nomeia uma organização, como projects.html o declara. */
 const PAGE_TITLE = document.title;
 
+/** O que qualquer papel que cria projetos pode fazer quando o plano não tem vaga. */
+const FREES_A_SLOT =
+  'Nada foi criado. Arquive um projeto que não esteja mais em uso para liberar uma vaga.';
+
 /**
- * Texts for the refusals of a creation, by error code.
+ * Textos das recusas de uma criação, por código de erro.
  *
- * The refusal for lack of a slot says what frees one. Contracting a plan belongs to the
- * proprietário, so only a proprietário is told about it, and told that it cannot be done in the
- * interface yet.
+ * A recusa por falta de vaga diz o que libera uma, e a quem recorrer por um limite maior: contratar
+ * cabe só ao proprietário (matriz de acesso, PLAN_SUBSCRIBE). O limite do PRO é citado como número,
+ * e não como "mais projetos", porque a organização recusada pode já estar no PRO, com as 50 vagas em
+ * uso.
  *
- * @param {unknown} role the person's role in the organization
+ * @param {unknown} role o papel da pessoa na organização
  */
 const creationMessages = (role) => ({
   ...PROJECT_MESSAGES,
   'entitlements.quota_exceeded': {
     title: 'O plano não tem vaga para outro projeto ativo',
     message: canContractPlan(role)
-      ? 'Nada foi criado. Arquive um projeto que não esteja mais em uso para liberar uma vaga. O plano PRO permite mais projetos ativos, e a contratação pelo Nexus ainda não está disponível.'
-      : 'Nada foi criado. Arquive um projeto que não esteja mais em uso para liberar uma vaga.',
+      ? `${FREES_A_SLOT} O plano PRO permite até ${PLANS.PRO.activeProjectLimit} projetos ativos, e a contratação pelo Nexus ainda não está disponível.`
+      : `${FREES_A_SLOT} O plano PRO permite até ${PLANS.PRO.activeProjectLimit} projetos ativos, e quem o contrata é quem tem o papel de Proprietário nesta organização.`,
   },
   'authorization.permission_denied': {
     title: 'Seu papel não permite criar projetos',
@@ -111,21 +117,21 @@ const creationMessages = (role) => ({
 });
 
 /**
- * Draws the page for an organization that can be shown.
+ * Desenha a página de uma organização que pode ser mostrada.
  *
  * @param {object} context
- * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization the
- *   organization on screen, as the backend listed it for this person
- * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope the
- *   scope every request of the page goes through
+ * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization a
+ *   organização na tela, como o backend a listou para esta pessoa
+ * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope o
+ *   escopo por onde passa toda requisição da página
  * @returns {void}
  */
 function showProjects({ organization, scope }) {
   const creates = canCreateProject(organization.role);
   const readsAll = readsAllProjects(organization.role);
 
-  // What the parts ask of the page. Declared before them and using them: the functions only run
-  // after both exist.
+  // O que as partes pedem à página. Declarado antes delas e já as usando: as funções só rodam
+  // depois que as duas existem.
   const page = createOrganizationPageHost({
     content,
     navigation,
@@ -142,7 +148,7 @@ function showProjects({ organization, scope }) {
     },
   });
 
-  /** Asks for the name and the description of a new project and creates it. */
+  /** Pede o nome e a descrição de um projeto novo e o cria. */
   function askCreation() {
     const name = textField({
       idPrefix: 'new-project',
@@ -188,9 +194,9 @@ function showProjects({ organization, scope }) {
           description: normalizeDescription(values.get('description')),
         }),
       onDone(created, { dialog }) {
-        // The name is data; the toast writes its texts as text. The page of the list on screen
-        // is read again when the dialog closes (change-dialog.js); the new project, the newest,
-        // is on the first one.
+        // O nome é dado; o aviso escreve os seus textos como texto. A página da lista na tela é
+        // lida de novo quando o diálogo fecha (change-dialog.js); o projeto novo, o mais recente,
+        // está na primeira.
         showToast({
           variant: 'success',
           title: 'Projeto criado',
@@ -205,10 +211,10 @@ function showProjects({ organization, scope }) {
   }
 
   /**
-   * The button that starts a creation. A function, because it is shown in two places (the header
-   * of the page and the empty list) and a node lives in one.
+   * O botão que inicia uma criação. Uma função, porque ele aparece em dois lugares (o cabeçalho da
+   * página e a lista vazia) e um nó só vive em um.
    *
-   * @param {string} className classes of the button
+   * @param {string} className classes do botão
    * @returns {HTMLButtonElement}
    */
   function createButton(className) {
@@ -223,14 +229,14 @@ function showProjects({ organization, scope }) {
   }
 
   /**
-   * Draws one project.
+   * Desenha um projeto.
    *
    * @param {Project} project
    * @returns {HTMLElement}
    */
   function projectItem(project) {
-    // The name leads to the project only when the answer carries an identifier with the form of
-    // one: nothing else ever becomes part of an address.
+    // O nome só leva ao projeto quando a resposta traz um identificador com a forma de um: nada
+    // além disso entra em um endereço.
     const name = isResourceId(project.id)
       ? el('a', {
           className: 'nx-project-list__link',
@@ -255,8 +261,8 @@ function showProjects({ organization, scope }) {
     loadingLabel: 'Carregando os projetos',
     className: 'nx-project-list',
     loadPage: ({ cursor, limit, signal }) => listProjects(scope, { cursor, limit, signal }),
-    // A read may be what finds out that the organization was suspended or is no longer the
-    // person's: the page then replaces its parts with that state.
+    // Uma leitura pode ser o que descobre que a organização foi suspensa ou deixou de ser da
+    // pessoa: a página então troca as suas partes por esse estado.
     onFailure: page.leavesPage,
     renderItem: projectItem,
     renderEmpty: () =>
@@ -280,7 +286,7 @@ function showProjects({ organization, scope }) {
   usage.element.classList.add('nx-split__aside');
   const create = creates ? createButton('btn btn-primary') : null;
 
-  // The name was typed by whoever created the organization: written as text everywhere.
+  // O nome foi digitado por quem criou a organização: escrito como texto em todo lugar.
   document.title = `Projetos · ${organization.name} · Nexus`;
   showContent(
     content,
@@ -297,8 +303,8 @@ function showProjects({ organization, scope }) {
       ]),
       create,
     ]),
-    // The usage comes first in the document: a narrow screen shows it above a list that may be
-    // long, and a wide one beside the list (layout.css).
+    // O consumo vem primeiro no documento: uma tela estreita o mostra acima de uma lista que pode
+    // ser longa, e uma larga, ao lado dela (layout.css).
     el('div', { className: 'nx-split' }, [
       usage.element,
       el('section', { className: 'card', attrs: { 'aria-labelledby': 'projects-title' } }, [
@@ -315,8 +321,8 @@ function showProjects({ organization, scope }) {
   );
   projects.open();
   usage.open();
-  // A shortcut of another page asked for the creation. The mark leaves the address even when the
-  // role does not create, and the button takes the focus first: the dialog gives it back there.
+  // Um atalho de outra página pediu a criação. A marca sai do endereço mesmo quando o papel não
+  // cria, e o botão recebe o foco antes: o diálogo o devolve ali.
   if (takeAddressMark(NEW_MARK) && create) {
     create.focus();
     create.click();
@@ -324,15 +330,14 @@ function showProjects({ organization, scope }) {
 }
 
 /**
- * Decides which state the page starts in and draws it.
+ * Decide em que estado a página começa e o desenha.
  *
- * The organization and the person's role in it come from the list read when the page opened, so
- * nothing is requested for an address that names no organization of this person or for a
- * suspended one.
+ * A organização e o papel da pessoa nela vêm da lista lida quando a página abriu, então nada é
+ * pedido para um endereço que não nomeia nenhuma organização desta pessoa, nem para uma suspensa.
  *
- * @param {import('../../shared/components/app-page.js').AppPage} page the session and the person's
- *   organizations
- * @param {string | null} organizationId the identifier in the address, already checked for form
+ * @param {import('../../shared/components/app-page.js').AppPage} page a sessão e as organizações da
+ *   pessoa
+ * @param {string | null} organizationId o identificador do endereço, com a forma já conferida
  * @returns {void}
  */
 function start(page, organizationId) {
@@ -346,7 +351,7 @@ function start(page, organizationId) {
     return;
   }
   const scope = createOrganizationScope(organization.id);
-  // Leaving the page closes the scope: nothing in flight is delivered to a page on its way out.
+  // Sair da página fecha o escopo: nada em andamento é entregue a uma página que está saindo.
   window.addEventListener('pagehide', () => scope.close(), { once: true });
   showProjects({ organization, scope });
 }

@@ -1,11 +1,12 @@
 /**
- * The projects of one organization (`/projects?organization=<id>`): what each role is offered,
- * the list with its states, the usage of the plan and the creation of a project, with the
- * refusals the contract defines. The backend is simulated and keeps state between requests
- * (tests/e2e/support/workspace.js), so a list read after a change shows that change.
+ * Os projetos de uma organização (`/projects?organization=<id>`): o que cada papel recebe, a lista
+ * com os seus estados, o consumo do plano e a criação de um projeto, com as recusas que o contrato
+ * define. O backend é simulado e guarda estado entre as requisições
+ * (tests/e2e/support/workspace.js), então uma lista lida depois de uma alteração mostra essa
+ * alteração.
  *
- * What these tests cannot prove is that the backend applies the rules the screen describes (the
- * limit of the plan above all); that is proven by the backend's own suites and, end to end, by
+ * O que estes testes não provam é que o backend aplica as regras que a tela descreve (o limite do
+ * plano, acima de tudo); isso é provado pelas suítes do próprio backend e, de ponta a ponta, por
  * tests/e2e/runtime/projects.spec.js.
  */
 import { expect, test } from '@playwright/test';
@@ -36,21 +37,21 @@ import {
 const PROJECTS = `/projects?organization=${AURORA.id}`;
 
 /**
- * Opens the page as the signed-in person with a role in the organization of the tests.
+ * Abre a página como a pessoa autenticada, com um papel na organização dos testes.
  *
  * @param {import('@playwright/test').Page} page
  * @param {object} [options]
- * @param {string} [options.role] the role of the signed-in person
- * @param {object} [options.state] the state of the simulated backend
- * @returns {Promise<Awaited<ReturnType<typeof simulateWorkspace>>>} the simulated backend
+ * @param {string} [options.role] o papel da pessoa autenticada
+ * @param {object} [options.state] o estado do backend simulado
+ * @returns {Promise<Awaited<ReturnType<typeof simulateWorkspace>>>} o backend simulado
  */
 async function openAs(page, { role = 'OWNER', state = {} } = {}) {
   await signedInWith(page, { organizations: [{ ...AURORA, role }, LUME, VERTICE] });
   const workspace = await simulateWorkspace(page, AURORA.id, state);
   await page.goto(PROJECTS);
   await expect(page.getByRole('heading', { level: 1, name: 'Projetos' })).toBeVisible();
-  // The title is there before the list and the usage are: a scenario that counts requests, or
-  // reads what is on screen, starts once the first read of each is over.
+  // O título aparece antes da lista e do consumo: um cenário que conta requisições, ou lê o que
+  // está na tela, começa quando a primeira leitura de cada um terminou.
   await expect(page.locator('main .placeholder-glow')).toHaveCount(0);
   return workspace;
 }
@@ -61,13 +62,13 @@ const dialog = (page) => page.getByRole('dialog');
 const toast = (page, title) => page.locator('.toast').filter({ hasText: title });
 const createButton = (page) => page.getByRole('button', { name: 'Novo projeto' });
 
-/** The entry of one project. */
+/** O item de um projeto. */
 const entry = (page, name) => projectList(page).getByRole('listitem').filter({ hasText: name });
 
-/** The names of the projects in the list on screen, in order. */
+/** Os nomes dos projetos da lista na tela, em ordem. */
 const namesIn = (page) => projectList(page).locator('.nx-project-list__name').allTextContents();
 
-/** Active projects enough to leave no slot in a plan of five. */
+/** Projetos ativos bastantes para não sobrar vaga em um plano de cinco. */
 function fiveActiveProjects() {
   const [portal, campaign, archived] = projects();
   const more = ['Site institucional', 'Aplicativo de campo', 'Relatórios mensais'].map(
@@ -80,7 +81,7 @@ function fiveActiveProjects() {
   return [portal, campaign, ...more, archived];
 }
 
-/** Sixty projects, two pages and a bit of the list. */
+/** Sessenta projetos, duas páginas e um pouco da lista. */
 const manyProjects = () =>
   Array.from({ length: 60 }, (_, index) => ({
     ...projects()[1],
@@ -89,7 +90,7 @@ const manyProjects = () =>
     status: index % 2 === 0 ? 'ACTIVE' : 'ARCHIVED',
   }));
 
-/** Fills the form of a new project. */
+/** Preenche o formulário de um projeto novo. */
 async function fillCreation(page, { name, description = '' }) {
   await createButton(page).first().click();
   await dialog(page).getByLabel('Nome').fill(name);
@@ -104,7 +105,7 @@ test.describe('projects page', () => {
     await withCsrfCookie(context, baseURL);
   });
 
-  // ------------------------------------------------------------------------ what a role sees
+  // ----------------------------------------------------------------------------- o que um papel vê
 
   test('shows a proprietário every project, with its status, and the usage of the plan', async ({
     page,
@@ -138,7 +139,7 @@ test.describe('projects page', () => {
       `/project?organization=${AURORA.id}&project=${ARCHIVE_ID}`,
     );
 
-    // Archived projects are listed and do not count: two active ones of the five of the plan.
+    // Projetos arquivados são listados e não contam: dois ativos, dos cinco do plano.
     await expect(usage(page)).toContainText('Plano FREE');
     await expect(usage(page).locator('.nx-usage__figure')).toHaveText('2 de 5 projetos ativos');
     await expect(usage(page).getByRole('meter')).toHaveAttribute(
@@ -148,7 +149,7 @@ test.describe('projects page', () => {
     await expect(usage(page)).toContainText('Restam 3 vagas para novos projetos.');
     await expect(createButton(page)).toBeVisible();
 
-    // One read of each part, and nothing else of the organization.
+    // Uma leitura de cada parte, e nada mais da organização.
     expect(
       workspace.requests.map(({ method, resource }) => `${method} ${resource}`).sort(),
     ).toEqual(['GET /projects?limit=25', 'GET /usage']);
@@ -197,7 +198,7 @@ test.describe('projects page', () => {
   });
 
   test('tells a gestor that the list is of the projects they participate in', async ({ page }) => {
-    // A gestor is answered only their own projects; the usage counts all of the organization.
+    // Um gestor recebe só os próprios projetos; o consumo conta todos os da organização.
     await openAs(page, {
       role: 'MANAGER',
       state: { projects: [projects()[0]], otherActiveProjects: 2 },
@@ -255,8 +256,8 @@ test.describe('projects page', () => {
     await dialog(page).getByLabel('Nome').fill('Primeiro projeto');
     await submitCreation(page);
 
-    // The button that opened the dialog went away with the empty state: the focus rests on the
-    // list that took its place.
+    // O botão que abriu o diálogo sumiu com o estado vazio: o foco fica na lista que tomou o seu
+    // lugar.
     await expect(projectList(page).getByRole('listitem')).toHaveCount(1);
     await expect(projectList(page)).toBeFocused();
   });
@@ -326,7 +327,7 @@ test.describe('projects page', () => {
     await expect(page).toHaveURL('/?session=expired');
   });
 
-  // -------------------------------------------------------------------------------- the list
+  // --------------------------------------------------------------------------------------- a lista
 
   test('pages through a list longer than one page, one request per page', async ({ page }) => {
     const workspace = await openAs(page, { state: { projects: manyProjects(), limit: 50 } });
@@ -353,7 +354,7 @@ test.describe('projects page', () => {
       '/projects?limit=25&cursor=c50',
       '/projects?limit=25&cursor=c25',
     ]);
-    // The usage is not read again to turn a page.
+    // O consumo não é lido de novo para virar uma página.
     expect(workspace.requests.filter(({ resource }) => resource === '/usage')).toHaveLength(1);
   });
 
@@ -391,7 +392,7 @@ test.describe('projects page', () => {
 
     const held = workspace.hold('GET', '/usage');
     await usage(page).getByRole('button', { name: 'Tentar novamente' }).click();
-    // The button leaves with the error: the focus stays in the card, never on the document.
+    // O botão sai junto com o erro: o foco fica no cartão, nunca no documento.
     await expect(usage(page).getByRole('status')).toBeAttached();
     await expect(usage(page).locator(':focus')).toHaveCount(1);
     held.release();
@@ -430,7 +431,7 @@ test.describe('projects page', () => {
     await expect(projectList(page).getByRole('link')).toHaveCount(2);
   });
 
-  // ------------------------------------------------------------------- the usage of the plan
+  // ---------------------------------------------------------------------------- o consumo do plano
 
   test.describe('at the limit of the plan', () => {
     const atLimit = { projects: fiveActiveProjects() };
@@ -447,13 +448,12 @@ test.describe('projects page', () => {
       await expect(usage(page)).toContainText(
         'O plano PRO permite até 50 projetos ativos. A contratação pelo Nexus ainda não está disponível.',
       );
-      // Nothing to click that would contract a plan: the only way out of the card is the page
-      // that explains it.
+      // Nada para clicar que contrate um plano: a única saída do cartão é a página que o explica.
       const links = usage(page).getByRole('link');
       await expect(links).toHaveText(['Ver plano e consumo']);
       await expect(links).toHaveAttribute('href', `/plan?organization=${AURORA.id}`);
       await expect(usage(page).getByRole('button')).toHaveCount(0);
-      // The creation is still offered: the backend decides, with the numbers of that moment.
+      // A criação continua oferecida: quem decide é o backend, com os números daquele momento.
       await expect(createButton(page)).toBeEnabled();
       await expectAccessible(page);
     });
@@ -489,9 +489,9 @@ test.describe('projects page', () => {
       const refusal = dialog(page).getByRole('alert');
       await expect(refusal).toContainText('O plano não tem vaga para outro projeto ativo');
       await expect(refusal).toContainText(
-        'Nada foi criado. Arquive um projeto que não esteja mais em uso para liberar uma vaga. O plano PRO permite mais projetos ativos, e a contratação pelo Nexus ainda não está disponível.',
+        'Nada foi criado. Arquive um projeto que não esteja mais em uso para liberar uma vaga. O plano PRO permite até 50 projetos ativos, e a contratação pelo Nexus ainda não está disponível.',
       );
-      // What was typed stays, and the dialog with it.
+      // O que foi digitado permanece, e o diálogo também.
       await expect(dialog(page).getByLabel('Nome')).toHaveValue('Sexto projeto');
       await expect(dialog(page).getByLabel('Descrição (opcional)')).toHaveValue(
         'Não cabe no plano.',
@@ -500,14 +500,14 @@ test.describe('projects page', () => {
       expect(workspace.changes()).toHaveLength(1);
       await expectAccessible(page);
 
-      // Closing reads both parts again: what is on screen may be what led to the attempt.
+      // Fechar lê as duas partes de novo: o que está na tela pode ser o que levou à tentativa.
       const before = workspace.requests.length;
       await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
       await expect.poll(() => workspace.requests.length).toBe(before + 2);
       expect(workspace.changes()).toHaveLength(1);
     });
 
-    test('explains the refusal to a gestor without speaking of contracting', async ({ page }) => {
+    test('tells a gestor what frees a slot and who contracts a bigger plan', async ({ page }) => {
       await openAs(page, { role: 'MANAGER', state: atLimit });
 
       await fillCreation(page, { name: 'Sexto projeto' });
@@ -515,16 +515,15 @@ test.describe('projects page', () => {
 
       const refusal = dialog(page).getByRole('alert');
       await expect(refusal).toContainText(
-        'Nada foi criado. Arquive um projeto que não esteja mais em uso para liberar uma vaga.',
+        'Nada foi criado. Arquive um projeto que não esteja mais em uso para liberar uma vaga. O plano PRO permite até 50 projetos ativos, e quem o contrata é quem tem o papel de Proprietário nesta organização.',
       );
-      await expect(refusal).not.toContainText('PRO');
     });
 
     test('creates when the numbers on screen were old and a slot had been freed', async ({
       page,
     }) => {
       const workspace = await openAs(page, { state: atLimit });
-      // Somebody archives a project while the page shows the limit as reached.
+      // Alguém arquiva um projeto enquanto a página mostra o limite como atingido.
       workspace.changedElsewhere(CAMPAIGN_ID, { status: 'ARCHIVED' });
 
       await fillCreation(page, { name: 'Sexto projeto' });
@@ -548,7 +547,7 @@ test.describe('projects page', () => {
     await expect(usage(page)).toContainText(
       'Novos projetos voltam a ser criados quando o número de ativos ficar abaixo do limite',
     );
-    // The bar stays within its scale; the numbers say by how much the limit is exceeded.
+    // A barra fica dentro da sua escala; os números dizem em quanto o limite foi passado.
     await expect(usage(page).getByRole('meter')).toHaveAttribute('value', '5');
     await expectAccessible(page);
   });
@@ -561,7 +560,7 @@ test.describe('projects page', () => {
     await expect(usage(page)).toContainText('Restam 48 vagas para novos projetos.');
   });
 
-  // ---------------------------------------------------------------------- creating a project
+  // ------------------------------------------------------------------------------ criar um projeto
 
   test.describe('creating a project', () => {
     test('creates once, shows the project first in the list and counts it in the usage', async ({
@@ -583,7 +582,7 @@ test.describe('projects page', () => {
         'Aplicativo de campo já está na lista de projetos.',
       );
       await expect(page.locator('.modal')).toHaveCount(0);
-      // The list is read again after the notice.
+      // A lista é lida de novo depois do aviso.
       await expect(entry(page, 'Aplicativo de campo')).toBeVisible();
       expect(await namesIn(page)).toEqual([
         'Aplicativo de campo',
@@ -596,10 +595,10 @@ test.describe('projects page', () => {
         `/project?organization=${AURORA.id}&project=${CREATED_ID}`,
       );
       await expect(usage(page).locator('.nx-usage__figure')).toHaveText('3 de 5 projetos ativos');
-      // The focus goes back to the control that opened the dialog.
+      // O foco volta ao controle que abriu o diálogo.
       await expect(createButton(page)).toBeFocused();
 
-      // One creation, as the API stores it, with the token against forged requests.
+      // Uma criação, como a API a guarda, com o token contra requisições forjadas.
       expect(workspace.changes()).toEqual([
         {
           method: 'POST',
@@ -711,7 +710,7 @@ test.describe('projects page', () => {
       await expect(dialog(page).getByLabel('Nome')).toHaveValue('Talvez criado');
       expect(attempts).toBe(1);
 
-      // The project may exist: closing reads the list, where it would be found.
+      // O projeto pode existir: fechar lê a lista, onde ele seria encontrado.
       const before = workspace.requests.length;
       await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
       await expect.poll(() => workspace.requests.length).toBe(before + 2);
@@ -733,11 +732,11 @@ test.describe('projects page', () => {
       await expect(dialog(page).getByRole('button', { name: 'Fechar' })).toBeHidden();
       await page.keyboard.press('Escape');
       if (!isMobile) {
-        // Outside the dialog, on the backdrop.
+        // Fora do diálogo, no fundo.
         await page.mouse.click(5, 5);
       }
-      // Bootstrap takes the `show` class away the moment a dialog starts to close, so the class
-      // still being there right after the attempts is a verdict, not a matter of timing.
+      // O Bootstrap retira a classe `show` no instante em que um diálogo começa a fechar, então ela
+      // ainda estar lá logo depois das tentativas é um veredito, e não questão de tempo.
       await expect(page.locator('.modal')).toHaveClass(/\bshow\b/);
       await expect.poll(() => workspace.changes()).toHaveLength(1);
       const before = workspace.requests.length;
@@ -771,7 +770,8 @@ test.describe('projects page', () => {
       await fillCreation(page, { name: 'Aplicativo de campo' });
       await submitCreation(page);
 
-      // One notice, of the page, drawn inside the dialog that is open; the form adds none.
+      // Um aviso, da página, desenhado dentro do diálogo que está aberto; o formulário não
+      // acrescenta outro.
       await expect(dialog(page)).toContainText('Sua sessão terminou');
       await expect(dialog(page).locator('form [role="alert"]')).toHaveCount(0);
       await expect(dialog(page).getByLabel('Nome')).toHaveValue('Aplicativo de campo');
@@ -797,7 +797,7 @@ test.describe('projects page', () => {
       await expect(page.locator('.modal')).toHaveCount(0);
       await expect(page.getByRole('navigation', { name: 'Seções da organização' })).toBeHidden();
       await expect(page).toHaveTitle('Projetos · Nexus');
-      // The organization is asked for nothing more.
+      // Nada mais é pedido da organização.
       const before = workspace.requests.length;
       await expect(page.locator('main')).toBeFocused();
       expect(workspace.requests).toHaveLength(before);
@@ -819,7 +819,7 @@ test.describe('projects page', () => {
       expect(workspace.changes()).toEqual([]);
 
       await page.keyboard.press('Enter');
-      // The field takes the focus when the dialog has finished opening; typing waits for it.
+      // O campo recebe o foco quando o diálogo termina de abrir; a digitação espera por isso.
       await expect(dialog(page).getByLabel('Nome')).toBeFocused();
       await page.keyboard.type('Criado pelo teclado');
       await page.keyboard.press('Enter');
@@ -835,9 +835,9 @@ test.describe('projects page', () => {
       await createButton(page).click();
       await expect(dialog(page).getByLabel('Nome')).toBeFocused();
 
-      // Two rounds. After the last control the focus leaves the document for the browser's own
-      // interface (the active element is then the body) and comes back into the dialog: what must
-      // never happen is a control of the page behind receiving it.
+      // Duas voltas. Depois do último controle o foco sai do documento para a interface do próprio
+      // navegador (o elemento ativo passa a ser o body) e volta para dentro do diálogo: o que nunca
+      // pode acontecer é um controle da página atrás recebê-lo.
       const visited = [];
       for (let press = 0; press < 12; press += 1) {
         await page.keyboard.press('Tab');
@@ -867,7 +867,7 @@ test.describe('projects page', () => {
     });
   });
 
-  // ---------------------------------------------- an organization that stops being shown
+  // ----------------------------------------------------- uma organização que deixa de ser mostrada
 
   test.describe('finding out from a read that the organization cannot be shown', () => {
     test('shows the suspension when the list finds it', async ({ page }) => {
@@ -932,7 +932,7 @@ test.describe('projects page', () => {
     });
   });
 
-  // ------------------------------------------------------------------- the whole page, again
+  // --------------------------------------------------------------------- a página inteira, de novo
 
   test('asks only for the organization of the address, whatever is done on the page', async ({
     page,
