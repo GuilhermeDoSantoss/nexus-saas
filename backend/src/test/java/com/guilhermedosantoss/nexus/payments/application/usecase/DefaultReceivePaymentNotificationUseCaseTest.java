@@ -25,8 +25,9 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 /**
- * A notification of the provider (PAY-05) with recording stand-ins: how the payment is found, and
- * that all that follows is a reason to ask, written down in one transaction of its organization.
+ * Uma notificação do provedor (PAY-05) com dublês que registram o que fazem: como o pagamento é
+ * encontrado, e que tudo o que vem depois é um motivo para perguntar, anotado em uma única
+ * transação da organização dele.
  */
 class DefaultReceivePaymentNotificationUseCaseTest {
 
@@ -47,7 +48,7 @@ class DefaultReceivePaymentNotificationUseCaseTest {
           new DefaultSystemTenantAccess(),
           new RecordingRunner());
 
-  /** What the message says about the payment is not even looked at. */
+  /** O que a mensagem diz sobre o pagamento nem chega a ser olhado. */
   @Test
   void thePaymentIsTheOneThatThePlatformAssociatedToTheCharge() {
     withTheCharge = Optional.of(new DuePayment(TENANT, PAYMENT));
@@ -64,7 +65,7 @@ class DefaultReceivePaymentNotificationUseCaseTest {
             "commit");
   }
 
-  /** The answer to the creation was lost, and the message brings the charge back. */
+  /** A resposta da criação se perdeu, e a mensagem traz a cobrança de volta. */
   @Test
   void aChargeThatNobodyKnowsIsOfThePaymentThatTheProviderReturned() {
     withTheIdentifier = Optional.of(new DuePayment(TENANT, PAYMENT));
@@ -94,7 +95,10 @@ class DefaultReceivePaymentNotificationUseCaseTest {
             "whose is ORDE_1 at PAGBANK");
   }
 
-  /** Or a stranger with the identifier of a payment would decide how often it is asked about. */
+  /**
+   * Ou um estranho com o identificador de um pagamento decidiria de quanto em quanto tempo se
+   * pergunta por ele.
+   */
   @Test
   void aChargeThatDoesNotFitDoesNotBringTheCheckForward() {
     withTheCharge = Optional.of(new DuePayment(TENANT, PAYMENT));

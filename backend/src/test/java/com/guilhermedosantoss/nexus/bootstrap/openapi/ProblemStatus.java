@@ -3,9 +3,9 @@ package com.guilhermedosantoss.nexus.bootstrap.openapi;
 import java.util.Set;
 
 /**
- * How the contract names each error status in a response description and what its example {@code
- * detail} says (API-03). The real {@code type} and {@code title} come from {@code ProblemTypes};
- * this is only the wording of the documentation.
+ * Como o contrato nomeia cada status de erro na descrição de uma resposta, e o que diz o {@code
+ * detail} do exemplo dela (API-03). O {@code type} e o {@code title} reais vêm de {@code
+ * ProblemTypes}; isto é só a redação da documentação.
  */
 enum ProblemStatus {
   BAD_REQUEST(400, "Requisição inválida"),
@@ -38,8 +38,8 @@ enum ProblemStatus {
   }
 
   /**
-   * The wording of a response with these codes. A lost result of a charge is the one 503 after
-   * which something may have changed: promising the opposite would invite a second charge.
+   * A redação de uma resposta com estes códigos. O resultado perdido de uma cobrança é o único 503
+   * depois do qual algo pode ter mudado: prometer o contrário convidaria a uma segunda cobrança.
    */
   String titleFor(Set<String> codes) {
     return codes.contains("payment.result_not_stored")
@@ -48,7 +48,7 @@ enum ProblemStatus {
         : title;
   }
 
-  /** The example's detail: a fixed sentence per code in the real API, described here. */
+  /** O detalhe do exemplo: na API real, uma frase fixa por código, descrita aqui. */
   String exampleDetail() {
     return "Frase fixa por código; o significado de cada código está no catálogo de erros.";
   }
