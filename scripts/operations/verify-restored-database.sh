@@ -459,17 +459,61 @@ if [ "$payments" -gt 0 ]; then
     esac
   fi
   kept=0
-  for table in payments payment_status_changes payment_divergences; do
+  for table in payments payment_status_changes payment_divergences payment_treatments; do
     # Row triggers need a row to fire for: an empty table has nothing to protect.
     if [ "$(admin "select count(*) from public.$table")" = 0 ]; then kept=$((kept + 1)); continue; fi
     case "$(admin_expecting_error "begin; delete from public.$table; rollback;")" in
       *"keeps financial records"*) kept=$((kept + 1)) ;;
     esac
   done
-  if [ "$kept" = 3 ]; then
-    pass "no payment, history or divergence can be deleted, even by the administrator"
+  if [ "$kept" = 4 ]; then
+    pass "no payment, history, divergence or treatment can be deleted, even by the administrator"
   else
     fail "financial records can be deleted after the restore"
+  fi
+  # PAY-06: what an operator did about a payment came back with the audit event of the same request,
+  # and the procedure still works for an operator identified by the session's role (a temporary one,
+  # in a transaction that is rolled back, as for the suspension below). A reversal is the act that
+  # needs every privilege of its owner: the counter, the payment, the period and the trail.
+  unexplained=$(admin "select count(*) from public.payment_treatments t
+                        where not exists (select 1 from public.audit_events e
+                                           where e.tenant_id = t.tenant_id
+                                             and e.resource_type = 'payment'
+                                             and e.resource_id = t.payment_id::text
+                                             and e.actor_kind = 'PLATFORM_OPERATOR'
+                                             and e.actor_identity_id = t.operator_id
+                                             and e.correlation_id = t.reference)")
+  if [ "$unexplained" = 0 ]; then
+    pass "every treatment of a payment came back with its audit event ($(admin "select count(*) from public.payment_treatments") in total)"
+  else
+    fail "$unexplained treatment(s) of payments without their audit event"
+  fi
+  reversible=$(admin "select s.tenant_id || ' ' || s.payment_id from public.subscriptions s
+                       where s.status = 'ACTIVE' and s.payment_id is not null and s.ends_at > now()
+                         and not exists (select 1 from public.payment_treatments t
+                                          where t.tenant_id = s.tenant_id
+                                            and t.payment_id = s.payment_id
+                                            and t.kind = 'CHARGEBACK')
+                       order by 1 limit 1")
+  if [ -n "$reversible" ]; then
+    reversal="public.record_payment_reversal('${reversible% *}', '${reversible#* }', 'CHARGEBACK', 'RESTORE-CHECK-0002')"
+    reversed=$(admin "begin;
+                      create role restore_check_payments nologin in role nexus_payment_operator;
+                      insert into public.platform_operators (id, handle, db_login)
+                      values (gen_random_uuid(), 'restore-check-payments', 'restore_check_payments');
+                      set session authorization restore_check_payments;
+                      select 'suspended:' || period_suspended from $reversal;
+                      reset session authorization;
+                      rollback;" | grep -cx suspended:true || true)
+    runtime_call=$(as_app "select payment_id from $reversal" 2>&1 || true)
+    if [ "$reversed" = 1 ] \
+        && [ "$(admin "select status from public.subscriptions where payment_id = '${reversible#* }'")" = ACTIVE ] \
+        && [ "$(admin "select count(*) from pg_roles where rolname = 'restore_check_payments'")" = 0 ] \
+        && case "$runtime_call" in *"permission denied"*) true ;; *) false ;; esac; then
+      pass "the treatment of payments works on the restored database for an operator and the runtime role cannot run it"
+    else
+      fail "the treatment of payments or its privileges did not come back as before"
+    fi
   fi
 fi
 # The other direction is asked even when there is no payment at all, because that is how a restore

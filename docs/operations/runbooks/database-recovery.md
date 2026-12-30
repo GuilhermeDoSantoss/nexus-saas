@@ -204,8 +204,9 @@ antes da aplicação, na origem e no destino, e registra quantos changesets o jo
 | Repetição com pagamentos (`PAY-02`, 2026-12-29) | Origem com 78 changesets e 2 cobranças sintéticas de Pix (uma confirmada, com uma divergência financeira, e uma à espera do pagador); catálogo idêntico (444 fatos) e dados idênticos (20 tabelas); 34 verificações `PASS`, cinco novas: cada organização vê só os próprios pagamentos; o histórico termina no estado atual; a runtime não lê histórico nem divergências; uma confirmação não é desfeita; nenhum registro financeiro é apagado, nem pelo administrador. 15 recusas pela causa esperada (10 da restauração, 5 da verificação), uma nova: restore que perdeu parte do histórico de um pagamento. Restauração 2 s, verificação 16 s, exercício completo em 2 min 26 s |
 | Repetição com a ativação do PRO (`PAY-04`, 2026-12-29) | Origem com 81 changesets; a cobrança confirmada tem o período PRO que comprou e um evento de auditoria sem identidade. Catálogo idêntico (452 fatos) e dados idênticos (20 tabelas); 36 verificações `PASS`, duas novas: todo pagamento confirmado tem o seu período, ou a divergência que explica por que não; todo período PRO pertence a um pagamento confirmado. 17 recusas pela causa esperada (10 da restauração, 7 da verificação), duas novas: restore que perdeu o período de um pagamento confirmado; restore com um PRO cujo pagamento não foi confirmado. Restauração 3 s, verificação 17 s, exercício completo em 3 min 11 s |
 | Repetição com a reconciliação (`PAY-06`, 2026-12-29) | Origem com 86 changesets; as duas cobranças têm a sua linha na fila de consultas, e a que espera o pagador tem a próxima marcada. Catálogo idêntico (468 fatos) e dados idênticos (21 tabelas); 37 verificações `PASS`, uma nova: todo pagamento sem desfecho continua com a próxima consulta ao provedor marcada. 18 recusas pela causa esperada (10 da restauração, 8 da verificação), uma nova: restore que perdeu a próxima consulta de um pagamento. A aplicação do exercício sobe com a reconciliação desligada, para não mudar o banco que ainda será comparado. Restauração 2 s, verificação 16 s, exercício completo em 3 min 16 s |
+| Repetição com o tratamento por um operador (`PAY-06`, 2026-12-29) | Origem com 100 changesets; o dinheiro que não conferia foi tratado por um operador de pagamentos antes do backup. Catálogo idêntico (527 fatos) e dados idênticos (22 tabelas); 39 verificações `PASS`, duas novas: todo tratamento voltou com o seu evento de auditoria; um operador ainda consegue registrar uma contestação, em transação desfeita, e a runtime não. 19 recusas pela causa esperada (10 da restauração, 9 da verificação), uma nova: restore que perdeu o evento de auditoria de um tratamento. Restauração 2 s, verificação 18 s, exercício completo em 3 min 49 s |
 
-Dois defeitos encontrados pelo próprio exercício e corrigidos antes do registro:
+Três defeitos encontrados pelo próprio exercício e corrigidos antes do registro:
 
 - A primeira versão fazia `pg_dump --schema=public --schema=lookup` e perdia o `ALTER DEFAULT
   PRIVILEGES ... REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC` da role de migrations, que não pertence a
@@ -213,6 +214,9 @@ Dois defeitos encontrados pelo próprio exercício e corrigidos antes do registr
   A verificação de catálogo acusou a linha ausente; o backup passou a cobrir o banco inteiro.
 - O arquivo `.dump` saía com permissão `0644`, porque o `pg_dump` grava dentro do container; o
   script passou a forçar `0600`.
+- Um erro de SQL na verificação do tratamento de pagamentos a interrompia no meio (2026-12-29), e quatro controles
+  negativos aceitaram isso como recusa: bastava falhar. Toda recusa do exercício passou a exigir a sua causa, e uma
+  verificação que quebra reprova o exercício.
 
 **Duração observada não é RTO.** Do destino provisionado ao banco verificado, cerca de 6 s, e mais
 3 a 4 s até a aplicação ficar pronta, com um banco de 14 KB. Em produção o tempo cresce com o
