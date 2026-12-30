@@ -67,7 +67,7 @@ Quantidade de testes, commits ou linhas não entra no percentual.
 
 | Item | O que existe | O que falta |
 |---|---|---|
-| `AUD-02` | 21 ações em 5 capacidades, cada uma na transação da mudança; mais as de pagamento (`PAY-03`, `PAY-04`) e a ativação do PRO (`PAY-04`) | Vencimento do PRO (decisão D2): exige uma rotina periódica; proposta para a segunda parte do `PAY-06`, com o agendador que a primeira criou |
+| `AUD-02` | 21 ações em 5 capacidades, cada uma na transação da mudança; mais as de pagamento (`PAY-03`, `PAY-04`) e a ativação do PRO (`PAY-04`) | Vencimento do PRO (decisão D2): exige uma rotina periódica; é o próximo PR do `PAY-06`, com o agendador que a reconciliação criou |
 | `ISO-04` | Tabelas globais classificadas e verificadas | Fechar quando a última tabela global (pagamentos) existir |
 | `ISO-05` | Cenários adversariais de todas as tabelas de negócio existentes | Tabelas de pagamento |
 | `PAY-00` | Contrato do PagBank lido e conciliado em documento | Prova em sandbox (`EXT-03`, `EXT-04`) |
@@ -89,7 +89,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | OpenAPI 3.1, springdoc 3.x, Bean Validation, RFC 9457 | Atendido | `API-01`, `API-03` |
 | JUnit, Mockito, Testcontainers, ArchUnit, Spotless | Atendido | 2.614 testes no gate; regras ArchUnit em todo build |
 | Keycloak 26, Actuator | Atendido | Realm reproduzível (`IAM-01`) |
-| Micrometer, OpenTelemetry Collector, Prometheus, Grafana, Tempo, Loki | Atendido | Profile `observability` com os cinco serviços, métricas e traces por OTLP, logs redigidos no Loki, 4 dashboards e 12 alertas ([observabilidade](operations/OBSERVABILITY.md)) |
+| Micrometer, OpenTelemetry Collector, Prometheus, Grafana, Tempo, Loki | Atendido | Profile `observability` com os cinco serviços, métricas e traces por OTLP, logs redigidos no Loki, 4 dashboards e 14 alertas ([observabilidade](operations/OBSERVABILITY.md)) |
 | Trivy, Gitleaks, CodeQL, SBOM CycloneDX, imagens por digest | Atendido | Jobs do CI; `InfrastructureImagePinningTest` |
 | MVC, Tomcat 11, OAuth2 Client e Resource Server, JdbcClient, PostgreSQL 17, Liquibase, HikariCP | Atendido | Código e lockfile |
 | Proibições (microsserviços, MongoDB, Kafka, ORM, JWT no `localStorage`, Undertow) | Atendido | Lockfile sem esses artefatos; sessão por cookie sem JWT (`IAM-02`) |
@@ -160,7 +160,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Release tag | Ausente | `REL-04` |
 | Compose core limitado, profiles, secrets externos, `.env.example`, healthchecks, backup/restore | Atendido | `FND-06`, `VAL-03`; medição na máquina de 4 GB pendente (`FND-10`); simulada com limite de cgroup: pico residente de 2,1 GiB dentro de 4 GiB e de 2,75 GiB, sem OOM |
 | Entregáveis do repositório | Parcial | Existem README, C4, sequências, STACK, ADRs, PRD, threat model, testing, runbooks, checklist, `SECURITY.md`, `compose.yaml`, workflows, scripts, `openapi/`. Nomes diferentes do Blueprint: discovery e métricas em `docs/fde/DISCOVERY_BRIEF_*` e `docs/product/HYPOTHESES_AND_METRICS.md`; onboarding em `docs/fde/ONBOARDING_PLAN.md`. **Sem documento de handoff** (`DOC-02`) |
-| Dashboard RED por rota, rejeições de autorização, pool, quota, backlog | Atendido | 4 dashboards e 12 alertas (`OBS-02` a `OBS-04`, PR 90; os dois de pagamento com o `PAY-06`); o painel de backlog depende de mensageria (P1) |
+| Dashboard RED por rota, rejeições de autorização, pool, quota, backlog | Atendido | 4 dashboards e 14 alertas (`OBS-02` a `OBS-04`, PR 90; os quatro de pagamento com o `PAY-06`); o painel de backlog depende de mensageria (P1) |
 | Runbooks: cross-tenant, noisy neighbor, quota, migração, restauração; RTO/RPO | Atendido para as capacidades existentes | Cross-tenant, noisy neighbor, quota, migração e restauração escritos e validados; RTO e RPO medidos só no laboratório de restauração |
 
 ### 2.6 Seção 08: checkout PRO
@@ -466,7 +466,7 @@ depois das correções abaixo, todas na branch `fix/backend-closure`.
 | `SEC-04` | Triagem dos três alertas do CodeQL | **Só do responsável** (`EXT-07`), não de funcionalidade futura |
 | `OBS-06` | Runbooks de pagamento, webhook, Redis, RabbitMQ e rollback | `PAY`, `WHK`, `CCH`, `MSG`, `REL-04` |
 | `ISO-04`, `ISO-05` | Classificação e cenários adversariais das tabelas de pagamento | `PAY-02`; as tabelas atuais estão cobertas |
-| `AUD-02` | Vencimento do PRO na trilha | Rotina periódica, proposta para a segunda parte do `PAY-06`; as ações que existem estão cobertas, incluídas as de pagamento e a ativação do PRO (`PAY-03`, `PAY-04`) |
+| `AUD-02` | Vencimento do PRO na trilha | Rotina periódica, no próximo PR do `PAY-06`; as ações que existem estão cobertas, incluídas as de pagamento e a ativação do PRO (`PAY-03`, `PAY-04`) |
 | `FND-10` | Execução no notebook de 4 GB | **Só do responsável**; a simulação passou |
 
 ### 11.4 Limites que continuam
@@ -879,9 +879,25 @@ pagamento o mudou. Três changesets, em dois arquivos novos. Os indicadores não
 | O verificador de recuperação exige que todo pagamento sem desfecho tenha consulta marcada | Um restore que perdesse a fila deixaria pagamentos que ninguém mais consulta | `verify-restored-database.sh`, `recovery-lab.sh` |
 
 Nenhuma rota nova e nenhuma mudança de contrato. Cinco changesets, num arquivo novo. Os indicadores não mudam: o
-`PAY-06` só termina com a segunda parte.
+`PAY-06` só termina com o tratamento operacional e a auditoria do fim do PRO.
 
-### 13.17 Parecer
+### 13.17 O que o tratamento operacional mudou no backend (`PAY-06`)
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| **Uma pessoa pode registrar o que fez de um pagamento**: dinheiro que não conferiu, devolução, contestação, qual é a cobrança de um cartão cuja resposta se perdeu, ou que ele não foi cobrado | Decisão do responsável: procedimento operacional auditado no P0, sem autorização para movimentar dinheiro. Sem tela e sem rota: são funções versionadas do banco, chamadas com o login do próprio operador | `payments/payment-treatments.sql`, [runbook](operations/runbooks/payment-treatment.md), `PaymentTreatmentIntegrationTest` |
+| **Duas roles novas**, separadas das do ciclo de vida das organizações | Suspender uma organização e tratar o dinheiro dela são autorizações diferentes. O dono das funções só consegue gravar `CANCELED` num pagamento e `SUSPENDED` num período: nem um defeito nelas confirma um pagamento ou inicia um plano | `infra/postgres/init/10-provision-roles.sh`, [garantia de isolamento](architecture/ISOLATION_ASSURANCE.md) |
+| Devolução e contestação interrompem o período na hora | O plano vigente é o do período pago. A trilha da organização mostra que o plano foi interrompido, sem o motivo nem nada do pagamento | `record_payment_reversal`, `subscription.suspended`, [ADR-012](adr/ADR-012-subscription-expiration-and-reversals.md) |
+| A cobrança informada pelo operador é uma hipótese, e a aplicação a confere no provedor | Um identificador digitado errado não pode confirmar um pagamento nem esconder a cobrança certa. Vale também para a cobrança que o pagamento já conhece, quando o dinheiro só aparece depois da última pergunta | `payment_checks.located_charge`, `DefaultConfirmPaymentUseCase` |
+| **Mais uma função restrita lista linhas de várias organizações**, que a aplicação não executa | O operador trabalha para a plataforma e precisa saber onde há dinheiro parado. Entra na mesma confirmação pendente da emenda ao ADR-013 | `lookup.payments_to_treat`, [ADR-013](adr/ADR-013-lookup-function-ownership.md) |
+| O Pix encerrado sem pagamento passa a ser consultado ao menos uma vez por hora, até a última pergunta | A espera dobrava sem limite. O dinheiro tardio podia levar oito horas para aparecer, e o alerta das consultas que falham, que olha três horas para trás, não veria a repetição | `PaymentCheck` |
+| Dois alertas e um painel | Dinheiro parado sem tratamento, e respostas do provedor que não puderam ser aplicadas | `alerts.yml`, `PaymentsAwaitingAttentionGauges` |
+
+Nenhuma rota nova. No contrato OpenAPI, só a ação `subscription.suspended` da trilha. Quatorze changesets, num arquivo
+novo; um banco que já existe precisa das duas roles antes ([runbook](operations/runbooks/migration-failure.md)). Os
+indicadores não mudam: falta a auditoria do fim do PRO.
+
+### 13.18 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do

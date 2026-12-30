@@ -6,10 +6,12 @@
 > else resolves by itself. Then list the open payments (read-only), tell the cause by whether the
 > payment has a charge reference, and act on the cause. **A payment is never changed by SQL**, and a
 > card is never given up because time passed: it may have been charged. A card without a charge
-> reference has no treatment yet; it stays open until the audited operational procedure exists.
+> reference, and money that did not fit, are settled by an operator of payments with the
+> [treatment runbook](payment-treatment.md), never here.
 > Validated on 2026-12-29 against the Compose environment, with the simulated provider.
 
-Relacionados: [pagamentos](../../architecture/PAYMENTS.md) (seção 4, a reconciliação),
+Relacionados: [tratar um pagamento](payment-treatment.md) (o que uma pessoa pode registrar),
+[pagamentos](../../architecture/PAYMENTS.md) (seção 4, a reconciliação),
 [ADR-007](../../adr/ADR-007-payment-integration-strategy.md) (seção 3, resposta perdida),
 [observabilidade](../OBSERVABILITY.md) (onde ver cada sinal), [a aplicação não alcança o
 PostgreSQL](postgresql-connection-failure.md) (se o problema for o banco inteiro).
@@ -20,6 +22,9 @@ PostgreSQL](postgresql-connection-failure.md) (se o problema for o banco inteiro
 |---|---|
 | `NexusPaymentReconciliationStopped` (crítico) | Nenhuma rodada da reconciliação terminou em 10 minutos, com a aplicação no ar há mais que isso |
 | `NexusPaymentWithoutOutcome` (atenção) | Há pagamento sem desfecho 15 minutos depois da validade do Pix, ou da criação do cartão |
+| `NexusPaymentChecksFailing` (atenção) | Duas consultas ou mais, em três horas, terminaram em erro nosso: a resposta do provedor não pôde ser lida ou aplicada |
+
+`NexusPaymentDivergenceUntreated` é de outro runbook: [tratar um pagamento](payment-treatment.md).
 
 Sem o profile `observability`, o sinal é o cliente: "paguei e o plano não mudou", ou "não consigo contratar,
 diz que já existe uma contratação em andamento".
@@ -102,15 +107,21 @@ A coluna que separa os casos é `has_reference`: se a aplicação sabe **qual** 
 | `has_reference` = `f` | A resposta da criação da cobrança se perdeu. Ninguém sabe se o cartão foi cobrado |
 | Qualquer um deles, com uma linha na consulta abaixo | **O dinheiro chegou e não confere** com o que foi cobrado. O pagamento fica em aberto, e a rotina só repete `unchanged` |
 
-Confira sempre a segunda consulta: sem ela, dinheiro recebido se confunde com provedor que ainda não decidiu.
+Confira sempre a segunda consulta: sem ela, dinheiro recebido se confunde com provedor que ainda não decidiu. Ela mostra
+só as divergências que ninguém tratou:
 
 ```bash
 docker compose exec -T postgres psql -U postgres -d nexus -P pager=off -c "
-select d.payment_id, d.reason, d.amount_cents, d.currency, d.provider_reference, d.detected_at, p.status
+select d.payment_id, d.reason, d.detected_at, p.status
   from public.payment_divergences d
   join public.payments p on p.tenant_id = d.tenant_id and p.id = d.payment_id
+ where not exists (select 1 from public.payment_treatments t
+                    where t.tenant_id = d.tenant_id and t.divergence_id = d.id)
  order by d.detected_at desc"
 ```
+
+Um **operador de pagamentos** não precisa de nenhuma das duas, nem do login `postgres`: a lista, o pagamento e o valor do
+que não conferiu estão no [runbook dele](payment-treatment.md#1-ver-o-que-está-esperando).
 
 ### 3. O que o provedor respondeu
 
@@ -124,7 +135,7 @@ curl -sS 'http://127.0.0.1:9090/api/v1/query' \
 
 `not_known` crescendo é provedor sem responder. `unchanged` é resposta sem novidade: ainda não há decisão, ou o
 dinheiro que não confere já foi registrado (passo 2).
-`failed` é erro nosso ao aplicar a resposta, com o motivo no log.
+`failed` é erro nosso ao ler o pagamento ou aplicar a resposta, com o motivo no log.
 
 O histórico de um pagamento está no Loki, pelo identificador (Grafana, **Explore**), com o correlation id de cada
 linha. Não use `docker compose logs` para isso: ele perde o que veio antes de o container ser recriado.
@@ -141,7 +152,8 @@ linha. Não use `docker compose logs` para isso: ele perde o que veio antes de o
 | `Payment … reconciled: DIVERGENCE_RECORDED` | Chegou dinheiro que não confere. Só a primeira resposta escreve esta linha |
 | `Payment … could not be reconciled` | Erro ao ler o pagamento ou ao aplicar a resposta |
 | `The next check of payment … could not be brought forward` | Alguém consultou o pagamento e a pergunta não pôde ser antecipada, em geral pela fila trancada. Quem consultou recebeu a resposta |
-| `Payment … is confirmed here and refused or canceled at the provider` | Não é este runbook: pode ser estorno ou chargeback |
+| `The charge located for payment … was paid for another payment` | Um operador informou a cobrança errada. Informar a certa ([tratar um pagamento](payment-treatment.md#cartão-cuja-resposta-se-perdeu)) |
+| `Payment … is confirmed here and refused or canceled at the provider` | Pode ser estorno ou contestação: conferir no painel do provedor e [registrar](payment-treatment.md#devolução-ou-contestação-de-um-pagamento-confirmado) |
 
 ## Causas prováveis
 
@@ -171,21 +183,21 @@ linha. Não use `docker compose logs` para isso: ele perde o que veio antes de o
    pergunta pode estar a até uma hora de distância. Para antecipar, **peça ao Proprietário que consulte o
    pagamento**: isso faz a rotina perguntar na rodada seguinte. Hoje a consulta é
    `GET /app/api/v1/organizations/{id}/payments/{paymentId}`; a página é do `WEB-09`.
-4. **Cartão sem referência.** Ainda não há tratamento: o pagamento continua em aberto, a organização continua sem
-   poder contratar, e o alerta continua aceso até existir o procedimento operacional auditado (segunda parte do
-   `PAY-06`). Registre o identificador do pagamento, o correlation id da linha do log e a hora: são os dados que esse
-   procedimento vai pedir. Enquanto isso, um caso novo se distingue pela **quantidade** no painel "Pagamentos
-   sem resultado há tempo demais", porque o alerta já está aceso.
-5. **Dinheiro que não confere.** O tratamento também é da segunda parte do `PAY-06`, e até lá o pagamento continua em
-   aberto. **Não peça à organização que pague de novo**: ela já pagou alguma coisa. Registre o que a consulta de
-   divergências mostrou.
+4. **Cartão sem referência.** Um operador de pagamentos procura a cobrança no painel do provedor e registra o que
+   achou: [cartão cuja resposta se perdeu](payment-treatment.md#cartão-cuja-resposta-se-perdeu). Com mais de um caso,
+   um novo se distingue pela **quantidade** no painel "Pagamentos sem resultado", porque o alerta já
+   está aceso.
+5. **Dinheiro que não confere.** Um operador de pagamentos devolve o dinheiro no painel do provedor e registra:
+   [tratar uma divergência](payment-treatment.md#tratar-uma-divergência). **Não peça à organização que pague de novo**
+   antes disso: ela já pagou alguma coisa.
 6. **Defeito ao ler ou ao aplicar.** Abra um incidente com a linha do log. O pagamento é tentado de novo na hora dele,
-   ou um minuto depois se nem pôde ser lido, e não impede os outros. **Nenhum alerta olha para `failed`**: um defeito
-   que atinja todos aparece como `NexusPaymentWithoutOutcome`, e o de um Pix já encerrado só aparece no painel.
+   ou um minuto depois se nem pôde ser lido, e não impede os outros. Uma falha só costuma ser uma conexão perdida, e a
+   consulta seguinte resolve; por isso o alerta espera a segunda. Ele olha três horas para trás: **continua aceso até
+   três horas depois da última falha**, então confirme a correção pelo painel, e não pelo alerta.
 
 ## Verificação
 
-- A lista do passo 2 fica vazia, ou só com os casos conhecidos de cartão sem referência.
+- A lista do passo 2 fica vazia.
 - As rodadas voltam a `SUCCESS`, e `NexusPaymentReconciliationStopped` apaga em seguida (31 segundos, na medição abaixo).
 - `NexusPaymentWithoutOutcome` apaga quando o último pagamento atrasado chega ao desfecho.
 - No pagamento resolvido, a linha `reconciled:` no log, e o plano da organização na página **Plano**.
@@ -218,6 +230,6 @@ Roteiro que repete as duas primeiras linhas e a quarta: `scripts/observability-a
 - **O provedor real.** Tudo acima foi observado com o provedor simulado; o comportamento do PagBank depende das provas em
   sandbox (`EXT-03`).
 - **Procurar a cobrança no painel do provedor** pelo nosso identificador de pagamento, para o cartão sem referência.
-- `failed` por defeito real e dinheiro que não confere: exercitados só nos testes automatizados, porque o provedor
-  simulado nunca devolve um valor errado. A consulta de divergências foi executada, sem linhas.
+- Dinheiro de **outro valor**: só nos testes automatizados, porque o provedor simulado nunca devolve um valor errado. O
+  dinheiro que chega tarde e `failed` foram provocados no laboratório do [tratamento](payment-treatment.md).
 - Entrega da notificação do alerta a uma pessoa: o ambiente não tem canal configurado (`OBS-07`).

@@ -121,14 +121,20 @@ projetos, que seguem editáveis e arquiváveis; a criação fica recusada (`409
 entitlements.quota_exceeded`) enquanto `active_projects >= 5`, e cada arquivamento devolve
 exatamente uma vaga. `ProjectQuota.isOverLimit()` (estritamente acima do limite) e `slotsLeft()`
 (nunca negativo) descrevem essa situação para a consulta do `ENT-05`. A auditoria automática do
-vencimento fica para os pagamentos (decisão D2): exige uma rotina que o detecte, e entra
-com a segunda parte do `PAY-06`, que já tem o agendador.
+vencimento fica para os pagamentos (decisão D2): exige uma rotina que o detecte, e é a última
+parte do `PAY-06`, que já tem o agendador.
 
 **Início do PRO (`PAY-04`).** `ActivateSubscriptionUseCase` é o único meio de criar um período PRO, e só quem
 o usa é a confirmação de um pagamento, na transação dela e com a linha de `usage` já travada. O caso de uso
 lê os períodos sob a trava e decide: com um PRO em vigor, não cria outro e responde isso a quem chamou; sem um, grava
 o período que começa na hora da confirmação e termina os dias comprados depois, e registra
 `subscription.activated`. O pagamento é chave única do período ([pagamentos](PAYMENTS.md), seção 3).
+
+**Fim antecipado do PRO (`PAY-06`).** Quando um operador registra que o dinheiro de um pagamento foi devolvido ou
+contestado, o período passa a `SUSPENDED` na mesma transação, sob a mesma trava de `usage`: a criação de projeto que
+chega depois já decide pelo FREE, e a que chegou antes termina primeiro. A aplicação não tem privilégio para alterar um
+período; quem altera é a role das funções do operador, que só consegue gravar esse valor
+([ADR-012](../adr/ADR-012-subscription-expiration-and-reversals.md)).
 
 ## 3.4 Consulta de consumo e de assinatura (`ENT-05`)
 

@@ -158,6 +158,8 @@ que devolva linhas sem argumento, padrão de busca nem SQL dinâmico; `STRICT` f
 | Cobrança notificada | provedor e referência do provedor | `tenant_id` e id do pagamento |
 | Pagamentos a consultar (`PAY-06`, acrescentada) | quantos, no máximo 100 | `tenant_id` e id de cada pagamento cuja consulta ao provedor já venceu |
 | Pagamentos sem desfecho (`PAY-06`, acrescentada) | nenhuma | Um número para a plataforma inteira |
+| Divergências sem tratamento (`PAY-06`, acrescentada) | nenhuma | Um número para a plataforma inteira |
+| Pagamentos que esperam uma pessoa (`PAY-06`, acrescentada) | quantos, no máximo 100 | `tenant_id`, id do pagamento e da divergência, motivo e desde quando. **Só para o operador**: a aplicação não pode executá-la |
 
 O banco não tem como saber quem está chamando: a restrição "à identidade autenticada" é garantida
 pela aplicação, que só passa `issuer` e `subject` extraídos do token validado, nunca de entrada do
@@ -184,7 +186,14 @@ todas as organizações, uma transação para cada (custo proporcional ao númer
 exigiria uma função que listasse **todas** elas); uma role de banco e um processo só para a rotina (mais uma
 credencial e um segundo pool para proteger dois identificadores; cabe reavaliar com o worker do P1).
 
-`lookup.overdue_payments` alimenta o alerta de pagamento sem desfecho. Devolve uma contagem, sem dizer de quem.
+`lookup.overdue_payments` alimenta o alerta de pagamento sem desfecho, e `lookup.untreated_divergences` o de dinheiro
+sem tratamento. Cada uma devolve uma contagem, sem dizer de quem.
+
+**`lookup.payments_to_treat`** é a segunda que lista linhas de várias organizações, e a única que a role da aplicação
+não executa. Quem a executa é a dona das funções do operador de pagamentos, que só responde a um operador cadastrado e
+ativo ([runbook](../operations/runbooks/payment-treatment.md)). Por isso pode dizer o motivo, que a outra não diz; valor
+e cobrança continuam fora, e só aparecem depois, dentro da organização. Fica no schema `lookup`, e não na role nova, para
+que uma só role continue a ver mais de uma organização de cada vez. Entra na mesma confirmação pendente da emenda.
 
 ### Funções em produção
 
@@ -193,8 +202,10 @@ credencial e um segundo pool para proteger dois identificadores; cabe reavaliar 
 | `lookup.identity_of_principal(text, text) returns uuid` | `identity-lookup-identity-of-principal` | `IAM-04`, 2026-12-21 |
 | `lookup.payments_to_check(integer) returns table (tenant_id uuid, payment_id uuid)` | `payments-lookup-payments-to-check` | `PAY-06`, em revisão |
 | `lookup.overdue_payments() returns bigint` | `payments-lookup-overdue-payments` | `PAY-06`, em revisão |
+| `lookup.payments_to_treat(integer) returns table (tenant_id uuid, payment_id uuid, divergence_id uuid, reason text, since timestamptz)` | `payments-lookup-payments-to-treat` | `PAY-06`, em revisão |
+| `lookup.untreated_divergences() returns bigint` | `payments-lookup-untreated-divergences` | `PAY-06`, em revisão |
 
-A tabela traz só as funções cuja justificativa está neste ADR. A relação completa das onze, com assinatura, retorno
+A tabela traz só as funções cuja justificativa está neste ADR. A relação completa das treze, com assinatura, retorno
 e colunas lidas, é `ApprovedLookupAccess`, conferida contra o catálogo do banco a cada build.
 
 **Por que uma quarta função, não prevista na lista original.** O registro da identidade global

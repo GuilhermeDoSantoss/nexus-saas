@@ -323,6 +323,29 @@ SQL
 Operadores cadastrados antes do `GOV-35` não têm login e não conseguem agir: cadastrar cada um de
 novo pelo [runbook de suspensão](organization-suspension.md) e desativar o registro antigo.
 
+**Atualização para o tratamento de pagamentos (`PAY-06`).** Um banco criado antes do tratamento operacional não tem
+as roles `nexus_payment_operations` e `nexus_payment_operator`; a precondição do changeset
+`payments-operations-roles-preconditions` interrompe a migração sem aplicar nada. Provisionar uma vez, com as mesmas
+instruções do script de infraestrutura, e rodar o job de migração de novo:
+
+```bash
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 --username postgres --dbname nexus <<'SQL'
+create role nexus_payment_operations nologin
+  nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+grant nexus_payment_operations to nexus_migrator with inherit false, set true;
+create role nexus_payment_operator nologin
+  nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+grant connect on database nexus to nexus_payment_operator;
+SQL
+```
+
+Nenhum operador ganha acesso aos pagamentos com isso: cada pessoa é autorizada pelo
+[runbook de tratamento](payment-treatment.md#cadastrar-um-operador-de-pagamentos-administrador).
+
+Executado em 2026-12-29 sobre um banco criado pela `main` em `d78cb9c` (86 changesets). O job novo parou na
+precondição, com os mesmos 86 changesets e o lock livre; depois do bloco acima, aplicou os 14 que faltavam (100). A
+impressão digital do catálogo ficou igual à de um banco criado do zero, nas 527 linhas.
+
 **Atualização para o nome de exibição (ADR-015).** Um banco criado antes do `GOV-27` não tem a role
 `nexus_profile_writer` nem o schema `identity_profile`; a precondição do changeset
 `identity-display-name-preconditions` interrompe a migração sem aplicar nada. Provisionar uma vez,
@@ -362,7 +385,7 @@ docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB
 
 Esperado: `platform-schema-privileges-baseline`, `tenant-isolation-restricted-lookup-schema` e
 `lookup|nexus_migrator|{nexus_migrator=UC/nexus_migrator,nexus_app=U/nexus_migrator}` (nada para
-`PUBLIC` nem para `nexus_lookup`).
+`PUBLIC` nem para `nexus_lookup`). Desde o `PAY-06` aparece também `nexus_payment_operations=U`.
 
 Para as causas não observadas não há procedimento validado. Regra que vale para todas: a correção
 de um changeset aplicado é um changeset novo.

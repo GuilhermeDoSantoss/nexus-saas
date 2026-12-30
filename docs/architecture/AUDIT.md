@@ -33,7 +33,7 @@ trilha (`AUD-04`), na seção 6.
 |---|---|---|
 | `tenant_id`, `id` | Contexto da transação; UUID gerado | PK `(tenant_id, id)`; FK para `tenants` |
 | `actor_identity_id` | A identidade do `TenantContext`, nunca um argumento separado; vazia quando ninguém agiu (`SYSTEM`) | Por valor, sem FK: a trilha sobrevive a mudanças de membership |
-| `actor_kind` | `IDENTITY` para toda ação da aplicação (padrão; fora do `INSERT` da runtime) | `PLATFORM_OPERATOR` só pelo procedimento de ciclo de vida (`ORG-04`): então `actor_identity_id` é o operador, de outro espaço de identificadores, e a consulta não o expõe. `SYSTEM` é a plataforma agindo sozinha (`PAY-04`): quem o grava é um trigger, quando o evento não tem identidade; o `CHECK` `audit_events_only_the_system_has_no_identity` recusa os dois desencontros, inclusive um operador sem identificador |
+| `actor_kind` | `IDENTITY` para toda ação da aplicação (padrão; fora do `INSERT` da runtime) | `PLATFORM_OPERATOR` só pelos procedimentos do operador (`ORG-04`, `PAY-06`): então `actor_identity_id` é o operador, de outro espaço de identificadores, e a consulta não o expõe. `SYSTEM` é a plataforma agindo sozinha (`PAY-04`): quem o grava é um trigger, quando o evento não tem identidade; o `CHECK` `audit_events_only_the_system_has_no_identity` recusa os dois desencontros, inclusive um operador sem identificador |
 | `action` | Capacidade que registra | `organization.provisioned`: palavras minúsculas separadas por ponto, até 64 |
 | `resource_type`, `resource_id` | Capacidade que registra | Uma palavra; identificador sem espaços, até 128 |
 | `occurred_at` | `now()` do banco | A runtime não pode escolher (`42501`) |
@@ -67,7 +67,9 @@ como autor. Do `PATCH` de tarefas (`TSK-03`), um evento por tipo de mudança: `t
 (`ORG-03`), a alteração do nome da organização pelo OWNER, só com o identificador. Dos pagamentos, os
 eventos `payment.*` (`PAY-03`, `PAY-04`), que a consulta não devolve, e `subscription.activated` (`PAY-04`), que
 ela devolve. Na contratação, o autor é o OWNER que a pediu, inclusive quando o provedor recusa na hora; o que a
-confirmação grava depois tem autor `SYSTEM`. A lista completa,
+confirmação grava depois tem autor `SYSTEM`. O que o operador da plataforma registra sobre um pagamento
+(`PAY-06`) também é `payment.*`, com o operador como autor; se o dinheiro saiu, `subscription.suspended` diz que
+o período foi interrompido, e a consulta o devolve. A lista completa,
 com o tipo de recurso e o formato de cada identificador, é o catálogo da seção 6, verificado contra o
 código.
 
@@ -117,7 +119,7 @@ ambiente.
 | Paginação | Cursor opaco do `API-02` (tipo `audit`): instante em microssegundos, identificador e uma impressão digital da organização e de **todos** os filtros. Cursor de outros filtros ou de outra organização: `400 audit.invalid_cursor` |
 | Filtros (D6) | Exatos e combinados por E: `action` e `resourceType` nos formatos fechados da trilha; `resourceId` como gravado; `from` inclusivo e `to` exclusivo, instantes ISO-8601. Formato inválido ou período invertido: `400 audit.invalid_filter`, sem ecoar o valor. Assim, um erro de digitação não se confunde com uma página vazia |
 | Resposta | `{items: [{id, occurredAt, action, resourceType, resourceId, actor: {kind, identityId, currentDisplayName}, previousRole, newRole}], nextCursor}`; `previousRole` e `newRole` só em troca de papel; `kind` é `IDENTITY`, `PLATFORM_OPERATOR` (`ORG-04`) ou `SYSTEM` (`PAY-04`), e só uma pessoa vem com `identityId` e nome |
-| O que é financeiro | **Nunca aparece, para nenhum papel:** os eventos `payment.*` são gravados e a consulta não os devolve, nem quando um filtro os pede pelo nome (a página vem vazia). A rota também é do ADMIN, que não vê nada financeiro (`GOV-25`; decisão do responsável, 2026-12-27). A exclusão está na instrução SQL, então uma página não fica curta por causa deles. O OWNER vê o que houve com um pagamento no próprio pagamento. `subscription.activated` aparece: diz que o plano começou, com o identificador do período, e nada do pagamento |
+| O que é financeiro | **Nunca aparece, para nenhum papel:** os eventos `payment.*` são gravados e a consulta não os devolve, nem quando um filtro os pede pelo nome (a página vem vazia). A rota também é do ADMIN, que não vê nada financeiro (`GOV-25`; decisão do responsável, 2026-12-27). A exclusão está na instrução SQL, então uma página não fica curta por causa deles. O OWNER vê a situação de um pagamento no próprio pagamento; o que um operador registrou sobre ele (`PAY-06`) ainda não aparece lá, e é avisado por uma pessoa. `subscription.activated` e `subscription.suspended` aparecem: dizem que o plano começou ou foi interrompido, com o identificador do período, e nada do pagamento nem do motivo |
 | Cache | `Cache-Control: no-store` |
 | API de integração | Não exposta |
 | Ordem das verificações | Formato dos filtros e do cursor é conferido na borda HTTP, antes da permissão: um pedido malformado recebe `400` mesmo de quem não lê a trilha. Isso não revela dado (só o formato é julgado), e é o mesmo comportamento das listas de tarefas e projetos |
@@ -251,11 +253,16 @@ reexecuta esse teste sempre que este documento muda.
 | `task.unassigned` | `task` | UUID | `TSK-01`, `TSK-03` | Tarefa sem responsável: saída do projeto ou da organização, rebaixamento a VIEWER ou `PATCH` |
 | `payment.created` | `payment` | UUID | `PAY-03` | Contratação iniciada por um OWNER; nunca o valor, o método nem a referência do provedor |
 | `payment.declined` | `payment` | UUID | `PAY-03`, `PAY-04` | Cobrança recusada pelo provedor ou pelo banco |
-| `payment.canceled` | `payment` | UUID | `PAY-03`, `PAY-04` | Cobrança encerrada sem pagamento: a organização escolheu outro método, está provado que o provedor não a criou, ou o provedor a encerrou |
+| `payment.canceled` | `payment` | UUID | `PAY-03`, `PAY-04`, `PAY-06` | Cobrança encerrada sem pagamento: a organização escolheu outro método, está provado que o provedor não a criou, o provedor a encerrou, ou um operador da plataforma verificou no provedor que não foi cobrada ou tratou o único dinheiro que a mantinha em aberto |
 | `payment.expired` | `payment` | UUID | `PAY-04` | Cobrança encerrada pelo provedor depois do prazo do Pix |
 | `payment.confirmed` | `payment` | UUID | `PAY-04` | Pagamento confirmado depois de o provedor ser consultado; autor `SYSTEM` |
 | `payment.divergence_detected` | `payment` | UUID | `PAY-04` | Dinheiro recebido que não corresponde ao que se esperava; uma vez por divergência, autor `SYSTEM` |
+| `payment.divergence_treated` | `payment` | UUID | `PAY-06` | O operador da plataforma registrou o que foi feito do dinheiro de uma divergência; ator é o identificador do operador; `correlation_id` é a referência da mudança |
+| `payment.refund_recorded` | `payment` | UUID | `PAY-06` | O operador registrou a devolução de um pagamento confirmado; mesmo formato |
+| `payment.chargeback_recorded` | `payment` | UUID | `PAY-06` | O operador registrou a contestação de um pagamento confirmado; mesmo formato |
+| `payment.charge_located` | `payment` | UUID | `PAY-06` | O operador informou qual é a cobrança de um pagamento cuja resposta se perdeu, ou que há algo novo na que ele já conhece; nunca a referência dela; mesmo formato |
 | `subscription.activated` | `subscription` | UUID | `PAY-04` | Período do plano PRO iniciado; identificador do período, nunca o do pagamento; autor `SYSTEM` |
+| `subscription.suspended` | `subscription` | UUID | `PAY-06` | Período do plano PRO interrompido porque o dinheiro dele saiu; identificador do período, nunca o do pagamento nem o motivo; ator é o identificador do operador |
 <!-- audit-action-catalog:end -->
 
 Uma ação gravada nunca é removida nem renomeada: os eventos já armazenados ficariam órfãos.

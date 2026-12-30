@@ -10,8 +10,9 @@
 > runtime statements on the tables that exist were measured with `EXPLAIN (ANALYZE, BUFFERS)` as the
 > runtime role, inside a tenant transaction, over organizations of different sizes: none examines a
 > row of another organization. The payment tables joined on 2026-12-29 (`PAY-02`, `PAY-06`), and with
-> them every table of the migrated schema is classified here. Since `PAY-06` one restricted function
-> lists rows of several organizations: identifiers of payments that are due, and nothing else.
+> them every table of the migrated schema is classified here. Since `PAY-06` two restricted functions
+> list rows of several organizations: identifiers of payments that are due, for the application, and
+> payments that wait for a person, which only the functions of a registered operator can execute.
 
 **Estado:** consolidação na `main` desde 2026-12-23; tabelas de pagamento e atualização do inventário desde
 2026-12-29 (`PAY-02`, PR 110; `PAY-06`). Planos medidos de novo em 2026-12-29, PostgreSQL 17.12 (Testcontainers, Alpine), a
@@ -19,7 +20,7 @@ mesma versão do `compose.yaml`.
 
 ## 1. Inventário do banco migrado (`ISO-04`)
 
-As dezenove tabelas da aplicação. Obtido do catálogo do PostgreSQL (`pg_class`, `pg_attribute.attacl`,
+As vinte tabelas da aplicação. Obtido do catálogo do PostgreSQL (`pg_class`, `pg_attribute.attacl`,
 `pg_proc`, `pg_namespace`, `pg_policies`, `pg_auth_members`). Dona de todos os objetos de dados:
 `nexus_migrator`; das funções de lookup: `nexus_lookup`.
 
@@ -37,12 +38,13 @@ As dezenove tabelas da aplicação. Obtido do catálogo do PostgreSQL (`pg_class
 | `projects` | `projects` | Tenant-scoped (`PRJ-01`) | `ENABLE` + `FORCE` | `SELECT` das colunas da representação; `INSERT (tenant_id, id, name, description, created_by)`; `UPDATE (name, description, status)`; sem `DELETE` | — | `projects_tenant_isolation`; triggers `projects_stamp_revision`, `projects_stamp_archive` |
 | `project_members` | `projects` | Tenant-scoped (`PRJ-05`) | `ENABLE` + `FORCE` | `SELECT`; `INSERT (tenant_id, project_id, identity_id)`; `DELETE`: a única tabela de que a aplicação apaga | — | `project_members_tenant_isolation` |
 | `tasks` | `projects` | Tenant-scoped (`TSK-01`) | `ENABLE` + `FORCE` | `SELECT` das colunas da representação; `INSERT` sem estado, versão nem datas; `UPDATE (title, description, status, assignee_identity_id, due_date)`; sem `DELETE` | — | `tasks_tenant_isolation`; trigger `tasks_stamp_revision` |
-| `payments` | `payments` | Tenant-scoped (`PAY-02`) | `ENABLE` + `FORCE` | `SELECT`; `INSERT` sem estado, referência, Copia e Cola, confirmação, versão nem datas; `UPDATE (status, provider_reference, pix_code, expires_at, confirmed_at)`; sem `DELETE` | `SELECT (status, created_at, expires_at)`, só pela contagem de pagamentos sem desfecho (`PAY-06`) | `payments_tenant_isolation`, `payments_lookup_read`; triggers `payments_guard_change`, `payments_record_creation`, `payments_schedule_first_check`, `payments_record_status_change`, `payments_reject_delete`, `payments_reject_truncate` |
-| `payment_status_changes` | `payments` | Tenant-scoped, append-only (`PAY-02`) | `ENABLE` + `FORCE` | só `INSERT`, e só pelo trigger de `payments` | — | `payment_status_changes_tenant_isolation`; triggers que recusam escrita direta, alteração, remoção e `TRUNCATE` |
-| `payment_divergences` | `payments` | Tenant-scoped, append-only (`PAY-02`) | `ENABLE` + `FORCE` | só `INSERT` | — | `payment_divergences_tenant_isolation`; triggers que recusam alteração, remoção e `TRUNCATE` |
-| `payment_checks` | `payments` | Tenant-scoped (`PAY-06`) | `ENABLE` + `FORCE` | `SELECT`; `INSERT (tenant_id, payment_id)`; `UPDATE (checked_at, next_check_at)`; sem `DELETE` | `SELECT (tenant_id, payment_id, next_check_at)`, só pela função que lista o que está vencido | `payment_checks_tenant_isolation`, `payment_checks_lookup_read` |
+| `payments` | `payments` | Tenant-scoped (`PAY-02`) | `ENABLE` + `FORCE` | `SELECT`; `INSERT` sem estado, referência, Copia e Cola, confirmação, versão nem datas; `UPDATE (status, provider_reference, pix_code, expires_at, confirmed_at)`; sem `DELETE` | `SELECT (tenant_id, id, status, created_at, expires_at)`, só pelas funções de pagamentos sem desfecho e a tratar (`PAY-06`) | `payments_tenant_isolation`, `payments_lookup_read`, `payments_operations`; triggers `payments_guard_change`, `payments_record_creation`, `payments_schedule_first_check`, `payments_record_status_change`, `payments_reject_delete`, `payments_reject_truncate` |
+| `payment_status_changes` | `payments` | Tenant-scoped, append-only (`PAY-02`) | `ENABLE` + `FORCE` | só `INSERT`, e só pelo trigger de `payments` | — | `payment_status_changes_tenant_isolation`, `payment_status_changes_operations`; triggers que recusam escrita direta, alteração, remoção e `TRUNCATE` |
+| `payment_divergences` | `payments` | Tenant-scoped, append-only (`PAY-02`) | `ENABLE` + `FORCE` | só `INSERT` | `SELECT (tenant_id, id, payment_id, reason, detected_at)`, sem valor nem cobrança (`PAY-06`) | `payment_divergences_tenant_isolation`, `payment_divergences_operations_read`, `payment_divergences_lookup_read`; triggers que recusam alteração, remoção e `TRUNCATE` |
+| `payment_checks` | `payments` | Tenant-scoped (`PAY-06`) | `ENABLE` + `FORCE` | `SELECT`; `INSERT (tenant_id, payment_id)`; `UPDATE (checked_at, next_check_at)`; lê a cobrança que um operador informou e não a escreve; sem `DELETE` | `SELECT (tenant_id, payment_id, next_check_at)`, só pela função que lista o que está vencido | `payment_checks_tenant_isolation`, `payment_checks_lookup_read`, `payment_checks_operations` |
+| `payment_treatments` | `payments` | Tenant-scoped, append-only (`PAY-06`) | `ENABLE` + `FORCE` | nada; escrita e lida por `nexus_payment_operations` | `SELECT (tenant_id, divergence_id)`, só para saber o que falta tratar | `payment_treatments_tenant_isolation` (canônica, sem efeito sem privilégio), `payment_treatments_operations`, `payment_treatments_lookup_read`; triggers que recusam alteração, remoção e `TRUNCATE` |
 | `organization_status_changes` | `organizations` | Tenant-scoped, append-only (`ORG-04`) | `ENABLE` + `FORCE` | nada; escrita e lida por `nexus_lifecycle` | — | `organization_status_changes_tenant_isolation`, `organization_status_changes_lifecycle`; triggers de recusa |
-| `platform_operators` | `organizations` | Global (`GOV-35`) | `ENABLE` + `FORCE` | nada; lida por `nexus_lifecycle` | — | `platform_operators_lifecycle_read`, `platform_operators_lifecycle_lock` |
+| `platform_operators` | `organizations` | Global (`GOV-35`) | `ENABLE` + `FORCE` | nada; lida por `nexus_lifecycle` e `nexus_payment_operations` | — | `platform_operators_lifecycle_read`, `platform_operators_lifecycle_lock`, `platform_operators_payment_operations_read`, `platform_operators_payment_operations_lock` |
 | `audit_events` | `audit` | Tenant-scoped, append-only | `ENABLE` + `FORCE` | `INSERT` das nove colunas gravadas e `SELECT` das nove exibidas, sem `correlation_id` (`AUD-03`) | — | `audit_events_tenant_isolation`; triggers `audit_events_reject_update_delete`, `audit_events_reject_truncate` |
 | `databasechangelog`, `databasechangeloglock` | Liquibase | Infraestrutura de migrations | — | nada | `SELECT (id, author)` de `databasechangelog`, só pela função `lookup.missing_changesets` (`GOV-36`); `SELECT (locked)` de `databasechangeloglock`, só pela função `lookup.migration_lock_held` (`OBS-07`) | — |
 | Schema `public` | — | — | — | `USAGE` | `USAGE` | — |
@@ -51,20 +53,25 @@ As dezenove tabelas da aplicação. Obtido do catálogo do PostgreSQL (`pg_class
 | `lookup.identity_of_principal`, `memberships_of_principal`, `organizations_of_principal`, `provisioning_result`, `display_names`, `service_principal_link`, `invitation_by_token_hash` | `organizations` | Lookup restrito (`SECURITY DEFINER`, `STABLE`, `STRICT`, `search_path` fixo) | — | `EXECUTE` | dona | — |
 | `lookup.missing_changesets(text[])` | `bootstrap` (`GOV-36`, [ADR-018](../adr/ADR-018-separate-migration-job.md)) | Lookup restrito (`SECURITY DEFINER`, `STABLE`, `STRICT`, `search_path` fixo): devolve, dos identificadores `id::author` que a aplicação informa, os que não estão aplicados; permite à aplicação recusar iniciar sobre um schema atrasado sem ler o histórico | — | `EXECUTE` | dona | — |
 | `lookup.migration_lock_held()` | `bootstrap` (`OBS-07`) | Lookup restrito: devolve um booleano, se o lock de migração está tomado, para a métrica `nexus_migration_lock_held`; não diz quem o tomou nem quando | — | `EXECUTE` | dona | — |
-| `lookup.payments_to_check(integer)` | `payments` (`PAY-06`, emenda ao [ADR-013](../adr/ADR-013-lookup-function-ownership.md)) | Lookup restrito, o único que **lista** linhas de várias organizações: os identificadores dos pagamentos com a consulta vencida, no máximo 100, sem nenhum dado do pagamento | — | `EXECUTE` | dona | — |
+| `lookup.payments_to_check(integer)` | `payments` (`PAY-06`, emenda ao [ADR-013](../adr/ADR-013-lookup-function-ownership.md)) | Lookup restrito, o único da aplicação que **lista** linhas de várias organizações: os identificadores dos pagamentos com a consulta vencida, no máximo 100, sem nenhum dado do pagamento | — | `EXECUTE` | dona | — |
 | `lookup.overdue_payments()` | `payments` (`PAY-06`) | Lookup restrito: uma contagem para a plataforma, para a métrica `nexus_payments_overdue`; não diz de quem | — | `EXECUTE` | dona | — |
+| `lookup.untreated_divergences()` | `payments` (`PAY-06`) | Lookup restrito: uma contagem para a plataforma, para a métrica `nexus_payments_divergences_untreated`; não diz de quem | — | `EXECUTE` | dona | — |
+| `lookup.payments_to_treat(integer)` | `payments` (`PAY-06`, mesma emenda) | Lookup restrito que lista o que espera uma pessoa, no máximo 100 linhas, com o motivo e sem valor nem cobrança. **Só `nexus_payment_operations` executa** | — | nada | dona | — |
 | `identity_profile.record_display_name` | `organizations` | Escrita restrita (`SECURITY DEFINER`, `VOLATILE`, `search_path` fixo, retorno `void`); dona `nexus_profile_writer`, que só lê `issuer`, `subject`, `display_name` e só altera `display_name` | — | `EXECUTE` | — | — |
 | `change_organization_status`, `organization_lifecycle_status`, `organization_lifecycle_history` | `organizations` (`ORG-04`, `GOV-35`) | Ciclo de vida (`SECURITY DEFINER`, `search_path` fixo); dona `nexus_lifecycle`, com privilégios por coluna e políticas presas a `app.tenant_id`; o operador é o login da sessão (`session_user`) | — | nada | nada | — |
+| `treat_payment_divergence`, `record_payment_reversal`, `locate_payment_charge`, `close_uncharged_payment`, `payments_to_treat`, `payment_to_treat`, `payment_treatment_history` e duas auxiliares | `payments` (`PAY-06`, `GOV-39`) | Tratamento de pagamentos (`SECURITY DEFINER`, `search_path` fixo); dona `nexus_payment_operations`, com privilégios por coluna e políticas presas a `app.tenant_id` que só aceitam gravar um pagamento `CANCELED` e um período `SUSPENDED`; operador é o login da sessão | — | nada | nada | — |
 | Funções de trigger: `audit_events_reject_change()`, `memberships_stamp_revocation()`, as de projetos e tarefas, `payments_guard_change()`, `payments_record_status_change()`, `payments_protect_records()`, `payments_schedule_first_check()` | cada módulo dono | Funções de trigger, nenhuma `SECURITY DEFINER` | — | nada (`EXECUTE` só da dona) | nada | — |
 
 Roles: `nexus_app` e `nexus_migrator` com login; `nexus_lookup`, `nexus_profile_writer`,
-`nexus_lifecycle` e `nexus_platform_operator` sem login; nenhuma com `SUPERUSER`, `BYPASSRLS`,
-`CREATEROLE` ou `CREATEDB`. Filiações: `nexus_migrator` pode assumir `nexus_lookup`,
-`nexus_profile_writer` e `nexus_lifecycle` (`SET`, sem `INHERIT`, sem `ADMIN`), para criar as
-funções e entregá-las; o login individual de cada operador da plataforma pertence a
-`nexus_platform_operator`, único com `EXECUTE` nas funções de ciclo de vida (`GOV-35`,
-`LifecycleAccessCatalogIntegrationTest`). `PUBLIC` não tem nenhum
-privilégio em objeto da aplicação, nem `CONNECT` no banco.
+`nexus_lifecycle`, `nexus_platform_operator`, `nexus_payment_operations` e `nexus_payment_operator` sem
+login; nenhuma com `SUPERUSER`, `BYPASSRLS`, `CREATEROLE` ou `CREATEDB`. Filiações: `nexus_migrator` pode
+assumir as quatro donas de função (`nexus_lookup`, `nexus_profile_writer`, `nexus_lifecycle` e
+`nexus_payment_operations`; `SET`, sem `INHERIT`, sem `ADMIN`), para criar as funções e entregá-las. O login
+individual de cada operador pertence ao grupo do que ele faz: `nexus_platform_operator`, único com `EXECUTE`
+nas funções de ciclo de vida (`GOV-35`), ou `nexus_payment_operator`, único com `EXECUTE` nas de tratamento de
+pagamentos (`PAY-06`). São grupos separados de propósito: quem suspende uma organização não registra uma
+devolução, a menos que alguém lhe dê os dois papéis (`OperatorAccessCatalogIntegrationTest`). `PUBLIC` não tem
+nenhum privilégio em objeto da aplicação, nem `CONNECT` no banco.
 
 **Como o build exige isso.** As regras por objeto continuam nos verificadores de catálogo
 (`TenantIsolationCatalog`, 21 regras; `GlobalTableCatalog`, 7; `RestrictedLookupCatalog`, 16). O
@@ -89,7 +96,9 @@ o inventário efetivo lista 18 privilégios novos da runtime, e `token_hash` apa
 `PRJ-05`, `TSK-01`):** no inventário efetivo desde as entregas donas, e nesta tabela desde o `PAY-02`.
 **Pagamentos (`PAY-02`):** classificados acima; o inventário efetivo ganhou 49 privilégios da runtime, e o
 teste exige que nas tabelas de histórico e de divergências só existam `INSERT`. **Reconciliação (`PAY-06`):** dez
-privilégios da runtime e oito do lookup, todos na lista escrita. **Não falta classificar
+privilégios da runtime e oito do lookup, todos na lista escrita. **Tratamento de pagamentos (`PAY-06`, última
+atualização):** três da runtime (ler a cobrança informada, em duas colunas, e contar o que falta tratar), onze do
+lookup e os da dona das funções, cada um na lista escrita e em `ApprovedOperatorAccess`. **Não falta classificar
 nenhuma tabela que exista.** Uma nova (`payment_events`, no `PAY-05`) entra com a própria entrega: sem isso o
 build falha.
 

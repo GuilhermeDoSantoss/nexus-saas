@@ -4,8 +4,8 @@
 > presented as a procedure after it was executed against the running local stack; everything else
 > sits in a section named "Não validado em runtime" inside each runbook. The runbooks cover the
 > capabilities that exist today (local environment, PostgreSQL, Liquibase, Keycloak, health
-> probes, token authentication, payments without an outcome). Runbooks for capabilities that do not
-> exist yet are listed at the end, without procedures.
+> probes, token authentication, payments without an outcome, payments that a person has to settle).
+> Runbooks for capabilities that do not exist yet are listed at the end, without procedures.
 
 Regra de origem: `.junie/guidelines_observability.md`, seção 9
 ([arquivo](../../../.junie/guidelines_observability.md)). Um runbook só é considerado validado
@@ -50,7 +50,8 @@ Ferramentas usadas nos comandos, além de Docker e Compose: `curl`, `jq` e `pyth
 | [Falha de quota](quota-failure.md) | `409 entitlements.quota_exceeded` na criação de projeto (`ENT-02`) | 2026-12-26: limite FREE atingido; contador, contagem e plano conferidos; verificação de deriva em todo o banco sem linhas |
 | [Vizinho barulhento](noisy-neighbor.md) | Recusas `429` sustentadas, pool saturado ou p95 alto: um chamador acima da sua parte (`SEC-02`, `OBS-02`) | 2026-12-26: laboratório de abuso com o profile de observabilidade, recusas por limite conferidas com a métrica e alerta em `firing`; saturação do pool não reproduzida |
 | [Falha da pilha de observabilidade](observability-stack-failure.md) | Um componente do profile parou ou o collector está perdendo telemetria (`OBS-07`) | 2026-12-26: Tempo parado, com o tempo de disparo e de limpeza dos dois alertas medido |
-| [Pagamento sem desfecho](payment-without-outcome.md) | Um pagamento em aberto além do prazo, ou a rotina que consulta o provedor parada (`PAY-06`) | 2026-12-29: fila trancada por outra sessão, provedor sem responder, provedor de volta e resposta da criação perdida, com o provedor simulado; o provedor real e o tratamento de um cartão sem referência não foram exercitados |
+| [Pagamento sem desfecho](payment-without-outcome.md) | Um pagamento em aberto além do prazo, ou a rotina que consulta o provedor parada (`PAY-06`) | 2026-12-29: fila trancada por outra sessão, provedor sem responder, provedor de volta e resposta da criação perdida, com o provedor simulado; o provedor real não foi exercitado |
+| [Tratamento de pagamentos por um operador](payment-treatment.md) | Dinheiro que não confere, cartão cuja resposta se perdeu, devolução ou contestação de um pagamento confirmado (`PAY-06`) | 2026-12-29: cada bloco executado por `PaymentTreatmentIntegrationTest` no PostgreSQL real e, com login próprio do operador, no laboratório de alertas; o painel do provedor real não foi exercitado |
 | [Investigação de vazamento de contexto de tenant](tenant-context-leak-investigation.md) | Suspeita de acesso entre tenants | 2026-12-20: diagnósticos executados no estado saudável e com defeitos provocados no banco; o que ele ainda não cobre está na seção 6 do próprio runbook |
 
 ## Por onde começar
@@ -66,7 +67,8 @@ Ferramentas usadas nos comandos, além de Docker e Compose: `curl`, `jq` e `pyth
 | `409 entitlements.quota_exceeded` | [Falha de quota](quota-failure.md) |
 | `429 request.rate_limited`, alerta `NexusRateLimitRefusals`, `NexusConnectionPoolSaturated` ou `NexusReadLatencyHigh` | [Vizinho barulhento](noisy-neighbor.md) |
 | Alerta `NexusMigrationLockHeld` | [Migration](migration-failure.md) |
-| Alerta `NexusPaymentReconciliationStopped` ou `NexusPaymentWithoutOutcome`, "paguei e o plano não mudou", ou `409 payment.in_progress` que não passa | [Pagamento sem desfecho](payment-without-outcome.md) |
+| Alerta `NexusPaymentDivergenceUntreated`, "paguei duas vezes", ou o provedor mostra uma devolução ou contestação | [Tratamento de pagamentos](payment-treatment.md) |
+| Alerta `NexusPaymentReconciliationStopped`, `NexusPaymentChecksFailing` ou `NexusPaymentWithoutOutcome`, "paguei e o plano não mudou", ou `409 payment.in_progress` que não passa | [Pagamento sem desfecho](payment-without-outcome.md) |
 | Alerta `NexusObservabilityTargetDown` ou `NexusTelemetryDataLost`, ou painéis vazios | [Pilha de observabilidade](observability-stack-failure.md) |
 | Nada funciona depois de mexer no `.env` | [Recuperação do ambiente](development-environment-recovery.md) |
 | `docker compose` termina com `required variable ... is missing a value` ou `address already in use` | [Recuperação do ambiente](development-environment-recovery.md) |
@@ -80,7 +82,6 @@ identificadores são do [checklist do projeto](../../PROJECT_CHECKLIST.md).
 
 | Runbook pendente | Depende de |
 |---|---|
-| Dinheiro recebido que não confere; cartão sem referência de cobrança; devolução e chargeback | Tratamento operacional auditado, segunda parte do `PAY-06` |
 | Webhook indisponível | Notificações financeiras (`PAY-05`); webhooks de integração (`WHK`, P1) |
 | Redis indisponível | Cache Redis tenant-scoped (`CCH`, P1) |
 | RabbitMQ indisponível | Transactional Outbox e mensageria (`MSG`, P1) |

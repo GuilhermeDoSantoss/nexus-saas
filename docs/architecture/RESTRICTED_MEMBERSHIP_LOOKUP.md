@@ -195,7 +195,7 @@ que precisa ser reportada, ao lado de objetos corretos que não podem ser.
 | Regra (`RestrictedLookupCatalog.Rule`) | Desvio que reprova |
 |---|---|
 | `LOOKUP_SCHEMA_MISSING`, `LOOKUP_SCHEMA_NOT_OWNED_BY_MIGRATION_ROLE` | Schema ausente ou com outro dono |
-| `LOOKUP_SCHEMA_PRIVILEGE_NOT_ALLOWED` | Qualquer privilégio além de `USAGE` para `nexus_app` |
+| `LOOKUP_SCHEMA_PRIVILEGE_NOT_ALLOWED` | Qualquer privilégio além de `USAGE` para `nexus_app` e para `nexus_payment_operations` (`PAY-06`) |
 | `RELATION_IN_LOOKUP_SCHEMA` | Tabela, view ou sequência no schema de lookup |
 | `LOOKUP_FUNCTION_NOT_APPROVED` | Função não declarada |
 | `LOOKUP_FUNCTION_RESULT_NOT_APPROVED` | Resultado diferente do declarado (por exemplo, uma coluna a mais) |
@@ -205,7 +205,7 @@ que precisa ser reportada, ao lado de objetos corretos que não podem ser.
 | `LOOKUP_FUNCTION_NOT_PLAIN_SQL` | Linguagem procedural (permite SQL dinâmico) ou procedure |
 | `LOOKUP_FUNCTION_VOLATILE` | Volátil. `STABLE` impede comandos de escrita no próprio corpo, mas não é garantia de leitura (ver abaixo) |
 | `LOOKUP_FUNCTION_NOT_STRICT` | `NULL` deixaria de significar "nenhuma linha" |
-| `LOOKUP_FUNCTION_EXECUTE_NOT_ALLOWED` | `EXECUTE` para `PUBLIC`, para outra role ou para ninguém |
+| `LOOKUP_FUNCTION_EXECUTE_NOT_ALLOWED` | `EXECUTE` para `PUBLIC`, para ninguém ou para uma role diferente da declarada para a função: `nexus_app` em todas, menos em `lookup.payments_to_treat`, que é da dona das funções do operador de pagamentos (`PAY-06`) |
 | `LOOKUP_READ_NOT_APPROVED` | Grant de tabela inteira, coluna não declarada ou privilégio de escrita para `nexus_lookup` |
 | `LOOKUP_POLICY_NOT_APPROVED` | Policy para `nexus_lookup` que não seja `FOR SELECT ... USING (true)` só para ela, em tabela declarada |
 | `LOOKUP_ROLE_OWNS_UNEXPECTED_OBJECT` | `nexus_lookup` dona de qualquer coisa além das funções aprovadas |
