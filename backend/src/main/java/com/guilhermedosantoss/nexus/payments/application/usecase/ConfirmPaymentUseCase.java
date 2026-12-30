@@ -5,30 +5,30 @@ import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * Asks the provider what happened to a payment and applies the answer: the only way to a confirmed
- * payment and to the PRO plan ({@code UC-PAY-05}, {@code PAY-04}, ADR-007).
+ * Pergunta ao provedor o que aconteceu com um pagamento e aplica a resposta: o único caminho até um
+ * pagamento confirmado e até o plano PRO ({@code UC-PAY-05}, {@code PAY-04}, ADR-007).
  *
- * <p>The confirmation of the payment, the PRO period and the audit events are one transaction: the
- * organization has all of them or none. However many times this runs for the same payment, and
- * however many at the same time, one period begins.
+ * <p>A confirmação do pagamento, o período PRO e os eventos de auditoria são uma única transação: a
+ * organização tem todos ou nenhum. Por mais vezes que isto rode para o mesmo pagamento, e por mais
+ * que rode ao mesmo tempo, um só período começa.
  *
- * <p>It is also what frees an organization from a Pix that nobody paid: once the time to pay it is
- * over, and nothing shows it as paid, the payment expires ({@code PAY-06}).
+ * <p>É também o que livra uma organização de um Pix que ninguém pagou: passado o prazo para pagar,
+ * e se nada o mostra pago, o pagamento expira ({@code PAY-06}).
  *
- * <p>Whoever calls it only says that it is time to ask, and is not believed. It is the
- * reconciliation ({@link ReconcilePaymentUseCase}), because the time has come or because the
- * provider announced something ({@link ReceivePaymentNotificationUseCase}).
+ * <p>Quem chama só diz que é hora de perguntar, e ninguém acredita nele. É a reconciliação ({@link
+ * ReconcilePaymentUseCase}), porque chegou a hora ou porque o provedor anunciou algo ({@link
+ * ReceivePaymentNotificationUseCase}).
  *
- * <p>It asks for no permission, because it obeys nobody: the answer depends only on what the
- * provider shows. The caller is responsible for how often it asks.
+ * <p>Não pede permissão, porque não obedece a ninguém: a resposta depende só do que o provedor
+ * mostra. A frequência das perguntas é responsabilidade de quem chama.
  *
- * <p><strong>Never called inside a transaction</strong>: the provider can take seconds. The gateway
- * refuses to be asked while one is open, so a caller that forgets it fails instead of holding
- * locks.
+ * <p><strong>Nunca é chamado dentro de uma transação</strong>: o provedor pode levar segundos. O
+ * gateway se recusa a ser consultado com uma aberta, então quem esquecer disso falha em vez de
+ * segurar locks.
  *
- * @throws PaymentNotFoundException if the organization has no such payment
- * @throws IllegalArgumentException if the provider shows the charge that this payment has as its
- *     own as belonging to another. Nothing is changed: one of the two associations is wrong
+ * @throws PaymentNotFoundException se a organização não tem esse pagamento
+ * @throws IllegalArgumentException se o provedor mostra a cobrança que este pagamento tem como sua
+ *     como sendo de outro. Nada é alterado: uma das duas associações está errada
  */
 public interface ConfirmPaymentUseCase
     extends UseCase<ConfirmPaymentCommand, ConfirmationOutcome> {}

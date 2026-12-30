@@ -18,11 +18,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link NotifiedCharges} over {@code payment_notifications}, as the runtime role.
+ * {@link NotifiedCharges} sobre {@code payment_notifications}, com a role de runtime.
  *
- * <p>The payment is found through the two restricted functions of the notification (ADR-013): the
- * organization is what is being looked for, so there is no tenant transaction yet, and the runtime
- * role sees no payment without one. Everything else is done on the rows of one organization.
+ * <p>O pagamento é encontrado pelas duas funções restritas da notificação (ADR-013): a organização
+ * é justamente o que se procura, então ainda não há transação dela, e sem uma a role de runtime não
+ * enxerga pagamento nenhum. Todo o resto é feito sobre as linhas de uma única organização.
  */
 @Component
 final class JdbcNotifiedCharges implements NotifiedCharges {
@@ -33,10 +33,10 @@ final class JdbcNotifiedCharges implements NotifiedCharges {
   private static final String BY_IDENTIFIER =
       "select tenant_id, payment_id from lookup.payment_by_identifier(:provider, :paymentId)";
 
-  // The insert proposes the charge only when there is room for it, when it is already here, or when
-  // the payment knows it as its own. Two messages at the same moment may both find the last place:
-  // the limit bounds the work of the reconciliation and is not a rule about the money, so one more
-  // is not worth a lock.
+  // O insert só propõe a cobrança quando há lugar para ela, quando ela já está aqui, ou quando o
+  // pagamento a conhece como sua. Duas mensagens no mesmo instante podem achar, as duas, o último
+  // lugar: o limite contém o trabalho da reconciliação e não é uma regra sobre o dinheiro, então
+  // uma a mais não vale um lock.
   private static final String ANNOUNCE =
       """
       insert into public.payment_notifications as n (tenant_id, payment_id, provider_reference)

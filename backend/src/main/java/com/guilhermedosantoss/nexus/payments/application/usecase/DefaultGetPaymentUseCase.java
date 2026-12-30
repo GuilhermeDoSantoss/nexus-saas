@@ -17,20 +17,20 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Default {@link GetPaymentUseCase}: the permission first, before any connection is taken, then one
- * statement in a read-only tenant transaction.
+ * {@link GetPaymentUseCase} padrão: a permissão primeiro, antes de tomar qualquer conexão, e depois
+ * um único comando em uma transação de leitura da organização.
  *
- * <p><b>Reading a payment without an outcome also says that somebody is waiting for it</b> ({@code
- * PAY-06}). The reader never waits for the provider, and never decides how often it is asked: the
- * next check of the reconciliation comes sooner, and a page that asks every second changes nothing
- * more than one that asks every {@link #PAUSE}. Saying it is a courtesy: when it fails, the reader
- * still receives the payment that was read.
+ * <p><b>Ler um pagamento sem desfecho também diz que alguém está esperando por ele</b> ({@code
+ * PAY-06}). Quem lê nunca espera pelo provedor nem decide de quanto em quanto tempo ele é
+ * consultado: a próxima consulta da reconciliação vem mais cedo, e uma página que pergunta a cada
+ * segundo não muda nada além do que muda uma que pergunta a cada {@link #PAUSE}. Avisar é uma
+ * cortesia: quando falha, quem lê recebe do mesmo jeito o pagamento lido.
  */
 public final class DefaultGetPaymentUseCase implements GetPaymentUseCase {
 
   /**
-   * The shortest time between two questions to the provider about the same payment, however many
-   * people and pages are waiting for it. A payer who has just paid waits about this long.
+   * O menor intervalo entre duas perguntas ao provedor sobre o mesmo pagamento, por mais pessoas e
+   * páginas que esperem por ele. Quem acabou de pagar espera mais ou menos isso.
    */
   static final Duration PAUSE = Duration.ofSeconds(15);
 
@@ -68,8 +68,8 @@ public final class DefaultGetPaymentUseCase implements GetPaymentUseCase {
   }
 
   /**
-   * Nothing is lost when this fails, so the failure is reported and goes no further: the payment
-   * keeps the check that it already had.
+   * Nada se perde quando isto falha, então a falha é relatada e para aqui: o pagamento mantém a
+   * consulta que já tinha marcada.
    */
   private void askSooner(TenantContext context, PaymentId payment) {
     try {

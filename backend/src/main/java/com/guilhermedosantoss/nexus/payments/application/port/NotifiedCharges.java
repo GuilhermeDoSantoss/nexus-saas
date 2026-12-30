@@ -10,19 +10,19 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The charges that the provider announced and has not answered about since ({@code
- * payment_notifications}, {@code PAY-05}). They are what the reconciliation still has to ask.
+ * As cobranças que o provedor anunciou e pelas quais ainda não respondeu desde então ({@code
+ * payment_notifications}, {@code PAY-05}). São o que a reconciliação ainda tem a perguntar.
  *
- * <p>Except for the two that find a payment, every method runs inside a tenant transaction of the
- * payment's organization and fails outside one.
+ * <p>Fora os dois que encontram um pagamento, todo método roda dentro de uma transação da
+ * organização do pagamento, e falha fora de uma.
  */
 public interface NotifiedCharges {
 
   /**
-   * A charge waiting for an answer.
+   * Uma cobrança à espera de resposta.
    *
-   * @param charge the charge, as the provider announced it
-   * @param announcedAt the last time that it did, at the database's clock
+   * @param charge a cobrança, como o provedor a anunciou
+   * @param announcedAt a última vez em que o fez, no relógio do banco
    */
   record AnnouncedCharge(ProviderReference charge, Instant announcedAt) {
 
@@ -33,35 +33,36 @@ public interface NotifiedCharges {
   }
 
   /**
-   * The payment, of any organization, whose charge at {@code provider} is this one. It runs outside
-   * any tenant transaction: it is how the organization is found.
+   * O pagamento, de qualquer organização, cuja cobrança em {@code provider} é esta. Roda fora de
+   * qualquer transação de organização: é assim que se descobre qual é a organização.
    */
   Optional<DuePayment> paymentOf(PaymentProvider provider, ProviderReference charge);
 
   /**
-   * The same for a payment that does not know its charge yet, by our own identifier. A payment made
-   * with another provider is not found.
+   * O mesmo para um pagamento que ainda não conhece a própria cobrança, pelo nosso identificador.
+   * Um pagamento feito com outro provedor não é encontrado.
    */
   Optional<DuePayment> paymentOf(PaymentProvider provider, PaymentId paymentId);
 
   /**
-   * Writes down that the provider has something to say about the charge. A repetition finds the
-   * charge already there and only makes it wait for an answer again.
+   * Anota que o provedor tem algo a dizer sobre a cobrança. Uma repetição encontra a cobrança já
+   * anotada e só a põe de novo à espera de resposta.
    *
-   * @param most how many charges of one payment may be waiting. A new one beyond that is not
-   *     written; the charge that the payment knows as its own always is
-   * @return whether the charge is waiting for an answer now
+   * @param most quantas cobranças de um pagamento podem estar à espera. Uma nova além disso não é
+   *     gravada; a que o pagamento conhece como sua sempre é
+   * @return se a cobrança está agora à espera de resposta
    */
   boolean announce(TenantId tenantId, PaymentId paymentId, ProviderReference charge, int most);
 
-  /** The charges of the payment waiting for an answer, the oldest first. */
+  /** As cobranças do pagamento à espera de resposta, a mais antiga primeiro. */
   List<AnnouncedCharge> unanswered(TenantId tenantId, PaymentId paymentId);
 
   /**
-   * The provider answered about the charge. Does nothing when it was announced again after {@code
-   * askedAt}: the answer may be older than what the provider then had to say.
+   * O provedor respondeu pela cobrança. Não faz nada quando ela foi anunciada de novo depois de
+   * {@code askedAt}: a resposta pode ser mais velha do que o que o provedor passou a ter para
+   * dizer.
    *
-   * @param askedAt an instant before the question, at the database's clock
+   * @param askedAt um instante anterior à pergunta, no relógio do banco
    */
   void answered(TenantId tenantId, PaymentId paymentId, ProviderReference charge, Instant askedAt);
 }
