@@ -948,7 +948,9 @@ interface falhou por um defeito da própria interface, sem relação com o backe
 `d78cb9c`), com os 10 check runs verdes
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-114)). O tratamento operacional (segunda parte
 do `PAY-06`, seção 13.17) foi integrado no PR 115 (merge `6e93829`), também com os 10 check runs verdes
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-115)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-115)), e o fim do PRO na trilha (última parte do
+`PAY-06`, seção 13.18), no PR 116 (merge `fb1aaa1`), do mesmo modo
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-116)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram
