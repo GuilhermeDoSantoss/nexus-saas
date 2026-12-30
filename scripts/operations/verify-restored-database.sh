@@ -526,6 +526,20 @@ if [ "$unpaid" = 0 ]; then
 else
   fail "$unpaid PRO period(s) that nobody paid for"
 fi
+# PAY-06: the end of a period and its audit event are written in one transaction. A mark without the
+# event is an end that the organization will never read about, because nobody writes it again; an
+# event without the mark would be written a second time.
+mismatched=$(admin "select count(*) from public.subscriptions s
+                     where (s.expiration_recorded_at is not null) is distinct from
+                           exists (select 1 from public.audit_events e
+                                    where e.tenant_id = s.tenant_id
+                                      and e.action = 'subscription.expired'
+                                      and e.resource_id = s.id::text)")
+if [ "$mismatched" = 0 ]; then
+  pass "every recorded end of a PRO period came back with its audit event ($(admin "select count(*) from public.subscriptions where expiration_recorded_at is not null") in total)"
+else
+  fail "$mismatched period(s) whose recorded end and audit event do not match"
+fi
 
 case "$(admin_expecting_error "begin; delete from public.audit_events; rollback;")" in
   *append-only*) pass "the audit trail still refuses changes, even from the administrator" ;;

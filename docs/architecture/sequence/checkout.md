@@ -65,6 +65,7 @@ sequenceDiagram
                     T->>DB: ROLLBACK
                     C-->>B: Recusado - nada é gravado nem cobrado
                 end
+                Note over UC,DB: Um PRO anterior que acabou e ainda não está na auditoria<br/>é registrado aqui, antes de reler o papel
                 UC->>DB: INSERT audit_events - pagamento iniciado
                 T->>DB: COMMIT
             end

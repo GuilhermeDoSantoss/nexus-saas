@@ -69,7 +69,7 @@ as colunas que conhece pelo nome, e nenhuma delas mudou.
 | Tabela | Pode | Não pode |
 |---|---|---|
 | `plans` | `SELECT (code, active_project_limit, requires_payment, price_cents, currency, period_days)`, policy `FOR SELECT USING (true)` | Qualquer escrita. Exceção **nominal** do ADR-014: o verificador de tabelas globais reprova qualquer outra tabela global que declare leitura da runtime (regra `GLOBAL_TABLE_RUNTIME_READ_NOT_NOMINAL`, com fixture) |
-| `subscriptions` | `INSERT (tenant_id, id, plan_code)` da organização da transação e, desde o `PAY-04`, `INSERT (starts_at, ends_at, payment_id)`; desde o `ENT-02`, `SELECT (tenant_id, plan_code, status, starts_at, ends_at)` | Alterar, excluir; escolher `status`; ler `id` ou `payment_id`; gravar um PRO sem pagamento ou sem fim, ou um FREE com um dos dois (`CHECK`) |
+| `subscriptions` | `INSERT (tenant_id, id, plan_code)` da organização da transação e, desde o `PAY-04`, `INSERT (starts_at, ends_at, payment_id)`; desde o `ENT-02`, `SELECT (tenant_id, plan_code, status, starts_at, ends_at)`; desde o `PAY-06`, `SELECT (id, expiration_recorded_at)` e `UPDATE (expiration_recorded_at)` | Alterar plano, datas, situação ou pagamento; excluir; escolher `status`; ler `payment_id`; gravar um PRO sem pagamento ou sem fim, ou um FREE com um dos dois (`CHECK`) |
 | `usage` | `INSERT (tenant_id)` da organização da transação, com zero; desde o `ENT-02`, `SELECT (tenant_id, active_projects)` e `UPDATE (active_projects, updated_at)` | Excluir; mover o contador para outra organização (`tenant_id` não é alterável); escolher o valor inicial |
 
 A leitura do plano e do consumo para a interface (permissão `PLAN_READ_USAGE`, todos os papéis,
@@ -120,9 +120,7 @@ banco, nunca do relógio da JVM.
 projetos, que seguem editáveis e arquiváveis; a criação fica recusada (`409
 entitlements.quota_exceeded`) enquanto `active_projects >= 5`, e cada arquivamento devolve
 exatamente uma vaga. `ProjectQuota.isOverLimit()` (estritamente acima do limite) e `slotsLeft()`
-(nunca negativo) descrevem essa situação para a consulta do `ENT-05`. A auditoria automática do
-vencimento fica para os pagamentos (decisão D2): exige uma rotina que o detecte, e é a última
-parte do `PAY-06`, que já tem o agendador.
+(nunca negativo) descrevem essa situação para a consulta do `ENT-05`.
 
 **Início do PRO (`PAY-04`).** `ActivateSubscriptionUseCase` é o único meio de criar um período PRO, e só quem
 o usa é a confirmação de um pagamento, na transação dela e com a linha de `usage` já travada. O caso de uso
@@ -130,10 +128,34 @@ lê os períodos sob a trava e decide: com um PRO em vigor, não cria outro e re
 o período que começa na hora da confirmação e termina os dias comprados depois, e registra
 `subscription.activated`. O pagamento é chave única do período ([pagamentos](PAYMENTS.md), seção 3).
 
+**Fim do PRO na auditoria (`PAY-06`, decisão D2).** Ninguém faz nada no momento em que os 30 dias acabam, então
+ninguém gravaria que acabaram. Uma rotina faz isso:
+
+| Passo | Como |
+|---|---|
+| 1. Onde há trabalho | `PlanExpirationJob` pergunta a cada minuto (`nexus.entitlements.expiration.interval`) a `lookup.expirations_to_record`, que devolve só as organizações, no máximo 100 por rodada |
+| 2. Uma transação por organização | Um único comando marca `subscriptions.expiration_recorded_at` nos períodos que acabaram e devolve quais foram; para cada um, grava-se `subscription.expired`, com autor `SYSTEM` e o identificador do período |
+| 3. Se der errado | Marca e evento são desfeitos juntos, a falha vira um `WARN` com a organização, as outras seguem, e a rodada termina como `ERROR` na métrica das rotinas. A próxima tenta de novo |
+
+- **Várias instâncias.** Todas rodam a rotina. A segunda espera a linha que a primeira travou, reavalia a condição e não
+  encontra nada: um evento só.
+- **Quem compra antes de a rotina passar.** A compra faz o mesmo registro (`RecordEndedPeriodsUseCase`), na sua
+  transação, logo depois de saber que não há PRO em vigor. O período novo só nasce na confirmação do pagamento, em outra
+  transação e mais tarde, e por isso a trilha mostra o fim de um plano antes do início do seguinte. A exceção são os
+  períodos que acabaram antes desta entrega ([ADR-012](../adr/ADR-012-subscription-expiration-and-reversals.md), item 5).
+- **O atraso.** O evento sai normalmente até um minuto depois do fim. Demora mais se a aplicação esteve parada, se a outra
+  rotina ocupar por muito tempo a thread que as duas dividem, ou se mais de 100 períodos acabarem no mesmo minuto.
+- **O que a rotina não faz.** Não muda o plano, que já voltou ao FREE pelo cálculo acima; não toma a trava de `usage`; e
+  não olha períodos interrompidos, cujo fim já está registrado. A espera por um período que outra transação segura é
+  limitada a 5 s: depois disso ele fica para a rodada seguinte.
+- **O que a role da aplicação ganhou.** `UPDATE` de uma coluna, `expiration_recorded_at`. Plano, datas, situação e
+  pagamento de um período continuam fora do alcance dela. O banco recusa uma marca anterior ao fim do período, mas não
+  confere o relógio: que o fim já chegou é decidido pelo comando que marca.
+
 **Fim antecipado do PRO (`PAY-06`).** Quando um operador registra que o dinheiro de um pagamento foi devolvido ou
 contestado, o período passa a `SUSPENDED` na mesma transação, sob a mesma trava de `usage`: a criação de projeto que
-chega depois já decide pelo FREE, e a que chegou antes termina primeiro. A aplicação não tem privilégio para alterar um
-período; quem altera é a role das funções do operador, que só consegue gravar esse valor
+chega depois já decide pelo FREE, e a que chegou antes termina primeiro. A aplicação não tem privilégio para mudar a
+situação de um período; quem muda é a role das funções do operador, que só consegue gravar esse valor
 ([ADR-012](../adr/ADR-012-subscription-expiration-and-reversals.md)).
 
 ## 3.4 Consulta de consumo e de assinatura (`ENT-05`)
@@ -187,6 +209,10 @@ período PRO por pagamento é do índice `subscriptions_one_period_per_payment` 
 | Regra nominal de leitura com fixture | `GlobalTableCatalogIntegrationTest` |
 | `PAY-04`: período PRO com início e fim exatos, nenhum enquanto há outro em vigor, evento da ativação com o período e nunca com o pagamento | `DefaultActivateSubscriptionUseCaseTest` |
 | `PAY-04`: no banco, um período por pagamento, da mesma organização, nunca sem pagamento e nunca sem fim | `PaidPeriodPersistenceIntegrationTest` |
+| `PAY-06`, fim do PRO: um evento por período, também com oito rodadas simultâneas e com quem já esperava a linha; decidido pelo relógio do momento do registro, e não do início da transação; sem esperar pela trava de quota, e com espera limitada pelo período; nada para o que está em vigor, é futuro, foi interrompido ou é o FREE; a falha da trilha desfaz a marca e a rodada seguinte grava; a outra organização não é tocada; o banco recusa uma marca anterior ao fim | `PlanExpirationIntegrationTest`, `DefaultRecordPlanExpirationUseCaseTest` |
+| `PAY-06`, fim do PRO: a aplicação grava sozinha, uma falha não para as outras organizações, e cada rodada aparece na métrica das rotinas com o seu resultado | `PlanExpirationJobIntegrationTest`, `PlanExpirationJobTest` |
+| `PAY-06`, fim do PRO: quem contrata de novo antes de a rotina passar deixa a trilha em ordem | `PaymentConfirmationIntegrationTest`, `DefaultCreatePaymentUseCaseTest` |
+| `PAY-06`, fim do PRO: a busca lê só as organizações que devolve (100 de 100), pelo índice parcial `subscriptions_expiration_to_record` | `RuntimeQueryPlansIntegrationTest` |
 | Mutações: FREE pago aceito; regra nominal removida | Reprovadas (registro no checklist) |
 | `ENT-05`: FREE de organização nova (0 de 5), PRO vigente com datas e 50, plano cheio que não está acima do limite, depois do PRO 8 ativos acima do FREE, B nunca somado em A, `no-store` | `EntitlementHttpIntegrationTest` (3), `DefaultGetEntitlementSummaryUseCaseTest` (8), suíte de autorização (2 rotas × 12 chamadores) |
 | `ENT-04`: PRO futuro não vale; depois do PRO, 8 projetos ficam, um é renomeado, arquivar devolve uma vaga cada, criação recusada até 4 ativos; **criação cuja transação começou antes do fim do PRO e só obteve a trava depois decide como FREE**; controle sem vencimento passa; suspensão não para o período | `PlanValidityIntegrationTest` (6), `ProjectQuotaRulesTest` (+1) |

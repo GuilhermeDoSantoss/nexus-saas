@@ -80,6 +80,7 @@ erDiagram
     timestamptz starts_at "default now()"
     timestamptz ends_at "nulo no FREE"
     uuid payment_id FK "só no PRO: um período por pagamento"
+    timestamptz expiration_recorded_at "fim já na auditoria"
   }
   usage {
     uuid tenant_id PK, FK "RLS: policy canônica"

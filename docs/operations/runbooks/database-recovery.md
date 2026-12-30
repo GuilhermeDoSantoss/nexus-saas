@@ -142,6 +142,9 @@ Reprova o banco restaurado se qualquer item falhar:
 5. Pagamentos: histórico coerente com o estado atual, período PRO de cada pagamento confirmado, e **a próxima
    consulta ao provedor marcada em todo pagamento sem desfecho** (`PAY-06`). Um pagamento que perdesse essa linha
    nunca mais seria consultado: o cliente teria pago, ou não conseguiria contratar, e ninguém saberia.
+6. Planos: todo período PRO cujo fim foi registrado tem o evento `subscription.expired`, e nenhum evento está sem a
+   marca no período (`PAY-06`). Uma marca sem o evento seria um fim que a organização nunca leria, porque ninguém o
+   grava de novo.
 
 ### 5. Aplicação
 
@@ -157,8 +160,10 @@ aplicado. Confira readiness `200`.
 reconciliação começa a consultar o provedor pelos pagamentos sem desfecho e a remarcar as consultas, e o banco deixa
 de ser igual ao backup. É o que se quer numa recuperação de verdade: os pagamentos feitos depois do backup não
 voltam, mas os que estavam em aberto, com a cobrança conhecida, se resolvem sozinhos. Numa cópia para estudo ou
-comparação, suba a aplicação com `NEXUS_PAYMENTS_RECONCILIATION_ENABLED=false`. A rotina só consulta: nunca cria
-cobrança.
+comparação, suba a aplicação com `NEXUS_PAYMENTS_RECONCILIATION_ENABLED=false` e
+`NEXUS_ENTITLEMENTS_EXPIRATION_ENABLED=false`. A primeira rotina só consulta: nunca cria cobrança. A segunda grava na
+auditoria o fim dos períodos PRO que acabaram entre o backup e a restauração; o plano dessas organizações já é o FREE
+sem ela.
 
 ## Verificação
 
@@ -205,6 +210,7 @@ antes da aplicação, na origem e no destino, e registra quantos changesets o jo
 | Repetição com a ativação do PRO (`PAY-04`, 2026-12-29) | Origem com 81 changesets; a cobrança confirmada tem o período PRO que comprou e um evento de auditoria sem identidade. Catálogo idêntico (452 fatos) e dados idênticos (20 tabelas); 36 verificações `PASS`, duas novas: todo pagamento confirmado tem o seu período, ou a divergência que explica por que não; todo período PRO pertence a um pagamento confirmado. 17 recusas pela causa esperada (10 da restauração, 7 da verificação), duas novas: restore que perdeu o período de um pagamento confirmado; restore com um PRO cujo pagamento não foi confirmado. Restauração 3 s, verificação 17 s, exercício completo em 3 min 11 s |
 | Repetição com a reconciliação (`PAY-06`, 2026-12-29) | Origem com 86 changesets; as duas cobranças têm a sua linha na fila de consultas, e a que espera o pagador tem a próxima marcada. Catálogo idêntico (468 fatos) e dados idênticos (21 tabelas); 37 verificações `PASS`, uma nova: todo pagamento sem desfecho continua com a próxima consulta ao provedor marcada. 18 recusas pela causa esperada (10 da restauração, 8 da verificação), uma nova: restore que perdeu a próxima consulta de um pagamento. A aplicação do exercício sobe com a reconciliação desligada, para não mudar o banco que ainda será comparado. Restauração 2 s, verificação 16 s, exercício completo em 3 min 16 s |
 | Repetição com o tratamento por um operador (`PAY-06`, 2026-12-29) | Origem com 100 changesets; o dinheiro que não conferia foi tratado por um operador de pagamentos antes do backup. Catálogo idêntico (527 fatos) e dados idênticos (22 tabelas); 39 verificações `PASS`, duas novas: todo tratamento voltou com o seu evento de auditoria; um operador ainda consegue registrar uma contestação, em transação desfeita, e a runtime não. 19 recusas pela causa esperada (10 da restauração, 9 da verificação), uma nova: restore que perdeu o evento de auditoria de um tratamento. Restauração 2 s, verificação 18 s, exercício completo em 3 min 49 s |
+| Repetição com o fim do PRO na auditoria (`PAY-06`, 2026-12-30) | Origem com 103 changesets e um período PRO que acabou e foi registrado na auditoria. Catálogo idêntico (532 fatos) e dados idênticos (22 tabelas); 40 verificações `PASS`, uma nova: todo fim registrado voltou com o seu evento de auditoria. 20 recusas pela causa esperada (10 da restauração, 10 da verificação), uma nova: restore que perdeu o evento do fim de um plano, que a rotina nunca mais gravaria, porque a marca voltou. Restauração 3 s, verificação 17 s, exercício completo em cerca de 4 min 30 s |
 
 Três defeitos encontrados pelo próprio exercício e corrigidos antes do registro:
 

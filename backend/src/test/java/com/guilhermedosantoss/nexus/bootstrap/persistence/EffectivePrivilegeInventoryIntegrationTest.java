@@ -89,6 +89,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app invitations.tenant_id SELECT
       nexus_app invitations.token_hash INSERT
       nexus_app lookup.display_names EXECUTE
+      nexus_app lookup.expirations_to_record EXECUTE
       nexus_app lookup.identity_of_principal EXECUTE
       nexus_app lookup.invitation_by_token_hash EXECUTE
       nexus_app lookup.memberships_of_principal EXECUTE
@@ -206,7 +207,10 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app schema public USAGE
       nexus_app subscriptions.ends_at INSERT
       nexus_app subscriptions.ends_at SELECT
+      nexus_app subscriptions.expiration_recorded_at SELECT
+      nexus_app subscriptions.expiration_recorded_at UPDATE
       nexus_app subscriptions.id INSERT
+      nexus_app subscriptions.id SELECT
       nexus_app subscriptions.payment_id INSERT
       nexus_app subscriptions.plan_code INSERT
       nexus_app subscriptions.plan_code SELECT
@@ -305,6 +309,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_lookup invitations.tenant_id SELECT
       nexus_lookup invitations.token_hash SELECT
       nexus_lookup lookup.display_names EXECUTE
+      nexus_lookup lookup.expirations_to_record EXECUTE
       nexus_lookup lookup.identity_of_principal EXECUTE
       nexus_lookup lookup.invitation_by_token_hash EXECUTE
       nexus_lookup lookup.memberships_of_principal EXECUTE
@@ -346,6 +351,10 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_lookup service_principal_links.status SELECT
       nexus_lookup service_principal_links.subject SELECT
       nexus_lookup service_principal_links.tenant_id SELECT
+      nexus_lookup subscriptions.ends_at SELECT
+      nexus_lookup subscriptions.expiration_recorded_at SELECT
+      nexus_lookup subscriptions.status SELECT
+      nexus_lookup subscriptions.tenant_id SELECT
       nexus_lookup tenants.id SELECT
       nexus_lookup tenants.name SELECT
       nexus_lookup tenants.slug SELECT

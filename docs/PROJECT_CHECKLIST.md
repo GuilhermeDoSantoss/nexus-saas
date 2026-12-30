@@ -42,13 +42,16 @@
 > payments without an outcome (first part of `PAY-06`), was merged by pull request 113, on the same day
 > (merge `6f5acb0`); the formal acceptance is not recorded. In that merge one browser test found a defect
 > of the interface that depends on when the typeface arrives, corrected by pull request 114 (merge
-> `d78cb9c`, pipeline green).
+> `d78cb9c`, pipeline green). The audited operational treatment of payments (second part of `PAY-06`)
+> was merged by pull request 115 (merge `6e93829`, on 2026-12-30 UTC, pipeline green); the formal
+> acceptance is not recorded. The end of a PRO period in the audit trail (decision D2, the last part of
+> `PAY-06`) is delivered for review.
 > No integration with a real payment provider exists yet. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2026-12-29 · **Estado do repositório:** `main` em `d78cb9c` (PRs até o 114
-integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-114)).
+**Última atualização:** 2026-12-30 · **Estado do repositório:** `main` em `6e93829` (PRs até o 115
+integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-115)).
 No merge do PR 113, 1 dos 1.600 testes de navegador tinha falhado por um defeito real da interface no
 telefone, sem relação com o conteúdo do PR; o PR 114 o corrigiu
 ([causa e correção](#verificação-da-main-depois-do-pr-113)). No merge do PR 100, 1 dos 474
@@ -100,7 +103,12 @@ mesmo dia ([registro](#confirmação-do-pagamento-e-ativação-do-pro-pay-04),
 [verificação da `main`](#verificação-da-main-depois-do-pr-112)); o aceite formal não foi registrado. Quem a
 dispara é a reconciliação dos pagamentos sem desfecho, primeira parte do `PAY-06`, integrada no PR 113, no
 mesmo dia ([registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte),
-[verificação da `main`](#verificação-da-main-depois-do-pr-113)); o aceite formal não foi registrado. Não
+[verificação da `main`](#verificação-da-main-depois-do-pr-113)); o aceite formal não foi registrado. O
+tratamento operacional auditado do que ela não resolve sozinha, segunda parte do `PAY-06`, foi integrado no
+PR 115, em 2026-12-30 (UTC) ([registro](#tratamento-operacional-dos-pagamentos-pay-06),
+[verificação da `main`](#verificação-da-main-depois-do-pr-115)); o aceite formal não foi registrado. O fim do PRO
+na trilha de auditoria (decisão D2), última parte do `PAY-06`, está entregue para revisão
+([registro](#fim-do-pro-na-auditoria-pay-06-decisão-d2)). Não
 existe integração com um provedor real, e nenhuma chamada ao PagBank foi feita.
 `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
@@ -314,7 +322,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | ID | Microtarefa | Critérios de aceite | Depende de | Status | Evidência |
 |---|---|---|---|---|---|
 | AUD-01 | Trilha append-only | Sem grants de `UPDATE`/`DELETE`; RLS; use case de registro | ISO-02 | `Concluído` | **Aceito em 2026-12-23** pelo responsável: conteúdo na `main` desde `7adf83d`, critérios comprovados e `main` em `5db4de7` com CI (run 51230798983, tentativa 2) e CodeQL (run 51230799017) verdes. `audit_events` com policy canônica, runtime só com `INSERT` (sem `SELECT`, `UPDATE`, `DELETE`, `TRUNCATE`), trigger que recusa alteração e remoção até para o dono, vocabulário fechado validado no domínio e no banco, hora do banco e correlation id da requisição. `RecordAuditEventUseCase` só grava dentro da transação da mudança: rollback não deixa evento. Sem `metadata` livre. Consulta da trilha fora do escopo ([auditoria](architecture/AUDIT.md)) |
-| AUD-02 | Eventos por capacidade | Cada ação relevante registra evento na mesma transação | Cada capacidade | `Em andamento` | **21 ações em 5 capacidades, catalogadas no `AUD-04`** ([catálogo](architecture/AUDIT.md#61-catálogo)): organização (2), membros (2), convites (4), projetos e participantes (5), tarefas (8), cada uma na transação da mudança, com rollback provado pelas suítes donas. **Três de pagamento com o `PAY-03`** (PR 111; criada, recusada, cancelada), gravadas na transação da mudança e nunca devolvidas pela consulta geral, para nenhum papel ([auditoria](architecture/AUDIT.md), seção 5.1). **Quatro com o `PAY-04`**, gravadas pela plataforma (autor `SYSTEM`): confirmação, expiração e divergência, fora da consulta geral, e a ativação do PRO, que a consulta devolve sem nada que leve ao pagamento. **Cinco com o tratamento operacional do `PAY-06`**, gravadas pelo operador da plataforma na transação do ato: divergência tratada, devolução, contestação e cobrança informada, fora da consulta geral, e a interrupção do PRO, que a consulta devolve sem o motivo. **Toda ação existente está coberta. Falta** a auditoria automática do vencimento do PRO, adiada para pagamentos pela decisão D2: é o próximo PR do `PAY-06`. O vínculo de service principal (`IAM-05`) é procedimento operacional do runbook, fora da aplicação, e não passa pela trilha |
+| AUD-02 | Eventos por capacidade | Cada ação relevante registra evento na mesma transação | Cada capacidade | `Entregue para revisão` | **21 ações em 5 capacidades, catalogadas no `AUD-04`** ([catálogo](architecture/AUDIT.md#61-catálogo)): organização (2), membros (2), convites (4), projetos e participantes (5), tarefas (8), cada uma na transação da mudança, com rollback provado pelas suítes donas. **Três de pagamento com o `PAY-03`** (PR 111; criada, recusada, cancelada), gravadas na transação da mudança e nunca devolvidas pela consulta geral, para nenhum papel ([auditoria](architecture/AUDIT.md), seção 5.1). **Quatro com o `PAY-04`**, gravadas pela plataforma (autor `SYSTEM`): confirmação, expiração e divergência, fora da consulta geral, e a ativação do PRO, que a consulta devolve sem nada que leve ao pagamento. **Cinco com o tratamento operacional do `PAY-06`**, gravadas pelo operador da plataforma na transação do ato: divergência tratada, devolução, contestação e cobrança informada, fora da consulta geral, e a interrupção do PRO, que a consulta devolve sem o motivo. **Uma com o fim do PRO** (decisão D2, `PAY-06`): `subscription.expired`, gravada pela plataforma quando o período acaba, na transação que anota isso no período; a consulta a devolve. São 36 ações, 26 na consulta geral. **Toda ação existente está coberta**; cada capacidade nova acrescenta as suas. O vínculo de service principal (`IAM-05`) é procedimento operacional do runbook, fora da aplicação, e não passa pela trilha |
 | AUD-03 | Consulta | `GET /organizations/{tenantId}/audit` paginado e autorizado | AUD-01, API-02 | `Concluído` | **Aceito em 2026-12-25** pelo responsável, condicionado à integração do PR 75 e à `main` verde, ambos cumpridos: merge `ece1ad5` com conteúdo idêntico ao head `7729b8b`, CI 51863977030 e CodeQL 51863977020 verdes. **Implementado em 2026-12-25**, branch `feat/audit-trail-query` ([consulta da trilha](architecture/AUDIT.md#5-consulta-da-trilha-aud-03)). `GET /app/api/v1/organizations/{t}/audit`: cursor do `API-02` amarrado à organização e a todos os filtros; mais recentes primeiro com desempate por identificador; filtros exatos por ação, tipo e identificador de recurso e período `[from, to)` (D6); OWNER e ADMIN (`AUDIT_READ`, D7); autor com identificador e nome **atual**, sem e-mail, por um lote via `MemberDisplayNames` (D5; não existe nome histórico); `no-store`. Migration nova: `SELECT` por coluna para `nexus_app`, sem `correlation_id`, imutabilidade intacta (D4), e dois índices seletivos justificados pela medição. **Pendente antes da produção:** política de retenção (D6). Evidências no [registro](#consulta-da-trilha-de-auditoria-aud-03) |
 | AUD-04 | Ausência de dados sensíveis | Teste que inspeciona metadados registrados | AUD-02 | `Concluído` | **Aceito em 2026-12-26** pelo responsável, condicionado à integração do PR 76 e à `main` verde, ambos cumpridos: merge `11dffec` com conteúdo idêntico ao head `26bd90b`, CI 51884274656 e CodeQL 51884274648 verdes. **Implementado em 2026-12-25**, branch `feat/audit-security` ([catálogo e segurança](architecture/AUDIT.md#6-catálogo-de-ações-e-segurança-da-trilha-aud-04)). Catálogo fechado `AuditAction` (21 ações, tipo de recurso e formato do identificador); `AuditRecord` e `AuditRecords` só aceitam entradas do catálogo, identificador UUID ou par de UUIDs e papéis só na troca de papel, sempre os dois; a mensagem de erro não repete o valor recusado. Changeset novo `audit_events_resource_id_identifier`: o banco aplica o mesmo formato a qualquer caminho. Catálogo publicado no `AUDIT.md` e conferido contra o código nos dois sentidos. Índices do `AUD-03` confirmados com antes e depois reproduzíveis. Evidências no [registro](#segurança-da-auditoria-aud-04) |
 
@@ -345,7 +353,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | PAY-03 | Criação de cobrança (gateway simulado) | Três passos sem transação aberta em HTTP; somente OWNER | PAY-02 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 111, merge `a0a4372`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-111); [registro](#criação-de-cobranças-com-provedor-simulado-pay-03), [desenho](architecture/PAYMENTS.md)). Contratar e consultar uma cobrança, só para o Proprietário, pelo preço do servidor; nenhuma transação aberta durante a chamada; clique duplo e corrida não cobram duas vezes; uma resposta perdida bloqueia outra cobrança. O provedor é simulado, não move dinheiro e não sobe em endereço público. A contratação ainda não ativa o plano (`PAY-04`) |
 | PAY-04 | Confirmação e ativação | Transação única; ativação idempotente | PAY-03, ENT-04 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 112, merge `b59798d`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-112); [registro](#confirmação-do-pagamento-e-ativação-do-pro-pay-04), [desenho](architecture/PAYMENTS.md), seção 3). O provedor é consultado sem transação aberta; confirmação, período PRO de 30 dias e auditoria são gravados juntos ou nenhum é; doze confirmações simultâneas geram uma ativação. Pagamento duplicado, tardio ou de outro valor fica registrado e não ativa nada. Organização suspensa recebe o que pagou e continua suspensa. Quem dispara a confirmação é a reconciliação (`PAY-06`) e, depois, a notificação (`PAY-05`). O provedor é simulado |
 | PAY-05 | Notificações financeiras | Autenticidade oficial; lookup restrito; consulta autenticada antes de ativar | PAY-04, PAY-00 | `Pendente` | — |
-| PAY-06 | Reconciliação | Resultado desconhecido resolvido por consulta; sem cobrança duplicada | PAY-04 | `Em andamento` | **Primeira parte integrada na `main` em 2026-12-29** pelo responsável (PR 113, merge `6f5acb0`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-113); [registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte), [desenho](architecture/PAYMENTS.md), seção 4): uma rotina da aplicação pergunta ao provedor por todo pagamento sem desfecho, com a concorrência resolvida no banco; o Pix que ninguém pagou libera a organização; quem espera com a página aberta tem resposta em segundos; dois alertas e o [runbook](operations/runbooks/payment-without-outcome.md). **Tratamento operacional auditado em revisão** ([registro](#tratamento-operacional-dos-pagamentos-pay-06), [runbook](operations/runbooks/payment-treatment.md)): divergência, devolução, chargeback e o cartão cuja resposta se perdeu, registrados por um operador com o próprio login, sem mover dinheiro, com dois alertas novos. **Falta** a auditoria do fim do PRO, em PR próprio. O `R-20` não está incluído: aguarda decisão |
+| PAY-06 | Reconciliação | Resultado desconhecido resolvido por consulta; sem cobrança duplicada | PAY-04 | `Entregue para revisão` | **Primeira parte integrada na `main` em 2026-12-29** pelo responsável (PR 113, merge `6f5acb0`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-113); [registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte), [desenho](architecture/PAYMENTS.md), seção 4): uma rotina da aplicação pergunta ao provedor por todo pagamento sem desfecho, com a concorrência resolvida no banco; o Pix que ninguém pagou libera a organização; quem espera com a página aberta tem resposta em segundos; dois alertas e o [runbook](operations/runbooks/payment-without-outcome.md). **Tratamento operacional auditado integrado na `main` em 2026-12-30** (UTC) pelo responsável (PR 115, merge `6e93829`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-115); [registro](#tratamento-operacional-dos-pagamentos-pay-06), [runbook](operations/runbooks/payment-treatment.md)): divergência, devolução, chargeback e o cartão cuja resposta se perdeu, registrados por um operador com o próprio login, sem mover dinheiro, com dois alertas novos. **Fim do PRO na auditoria** (decisão D2), entregue para revisão na branch `feat/paid-period-end-audit` ([registro](#fim-do-pro-na-auditoria-pay-06-decisão-d2)): não falta mais nada a implementar neste item. O `R-20` não está incluído: aguarda decisão |
 | PAY-07 | Adapter PagBank — Pix | QR Code, copia e cola, validade, status | PAY-05, PAY-00 | `Pendente` | — |
 | PAY-08 | Adapter PagBank — crédito | Aprovação, recusa, consulta após timeout | PAY-07 | `Pendente` | — |
 | PAY-09 | Adapter PagBank — débito com 3DS | Desafio, recusa, alternativa de método | PAY-08 | `Pendente` | — |
@@ -1299,6 +1307,69 @@ Keycloak, sem a identidade visual; tema escuro não existe; a direção das depe
 histórico tem teste de módulo, mas não foi observada em navegador (no Chromium dos testes a página
 não é restaurada desse cache); a revisão independente não cobriu o CSS nem a documentação. O que não foi executado está na tabela
 "Não executado".
+
+### Fim do PRO na auditoria (`PAY-06`, decisão D2)
+
+Branch `feat/paid-period-end-audit`, criada da `main` em `6e93829` (merge do PR 115). Quando os 30 dias acabam, a
+organização volta ao limite de 5 projetos sem que ninguém faça nada, e a trilha não dizia por quê. Agora diz, uma vez, ao
+Proprietário e ao Administrador. **O plano não depende disso:** continua mudando no instante exato, por cálculo. O
+desenho: [planos e limites](architecture/ENTITLEMENTS.md), seção 3.3; o que mudou no backend:
+[auditoria](BACKEND_AUDIT.md), seção 13.18.
+
+| O que foi pedido | Onde está |
+|---|---|
+| A expiração é registrada na auditoria (FR-ENT-08, ADR-012, decisão D2) | `subscription.expired`, autor `SYSTEM`, com o identificador do período e nada do pagamento |
+| Proteção contra execução concorrente e processamento duplicado (`GOV-40`) | A marca e o evento são gravados na mesma transação, e o comando que marca só encontra o que ainda não foi marcado. Vale com qualquer número de instâncias, sem lock em memória |
+| A expiração preserva projetos, dados e histórico (`GOV-38`) | A rotina altera uma coluna, e é a única que a role da aplicação ganhou o direito de alterar em `subscriptions` |
+| A trilha conta a história em ordem | Quem contrata de novo antes de a rotina passar tem o fim do período anterior gravado na transação da compra |
+| Nada financeiro na auditoria geral | O evento é do período, e não do pagamento |
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Backend | `./gradlew clean check --no-build-cache` | 3.941 testes, 0 falhas (2.158 unitários e de arquitetura, 1.783 de integração), em 4 min 26 s; eram 3.905. A primeira execução falhou, e a causa está abaixo |
+| Registrar em PostgreSQL real | `PlanExpirationIntegrationTest` | 18 execuções aprovadas: uma vez por período, também com oito rodadas simultâneas; nada para o que está em vigor, é futuro, foi interrompido ou é o FREE; falha da trilha desfaz a marca; isolamento; espera limitada; sem depender da trava de quota |
+| A aplicação registra sozinha | `PlanExpirationJobIntegrationTest`, `PlanExpirationJobTest` | O evento aparece sem ninguém pedir, uma falha não para as outras organizações, e o padrão empacotado é ligado, a cada minuto |
+| Ordem da trilha numa nova compra | `PaymentConfirmationIntegrationTest`, `DefaultCreatePaymentUseCaseTest` | "Encerrado" antes de "ativado", em transações diferentes |
+| Privilégio efetivo e planos de execução | `EffectivePrivilegeInventoryIntegrationTest`, `RuntimeQueryPlansIntegrationTest` | Iguais ao inventário aprovado; a busca entre organizações usa o índice novo |
+| Mutações | Um defeito por vez em cópias do código e da migration | 47 de 47 detectadas. Na primeira execução, uma sobreviveu: nenhuma prova cobria quem mais poderia pedir a lista de organizações com plano vencido. A prova foi escrita (`ExpirationListingController`), e a mutação passou a ser detectada |
+| Interface | `npm run lint`, `npm test`, `npm run e2e` | Lint sem erros; 1.821 testes de módulos; 1.369 testes de navegador aprovados, 233 ignorados, 0 falhas |
+| Rotina na imagem da aplicação | Período criado no banco do Compose, já vencido | Registrado cerca de 21 s depois de criado; um único evento depois de outra rodada; nenhuma falha no log |
+| Recuperação | `scripts/operations/recovery-lab.sh` | 40 verificações `PASS` e 20 recusas pela causa esperada; 103 changesets, 532 fatos do catálogo e 22 tabelas idênticos ([evidência](operations/runbooks/database-recovery.md)) |
+| Ambiente real em volume novo | Imagens construídas desta árvore, `scripts/smoke-test.sh` e `npm run e2e:runtime` | Smoke aprovado; 54 de 54 cenários, com o Keycloak real |
+
+**Decisões que tomei, para o seu aceite:**
+
+1. **O evento aparece para o Proprietário e o Administrador**, como a ativação e a interrupção do plano.
+2. **A rotina passa a cada minuto.** O atraso de um minuto numa linha do histórico não muda nada para a organização, e a
+   consulta é barata. Não há alerta novo: uma rodada que falha já aparece na métrica das rotinas.
+3. **Mais uma função restrita devolve identificadores de várias organizações**, só o da organização. Entra na mesma
+   confirmação pendente da emenda ao [ADR-013](adr/ADR-013-lookup-function-ownership.md).
+4. **Uma organização suspensa também tem o fim do plano registrado**, porque a suspensão não para o prazo (`GOV-14`).
+
+**Revisão independente** (leitura do código, da migration, dos testes, dos scripts e dos documentos, sem executar nada):
+12 achados, nenhum bloqueador nem grave. Cada um foi conferido no código antes de corrigir.
+
+| Severidade | Achado | Tratamento |
+|---|---|---|
+| Média | "Encerrado" antes de "ativado" não era garantido: a compra registrava o fim no primeiro passo e só depois perguntava se havia PRO em vigor. Um período que acabasse entre os dois ficava sem registro | A compra registra depois da resposta, com o relógio lido de novo. A ordem é cobrada por teste e por mutação |
+| Média | Nenhum teste distinguia o relógio do momento do início da transação | Teste com um período que acaba com a transação já aberta |
+| Média | A constraint foi descrita como garantia de que nenhum fim é registrado antes de acontecer. Ela só recusa uma marca anterior ao fim do período, e não confere o relógio | Textos corrigidos na migration, nos documentos e no modelo de ameaças, com o residual declarado |
+| Média | Sete documentos e o diagrama do modelo ainda descreviam o comportamento anterior | Corrigidos, e o diagrama foi gerado de novo |
+| Baixa | A espera por um período que outra transação segura não tinha limite próprio nem classificação | Limite de 5 s e erro transitório, como na trava de quota |
+| Baixa | Faltavam testes do padrão empacotado, da rotina contra a trava de quota e da rotina contra a interrupção por um operador | Os três foram escritos |
+| Baixa | "Até um minuto depois" aparecia como limite, e é o normal | Textos corrigidos, com o que pode atrasar mais |
+| Baixa | O instante do evento, dois comentários da migration, um Javadoc fora do lugar e uma frase ambígua | Corrigidos |
+
+**A primeira execução do gate falhou, em dois testes do `PAY-06` que já existiam.** A consulta do que está vencido devolve
+no máximo 100 pagamentos, e o banco é o mesmo para todas as classes de teste: as cobranças que outros testes deixaram em
+aberto encheram a lista e esconderam a do teste. O produto está certo, e o limite é de propósito; frágil era o teste, que
+falharia mais cedo ou mais tarde em qualquer branch. A base desses testes agora esvazia a lista antes de cada um. Prova:
+com 100 sobras criadas de propósito, 5 de 6 execuções falham sem a correção e nenhuma falha com ela.
+
+**Limitações conhecidas:** um período que acabou antes desta entrega entra na trilha na primeira rodada, com a data desse
+registro; se houve outra compra depois, "encerrado" aparece depois de "ativado". Voltar a uma versão anterior da aplicação
+depois do primeiro registro quebra a página de auditoria dessa organização, porque a versão anterior não conhece a ação: é o
+mesmo limite declarado no `PAY-04`. Continuam abertos o `R-19` e o `R-20`.
 
 ### Tratamento operacional dos pagamentos (`PAY-06`)
 
@@ -2492,6 +2563,22 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 115
+
+Sobre `6e93829`, merge do tratamento operacional dos pagamentos (`feat/payment-operational-treatment`, segunda
+parte do `PAY-06`) feito pelo responsável em 2026-12-30, às 00:28 UTC.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff cf7b3e1 origin/main` | Vazio: a `main` é igual ao último commit revisado no PR 115 |
+| Pipeline do commit de merge | GitHub Actions, check runs de `6e93829` | [`CI`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52646055576) e [`CodeQL`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52646055521): 10 de 10 com sucesso |
+| Interface | `Frontend lint, tests and build` | 1.369 testes de navegador aprovados, 233 ignorados, 0 falhas |
+| Imagem e ambiente | `Container image, vulnerability scan and smoke test` | Imagem construída e verificada; smoke test com 64 verificações `PASS` |
+| PRs abertos | `GET /pulls?state=open` | Nenhum no momento da verificação |
+
+O `PAY-06` continua `Em andamento` até a auditoria automática do fim do PRO. Os indicadores do projeto não mudam
+por causa do merge.
 
 ### Verificação da `main` depois do PR 114
 

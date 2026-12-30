@@ -123,6 +123,8 @@ depois de cada restauração de backup.
 
 ## Não validado em runtime
 
-- **Vencimento do PRO:** só existe com pagamentos (`PAY`).
+- **Vencimento do PRO com projetos acima do FREE:** não foi provocado neste exercício. A volta ao limite de 5 no
+  instante em que o período acaba é provada em PostgreSQL real (`PlanValidityIntegrationTest`). Para saber quando foi,
+  a auditoria da organização mostra `subscription.expired`, normalmente até um minuto depois do fim.
 - **Deriva do contador:** não foi provocada. Exigiria escrever no contador fora do produto, que é
   exatamente o que o runbook proíbe.

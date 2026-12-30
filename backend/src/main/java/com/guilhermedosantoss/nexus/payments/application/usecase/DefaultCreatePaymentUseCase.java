@@ -6,6 +6,7 @@ import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUs
 import com.guilhermedosantoss.nexus.entitlements.application.dto.PlanOffer;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanInForceUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEndedPeriodsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentDetails;
@@ -58,13 +59,17 @@ import java.util.Optional;
  *   <li>Only now, is there a paid period in force? Every wait that a confirmation could end is
  *       behind, so the answer is not out of date when it is used ({@link PaymentStore#insert}). If
  *       there is one, everything rolls back.
+ *   <li>There is none, so the previous one, if there was one, is over: its end goes to the trail
+ *       now, if the platform's routine did not write it yet. The period being bought begins later,
+ *       in another transaction ({@link RecordEndedPeriodsUseCase}).
  *   <li>The caller's membership is locked and the permission decided again with the role it holds
  *       now, so somebody who lost it while the request was on its way buys nothing.
- *   <li>The audit events, last: the charge given up, if there was one, and the new one.
+ *   <li>The audit events of the payments, last: the charge given up, if there was one, and the new
+ *       one.
  * </ol>
  *
- * <p>Locks follow ADR-006: {@code usage}, {@code payments}, {@code memberships}. The second
- * transaction locks one payment only.
+ * <p>Locks follow ADR-006: {@code usage}, {@code payments}, the row of a period that ended, {@code
+ * memberships}. The second transaction locks one payment only.
  *
  * <p><b>The second transaction does not ask for permission again.</b> The charge was already asked
  * for: whoever has lost the role in the meantime, the platform still has to know what the provider
@@ -85,6 +90,7 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
   private final TenantTransactionRunner transactions;
   private final LockProPlanOfferUseCase planOffer;
   private final IsPaidPlanInForceUseCase paidPlanInForce;
+  private final RecordEndedPeriodsUseCase endedPeriods;
   private final LockMembershipRoleUseCase membershipRole;
   private final PaymentStore store;
   private final Optional<PaymentGateway> gateway;
@@ -98,6 +104,7 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
       TenantTransactionRunner transactions,
       LockProPlanOfferUseCase planOffer,
       IsPaidPlanInForceUseCase paidPlanInForce,
+      RecordEndedPeriodsUseCase endedPeriods,
       LockMembershipRoleUseCase membershipRole,
       PaymentStore store,
       Optional<PaymentGateway> gateway,
@@ -106,6 +113,7 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
     this.transactions = Objects.requireNonNull(transactions, "transactions");
     this.planOffer = Objects.requireNonNull(planOffer, "planOffer");
     this.paidPlanInForce = Objects.requireNonNull(paidPlanInForce, "paidPlanInForce");
+    this.endedPeriods = Objects.requireNonNull(endedPeriods, "endedPeriods");
     this.membershipRole = Objects.requireNonNull(membershipRole, "membershipRole");
     this.store = Objects.requireNonNull(store, "store");
     this.gateway = Objects.requireNonNull(gateway, "gateway");
@@ -160,6 +168,7 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
     if (paidPlanInForce.execute(context)) {
       throw new PaidPlanInForceException();
     }
+    endedPeriods.execute(context);
     requireStillAllowed(context);
     givenUp.ifPresent(canceled -> record(context, AuditAction.PAYMENT_CANCELED, canceled));
     record(context, AuditAction.PAYMENT_CREATED, created);

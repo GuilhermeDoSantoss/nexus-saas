@@ -575,6 +575,38 @@ class RuntimeQueryPlansIntegrationTest {
     assertThat(plan.examined("payments")).isEqualTo(open);
   }
 
+  /**
+   * What the record of the plans that ended asks every minute ({@code PAY-06}), of all the
+   * organizations at once: only the periods it answers with are read, in the order of the index.
+   * The FREE baselines, the periods that still run and the history are not in the way.
+   */
+  @Test
+  void findingThePlansThatEndedReadsOnlyTheOnesReturned() throws SQLException {
+    Plan plan =
+        asLookupRoleAfter(
+            """
+            insert into public.subscriptions (tenant_id, id, plan_code)
+              select id, gen_random_uuid(), 'FREE' from public.tenants
+               where slug like 'plan-runtime-%';
+            insert into public.subscriptions
+                (tenant_id, id, plan_code, payment_id, starts_at, ends_at, expiration_recorded_at)
+              select tenant_id, gen_random_uuid(), 'PRO', id, created_at,
+                     case when status = 'PROCESSING' and id::text < '8' then now() + interval '9 days'
+                          else created_at + interval '30 days' end,
+                     case when status = 'DECLINED' then created_at + interval '31 days' end
+                from public.payments where idempotency_key like 'plan-runtime-payment-%';
+            analyze public.subscriptions
+            """,
+            "select s.tenant_id from public.subscriptions s"
+                + " where s.status = 'ACTIVE' and s.expiration_recorded_at is null"
+                + " and s.ends_at <= statement_timestamp()"
+                + " order by s.ends_at limit least(?, 100)",
+            100);
+
+    assertThat(plan.returned()).isEqualTo(100);
+    assertThat(plan.examined("subscriptions")).isEqualTo(100);
+  }
+
   /** Taking the check of a payment ({@code PAY-06}) examines its own row only. */
   @Test
   void takingTheCheckOfAPaymentExaminesItsOwnRow() throws SQLException {

@@ -7,6 +7,7 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.ActivateSub
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanInForceUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProjectQuotaUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEndedPeriodsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
@@ -189,6 +190,7 @@ class PaymentProviderSelectionTest {
             TenantTransactionRunner.class,
             LockProPlanOfferUseCase.class,
             IsPaidPlanInForceUseCase.class,
+            RecordEndedPeriodsUseCase.class,
             LockMembershipRoleUseCase.class,
             PaymentStore.class,
             PaymentDivergenceLog.class,

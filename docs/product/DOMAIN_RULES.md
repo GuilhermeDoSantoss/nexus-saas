@@ -159,7 +159,7 @@ decisão de quota.
 | Projetos ativos ≤ 4 | Criação continua permitida até o limite |
 | Projetos ativos ≥ 5 | Criação bloqueada (e também a reativação de projeto arquivado, se essa operação vier a existir — seção 1, regra 5); leitura e edição dos projetos e das tarefas existentes continuam |
 | Como liberar criação | Arquivar projetos até ficar abaixo do limite, ou contratar o PRO novamente |
-| Auditoria | A expiração é registrada como evento do sistema |
+| Auditoria | A expiração é registrada uma vez como evento do sistema, visível para OWNER e ADMIN, normalmente até um minuto depois do fim (`PAY-06`). A volta ao FREE não espera por esse registro |
 
 ### 3.6 Cancelamento, estorno e chargeback
 

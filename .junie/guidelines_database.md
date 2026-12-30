@@ -290,7 +290,9 @@ depois as associações de quem chama e do alvo (`FOR SHARE`, por identidade); a
 apaga as atribuições segurando a associação `FOR UPDATE`, e por isso todo escritor de
 `project_members` trava antes a associação do alvo. A confirmação de um pagamento (`PAY-04`) trava
 `usage` e depois o pagamento (`FOR UPDATE`), e insere o período em `subscriptions` sem esperar por
-ninguém, porque todo fluxo que decide pelo plano da organização trava antes `usage`. Uma migration que trave
+ninguém, porque todo fluxo que decide pelo plano da organização trava antes `usage`. O registro do fim de um
+período (`PAY-06`) escreve só na linha do período que já acabou: a rotina, sem travar mais nada; a contratação,
+depois de `usage` e de `payments` (exceção registrada no ADR-006, seção 3). Uma migration que trave
 essas tabelas segue a ordem de escrita da contratação: `payments` antes de `subscriptions`. Quem mudar atribuições de
 projeto trava antes a linha do projeto; a aplicação não trava linhas de `project_members` (não tem
 `UPDATE` nelas).

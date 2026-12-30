@@ -67,7 +67,7 @@ Quantidade de testes, commits ou linhas não entra no percentual.
 
 | Item | O que existe | O que falta |
 |---|---|---|
-| `AUD-02` | 21 ações em 5 capacidades, cada uma na transação da mudança; mais as de pagamento (`PAY-03`, `PAY-04`) e a ativação do PRO (`PAY-04`) | Vencimento do PRO (decisão D2): exige uma rotina periódica; é o próximo PR do `PAY-06`, com o agendador que a reconciliação criou |
+| `AUD-02` | 21 ações em 5 capacidades, cada uma na transação da mudança; mais as de pagamento (`PAY-03`, `PAY-04`, `PAY-06`) e as do PRO: ativação (`PAY-04`), interrupção e vencimento (`PAY-06`) | Aceite: com o vencimento do PRO (decisão D2, seção 13.18), toda ação existente está coberta |
 | `ISO-04` | Tabelas globais classificadas e verificadas | Fechar quando a última tabela global (pagamentos) existir |
 | `ISO-05` | Cenários adversariais de todas as tabelas de negócio existentes | Tabelas de pagamento |
 | `PAY-00` | Contrato do PagBank lido e conciliado em documento | Prova em sandbox (`EXT-03`, `EXT-04`) |
@@ -223,7 +223,7 @@ conciliado (`PAY-00`), sem prova em sandbox.
 | D-C | `ORG-04` (suspensão) | O modelo e a resolução de acesso já tratam organização suspensa, mas não há como suspender | **Feito**: `ORG-04` integrado (PR 84); privilégio do operador em decisão (`GOV-35`) |
 | D-D | `R-17` `statement_timeout` | Pagamentos vão introduzir transações com mais etapas | **Feito**: 8 s no pool de runtime, aceito em 2026-12-26 |
 | D-E | Teste de upgrade de migration no CI | Exigido pelo Blueprint para a `main`; protege dados existentes | Job que aplica as migrations da última tag sobre a `main` |
-| D-F | `ISO-04`/`ISO-05`/`AUD-02` | Fecham só quando as tabelas de pagamento existirem | `ISO-04` e `ISO-05`: tabelas de pagamento cobertas no `PAY-02`, para o aceite do responsável. `AUD-02` continua: criação, recusa e cancelamento da cobrança com o `PAY-03`; confirmação, divergência, expiração e ativação com o `PAY-04`; falta o vencimento do PRO |
+| D-F | `ISO-04`/`ISO-05`/`AUD-02` | Fecham só quando as tabelas de pagamento existirem | `ISO-04` e `ISO-05`: tabelas de pagamento cobertas no `PAY-02`, para o aceite do responsável. `AUD-02` continua: criação, recusa e cancelamento da cobrança com o `PAY-03`; confirmação, divergência, expiração da cobrança e ativação com o `PAY-04`; tratamento operacional e vencimento do PRO com o `PAY-06` (seções 13.17 e 13.18). Nada mais falta: aguarda o aceite |
 | `EXT-06`, `EXT-07` | Ação administrativa do responsável | Ver seção 3 | Passo a passo já documentado no checklist |
 
 ## 7. Pendências obrigatórias antes do frontend
@@ -466,7 +466,7 @@ depois das correções abaixo, todas na branch `fix/backend-closure`.
 | `SEC-04` | Triagem dos três alertas do CodeQL | **Só do responsável** (`EXT-07`), não de funcionalidade futura |
 | `OBS-06` | Runbooks de pagamento, webhook, Redis, RabbitMQ e rollback | `PAY`, `WHK`, `CCH`, `MSG`, `REL-04` |
 | `ISO-04`, `ISO-05` | Classificação e cenários adversariais das tabelas de pagamento | `PAY-02`; as tabelas atuais estão cobertas |
-| `AUD-02` | Vencimento do PRO na trilha | Rotina periódica, no próximo PR do `PAY-06`; as ações que existem estão cobertas, incluídas as de pagamento e a ativação do PRO (`PAY-03`, `PAY-04`) |
+| `AUD-02` | Aceite | O vencimento do PRO entrou na trilha com o `PAY-06` (seção 13.18): toda ação existente está coberta, incluídas as de pagamento |
 | `FND-10` | Execução no notebook de 4 GB | **Só do responsável**; a simulação passou |
 
 ### 11.4 Limites que continuam
@@ -897,7 +897,23 @@ Nenhuma rota nova. No contrato OpenAPI, só a ação `subscription.suspended` da
 novo; um banco que já existe precisa das duas roles antes ([runbook](operations/runbooks/migration-failure.md)). Os
 indicadores não mudam: falta a auditoria do fim do PRO.
 
-### 13.18 Parecer
+### 13.18 O que a auditoria do fim do PRO mudou no backend (`PAY-06`)
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| **O fim de um período PRO passa a ser registrado na trilha**, uma vez, normalmente até um minuto depois | Decisão D2 do ADR-012. O limite de projetos muda sem que ninguém faça nada, e a organização precisava ver quando e por quê. O plano continua mudando no instante exato, pelo cálculo de sempre: a rotina só registra | `PlanExpirationJob`, `DefaultRecordPlanExpirationUseCase`, `subscription.expired`, [planos e limites](architecture/ENTITLEMENTS.md), seção 3.3 |
+| A marca do registro é uma coluna do período, gravada com o evento na mesma transação | É o que garante um evento por período com qualquer número de instâncias, sem lock em memória, e um registro que falhou volta a ser tentado | `subscriptions.expiration_recorded_at`, changesets de `entitlements/plan-expiration.sql`, `PlanExpirationIntegrationTest` |
+| Quem contrata de novo registra o fim do período anterior | Sem isso, uma compra feita antes de a rotina passar deixaria a trilha fora de ordem | `RecordEndedPeriodsUseCase`, `DefaultCreatePaymentUseCase` |
+| **Mais uma função restrita devolve identificadores de várias organizações** | A rotina precisa descobrir onde há trabalho sem atravessar o RLS. Só o identificador da organização sai. Entra na mesma confirmação pendente da emenda ao ADR-013 | `lookup.expirations_to_record`, [ADR-013](adr/ADR-013-lookup-function-ownership.md) |
+| A role da aplicação ganhou `UPDATE` de uma coluna de `subscriptions` | Só a da marca. Plano, datas e situação continuam fora do alcance dela, e uma constraint recusa uma marca anterior ao fim do período | `EffectivePrivilegeInventoryIntegrationTest` |
+| As regras de arquitetura das rotinas valem para duas rotinas, cada uma com o seu agendador | A segunda rotina também trabalha em qualquer organização sem perguntar quem pede | `ArchitectureRules` |
+| O verificador de recuperação exige que todo fim registrado tenha voltado com o seu evento | Um restore que perdesse o evento manteria a marca, e o fim nunca mais seria gravado | `verify-restored-database.sh`, `recovery-lab.sh` |
+
+Nenhuma rota nova. No contrato OpenAPI, só a ação `subscription.expired` da trilha. Três changesets, num arquivo novo,
+sem role nova: um banco que já existe só precisa do job de migração. Com isto o `PAY-06` e o `AUD-02` não têm mais nada a
+implementar. Os indicadores não mudam: só o aceite do responsável conclui um item.
+
+### 13.19 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -930,7 +946,9 @@ ativação do PRO (`PAY-04`, seção 13.15), no PR 112 (merge `b59798d`), do mes
 interface falhou por um defeito da própria interface, sem relação com o backend
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-113)), corrigido no PR 114 (merge
 `d78cb9c`), com os 10 check runs verdes
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-114)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-114)). O tratamento operacional (segunda parte
+do `PAY-06`, seção 13.17) foi integrado no PR 115 (merge `6e93829`), também com os 10 check runs verdes
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-115)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram

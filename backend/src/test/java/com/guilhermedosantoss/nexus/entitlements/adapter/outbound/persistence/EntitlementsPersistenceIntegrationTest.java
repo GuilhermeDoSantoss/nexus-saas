@@ -130,7 +130,9 @@ class EntitlementsPersistenceIntegrationTest {
    * Provisioning inserts; quota reservation (ENT-02) reads the plan periods and advances the
    * counter of its own organization. Changing, ending or suspending a period, deleting, and moving
    * a counter to another organization stay out of the runtime role's reach. A paid period can only
-   * be inserted with its payment, which {@code PaidPeriodPersistenceIntegrationTest} proves.
+   * be inserted with its payment, which {@code PaidPeriodPersistenceIntegrationTest} proves, and
+   * all that is written in it afterwards is that its end was recorded ({@code
+   * PlanExpirationIntegrationTest}).
    */
   @Test
   void theRuntimeRoleCanOnlyOpenTheBaselineAndTheCounter() throws SQLException {
@@ -143,6 +145,8 @@ class EntitlementsPersistenceIntegrationTest {
             "update public.subscriptions set plan_code = 'PRO'",
             "update public.usage set tenant_id = '" + UUID.randomUUID() + "'",
             "update public.subscriptions set ends_at = now() + interval '1 day'",
+            "update public.subscriptions set status = 'SUSPENDED'",
+            "update public.subscriptions set payment_id = null",
             "delete from public.subscriptions",
             "delete from public.usage",
             "insert into public.subscriptions (tenant_id, id, plan_code, status)"

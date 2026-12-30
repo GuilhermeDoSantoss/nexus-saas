@@ -9,6 +9,7 @@ import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUs
 import com.guilhermedosantoss.nexus.entitlements.application.dto.PlanOffer;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanInForceUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEndedPeriodsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentDetails;
@@ -98,6 +99,7 @@ class DefaultCreatePaymentUseCaseTest {
             "find open",
             "insert CREATED",
             "read plan in force",
+            "record ended periods",
             "lock membership",
             "audit payment.created",
             "commit",
@@ -600,6 +602,7 @@ class DefaultCreatePaymentUseCaseTest {
               events.add("read plan in force");
               return paidPlanInForce;
             },
+        (RecordEndedPeriodsUseCase) context -> events.add("record ended periods"),
         (LockMembershipRoleUseCase)
             context -> {
               events.add("lock membership");

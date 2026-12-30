@@ -45,8 +45,8 @@ import org.junit.jupiter.params.provider.EnumSource;
  * which the test controls. The routine that does this by itself is off in this context: each test
  * says when a payment is reconciled.
  *
- * <p>The database is shared with the other tests, whose payments may be due as well. So the tests
- * about the list of what is due look for their own payments in it, never at the whole of it.
+ * <p>The database is shared with the other tests. What they left behind is taken out of the list of
+ * what is due before each test here, because that list has a limit.
  */
 @IntegrationTest
 class PaymentReconciliationIntegrationTest extends PaymentJourney {
@@ -77,7 +77,7 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
       TenantId tenant = even ? a : b;
       IdentityId buyer = even ? owner.context().identityId() : ownerOfB;
       PaymentId payment = new PaymentId(PaymentFixture.declined(tenant, buyer));
-      // Older than anything that another test, here or elsewhere, may have left.
+      // One second apart, so that the order of the wait is known.
       update(
           "update public.payment_checks set next_check_at = timestamptz '2000-01-01 UTC'"
               + " + make_interval(secs => ?) where payment_id = ?",

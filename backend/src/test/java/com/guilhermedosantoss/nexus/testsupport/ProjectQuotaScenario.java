@@ -63,20 +63,25 @@ public final class ProjectQuotaScenario {
   /**
    * A PRO period of the organization with the payment that bought it, which some member of the
    * organization made: the database accepts no period without one. Tests only.
+   *
+   * @return the identifier of the period
    */
-  public static void paidPeriod(TenantId tenant, String status, Instant startsAt, Instant endsAt)
+  public static UUID paidPeriod(TenantId tenant, String status, Instant startsAt, Instant endsAt)
       throws SQLException {
     UUID payment = PaymentFixture.confirmed(tenant, startsAt);
+    UUID period = UUID.randomUUID();
     update(
         "insert into public.subscriptions"
             + " (tenant_id, id, plan_code, status, starts_at, ends_at, payment_id)"
-            + " values (?, gen_random_uuid(), 'PRO', ?, ?, ?, ?)",
+            + " values (?, ?, 'PRO', ?, ?, ?, ?)",
         1,
         tenant.value(),
+        period,
         status,
         Timestamp.from(startsAt),
         Timestamp.from(endsAt),
         payment);
+    return period;
   }
 
   /** Removes the usage counter: a broken provisioning the reservation must fail closed on. */

@@ -19,8 +19,8 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
  *   <li>It carries no role and grants no permission, and Row-Level Security confines it to that
  *       organization like any other.
  *   <li>The organization must come from the platform's own data, never from a request: nothing here
- *       checks who is asking. Architecture rules name the routine that may use this contract, and
- *       let only its schedule start that routine. No controller and no other module is among them.
+ *       checks who is asking. Architecture rules name the routines that may use this contract, and
+ *       let only its own schedule start each of them. No controller is among them.
  * </ul>
  *
  * <p>A suspended organization is not refused. The suspension stops its people from working, and

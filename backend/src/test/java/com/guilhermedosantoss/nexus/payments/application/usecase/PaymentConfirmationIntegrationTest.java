@@ -15,6 +15,7 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.GetEntitlem
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanInForceUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProjectQuotaUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEndedPeriodsUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
 import com.guilhermedosantoss.nexus.entitlements.domain.plan.PlanCode;
 import com.guilhermedosantoss.nexus.entitlements.domain.quota.ProjectQuotaExceededException;
@@ -113,6 +114,7 @@ class PaymentConfirmationIntegrationTest {
   @Autowired private TenantTransactionRunner transactions;
   @Autowired private LockProPlanOfferUseCase planOffer;
   @Autowired private IsPaidPlanInForceUseCase paidPlanInForce;
+  @Autowired private RecordEndedPeriodsUseCase endedPeriods;
   @Autowired private LockMembershipRoleUseCase membershipRole;
   @Autowired private LockProjectQuotaUseCase planState;
   @Autowired private ActivateSubscriptionUseCase activation;
@@ -147,6 +149,7 @@ class PaymentConfirmationIntegrationTest {
             transactions,
             planOffer,
             paidPlanInForce,
+            endedPeriods,
             membershipRole,
             store,
             Optional.of(provider),
@@ -302,6 +305,44 @@ class PaymentConfirmationIntegrationTest {
     assertThat(confirm(payment)).isEqualTo(ConfirmationOutcome.UNCHANGED);
 
     assertActivatedOnce("CREDIT_CARD CONFIRMED 4990 2");
+  }
+
+  /**
+   * The plan ended, the platform's routine did not run yet, and the organization buys again: the
+   * purchase records the end, so whoever reads the trail finds the plan that ended before the one
+   * that began. They are of two transactions, because two events of one have the same instant.
+   */
+  @Test
+  void whoBuysAgainReadsThatThePlanEndedBeforeTheNextBegan() throws SQLException {
+    Instant now = Instant.now();
+    UUID ended =
+        ProjectQuotaScenario.paidPeriod(
+            a, "ACTIVE", now.minus(Duration.ofDays(30)), now.minusSeconds(1));
+
+    PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
+    assertThat(confirm(payment)).isEqualTo(ConfirmationOutcome.ACTIVATED);
+
+    assertThat(
+            PaymentFixture.texts(
+                "select concat_ws(' ', e.action, s.payment_id = ?) from public.audit_events e"
+                    + " join public.subscriptions s on s.id::text = e.resource_id"
+                    + " where e.tenant_id = ? and e.resource_type = 'subscription'"
+                    + " order by e.occurred_at",
+                payment.value(),
+                a.value()))
+        .containsExactly("subscription.expired f", "subscription.activated t");
+    assertThat(
+            PaymentFixture.texts(
+                "select count(distinct occurred_at) from public.audit_events"
+                    + " where tenant_id = ? and resource_type = 'subscription'",
+                a.value()))
+        .containsExactly("2");
+    assertThat(
+            PaymentFixture.texts(
+                "select resource_id from public.audit_events"
+                    + " where tenant_id = ? and action = 'subscription.expired'",
+                a.value()))
+        .containsExactly(ended.toString());
   }
 
   /**

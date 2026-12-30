@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanInForceUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEndedPeriodsUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegistry;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
@@ -91,6 +92,7 @@ class PaymentCreationIntegrationTest {
   @Autowired private TenantTransactionRunner transactions;
   @Autowired private LockProPlanOfferUseCase planOffer;
   @Autowired private IsPaidPlanInForceUseCase paidPlanInForce;
+  @Autowired private RecordEndedPeriodsUseCase endedPeriods;
   @Autowired private LockMembershipRoleUseCase membershipRole;
   @Autowired private PaymentStore store;
   @Autowired private RecordAuditEventUseCase audit;
@@ -486,6 +488,7 @@ class PaymentCreationIntegrationTest {
         transactions,
         planOffer,
         paidPlanInForce,
+        endedPeriods,
         membershipRole,
         store,
         Optional.of(provider),

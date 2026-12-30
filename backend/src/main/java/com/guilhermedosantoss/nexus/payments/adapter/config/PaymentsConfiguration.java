@@ -5,6 +5,7 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.ActivateSub
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanInForceUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProjectQuotaUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEndedPeriodsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedPaymentGateway;
@@ -36,7 +37,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Wires the payment use cases and chooses the provider of this environment (PAY-03).
@@ -45,12 +45,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * keeps it away from customers is not a convention: the application refuses to start when it is
  * chosen and the public address is not one of a laboratory ({@link LaboratoryAddress}). It also has
  * to be chosen by name, because the default is no provider at all.
- *
- * <p>Scheduling is enabled here because the reconciliation of payments (PAY-06) is the only routine
- * of the application.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableScheduling
 @EnableConfigurationProperties(PaymentSettings.class)
 class PaymentsConfiguration {
 
@@ -79,12 +75,21 @@ class PaymentsConfiguration {
       TenantTransactionRunner transactions,
       LockProPlanOfferUseCase planOffer,
       IsPaidPlanInForceUseCase paidPlanInForce,
+      RecordEndedPeriodsUseCase endedPeriods,
       LockMembershipRoleUseCase membershipRole,
       PaymentStore store,
       Optional<PaymentGateway> gateway,
       RecordAuditEventUseCase audit) {
     return new DefaultCreatePaymentUseCase(
-        guard, transactions, planOffer, paidPlanInForce, membershipRole, store, gateway, audit);
+        guard,
+        transactions,
+        planOffer,
+        paidPlanInForce,
+        endedPeriods,
+        membershipRole,
+        store,
+        gateway,
+        audit);
   }
 
   @Bean

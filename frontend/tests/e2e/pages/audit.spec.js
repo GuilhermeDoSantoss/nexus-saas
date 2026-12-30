@@ -118,11 +118,12 @@ test.describe('audit trail', () => {
     console.expectClean();
   });
 
-  test('says that the plan began and was interrupted, and nothing about the payment', async ({
+  test('says that the plan began, ended and was interrupted, and nothing about payments', async ({
     page,
   }) => {
     const console = watchConsole(page);
     const period = 'e4000000-0000-4000-8000-00000000b7c8';
+    const previous = 'e4000000-0000-4000-8000-00000000a1f0';
     const platform = { kind: 'SYSTEM', identityId: null, currentDisplayName: null };
     const operator = { kind: 'PLATFORM_OPERATOR', identityId: null, currentDisplayName: null };
     await openAudit(page, {
@@ -130,6 +131,7 @@ test.describe('audit trail', () => {
         events: [
           auditEvent(1, 'subscription.suspended', 'subscription', period, operator),
           auditEvent(2, 'subscription.activated', 'subscription', period, platform),
+          auditEvent(3, 'subscription.expired', 'subscription', previous, platform),
         ],
       },
     });
@@ -137,10 +139,14 @@ test.describe('audit trail', () => {
     expect(await sentences(page)).toEqual([
       'A equipe que opera o Nexus interrompeu o plano PRO',
       'O Nexus ativou o plano PRO',
+      'O Nexus encerrou o plano PRO no fim do período',
     ]);
-    for (const item of await items(page).all()) {
-      await expect(item.locator('.nx-meta-line')).toContainText('Plano (final b7c8)');
-    }
+    // Two periods: which one ended is told apart from the one that began after it.
+    await expect(items(page).locator('.nx-meta-line')).toContainText([
+      'Plano (final b7c8)',
+      'Plano (final b7c8)',
+      'Plano (final a1f0)',
+    ]);
     // The events of a plan are few and the filter shows them all: no history to lead to.
     await expect(items(page).getByRole('link')).toHaveCount(0);
     await expect(page.locator('main')).not.toContainText(/pagamento|cobrança|pix|cartão/i);
@@ -362,7 +368,7 @@ test.describe('audit trail', () => {
 
   test('offers only the actions of the type chosen', async ({ page }) => {
     await openAudit(page);
-    await expect(action(page).locator('option')).toHaveCount(26);
+    await expect(action(page).locator('option')).toHaveCount(27);
     await action(page).selectOption({ label: 'Papel alterado' });
 
     await resource(page).selectOption({ label: 'Convites' });
