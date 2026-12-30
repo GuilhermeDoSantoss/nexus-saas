@@ -47,12 +47,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires the payment use cases and chooses the provider of this environment (PAY-03).
+ * Liga os casos de uso de pagamento e escolhe o provedor deste ambiente (PAY-03).
  *
- * <p><b>The simulated provider and production.</b> It approves charges that nobody paid, so what
- * keeps it away from customers is not a convention: the application refuses to start when it is
- * chosen and the public address is not one of a laboratory ({@link LaboratoryAddress}). It also has
- * to be chosen by name, because the default is no provider at all.
+ * <p><b>O provedor simulado e a produção.</b> Ele aprova cobranças que ninguém pagou, então o que o
+ * mantém longe dos clientes não é uma convenção: a aplicação se recusa a subir quando ele é
+ * escolhido e o endereço público não é o de um laboratório ({@link LaboratoryAddress}). Ele também
+ * precisa ser escolhido pelo nome, porque o padrão é não haver provedor.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(PaymentSettings.class)
@@ -145,7 +145,7 @@ class PaymentsConfiguration {
         access, transactions, checks, announcements, store, confirmation);
   }
 
-  /** The notifications that this platform receives are the ones of PagBank (ADR-007). */
+  /** As notificações que esta plataforma recebe são as do PagBank (ADR-007). */
   @Bean
   ReceivePaymentNotificationUseCase receivePaymentNotificationUseCase(
       NotifiedCharges charges,
@@ -156,10 +156,11 @@ class PaymentsConfiguration {
         PaymentProvider.PAGBANK, charges, checks, access, transactions);
   }
 
-  /** Without any credential of PagBank, no message is taken as sent by it. */
+  /** Sem um mecanismo escolhido, nenhuma mensagem é tida como enviada pelo PagBank. */
   @Bean
   PagBankAuthenticity pagBankAuthenticity(PaymentSettings settings) {
+    PaymentSettings.PagBank pagbank = settings.pagbank();
     return PagBankAuthenticity.of(
-        settings.pagbank().webhookPublicKeys(), settings.pagbank().token());
+        pagbank.notificationProof(), pagbank.webhookPublicKeys(), pagbank.token());
   }
 }

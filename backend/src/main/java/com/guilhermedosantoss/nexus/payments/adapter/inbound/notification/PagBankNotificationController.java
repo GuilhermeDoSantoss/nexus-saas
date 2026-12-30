@@ -22,35 +22,36 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Where PagBank announces that a charge changed ({@code UC-PAY-04}, {@code PAY-05}, ADR-007,
- * section 6). It has a security chain of its own, without session, cookie or CSRF token: what
- * proves who sends a request is in the request itself ({@link PagBankAuthenticity}).
+ * Onde o PagBank avisa que uma cobrança mudou ({@code UC-PAY-04}, {@code PAY-05}, ADR-007, seção
+ * 6). Tem uma cadeia de segurança própria, sem sessão, cookie nem token de CSRF: o que prova quem
+ * envia está na própria requisição ({@link PagBankAuthenticity}). Uma sessão aberta no navegador
+ * não dá autoridade nenhuma aqui.
  *
- * <p>What it answers, always without a body when it is not an error:
+ * <p>O que responde, sempre sem corpo quando não é erro:
  *
  * <ul>
- *   <li>{@code 204} when the announcement is stored, and also when there is nothing here that it
- *       could be stored for: the provider should not send it again. The answer does not tell the
- *       two apart;
- *   <li>{@code 401 auth.authentication_required} when nothing proves who sent it. No payment is
- *       looked for;
- *   <li>{@code 5xx} when it could not be stored. Whether the provider sends it again is its choice.
- *       A payment that is open and knows its charge is asked about in any case; for the others (the
- *       answer to the creation was lost, a second charge, a change after the payment) this was the
- *       only automatic way to know, and what is left is a person.
+ *   <li>{@code 204} quando o aviso é gravado, e também quando não há aqui nada a que ele pudesse se
+ *       referir: o provedor não deve enviá-lo de novo. A resposta não distingue os dois casos;
+ *   <li>{@code 401 auth.authentication_required} quando nada prova quem enviou, qualquer que seja a
+ *       mensagem. Nenhum pagamento é procurado;
+ *   <li>{@code 5xx} quando não foi possível gravar. Se o provedor reenvia, é escolha dele. Um
+ *       pagamento em aberto que conhece a sua cobrança é consultado de qualquer forma; para os
+ *       outros (a resposta da criação se perdeu, uma segunda cobrança, uma mudança depois do
+ *       pagamento) este era o único caminho automático, e resta uma pessoa.
  * </ul>
  *
- * <p><b>The messages about something after the sale</b>, such as a chargeback, come in another
- * format that names no charge and has no documented proof. They are accepted, counted and dropped:
- * they change nothing here, whoever sends them, and what they are about is seen in the provider's
- * panel by a person ({@code GOV-39}).
+ * <p><b>As mensagens sobre o que acontece depois da venda</b>, como uma contestação, vêm em outro
+ * formato, que não diz de qual cobrança se trata, e sem mecanismo de prova documentado. Precisam da
+ * mesma prova que as outras para serem aceitas. Aceitas ou não, são contadas à parte e anunciadas
+ * no log, porque só uma pessoa, no painel do provedor, descobre do que se trata ({@code GOV-39}).
+ * Não mudam nada aqui.
  *
- * <p><b>What is never written to the log</b>: the body, the values of the headers and our reading
- * of a message that was not proven. A refusal says only which proofs came, which is what somebody
- * configuring the account needs to know.
+ * <p><b>O que nunca vai para o log</b>: o corpo, os valores dos cabeçalhos e a nossa leitura de uma
+ * mensagem sem prova. Uma recusa diz só qual mecanismo está em vigor e quais provas vieram, que é o
+ * que precisa saber quem configura a conta.
  *
- * <p>Hidden from the contract of the API ({@code openapi/nexus-api.yaml}): it is not for our
- * clients, its format is not ours, and the provider does not read our contract.
+ * <p>Fora do contrato da API ({@code openapi/nexus-api.yaml}): não é para os nossos clientes, o
+ * formato não é nosso, e o provedor não lê o nosso contrato.
  */
 @Hidden
 @RestController
@@ -62,15 +63,15 @@ class PagBankNotificationController {
 
   private static final Logger LOG = LoggerFactory.getLogger(PagBankNotificationController.class);
 
-  /** What can become of a request besides what the use case answers. */
+  /** O que pode ser feito de uma requisição além do que o caso de uso responde. */
   private enum Dropped {
-    /** Nothing proves who sent it. */
+    /** Nada prova quem enviou. */
     REFUSED,
-    /** Proven, and without a charge that could be asked about. */
+    /** Provada, e sem uma cobrança que se possa consultar. */
     UNRECOGNIZED,
-    /** About something after the sale. */
+    /** Sobre algo depois da venda, com ou sem prova. */
     POST_TRANSACTIONAL,
-    /** Proven, and could not be stored. */
+    /** Provada, e não foi possível gravar. */
     FAILED
   }
 
@@ -78,7 +79,7 @@ class PagBankNotificationController {
   private final ReceivePaymentNotificationUseCase receiveNotification;
   private final MeterRegistry meters;
 
-  /** Every series exists from the start, at zero, so that the first event is not missed. */
+  /** Toda série existe desde o início, em zero, para que o primeiro evento não se perca. */
   PagBankNotificationController(
       PagBankAuthenticity authenticity,
       ReceivePaymentNotificationUseCase receiveNotification,
@@ -92,19 +93,29 @@ class PagBankNotificationController {
   }
 
   /**
-   * Reads the body itself instead of asking the framework for it: the proof is over the bytes as
-   * they came, and a form would reach a converter already taken apart. The size is bounded before
-   * this for every kind of body ({@code RequestBodyLimitFilter}).
+   * Lê o corpo por conta própria em vez de pedi-lo ao framework: a prova é sobre os bytes como
+   * vieram, e um formulário chegaria já desmontado. O tamanho é limitado antes daqui, para todo
+   * tipo de corpo ({@code RequestBodyLimitFilter}).
+   *
+   * <p>A prova vem antes de qualquer decisão sobre a mensagem. A única coisa olhada antes dela é o
+   * formato, e só para contar.
    */
   @PostMapping(PATH)
   ResponseEntity<Void> receive(HttpServletRequest request) throws IOException {
     byte[] body = request.getInputStream().readAllBytes();
     if (PagBankMessage.isPostTransactional(body)) {
-      notifications(Dropped.POST_TRANSACTIONAL).increment();
-      LOG.info("The payment provider announced something after a sale. See it in its panel");
-      return received();
+      return receiveAfterTheSale(request, body);
     }
-    requireProof(request, body);
+    if (!isProven(request, body)) {
+      notifications(Dropped.REFUSED).increment();
+      LOG.warn(
+          "A payment notification was refused: nothing proves who sent it"
+              + " (proof in use: {}, signature sent: {}, digest sent: {})",
+          authenticity.mechanism(),
+          !headers(request, PagBankAuthenticity.SIGNATURE_HEADER).isEmpty(),
+          !headers(request, PagBankAuthenticity.DIGEST_HEADER).isEmpty());
+      throw notProven();
+    }
     Optional<PaymentNotification> notification = PagBankMessage.read(body);
     if (notification.isEmpty()) {
       notifications(Dropped.UNRECOGNIZED).increment();
@@ -115,23 +126,37 @@ class PagBankNotificationController {
     return received();
   }
 
+  /**
+   * Conta e anuncia mesmo sem prova, porque o provedor não documenta nenhuma para este formato: uma
+   * recusa muda esconderia de quem opera uma contestação com prazo para responder. O efeito é uma
+   * linha no log, e ela diz se a origem foi provada.
+   */
+  private ResponseEntity<Void> receiveAfterTheSale(HttpServletRequest request, byte[] body) {
+    boolean proven = isProven(request, body);
+    notifications(Dropped.POST_TRANSACTIONAL).increment();
+    LOG.info(
+        "Something after a sale was announced (sender proven: {})."
+            + " See it in the panel of the payment provider",
+        proven);
+    if (!proven) {
+      throw notProven();
+    }
+    return received();
+  }
+
   private static ResponseEntity<Void> received() {
     return ResponseEntity.noContent().build();
   }
 
-  private void requireProof(HttpServletRequest request, byte[] body) {
-    List<String> signatures = headers(request, PagBankAuthenticity.SIGNATURE_HEADER);
-    List<String> digests = headers(request, PagBankAuthenticity.DIGEST_HEADER);
-    if (authenticity.proves(signatures, digests, body)) {
-      return;
-    }
-    notifications(Dropped.REFUSED).increment();
-    LOG.warn(
-        "A payment notification was refused: nothing proves who sent it"
-            + " (signature sent: {}, digest sent: {})",
-        !signatures.isEmpty(),
-        !digests.isEmpty());
-    throw new InsufficientAuthenticationException("The sender of the notification is not proven");
+  private boolean isProven(HttpServletRequest request, byte[] body) {
+    return authenticity.proves(
+        headers(request, PagBankAuthenticity.SIGNATURE_HEADER),
+        headers(request, PagBankAuthenticity.DIGEST_HEADER),
+        body);
+  }
+
+  private static InsufficientAuthenticationException notProven() {
+    return new InsufficientAuthenticationException("The sender of the notification is not proven");
   }
 
   private static List<String> headers(HttpServletRequest request, String name) {
@@ -147,7 +172,7 @@ class PagBankNotificationController {
     }
   }
 
-  /** The charge is an identifier of the provider with a closed alphabet, and says nothing else. */
+  /** A cobrança é um identificador do provedor, de alfabeto fechado, e não diz mais nada. */
   private void report(PaymentNotification notification, NotificationOutcome outcome) {
     notifications(outcome).increment();
     String charge = notification.charge().value();

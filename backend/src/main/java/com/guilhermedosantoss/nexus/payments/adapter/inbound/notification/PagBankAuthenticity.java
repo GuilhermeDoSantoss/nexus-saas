@@ -18,31 +18,18 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * Whether a message really comes from PagBank ({@code PAY-05}, {@code FR-PAY-12}, ADR-007, section
- * 6). It answers yes only with a proof in hand: without a credential to check with, without the
- * header, or with anything that cannot be read, the answer is no.
+ * Decide se uma mensagem veio mesmo do PagBank ({@code PAY-05}, {@code FR-PAY-12}, ADR-007, seção
+ * 6). Só responde sim com uma prova na mão: sem o cabeçalho, ou com algo que não se consegue ler, a
+ * resposta é não.
  *
- * <p><b>Two mechanisms, because the provider documents two</b>, and only the sandbox can say which
- * one comes with the notifications of an order:
+ * <p><b>Um mecanismo em vigor, escolhido por quem configura a instalação</b> ({@link Mechanism}). O
+ * provedor documenta dois, em produtos diferentes. Aceitar qualquer um deles deixaria a decisão com
+ * o mais fraco, e bastaria configurar o token da conta, que também serve para chamar o provedor,
+ * para abrir uma segunda porta sem ninguém ter pedido. O cabeçalho do mecanismo que não foi
+ * escolhido não prova nada, mesmo que a credencial dele exista.
  *
- * <ul>
- *   <li>{@value #SIGNATURE_HEADER}: ECDSA signatures of the body ({@code SHA256withECDSA}), checked
- *       with the public key that the provider publishes for this purpose. Several signatures may
- *       come while the provider replaces its key, and one valid is enough. More than one key can be
- *       configured for the same reason. This is the one to prefer: what is kept here cannot be used
- *       to forge a message.
- *   <li>{@value #DIGEST_HEADER}: SHA-256 of the account token, a hyphen and the body, in lower-case
- *       hexadecimal. Whoever has one message of this kind can extend it with bytes of their own and
- *       compute the digest of the result, without knowing the token. It does not matter here: the
- *       reader refuses whatever follows the message ({@link PagBankMessage}), and nothing that a
- *       message says is believed anyway.
- * </ul>
- *
- * <p>Each one is accepted only when its credential is configured. An installation configures the
- * one that its account delivers, because the weaker of the two is the one that decides.
- *
- * <p>Both are computed over the bytes as they arrived. A body parsed and written again is another
- * body, and no proof would match.
+ * <p>A prova é calculada sobre os bytes como chegaram. Um corpo lido e escrito de novo é outro
+ * corpo, e nenhuma prova conferiria.
  */
 public final class PagBankAuthenticity {
 
@@ -50,33 +37,89 @@ public final class PagBankAuthenticity {
   static final String DIGEST_HEADER = "x-authenticity-token";
 
   /**
-   * How many signatures of one message are checked. Each costs a public key operation, spent on
-   * whoever sends the request; the provider sends one, or two while it replaces its key.
+   * Os mecanismos que a documentação oficial descreve. Os nomes são os dos cabeçalhos, porque é
+   * assim que a pessoa que configura a conta os encontra lá.
+   */
+  public enum Mechanism {
+    /** Nenhuma mensagem é tida como do provedor. É o padrão. */
+    NONE,
+
+    /**
+     * O que a documentação da API de Pedidos indica para as notificações de um pedido: SHA-256 do
+     * token da conta, um hífen e o corpo, em hexadecimal minúsculo.
+     *
+     * <p>É mais fraco do que uma assinatura. O segredo é compartilhado: quem o conhece forja uma
+     * mensagem. E quem tem uma mensagem legítima consegue acrescentar bytes a ela e calcular o
+     * resumo do resultado sem conhecer o token. As duas coisas são contidas fora daqui: o leitor
+     * recusa o que vier depois da mensagem ({@link PagBankMessage}), e nada do que ela afirma sobre
+     * o pagamento é acreditado.
+     */
+    X_AUTHENTICITY_TOKEN,
+
+    /**
+     * O da API de Notificação, outro produto do provedor: assinaturas ECDSA do corpo ({@code
+     * SHA256withECDSA}), conferidas com a chave pública que ele publica para isso. O que fica
+     * guardado aqui não serve para forjar uma mensagem.
+     */
+    X_PAYLOAD_SIGNATURE
+  }
+
+  /**
+   * Quantas assinaturas de uma mensagem são conferidas. Cada uma custa uma operação de chave
+   * pública, gasta por conta de quem envia; o provedor manda uma, ou duas enquanto troca a chave.
    */
   private static final int MOST_SIGNATURES = 4;
 
+  private final Mechanism mechanism;
   private final List<PublicKey> webhookKeys;
-  private final Optional<String> accountToken;
+  private final String accountToken;
 
-  private PagBankAuthenticity(List<PublicKey> webhookKeys, Optional<String> accountToken) {
+  private PagBankAuthenticity(
+      Mechanism mechanism, List<PublicKey> webhookKeys, String accountToken) {
+    this.mechanism = mechanism;
     this.webhookKeys = webhookKeys;
     this.accountToken = accountToken;
   }
 
   /**
-   * @param webhookPublicKeys the keys that the provider publishes to check its notifications, as it
-   *     publishes them: Base64 of the X.509 form. Empty when that mechanism is not used
-   * @param accountToken the token of the account at the provider; blank when that mechanism is not
-   *     used
-   * @throws IllegalArgumentException if a key cannot be read. It stops the application at startup:
-   *     the alternative is to refuse every notification and find out later
+   * Só a credencial do mecanismo escolhido é lida. A outra pode existir por outro motivo e não muda
+   * o que esta instalação aceita.
+   *
+   * @param mechanism o que prova a origem de uma mensagem nesta instalação
+   * @param webhookPublicKeys as chaves que o provedor publica para conferir as notificações, como
+   *     ele as publica: Base64 da forma X.509. Mais de uma enquanto ele troca a chave
+   * @param accountToken o token da conta no provedor
+   * @throws IllegalArgumentException se falta a credencial do mecanismo escolhido ou se uma chave
+   *     não pode ser lida. Impede a aplicação de subir: a alternativa é recusar toda notificação e
+   *     só descobrir depois
    */
-  public static PagBankAuthenticity of(List<String> webhookPublicKeys, String accountToken) {
+  public static PagBankAuthenticity of(
+      Mechanism mechanism, List<String> webhookPublicKeys, String accountToken) {
+    Objects.requireNonNull(mechanism, "mechanism");
     Objects.requireNonNull(webhookPublicKeys, "webhookPublicKeys");
     Objects.requireNonNull(accountToken, "accountToken");
-    return new PagBankAuthenticity(
-        webhookPublicKeys.stream().map(PagBankAuthenticity::key).toList(),
-        Optional.of(accountToken.strip()).filter(token -> !token.isEmpty()));
+    return switch (mechanism) {
+      case NONE -> new PagBankAuthenticity(mechanism, List.of(), "");
+      case X_AUTHENTICITY_TOKEN -> {
+        // Com o token em branco, qualquer um calcularia o resumo.
+        if (accountToken.isBlank()) {
+          throw withoutCredential(DIGEST_HEADER, "the token of the account");
+        }
+        yield new PagBankAuthenticity(mechanism, List.of(), accountToken.strip());
+      }
+      case X_PAYLOAD_SIGNATURE -> {
+        if (webhookPublicKeys.isEmpty()) {
+          throw withoutCredential(SIGNATURE_HEADER, "a webhook public key");
+        }
+        yield new PagBankAuthenticity(
+            mechanism, webhookPublicKeys.stream().map(PagBankAuthenticity::key).toList(), "");
+      }
+    };
+  }
+
+  private static IllegalArgumentException withoutCredential(String header, String missing) {
+    return new IllegalArgumentException(
+        "Notifications proven by " + header + " need " + missing + ", which is not configured");
   }
 
   private static PublicKey key(String encoded) {
@@ -90,21 +133,27 @@ public final class PagBankAuthenticity {
     }
   }
 
+  /** O mecanismo em vigor, para quem precisa dizer por que uma mensagem foi recusada. */
+  Mechanism mechanism() {
+    return mechanism;
+  }
+
   /**
-   * Whether one of the mechanisms in use proves that PagBank sent {@code body}.
+   * Se o mecanismo em vigor prova que o PagBank enviou {@code body}.
    *
-   * @param signatures the values of {@value #SIGNATURE_HEADER}, as they came
-   * @param digests the values of {@value #DIGEST_HEADER}, as they came
-   * @param body the bytes of the request, as they came
+   * @param signatures os valores de {@value #SIGNATURE_HEADER}, como vieram
+   * @param digests os valores de {@value #DIGEST_HEADER}, como vieram
+   * @param body os bytes da requisição, como vieram
    */
   boolean proves(List<String> signatures, List<String> digests, byte[] body) {
-    return isSigned(signatures, body) || isDigested(digests, body);
+    return switch (mechanism) {
+      case NONE -> false;
+      case X_AUTHENTICITY_TOKEN -> isDigested(digests, body);
+      case X_PAYLOAD_SIGNATURE -> isSigned(signatures, body);
+    };
   }
 
   private boolean isSigned(List<String> headers, byte[] body) {
-    if (webhookKeys.isEmpty()) {
-      return false;
-    }
     return headers.stream()
         .flatMap(PagBankAuthenticity::separated)
         .limit(MOST_SIGNATURES)
@@ -114,7 +163,7 @@ public final class PagBankAuthenticity {
             signature -> webhookKeys.stream().anyMatch(key -> verifies(key, signature, body)));
   }
 
-  /** The provider documents one signature for each value, or a list, also between brackets. */
+  /** O provedor documenta uma assinatura por valor, ou uma lista, também entre colchetes. */
   private static Stream<String> separated(String header) {
     return Arrays.stream(header.replaceAll("[\\[\\]\\s]", "").split(","))
         .filter(value -> !value.isEmpty());
@@ -135,7 +184,7 @@ public final class PagBankAuthenticity {
       verifier.update(body);
       return verifier.verify(signature);
     } catch (SignatureException malformed) {
-      // Bytes that are not even a signature. It is what the sender wrote, and not a failure here.
+      // Bytes que nem assinatura são. É o que o remetente escreveu, e não uma falha daqui.
       return false;
     } catch (GeneralSecurityException impossible) {
       throw new IllegalStateException("The signature cannot be checked", impossible);
@@ -143,14 +192,11 @@ public final class PagBankAuthenticity {
   }
 
   private boolean isDigested(List<String> headers, byte[] body) {
-    return accountToken
-        .map(token -> digest(token, body))
-        .filter(expected ->
-            headers.stream()
-                .map(received -> received.getBytes(StandardCharsets.UTF_8))
-                // In constant time: how long it takes must not say how much of it was right.
-                .anyMatch(received -> MessageDigest.isEqual(expected, received)))
-        .isPresent();
+    byte[] expected = digest(accountToken, body);
+    return headers.stream()
+        .map(received -> received.getBytes(StandardCharsets.UTF_8))
+        // Em tempo constante: quanto demora não pode dizer quanto do valor estava certo.
+        .anyMatch(received -> MessageDigest.isEqual(expected, received));
   }
 
   private static byte[] digest(String token, byte[] body) {

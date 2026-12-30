@@ -4,23 +4,29 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.security.MessageDigest;
 import java.security.Signature;
 import java.security.spec.ECGenParameterSpec;
 import java.util.Base64;
+import java.util.HexFormat;
+import java.util.UUID;
 
 /**
- * PagBank as a sender of notifications, as its documentation describes it: the message of an order,
- * signed with a key that exists only while the test runs.
+ * O PagBank como remetente de notificações, como a documentação dele descreve: a mensagem de um
+ * pedido e as duas provas de origem, com uma chave e um token que só existem enquanto o teste roda.
  */
 final class PagBankSender {
 
-  /** What the message says about who paid. Synthetic, and never to be found anywhere afterwards. */
+  /**
+   * O que a mensagem diz de quem pagou. Sintético, e não pode ser achado em lugar nenhum depois.
+   */
   static final String PAYER_NAME = "Pessoa Sintética";
 
   static final String PAYER_EMAIL = "pagadora@example.com";
   static final String PAYER_DOCUMENT = "00000000191";
 
   private final KeyPair keys;
+  private final String accountToken = "synthetic-account-" + UUID.randomUUID();
 
   PagBankSender() {
     try {
@@ -32,11 +38,27 @@ final class PagBankSender {
     }
   }
 
-  /** The public key in the form in which the provider publishes it. */
+  /** A chave pública na forma em que o provedor a publica. */
   String publishedKey() {
     return Base64.getEncoder().encodeToString(keys.getPublic().getEncoded());
   }
 
+  String accountToken() {
+    return accountToken;
+  }
+
+  /** O valor de {@code x-authenticity-token}: token da conta, hífen e corpo, em SHA-256. */
+  String digest(byte[] body) {
+    try {
+      MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+      sha256.update((accountToken + "-").getBytes(StandardCharsets.UTF_8));
+      return HexFormat.of().formatHex(sha256.digest(body));
+    } catch (GeneralSecurityException impossible) {
+      throw new IllegalStateException(impossible);
+    }
+  }
+
+  /** O valor de {@code x-payload-signature}. */
   String sign(byte[] body) {
     try {
       Signature signer = Signature.getInstance("SHA256withECDSA");
@@ -49,8 +71,8 @@ final class PagBankSender {
   }
 
   /**
-   * The message of a paid order, with the fields of the official example that matter to whoever
-   * reads it: ours at the top, the ones of the charge below with the same names, and the payer.
+   * A mensagem de um pedido pago, com os campos do exemplo oficial que importam a quem lê: os
+   * nossos no topo, os da cobrança abaixo com os mesmos nomes, e quem pagou.
    */
   static byte[] orderPaid(String order, String reference) {
     return """

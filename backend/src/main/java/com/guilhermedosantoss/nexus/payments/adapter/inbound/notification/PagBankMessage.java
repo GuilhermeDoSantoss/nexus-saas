@@ -14,36 +14,36 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Reads a message of PagBank ({@code PAY-05}): two identifiers, and nothing else of what comes.
+ * Lê uma mensagem do PagBank ({@code PAY-05}): dois identificadores, e nada mais do que vem nela.
  *
- * <p>The message is the whole order, with the name, the document, the e-mail and the address of who
- * paid. None of it has a use here, so none of it is taken out of the body, which is dropped when
- * the request ends ({@code GOV-19}). The status and the amount are not taken either: they are not
- * evidence (ADR-007, section 6), and a value that nobody reads cannot be believed by mistake.
+ * <p>A mensagem é o pedido inteiro, com nome, documento, e-mail e endereço de quem pagou. Nada
+ * disso tem uso aqui, então nada disso é tirado do corpo, que é descartado quando a requisição
+ * termina ({@code GOV-19}). O estado e o valor também não são lidos: não são evidência (ADR-007,
+ * seção 6), e um valor que ninguém lê não pode ser acreditado por engano.
  *
- * <p><b>The charge of a payment is the order.</b> The message names the order at the top and each
- * attempt to pay it inside. The order exists from the creation, before anybody pays, and it is what
- * the provider is asked about, so it is also what the adapter of PagBank has to store as the
- * reference of the payment ({@code PAY-07}). A message about anything else is not recognized: there
- * would be no way to ask about it, and it would wait for an answer that never comes.
+ * <p><b>A cobrança de um pagamento é o pedido.</b> A mensagem traz o pedido no topo e, dentro dele,
+ * cada tentativa de pagá-lo. O pedido existe desde a criação, antes de alguém pagar, e é sobre ele
+ * que o provedor é consultado. Por isso é também o que o adaptador do PagBank precisa gravar como
+ * referência do pagamento ({@code PAY-07}). Uma mensagem sobre qualquer outra coisa não é
+ * reconhecida: não haveria como perguntar, e ela esperaria uma resposta que nunca vem.
  */
 final class PagBankMessage {
 
   /**
-   * How a message about something after the sale begins (funds released, a cancellation, a
-   * chargeback): a form in the format of the provider's previous API, with one opaque code.
+   * Como começa uma mensagem sobre algo depois da venda (saldo liberado, cancelamento,
+   * contestação): um formulário no formato da API anterior do provedor, com um código opaco.
    */
   private static final List<String> POST_TRANSACTIONAL =
       List.of("notificationCode=", "notificationType=");
 
-  /** How the provider's identifier of an order begins, in every example that it publishes. */
+  /** Como começa o identificador de um pedido, em todo exemplo que o provedor publica. */
   private static final String ORDER = "ORDE_";
 
   /**
-   * Strict where choosing for the sender would be possible: a repeated field has no meaning, and
-   * what comes after the message is not part of it. The second is also the default of the library,
-   * and is said here because the proof by digest depends on it: a digest of that kind can be
-   * extended by whoever has one, but only with something more at the end.
+   * Estrito onde seria possível escolher pelo remetente: um campo repetido não tem significado, e o
+   * que vem depois da mensagem não faz parte dela. A segunda regra é também o padrão da biblioteca,
+   * e está escrita aqui porque a prova por resumo depende dela: quem tem um resumo desse tipo
+   * consegue estendê-lo, mas só com algo a mais no fim.
    */
   private static final JsonMapper JSON =
       JsonMapper.builder()
@@ -54,8 +54,8 @@ final class PagBankMessage {
   private PagBankMessage() {}
 
   /**
-   * Whether this is one of the messages about something after the sale. The provider announces that
-   * they come to the same address, in another format, and documents no proof of who sent them.
+   * Se é uma das mensagens sobre algo depois da venda. O provedor avisa que elas vêm ao mesmo
+   * endereço, em outro formato, e não documenta como provar quem as enviou.
    */
   static boolean isPostTransactional(byte[] body) {
     return POST_TRANSACTIONAL.stream()
@@ -69,10 +69,10 @@ final class PagBankMessage {
   }
 
   /**
-   * The charge that the message is about; empty when there is none that could be asked about.
+   * A cobrança de que trata a mensagem; vazio quando não há nenhuma que se possa consultar.
    *
-   * <p>Our identifier is optional: a message that brings another one, or none, may still name a
-   * charge that some payment has.
+   * <p>O nosso identificador é opcional: uma mensagem que traga outro, ou nenhum, ainda pode citar
+   * uma cobrança que algum pagamento tem.
    */
   static Optional<PaymentNotification> read(byte[] body) {
     JsonNode message;

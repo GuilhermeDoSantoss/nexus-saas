@@ -3,6 +3,7 @@ package com.guilhermedosantoss.nexus.payments.adapter.inbound.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.guilhermedosantoss.nexus.payments.adapter.inbound.notification.PagBankAuthenticity.Mechanism;
 import com.guilhermedosantoss.nexus.payments.application.dto.NotificationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentNotification;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
@@ -27,9 +28,8 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 
 /**
- * What the endpoint does with each kind of message (PAY-05), and what it writes to the log. The
- * security chain, the size limit and the database are in {@code
- * PagBankNotificationHttpIntegrationTest}.
+ * O que o endpoint faz com cada tipo de mensagem (PAY-05) e o que escreve no log. A cadeia de
+ * segurança, o limite de tamanho e o banco estão em {@code PagBankNotificationHttpIntegrationTest}.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class PagBankNotificationControllerTest {
@@ -37,6 +37,9 @@ class PagBankNotificationControllerTest {
   private static final String ORDER = "ORDE_F87334AC-BB8B-42E2-AA85-8579F70AA328";
   private static final PaymentId PAYMENT = PaymentId.generate();
   private static final byte[] MESSAGE = PagBankSender.orderPaid(ORDER, PAYMENT.toString());
+  private static final byte[] AFTER_THE_SALE =
+      "notificationCode=ABCDEF-123456&notificationType=transaction"
+          .getBytes(StandardCharsets.US_ASCII);
 
   private final PagBankSender provider = new PagBankSender();
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
@@ -46,7 +49,8 @@ class PagBankNotificationControllerTest {
 
   private final PagBankNotificationController controller =
       new PagBankNotificationController(
-          PagBankAuthenticity.of(List.of(provider.publishedKey()), ""),
+          PagBankAuthenticity.of(
+              Mechanism.X_PAYLOAD_SIGNATURE, List.of(provider.publishedKey()), ""),
           notification -> {
             received.add(notification);
             failure.ifPresent(thrown -> {
@@ -56,7 +60,7 @@ class PagBankNotificationControllerTest {
           },
           meters);
 
-  /** A series born with its first event has nothing before it to be compared with. */
+  /** Uma série que nasce com o primeiro evento não tem nada antes com que ser comparada. */
   @Test
   void everyResultIsCountedFromZero() {
     assertThat(counted())
@@ -71,7 +75,7 @@ class PagBankNotificationControllerTest {
         .allSatisfy((result, count) -> assertThat(count).isZero());
   }
 
-  /** The sender learns the same whatever became of it: that there is nothing to send again. */
+  /** Quem envia sabe a mesma coisa em todos os casos: que não há o que reenviar. */
   @ParameterizedTest
   @EnumSource(NotificationOutcome.class)
   void aProvenNotificationIsAnsweredTheSameWhateverBecameOfIt(
@@ -104,12 +108,13 @@ class PagBankNotificationControllerTest {
     assertThat(received).isEmpty();
     assertOnlyCounted("refused");
     assertThat(output)
-        .contains("WARN", "signature sent: true, digest sent: false")
+        .contains(
+            "WARN", "proof in use: X_PAYLOAD_SIGNATURE, signature sent: true, digest sent: false")
         .doesNotContain(proofOfAnother, ORDER, PAYMENT.toString());
     assertNothingOfTheMessageIsIn(output);
   }
 
-  /** Which proof came is what tells whoever configures the account what is missing. */
+  /** Qual prova veio é o que diz a quem configura a conta o que está faltando. */
   @Test
   void theRefusalSaysWhichProofsCame(CapturedOutput output) {
     MockHttpServletRequest withDigest = request(MESSAGE);
@@ -126,7 +131,7 @@ class PagBankNotificationControllerTest {
         .doesNotContain("a-digest-that-nobody-can-check");
   }
 
-  /** The header may be repeated, and one valid is enough. */
+  /** O cabeçalho pode vir repetido, e um valor válido basta. */
   @Test
   void everyValueOfTheHeaderIsConsidered() throws IOException {
     MockHttpServletRequest request = request(MESSAGE);
@@ -150,24 +155,36 @@ class PagBankNotificationControllerTest {
     assertThat(output).contains("WARN", "names no charge").doesNotContain("something new");
   }
 
-  /** It comes without any documented proof, names no charge, and changes nothing here. */
+  /**
+   * Precisa da mesma prova que as outras. A recusa não pode ser muda: o provedor não documenta uma
+   * prova para este formato, e uma contestação tem prazo para ser respondida no painel dele.
+   */
   @Test
-  void aMessageAboutSomethingAfterTheSaleIsAcceptedWithoutEffect(CapturedOutput output)
-      throws IOException {
-    byte[] message =
-        "notificationCode=ABCDEF-123456&notificationType=transaction"
-            .getBytes(StandardCharsets.US_ASCII);
-
-    assertThat(controller.receive(request(message)).getStatusCode().value()).isEqualTo(204);
+  void aMessageAboutSomethingAfterTheSaleIsAnnouncedAndRefusedWithoutProof(CapturedOutput output) {
+    assertThatThrownBy(() -> controller.receive(request(AFTER_THE_SALE)))
+        .isInstanceOf(InsufficientAuthenticationException.class);
 
     assertThat(received).isEmpty();
     assertOnlyCounted("post_transactional");
     assertThat(output)
-        .contains("INFO", "announced something after a sale")
+        .contains("INFO", "Something after a sale was announced (sender proven: false)")
         .doesNotContain("ABCDEF-123456");
   }
 
-  /** The provider is told that it failed, so that it can send the message again. */
+  /** Provada, é aceita, e continua sem efeito: ela não diz de qual cobrança se trata. */
+  @Test
+  void aProvenMessageAboutSomethingAfterTheSaleIsAcceptedWithoutEffect(CapturedOutput output)
+      throws IOException {
+    assertThat(controller.receive(signed(AFTER_THE_SALE)).getStatusCode().value()).isEqualTo(204);
+
+    assertThat(received).isEmpty();
+    assertOnlyCounted("post_transactional");
+    assertThat(output)
+        .contains("INFO", "Something after a sale was announced (sender proven: true)")
+        .doesNotContain("ABCDEF-123456");
+  }
+
+  /** O provedor é avisado da falha, para que possa enviar a mensagem de novo. */
   @Test
   void aNotificationThatCannotBeStoredIsAFailureOfTheRequest(CapturedOutput output) {
     failure = Optional.of(new IllegalStateException("synthetic failure"));
