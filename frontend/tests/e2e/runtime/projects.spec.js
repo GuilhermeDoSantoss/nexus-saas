@@ -18,7 +18,6 @@
  *
  * The scenarios run in order and share what the first ones produce, as the story does.
  */
-import { expect, test } from '@playwright/test';
 import { DOCUMENT_CONTENT_SECURITY_POLICY } from '../../../content-security-policy.js';
 import { expectAccessible } from '../support/accessibility.js';
 import { watchConsole } from '../support/console.js';
@@ -38,6 +37,7 @@ import {
   withCarlaAsMember,
 } from '../support/runtime-laboratory.js';
 import { BRUNO, CARLA, signIn } from '../support/sign-in.js';
+import { expect, test } from '../support/test.js';
 
 test.describe.configure({ mode: 'serial' });
 

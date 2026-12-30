@@ -1,43 +1,74 @@
+/**
+ * Como os testes fecham e observam os diálogos do Bootstrap.
+ *
+ * O Bootstrap ignora o que fecharia um diálogo que ainda está abrindo (Escape, um botão que o
+ * dispensa), e uma pergunta de confirmação nunca se lembra de um clique ignorado, de propósito
+ * (confirm-dialog.js): o diálogo simplesmente continua na tela. O Playwright espera o controle
+ * parar de se mover antes de clicar, e aqui isso não basta: a abertura começa com a caixa parada
+ * por alguns milissegundos, e um clique nesse instante se perde.
+ *
+ * O que diz que um diálogo pode ser fechado é o evento `shown.bs.modal`, que o Bootstrap emite na
+ * mesma tarefa em que volta a aceitar o fechamento. Ele vale com e sem animação: com movimento
+ * reduzido só chega antes. Nada aqui depende de tempo nem de observar a animação.
+ */
 import { expect } from '@playwright/test';
 
+/** Onde o registro fica em cada página. Só os testes o criam; o produto não o conhece. */
+const REGISTRY = 'nexusOpenDialogs';
+
 /**
- * Waits until a dialog has finished opening, which is when it can be closed.
+ * Passa a registrar, em toda página do contexto, quais diálogos terminaram de abrir. Chamado por
+ * `support/test.js`; um teste só precisa dele para um contexto que ele mesmo criou.
  *
- * Bootstrap ignores whatever would close a dialog that is still opening (Escape, a button that
- * dismisses it), and a question never remembers a press that was ignored, on purpose
- * (confirm-dialog.js): the dialog just stays on screen. Playwright waits for a control to stand
- * still before pressing it, and that is not enough here. The opening begins with the box at rest
- * for a frame or two, and a press that falls on that moment is lost. Measured in Chromium: in 137
- * of 240 openings the button stood still about 290 ms before the dialog was open.
- *
- * Not needed where the test already waited for the focus the dialog takes when it has opened, nor
- * for the controls that work during the opening: a form is sent, and a dialog told to close by
- * its own code remembers it (dialog.js).
- *
- * @param {import('@playwright/test').Locator} dialog the only dialog on screen
+ * @param {import('@playwright/test').BrowserContext} context antes de abrir a página
  * @returns {Promise<void>}
  */
-export async function waitUntilOpen(dialog) {
-  // The box is drawn and its movement starts in the same task: once visible, it is either moving
-  // or already open.
-  await expect(dialog).toBeVisible();
-  await expect
-    .poll(() => dialog.evaluate(isMoving), {
-      message: 'the dialog did not finish opening',
-      intervals: [50, 100],
-    })
-    .toBe(false);
-  // The end of the movement can be seen about a millisecond before Bootstrap is told of it, and a
-  // key pressed in between would be lost. By the next frame it has been told.
-  await dialog.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+export async function recordOpenDialogs(context) {
+  await context.addInitScript((registry) => {
+    const open = new WeakSet();
+    window[registry] = open;
+    // Na captura, antes dos ouvintes do produto: um diálogo que recebeu a ordem de fechar enquanto
+    // abria começa a fechar dentro do próprio `shown.bs.modal`. Registrado depois, ele ficaria
+    // como aberto quando já está saindo.
+    document.addEventListener('shown.bs.modal', (event) => open.add(event.target), true);
+    document.addEventListener('hide.bs.modal', (event) => open.delete(event.target), true);
+  }, REGISTRY);
 }
 
 /**
- * Presses a button that closes a dialog, once the dialog answers to it (see `waitUntilOpen`): the
- * answers of a question, and the close button of any dialog.
+ * Espera um diálogo terminar de abrir, que é quando ele pode ser fechado.
  *
- * @param {import('@playwright/test').Locator} dialog the only dialog on screen
- * @param {string} name the accessible name of the button
+ * Dispensável quando o teste já esperou o foco que o diálogo recebe ao abrir, e nos controles que
+ * funcionam durante a abertura: um formulário é enviado, e um diálogo fechado pelo próprio código
+ * se lembra do pedido (dialog.js).
+ *
+ * @param {import('@playwright/test').Locator} dialog o único diálogo na tela
+ * @returns {Promise<void>}
+ * @throws {Error} se a página foi aberta sem o registro
+ */
+export async function waitUntilOpen(dialog) {
+  await expect(dialog).toBeVisible();
+  const recorded = await dialog.evaluate((_, registry) => registry in window, REGISTRY);
+  if (!recorded) {
+    throw new Error(
+      'This page does not record its dialogs: import `test` from support/test.js, or call ' +
+        'recordOpenDialogs on the context created by the test.',
+    );
+  }
+  await expect
+    .poll(() => dialog.evaluate((element, registry) => window[registry].has(element), REGISTRY), {
+      message: 'the dialog did not finish opening',
+      intervals: [50],
+    })
+    .toBe(true);
+}
+
+/**
+ * Aciona um botão que fecha um diálogo assim que o diálogo responde a ele (`waitUntilOpen`): as
+ * respostas de uma pergunta e o botão "Fechar" de qualquer diálogo.
+ *
+ * @param {import('@playwright/test').Locator} dialog o único diálogo na tela
+ * @param {string} name o nome acessível do botão
  * @returns {Promise<void>}
  */
 export async function pressToClose(dialog, name) {
@@ -46,38 +77,22 @@ export async function pressToClose(dialog, name) {
 }
 
 /**
- * Whether something in a dialog is in the middle of a movement that ends. One that repeats for
- * ever (a spinner) is how its element rests. Runs in the browser.
+ * Deixa lentas as transições de todo diálogo da página, para um teste agir sobre um diálogo que
+ * ainda está abrindo ou que já está fechando.
  *
- * @param {Element} dialog
- * @returns {boolean}
- */
-function isMoving(dialog) {
-  return dialog
-    .getAnimations({ subtree: true })
-    .some(
-      (animation) =>
-        animation.playState === 'running' &&
-        Number.isFinite(animation.effect?.getComputedTiming().endTime),
-    );
-}
-
-/**
- * Slows the transitions of every dialog of the page down, so a test can act on a dialog that is
- * still opening or already closing.
+ * São duas, e o Bootstrap espera uma diferente em cada ponta: o movimento da caixa quando o
+ * diálogo abre, o esmaecimento do conjunto quando ele fecha. Alongar só a primeira deixa um
+ * diálogo que fecha na tela pelos 150 ms que dura no produto.
  *
- * They are two, and Bootstrap waits for a different one on each side: the movement of the box when
- * a dialog opens, the fade of the whole when it closes. Slowing only the first leaves a closing
- * dialog on screen for the 150 ms it lasts in the product.
+ * As duas duram uma fração de segundo no produto. Um teste que disputasse esse instante passaria ou
+ * falharia conforme a velocidade da máquina; aqui o instante é longo o bastante para ser
+ * alcançado sempre.
  *
- * Both last a fraction of a second in the product. A test that raced it would pass or fail with
- * the speed of the machine; here the moment is long enough to be reached every time.
- *
- * The rule goes in a constructed style sheet because the page forbids inline styles (its content
- * security policy), and the policy is part of what these tests run under.
+ * A regra vai em uma folha de estilo construída porque a página proíbe estilos em linha (a sua
+ * política de segurança de conteúdo), e a política faz parte daquilo sob o que estes testes rodam.
  *
  * @param {import('@playwright/test').Page} page
- * @param {number} [seconds] how long a transition lasts from now on
+ * @param {number} [seconds] quanto dura uma transição a partir de agora
  * @returns {Promise<void>}
  */
 export async function slowDialogs(page, seconds = 2) {
@@ -92,14 +107,14 @@ export async function slowDialogs(page, seconds = 2) {
 }
 
 /**
- * Presses again, with the mouse and with the keyboard, a control of a dialog that is closing.
+ * Aciona de novo, com o mouse e com o teclado, um controle de um diálogo que está fechando.
  *
- * The point is taken by the caller while the control could still be used. The presses are the
- * ones of a person, at that point of the screen: a click made by a script would reach the control
- * whatever state the dialog is in.
+ * Quem chama guarda o ponto enquanto o controle ainda podia ser usado. Os acionamentos são os de
+ * uma pessoa, naquele ponto da tela: um clique feito por script alcançaria o controle em qualquer
+ * estado do diálogo.
  *
  * @param {import('@playwright/test').Page} page
- * @param {{ x: number, y: number }} point where the control is
+ * @param {{ x: number, y: number }} point onde o controle está
  * @returns {Promise<void>}
  */
 export async function pressAgain(page, { x, y }) {
@@ -108,7 +123,7 @@ export async function pressAgain(page, { x, y }) {
 }
 
 /**
- * The middle of a control on screen.
+ * O centro de um controle na tela.
  *
  * @param {import('@playwright/test').Locator} control
  * @returns {Promise<{ x: number, y: number }>}

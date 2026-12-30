@@ -4,7 +4,6 @@
  * answers are simulated, with the versions and the refusals of the contract
  * (tests/e2e/support/settings.js).
  */
-import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
 import {
   AURORA,
@@ -21,6 +20,7 @@ import {
 import { watchConsole } from '../support/console.js';
 import { waitUntilOpen } from '../support/dialogs.js';
 import { simulateSettings } from '../support/settings.js';
+import { expect, test } from '../support/test.js';
 
 /** The address of the settings of an organization. */
 const settingsOf = ({ id }) => `/settings?organization=${id}`;

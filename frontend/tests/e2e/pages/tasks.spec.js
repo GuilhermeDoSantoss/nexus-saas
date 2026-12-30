@@ -14,7 +14,6 @@
  * What they cannot prove is that the backend enforces any of it; that is proven by the backend's
  * own suites and, end to end, by tests/e2e/runtime/tasks.spec.js.
  */
-import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
 import {
   AURORA,
@@ -29,6 +28,7 @@ import {
 import { watchConsole } from '../support/console.js';
 import { middleOf, pressAgain, pressToClose, slowDialogs } from '../support/dialogs.js';
 import { ANA, BRUNO, CARLA, DAVI, ELISA, members } from '../support/people.js';
+import { expect, test } from '../support/test.js';
 import {
   ARCHIVE_ID,
   CAMPAIGN_ID,

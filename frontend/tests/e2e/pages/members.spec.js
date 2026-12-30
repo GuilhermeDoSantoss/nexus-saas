@@ -7,7 +7,6 @@
  * What these tests cannot prove is that the backend applies the rules the screen describes; that
  * is proven by the backend's own suites and, end to end, by tests/e2e/runtime/members.spec.js.
  */
-import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
 import {
   AURORA,
@@ -36,6 +35,7 @@ import {
   members,
   simulatePeople,
 } from '../support/people.js';
+import { expect, test } from '../support/test.js';
 
 const MEMBERS = `/members?organization=${AURORA.id}`;
 
