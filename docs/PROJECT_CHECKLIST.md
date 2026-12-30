@@ -3,7 +3,7 @@
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
 > in every delivery. As of the last update `main`
-> (`b59798d`, pull requests up to 112 merged) holds the whole backend planned before payments
+> (`b6a46f5`, pull requests up to 117 merged) holds the whole backend planned before payments
 > (identity, isolation, organizations with suspension, members, invitations, projects, tasks, plans
 > and usage, audit, the partner read API, the OpenAPI 3.1 contract, HTTP abuse protection and
 > observability), the interface foundation (`WEB-01`: two pages served by the application, the
@@ -45,13 +45,15 @@
 > `d78cb9c`, pipeline green). The audited operational treatment of payments (second part of `PAY-06`)
 > was merged by pull request 115 (merge `6e93829`, on 2026-12-30 UTC, pipeline green); the formal
 > acceptance is not recorded. The end of a PRO period in the audit trail (decision D2, the last part of
-> `PAY-06`) is delivered for review.
+> `PAY-06`) was merged by pull request 116 (merge `fb1aaa1`, pipeline green), and the payment history
+> (`PAY-10`), still without a screen, by pull request 117 (merge `b6a46f5`, pipeline green), both on
+> 2026-12-30 UTC; the formal acceptance of either is not recorded.
 > No integration with a real payment provider exists yet. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2026-12-30 · **Estado do repositório:** `main` em `6e93829` (PRs até o 115
-integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-115)).
+**Última atualização:** 2026-12-30 · **Estado do repositório:** `main` em `b6a46f5` (PRs até o 117
+integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-117)).
 No merge do PR 113, 1 dos 1.600 testes de navegador tinha falhado por um defeito real da interface no
 telefone, sem relação com o conteúdo do PR; o PR 114 o corrigiu
 ([causa e correção](#verificação-da-main-depois-do-pr-113)). No merge do PR 100, 1 dos 474
@@ -110,8 +112,9 @@ PR 115, em 2026-12-30 (UTC) ([registro](#tratamento-operacional-dos-pagamentos-p
 na trilha de auditoria (decisão D2), última parte do `PAY-06`, foi integrado no PR 116, no mesmo dia
 ([registro](#fim-do-pro-na-auditoria-pay-06-decisão-d2),
 [verificação da `main`](#verificação-da-main-depois-do-pr-116)); o aceite formal não foi registrado. O histórico
-de pagamentos (`PAY-10`), só para o Proprietário e ainda sem tela, está em revisão na branch
-`feat/payment-history` ([registro](#histórico-de-pagamentos-pay-10)). Não
+de pagamentos (`PAY-10`), só para o Proprietário e ainda sem tela, foi integrado no PR 117, no mesmo dia
+([registro](#histórico-de-pagamentos-pay-10),
+[verificação da `main`](#verificação-da-main-depois-do-pr-117)); o aceite formal não foi registrado. Não
 existe integração com um provedor real, e nenhuma chamada ao PagBank foi feita.
 `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
@@ -360,7 +363,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | PAY-07 | Adapter PagBank — Pix | QR Code, copia e cola, validade, status | PAY-05, PAY-00 | `Pendente` | — |
 | PAY-08 | Adapter PagBank — crédito | Aprovação, recusa, consulta após timeout | PAY-07 | `Pendente` | — |
 | PAY-09 | Adapter PagBank — débito com 3DS | Desafio, recusa, alternativa de método | PAY-08 | `Pendente` | — |
-| PAY-10 | Histórico de pagamentos | Consulta autorizada ao OWNER | PAY-04 | `Entregue para revisão` | Em revisão na branch `feat/payment-history` ([registro](#histórico-de-pagamentos-pay-10), [desenho](architecture/PAYMENTS.md), seção 2.6). O Proprietário lista tudo o que a organização contratou, em páginas, com situação, meio, valor, datas e o identificador. Cada pagamento traz também o dinheiro que chegou e não comprou nada e o que voltou, porque a situação sozinha engana. Nenhum código que paga, nenhuma referência do provedor e nada de quem tratou. A tela é do `WEB-09` |
+| PAY-10 | Histórico de pagamentos | Consulta autorizada ao OWNER | PAY-04 | `Entregue para revisão` | **Integrado na `main` em 2026-12-30** pelo responsável (PR 117, merge `b6a46f5`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-117)). [Registro](#histórico-de-pagamentos-pay-10), [desenho](architecture/PAYMENTS.md), seção 2.6. O Proprietário lista tudo o que a organização contratou, em páginas, com situação, meio, valor, datas e o identificador. Cada pagamento traz também o dinheiro que chegou e não comprou nada e o que voltou, porque a situação sozinha engana. Nenhum código que paga, nenhuma referência do provedor e nada de quem tratou. A tela é do `WEB-09` |
 | PAY-11 | Homologação em sandbox | Três meios homologados; evidências; limitações reais | PAY-09, EXT-03, EXT-04, autorização | `Pendente` | — |
 
 ### Observability & Operations (`OBS`), Security (`SEC`), Homologation (`VAL`) — P0
@@ -2625,6 +2628,22 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 117
+
+Sobre `b6a46f5`, merge do histórico de pagamentos (`feat/payment-history`, `PAY-10`) feito pelo responsável em
+2026-12-30, às 04:53 UTC.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff 0180c78 origin/main` | Vazio: a `main` é igual ao último commit revisado no PR 117 |
+| Pipeline do commit de merge | GitHub Actions, check runs de `b6a46f5` | [`CI`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52682470361) e [`CodeQL`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52682470413): 10 de 10 com sucesso |
+| Interface | `Frontend lint, tests and build` | 1.821 testes de módulos; 1.369 testes de navegador aprovados, 233 ignorados, 0 falhas |
+| Imagem e ambiente | `Container image, vulnerability scan and smoke test` | Imagem construída e verificada; smoke test com 64 verificações `PASS` |
+| PRs abertos | `GET /pulls?state=open` | Nenhum no momento da verificação |
+
+O `PAY-10` continua `Entregue para revisão` até o aceite do responsável, incluída a decisão de mostrar no histórico o
+dinheiro que divergiu e o que voltou. Os indicadores do projeto não mudam por causa do merge.
 
 ### Verificação da `main` depois do PR 116
 
