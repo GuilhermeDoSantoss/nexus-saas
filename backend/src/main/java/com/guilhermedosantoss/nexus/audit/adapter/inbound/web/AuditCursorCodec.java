@@ -2,15 +2,12 @@ package com.guilhermedosantoss.nexus.audit.adapter.inbound.web;
 
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditCursor;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditFilter;
+import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.CursorScope;
 import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.OpaqueCursor;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
@@ -19,15 +16,13 @@ import java.util.UUID;
  * shown in epoch microseconds (the database's precision), its identifier, and a fingerprint of the
  * organization and of every filter. Kind {@code audit}.
  *
- * <p>The fingerprint (first 64 bits of the SHA-256 of the organization and filters) makes a cursor
- * reused with other filters, or in another organization, fail with {@code 400 audit.invalid_cursor}
- * instead of silently positioning a different list. It isolates nothing (Row-Level Security does)
- * and grants nothing.
+ * <p>The fingerprint ({@link CursorScope}) makes a cursor reused with other filters, or in another
+ * organization, fail with {@code 400 audit.invalid_cursor} instead of silently positioning a
+ * different list.
  */
 final class AuditCursorCodec {
 
   private static final String KIND = "audit";
-  private static final int FINGERPRINT_BYTES = 8;
 
   private AuditCursorCodec() {}
 
@@ -59,22 +54,12 @@ final class AuditCursorCodec {
   // Every filter is part of the scope, with "*" for an absent one; the values are already the
   // closed shapes or ISO instants, so the separator cannot occur inside them.
   private static String fingerprint(TenantId tenantId, AuditFilter filter) {
-    String scope =
-        String.join(
-            "/",
-            tenantId.toString(),
-            filter.action().orElse("*"),
-            filter.resourceType().orElse("*"),
-            filter.resourceId().orElse("*"),
-            filter.from().map(Instant::toString).orElse("*"),
-            filter.to().map(Instant::toString).orElse("*"));
-    try {
-      byte[] digest =
-          MessageDigest.getInstance("SHA-256").digest(scope.getBytes(StandardCharsets.UTF_8));
-      return HexFormat.of().formatHex(digest, 0, FINGERPRINT_BYTES);
-    } catch (NoSuchAlgorithmException unavailable) {
-      // Every Java platform must provide SHA-256; its absence is a broken runtime.
-      throw new IllegalStateException("SHA-256 is unavailable", unavailable);
-    }
+    return CursorScope.fingerprint(
+        tenantId.toString(),
+        filter.action().orElse("*"),
+        filter.resourceType().orElse("*"),
+        filter.resourceId().orElse("*"),
+        filter.from().map(Instant::toString).orElse("*"),
+        filter.to().map(Instant::toString).orElse("*"));
   }
 }
