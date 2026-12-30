@@ -42,13 +42,15 @@
 > payments without an outcome (first part of `PAY-06`), was merged by pull request 113, on the same day
 > (merge `6f5acb0`); the formal acceptance is not recorded. In that merge one browser test found a defect
 > of the interface that depends on when the typeface arrives, corrected by pull request 114 (merge
-> `d78cb9c`, pipeline green).
+> `d78cb9c`, pipeline green). The audited operational treatment of payments (second part of `PAY-06`)
+> was merged by pull request 115 (merge `6e93829`, on 2026-12-30 UTC, pipeline green); the formal
+> acceptance is not recorded.
 > No integration with a real payment provider exists yet. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2026-12-29 · **Estado do repositório:** `main` em `d78cb9c` (PRs até o 114
-integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-114)).
+**Última atualização:** 2026-12-30 · **Estado do repositório:** `main` em `6e93829` (PRs até o 115
+integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-115)).
 No merge do PR 113, 1 dos 1.600 testes de navegador tinha falhado por um defeito real da interface no
 telefone, sem relação com o conteúdo do PR; o PR 114 o corrigiu
 ([causa e correção](#verificação-da-main-depois-do-pr-113)). No merge do PR 100, 1 dos 474
@@ -100,7 +102,10 @@ mesmo dia ([registro](#confirmação-do-pagamento-e-ativação-do-pro-pay-04),
 [verificação da `main`](#verificação-da-main-depois-do-pr-112)); o aceite formal não foi registrado. Quem a
 dispara é a reconciliação dos pagamentos sem desfecho, primeira parte do `PAY-06`, integrada no PR 113, no
 mesmo dia ([registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte),
-[verificação da `main`](#verificação-da-main-depois-do-pr-113)); o aceite formal não foi registrado. Não
+[verificação da `main`](#verificação-da-main-depois-do-pr-113)); o aceite formal não foi registrado. O
+tratamento operacional auditado do que ela não resolve sozinha, segunda parte do `PAY-06`, foi integrado no
+PR 115, em 2026-12-30 (UTC) ([registro](#tratamento-operacional-dos-pagamentos-pay-06),
+[verificação da `main`](#verificação-da-main-depois-do-pr-115)); o aceite formal não foi registrado. Não
 existe integração com um provedor real, e nenhuma chamada ao PagBank foi feita.
 `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
@@ -345,7 +350,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | PAY-03 | Criação de cobrança (gateway simulado) | Três passos sem transação aberta em HTTP; somente OWNER | PAY-02 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 111, merge `a0a4372`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-111); [registro](#criação-de-cobranças-com-provedor-simulado-pay-03), [desenho](architecture/PAYMENTS.md)). Contratar e consultar uma cobrança, só para o Proprietário, pelo preço do servidor; nenhuma transação aberta durante a chamada; clique duplo e corrida não cobram duas vezes; uma resposta perdida bloqueia outra cobrança. O provedor é simulado, não move dinheiro e não sobe em endereço público. A contratação ainda não ativa o plano (`PAY-04`) |
 | PAY-04 | Confirmação e ativação | Transação única; ativação idempotente | PAY-03, ENT-04 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 112, merge `b59798d`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-112); [registro](#confirmação-do-pagamento-e-ativação-do-pro-pay-04), [desenho](architecture/PAYMENTS.md), seção 3). O provedor é consultado sem transação aberta; confirmação, período PRO de 30 dias e auditoria são gravados juntos ou nenhum é; doze confirmações simultâneas geram uma ativação. Pagamento duplicado, tardio ou de outro valor fica registrado e não ativa nada. Organização suspensa recebe o que pagou e continua suspensa. Quem dispara a confirmação é a reconciliação (`PAY-06`) e, depois, a notificação (`PAY-05`). O provedor é simulado |
 | PAY-05 | Notificações financeiras | Autenticidade oficial; lookup restrito; consulta autenticada antes de ativar | PAY-04, PAY-00 | `Pendente` | — |
-| PAY-06 | Reconciliação | Resultado desconhecido resolvido por consulta; sem cobrança duplicada | PAY-04 | `Em andamento` | **Primeira parte integrada na `main` em 2026-12-29** pelo responsável (PR 113, merge `6f5acb0`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-113); [registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte), [desenho](architecture/PAYMENTS.md), seção 4): uma rotina da aplicação pergunta ao provedor por todo pagamento sem desfecho, com a concorrência resolvida no banco; o Pix que ninguém pagou libera a organização; quem espera com a página aberta tem resposta em segundos; dois alertas e o [runbook](operations/runbooks/payment-without-outcome.md). **Tratamento operacional auditado em revisão** ([registro](#tratamento-operacional-dos-pagamentos-pay-06), [runbook](operations/runbooks/payment-treatment.md)): divergência, devolução, chargeback e o cartão cuja resposta se perdeu, registrados por um operador com o próprio login, sem mover dinheiro, com dois alertas novos. **Falta** a auditoria do fim do PRO, em PR próprio. O `R-20` não está incluído: aguarda decisão |
+| PAY-06 | Reconciliação | Resultado desconhecido resolvido por consulta; sem cobrança duplicada | PAY-04 | `Em andamento` | **Primeira parte integrada na `main` em 2026-12-29** pelo responsável (PR 113, merge `6f5acb0`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-113); [registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte), [desenho](architecture/PAYMENTS.md), seção 4): uma rotina da aplicação pergunta ao provedor por todo pagamento sem desfecho, com a concorrência resolvida no banco; o Pix que ninguém pagou libera a organização; quem espera com a página aberta tem resposta em segundos; dois alertas e o [runbook](operations/runbooks/payment-without-outcome.md). **Tratamento operacional auditado integrado na `main` em 2026-12-30** (UTC) pelo responsável (PR 115, merge `6e93829`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-115); [registro](#tratamento-operacional-dos-pagamentos-pay-06), [runbook](operations/runbooks/payment-treatment.md)): divergência, devolução, chargeback e o cartão cuja resposta se perdeu, registrados por um operador com o próprio login, sem mover dinheiro, com dois alertas novos. **Falta** a auditoria do fim do PRO, em PR próprio. O `R-20` não está incluído: aguarda decisão |
 | PAY-07 | Adapter PagBank — Pix | QR Code, copia e cola, validade, status | PAY-05, PAY-00 | `Pendente` | — |
 | PAY-08 | Adapter PagBank — crédito | Aprovação, recusa, consulta após timeout | PAY-07 | `Pendente` | — |
 | PAY-09 | Adapter PagBank — débito com 3DS | Desafio, recusa, alternativa de método | PAY-08 | `Pendente` | — |
@@ -2492,6 +2497,22 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 115
+
+Sobre `6e93829`, merge do tratamento operacional dos pagamentos (`feat/payment-operational-treatment`, segunda
+parte do `PAY-06`) feito pelo responsável em 2026-12-30, às 00:28 UTC.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff cf7b3e1 origin/main` | Vazio: a `main` é igual ao último commit revisado no PR 115 |
+| Pipeline do commit de merge | GitHub Actions, check runs de `6e93829` | [`CI`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52646055576) e [`CodeQL`](https://github.com/GuilhermeDoSantoss/nexus-saas/actions/runs/52646055521): 10 de 10 com sucesso |
+| Interface | `Frontend lint, tests and build` | 1.369 testes de navegador aprovados, 233 ignorados, 0 falhas |
+| Imagem e ambiente | `Container image, vulnerability scan and smoke test` | Imagem construída e verificada; smoke test com 64 verificações `PASS` |
+| PRs abertos | `GET /pulls?state=open` | Nenhum no momento da verificação |
+
+O `PAY-06` continua `Em andamento` até a auditoria automática do fim do PRO. Os indicadores do projeto não mudam
+por causa do merge.
 
 ### Verificação da `main` depois do PR 114
 
