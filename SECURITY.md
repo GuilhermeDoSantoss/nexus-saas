@@ -59,12 +59,17 @@ está planejado e ainda não existe fica em
 
 | Controle | Onde |
 |---|---|
-| HTTP deny-by-default; apenas probes de saúde são públicas | `backend/.../bootstrap/security/HttpSecurityConfiguration.java` e seus testes de integração |
+| HTTP deny-by-default: rota não declarada é negada, e as que dispensam sessão são uma lista fechada (saúde, páginas e assets da interface, login e a notificação do provedor de pagamento, que tem autenticação própria) | `backend/.../bootstrap/security/HttpSecurityConfiguration.java` e seus testes de integração |
+| Login pelo provedor de identidade (OIDC com PKCE), com a sessão no servidor e cookie `HttpOnly`; nenhum token chega ao JavaScript; token CSRF nas mutações do navegador | [Sessão do navegador](docs/security/BROWSER_SESSION.md) |
+| Isolamento entre organizações com Row-Level Security forçada em toda tabela de organização, e contexto definido por transação | [Garantia de isolamento](docs/architecture/ISOLATION_ASSURANCE.md) |
+| Controle de acesso por papel, centralizado no backend e negado por padrão | [Matriz de acesso](docs/product/ACCESS_CONTROL_MATRIX.md), [evidências de autorização](docs/security/AUTHORIZATION_EVIDENCE.md) |
+| Limite de requisições por identidade, organização e integração | [Limitação de taxa](docs/security/RATE_LIMITING.md) |
+| Trilha de auditoria somente de inserção, sem dado sensível | [Auditoria](docs/architecture/AUDIT.md) |
 | Validação de JWT (assinatura, expiração, emissor e audiência) na API de integração | Mesmo arquivo; `HttpSecurityIntegrationTest` |
 | Role de banco de runtime sem `SUPERUSER`, sem `BYPASSRLS`, sem propriedade de objetos e sem DDL; role de migrations separada | `infra/postgres/init/`, `DatabaseFoundationIntegrationTest` |
 | Dependências travadas (lockfiles em modo estrito), imagens por tag e digest, ações por SHA | `backend/*.lockfile`, `versions.lock`, `InfrastructureImagePinningTest` |
 | Varredura de segredos, de dependências, de imagem e análise estática no pipeline | `.github/workflows/ci.yml`, `.github/workflows/codeql.yml` |
 | Container da aplicação sem root, com filesystem somente leitura e sem capabilities | `Dockerfile`, `compose.yaml` |
 
-Isolamento entre organizações (Row-Level Security), autenticação de usuários por sessão e
-controle de acesso por papel **ainda não estão implementados**.
+Os meios de pagamento reais ainda não estão implementados: só existe um provedor simulado, e a
+aplicação se recusa a subir com ele quando o endereço público não é o de um laboratório.

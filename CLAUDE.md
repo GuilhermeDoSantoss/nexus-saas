@@ -252,9 +252,9 @@ evidências, alternativas, impactos e recomendação, e aguarda decisão.
 ## 11. Limitações de ambiente
 
 A máquina de desenvolvimento de referência tem 4 GB de RAM. O `compose.yaml` da raiz sobe por
-padrão apenas o conjunto core (PostgreSQL, Keycloak, aplicação), com limites de memória; os
-profiles opcionais do Compose são `integration` (Redis, RabbitMQ e worker — P1) e
-`observability`. Não confundir com os profiles do Spring: `dev` (execução local) e `integration`
+padrão apenas o conjunto core (PostgreSQL, Keycloak, job de migração e aplicação), com limites de
+memória; o único profile opcional do Compose hoje é `observability` (o profile `integration`, com
+RabbitMQ e worker, só passa a existir com o P1). Não confundir com os profiles do Spring: `dev` (execução local) e `integration`
 (testes de integração). Suítes pesadas rodam em CI. Nunca
 reduzir silenciosamente a qualidade dos testes: informar o que rodou localmente, o que rodou
 remotamente e o que ficou pendente.

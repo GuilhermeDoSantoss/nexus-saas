@@ -1,6 +1,6 @@
-%% Nexus SaaS - machine-to-machine authentication next to the human login, with scopes and the
-%% organization boundary of service principal links (IAM-05, ADR-016).
-%% Backed by: infra/keycloak/realm/nexus-realm.json,
+%% Nexus SaaS - autenticação entre sistemas ao lado do login humano, com os scopes e o limite de
+%% organização do vínculo do service principal (IAM-05, ADR-016).
+%% Sustentado por: infra/keycloak/realm/nexus-realm.json,
 %% backend/src/main/java/com/guilhermedosantoss/nexus/bootstrap/security/HttpSecurityConfiguration.java,
 %% bootstrap/security/IntegrationRouteCatalog.java, bootstrap/security/IntegrationScope.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/security/IntegrationScopeAuthorizationIntegrationTest.java,
@@ -8,8 +8,9 @@
 %% backend/src/main/resources/db/changelog/organizations/service-principal-links.sql,
 %% access/adapter/inbound/web/IntegrationAccessArgumentResolver.java,
 %% access/application/usecase/DefaultIntegrationAccessResolver.java,
-%% backend/src/test/java/com/guilhermedosantoss/nexus/access/adapter/inbound/web/IntegrationAccessHttpIntegrationTest.java.
-%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+%% backend/src/test/java/com/guilhermedosantoss/nexus/access/adapter/inbound/web/IntegrationAccessHttpIntegrationTest.java,
+%% projects/application/usecase/*ForIntegrationUseCase.java, docs/architecture/INTEGRATION_API.md.
+%% Cores e estilos de borda vêm de theme/<tema>.classes.mmd: nunca escrever uma cor aqui.
 flowchart TB
   accTitle: Integração entre sistemas e acesso humano
   accDescr {
@@ -22,9 +23,9 @@ flowchart TB
     audiência, e só abre uma operação declarada que exija um scope que o token tenha; todo o
     resto recebe 403, e um cookie não autentica ninguém ali. A organização da rota é conferida,
     a cada requisição, contra o vínculo do sistema com uma única organização, gravado pelo
-    operador; sem vínculo ativo, 404, e uma claim de tenant no token não conta. Planejado: as
-    operações de negócio; até a primeira ser declarada, mesmo um token com todos os scopes e
-    vinculado recebe 403.
+    operador; sem vínculo ativo, 404, e uma claim de tenant no token não conta. As operações de
+    negócio, implementadas, são só leituras: projetos e tarefas de uma organização, em transação
+    somente leitura. Nenhuma escrita é declarada, e qualquer outra rota recebe 403.
   }
 
   person["`**Pessoa**<br/>navegador`"]
@@ -38,12 +39,12 @@ flowchart TB
   token["`**Access token mínimo**<br/>aud nexus-api, azp, scope<br/>sem papéis, sem IP, sem e-mail`"]
   api["`**/api/v1 (Resource Server)**<br/>assinatura, exp, iss, aud<br/>scope exato por operação declarada<br/>resto: 403 · cookie: ignorado`"]
   binding["`**Vínculo com a organização**<br/>um vínculo ativo por service principal<br/>organização da rota conferida a cada requisição<br/>sem vínculo: 404 · claim de tenant ignorada`"]
-  business["`**Operações de negócio**<br/>ler projetos e tarefas<br/>de uma organização`"]
+  business["`**Operações de negócio**<br/>ler projetos e tarefas da organização<br/>transação somente leitura, nenhuma escrita`"]
   note1["o scope diz o que o sistema pode fazer;<br/>o vínculo diz em qual organização"]
 
-  subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
+  subgraph legend["Legenda"]
     direction LR
-    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendPerson["Pessoa ou sistema"] ~~~ legendExternal["Sistema externo"]
+    legendImplemented["Implementado"] ~~~ legendPerson["Pessoa ou sistema"] ~~~ legendExternal["Sistema externo"]
   end
 
   person --> browserLogin
@@ -54,12 +55,11 @@ flowchart TB
   keycloak --> token
   token --> api
   api --> binding
-  binding -.-> business
+  binding --> business
   business ~~~ note1
   note1 ~~~ legend
 
-  class browserLogin,browserSurface,credentials,token,api,binding,legendImplemented implemented
-  class business,legendPlanned planned
+  class browserLogin,browserSurface,credentials,token,api,binding,business,legendImplemented implemented
   class person,partner,legendPerson person
   class keycloak,legendExternal external
   class note1 note

@@ -31,8 +31,9 @@ Limites, declarados para não superestimar a evidência:
   Spring Boot foram lidos do código-fonte da documentação na tag da release, não do site.
   `developer.pagbank.com.br` foi liberado depois, em ambiente dedicado, e a validação documental
   do contrato está no [ADR-007](../adr/ADR-007-payment-integration-strategy.md).
-- Digests só foram coletados para as imagens efetivamente usadas (seção 7.3). As imagens P1 e de
-  observabilidade da seção 2.4 continuam apenas com a tag verificada.
+- Digests só foram coletados para as imagens efetivamente usadas (seção 7.3). As imagens P1 da
+  seção 2.4 (Redis e RabbitMQ) continuam apenas com a tag verificada; as de observabilidade
+  entraram em uso em 2026-12-26 (`OBS-03`), com digest no `versions.lock`.
 - CVEs: analisados com Trivy apenas para o que existe (lockfiles do Gradle, Dockerfile e imagem do
   backend — seção 7.6). CodeQL só roda no GitHub: a análise executou com sucesso e publicou três
   alertas altos, todos sobre CSRF desabilitado por desenho (seção 7.7).
@@ -70,7 +71,7 @@ Limites, declarados para não superestimar a evidência:
 | Testcontainers | 2.0.5 (BOM) | Major 2 confirmado no build (`testcontainers-postgresql`, `org.testcontainers.postgresql.PostgreSQLContainer`) |
 | ArchUnit | 1.5.1 (2026-09-25) | Não gerenciado pelo BOM. Usado como biblioteca (`archunit`), sem o engine JUnit 5 próprio; confirmado com JUnit 6 |
 | Playwright | 1.66.1 no registro; **em uso: 1.63.0** (`@playwright/test`) | Node ≥ 20. A 1.63.0 é a versão cujo Chromium está disponível no ambiente em que a interface foi desenvolvida; a imagem oficial da mesma versão, fixada por digest, roda no pipeline. Subir a versão é mudança comum de `package.json`, lockfile e imagem |
-| k6 | imagem `grafana/k6` 1.8.3 | — |
+| k6 | imagem `grafana/k6` 1.8.3 no registro; **em uso: 2.4.0** | Medição de carga (`VAL-02`), por digest no `versions.lock` |
 
 ### 2.3 Frontend
 
@@ -111,11 +112,11 @@ construída e servida: [interface web](WEB_FRONTEND.md).
 | Eclipse Temurin | 21 | `eclipse-temurin:21.0.13.1_2-jre-noble` | Em uso no runtime. A variante Alpine foi descartada por achados de segurança (seção 7.6) |
 | Redis (P1) | 8.x | `redis:8.12.2-alpine` | — |
 | RabbitMQ (P1) | 4.x | `rabbitmq:4.4.2-management-alpine` | — |
-| OTel Collector | — | `otel/opentelemetry-collector-contrib:0.167.0` | — |
-| Prometheus | — | `prom/prometheus:v3.17.0` | — |
-| Grafana | — | `grafana/grafana:13.4.0` | — |
-| Tempo | — | `grafana/tempo:2.10.11` | — |
-| Loki | — | `grafana/loki:3.7.11` | — |
+| OTel Collector | — | `otel/opentelemetry-collector-contrib:0.167.0` | Em uso, no profile `observability` |
+| Prometheus | — | `prom/prometheus:v3.17.0` | Em uso, no profile `observability` |
+| Grafana | — | `grafana/grafana:13.4.0` | Em uso: **12.4.18**, no profile `observability` (seção 7.6, item 4) |
+| Tempo | — | `grafana/tempo:2.10.11` | Em uso, no profile `observability` |
+| Loki | — | `grafana/loki:3.7.11` | Em uso, no profile `observability` |
 
 ## 3. Ambiente em que a verificação foi feita
 
@@ -160,8 +161,9 @@ plugin) para que upgrades do Spotless não reformatem o repositório por acident
 ### 4.4 Jackson 3
 
 O Boot 4 usa Jackson 3 por padrão. Bibliotecas de terceiros que ainda dependam de Jackson 2 podem
-coexistir (o BOM gerencia ambos), mas a serialização dos DTOs de transporte e do `jsonb` de
-auditoria deve ser testada explicitamente.
+coexistir (o BOM gerencia ambos), mas a serialização dos DTOs de transporte deve ser testada
+explicitamente. O `jsonb` de auditoria, previsto no início, não existe: a trilha usa colunas tipadas
+([auditoria](AUDIT.md)).
 
 ### 4.5 Testcontainers 2 e JUnit 6
 
@@ -243,7 +245,7 @@ substitui** os lockfiles nativos, que são a fonte que o build realmente impõe:
 
 | Arquivo | O que trava | Como é imposto |
 |---|---|---|
-| `backend/gradle.lockfile` | 131 coordenadas de todas as configurações do módulo | `LockMode.STRICT`: resolução diferente falha o build |
+| `backend/gradle.lockfile` | Todas as dependências, diretas e transitivas, de todas as configurações do módulo | `LockMode.STRICT`: resolução diferente falha o build |
 | `backend/buildscript-gradle.lockfile` | Classpath dos plugins | Idem |
 | `settings-gradle.lockfile` | Classpath do `settings` | Idem |
 | `gradle/wrapper/gradle-wrapper.properties` | Distribuição do Gradle e seu SHA-256 | O wrapper recusa um download com checksum diferente |
@@ -335,6 +337,10 @@ contra a página oficial de checksums continua recomendado em uma rede sem restr
 | Scanner de segredos (CI) | `zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f` |
 | Scanner de vulnerabilidades (CI) | `aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36` |
 | Builder da imagem (CI, BuildKit) | `moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c` |
+
+Entraram depois, com a capacidade que as usa: as imagens do frontend (`node`, `playwright`,
+`WEB-01`), do k6 (`VAL-02`) e do profile `observability` (`OBS-03`). A lista completa, com os digests
+em vigor, é a seção `[images]` do [`versions.lock`](../../versions.lock).
 
 O Testcontainers baixa ainda `testcontainers/ryuk:0.14.0`, escolhido pela biblioteca e não fixado
 por digest pelo projeto (limitação aceita: imagem auxiliar de teste, nunca implantada).
@@ -457,11 +463,11 @@ verificações embutidas foram as usadas localmente; CodeQL só roda no GitHub (
 - **Alertas do CodeQL:** a API de code scanning responde 403 para a integração da sessão. Os
   alertas foram lidos pelas anotações do check `CodeQL` e pelos comentários de revisão do bot:
   três alertas altos, "Disabled Spring CSRF protection", um por cadeia de
-  `HttpSecurityConfiguration`. Triagem: comportamento intencional — nenhuma cadeia usa cookie ou
-  sessão, e habilitar CSRF criaria sessão para POST anônimo (seção 4.8, `R-12`). A consulta não
-  foi excluída nem o código contornado: a dispensa, com justificativa, cabe ao responsável pelo
-  repositório (`EXT-07`). Sem acesso à lista completa, não se afirma que não existem outros
-  alertas. Revisão por cadeia, testes e tripwire em
+  `HttpSecurityConfiguration`. Triagem: comportamento intencional — nenhuma das três cadeias usa
+  cookie ou sessão (a do navegador, que usa, tem CSRF), e habilitar CSRF nelas criaria sessão para
+  POST anônimo (seção 4.8, `R-12`). A consulta não foi excluída nem o código contornado: a
+  dispensa, com justificativa, cabe ao responsável pelo repositório (`EXT-07`). Sem acesso à lista
+  completa, não se afirma que não existem outros alertas. Revisão por cadeia, testes e tripwire em
   [`HTTP_SECURITY_CHAINS.md`](../security/HTTP_SECURITY_CHAINS.md).
 - **Máquina de 4 GB:** nenhum comando foi executado no notebook alvo.
 - **Arquitetura arm64:** as imagens são multi-arquitetura, mas só `linux/amd64` foi executado.
@@ -475,7 +481,7 @@ Dois limites com papéis diferentes, aplicados em lugares diferentes:
 
 | Limite | Onde | Valor | O que corta | Resposta |
 |---|---|---|---|---|
-| `lock_timeout` | `set local` nos adapters com contenção esperada (reserva de quota, administração de membros, alteração e arquivamento de projeto) | 5 s | Só a **espera por um lock** | `55P03` → `CannotAcquireLockException` → `503` |
+| `lock_timeout` | `set local` nos adapters com contenção esperada (reserva de quota, administração de membros, alteração e arquivamento de projeto, registro do fim de um período PRO) | 5 s | Só a **espera por um lock** | `55P03` → `CannotAcquireLockException` → `503` |
 | `statement_timeout` | Parâmetro de inicialização do pool de runtime (`spring.datasource.hikari.data-source-properties.options`), padrão de sessão de toda conexão do pool | 8 s (`NEXUS_DB_STATEMENT_TIMEOUT`) | **Qualquer instrução**, incluindo o tempo em que esperou lock | `57014` → `TransientDataAccessException` → `503` |
 
 **Por que padrão de sessão do pool, e não `set local` no executor de transação.** O limite vale

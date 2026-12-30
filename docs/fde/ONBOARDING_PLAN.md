@@ -24,6 +24,7 @@
 |---|---|---|
 | Ambiente de homologação do Nexus disponível e homologado | Engenharia | [HOMOLOGATION_PLAN.md](HOMOLOGATION_PLAN.md) com critérios de saída atendidos |
 | Lista de pessoas com e-mail e papel proposto | Ponto focal do cliente | Planilha de papéis aprovada pelo OWNER |
+| Contas das pessoas no Keycloak do Nexus, com e-mail verificado. Não há autocadastro: quem opera o ambiente as cria | Engenharia (IAM) | Login de cada pessoa. Sem e-mail verificado, o convite não é aceito (`GOV-30`) |
 | Lista de projetos ativos com equipe e tarefas abertas | Gerentes / coordenadores | Inventário de migração preenchido |
 | Forma de entrega dos convites definida | Engenharia (ACC) | Procedimento documentado para o ambiente de demonstração |
 | Credenciais de sandbox do provedor de pagamento configuradas | Engenharia (PAY) | Smoke de checkout em sandbox |
@@ -35,7 +36,7 @@ Duração-alvo: **5 dias úteis** entre kick-off e go-live.
 | # | Passo | O que acontece | Responsável | Saída |
 |---|---|---|---|---|
 | 1 | Kick-off | Confirmar objetivos, metas de sucesso, data de corte e questões abertas do discovery | Marina, Caio, FDE | Ata com metas e data de corte |
-| 2 | Identidade | Marina e Caio criam suas contas no Keycloak do Nexus | Marina, Caio | Dois logins funcionando |
+| 2 | Identidade | Marina e Caio entram com as contas criadas para eles no Keycloak do Nexus (seção 2) | Marina, Caio | Dois logins funcionando |
 | 3 | Provisionamento | Marina cria a organização `lume-digital`; plano FREE atribuído automaticamente | Marina | Organização ativa, Marina como OWNER |
 | 4 | Papéis | Caio é convidado como ADMIN; em seguida convida gerentes (MANAGER) e equipe (MEMBER) | Marina, Caio | Convites aceitos pelos internos |
 | 5 | Piloto | Bianca cria o projeto de um job real, atribui a equipe e cadastra as tarefas abertas | Bianca | Primeiro projeto em uso |
@@ -84,7 +85,7 @@ conformidade e integração.
 | 5 | Papéis | Paulo e Sônia convidados como ADMIN; Paulo convida coordenadores (MANAGER), analistas (MEMBER) e qualidade (VIEWER) conforme planilha de papéis aprovada | Roberto, Paulo | Memberships conforme a planilha de papéis |
 | 6 | Credencial de integração | Registro do service principal do SGC, vinculado ao tenant, com escopos mínimos; segredo entregue por canal seguro a Otávio | Engenharia (IAM), Otávio | Credencial de homologação ativa |
 | 7 | Contrato piloto | Denise cria o projeto do contrato piloto, atribui a equipe e cadastra as tarefas abertas | Denise | Primeiro contrato em uso |
-| 8 | Conector do SGC | Otávio implementa criação e consulta de tarefas pela API em homologação, com tratamento de erro e retentativa | Otávio, FDE | Casos UAT-VERT-07 e UAT-VERT-08 executáveis |
+| 8 | Conector do SGC | Otávio implementa a consulta de projetos e tarefas pela API em homologação, com tratamento de erro e retentativa. O SGC não cria tarefas no P0 (`GOV-34`) | Otávio, FDE | Casos UAT-VERT-07 e UAT-VERT-08 executáveis |
 | 9 | Migração por contrato | Demais contratos migrados um a um, em ordem definida no kick-off; a planilha de cada contrato passa a leitura ao final | Coordenadores, Paulo | Contratos ativos migrados |
 | 10 | Auditoria | Fechamento simulado: Paulo consulta a trilha para responder às perguntas de Sônia | Paulo, Sônia | Roteiro de consulta validado |
 | 11 | Treinamento | Sessões por perfil: administração (45 min), coordenação (45 min), execução (20 min por contrato) | FDE, Paulo | Lista de presença e dúvidas registradas |
@@ -98,7 +99,7 @@ conformidade e integração.
 - [ ] Nenhum analista atribuído a contrato em que não atua.
 - [ ] Ao menos dois OWNERs **ou** risco de OWNER único aceito formalmente por Roberto.
 - [ ] Credencial do SGC com escopos mínimos; segredo fora de repositórios e de e-mails.
-- [ ] Conector do SGC trata `401`, `403`, `404`, `409`, `412`, `429` e `5xx` conforme
+- [ ] Conector do SGC trata `400`, `401`, `403`, `404`, `429` e `5xx` conforme
       [SOLUTION_DESIGN.md](SOLUTION_DESIGN.md#34-tratamento-de-erros-no-conector).
 - [ ] Roteiro de consulta de auditoria validado por Sônia.
 - [ ] Checklist de desligamento inclui "revogar membership no Nexus".
@@ -111,7 +112,7 @@ conformidade e integração.
 |---|---|
 | Controller não aceita o contorno de pagamento | Decisão no kick-off (passo 1); sem decisão, o passo 4 não ocorre |
 | Débito com 3DS indisponível em sandbox ou recusado pelo emissor de teste | Homologar crédito como método principal; registrar a limitação real encontrada |
-| Conector do SGC duplica tarefas em retentativas | Definir idempotência antes do passo 8; até lá, o conector consulta antes de recriar |
+| Coordenadores não registram as ordens de serviço, que o SGC não cria no P0 (`GOV-34`) | Combinar no kick-off quem registra cada ordem. Se a escrita for aprovada (`GOV-45`), definir a idempotência antes de o conector criar tarefas, para uma retentativa não as duplicar |
 | Operação afetada na migração | Migração contrato a contrato, começando pelo de menor criticidade |
 | OWNER único indisponível | Segundo OWNER ou aceite formal do risco |
 
@@ -126,7 +127,7 @@ aceite (aceite simulado).
 | Item da planilha | Tratamento |
 |---|---|
 | Projeto ativo | Recriado manualmente como projeto |
-| Tarefa aberta | Recriada manualmente (ou pela API M2M, no caso do SGC) |
+| Tarefa aberta | Recriada manualmente, inclusive na Vértice: a API de integração só lê no P0 (`GOV-34`) |
 | Responsável | Atribuído após o aceite do convite |
 | Projeto concluído | **Não migrado**; permanece na planilha em leitura |
 | Histórico de alterações | **Não migrado**; a trilha de auditoria começa no go-live |

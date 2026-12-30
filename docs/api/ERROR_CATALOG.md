@@ -121,8 +121,8 @@ São três páginas, e a escolha segue o que a pessoa pode fazer, não o motivo 
 | `/problems/internal-error` | Internal server error | `500` | Defeito. O corpo traz apenas um texto fixo e o `correlationId` |
 | `/problems/service-unavailable` | Service unavailable | `503` | Dependência temporariamente indisponível; repetir a requisição é adequado |
 
-Status `4xx` sem linha própria, informado pelo container ou pelo framework (por exemplo `431`,
-cabeçalhos grandes demais), mantém o status original e usa o tipo padrão da RFC: `about:blank`, com `title` igual à
+Status `4xx` sem linha própria, informado pelo container ou pelo framework (por exemplo `431`),
+mantém o status original e usa o tipo padrão da RFC: `about:blank`, com `title` igual à
 frase do status (`Client error` quando o código não tem frase registrada) e `code`
 `request.rejected`. `type` e `title` são escritos explicitamente: o documento tem os mesmos membros
 em todo erro.

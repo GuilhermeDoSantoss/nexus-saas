@@ -4,7 +4,7 @@
 > `Membership`s. Each organization owns its invitations, subscription, usage counter, projects,
 > tasks, payments and audit events. Aggregates are small and each belongs to exactly one module.
 
-Status: Proposta — conciliada com o Blueprint v3.1 em 2026-12-20; sem código de domínio.
+Status: implementado nos módulos P0 — conciliado com o Blueprint v3.1 em 2026-12-20.
 
 ## 1. Entidades e relacionamentos
 
@@ -17,7 +17,6 @@ classDiagram
         IdentityId id
         issuer
         subject
-        email
         displayName
     }
     class Organization {
@@ -109,13 +108,13 @@ classDiagram
     Project "1" *-- "0..*" ProjectMember : atribui
     ProjectMember "0..*" --> "1" Membership : refere
     Project "1" --> "0..*" Task : contém
-    Task "0..*" --> "0..1" Membership : responsável
+    Task "0..*" --> "0..1" ProjectMember : responsável
     Organization "1" --> "0..*" Payment : paga
     Payment "0..*" --> "1" Membership : solicitado por OWNER
     Payment "0..*" --> "1" Plan : contrata
     Payment "1" --> "0..1" Subscription : ativa
     Organization "1" --> "0..*" AuditEvent : registra
-    AuditEvent "0..*" --> "1" Identity : ator
+    AuditEvent "0..*" --> "0..1" Identity : ator, quando é uma pessoa
 ```
 
 ## 2. Fronteiras de aggregates por módulo
@@ -154,13 +153,12 @@ flowchart TB
     subscription -. "por tenant id" .-> organization
     usage -. "por tenant id" .-> organization
     project -. "por identidade" .-> membership
-    task -. "por id" .-> project
-    task -. "por identidade" .-> membership
+    task -. "por id; responsável é participante" .-> project
     payment -. "por identidade" .-> membership
     payment -. "por código" .-> plan
     subscription -. "por id" .-> payment
-    auditEvent -. "por id" .-> identity
-    matrix -. "consulta por porta" .-> membership
+    auditEvent -. "por valor" .-> identity
+    matrix -. "consulta por use case" .-> membership
 ```
 
 As referências entre aggregates são **por identificador** (linhas tracejadas), nunca por objeto.
@@ -170,7 +168,7 @@ Um aggregate é carregado, alterado e persistido como unidade por seu próprio r
 
 | Conceito | Definição | Módulo dono |
 |---|---|---|
-| Identity | Pessoa ou service principal autenticado, identificado globalmente por `issuer` + `subject` do provedor de identidade. Não pertence a um tenant. | `organizations` |
+| Identity | Pessoa autenticada, identificada globalmente por `issuer` + `subject` do provedor de identidade. Não pertence a um tenant. Um service principal não é uma identidade: tem vínculo próprio com a organização, em `service_principal_links` ([ADR-016](../../adr/ADR-016-service-principal-links.md)). | `organizations` |
 | Organization | A empresa cliente; nos dados, o **tenant** (tabela `tenants`). Seu identificador é o tenant ID. Estados `ACTIVE` e `SUSPENDED`. | `organizations` |
 | Membership | Vínculo entre uma identidade e uma organização, com exatamente um papel (`OWNER`, `ADMIN`, `MANAGER`, `MEMBER`, `VIEWER`). Identificada pelo par tenant + identidade. | `organizations` |
 | Invitation | Convite de uso único para um destinatário pretendido, com expiração e papel de entrada. Só o hash do token é armazenado. | `organizations` |
@@ -181,7 +179,7 @@ Um aggregate é carregado, alterado e persistido como unidade por seu próprio r
 | Project | Unidade de trabalho da organização; `ACTIVE` ou `ARCHIVED`. Inclui a lista de membros atribuídos. | `projects` |
 | Task | Item de trabalho de um projeto, com responsável opcional e máquina de estados. | `projects` |
 | Payment | Cobrança de contratação do PRO: valor, método, estado, referência do provedor e período contratado. | `payments` |
-| AuditEvent | Registro imutável de uma ação de negócio: quem, o quê, sobre qual recurso, quando. | `audit` |
+| AuditEvent | Registro imutável de uma ação de negócio: quem, o quê, sobre qual recurso, quando. Quem agiu é uma pessoa, um operador da plataforma ou o próprio sistema. | `audit` |
 
 ## Regras e invariantes representadas
 
@@ -191,12 +189,12 @@ Um aggregate é carregado, alterado e persistido como unidade por seu próprio r
   rebaixado).
 - Toda organização tem **exatamente uma** linha de `Usage` e **exatamente uma** assinatura
   vigente em qualquer instante.
-- Uma tarefa pertence a **um** projeto do **mesmo** tenant; seu responsável, quando existe, é
-  uma membership do mesmo tenant.
+- Uma tarefa pertence a **um** projeto do **mesmo** tenant; seu responsável, quando existe, é um
+  participante desse projeto (`ProjectMember`).
 - Um pagamento confirmado ativa **no máximo uma** assinatura PRO.
 - `AuditEvent` nunca é alterado nem removido.
 
-## Decisões de modelagem (proposta, a confirmar)
+## Decisões de modelagem
 
 | Decisão | Justificativa | Alternativa descartada |
 |---|---|---|

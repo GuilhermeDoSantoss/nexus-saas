@@ -1,8 +1,9 @@
 # Modelo de ameaças
 
 > **Summary (EN):** STRIDE-based threat model. It lists assets, trust boundaries, threats and
-> controls. The "Status" column names the test that proves each implemented control. Threats of the
-> payment module, the web pages and the P1 capabilities are not covered by any control yet.
+> controls. The "Status" column names the test that proves each implemented control. The controls of
+> the payment module are proven with a simulated provider only. Threats of the checkout page and of the
+> P1 capabilities are not covered by any control yet.
 
 Status: **revisado em 2026-12-26 contra o backend existente.** Até essa revisão a coluna de status
 ainda dizia "Planejado" para controles já implementados. Revisar a cada capacidade entregue e sempre
@@ -17,7 +18,8 @@ contratação sobre o provedor simulado (`PAY-03`); na mesma data a T-15 foi rev
 acrescentadas, com a reconciliação (`PAY-06`), e a T-43 foi revista e a T-44 acrescentada, com o tratamento
 por um operador (`PAY-06`). Em 2026-12-30 a T-42 foi revista, com a rotina que registra o fim do PRO (`PAY-06`), e a T-13, a T-15, a
 T-29, a T-42 e a T-43, com as notificações do provedor (`PAY-05`), que acrescentaram a T-45.
-Fora do que está coberto: a página de checkout (T-28 e parte da T-29), as telas de produto que ainda não existem (parte da T-09 e da T-35) e P1 (T-24 a T-27).
+Fora do que está coberto: a página de checkout (T-28 e parte da T-29), a revisão das telas de produto
+prevista no `WEB-11` (parte da T-09 e da T-35) e P1 (T-24 a T-27).
 
 ## 1. Ativos
 
@@ -117,8 +119,10 @@ para o banco: por isso existe RLS.
 - TLS é terminado em um proxy à frente da aplicação fora do desenvolvimento local.
 - O provedor de pagamento é confiável quando consultado com a credencial do Nexus; qualquer
   mensagem recebida dele sem essa consulta não é.
-- Quem tem acesso de superusuário ao banco está fora do escopo do RLS; a suspensão de organizações,
-  única operação de rotina do operador, não usa esse acesso (T-30). Na aplicação, o operador da plataforma **não tem acesso implícito** a dados de tenant (Blueprint v3.1): não
+- Quem tem acesso de superusuário ao banco está fora do escopo do RLS; as operações de rotina do
+  operador, a suspensão de organizações (T-30) e o tratamento de pagamentos (T-44), não usam esse
+  acesso. Na aplicação, o operador da plataforma **não tem acesso implícito** a dados de tenant
+  (Blueprint v3.1): não
   existe papel de plataforma, e o acesso a uma organização exige membership (ADR-005).
 
 ## 5. Manutenção

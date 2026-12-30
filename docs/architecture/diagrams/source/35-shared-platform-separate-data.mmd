@@ -1,16 +1,17 @@
-%% Nexus SaaS - simplified view: two companies on one platform without sharing data.
-%% Backed by: docs/architecture/TENANT_ROW_LEVEL_SECURITY.md,
-%% backend/src/test/java/com/guilhermedosantoss/nexus/shared/adapter/outbound/persistence/TenantRowLevelSecurityIntegrationTest.java.
-%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+%% Nexus SaaS - visão simplificada: duas empresas na mesma plataforma, sem compartilhar dados.
+%% Sustentado por: docs/architecture/TENANT_ROW_LEVEL_SECURITY.md,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/shared/adapter/outbound/persistence/TenantRowLevelSecurityIntegrationTest.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/shared/adapter/outbound/persistence/BusinessTablesIsolationIntegrationTest.java.
+%% Cores e estilos de borda vêm de theme/<tema>.classes.mmd: nunca escrever uma cor aqui.
 flowchart TB
   accTitle: Duas empresas, uma plataforma, dados separados
   accDescr {
     A Empresa A e a Empresa B usam a mesma plataforma e o mesmo banco de dados. Cada
     pedido chega marcado com a empresa de quem pede. Quem decide quais linhas voltam é o
     próprio banco: ele entrega só as linhas daquela empresa e recusa gravar dados em nome
-    de outra, mesmo que uma consulta da aplicação esqueça de filtrar. A regra no banco está
-    implementada e provada com tabelas de teste; os dados de negócio das empresas estão
-    planejados.
+    de outra, mesmo que uma consulta da aplicação esqueça de filtrar. A regra está
+    implementada e provada com os dados de negócio: projetos, tarefas, membros, planos e
+    pagamentos.
   }
 
   subgraph companies["Duas empresas"]
@@ -33,7 +34,7 @@ flowchart TB
 
   subgraph legend["Legenda"]
     direction LR
-    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendOutcome["Contexto"]
+    legendImplemented["Implementado"] ~~~ legendOutcome["Contexto"]
   end
 
   companies -->|"cada pedido marcado com a empresa"| platform
@@ -41,8 +42,7 @@ flowchart TB
   database ~~~ noteRule
   noteRule ~~~ legend
 
-  class rule,legendImplemented implemented
-  class dataA,dataB,legendPlanned planned
+  class rule,dataA,dataB,legendImplemented implemented
   class companyA,companyB,platform,legendOutcome neutral
   class noteRule note
   class database,companies boundary

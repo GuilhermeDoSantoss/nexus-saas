@@ -26,7 +26,7 @@ aceite, e deixar explícito o que o produto **não** atende no P0.
 | Dor dominante | Confidencialidade entre clientes e prazos | Segregação de funções e rastreabilidade |
 | Plano esperado | FREE → PRO em poucas semanas | PRO desde o início da operação |
 | Meio de pagamento | Pix | Cartão corporativo (crédito; débito com 3DS como alternativa) |
-| Integração | Nenhuma no P0 | Sistema interno fictício via API M2M (`/api/v1`) |
+| Integração | Nenhuma no P0 | Sistema interno fictício via API M2M (`/api/v1`), somente leitura no P0 |
 
 ## 3. Artefatos
 
@@ -96,5 +96,6 @@ Resumo das necessidades que o P0 não cobre (detalhe e contorno em
 | Auditor com leitura da trilha sem privilégios de ADMIN | Vértice | Segregação de funções incompleta | Consulta acompanhada por ADMIN; avaliar com ABAC (P2) |
 | Importação da planilha existente | Ambas | Migração manual | Migração assistida apenas dos itens ativos |
 | SSO com o provedor de identidade corporativo | Vértice | Segunda credencial para os usuários | Contas no Keycloak do Nexus |
-| Prazo (data de entrega) por tarefa e alerta de atraso | Lume | Controle de prazo fora do produto | Convenção no título/descrição; decisão de produto pendente |
+| Alerta de atraso de tarefa (o prazo por tarefa é atendido, `GOV-13`) | Lume | Ninguém é avisado do atraso | Acompanhar as tarefas atrasadas no painel |
+| Criação de tarefas pelo sistema interno: metade de VERT-FR-07, não atendida no P0 (`GOV-34`; confirmação do responsável pendente em `GOV-45`) | Vértice | Ordens de serviço continuam digitadas no Nexus | Coordenador cria a tarefa; o sistema interno consulta o estado |
 | Notificação de mudança para o sistema interno | Vértice | Integração por consulta periódica | Polling pela API M2M até os webhooks P1 |

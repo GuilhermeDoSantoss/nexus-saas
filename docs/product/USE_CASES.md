@@ -1,8 +1,9 @@
 # Catálogo de casos de uso — Nexus SaaS
 
-> **Summary (EN):** Catalogue of business use cases mapped one-to-one to application use case
-> names (`CreateOrganizationUseCase`, `InviteMemberUseCase`, `CreatePaymentUseCase`, ...). Each
-> entry lists actor, preconditions, main flow, alternative flows, postconditions and business
+> **Summary (EN):** Catalogue of business use cases with the application contract that implements
+> each one (`CreateOrganizationUseCase`, `CreateInvitationUseCase`, `CreatePaymentUseCase`, ...).
+> Contracts without an entry of their own are named after the index. Each entry lists actor,
+> preconditions, main flow, alternative flows, postconditions and business
 > rules, with references to the PRD requirements. Names follow the architecture convention (one
 > responsibility per use case, `Default*` implementation). What is implemented is recorded in the
 > project checklist, not here.
@@ -23,12 +24,19 @@ erro específico; decisão `GOV-15`), e a autorização segue a
 
 | Módulo | Casos de uso |
 |---|---|
-| `organizations` | [CreateOrganization](#uc-org-01--createorganizationusecase) · [ListMyOrganizations](#uc-org-02--listmyorganizationsusecase) · [UpdateOrganizationSettings](#uc-org-03--updateorganizationsettingsusecase) · [ListMembers](#uc-acc-02--listmembersusecase) · [InviteMember](#uc-acc-03--invitememberusecase) · [AcceptInvitation](#uc-acc-04--acceptinvitationusecase) · [RevokeInvitation](#uc-acc-05--revokeinvitationusecase) · [ChangeMemberRole](#uc-acc-06--changememberroleusecase) · [RemoveMember](#uc-acc-07--removememberusecase) · [CountCollaborators](#uc-acc-08--countcollaboratorsusecase) |
-| `access` | [ResolveTenantAccess](#uc-acc-01--resolvetenantaccessusecase) |
-| `projects` | [CreateProject](#uc-prj-01--createprojectusecase) · [ListProjects](#uc-prj-02--listprojectsusecase) · [GetProject](#uc-prj-03--getprojectusecase) · [UpdateProject](#uc-prj-04--updateprojectusecase) · [AssignProjectMember](#uc-prj-05--assignprojectmemberusecase) · [ArchiveProject](#uc-prj-06--archiveprojectusecase) · [GetOrganizationSummary](#uc-prj-07--getorganizationsummaryusecase) · [CreateTask](#uc-tsk-01--createtaskusecase) · [ListTasks](#uc-tsk-02--listtasksusecase) · [AssignTask](#uc-tsk-03--assigntaskusecase) · [UpdateTask](#uc-tsk-04--updatetaskusecase) · [ChangeTaskStatus](#uc-tsk-05--changetaskstatususecase) |
+| `organizations` | [CreateOrganization](#uc-org-01--createorganizationusecase) · [ListMyOrganizations](#uc-org-02--listmyorganizationsusecase) · [UpdateOrganizationSettings](#uc-org-03--updateorganizationsettingsusecase) · [ListMembers](#uc-acc-02--listmembersusecase) · [CreateInvitation](#uc-acc-03--createinvitationusecase) · [AcceptInvitation](#uc-acc-04--acceptinvitationusecase) · [RevokeInvitation](#uc-acc-05--revokeinvitationusecase) · [ChangeMemberRole](#uc-acc-06--changememberroleusecase) · [RemoveMember](#uc-acc-07--removememberusecase) · [CountCollaborators](#uc-acc-08--countcollaboratorsusecase) |
+| `access` | [TenantAccessResolver](#uc-acc-01--tenantaccessresolver) |
+| `projects` | [CreateProject](#uc-prj-01--createprojectusecase) · [ListProjects](#uc-prj-02--listprojectsusecase) · [GetProject](#uc-prj-03--getprojectusecase) · [UpdateProject](#uc-prj-04--updateprojectusecase) · [AssignProjectMember](#uc-prj-05--assignprojectmemberusecase) · [ArchiveProject](#uc-prj-06--archiveprojectusecase) · [GetOrganizationSummary](#uc-prj-07--getorganizationsummaryusecase) · [CreateTask](#uc-tsk-01--createtaskusecase) · [ListTasks](#uc-tsk-02--listtasksusecase) · [UpdateTask, responsável](#uc-tsk-03--updatetaskusecase-responsável) · [UpdateTask, detalhes](#uc-tsk-04--updatetaskusecase-detalhes) · [UpdateTask, estado](#uc-tsk-05--updatetaskusecase-estado) |
 | `entitlements` | [GetEntitlementSummary](#uc-ent-01--getentitlementsummaryusecase) · [ReserveProjectSlot](#uc-ent-02--reserveprojectslotusecase) · [ReleaseProjectSlot](#uc-ent-03--releaseprojectslotusecase) · [ActivateSubscription](#uc-ent-04--activatesubscriptionusecase) · [RecordPlanExpiration](#uc-ent-05--recordplanexpirationusecase) |
 | `payments` | [CreatePayment](#uc-pay-01--createpaymentusecase) · [GetPayment](#uc-pay-02--getpaymentusecase) · [ListPayments](#uc-pay-03--listpaymentsusecase) · [ReceivePaymentNotification](#uc-pay-04--receivepaymentnotificationusecase) · [ConfirmPayment](#uc-pay-05--confirmpaymentusecase) · [ReconcilePayment](#uc-pay-06--reconcilepaymentusecase) |
 | `audit` | [RecordAuditEvent](#uc-aud-01--recordauditeventusecase) · [ListAuditEvents](#uc-aud-02--listauditeventsusecase) |
+
+Leituras e operações sem entrada própria, que seguem as regras das entradas do mesmo módulo: em
+`organizations`, `GetOrganizationUseCase`, `ListCollaboratorsUseCase` e `ListInvitationsUseCase`; em
+`projects`, `GetTaskUseCase`, `ListProjectMembersUseCase`, `UnassignProjectMemberUseCase` e as quatro
+leituras da [API de integração](../architecture/INTEGRATION_API.md) (`ListProjectsForIntegrationUseCase`,
+`GetProjectForIntegrationUseCase`, `ListTasksForIntegrationUseCase` e `GetTaskForIntegrationUseCase`).
+Os contratos internos entre módulos (travas, registros em lote) ficam descritos no código.
 
 ---
 
@@ -66,7 +74,7 @@ erro específico; decisão `GOV-15`), e a autorização segue a
 | Requisitos | FR-ORG-06 |
 | Pré-condições | Membership OWNER ativa; organização `ACTIVE` |
 | Fluxo principal | 1. Autorizar. 2. Validar os campos permitidos (nome de exibição). 3. Persistir. 4. Auditar |
-| Alternativas | A1. Outro papel → negado. A2. Campo não permitido (ex.: slug, plano) → rejeitado |
+| Alternativas | A1. Outro papel → negado. A2. Campo não permitido (ex.: slug, plano) → ignorado: só o nome muda |
 | Pós-condições | Configuração atualizada e auditada |
 | Regras de negócio | Slug e tenant ID são imutáveis (proposta); plano nunca é alterado por este caso de uso |
 
@@ -79,7 +87,7 @@ módulo. Conforme o Blueprint v3.1, `UC-ACC-01` pertence ao módulo `access` (te
 matriz de permissões) e `UC-ACC-02` a `UC-ACC-08` pertencem ao módulo `organizations`, dono de
 memberships e convites.
 
-### UC-ACC-01 — ResolveTenantAccessUseCase
+### UC-ACC-01 — TenantAccessResolver
 
 | Campo | Descrição |
 |---|---|
@@ -95,14 +103,14 @@ memberships e convites.
 
 | Campo | Descrição |
 |---|---|
-| Ator | OWNER, ADMIN, MANAGER, MEMBER |
+| Ator | OWNER, ADMIN, MANAGER |
 | Requisitos | FR-ACC-02 |
-| Fluxo principal | 1. Autorizar. 2. Listar memberships ativas da organização com papel e identificação mínima |
-| Alternativas | A1. VIEWER → negado |
+| Fluxo principal | 1. Autorizar. 2. Listar as memberships da organização com papel, status e identificação mínima; por padrão, as ativas |
+| Alternativas | A1. MEMBER → negado; tem a lista de colaboradores (`ListCollaboratorsUseCase`), só com identificador público e nome de exibição dos membros ativos (`GOV-25` A). A2. VIEWER → negado nas duas |
 | Pós-condições | Nenhuma alteração |
 | Regras de negócio | Somente dados pessoais mínimos necessários são retornados |
 
-### UC-ACC-03 — InviteMemberUseCase
+### UC-ACC-03 — CreateInvitationUseCase
 
 | Campo | Descrição |
 |---|---|
@@ -110,9 +118,9 @@ memberships e convites.
 | Requisitos | FR-ACC-03, FR-ACC-04, FR-ACC-11, FR-ACC-12 |
 | Pré-condições | Autor com permissão para conceder o papel solicitado |
 | Fluxo principal | 1. Autorizar o papel solicitado conforme a matriz. 2. Gerar token criptograficamente seguro. 3. Persistir o hash do token, o destinatário pretendido, o papel, o tenant e a expiração. 4. Auditar (sem o token). 5. Retornar o token em claro uma única vez |
-| Alternativas | A1. ADMIN solicita OWNER → negado (ADMIN convida para ADMIN, MANAGER, MEMBER ou VIEWER; `GOV-16`). A2. Destinatário já é membro ativo → recusado. A3. Já existe convite pendente para o mesmo destinatário → proposta: recusar e orientar a revogar o anterior |
+| Alternativas | A1. ADMIN solicita OWNER → negado (ADMIN convida para ADMIN, MANAGER, MEMBER ou VIEWER; `GOV-16`). A2. Destinatário já é membro ativo → o convite é criado; a recusa vem no aceite (UC-ACC-04, A4). A3. Já existe convite pendente e válido para o mesmo destinatário → conflito, até o anterior ser revogado |
 | Pós-condições | Convite `PENDING` |
-| Regras de negócio | O token em claro nunca é persistido nem registrado; expiração proposta de 7 dias |
+| Regras de negócio | O token em claro nunca é persistido nem registrado; o convite vence 7 dias depois de criado (`GOV-28`) |
 
 ### UC-ACC-04 — AcceptInvitationUseCase
 
@@ -120,9 +128,9 @@ memberships e convites.
 |---|---|
 | Ator | Convidado autenticado |
 | Requisitos | FR-ACC-05, FR-ACC-06 |
-| Pré-condições | Sessão válida; token do convite |
+| Pré-condições | Sessão válida; e-mail do convidado verificado pelo provedor de identidade (`GOV-30`); token do convite |
 | Fluxo principal | 1. Localizar o convite pelo hash do token (lookup restrito, anterior ao contexto de tenant). 2. Na transação do tenant do convite, com lock na linha do convite: verificar estado `PENDING`, validade e correspondência com o destinatário pretendido. 3. Registrar a identidade se necessário. 4. Criar a membership com o papel do convite. 5. Marcar o convite como `ACCEPTED`. 6. Auditar |
-| Alternativas | A1. Expirado, revogado ou já aceito → recusado. A2. Identidade diferente do destinatário → recusado. A3. Aceites concorrentes → exatamente um tem sucesso. A4. Já é membro ativo → recusado sem alterar o papel. A5. Organização suspensa → recusado com `403` e o código de organização suspensa; nenhuma membership é criada (`GOV-15`) |
+| Alternativas | A1. Expirado, revogado ou já aceito → recusado. A2. Identidade diferente do destinatário → recusado. A3. Aceites concorrentes → exatamente um tem sucesso. A4. Já é membro ativo → recusado sem alterar o papel; o convite continua pendente. A5. Organização suspensa → recusado com `403` e o código de organização suspensa; nenhuma membership é criada (`GOV-15`). A6. E-mail não verificado → recusado com `403 invitation.recipient_unverified`, antes de o token ser examinado |
 | Pós-condições | Membership ativa no tenant do convite; convite consumido |
 | Regras de negócio | O tenant vem do convite, nunca da requisição; uso único garantido no banco |
 
@@ -153,7 +161,7 @@ memberships e convites.
 |---|---|
 | Ator | OWNER, ADMIN |
 | Requisitos | FR-ACC-09, FR-ACC-10, FR-ISO-08 |
-| Fluxo principal | 1. Autorizar conforme o papel do alvo. 2. Verificar a invariante do último OWNER (com lock). 3. Encerrar a membership. 4. Tratar atribuições do membro (proposta: remover atribuições de projeto e deixar suas tarefas sem responsável). 5. Auditar |
+| Fluxo principal | 1. Autorizar conforme o papel do alvo. 2. Verificar a invariante do último OWNER (com lock). 3. Encerrar a membership. 4. Na mesma transação, remover as atribuições de projeto do membro e deixar as tarefas dele sem responsável (`GOV-05`, Q6). 5. Auditar a remoção e cada tarefa e atribuição afetada |
 | Alternativas | A1. Remover o último OWNER → conflito. A2. ADMIN remove OWNER → negado (ADMIN remove qualquer membro não-owner, inclusive outro ADMIN; `GOV-16`). A3. Remoções concorrentes dos dois últimos OWNERs → no máximo uma tem sucesso |
 | Pós-condições | Membership inativa; acesso negado a partir da próxima requisição |
 
@@ -176,10 +184,10 @@ memberships e convites.
 
 | Campo | Descrição |
 |---|---|
-| Ator | OWNER, ADMIN, MANAGER, Integrador (com scope) |
+| Ator | OWNER, ADMIN, MANAGER |
 | Requisitos | FR-PRJ-01, FR-PRJ-02, FR-ENT-03, FR-ENT-04 |
 | Pré-condições | Organização `ACTIVE` |
-| Fluxo principal | Em uma única transação: 1. Autorizar. 2. Reservar vaga (`ReserveProjectSlotUseCase`): lock na linha de consumo, verificar plano vigente e quota. 3. Criar o projeto `ACTIVE` com versão inicial. 4. Se o criador for MANAGER, atribuí-lo ao projeto. 5. Auditar. 6. Confirmar |
+| Fluxo principal | Em uma única transação: 1. Autorizar. 2. Reservar vaga (`ReserveProjectSlotUseCase`): lock na linha de consumo, verificar plano vigente e quota. 3. Criar o projeto `ACTIVE` com versão inicial. 4. Atribuir ao projeto quem o criou, qualquer que seja o papel. 5. Auditar. 6. Confirmar |
 | Alternativas | A1. Quota esgotada → rejeição específica de quota; nada criado. A2. Dados inválidos → erro de validação. A3. Falha após reservar a vaga → rollback desfaz a reserva |
 | Pós-condições | Projeto criado; consumo incrementado em 1; auditoria registrada |
 | Regras de negócio | O lock de consumo é sempre adquirido antes de qualquer lock em projetos; a quota nunca é excedida sob concorrência |
@@ -199,7 +207,7 @@ memberships e convites.
 | Campo | Descrição |
 |---|---|
 | Ator | Todos os papéis com visibilidade sobre o projeto |
-| Requisitos | FR-PRJ-04, FR-PRJ-09 |
+| Requisitos | FR-PRJ-04. O histórico do projeto (FR-PRJ-09) ainda não foi implementado: `PRJ-06` no [checklist](../PROJECT_CHECKLIST.md) |
 | Fluxo principal | 1. Autorizar. 2. Carregar o projeto. 3. Retornar com `ETag` |
 | Alternativas | A1. Projeto de outro tenant ou não visível → inexistente |
 
@@ -221,7 +229,7 @@ memberships e convites.
 | Ator | OWNER, ADMIN, MANAGER atribuído |
 | Requisitos | FR-PRJ-06, FR-ISO-06 |
 | Fluxo principal | 1. Autorizar. 2. Verificar que o alvo tem membership ativa na organização. 3. Registrar a atribuição. 4. Auditar |
-| Alternativas | A1. Alvo sem membership ativa → recusado. A2. Já atribuído → sem efeito. A3. Projeto arquivado → conflito. A4. Remoção de atribuição: proposta — tarefas do membro naquele projeto ficam sem responsável |
+| Alternativas | A1. Alvo sem membership ativa → recusado. A2. Já atribuído → sem efeito. A3. Projeto arquivado → conflito. A4. Remoção de atribuição (`UnassignProjectMemberUseCase`) → as tarefas do membro naquele projeto ficam sem responsável, na mesma transação e com auditoria (`GOV-05`, Q6) |
 | Regras de negócio | A atribuição define a visibilidade de MANAGER, MEMBER e VIEWER sobre o projeto |
 
 ### UC-PRJ-06 — ArchiveProjectUseCase
@@ -250,7 +258,7 @@ memberships e convites.
 
 | Campo | Descrição |
 |---|---|
-| Ator | OWNER, ADMIN, MANAGER atribuído, Integrador (com scope) |
+| Ator | OWNER, ADMIN, MANAGER atribuído |
 | Requisitos | FR-TSK-01 |
 | Fluxo principal | 1. Autorizar. 2. Verificar que o projeto existe no tenant e está `ACTIVE`. 3. Criar a tarefa em `TODO`. 4. Auditar se relevante |
 | Alternativas | A1. Projeto arquivado → conflito. A2. Responsável informado que não é membro do projeto → recusado |
@@ -264,7 +272,10 @@ memberships e convites.
 | Fluxo principal | 1. Autorizar. 2. Listar tarefas do projeto com paginação |
 | Alternativas | A1. Projeto não visível → inexistente |
 
-### UC-TSK-03 — AssignTaskUseCase
+### UC-TSK-03 — UpdateTaskUseCase (responsável)
+
+UC-TSK-03, UC-TSK-04 e UC-TSK-05 são três regras do mesmo contrato, `UpdateTaskUseCase`: uma só
+alteração (`PATCH`) pode mudar o responsável, os detalhes e o estado, cada parte com a sua permissão.
 
 | Campo | Descrição |
 |---|---|
@@ -274,7 +285,7 @@ memberships e convites.
 | Fluxo principal | 1. Autorizar. 2. Verificar que o novo responsável é membro do projeto com membership ativa. 3. Atualizar condicionando à versão. 4. Auditar a troca de responsável |
 | Alternativas | A1. MEMBER tenta reatribuir → negado. A2. Responsável inválido → recusado. A3. Versão divergente → `412` |
 
-### UC-TSK-04 — UpdateTaskUseCase
+### UC-TSK-04 — UpdateTaskUseCase (detalhes)
 
 | Campo | Descrição |
 |---|---|
@@ -284,7 +295,7 @@ memberships e convites.
 | Fluxo principal | 1. Autorizar por papel e por recurso. 2. Restringir os campos alteráveis conforme o papel. 3. Atualizar condicionando à versão |
 | Alternativas | A1. MEMBER em tarefa alheia → negado. A2. MEMBER altera campo não permitido → negado. A3. Projeto arquivado → conflito. A4. Versão divergente → `412` |
 
-### UC-TSK-05 — ChangeTaskStatusUseCase
+### UC-TSK-05 — UpdateTaskUseCase (estado)
 
 | Campo | Descrição |
 |---|---|
@@ -448,8 +459,8 @@ Serão detalhados quando as capacidades forem iniciadas. Nomes previstos: `Publi
 
 | # | Questão | Onde é decidida |
 |---|---|---|
-| 1 | Cadastro e vínculo de service principal a um tenant (caso de uso administrativo) | [Matriz de acesso](ACCESS_CONTROL_MATRIX.md), seção 3.5 |
-| 2 | Tratamento das tarefas de um membro removido | Matriz de acesso, Q6 |
+| 1 | ~~Cadastro e vínculo de service principal a um tenant (caso de uso administrativo)~~ | Definido no [ADR-016](../adr/ADR-016-service-principal-links.md): feito por um operador, pelo [runbook](../operations/runbooks/service-principal-link.md), sem caso de uso nem tela |
+| 2 | ~~Tratamento das tarefas de um membro removido~~ | Decidido (`GOV-05`): [matriz de acesso](ACCESS_CONTROL_MATRIX.md), Q6; UC-ACC-07, passo 4 |
 | 3 | ~~Comportamento com cobrança pendente ao contratar novamente~~ | Definido no [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 5 |
-| 4 | Suspensão de organização: quem executa e por qual caso de uso | O **efeito** da suspensão foi decidido em 2026-12-20 (`GOV-15`, [máquinas de estado](../architecture/data/state-machines.md), seção 3). Ator e contrato seguem não definidos: o blueprint não dá acesso implícito ao operador da plataforma |
+| 4 | ~~Suspensão de organização: quem executa e por qual caso de uso~~ | O **efeito** foi decidido em 2026-12-20 (`GOV-15`, [máquinas de estado](../architecture/data/state-machines.md), seção 3) e o ator, em 2026-12-26 (`GOV-21`): um operador da plataforma, pelo [runbook](../operations/runbooks/organization-suspension.md), sem rota HTTP nem caso de uso da aplicação |
 | 5 | Detalhes dependentes do provedor em UC-PAY-01, 04, 05 e 06 | [ADR-007](../adr/ADR-007-payment-integration-strategy.md): conferidos na documentação oficial; as provas em sandbox estão listadas lá |

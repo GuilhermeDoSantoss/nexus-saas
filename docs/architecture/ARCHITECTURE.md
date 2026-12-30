@@ -4,7 +4,7 @@
 > on a shared PostgreSQL database protected by Row-Level Security. Each business capability is a
 > module with `domain`, `application` and `adapter` layers; dependencies point inwards and are
 > enforced by ArchUnit. Browsers use a session-based BFF (`/app/api/v1`); integrations use JWT
-> Bearer (`/api/v1`). Both delegate to the same use cases.
+> Bearer (`/api/v1`), with read use cases of their own over the same domain.
 
 Status: **proposta**, conciliada com o Blueprint v3.1 em 2026-12-20
 ([rastreabilidade](../BLUEPRINT_TRACEABILITY.md)). As decisões estão registradas em
@@ -55,20 +55,20 @@ O grupo do artefato no Gradle acompanha o prefixo (`com.guilhermedosantoss`). A 
 associa o prefixo a um domínio controlado por quem publica; isso só tem efeito prático se algum
 artefato for publicado em repositório público, o que não está previsto para esta aplicação.
 
-A divisão de responsabilidades segue a tabela de módulos do Blueprint v3.1. As tabelas físicas
-são previsão: passam a existir, e a valer como fonte de verdade, nas migrations de cada
-capacidade.
+A divisão de responsabilidades segue a tabela de módulos do Blueprint v3.1. As tabelas dos módulos
+P0 existem, e a fonte de verdade delas são as migrations (`backend/src/main/resources/db/changelog`);
+as de `integrations` são previsão, e o módulo ainda não tem código.
 
-| Módulo | Responsabilidade | Tabelas próprias (previstas) | Prioridade |
+| Módulo | Responsabilidade | Tabelas próprias | Prioridade |
 |---|---|---|---|
 | `shared` | Shared Kernel mínimo: abstrações de use case, `TenantId`, `IdentityId`, `TenantContext`, porta de transação, contrato de autorização (seção 3.4), erros base, paginação por cursor | — | P0 |
-| `organizations` | Tenant (organização) e seu ciclo de vida, identidade global, membership, convite, provisionamento atômico e os dados que sustentam a autorização de contexto | `tenants`, `identities`, `memberships`, `invitations`, `provisioning_requests` | P0 |
-| `access` | Principal autenticado (issuer + subject), matriz de permissões, tenant resolver; consulta membership por porta, sem tabelas próprias | — | P0 |
+| `organizations` | Tenant (organização) e seu ciclo de vida, identidade global, membership, convite, provisionamento atômico, vínculo do service principal, suspensão pelo operador da plataforma e os dados que sustentam a autorização de contexto | `tenants`, `identities`, `memberships`, `invitations`, `provisioning_requests`, `service_principal_links`, `platform_operators`, `organization_status_changes` | P0 |
+| `access` | Principal autenticado (issuer + subject), matriz de permissões, tenant resolver; consulta membership por use case de `organizations` (seção 3.4), sem tabelas próprias | — | P0 |
 | `entitlements` | Planos FREE/PRO, assinaturas, consumo e limites atômicos; ativa o PRO após a confirmação de `payments`; feature flags por organização (P1) | `plans`, `subscriptions`, `usage` | P0 |
 | `projects` | Projetos, atribuição de membros, tarefas, status, responsável e versão; depende de `entitlements` para a quota | `projects`, `project_members`, `tasks` | P0 |
 | `payments` | Checkout, cobranças, confirmação, reconciliação, histórico para o Proprietário, deduplicação, porta `PaymentGateway`, notificações financeiras | `payments`, `payment_status_changes`, `payment_divergences`, `payment_checks`, `payment_treatments`, `payment_notifications` ([pagamentos](PAYMENTS.md)) | P0 |
 | `audit` | Trilha append-only de ações de negócio; não decide permissão | `audit_events` | P0 |
-| `integrations` | Outbox, relay, jobs, consumers, importação CSV, webhooks de saída; não decide permissão | `outbox_events`, `processed_events`, ... | P1 |
+| `integrations` | Outbox, relay, jobs, consumers, importação CSV, webhooks de saída; não decide permissão | `outbox_events`, `processed_events`, ... (previstas) | P1 |
 | `bootstrap` | `main`, composição da aplicação, configuração transversal (segurança HTTP, erros, observabilidade) | — | P0 |
 
 ### 3.1 Estrutura interna de um módulo
@@ -76,19 +76,19 @@ capacidade.
 ```
 <module>/
 ├── domain/
-│   ├── model/        aggregates, entidades, value objects
-│   ├── service/      regras que não pertencem a um único aggregate
-│   ├── error/        exceções de domínio
-│   └── validation/   validadores
+│   └── <conceito>/   um pacote por conceito do negócio (ex.: project, task): aggregates, value
+│                     objects, regras e exceções de domínio juntos
 ├── application/
 │   ├── usecase/      interfaces de use case (portas de entrada) + Default*
 │   ├── port/         portas de saída (*Repository, *Gateway)
 │   └── dto/          records de Input/Output
 └── adapter/
-    ├── inbound/api/          interfaces *API com anotações OpenAPI
-    ├── inbound/controller/   *Controller, Request/Response, mappers
+    ├── inbound/web/          interface *API (anotações OpenAPI), *Controller, Request/Response
+    ├── inbound/schedule/     rotinas agendadas (entitlements, payments)
+    ├── inbound/notification/ notificações do provedor de pagamento (payments)
+    ├── inbound/security/     registro da identidade no login (access)
     ├── outbound/persistence/ implementações JdbcClient
-    ├── outbound/gateway/     integrações externas
+    ├── outbound/provider/    adapters do provedor de pagamento (payments)
     └── config/               @Configuration do módulo
 ```
 
@@ -162,13 +162,16 @@ implementadas (`ACC-01`, [autorização por papel](AUTHORIZATION.md)).
 
 | Superfície | Prefixo | Autenticação | Proteções | Público |
 |---|---|---|---|---|
-| BFF | `/app/api/v1` | Sessão (cookie `HttpOnly`, `SameSite=Lax`, `Secure` em HTTPS) após Authorization Code + PKCE | CSRF em mutações, session fixation protection | Browser (frontend same-origin) |
+| BFF | `/app/api/v1` | Sessão (cookie `HttpOnly`, `SameSite=Lax`, sempre `Secure`) após Authorization Code + PKCE | CSRF em mutações, session fixation protection | Browser (frontend same-origin) |
 | API de integração | `/api/v1` | JWT Bearer (Client Credentials) | Assinatura, `exp`, `iss`, `aud`, scopes, vínculo do service principal com o tenant | Sistemas externos (M2M) |
 | Notificações financeiras | `/webhooks/payments/pagbank` | Mecanismo oficial do provedor + confirmação por consulta autenticada (`PAY-05`) | Sem sessão, sem CSRF, rate limit, corpo limitado, um único método e endereço | PagBank |
-| Operação | `/actuator/**` | Restrito por rede/porta de gestão | Apenas health/info expostos publicamente | Operação |
+| Operação | `/actuator/**` | Nenhuma nos três probes de saúde (`health`, `health/liveness`, `health/readiness`); todo o resto é negado | Só o endpoint `health` é exposto, sem detalhes dos componentes; não há porta de gestão separada | Operação |
 
-BFF e API de integração usam controllers distintos (autenticação e contrato diferentes) que
-**delegam aos mesmos use cases**. Nenhuma regra é duplicada entre as duas superfícies.
+BFF e API de integração usam controllers distintos (autenticação e contrato diferentes). A API de
+integração só lê projetos e tarefas, por **use cases próprios de leitura** (`*ForIntegrationUseCase`,
+`API-07`), sobre o mesmo domínio e a mesma persistência: ela age pela organização, sem pessoa e sem
+papel, e por isso é autorizada pelos scopes, e não pela matriz
+([API de integração](INTEGRATION_API.md)).
 
 Erros seguem RFC 9457 (`application/problem+json`) com extensões `code`, `correlationId` e
 `details`. Recurso de outro tenant responde `404`, nunca `403`, para não confirmar existência.
@@ -202,10 +205,12 @@ provados com PostgreSQL real. O schema `lookup`, seus privilégios e a verifica�
 existem, e a função `lookup.memberships_of_principal` roda no schema real sobre a tabela
 `memberships` (`ISO-03`, `ORG-06`; [lookup restrito](RESTRICTED_MEMBERSHIP_LOOKUP.md),
 [memberships](MEMBERSHIPS.md)). A raiz do tenant, a tabela `tenants`, existe desde o `ORG-01`
-([organização](ORGANIZATION.md)). O `TenantAccessResolver` está implementado (`ISO-06`) e é o único
-código de produção que cria um `TenantContext`, e a matriz de permissões decide papel × ação
-(`ACC-01`); ainda não há rota de produção que os use, nem as demais tabelas tenant-scoped de negócio
-(`ORG-02` em diante). Desenho completo, alternativas e provas:
+([organização](ORGANIZATION.md)). O `TenantAccessResolver` está implementado (`ISO-06`), a matriz de
+permissões decide papel × ação (`ACC-01`), e as rotas de organização do BFF usam os dois. Só quatro
+classes de `access.application.usecase` criam um `TenantContext`: `DefaultTenantAccessResolver`
+(tenant da rota, conferido contra a membership), `DefaultTenantProvisioning` (organização que está
+nascendo), `DefaultTenantJoining` (aceite de convite) e `DefaultSystemTenantAccess` (sem pessoa:
+rotinas da plataforma e notificações do provedor de pagamento). Desenho completo, alternativas e provas:
 [contexto de tenant por transação](TENANT_TRANSACTION_CONTEXT.md).
 
 - `TenantTransactionRunner` é uma porta em `shared.application.port`, com as operações
@@ -230,14 +235,15 @@ código de produção que cria um `TenantContext`, e a matriz de permissões dec
 - Repositórios tenant-scoped recebem o tenant como parâmetro e chamam
   `TenantTransactionGuard.requireActive(tenantId)` antes de executar SQL (defesa em profundidade
   na aplicação; o banco nega de qualquer forma).
-- Lookups que precisam ocorrer **antes** de existir contexto de tenant (memberships de uma
-  identidade, convite por hash do token, cobrança por referência do provedor) usam funções
-  `SECURITY DEFINER` de escopo mínimo, de propriedade de uma role dedicada sem `BYPASSRLS`
-  (ver ADR-002; o modelo de propriedade e de privilégios está proposto no
-  [ADR-013](../adr/ADR-013-lookup-function-ownership.md)). Não existe repositório genérico
-  cross-tenant.
-- Tabelas globais (`identities`, `plans`, `provisioning_requests`) não têm `tenant_id`; são
-  protegidas por grants mínimos e, no caso de `identities`, por policy própria (ADR-002).
+- Leituras que precisam ocorrer **sem** contexto de tenant (por exemplo, memberships de uma
+  identidade, convite por hash do token, pagamento pela cobrança que o provedor anunciou) usam
+  funções `SECURITY DEFINER` de escopo mínimo, de propriedade de uma role dedicada sem `BYPASSRLS`
+  (ver ADR-002; o modelo de propriedade e de privilégios foi decidido no
+  [ADR-013](../adr/ADR-013-lookup-function-ownership.md)). A lista fechada das funções aprovadas é
+  conferida por teste (`ApprovedLookupAccess`). Não existe repositório genérico cross-tenant.
+- Tabelas globais (`identities`, `plans`, `provisioning_requests`, `platform_operators`) não têm
+  `tenant_id`; são protegidas por grants mínimos e RLS (ADR-002;
+  [classificação das tabelas globais](GLOBAL_TABLES.md)).
 - Nomenclatura: **organização** é o termo de produto e o recurso da API (`/organizations`);
   **tenant** é o termo de dados e de isolamento (tabela `tenants`, coluna `tenant_id`,
   `app.tenant_id`). São a mesma entidade.
@@ -259,16 +265,17 @@ Um único `compose.yaml` na raiz do repositório.
 
 | Ambiente | Componentes | Uso |
 |---|---|---|
-| Conjunto core (padrão, sem profile) | app, PostgreSQL, Keycloak; frontend compilado e servido pela app no mesmo origin (Vite dev fora de container durante o desenvolvimento) | Desenvolvimento diário em máquina de 4 GB, com limites de memória |
-| Profile `observability` | + OTel Collector, Prometheus, Grafana, Tempo, Loki | Sob demanda ou em CI |
-| Profile `integration` (P1) | + Redis, RabbitMQ e o worker (mesmo artefato, outro profile do Spring) | Sob demanda ou em CI |
+| Conjunto core (padrão, sem profile) | app, PostgreSQL, Keycloak e o job de migração, que termina antes de a app iniciar ([ADR-018](../adr/ADR-018-separate-migration-job.md)); frontend compilado e servido pela app no mesmo origin (Vite dev fora de container durante o desenvolvimento) | Desenvolvimento diário em máquina de 4 GB, com limites de memória |
+| Profile `observability` | + OTel Collector, Prometheus, Grafana, Tempo, Loki | Sob demanda |
+| Profile `integration` (P1, **ainda não existe** no `compose.yaml`) | + Redis, RabbitMQ e o worker (mesmo artefato, outro profile do Spring) | Sob demanda |
 | CI (GitHub Actions) | Todos os gates, Testcontainers, Playwright, scanners | Fonte de evidência das suítes pesadas |
 
-Profiles do Compose (`integration`, `observability`) selecionam **serviços**. Profiles do Spring
+Profiles do Compose (`observability` e, no P1, `integration`) selecionam **serviços**. Profiles do Spring
 selecionam **configuração da aplicação**: `dev` para execução local e `integration` para os
 testes de integração. Os dois conceitos são independentes, apesar do nome em comum.
 
-Em produção de referência (não provisionada): app stateless atrás de um proxy TLS, PostgreSQL
+Em produção de referência (não provisionada): app atrás de um proxy TLS, em uma instância enquanto a
+sessão do navegador ficar em memória ([ADR-004](../adr/ADR-004-oidc-bff-and-resource-server.md)), PostgreSQL
 gerenciado, Keycloak dedicado. O worker P1 é o mesmo artefato executado com outro profile.
 
 ## 8. Decisões abertas

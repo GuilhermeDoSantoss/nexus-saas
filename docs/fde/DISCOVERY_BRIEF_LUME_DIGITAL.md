@@ -80,7 +80,7 @@ flowchart TD
 | LUME-FR-09 | Arquivar projeto concluído, preservando histórico e liberando quota | PRJ, ENT | P0 |
 | LUME-FR-10 | Painel com projetos ativos, tarefas pendentes e concluídas | WEB | P0 |
 | LUME-FR-11 | Contato do cliente da agência acompanha o projeto em modo leitura | ACC, PRJ | P0 (com restrição) |
-| LUME-FR-12 | Prazo de entrega por tarefa e alerta de atraso | TSK | Fora do escopo definido — decisão de produto pendente |
+| LUME-FR-12 | Prazo de entrega por tarefa e alerta de atraso | TSK | P0 (prazo, `GOV-13`); alerta não previsto |
 | LUME-FR-13 | Importar a planilha atual | IMP | P1 |
 | LUME-FR-14 | Entrega do convite por e-mail ao destinatário | ACC | P0 (mecanismo de entrega em demonstração a documentar) |
 
@@ -153,7 +153,7 @@ Todos os valores são **metas a medir**, não resultados obtidos.
 | # | Questão | Por que importa | Dono |
 |---|---|---|---|
 | Q1 | O VIEWER externo (contato do cliente) pode ver **todas** as tarefas do projeto atribuído? | Tarefas internas podem conter custos e comentários sensíveis | Responsável pelo produto |
-| Q2 | Prazo por tarefa entra no escopo? | É a dor nº 1 declarada; hoje fica fora do modelo de tarefas | Responsável pelo produto |
+| Q2 | Prazo por tarefa entra no escopo? **Respondida em 2026-12-24 (`GOV-13`): sim**, opcional e sem notificação | É a dor nº 1 declarada. O alerta de atraso continua fora; o painel conta as tarefas atrasadas | Responsável pelo produto |
 | Q3 | Como o convite chega ao freelancer no ambiente de demonstração? | Sem envio de e-mail real, o onboarding depende de repasse manual do link | Engenharia (ACC) |
 | Q4 | Aceita-se recontratar o PRO manualmente a cada 30 dias? | Esquecimento devolve a organização ao limite FREE com 8+ projetos ativos | Responsável pelo produto |
 | Q5 | O MANAGER enxerga projetos de outros gerentes em que não está atribuído? **Respondida em 2026-12-20 (`GOV-16`): não** | Define se Bianca e Tiago cobrem férias um do outro sem intervenção do ADMIN. Com a decisão, o substituto precisa ser atribuído ao projeto (por OWNER, ADMIN ou pelo gerente do projeto) | Responsável pelo produto |

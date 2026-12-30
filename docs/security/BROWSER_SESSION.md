@@ -12,7 +12,7 @@
 > itself stays valid. The application's session, the provider's single sign-on session and the
 > tokens are separate mechanisms, described one by one below.
 
-**Estado:** implementado e testado, em revisão. Visão gráfica: [visão 41](../architecture/diagrams/rendered/41-browser-session-lifecycle.light.svg)
+**Estado:** implementado, testado e aceito (`IAM-06`). Visão gráfica: [visão 41](../architecture/diagrams/rendered/41-browser-session-lifecycle.light.svg)
 ([escuro](../architecture/diagrams/rendered/41-browser-session-lifecycle.dark.svg)).
 
 ## 1. Os mecanismos, um por um

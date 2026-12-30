@@ -3,7 +3,7 @@
 > **English summary.** Members of an organization are listed, given another role and removed
 > through four browser routes under the tenant resolver and the central permission matrix. The
 > administrative list (role, status, dates) is for OWNER, ADMIN and MANAGER; the collaboration view
-> (identifiers only, a separate DTO) for every role but VIEWER. OWNER changes or removes anyone;
+> (identifier and display name only, a separate DTO) for every role but VIEWER. OWNER changes or removes anyone;
 > ADMIN only non-OWNERs and never grants OWNER; nobody else changes roles. The last active OWNER is
 > protected under concurrency: each change locks, in one statement and in identity order, the rows
 > of every active OWNER, of the actor and of the target, with a bounded wait; the actor is
@@ -14,8 +14,8 @@
 > without the lock, over real HTTP, and by 12 of 13 controlled mutations killed.
 
 **Estado:** implementado, testado, integrado na `main` (PR 49, `48ee888`, CI e CodeQL verdes) e **aceito em 2026-12-23**. Nenhuma rota de
-integração (`/api/v1`) foi exposta: um service principal não tem vínculo com organização antes do
-`IAM-05`.
+integração (`/api/v1`) administra membros: a API de integração só lê projetos e tarefas
+([API de integração](INTEGRATION_API.md)).
 
 <p align="center">
   <a href="diagrams/rendered/40-member-administration.light.svg">
@@ -55,8 +55,8 @@ resolvedor de tenant ([resolução do tenant](TENANT_ACCESS_RESOLUTION.md)): sem
 **Paginação.** Ordem estável por identidade; padrão de 50 itens, máximo de 100; `nextCursor` é
 opaco (Base64url) e nulo na última página. Um cursor só indica "depois de qual identidade" e é lido
 dentro da organização do chamador, sob RLS: copiado de outra organização, ou inventado, pode no
-máximo pular membros desta organização, nunca revelar os de outra. O cursor genérico da plataforma
-é o `API-02`; este serve só às listas de membros.
+máximo pular membros desta organização, nunca revelar os de outra. As listas usam a
+[paginação](../api/PAGINATION.md) da plataforma desde o `API-02`.
 
 ## 2. Quem pode o quê
 

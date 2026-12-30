@@ -56,5 +56,6 @@ O worker assíncrono (P1) é o **mesmo artefato** executado com outro profile.
 
 ## Itens não verificados
 
-- A capacidade de um único processo atender a meta de laboratório (50 req/s com p95 de leitura
-  até 200 ms) é hipótese, a ser medida na homologação de performance.
+- ~~A capacidade de um único processo atender a meta de laboratório (50 req/s com p95 de leitura
+  até 200 ms)~~: medida em laboratório em 2026-12-26 (`VAL-02`), com a meta atendida
+  ([performance](../testing/PERFORMANCE.md)). O limite de saturação não foi medido.

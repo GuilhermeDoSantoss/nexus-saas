@@ -21,7 +21,7 @@
 | Marina | Sócia-diretora, sponsor e pagadora | OWNER | Alto | Alta | Custo e confidencialidade entre clientes | Decisão em reuniões curtas; mostrar o bloqueio do limite FREE e o caminho de upgrade antes da migração |
 | Caio | Head de operações | ADMIN | Alto | Alta | Esforço de migração e de administração de acessos | Parceiro diário do onboarding; treinar convites e revogação primeiro |
 | Bianca | Gerente de projetos | MANAGER | Alto | Média | Perder tempo com mais uma ferramenta | Migrar um job real dela como piloto |
-| Tiago | Líder de criação | MANAGER | Médio | Média | Rigidez do fluxo de tarefas | Validar com ele os estados de tarefa propostos |
+| Tiago | Líder de criação | MANAGER | Médio | Média | Rigidez do fluxo de tarefas | Apresentar a ele os estados de tarefa (`GOV-05`) e colher o que faltar |
 | Lara, Rafael (equipe interna) | Execução | MEMBER | Médio | Baixa | Mais um lugar para atualizar status | Treinamento de 20 minutos; uso pelo celular |
 | Ícaro (freelancers) | Execução por job | MEMBER | Baixo | Baixa | Atrito de acesso com e-mail pessoal | Convite com instruções mínimas; nenhuma configuração |
 | Helena | Contato de cliente da agência | VIEWER | Médio | Média (indireta, via satisfação do cliente) | Ver andamento sem pedir | Só após decisão sobre a questão Q1 do discovery |
@@ -122,5 +122,5 @@ I = informado. "FDE" é o engenheiro de implantação do Nexus (papel simulado).
 | Gerentes mantêm a planilha em paralelo | Lume | Alta | Alto | Data de corte acordada com Marina; migrar jobs ativos, não o histórico |
 | OWNER esquece a recontratação do PRO | Lume | Média | Alto | Lembrete no calendário da Marina; registrar o risco como feedback de produto |
 | Controller rejeita o contorno de pagamento pelo OWNER | Vértice | Média | Alto | Decidir Q1 do discovery no kick-off; registrar a decisão por escrito |
-| Integração atrasa por indefinição de escopos e idempotência | Vértice | Média | Alto | Fechar Q2 a Q4 do discovery antes de iniciar o conector |
+| Integração entrega menos do que o esperado: no P0 o SGC consulta, mas não cria tarefas (`GOV-34`) | Vértice | Média | Alto | Dizer isso no kick-off, antes de iniciar o conector. Escopos e limite de requisições já estão definidos (Q3 e Q4 do discovery); a escrita depende do responsável (`GOV-45`) |
 | Coordenadores resistem à perda de controle de permissões | Vértice | Média | Médio | Mostrar que a atribuição de equipe ao projeto continua com eles |

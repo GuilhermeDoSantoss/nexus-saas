@@ -1,30 +1,29 @@
-%% Nexus SaaS - Clean Architecture inside one module: layers, sub-packages and forbidden dependencies.
-%% Backed by: docs/architecture/ARCHITECTURE.md (section 3.1),
+%% Nexus SaaS - Clean Architecture dentro de um módulo: camadas, sub-pacotes e dependências proibidas.
+%% Sustentado por: docs/architecture/ARCHITECTURE.md (seção 3.1),
 %% backend/src/test/java/com/guilhermedosantoss/nexus/architecture/ArchitectureRules.java,
-%% backend/src/main/java/com/guilhermedosantoss/nexus/shared/** (the only module with code in the
-%% three layers today).
-%% Node names omit the layer prefix: "inbound.controller" inside "adapter" is adapter.inbound.controller.
-%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+%% backend/src/main/java/com/guilhermedosantoss/nexus/** (os pacotes de cada módulo).
+%% Os nomes dos nós omitem o prefixo da camada: "inbound.web" dentro de "adapter" é adapter.inbound.web.
+%% Cores e estilos de borda vêm de theme/<tema>.classes.mmd: nunca escrever uma cor aqui.
 flowchart TB
   accTitle: Clean Architecture dentro de um módulo
   accDescr {
     Cada módulo tem três camadas e as dependências apontam para dentro: adapter depende
     de application, que depende de domain. As portas de entrada são as interfaces de use
     case em application.usecase e as portas de saída ficam em application.port,
-    implementadas pelos adapters de saída. As regras de cada camada já são verificadas
-    pelo ArchUnit; as classes de negócio dos sub-pacotes ainda estão planejadas. Hoje
-    só o módulo shared tem código nas três camadas.
+    implementadas pelos adapters de saída. O ArchUnit verifica as regras de cada camada.
+    Todos os módulos seguem essa forma, com os sub-pacotes de que precisam; integrations é
+    o único ainda sem código.
   }
 
   subgraph adapter["adapter"]
-    api["`**inbound.api**<br/>interface REST que o<br/>controller implementa`"]
-    controller["`**inbound.controller**<br/>valida, converte e delega<br/>a um use case`"]
+    web["`**inbound.web**<br/>interface *API e *Controller:<br/>valida, converte e delega<br/>a um use case`"]
+    entries["`**inbound.schedule · notification · security**<br/>rotinas, notificações do provedor<br/>e registro da identidade no login`"]
     config["`**config**<br/>configuração Spring:<br/>instancia os use cases`"]
     persistence["`**outbound.persistence**<br/>implementa uma porta<br/>de saída com JdbcClient`"]
-    gateway["`**outbound.gateway**<br/>implementa uma porta<br/>para um sistema externo`"]
+    provider["`**outbound.provider**<br/>implementa uma porta para um sistema<br/>externo (hoje, provedor simulado)`"]
     ruleAdapter["`**Regra ArchUnit**<br/>inbound não usa application.port<br/>JDBC e driver só em outbound.persistence`"]
-    api ~~~ persistence
-    controller ~~~ gateway
+    web ~~~ persistence
+    entries ~~~ provider
     config ~~~ ruleAdapter
   end
 
@@ -38,28 +37,28 @@ flowchart TB
   end
 
   subgraph domain["domain"]
-    model["`**model**<br/>aggregates, entidades,<br/>value objects`"]
-    service["`**service**<br/>regras de mais de<br/>um aggregate`"]
-    support["`**error · validation**<br/>exceções de domínio,<br/>validadores`"]
+    model["`**um pacote por conceito**<br/>ex.: project, task, membership<br/>aggregates, entidades, value objects`"]
+    service["`**regras do conceito**<br/>ex.: OwnerContinuity,<br/>ProjectQuota`"]
+    support["`**error**<br/>exceções de domínio<br/>e códigos de erro (shared)`"]
     ruleDomain["`**Regra ArchUnit**<br/>Java puro: sem Spring, JDBC,<br/>jakarta, Jackson, SLF4J`"]
     model ~~~ support
     service ~~~ ruleDomain
   end
 
-  subgraph legend["Legenda · seta tracejada:<br/>dependência permitida, ainda sem código"]
+  subgraph legend["Legenda · seta: dependência permitida"]
     direction LR
-    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"]
+    legendImplemented["Implementado"]
   end
 
-  noteShared["hoje só o módulo shared tem código nas três camadas:<br/>JdbcTenantTransactionRunner (adapter), TenantTransactionRunner<br/>e TenantContext (application), TenantId e NexusException (domain)"]
+  noteModules["cada módulo tem só os sub-pacotes de que precisa;<br/>integrations (P1) ainda não tem código"]
 
-  adapter -.->|"depende de"| application
-  application -.->|"depende de"| domain
-  domain ~~~ noteShared
-  noteShared ~~~ legend
+  adapter -->|"depende de"| application
+  application -->|"depende de"| domain
+  domain ~~~ noteModules
+  noteModules ~~~ legend
 
   class ruleAdapter,ruleApplication,ruleDomain,legendImplemented implemented
-  class api,controller,config,persistence,gateway,usecase,port,dto,model,service,support,legendPlanned planned
-  class noteShared note
+  class web,entries,config,persistence,provider,usecase,port,dto,model,service,support implemented
+  class noteModules note
   class adapter,application,domain boundary
   class legend legendBox

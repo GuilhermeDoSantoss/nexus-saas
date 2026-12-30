@@ -14,8 +14,8 @@
 
 **Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**;
 **aceito em 2026-12-23**, com a `main` em `5db4de7` e CI e CodeQL verdes. Demonstrado em laboratório (Compose, Keycloak real,
-duas pessoas sintéticas). Não há leitura de organização por HTTP ainda (`ORG-03`): o `Location` da
-resposta identifica o recurso que essa leitura servirá.
+duas pessoas sintéticas). O `Location` da resposta é o endereço da organização criada, lido desde o
+`ORG-03` ([espaço de trabalho](ORGANIZATION_WORKSPACE.md)).
 
 <p align="center">
   <a href="diagrams/rendered/39-organization-onboarding.light.svg">
@@ -121,7 +121,7 @@ chama-se `organization_id`, não `tenant_id` como no modelo planejado: não é c
 toda tabela com `tenant_id` é verificada como tenant-scoped.
 
 **Retenção das chaves: pendente de decisão (`GOV-26`).** O ADR-014 diz que as chaves expiram e
-deixou o prazo para o `ORG-02`; nenhum prazo foi aprovado e não há agendador. As linhas são
+deixou o prazo para o `ORG-02`; nenhum prazo foi aprovado e nenhuma rotina apaga as chaves. As linhas são
 mantidas; a expiração será um changeset e um expurgo, depois da decisão.
 
 ## 5. Concorrência e locks
@@ -151,7 +151,7 @@ nome ou slug (verificado nos logs do laboratório: 0 ocorrências).
 |---|---|
 | Seis tabelas conferidas linha a linha; resolvedor encontra o criador como OWNER e mais ninguém; replay; conflito; outra pessoa com a mesma chave; várias organizações por pessoa; 8 concorrentes com a mesma chave; 6 concorrentes com o mesmo slug; falha em 5 pontos sem resíduo e retry; aninhamento recusado; privacidade do registro | `OrganizationProvisioningIntegrationTest` (15) |
 | `201`, replay idêntico, `409` (2), `400` (6 casos), `401`, `403` CSRF, campos extras ignorados | `OrganizationProvisioningHttpIntegrationTest` (8) |
-| Ordem e ramos sem banco; chave e impressão digital; contexto de provisionamento | `DefaultCreateOrganizationUseCaseTest` (5), `ProvisioningValuesTest` (8), `DefaultTenantProvisioningTest` (3) |
+| Ordem e ramos sem banco; chave e impressão digital; contexto de provisionamento | `DefaultCreateOrganizationUseCaseTest` (5), `IdempotencyValuesTest`, `ProvisioningFingerprintTest`, `DefaultTenantProvisioningTest` (3) |
 | Catálogo: tabela global declarada, função restrita, leituras do papel de lookup | Verificadores de catálogo existentes |
 | Mutações: conflito ignorado; impressão digital ignorada; OWNER omitido | Reprovadas |
 | Laboratório: Ana e Bruno pelo Keycloak real, criação, replay, conflito, slug alheio, estado gravado e isolamento pela role de runtime | `scripts/onboarding-demo.sh` (24 verificações) |

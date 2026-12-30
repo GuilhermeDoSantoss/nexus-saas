@@ -1,8 +1,8 @@
 # ADR-014 — Acesso da runtime às tabelas globais planejadas (`provisioning_requests` e `plans`)
 
 - **Status:** **Aceito** pelo responsável pelo projeto em 2026-12-21 (`GOV-24`), alternativa A para
-  as duas tabelas. A aprovação é da **decisão**: nenhuma das duas tabelas existe ainda. Elas entram
-  com as capacidades donas (`ORG-02` e `ENT-01`), que provam os critérios da seção "Validação futura"
+  as duas tabelas. A aprovação é da **decisão**. As tabelas entraram depois, com as capacidades donas
+  (`ORG-02` e `ENT-01`), que provaram os critérios da seção "Validação futura"
 - **Data:** 2026-12-21
 - **Capacidades afetadas:** Organizations & Tenant Provisioning; Plans, Subscriptions & Quotas;
   Tenant Isolation
@@ -15,7 +15,7 @@
 > previous result through a restricted lookup function (ADR-013 recipe), bound to the authenticated
 > identity, the operation and the key; `plans` gets a **named** read exception limited to `SELECT`
 > of the catalog columns by the runtime role, enforced by the catalog check. Neither table is
-> created here.
+> created here; both exist since `ORG-02` and `ENT-01`.
 
 ## Contexto
 
@@ -159,7 +159,7 @@ policies e função, sem perda de dados: as colunas são as mesmas nas duas alte
 ## Riscos residuais
 
 - Injeção de SQL na runtime ainda pode chamar a função com argumentos escolhidos (ver acima).
-- Retenção das chaves indefinida até o `ORG-02`.
+- Retenção das chaves indefinida até a decisão `GOV-26`.
 - Enumeração de slugs pela unicidade global, mitigada por limite de taxa (`SEC-02`).
 
 ## Referências

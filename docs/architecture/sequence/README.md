@@ -4,7 +4,8 @@
 > machine-to-machine), tenant provisioning, invitations, authorization, quota-enforced project
 > creation, checkout, payment confirmation and the layered tenant-isolation flow.
 
-Status: Proposta inicial — sem código implementado.
+Status: todos os fluxos estão implementados, exceto a tela de checkout e a integração com o PagBank (os
+pagamentos usam um provedor simulado). O estado de cada um está no próprio documento.
 
 | Fluxo | Arquivo | Capacidade |
 |---|---|---|
@@ -24,14 +25,14 @@ Status: Proposta inicial — sem código implementado.
   `TenantAccessResolver`, `TenantTransactionRunner`, módulos e tabelas.
 - **`TX`** delimita uma transação de banco. `set_config('app.tenant_id', $1, true)` é sempre o
   primeiro comando de uma transação tenant-scoped.
-- **Lookup restrito** indica uma função `SECURITY DEFINER` de escopo mínimo, usada apenas
-  quando ainda não existe contexto de tenant (ADR-002).
-- **Códigos HTTP e `code` de erro** são propostas de contrato; a forma final é fixada no
-  OpenAPI e validada por testes de contrato.
+- **Lookup restrito** indica uma função `SECURITY DEFINER` de escopo mínimo, usada onde a leitura não
+  pode depender do contexto de tenant (ADR-002, ADR-013).
+- **Códigos HTTP e `code` de erro** são os do contrato OpenAPI (`openapi/nexus-api.yaml`) e do
+  [catálogo de erros](../../api/ERROR_CATALOG.md), validados por testes de contrato.
 - **Provedor de pagamentos:** os passos são descritos de forma genérica ("criar cobrança",
-  "consulta autenticada de status", "verificação oficial de autenticidade"). Endpoints,
-  cabeçalhos e nomes de estados do PagBank **não foram validados** contra a documentação
-  oficial nesta sessão e devem ser confirmados antes da implementação.
+  "consulta autenticada de status", "verificação oficial de autenticidade"). Endpoints, cabeçalhos e
+  nomes de estados do PagBank foram conferidos na documentação oficial
+  ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md)) e **não foram provados em sandbox**.
 
 ## Documentos relacionados
 

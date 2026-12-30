@@ -56,7 +56,7 @@ sequenceDiagram
             T->>DB: COMMIT sem nenhuma escrita
             alt payload_hash igual
                 UC-->>C: Resultado original: id do lookup, nome e slug do pedido
-                C-->>B: Mesma resposta da operação original
+                C-->>B: 201, como na operação original
             else payload_hash diferente
                 UC-->>C: Chave reutilizada com outro payload
                 C-->>B: 409 Problem Details
@@ -102,12 +102,13 @@ sequenceDiagram
 
 ## Pontos a confirmar
 
-- **Código HTTP do replay:** proposta de repetir o status original (`201`). A alternativa é
-  `200` no replay. O contrato será fixado no OpenAPI.
-- **Retenção de `provisioning_requests`:** prazo de expurgo das chaves ainda não definido.
-- **Limite de organizações por identidade:** não há limite nesta proposta; é um vetor de abuso
-  a avaliar no threat model.
-- **Superfície M2M:** não está definido se a criação de organização será exposta em `/api/v1`.
+- ~~Código HTTP do replay~~: implementado no `ORG-02` repetindo o status original (`201`), fixado no
+  OpenAPI.
+- **Retenção de `provisioning_requests`:** prazo de expurgo das chaves ainda não definido (`GOV-26`).
+- **Limite de organizações por identidade:** não há total máximo; a taxa de criação por pessoa é
+  limitada ([ADR-019](../../adr/ADR-019-http-rate-limiting.md)).
+- **Superfície M2M:** a API de integração só lê projetos e tarefas (`GOV-34`); criar organização por
+  `/api/v1` exigiria nova decisão.
 
 ## ADRs relacionados
 

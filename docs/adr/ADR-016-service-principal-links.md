@@ -16,8 +16,8 @@
 > `lookup.service_principal_link(issuer, subject, tenant)`, which answers only about the organization
 > asked for. Integration handlers declare an `IntegrationAccess` (organization + principal, no role,
 > no person), resolved per request from the validated token's issuer and subject and the route's
-> organization; token claims naming a tenant are never read. No production integration operation
-> exists yet, so nothing changes for real clients until the first one is declared.
+> organization; token claims naming a tenant are never read. When this decision was made no production
+> integration operation existed; since `API-07` there are four, all read-only (projects and tasks).
 
 ## Contexto
 
@@ -73,11 +73,13 @@ membro ou dono de papel (`OWNER`, `ADMIN`); nenhum verificador de catálogo é f
 
 ## Consequências
 
-- A primeira operação de integração (projetos, tarefas) declara um parâmetro `IntegrationAccess`;
-  o teste-guarda do catálogo de rotas continua exigindo revisão nesse momento.
+- A primeira operação de integração (projetos, tarefas) declara um parâmetro `IntegrationAccess`
+  (feito no `API-07`, com quatro leituras); o teste-guarda do catálogo de rotas continua exigindo
+  revisão nesse momento.
 - Operações de escrita de integração precisarão de um contexto de transação e de um ator de
-  auditoria para máquinas: o `TenantContext` atual exige uma identidade de pessoa. Não foi criado
-  agora porque nenhuma operação o usa.
+  auditoria para máquinas: o `TenantContext` da época exigia uma identidade de pessoa. Não foi criado
+  agora porque nenhuma operação o usa. *Atualização:* desde o `PAY-06` existe um contexto sem pessoa
+  (`SystemTenantAccess`), usado pelas rotinas da plataforma e não por service principals.
 - Trocar a cardinalidade para N exige apenas remover o índice parcial e rever este ADR; o contrato
   HTTP e a função não mudam.
 - O código `tenant.service_principal_not_linked` passou a significar "token de integração numa

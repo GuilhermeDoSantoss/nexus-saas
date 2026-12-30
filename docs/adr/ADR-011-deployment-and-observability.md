@@ -60,6 +60,8 @@ Toda entrega declara o que rodou em cada lugar e o que ficou pendente.
 - **Essencial (P0):** Actuator (health com liveness e readiness, info, métricas), Micrometer,
   logs estruturados em JSON com `correlationId` e `traceId`, redação de dados sensíveis.
   Endpoints de gestão em porta separada, não expostos publicamente.
+  *Nota de implementação:* não há porta de gestão separada. Só o endpoint `health` é exposto, a cadeia
+  de segurança libera apenas as sondas de saúde, e as métricas saem por OTLP, sem endpoint HTTP.
 - **Ampliada:** Micrometer e logs exportados por OTLP ao OpenTelemetry Collector, que encaminha
   para Prometheus (métricas), Tempo (traces) e Loki (logs); dashboards Grafana versionados no
   repositório.
@@ -103,6 +105,6 @@ Toda entrega declara o que rodou em cada lugar e o que ficou pendente.
 ## Itens não verificados
 
 - Consumo real de memória do conjunto core na máquina de 4 GB: a medir.
-- Propriedades e starters de OpenTelemetry no Spring Boot 4.1: confirmar na documentação da
-  versão em uso.
-- Digests das imagens: coletar no bootstrap.
+- ~~Propriedades e starters de OpenTelemetry no Spring Boot 4.1~~: em uso desde o `OBS-02`
+  (`spring-boot-starter-opentelemetry`; [observabilidade](../operations/OBSERVABILITY.md)).
+- ~~Digests das imagens~~: registrados em `versions.lock` e conferidos no build.

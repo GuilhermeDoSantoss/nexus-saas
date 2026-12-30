@@ -6,8 +6,9 @@
 > primary key, composite foreign keys and grants limited to `SELECT/INSERT/UPDATE/DELETE`. A
 > catalog check run against the migrated schema in every build rejects any table, view or function
 > that departs from it. Eighteen isolation scenarios between two organisations are proven with
-> real PostgreSQL, the production transaction runner and the runtime role. No business table
-> exists yet: the first ones (`ORG`, `PRJ`, `TSK`) must adopt this shape, and the build enforces it.
+> real PostgreSQL, the production transaction runner and the runtime role. Every tenant-scoped
+> business table created since then has this shape, and the build enforces it
+> ([isolation assurance](ISOLATION_ASSURANCE.md)).
 
 Visões: [isolamento de A e B, de ponta a ponta](diagrams/rendered/12-tenant-isolation-row-level-security.light.svg)
 · [versão simplificada](diagrams/rendered/35-shared-platform-separate-data.light.svg)
@@ -20,7 +21,7 @@ Visões: [isolamento de A e B, de ponta a ponta](diagrams/rendered/12-tenant-iso
 | Forma obrigatória de toda tabela por tenant | Definida (seção 2) e exigida no build (seção 3) |
 | Provas de isolamento entre duas organizações | 18 cenários, PostgreSQL 17.12 real, role de runtime (seção 4) |
 | Efeito da policy no plano de execução | Medido em laboratório (seção 5) |
-| Tabelas de negócio com RLS | **Não existem ainda.** Chegam com `ORG`, `PRJ` e `TSK`, já obrigadas a esta forma |
+| Tabelas de negócio com RLS | Não existiam nesta entrega. Todas as criadas depois têm esta forma ([provas de isolamento](ISOLATION_ASSURANCE.md)) |
 | Validação do tenant da rota contra a membership | **Implementada** (`ISO-06`, [resolução do tenant](TENANT_ACCESS_RESOLUTION.md)) |
 | Funções de lookup antes do contexto | `ISO-03`: mecanismo, verificação e funções de produção implementados ([lookup restrito](RESTRICTED_MEMBERSHIP_LOOKUP.md)) |
 | Tabelas globais (`identities`, `plans`, ...) | `ISO-04` ([classificação](GLOBAL_TABLES.md)) |
@@ -28,7 +29,7 @@ Visões: [isolamento de A e B, de ponta a ponta](diagrams/rendered/12-tenant-iso
 
 **O RLS não autoriza ninguém.** Ele garante que uma transação aberta para a organização A não
 enxergue nem altere dados de B. Quem decide se o usuário pode agir em A é a aplicação: o Tenant
-Resolver e a autorização do use case, ambos planejados. Ter um `TenantContext` não prova
+Resolver (`ISO-06`) e a autorização do use case (`ACC-01`). Ter um `TenantContext` não prova
 autorização ([contexto por transação](TENANT_TRANSACTION_CONTEXT.md), seção 2.3).
 
 ## 2. A forma obrigatória
@@ -96,9 +97,9 @@ desvio é uma falha de build, mesmo que nenhum teste funcional perceba:
 | `PRIMARY_KEY_WITHOUT_LEADING_TENANT_ID` | Chave primária que não começa por `tenant_id` |
 | `MISSING_TENANT_POLICY` | Nenhuma policy para a runtime |
 | `NON_CANONICAL_TENANT_POLICY` | Policy permissiva que alcança a runtime e não é exatamente a canônica, para todo comando, com `USING` e `WITH CHECK` |
-| `POLICY_FOR_UNEXPECTED_ROLE` | Policy para outra role, exceto a leitura do `nexus_lookup` declarada em `ApprovedLookupAccess` (`ISO-03`) |
+| `POLICY_FOR_UNEXPECTED_ROLE` | Policy para outra role, exceto a leitura do `nexus_lookup` declarada em `ApprovedLookupAccess` (`ISO-03`) e as das donas das funções de operador, em `ApprovedOperatorAccess` (`ORG-04`, `PAY-06`) |
 | `RUNTIME_PRIVILEGE_NOT_ALLOWED` | `TRUNCATE`, `TRIGGER`, `REFERENCES` ou `MAINTAIN` para a runtime |
-| `PRIVILEGE_GRANTED_TO_PUBLIC`, `PRIVILEGE_FOR_UNEXPECTED_ROLE` | Privilégio para `PUBLIC` ou para outra role (exceto `SELECT` por coluna do `nexus_lookup` declarado) |
+| `PRIVILEGE_GRANTED_TO_PUBLIC`, `PRIVILEGE_FOR_UNEXPECTED_ROLE` | Privilégio para `PUBLIC` ou para outra role (exceto os privilégios por coluna que essas duas declarações aprovam) |
 | `FOREIGN_KEY_WITHOUT_TENANT_ID` | FK para tabela por tenant que não pareia `tenant_id` |
 | `UNDECLARED_GLOBAL_TABLE` | Tabela sem `tenant_id` não declarada global |
 | `RUNTIME_ACCESS_TO_MIGRATION_BOOKKEEPING` | Runtime com acesso às tabelas do Liquibase |
@@ -115,8 +116,8 @@ quebrada por regra e exige que cada uma seja acusada **exatamente** pela sua reg
 relações conformes não sejam acusadas. Desligar a regra de `FORCE` no verificador, de propósito,
 fez esse teste falhar.
 
-Outro teste impede que relações fiquem fora do alcance da verificação: fora de `public`, só
-schemas de fixtures de teste (`fixture_*`) podem ter tabelas ou views.
+Outro teste impede que relações fiquem fora do alcance da verificação: fora de `public`, só os
+schemas de fixtures que os próprios testes criaram, nome por nome, podem ter tabelas ou views.
 
 ## 4. O que está provado
 
@@ -189,9 +190,11 @@ e concorrência de produção. Essas medições ficam com a suíte adversarial e
 - **Policies não escondem a existência de constraints.** Uma chave duplicada de outro tenant em
   coluna com unicidade global seria detectável. Por isso a unicidade de negócio é por tenant
   (`unique (tenant_id, ...)`); unicidade global só onde o negócio exige (slug da organização).
-- **Rigidez:** a única exceção aceita é a leitura do `nexus_lookup` (`ISO-03`), e só quando
-  declarada objeto por objeto em `ApprovedLookupAccess`: coluna por coluna, com policy `FOR SELECT`
-  só para ela. Qualquer outra policy ou privilégio diferente exige mudar a verificação com testes
+- **Rigidez:** as únicas exceções aceitas são a leitura do `nexus_lookup` (`ISO-03`), declarada em
+  `ApprovedLookupAccess` com policy `FOR SELECT` só para ela, e o acesso das donas das funções de
+  operador, `nexus_lifecycle` e `nexus_payment_operations` (`ORG-04`, `PAY-06`), declarado em
+  `ApprovedOperatorAccess`; as duas, objeto por objeto e coluna por coluna. Qualquer outra policy ou
+  privilégio diferente exige mudar a verificação com testes
   próprios. É intencional: exceções ao isolamento passam por revisão.
 - **Economia do banco compartilhado é hipótese, não resultado.** Um único PostgreSQL com RLS tende
   a reduzir o custo marginal de uma organização nova e simplifica o provisionamento (nenhum banco
@@ -223,7 +226,7 @@ e concorrência de produção. Essas medições ficam com a suíte adversarial e
    filtra por `tenant_id`; o RLS é a terceira barreira, não a única.
 3. Rodar `./gradlew :backend:integrationTest`: a verificação de catálogo aponta qualquer desvio.
 4. Acrescentar a tabela à suíte adversarial de `ISO-05`.
-5. Tabela sem `tenant_id`: declarar em `DECLARED_GLOBAL_TABLES` (teste de catálogo), com a
+5. Tabela sem `tenant_id`: declarar em `GlobalTableDeclaration.APPLICATION`, com a
    justificativa e as policies próprias exigidas pelo `ISO-04`.
 6. A única exceção é a raiz do tenant, `tenants` (`ORG-01`): a mesma policy canônica aplicada a
    `id`, aceita pelo verificador só por declaração nominal (`TenantRootDeclaration.APPLICATION`),

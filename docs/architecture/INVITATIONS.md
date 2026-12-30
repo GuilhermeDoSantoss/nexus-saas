@@ -1,12 +1,11 @@
 # Convites de colaboradores (`ACC-03`, `ACC-04`)
 
 > **English summary.** Organization invitations, implemented after the decisions of 2026-12-23:
-> seven-day validity (`GOV-28`), listing by OWNER and ADMIN (`GOV-29`) and, for the future
-> acceptance, the verified provider e-mail as the proof of the recipient (`GOV-30`, needed by
-> `ACC-04`, not by this one). An OWNER or ADMIN invites an e-mail
+> seven-day validity (`GOV-28`), listing by OWNER and ADMIN (`GOV-29`) and, for the acceptance
+> (`ACC-04`), the verified provider e-mail as the proof of the recipient (`GOV-30`). An OWNER or ADMIN invites an e-mail
 > address with a role; the server generates a 256-bit token, stores only its SHA-256 hash, and
 > returns the token once in the creation response (the P0 delivery is "shown once to the inviter",
-> no e-mail is sent). An invitation never grants access: only a future acceptance (`ACC-04`) creates
+> no e-mail is sent). An invitation never grants access: only its acceptance (`ACC-04`) creates
 > a membership. The table is tenant-scoped under forced Row-Level Security; the runtime role cannot
 > even read the hash. Expiry is derived from `expires_at` against an injected clock, without jobs;
 > one pending invitation per address is enforced by a partial unique index; revocation and the

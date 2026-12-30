@@ -4,7 +4,8 @@
 > MEMBER, VIEWER) through a browser, and enterprise integrators through a machine-to-machine
 > API. It delegates authentication to Keycloak and payment processing to PagBank (sandbox).
 
-Status: Proposta inicial — sem código implementado.
+Status: implementado, exceto a integração com o PagBank e os dados de cartão no navegador: hoje os
+pagamentos usam um provedor simulado, e nenhuma chamada ao PagBank foi feita.
 
 ```mermaid
 flowchart TB

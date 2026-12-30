@@ -1,5 +1,6 @@
-%% Nexus SaaS - member administration and the protection of the last OWNER (ACC-02).
-%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/organizations/adapter/inbound/web/MemberAPI.java,
+%% Nexus SaaS - administração de membros e a proteção do último OWNER (ACC-02).
+%% Sustentado por: backend/src/main/java/com/guilhermedosantoss/nexus/organizations/adapter/inbound/web/MemberAPI.java,
+%% organizations/adapter/inbound/web/CollaboratorResponse.java,
 %% organizations/application/usecase/MemberAdministration.java,
 %% organizations/application/usecase/DefaultChangeMemberRoleUseCase.java,
 %% organizations/application/usecase/DefaultRemoveMemberUseCase.java,
@@ -9,7 +10,7 @@
 %% backend/src/main/resources/db/changelog/audit/audit-role-change.sql,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/organizations/application/usecase/MemberAdministrationIntegrationTest.java,
 %% docs/architecture/MEMBER_ADMINISTRATION.md.
-%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+%% Cores e estilos de borda vêm de theme/<tema>.classes.mmd: nunca escrever uma cor aqui.
 flowchart TB
   accTitle: Administração de membros e a proteção do último OWNER
   accDescr {
@@ -24,8 +25,8 @@ flowchart TB
     único OWNER ativo com 409. Depois, a membership é atualizada e o evento de auditoria é gravado,
     com o papel anterior e o novo quando é troca de papel, na mesma transação. Uma segunda
     operação concorrente espera os locks, relê as linhas confirmadas e é recusada se deixaria a
-    organização sem OWNER. A listagem administrativa e a visão de colaboração são leituras
-    paginadas separadas, com DTOs separados.
+    organização sem OWNER. A listagem administrativa e a visão de colaboração, esta só com
+    identificador e nome de exibição, são leituras paginadas separadas, com DTOs separados.
   }
 
   person(["OWNER ou ADMIN"])
@@ -47,7 +48,7 @@ flowchart TB
   concurrent["`**Operação concorrente**<br/>espera os locks · relê o que foi confirmado<br/>recusada se não restaria OWNER`"]
   done["`**200 ou 204**<br/>acesso do removido termina<br/>na próxima requisição`"]
   rollback["Falha em qualquer passo:<br/>ROLLBACK, nada muda"]
-  reads["`**Leituras paginadas, pela matriz**<br/>GET /members: OWNER · ADMIN · MANAGER<br/>papel, status, datas<br/>GET /collaborators: todos menos VIEWER<br/>só identificadores`"]
+  reads["`**Leituras paginadas, pela matriz**<br/>GET /members: OWNER · ADMIN · MANAGER<br/>papel, status, datas<br/>GET /collaborators: todos menos VIEWER<br/>só identificador e nome de exibição`"]
 
   subgraph legend["Legenda"]
     direction LR
@@ -55,7 +56,7 @@ flowchart TB
   end
 
   person --> request --> resolver --> precheck --> tx
-  concurrent -.->|"espera"| lock
+  concurrent -.->|"espera no lock"| tx
   audit -->|"COMMIT"| done
   tx -.-> rollback
   resolver -.-> reads

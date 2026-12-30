@@ -94,7 +94,7 @@ as configurações (seção 3.9). Os pagamentos ainda não têm tela.
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-project-details.light.png" alt="Página do projeto Portal do cliente em 1440 px, vista pela proprietária: o caminho de volta para os projetos da organização, o nome, a situação 'Ativo', a data de criação e os botões 'Editar' e 'Arquivar'; o cartão 'Descrição'; a seção 'Tarefas', com o botão 'Nova tarefa', o filtro por responsável, a escolha entre quadro e lista e as cinco colunas do quadro, ainda sem nenhuma tarefa; e o começo do cartão 'Participantes', com o botão 'Adicionar participantes' e as pessoas com a data desde que participam."><br><sub>Página de um projeto. <a href="../assets/screenshots/web-project-archived-mobile.light.png">Um projeto arquivado, em 390 px</a>: só consulta, sem nenhum botão de alteração.</sub></td>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-project-creation-plan-limit.light.png" alt="Diálogo 'Novo projeto' sobre a página de projetos, em 1440 px, depois de uma criação recusada: o aviso 'O plano não tem vaga para outro projeto ativo' diz que nada foi criado, que arquivar um projeto que não esteja mais em uso libera uma vaga, e que o plano PRO permite mais projetos ativos, com a contratação pelo Nexus ainda não disponível. O campo 'Nome' continua com 'Central de relatórios'. Atrás do diálogo, a lista de projetos e o cartão de uso do plano com o medidor cheio, em cor de atenção."><br><sub>O sexto projeto no plano FREE: a API recusa, e a tela diz o que libera uma vaga. Sobre o PRO, só o proprietário lê.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-project-creation-plan-limit.light.png" alt="Diálogo 'Novo projeto' sobre a página de projetos, em 1440 px, depois de uma criação recusada: o aviso 'O plano não tem vaga para outro projeto ativo' diz que nada foi criado, que arquivar um projeto que não esteja mais em uso libera uma vaga, e que o plano PRO permite até 50 projetos ativos, com a contratação pelo Nexus ainda não disponível. O campo 'Nome' continua com 'Central de relatórios'. Atrás do diálogo, a lista de projetos e o cartão de uso do plano com o medidor cheio, em cor de atenção."><br><sub>O sexto projeto no plano FREE: a API recusa, e a tela diz o que libera uma vaga e quem contrata o PRO (seção 3.4).</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-project-creation.light.png" alt="Diálogo 'Novo projeto' sobre a página de projetos, em 1440 px: campo 'Nome' preenchido com Portal do cliente e com o anel de foco, campo 'Descrição (opcional)' preenchido, a ajuda de cada campo com o limite de caracteres e os botões 'Criar projeto' e 'Cancelar'. No canto, três avisos 'Projeto criado', um de cada projeto criado logo antes."><br><sub>Criação de projeto.</sub></td>
@@ -331,8 +331,8 @@ rodapé os repete em qualquer largura. Não há menu que dependa de script.
 Regras da página, que valem para qualquer texto público do produto:
 
 - **Só afirma o que o backend já impõe.** Cada número e cada regra tem uma fonte no repositório
-  (tabela abaixo). O que ainda não existe é dito como tal: as telas, a contratação do PRO, o
-  cadastro aberto e desfazer um arquivamento.
+  (tabela abaixo). O que ainda não existe é dito como tal: a contratação do PRO, o cadastro aberto
+  e desfazer um arquivamento.
 - **Diz o que funciona hoje.** As regras descritas já são aplicadas pelo servidor, mas quem entra
   ainda não encontra todas as telas. Por isso o aviso "Em construção" é a primeira coisa do
   conteúdo, os passos da colaboração são descritos, e não escritos como ações que a página
@@ -549,11 +549,12 @@ com o papel em vigor naquele instante, e a tela trata a recusa.
 | Membro e Leitor | Não leem: a página diz "Seu papel não dá acesso aos membros", com o papel da pessoa e o caminho de volta. Nenhum pedido de membros sai do navegador | Idem |
 
 O cabeçalho da página e o da visão geral ganharam a navegação da organização
-(`shared/components/organization-nav.js`): "Visão geral", "Projetos" (desde a seção 3.4), "Membros"
-e "Plano" (desde a seção 3.7), com a atual marcada por `aria-current`. "Membros" só é oferecida a quem
-lê a lista de membros; membro e leitor veem as outras três, e na página de membros, que eles não leem,
-nenhuma aparece marcada. Para uma organização suspensa e para um endereço que não é de uma organização da
-pessoa, a navegação não é desenhada.
+(`shared/components/organization-nav.js`): "Visão geral", "Projetos" (desde a seção 3.4), "Membros",
+"Plano" (desde a seção 3.7), "Auditoria" e "Configurações" (desde as seções 3.8 e 3.9), com a atual
+marcada por `aria-current`. "Membros" só é oferecida a quem lê a lista de membros, e as duas últimas, a
+proprietário e administrador; membro e leitor veem "Visão geral", "Projetos" e "Plano", e na página de
+membros, que eles não leem, nenhuma aparece marcada. Para uma organização suspensa e para um endereço
+que não é de uma organização da pessoa, a navegação não é desenhada.
 
 | Estado da página | Quando | O que mostra |
 |---|---|---|
@@ -741,10 +742,10 @@ cada pedido é o backend.
 | Membro | Os projetos de que participa | Lê | Lê, com os nomes |
 | Leitor | Os projetos de que participa | Lê | Lê pelo final do identificador: a API não responde a lista de pessoas a esse papel (`403`), a página não a pede e uma nota explica |
 
-A navegação da organização passou a ter três seções, "Visão geral", "Projetos" e "Membros", e
-"Projetos" é oferecida a todo papel. Com isso ela deixa de ser omitida para membro e leitor: na
-página de membros, que esses papéis não leem, a navegação mostra as duas seções que eles têm, sem
-nenhuma marcada como atual. Organização suspensa e endereço que não é de uma organização da pessoa
+A navegação da organização ganhou a seção "Projetos", oferecida a todo papel (a lista atual das
+seções está na seção 3.3). Com isso ela deixa de ser omitida para membro e leitor: na página de
+membros, que esses papéis não leem, a navegação mostra as seções que eles têm, sem nenhuma marcada
+como atual. Organização suspensa e endereço que não é de uma organização da pessoa
 continuam sem navegação.
 
 **Lista de projetos.** Nome (um link para a página do projeto), descrição em uma linha, data de
@@ -781,8 +782,10 @@ na tela só para uma resposta imediata. **A página nunca decide que uma criaç�
 limite é imposto pelo backend, sob um lock, no instante da criação, e os números da tela podem
 estar velhos. O botão é sempre oferecido a quem cria, e a recusa
 `409 entitlements.quota_exceeded` é explicada no diálogo, com o que foi digitado mantido: "O plano
-não tem vaga para outro projeto ativo", o que libera uma vaga e, só para o proprietário, a frase
-sobre o PRO. A rota não aceita chave de idempotência; por isso uma criação que termina sem
+não tem vaga para outro projeto ativo", o que libera uma vaga e o limite do PRO, de 50 projetos
+ativos. Sobre o PRO, o proprietário lê também que a contratação ainda não está disponível; os demais
+papéis que criam projetos, quem o contrata. A rota não aceita chave de idempotência; por isso uma
+criação que termina sem
 resposta é dita como não confirmada, sem botão de repetir, e a lista é lida de novo quando o
 diálogo fecha, que é como a pessoa descobre se o projeto existe. Depois de criar, a lista e o uso
 são lidos de novo.
@@ -1534,7 +1537,7 @@ versionado e versões exatas.
 | Testes de módulos | `npm test` |
 | Build de produção em `dist/` | `npm run build` |
 | Testes de navegador sobre o build (o comando constrói antes), com o backend simulado | `npm run e2e` |
-| Testes de navegador contra a aplicação real (ambiente do Compose no ar; senha da pessoa sintética em `NEXUS_SYNTHETIC_USER_PASSWORD`). O comando sobe o servidor de desenvolvimento, de onde os módulos do cliente HTTP são exercitados contra a aplicação | `npm run e2e:runtime` |
+| Testes de navegador contra a aplicação real (ambiente do Compose no ar; senha da pessoa sintética em `NEXUS_SYNTHETIC_USER_PASSWORD`). O comando sobe o servidor de desenvolvimento, de onde os módulos do cliente HTTP são exercitados contra a aplicação. O pipeline os roda no job da imagem | `npm run e2e:runtime` |
 
 O servidor de desenvolvimento encaminha `/app`, `/oauth2/authorization` e `/login/oauth2/code`
 para o backend, então o navegador enxerga uma origem só e os cookies de sessão e de CSRF se
@@ -1663,12 +1666,13 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
   ninguém é marcado.
 - A contratação do PRO ainda não existe na interface (`WEB-09`): no limite do plano, a tela orienta a
   arquivar e diz ao proprietário que a contratação ainda não está disponível.
-- Os estados do PRO na página do plano (em vigor, com período e com vagas até 50) só são vistos com
-  resposta simulada, pelo mesmo motivo do item seguinte.
+- O PRO em vigor na página do plano é conferido na aplicação real, contratado pela API e pago no provedor
+  de pagamento simulado do laboratório (`runtime/payments.spec.js`), numa organização sem nenhum
+  projeto. Com projetos em uso, só é visto com resposta simulada.
 - A página do plano mostra o momento da leitura. Não há histórico de planos nem aviso de que um período
   está perto do fim, e um período que termina com a página aberta só aparece ao recarregar.
 - O estado "acima do limite" (um período PRO que termina com mais projetos ativos do que o FREE
-  permite) não foi reproduzido contra a aplicação real, porque ainda não há como ativar um PRO.
+  permite) não foi reproduzido contra a aplicação real, porque exigiria esperar os 30 dias do período.
   Está coberto com resposta simulada, nos testes de módulo do cartão e nos testes do backend.
 - Uma criação de projeto que termina sem resposta não pode ser repetida com segurança: a rota não
   aceita chave de idempotência. A tela diz que não foi possível confirmar e lê a lista de novo;

@@ -11,7 +11,7 @@
 > and the change and its audit event commit together. There is no "switch organization" operation:
 > the organization of every request is the one in its route, authorized again each time, so two
 > browser tabs on two organizations are independent. Proven on PostgreSQL (forced interleavings),
-> over real HTTP, with measured query plans and 10 of 11 controlled mutations killed.
+> over real HTTP, with measured query plans and 11 of 11 controlled mutations killed.
 
 **Estado:** implementado, testado, integrado na `main` (PR 50, `ba64eb1`, CI e CodeQL verdes) e
 **aceito em 2026-12-23**. Desde o `API-04` (2026-12-24), o `ETag` nomeia a versão e o papel de quem lê
@@ -40,8 +40,8 @@ Fonte e variantes: [índice dos diagramas](diagrams/README.md), visão 37.
 
 ## 2. Contrato HTTP
 
-Superfície do navegador (sessão do BFF; escrita com CSRF). Nada na API de integração (`/api/v1`):
-um service principal não tem vínculo com organização antes do `IAM-05`.
+Superfície do navegador (sessão do BFF; escrita com CSRF). Nada na API de integração (`/api/v1`),
+que só lê projetos e tarefas ([API de integração](INTEGRATION_API.md)).
 
 | Rota | Quem | Sucesso |
 |---|---|---|
@@ -100,7 +100,7 @@ leitura, sob RLS. O papel na resposta é o resolvido nesta requisição.
 permissão administrativa (que barraria a leitura que a colaboração precisa) ou de liberar sem
 passar pela matriz, foi criada uma ação explícita, concedida aos cinco papéis. Ela devolve
 exatamente a projeção que o UC-ORG-02 já mostra a qualquer membro na listagem; nada administrativo
-ou financeiro. Registrada como **extensão proposta, pendente de aprovação**.
+ou financeiro. Extensão do projeto, aprovada pelo responsável no aceite do `ORG-03` (2026-12-23).
 
 **Alteração**, numa transação da organização, nesta ordem:
 

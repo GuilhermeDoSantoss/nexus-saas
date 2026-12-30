@@ -7,7 +7,9 @@
 > connection never carries one tenant's context into another request. Any missing or invalid
 > context fails closed.
 
-Status: Proposta inicial — sem código implementado.
+Status: **implementado** e provado com PostgreSQL real: contexto por transação (`ISO-01`), policies
+(`ISO-02`), resolução do tenant (`ISO-06`) e suíte adversarial (`ISO-05`). Provas em
+[garantia de isolamento](../ISOLATION_ASSURANCE.md).
 
 ## 1. Camadas de isolamento
 
@@ -19,8 +21,8 @@ flowchart TD
     resolver --> member{"Membership ativa<br/>no tenant da rota?"}
     member -- "não" --> r404["404 — não confirma existência"]
     member -- "sim" --> orgActive{"Organização ACTIVE?"}
-    orgActive -- "não" --> rSusp["Negado"]
-    orgActive -- "sim" --> ctx["TenantContext<br/>tenantId, identityId, role"]
+    orgActive -- "não" --> rSusp["403 tenant.suspended"]
+    orgActive -- "sim" --> ctx["TenantAccess<br/>TenantContext (tenantId, identityId) e papel"]
     ctx --> authz{"Matriz de permissões<br/>deny-by-default"}
     authz -- "negado" --> r403["403"]
     authz -- "permitido" --> runner["TenantTransactionRunner"]
@@ -118,8 +120,9 @@ sequenceDiagram
 - **Fail-closed em todas as camadas.** Contexto ausente não devolve dados; contexto inválido
   gera erro; nenhuma camada "assume" um tenant padrão.
 - **Sem repositório cross-tenant.** Os únicos acessos sem contexto são as funções
-  `SECURITY DEFINER` de escopo mínimo (memberships de uma identidade, convite por hash,
-  cobrança por referência do provedor), descritas no ADR-002.
+  `SECURITY DEFINER` de escopo mínimo, numa lista fechada conferida por teste (por exemplo,
+  memberships de uma identidade e convite por hash), descritas no
+  [ADR-013](../../adr/ADR-013-lookup-function-ownership.md).
 
 ## Testes adversariais que este fluxo exige
 
@@ -134,16 +137,20 @@ Todos com PostgreSQL real (Testcontainers) e a role de runtime — H2 não é ev
 7. Revogação de membership seguida de nova requisição.
 8. Manipulação do tenant pelo browser (rota, header, payload).
 
-Critério de aceite: nenhuma tentativa obtém ou modifica dados não autorizados. Trata-se de um
-critério esperado; nenhum desses testes foi executado ainda.
+Critério de aceite: nenhuma tentativa obtém ou modifica dados não autorizados. Os cenários são
+exercitados por `BusinessTablesIsolationIntegrationTest` (o que o banco recusa) e
+`MultiOrganizationIsolationScenarioIntegrationTest` (o que uma pessoa alcança pela aplicação), entre
+outros, no gate completo; cenário a cenário em [garantia de isolamento](../ISOLATION_ASSURANCE.md).
 
 ## Pontos a confirmar
 
 - **Comportamento do `UPDATE`/`DELETE` sobre linha invisível:** zero linhas afetadas; a API
   traduz isso em `404`.
-- **Policies por comando** (por exemplo `audit_events` apenas com `SELECT` e `INSERT`) serão
-  detalhadas nos changesets.
-- **Timeouts de statement e de lock** por transação como proteção contra noisy neighbor.
+- ~~Policies por comando~~: implementado com uma policy única por tabela para a runtime, e o alcance
+  por comando e por coluna limitado pelos privilégios (por exemplo, `audit_events` só com `SELECT` e
+  `INSERT`).
+- ~~Timeouts de statement e de lock~~: `lock_timeout` local nos adapters com contenção esperada e
+  `statement_timeout` como padrão do pool (`R-17`, [STACK](../STACK.md), seção 7.8).
 
 ## ADRs relacionados
 

@@ -118,16 +118,18 @@ Content-Type: application/problem+json
 - **Profundidade de JSON:** o limite de aninhamento do parser (Jackson) recusa 2.000 níveis como
   corpo malformado (`400 request.malformed_body`) dentro dos 64 KB
   (`deeplyNestedJsonIsRefusedAsMalformed`).
-- Cabeçalhos e formulários continuam limitados pelo Tomcat (8 KB de cabeçalho por padrão; `431` com
-  `request.rejected`).
+- Cabeçalhos e formulários continuam limitados pelo Tomcat (8 KB de cabeçalho por padrão). Acima do
+  limite de cabeçalho, a resposta é `400` com `request.rejected`, no formato de erro da API
+  (`ContainerLevelRejectionIntegrationTest`).
 
 ## 5. Headers de segurança
 
-Em toda resposta, de todas as cadeias, sucesso ou recusa:
+Em toda resposta, de todas as cadeias, sucesso ou recusa. As exceções são a CSP das páginas, inclusive
+as de erro, e o cache das páginas e dos arquivos da interface, que têm valores próprios (seção 7):
 
 | Header | Valor | Por quê |
 |---|---|---|
-| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` | Toda resposta de hoje é JSON, redirecionamento ou erro, nunca uma página. Nada carrega, executa, enquadra ou envia, nem se um navegador for induzido a renderizar a resposta |
+| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` | São respostas em JSON, redirecionamentos ou erros. Nada carrega, executa, enquadra ou envia, nem se um navegador for induzido a renderizar a resposta |
 | `Referrer-Policy` | `no-referrer` | Nenhum endereço da aplicação, que pode levar o id de uma organização ou de um projeto, vaza para outro site |
 | `Cross-Origin-Resource-Policy` | `same-origin` | Outro site não carrega estes JSON como recurso da própria página (leituras cross-origin, Spectre) |
 | `X-Content-Type-Options` | `nosniff` | Padrão do framework, mantido |
@@ -162,7 +164,7 @@ O que continua para o `WEB-11`:
 - `Permissions-Policy` e `Cross-Origin-Opener-Policy`, que só têm efeito em documentos;
 - revisão de segurança e de acessibilidade do conjunto de telas.
 
-A CSP de API desta entrega continua valendo para todas as rotas de API quando as páginas chegarem.
+A CSP de API desta entrega continua valendo para todas as rotas de API, ao lado da CSP das páginas.
 
 ## 8. Provas
 

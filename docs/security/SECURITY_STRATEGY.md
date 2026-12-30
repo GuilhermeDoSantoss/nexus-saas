@@ -3,11 +3,14 @@
 > **Summary (EN):** Security strategy for a multi-tenant SaaS: layered tenant isolation
 > (membership validation + PostgreSQL RLS), server-side sessions for browsers, validated JWTs for
 > integrations, deny-by-default contextual RBAC, payment activation only on authenticated
-> provider confirmation, and a DevSecOps pipeline. The controls of the current backend are
-> implemented and tested; those of payments and of the web pages are designed only.
+> provider confirmation, and a DevSecOps pipeline. The controls of the current backend and of the web
+> pages are implemented and tested; the financial ones are proven with a simulated provider only. The
+> checkout page, its dedicated policy and the real provider integration do not exist yet.
 
 Status: **controles do backend atual implementados e testados** (prova de cada um no modelo de
-ameaças). **Só projetados:** a camada financeira e a política de conteúdo das páginas e do checkout.
+ameaças), inclusive a política de conteúdo das páginas (`WEB-01`) e os controles financeiros, estes
+**só com o provedor simulado** ([pagamentos](../architecture/PAYMENTS.md)). **Ainda não existem:** a página de
+checkout, com a política dedicada dela, e a integração com o provedor real.
 Regras operacionais: [`.junie/guidelines_security.md`](../../.junie/guidelines_security.md).
 Modelo de ameaças: [`threat-model/`](threat-model/README.md).
 
@@ -37,7 +40,9 @@ Modelo de ameaças: [`threat-model/`](threat-model/README.md).
 
 **Política de conteúdo do checkout (decisão `GOV-20`, 2026-12-20).** A política restritiva é
 preservada. Somente a rota de checkout recebe uma política dedicada e mínima; as demais rotas
-mantêm `default-src 'self'`. Não se usa fonte curinga (`*` ou esquema isolado), `'unsafe-inline'`
+mantêm `default-src 'self'` (as páginas entregues depois usam uma mais estrita, `default-src 'none'` com
+cada origem liberada por diretiva; [limitação de taxa e headers](RATE_LIMITING.md), seção 7). Não se usa
+fonte curinga (`*` ou esquema isolado), `'unsafe-inline'`
 nem `'unsafe-eval'` como solução genérica para integrar o checkout. Cada origem do provedor é
 listada explicitamente, por diretiva (`script-src`, `connect-src`, `frame-src`, `form-action`),
 e somente a partir do que a documentação oficial afirma. Hoje ela confirma uma origem

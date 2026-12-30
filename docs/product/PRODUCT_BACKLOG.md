@@ -3,10 +3,11 @@
 > **Summary (EN):** Backlog grouped by business capability with priority (P0/P1/P2), value, risk,
 > effort (S/M/L) and dependencies, plus the prioritisation rationale and the recommended delivery
 > order. Dates quoted are indicative windows given by the project owner, not commitments. Effort
-> is a relative estimate, not a measurement. No item has been implemented yet.
+> is a relative estimate, not a measurement. What is implemented is recorded in the project
+> checklist, not here.
 
-Status: **proposta inicial.** Nenhum item implementado. O estado de execução, as evidências e os
-testes de cada microtarefa ficam em `docs/PROJECT_CHECKLIST.md`; este backlog responde "o quê" e
+Status: **proposta inicial.** O estado de execução, as evidências e os testes de cada microtarefa
+ficam em [`docs/PROJECT_CHECKLIST.md`](../PROJECT_CHECKLIST.md); este backlog responde "o quê" e
 "em que ordem", do ponto de vista de produto.
 
 Relacionados: [PRD](PRD.md) · [Visão](PRODUCT_VISION.md) · [Riscos](PRODUCT_RISKS.md) ·
@@ -93,7 +94,7 @@ Consequências práticas:
 
 | Item | Requisitos | Valor | Risco | Esforço | Depende de |
 |---|---|---|---|---|---|
-| ACC-A | Matriz centralizada deny-by-default (FR-ACC-01) — **exige aprovação da [matriz](ACCESS_CONTROL_MATRIX.md)** | Alto | Alto | M | ISO-A |
+| ACC-A | Matriz centralizada deny-by-default (FR-ACC-01), conforme a [matriz](ACCESS_CONTROL_MATRIX.md), decidida (`GOV-16`, `GOV-25`) | Alto | Alto | M | ISO-A |
 | ACC-B | Listagem de membros (FR-ACC-02) | Médio | Baixo | S | ACC-A |
 | ACC-C | Convites: criação, aceite, revogação, concorrência (FR-ACC-03..07, 12) | Alto | Alto | L | ACC-A, ISO-D |
 | ACC-D | Alteração de papel, remoção, último OWNER, anti-escalada (FR-ACC-08..11) | Alto | Alto | M | ACC-A |
@@ -102,7 +103,7 @@ Consequências práticas:
 
 | Item | Requisitos | Valor | Risco | Esforço | Depende de |
 |---|---|---|---|---|---|
-| ENT-A | Catálogo FREE/PRO e atribuição do FREE no provisionamento (FR-ENT-01, 02) — **exige aprovação do preço fictício** | Alto | Médio | S | ORG-A |
+| ENT-A | Catálogo FREE/PRO e atribuição do FREE no provisionamento (FR-ENT-01, 02); preço fictício decidido (`GOV-38`) | Alto | Médio | S | ORG-A |
 | ENT-B | Quota atômica e rejeição explícita (FR-ENT-03, 04), com teste de concorrência | Alto | Alto | M | ENT-A, ISO-B |
 | ENT-C | Consulta de plano, limite, consumo e validade (FR-ENT-05) | Médio | Baixo | S | ENT-A |
 | ENT-D | Expiração do PRO preservando dados (FR-ENT-07, 08) | Médio | Médio | M | ENT-A, PAY |
@@ -111,19 +112,19 @@ Consequências práticas:
 
 | Item | Requisitos | Valor | Risco | Esforço | Depende de |
 |---|---|---|---|---|---|
-| PRJ-A | Criação com quota e atribuição automática do MANAGER (FR-PRJ-01, 02) | Alto | Alto | M | ACC-A, ENT-B |
+| PRJ-A | Criação com quota e atribuição automática de quem cria (FR-PRJ-01, 02) | Alto | Alto | M | ACC-A, ENT-B |
 | PRJ-B | Listagem por cursor e consulta com visibilidade por papel (FR-PRJ-03, 04) | Alto | Médio | M | PRJ-A |
 | PRJ-C | Atualização com ETag/If-Match (FR-PRJ-05) | Médio | Médio | S | PRJ-A |
 | PRJ-D | Atribuição de membros (FR-PRJ-06) | Alto | Médio | S | PRJ-A, ACC-B |
 | PRJ-E | Arquivamento liberando quota; restrições de projeto arquivado (FR-PRJ-07, 08) | Médio | Médio | S | PRJ-A, ENT-B |
-| PRJ-F | Histórico básico (FR-PRJ-09) | Baixo | Baixo | S | AUD-A |
+| PRJ-F | Histórico básico (FR-PRJ-09) — **ainda não implementado**, microtarefa `PRJ-06` | Baixo | Baixo | S | AUD-A |
 
 ### 3.8 TSK — Task Management
 
 | Item | Requisitos | Valor | Risco | Esforço | Depende de |
 |---|---|---|---|---|---|
 | TSK-A | Criação, listagem e consulta (FR-TSK-01, 02) | Alto | Baixo | M | PRJ-A |
-| TSK-B | Máquina de estados (FR-TSK-05) — **exige aprovação das [regras](DOMAIN_RULES.md)** | Alto | Médio | S | TSK-A |
+| TSK-B | Máquina de estados (FR-TSK-05), conforme as [regras](DOMAIN_RULES.md), decididas (`GOV-05`) | Alto | Médio | S | TSK-A |
 | TSK-C | Atribuição de responsável e atualização com ETag (FR-TSK-03, 04) | Alto | Médio | M | TSK-A, PRJ-D |
 | TSK-D | Restrições do MEMBER e de projeto arquivado (FR-TSK-06, 07) | Médio | Alto | S | TSK-C |
 
@@ -164,7 +165,7 @@ Ordem interna recomendada: Pix (menor superfície de dados sensíveis) → créd
 | API-B | Paginação por cursor (FR-API-04) | Médio | Médio | S | PRJ-B |
 | API-C | ETag/If-Match e Idempotency-Key como contrato padrão (FR-API-05) | Alto | Médio | S | ORG-A, PRJ-C |
 | API-D | OpenAPI 3.1 fiel ao comportamento, com verificação automática (FR-API-06) | Alto | Médio | M | Primeiros endpoints |
-| API-E | Paridade BFF × API de integração (FR-API-01) | Médio | Médio | M | IAM-C, PRJ, TSK |
+| API-E | Paridade BFF × API de integração (FR-API-01); no P0, só leitura (`GOV-34`) | Médio | Médio | M | IAM-C, PRJ, TSK |
 
 Aplicada desde o primeiro endpoint; a consistência é revalidada ao integrar as jornadas.
 
@@ -276,10 +277,10 @@ capacidade aprovada e replanejar datas em vez de reduzir testes (risco R-04 em
 
 | Decisão | Destrava | Documento |
 |---|---|---|
-| Divergências com o Blueprint v3.1 (`GOV-15`, `GOV-16`) — **decididas em 2026-12-20** | ENT-A, ACC-A (que ainda dependem das aprovações abaixo) | [Rastreabilidade](../BLUEPRINT_TRACEABILITY.md) |
+| Divergências com o Blueprint v3.1 (`GOV-15`, `GOV-16`) — **decididas em 2026-12-20** | ENT-A, ACC-A | [Rastreabilidade](../BLUEPRINT_TRACEABILITY.md) |
 | Dados do pagador (`GOV-19`) e política de conteúdo do checkout (`GOV-20`) — **decididas em 2026-12-20**; lista de origens do provedor a validar em sandbox | PAY-C, PAY-D, PAY-E, WEB-G | [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seções 10 e 11 |
 | Baseline de versões da stack | FND-A | ADR de baseline |
-| Aprovação da matriz de permissões | ACC-A e tudo que depende de autorização | [Matriz](ACCESS_CONTROL_MATRIX.md) |
+| Matriz de permissões — **decidida (`GOV-16`, 2026-12-20; `GOV-25`, 2026-12-22)** | ACC-A e tudo que depende de autorização | [Matriz](ACCESS_CONTROL_MATRIX.md) |
 | Máquinas de estado — **tarefas decididas em 2026-12-25 (`GOV-05`); estados de pagamento aprovados em 2026-12-27** | TSK-B, PAY-A | [Regras de domínio](DOMAIN_RULES.md) |
 | Preço e período fictícios do PRO — **decididos em 2026-12-27 (`GOV-38`)** | ENT-A, PAY-A | [Regras de domínio](DOMAIN_RULES.md) |
 | Conta sandbox (**pendente**) e leitura da documentação do provedor (**feita em 2026-12-20, reconferida em 2026-12-29**) | PAY-0 em diante | [ADR-007](../adr/ADR-007-payment-integration-strategy.md) |

@@ -143,9 +143,12 @@ contratos da empresa.
 | Sucesso | Integração concluída lendo apenas a documentação; nenhum efeito duplicado em retries; token sem escopo ou vínculo é recusado |
 | Limites | O service principal só atua no tenant ao qual foi vinculado e dentro dos scopes concedidos |
 
-**Implicações para o produto:** a API de integração (`/api/v1`) delega aos mesmos casos de uso do
-BFF; o modelo de permissão do service principal (scopes e vínculo com tenant) precisa ser definido
-antes da primeira integração (ver [PRD](PRD.md), `FR-IAM-06`).
+**Implicações para o produto:** no P0 a API de integração (`/api/v1`) é somente leitura (`GOV-34`): o
+service principal lê projetos e tarefas da organização a que foi vinculado, com os scopes
+`projects:read` e `tasks:read` ([PRD](PRD.md), `FR-IAM-08` e `FR-IAM-09`;
+[API de integração](../architecture/INTEGRATION_API.md)). O que esta persona quer gravar (abrir
+projetos, com idempotência nas criações) **não é atendido no P0**; a confirmação do responsável está
+pendente em `GOV-45`.
 
 ---
 

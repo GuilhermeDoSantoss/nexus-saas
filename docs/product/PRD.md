@@ -13,7 +13,7 @@
 | Status do documento | **Proposta inicial, pendente de aprovação** |
 | Origem dos requisitos | Briefing de iniciação do projeto |
 | Blueprint v3.1 | Recebido e lido integralmente em 2026-12-20. A conciliação requisito a requisito está em [`BLUEPRINT_TRACEABILITY.md`](../BLUEPRINT_TRACEABILITY.md). Requisitos que o blueprint não define e este PRD acrescenta são **extensões propostas, pendentes de aprovação**. As divergências `GOV-15` (estado da organização e da assinatura) e `GOV-16` (escopo dos papéis) foram **decididas em 2026-12-20** e estão refletidas neste PRD |
-| Implementação | Nenhuma. Não há código no repositório |
+| Implementação | Em andamento. O que está implementado, testado e aceito é registrado por microtarefa no [checklist](../PROJECT_CHECKLIST.md) |
 | Validação com clientes | Nenhuma. Personas e dores são suposições ([Personas](PERSONAS.md)) |
 
 Documentos relacionados: [Visão](PRODUCT_VISION.md) · [Jornadas](USER_JOURNEYS.md) ·
@@ -112,10 +112,10 @@ sandbox.
 | ID | Requisito | Persona | Critério de aceite |
 |---|---|---|---|
 | FR-ACC-01 | Matriz de permissões centralizada, deny-by-default ([matriz](ACCESS_CONTROL_MATRIX.md)) | Todas | **Dado** qualquer combinação papel × ação, **quando** a ação não está explicitamente permitida, **então** a resposta é `403` e nada é alterado |
-| FR-ACC-02 | Listagem de membros da organização | OWNER, ADMIN, MANAGER, MEMBER | **Dado** um papel autorizado, **quando** lista membros, **então** vê apenas membros da própria organização; **dado** um VIEWER, **então** `403` |
+| FR-ACC-02 | Listagem de membros da organização, com papel e status; para o MEMBER, só a lista de colaboradores, com identificador público e nome de exibição (`GOV-25` A) | OWNER, ADMIN, MANAGER; MEMBER (só colaboradores) | **Dado** OWNER, ADMIN ou MANAGER, **quando** lista membros, **então** vê apenas membros da própria organização; **dado** um MEMBER, **então** a lista de membros responde `403` e a de colaboradores não traz papel, status nem e-mail; **dado** um VIEWER, **então** `403` nas duas |
 | FR-ACC-03 | Criação de convite com token criptograficamente seguro, armazenado apenas como hash, com expiração e destinatário pretendido | OWNER, ADMIN | **Dado** um OWNER ou ADMIN, **quando** cria um convite, **então** o token em claro é devolvido uma única vez, o banco guarda somente o hash e o convite tem data de expiração |
 | FR-ACC-04 | ADMIN convida para qualquer papel, exceto OWNER (`GOV-16`) | ADMIN | **Dado** um ADMIN, **quando** tenta convidar como OWNER, **então** recebe `403`; **quando** convida como ADMIN, MANAGER, MEMBER ou VIEWER, **então** o convite é criado |
-| FR-ACC-05 | Aceite de convite: uso único, dentro da validade, pela identidade destinatária, no tenant correto | Convidado | **Dado** um convite válido, **quando** o destinatário autenticado aceita, **então** recebe a membership com o papel do convite; **dado** convite expirado, revogado, já usado ou aceito por outra identidade, **então** o aceite é recusado sem criar membership |
+| FR-ACC-05 | Aceite de convite: uso único, dentro da validade, pela identidade destinatária com e-mail verificado pelo provedor de identidade (`GOV-30`), no tenant correto | Convidado | **Dado** um convite válido, **quando** o destinatário autenticado aceita, **então** recebe a membership com o papel do convite; **dado** convite expirado, revogado, já usado ou aceito por outra identidade, ou uma identidade sem e-mail verificado, **então** o aceite é recusado sem criar membership |
 | FR-ACC-06 | Aceite concorrente cria no máximo uma membership | Convidado | **Dado** duas requisições simultâneas de aceite do mesmo token, **quando** ambas são processadas, **então** exatamente uma tem sucesso |
 | FR-ACC-07 | Revogação de convite pendente | OWNER, ADMIN | **Dado** um convite pendente, **quando** é revogado, **então** não pode mais ser aceito |
 | FR-ACC-08 | Alteração de papel conforme a matriz | OWNER, ADMIN | **Dado** um ADMIN, **quando** tenta alterar o papel de um OWNER ou promover alguém a OWNER, **então** recebe `403`; **quando** altera o papel de um membro não-owner (inclusive outro ADMIN) para ADMIN, MANAGER, MEMBER ou VIEWER, **então** a alteração é aplicada (`GOV-16`) |
@@ -129,14 +129,14 @@ sandbox.
 | ID | Requisito | Persona | Critério de aceite |
 |---|---|---|---|
 | FR-PRJ-01 | Criação de projeto dentro da quota do plano | OWNER, ADMIN, MANAGER | **Dado** quota disponível, **quando** um papel autorizado cria um projeto, **então** recebe `201` com `ETag`, o consumo é incrementado e o evento é auditado na mesma transação |
-| FR-PRJ-02 | Criador com papel MANAGER é atribuído automaticamente ao projeto | MANAGER | **Dado** um MANAGER que cria um projeto, **quando** lista seus projetos, **então** o novo projeto aparece |
+| FR-PRJ-02 | Quem cria um projeto é atribuído automaticamente a ele, qualquer que seja o papel | OWNER, ADMIN, MANAGER | **Dado** um MANAGER que cria um projeto, **quando** lista seus projetos, **então** o novo projeto aparece |
 | FR-PRJ-03 | Listagem de projetos com paginação por cursor, limitada à visibilidade do papel | Todas | **Dado** OWNER ou ADMIN, **quando** lista, **então** vê todos os projetos da organização; **dado** MANAGER, MEMBER ou VIEWER, **então** vê apenas projetos em que está atribuído |
 | FR-PRJ-04 | Consulta de projeto | Todas | **Dado** um projeto não visível ao usuário ou de outro tenant, **quando** é consultado, **então** a resposta é `404` |
 | FR-PRJ-05 | Atualização de projeto com `ETag` / `If-Match` | OWNER, ADMIN, MANAGER (atribuído) | **Dado** um `If-Match` desatualizado, **quando** o projeto é atualizado, **então** a resposta é `412` e nenhuma alteração é perdida ou sobrescrita |
 | FR-PRJ-06 | Atribuição e remoção de membros do projeto | OWNER, ADMIN, MANAGER (atribuído) | **Dado** uma identidade sem membership ativa na organização, **quando** se tenta atribuí-la ao projeto, **então** a operação é recusada |
 | FR-PRJ-07 | Arquivamento (`DELETE` = arquivar), preservando histórico e liberando quota | OWNER, ADMIN, MANAGER (atribuído) | **Dado** um projeto ativo, **quando** é arquivado, **então** continua consultável, deixa de contar na quota e o evento é auditado |
 | FR-PRJ-08 | Projeto arquivado recusa operações incompatíveis | Todas | **Dado** um projeto arquivado, **quando** se tenta atualizá-lo, atribuir membros ou criar tarefas, **então** a resposta é `409` |
-| FR-PRJ-09 | Histórico básico do projeto (criação, alterações relevantes, arquivamento) | OWNER, ADMIN, MANAGER (atribuído) | **Dado** um projeto com alterações, **quando** o histórico é consultado, **então** as ações aparecem em ordem cronológica com autor e data |
+| FR-PRJ-09 | Histórico básico do projeto (criação, alterações relevantes, arquivamento). **Ainda não implementado:** registrado como microtarefa `PRJ-06` no [checklist](../PROJECT_CHECKLIST.md) | OWNER, ADMIN, MANAGER (atribuído) | **Dado** um projeto com alterações, **quando** o histórico é consultado, **então** as ações aparecem em ordem cronológica com autor e data |
 
 ### 4.6 TSK — Task Management
 
@@ -222,9 +222,9 @@ depois das provas listadas no ADR (`PAY-00`).
 
 | ID | Requisito | Persona | Critério de aceite |
 |---|---|---|---|
-| FR-API-01 | Superfícies versionadas: `/app/api/v1` (BFF) e `/api/v1` (integração), delegando aos mesmos casos de uso | Integrador, Todas | **Dado** a mesma operação nas duas superfícies, **quando** executada com autorização equivalente, **então** o efeito de negócio é o mesmo |
+| FR-API-01 | Superfícies versionadas: `/app/api/v1` (BFF) e `/api/v1` (integração), delegando aos mesmos casos de uso. No P0, `/api/v1` só lê projetos e tarefas (`GOV-34`), por casos de uso próprios sobre as mesmas consultas ([API de integração](../architecture/INTEGRATION_API.md)) | Integrador, Todas | **Dado** a mesma operação nas duas superfícies, **quando** executada com autorização equivalente, **então** o efeito de negócio é o mesmo |
 | FR-API-02 | Erros em Problem Details (RFC 9457) com `type`, `title`, `status`, `detail`, `instance` e extensões `code`, `correlationId`, `details` | Integrador | **Dado** qualquer erro, **quando** a resposta é inspecionada, **então** tem `application/problem+json`, sem stack trace, SQL, segredos ou dados de outro tenant |
-| FR-API-03 | Uso consistente de códigos HTTP (200, 201, 202, 204, 400, 401, 403, 404, 409, 412, 422, 429, 500, 503) | Integrador | **Dado** cada classe de situação documentada, **quando** ocorre, **então** o código retornado é o documentado no OpenAPI |
+| FR-API-03 | Uso consistente de códigos HTTP (200, 201, 202, 204, 400, 401, 403, 404, 405, 406, 409, 412, 413, 415, 422, 428, 429, 500, 503) | Integrador | **Dado** cada classe de situação documentada, **quando** ocorre, **então** o código retornado é o documentado no OpenAPI ou, para `405`, `406`, `415` e `500`, no [catálogo de erros](../api/ERROR_CATALOG.md) |
 | FR-API-04 | Paginação por cursor nas listagens de projetos: ordenação determinística, limite padrão e máximo, cursor validado | Integrador, Todas | **Dado** um cursor adulterado ou emitido para outro tenant, **quando** é usado, **então** a resposta é `400` e nenhum dado de outro tenant é exposto |
 | FR-API-05 | `ETag`, `If-Match` e `Idempotency-Key` como contrato padrão de concorrência e idempotência | Integrador | **Dado** uma mutação que exige `If-Match`, **quando** o header está ausente, **então** a resposta indica a pré-condição obrigatória conforme documentado |
 | FR-API-06 | OpenAPI 3.1 publicado e fiel ao comportamento | Integrador | **Dado** o contrato publicado, **quando** comparado ao comportamento em execução por teste automatizado, **então** não há divergência de rotas, códigos ou esquemas |
@@ -314,13 +314,13 @@ Implementados somente mediante ADR específico, critério de aceite e experiment
 
 | # | Premissa | Risco se falsa |
 |---|---|---|
-| A1 | Os requisitos do briefing refletem o Blueprint v3.1 — **verificada em 2026-12-20**: conciliação feita; as duas divergências (`GOV-15`, `GOV-16`) foram decididas em 2026-12-20 | Retrabalho limitado às extensões ainda pendentes (`GOV-04`, `GOV-05`) |
+| A1 | Os requisitos do briefing refletem o Blueprint v3.1 — **verificada em 2026-12-20**: conciliação feita; as duas divergências (`GOV-15`, `GOV-16`) foram decididas em 2026-12-20, e as extensões `GOV-04` e `GOV-05`, depois (A4, A6 e A7) | Retrabalho |
 | A2 | Conta sandbox do PagBank disponível com Pix, débito e crédito habilitados | Homologação dos três meios fica parcial |
 | A3 | O sandbox permite simular aprovação, recusa, desafio 3DS e pagamento Pix | Cenários de teste precisam de alternativa documentada |
 | A4 | Preço fictício do PRO: R$ 49,90 (4990 centavos, BRL) por 30 dias, pagamento único, sem renovação automática — **aprovado em 2026-12-27 para desenvolvimento e homologação (`GOV-38`)** | Ajuste de catálogo e documentação |
 | A5 | Limites de 5 e 50 projetos ativos são valores de demonstração | Nenhum, se mantidos configuráveis no catálogo |
-| A6 | Matriz de permissões conforme a [matriz](ACCESS_CONTROL_MATRIX.md): escopo dos papéis decidido em 2026-12-20 (`GOV-16`); demais extensões seguem como proposta (`GOV-05`) | Regras de autorização e testes mudam nas células ainda pendentes |
-| A7 | Máquinas de estado conforme [proposta](DOMAIN_RULES.md) | Regras de transição e testes mudam |
+| A6 | Matriz de permissões conforme a [matriz](ACCESS_CONTROL_MATRIX.md): escopo dos papéis decidido em 2026-12-20 (`GOV-16`) e as demais questões até 2026-12-26 (`GOV-25`, `GOV-05`, `GOV-34`) | Regras de autorização e testes mudam |
+| A7 | Máquinas de estado conforme as [regras de domínio](DOMAIN_RULES.md): a de tarefas decidida em 2026-12-25 e os estados de pagamento aprovados em 2026-12-27 (`GOV-05`); as transições de pagamento aguardam o aceite do `PAY-01` | Regras de transição e testes mudam |
 | A8 | Convites são entregues fora da plataforma no P0 (o link é exibido uma vez a quem convida); não há envio de e-mail | Necessidade de serviço de e-mail entra no escopo |
 | A9 | Uma única instância da aplicação no P0 | Sessões e agendamentos precisam de estratégia distribuída |
 | A10 | Notificações do provedor podem não alcançar o ambiente local; a confirmação por consulta autenticada cobre esse caso | Ativação dependeria de exposição pública do endpoint |

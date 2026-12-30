@@ -2,11 +2,13 @@
 
 > **Summary (EN):** One Spring Boot application serves the static frontend (same origin), the
 > session-based BFF (`/app/api/v1`), the JWT-protected integration API (`/api/v1`) and the
-> payment notification endpoint. State lives in PostgreSQL 17 with Row-Level Security.
+> payment notification endpoint. Payments still run on a simulated provider. State lives in
+> PostgreSQL 17 with Row-Level Security.
 > RabbitMQ, Redis and the worker are P1 additions; the observability stack is an optional
 > profile.
 
-Status: Proposta inicial — sem código implementado.
+Status: implementado, exceto o worker, o RabbitMQ e o Redis (P1), a integração com o PagBank (os
+pagamentos usam um provedor simulado) e o SDK do provedor no navegador.
 
 ```mermaid
 flowchart TB
@@ -25,8 +27,8 @@ flowchart TB
             bff["BFF<br/>/app/api/v1<br/>sessão + CSRF"]
             api["API de integração<br/>/api/v1<br/>JWT Bearer"]
             hook["Notificações financeiras<br/>/webhooks/payments/pagbank"]
-            ops["Operação<br/>/actuator"]
-            core["Módulos de negócio<br/>use cases compartilhados"]
+            ops["Operação<br/>/actuator/health"]
+            core["Módulos de negócio<br/>um domínio para todas as superfícies"]
         end
 
         db[("PostgreSQL 17<br/>RLS ENABLE + FORCE<br/>role runtime sem BYPASSRLS")]
@@ -68,9 +70,8 @@ flowchart TB
     worker -.->|"P1: publica e consome"| rabbit
     core -.->|"P1: leitura otimizada"| redis
 
-    ops -.->|"scrape de métricas"| prom
-    app -.->|"OTLP: traces, métricas, logs"| otel
-    otel -.-> prom
+    app -.->|"OTLP: métricas e traces<br/>logs: arquivo lido pelo collector"| otel
+    prom -.->|"scrape do collector"| otel
     otel -.-> tempo
     otel -.-> loki
     grafana -.-> prom
@@ -95,17 +96,18 @@ flowchart TB
 
 | Superfície | Autenticação | Proteções específicas |
 |---|---|---|
-| `/app/api/v1` (BFF) | Sessão em cookie `HttpOnly`, `SameSite=Lax`, `Secure` em HTTPS | CSRF em mutações, proteção contra session fixation |
+| `/app/api/v1` (BFF) | Sessão em cookie `HttpOnly`, `SameSite=Lax`, sempre `Secure` | CSRF em mutações, proteção contra session fixation |
 | `/api/v1` (integração) | JWT Bearer | Assinatura, `exp`, `iss`, `aud`, scopes, vínculo do service principal com o tenant |
 | `/webhooks/payments/pagbank` | Mecanismo oficial do provedor; nada da mensagem vale sem a consulta autenticada, que a rotina de reconciliação faz depois | Sem sessão, sem CSRF, corpo limitado, rate limit |
-| `/actuator/**` | Restrito por rede ou porta de gestão | Apenas health e info expostos publicamente |
+| `/actuator/**` | Nenhuma nos três probes de saúde; todo o resto é negado | Só o endpoint `health` é exposto, sem detalhes; não há porta de gestão separada |
 
 ## Regras e invariantes representadas
 
 - **Mesmo origin:** frontend e BFF compartilham origin, o que dispensa CORS e permite cookie
   `SameSite=Lax`. O JavaScript nunca recebe JWT.
-- **Um conjunto de use cases:** BFF, API de integração e endpoint de notificações convergem
-  para os mesmos módulos de negócio. Nenhuma regra é duplicada por superfície.
+- **Um só domínio:** BFF, API de integração e endpoint de notificações convergem para os mesmos
+  módulos de negócio. A API de integração tem use cases próprios de leitura
+  (`*ForIntegrationUseCase`), sobre o mesmo domínio e a mesma persistência.
 - **Contexto de tenant por transação:** toda transação tenant-scoped define
   `app.tenant_id` como primeiro comando, na mesma conexão.
 - **Redis não é autoridade:** a seta para o Redis é apenas de leitura otimizada; PostgreSQL
@@ -132,9 +134,8 @@ flowchart TB
   está implementada: a documentação do provedor confirma só a origem do script; as origens de
   conexão e de quadros do desafio 3DS serão observadas em sandbox
   ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md), seção 11).
-- O armazenamento de sessão do BFF (memória da instância ou armazenamento compartilhado) é uma
-  decisão aberta tratada no ADR-004; com sessão em memória, a aplicação não escala
-  horizontalmente sem afinidade.
+- A sessão do BFF fica na memória da instância, com uma única instância no P0 (decidido no
+  ADR-004); assim a aplicação não escala horizontalmente sem afinidade.
 
 ## ADRs relacionados
 

@@ -32,12 +32,12 @@
 | [ADR-011](ADR-011-deployment-and-observability.md) | Deployment por profiles e observabilidade | Proposto | P0 |
 | [ADR-012](ADR-012-subscription-expiration-and-reversals.md) | Expiração de assinatura, estornos e chargebacks | Aceito para o P0 (`GOV-14`), com a emenda de `GOV-38` e `GOV-39`; automação de estornos posterior ao P0 | P0 |
 | [ADR-013](ADR-013-lookup-function-ownership.md) | Propriedade e privilégios das funções de lookup anteriores ao contexto de tenant | **Aceito** em 2026-12-21 (`GOV-23`). Mecanismo em `main` e validado com fixtures (`ISO-03`); funções em produção desde o `IAM-04`, com o Tenant Resolver sobre elas (`ISO-06`). Emenda do `PAY-06`, em 2026-12-29 (a primeira função que lista linhas de várias organizações), aguarda confirmação | P0 |
-| [ADR-014](ADR-014-runtime-access-to-planned-global-tables.md) | Acesso da runtime às tabelas globais planejadas (`provisioning_requests` e `plans`) | **Aceito** em 2026-12-21 (`GOV-24`); as tabelas entram com `ORG-02` e `ENT-01` | P0 |
-| [ADR-015](ADR-015-display-name-writer.md) | Escrita restrita do nome de exibição (função `SECURITY DEFINER` de role própria, escopo dedicado no realm) | **Aceito** em 2026-12-23 (`GOV-27`, alternativa W1); implementado no PR que o introduz |
-| [ADR-016](ADR-016-service-principal-links.md) | Vínculo do service principal com uma organização (tabela própria, um vínculo ativo por principal, leitura restrita, administração por runbook) | **Aceito** em 2026-12-23 (`GOV-32`, leitura literal do BP-SEC-06); implementado no PR 56 |
-| [ADR-017](ADR-017-invitation-acceptance.md) | Aceite de convite: entrada no tenant pelo hash do token, prova do destinatário pelo e-mail verificado, autoridade de quem convidou conferida de novo | **Aceito** em 2026-12-23, com a revalidação da autoridade de quem convidou; implementado no PR que o introduz (`ACC-04`); autoridade recuperada em aberto (`GOV-33`) |
-| [ADR-018](ADR-018-separate-migration-job.md) | Migrations num job separado: a aplicação não migra nem recebe a credencial de migrations e recusa subir com o schema atrasado | **Aceito** em 2026-12-26 (`GOV-36`); integrado na `main` (PR 87) |
-| [ADR-019](ADR-019-http-rate-limiting.md) | Limitação de taxa na borda HTTP: token bucket por chamador (endereço, pessoa, service principal e fluxos sensíveis), em memória da instância, `429` com `Retry-After` | **Aceito** em 2026-12-26 para uma instância (`SEC-02`); revisão obrigatória antes de escalar horizontalmente |
+| [ADR-014](ADR-014-runtime-access-to-planned-global-tables.md) | Acesso da runtime às tabelas globais planejadas (`provisioning_requests` e `plans`) | **Aceito** em 2026-12-21 (`GOV-24`); as tabelas existem desde o `ORG-02` e o `ENT-01` | P0 |
+| [ADR-015](ADR-015-display-name-writer.md) | Escrita restrita do nome de exibição (função `SECURITY DEFINER` de role própria, escopo dedicado no realm) | **Aceito** em 2026-12-23 (`GOV-27`, alternativa W1); implementado no PR que o introduz | P0 |
+| [ADR-016](ADR-016-service-principal-links.md) | Vínculo do service principal com uma organização (tabela própria, um vínculo ativo por principal, leitura restrita, administração por runbook) | **Aceito** em 2026-12-23 (`GOV-32`, leitura literal do BP-SEC-06); implementado no PR 56 | P0 |
+| [ADR-017](ADR-017-invitation-acceptance.md) | Aceite de convite: entrada no tenant pelo hash do token, prova do destinatário pelo e-mail verificado, autoridade de quem convidou conferida de novo | **Aceito** em 2026-12-23, com a revalidação da autoridade de quem convidou; implementado no PR que o introduz (`ACC-04`), com a emenda da autoridade recuperada (`GOV-33`, alternativa A) | P0 |
+| [ADR-018](ADR-018-separate-migration-job.md) | Migrations num job separado: a aplicação não migra nem recebe a credencial de migrations e recusa subir com o schema atrasado | **Aceito** em 2026-12-26 (`GOV-36`); integrado na `main` (PR 87) | P0 |
+| [ADR-019](ADR-019-http-rate-limiting.md) | Limitação de taxa na borda HTTP: token bucket por chamador (endereço, pessoa, service principal e fluxos sensíveis), em memória da instância, `429` com `Retry-After` | **Aceito** em 2026-12-26 para uma instância (`SEC-02`); revisão obrigatória antes de escalar horizontalmente | P0 |
 
 ## ADRs exigidos pelo Blueprint v3.1
 
@@ -49,7 +49,7 @@
 | Autorização RBAC/contextual | [ADR-005](ADR-005-contextual-rbac.md) |
 | Quotas, cache e processamento assíncrono | [ADR-006](ADR-006-transactions-and-quota-enforcement.md) (quotas), [ADR-009](ADR-009-tenant-scoped-redis-cache.md) (cache), [ADR-008](ADR-008-transactional-outbox-and-rabbitmq.md) (assíncrono) |
 
-Os demais ADRs (003, 004, 007, 010, 011, 012, 013, 014) registram decisões que o blueprint já fixa ou
+Os demais ADRs (003, 004, 007 e 010 a 019) registram decisões que o blueprint já fixa ou
 detalham pontos que ele deixa em aberto; nenhum troca stack, topologia, persistência, contrato
 ou segurança definidos por ele. As divergências `GOV-15` (estado da organização e da assinatura,
 [ADR-012](ADR-012-subscription-expiration-and-reversals.md)) e `GOV-16` (escopo dos papéis,
@@ -57,8 +57,8 @@ ou segurança definidos por ele. As divergências `GOV-15` (estado da organizaç
 2026-12-20** e estão registradas nesses ADRs. Na mesma data foram decididas `GOV-19` (dados do
 pagador, [ADR-007](ADR-007-payment-integration-strategy.md), seção 10) e `GOV-20` (política de
 conteúdo do checkout, [ADR-010](ADR-010-framework-free-frontend.md) e ADR-007, seção 11). O
-status dos ADRs não mudou: o aceite continua em `GOV-11`, em
-[`PROJECT_CHECKLIST.md`](../PROJECT_CHECKLIST.md#decisões-abertas). O ADR-013 foi escrito depois
+status dos ADRs não mudou com essas decisões; o aceite dos que continuam propostos segue em `GOV-11`,
+em [`PROJECT_CHECKLIST.md`](../PROJECT_CHECKLIST.md#decisões-abertas). O ADR-013 foi escrito depois
 dessa lista e tem decisão própria, `GOV-23`: ele corrige o padrão de função de lookup que o
 ADR-002 e a guideline de banco descreviam, com provas reproduzíveis em PostgreSQL real.
 

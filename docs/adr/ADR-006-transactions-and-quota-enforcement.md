@@ -23,7 +23,7 @@ transação de forma explícita. A implementação (adapter) usa `TransactionTem
 contexto do tenant como primeiro comando (ADR-002) e aplica `lock_timeout` e
 `statement_timeout`. Não se usa `@Transactional` na aplicação nem no domínio.
 
-**Emenda de 2026-12-26 (`R-17`), aguardando confirmação do responsável:** o `statement_timeout` (8 s,
+**Emenda de 2026-12-26 (`R-17`), aceita pelo responsável na mesma data:** o `statement_timeout` (8 s,
 medido) é padrão de sessão do pool de runtime, e não `set local` aplicado pelo executor. Assim vale
 também para as instruções fora do executor (lookups, provisionamento, resolução de identidade), não
 deixa resíduo em conexão reutilizada e não custa ida e volta extra. O `lock_timeout` (5 s) continua
@@ -197,7 +197,8 @@ são divididos em transações separadas, com estado intermediário persistido (
 | Gravar o registro de idempotência em transação separada do efeito | Efeito duplicado após falha entre as duas | Teste de falha injetada entre as duas gravações |
 | Abrir chamada HTTP dentro da transação | Conexões presas durante timeout do provedor; esgotamento do pool | Regra de review; teste arquitetural que impede gateways HTTP de serem invocados por repositórios |
 
-O teste de concorrência de quota é um **critério de aceite**, não um resultado obtido.
+O teste de concorrência de quota é um **critério de aceite**. *Atualização:* atendido no `ENT-03`, aceito
+em 2026-12-25 (`ProjectQuotaConcurrencyIntegrationTest`).
 
 ## Itens não verificados
 

@@ -2,12 +2,13 @@
 
 > **Summary (EN):** Product hypotheses (none validated yet, each with its validation method),
 > product metric definitions with formula and intended data source, and a business-fundamentals
-> model outline (MRR, ARR, churn, cost per tenant). **No measured values exist**: the product has
-> not been built or used. MRR/ARR/churn are hypothetical because the P0 offering is a one-off
-> period purchase without auto-renewal.
+> model outline (MRR, ARR, churn, cost per tenant). **No measured usage values exist**: the
+> product has no real users; the only measurement here is the laboratory one of H13. MRR/ARR/churn
+> are hypothetical because the P0 offering is a one-off period purchase without auto-renewal.
 
-Status: **definições e hipóteses.** O produto ainda não foi implementado nem utilizado. Este
-documento **não contém nenhum valor medido**; metas são hipóteses e estão rotuladas como tal.
+Status: **definições e hipóteses.** O produto está em desenvolvimento e não tem usuários reais. Este
+documento **não contém nenhum valor medido de uso** (a única medição é a de laboratório, na H13);
+metas são hipóteses e estão rotuladas como tal.
 
 Relacionados: [Visão](PRODUCT_VISION.md) · [PRD](PRD.md) · [Jornadas](USER_JOURNEYS.md) ·
 [Riscos](PRODUCT_RISKS.md)
@@ -40,8 +41,8 @@ reais do segmento.
 ## 2. Métricas de produto
 
 Para cada métrica: definição, fórmula, fonte prevista e estado. **Valor atual de todas: inexistente
-(produto não executado).** As fontes abaixo são as previstas pela arquitetura; nomes de tabelas e
-eventos podem mudar na implementação.
+(não há uso real a medir).** As tabelas e os eventos de auditoria citados existem; o que falta de
+instrumentação está na seção 3.
 
 Convenção: "evento de auditoria" refere-se à trilha append-only (`audit_events`); "contador"
 refere-se a métricas de negócio expostas pela aplicação (FR-OBS-03), sem tenant ID como label.
@@ -54,7 +55,7 @@ refere-se a métricas de negócio expostas pela aplicação (FR-OBS-03), sem ten
 | Fórmula | `timestamp(organization.provisioned) − timestamp(primeiro login da identidade)`; reportar mediana e p90 |
 | Fonte prevista | Registro da identidade (primeiro acesso) e evento de auditoria de provisionamento |
 | Valor | Não existe |
-| Limitação | O primeiro login só é conhecido se registrado na primeira sessão; a definir na implementação |
+| Limitação | O primeiro login é a data em que a identidade foi registrada, gravada no primeiro acesso ([identidade global](../architecture/GLOBAL_IDENTITY.md)). O cálculo é feito a partir do banco: a aplicação não o expõe |
 
 ### M2 — Taxa de criação bem-sucedida de organização
 
@@ -163,9 +164,9 @@ refere-se a métricas de negócio expostas pela aplicação (FR-OBS-03), sem ten
 
 | Necessidade | Situação |
 |---|---|
-| Eventos de auditoria com tenant, ator, ação, recurso e data | Previsto (FR-AUD-01) |
-| Contadores de negócio sem labels de alta cardinalidade | Previsto (FR-OBS-03) |
-| Registro do primeiro acesso de cada identidade | A definir |
+| Eventos de auditoria com tenant, ator, ação, recurso e data | Existe (FR-AUD-01; [auditoria](../architecture/AUDIT.md)) |
+| Contadores de negócio sem labels de alta cardinalidade | Existe (FR-OBS-03): `nexus_audit_events_total`, por ação, e `nexus_http_problems_total`, por motivo de recusa ([observabilidade](../operations/OBSERVABILITY.md)) |
+| Registro do primeiro acesso de cada identidade | Existe: a identidade é registrada no primeiro login, com a data (`IAM-04`) |
 | Funil de interface anterior à criação da cobrança | Não previsto no P0; exigiria instrumentação de frontend |
 | Consultas analíticas por coorte | Não previsto no P0; cálculo manual a partir do banco em laboratório |
 

@@ -16,8 +16,9 @@
 > migration role, functions created by it and transferred to `nexus_lookup` under a `CREATE` grant
 > that is given and taken back inside the same migration transaction, schema-qualified bodies and
 > `search_path = pg_catalog, pg_temp`. **Accepted** by the project owner on 2026-12-21. The
-mechanism and both production functions (`lookup.identity_of_principal`,
-`lookup.memberships_of_principal`) are in `main`. The tenant access resolver (`ISO-06`) is their
+mechanism and its first production functions (`lookup.identity_of_principal`,
+`lookup.memberships_of_principal`) are in `main`; the complete list is `ApprovedLookupAccess`, checked
+against the database catalog on every build. The tenant access resolver (`ISO-06`) is their
 caller and passes only the `issuer` and `subject` of the identity token validated at login, kept in
 the server-side session. The evidence is versioned and reproducible.
 
@@ -361,10 +362,10 @@ própria:
 |---|---|---|
 | Função de memberships no schema real | **Atendido** no `ORG-06`: criada no changeset de `memberships`, com a receita e a declaração em `ApprovedLookupAccess.APPLICATION` | `ORG-06` |
 | Tenant Resolver | **Atendido** no `ISO-06`: chama só com `issuer` e `subject` da sessão validada; testes e regra ArchUnit que provam isso | `ISO-06` |
-| Função de convite | Entrada: hash do token; saída: `tenant_id` e id do convite | `INV` |
+| Função de convite | **Atendido** no `ACC-04`. Entrada: hash do token; saída: `tenant_id` e id do convite | `ACC-04` |
 | Função de cobrança | **Atendido**: provedor e referência, ou provedor e identificador do pagamento; saída: `tenant_id` e id do pagamento | `PAY-05` |
 | Custo das funções sob carga | `EXPLAIN ANALYZE` com volume | `ISO-05` |
-| Backup e restauração | Procedimento como superusuário, depois do provisionamento | `VAL-03` |
+| Backup e restauração | **Atendido** no `VAL-03`, em laboratório ([runbook](../operations/runbooks/database-recovery.md)): procedimento como superusuário, depois do provisionamento | `VAL-03` |
 
 ## Referências
 

@@ -252,7 +252,8 @@ depois do ajuste do Tempo; eram 1.120 MiB). **Não** é a medição no notebook 
   collector registrando "Exporting failed. Dropping data". A causa eram os blocos padrão do
   ingester, que ficam em memória por até 30 min. Cortar e compactar um bloco grande passava dos
   256 MiB do contêiner, e cada reinício reproduzia o mesmo bloco do WAL. Correção: blocos de até 5
-  min ou 16 MiB e `GOMEMLIMIT` de 200 MiB (`infra/observability/tempo/tempo.yaml`, `compose.yaml`).
+  min ou 16 MiB, `GOMEMLIMIT` de 300 MiB e o limite do contêiner em 384 MiB
+  (`infra/observability/tempo/tempo.yaml`, `compose.yaml`).
   Validada numa carga de 11 min sem reinício ([performance](../testing/PERFORMANCE.md)). Hoje
   essa falha dispara `NexusObservabilityTargetDown` e `NexusTelemetryDataLost`.
 - **`NexusTelemetryDataLost` continua por até 10 min** depois da última perda: compara com o total de

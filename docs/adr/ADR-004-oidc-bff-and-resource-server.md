@@ -16,6 +16,10 @@ autenticação própria: senhas, MFA e recuperação de conta pertencem ao prove
 Keycloak 26 como provedor de identidade (OIDC). A aplicação expõe duas superfícies com cadeias de
 segurança independentes que **delegam aos mesmos use cases**.
 
+*Atualização (`API-07`, 2026-12-26):* a API de integração tem use cases próprios de leitura, porque a
+autorização é outra (scope e vínculo do service principal, sem pessoa nem papel). O domínio e a
+persistência continuam únicos.
+
 ### Browser — BFF em `/app/api/v1`
 
 - Fluxo Authorization Code **com PKCE**, conduzido pelo backend (`oauth2Login`). O client do BFF
@@ -58,7 +62,7 @@ provados em teste ([cadeias HTTP](../security/HTTP_SECURITY_CHAINS.md)):
 | PKCE em cliente confidencial | `ClientSettings.requireProofKey(true)`; o framework não aplica PKCE por padrão a clientes confidenciais | Confiar só no segredo do client: um código interceptado seria trocável por quem tiver o segredo |
 | Onde ficam os tokens | Na sessão HTTP (`HttpSessionOAuth2AuthorizedClientRepository`), e morrem com ela | Padrão do Spring Boot: mapa em memória indexado pelo nome do usuário, que mantinha os tokens depois do logout e entre sessões |
 | Endpoints do provedor | Explícitos, sem descoberta na inicialização: o navegador usa a URL pública e a troca do código usa a rede interna; a aplicação sobe com o provedor fora do ar | Descoberta por `issuer-uri`: exige o provedor disponível na inicialização e não expressa dois endereços |
-| Escopo e userinfo | Só `openid`; o endpoint de userinfo não é chamado | `profile` e `email`: a plataforma não guarda nome nem e-mail |
+| Escopo e userinfo | Só `openid`; o endpoint de userinfo não é chamado. *Atualizado:* o login pede também `nexus-display-name` ([ADR-015](ADR-015-display-name-writer.md); o nome é guardado) e `nexus-verified-email` ([ADR-017](ADR-017-invitation-acceptance.md); o e-mail não é guardado) | `profile` e `email`: a plataforma não guarda nome nem e-mail |
 | Chaves do ID token | A mesma fonte de chaves limitada da API de integração (`SEC-06`): um só limite de taxa e um só cache | Decoder padrão do framework, com cliente HTTP sem limites |
 | Destino depois do login | Fixo (`/home`, a página de início; era `/app/api/v1/session` antes de existir interface), sem request cache | Voltar à URL pedida antes do login: abre redirecionamento aberto |
 | Redirect URI | Montada da URL pública configurada (`NEXUS_PUBLIC_BASE_URL`) | `{baseUrl}` do framework, que vem do cabeçalho `Host` da requisição |
@@ -76,6 +80,7 @@ provados em teste ([cadeias HTTP](../security/HTTP_SECURITY_CHAINS.md)):
 - **Realm com privilégio mínimo:** o import declara os *client scopes* do realm (`basic` e os dois
   de leitura), o que substitui o conjunto padrão do Keycloak (`profile`, `email`, `roles`,
   `web-origins`, `acr`, `service_account`). Os dois clients usam `fullScopeAllowed: false`.
+  *Atualizado:* o realm declara também `nexus-display-name` e `nexus-verified-email`, só para o login.
   Medido no Keycloak real antes da mudança: o token M2M carregava a audiência `account` com os
   papéis `manage-account` e `view-profile`, papéis de realm e o IP do cliente. Depois: só `iss`,
   `sub`, `aud` (`nexus-api`), `azp`, `scope`, `typ`, `iat`, `exp` e `jti`.
@@ -136,4 +141,5 @@ provados em teste ([cadeias HTTP](../security/HTTP_SECURITY_CHAINS.md)):
 - Página de confirmação de logout do Keycloak com sessão SSO ativa: o redirecionamento direto sem
   sessão e a recusa de `post_logout_redirect_uri` não registrado foram observados; a confirmação
   com sessão ativa não foi exercitada.
-- Modelo de dados do vínculo service principal ↔ tenant: detalhar em `IAM-05`.
+- ~~Modelo de dados do vínculo service principal ↔ tenant~~: definido no `IAM-05` pelo
+  [ADR-016](ADR-016-service-principal-links.md) (`GOV-32`, 2026-12-23).

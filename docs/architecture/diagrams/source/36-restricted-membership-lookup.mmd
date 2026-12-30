@@ -1,5 +1,5 @@
-%% Nexus SaaS - restricted membership lookup: from the authenticated identity to the tenant context.
-%% Backed by: infra/postgres/init/10-provision-roles.sh,
+%% Nexus SaaS - lookup restrito de memberships: da identidade autenticada ao contexto de tenant.
+%% Sustentado por: infra/postgres/init/10-provision-roles.sh,
 %% backend/src/main/resources/db/changelog/tenant-isolation/restricted-lookup-schema.sql,
 %% backend/src/test/resources/db/fixture/restricted-membership-lookup/*,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/testsupport/RestrictedLookupCatalog.java,
@@ -13,7 +13,7 @@
 %% backend/src/main/java/com/guilhermedosantoss/nexus/access/domain/authorization/RolePermissionMatrix.java,
 %% docs/architecture/AUTHORIZATION.md, docs/architecture/TENANT_ACCESS_RESOLUTION.md, docs/architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md,
 %% docs/adr/ADR-013-lookup-function-ownership.md.
-%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+%% Cores e estilos de borda vêm de theme/<tema>.classes.mmd: nunca escrever uma cor aqui.
 flowchart TB
   accTitle: Da requisição aos dados isolados da organização
   accDescr {
@@ -26,8 +26,8 @@ flowchart TB
     403, com banco indisponível 503. O resultado é o contexto e o papel efetivo naquela
     organização. A matriz de permissões, implementada, decide se o papel permite a ação,
     negando por padrão; uma permissão condicional só vale com os fatos do recurso verificados
-    pelo caso de uso; sem permissão, 403. Os casos de uso de negócio, que verificam os fatos e as
-    invariantes, são planejados. O TenantTransactionRunner, implementado, liga a organização à
+    pelo caso de uso; sem permissão, 403. Os casos de uso de negócio, implementados, verificam os
+    fatos e as invariantes. O TenantTransactionRunner, implementado, liga a organização à
     transação, e as policies de Row-Level Security devolvem só as linhas dela.
   }
 
@@ -37,14 +37,14 @@ flowchart TB
   resolver["`**TenantAccessResolver**<br/>pessoa só da sessão, organização só da rota;<br/>membership ACTIVE em organização ACTIVE`"]
   lookup["`**PostgreSQL · funções de lookup**<br/>uma consulta: identidade e membership<br/>da pessoa naquela organização`"]
   matrix["`**Matriz de permissões**<br/>papel × ação, negação por padrão;<br/>condições sobre o recurso`"]
-  usecase["`**Caso de uso de negócio**<br/>fatos do recurso e invariantes<br/>(projetos, tarefas, membros)`"]
+  usecase["`**Caso de uso de negócio**<br/>fatos do recurso e invariantes<br/>(projetos, tarefas, membros, pagamentos)`"]
   refusals["`**Recusas em Problem Details**<br/>404 tenant.not_found · 403 tenant.suspended<br/>403 authorization.permission_denied · 503`"]
   runner["`**TenantTransactionRunner**<br/>set_config('app.tenant_id', ?, true)<br/>antes de qualquer consulta`"]
   data["`**PostgreSQL · Row-Level Security**<br/>só as linhas desta organização`"]
 
-  subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
+  subgraph legend["Legenda"]
     direction LR
-    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendPerson["Pessoa"]
+    legendImplemented["Implementado"] ~~~ legendPerson["Pessoa"]
   end
 
   person --> session
@@ -54,12 +54,11 @@ flowchart TB
   resolver -->|"contexto + papel efetivo"| matrix
   resolver -->|"sem vínculo, suspensa, falha"| refusals
   matrix -->|"papel não permite"| refusals
-  matrix -.->|"permitido"| usecase
-  usecase -.->|"TenantAccess"| runner
+  matrix -->|"permitido"| usecase
+  usecase -->|"TenantAccess"| runner
   runner -->|"app.tenant_id na transação"| data
   data ~~~ legend
 
-  class session,request,resolver,lookup,matrix,refusals,runner,data,legendImplemented implemented
-  class usecase,legendPlanned planned
+  class session,request,resolver,lookup,matrix,refusals,usecase,runner,data,legendImplemented implemented
   class person,legendPerson person
   class legend legendBox

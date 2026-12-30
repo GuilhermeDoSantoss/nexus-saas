@@ -28,7 +28,7 @@ interface acrescentada em 2026-12-27 (`WEB-01`, seção 5.3); formato das recusa
 | Atributo | `managementSecurityFilterChain` | `integrationApiSecurityFilterChain` | `browserSecurityFilterChain` | `staticPagesSecurityFilterChain` | `providerNotificationSecurityFilterChain` | `defaultSecurityFilterChain` |
 |---|---|---|---|---|---|---|
 | Ordem | 1 | 2 | 3 | 4 | 5 | 6 |
-| Request matcher | `/actuator/**` | `/api/v1/**` | `/app/**`, `/oauth2/authorization/**`, `/login/oauth2/code/**` | `GET` e `HEAD` de cada página do catálogo, pelo endereço exato (`/`, `/home`), e de `/assets/**` | `/webhooks/**` | Qualquer outra rota |
+| Request matcher | `/actuator/**` | `/api/v1/**` | `/app/**`, `/oauth2/authorization/**`, `/login/oauth2/code/**` | `GET` e `HEAD` de cada página do catálogo (`StaticPage`), pelo endereço exato, e de `/assets/**` | `/webhooks/**` | Qualquer outra rota |
 | Endpoints atendidos | `GET /actuator/health`, `/health/liveness`, `/health/readiness` | API de integração M2M: só as operações declaradas em `IntegrationRouteCatalog`, cada uma com um scope. Em produção, as quatro leituras `GET` de projetos e tarefas (`API-07`), cada uma com a organização tirada do vínculo ativo do service principal, conferido a cada requisição (`IAM-05`) | Início do login, retorno do provedor, `GET /app/api/v1/session`, `POST /app/logout` | As páginas da interface (`StaticPage`) e os arquivos que elas carregam (`WEB-01`). Documentos públicos e sem dados: tudo o que uma página mostra vem de `/app/api/v1` | `POST /webhooks/payments/pagbank` (`PAY-05`). Qualquer outro método ou endereço abaixo do prefixo é negado | Nenhum. Reservado: documentação da API |
 | Autenticação | Nenhuma | OAuth2 Resource Server: JWT Bearer validado por assinatura, `exp`/`nbf`, `iss` e `aud`; autorização por scope exato (`projects:read`, `tasks:read`) e negação por padrão (`IAM-03`) | OAuth2 Login (OIDC): Authorization Code com PKCE S256, `state` e `nonce`; ID token validado por assinatura, `iss`, `aud`, `azp`, expiração e `nonce`; identidade registrada antes de a sessão existir | Nenhuma; a cadeia não lê credencial alguma | Nenhuma na cadeia. Quem prova a origem é o endpoint, sobre os bytes do corpo, por um só dos dois mecanismos oficiais do provedor, o que a instalação escolheu ([pagamentos](../architecture/PAYMENTS.md), seção 4.8) | Nenhuma |
 | Política de sessão | `STATELESS` | `STATELESS` | `IF_REQUIRED`; id trocado no login; inatividade de 30 min | `STATELESS`; uma página pedida não cria nem renova sessão | `STATELESS` | `STATELESS` |
@@ -107,7 +107,7 @@ cadeias stateless. O tripwire passou a exigir também o lado positivo: exatament
 | Logout exige o token; com ele, encerra a sessão local e o id antigo não autentica mais | `logoutRequiresTheCsrfTokenAndEndsTheLocalSessionOnly` |
 | Atributos dos cookies de sessão e de CSRF | `theSessionCookieIsHttpOnlySecureAndSameSiteLax`, `theCsrfCookieIsReadableByScriptsButSecureAndStrict` |
 | Token Bearer não abre a superfície do navegador; sessão não abre a API de integração | `aBearerTokenDoesNotOpenTheBrowserSurface`, `aBrowserSessionDoesNotOpenTheIntegrationApi` |
-| Jornada real com Keycloak 26.8.3 (login, sessão, CSRF, logout) | `scripts/smoke-test.sh`, seção "Browser login" |
+| Jornada real com o Keycloak (login, sessão, CSRF, logout) | `scripts/smoke-test.sh`, seção "Browser login" |
 
 Limites da sessão (`IAM-06`): 30 min de inatividade (`NEXUS_SESSION_IDLE_TIMEOUT`) e 8 h desde o
 login (`NEXUS_SESSION_ABSOLUTE_TIMEOUT`, aprovado no `GOV-31`), aplicados por
@@ -119,8 +119,9 @@ fica na memória de uma instância (ADR-004, "Sessão no P0").
 - **Origem:** check `CodeQL` do [PR 1](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/1),
   reprovado com 3 alertas altos "Disabled Spring CSRF protection" nas três chamadas
   `csrf(AbstractHttpConfigurer::disable)`, quando o arquivo ainda estava no pacote
-  `io.github.guilhermedosantoss`. As três chamadas continuam presentes, uma em cada método de
-  cadeia da seção 1, hoje no pacote `com.guilhermedosantoss.nexus`.
+  `io.github.guilhermedosantoss`. As três chamadas continuam presentes, hoje no pacote
+  `com.guilhermedosantoss.nexus`; uma quarta entrou com a cadeia das notificações do provedor
+  (`PAY-05`, seção 5.5).
 - **Estado dos alertas:** não lido. A API de code scanning responde HTTP 403 para a integração
   desta sessão; não é possível afirmar quantos alertas existem nem em quais branches.
 - **Tratamento aplicado:** nenhuma supressão, nenhuma alteração do scanner, nenhuma mudança de

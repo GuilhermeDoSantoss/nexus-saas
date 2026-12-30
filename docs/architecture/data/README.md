@@ -1,16 +1,16 @@
 # Modelo de dados
 
 > **Summary (EN):** Data views of Nexus SaaS — the conceptual model (entities, aggregates and
-> cardinalities), the proposed relational model with its tenant-isolation rules, and the state
-> machines of the stateful aggregates. Everything here is a proposal until the corresponding
-> Liquibase changesets are written and reviewed.
+> cardinalities), the relational model with its tenant-isolation rules, and the state machines of
+> the stateful aggregates. The P0 tables exist; the Liquibase changesets are the source of truth.
 
-Status: Proposta — conciliada com o Blueprint v3.1 em 2026-12-20; nenhuma tabela existe ainda.
+Status: implementado para os módulos P0 — conciliado com o Blueprint v3.1 em 2026-12-20. As tabelas de
+`integrations` (P1) ainda não existem.
 
 | Arquivo | Conteúdo |
 |---|---|
 | [conceptual-model.md](conceptual-model.md) | Entidades, relacionamentos, cardinalidades e fronteiras de aggregates por módulo |
-| [relational-model.md](relational-model.md) | Tabelas propostas, RLS, foreign keys compostas, constraints e índices |
+| [relational-model.md](relational-model.md) | Tabelas, RLS, foreign keys compostas, constraints e índices |
 | [state-machines.md](state-machines.md) | Máquinas de estado de Task, Payment, Organization, Invitation e Membership |
 
 ## Princípios
@@ -28,8 +28,8 @@ Status: Proposta — conciliada com o Blueprint v3.1 em 2026-12-20; nenhuma tabe
 
 ## Fonte de verdade
 
-Quando as migrations existirem, **elas** passam a ser a fonte de verdade e estes diagramas devem
-ser atualizados na mesma entrega. Divergência entre diagrama e migration é defeito de
+As migrations (`backend/src/main/resources/db/changelog/`) são a fonte de verdade, e estes diagramas
+devem ser atualizados na mesma entrega que as altera. Divergência entre diagrama e migration é defeito de
 documentação.
 
 ## Documentos relacionados

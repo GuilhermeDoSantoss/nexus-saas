@@ -198,13 +198,15 @@ O uso de relógio injetável (`java.time.Clock`) nos use cases é requisito para
 
 - Como o provedor notifica estornos e disputas (ADR-007, seção de itens não verificados:
   cancelamento, estorno e disputas).
-- Aprovação de produto das regras de nova contratação e de reativação de projeto arquivado
-  (`GOV-14`). A documentação de produto trata o desarquivamento como fora do escopo do P0; se
-  essa posição for confirmada, o item 4 da seção de expiração deixa de se aplicar.
-- Representação do FREE e dos períodos em `subscriptions` (decisão em `ENT-01`).
+- ~~Aprovação de produto das regras de nova contratação e de reativação de projeto arquivado~~:
+  decididas em 2026-12-25 (`GOV-14`). Reativar projeto arquivado ficou fora do P0, então o item 4 da
+  seção de expiração não se aplica nele.
+- Representação do FREE e dos períodos em `subscriptions`: implementada no `ENT-01`, com o FREE como
+  período base permanente; o checklist a mantém como extensão proposta, pendente de aprovação.
 - Gatilho de `SUSPENDED` para a assinatura: o blueprint não o define; foi decidido em
   2026-12-20 (`GOV-15`) — estorno ou chargeback confirmado. No P0, só o registro de um operador o
   grava (`PAY-06`); o tratamento automatizado de reversões é posterior.
 - Não decididos: se uma assinatura `SUSPENDED` pode voltar a `ACTIVE` (por exemplo, disputa
   revertida) ou se a única saída é uma nova contratação; se a nova contratação deve ser bloqueada
-  depois de um chargeback.
+  depois de um chargeback. A implementação adota, até decisão em contrário, a resposta descrita em
+  "Como o procedimento entrou".
