@@ -377,7 +377,9 @@ memberships e convites.
 |---|---|
 | Ator | OWNER |
 | Requisitos | FR-PAY-11 |
-| Fluxo principal | 1. Autorizar. 2. Listar cobranças da organização com método, valor, status e datas, paginadas |
+| Fluxo principal | 1. Autorizar. 2. Listar as cobranças da organização, da mais recente para a mais antiga, com plano, método, valor, status e datas, paginadas por cursor. 3. Acrescentar a cada uma o que aconteceu com o dinheiro dela: divergências, com o tratamento se já houve, devolução e contestação |
+| Alternativas | A1. Outro papel → negado. A2. Cursor de outra organização ou alterado → recusado, e o cliente recomeça da primeira página. A3. Nenhuma cobrança → página vazia |
+| Regras de negócio | Nenhum código que paga aparece na lista, nem a referência no provedor, o operador ou o chamado; ler o histórico não antecipa a consulta ao provedor |
 
 ### UC-PAY-04 — HandlePaymentNotificationUseCase
 

@@ -262,7 +262,7 @@ módulos porque o registro de identidade e a resolução de tenant só fazem sen
 | 51 | `feat(payments): integrate pix checkout with pagbank` | PAY-07 | 50, 45 |
 | 52 | `feat(payments): integrate credit card checkout with pagbank` | PAY-08 | 51 |
 | 53 | `feat(payments): integrate debit card checkout with 3ds` | PAY-09 | 52 |
-| 54 | `feat(payments): expose authorized payment history` | PAY-10 | 49 |
+| 54 | `feat(payments): expose authorized payment history`. **Em revisão na branch `feat/payment-history`:** a lista das contratações, só para o Proprietário, com o dinheiro que divergiu e o que voltou, sem código que paga ([pagamentos](architecture/PAYMENTS.md), seção 2.6). Veio antes dos itens 50 (c) a 53 porque não depende do provedor real | PAY-10 | 49 |
 | 55 | `feat(frontend): add checkout, payment tracking and payment history` | WEB-09 | 43, 54 |
 | 56 | `test(e2e): cover core journeys on desktop and mobile` | WEB-12 | 55 |
 

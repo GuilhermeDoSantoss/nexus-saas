@@ -9,8 +9,9 @@
 > document with the list's code that never echoes the value.
 
 **Estado:** implementado para membros, colaboradores e convites (2026-12-24), projetos e
-participantes (`PRJ-02`, `PRJ-05`), tarefas (`TSK-02`) e a trilha de auditoria (`AUD-03`, cursor
-do tipo `audit` amarrado à organização e a todos os filtros). A
+participantes (`PRJ-02`, `PRJ-05`), tarefas (`TSK-02`), a trilha de auditoria (`AUD-03`, cursor
+do tipo `audit` amarrado à organização e a todos os filtros) e o histórico de pagamentos (`PAY-10`,
+cursor do tipo `payment` amarrado à organização). A
 lista das organizações da própria pessoa (`ORG-03`) continua sem paginação, por decisão registrada
 no checklist.
 
@@ -19,9 +20,9 @@ no checklist.
 | Elemento | Regra |
 |---|---|
 | `limit` | Inteiro de 1 a 100; padrão 50. Fora da faixa: `400 request.validation_failed`; não numérico: `400 request.invalid_parameter` |
-| `cursor` | Opcional; o valor exato de `nextCursor` da página anterior, codificado na URL. Inválido: `400` com o código da lista (`organization.invalid_member_cursor` em membros e colaboradores, `invitation.invalid_cursor` em convites, `project.invalid_cursor` em projetos) |
+| `cursor` | Opcional; o valor exato de `nextCursor` da página anterior, codificado na URL. Inválido: `400` com o código da lista (`organization.invalid_member_cursor` em membros e colaboradores, `invitation.invalid_cursor` em convites, `project.invalid_cursor` em projetos e participantes, `task.invalid_cursor` em tarefas, `audit.invalid_cursor` na auditoria, `payment.invalid_cursor` em pagamentos) |
 | Resposta | `200 {"items": [...], "nextCursor": "..." \| null}` |
-| Ordem | Total, com o identificador como desempate. Membros e colaboradores: identidade, crescente. Convites e projetos: instante de criação e identificador, decrescente |
+| Ordem | Total, com o identificador como desempate. Membros e colaboradores: identidade, crescente. Convites, projetos, tarefas e pagamentos: instante de criação e identificador, decrescente. Auditoria: instante do evento e identificador, decrescente |
 | Fim | `nextCursor: null`; a lista vazia é uma página vazia com `nextCursor: null` |
 
 **Vínculo do cursor.** Cada cursor vale só para a lista e o filtro em que foi emitido:
@@ -39,8 +40,9 @@ monta um cursor como o codec antigo montava e confirma que ele continua a lista.
 
 **Como o cliente se recupera.** Um `400` de cursor significa que a posição guardada não serve mais:
 o cliente descarta o cursor e pede a primeira página, sem `cursor`, com o mesmo filtro. Não deve
-repetir o mesmo cursor nem tentar corrigi-lo. Como nenhuma tela lista recursos ainda, nenhum cliente
-real guarda cursores antigos hoje. Um cursor nunca deve ser persistido além da navegação em curso.
+repetir o mesmo cursor nem tentar corrigi-lo. Quando o formato dos cursores de membros mudou, nenhuma
+tela listava recursos, então nenhum cliente real guardava um cursor antigo. Um cursor nunca
+deve ser persistido além da navegação em curso.
 
 ## 2. Exemplos
 
@@ -81,7 +83,7 @@ Cursor inválido (o valor enviado não aparece na resposta):
 | Item novo antes da posição atual | Não aparece nesta navegação; aparece na próxima, a partir do início |
 | Campo de ordenação muda durante a navegação | Hoje nenhuma lista ordena por campo mutável (identidade e instante de criação não mudam). Uma lista futura que ordene por campo mutável pode repetir ou omitir esse item; a garantia vale para a posição, não para um retrato |
 | Membro removido entre páginas | A página seguinte responde `404 tenant.not_found`: cada página é autorizada de novo |
-| Cursor de outra organização | Membros, colaboradores e convites: só posiciona a lista da organização da rota; nada da outra aparece (Row-Level Security e o predicado de tenant). Projetos (`PRJ-02`): `400 project.invalid_cursor`, porque o cursor leva uma impressão digital da organização, como pede o FR-API-04 para a lista de projetos ([consulta de projetos](../architecture/PROJECT_ACCESS.md), seção 3) |
+| Cursor de outra organização | Membros, colaboradores e convites: só posiciona a lista da organização da rota; nada da outra aparece (Row-Level Security e o predicado de tenant). Projetos (`PRJ-02`): `400 project.invalid_cursor`, porque o cursor leva uma impressão digital da organização, como pede o FR-API-04 para a lista de projetos ([consulta de projetos](../architecture/PROJECT_ACCESS.md), seção 3). Participantes, tarefas, auditoria e pagamentos: a mesma recusa, com o código da lista |
 | Visibilidade por papel (projetos) | O escopo (organização ou projetos atribuídos) vem da matriz em toda página e é predicado da mesma consulta que pagina: projetos invisíveis nunca encurtam uma página |
 
 Não há retrato transacional entre requisições: cada página é uma transação curta de leitura. Uma
@@ -98,6 +100,7 @@ ler. Assinar não protegeria nada a mais e traria uma chave para gerenciar.
 | `shared.application.dto.PageRequest<C>` | Posição opcional e tamanho; limites 1 a 100, padrão 50; `rowsToRead()` = tamanho + 1 |
 | `shared.application.dto.KeysetSlice<T>` | Corta as linhas lidas na página e calcula a próxima posição a partir do último item mantido |
 | `shared.adapter.inbound.web.OpaqueCursor` | Codificação e decodificação estrita: tamanho máximo 128, Base64 URL-safe, tipo da lista, campos do alfabeto seguro |
+| `shared.adapter.inbound.web.CursorScope` | A impressão digital do que amarra um cursor (a organização e, onde há, o projeto e os filtros), numa forma só para todas as listas |
 | Codecs de cada lista (`MemberCursor`, `InvitationCursorCodec`) | Tipam os campos da posição e escolhem o código de erro da lista |
 | Repositórios JDBC | Consulta keyset parametrizada (`(created_at, id) < (:createdAt, :id)` ou `identity_id > :after`) com `limit :size`; sem `OFFSET` e sem `COUNT` |
 

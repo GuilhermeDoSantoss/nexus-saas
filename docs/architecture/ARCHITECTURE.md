@@ -66,7 +66,7 @@ capacidade.
 | `access` | Principal autenticado (issuer + subject), matriz de permissões, tenant resolver; consulta membership por porta, sem tabelas próprias | — | P0 |
 | `entitlements` | Planos FREE/PRO, assinaturas, consumo e limites atômicos; ativa o PRO após a confirmação de `payments`; feature flags por organização (P1) | `plans`, `subscriptions`, `usage` | P0 |
 | `projects` | Projetos, atribuição de membros, tarefas, status, responsável e versão; depende de `entitlements` para a quota | `projects`, `project_members`, `tasks` | P0 |
-| `payments` | Checkout, cobranças, confirmação, deduplicação, porta `PaymentGateway`, notificações financeiras | `payments`, `payment_status_changes`, `payment_divergences`, `payment_checks` ([pagamentos](PAYMENTS.md)); `payment_events` com o `PAY-05` | P0 |
+| `payments` | Checkout, cobranças, confirmação, reconciliação, histórico para o Proprietário, deduplicação, porta `PaymentGateway`, notificações financeiras | `payments`, `payment_status_changes`, `payment_divergences`, `payment_checks`, `payment_treatments` ([pagamentos](PAYMENTS.md)); `payment_events` com o `PAY-05` | P0 |
 | `audit` | Trilha append-only de ações de negócio; não decide permissão | `audit_events` | P0 |
 | `integrations` | Outbox, relay, jobs, consumers, importação CSV, webhooks de saída; não decide permissão | `outbox_events`, `processed_events`, ... | P1 |
 | `bootstrap` | `main`, composição da aplicação, configuração transversal (segurança HTTP, erros, observabilidade) | — | P0 |

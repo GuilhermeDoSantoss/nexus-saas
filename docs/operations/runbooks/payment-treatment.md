@@ -39,6 +39,9 @@ Não use para um pagamento em aberto **com** referência de cobrança: a aplica�
   projeto está em homologação: nenhuma movimentação de dinheiro real está autorizada.
 - **Ninguém confirma um pagamento nem ativa o PRO por aqui.** O banco recusa, seja qual for o comando.
 - **Nenhum ato se desfaz**, e um registro não se altera. O que foi registrado por engano se explica no chamado.
+- **O Proprietário vê o resultado** no histórico de pagamentos: a divergência com o que foi feito dela, a devolução e a
+  contestação, com a hora do registro. Não vê quem registrou nem o número do chamado. Confira antes de registrar: um
+  engano fica à vista do cliente.
 - **Uma nova contratação continua possível** depois de uma devolução ou contestação.
 
 ## Quem faz o quê
@@ -48,7 +51,7 @@ Não use para um pagamento em aberto **com** referência de cobrança: a aplica�
 | Administrador do banco | `psql` como `postgres`, só para cadastrar, autorizar e desativar operadores (raro) | Criar o login de um operador e incluí-lo no grupo dos pagamentos |
 | Operador de pagamentos | `psql` com o **próprio login**, membro de `nexus_payment_operator` | Os atos e as consultas deste runbook. Não lê nem altera tabela nenhuma diretamente |
 | Operador do ciclo de vida | `psql` com o próprio login, membro de `nexus_platform_operator` | Nada daqui. Suspender uma organização e tratar o dinheiro dela são autorizações separadas; a mesma pessoa pode ter as duas |
-| Aplicação (`nexus_app`) | — | Nada disso: nem `EXECUTE` nas funções, nem privilégio na tabela dos tratamentos |
+| Aplicação (`nexus_app`) | — | Nada disso: nem `EXECUTE` nas funções, nem escrita na tabela dos tratamentos. Lê dela só o que o histórico mostra ao Proprietário |
 
 O operador não informa quem é: as funções leem o login da sessão (`session_user`). Logins são individuais, nunca
 compartilhados.
@@ -120,7 +123,8 @@ select * from public.record_payment_reversal(
 ```
 
 `period_suspended` igual a `t` quer dizer que o PRO foi interrompido agora. As pessoas da organização veem na
-auditoria que o plano foi interrompido, sem o motivo nem nada do pagamento: **avise o Proprietário**. Se ela tem mais
+auditoria que o plano foi interrompido, sem o motivo nem nada do pagamento, e só o Proprietário vê a devolução ou a
+contestação, no histórico de pagamentos. A plataforma não envia mensagem: **avise o Proprietário**. Se ela tem mais
 projetos ativos que o limite do FREE, todos continuam acessíveis, e só a criação de novos fica recusada.
 
 ## Cartão cuja resposta se perdeu
