@@ -73,7 +73,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p><b>The matrix.</b> Every route of the product is called by every kind of caller: the five
  * roles of organization A; a member of B only; a revoked ADMIN of A; the OWNER of a suspended
  * organization; nobody; and three service principals (linked to A, unlinked, linked without the
- * scope). Each of the 360 cells is a test of its own, named after the expected answer, which comes
+ * scope). Each of the 372 cells is a test of its own, named after the expected answer, which comes
  * from {@link AuthorizationBoundaryExpectations}, written by hand from the approved decisions.
  * Every write acts on a fresh target, so a cell never depends on another; every refused cell reads
  * the target's persisted state before and after and requires it unchanged.
@@ -172,7 +172,7 @@ class AuthorizationBoundaryHttpIntegrationTest {
 
   // -------------------------------------------------------------------------------- the matrix
 
-  /** One test per route and caller: 30 routes × 12 callers. */
+  /** One test per route and caller: 31 routes × 12 callers. */
   @TestFactory
   Stream<DynamicTest> everyRouteAnswersEveryCallerAsTheApprovedMatrixSays() {
     return Arrays.stream(Action.values())
@@ -429,6 +429,13 @@ class AuthorizationBoundaryHttpIntegrationTest {
                     tenant.value(),
                     key),
             Request.NO_CHECK);
+      }
+      case PAYMENT_LIST -> {
+        UUID ofTenant = PaymentFixture.declined(tenant, owners.get(tenant).identityId());
+        UUID ofB = PaymentFixture.declined(b, owners.get(b).identityId());
+        yield Request.read(path(PaymentAPI.PAYMENTS_PATH, tenant))
+            .whenSucceeded((who, body) ->
+                assertThat(body).contains(ofTenant.toString()).doesNotContain(ofB.toString()));
       }
       case PAYMENT_READ ->
           Request.read(

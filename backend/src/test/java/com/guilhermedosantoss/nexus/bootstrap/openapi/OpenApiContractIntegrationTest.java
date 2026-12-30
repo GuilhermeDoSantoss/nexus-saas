@@ -90,7 +90,7 @@ class OpenApiContractIntegrationTest {
 
     assertThat(documented).containsAll(browser).containsAll(integration);
     assertThat(documented).contains("GET /oauth2/authorization/keycloak", "POST /app/logout");
-    assertThat(browser).hasSize(31);
+    assertThat(browser).hasSize(32);
     assertThat(integration).hasSize(4);
   }
 

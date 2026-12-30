@@ -24,8 +24,10 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -276,8 +278,97 @@ class PaymentHttpIntegrationTest {
           browsers.get(person).get(path(a) + "/" + payment),
           403,
           "authorization.permission_denied");
+      assertProblem(browsers.get(person).get(path(a)), 403, "authorization.permission_denied");
     }
     assertThat(PaymentFixture.of(a)).hasSize(1);
+  }
+
+  /**
+   * PAY-10, FR-PAY-11: the history says how, how much, when and how it ended. The code of a Pix
+   * that can still be paid is only at the address of its payment, and nothing here identifies the
+   * charge at the provider or who asked for it.
+   */
+  @Test
+  void theHistoryListsEveryPaymentAndNoCodeThatPays() {
+    JsonNode pix = JSON.readTree(buy("guilherme", a, "compra-pix-do-historico", PIX).body());
+    JsonNode card = JSON.readTree(buy("guilherme", a, "compra-cartao-do-historico", CREDIT).body());
+
+    HttpResponse<String> response = browsers.get("guilherme").get(path(a));
+
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+    assertThat(response.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
+    JsonNode page = JSON.readTree(response.body());
+    assertThat(page.get("nextCursor").isNull()).isTrue();
+    JsonNode items = page.get("items");
+    assertThat(items.size()).isEqualTo(2);
+    assertThat(items.get(0).get("id")).isEqualTo(card.get("id"));
+    assertThat(items.get(0).get("status").asString()).isEqualTo("PROCESSING");
+    assertThat(items.get(0).get("expiresAt").isNull()).isTrue();
+    JsonNode givenUp = items.get(1);
+    assertThat(givenUp.propertyNames())
+        .containsExactlyInAnyOrder(
+            "id",
+            "plan",
+            "method",
+            "status",
+            "amountCents",
+            "currency",
+            "periodDays",
+            "createdAt",
+            "expiresAt",
+            "confirmedAt",
+            "divergences",
+            "reversals");
+    assertThat(givenUp.get("status").asString()).isEqualTo("CANCELED");
+    for (String same :
+        List.of(
+            "id",
+            "plan",
+            "method",
+            "amountCents",
+            "currency",
+            "periodDays",
+            "createdAt",
+            "expiresAt",
+            "confirmedAt")) {
+      assertThat(givenUp.get(same)).as(same).isEqualTo(pix.get(same));
+    }
+    assertThat(givenUp.get("divergences").isEmpty()).isTrue();
+    assertThat(givenUp.get("reversals").isEmpty()).isTrue();
+    assertThat(response.body()).doesNotContain("SIM").doesNotContain("compra-");
+  }
+
+  /** The history in pages of two, and every cursor that is not of this list refused. */
+  @Test
+  void theHistoryIsReadInPages() throws SQLException {
+    IdentityId owner = people.get("guilherme");
+    Set<String> bought = new HashSet<>();
+    for (int count = 0; count < 3; count++) {
+      bought.add(PaymentFixture.declined(a, owner).toString());
+    }
+    BrowserSession browser = browsers.get("guilherme");
+
+    JsonNode first = JSON.readTree(browser.get(path(a) + "?limit=2").body());
+    String cursor = first.get("nextCursor").asString();
+    JsonNode second = JSON.readTree(browser.get(path(a) + "?limit=2&cursor=" + cursor).body());
+
+    assertThat(first.get("items").size()).isEqualTo(2);
+    assertThat(second.get("items").size()).isEqualTo(1);
+    assertThat(second.get("nextCursor").isNull()).isTrue();
+    Set<String> read = new HashSet<>();
+    first.get("items").forEach(item -> read.add(item.get("id").asString()));
+    second.get("items").forEach(item -> read.add(item.get("id").asString()));
+    assertThat(read).isEqualTo(bought);
+    for (String refused : List.of("nao-e-um-cursor", cursor + "x", "")) {
+      ProblemDocument problem =
+          assertProblem(browser.get(path(a) + "?cursor=" + refused), 400, "payment.invalid_cursor");
+      assertThat(problem.rawBody()).doesNotContain("nao-e-um-cursor").doesNotContain(cursor);
+    }
+    assertProblem(
+        browsers.get("estranho").get(path(b) + "?cursor=" + cursor), 400, "payment.invalid_cursor");
+    for (String limit : List.of("0", "101")) {
+      assertProblem(browser.get(path(a) + "?limit=" + limit), 400, "request.validation_failed");
+    }
   }
 
   /** The general trail, which an ADMIN also reads, says nothing about it, not even that it is. */
@@ -305,6 +396,8 @@ class PaymentHttpIntegrationTest {
     BrowserSession stranger = browsers.get("estranho");
 
     assertProblem(stranger.get(path(a) + "/" + payment), 404, "tenant.not_found");
+    assertProblem(stranger.get(path(a)), 404, "tenant.not_found");
+    assertThat(stranger.get(path(b)).body()).doesNotContain(payment).contains("\"items\":[]");
     assertProblem(stranger.get(path(b) + "/" + payment), 404, "payment.not_found");
     assertProblem(stranger.get(path(b) + "/" + UUID.randomUUID()), 404, "payment.not_found");
     assertProblem(stranger.get(path(b) + "/nao-e-um-identificador"), 404, "payment.not_found");

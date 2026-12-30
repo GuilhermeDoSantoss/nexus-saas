@@ -15,6 +15,7 @@ import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentHistoryQueries;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
@@ -195,6 +196,7 @@ class PaymentProviderSelectionTest {
             PaymentStore.class,
             PaymentDivergenceLog.class,
             PaymentCheckQueue.class,
+            PaymentHistoryQueries.class,
             SystemTenantAccess.class,
             LockProjectQuotaUseCase.class,
             ActivateSubscriptionUseCase.class,

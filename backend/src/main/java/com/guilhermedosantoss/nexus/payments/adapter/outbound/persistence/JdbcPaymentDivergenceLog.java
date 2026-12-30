@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>Whether the divergence is new is decided by the unique constraint, with {@code on conflict do
  * nothing}, and told by the number of rows written: two transactions that see the same money at the
- * same time record it once, and the role needs no {@code SELECT} on the table.
+ * same time record it once, without reading the table.
  *
  * <p>A new divergence is also a warning in the log, once it is committed, with our identifier of
  * the payment and the reason: it is money that somebody has to return or to explain. How much it

@@ -2,9 +2,14 @@ package com.guilhermedosantoss.nexus.bootstrap.openapi;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.testsupport.BrowserSession;
 import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
+import com.guilhermedosantoss.nexus.testsupport.PaymentOperators;
+import com.guilhermedosantoss.nexus.testsupport.PaymentOperators.PaymentOperator;
 import com.guilhermedosantoss.nexus.testsupport.RepositoryFiles;
 import com.guilhermedosantoss.nexus.testsupport.ServicePrincipalLinkRunbook;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
@@ -18,6 +23,7 @@ import io.swagger.v3.oas.models.responses.ApiResponse;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -213,6 +219,21 @@ class OpenApiResponseConformanceIntegrationTest {
     String pix = field(purchase(owner, payments, "PIX", 201), "id");
     purchase(owner, payments, "CREDIT_CARD", 202);
     get(owner, payments + "/" + pix, ORGANIZATION + "/payments/{paymentId}");
+
+    // The history: a payment that is waiting, and money that did not fit, dealt with and not, and
+    // that went back. The page of one item has a next one.
+    TenantId organizationId = new TenantId(UUID.fromString(tenant));
+    UUID late = PaymentFixture.confirmed(organizationId, Instant.now());
+    PaymentOperator operator = PaymentOperators.register();
+    operator.treat(
+        organizationId,
+        PaymentFixture.diverged(organizationId, late),
+        "MONEY_RETURNED",
+        "PAG-TEST-0011");
+    PaymentFixture.diverged(organizationId, late);
+    operator.reverse(organizationId, new PaymentId(late), "REFUND", "PAG-TEST-0011");
+    get(owner, payments, ORGANIZATION + "/payments");
+    get(owner, payments + "?limit=1", ORGANIZATION + "/payments");
 
     // Plan, usage and the audit trail (role change events carry roles, the others do not).
     get(owner, organization + "/subscription", ORGANIZATION + "/subscription");

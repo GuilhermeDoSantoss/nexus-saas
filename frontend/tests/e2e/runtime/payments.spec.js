@@ -110,6 +110,14 @@ test('the application finds the money by itself, and the plan page shows PRO', a
   const confirmed = await read();
   expect(confirmed).toMatchObject({ id: payment.id, amountCents: 4990, pixCode: null });
 
+  // The same purchase in the history, which has no field for a code that pays.
+  const history = await page.request.get(`${apiOf(organization.id)}/payments`);
+  expect(history.status(), await history.text()).toBe(200);
+  expect(history.headers()['cache-control']).toContain('no-store');
+  const listed = { ...confirmed, divergences: [], reversals: [] };
+  delete listed.pixCode;
+  expect(await history.json()).toEqual({ items: [listed], nextCursor: null });
+
   const subscription = await page.request.get(`${apiOf(organization.id)}/subscription`);
   const { plan, period } = await subscription.json();
   expect(plan).toBe('PRO');
@@ -150,6 +158,8 @@ test('an administrator learns that the plan changed, and nothing about the payme
     expect(purchase.status()).toBe(403);
     const read = await carla.request.get(`${apiOf(organization.id)}/payments/${payment.id}`);
     expect(read.status()).toBe(403);
+    const history = await carla.request.get(`${apiOf(organization.id)}/payments`);
+    expect(history.status()).toBe(403);
 
     const trail = await carla.request.get(`${apiOf(organization.id)}/audit?limit=100`);
     expect(trail.status(), await trail.text()).toBe(200);

@@ -212,7 +212,7 @@ emenda.
 | `lookup.identity_of_principal(text, text) returns uuid` | `identity-lookup-identity-of-principal` | `IAM-04`, 2026-12-21 |
 | `lookup.payments_to_check(integer) returns table (tenant_id uuid, payment_id uuid)` | `payments-lookup-payments-to-check` | `PAY-06`, em `main` (PR 113) |
 | `lookup.overdue_payments() returns bigint` | `payments-lookup-overdue-payments` | `PAY-06`, em `main` (PR 113) |
-| `lookup.expirations_to_record(integer) returns table (tenant_id uuid)` | `entitlements-lookup-expirations-to-record` | `PAY-06`, em revisão |
+| `lookup.expirations_to_record(integer) returns table (tenant_id uuid)` | `entitlements-lookup-expirations-to-record` | `PAY-06`, em `main` (PR 116) |
 | `lookup.payments_to_treat(integer) returns table (tenant_id uuid, payment_id uuid, divergence_id uuid, reason text, since timestamptz)` | `payments-lookup-payments-to-treat` | `PAY-06`, em `main` (PR 115) |
 | `lookup.untreated_divergences() returns bigint` | `payments-lookup-untreated-divergences` | `PAY-06`, em `main` (PR 115) |
 

@@ -717,13 +717,18 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
         .hasMessageContaining("zero-length");
   }
 
-  /** Neither the operator nor the application reaches what the functions reach. */
+  /**
+   * Neither the operator nor the application reaches what the functions reach. The application
+   * reads what the OWNER is shown of a treatment ({@code PAY-10}); it records none, and it is not
+   * told who did it or under which request.
+   */
   @Test
   void nobodyReachesTheTablesOrTheHelpersDirectly() throws SQLException {
     PaymentId payment = paid();
     List<String> ofTheOwner =
         List.of(
-            "select count(*) from public.payment_treatments",
+            "insert into public.payment_treatments default values",
+            "select operator_id, reference from public.payment_treatments",
             "select public.acting_payment_operator()",
             "select public.record_payment_operation(gen_random_uuid(), gen_random_uuid(),"
                 + " 'payment.confirmed', 'payment', gen_random_uuid(), now(), 'PAG-TEST-0001')",
@@ -736,6 +741,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
           List.of(
               "select count(*) from public.payments",
               "select count(*) from public.payment_divergences",
+              "select count(*) from public.payment_treatments",
               "select count(*) from public.subscriptions",
               "select count(*) from public.audit_events",
               "select lookup.untreated_divergences()",
@@ -968,34 +974,6 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
 
   // --------------------------------------------------------------------------------- the scenario
 
-  /** Bought, paid and active, with the simulated provider answering by itself. */
-  private PaymentId paid() throws SQLException {
-    provider.follow(SimulatedScenario.APPROVED);
-    PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
-    passed(payment, Duration.ofMinutes(1));
-    assertThat(reconcile.execute(due(a, payment))).contains(ConfirmationOutcome.ACTIVATED);
-    return payment;
-  }
-
-  /** A Pix that was given up here for a card that was refused, and whose money came afterwards. */
-  private PaymentId latePix() throws SQLException {
-    provider.follow(SimulatedScenario.APPROVED);
-    PaymentId pix = buy(PaymentMethod.PIX);
-    provider.follow(SimulatedScenario.DECLINED);
-    buy(PaymentMethod.CREDIT_CARD);
-    passed(pix, Duration.ofMinutes(10));
-    assertThat(reconcile.execute(due(a, pix))).contains(ConfirmationOutcome.DIVERGENCE_RECORDED);
-    return pix;
-  }
-
-  /** A card whose creation was never answered, hours ago; the provider is still away. */
-  private PaymentId lostCard() throws SQLException {
-    provider.follow(SimulatedScenario.TIMEOUT);
-    PaymentId card = buy(PaymentMethod.CREDIT_CARD);
-    passed(card, Duration.ofHours(5));
-    return card;
-  }
-
   /** How the simulated provider names a paid card charge of {@code payment}. */
   private static String simulatedCharge(PaymentId payment) {
     return "SIM-PAID-4990-0-" + payment.toString().replace("-", "");
@@ -1033,16 +1011,6 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
   }
 
   // ------------------------------------------------------------------------------- reading back
-
-  private static UUID divergenceOf(PaymentId payment) throws SQLException {
-    return UUID.fromString(divergencesOf(payment).getFirst());
-  }
-
-  private static List<String> divergencesOf(PaymentId payment) throws SQLException {
-    return PaymentFixture.texts(
-        "select id from public.payment_divergences where payment_id = ? order by detected_at",
-        payment.value());
-  }
 
   private static List<String> treatments(PaymentId payment) throws SQLException {
     return PaymentFixture.texts(

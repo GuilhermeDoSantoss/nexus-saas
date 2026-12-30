@@ -11,6 +11,9 @@ import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipSt
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationName;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationSlug;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationStatus;
+import com.guilhermedosantoss.nexus.payments.application.dto.DivergentMoney;
+import com.guilhermedosantoss.nexus.payments.application.dto.Reversal;
+import com.guilhermedosantoss.nexus.payments.domain.payment.DivergenceReason;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentStatus;
@@ -84,6 +87,7 @@ class ContractShapesConfiguration {
           Map.entry("CollaboratorPageResponse", Set.of("nextCursor")),
           Map.entry("InvitationPageResponse", Set.of("nextCursor")),
           Map.entry("MemberPageResponse", Set.of("nextCursor")),
+          Map.entry("PaymentPageResponse", Set.of("nextCursor")),
           Map.entry("ProjectMemberPageResponse", Set.of("nextCursor")),
           Map.entry("ProjectPageResponse", Set.of("nextCursor")),
           Map.entry("TaskPageResponse", Set.of("nextCursor")),
@@ -102,6 +106,9 @@ class ContractShapesConfiguration {
           // Only a Pix that can still be paid has a code, only a Pix has a deadline, and only a
           // confirmed payment has the instant of its confirmation.
           Map.entry("PaymentResponse", Set.of("pixCode", "expiresAt", "confirmedAt")),
+          Map.entry("PaymentHistoryEntryResponse", Set.of("expiresAt", "confirmedAt")),
+          // Money that did not fit has no outcome until somebody deals with it.
+          Map.entry("PaymentDivergence", Set.of("outcome", "treatedAt")),
           // The FREE baseline has no period.
           Map.entry("SubscriptionResponse", Set.of("period")));
 
@@ -154,6 +161,20 @@ class ContractShapesConfiguration {
                   "method", names(PaymentMethod.values()),
                   "status", names(PaymentStatus.values()),
                   "currency", List.of(Money.BRL.getCurrencyCode()))),
+          Map.entry(
+              "PaymentHistoryEntryResponse",
+              Map.of(
+                  "plan", names(PaidPlan.values()),
+                  "method", names(PaymentMethod.values()),
+                  "status", names(PaymentStatus.values()),
+                  "currency", List.of(Money.BRL.getCurrencyCode()))),
+          // Its currency is any one: money in another currency is precisely a divergence.
+          Map.entry(
+              "PaymentDivergence",
+              Map.of(
+                  "reason", names(DivergenceReason.values()),
+                  "outcome", names(DivergentMoney.Outcome.values()))),
+          Map.entry("PaymentReversal", Map.of("kind", names(Reversal.Kind.values()))),
           Map.entry("ProjectResponse", Map.of("status", names(ProjectStatus.values()))),
           Map.entry("SubscriptionResponse", Map.of("plan", names(PlanCode.values()))),
           Map.entry("TaskResponse", Map.of("status", names(TaskStatus.values()))),

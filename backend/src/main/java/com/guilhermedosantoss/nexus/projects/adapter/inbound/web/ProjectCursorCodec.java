@@ -2,15 +2,12 @@ package com.guilhermedosantoss.nexus.projects.adapter.inbound.web;
 
 import com.guilhermedosantoss.nexus.projects.application.dto.ProjectCursor;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectId;
+import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.CursorScope;
 import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.OpaqueCursor;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.HexFormat;
 import java.util.List;
 
 /**
@@ -19,11 +16,7 @@ import java.util.List;
  * fingerprint of the organization it was issued for. Kind {@code project}.
  *
  * <p><b>Why the organization.</b> FR-API-04 asks that a cursor issued for another organization be
- * refused with {@code 400}. Row-Level Security would already keep the other organization's projects
- * out, so this is not what isolates tenants; it makes a misused cursor fail loudly instead of
- * silently positioning a different list. The fingerprint is the first 64 bits of the SHA-256 of the
- * organization identifier: it detects a mismatch and keeps the cursor short; it is not a secret and
- * grants nothing.
+ * refused with {@code 400} ({@link CursorScope}).
  *
  * <p>The cursor names no reader, role or scope: the scope is decided again on every page, so a
  * cursor passed to another member of the same organization only positions that member's own list.
@@ -31,7 +24,6 @@ import java.util.List;
 final class ProjectCursorCodec {
 
   private static final String KIND = "project";
-  private static final int FINGERPRINT_BYTES = 8;
 
   private ProjectCursorCodec() {}
 
@@ -60,14 +52,6 @@ final class ProjectCursorCodec {
   }
 
   private static String fingerprint(TenantId tenantId) {
-    try {
-      byte[] digest =
-          MessageDigest.getInstance("SHA-256")
-              .digest(tenantId.toString().getBytes(StandardCharsets.US_ASCII));
-      return HexFormat.of().formatHex(digest, 0, FINGERPRINT_BYTES);
-    } catch (NoSuchAlgorithmException unavailable) {
-      // Every Java platform must provide SHA-256; its absence is a broken runtime.
-      throw new IllegalStateException("SHA-256 is unavailable", unavailable);
-    }
+    return CursorScope.fingerprint(tenantId.toString());
   }
 }

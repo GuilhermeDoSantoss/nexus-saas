@@ -124,7 +124,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Projetos: lista por cursor, criação com quota, `If-Match`, arquivar em vez de excluir | Atendido | `PRJ-01` a `PRJ-04` |
 | Tarefas: autorização por projeto, responsável membro, status válido | Atendido | `TSK-01` a `TSK-04` |
 | `GET /usage`, `/audit`, `/subscription` | Atendido | `ENT-05`, `AUD-03` |
-| `POST`/`GET /payments` | Parcial | Criar e consultar uma cobrança, com o provedor simulado (`PAY-03`, seção 13.14); o histórico vem com o `PAY-10` |
+| `POST`/`GET /payments` | Parcial | Criar, consultar e listar cobranças, com o provedor simulado (`PAY-03` e `PAY-10`, seções 13.14 e 13.19); falta o provedor real |
 | Erros 400/401/403/404/409/412 | Atendido | Catálogo de erros e contrato |
 | Erro **429** (limite) | Atendido | `SEC-02`, ADR-019: limitação por chamador, `429 request.rate_limited` com `Retry-After`; branch `feat/http-abuse-protection` |
 | Rotas equivalentes em `/api/v1` para parceiros | Atendido para leitura | `API-07` (PR 83); escrita não autorizada (`D-A`) |
@@ -913,7 +913,24 @@ Nenhuma rota nova. No contrato OpenAPI, só a ação `subscription.expired` da t
 sem role nova: um banco que já existe só precisa do job de migração. Com isto o `PAY-06` e o `AUD-02` não têm mais nada a
 implementar. Os indicadores não mudam: só o aceite do responsável conclui um item.
 
-### 13.19 Parecer
+### 13.19 O que o histórico de pagamentos mudou no backend (`PAY-10`)
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| **O Proprietário lista as contratações da organização**, da mais recente para a mais antiga, por cursor | Decisão do responsável: só o Proprietário, sem dados sensíveis. O código que paga fica de fora: para retomar uma cobrança, lê-se aquele pagamento | `GET /app/api/v1/organizations/{tenantId}/payments`, `DefaultListPaymentsUseCase`, `JdbcPaymentHistory` |
+| Cada pagamento traz o dinheiro que chegou e não comprou nada, e o que voltou | O desfecho é definitivo e engana sozinho: um Pix pago tarde continua vencido, e um pagamento devolvido, confirmado | [pagamentos](architecture/PAYMENTS.md), seção 2.6 |
+| **A role da aplicação passa a ler colunas de `payment_divergences` e `payment_treatments`** | Só as que o Proprietário vê. A referência no provedor, o operador e o chamado continuam fora do alcance dela, e ela continua sem escrever um tratamento | `payments/payment-history.sql`, `EffectivePrivilegeInventoryIntegrationTest`, `BusinessTablesIsolationIntegrationTest` |
+| Um índice na ordem da lista | Uma página lê 51 linhas de 500, em qualquer posição | `payments_history`, `RuntimeQueryPlansIntegrationTest` |
+| A impressão digital que amarra um cursor à organização virou uma classe só | Eram quatro cópias do mesmo cálculo, e esta seria a quinta. O formato dos cursores não mudou | `CursorScope` |
+
+**Extensão proposta, pendente de aprovação:** mostrar o tratamento das divergências, as devoluções e as contestações vai
+além da lista literal do pedido (situação, meio, valor, data e identificadores). Sem isso o histórico enganaria; com isso,
+a role da aplicação lê seis colunas de `payment_treatments`.
+
+Uma rota nova no contrato OpenAPI, com o erro `payment.invalid_cursor`. Três changesets, num arquivo novo, sem role
+nova. Falta a tela, que é do `WEB-09`. Os indicadores não mudam: só o aceite do responsável conclui um item.
+
+### 13.20 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -948,7 +965,9 @@ interface falhou por um defeito da própria interface, sem relação com o backe
 `d78cb9c`), com os 10 check runs verdes
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-114)). O tratamento operacional (segunda parte
 do `PAY-06`, seção 13.17) foi integrado no PR 115 (merge `6e93829`), também com os 10 check runs verdes
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-115)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-115)), e o fim do PRO na trilha (última parte do
+`PAY-06`, seção 13.18), no PR 116 (merge `fb1aaa1`), do mesmo modo
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-116)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
 `COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram

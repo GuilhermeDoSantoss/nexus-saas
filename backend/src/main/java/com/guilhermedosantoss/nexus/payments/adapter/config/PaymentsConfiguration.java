@@ -12,6 +12,7 @@ import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.Simulated
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentHistoryQueries;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ConfirmPaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.CreatePaymentUseCase;
@@ -19,9 +20,11 @@ import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultConfirmP
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultCreatePaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultFindDuePaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultGetPaymentUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultListPaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultReconcilePaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.FindDuePaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.GetPaymentUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.ListPaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ReconcilePaymentUseCase;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
@@ -112,6 +115,12 @@ class PaymentsConfiguration {
       PaymentStore store,
       PaymentCheckQueue checks) {
     return new DefaultGetPaymentUseCase(guard, transactions, store, checks);
+  }
+
+  @Bean
+  ListPaymentsUseCase listPaymentsUseCase(
+      PermissionGuard guard, TenantTransactionRunner transactions, PaymentHistoryQueries history) {
+    return new DefaultListPaymentsUseCase(guard, transactions, history);
   }
 
   @Bean

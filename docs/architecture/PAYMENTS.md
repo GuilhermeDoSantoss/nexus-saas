@@ -23,14 +23,16 @@
 > next question is written down before the provider is called, so two instances never take the same one
 > and a crash only delays it. What the platform cannot settle by itself is settled by a registered
 > operator with a PostgreSQL login of their own, through functions that record the act, the change and
-> the audit event together: they never move money, confirm a payment or start a plan. The provider's
+> the audit event together: they never move money, confirm a payment or start a plan. The OWNER, and
+> nobody else, lists the payments of the organization, newest first, each with the money that did not fit
+> it and with what went back, because an outcome is final and would mislead by itself. The provider's
 > notifications (`PAY-05`) do not exist yet.
 
 **Estado:** o domínio (`PAY-01`) e a persistência (`PAY-02`) estão na `main` desde 2026-12-29. A contratação
 (`PAY-03`, seção 2) funciona **só com o provedor simulado: nenhum dinheiro se move**. A confirmação ativa o PRO
 (`PAY-04`, seção 3), e quem a dispara é a reconciliação (`PAY-06`, seção 4). O que ela não resolve sozinha é
-tratado por uma pessoa, com registro e auditoria (seção 4.6). As notificações do provedor (`PAY-05`) ainda não
-existem.
+tratado por uma pessoa, com registro e auditoria (seção 4.6). O Proprietário consulta o histórico das contratações
+(`PAY-10`, seção 2.6). As notificações do provedor (`PAY-05`) ainda não existem.
 
 ## 1. O que o cliente ganha
 
@@ -38,8 +40,10 @@ existem.
   uma organização não tem duas cobranças em aberto, nem com dois Proprietários comprando ao mesmo tempo.
 - **Dinheiro recebido nunca some.** Se o valor não confere, ou chega tarde, o fato fica gravado para uma
   pessoa tratar, e ninguém pode apagá-lo.
-- **O histórico responde o que aconteceu com uma cobrança e em que ordem**, sem depender de a aplicação
-  ter se lembrado de escrever.
+- **O registro das situações responde o que aconteceu com uma cobrança e em que ordem**, sem depender de a
+  aplicação ter se lembrado de escrever.
+- **O Proprietário vê tudo o que a organização contratou**, e o que aconteceu com o dinheiro de cada contratação:
+  um Pix pago tarde demais não aparece só como vencido, nem um pagamento devolvido só como confirmado.
 - **Fechar a página não perde o Pix.** Pedir de novo, ou consultar o pagamento, devolve o mesmo código
   enquanto a cobrança não tiver desfecho, com o prazo para comparar.
 - **Quem paga recebe o que comprou, uma vez.** Os 30 dias começam na confirmação, inteiros. Pagamento e período
@@ -49,7 +53,8 @@ existem.
 ## 2. Contratar (`PAY-03`)
 
 `POST /app/api/v1/organizations/{tenantId}/payments` com `Idempotency-Key` e `{"plan": "PRO", "method": "PIX"}`;
-`GET …/payments/{paymentId}` devolve a situação atual. Só o Proprietário, nas duas. O preço, a moeda e os dias
+`GET …/payments/{paymentId}` devolve a situação atual, e `GET …/payments` o histórico (seção 2.6). Só o
+Proprietário, em todas. O preço, a moeda e os dias
 vêm do catálogo: um valor enviado pelo navegador é ignorado, e qualquer outro campo, como o número de um
 cartão, é recusado sem ser repetido na resposta nem no log.
 
@@ -130,6 +135,40 @@ responde a tempo ou está fora do ar. O código do Pix dele começa com "PIX SIM
   "nada foi alterado", sem certeza (`R-19`). Aqui a `Idempotency-Key` protege: repetir com a mesma chave encontra o
   pagamento, se ele tiver sido gravado.
 - **Nada foi provado no PagBank.** O provedor simulado prova o nosso lado do contrato, não o dele.
+
+### 2.6 O histórico (`PAY-10`)
+
+`GET /app/api/v1/organizations/{tenantId}/payments?limit=50&cursor=` devolve as contratações da organização, da mais
+recente para a mais antiga, com desempate pelo identificador, em páginas de 1 a 100
+([paginação](../api/PAGINATION.md)). Só o Proprietário: os outros quatro papéis recebem
+`403 authorization.permission_denied`.
+
+| O que aparece | O que fica de fora, e por quê |
+|---|---|
+| Identificador, plano, meio, situação, valor, moeda, dias comprados, criação, prazo do Pix e confirmação | O código Copia e Cola, que paga: para retomar uma cobrança, lê-se aquele pagamento |
+| `divergences`: dinheiro que chegou e não comprou nada, com motivo, valor, moeda, quando foi percebido e, depois de tratado, o resultado e a hora | A cobrança no provedor, o operador que tratou e o número do chamado, que são da operação da plataforma |
+| `reversals`: dinheiro de um pagamento que comprou um período e que voltou, por devolução (`REFUND`) ou contestação (`CHARGEBACK`), e quando isso foi registrado | Os atos de um operador que não movem dinheiro: localizar uma cobrança, declarar que nada foi cobrado |
+
+**Por que a situação não basta.** O desfecho de um pagamento é definitivo, e o dinheiro nem sempre o respeita. Um Pix
+pago depois do prazo continua `EXPIRED` ou `CANCELED`; um pagamento devolvido continua `CONFIRMED`. Sem as duas
+listas, o Proprietário leria que nada foi pago, ou que tudo foi. Uma divergência sem o seu tratamento, por sua vez,
+pareceria pendente para sempre. As duas costumam vir vazias.
+
+**Cuidado com o pagamento em duplicidade.** Ele fica `CONFIRMED`, porque foi pago, com a divergência
+`DUPLICATE_PAYMENT`, e **não iniciou período nenhum**: o PRO já estava em vigor. A devolução dele aparece no resultado
+da própria divergência, e nunca em `reversals`. A tela não pode apresentá-lo como uma compra de 30 dias.
+
+**Extensão proposta, pendente de aprovação.** O pedido do responsável lista situação, meio, valor, data e
+identificadores permitidos. As divergências já estavam previstas para esta entrega; o tratamento delas, as devoluções e
+as contestações são acréscimo, pelos motivos acima. O acréscimo custa à role da aplicação a leitura de seis colunas de
+`payment_treatments` (seção 7).
+
+**Abrir o histórico não pergunta nada ao provedor.** Ler um pagamento em aberto antecipa a próxima consulta (seção
+4.3), porque alguém está esperando por aquele; uma lista não diz isso, e antecipar a partir dela gravaria a cada
+página lida.
+
+**Limites:** não há filtro por situação ou período, nem total de pagamentos. A hora de uma devolução é a do registro
+aqui, que pode ser depois da devolução no provedor.
 
 ## 3. Confirmar e ativar o PRO (`PAY-04`)
 
@@ -333,15 +372,16 @@ motivo. Os quatro eventos financeiros (`payment.divergence_treated`, `payment.re
   conferência com o extrato do provedor o acharia. Quem o achar informa a cobrança (seção 4.6), e ele é registrado.
 - **Uma cobrança conhecida sobre a qual o provedor nunca se decide mantém a organização sem poder contratar.** Nenhum
   operador pode encerrá-la: aqui ninguém sabe se ela será paga. O alerta fica aceso, e a saída é o provedor.
-- **O Proprietário não vê no pagamento que ele foi devolvido ou contestado.** O pagamento continua `CONFIRMED`, e a
-  leitura dele não mostra os tratamentos.
+- **A devolução e a contestação aparecem no histórico (seção 2.6), e não na leitura de um pagamento só**, que
+  continua `CONFIRMED`. Essa leitura serve a quem acompanha uma contratação em andamento.
 - **Com o provedor simulado no cenário padrão, todo Pix é pago sozinho**: a rotina o confirma em cerca de um minuto,
   ou em segundos se a página o consultar, e o PRO é ativado. Nos cenários de espera isso não acontece.
 
 ## 5. Tabelas
 
-Changesets em `payments/payments.sql`, `payments/payment-checks.sql` e `payments/payment-treatments.sql`. As cinco
-seguem a forma canônica: `ENABLE` + `FORCE`, uma policy por `tenant_id` com `USING` e `WITH CHECK`, chaves compostas.
+Changesets em `payments/payments.sql`, `payments/payment-checks.sql`, `payments/payment-treatments.sql` e
+`payments/payment-history.sql`. As cinco seguem a forma canônica: `ENABLE` + `FORCE`, uma policy por
+`tenant_id` com `USING` e `WITH CHECK`, chaves compostas.
 
 ### 5.1 `payments`
 
@@ -363,6 +403,9 @@ seguem a forma canônica: `ENABLE` + `FORCE`, uma policy por `tenant_id` com `US
 Pix espera ou expira, o que pode ser pago tem referência, a confirmação e o seu instante andam juntos. Um
 escritor que ignore o domínio é recusado do mesmo jeito.
 
+O índice `payments_history (tenant_id, created_at desc, id desc)` tem a ordem do histórico que o Proprietário lê
+(seção 2.6).
+
 ### 5.2 `payment_status_changes`
 
 Uma linha na criação e uma por mudança de estado, com a versão, o estado anterior, o novo e o mesmo instante
@@ -381,6 +424,8 @@ um período PRO já em vigor (`DUPLICATE_PAYMENT`, que só a ativação reconhec
 O provedor mostra o mesmo dinheiro a cada consulta, e o motivo pode mudar nesse meio-tempo. Por isso a
 divergência é única por pagamento, referência, valor e moeda: vale o primeiro motivo, e só a primeira vez é
 novidade para a auditoria e para o alerta.
+
+A aplicação lê o que o Proprietário vê dela no histórico, e não a referência da cobrança no provedor.
 
 ### 5.4 `payment_checks`
 
@@ -401,7 +446,8 @@ entre os dois.
 Uma linha por ato de um operador: `DIVERGENCE`, `REFUND`, `CHARGEBACK`, `CHARGE_LOCATED` ou `NOT_CHARGED`, com quem fez,
 quando e a referência do chamado, que é também o `correlation_id` do evento de auditoria. O banco garante sozinho que uma
 divergência é tratada uma vez, que um pagamento é devolvido, contestado ou declarado não cobrado uma vez cada, e que o
-tratamento, o pagamento e a divergência são da mesma organização. **A role da aplicação não tem privilégio nenhum nela.**
+tratamento, o pagamento e a divergência são da mesma organização. **A aplicação não escreve nela**: um tratamento é o
+ato de uma pessoa. Lê só o que o histórico mostra, e não quem fez nem o chamado.
 
 ## 6. O que só o banco pode garantir
 
@@ -433,9 +479,9 @@ gravada e as outras recebem vazio.
 |---|---|---|
 | `payments` | Ler; inserir sem estado, referência, confirmação, versão nem datas; alterar só estado, referência, Pix Copia e Cola, prazo e confirmação | Trocar o que foi comprado, por quem, por quanto e com qual chave; escolher versão ou datas; apagar |
 | `payment_status_changes` | Inserir, e só pelo trigger: uma instrução direta é recusada | Ler, alterar, apagar |
-| `payment_divergences` | Inserir | Ler, alterar, apagar |
+| `payment_divergences` | Inserir; ler motivo, valor, moeda e hora | Ler a referência da cobrança no provedor; alterar, apagar |
 | `payment_checks` | Ler; inserir sem escolher a hora, que é a do banco; alterar as duas horas | Apagar; trocar o pagamento de uma linha; escrever a cobrança localizada por um operador |
-| `payment_treatments` | Nada | Ler, inserir, alterar, apagar |
+| `payment_treatments` | Ler o ato, a divergência tratada, o resultado e a hora | Ler o operador, o chamado e a cobrança informada; inserir, alterar, apagar |
 | `subscriptions` | Inserir o período, com início, fim e pagamento; ler o que decide o plano; anotar que o fim já está na auditoria | Alterar plano, datas, situação ou pagamento de um período; apagar; ler qual pagamento o originou |
 
 `PUBLIC` e as demais roles não têm nada. A lista completa é conferida contra o catálogo do PostgreSQL, nos dois
@@ -458,7 +504,8 @@ A contratação aceita só `plan` e `method`. Um campo que o checkout não prev�
 ## 9. Desempenho medido
 
 `EXPLAIN (ANALYZE, BUFFERS)` sobre 1.995 pagamentos: 500 na organização medida e 5 em cada uma das outras 299 com
-membros, com um em aberto em cada organização (`RuntimeQueryPlansIntegrationTest`, 2026-12-29). As instruções de
+membros, com um em aberto em cada organização (`RuntimeQueryPlansIntegrationTest`, 2026-12-29; as do histórico,
+2026-12-30, com uma divergência e três tratamentos em cada pagamento, muito mais do que haverá). As instruções de
 uma organização rodam como `nexus_app`, no contexto dela; as duas consultas da plataforma inteira, como
 `nexus_lookup`, que executa o corpo das funções restritas.
 
@@ -467,11 +514,16 @@ uma organização rodam como `nexus_app`, no contexto dela; as duas consultas da
 | Pagamento de uma chave | Index Scan `payments_idempotency_key_once` | 1 | 0,091 ms | 3 |
 | Cobrança em aberto | Index Scan `payments_one_open_per_organization` | 1 | 0,094 ms | 3 |
 | Alterar, com o histórico escrito pelo trigger | ModifyTable ← Index Scan `payments_pkey` | 1 | 2,281 ms | 128 |
+| Primeira página do histórico, 50 pagamentos e mais um | Limit ← Index Scan `payments_history` | 51 | 0,041 ms | 5 |
+| Página do meio do histórico, pelo cursor | Limit ← Index Scan `payments_history` | 51 | 0,037 ms | 4 |
+| Divergências de uma página, com o tratamento | Nested Loop ← `payment_divergences_of_a_payment`, `payment_treatments_one_per_divergence` | 51 + 51 | 0,218 ms | 169 |
+| Devoluções e contestações de uma página | Bitmap Heap Scan ← `payment_treatments_once_per_payment` | 51 | 0,107 ms | 28 |
 | O que perguntar agora (`payments_to_check`), com 300 consultas vencidas e rodada de 20 | Limit ← Index Scan `payment_checks_due` | 20 | 0,051 ms | 4 |
 | Assumir a consulta de um pagamento | LockRows ← Index Scan `payment_checks_pkey` | 1 | 0,073 ms | 4 |
 | Quantos estão sem desfecho há tempo demais (`overdue_payments`) | Aggregate ← Bitmap Heap Scan ← `payments_one_open_per_organization` | 300 | 0,219 ms | 52 |
 
-Nas instruções de uma organização, o custo não cresce com a quantidade de pagamentos dela. A rodada lê só o que
+Nas instruções de uma organização, o custo não cresce com a quantidade de pagamentos dela, nem no histórico: uma
+página são três instruções, qualquer que seja o seu tamanho, e uma só quando está vazia. A rodada lê só o que
 devolve, qualquer que seja a fila. A contagem lê os pagamentos **em aberto**, no máximo um por organização, e nunca os
 encerrados. Números de laboratório, não de produção.
 
@@ -487,11 +539,13 @@ apontada é apagada ou troca de chave, e memberships e planos não fazem nem uma
 | Chave e impressão da requisição, agora compartilhadas com a criação de organizações (14) | `IdempotencyValuesTest`, `ProvisioningFingerprintTest` |
 | A não lê, não altera, não anexa e não referencia nada de B | `BusinessTablesIsolationIntegrationTest` |
 | Privilégio efetivo de cada coluna | `EffectivePrivilegeInventoryIntegrationTest` |
-| Histórico em ordem quando a transação que altera começou antes da criação | `RevisionStampClockIntegrationTest` |
+| O histórico em PostgreSQL real: o que aconteceu com o dinheiro de cada pagamento, pagamento em duplicidade, cada divergência com o seu tratamento, páginas completas com sete pagamentos no mesmo instante, organizações isoladas, nada lido fora da transação da organização, nenhuma consulta antecipada (9) | `PaymentHistoryIntegrationTest` |
+| O histórico por HTTP: só o Proprietário, nenhum código que paga, cada valor da resposta, páginas, cursor de outra organização recusado | `PaymentHttpIntegrationTest`, `PaymentPageResponseTest`, `PaymentCursorCodecTest` |
+| Situações em ordem quando a transação que altera começou antes da criação | `RevisionStampClockIntegrationTest` |
 | Planos medidos | `RuntimeQueryPlansIntegrationTest` |
 | Contratar: decisões, papel relido, repetição, resposta que chega tarde ou não chega, defeito do adapter | `DefaultCreatePaymentUseCaseTest` |
 | Contratar em PostgreSQL real: nenhuma transação aberta durante a chamada, provedor lento com mais pedidos do que conexões, oito envios da mesma chave, dois Proprietários, dois meios ao mesmo tempo, corrida contra a confirmação, rollback da auditoria (26) | `PaymentCreationIntegrationTest` |
-| Contratar por HTTP: respostas, valor adulterado, cartão recusado e fora do log, só o Proprietário, organizações isoladas, suspensão, sessão e CSRF, trilha geral sem pagamentos (12) | `PaymentHttpIntegrationTest` |
+| Contratar por HTTP: respostas, valor adulterado, cartão recusado e fora do log, só o Proprietário, organizações isoladas, suspensão, sessão e CSRF, trilha geral sem pagamentos (13) | `PaymentHttpIntegrationTest` |
 | Provedor simulado, medição e recusa de subir em endereço público | `SimulatedPaymentGatewayTest`, `ObservedPaymentGatewayTest`, `PaymentProviderSelectionTest` |
 | Preço e período lidos sob o lock do plano | `ProPlanPurchaseTest` |
 | Confirmar: cada resposta do provedor, a ordem dos passos, o que é e o que não é perguntado | `DefaultConfirmPaymentUseCaseTest`, `DefaultActivateSubscriptionUseCaseTest` |
@@ -513,7 +567,6 @@ apontada é apagada ou troca de chave, e memberships e planos não fazem nem uma
 | Falta | Entra com |
 |---|---|
 | Notificações (`payment_events`), localização do pagamento sem contexto de organização, pela referência do provedor ou pelo nosso identificador (que precisará de um índice único em `payments (id)`) | `PAY-05` |
-| Histórico para o Proprietário: índice da listagem e leitura das divergências | `PAY-10` |
 
 **Pendente de decisão:** a retenção definitiva dos registros financeiros, exigida antes de produção (`GOV-39`).
 Até lá, nada é apagado.

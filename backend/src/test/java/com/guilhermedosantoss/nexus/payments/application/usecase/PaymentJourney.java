@@ -15,6 +15,8 @@ import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationR
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
 import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
+import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
+import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.DuePayment;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
@@ -222,6 +224,34 @@ abstract class PaymentJourney {
     }
   }
 
+  /** Bought, paid and active, with the simulated provider answering by itself. */
+  PaymentId paid() throws SQLException {
+    provider.follow(SimulatedScenario.APPROVED);
+    PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
+    passed(payment, Duration.ofMinutes(1));
+    assertThat(reconcile.execute(due(a, payment))).contains(ConfirmationOutcome.ACTIVATED);
+    return payment;
+  }
+
+  /** A Pix that was given up here for a card that was refused, and whose money came afterwards. */
+  PaymentId latePix() throws SQLException {
+    provider.follow(SimulatedScenario.APPROVED);
+    PaymentId pix = buy(PaymentMethod.PIX);
+    provider.follow(SimulatedScenario.DECLINED);
+    buy(PaymentMethod.CREDIT_CARD);
+    passed(pix, Duration.ofMinutes(10));
+    assertThat(reconcile.execute(due(a, pix))).contains(ConfirmationOutcome.DIVERGENCE_RECORDED);
+    return pix;
+  }
+
+  /** A card whose creation was never answered, hours ago; the provider is still away. */
+  PaymentId lostCard() throws SQLException {
+    provider.follow(SimulatedScenario.TIMEOUT);
+    PaymentId card = buy(PaymentMethod.CREDIT_CARD);
+    passed(card, Duration.ofHours(5));
+    return card;
+  }
+
   // ------------------------------------------------------------------------------- reading back
 
   static Optional<Instant> nextCheck(PaymentId payment) throws SQLException {
@@ -250,6 +280,16 @@ abstract class PaymentJourney {
             .map(OffsetDateTime::toInstant);
       }
     }
+  }
+
+  static UUID divergenceOf(PaymentId payment) throws SQLException {
+    return UUID.fromString(divergencesOf(payment).getFirst());
+  }
+
+  static List<String> divergencesOf(PaymentId payment) throws SQLException {
+    return PaymentFixture.texts(
+        "select id from public.payment_divergences where payment_id = ? order by detected_at",
+        payment.value());
   }
 
   static List<String> historyOf(PaymentId payment) throws SQLException {
