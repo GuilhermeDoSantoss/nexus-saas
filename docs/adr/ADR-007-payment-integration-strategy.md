@@ -175,7 +175,7 @@ o pagamento vira divergência. Até o adapter real não há dinheiro em jogo: o 
 
 ### 6. Notificação é gatilho, não evidência
 
-O endpoint `/webhooks/payments/pagbank` é isolado (sem sessão, sem CSRF, corpo limitado):
+O endpoint `/webhooks/payments/pagbank` é isolado (sem sessão, única operação dispensada de CSRF, corpo limitado):
 
 1. Verifica a autenticidade pelo **mecanismo oficial do provedor**, sobre o corpo bruto da
    requisição, antes de qualquer parse. Nenhum algoritmo de assinatura será inventado.

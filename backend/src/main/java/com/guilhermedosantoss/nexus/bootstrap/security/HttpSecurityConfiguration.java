@@ -60,7 +60,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  *       OIDC): sessão no servidor, criada por um login OpenID Connect, com proteção de CSRF;
  *   <li>páginas da interface e os arquivos que elas carregam (o catálogo fechado de {@link
  *       StaticPage} e {@code /assets/**}): públicas, só leitura, sem sessão nem credencial;
- *   <li>{@code /webhooks/**}: o que o provedor de pagamento envia (PAY-05). Sem sessão nem token: a
+ *   <li>a notificação do provedor de pagamento, uma operação só (PAY-05). Sem sessão nem token: a
  *       aplicação confere, na própria requisição, a prova de quem enviou;
  *   <li>todo o resto: negado.
  * </ol>
@@ -71,15 +71,15 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * da cadeia.
  *
  * <p>Só a cadeia do navegador guarda estado no servidor e autentica com cookie, e só ela precisa da
- * proteção de CSRF. Nas cadeias de operação, de integração, das notificações e na que nega tudo a
- * proteção está desligada: ali o filtro de CSRF só criaria uma sessão HTTP para cada requisição
- * anônima de alteração, um vetor de esgotamento de recursos sem valor de proteção. A cadeia das
- * páginas mantém o padrão do framework, que não custa nada porque ela só recebe {@code GET} e
- * {@code HEAD}. A evidência (essas cadeias não aceitam cookie, credencial Basic ou Negotiate em
- * cache, nem token fora do cabeçalho {@code Authorization}) e uma armadilha que reprova o build
- * quando uma cadeia ganha uma credencial de navegador sem proteção de CSRF estão em {@code
- * CrossSiteRequestExposureIntegrationTest}; a revisão está em {@code
- * docs/security/HTTP_SECURITY_CHAINS.md}.
+ * proteção de CSRF. Nas cadeias de operação, de integração e na que nega tudo a proteção está
+ * desligada: ali o filtro de CSRF só criaria uma sessão HTTP para cada requisição anônima de
+ * alteração, um vetor de esgotamento de recursos sem valor de proteção. Nas outras duas o filtro
+ * continua ligado, porque não custa nada: a das páginas só recebe {@code GET} e {@code HEAD}, e a
+ * das notificações só recebe a operação que ele dispensa. A evidência (essas cadeias não aceitam
+ * cookie, credencial Basic ou Negotiate em cache, nem token fora do cabeçalho {@code
+ * Authorization}) e uma armadilha que reprova o build quando uma cadeia ganha uma credencial de
+ * navegador sem proteção de CSRF estão em {@code CrossSiteRequestExposureIntegrationTest}; a
+ * revisão está em {@code docs/security/HTTP_SECURITY_CHAINS.md}.
  *
  * <p>Proteção contra abuso em toda cadeia (SEC-02, ADR-019): limites de taxa por endereço antes da
  * autenticação e por quem chama depois dela ({@link RateLimitFilter}, {@code 429} com {@code
@@ -111,8 +111,14 @@ class HttpSecurityConfiguration {
    */
   static final String AFTER_LOGIN_PATH = StaticPage.HOME.path();
 
-  /** Para onde o PagBank envia as notificações; só {@code POST}. */
-  private static final String PAYMENT_NOTIFICATIONS_PATH = "/webhooks/payments/pagbank";
+  /**
+   * A única requisição que o provedor de pagamento faz: {@code POST} do endereço exato em que o
+   * PagBank entrega as notificações. É ao mesmo tempo o alcance da cadeia dela, o que a cadeia
+   * permite e o que dispensa da conferência de CSRF; por isso está escrita uma vez só.
+   */
+  private static final RequestMatcher PAYMENT_NOTIFICATION =
+      PathPatternRequestMatcher.withDefaults()
+          .matcher(HttpMethod.POST, "/webhooks/payments/pagbank");
 
   /** Encerramento da sessão local; só POST, com token de CSRF. */
   static final String LOGOUT_PATH = "/app/logout";
@@ -405,16 +411,23 @@ class HttpSecurityConfiguration {
 
   /**
    * O que o provedor de pagamento envia ({@code PAY-05}, ADR-007, seção 6): uma operação, {@code
-   * POST} em um caminho exato. Qualquer outra requisição abaixo de {@code /webhooks} é negada,
-   * então um novo tipo de mensagem tem de ser admitido aqui de propósito.
+   * POST} em um caminho exato. Qualquer outra requisição abaixo de {@code /webhooks} nem entra
+   * nesta cadeia e é negada pela última, então um novo tipo de mensagem tem de ser admitido aqui de
+   * propósito.
    *
    * <p><b>Permitida aqui, e não aberta.</b> Quem envia não tem sessão nem token nosso; o que prova
    * quem é assina o corpo, então só pode ser conferido com o corpo na mão. O controller faz isso
    * antes de qualquer outra coisa e responde {@code 401} sem essa prova.
    *
-   * <p>A proteção de CSRF está desligada de propósito: nada nesta cadeia lê cookie nem outra
-   * credencial que o navegador anexe sozinho, então uma requisição forjada chega tão anônima quanto
-   * uma vinda de qualquer outro lugar, e é recusada por falta da prova.
+   * <p><b>Dispensada da conferência de CSRF, e só ela.</b> Quem envia é um servidor, que não tem
+   * como obter o token. E nada nesta cadeia lê cookie nem outra credencial que o navegador anexe
+   * sozinho: uma requisição forjada chega tão anônima quanto uma vinda de qualquer outro lugar, e é
+   * recusada por falta da prova. O filtro continua na cadeia para que uma operação acrescentada a
+   * ela por engano nasça protegida e negada, e não aberta.
+   *
+   * <p>As duas restrições andam juntas. Se a cadeia voltasse a atender {@code /webhooks/**} com o
+   * filtro ligado, cada {@code POST} anônimo a um endereço vizinho criaria uma sessão HTTP só para
+   * guardar o token que ele não trouxe.
    *
    * <p>Limites de taxa: os de uma requisição anônima, por endereço. Eles limitam quantas
    * assinaturas alguém consegue fazer a aplicação conferir. Uma notificação recusada por eles pode
@@ -427,17 +440,13 @@ class HttpSecurityConfiguration {
   @Order(5)
   SecurityFilterChain providerNotificationSecurityFilterChain(
       HttpSecurity http, RateLimitPolicy rateLimits) throws Exception {
-    http.securityMatcher("/webhooks/**")
+    http.securityMatcher(PAYMENT_NOTIFICATION)
         .authorizeHttpRequests(authorize ->
-            authorize
-                .requestMatchers(HttpMethod.POST, PAYMENT_NOTIFICATIONS_PATH)
-                .permitAll()
-                .anyRequest()
-                .denyAll())
+            authorize.requestMatchers(PAYMENT_NOTIFICATION).permitAll().anyRequest().denyAll())
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .requestCache(AbstractHttpConfigurer::disable)
-        .csrf(AbstractHttpConfigurer::disable)
+        .csrf(csrf -> csrf.ignoringRequestMatchers(PAYMENT_NOTIFICATION))
         .headers(HttpSecurityConfiguration::apiHeaders)
         .addFilterAfter(rateLimitFilter(rateLimits, BOTH_STAGES), HeaderWriterFilter.class)
         .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPointWithoutChallenge()));

@@ -153,7 +153,7 @@ vigente, com ordem, matcher e revisão de CSRF de cada uma, é
 | Integração M2M | `/api/v1/**` | OAuth2 Resource Server (JWT), stateless, sem sessão, sem CSRF |
 | BFF | `/app/**` e os endereços do login | OAuth2 Login (Authorization Code + PKCE), sessão, CSRF |
 | Páginas da interface | `/`, `/home`, `/assets/**` (catálogo `StaticPage`) | Públicas, só `GET` e `HEAD`, sem sessão e sem credencial; CSP de documento |
-| Notificações do provedor de pagamentos (`PAY-05`) | `/webhooks/**` | Sem sessão, sem CSRF; só `POST /webhooks/payments/pagbank`, o resto negado; autenticidade validada no endpoint, pelo mecanismo oficial do provedor |
+| Notificações do provedor de pagamentos (`PAY-05`) | Só `POST /webhooks/payments/pagbank`; o resto de `/webhooks` é negado pela última cadeia | Sem sessão; a única operação é dispensada da conferência de CSRF, e o filtro continua na cadeia; autenticidade validada no endpoint, pelo mecanismo oficial do provedor |
 | Demais rotas | tudo o que nenhuma cadeia acima reivindica | Negadas: `401` em Problem Details, ou como página para quem abriu o endereço no navegador ([catálogo de erros](../docs/api/ERROR_CATALOG.md), seção 1) |
 
 Regras:

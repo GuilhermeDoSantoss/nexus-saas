@@ -7,6 +7,7 @@ import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
+import jakarta.servlet.http.HttpServletRequest;
 import java.net.http.HttpResponse;
 import java.util.HashMap;
 import java.util.List;
@@ -14,9 +15,13 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CsrfFilter;
@@ -222,6 +227,62 @@ class CrossSiteRequestExposureIntegrationTest {
         .singleElement()
         .satisfies(
             browser -> assertThat(browser.getFilters()).anyMatch(CsrfFilter.class::isInstance));
+  }
+
+  /**
+   * A única operação que o servidor do provedor de pagamento chama é também a única dispensada da
+   * conferência de CSRF na cadeia dela. Duas partes, porque uma sem a outra não bastaria:
+   *
+   * <ul>
+   *   <li>a cadeia só atende essa operação. Todo o resto abaixo de {@code /webhooks} é negado pela
+   *       última cadeia, onde uma requisição anônima não cria sessão;
+   *   <li>o filtro continua na cadeia, com essa exceção e nenhuma outra. O teste entrega a ele
+   *       requisições que hoje não chegam lá: é o que aconteceria com uma rota acrescentada à
+   *       cadeia por engano, e ela nasceria protegida.
+   * </ul>
+   */
+  @ParameterizedTest
+  @CsvSource({
+    "PUT,    /webhooks/payments/pagbank",
+    "PATCH,  /webhooks/payments/pagbank",
+    "DELETE, /webhooks/payments/pagbank",
+    "POST,   /webhooks/payments/pagbank/other",
+    "POST,   /webhooks/payments/another-provider",
+    "POST,   /webhooks",
+    "POST,   /app/api/v1/organizations"
+  })
+  void onlyTheNotificationOfTheProviderIsExemptFromTheCsrfCheck(String method, String path)
+      throws Exception {
+    MockHttpServletRequest notification =
+        new MockHttpServletRequest("POST", "/webhooks/payments/pagbank");
+    MockHttpServletRequest neighbour = new MockHttpServletRequest(method, path);
+
+    SecurityFilterChain chain = chainOf(notification);
+    assertThat(chain.matches(neighbour)).as("%s %s on the same chain", method, path).isFalse();
+
+    MockFilterChain afterTheNotification = new MockFilterChain();
+    csrfCheckOf(chain).doFilter(notification, new MockHttpServletResponse(), afterTheNotification);
+    assertThat(afterTheNotification.getRequest()).as("the notification goes on").isNotNull();
+    assertThat(notification.getSession(false)).as("and creates no session").isNull();
+
+    MockHttpServletResponse refusal = new MockHttpServletResponse();
+    MockFilterChain afterTheNeighbour = new MockFilterChain();
+    csrfCheckOf(chain).doFilter(neighbour, refusal, afterTheNeighbour);
+    assertThat(refusal.getStatus()).as("%s %s without a token", method, path).isEqualTo(403);
+    assertThat(afterTheNeighbour.getRequest()).as("the neighbour stops there").isNull();
+  }
+
+  /** A cadeia que atende a requisição: a primeira, na ordem em que o framework as consulta. */
+  private SecurityFilterChain chainOf(HttpServletRequest request) {
+    return chains.stream().filter(chain -> chain.matches(request)).findFirst().orElseThrow();
+  }
+
+  private static CsrfFilter csrfCheckOf(SecurityFilterChain chain) {
+    return chain.getFilters().stream()
+        .filter(CsrfFilter.class::isInstance)
+        .map(CsrfFilter.class::cast)
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("the chain has no CSRF check: " + chain));
   }
 
   private static Map<String, String> withFormHeaders(Map<String, String> ambient) {

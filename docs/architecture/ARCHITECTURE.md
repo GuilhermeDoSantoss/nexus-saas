@@ -164,7 +164,7 @@ implementadas (`ACC-01`, [autorização por papel](AUTHORIZATION.md)).
 |---|---|---|---|---|
 | BFF | `/app/api/v1` | Sessão (cookie `HttpOnly`, `SameSite=Lax`, `Secure` em HTTPS) após Authorization Code + PKCE | CSRF em mutações, session fixation protection | Browser (frontend same-origin) |
 | API de integração | `/api/v1` | JWT Bearer (Client Credentials) | Assinatura, `exp`, `iss`, `aud`, scopes, vínculo do service principal com o tenant | Sistemas externos (M2M) |
-| Notificações financeiras | `/webhooks/payments/pagbank` | Mecanismo oficial do provedor + confirmação por consulta autenticada (`PAY-05`) | Sem sessão, sem CSRF, rate limit, corpo limitado, um único método e endereço | PagBank |
+| Notificações financeiras | `/webhooks/payments/pagbank` | Mecanismo oficial do provedor + confirmação por consulta autenticada (`PAY-05`) | Sem sessão, dispensa de CSRF só para esta operação, rate limit, corpo limitado, um único método e endereço | PagBank |
 | Operação | `/actuator/**` | Restrito por rede/porta de gestão | Apenas health/info expostos publicamente | Operação |
 
 BFF e API de integração usam controllers distintos (autenticação e contrato diferentes) que
