@@ -229,6 +229,7 @@ módulos porque o registro de identidade e a resolução de tenant só fazem sen
 | 28 | `feat(projects): list, read and update projects with optimistic concurrency` | PRJ-02, PRJ-03 | 27 |
 | 29 | `feat(projects): archive projects and release quota` | PRJ-04 | 28 |
 | 30 | `feat(projects): assign members and scope project access` | PRJ-05 | 28 |
+| 30-A | `feat(projects): show the history of a project`. Lacuna do P0 achada na auditoria de aderência de 2026-12-30; a permissão e os eventos de auditoria já existem | PRJ-06 | 30, 50-B |
 | 31 | `feat(projects): add tasks with a validated state machine` | TSK-01, TSK-02 | 30 |
 | 32 | `feat(projects): update and assign tasks with optimistic concurrency` | TSK-03, TSK-04 | 31 |
 | 33 | `feat(entitlements): resolve effective plan and handle expiration` | ENT-04, ENT-05 | 27 |
@@ -260,13 +261,14 @@ módulos porque o registro de identidade e a resolução de tenant só fazem sen
 | 49 | `feat(payments): confirm payments and activate pro atomically`. **Integrado em 2026-12-29** (PR 112, merge `b59798d`): o provedor é consultado fora de transação; confirmação, período PRO e auditoria numa transação só, na ordem de locks do ADR-006; pagamento duplicado, tardio ou divergente fica registrado e não ativa nada; `subscriptions.payment_id`, que a migration do `ENT-01` anunciava para o `PAY-02`; o autor `SYSTEM` na trilha. Nada dispara a confirmação ainda (item 50) | PAY-04 | 48, 33 |
 | 50 | Quatro PRs, nesta ordem. **(a)** `feat(payments): reconcile payments that have no outcome` (`PAY-06`, primeira parte), **integrado em 2026-12-29** (PR 113, merge `6f5acb0`): a rotina que consulta o provedor, o contexto de organização sem pessoa, o Pix que vence, a consulta antecipada por quem está esperando, as métricas, dois alertas e o runbook de pagamento sem desfecho. Não depende do sandbox, e por isso vem antes da notificação. **(b)** `feat(payments): record the operational treatment of payments`: divergência, devolução, chargeback e a cobrança de cartão cuja resposta se perdeu, com os alertas de divergência e de falha ao aplicar a resposta do provedor e o runbook, **integrado em 2026-12-30** (UTC; PR 115, merge `6e93829`). **(b2)** `feat(entitlements): audit the end of the paid period`: a auditoria do vencimento do PRO (decisão D2), em PR próprio porque é outra rotina, de outro módulo, e conclui o `PAY-06`, **integrado em 2026-12-30** (UTC; PR 116, merge `fb1aaa1`). **(c)** `feat(payments): receive the notifications of the payment provider` (`PAY-05`), **em revisão na branch `feat/payment-notifications`**: o endereço, a prova de origem, a cobrança anotada e a consulta antecipada ([pagamentos](architecture/PAYMENTS.md), seção 4.8). Receber uma notificação de verdade precisa da conta e de uma URL pública (`EXT-03`, `EXT-04`), e fica para o `PAY-07` e o `PAY-11`. O `R-20` (perguntar ao provedor antes de trocar de meio) foi aprovado com garantias em 2026-12-30 (`GOV-43`) e vem no PR seguinte, antes do provedor real | PAY-05, PAY-06 | 49, 45 |
 | 50-A | `fix(payments): ask the provider before another payment method` (`R-20`, `GOV-43`): com uma cobrança aberta, pedir outro meio consulta o provedor e só cobra de novo se ela terminou sem dinheiro. Vem antes do provedor real, porque lá a cobrança dupla envolve dinheiro | R-20 | 50 |
+| 50-B | `docs(blueprint): trace every requirement to code and evidence`: a matriz dos 128 requisitos contra o código, as divergências corrigidas e as jornadas com o Keycloak real no pipeline | GOV-01, WEB-12 (parte) | 50-A |
 | 51 | `feat(payments): integrate pix checkout with pagbank` | PAY-07 | 50, 50-A, 45 |
 | 52 | `feat(payments): integrate credit card checkout with pagbank` | PAY-08 | 51 |
 | 53 | `feat(payments): integrate debit card checkout with 3ds` | PAY-09 | 52 |
 | 53-A | `feat(payments): integrate boleto checkout with pagbank`. Extensão de escopo aprovada em 2026-12-30 (`GOV-44`); a documentação oficial é conferida antes do código | PAY-12 | 51 |
 | 54 | `feat(payments): expose authorized payment history`, **integrado em 2026-12-30** (UTC; PR 117, merge `b6a46f5`): a lista das contratações, só para o Proprietário, com o dinheiro que divergiu e o que voltou, sem código que paga ([pagamentos](architecture/PAYMENTS.md), seção 2.6). Veio antes dos itens 50 (c) a 53 porque não depende do provedor real | PAY-10 | 49 |
 | 55 | `feat(frontend): add checkout, payment tracking and payment history` | WEB-09 | 43, 54 |
-| 56 | `test(e2e): cover core journeys on desktop and mobile` | WEB-12 | 55 |
+| 56 | `test(e2e): cover core journeys on desktop and mobile`. As jornadas das telas que já existem entraram no pipeline no item 50-B | WEB-12 | 55 |
 
 ### 3.8 Observability, Security, Homologation e Release
 
@@ -282,7 +284,7 @@ módulos porque o registro de identidade e a resolução de tenant só fazem sen
 | 64 | `docs: consolidate product, customer delivery and portfolio documentation` | DOC-01, DOC-02, REL-01 a REL-03, REL-05 | 61 |
 | 65 | `chore(release): prepare core release` | REL-04 | 62, 63, 64 |
 
-A homologação em sandbox dos três meios de pagamento (`PAY-11`) é uma atividade manual,
+A homologação em sandbox dos meios de pagamento (`PAY-11`) é uma atividade manual,
 autorizada, que precede a PR 61.
 
 Os runbooks das capacidades que já existem foram antecipados em uma PR própria
