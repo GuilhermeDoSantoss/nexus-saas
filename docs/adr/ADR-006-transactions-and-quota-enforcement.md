@@ -45,8 +45,9 @@ A linha de `usage` do tenant funciona como **mutex de quota**. Criação de proj
 7. Registrar auditoria.
 8. Confirmar.
 
-Arquivar um projeto percorre o mesmo caminho e decrementa o contador. Ativar ou expirar uma
-assinatura também adquire o lock de `usage` antes de alterar `subscriptions`.
+Arquivar um projeto percorre o mesmo caminho e decrementa o contador. Ativar ou interromper uma
+assinatura também adquire o lock de `usage` antes de alterar `subscriptions`. Vencer não altera a assinatura: o
+plano muda por cálculo, e só a anotação de que o fim já está na auditoria é gravada, sem o lock (seção 3).
 
 Constraint de apoio: `CHECK (active_projects >= 0)`. O limite não é uma constraint estática
 porque depende do plano vigente no tempo.
@@ -105,8 +106,8 @@ não forma ciclo porque todo outro escritor dessas linhas trava antes a associa�
 ([participantes de projetos](../architecture/PROJECT_PARTICIPANTS.md)). A confirmação de um pagamento
 (`PAY-04`, 2026-12-29) trava `usage` e depois o pagamento (`FOR UPDATE`), e insere o período em
 `subscriptions`. A linha nova é escrita depois da trava do pagamento, fora da ordem acima, e não
-forma ciclo: todo fluxo que decide pelo plano da organização trava antes `usage`, e o único que trava uma
-linha de `subscriptions` (a devolução, abaixo) também a trava antes
+forma ciclo: todo fluxo que decide pelo plano da organização trava antes `usage`, e quem trava uma linha de
+`subscriptions` (a devolução e o registro do fim do período, abaixo) também a trava antes ou não trava mais nada
 ([pagamentos](../architecture/PAYMENTS.md), seção 3). A fila da reconciliação (`payment_checks`, `PAY-06`,
 2026-12-29) vem por último: a linha nasce no mesmo comando que cria o pagamento, e depois disso só é
 travada em transações próprias, que não tomam nenhum outro lock, ou por último, quando um operador informa qual é a
@@ -114,7 +115,12 @@ cobrança de um pagamento. A rotina que a encontra travada segue adiante (`SKIP 
 de pagamentos por um operador (`PAY-06`, 2026-12-29) segue a mesma ordem dentro das funções do banco: registrar uma
 devolução ou contestação trava `usage`, o período e o pagamento; os outros atos travam só o pagamento. A linha do
 operador em `platform_operators` é travada antes de tudo, e nenhum outro fluxo a trava junto com estas tabelas
-([pagamentos](../architecture/PAYMENTS.md), seção 4.6).
+([pagamentos](../architecture/PAYMENTS.md), seção 4.6). O registro do fim de um período PRO na auditoria (`PAY-06`,
+2026-12-30) trava só a linha do período. A rotina não toma `usage` porque nada decide pelo plano, e não deve fazer a
+criação de um projeto esperar. A compra faz o mesmo registro depois de gravar o pagamento, e portanto trava `subscriptions`
+depois de `payments`, com a mesma justificativa da confirmação: `usage` já está com ela, e a rotina, a única que chega à
+linha sem `usage`, não espera por mais nada enquanto a segura
+([planos e limites](../architecture/ENTITLEMENTS.md), seção 3.3).
 
 ### 4. Concorrência otimista em projetos e tarefas
 

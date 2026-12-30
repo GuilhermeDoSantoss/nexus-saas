@@ -69,7 +69,7 @@ Sem o profile, o conjunto core sobe como antes e nada é exportado.
 | `nexus_payments_overdue` | `PaymentsAwaitingAttentionGauges`, pela função `lookup.overdue_payments()` | nenhum | Quantos pagamentos estão sem desfecho 15 min além do prazo, somando todas as organizações e sem dizer de quem (`PAY-06`) |
 | `nexus_payments_divergences_untreated` | `PaymentsAwaitingAttentionGauges`, pela função `lookup.untreated_divergences()` | nenhum | Quantas vezes chegou dinheiro que não confere e ninguém registrou o que fez com ele, somando todas as organizações e sem dizer de quem (`PAY-06`) |
 | `nexus_payments_checks_total` | `PaymentReconciliationJob`, a rotina que pergunta ao provedor | `outcome` (8 valores: `activated`, `confirmed_without_period`, `divergence_recorded`, `closed_unpaid`, `unchanged`, `not_known`, `contradicted`, `failed`) | O que a reconciliação descobriu em cada consulta |
-| `tasks_scheduled_execution_seconds_{count,sum,max}` | Spring, em toda rotina agendada | `code_namespace` (a classe da rotina), `code_function`, `outcome` (`SUCCESS`, `ERROR`), `exception` | Se a rotina ainda roda, e se termina. Hoje só existe a reconciliação |
+| `tasks_scheduled_execution_seconds_{count,sum,max}` | Spring, em toda rotina agendada | `code_namespace` (a classe da rotina), `code_function`, `outcome` (`SUCCESS`, `ERROR`), `exception` | Se cada rotina ainda roda, e se termina. São duas: a reconciliação de pagamentos e o registro do fim do PRO |
 
 As recusas por código e por limite são registradas **em zero na subida**. Sem isso, a primeira recusa
 criava a série já com valor, o Prometheus não tinha ponto anterior para comparar, e a primeira rajada
@@ -81,7 +81,8 @@ levava mais de 8 minutos. A aplicação envia a cada 15 s, então 1 minuto toler
 
 Os eventos gravados em SQL pelos procedimentos do operador (suspensão, reativação e tratamento de
 pagamentos) não passam pelo Java e não são contados. A confirmação de um pagamento (`payment.confirmed`), a ativação do PRO
-(`subscription.activated`) e o dinheiro que não confere (`payment.divergence_detected`) são contados. Cada
+(`subscription.activated`), o fim dele (`subscription.expired`) e o dinheiro que não confere
+(`payment.divergence_detected`) são contados. Cada
 divergência nova deixa também um `WARN` com o identificador do pagamento, e
 `nexus_payments_divergences_untreated` conta as que ninguém tratou ([runbook](runbooks/payment-treatment.md)).
 

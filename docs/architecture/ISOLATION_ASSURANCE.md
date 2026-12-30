@@ -10,9 +10,10 @@
 > runtime statements on the tables that exist were measured with `EXPLAIN (ANALYZE, BUFFERS)` as the
 > runtime role, inside a tenant transaction, over organizations of different sizes: none examines a
 > row of another organization. The payment tables joined on 2026-12-29 (`PAY-02`, `PAY-06`), and with
-> them every table of the migrated schema is classified here. Since `PAY-06` two restricted functions
-> list rows of several organizations: identifiers of payments that are due, for the application, and
-> payments that wait for a person, which only the functions of a registered operator can execute.
+> them every table of the migrated schema is classified here. Since `PAY-06` three restricted
+> functions list rows of several organizations: identifiers of payments that are due and of
+> organizations whose paid period ended, for the application, and payments that wait for a person,
+> which only the functions of a registered operator can execute.
 
 **Estado:** consolidação na `main` desde 2026-12-23; tabelas de pagamento e atualização do inventário desde
 2026-12-29 (`PAY-02`, PR 110; `PAY-06`). Planos medidos de novo em 2026-12-29, PostgreSQL 17.12 (Testcontainers, Alpine), a
@@ -33,7 +34,7 @@ As vinte tabelas da aplicação. Obtido do catálogo do PostgreSQL (`pg_class`, 
 | `plans` | `entitlements` | Global, exceção nominal de leitura (`GOV-24`) | `ENABLE` + `FORCE` | `SELECT (code, active_project_limit, requires_payment, price_cents, currency, period_days)` | — | `plans_catalog_read` |
 | `invitations` | `organizations` | Tenant-scoped (`ACC-03`) | `ENABLE` + `FORCE` | `SELECT` de todas as colunas **menos `token_hash`**; `INSERT (tenant_id, id, email, role, token_hash, created_at, expires_at, invited_by)`; `UPDATE (status, accepted_by)` (`ACC-04`); sem `DELETE` | `SELECT (tenant_id, id, token_hash)`, só pela função do aceite (`ACC-04`) | `invitations_tenant_isolation`, `invitations_lookup_read`; trigger `invitations_guard_transition` (só `PENDING` muda, só para estado terminal) |
 | `service_principal_links` | `organizations` | Tenant-scoped (`IAM-05`, ADR-016) | `ENABLE` + `FORCE` | **nenhum** privilégio; só `EXECUTE` da função de lookup | `SELECT (tenant_id, issuer, subject, status)` | `service_principal_links_tenant_isolation` (canônica, sem efeito sem privilégio), `service_principal_links_lookup_read`; índice único parcial: um vínculo ativo por principal |
-| `subscriptions` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | `SELECT (tenant_id, plan_code, status, starts_at, ends_at)`; `INSERT (tenant_id, id, plan_code, starts_at, ends_at, payment_id)` | — | `subscriptions_tenant_isolation` |
+| `subscriptions` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | `SELECT (tenant_id, id, plan_code, status, starts_at, ends_at, expiration_recorded_at)`; `INSERT (tenant_id, id, plan_code, starts_at, ends_at, payment_id)`; `UPDATE (expiration_recorded_at)` (`PAY-06`) | `SELECT (tenant_id, status, ends_at, expiration_recorded_at)`, só para saber onde acabou um período sem registro | `subscriptions_tenant_isolation`, `subscriptions_lookup_read`; as de `nexus_payment_operations`, na linha das funções do operador |
 | `usage` | `entitlements` | Tenant-scoped | `ENABLE` + `FORCE` | `SELECT (tenant_id, active_projects)`; `INSERT (tenant_id)`; `UPDATE (active_projects, updated_at)` | — | `usage_tenant_isolation` |
 | `projects` | `projects` | Tenant-scoped (`PRJ-01`) | `ENABLE` + `FORCE` | `SELECT` das colunas da representação; `INSERT (tenant_id, id, name, description, created_by)`; `UPDATE (name, description, status)`; sem `DELETE` | — | `projects_tenant_isolation`; triggers `projects_stamp_revision`, `projects_stamp_archive` |
 | `project_members` | `projects` | Tenant-scoped (`PRJ-05`) | `ENABLE` + `FORCE` | `SELECT`; `INSERT (tenant_id, project_id, identity_id)`; `DELETE`: a única tabela de que a aplicação apaga | — | `project_members_tenant_isolation` |
@@ -53,7 +54,8 @@ As vinte tabelas da aplicação. Obtido do catálogo do PostgreSQL (`pg_class`, 
 | `lookup.identity_of_principal`, `memberships_of_principal`, `organizations_of_principal`, `provisioning_result`, `display_names`, `service_principal_link`, `invitation_by_token_hash` | `organizations` | Lookup restrito (`SECURITY DEFINER`, `STABLE`, `STRICT`, `search_path` fixo) | — | `EXECUTE` | dona | — |
 | `lookup.missing_changesets(text[])` | `bootstrap` (`GOV-36`, [ADR-018](../adr/ADR-018-separate-migration-job.md)) | Lookup restrito (`SECURITY DEFINER`, `STABLE`, `STRICT`, `search_path` fixo): devolve, dos identificadores `id::author` que a aplicação informa, os que não estão aplicados; permite à aplicação recusar iniciar sobre um schema atrasado sem ler o histórico | — | `EXECUTE` | dona | — |
 | `lookup.migration_lock_held()` | `bootstrap` (`OBS-07`) | Lookup restrito: devolve um booleano, se o lock de migração está tomado, para a métrica `nexus_migration_lock_held`; não diz quem o tomou nem quando | — | `EXECUTE` | dona | — |
-| `lookup.payments_to_check(integer)` | `payments` (`PAY-06`, emenda ao [ADR-013](../adr/ADR-013-lookup-function-ownership.md)) | Lookup restrito, o único da aplicação que **lista** linhas de várias organizações: os identificadores dos pagamentos com a consulta vencida, no máximo 100, sem nenhum dado do pagamento | — | `EXECUTE` | dona | — |
+| `lookup.payments_to_check(integer)` | `payments` (`PAY-06`, emenda ao [ADR-013](../adr/ADR-013-lookup-function-ownership.md)) | Lookup restrito que **lista** linhas de várias organizações, um dos dois da aplicação: os identificadores dos pagamentos com a consulta vencida, no máximo 100, sem nenhum dado do pagamento | — | `EXECUTE` | dona | — |
+| `lookup.expirations_to_record(integer)` | `entitlements` (`PAY-06`, mesma emenda) | O outro que lista: as organizações com um período PRO que acabou e não está na auditoria, no máximo 100, sem dizer qual período nem quando | — | `EXECUTE` | dona | — |
 | `lookup.overdue_payments()` | `payments` (`PAY-06`) | Lookup restrito: uma contagem para a plataforma, para a métrica `nexus_payments_overdue`; não diz de quem | — | `EXECUTE` | dona | — |
 | `lookup.untreated_divergences()` | `payments` (`PAY-06`) | Lookup restrito: uma contagem para a plataforma, para a métrica `nexus_payments_divergences_untreated`; não diz de quem | — | `EXECUTE` | dona | — |
 | `lookup.payments_to_treat(integer)` | `payments` (`PAY-06`, mesma emenda) | Lookup restrito que lista o que espera uma pessoa, no máximo 100 linhas, com o motivo e sem valor nem cobrança. **Só `nexus_payment_operations` executa** | — | nada | dona | — |
@@ -96,10 +98,11 @@ o inventário efetivo lista 18 privilégios novos da runtime, e `token_hash` apa
 `PRJ-05`, `TSK-01`):** no inventário efetivo desde as entregas donas, e nesta tabela desde o `PAY-02`.
 **Pagamentos (`PAY-02`):** classificados acima; o inventário efetivo ganhou 49 privilégios da runtime, e o
 teste exige que nas tabelas de histórico e de divergências só existam `INSERT`. **Reconciliação (`PAY-06`):** dez
-privilégios da runtime e oito do lookup, todos na lista escrita. **Tratamento de pagamentos (`PAY-06`, última
-atualização):** três da runtime (ler a cobrança informada, em duas colunas, e contar o que falta tratar), onze do
-lookup e os da dona das funções, cada um na lista escrita e em `ApprovedOperatorAccess`. **Não falta classificar
-nenhuma tabela que exista.** Uma nova (`payment_events`, no `PAY-05`) entra com a própria entrega: sem isso o
+privilégios da runtime e oito do lookup, todos na lista escrita. **Tratamento de pagamentos (`PAY-06`):** três da
+runtime (ler a cobrança informada, em duas colunas, e contar o que falta tratar), onze do lookup e os da dona das funções,
+cada um na lista escrita e em `ApprovedOperatorAccess`. **Fim do PRO (`PAY-06`, 2026-12-30, última atualização):** quatro
+da runtime (`EXECUTE` da função, ler o `id` e a marca, e alterar só a marca) e cinco do lookup. **Não falta
+classificar nenhuma tabela que exista.** Uma nova (`payment_events`, no `PAY-05`) entra com a própria entrega: sem isso o
 build falha.
 
 ## 2. Cenários de isolamento (`ISO-05`)

@@ -204,10 +204,11 @@ transação e confirma que ela não enxerga nem a transação nem o tenant. Cons
 
 - uma mensagem sem tenant não consegue ler dado de tenant;
 - o payload de um evento precisa carregar o tenant desde a origem (`Transactional Outbox`, P1);
-- uma rotina sem usuário pede o contexto por `SystemTenantAccess`, implementado em `access` (`PAY-06`, a
-  primeira desse tipo). Ele vem sem identidade, papel ou permissão, e o ator na auditoria é `SYSTEM`. A
-  organização tem de vir de dado da própria plataforma: nada ali confere quem pede, e por isso só a rotina,
-  citada pelo nome, pode usá-lo, e só o agendador pode chamar a rotina;
+- uma rotina sem usuário pede o contexto por `SystemTenantAccess`, implementado em `access` (`PAY-06`). Ele
+  vem sem identidade, papel ou permissão, e o ator na auditoria é `SYSTEM`. A organização tem de vir de dado
+  da própria plataforma: nada ali confere quem pede. Por isso só as rotinas citadas pelo nome podem usá-lo (a
+  reconciliação de pagamentos e o registro do fim do PRO), e cada uma só pode ser chamada pelo próprio
+  agendador;
 - o provisionamento de uma organização nova (`ORG-02`) precisa de uma transação para um tenant
   que ainda não tem membership. O ponto de emissão desse contexto também fica no módulo `access`
   e será desenhado em `ORG-02`.

@@ -64,7 +64,8 @@ cartão, é recusado sem ser repetido na resposta nem no log.
 
 Dentro da primeira transação, a ordem é obrigatória: lock do plano da organização e leitura do preço; a chave;
 a cobrança em aberto; a gravação do pagamento novo; **só então** a pergunta se há PRO em vigor, quando já ficou
-para trás toda espera que uma confirmação poderia encerrar; e, por último, o papel de quem pede, relido sob lock.
+para trás toda espera que uma confirmação poderia encerrar; não havendo, o registro do fim do período anterior, se a
+rotina ainda não o fez ([planos](ENTITLEMENTS.md)); e, por último, o papel de quem pede, relido sob lock.
 Quem perdeu o papel enquanto a requisição viajava não contrata.
 
 ### 2.2 O que a organização recebe
@@ -189,7 +190,8 @@ desencontros (pago sem período, período sem pagamento) depois de cada restaura
 
 - **A trilha de auditoria**, com autor `SYSTEM`: ninguém da organização confirmou o pagamento, foi a plataforma.
   O banco marca esse autor sozinho, pela ausência de uma pessoa; a aplicação não tem permissão para escolhê-lo.
-- **Proprietário e Administrador veem que o plano foi ativado** (`subscription.activated`), com o identificador do
+- **Proprietário e Administrador veem que o plano foi ativado** (`subscription.activated`) e, no fim dos 30 dias, que
+  acabou (`subscription.expired`, [planos e limites](ENTITLEMENTS.md), seção 3.3), com o identificador do
   período. O evento não leva ao pagamento, e os `payment.*` continuam fora da consulta geral
   ([auditoria](AUDIT.md), seção 5.1).
 - **A operação**, por um `WARN` com o identificador do pagamento a cada divergência nova, depois do commit, e pela
@@ -265,11 +267,11 @@ Antecipar é cortesia: se não for possível, quem consultou recebe o pagamento 
 A rotina não tem usuário nem organização. O que isso exigiu, e como fica limitado:
 
 - **Descobrir o que fazer.** `lookup.payments_to_check` devolve só os identificadores dos pagamentos vencidos, no
-  máximo cem. É a primeira função restrita que lista linhas de várias organizações, e a emenda ao
+  máximo cem. Foi a primeira função restrita a listar linhas de várias organizações, e a emenda ao
   [ADR-013](../adr/ADR-013-lookup-function-ownership.md) aguarda confirmação do responsável.
 - **Entrar na organização.** `SystemTenantAccess` cria um contexto sem pessoa, papel ou permissão, confinado por
-  RLS como qualquer outro. Duas regras de arquitetura o cercam: só a rotina, citada pelo nome, pode pedi-lo, e só o
-  agendador pode chamar a rotina. Nenhum controller chega a ele, nem por dentro do módulo. Uma organização suspensa
+  RLS como qualquer outro. Duas regras de arquitetura o cercam: só as rotinas citadas pelo nome podem pedi-lo (esta e a
+  que registra o fim do PRO, em [planos e limites](ENTITLEMENTS.md)), e só o agendador de cada uma pode chamá-la. Nenhum controller chega a ele, nem por dentro do módulo. Uma organização suspensa
   não é recusada: o que ela pagou é confirmado (`GOV-39`).
 
 ### 4.5 Quem fica sabendo
@@ -434,7 +436,7 @@ gravada e as outras recebem vazio.
 | `payment_divergences` | Inserir | Ler, alterar, apagar |
 | `payment_checks` | Ler; inserir sem escolher a hora, que é a do banco; alterar as duas horas | Apagar; trocar o pagamento de uma linha; escrever a cobrança localizada por um operador |
 | `payment_treatments` | Nada | Ler, inserir, alterar, apagar |
-| `subscriptions` | Inserir o período, com início, fim e pagamento; ler o que decide o plano | Alterar ou apagar um período; ler qual pagamento o originou |
+| `subscriptions` | Inserir o período, com início, fim e pagamento; ler o que decide o plano; anotar que o fim já está na auditoria | Alterar plano, datas, situação ou pagamento de um período; apagar; ler qual pagamento o originou |
 
 `PUBLIC` e as demais roles não têm nada. A lista completa é conferida contra o catálogo do PostgreSQL, nos dois
 sentidos ([garantia de isolamento](ISOLATION_ASSURANCE.md), seção 1).
@@ -511,7 +513,6 @@ apontada é apagada ou troca de chave, e memberships e planos não fazem nem uma
 | Falta | Entra com |
 |---|---|
 | Notificações (`payment_events`), localização do pagamento sem contexto de organização, pela referência do provedor ou pelo nosso identificador (que precisará de um índice único em `payments (id)`) | `PAY-05` |
-| Evento de auditoria quando os 30 dias do PRO acabam | `PAY-06`, última parte |
 | Histórico para o Proprietário: índice da listagem e leitura das divergências | `PAY-10` |
 
 **Pendente de decisão:** a retenção definitiva dos registros financeiros, exigida antes de produção (`GOV-39`).

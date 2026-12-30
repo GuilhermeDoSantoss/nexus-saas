@@ -275,8 +275,9 @@ stateDiagram-v2
 
 Regras adicionais:
 
-- **O vencimento não depende de rotina.** A rotina periódica apenas registra o vencimento na
-  auditoria; a decisão de quota usa o relógio do banco.
+- **O vencimento não depende de rotina.** A rotina periódica (`PAY-06`) apenas registra o vencimento na
+  auditoria e anota no período que já o fez (`expiration_recorded_at`), o que não é um status; a decisão de quota
+  usa o relógio do banco.
 - **Acima do limite FREE depois do vencimento:** nada é excluído nem arquivado; projetos e
   tarefas existentes continuam legíveis e editáveis; criar um projeto (ou reativar um
   arquivado, se essa operação existir) fica bloqueado enquanto os projetos ativos forem 5 ou

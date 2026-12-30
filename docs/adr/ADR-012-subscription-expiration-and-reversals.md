@@ -39,6 +39,27 @@ por pagamento e de uma regra explícita para o segundo período.
   (`PlanValidityIntegrationTest`).
 - **D2:** a rotina que audita o vencimento (item 5 abaixo) fica para os pagamentos (`PAY`).
 
+**Como a D2 entrou (`PAY-06`, 2026-12-30).** Uma rotina da aplicação procura, a cada minuto, os períodos PRO que
+acabaram e ainda não estão na auditoria, e grava `subscription.expired` com autor `SYSTEM`, visível para o OWNER e o
+ADMIN. O que foi decidido ao construir:
+
+- **O plano continua sem depender dela.** Ele muda no instante exato, por cálculo (item 1). A rotina parada atrasa uma
+  linha do histórico e nada mais.
+- **Uma vez só.** O período ganha a marca `expiration_recorded_at` na mesma transação do evento, no mesmo comando que
+  encontra o período. Duas instâncias, ou uma queda no meio, não produzem dois eventos nem perdem um. A marca não é um
+  status: `EXPIRED` continua a não existir.
+- **"Encerrou" antes de "ativou".** Quem compra de novo antes de a rotina passar tem o fim do período anterior gravado na
+  transação da compra, depois de a compra saber que não há PRO em vigor: o relógio é lido de novo, mais tarde, e o que
+  tinha acabado para aquela resposta também acabou para o registro. Gravá-lo na transação da ativação não serviria: os
+  eventos de uma transação têm o mesmo instante, e a ordem entre os dois na tela seria sorteada. A garantia vale para as
+  compras feitas a partir desta entrega. Um período que acabou antes dela, com outra compra depois, entra na trilha na
+  primeira rodada da rotina, com a data desse registro.
+- **O instante do evento é o do registro** (o início da transação que o gravou), normalmente até um minuto depois do fim.
+  Depois de uma parada da aplicação, a diferença é o tempo dela; o instante exato do fim é o do período, mostrado enquanto
+  ele corre.
+- **Um período interrompido não vence depois.** O fim dele já foi registrado, com `subscription.suspended`. E um período de
+  uma organização suspensa vence como qualquer outro (`GOV-14`).
+
 ## Emenda de 2026-12-27 (`GOV-38` e `GOV-39`)
 
 As pendências deixadas pela decisão de 2026-12-25 foram decididas pelo responsável. Conciliadas aqui

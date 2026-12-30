@@ -179,8 +179,9 @@ PaymentAPI/Controller ─► Create/Get/ConfirmPaymentUseCase ─► PaymentRepo
 
 ```
 TX1: lock do plano (usage) e preço → chave → cobrança em aberto → inserir Payment(CREATED) com
-     Idempotency-Key e hash do payload → há PRO vigente? (lido DEPOIS de inserir) → papel de quem
-     pede, relido sob lock → auditoria → commit
+     Idempotency-Key e hash do payload → há PRO vigente? (lido DEPOIS de inserir) → registrar o fim do
+     período anterior, se a rotina ainda não o fez → papel de quem pede, relido sob lock → auditoria →
+     commit
 HTTP: chamar o provedor (timeout explícito, chave de idempotência do provedor [validar])
 TX2: gravar ProviderReference + novo status, sobre o pagamento como ele está agora → auditoria → commit
 ```

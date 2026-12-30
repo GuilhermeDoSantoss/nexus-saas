@@ -26,7 +26,7 @@ erro específico; decisão `GOV-15`), e a autorização segue a
 | `organizations` | [CreateOrganization](#uc-org-01--createorganizationusecase) · [ListMyOrganizations](#uc-org-02--listmyorganizationsusecase) · [UpdateOrganizationSettings](#uc-org-03--updateorganizationsettingsusecase) · [ListMembers](#uc-acc-02--listmembersusecase) · [InviteMember](#uc-acc-03--invitememberusecase) · [AcceptInvitation](#uc-acc-04--acceptinvitationusecase) · [RevokeInvitation](#uc-acc-05--revokeinvitationusecase) · [ChangeMemberRole](#uc-acc-06--changememberroleusecase) · [RemoveMember](#uc-acc-07--removememberusecase) · [CountCollaborators](#uc-acc-08--countcollaboratorsusecase) |
 | `access` | [ResolveTenantAccess](#uc-acc-01--resolvetenantaccessusecase) |
 | `projects` | [CreateProject](#uc-prj-01--createprojectusecase) · [ListProjects](#uc-prj-02--listprojectsusecase) · [GetProject](#uc-prj-03--getprojectusecase) · [UpdateProject](#uc-prj-04--updateprojectusecase) · [AssignProjectMember](#uc-prj-05--assignprojectmemberusecase) · [ArchiveProject](#uc-prj-06--archiveprojectusecase) · [GetOrganizationSummary](#uc-prj-07--getorganizationsummaryusecase) · [CreateTask](#uc-tsk-01--createtaskusecase) · [ListTasks](#uc-tsk-02--listtasksusecase) · [AssignTask](#uc-tsk-03--assigntaskusecase) · [UpdateTask](#uc-tsk-04--updatetaskusecase) · [ChangeTaskStatus](#uc-tsk-05--changetaskstatususecase) |
-| `entitlements` | [GetEntitlementSummary](#uc-ent-01--getentitlementsummaryusecase) · [ReserveProjectSlot](#uc-ent-02--reserveprojectslotusecase) · [ReleaseProjectSlot](#uc-ent-03--releaseprojectslotusecase) · [ActivateSubscription](#uc-ent-04--activatesubscriptionusecase) · [ExpireSubscriptions](#uc-ent-05--expiresubscriptionsusecase) |
+| `entitlements` | [GetEntitlementSummary](#uc-ent-01--getentitlementsummaryusecase) · [ReserveProjectSlot](#uc-ent-02--reserveprojectslotusecase) · [ReleaseProjectSlot](#uc-ent-03--releaseprojectslotusecase) · [ActivateSubscription](#uc-ent-04--activatesubscriptionusecase) · [RecordPlanExpiration](#uc-ent-05--recordplanexpirationusecase) |
 | `payments` | [CreatePayment](#uc-pay-01--createpaymentusecase) · [GetPayment](#uc-pay-02--getpaymentusecase) · [ListPayments](#uc-pay-03--listpaymentsusecase) · [HandlePaymentNotification](#uc-pay-04--handlepaymentnotificationusecase) · [ConfirmPayment](#uc-pay-05--confirmpaymentusecase) · [ReconcilePayment](#uc-pay-06--reconcilepaymentusecase) |
 | `audit` | [RecordAuditEvent](#uc-aud-01--recordauditeventusecase) · [ListAuditEvents](#uc-aud-02--listauditeventsusecase) |
 
@@ -335,14 +335,15 @@ memberships e convites.
 | Alternativas | A1. Assinatura já registrada para este pagamento → sem efeito. A2. Falha → rollback de toda a unidade, incluindo a confirmação do pagamento |
 | Regras de negócio | Um pagamento gera no máximo um período; nenhum outro caminho ativa o PRO |
 
-### UC-ENT-05 — ExpireSubscriptionsUseCase
+### UC-ENT-05 — RecordPlanExpirationUseCase
 
 | Campo | Descrição |
 |---|---|
-| Ator | Sistema (execução agendada) |
+| Ator | Sistema (execução agendada, a cada minuto) |
 | Requisitos | FR-ENT-07, FR-ENT-08 |
 | Fluxo principal | 1. Localizar assinaturas PRO com período encerrado e vencimento ainda não auditado. 2. Registrar o vencimento na auditoria como evento do sistema (o vencimento não é status e não altera o status gravado, que continua sendo um dos dois do blueprint, `ACTIVE` ou `SUSPENDED`; decidido em `GOV-15`) |
-| Regras de negócio | Nenhum projeto é excluído ou arquivado; a decisão de quota não depende deste registro |
+| Alternativas | A1. Outra instância já registrou → sem efeito. A2. A organização compra de novo antes da rotina → a compra faz o registro na sua transação. A3. Falha → marca e evento desfeitos juntos, nova tentativa na rodada seguinte |
+| Regras de negócio | Nenhum projeto é excluído ou arquivado; a decisão de quota não depende deste registro; um período interrompido não vence depois; a suspensão da organização não impede o registro |
 
 ---
 
@@ -355,7 +356,7 @@ memberships e convites.
 | Ator | OWNER |
 | Requisitos | FR-PAY-01..09, FR-PAY-16 |
 | Pré-condições | Membership OWNER ativa; `Idempotency-Key`; método escolhido (Pix, débito, crédito) |
-| Fluxo principal | 1. Autorizar. 2. Obter plano, valor, moeda e período do catálogo. 3. **Transação 1:** verificar a chave de idempotência e a cobrança em aberto; registrar a cobrança em `CREATED`; conferir, depois de registrar, se há período em vigor; reler o papel de quem pede; auditar. 4. **Fora de transação:** solicitar a cobrança ao provedor pela porta `PaymentGateway`. 5. **Transação 2:** registrar o identificador do provedor e o novo estado; auditar. 6. Retornar os dados para o acompanhamento (QR Code e copia e cola no Pix; dados para autenticação no débito) |
+| Fluxo principal | 1. Autorizar. 2. Obter plano, valor, moeda e período do catálogo. 3. **Transação 1:** verificar a chave de idempotência e a cobrança em aberto; registrar a cobrança em `CREATED`; conferir, depois de registrar, se há período em vigor; não havendo, registrar na auditoria o fim do anterior, se a rotina ainda não o fez; reler o papel de quem pede; auditar. 4. **Fora de transação:** solicitar a cobrança ao provedor pela porta `PaymentGateway`. 5. **Transação 2:** registrar o identificador do provedor e o novo estado; auditar. 6. Retornar os dados para o acompanhamento (QR Code e copia e cola no Pix; dados para autenticação no débito) |
 | Alternativas | A1. Não-OWNER → negado. A2. Mesma chave e payload → resultado original. A3. Mesma chave, payload diferente → conflito. A4. Já existe pagamento confirmado para o período vigente → nenhuma cobrança nova. A5. Existe cobrança em aberto → com o mesmo meio, retornar a existente; com outro meio, cancelar a existente se ela aguarda o pagador, ou recusar se o resultado ainda é desconhecido (ADR-007, seção 5). A6. Timeout ou resposta perdida do provedor → `PROCESSING`; reconciliação obrigatória antes de nova tentativa. A7. Recusa imediata → `DECLINED`. A8. É certo que o provedor não criou a cobrança → `CANCELED`, e a organização pode tentar de novo. A9. Ambiente sem provedor → recusado, sem registrar nada. A10. O provedor respondeu e a resposta não pôde ser gravada → a cobrança continua `CREATED` e bloqueia outra |
 | Pós-condições | Cobrança registrada e vinculada a tenant, OWNER, plano, período, valor, método e chave; plano inalterado |
 | Regras de negócio | Valor nunca vem do browser; nenhuma transação de banco aberta durante a chamada externa; dados de cartão nunca persistidos nem registrados. Dados do pagador: somente os que o contrato do provedor exige para o meio escolhido, repassados ao provedor e nunca persistidos nem registrados (`GOV-19`, [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 10) |

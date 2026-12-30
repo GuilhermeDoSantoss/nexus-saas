@@ -81,8 +81,9 @@ endpoints, frontend, pagamentos, webhooks, logs, secrets, dependências ou CI. N
   resolvedor validou a membership ativa naquele tenant. A permissão para a ação é verificada pelo
   use case, e o banco continua negando por RLS. Somente o módulo `access` pode criar um
   `TenantContext` (regra ArchUnit). O contexto **sem pessoa** de uma rotina da plataforma
-  (`SystemTenantAccess`, `PAY-06`) é exceção nomeada: só a rotina o pede, e só o agendador chama a
-  rotina (regras ArchUnit), para uma organização que veio do banco e nunca de uma requisição.
+  (`SystemTenantAccess`, `PAY-06`) é exceção nomeada: só as rotinas citadas na regra o pedem, e cada uma só
+  é chamada pelo próprio agendador (regras ArchUnit), para uma organização que veio do banco e nunca de uma
+  requisição.
   `TenantId.parse` valida a forma de um identificador e nada mais.
 
 ## 4. Isolamento no banco

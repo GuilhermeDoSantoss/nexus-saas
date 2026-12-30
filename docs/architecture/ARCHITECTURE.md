@@ -214,7 +214,7 @@ código de produção que cria um `TenantContext`, e a matriz de permissões dec
   comando** da transação, na mesma conexão em que o trabalho executa.
 - O `TenantContext(tenantId, identityId)` é o resultado de uma autorização, não um dado de
   entrada: somente o módulo `access` pode criá-lo (regra ArchUnit). O de uma rotina da plataforma não tem
-  pessoa, e só a rotina o pede ([contexto de tenant](TENANT_TRANSACTION_CONTEXT.md), seção 4). O papel do
+  pessoa, e só as rotinas citadas pelo nome o pedem ([contexto de tenant](TENANT_TRANSACTION_CONTEXT.md), seção 4). O papel do
   membro não entra no contexto: viaja ao lado, em `TenantAccess`, e é interpretado pela matriz de permissões (`ACC-01`).
 - O contexto é local à transação (terceiro argumento `true`): termina no `COMMIT`/`ROLLBACK` e não
   sobrevive à devolução da conexão ao pool.
