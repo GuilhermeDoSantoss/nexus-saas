@@ -70,39 +70,42 @@ class SimulatedPaymentGatewayTest {
   void aDeclinedChargeStaysDeclined(PaymentMethod method) {
     SimulatedPaymentGateway gateway = gateway(SimulatedScenario.DECLINED);
 
-    ChargeOutcome outcome = gateway.requestCharge(payment(method));
+    Payment payment = payment(method);
+    ChargeOutcome outcome = gateway.requestCharge(payment);
 
     ProviderReference reference = ((ChargeOutcome.Declined) outcome).reference().orElseThrow();
-    assertThat(gateway.findCharge(reference)).isEqualTo(new ChargeObservation.Declined());
+    assertThat(gateway.findCharge(reference))
+        .isEqualTo(new ChargeObservation.Declined(payment.id()));
   }
 
   /** The provider closes a Pix at its deadline, not a moment before; a card has no deadline. */
   @Test
   void aPixThatNobodyPaysIsClosedAtItsDeadline() {
     SimulatedPaymentGateway gateway = gateway(SimulatedScenario.PENDING);
+    Payment pixPayment = payment(PaymentMethod.PIX);
+    Payment cardPayment = payment(PaymentMethod.CREDIT_CARD);
     ProviderReference pix =
-        ((ChargeOutcome.AwaitingPayer) gateway.requestCharge(payment(PaymentMethod.PIX)))
-            .reference();
+        ((ChargeOutcome.AwaitingPayer) gateway.requestCharge(pixPayment)).reference();
     ProviderReference card =
-        ((ChargeOutcome.InProgress) gateway.requestCharge(payment(PaymentMethod.CREDIT_CARD)))
-            .reference();
+        ((ChargeOutcome.InProgress) gateway.requestCharge(cardPayment)).reference();
 
     SimulatedPaymentGateway before =
         gateway(SimulatedScenario.PENDING, WHOLE_SECONDS.minusMillis(1));
     SimulatedPaymentGateway after = gateway(SimulatedScenario.PENDING, WHOLE_SECONDS);
-    assertThat(before.findCharge(pix)).isEqualTo(new ChargeObservation.Pending());
-    assertThat(after.findCharge(pix)).isEqualTo(new ChargeObservation.Canceled());
-    assertThat(after.findCharge(card)).isEqualTo(new ChargeObservation.Pending());
+    assertThat(before.findCharge(pix)).isEqualTo(new ChargeObservation.Pending(pixPayment.id()));
+    assertThat(after.findCharge(pix)).isEqualTo(new ChargeObservation.Canceled(pixPayment.id()));
+    assertThat(after.findCharge(card)).isEqualTo(new ChargeObservation.Pending(cardPayment.id()));
   }
 
   @Test
   void aChargeCanBeCanceledAtTheProvider() {
     SimulatedPaymentGateway gateway = gateway(SimulatedScenario.CANCELED);
 
-    ChargeOutcome outcome = gateway.requestCharge(payment(PaymentMethod.PIX));
+    Payment payment = payment(PaymentMethod.PIX);
+    ChargeOutcome outcome = gateway.requestCharge(payment);
 
     assertThat(gateway.findCharge(((ChargeOutcome.AwaitingPayer) outcome).reference()))
-        .isEqualTo(new ChargeObservation.Canceled());
+        .isEqualTo(new ChargeObservation.Canceled(payment.id()));
   }
 
   /** A status that nobody knows is never an approval and never a refusal. */

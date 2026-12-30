@@ -38,20 +38,33 @@ final class ArchitectureRules {
   /** Module that validates tenant access; the only one allowed to create a tenant context. */
   private static final String ACCESS_MODULE = "access";
 
+  /** From where a routine is started by a clock. */
+  private static final String SCHEDULE = "adapter.inbound.schedule";
+
   /**
-   * The routines that work without a person, by name (PAY-06): the use cases beside them answer
-   * requests. A new one is a security decision, taken here.
+   * What works without a person, by name, and from where each one may be started: the use cases
+   * beside them answer the requests of somebody. A new one is a security decision, taken here.
+   *
+   * <p>All but the last are started by a clock (PAY-06). The last one is started by a message of
+   * the payment provider (PAY-05), and only by the adapter that proves who sent it.
    */
   private static final List<Routine> ROUTINES =
       List.of(
           new Routine(
               "payments",
               "DefaultReconcilePaymentUseCase",
-              Set.of("FindDuePaymentsUseCase", "ReconcilePaymentUseCase")),
+              Set.of("FindDuePaymentsUseCase", "ReconcilePaymentUseCase"),
+              SCHEDULE),
           new Routine(
               "entitlements",
               "DefaultRecordPlanExpirationUseCase",
-              Set.of("FindExpiredPlansUseCase", "RecordPlanExpirationUseCase")));
+              Set.of("FindExpiredPlansUseCase", "RecordPlanExpirationUseCase"),
+              SCHEDULE),
+          new Routine(
+              "payments",
+              "DefaultReceivePaymentNotificationUseCase",
+              Set.of("ReceivePaymentNotificationUseCase"),
+              "adapter.inbound.notification"));
 
   /** Modules every business module may build on; they must never know a business module. */
   private static final Set<String> FOUNDATION_MODULES = Set.of(SHARED_KERNEL, "audit");
@@ -89,7 +102,7 @@ final class ArchitectureRules {
         tenantContextIsCreatedOnlyByTheAccessModule(),
         noModuleDependsOnTheAccessModule(),
         contextWithoutAPersonIsOnlyForRoutines(),
-        routinesAreStartedOnlyByTheirSchedule(),
+        routinesAreStartedOnlyFromTheirOwnAdapter(),
         authenticatedIdentityIsCreatedOnlyByTheAccessModule());
   }
 
@@ -345,21 +358,22 @@ final class ArchitectureRules {
 
   /**
    * The other way around the membership check: calling the routine itself, which obtains the
-   * context and works in whatever organization it is given. Only a clock may start it, never a
-   * request, and only the clock of its own module.
+   * context and works in whatever organization it is given. Only the adapter named for it may start
+   * it: a clock, or what proves that the payment provider sent a message. Never the request of a
+   * person, and never the adapter of another routine or of another module.
    */
-  ArchRule routinesAreStartedOnlyByTheirSchedule() {
-    return CompositeArchRule.of(ROUTINES.stream().map(this::isStartedOnlyByItsSchedule).toList())
-        .as("only its schedule may start a routine of the platform")
+  ArchRule routinesAreStartedOnlyFromTheirOwnAdapter() {
+    return CompositeArchRule.of(ROUTINES.stream().map(this::isStartedOnlyFromItsAdapter).toList())
+        .as("only its own adapter may start a routine of the platform")
         .because("a routine works in any organization, without checking who asked");
   }
 
-  private ArchRule isStartedOnlyByItsSchedule(Routine routine) {
+  private ArchRule isStartedOnlyFromItsAdapter(Routine routine) {
     return noClasses()
         .that()
         .resideInAPackage(root + "..")
         .and()
-        .resideOutsideOfPackage(routine.modulePackage(root) + ".adapter.inbound.schedule..")
+        .resideOutsideOfPackage(routine.modulePackage(root) + "." + routine.startedFrom() + "..")
         .and(
             describe(
                 "neither wire it nor implement one of its contracts",
@@ -382,8 +396,10 @@ final class ArchitectureRules {
    * @param implementation the only use case of that module that works without a person
    * @param contracts the ones that act on any organization, or name them, without asking who wants
    *     it
+   * @param startedFrom the only package of the module that may call them
    */
-  private record Routine(String module, String implementation, Set<String> contracts) {
+  private record Routine(
+      String module, String implementation, Set<String> contracts, String startedFrom) {
 
     String modulePackage(String root) {
       return root + "." + module;

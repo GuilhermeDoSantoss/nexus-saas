@@ -776,8 +776,8 @@ class PaymentStoreIntegrationTest {
 
   /**
    * No column is meant for data of the payer or of a card (ADR-007, section 10): the columns of the
-   * five tables are a closed list. A new one fails here, to be looked at with that question. What
-   * is written in the columns that exist is the business of their value objects, and of the
+   * six tables are a closed list. A new one fails here, to be looked at with that question. What is
+   * written in the columns that exist is the business of their value objects, and of the
    * constraints on what an operator types: the number of a request and the identifier of a charge.
    */
   @Test
@@ -792,6 +792,8 @@ class PaymentStoreIntegrationTest {
                 + " tenant_id",
             "payment_divergences: amount_cents currency detected_at id payment_id"
                 + " provider_reference reason tenant_id",
+            "payment_notifications: answered_at payment_id provider_reference received_at"
+                + " tenant_id",
             "payment_status_changes: changed_at from_status payment_id tenant_id to_status"
                 + " version",
             "payment_treatments: divergence_id id kind operator_id outcome payment_id"

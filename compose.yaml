@@ -143,6 +143,10 @@ services:
       # provider at a public address, and its own default is no provider at all.
       NEXUS_PAYMENTS_PROVIDER: ${NEXUS_PAYMENTS_PROVIDER:-simulated}
       NEXUS_PAYMENTS_SIMULATED_SCENARIO: ${NEXUS_PAYMENTS_SIMULATED_SCENARIO:-approved}
+      # What proves that a payment notification comes from PagBank (PAY-05). Empty, every
+      # notification is refused, which is right for a laboratory that simulates the provider.
+      NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS: ${NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS:-}
+      NEXUS_PAGBANK_TOKEN: ${NEXUS_PAGBANK_TOKEN:-}
       # Telemetry (OBS-02, OBS-03): pushed to the collector of the observability profile only when
       # NEXUS_OTLP_ENABLED=true; without the profile there is no collector to push to. The
       # laboratory records every trace.

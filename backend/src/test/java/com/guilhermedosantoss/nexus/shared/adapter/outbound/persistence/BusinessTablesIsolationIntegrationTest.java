@@ -53,7 +53,8 @@ import org.springframework.jdbc.support.JdbcTransactionManager;
  * {@code audit_events}, {@code provisioning_requests}, and since {@code PRJ-01} {@code projects}
  * and {@code project_members}, since {@code TSK-04} {@code tasks}, and since {@code PAY-02} {@code
  * payments}, {@code payment_status_changes} and {@code payment_divergences}, and since {@code
- * PAY-06} {@code payment_checks}, and since {@code PAY-10} {@code payment_treatments}.
+ * PAY-06} {@code payment_checks}, since {@code PAY-10} {@code payment_treatments}, and since {@code
+ * PAY-05} {@code payment_notifications}.
  */
 @IntegrationTest
 class BusinessTablesIsolationIntegrationTest {
@@ -608,6 +609,74 @@ class BusinessTablesIsolationIntegrationTest {
         .isEmpty();
     assertThat(runner.read(b, () -> runtime.sql(check).params(ids).query(String.class).single()))
         .isEqualTo(nextOfB);
+  }
+
+  /**
+   * What the provider announced about B's payments ({@code PAY-05}) is not A's to read, to answer
+   * or to add to: an announcement written into another organization would decide what is asked
+   * about its money. Nobody removes one, not even its own.
+   */
+  @Test
+  void aReachesNothingOfWhatWasAnnouncedAboutThePaymentsOfB() throws SQLException {
+    UUID paymentOfB = PaymentFixture.confirmed(b.tenantId(), Instant.now());
+    Map<String, Object> ids =
+        Map.of("a", a.tenantId().value(), "b", b.tenantId().value(), "paymentOfB", paymentOfB);
+    runner.run(
+        b,
+        () ->
+            runtime
+                .sql(
+                    "insert into public.payment_notifications (tenant_id, payment_id,"
+                        + " provider_reference) values (:b, :paymentOfB, 'ORDE_OF_B')")
+                .params(ids)
+                .update());
+    String announced =
+        "select answered_at is null from public.payment_notifications"
+            + " where payment_id = :paymentOfB";
+
+    assertThat(runner.read(a, () -> runtime.sql(announced).params(ids).query().listOfRows()))
+        .isEmpty();
+    for (String reaching :
+        List.of(
+            "update public.payment_notifications set answered_at = now()"
+                + " where payment_id = :paymentOfB",
+            "update public.payment_notifications set received_at = now() where tenant_id = :b")) {
+      assertThat(runner.execute(a, () -> runtime.sql(reaching).params(ids).update()))
+          .as(reaching)
+          .isZero();
+    }
+    for (String refused :
+        List.of(
+            "insert into public.payment_notifications (tenant_id, payment_id, provider_reference)"
+                + " values (:b, :paymentOfB, 'ORDE_OF_A')",
+            "update public.payment_notifications set tenant_id = :b",
+            "update public.payment_notifications set provider_reference = 'ORDE_OF_A'")) {
+      Throwable failure =
+          catchThrowable(() -> runner.run(a, () -> runtime.sql(refused).params(ids).update()));
+      assertThat(sqlState(failure)).as(refused).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    }
+    Throwable dangling =
+        catchThrowable(() ->
+            runner.run(
+                a,
+                () ->
+                    runtime
+                        .sql(
+                            "insert into public.payment_notifications (tenant_id, payment_id,"
+                                + " provider_reference) values (:a, :paymentOfB, 'ORDE_OF_A')")
+                        .params(ids)
+                        .update()));
+    assertThat(sqlState(dangling)).isEqualTo(FOREIGN_KEY_VIOLATION);
+    Throwable removed =
+        catchThrowable(() ->
+            runner.run(b, () -> runtime.sql("delete from public.payment_notifications").update()));
+    assertThat(sqlState(removed)).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    assertThat(runtime.sql(announced).params(ids).query().listOfRows())
+        .as("no tenant context, no rows")
+        .isEmpty();
+    assertThat(
+            runner.read(b, () -> runtime.sql(announced).params(ids).query(Boolean.class).single()))
+        .isTrue();
   }
 
   /**

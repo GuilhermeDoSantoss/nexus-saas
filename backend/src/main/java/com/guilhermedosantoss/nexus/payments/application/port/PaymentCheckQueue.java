@@ -87,7 +87,8 @@ public interface PaymentCheckQueue {
   /**
    * There is nothing else to find out about the payment. Does nothing when its check is no longer
    * the one that the caller wrote down: somebody asked for another in the meantime, because there
-   * is something new to find out.
+   * is something new to find out. Does nothing either when the time of that check has already come:
+   * whoever had something new found the payment due, and had nothing to change.
    *
    * @param scheduled the next check, as the caller wrote it with {@link #schedule}
    */
@@ -100,4 +101,14 @@ public interface PaymentCheckQueue {
    * taken.
    */
   void bringForward(TenantId tenantId, PaymentId paymentId, Duration pause);
+
+  /**
+   * There is something new to find out about the payment, even if there was nothing left: its next
+   * check comes now, or as soon as {@code pause} has passed since the last one. Never later than it
+   * already was.
+   *
+   * <p>Unlike {@link #bringForward}, it waits while the check is being taken. Whoever is taking it
+   * decided what to ask before this was known, and will not ask again soon on its own.
+   */
+  void reopen(TenantId tenantId, PaymentId paymentId, Duration pause);
 }

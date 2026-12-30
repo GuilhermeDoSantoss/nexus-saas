@@ -255,6 +255,14 @@ nexus:
       # The pause between two rounds, and so how long a payment waits after its time has come. How
       # often each payment is asked about is a rule of the domain (PaymentCheck).
       interval: 10s
+    # What proves that a notification comes from PagBank (PAY-05, ADR-007 section 6). Without any of
+    # the two, every notification is refused. Configure the one that the account delivers.
+    pagbank:
+      # The keys of GET /public-keys?type=webhook, separated by commas. Two while the provider
+      # replaces its key.
+      webhook-public-keys: ${NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS:}
+      # The token of the account. A secret: only from the environment, never written here.
+      token: ${NEXUS_PAGBANK_TOKEN:}
 
 management:
   endpoints:

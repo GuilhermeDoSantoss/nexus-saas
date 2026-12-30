@@ -11,7 +11,6 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
@@ -40,7 +39,7 @@ class PaymentReconciliationJobTest {
   /** A series born with its first event has nothing before it to be compared with. */
   @Test
   void everyOutcomeIsCountedFromZero() {
-    job(due -> Optional.empty());
+    job(due -> List.of());
 
     assertThat(counted())
         .containsOnlyKeys(
@@ -62,7 +61,7 @@ class PaymentReconciliationJobTest {
           if (due.equals(SECOND)) {
             throw new IllegalStateException("synthetic failure");
           }
-          return Optional.of(ConfirmationOutcome.ACTIVATED);
+          return List.of(ConfirmationOutcome.ACTIVATED);
         });
 
     job.round();
@@ -76,10 +75,27 @@ class PaymentReconciliationJobTest {
     assertThat(output).contains("synthetic failure");
   }
 
+  /** One check may be more than one question, and none of the answers hides another (PAY-05). */
+  @Test
+  void eachAnswerAboutAPaymentIsCountedAndReported(CapturedOutput output) {
+    job(due ->
+            due.equals(FIRST)
+                ? List.of(ConfirmationOutcome.ACTIVATED, ConfirmationOutcome.DIVERGENCE_RECORDED)
+                : List.of())
+        .round();
+
+    assertThat(counted())
+        .containsEntry("activated", 1.0)
+        .containsEntry("divergence_recorded", 1.0)
+        .containsEntry("unchanged", 0.0);
+    assertThat(output.getOut().lines().filter(line -> line.contains(FIRST.paymentId().toString())))
+        .hasSize(2);
+  }
+
   /** Another worker has it, or there is nothing to find out: the provider was not asked. */
   @Test
   void aPaymentThatWasNotAskedAboutIsNotCounted(CapturedOutput output) {
-    job(due -> Optional.empty()).round();
+    job(due -> List.of()).round();
 
     assertThat(reconciled).hasSize(3);
     assertThat(counted()).allSatisfy((outcome, count) -> assertThat(count).isZero());
@@ -90,7 +106,7 @@ class PaymentReconciliationJobTest {
   @EnumSource(ConfirmationOutcome.class)
   void whatChangedIsWrittenToTheLogAndTheRestIsNot(
       ConfirmationOutcome outcome, CapturedOutput output) {
-    job(due -> due.equals(FIRST) ? Optional.of(outcome) : Optional.empty()).round();
+    job(due -> due.equals(FIRST) ? List.of(outcome) : List.of()).round();
 
     List<String> lines =
         output
@@ -103,12 +119,7 @@ class PaymentReconciliationJobTest {
           assertThat(lines)
               .singleElement()
               .satisfies(line -> assertThat(line).contains("INFO", "reconciled: " + outcome));
-      case CONTRADICTED ->
-          assertThat(lines)
-              .singleElement()
-              .satisfies(
-                  line -> assertThat(line).contains("WARN", "refused or canceled at the provider"));
-      case UNCHANGED, NOT_KNOWN -> assertThat(lines).isEmpty();
+      case CONTRADICTED, UNCHANGED, NOT_KNOWN -> assertThat(lines).isEmpty();
     }
   }
 
@@ -121,7 +132,7 @@ class PaymentReconciliationJobTest {
             () -> {
               throw failure;
             },
-            due -> Optional.empty(),
+            due -> List.of(),
             meters);
 
     assertThatThrownBy(job::round).isSameAs(failure);
@@ -136,7 +147,7 @@ class PaymentReconciliationJobTest {
           if (due.equals(SECOND)) {
             job[0].stop();
           }
-          return Optional.of(ConfirmationOutcome.UNCHANGED);
+          return List.of(ConfirmationOutcome.UNCHANGED);
         });
 
     job[0].round();
@@ -147,7 +158,7 @@ class PaymentReconciliationJobTest {
   }
 
   private PaymentReconciliationJob job(
-      Function<DuePayment, Optional<ConfirmationOutcome>> reconciliation) {
+      Function<DuePayment, List<ConfirmationOutcome>> reconciliation) {
     return new PaymentReconciliationJob(
         () -> List.of(FIRST, SECOND, THIRD),
         due -> {

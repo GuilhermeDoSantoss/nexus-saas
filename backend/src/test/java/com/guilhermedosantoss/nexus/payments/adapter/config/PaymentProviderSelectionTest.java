@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.payments.adapter.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.ActivateSubscriptionUseCase;
@@ -12,6 +13,7 @@ import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMember
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
+import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
@@ -196,6 +198,7 @@ class PaymentProviderSelectionTest {
             PaymentStore.class,
             PaymentDivergenceLog.class,
             PaymentCheckQueue.class,
+            NotifiedCharges.class,
             PaymentHistoryQueries.class,
             SystemTenantAccess.class,
             LockProjectQuotaUseCase.class,
@@ -228,6 +231,58 @@ class PaymentProviderSelectionTest {
                     })));
   }
 
+  /** Without any, the only thing that proves a notification is missing, and all are refused. */
+  @Test
+  void theCredentialsOfPagBankAreOptionalAndEmptyInWhatIsPackaged() throws IOException {
+    List<PropertySource<?>> packaged =
+        new YamlPropertySourceLoader()
+            .load("packaged application.yaml", new ClassPathResource("application.yaml"));
+
+    assertThat(packaged)
+        .extracting(
+            source -> source.getProperty("nexus.payments.pagbank.webhook-public-keys"),
+            source -> source.getProperty("nexus.payments.pagbank.token"))
+        .containsExactly(tuple("${NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS:}", "${NEXUS_PAGBANK_TOKEN:}"));
+    provider("none", "https://nexus.example.com")
+        .run(context -> {
+          assertThat(context).hasNotFailed();
+          assertThat(context.getBean(PaymentSettings.class).pagbank().webhookPublicKeys())
+              .isEmpty();
+        });
+  }
+
+  /** The alternative is an application that refuses every notification without saying why. */
+  @Test
+  void aWebhookKeyThatCannotBeReadStopsTheApplication() {
+    provider("none", "https://nexus.example.com")
+        .withPropertyValues("nexus.payments.pagbank.webhook-public-keys=not-a-public-key")
+        .run(context ->
+            assertThat(context)
+                .getFailure()
+                .rootCause()
+                .hasMessageNotContaining("not-a-public-key"));
+    provider("none", "https://nexus.example.com")
+        .withPropertyValues("nexus.payments.pagbank.webhook-public-keys=not-a-public-key")
+        .run(context ->
+            assertThat(context)
+                .getFailure()
+                .hasStackTraceContaining("A webhook public key is not the Base64"));
+  }
+
+  /**
+   * The settings are an object like any other, and objects end up in logs and in error messages.
+   */
+  @Test
+  void theTokenIsNotInTheTextOfTheSettings() {
+    provider("none", "https://nexus.example.com")
+        .withPropertyValues("nexus.payments.pagbank.token=synthetic-account")
+        .run(context -> {
+          PaymentSettings settings = context.getBean(PaymentSettings.class);
+          assertThat(settings.pagbank().token()).isEqualTo("synthetic-account");
+          assertThat(settings.toString()).contains("pagbank=").doesNotContain("synthetic-account");
+        });
+  }
+
   private static Payment card() {
     return Payment.create(
         new TenantId(UUID.randomUUID()),
@@ -243,6 +298,8 @@ class PaymentProviderSelectionTest {
         "nexus.payments.simulated-scenario=approved",
         "nexus.payments.reconciliation.enabled=true",
         "nexus.payments.reconciliation.interval=10s",
+        "nexus.payments.pagbank.webhook-public-keys=",
+        "nexus.payments.pagbank.token=",
         "nexus.security.browser-login.application-base-url=" + publicAddress);
   }
 }

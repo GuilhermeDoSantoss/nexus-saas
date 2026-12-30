@@ -91,8 +91,8 @@ public final class SimulatedPaymentGateway implements PaymentGateway {
           new ChargeObservation.Paid(
               new ReceivedMoney(charge.payment(), charge.reference(), charge.amount()));
       case OPEN -> unpaid(charge);
-      case VOID -> new ChargeObservation.Canceled();
-      case DENY -> new ChargeObservation.Declined();
+      case VOID -> new ChargeObservation.Canceled(charge.payment());
+      case DENY -> new ChargeObservation.Declined(charge.payment());
       case ODDS -> new ChargeObservation.Unknown();
     };
   }
@@ -100,6 +100,8 @@ public final class SimulatedPaymentGateway implements PaymentGateway {
   private ChargeObservation unpaid(SimulatedCharge charge) {
     Instant now = clock.instant();
     boolean closed = charge.deadline().filter(deadline -> !now.isBefore(deadline)).isPresent();
-    return closed ? new ChargeObservation.Canceled() : new ChargeObservation.Pending();
+    return closed
+        ? new ChargeObservation.Canceled(charge.payment())
+        : new ChargeObservation.Pending(charge.payment());
   }
 }

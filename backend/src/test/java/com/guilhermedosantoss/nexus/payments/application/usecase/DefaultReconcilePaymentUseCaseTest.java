@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultSystemTenantAccess;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.dto.DuePayment;
+import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
+import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges.AnnouncedCharge;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue.LocatedCharge;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue.TakenCheck;
@@ -29,10 +31,13 @@ import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -56,7 +61,12 @@ class DefaultReconcilePaymentUseCaseTest {
   private StoredPayment stored;
   private Optional<Instant> taken = Optional.of(CREATED_AT.plusSeconds(60));
   private Optional<LocatedCharge> located = Optional.empty();
+  private List<AnnouncedCharge> announced = List.of();
   private Supplier<ConfirmationOutcome> answer = () -> ConfirmationOutcome.UNCHANGED;
+  private final Map<ProviderReference, ConfirmationOutcome> answersAboutTheAnnounced =
+      new HashMap<>();
+  private final Map<ProviderReference, RuntimeException> failuresAboutTheAnnounced =
+      new HashMap<>();
   private Optional<RuntimeException> failureToRead = Optional.empty();
   private Optional<RuntimeException> failureToPutOff = Optional.empty();
 
@@ -65,13 +75,26 @@ class DefaultReconcilePaymentUseCaseTest {
           new DefaultSystemTenantAccess(),
           new RecordingRunner(),
           new RecordingQueue(),
+          new RecordingAnnouncements(),
           storeWithThePayment(),
           command -> {
-            assertThat(events).last().as("no transaction is open").isEqualTo("commit");
+            assertThat(events.lastIndexOf("commit"))
+                .as("no transaction is open")
+                .isGreaterThan(events.lastIndexOf("begin"));
             assertThat(command.paymentId()).isEqualTo(PAYMENT);
             assertThat(command.context()).isEqualTo(new TenantContext(TENANT, Optional.empty()));
+            if (command.notified().isPresent()) {
+              assertThat(command.located()).isEmpty();
+              events.add("ask about the announced " + command.notified().get().value());
+              if (failuresAboutTheAnnounced.containsKey(command.notified().get())) {
+                throw failuresAboutTheAnnounced.get(command.notified().get());
+              }
+              return answersAboutTheAnnounced.getOrDefault(
+                  command.notified().get(), ConfirmationOutcome.UNCHANGED);
+            }
             events.add(
-                command.located().map(charge -> "ask about " + charge.value()).orElse("ask"));
+                command.located().map(charge -> "ask about " + charge.value()).orElse("ask")
+                    + (command.mayHaveAnotherCharge() ? ", which may have another charge" : ""));
             return answer.get();
           });
 
@@ -79,7 +102,7 @@ class DefaultReconcilePaymentUseCaseTest {
   void theNextCheckIsWrittenDownBeforeAsking() {
     given(PaymentStatus.AWAITING_PAYMENT);
 
-    assertThat(reconcile.execute(DUE)).contains(ConfirmationOutcome.UNCHANGED);
+    assertThat(reconcile.execute(DUE)).containsExactly(ConfirmationOutcome.UNCHANGED);
 
     assertThat(events)
         .containsExactly(
@@ -204,8 +227,220 @@ class DefaultReconcilePaymentUseCaseTest {
             "ask about LOCATED-1");
   }
 
+  // ----------------------------------------------------------------- what the provider announced
+
+  /** It may be the charge that was lost, so it is asked about before anything else is decided. */
+  @Test
+  void theAnnouncedChargesAreAskedAboutFirstAndEachAnswerIsWrittenDown() {
+    given(PaymentStatus.PROCESSING, Optional.empty());
+    announced(FIRST_ANNOUNCED, SECOND_ANNOUNCED);
+    answersAboutTheAnnounced.put(FIRST_ANNOUNCED, ConfirmationOutcome.UNCHANGED);
+    answersAboutTheAnnounced.put(SECOND_ANNOUNCED, ConfirmationOutcome.ACTIVATED);
+
+    assertThat(reconcile.execute(DUE))
+        .containsExactly(
+            ConfirmationOutcome.UNCHANGED,
+            ConfirmationOutcome.ACTIVATED,
+            ConfirmationOutcome.UNCHANGED);
+
+    assertThat(events)
+        .containsExactly(
+            "begin",
+            "take",
+            "find",
+            "next check at 2026-12-29T12:02:00Z",
+            "commit",
+            "ask about the announced ANNOUNCED-1",
+            "begin",
+            "answered about ANNOUNCED-1",
+            "commit",
+            "ask about the announced ANNOUNCED-2",
+            "begin",
+            "answered about ANNOUNCED-2",
+            "commit",
+            "ask");
+  }
+
+  /** The Pix would be given as unpaid with its money, perhaps, on the way. */
+  @Test
+  void aPaymentThatDoesNotKnowItsChargeWaitsForTheAnswerAboutTheAnnouncedOne() {
+    given(PaymentStatus.PROCESSING, Optional.empty());
+    announced(FIRST_ANNOUNCED);
+    answersAboutTheAnnounced.put(FIRST_ANNOUNCED, ConfirmationOutcome.NOT_KNOWN);
+
+    assertThat(reconcile.execute(DUE)).containsExactly(ConfirmationOutcome.NOT_KNOWN);
+
+    assertThat(events).endsWith("commit", "ask about the announced ANNOUNCED-1");
+  }
+
+  /** A person said which charge it is. The clock still decides nothing if that is not the one. */
+  @Test
+  void theLocatedChargeIsAskedAboutWhileTheAnnouncedOneHasNoAnswer() {
+    given(PaymentStatus.PROCESSING, Optional.empty());
+    located = Optional.of(new LocatedCharge(new ProviderReference("LOCATED-1"), CREATED_AT));
+    announced(FIRST_ANNOUNCED);
+    answersAboutTheAnnounced.put(FIRST_ANNOUNCED, ConfirmationOutcome.NOT_KNOWN);
+
+    assertThat(reconcile.execute(DUE))
+        .containsExactly(ConfirmationOutcome.NOT_KNOWN, ConfirmationOutcome.UNCHANGED);
+
+    assertThat(events)
+        .endsWith(
+            "ask about the announced ANNOUNCED-1",
+            "ask about LOCATED-1, which may have another charge");
+  }
+
+  /** The organization cannot buy, and a person cannot end a Pix. */
+  @Test
+  void thePaymentWaitsForTheAnnouncedChargeForADayAndNoLonger() {
+    given(PaymentStatus.PROCESSING, Optional.empty());
+    announced(FIRST_ANNOUNCED);
+    answersAboutTheAnnounced.put(FIRST_ANNOUNCED, ConfirmationOutcome.NOT_KNOWN);
+    Instant aDayLater = CREATED_AT.plus(Duration.ofDays(1));
+
+    taken = Optional.of(aDayLater.minusNanos(1));
+    assertThat(reconcile.execute(DUE)).containsExactly(ConfirmationOutcome.NOT_KNOWN);
+
+    taken = Optional.of(aDayLater);
+    assertThat(reconcile.execute(DUE))
+        .containsExactly(ConfirmationOutcome.NOT_KNOWN, ConfirmationOutcome.UNCHANGED);
+    assertThat(events).last().isEqualTo("ask");
+  }
+
+  /** They are about other money. The payment is looked at again, as after any failure. */
+  @Test
+  void aQuestionThatFailsDoesNotSilenceTheOthersAndTheFirstFailureIsTheOneReported() {
+    given(PaymentStatus.EXPIRED);
+    taken = Optional.of(LAST_LOOK);
+    announced(FIRST_ANNOUNCED, SECOND_ANNOUNCED);
+    IllegalArgumentException first = new IllegalArgumentException("synthetic failure");
+    IllegalStateException another = new IllegalStateException("another synthetic failure");
+    failuresAboutTheAnnounced.put(FIRST_ANNOUNCED, first);
+    answer =
+        () -> {
+          throw another;
+        };
+
+    assertThatThrownBy(() -> reconcile.execute(DUE))
+        .isSameAs(first)
+        .hasSuppressedException(another);
+
+    assertThat(events)
+        .endsWith(
+            "ask about the announced ANNOUNCED-1",
+            "ask about the announced ANNOUNCED-2",
+            "begin",
+            "answered about ANNOUNCED-2",
+            "commit",
+            "ask");
+  }
+
+  /** What failed may be the charge that the payment does not know. */
+  @Test
+  void aFailedQuestionIsNotAnAnswerEither() {
+    given(PaymentStatus.PROCESSING, Optional.empty());
+    announced(FIRST_ANNOUNCED);
+    IllegalStateException failure = new IllegalStateException("synthetic failure");
+    failuresAboutTheAnnounced.put(FIRST_ANNOUNCED, failure);
+
+    assertThatThrownBy(() -> reconcile.execute(DUE)).isSameAs(failure).hasNoSuppressedExceptions();
+
+    assertThat(events).last().isEqualTo("ask about the announced ANNOUNCED-1");
+  }
+
+  /** That one is a second charge: the payment goes on with its own. */
+  @Test
+  void aPaymentThatKnowsItsChargeDoesNotWaitForTheAnswerAboutAnother() {
+    given(PaymentStatus.AWAITING_PAYMENT);
+    announced(FIRST_ANNOUNCED);
+    answersAboutTheAnnounced.put(FIRST_ANNOUNCED, ConfirmationOutcome.NOT_KNOWN);
+
+    assertThat(reconcile.execute(DUE))
+        .containsExactly(ConfirmationOutcome.NOT_KNOWN, ConfirmationOutcome.UNCHANGED);
+
+    assertThat(events).endsWith("ask about the announced ANNOUNCED-1", "ask");
+  }
+
+  @Test
+  void theOwnChargeOfThePaymentIsNotAskedAboutTwice() {
+    given(PaymentStatus.AWAITING_PAYMENT);
+    announced(OWN);
+
+    assertThat(reconcile.execute(DUE)).containsExactly(ConfirmationOutcome.UNCHANGED);
+
+    assertThat(events)
+        .endsWith("ask about the announced CHARGE-1", "begin", "answered about CHARGE-1", "commit");
+  }
+
+  /** Nothing of its own is left to ask: the announcement is the only reason to be here. */
+  @Test
+  void aConfirmedPaymentIsAskedOnlyAboutWhatWasAnnouncedUntilThereIsAnAnswer() {
+    given(PaymentStatus.CONFIRMED);
+    announced(FIRST_ANNOUNCED);
+    answersAboutTheAnnounced.put(FIRST_ANNOUNCED, ConfirmationOutcome.NOT_KNOWN);
+
+    assertThat(reconcile.execute(DUE)).containsExactly(ConfirmationOutcome.NOT_KNOWN);
+    assertThat(events).endsWith("commit", "ask about the announced ANNOUNCED-1");
+
+    events.clear();
+    answersAboutTheAnnounced.put(FIRST_ANNOUNCED, ConfirmationOutcome.DIVERGENCE_RECORDED);
+    assertThat(reconcile.execute(DUE)).containsExactly(ConfirmationOutcome.DIVERGENCE_RECORDED);
+    assertThat(events)
+        .containsExactly(
+            "begin",
+            "take",
+            "find",
+            "next check at 2026-12-29T12:02:00Z",
+            "commit",
+            "ask about the announced ANNOUNCED-1",
+            "begin",
+            "answered about ANNOUNCED-1",
+            "commit",
+            "begin",
+            "finish unless changed since 2026-12-29T12:02:00Z",
+            "commit");
+  }
+
+  /** One question without an answer is enough for the payment to be looked at again. */
+  @Test
+  void theLastLookDoesNotEndWhileOneOfTheAnswersIsMissing() {
+    given(PaymentStatus.EXPIRED);
+    taken = Optional.of(LAST_LOOK);
+    announced(FIRST_ANNOUNCED);
+    answersAboutTheAnnounced.put(FIRST_ANNOUNCED, ConfirmationOutcome.NOT_KNOWN);
+
+    assertThat(reconcile.execute(DUE))
+        .containsExactly(ConfirmationOutcome.NOT_KNOWN, ConfirmationOutcome.UNCHANGED);
+
+    assertThat(events).endsWith("ask about the announced ANNOUNCED-1", "ask");
+  }
+
+  /** The wait starts again from the newest announcement, and not from the oldest. */
+  @Test
+  void theWaitIsCountedFromTheLastAnnouncement() {
+    given(PaymentStatus.CONFIRMED);
+    Instant last = CREATED_AT.plus(Duration.ofDays(3));
+    announced =
+        List.of(
+            new AnnouncedCharge(FIRST_ANNOUNCED, last.minusSeconds(3600)),
+            new AnnouncedCharge(SECOND_ANNOUNCED, last));
+    taken = Optional.of(last.plusSeconds(180));
+
+    reconcile.execute(DUE);
+
+    assertThat(events).contains("next check at " + last.plusSeconds(360));
+  }
+
+  private static final ProviderReference OWN = new ProviderReference("CHARGE-1");
+  private static final ProviderReference FIRST_ANNOUNCED = new ProviderReference("ANNOUNCED-1");
+  private static final ProviderReference SECOND_ANNOUNCED = new ProviderReference("ANNOUNCED-2");
+
+  private void announced(ProviderReference... charges) {
+    announced = Stream.of(charges).map(charge -> new AnnouncedCharge(charge, CREATED_AT)).toList();
+  }
+
   private void given(PaymentStatus status) {
-    given(status, Optional.of(new ProviderReference("CHARGE-1")));
+    given(status, Optional.of(OWN));
   }
 
   private void given(PaymentStatus status, Optional<ProviderReference> reference) {
@@ -293,8 +528,50 @@ class DefaultReconcilePaymentUseCaseTest {
       throw new AssertionError("Nobody is waiting here");
     }
 
+    @Override
+    public void reopen(TenantId tenantId, PaymentId paymentId, Duration pause) {
+      throw new AssertionError("Nothing new was announced here");
+    }
+
     private void theOneThatIsDue(TenantId tenantId, PaymentId paymentId) {
       assertThat(new DuePayment(tenantId, paymentId)).isEqualTo(DUE);
+    }
+  }
+
+  private final class RecordingAnnouncements implements NotifiedCharges {
+
+    @Override
+    public List<AnnouncedCharge> unanswered(TenantId tenantId, PaymentId paymentId) {
+      assertThat(new DuePayment(tenantId, paymentId)).isEqualTo(DUE);
+      return announced;
+    }
+
+    @Override
+    public void answered(
+        TenantId tenantId, PaymentId paymentId, ProviderReference charge, Instant askedAt) {
+      assertThat(new DuePayment(tenantId, paymentId)).isEqualTo(DUE);
+      assertThat(askedAt).as("what was announced later is another question").isEqualTo(takenAt());
+      events.add("answered about " + charge.value());
+    }
+
+    @Override
+    public Optional<DuePayment> paymentOf(PaymentProvider provider, ProviderReference charge) {
+      throw new AssertionError("The payment was already found");
+    }
+
+    @Override
+    public Optional<DuePayment> paymentOf(PaymentProvider provider, PaymentId paymentId) {
+      throw new AssertionError("The payment was already found");
+    }
+
+    @Override
+    public boolean announce(
+        TenantId tenantId, PaymentId paymentId, ProviderReference charge, int most) {
+      throw new AssertionError("Only the provider announces");
+    }
+
+    private Instant takenAt() {
+      return taken.orElseThrow();
     }
   }
 

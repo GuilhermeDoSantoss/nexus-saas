@@ -705,11 +705,11 @@ class PaymentConfirmationIntegrationTest {
     if (pastTheDeadline) {
       endTheDeadline(payment);
     }
-    provider.whenAsked(reference ->
+    provider.whenAskedAbout(charged ->
         switch (shown) {
-          case "DECLINED" -> new ChargeObservation.Declined();
-          case "CANCELED" -> new ChargeObservation.Canceled();
-          case "PENDING" -> new ChargeObservation.Pending();
+          case "DECLINED" -> new ChargeObservation.Declined(charged);
+          case "CANCELED" -> new ChargeObservation.Canceled(charged);
+          case "PENDING" -> new ChargeObservation.Pending(charged);
           default -> new ChargeObservation.Unknown();
         });
 
@@ -728,7 +728,7 @@ class PaymentConfirmationIntegrationTest {
   @Test
   void anUnpaidChargeFreesTheOrganizationToBuyAgain() throws SQLException {
     PaymentId first = buy(PaymentMethod.CREDIT_CARD);
-    provider.whenAsked(reference -> new ChargeObservation.Declined());
+    provider.whenAskedAbout(ChargeObservation.Declined::new);
     confirm(first);
 
     PaymentId second = buy(PaymentMethod.CREDIT_CARD);

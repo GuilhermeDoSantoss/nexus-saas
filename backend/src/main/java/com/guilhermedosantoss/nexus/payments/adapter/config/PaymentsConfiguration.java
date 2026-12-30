@@ -7,12 +7,15 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlan
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProjectQuotaUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEndedPeriodsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
+import com.guilhermedosantoss.nexus.payments.adapter.inbound.notification.PagBankAuthenticity;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedPaymentGateway;
+import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentHistoryQueries;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ConfirmPaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.CreatePaymentUseCase;
@@ -21,10 +24,12 @@ import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultCreatePa
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultFindDuePaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultGetPaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultListPaymentsUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultReceivePaymentNotificationUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultReconcilePaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.FindDuePaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.GetPaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ListPaymentsUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.ReceivePaymentNotificationUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ReconcilePaymentUseCase;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
@@ -133,8 +138,28 @@ class PaymentsConfiguration {
       SystemTenantAccess access,
       TenantTransactionRunner transactions,
       PaymentCheckQueue checks,
+      NotifiedCharges announcements,
       PaymentStore store,
       ConfirmPaymentUseCase confirmation) {
-    return new DefaultReconcilePaymentUseCase(access, transactions, checks, store, confirmation);
+    return new DefaultReconcilePaymentUseCase(
+        access, transactions, checks, announcements, store, confirmation);
+  }
+
+  /** The notifications that this platform receives are the ones of PagBank (ADR-007). */
+  @Bean
+  ReceivePaymentNotificationUseCase receivePaymentNotificationUseCase(
+      NotifiedCharges charges,
+      PaymentCheckQueue checks,
+      SystemTenantAccess access,
+      TenantTransactionRunner transactions) {
+    return new DefaultReceivePaymentNotificationUseCase(
+        PaymentProvider.PAGBANK, charges, checks, access, transactions);
+  }
+
+  /** Without any credential of PagBank, no message is taken as sent by it. */
+  @Bean
+  PagBankAuthenticity pagBankAuthenticity(PaymentSettings settings) {
+    return PagBankAuthenticity.of(
+        settings.pagbank().webhookPublicKeys(), settings.pagbank().token());
   }
 }

@@ -131,10 +131,10 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
     PaymentId payment = buy(PaymentMethod.PIX);
     passed(payment, Duration.ofMinutes(1));
 
-    List<Optional<ConfirmationOutcome>> outcomes =
+    List<List<ConfirmationOutcome>> outcomes =
         simultaneously(12, i -> reconcile.execute(due(a, payment)));
 
-    assertThat(outcomes).filteredOn(Optional::isPresent).hasSize(1);
+    assertThat(outcomes).filteredOn(answers -> !answers.isEmpty()).hasSize(1);
     assertThat(asked).hasValue(1);
     assertThat(paidPeriods(a)).hasSize(1);
   }
@@ -193,14 +193,14 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
     });
     ExecutorService threads = Executors.newFixedThreadPool(2);
     try {
-      Future<Optional<ConfirmationOutcome>> slow =
+      Future<List<ConfirmationOutcome>> slow =
           threads.submit(() -> reconcile.execute(due(a, payment)));
       await(firstAsked);
       isDue(payment);
-      Future<Optional<ConfirmationOutcome>> next =
+      Future<List<ConfirmationOutcome>> next =
           threads.submit(() -> reconcile.execute(due(a, payment)));
 
-      assertThat(List.of(result(slow).orElseThrow(), result(next).orElseThrow()))
+      assertThat(List.of(result(slow).getFirst(), result(next).getFirst()))
           .containsExactlyInAnyOrder(ConfirmationOutcome.ACTIVATED, ConfirmationOutcome.UNCHANGED);
     } finally {
       threads.shutdownNow();
@@ -255,6 +255,7 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
             systemAccess,
             transactions,
             checks,
+            announcements,
             unreadable,
             command -> {
               throw new AssertionError("Nothing is asked about a payment that cannot be read");
@@ -285,7 +286,7 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
   /** Two minutes after the deadline and still unpaid: the organization can buy again. */
   @Test
   void aPixThatNobodyPaidExpiresAndFreesTheOrganization() throws SQLException {
-    provider.whenAsked(reference -> new ChargeObservation.Pending());
+    provider.whenAskedAbout(ChargeObservation.Pending::new);
     PaymentId pix = buy(PaymentMethod.PIX);
 
     passed(pix, Duration.ofMinutes(31));
@@ -369,7 +370,7 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
     assertThat(reconcile.execute(due(a, pix))).contains(ConfirmationOutcome.NOT_KNOWN);
     assertThat(nextCheck(pix)).as("money could be there, unseen").isPresent();
 
-    provider.whenAsked(reference -> new ChargeObservation.Canceled());
+    provider.whenAskedAbout(ChargeObservation.Canceled::new);
     isDue(pix);
     assertThat(reconcile.execute(due(a, pix))).contains(ConfirmationOutcome.UNCHANGED);
     assertThat(nextCheck(pix)).isEmpty();
@@ -387,7 +388,7 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
         .as("never asked about yet: now")
         .isCloseTo(Instant.now(), within(5, ChronoUnit.SECONDS));
 
-    provider.whenAsked(reference -> new ChargeObservation.Pending());
+    provider.whenAskedAbout(ChargeObservation.Pending::new);
     assertThat(reconcile.execute(due(a, payment))).contains(ConfirmationOutcome.UNCHANGED);
     Instant justAsked = lastCheck(payment).orElseThrow();
     assertThat(nextCheck(payment)).contains(justAsked.plusSeconds(60));

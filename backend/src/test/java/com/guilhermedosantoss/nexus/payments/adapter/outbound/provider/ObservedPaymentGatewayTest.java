@@ -114,9 +114,9 @@ class ObservedPaymentGatewayTest {
         Arguments.of(
             new ChargeObservation.Paid(new ReceivedMoney(PAYMENT.id(), REFERENCE, Money.brl(4990))),
             "paid"),
-        Arguments.of(new ChargeObservation.Pending(), "pending"),
-        Arguments.of(new ChargeObservation.Declined(), "declined"),
-        Arguments.of(new ChargeObservation.Canceled(), "canceled"),
+        Arguments.of(new ChargeObservation.Pending(PAYMENT.id()), "pending"),
+        Arguments.of(new ChargeObservation.Declined(PAYMENT.id()), "declined"),
+        Arguments.of(new ChargeObservation.Canceled(PAYMENT.id()), "canceled"),
         Arguments.of(new ChargeObservation.Unknown(), "unknown"));
   }
 

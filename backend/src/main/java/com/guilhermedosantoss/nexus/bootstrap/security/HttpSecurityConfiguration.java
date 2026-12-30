@@ -59,8 +59,9 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  *       routes): server-side session established by an OpenID Connect login, with CSRF protection;
  *   <li>pages of the interface and the files they load (the closed catalog of {@link StaticPage}
  *       and {@code /assets/**}): public, read-only, without session or credential;
- *   <li>everything else: denied. The payment notification endpoint gets its own chain when that
- *       capability is implemented.
+ *   <li>{@code /webhooks/**}: what the payment provider sends (PAY-05). Without session or token:
+ *       the application checks, in the request itself, the proof of who sent it;
+ *   <li>everything else: denied.
  * </ol>
  *
  * <p>Business authorization (roles, tenant membership) is NOT decided here. These chains establish
@@ -68,13 +69,13 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * which organization it may act on, and what a person may do in it, is decided after the chain.
  *
  * <p>Only the browser chain keeps server-side state and authenticates with a cookie, and only it
- * needs CSRF protection. On the management, integration and catch-all chains the protection is
- * disabled: there the CSRF filter would only create an HTTP session for every anonymous
- * state-changing request, a resource-exhaustion vector with no protective value. The chain of the
- * pages keeps the framework default, which costs nothing because that chain only ever sees {@code
- * GET} and {@code HEAD}. The evidence (those chains accept no cookie, cached Basic or Negotiate
- * credentials, or token outside the {@code Authorization} header) and a tripwire that fails the
- * build when a chain gains a browser credential without CSRF protection are in {@code
+ * needs CSRF protection. On the management, integration, webhook and catch-all chains the
+ * protection is disabled: there the CSRF filter would only create an HTTP session for every
+ * anonymous state-changing request, a resource-exhaustion vector with no protective value. The
+ * chain of the pages keeps the framework default, which costs nothing because that chain only ever
+ * sees {@code GET} and {@code HEAD}. The evidence (those chains accept no cookie, cached Basic or
+ * Negotiate credentials, or token outside the {@code Authorization} header) and a tripwire that
+ * fails the build when a chain gains a browser credential without CSRF protection are in {@code
  * CrossSiteRequestExposureIntegrationTest}; the review is in {@code
  * docs/security/HTTP_SECURITY_CHAINS.md}.
  *
@@ -108,6 +109,9 @@ class HttpSecurityConfiguration {
    */
   static final String AFTER_LOGIN_PATH = StaticPage.HOME.path();
 
+  /** Where PagBank sends its notifications; {@code POST} only. */
+  private static final String PAYMENT_NOTIFICATIONS_PATH = "/webhooks/payments/pagbank";
+
   /** Logout of the local session; POST only, with a CSRF token. */
   static final String LOGOUT_PATH = "/app/logout";
 
@@ -139,11 +143,11 @@ class HttpSecurityConfiguration {
 
   /**
    * Operational endpoints. Orchestrators call the probes without credentials, so they are the only
-   * public routes of this chain (the other public surface is the pages of the interface, which have
-   * a chain of their own); any other actuator path is denied even if a future configuration change
-   * exposes it by mistake. The probes are rate limited like any anonymous request: an orchestrator
-   * calls them every few seconds, far below the anonymous limit, while a flood of readiness checks
-   * (each one asks the database) from one address is refused.
+   * public routes of this chain (the pages of the interface and the notifications of the payment
+   * provider have chains of their own); any other actuator path is denied even if a future
+   * configuration change exposes it by mistake. The probes are rate limited like any anonymous
+   * request: an orchestrator calls them every few seconds, far below the anonymous limit, while a
+   * flood of readiness checks (each one asks the database) from one address is refused.
    */
   @Bean
   @Order(1)
@@ -347,8 +351,9 @@ class HttpSecurityConfiguration {
   /**
    * Pages of the interface and the files they load ({@code WEB-01}, ADR-010).
    *
-   * <p>Public on purpose, and the only public surface besides the health probes. The justification:
-   * a page is the same document for every visitor and carries no data; what a signed-in person sees
+   * <p>Public on purpose, like the health probes and nothing else (what the payment provider sends
+   * is permitted without a session, but has to prove where it comes from). The justification: a
+   * page is the same document for every visitor and carries no data; what a signed-in person sees
    * is fetched by the page from {@code /app/api/v1}, which requires the session. Serving the
    * document to anyone therefore reveals nothing, and is what lets a visitor reach the sign-in at
    * all.
@@ -394,6 +399,46 @@ class HttpSecurityConfiguration {
   }
 
   /**
+   * What the payment provider sends ({@code PAY-05}, ADR-007, section 6): one operation, {@code
+   * POST} of one exact path. Any other request under {@code /webhooks} is denied, so a new kind of
+   * message has to be admitted here on purpose.
+   *
+   * <p><b>Permitted here, and not open.</b> The sender has no session and no token of ours; what
+   * proves who it is signs the body, so it can only be checked with the body in hand. The
+   * controller does it before anything else and answers {@code 401} without that proof.
+   *
+   * <p>CSRF protection is disabled on purpose: nothing on this chain reads a cookie or any other
+   * credential that a browser attaches by itself, so a forged request arrives exactly as anonymous
+   * as one from anywhere else, and is refused for lack of the proof.
+   *
+   * <p>Rate limits: the ones of an anonymous request, by address. They bound how many signatures
+   * somebody can make the application check. A notification refused by them may be a loss: an open
+   * payment that knows its charge is asked about anyway, but the others depend on the provider
+   * sending it again. Behind a proxy, the address has to be the one of the sender ({@code
+   * docs/security/RATE_LIMITING.md}), or a stranger's requests would spend the provider's share.
+   */
+  @Bean
+  @Order(5)
+  SecurityFilterChain providerNotificationSecurityFilterChain(
+      HttpSecurity http, RateLimitPolicy rateLimits) throws Exception {
+    http.securityMatcher("/webhooks/**")
+        .authorizeHttpRequests(authorize ->
+            authorize
+                .requestMatchers(HttpMethod.POST, PAYMENT_NOTIFICATIONS_PATH)
+                .permitAll()
+                .anyRequest()
+                .denyAll())
+        .sessionManagement(
+            session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .requestCache(AbstractHttpConfigurer::disable)
+        .csrf(AbstractHttpConfigurer::disable)
+        .headers(HttpSecurityConfiguration::apiHeaders)
+        .addFilterAfter(rateLimitFilter(rateLimits, BOTH_STAGES), HeaderWriterFilter.class)
+        .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPointWithoutChallenge()));
+    return http.build();
+  }
+
+  /**
    * Catch-all chain: deny by default.
    *
    * <p>The container's internal ERROR dispatch is allowed through so that a failure produced by
@@ -402,7 +447,7 @@ class HttpSecurityConfiguration {
    * any other route.
    */
   @Bean
-  @Order(5)
+  @Order(6)
   SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http, RateLimitPolicy rateLimits)
       throws Exception {
     http.authorizeHttpRequests(authorize ->

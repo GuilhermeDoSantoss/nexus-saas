@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.payments.adapter.config;
 
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
 import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -15,10 +16,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param simulatedScenario what the simulated provider does with every charge; without effect with
  *     any other provider
  * @param reconciliation the routine that asks the provider about the payments
+ * @param pagbank what proves that a notification comes from PagBank
  */
 @ConfigurationProperties("nexus.payments")
 record PaymentSettings(
-    Provider provider, SimulatedScenario simulatedScenario, Reconciliation reconciliation) {
+    Provider provider,
+    SimulatedScenario simulatedScenario,
+    Reconciliation reconciliation,
+    PagBank pagbank) {
 
   /** The providers that can be configured. PagBank enters with its adapter ({@code PAY-07}). */
   enum Provider {
@@ -50,9 +55,32 @@ record PaymentSettings(
     }
   }
 
+  /**
+   * The credentials of PagBank that this installation has (PAY-05). They come from the environment
+   * and are not tied to the provider in use: an installation that stopped selling still receives
+   * what the provider has to say about the charges it made.
+   *
+   * @param webhookPublicKeys the keys that the provider publishes to check its notifications
+   * @param token the token of the account; a secret
+   */
+  record PagBank(List<String> webhookPublicKeys, String token) {
+
+    PagBank {
+      webhookPublicKeys = List.copyOf(webhookPublicKeys);
+      Objects.requireNonNull(token, "nexus.payments.pagbank.token");
+    }
+
+    /** Without the token: the form of a record would write it wherever the settings are printed. */
+    @Override
+    public String toString() {
+      return "PagBank[webhookPublicKeys=" + webhookPublicKeys.size() + ", token=***]";
+    }
+  }
+
   PaymentSettings {
     Objects.requireNonNull(provider, "nexus.payments.provider");
     Objects.requireNonNull(simulatedScenario, "nexus.payments.simulated-scenario");
     Objects.requireNonNull(reconciliation, "nexus.payments.reconciliation");
+    Objects.requireNonNull(pagbank, "nexus.payments.pagbank");
   }
 }

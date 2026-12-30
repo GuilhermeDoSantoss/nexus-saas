@@ -15,9 +15,9 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
  * <p>It is also what frees an organization from a Pix that nobody paid: once the time to pay it is
  * over, and nothing shows it as paid, the payment expires ({@code PAY-06}).
  *
- * <p>Whoever calls it only says that it is time to ask, and is not believed. Today it is the
- * reconciliation ({@link ReconcilePaymentUseCase}); the notifications of the provider come with
- * {@code PAY-05}.
+ * <p>Whoever calls it only says that it is time to ask, and is not believed. It is the
+ * reconciliation ({@link ReconcilePaymentUseCase}), because the time has come or because the
+ * provider announced something ({@link ReceivePaymentNotificationUseCase}).
  *
  * <p>It asks for no permission, because it obeys nobody: the answer depends only on what the
  * provider shows. The caller is responsible for how often it asks.
@@ -27,8 +27,8 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
  * locks.
  *
  * @throws PaymentNotFoundException if the organization has no such payment
- * @throws IllegalArgumentException if the provider shows the charge as belonging to another
- *     payment. Nothing is changed: it is not known whose money it is
+ * @throws IllegalArgumentException if the provider shows the charge that this payment has as its
+ *     own as belonging to another. Nothing is changed: one of the two associations is wrong
  */
 public interface ConfirmPaymentUseCase
     extends UseCase<ConfirmPaymentCommand, ConfirmationOutcome> {}
