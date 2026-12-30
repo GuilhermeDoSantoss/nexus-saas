@@ -172,11 +172,11 @@ que traz o total desde que a aplicação subiu. Vale também para a consulta do 
 | Resultado ou linha no log | Significa |
 |---|---|
 | `recorded`: `The payment provider announced something about charge …` | Anotada. A rotina pergunta em segundos, ou 15 segundos depois da última pergunta |
-| `refused`: `A payment notification was refused: nothing proves who sent it …` | Um estranho, ou **a credencial configurada não é a da conta**. A linha diz qual prova veio (`signature` ou `digest`): se uma veio sempre e é sempre recusada, confira `NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS` e `NEXUS_PAGBANK_TOKEN`. Sem nenhuma das duas, todas são recusadas |
+| `refused`: `A payment notification was refused: nothing proves who sent it (proof in use: …, signature sent: …, digest sent: …)` | Um estranho, ou **a configuração não é a da conta**. Compare o mecanismo em vigor com o que chegou. `X_AUTHENTICITY_TOKEN` espera o `digest`; `X_PAYLOAD_SIGNATURE`, a `signature`. Se chega sempre o outro, corrija `NEXUS_PAGBANK_NOTIFICATION_PROOF`. Se chega o esperado e é recusado, a credencial é que está errada: `NEXUS_PAGBANK_TOKEN` ou `NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS`. `NONE` recusa todas |
 | `unknown_charge`: `The payment provider announced charge …, which no payment here has` | Cobrança de outro ambiente ou de outro sistema com a mesma conta |
 | `too_many_charges`: `Charge … was announced for a payment with too many charges waiting already` | Já há cinco cobranças do mesmo pagamento à espera de resposta: o provedor não está respondendo, ou alguém com a credencial está abusando dela |
 | `unrecognized`: `A notification of the payment provider names no charge that can be asked about` | Provada, mas sem o pedido (`ORDE_…`). Se virar rotina, o contrato do provedor mudou |
-| `post_transactional`: `The payment provider announced something after a sale. See it in its panel` | Devolução, contestação ou saldo. A mensagem não diz de qual cobrança: conferir no painel do provedor |
+| `post_transactional`: `Something after a sale was announced (sender proven: …). See it in the panel of the payment provider` | Devolução, contestação ou saldo. A mensagem não diz de qual cobrança: conferir no painel do provedor. Com `false`, ninguém provou que veio do PagBank e a resposta foi `401`; vale conferir do mesmo jeito, porque o provedor não documenta prova para esse formato. Uma contestação tem prazo |
 | `failed` | Provada e não gravada, com o motivo no log. Se o provedor não reenviar, um operador informa a cobrança |
 
 Nada disso aparece se a recusa foi pelo limite de requisições: essas contam em `nexus_http_problems_total`, com

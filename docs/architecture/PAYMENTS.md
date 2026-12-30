@@ -134,8 +134,8 @@ responde a tempo ou está fora do ar. O código do Pix dele começa com "PIX SIM
 - **Um Pix vencido e não pago continua em aberto por mais alguns minutos**, até o provedor confirmar que não foi
   pago (seção 4.1). Nesse intervalo, pedir outro Pix devolve o mesmo, com o prazo já passado.
 - **Trocar de meio cancela o Pix sem perguntar ao provedor se ele acabou de ser pago.** Se foi, o dinheiro vira
-  divergência e é devolvido por procedimento (`GOV-39`), mas a pessoa pagou duas vezes. A proposta de
-  perguntar antes de desistir aguarda decisão (`R-20`; ADR-007, seção 5).
+  divergência e é devolvido por procedimento (`GOV-39`), mas a pessoa pagou duas vezes. A correção, perguntar antes de
+  desistir, foi aprovada com garantias (`GOV-43`; `R-20`; ADR-007, seção 5) e ainda não está implementada.
 - **Falha de conexão no instante exato do `COMMIT`** da primeira transação recebe a resposta geral da plataforma,
   "nada foi alterado", sem certeza (`R-19`). Aqui a `Idempotency-Key` protege: repetir com a mesma chave encontra o
   pagamento, se ele tiver sido gravado.
@@ -415,8 +415,8 @@ nunca uma resposta:** ela não confirma, não recusa e não ativa nada. O que el
 
 **A ordem do que acontece:**
 
-1. **Quem enviou.** A prova é conferida sobre os bytes que chegaram, antes de qualquer leitura. Sem ela, `401`, e nenhum
-   pagamento é procurado.
+1. **Quem enviou.** A prova é conferida sobre os bytes que chegaram, antes de qualquer decisão sobre a mensagem. Sem ela,
+   `401`, e nenhum pagamento é procurado. Uma sessão aberta no navegador ou um token da API não contam: nem são lidos.
 2. **De qual cobrança se trata.** Da mensagem saem dois identificadores, o da cobrança e o nosso, e mais nada. Nome,
    documento, e-mail e endereço de quem pagou não são lidos, gravados nem registrados. O estado e o valor também não:
    o que ninguém lê não pode ser acreditado por engano.
@@ -433,15 +433,21 @@ nunca uma resposta:** ela não confirma, não recusa e não ativa nada. O que el
 não há por onde reconhecer uma repetição, e nem é preciso: oito cópias encontram a mesma linha e provocam a mesma
 pergunta. A anotação só é dada por respondida se nada novo chegou desde que a pergunta foi feita.
 
-**As duas provas.** O PagBank documenta dois mecanismos, e só o sandbox dirá qual acompanha as notificações desta conta:
+**Uma prova em vigor, escolhida na configuração.** O PagBank documenta dois mecanismos, em produtos diferentes.
+`NEXUS_PAGBANK_NOTIFICATION_PROOF` diz qual vale nesta instalação:
 
-| Mecanismo | Header | Credencial a configurar |
-|---|---|---|
-| Assinatura `SHA256withECDSA` do corpo, a preferida | `x-payload-signature` | `NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS`: as chaves públicas do tipo `webhook`. Duas, enquanto o provedor troca a dele |
-| SHA-256 do token da conta e do corpo | `x-authenticity-token` | `NEXUS_PAGBANK_TOKEN`: o token da conta, um segredo |
+| Valor | Onde o PagBank o documenta | Como prova | Credencial exigida |
+|---|---|---|---|
+| `x-authenticity-token` | **API de Pedidos**, a que usamos: "Confirmar autenticidade da notificação" | SHA-256 do token da conta, um hífen e o corpo | `NEXUS_PAGBANK_TOKEN`: o token da conta, um segredo |
+| `x-payload-signature` | API de Notificação, outro produto | Assinatura `SHA256withECDSA` do corpo | `NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS`: as chaves públicas do tipo `webhook`. Duas, enquanto o provedor troca a dele |
+| `none`, o padrão | | Toda notificação é recusada | Nenhuma |
 
-Cada uma só vale com a sua credencial configurada, e **sem nenhuma toda notificação é recusada**. Convém configurar só a
-que a conta entregar: com as duas, vale a mais fraca. Uma chave ilegível impede a aplicação de subir.
+- **O mecanismo que não foi escolhido não prova nada**, mesmo com a credencial dele presente e um valor correto no
+  header. O token da conta também serve para chamar o provedor: configurá-lo para isso não pode abrir este endereço.
+- **Escolher sem a credencial, ou com uma chave ilegível, impede a aplicação de subir.** A alternativa seria recusar toda
+  notificação e só descobrir depois.
+- **Pela documentação, o valor para as notificações de um pedido é `x-authenticity-token`.** Só o sandbox confirma o que a
+  conta entrega. Se for o outro, muda a configuração, e não o código.
 
 | Situação | Resposta | `result` da métrica |
 |---|---|---|
@@ -449,8 +455,8 @@ que a conta entregar: com as duas, vale a mais fraca. Uma chave ilegível impede
 | Autêntica, e nenhum pagamento daqui tem aquela cobrança | `204`, igual à anterior: a resposta não diz se um pagamento existe | `unknown_charge` |
 | Autêntica, e o pagamento já tem cinco cobranças esperando resposta | `204` | `too_many_charges` |
 | Autêntica e sem cobrança que se possa consultar | `204` | `unrecognized` |
-| Evento posterior à venda (`notificationCode`, `notificationType`) | `204`, sem efeito | `post_transactional` |
 | Sem prova | `401 auth.authentication_required` | `refused` |
+| Evento posterior à venda (`notificationCode`, `notificationType`) | Com prova, `204`; sem prova, `401`. Nos dois casos, sem efeito | `post_transactional` |
 | Não foi possível gravar | `5xx` | `failed` |
 | Corpo acima de 64 KB, de qualquer tipo, ou limite de requisições anônimas por endereço | `413`, `429` | não chega a ser contada |
 
@@ -462,9 +468,10 @@ cobrança que o pagamento conhece como sua nunca é barrada por ele.
 - **Nada foi recebido do PagBank de verdade.** Faltam a conta de sandbox (`EXT-03`) e uma URL HTTPS pública (`EXT-04`). As
   provas usam chaves geradas pelos testes e o formato da documentação oficial.
 - **Estorno, contestação e cancelamento posteriores não são percebidos por este caminho.** O provedor os avisa no formato
-  da API anterior: um código opaco, que não diz de qual cobrança se trata, sem prova documentada de quem enviou. A
-  mensagem é contada e registrada, sem o código, e o caso é visto no painel do provedor
-  ([runbook](../operations/runbooks/payment-treatment.md)).
+  da API anterior: um código opaco, que não diz de qual cobrança se trata, sem prova documentada de quem enviou. Sem a
+  prova em vigor, a mensagem é recusada como qualquer outra. Aceita ou não, é contada e registrada, sem o código, e o
+  caso é visto no painel do provedor ([runbook](../operations/runbooks/payment-treatment.md)). **O que o provedor faz com
+  o `401` nesse formato não está documentado:** se ele deixar de enviar, perde-se um lembrete, e nenhum dado.
 - **Um Pix sem referência que vence no instante em que a cobrança é anunciada** pode ser encerrado primeiro. O dinheiro
   aparece em seguida como `LATE_PAYMENT`, para uma pessoa devolver.
 - **O que se perde com uma notificação que não chega** (entrega falha, `5xx`, `429`) depende do pagamento. O que está em
@@ -673,7 +680,7 @@ apontada é apagada ou troca de chave, e memberships e planos não fazem nem uma
 | Contagem dos pagamentos sem desfecho e das divergências sem tratamento, e as métricas que as publicam | `PaymentsAwaitingAttentionGaugesIntegrationTest` |
 | Tratar em PostgreSQL real, executando os blocos do runbook: cada ato e cada recusa, atomicidade com a auditoria, registro que não se altera, grupos separados, nenhum acesso direto às tabelas, nenhum caminho para confirmar ou ativar, dois operadores ao mesmo tempo, corrida com a confirmação e com a criação de projetos (39) | `PaymentTreatmentIntegrationTest` |
 | O que cada role e cada função do operador podem, comparado com o aprovado | `OperatorAccessCatalogIntegrationTest`, `EffectivePrivilegeInventoryIntegrationTest` |
-| Quem enviou a notificação: as duas provas, sobre os bytes que chegaram, com chaves geradas pelo teste; o que se lê da mensagem; o que nunca vai para o log | `PagBankAuthenticityTest`, `PagBankMessageTest`, `PagBankNotificationControllerTest` |
+| Quem enviou a notificação: só a prova em vigor, sobre os bytes que chegaram, com chaves geradas pelo teste; o que se lê da mensagem; o que nunca vai para o log | `PagBankAuthenticityTest`, `PagBankMessageTest`, `PagBankNotificationControllerTest` |
 | Notificar por HTTP: recusa sem prova e sem pista, resposta igual com e sem pagamento, corpo de formulário assinado, tamanho, nenhum outro método ou endereço (17) | `PagBankNotificationHttpIntegrationTest` |
 | Notificar em PostgreSQL real: cobrança perdida encontrada e PRO ativado, cartão recusado que libera a organização, aviso que chega antes da resposta da criação, oito cópias simultâneas numa linha só, seis mensagens e seis rotinas ao mesmo tempo com uma ativação, segunda cobrança paga, dinheiro tardio, cobrança de outro pagamento, organização tirada da cobrança, cobrança ainda em decisão, consulta que falha, espera de um dia (48) | `PaymentNotificationIntegrationTest` |
 | Quem pode criar um contexto sem pessoa | `ModularMonolithArchitectureTest`, `ArchitectureRulesDetectionTest` |

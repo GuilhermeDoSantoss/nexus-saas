@@ -844,8 +844,8 @@ Os indicadores não mudam: nenhum item foi concluído.
 | Métrica por chamada ao provedor, aviso quando ninguém sabe se a cobrança existe, e a referência de cada cobrança no log antes de o banco gravá-la | A dúvida bloqueia a organização e pede alguém; e o provedor só responde por essa referência | `ObservedPaymentGateway`, [observabilidade](operations/OBSERVABILITY.md) |
 
 O contrato OpenAPI ganhou as duas rotas; nas existentes, só a descrição da auditoria mudou. Nenhuma migration.
-Fica um risco novo a decidir antes do provedor real, o `R-20`: trocar de meio sem perguntar se o Pix acabou de ser
-pago.
+Fica um risco novo a resolver antes do provedor real, o `R-20`: trocar de meio sem perguntar se o Pix acabou de ser
+pago. A correção foi aprovada em 2026-12-30 (`GOV-43`).
 Os indicadores não mudam: nenhum item foi concluído.
 
 ### 13.15 O que a confirmação mudou no backend (`PAY-04`)
@@ -934,7 +934,7 @@ nova. Falta a tela, que é do `WEB-09`. Os indicadores não mudam: só o aceite 
 
 | Mudança | Por quê | Onde |
 |---|---|---|
-| **Um endereço recebe o que o provedor avisa**, sem sessão nem token, e só aceita o que traz a prova oficial de origem, conferida sobre os bytes que chegaram | O aviso acelera a confirmação e, para uma cobrança cuja criação ficou sem resposta, é o único caminho automático | `PagBankNotificationController`, `PagBankAuthenticity`, sexta cadeia de segurança |
+| **Um endereço recebe o que o provedor avisa**, sem sessão nem token, e só aceita o que traz a prova oficial de origem, conferida sobre os bytes que chegaram, por um mecanismo só, nomeado na configuração | O aviso acelera a confirmação e, para uma cobrança cuja criação ficou sem resposta, é o único caminho automático | `PagBankNotificationController`, `PagBankAuthenticity`, sexta cadeia de segurança |
 | **A mensagem não decide nada.** Dela saem dois identificadores; a cobrança é anotada e a próxima consulta, antecipada | Um aviso forjado ou velho consegue, no máximo, uma pergunta. O endereço não chama o provedor | `DefaultReceivePaymentNotificationUseCase`, [pagamentos](architecture/PAYMENTS.md), seção 4.8 |
 | Uma tabela nova, por cobrança anunciada, e não por evento | A mensagem oficial não traz identificador de evento. A tabela `payment_events` planejada não existe mais no modelo | `payment_notifications`, `payments/payment-notifications.sql` |
 | **Mais duas funções restritas** localizam o pagamento, pela cobrança ou pelo nosso identificador | A organização vem da associação gravada na compra, e nunca da mensagem. Entram na mesma confirmação pendente da emenda ao ADR-013 | `lookup.payment_of_charge`, `lookup.payment_by_identifier`, [ADR-013](adr/ADR-013-lookup-function-ownership.md) |

@@ -389,7 +389,7 @@ memberships e convites.
 | Requisitos | FR-PAY-12, FR-PAY-14 |
 | Pré-condições | Requisição recebida no endpoint de notificações financeiras |
 | Fluxo principal | 1. Validar a autenticidade pelo mecanismo oficial do provedor, no adaptador, antes de qualquer consulta ao banco. 2. Extrair somente dois identificadores: o da cobrança no provedor e o nosso. 3. Localizar a cobrança interna e seu tenant por lookup restrito. 4. Numa transação do tenant, anotar a cobrança anunciada e antecipar a consulta que `ReconcilePaymentUseCase` faz. 5. Responder, sem chamar o provedor |
-| Alternativas | A1. Autenticidade inválida → rejeitada, nenhum estado alterado. A2. Cobrança desconhecida → contada e ignorada, com a mesma resposta de uma conhecida. A3. Notificação repetida → a mesma linha, sem efeito adicional. A4. Cinco cobranças de um pagamento já esperam resposta → a nova não é anotada. A5. Aviso de algo posterior à venda → aceito, contado e sem efeito: a mensagem não diz de qual cobrança se trata |
+| Alternativas | A1. Autenticidade inválida → rejeitada, nenhum estado alterado. A2. Cobrança desconhecida → contada e ignorada, com a mesma resposta de uma conhecida. A3. Notificação repetida → a mesma linha, sem efeito adicional. A4. Cinco cobranças de um pagamento já esperam resposta → a nova não é anotada. A5. Aviso de algo posterior à venda → contado e sem efeito, porque a mensagem não diz de qual cobrança se trata; sem prova de origem, rejeitado como os outros |
 | Regras de negócio | A notificação é apenas um gatilho; nunca é a evidência da confirmação. O tenant nunca vem do conteúdo da notificação |
 
 ### UC-PAY-05 — ConfirmPaymentUseCase

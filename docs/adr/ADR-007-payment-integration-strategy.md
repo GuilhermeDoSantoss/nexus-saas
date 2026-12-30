@@ -167,10 +167,11 @@ pagar o Pix, sem que a confirmação tenha chegado. Hoje o Pix é cancelado loca
 criada: se o cartão passar, o cliente pagou duas vezes, e o primeiro dinheiro vira divergência a devolver. A
 referência do Pix está gravada e a porta sabe consultá-la, então **a proposta é perguntar ao provedor antes de
 desistir**, fora de qualquer transação, e recusar a troca (`payment.in_progress`) quando ele não responder que o
-Pix continua sem pagamento. A proposta aguarda decisão do responsável (`R-20`) e **não** entrou na reconciliação do
-`PAY-06`. O que a reconciliação já garante é achar o dinheiro depois: um Pix cancelado continua a ser consultado até
-24 horas além da validade, e o pagamento vira divergência. Até o adapter real não há dinheiro em jogo: o único
-provedor é o simulado.
+Pix continua sem pagamento. **Aprovada pelo responsável em 2026-12-30, com garantias** (`R-20`, `GOV-43` no
+[checklist](../PROJECT_CHECKLIST.md#decisões-tomadas)), e ainda não implementada. A principal garantia: a resposta
+"pendente" não prova que a cobrança nunca será paga, então ela sozinha não libera uma nova. O que a reconciliação do
+`PAY-06` já garante é achar o dinheiro depois: um Pix cancelado continua a ser consultado até 24 horas além da validade, e
+o pagamento vira divergência. Até o adapter real não há dinheiro em jogo: o único provedor é o simulado.
 
 ### 6. Notificação é gatilho, não evidência
 
@@ -198,19 +199,21 @@ autenticidade, e nenhum deles é HMAC:
   `webhook` obtida no endpoint de chaves públicas. A própria página chama o primeiro de "modelo
   anterior" e orienta a não usar o token da conta no cálculo.
 
-O adapter implementará o mecanismo que a conta de sandbox efetivamente entregar, com preferência
-pelo modelo de chave pública, e rejeitará notificações sem assinatura válida. Qual dos dois
-acompanha as notificações configuradas por `notification_urls` **só pode ser confirmado em
+A documentação da API de Pedidos, a que usamos, aponta o primeiro; o segundo pertence à API de
+Notificação. A instalação declara **um** mecanismo, e notificação sem a prova dele é rejeitada: aceitar
+qualquer um dos dois deixaria a decisão com o mais fraco. Qual acompanha de fato as notificações
+configuradas por `notification_urls` **só pode ser confirmado em
 sandbox**. A fragilidade do modelo anterior (quem conhece o token forja a assinatura) é mais uma
 razão para manter a regra desta seção: a notificação dispara a consulta, não ativa o plano.
 
 Eventos posteriores ao pagamento (saldo disponível, devolução, cancelamento, retenção por
 disputa) chegam **na mesma URL em outro formato** (`notificationCode` e `notificationType`, sem
-JSON). O endpoint precisa aceitar esse corpo sem falhar; no P0 ele é registrado e respondido,
-sem efeito no plano (ADR-012).
+JSON). O endpoint reconhece esse corpo sem falhar; no P0 ele é contado e registrado, sem efeito no
+plano (ADR-012), e a resposta segue a mesma regra das outras mensagens: sem prova, `401`.
 
-**Como ficou (`PAY-05`, 2026-12-30).** Os dois mecanismos estão implementados, e cada um só vale com a sua credencial
-configurada; sem nenhuma, toda notificação é recusada com `401`. Cinco pontos do desenho acima ficaram mais precisos:
+**Como ficou (`PAY-05`, 2026-12-30).** Os dois mecanismos estão implementados, e vale só o que
+`NEXUS_PAGBANK_NOTIFICATION_PROOF` nomeia; o padrão é nenhum, e toda notificação é recusada com `401`. Escolher um sem a
+credencial dele impede a aplicação de subir. Cinco pontos do desenho acima ficaram mais precisos:
 
 - **O endpoint não consulta o provedor.** Ele anota a cobrança anunciada e antecipa a consulta que a rotina de
   reconciliação faz (seção 8). Consultar dentro da requisição faria a resposta esperar por quem a enviou, e uma rajada de mensagens viraria
@@ -512,7 +515,7 @@ desenho do Nexus. **Não localizado** = procurado nas páginas indicadas e ausen
 | SDK de proteção dos dados do cartão | Fato: script `pagseguro.min.js` servido de `assets.pagseguro.com.br`; `PagSeguro.encryptCard({publicKey, holder, number, expMonth, expYear, securityCode})` devolve `encryptedCard`, `hasErrors` e `errors`; cifragem RSA local. Chave pública criada por `POST /public-keys` com `type: card`; no sandbox a chave é a mesma para todas as contas; troca só após 7 dias, com a anterior válida por mais 7. Cartão cifrado: uso único, 48 horas, somente na conta dona da chave | [R3], [R4], [R6], [R10], [R30] | O backend entrega a chave pública ao frontend por endpoint próprio; nada de cartão trafega em claro pelo Nexus. Nova tentativa exige cifrar de novo | Versão fixa ou verificação de integridade do script: não localizado (o caminho publicado contém `rc`). Risco de cadeia de suprimentos a tratar na estratégia de segurança |
 | Idempotência | Fato: o guia geral afirma que a chave de idempotência vai em um header e que repetir a requisição com a mesma chave devolve a mesma resposta. O header `x-idempotency-key` (até 200 caracteres alfanuméricos, eficácia garantida por 48 horas) está declarado nas referências de Pagamentos Recorrentes. A lista de erros da API de Pedidos inclui `40005 idempotency_key_in_use` (`409`) | [R3], [R21], [R22], [R31] | A chave do provedor deriva do identificador do pagamento, persistido antes da chamada; o tratamento de `409` faz parte da recuperação | **Parcial:** a referência de `POST /orders` não declara o header, e as descrições divergem (mesma resposta versus `409` ou requisição não processada). Provar em sandbox |
 | Webhooks | Fato: `notification_urls` no pedido (aceita uma URL; HTTPS recomendado); o PagBank envia `POST` a cada mudança de estado, com o mesmo payload da resposta síncrona; headers `x-product-origin` (`ORDER` ou `CHECKOUT`) e `x-product-id`. Eventos pós-transacionais chegam na mesma URL em formato de formulário (`notificationCode`, `notificationType`) e exigem consulta a uma API legada em XML. A API de Notificação (preferências) oferece os eventos `ORDER.CHARGE`, `CHARGEBACK`, `CANCELLATION` e `ENROLLMENT` | [R17], [R20] | O payload identifica pedido, `reference_id` e cobrança, o que basta para disparar a consulta. O endpoint tolera corpo não JSON | Política de reenvio, código de resposta esperado e prazo: não localizados. A API legada recebe o token na query string: não usar no P0 |
-| Autenticidade das notificações | Fato: dois mecanismos. Anterior: header `x-authenticity-token` = hexadecimal de `SHA-256("{token}-{payload}")`, com o corpo sem reformatação. Novo: header `x-payload-signature` com uma ou mais assinaturas `SHA256withECDSA` em Base64 sobre o corpo bruto, validadas com a chave pública `type=webhook`; basta uma válida; rotação possível após 7 dias | [R17], [R18], [R19] | Validação sobre o corpo bruto, comparação em tempo constante, rejeição sem assinatura válida. Nenhum HMAC | Qual mecanismo acompanha notificações de `notification_urls` no sandbox: provar em sandbox. A página do modelo novo contém nota editorial pedindo confirmação da URL de produção do endpoint de chaves, e o caminho difere entre páginas (`/public-keys?type=webhook` e `/public-keys/{type}`) |
+| Autenticidade das notificações | Fato: dois mecanismos. Anterior: header `x-authenticity-token` = hexadecimal de `SHA-256("{token}-{payload}")`, com o corpo sem reformatação. Novo: header `x-payload-signature` com uma ou mais assinaturas `SHA256withECDSA` em Base64 sobre o corpo bruto, validadas com a chave pública `type=webhook`; basta uma válida; rotação possível após 7 dias | [R17], [R18], [R19] | Validação sobre o corpo bruto, comparação em tempo constante, um mecanismo em vigor por instalação e rejeição sem a prova dele. Nenhum HMAC | Qual mecanismo acompanha notificações de `notification_urls` no sandbox: provar em sandbox. A página do modelo novo contém nota editorial pedindo confirmação da URL de produção do endpoint de chaves, e o caminho difere entre páginas (`/public-keys?type=webhook` e `/public-keys/{type}`) |
 | Consulta de cobranças | Fato: `GET /orders/{order_id}`, `GET /orders?charge_id={charge_id}` e `GET /charges/{charge_id}`, com `Bearer`. Recursos consultáveis por até 36 meses; depois, `404` | [R13], [R14], [R15], [R28] | A confirmação consulta o pedido ou a cobrança pelo identificador do provedor, persistido na segunda transação | Consulta por `reference_id`: não localizada |
 | Estados financeiros | Fato: `charges[].status` assume `AUTHORIZED`, `PAID`, `IN_ANALYSIS`, `DECLINED`, `CANCELED` e `WAITING`. A página do objeto não descreve estado no nível do pedido. Devolução parcial não altera o estado; a devolução total leva a `CANCELED` | [R6], [R8], [R17] | Tabela de correspondência na seção 4 | Não há estado de expiração nem de estorno; ambos são derivados (expiração: seção 4; estorno: ADR-012) |
 | Limitações do sandbox | Fato: todas as contas novas nascem no sandbox; token obtido no Portal do Desenvolvedor. Simulador de Pix decide o cenário **pelo valor**: até R$ 100,00 pago na hora; de R$ 100,01 a R$ 200,00 pago após 5 minutos; de R$ 200,01 a R$ 300,00 aguardando; de R$ 300,01 a R$ 400,00 recusado; acima de R$ 400,00 aguardando. Dez cartões de teste (um aprovado e um negado para cada uma de cinco bandeiras, entre elas Visa, Mastercard, Elo e Hiper) valem em `/orders` e no pagamento de pedido; não há cartão de teste específico de débito nessa página. Casos de 3DS dependem de pares cartão e valor. Produção exige homologação obrigatória, com envio de requisições e respostas e prazo de até 4 dias úteis | [R24], [R25], [R26], [R27], [R29], [R11] | Com o preço proposto do PRO (R$ 49,90) o Pix de sandbox é sempre pago na hora. Cobrir pendente, recusado e os casos de 3DS exige **valores de teste diferentes do preço do catálogo**, por configuração explícita restrita ao perfil de homologação e registrada na evidência | Expiração de Pix e pagamento tardio: sem simulação documentada. Reenvio de notificações é citado, mas sem descrição do procedimento. Limites de requisições (`429`) dependem do perfil da conta e não são publicados |

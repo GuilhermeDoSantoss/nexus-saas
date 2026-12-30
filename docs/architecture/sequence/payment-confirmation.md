@@ -14,7 +14,7 @@
 Status: implementado com o provedor simulado, em 2026-12-30. O `PAY-04` fez a transação da seção 3, o `PAY-06` a rotina
 da seção 2 e o `PAY-05` a recepção da seção 1 ([pagamentos](../PAYMENTS.md), seções 4 e 5). As decisões são do
 [ADR-007](../../adr/ADR-007-payment-integration-strategy.md), da `GOV-38` e da `GOV-39`. Falta o adapter do PagBank
-(`PAY-07`): até lá, nenhuma notificação real pode chegar, e sem chave nem token configurados toda mensagem é recusada.
+(`PAY-07`): até lá, nenhuma notificação real pode chegar, e sem um mecanismo de prova configurado toda mensagem é recusada.
 
 ## 1. A notificação provoca a consulta
 
@@ -30,13 +30,13 @@ sequenceDiagram
     participant DB as PostgreSQL
 
     P->>W: POST /webhooks/payments/pagbank
-    alt Evento posterior à venda - notificationCode e notificationType
-        W-->>P: 204 - contado e registrado, sem efeito
-    else Notificação de um pedido
-        W->>W: Prova oficial de quem enviou, sobre os bytes que chegaram
-        alt Sem prova
-            W-->>P: 401 - nenhum pagamento é procurado
-        else Autêntica
+    W->>W: Prova oficial de quem enviou, sobre os bytes que chegaram
+    alt Sem prova
+        W-->>P: 401 - nenhum pagamento é procurado
+    else Autêntica
+        alt Evento posterior à venda - notificationCode e notificationType
+            W-->>P: 204 - contado e registrado, sem efeito
+        else Notificação de um pedido
             W->>W: Lê só dois identificadores: o da cobrança e o nosso
             W->>UC: Cobrança e, se veio, o nosso identificador
             UC->>DB: Lookup restrito pela cobrança e, se ela ainda é<br/>desconhecida aqui, pelo nosso identificador
@@ -185,8 +185,9 @@ sequenceDiagram
 - **Quem recebe não consulta.** O provedor não espera por ele mesmo, uma rajada de mensagens não vira uma rajada de
   consultas, e a repetição da mesma mensagem é uma pergunta só.
 - **Autenticidade pelo mecanismo oficial.** A verificação usa o mecanismo documentado pelo
-  provedor. Não se inventa um esquema de assinatura. Os eventos posteriores à venda (saldo disponível, contestação,
-  cancelamento) chegam ao mesmo endereço em um formato sem prova documentada, e por isso não têm efeito nenhum.
+  provedor, e só o que a instalação escolheu. Não se inventa um esquema de assinatura. Os eventos posteriores à venda
+  (saldo disponível, contestação, cancelamento) chegam ao mesmo endereço em um formato sem prova documentada: precisam da
+  mesma prova que os outros, são contados com ou sem ela, e não têm efeito nenhum.
 - **Tenant vem do banco.** A organização é a do pagamento encontrado pela cobrança ou, se ela ainda é desconhecida,
   pelo identificador que nós demos ao provedor. Nenhum tenant informado na notificação é usado.
 - **Lookup restrito.** Duas funções, cada uma por um valor exato, devolvem apenas `tenant_id` e `payment_id`; não
