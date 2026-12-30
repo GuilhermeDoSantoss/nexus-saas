@@ -33,7 +33,7 @@
 | LUME-FR-09 Arquivar e liberar quota | PRJ, ENT | Arquivamento preserva histórico e reduz o consumo de projetos ativos | P0 | UAT-LUME-11 |
 | LUME-FR-10 Painel com indicadores reais | WEB | Dashboard com projetos ativos, tarefas pendentes, atrasadas e concluídas, membros, quota, plano e atividades recentes, conforme o papel (`WEB-05`) | P0 | UAT-LUME-12 |
 | LUME-FR-11 Contato do cliente em leitura | ACC, PRJ | Papel VIEWER atribuído a um projeto | P0 (com restrição — ver 4) | UAT-LUME-13 |
-| LUME-FR-12 Prazo por tarefa e alerta | TSK | Não previsto no modelo de tarefas | Decisão pendente | — |
+| LUME-FR-12 Prazo por tarefa e alerta | TSK | Prazo opcional por tarefa e contagem das atrasadas no painel (`GOV-13`, `WEB-05`); alerta não previsto | P0 (prazo); alerta não atendido — ver 4 | — (sem caso de UAT) |
 | LUME-FR-13 Importar a planilha | IMP | Importação CSV com dry-run e relatório | P1 | — (fora do UAT do P0) |
 | LUME-FR-14 Convite chega ao destinatário | ACC | Mecanismo de disponibilização do convite em demonstração, a documentar | P0 | UAT-LUME-02 |
 | LUME-NFR-01 Isolamento de outras organizações | ISO | Isolamento em camadas: autorização por membership + Row-Level Security | P0 | UAT-LUME-14 |
@@ -52,7 +52,7 @@
 | VERT-FR-04 Auditoria consultável | AUD | Consulta paginada da trilha por OWNER e ADMIN | P0 | UAT-VERT-04 |
 | VERT-FR-05 Um projeto por contrato com equipe | PRJ | Projeto por contrato; equipe atribuída pelo coordenador | P0 | UAT-VERT-05 |
 | VERT-FR-06 Sem sobrescrita em edição concorrente | PRJ, TSK, API | `ETag` e `If-Match`; conflito responde `412` | P0 | UAT-VERT-06 |
-| VERT-FR-07 SGC cria e consulta por API | API, IAM | API de integração `/api/v1` com Client Credentials | P0 | UAT-VERT-07 |
+| VERT-FR-07 SGC cria e consulta por API | API, IAM | API de integração `/api/v1` com Client Credentials, somente leitura | P0 (consulta); criação não atendida no P0 (`GOV-34`) — ver 4 | UAT-VERT-07 |
 | VERT-FR-08 Credencial restrita ao tenant e aos escopos | IAM, ISO | Service principal vinculado ao tenant; validação de emissor, audiência e escopos | P0 | UAT-VERT-08 |
 | VERT-FR-09 PRO com cartão corporativo | PAY, ENT | Checkout com crédito à vista; débito com autenticação 3DS | P0 | UAT-VERT-09, UAT-VERT-10 |
 | VERT-FR-10 Recusa preserva plano; histórico | PAY | Estado de recusa sem efeito na assinatura; histórico de pagamentos | P0 | UAT-VERT-11 |
@@ -82,7 +82,8 @@
 | VERT-FR-14 / LUME-FR-13 Importação | Importação CSV é P1 | Migração manual | Migrar somente projetos ativos e tarefas abertas; histórico permanece na planilha em leitura | P1 |
 | VERT-FR-18 Notificação ao SGC | Webhooks de saída são P1 | Status no SGC com atraso | Consulta periódica pela API, respeitando o limite de requisições | P1 |
 | VERT-FR-19 Comprovante fiscal | Emissão fiscal não faz parte do produto | Controller sem documento fiscal | Histórico de pagamentos como comprovante de contratação em ambiente de demonstração | Fora de escopo; registrar como limitação |
-| LUME-FR-12 Prazo por tarefa | O modelo de tarefas proposto não tem data de entrega | A dor principal da agência fica parcialmente fora do produto | Prazo no título ou na descrição da tarefa | Decisão de produto pendente |
+| VERT-FR-07 Criação de projetos e tarefas pelo SGC (a consulta é atendida) | A API de integração é somente leitura no P0 (`GOV-34`) | Ordens de serviço continuam digitadas no Nexus | Coordenador cria a tarefa com o número da ordem no título; o SGC consulta o estado | **Não atendido no P0 (`GOV-34`)**; confirmado pelo responsável em `GOV-45` |
+| LUME-FR-12 Alerta de atraso (o prazo é atendido) | O prazo por tarefa não gera notificação nem lembrete (`GOV-13`) | Ninguém é avisado de um prazo vencido | Acompanhar as tarefas atrasadas no painel | Não previsto; feedback de produto |
 | LUME-FR-11 Leitura pelo contato do cliente (restrição) | VIEWER enxerga o projeto atribuído inteiro | Tarefas internas visíveis ao cliente da agência | Usar VIEWER externo só em projetos sem conteúdo sensível, até decisão | Decisão de produto pendente |
 | Papel por projeto (Vértice Q6) | O papel vale para a organização inteira | Coordenador que executa em outro contrato mantém poderes de MANAGER | Aceitar o papel mais alto; restringir pela atribuição ao projeto | Avaliar em ABAC (P2) |
 | Renovação do PRO (Lume Q4) | Contratação por período, sem renovação automática | Retorno ao limite FREE com projetos acima da quota | Lembrete operacional de recontratação | Feedback de produto |
@@ -91,9 +92,11 @@
 
 1. **O P0 atende ao núcleo das duas organizações**: isolamento, papéis, projetos, tarefas, quota
    e contratação. Nenhuma lacuna impede o piloto.
-2. **As lacunas concentram-se na Vértice** e em governança (papel financeiro, auditor, SSO). Um
-   cliente com esse perfil adota com restrições documentadas; convém tratá-las no kick-off.
-3. **O prazo por tarefa é a lacuna mais barata de fechar e a mais sentida pela agência.**
-   Recomenda-se decisão de produto antes da implementação de tarefas.
-4. **A integração M2M depende de três definições ainda abertas** (escopos, idempotência em
-   criação, limite de requisições). Sem elas, o conector do SGC não deve começar.
+2. **As lacunas concentram-se na Vértice**: governança (papel financeiro, auditor, SSO) e a criação
+   de tarefas pelo SGC. Um cliente com esse perfil adota com restrições documentadas; convém
+   tratá-las no kick-off.
+3. **O prazo por tarefa, a dor mais sentida pela agência, é atendido** (`GOV-13`). Falta o alerta de
+   atraso, que não está previsto.
+4. **A integração M2M é somente leitura no P0** (`GOV-34`), com escopos e limite de requisições
+   definidos: o conector do SGC pode começar pela consulta. A criação de tarefas, e com ela a
+   idempotência, fica fora do P0 por decisão do responsável (`GOV-45`).

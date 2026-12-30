@@ -4,20 +4,24 @@
 > tenant root. The organization is identified by `TenantId` (one value, no mapping). Name and slug
 > are value objects whose rules the database repeats in `CHECK` constraints, proven equal by a
 > parity test. The table is isolated by Row-Level Security on its own `id` with the canonical
-> policy; the runtime role can only read its own organization and insert `(id, slug, name)`. Slug
+> policy; the runtime role can only read its own organization, insert `(id, slug, name)` and, since
+> `ORG-03`, change its name and version. Slug
 > uniqueness is decided by a unique constraint, never by a prior read. The tenant isolation catalog
-> accepts this table only through a nominal declaration. No use case, endpoint or provisioning flow
-> exists yet: creating an organization end to end is `ORG-02`.
+> accepts this table only through a nominal declaration. The use cases came later: creation is
+> `ORG-02`, reading and renaming `ORG-03`, suspension `ORG-04`.
 
-**Estado:** implementado, testado e **integrado** na `main` (PRs 28 e 29, `69dbf07`, CI e CodeQL verdes); aceito pelo responsável em 2026-12-21. Não há use
-case, endpoint, tela nem provisionamento: o código cria e lê organizações apenas pelo repositório,
-dentro de uma transação de tenant. A criação de uma organização pelo usuário é o `ORG-02`.
+**Estado:** implementado, testado e **integrado** na `main` (PRs 28 e 29, `69dbf07`, CI e CodeQL verdes); aceito pelo responsável em 2026-12-21.
+Este documento descreve o
+agregado e a tabela. Os casos de uso vieram depois: criar pelo usuário
+([provisionamento](ORGANIZATION_PROVISIONING.md), `ORG-02`), ler e alterar o nome
+([espaço de trabalho](ORGANIZATION_WORKSPACE.md), `ORG-03`) e suspender
+([suspensão](ORGANIZATION_SUSPENSION.md), `ORG-04`).
 
 <p align="center">
   <a href="diagrams/rendered/38-organization-concepts.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="diagrams/rendered/38-organization-concepts.dark.svg">
-      <img src="diagrams/rendered/38-organization-concepts.light.svg" width="900" alt="Conceitos separados. Identidade é a pessoa, global, na tabela identities. Organização é o tenant, na tabela tenants, isolada pela própria chave. Membership liga uma identidade a uma organização com um papel, na tabela memberships. Permissão é a matriz de papéis do módulo access. Plano é o catálogo global do módulo entitlements, ainda não existe.">
+      <img src="diagrams/rendered/38-organization-concepts.light.svg" width="900" alt="Conceitos separados. Identidade é a pessoa, global, na tabela identities. Organização é o tenant, na tabela tenants, isolada pela própria chave. Membership liga uma identidade a uma organização com um papel, na tabela memberships. Permissão é a matriz de papéis do módulo access. Plano é o catálogo global do módulo entitlements, com o período FREE que cada organização recebe ao ser criada.">
     </picture>
   </a>
 </p>
@@ -29,10 +33,10 @@ Fonte e variantes da imagem: [índice dos diagramas](diagrams/README.md), visão
 | Conceito | O que é | Onde vive | Estado |
 |---|---|---|---|
 | Identidade | A pessoa, como o provedor de identidade a nomeia (issuer, subject) | `identities` (global) | Implementada (`IAM-04`) |
-| **Organização** | A empresa cliente e a unidade de isolamento dos dados (o tenant) | `tenants` (raiz do tenant) | **Este PR** (`ORG-01`) |
+| **Organização** | A empresa cliente e a unidade de isolamento dos dados (o tenant) | `tenants` (raiz do tenant) | **Implementada** (`ORG-01`, este documento) |
 | Membership | O vínculo de uma identidade com uma organização, com um papel | `memberships` (tenant-scoped) | Implementada (`ORG-06`, [memberships](MEMBERSHIPS.md)) |
 | Permissão | O que cada papel pode fazer, avaliado no backend | Matriz do módulo `access` | Implementada (`ACC-01`, [autorização por papel](AUTHORIZATION.md)) |
-| Plano | O catálogo FREE/PRO e a assinatura da organização | `plans` (global), `subscriptions` | Pendente (`ENT-01`) |
+| Plano | O catálogo FREE/PRO e a assinatura da organização | `plans` (global), `subscriptions` | Implementado (`ENT-01`, [planos](ENTITLEMENTS.md)) |
 
 Uma organização **não concede nada sozinha**: existir não dá acesso a ninguém. Uma pessoa que
 trabalha para três organizações é uma identidade e três memberships. Por isso a organização não
@@ -72,7 +76,8 @@ Decisões e por quê:
   nem membership revogada, nem identidade desativada. Quem suspende e o que a suspensão bloqueia é
   o `GOV-21`, implementado no `ORG-04` ([suspensão](ORGANIZATION_SUSPENSION.md)).
 
-Erros publicados (nenhum é observável em HTTP ainda; ver o [catálogo de erros](../api/ERROR_CATALOG.md)):
+Erros publicados (os três primeiros respondem por HTTP na criação ou na alteração do nome; o último
+não, porque a suspensão não tem rota; ver o [catálogo de erros](../api/ERROR_CATALOG.md)):
 
 | `code` | Categoria | Quando |
 |---|---|---|
@@ -95,6 +100,9 @@ Changeset `db/changelog/organizations/tenants.sql`, aplicado depois de `identiti
 | `status` | `text` | `DEFAULT 'ACTIVE'`; `CHECK (status IN ('ACTIVE','SUSPENDED'))` |
 | `version` | `bigint` | `DEFAULT 0`; `CHECK (version >= 0)` |
 | `created_at` | `timestamptz` | `DEFAULT now()`; definida pelo banco, nunca pelo chamador |
+
+O `ORG-04` acrescentou `suspended_at` e `suspension_reason`, presentes juntas e só enquanto a
+organização está suspensa ([suspensão](ORGANIZATION_SUSPENSION.md)).
 
 Índices: só os das constraints (`tenants_pkey`, `tenants_slug_key`). Nenhum índice redundante.
 
@@ -140,6 +148,7 @@ GRANT SELECT (name, slug) ON public.tenants TO nexus_lookup;
 |---|---|---|
 | `nexus_app` | Ler a própria organização; inserir `(id, slug, name)` quando a transação está ligada àquele `id`; alterar `name` e `version` da própria organização (`ORG-03`) | Ver ou alterar outra organização; criar outra que não a do contexto; `UPDATE` de `id`, `slug`, `status` ou `created_at`; `DELETE`, `TRUNCATE`; escolher `status`, `version` ou `created_at` ao inserir |
 | `nexus_lookup` | `SELECT (id, status, name, slug)`, só para as funções de memberships (`ORG-06`) e de organizações da pessoa (`ORG-03`), declaradas e verificadas | Qualquer outra coluna (versão, datas) e qualquer escrita |
+| `nexus_lifecycle` | Dona, sem login, das funções de suspensão (`ORG-04`): ler e alterar o estado e a suspensão da organização da transação, pela policy `tenants_lifecycle` ([suspensão](ORGANIZATION_SUSPENSION.md)) | Nome, slug, inserir ou apagar |
 | `PUBLIC` | Nada | Qualquer acesso |
 
 Como uma organização nova é gravada: o chamador gera o `TenantId`, abre a transação de tenant
@@ -149,10 +158,10 @@ falha (`22P02`) em vez de casar com algo.
 
 **Resolvido no `ORG-02`** ([provisionamento](ORGANIZATION_PROVISIONING.md), seção 2) com a estratégia
 da seção 4.1, sem ADR novo. O problema era este: só o módulo `access` cria `TenantContext`, e o faz
-depois de validar a membership. No provisionamento a membership ainda não existe. O `ORG-02` precisa de uma
+depois de validar a membership. No provisionamento a membership ainda não existe. O `ORG-02` precisava de uma
 forma, dentro de `access`, de abrir o contexto de um tenant **recém-gerado** para a identidade
-autenticada, sem que isso sirva para entrar em um tenant existente. Isso é desenho do `ORG-02`, não
-deste PR; a estratégia recomendada está na seção 4.1.
+autenticada, sem que isso servisse para entrar em um tenant existente. A estratégia
+recomendada está na seção 4.1.
 
 ### 4.1 Primeira organização sem membership: estratégia recomendada para o `ORG-02`
 
@@ -182,14 +191,16 @@ resíduo; o contexto de provisionamento não lê nenhuma outra organização.
 `TenantIsolationCatalog` trata toda tabela sem `tenant_id` como global e exige declaração. `tenants`
 não é global, então recebeu uma regra **nominal** (`TenantRootDeclaration.APPLICATION`): exatamente
 uma tabela, pelo nome, com exatamente estes grants da runtime (`SELECT`, `INSERT(id)`,
-`INSERT(slug)`, `INSERT(name)`).
+`INSERT(slug)`, `INSERT(name)` e, desde o `ORG-03`, `UPDATE(name)` e `UPDATE(version)`). O que
+`nexus_lookup` e `nexus_lifecycle` leem ou alteram está em `ApprovedLookupAccess` e
+`ApprovedOperatorAccess`.
 
 | Regra | O que detecta |
 |---|---|
 | `RLS_NOT_ENABLED`, `RLS_NOT_FORCED`, `OWNER_NOT_MIGRATION_ROLE` | As mesmas proteções de toda tabela tenant-scoped |
 | `MISSING_TENANT_POLICY`, `NON_CANONICAL_TENANT_POLICY` | Policy ausente, sem `WITH CHECK`, para `PUBLIC`, permissiva a mais ou com condição que não isola |
-| `RUNTIME_PRIVILEGE_NOT_ALLOWED` | Qualquer grant da runtime fora da declaração: `UPDATE`, `DELETE`, `TRUNCATE`, `INSERT(status)` |
-| `PRIVILEGE_GRANTED_TO_PUBLIC`, `PRIVILEGE_FOR_UNEXPECTED_ROLE` | Grant para `PUBLIC` ou para outra role, inclusive `nexus_lookup` |
+| `RUNTIME_PRIVILEGE_NOT_ALLOWED` | Qualquer grant da runtime fora da declaração: `UPDATE` da tabela ou de outra coluna, `DELETE`, `TRUNCATE`, `INSERT(status)` |
+| `PRIVILEGE_GRANTED_TO_PUBLIC`, `PRIVILEGE_FOR_UNEXPECTED_ROLE` | Grant para `PUBLIC` ou para outra role, inclusive `nexus_lookup`, fora do que essas declarações aprovam |
 | `TENANT_ROOT_WITH_TENANT_ID` | Raiz com coluna `tenant_id` (identificador duplicado) |
 | `TENANT_ROOT_KEY_NOT_ID` | Chave que não é exatamente `(id uuid)`: composta, em outra coluna ou de outro tipo |
 | `TENANT_ROOT_DECLARED_GLOBAL` | A raiz também declarada como global |
@@ -235,7 +246,7 @@ esperada, e nada para a tabela conforme.
 - **Caracteres invisíveis sem efeito de direção**, como U+200B, são aceitos nos dois lados. Dois
   nomes podem parecer iguais; o nome não é único nem autoriza nada, então o risco é de exibição.
   Análise de 2026-12-21 (seção 7.1).
-- **Contexto de provisionamento** ainda não existe (seção 4). Até o `ORG-02`, só testes criam
+- **Contexto de provisionamento**: resolvido no `ORG-02` (seção 4). Até então, só testes criavam
   organizações.
 
 ### 7.1 Caracteres invisíveis no nome: análise e recomendação

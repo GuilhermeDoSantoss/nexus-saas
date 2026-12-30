@@ -69,7 +69,7 @@ Gera, com permissão `0600` e só depois de completos:
 
 | Arquivo | Conteúdo |
 |---|---|
-| `nexus-<UTC>.dump` | `pg_dump` em formato custom do banco inteiro: schemas `public` e `lookup` e os privilégios padrão da role de migrations |
+| `nexus-<UTC>.dump` | `pg_dump` em formato custom do banco inteiro: schemas `public`, `lookup` e `identity_profile` e os privilégios padrão da role de migrations |
 | `nexus-<UTC>.sha256` | Checksum do dump |
 | `nexus-<UTC>.manifest` | Identificador do cluster de origem, versão, horário de início (o ponto de recuperação), duração e tamanho |
 | `nexus-<UTC>.catalog` | Impressão digital do catálogo: donos, grants (inclusive por coluna), RLS e `FORCE`, policies, funções de lookup, triggers e se estão habilitados, constraints, índices, atributos e membros das roles |
@@ -81,10 +81,15 @@ dados de clientes e não pode estar a um `git add` de ser publicado.
 ### 2. Destino novo e provisionado
 
 Um PostgreSQL novo, da mesma versão ou mais nova, provisionado pelo mesmo
-`infra/postgres/init/10-provision-roles.sh` de um ambiente novo: roles `nexus_migrator`,
-`nexus_app` e `nexus_lookup` e schemas `public` e `lookup` com dono `nexus_migrator`. As roles
-nunca vêm do dump: são objetos do cluster, e seus atributos (sem superusuário, sem `BYPASSRLS`)
-ficam sob controle do script de provisionamento.
+`infra/postgres/init/10-provision-roles.sh` de um ambiente novo: as oito roles do script e os schemas
+`public`, `lookup` e `identity_profile`, com dono `nexus_migrator`. A restauração confere cada um e
+recusa o destino a que falte algum. As roles nunca vêm do dump: são objetos do cluster, e seus
+atributos (sem superusuário, sem `BYPASSRLS`) ficam sob controle do script de provisionamento.
+
+Os logins individuais dos operadores também são objetos do cluster e não estão no script nem no dump.
+A comparação de catálogo os deixa de fora. Depois da restauração, cada operador que continuar
+autorizado é cadastrado de novo com um login novo, e o antigo é desativado, como descreve o runbook de
+[suspensão](organization-suspension.md). O histórico do que cada um fez volta com os dados.
 
 ### 3. Restauração
 
@@ -125,8 +130,8 @@ PGPASSWORD=<senha do administrador> NEXUS_DB_APP_PASSWORD=<senha da role de runt
 
 Reprova o banco restaurado se qualquer item falhar:
 
-1. Catálogo idêntico ao do backup (161 fatos no laboratório, com as tabelas de planos, consumo,
-   auditoria e idempotência, as quatro funções de lookup e os triggers da auditoria).
+1. Catálogo idêntico ao do backup (547 fatos no laboratório de 2026-12-30: tabelas, policies, grants,
+   funções restritas, triggers, constraints e roles).
 2. Dados idênticos: contagem e checksum por tabela, histórico do Liquibase incluído.
 3. Isolamento testado **como `nexus_app`**: sem contexto, nenhuma organização; com o contexto de
    cada organização, só ela; contexto malformado falha; `identities` ilegível diretamente; sem
@@ -161,7 +166,7 @@ reconciliação começa a consultar o provedor pelos pagamentos sem desfecho e a
 de ser igual ao backup. É o que se quer numa recuperação de verdade: os pagamentos feitos depois do backup não
 voltam, mas os que estavam em aberto, com a cobrança conhecida, se resolvem sozinhos. Numa cópia para estudo ou
 comparação, suba a aplicação com `NEXUS_PAYMENTS_RECONCILIATION_ENABLED=false` e
-`NEXUS_ENTITLEMENTS_EXPIRATION_ENABLED=false`. A primeira rotina só consulta: nunca cria cobrança. A segunda grava na
+`NEXUS_ENTITLEMENTS_EXPIRATION_ENABLED=false` (no Compose, no `.env`). A primeira rotina só consulta: nunca cria cobrança. A segunda grava na
 auditoria o fim dos períodos PRO que acabaram entre o backup e a restauração; o plano dessas organizações já é o FREE
 sem ela.
 

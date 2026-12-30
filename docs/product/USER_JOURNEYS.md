@@ -4,10 +4,14 @@
 > requirements they exercise: first access and organization onboarding, inviting and accepting,
 > creating projects and tasks, switching organization, hitting the FREE limit, upgrading to PRO
 > (Pix, debit with 3DS, credit), a revoked member, and an integrator calling the API. The journeys
-> describe intended behaviour; none has been executed yet and the organizations are fictitious.
+> describe intended behaviour. Automated tests cover parts of them against the real environment; no
+> real user has gone through any of them, and the organizations are fictitious.
 
-Status: **proposta**. As jornadas descrevem o comportamento pretendido; nenhuma foi executada. As
-organizações Agência Lume Digital (`lume-digital`) e Vértice Serviços Empresariais
+Status: **proposta**. As jornadas descrevem o comportamento pretendido. Testes de navegador
+automatizados percorrem partes delas contra o ambiente real (`frontend/tests/e2e/runtime/`; resultados
+no [checklist](../PROJECT_CHECKLIST.md)). Nenhuma foi feita por um usuário real, e a
+[homologação](../fde/HOMOLOGATION_PLAN.md) ainda não foi executada. As organizações Agência Lume
+Digital (`lume-digital`) e Vértice Serviços Empresariais
 (`vertice-servicos`) são **fictícias** e todos os dados são **sintéticos**.
 
 Relacionados: [PRD](PRD.md) · [Personas](PERSONAS.md) · [Casos de uso](USE_CASES.md) ·
@@ -95,7 +99,7 @@ sequenceDiagram
 |---|---|---|
 | 1 | OWNER/ADMIN informa destinatário e papel | Convite `PENDING` com expiração; token mostrado uma vez |
 | 2 | Entrega o link ao convidado | No P0 a entrega ocorre fora da plataforma (suposição A8 do PRD) |
-| 3 | Convidado autentica e aceita | Membership ativa no tenant do convite |
+| 3 | Convidado autentica, com o e-mail do convite já verificado no provedor de identidade, e aceita | Membership ativa no tenant do convite |
 | 4 | Convidado entra na organização | Vê apenas o que o papel permite |
 
 **Caminhos negativos**
@@ -107,8 +111,9 @@ sequenceDiagram
 | Convite revogado | Aceite recusado |
 | Convite já usado | Aceite recusado; nenhuma membership adicional |
 | Identidade diferente do destinatário tenta aceitar | Aceite recusado |
+| E-mail do convidado não verificado pelo provedor de identidade | `403`; a tela pede para confirmar o e-mail e abrir o link de novo (`GOV-30`) |
 | Duas abas aceitam ao mesmo tempo | Exatamente um aceite tem sucesso |
-| Destinatário já é membro ativo | Operação recusada sem alterar o papel existente |
+| Destinatário já é membro ativo | O convite pode ser criado; o aceite é recusado sem alterar o papel existente |
 | Token em logs ou auditoria | Nunca; apenas o hash é persistido |
 
 **Métrica:** taxa de aceite de convites.
@@ -148,7 +153,7 @@ flowchart LR
 | Duas pessoas editam a mesma tarefa | A segunda recebe `412`; a interface oferece recarregar |
 | MEMBER tenta alterar tarefa de outra pessoa | `403` |
 | MEMBER tenta reatribuir a tarefa | `403` |
-| Transição inválida (`TODO` → `DONE`) | Recusada com mensagem indicando as transições possíveis |
+| Transição inválida (`TODO` → `DONE`) | A interface só oferece as transições possíveis; um pedido direto recebe `409` e nada muda |
 | Responsável não é membro do projeto | Recusado |
 | Projeto arquivado recebe nova tarefa | `409` |
 | Usuário abre URL de projeto em que não está atribuído | `404` |
@@ -324,7 +329,7 @@ sequenceDiagram
 | Membro removido pertence a outra organização | Continua acessando a outra normalmente |
 | Tentativa de remover o último OWNER | Recusada com `409` |
 | ADMIN tenta remover OWNER | `403` (ADMIN remove membros não-owner, inclusive outro ADMIN; `GOV-16`) |
-| Tarefas do membro removido | Proposta: ficam sem responsável e o fato é auditado (decisão Q6 da [matriz](ACCESS_CONTROL_MATRIX.md)) |
+| Tarefas do membro removido | Ficam sem responsável na mesma transação, e o fato é auditado (`GOV-05`, Q6 da [matriz](ACCESS_CONTROL_MATRIX.md)) |
 | Remoções simultâneas dos dois últimos OWNERs | No máximo uma tem sucesso |
 
 ---
@@ -378,6 +383,6 @@ sequenceDiagram
 - Não há envio de e-mail: a entrega do convite depende de quem convida (J2).
 - O fluxo real de 3DS e os estados do provedor precisam ser confirmados antes de detalhar as
   telas de J6.
-- O modelo de scopes e o cadastro do service principal (J8) ainda não têm jornada administrativa
-  definida.
+- O cadastro do service principal (J8) não tem tela: um operador cria o vínculo pelo
+  [runbook](../operations/runbooks/service-principal-link.md).
 - Nenhuma jornada foi testada com usuários; tempos e pontos de atrito são desconhecidos.

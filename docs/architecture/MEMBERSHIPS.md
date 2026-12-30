@@ -33,7 +33,7 @@ Fonte e variantes da imagem: [índice dos diagramas](diagrams/README.md), visõe
 | Pergunta | Quem responde | Estado |
 |---|---|---|
 | Quem é esta pessoa? (autenticação) | Keycloak e a validação do token; `identities` guarda (issuer, subject) | Implementado (`IAM-02`, `IAM-04`) |
-| Esta pessoa pertence a esta organização, com que papel? | **`memberships`** | **Este PR** (`ORG-06`) |
+| Esta pessoa pertence a esta organização, com que papel? | **`memberships`** | **Implementado** (`ORG-06`, este documento) |
 | O que esse papel pode fazer aqui? (autorização) | Matriz de permissões do módulo `access` | Implementado (`ACC-01`, [autorização por papel](AUTHORIZATION.md)) |
 | Que dados esta transação enxerga? (isolamento) | Contexto de tenant + Row-Level Security | Implementado (`ISO-01`, `ISO-02`) |
 
@@ -47,13 +47,14 @@ Pacote `organizations.domain.membership`, Java puro:
 
 | Tipo | Responsabilidade |
 |---|---|
-| `Membership` | Agregado identificado por `(TenantId, IdentityId)`, sem identificador artificial. `grant` cria sempre `ACTIVE`; `restore` reidrata do banco; `revoke` é a única mutação; `grantsAccess()` é verdadeiro só para `ACTIVE`. Sem setters. |
+| `Membership` | Agregado identificado por `(TenantId, IdentityId)`, sem identificador artificial. `grant` cria sempre `ACTIVE`; `restore` reidrata do banco; `revoke` e `changeRole` vieram com a administração de membros (`ACC-02`) e `rejoin`, com os convites (`ACC-04`); `grantsAccess()` é verdadeiro só para `ACTIVE`. Sem setters. |
 | `MembershipRole` | `OWNER`, `ADMIN`, `MANAGER`, `MEMBER`, `VIEWER`. O enum nomeia o papel; não decide permissão. |
-| `MembershipStatus` | `ACTIVE`, `REVOKED`. A única volta aprovada, `REVOKED → ACTIVE` pelo aceite de um **novo** convite ([máquina de estados](data/state-machines.md#5-membership)), entra com os convites; até lá não há transição para fora de `REVOKED`. |
+| `MembershipStatus` | `ACTIVE`, `REVOKED`. A única volta aprovada, `REVOKED → ACTIVE` pelo aceite de um **novo** convite ([máquina de estados](data/state-machines.md#5-membership)), é `rejoin` (`ACC-04`). |
 | `MembershipAlreadyRevokedException` | `organization.membership_already_revoked`, conflito. |
 
-Na camada de aplicação, a porta `MembershipRepository` tem duas operações: `add` e
-`find(TenantId, IdentityId)`. Não existe "listar memberships da pessoa" na porta: a descoberta entre
+Na camada de aplicação, a porta `MembershipRepository` tem `add` e `find(TenantId, IdentityId)`, e
+desde o `ACC-02` também `lockForAdministration` e `update`.
+Não existe "listar memberships da pessoa" na porta: a descoberta entre
 organizações só acontece pela função de lookup (seção 5). Duplicidade vira
 `MembershipAlreadyExistsException` (`organization.membership_already_exists`, conflito), traduzida
 pelo adapter **apenas** a partir da violação de `memberships_pkey`; qualquer outra falha propaga.
@@ -87,7 +88,7 @@ que é a pergunta do lookup, e a verificação da chave estrangeira para `identi
 | Role | Pode | Não pode |
 |---|---|---|
 | `nexus_app` | `SELECT` das linhas da organização ligada à transação; `INSERT (tenant_id, identity_id, role)` na própria organização; `UPDATE (role, status)` nas linhas da própria organização (`ACC-02`) | `DELETE`, `TRUNCATE`; `UPDATE` de `tenant_id`, `identity_id`, `created_at` ou `revoked_at`; inserir `status` ou `created_at`; ver, criar ou alterar linha de outra organização; ler qualquer linha sem contexto |
-| `nexus_lookup` | `SELECT (tenant_id, identity_id, role, status)` em `memberships` e `(id, status)` em `tenants`, por policies só de leitura | Qualquer outra coluna (nome, slug, datas), escrita, login |
+| `nexus_lookup` | `SELECT (tenant_id, identity_id, role, status)` em `memberships` e `(id, status)` em `tenants`, mais `(name, slug)` desde o `ORG-03`, por policies só de leitura | Qualquer outra coluna (versão, datas), escrita, login |
 | `PUBLIC` | Nada | Tudo |
 
 A policy `memberships_tenant_isolation` é a forma canônica do `ISO-02`, verificada no build pelo
@@ -150,9 +151,8 @@ tenant](TENANT_ACCESS_RESOLUTION.md)).
 ## 8. Trade-offs e riscos residuais
 
 - Reconvidar uma pessoa revogada reativa a mesma linha (desenho aprovado, D-04 da
-  rastreabilidade). O `UPDATE (role, status)` e a trigger de `revoked_at` já cobrem a volta a
-  `ACTIVE`; o caso de uso chega com os convites (`ACC-04`). Até lá uma pessoa revogada não volta, e
-  uma nova concessão para o mesmo par é recusada como duplicidade.
+  rastreabilidade), pelo aceite de um novo convite (`ACC-04`, [convites](INVITATIONS.md)). Uma
+  concessão (`add`) para um par que já existe continua recusada como duplicidade.
 - A proibição de remover ou rebaixar o último OWNER não é uma constraint: é a regra
   `OwnerContinuity`, aplicada sob o lock ordenado das linhas de OWNER
   ([administração de membros](MEMBER_ADMINISTRATION.md), seção 4). Uma constraint ou trigger que

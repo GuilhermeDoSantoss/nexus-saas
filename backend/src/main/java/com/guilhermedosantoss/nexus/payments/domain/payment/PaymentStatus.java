@@ -6,8 +6,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What Nexus concluded about a charge, and the transitions between conclusions ({@code GOV-05}). A
- * payment is born {@link #CREATED}, before the provider is called.
+ * O que o Nexus concluiu sobre uma cobrança, e as transições entre as conclusões ({@code GOV-05}).
+ * Um pagamento nasce {@link #CREATED}, antes de o provedor ser chamado.
  *
  * <pre>
  * CREATED          → AWAITING_PAYMENT, PROCESSING, DECLINED, CANCELED
@@ -16,30 +16,32 @@ import java.util.Set;
  * CONFIRMED, DECLINED, EXPIRED, CANCELED → (terminal)
  * </pre>
  *
- * <p>Two absences are deliberate. There is no {@code CREATED → CONFIRMED}: even a card approved in
- * the very answer that created the charge goes through {@link #PROCESSING} and through the check of
- * what the provider shows, so there is a single way to a confirmed payment. There is no {@code
- * CREATED → EXPIRED}: a payment that never heard from the provider has an unknown result, and it
- * says so ({@link #PROCESSING}) before any deadline can close it.
+ * <p>Duas ausências são de propósito. Não existe {@code CREATED → CONFIRMED}: até um cartão
+ * aprovado na própria resposta que criou a cobrança passa por {@link #PROCESSING} e pela
+ * conferência do que o provedor mostra, então há um só caminho para um pagamento confirmado. Não
+ * existe {@code CREATED → EXPIRED}: um pagamento que nunca teve resposta do provedor tem resultado
+ * desconhecido, e diz isso ({@link #PROCESSING}) antes que um prazo possa encerrá-lo.
  *
- * <p>The table is the single source of the rule; the names are the ones the API and the database
- * use. Changing it changes when an organization gets what it paid for, so it is fixed by a test of
- * the 49 pairs.
+ * <p>A tabela é a única fonte da regra; os nomes são os que a API e o banco usam. Mudá-la muda
+ * quando uma organização recebe o que pagou, por isso ela é fixada por um teste dos 49 pares.
  */
 public enum PaymentStatus {
-  /** Registered here; the provider has not answered yet. */
+  /** Registrado aqui; o provedor ainda não respondeu. */
   CREATED,
-  /** A Pix that exists at the provider and that nobody has paid yet. */
+  /** Um Pix que existe no provedor e que ninguém pagou ainda. */
   AWAITING_PAYMENT,
-  /** The result is not known: the provider is still working on it, or its answer was lost. */
+  /** O resultado não é conhecido: o provedor ainda trabalha nele, ou a resposta se perdeu. */
   PROCESSING,
-  /** The provider was asked and showed the exact amount as received. The only one that buys. */
+  /** O provedor foi consultado e mostrou o valor exato como recebido. É o único que compra algo. */
   CONFIRMED,
-  /** Refused by the provider or by the bank of the card. */
+  /** Recusado pelo provedor ou pelo banco do cartão. */
   DECLINED,
-  /** A Pix whose deadline passed without payment. */
+  /** Um Pix cujo prazo passou sem pagamento. */
   EXPIRED,
-  /** Given up by the organization, or canceled at the provider, before being paid. */
+  /**
+   * Terminou sem comprar nada: cancelado no provedor antes de ser pago, comprovadamente nunca
+   * criado lá, ou encerrado por um operador da plataforma que tratou um dinheiro de outro valor.
+   */
   CANCELED;
 
   private static final Map<PaymentStatus, Set<PaymentStatus>> NEXT =
@@ -56,16 +58,16 @@ public enum PaymentStatus {
   }
 
   /**
-   * Whether a payment in this status may move to {@code next}. Staying in the same status is not a
-   * transition and is never allowed here; callers treat it as no change.
+   * Se um pagamento neste estado pode passar para {@code next}. Ficar no mesmo estado não é uma
+   * transição e nunca é permitido aqui; quem chama trata isso como ausência de mudança.
    */
   public boolean allowsTransitionTo(PaymentStatus next) {
     return NEXT.get(this).contains(next);
   }
 
   /**
-   * Whether no transition leaves this status. While a payment is not terminal it is the one open
-   * charge of its organization, and no other may be created beside it.
+   * Se nenhuma transição sai deste estado. Enquanto um pagamento não é terminal ele é a única
+   * cobrança aberta da organização, e nenhuma outra pode ser criada ao lado dele.
    */
   public boolean isTerminal() {
     return NEXT.get(this).isEmpty();

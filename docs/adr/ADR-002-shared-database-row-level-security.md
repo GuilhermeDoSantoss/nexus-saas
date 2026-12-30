@@ -89,6 +89,9 @@ leitura, porque a runtime não tem leitura nenhuma da tabela. Membros de um tena
 por meio de `memberships`, que é tenant-scoped. `tenants` não é global: é a raiz do tenant, com a
 policy canônica sobre `id`.
 
+*Atualização:* o `ORG-04` acrescentou uma quarta tabela global, `platform_operators` (operadores que
+podem suspender e reativar organizações), sobre a qual a runtime não tem nenhum privilégio.
+
 ## Alternativas consideradas
 
 | Alternativa | Vantagens | Desvantagens | Motivo do descarte |
@@ -131,9 +134,9 @@ isolamento entre duas organizações estão em
 
 ## Itens não verificados
 
-- Custo de execução das policies sob carga (uso de índice com `current_setting`): hipótese de
-  que é desprezível com índices iniciando por `tenant_id`; validar com `EXPLAIN ANALYZE` na
-  microtarefa `ISO-05`.
+- ~~Custo de execução das policies (uso de índice com `current_setting`)~~: planos medidos com
+  `EXPLAIN ANALYZE` e a policy incluída no `ISO-05`
+  ([garantia de isolamento](../architecture/ISOLATION_ASSURANCE.md), seção 3).
 - ~~Comportamento do Liquibase 5 ao criar objetos com dono diferente da role de conexão~~
   **Verificado em `ISO-03`** com Liquibase 5.0.5: criação e transferência para `nexus_lookup` no
   mesmo changeset, inclusive rollback completo em falha

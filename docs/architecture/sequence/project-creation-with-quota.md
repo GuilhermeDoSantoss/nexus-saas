@@ -5,7 +5,7 @@
 > so the plan limit can never be exceeded. The lock on `usage` is always taken before any lock
 > on `projects`.
 
-Status: **Implementada em 2026-12-24** (`PRJ-01`, `ENT-02`, `ENT-03`, em revisão). O desenho
+Status: **Implementada em 2026-12-24** (`PRJ-01`, `ENT-02`, `ENT-03`) e aceita em 2026-12-25. O desenho
 abaixo foi seguido com um passo a mais: depois de reservar a vaga, a transação trava a membership de
 quem cria (`FOR SHARE`) e reconfere o papel na matriz, e a atribuição de quem cria ao projeto é
 gravada antes da auditoria. Descrição completa, decisões e provas em
@@ -77,12 +77,13 @@ sequenceDiagram
   existe.
 - **Sem chamadas externas** dentro da transação; a transação é curta.
 
-## Cenário de concorrência esperado
+## Cenário de concorrência
 
 Com cinco vagas restantes e vinte requisições simultâneas, as transações formam fila no lock
 de `usage`. As cinco primeiras incrementam o contador e confirmam; as quinze seguintes leem o
-contador já no limite e são rejeitadas. Esse é o **critério de aceite** do teste de
-concorrência, não um resultado já obtido.
+contador já no limite e são rejeitadas. É o critério de aceite do `ENT-03`, provado por
+`ProjectQuotaConcurrencyIntegrationTest` contra PostgreSQL real; o resultado está no
+[checklist](../../PROJECT_CHECKLIST.md).
 
 ## Caminhos de falha
 

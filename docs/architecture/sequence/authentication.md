@@ -30,7 +30,7 @@ sequenceDiagram
     A-->>B: 401 Problem Details (auth.authentication_required), sem redirecionamento
     B->>A: GET /oauth2/authorization/keycloak
     Note over A: Gera state, nonce e code_verifier<br/>e guarda numa sessão nova
-    A-->>B: 302 para o authorization endpoint (URL pública)<br/>state, nonce, code_challenge S256, scope openid
+    A-->>B: 302 para o authorization endpoint (URL pública)<br/>state, nonce, code_challenge S256,<br/>scopes openid, nexus-display-name e nexus-verified-email
     B->>K: GET authorization endpoint
     K-->>U: Tela de login do provedor
     U->>K: Credenciais
@@ -71,7 +71,7 @@ sequenceDiagram
 ```
 
 O filtro de CSRF roda antes da autorização: uma mutação sem token é recusada com `403` mesmo sem
-sessão. Ainda não existe mutação de negócio pelo BFF; o logout é a primeira.
+sessão. Vale para o logout e para toda mutação de negócio do BFF.
 
 ## 3. Logout
 

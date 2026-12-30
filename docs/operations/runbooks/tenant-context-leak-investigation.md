@@ -3,15 +3,16 @@
 > **English summary.** Procedure to investigate a suspicion that one organization saw or changed
 > data of another. It checks, in order, the database (roles, persistent settings, table flags,
 > policies), the scope of the tenant setting on a live session, and the application (single owner
-> of the setting, single transaction boundary, isolation test suite). Every query was run against
-> PostgreSQL 17.12 in the healthy state and with each defect introduced on purpose. Steps that
-> cannot be exercised yet, because no tenant-scoped table or endpoint exists, are listed as such.
+> of the setting, single transaction boundary, isolation test suite), and the audit trail, which
+> bounds what was changed. In a healthy database every decisive check returns no row; an
+> integration test runs the same file against the migrated schema and against each defect
+> introduced on purpose, so the file cannot drift from the migrations.
 
 - **Capacidade:** Tenant Isolation
 - **Severidade presumida:** crítica até prova em contrário. Dado de uma organização visível a outra
   é o pior defeito possível do produto.
-- **Estado deste runbook:** validado em 2026-12-20 nos ambientes descritos na seção 7. Ainda não
-  existe tabela de negócio nem endpoint tenant-scoped; o que depende deles está na seção 6.
+- **Estado deste runbook:** validado em 2026-12-20 e refeito em 2026-12-30, com o schema completo do
+  produto. O que foi executado está na seção 7; o que ele não cobre, na seção 6.
 
 ## 1. Quando usar
 
@@ -38,9 +39,11 @@ para seguir este runbook e confirmar que nenhuma barreira foi enfraquecida.
    docker compose stop app
    ```
 
-3. **Ambiente com clientes reais:** ainda não existe. O procedimento de contenção em produção
-   (bloqueio da organização afetada, comunicação, preservação de trilha de auditoria) depende de
-   capacidades não implementadas e será escrito com elas (seção 6).
+3. **Ambiente com clientes reais:** ainda não existe produção. A contenção que a plataforma já oferece
+   é suspender a organização afetada, com o motivo `SECURITY_INCIDENT`, pelo
+   [runbook de suspensão](organization-suspension.md): o acesso dela é recusado na requisição
+   seguinte e os dados ficam preservados. Se a falha não for de uma organização só, pare a aplicação.
+   Comunicação a clientes e obrigações legais dependem de decisão do responsável (seção 6).
 
 ## 3. Diagnóstico no banco
 
@@ -53,17 +56,23 @@ docker compose exec -T postgres psql -X -U postgres -d nexus \
   < infra/postgres/diagnostics/tenant-isolation-checks.sql
 ```
 
-O script só lê catálogos. Interprete cada bloco:
+O script só lê catálogos. Nos blocos 1 a 7, **um banco íntegro não devolve nenhuma linha**; qualquer
+linha é um defeito a tratar. As exceções revisadas (por exemplo, o catálogo de planos, que toda
+organização lê) estão escritas nas próprias consultas.
 
-| Bloco | Resultado saudável | Se divergir |
-|---|---|---|
-| 1. Atributos das roles | Em `nexus_app`, `nexus_migrator` e `nexus_lookup`, tudo `f`, exceto `rolcanlogin` (`t` nas duas primeiras) | `rolbypassrls` ou `rolsuper` em `t` na role de runtime explica o vazamento sozinho: nenhuma policy é aplicada |
-| 2. Roles de que `nexus_app` é membro | Nenhuma linha | A aplicação herda ou pode assumir uma role que as policies tratam de outra forma |
-| 3. Valor persistente para `app.*` | Nenhuma linha | Toda sessão nova já nasce com um tenant, antes de qualquer transação. O escopo por transação deixa de proteger |
-| 4. Tabelas com `tenant_id` sem proteção completa | Nenhuma linha | A tabela listada não tem RLS habilitado, não tem `FORCE` ou não tem policy |
-| 5. Todas as policies | Para `nexus_app`, um único predicado por tabela: `tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid` em `USING` e `WITH CHECK` | Predicado `true`, segunda policy permissiva na mesma tabela (policies permissivas são combinadas com `OR`) ou lista de roles vazia (`PUBLIC`) |
-| 6. Objetos de propriedade de `nexus_app` | Nenhuma linha | A dona de uma tabela pode remover policies e, sem `FORCE`, não é filtrada |
-| 7. Sessões de `nexus_app` | Informativo | Transação aberta há muito tempo mantém um tenant vinculado e uma conexão do pool presa |
+| Bloco | O que uma linha significa |
+|---|---|
+| 1. Atributos das roles | Uma role da plataforma, ou o login de um operador, tem privilégio que ninguém aprovou. `BYPASSRLS` ou superusuário em `nexus_app` explica o vazamento sozinho: nenhuma policy é aplicada |
+| 2. Membros das roles | Alguém herda, ou pode assumir, o que as policies liberam para outra role |
+| 3. Valor persistente para `app.*` | Toda sessão nova já nasce com um tenant, antes de qualquer transação. O escopo por transação deixa de proteger |
+| 4. Tabelas sem proteção completa | A tabela não tem RLS habilitado, não tem `FORCE` ou não tem policy. Vale também para as que não têm `tenant_id` |
+| 5. Policies que alcançam a aplicação | Um predicado mais largo do que a comparação com o tenant da transação. Policies permissivas são combinadas com `OR`: uma só abre a tabela |
+| 6. Funções que rodam com o privilégio da dona | Dona não aprovada, `search_path` de quem chama, execução por qualquer um, ou uma função de operação que a aplicação executa |
+| 7. Objetos de `nexus_app` | A dona de uma tabela pode remover policies e, sem `FORCE`, não é filtrada |
+
+Os blocos 8 a 11 são inventário, para quem investiga: sessões da aplicação (uma transação aberta há
+muito tempo mantém um tenant vinculado e uma conexão presa), roles e logins de operação, todas as
+policies e todas as funções restritas com quem as executa.
 
 ### 3.2 Escopo do parâmetro em uma sessão real
 
@@ -83,39 +92,28 @@ reproduzidas:
 - parâmetro definido com escopo de sessão (`set_config(..., false)` ou `SET`), o que no código da
   aplicação só pode acontecer se a constante do `JdbcTenantTransactionRunner` for alterada.
 
-### 3.3 Lookups anteriores ao contexto
+### 3.3 Diferença entre o banco em execução e o último backup
 
-O único caminho sancionado entre tenants são as funções do schema `lookup`
-([lookup restrito](../../architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)). Confira se ele continua
-estreito:
+Os blocos acima procuram defeitos conhecidos. Este passo acha **qualquer** mudança de estrutura ou de
+privilégio feita por fora das migrations, inclusive uma coluna ou um `EXECUTE` a mais: compara o
+catálogo atual com a impressão digital que acompanha cada
+[backup](database-recovery.md#1-backup-rotina-antes-de-qualquer-incidente).
 
 ```bash
-docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off' <<'SQL'
-select p.oid::regprocedure as funcao, pg_get_userbyid(p.proowner) as dona, p.prosecdef as definer,
-       p.proconfig as config, p.provolatile as volatilidade,
-       coalesce(p.proacl::text, '(padrão: inclui PUBLIC)') as acl
-  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
- where n.nspname = 'lookup';
-select c.oid::regclass as relacao, a.attname as coluna, x.privilege_type
-  from pg_class c join pg_attribute a on a.attrelid = c.oid, aclexplode(a.attacl) x
- where x.grantee = 'nexus_lookup'::regrole
-union all
-select c.oid::regclass, '(tabela inteira)', x.privilege_type
-  from pg_class c, aclexplode(c.relacl) x
- where x.grantee = 'nexus_lookup'::regrole;
-select pg_get_userbyid(member) as membro, set_option, inherit_option, admin_option
-  from pg_auth_members where roleid = 'nexus_lookup'::regrole;
-SQL
+docker compose exec -T postgres psql -X -At -U postgres -d nexus \
+  < scripts/operations/sql/catalog-fingerprint.sql \
+  | diff /caminho/seguro/nexus-<UTC>.catalog -
 ```
 
-Resultado saudável hoje: nenhuma função e nenhuma leitura do `nexus_lookup` (a função de
-memberships chega com as tabelas que ela lê), e um único membro, `nexus_migrator | t | f | f`.
-Quando houver funções, cada uma deve ter dona `nexus_lookup`, `definer` verdadeiro,
-`{"search_path=pg_catalog, pg_temp"}`, volatilidade `s` e ACL só com `nexus_app=X`; as leituras
-devem ser `SELECT` por coluna, exatamente as declaradas em `ApprovedLookupAccess.APPLICATION`.
-Qualquer outra coisa é um caminho entre tenants que ninguém revisou: trate como incidente. O build
-já reprova esses desvios (`RestrictedLookupCatalogIntegrationTest`); este passo é para o banco que
-está rodando.
+Resultado saudável: nenhuma diferença, se nenhuma migration foi aplicada depois do backup. Cada linha
+diferente precisa ser explicada por um changeset; a que não for é uma alteração manual, e deve ser
+tratada como incidente. Sem backup anterior, compare com um ambiente novo da mesma versão.
+
+O caminho sancionado entre tenants são as funções do schema `lookup`
+([lookup restrito](../../architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)) e as de operação. O que cada uma
+pode ler, e quem a executa, está declarado em `ApprovedLookupAccess` e `ApprovedOperatorAccess`, e o
+build reprova qualquer desvio (`RestrictedLookupCatalogIntegrationTest`,
+`OperatorAccessCatalogIntegrationTest`).
 
 ## 4. Diagnóstico na aplicação
 
@@ -126,8 +124,10 @@ git grep -n -E "app\.tenant_id|set_config" -- backend/src/main
 git grep -n -i -E "connection-init-sql|connectionInitSql" -- backend/src/main compose.yaml
 ```
 
-- Primeiro comando: em código Java, só `JdbcTenantTransactionRunner` pode aparecer. Em changesets,
-  `app.tenant_id` só pode aparecer dentro de policies.
+- Primeiro comando: em código Java, só `JdbcTenantTransactionRunner` define o parâmetro (as outras
+  ocorrências são comentários). Em changesets, `app.tenant_id` aparece nas policies, e `set_config` só
+  nas funções de operação (`organization-lifecycle-operators.sql` e `payment-treatments.sql`), sempre
+  com o terceiro argumento `true`, que limita o valor à transação.
 - Segundo comando: nenhuma ocorrência. SQL de inicialização do pool roda fora de transação e
   transformaria o parâmetro em estado de sessão.
 
@@ -144,10 +144,10 @@ do adapter de transação demarca transação e só o módulo `access` cria `Ten
 ./gradlew :backend:integrationTest --tests '*shared.adapter.outbound.persistence*'
 ```
 
-Precisa de Docker. São 75 testes que conectam como `nexus_app`: visibilidade por tenant, commit,
-rollback, falha no commit, sequência A → B → A em pool de uma conexão, chamadas aninhadas, troca de
-tenant, concorrência entre tenants, o comportamento do `set_config` no PostgreSQL, o isolamento por
-RLS e o lookup restrito de memberships. Um teste que
+Precisa de Docker. Os testes conectam como `nexus_app`: visibilidade por tenant em cada tabela de
+negócio, commit, rollback, falha no commit, sequência A → B → A em pool de uma conexão, chamadas
+aninhadas, troca de tenant, concorrência entre tenants, o comportamento do `set_config` no PostgreSQL,
+o isolamento por RLS, os lookups restritos e o próprio script do passo 3.1. Um teste que
 falha aqui aponta a barreira enfraquecida; a tabela "O que quebra se alguém mudar" do
 [desenho](../../architecture/TENANT_TRANSACTION_CONTEXT.md) relaciona cada mudança aos testes que
 falham.
@@ -160,9 +160,32 @@ docker compose logs app | grep -F "TenantTransactionViolationException"
 
 A mensagem da exceção diz qual regra foi violada (tenant diferente na mesma transação, transação
 aberta por outro componente, escrita em transação somente leitura, persistência fora de transação
-ou contexto ausente). Hoje nenhum endpoint chega a uma transação de tenant, portanto esse comando
-não tem como retornar linhas em runtime; o formato do registro foi verificado apenas para falhas
-inesperadas em geral (`500 platform.internal_error` com `correlationId`).
+ou contexto ausente). Quem fez a requisição recebeu `500 platform.internal_error`, com o mesmo
+`correlationId` que está no log. Nenhuma linha é o resultado saudável.
+
+### 4.4 O que foi alterado, e por quem
+
+A trilha de auditoria registra as alterações, não as leituras: ela delimita o que foi **mudado**, e não
+prova que ninguém **viu** um dado. Para a organização e o intervalo suspeitos, como administrador:
+
+```bash
+docker compose exec -T postgres psql -X -U postgres -d nexus -P pager=off \
+  -v tenant="'<id da organização>'" -v desde="'<início, em UTC>'" <<'SQL'
+select e.occurred_at, e.actor_kind, e.actor_identity_id, e.action, e.resource_type, e.resource_id,
+       e.correlation_id,
+       (e.actor_kind <> 'IDENTITY'
+        or exists (select 1 from public.memberships m
+                    where m.tenant_id = e.tenant_id and m.identity_id = e.actor_identity_id))
+         as actor_is_known
+  from public.audit_events e
+ where e.tenant_id = :tenant and e.occurred_at >= :desde
+ order by e.occurred_at;
+SQL
+```
+
+`actor_is_known` falso é uma pessoa que nunca foi membro da organização e alterou algo nela: é a prova
+de um vazamento de escrita. O `correlation_id` leva à requisição no log e, com a observabilidade no ar,
+ao trace ([observabilidade](../OBSERVABILITY.md)).
 
 ## 5. Interpretação
 
@@ -171,29 +194,44 @@ inesperadas em geral (`500 platform.internal_error` com `correlationId`).
 | Passo 3.1 ou 3.2 com divergência | Defeito de configuração do banco. O código da aplicação não é a causa primária | Corrigir por changeset ou pelo script de provisionamento de roles, nunca manualmente em um ambiente só. Repetir 3.1 e 3.2 |
 | Passos 3.x saudáveis e 4.1 com divergência | Alguém introduziu um segundo caminho para o parâmetro ou para a transação | Reverter a mudança; a regra de arquitetura deveria ter barrado, investigar por que não barrou |
 | Passos 3.x e 4.1 saudáveis, 4.2 falhando | Regressão no adapter de transação ou mudança de comportamento do driver, do pool ou do PostgreSQL | Tratar como bloqueador de release. Comparar versões com `versions.lock` |
-| Tudo saudável | As barreiras de banco e de transação estão íntegras | Investigar a camada acima: resolução do tenant e autorização. Ainda não implementadas (seção 6) |
+| Tudo saudável | As barreiras de banco e de transação estão íntegras | Investigar a camada acima: [resolução do tenant](../../architecture/TENANT_ACCESS_RESOLUTION.md) e [autorização](../../architecture/AUTHORIZATION.md). Confirmar com `./gradlew :backend:integrationTest --tests '*AuthorizationBoundary*' --tests '*MultiOrganizationIsolation*'` e com o papel que a pessoa tinha no momento |
 
 Qualquer correção em role, grant, policy, função de lookup ou no adapter de transação exige
 reexecutar os passos 3.1, 3.2 e 4.2 antes do merge.
 
 ## 6. O que este runbook ainda não cobre
 
-Não foi validado porque a capacidade não existe. Cada item entra junto com a microtarefa indicada.
-
-| Lacuna | Entra com |
+| Lacuna | Situação |
 |---|---|
-| Verificar linhas reais de tabelas de negócio visíveis por tenant | `ISO-02`, `ISO-05` |
-| Auditar o resolvedor de tenant e a autorização (membership ativa, organização ativa) | `ISO-06`, `ACC-01` |
-| Auditar o conteúdo das funções de lookup reais (o passo 3.3 hoje só vê o schema vazio) | `IAM-04`, `ORG-01`, `ORG-02` |
-| Consultar a trilha de auditoria para delimitar o que foi lido ou alterado | `AUD-01` |
-| Buscar a violação por `correlationId` em logs centralizados e alertar por métrica | `OBS-01` a `OBS-04` |
-| Contenção em produção, comunicação ao cliente e obrigações legais de notificação | Depende de ambiente de produção e de decisão do responsável |
-| Comportamento com pooler externo (PgBouncer) | Sem previsão; hoje a aplicação fala direto com o PostgreSQL |
+| Provar quais linhas foram **lidas** | A plataforma não registra leituras. Log e trace mostram a rota, a pessoa e o resultado de uma requisição, nunca o conteúdo |
+| Alertar sozinho sobre um vazamento | Não há alerta próprio. Uma recusa da barreira de transação vira `500`, que entra em `NexusServerErrors` |
+| Comunicação ao cliente e obrigações legais de notificação | Depende de ambiente de produção e de decisão do responsável |
+| Comportamento com pooler externo (PgBouncer) | Sem previsão; a aplicação fala direto com o PostgreSQL |
 
 ## 7. Evidência de validação
 
+Refeito em 2026-12-30, com o schema completo (111 changesets), PostgreSQL `17.12-alpine` no digest
+fixado em `compose.yaml`:
+
+| O que foi executado | Resultado |
+|---|---|
+| Passo 3.1 no ambiente do Compose | Blocos 1 a 7 sem linhas; inventário com 8 roles, 48 policies e as funções restritas |
+| Passo 3.1 com 21 defeitos provocados, um por vez (`TenantIsolationDiagnosticsIntegrationTest`) | Cada defeito acusado uma vez, só pelo bloco dele |
+| Passo 3.2 no ambiente do Compose | `t` e `t` |
+| Passo 3.3 contra um backup recém-feito | Nenhuma diferença nos 547 fatos |
+| Passo 3.3 depois de conceder a `nexus_app` a execução de uma função que não é dela | Uma linha diferente, a daquela função |
+| Passo 4.1 | Só o runner define o parâmetro em Java; 22 testes aprovados |
+| Passo 4.2 | 197 testes, 0 falhas |
+| Passo 4.4 sobre três eventos sintéticos: de um membro, de uma pessoa de fora e do sistema | Só o evento da pessoa de fora com `actor_is_known` falso; remover o membro depois não muda o resultado |
+
+**Por que foi refeito:** a versão anterior descrevia o banco de antes das tabelas de negócio. Ela
+conferia 3 das 8 roles e mandava tratar como incidente funções e policies que são o estado saudável.
+
+### Validação original
+
 Executado em 2026-12-20, em sessão remota efêmera (Linux, Docker 29.9.3), PostgreSQL
-`17.12-alpine` no digest fixado em `compose.yaml`.
+`17.12-alpine` no digest fixado em `compose.yaml`. Os números de bloco são os da versão daquele dia, que
+juntava as funções restritas em um passo à parte.
 
 | O que foi executado | Resultado |
 |---|---|
@@ -210,4 +248,5 @@ Executado em 2026-12-20, em sessão remota efêmera (Linux, Docker 29.9.3), Post
 | Passo 3.3 no ambiente do Compose, volume novo, em 2026-12-21 | Nenhuma função, nenhuma leitura do `nexus_lookup`; membro único `nexus_migrator`, com `set_option` verdadeiro e `inherit_option` e `admin_option` falsos |
 | Passo 4.2 com o adapter alterado de propósito (nove alterações, uma por vez) | Entre 1 e 28 testes falharam em cada caso; código restaurado e conferido byte a byte |
 
-Não executado: nada foi rodado na máquina de 4 GB; o passo 4.3 não tem como produzir linhas hoje.
+Não executado: nada foi rodado na máquina de 4 GB. O passo 4.3 nunca devolveu linhas em runtime: a
+exceção só foi observada nos testes, porque nenhum código do produto a provoca.

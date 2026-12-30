@@ -27,7 +27,7 @@ As vinte e uma tabelas da aplicação. Obtido do catálogo do PostgreSQL (`pg_cl
 
 | Objeto | Módulo | Classificação | RLS | Runtime (`nexus_app`) | Lookup (`nexus_lookup`) | Policies |
 |---|---|---|---|---|---|---|
-| `tenants` | `organizations` | Raiz do tenant (policy pela própria chave) | `ENABLE` + `FORCE` | `SELECT`; `INSERT (id, slug, name)`; `UPDATE (name, version)` | `SELECT (id, status, name, slug)` | `tenants_tenant_isolation` (runtime), `tenants_lookup_read` |
+| `tenants` | `organizations` | Raiz do tenant (policy pela própria chave) | `ENABLE` + `FORCE` | `SELECT`; `INSERT (id, slug, name)`; `UPDATE (name, version)` | `SELECT (id, status, name, slug)` | `tenants_tenant_isolation` (runtime), `tenants_lookup_read`, `tenants_lifecycle` (dona das funções de suspensão, presa a `app.tenant_id`) |
 | `memberships` | `organizations` | Tenant-scoped | `ENABLE` + `FORCE` | `SELECT`; `INSERT (tenant_id, identity_id, role)`; `UPDATE (role, status)` | `SELECT (tenant_id, identity_id, role, status)` | `memberships_tenant_isolation`, `memberships_lookup_read` |
 | `identities` | `organizations` | Global | `ENABLE` + `FORCE` | só `INSERT (id, issuer, subject)` | `SELECT (id, issuer, subject, display_name)` | `identities_runtime_registration`, `identities_lookup_read`; da role de escrita (ADR-015): `identities_profile_writer_read`, `identities_profile_writer_update` |
 | `provisioning_requests` | `organizations` | Global (`GOV-24`) | `ENABLE` + `FORCE` | só `INSERT` das cinco colunas | `SELECT` das cinco colunas | `provisioning_requests_runtime_registration`, `provisioning_requests_lookup_read` |
@@ -47,7 +47,7 @@ As vinte e uma tabelas da aplicação. Obtido do catálogo do PostgreSQL (`pg_cl
 | `payment_notifications` | `payments` | Tenant-scoped (`PAY-05`) | `ENABLE` + `FORCE` | `SELECT`; `INSERT (tenant_id, payment_id, provider_reference)`; `UPDATE (received_at, answered_at)`; sem `DELETE` | — | `payment_notifications_tenant_isolation` |
 | `organization_status_changes` | `organizations` | Tenant-scoped, append-only (`ORG-04`) | `ENABLE` + `FORCE` | nada; escrita e lida por `nexus_lifecycle` | — | `organization_status_changes_tenant_isolation`, `organization_status_changes_lifecycle`; triggers de recusa |
 | `platform_operators` | `organizations` | Global (`GOV-35`) | `ENABLE` + `FORCE` | nada; lida por `nexus_lifecycle` e `nexus_payment_operations` | — | `platform_operators_lifecycle_read`, `platform_operators_lifecycle_lock`, `platform_operators_payment_operations_read`, `platform_operators_payment_operations_lock` |
-| `audit_events` | `audit` | Tenant-scoped, append-only | `ENABLE` + `FORCE` | `INSERT` das nove colunas gravadas e `SELECT` das nove exibidas, sem `correlation_id` (`AUD-03`) | — | `audit_events_tenant_isolation`; triggers `audit_events_reject_update_delete`, `audit_events_reject_truncate` |
+| `audit_events` | `audit` | Tenant-scoped, append-only | `ENABLE` + `FORCE` | `INSERT` das nove colunas gravadas e `SELECT` das dez exibidas, sem `correlation_id` (`AUD-03`; `actor_kind` desde o `ORG-04`) | — | `audit_events_tenant_isolation`; só de inserção, para as donas das funções de operador: `audit_events_lifecycle_insert`, `audit_events_payment_operations_insert`; triggers `audit_events_reject_update_delete`, `audit_events_reject_truncate` |
 | `databasechangelog`, `databasechangeloglock` | Liquibase | Infraestrutura de migrations | — | nada | `SELECT (id, author)` de `databasechangelog`, só pela função `lookup.missing_changesets` (`GOV-36`); `SELECT (locked)` de `databasechangeloglock`, só pela função `lookup.migration_lock_held` (`OBS-07`) | — |
 | Schema `public` | — | — | — | `USAGE` | `USAGE` | — |
 | Schema `lookup` | `shared` (ADR-013) | Funções restritas | — | `USAGE` | — | — |
@@ -78,8 +78,8 @@ devolução, a menos que alguém lhe dê os dois papéis (`OperatorAccessCatalog
 nenhum privilégio em objeto da aplicação, nem `CONNECT` no banco.
 
 **Como o build exige isso.** As regras por objeto continuam nos verificadores de catálogo
-(`TenantIsolationCatalog`, 21 regras; `GlobalTableCatalog`, 7; `RestrictedLookupCatalog`, 16). O
-novo `EffectivePrivilegeInventoryIntegrationTest` pergunta ao PostgreSQL o privilégio **efetivo**
+(`TenantIsolationCatalog`, `GlobalTableCatalog` e `RestrictedLookupCatalog`). O
+`EffectivePrivilegeInventoryIntegrationTest` pergunta ao PostgreSQL o privilégio **efetivo**
 (`has_table_privilege`, `has_column_privilege`, `has_function_privilege`, `has_schema_privilege`)
 de `nexus_app`, `nexus_lookup` e `PUBLIC` em cada tabela, coluna, função e schema da aplicação, e
 compara com a lista escrita, nos dois sentidos. Um privilégio ganho por qualquer caminho (grant a
@@ -87,10 +87,11 @@ compara com a lista escrita, nos dois sentidos. Um privilégio ganho por qualque
 declaração. Mutação verificada: `GRANT SELECT (idempotency_key) ON provisioning_requests TO
 nexus_app` acrescentado a uma migration reprovou 2 dos 3 testes; arquivo restaurado.
 
-**Garantias conferidas:** a runtime não lê identidades, registros de idempotência nem a trilha de
-auditoria; `plans` só tem a leitura nominal aprovada; `tenants` mantém a regra nominal (policy pelo
-próprio `id`); nenhum privilégio para `PUBLIC`; funções de lookup executáveis só pela runtime e pela
-dona.
+**Garantias conferidas:** a runtime não lê identidades nem registros de idempotência; da trilha de
+auditoria lê só a da própria organização, sem o `correlation_id` (`AUD-03`), e não altera nem apaga
+nada; `plans` só tem a leitura nominal aprovada; `tenants` mantém a regra nominal (policy pelo
+próprio `id`); nenhum privilégio para `PUBLIC`; funções de lookup executáveis só pela dona e por quem
+a declaração de cada uma nomeia: a runtime ou, em `lookup.payments_to_treat`, `nexus_payment_operations`.
 
 **Nome de exibição (`GOV-27`):** classificado acima; o inventário efetivo passou a cobrir a role
 `nexus_profile_writer` e o schema `identity_profile`. **Convites (`ACC-03`):** classificados acima;
@@ -122,7 +123,7 @@ recusa tem um controle positivo da mesma pessoa em outra organização.
 |---|---|---|
 | 1 | A não lê dados de B | Cenário: `theOwnerOfAAdministersAAndIsOnlyAMemberInB`, `peopleWithoutAMembershipCannotEvenConfirmThatAnOrganizationExists`; SQL: `BusinessTablesIsolationIntegrationTest.aCannotReadBByIdentifier` |
 | 2 | A não altera dados de B | Cenário: papel, remoção e nome em B recusados para a OWNER de A; SQL: `aCannotChangeOrRemoveBsRows`, `aChangesNoneOfBsMembershipsWithTheRoleAndStatusPrivilege` |
-| 3 | A não exclui dados de B | SQL: `aCannotChangeOrRemoveBsRows` (sem `DELETE` em nenhuma tabela; policy) |
+| 3 | A não exclui dados de B | SQL: `aCannotChangeOrRemoveBsRows` (a runtime só tem `DELETE` em `project_members`, e a policy a prende às linhas da própria organização) |
 | 4 | A não associa recursos a B | SQL: `aCannotAttachAnythingToB` (seis tabelas, `42501`) |
 | 5 | OWNER de A sem privilégio administrativo em B | Cenário: `theOwnerOfAAdministersAAndIsOnlyAMemberInB` (lista, papel, remoção e nome recusados em B; os mesmos aceitos em A) |
 | 6 | Membership revogada não autoriza | Cenário: `aRevokedMembershipAuthorizesNothing` (Carla resolvia A antes da remoção) |

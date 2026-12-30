@@ -24,10 +24,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The payment domain ({@code PAY-01}, {@code GOV-05}, {@code GOV-39}): every one of the 49 pairs of
- * statuses against the documented state machine, what an observation does to a payment in each
- * status and by each method, what a person may give up, and what received money does, including the
- * money that does not fit.
+ * O domínio do pagamento ({@code PAY-01}, {@code GOV-05}, {@code GOV-39}): cada um dos 49 pares de
+ * estados contra a máquina de estados documentada, o que uma observação faz a um pagamento em cada
+ * estado e por cada método, e o que o dinheiro recebido faz, inclusive o que não cabe.
  */
 class PaymentRulesTest {
 
@@ -40,7 +39,7 @@ class PaymentRulesTest {
   private static final Instant DEADLINE = Instant.parse("2026-12-29T12:30:00Z");
   private static final Instant NOW = Instant.parse("2026-12-29T12:31:00Z");
 
-  // The documented table (state-machines.md, section 2), written out independently of the enum.
+  // A tabela documentada (state-machines.md, seção 2), escrita independentemente do enum.
   private static final Map<PaymentStatus, Set<PaymentStatus>> DOCUMENTED =
       Map.of(
           PaymentStatus.CREATED,
@@ -79,7 +78,7 @@ class PaymentRulesTest {
     assertThat(from.allowsTransitionTo(to)).isEqualTo(DOCUMENTED.get(from).contains(to));
   }
 
-  /** The four outcomes are terminal and nothing else is. */
+  /** Os quatro resultados são terminais, e nada mais é. */
   @ParameterizedTest
   @EnumSource(PaymentStatus.class)
   void onlyTheFourOutcomesAreTerminal(PaymentStatus status) {
@@ -94,9 +93,9 @@ class PaymentRulesTest {
   }
 
   /**
-   * The pairs whose destination a caller can ask for by name. {@code CREATED} has no method that
-   * leads to it, and {@code CONFIRMED} is only reached with money: the tests of {@code settle}
-   * below cover it from each of the seven statuses.
+   * Os pares cujo destino pode ser pedido pelo nome. {@code CREATED} não tem método que leve até
+   * ele, e {@code CONFIRMED} só é alcançado com dinheiro: os testes de {@code settle}, abaixo, o
+   * cobrem a partir de cada um dos sete estados.
    */
   static Stream<Arguments> everyMoveACallerCanAskFor() {
     return everyPairOfStatuses()
@@ -105,9 +104,9 @@ class PaymentRulesTest {
   }
 
   /**
-   * What the documents say of an observation that changes nothing: the same status again, or
-   * anything about a finished payment, except a refusal or a cancellation of money that had been
-   * confirmed.
+   * O que os documentos dizem de uma observação que não muda nada: o mesmo estado de novo, ou
+   * qualquer coisa sobre um pagamento encerrado, exceto a recusa ou o cancelamento de um dinheiro
+   * que tinha sido confirmado.
    */
   private static boolean absorbed(PaymentStatus from, PaymentStatus to) {
     boolean moneyLeaving =
@@ -117,9 +116,9 @@ class PaymentRulesTest {
   }
 
   /**
-   * The table through the payment itself: an allowed move yields the payment in the new status with
-   * the same purchase, an observation that came late or twice is no change, and every other move is
-   * refused.
+   * A tabela por meio do próprio pagamento: um movimento permitido devolve o pagamento no novo
+   * estado com a mesma compra, uma observação atrasada ou repetida não é mudança, e qualquer outro
+   * movimento é recusado.
    */
   @ParameterizedTest(name = "{0} → {1}")
   @MethodSource("everyMoveACallerCanAskFor")
@@ -163,7 +162,7 @@ class PaymentRulesTest {
             Payment.create(TENANT, OWNER, TERMS, PaymentMethod.PIX, Optional.of(DEADLINE)).id());
   }
 
-  // ---- The differences between a Pix and a card.
+  // ---- As diferenças entre um Pix e um cartão.
 
   @Test
   void aPixHasADeadlineAndACardHasNone() {
@@ -176,7 +175,7 @@ class PaymentRulesTest {
     }
   }
 
-  /** The five statuses a card can be in, each to every status a caller can ask for. */
+  /** Os cinco estados em que um cartão pode estar, cada um para todo estado que pode ser pedido. */
   static Stream<Arguments> everyMoveOfACard() {
     return Stream.of(PaymentMethod.DEBIT_CARD, PaymentMethod.CREDIT_CARD)
         .flatMap(card ->
@@ -187,7 +186,7 @@ class PaymentRulesTest {
                 .map(pair -> Arguments.of(card, pair.get()[0], pair.get()[1])));
   }
 
-  /** The same table for the cards, without the two statuses that only a Pix has. */
+  /** A mesma tabela para os cartões, sem os dois estados que só um Pix tem. */
   @ParameterizedTest(name = "{0}: {1} → {2}")
   @MethodSource("everyMoveOfACard")
   void everyMoveOfACardFollowsTheTableWithoutWaitingOrExpiring(
@@ -210,27 +209,26 @@ class PaymentRulesTest {
   }
 
   /**
-   * An unknown result of a card is not closed by the passing of time, nor by the organization,
-   * which would then be free to start another charge: this one could have been paid.
+   * O resultado desconhecido de um cartão não é encerrado pela passagem do tempo: a organização
+   * ficaria livre para iniciar outra cobrança, e esta pode ter sido paga.
    */
   @ParameterizedTest
   @EnumSource(
       value = PaymentMethod.class,
       names = {"DEBIT_CARD", "CREDIT_CARD"})
-  void anUnknownCardIsClosedNeitherByTimeNorByAWish(PaymentMethod card) {
+  void anUnknownCardIsNotClosedByTime(PaymentMethod card) {
     Payment unknown = card(card, PaymentStatus.PROCESSING);
 
     assertThatThrownBy(() -> unknown.awaitPayer(DEADLINE))
         .isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(() -> unknown.expire(Instant.MAX)).isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(unknown::giveUp).isInstanceOf(InvalidPaymentTransitionException.class);
     assertThatThrownBy(() -> card(card, PaymentStatus.AWAITING_PAYMENT))
         .isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(() -> card(card, PaymentStatus.EXPIRED))
         .isInstanceOf(IllegalStateException.class);
   }
 
-  /** The rest of the life of a card is the same, down to the confirmation. */
+  /** O resto da vida de um cartão é igual, até a confirmação. */
   @ParameterizedTest
   @EnumSource(
       value = PaymentMethod.class,
@@ -247,7 +245,7 @@ class PaymentRulesTest {
         .isInstanceOf(Settlement.Confirmed.class);
   }
 
-  /** Until the deadline the payer can still pay; from that instant on, the wait may end. */
+  /** Até o prazo ainda se pode pagar; a partir desse instante, a espera pode terminar. */
   @ParameterizedTest
   @EnumSource(
       value = PaymentStatus.class,
@@ -261,8 +259,8 @@ class PaymentRulesTest {
   }
 
   /**
-   * The deadline that counts is the one of the provider. With the one asked for, the organization
-   * would be free to start another charge while the code of this one could still be paid.
+   * O prazo que vale é o do provedor. Com o que foi pedido, a organização ficaria livre para
+   * iniciar outra cobrança enquanto o código desta ainda pudesse ser pago.
    */
   @ParameterizedTest
   @EnumSource(
@@ -281,31 +279,9 @@ class PaymentRulesTest {
     assertThat(waiting.expire(atTheProvider)).isPresent();
   }
 
-  // ---- What a person may give up.
+  // ---- A referência no provedor.
 
-  /**
-   * Only a charge that is certainly not paid yet: the rest is closed by what the provider shows.
-   */
-  @ParameterizedTest
-  @EnumSource(PaymentStatus.class)
-  void onlyAPixThatWaitsForThePayerCanBeGivenUp(PaymentStatus status) {
-    Payment payment = pix(status);
-
-    if (status == PaymentStatus.AWAITING_PAYMENT) {
-      Payment givenUp = payment.giveUp().orElseThrow();
-      assertThat(givenUp.status()).isEqualTo(PaymentStatus.CANCELED);
-      assertThat(givenUp.providerReference()).contains(REFERENCE);
-      assertSamePurchase(givenUp, payment);
-    } else if (status == PaymentStatus.CANCELED) {
-      assertThat(payment.giveUp()).isEmpty();
-    } else {
-      assertThatThrownBy(payment::giveUp).isInstanceOf(InvalidPaymentTransitionException.class);
-    }
-  }
-
-  // ---- The reference at the provider.
-
-  /** Nobody can pay a charge that does not exist at the provider. */
+  /** Ninguém pode pagar uma cobrança que não existe no provedor. */
   @Test
   void aPixOnlyWaitsForThePayerOnceItHasAReference() {
     Payment created =
@@ -321,8 +297,8 @@ class PaymentRulesTest {
   }
 
   /**
-   * The answer to the creation was lost and the reference arrives later, in whatever status the
-   * payment is by then. It changes nothing else, is learned once and is never replaced.
+   * A resposta à criação se perdeu e a referência chega depois, esteja o pagamento no estado em que
+   * estiver. Ela não muda mais nada, é aprendida uma vez e nunca é trocada.
    */
   @ParameterizedTest
   @EnumSource(
@@ -357,9 +333,12 @@ class PaymentRulesTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
-  // ---- What received money does.
+  // ---- O que o dinheiro recebido faz.
 
-  /** The exact amount, for a charge that is open here: the one way to a confirmed payment. */
+  /**
+   * O valor exato, para uma cobrança que está aberta aqui: o único caminho até um pagamento
+   * confirmado.
+   */
   @ParameterizedTest
   @EnumSource(
       value = PaymentStatus.class,
@@ -367,7 +346,7 @@ class PaymentRulesTest {
   void theExactAmountConfirmsAnOpenPayment(PaymentStatus open) {
     Payment payment = pix(open);
 
-    // NOW is after the deadline: the provider accepted the money, so it is not refused here.
+    // NOW é depois do prazo: o provedor aceitou o dinheiro, então ele não é recusado aqui.
     Settlement settlement = payment.settle(received(PRICE), NOW);
 
     assertThat(settlement)
@@ -382,7 +361,7 @@ class PaymentRulesTest {
     assertThat(payment.status()).isEqualTo(open);
   }
 
-  /** The second of two confirmations: nothing to write, nothing to activate. */
+  /** A segunda de duas confirmações: nada a escrever, nada a ativar. */
   @Test
   void theSameMoneyAgainChangesNothing() {
     Payment confirmed = pix(PaymentStatus.CONFIRMED);
@@ -402,8 +381,9 @@ class PaymentRulesTest {
   }
 
   /**
-   * One cent less, one cent more, or the right number in another currency: not confirmed, and the
-   * money is handed back to be recorded. A payment already confirmed notices it too.
+   * Um centavo a menos, um centavo a mais, ou o número certo em outra moeda: não confirma, e o
+   * dinheiro é devolvido a quem chama para ser registrado. Um pagamento já confirmado também
+   * percebe.
    */
   @ParameterizedTest
   @MethodSource("otherAmounts")
@@ -418,9 +398,8 @@ class PaymentRulesTest {
   }
 
   /**
-   * The creation was repeated and the provider made two charges for the same payment. The money of
-   * the one that the payment does not follow is reported in every status, even with the exact
-   * price.
+   * A criação foi repetida e o provedor fez duas cobranças para o mesmo pagamento. O dinheiro da
+   * que o pagamento não acompanha é relatado em todos os estados, mesmo com o preço exato.
    */
   @ParameterizedTest
   @EnumSource(PaymentStatus.class)
@@ -431,7 +410,7 @@ class PaymentRulesTest {
         .isEqualTo(new Settlement.Divergent(DivergenceReason.ANOTHER_CHARGE, second));
   }
 
-  /** Money for a charge closed here without payment is late, whatever the amount. */
+  /** O dinheiro de uma cobrança encerrada aqui sem pagamento é atrasado, seja qual for o valor. */
   @ParameterizedTest
   @EnumSource(
       value = PaymentStatus.class,
@@ -444,8 +423,9 @@ class PaymentRulesTest {
   }
 
   /**
-   * There is no shortcut from a payment that never heard from the provider: the caller registers
-   * that first, and then the money, right or wrong, is treated as in any other open payment.
+   * Não há atalho a partir de um pagamento que nunca teve notícia do provedor: quem chama registra
+   * isso primeiro, e então o dinheiro, certo ou errado, é tratado como em qualquer outro pagamento
+   * aberto.
    */
   @Test
   void aPaymentThatNeverHeardFromTheProviderIsNotConfirmed() {
@@ -454,9 +434,9 @@ class PaymentRulesTest {
   }
 
   /**
-   * Every charge costs the same, so the amount cannot tell whose money it is: the charge has to
-   * show this payment, even when its reference is the one written here. A payment whose reference
-   * is not known is not settled either.
+   * Toda cobrança custa o mesmo, então o valor não diz de quem é o dinheiro: a cobrança precisa
+   * mostrar este pagamento, mesmo quando a referência dela é a que está escrita aqui. Um pagamento
+   * cuja referência não é conhecida também não é liquidado.
    */
   @ParameterizedTest
   @EnumSource(
@@ -471,7 +451,7 @@ class PaymentRulesTest {
         .isInstanceOf(IllegalStateException.class);
   }
 
-  // ---- What is stored is checked again, and what is bought is well formed.
+  // ---- O que está guardado é conferido de novo, e o que é comprado é bem formado.
 
   @Test
   void aStoredPaymentThatBreaksAnInvariantIsNotRestored() {

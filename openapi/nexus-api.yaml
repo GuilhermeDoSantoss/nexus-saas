@@ -4871,9 +4871,10 @@ paths:
     post:
       description: "Somente OWNER. O preço, a moeda e o período vêm do catálogo; um\
         \ valor enviado é ignorado. Idempotente pela `Idempotency-Key`. Com uma cobranç\
-        a em aberto do mesmo método, devolve essa cobrança. Com um Pix à espera de\
-        \ pagamento e outro método, desiste do Pix e cria a nova. Não ativa o plano:\
-        \ isso depende da confirmação do provedor."
+        a em aberto do mesmo método, devolve essa cobrança. Com uma de outro método,\
+        \ consulta o provedor sobre ela: só cria a nova se aquela terminou sem dinheiro,\
+        \ e responde `409` se ela foi paga ou ainda pode ser. Não ativa o plano: isso\
+        \ depende da confirmação do provedor."
       operationId: createPayment
       parameters:
       - description: UUID gerado pelo cliente por intenção de compra; a repetição
@@ -5262,6 +5263,17 @@ paths:
           content:
             application/problem+json:
               examples:
+                payment.purchase_not_decided:
+                  summary: payment.purchase_not_decided
+                  value:
+                    code: payment.purchase_not_decided
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 503
+                    title: Service unavailable
+                    type: /problems/service-unavailable
                 payment.purchases_unavailable:
                   summary: payment.purchases_unavailable
                   value:
@@ -5298,11 +5310,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
           description: "Indisponível; nada foi alterado, exceto em `payment.result_not_stored`,\
-            \ em que a cobrança pode existir. Repita com a mesma `Idempotency-Key`.\
-            \ Códigos: `payment.purchases_unavailable` `payment.result_not_stored`\
-            \ `platform.dependency_unavailable`. Significado de cada código no [catá\
-            logo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+            \ em que a cobrança pode existir, e em `payment.purchase_not_decided`,\
+            \ em que a cobrança aberta foi consultada e pode ter mudado. Repita com\
+            \ a mesma `Idempotency-Key`. Códigos: `payment.purchase_not_decided` `payment.purchases_unavailable`\
+            \ `payment.result_not_stored` `platform.dependency_unavailable`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
           x-problem-codes:
+          - payment.purchase_not_decided
           - payment.purchases_unavailable
           - payment.result_not_stored
           - platform.dependency_unavailable

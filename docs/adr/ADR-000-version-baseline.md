@@ -168,7 +168,8 @@ driver PostgreSQL descritas pelo fornecedor. Não há CVE confirmado como motivo
   `API-03`, springdoc, `swagger-core` e Jackson 2 estão só no classpath de testes; produção leva
   apenas `swagger-annotations-jakarta`.
 - Datas de fim de suporte OSS da linha 4.1 não foram verificadas.
-- Baseline do frontend (Node, Vite, Bootstrap, ferramentas de lint): nada instalado ou executado.
+- ~~Baseline do frontend (Node, Vite, Bootstrap, ferramentas de lint)~~: instalado e executado no
+  `WEB-01` (2026-12-27); versões em `versions.lock` e `frontend/package-lock.json`.
 
 ## Referências
 

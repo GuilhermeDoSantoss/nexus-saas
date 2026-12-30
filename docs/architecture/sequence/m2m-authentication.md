@@ -3,7 +3,7 @@
 > **Summary (EN):** Enterprise integrators obtain a JWT from Keycloak with the Client
 > Credentials grant and call `/api/v1`. The application validates signature, expiry, issuer,
 > audience and scopes, then checks that the service principal is bound to the tenant in the
-> route before delegating to the same use cases used by the BFF.
+> route before delegating to read use cases of its own, over the same domain as the BFF.
 
 Status: **implementado até o vínculo.** Validação de assinatura, expiração, `iss`, `aud` e scope
 na borda, com negação por padrão (`IAM-03`), o catálogo de scopes no Keycloak (`IAM-01`) e o
@@ -70,8 +70,9 @@ sequenceDiagram
   persistido do service principal. Uma claim de tenant, se existir, nunca é a única fonte.
 - **Scope não substitui vínculo.** O scope diz "o que" o client pode fazer; o vínculo diz "em
   qual organização".
-- **Mesmos use cases do BFF.** A superfície M2M tem controllers próprios (autenticação e
-  contrato distintos), mas não duplica regras.
+- **Use cases próprios de leitura.** A superfície M2M tem controllers e use cases próprios
+  (`*ForIntegrationUseCase`), porque a autorização é outra: scope e vínculo, sem pessoa nem papel. O
+  domínio e a persistência são os mesmos do BFF.
 - **Stateless:** sem sessão e sem cookie; por isso não há CSRF nesta superfície.
 - **`404` para tenant sem vínculo**, para não confirmar a existência da organização.
 
@@ -92,13 +93,14 @@ sequenceDiagram
 
 ## Pontos a confirmar
 
-- **Modelagem do vínculo do service principal com o tenant.** Proposta: o service principal é
-  uma identidade (`issuer` + `subject` da service account) com vínculo persistido e revogável
-  no tenant, administrado pelo `OWNER`. A alternativa é uma tabela dedicada de clients de
-  integração. A decisão pertence ao ADR-004/ADR-005.
+- ~~Modelagem do vínculo do service principal com o tenant~~ **Decidido em 2026-12-23** (`GOV-32`,
+  [ADR-016](../../adr/ADR-016-service-principal-links.md)): tabela dedicada
+  (`service_principal_links`), no máximo um vínculo ativo por client, administrada pelo operador por
+  runbook.
 - ~~Catálogo de scopes~~ **Decidido:** `projects:read` e `tasks:read`, audiência `nexus-api`
   ([ADR-004](../../adr/ADR-004-oidc-bff-and-resource-server.md)). Escrita só com necessidade aprovada.
-- **Rate limit por client** (`429`) como proteção contra noisy neighbor.
+- ~~Rate limit por client~~ **Implementado** ([ADR-019](../../adr/ADR-019-http-rate-limiting.md)): cada
+  service principal tem o próprio limite, e o excesso recebe `429`.
 
 ## ADRs relacionados
 

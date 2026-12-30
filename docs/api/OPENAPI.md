@@ -10,7 +10,7 @@
 > 2 are test-only, so production has no generator and no `/v3/api-docs` route at all, and there is
 > no Swagger UI.
 
-**Estado:** `API-03` concluído e aceito em 2026-12-26: contrato integrado na `main` em `ad31d88` (PR 78) e revisão final (classpath de produção, conformidade dos exemplos) integrada pelo PR 80 (`06b8f2c`). As quatro leituras da API de integração entraram no contrato com o `API-07` (PR 83), entregue para revisão.
+**Estado:** `API-03` concluído e aceito em 2026-12-26: contrato integrado na `main` em `ad31d88` (PR 78) e revisão final (classpath de produção, conformidade dos exemplos) integrada pelo PR 80 (`06b8f2c`). As quatro leituras da API de integração entraram no contrato com o `API-07` (PR 83), aceito em 2026-12-26.
 
 ## 1. Onde está e como ler
 
@@ -39,7 +39,7 @@ recusa nela qualquer método que não seja `GET`.
 | Autorização | Descrição de quem pode, por operação, e `403 authorization.permission_denied`; a matriz completa, célula a célula, está na [evidência de autorização](../security/AUTHORIZATION_EVIDENCE.md) |
 | Paginação | `limit` e `cursor` documentados; `nextCursor` nas respostas; `400 <recurso>.invalid_cursor` |
 | Concorrência otimista | Cabeçalho `ETag` nas respostas versionadas, `If-Match` nas alterações, `412` e `428` |
-| Idempotência | Cabeçalho `Idempotency-Key` na criação de organização, `409 provisioning.idempotency_key_reused` |
+| Idempotência | Cabeçalho `Idempotency-Key` na criação de organização, `409 provisioning.idempotency_key_reused`, e na contratação do PRO, `409 payment.idempotency_key_reused` |
 | Exemplos | Identificadores e nomes sintéticos e coerentes entre as operações; o `detail` dos problemas é descrito, não citado, porque cada código tem uma frase fixa no código |
 | Forma das respostas (`API-05`) | Todo campo de resposta é obrigatório: a aplicação serializa todos, inclusive `null`. Os campos que podem ser `null` são declarados `[tipo, "null"]` (ou `anyOf` com `null`, para um objeto), e nenhum outro o é: `nextCursor` na última página, descrição de projeto e tarefa, responsável e prazo da tarefa, nome de exibição, data de remoção de membro, papéis e autor de evento de auditoria, período da assinatura FREE |
 | Formatos e valores (`API-05`) | Identificadores `uuid`, instantes `date-time`, prazo `date`, e-mail `email`, URL `uri`; todo campo enumerado (papel, estado, plano, ação e tipo de recurso de auditoria, tipo de autor) com os valores dos enums do domínio |

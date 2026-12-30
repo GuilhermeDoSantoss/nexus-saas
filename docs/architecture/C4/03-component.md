@@ -5,7 +5,8 @@
 > `integrations`, plus `shared` and `bootstrap`). Module dependencies form an acyclic graph and
 > every module follows the same `adapter → application → domain` layering, enforced by ArchUnit.
 
-Status: Proposta — conciliada com a tabela de módulos do Blueprint v3.1 em 2026-12-20.
+Status: módulos P0 implementados; `integrations` (P1) ainda não tem código. Conciliada com a tabela de
+módulos do Blueprint v3.1 em 2026-12-20.
 
 ## 1. Módulos e dependências permitidas
 
@@ -20,7 +21,7 @@ flowchart TD
     payments["payments<br/>cobranças, gateway, ativação"]
     entitlements["entitlements<br/>planos, assinaturas, quota"]
     access["access<br/>principal, matriz de permissões, tenant resolver"]
-    integrations["integrations — P1<br/>outbox, consumers, CSV, webhooks, flags"]
+    integrations["integrations — P1<br/>outbox, consumers, CSV, webhooks"]
     audit["audit<br/>trilha append-only"]
     shared["shared<br/>Shared Kernel mínimo"]
 
@@ -60,23 +61,23 @@ flowchart TD
     style integrations stroke-dasharray: 5 5
 ```
 
-| Módulo | Responsabilidade | Tabelas próprias previstas | Prioridade |
+| Módulo | Responsabilidade | Tabelas próprias | Prioridade |
 |---|---|---|---|
 | `shared` | Abstrações de use case, `TenantId`, `IdentityId`, `TenantContext`, porta `TenantTransactionRunner`, contrato de autorização, erros base, paginação por cursor | — | P0 |
-| `organizations` | Tenant (organização), identidade global, membership, convite, provisionamento atômico, idempotência de provisionamento | `tenants`, `identities`, `memberships`, `invitations`, `provisioning_requests` | P0 |
+| `organizations` | Tenant (organização), identidade global, membership, convite, provisionamento atômico, idempotência de provisionamento, vínculo do service principal, suspensão pelo operador da plataforma | `tenants`, `identities`, `memberships`, `invitations`, `provisioning_requests`, `service_principal_links`, `platform_operators`, `organization_status_changes` | P0 |
 | `access` | Principal (issuer + subject), matriz de permissões, implementação do `TenantAccessResolver` (`ISO-06`); consulta membership pelo use case publicado de `organizations` | — | P0 |
 | `entitlements` | Catálogo de planos, assinaturas, consumo e quota; ativa o PRO após confirmação de `payments`; feature flags por organização (P1) | `plans`, `subscriptions`, `usage` | P0 |
 | `projects` | Projetos, atribuição de membros, tarefas e máquina de estados | `projects`, `project_members`, `tasks` | P0 |
 | `payments` | Cobranças, máquina de estados, `PaymentGateway`, notificações, ativação | `payments`, `payment_status_changes`, `payment_divergences`, `payment_checks`, `payment_treatments`, `payment_notifications` | P0 |
 | `audit` | Trilha append-only de ações de negócio | `audit_events` | P0 |
-| `integrations` | Outbox, relay, consumers, importação CSV, webhooks de saída | `outbox_events`, `processed_events` e outras | P1 |
+| `integrations` | Outbox, relay, consumers, importação CSV, webhooks de saída | `outbox_events`, `processed_events` e outras (previstas) | P1 |
 | `bootstrap` | `main`, composição, segurança HTTP, tratamento de erros, observabilidade | — | P0 |
 
 ## 2. Anatomia de um módulo (exemplo: `projects`)
 
 ```mermaid
 flowchart LR
-    client["Browser via BFF<br/>ou integrador via /api/v1"]
+    client["Browser via BFF"]
 
     subgraph projects["Módulo projects"]
         subgraph ain["adapter/inbound"]
@@ -136,9 +137,9 @@ flowchart LR
     cfg -. "compõe" .-> repo
 ```
 
-Os nomes de classes acima ilustram a convenção; a lista definitiva nasce nas microtarefas de
-implementação. Módulos com integração externa (por exemplo `payments`) têm, em `adapter/outbound`,
-um `gateway/` ao lado de `persistence/`.
+O exemplo segue a criação de projeto pelo BFF; o módulo tem outros use cases e, para a API de
+integração, um controller e use cases próprios de leitura. `payments`, que fala com um sistema
+externo, tem em `adapter/outbound` um pacote `provider/` ao lado de `persistence/`.
 
 ## Regras e invariantes representadas
 

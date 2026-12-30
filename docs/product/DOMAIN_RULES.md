@@ -1,16 +1,20 @@
 # Regras de domínio — Nexus SaaS
 
-> **Summary (EN):** Proposed domain rules: the task state machine, the internal payment state
+> **Summary (EN):** Domain rules: the task state machine, the internal payment state
 > machine, and the plan, subscription and quota rules (including PRO expiry and the documented but
 > not implemented behaviour for refunds and chargebacks). The mapping between internal payment
 > states and PagBank's official statuses was validated against the official documentation
-> (ADR-007) and is not yet proven in the sandbox. **The rules here are proposals
-> pending approval, except the ones decided by the project owner on 2026-12-20: subscription and
-> organization states (`GOV-15`) and payer data minimization (`GOV-19`).**
+> (ADR-007) and is not yet proven in the sandbox. **The decisions of the project owner behind these
+> rules are listed below, and section 6 says what is still open. What is implemented is recorded in
+> the project checklist, not here.**
 
-Status: **propostas pendentes de aprovação**, exceto o que foi **decidido em 2026-12-20**:
-estados da assinatura e da organização (`GOV-15`, seções 3.2, 3.5 e 3.7) e minimização dos dados
-do pagador (`GOV-19`, seção 4, regra 8). Nada aqui está implementado.
+Status: decisões do responsável já incorporadas: estados da assinatura e da organização (`GOV-15`,
+seções 3.2, 3.5 e 3.7), minimização dos dados do pagador (`GOV-19`, seção 4, regra 8), tarefas e
+estados de pagamento (`GOV-05`, seções 2 e 4), prazo da tarefa (`GOV-13`), nova contratação e
+desarquivamento (`GOV-14`), suspensão da organização (`GOV-21`), validade do convite (`GOV-28`),
+regras comerciais do PRO (`GOV-38`) e divergências financeiras (`GOV-39`). O que continua aberto
+está na seção 6. O que está implementado, testado e aceito é registrado no
+[checklist](../PROJECT_CHECKLIST.md).
 
 Relacionados: [PRD](PRD.md) · [Matriz de acesso](ACCESS_CONTROL_MATRIX.md) ·
 [Casos de uso](USE_CASES.md) · [ADR-006](../adr/ADR-006-transactions-and-quota-enforcement.md) ·
@@ -130,8 +134,9 @@ decisão de quota.
 2. `consumo` = número de projetos `ACTIVE` da organização.
 3. Criação permitida somente se `consumo < limite efetivo`.
 4. Arquivar decrementa o consumo na mesma transação.
-5. Critério de aceite de concorrência (esperado, ainda não executado): com 5 vagas restantes e 20
-   criações simultâneas, exatamente 5 têm sucesso e 15 são rejeitadas por quota.
+5. Critério de aceite de concorrência: com 5 vagas restantes e 20 criações simultâneas, exatamente 5
+   têm sucesso e 15 são rejeitadas por quota. Coberto por teste automatizado em PostgreSQL real
+   (`ProjectQuotaConcurrencyIntegrationTest`, `ENT-03`).
 6. Redis ou qualquer cache nunca decide quota.
 
 ### 3.4 Ativação do PRO
@@ -246,9 +251,10 @@ Regras:
 2. A transição para `CONFIRMED` exige consulta autenticada ao provedor que confira referência,
    identificador, valor, moeda e status. Retorno do navegador, exibição do QR Code ou mensagem de
    sucesso da interface **não** causam essa transição.
-3. Transições são idempotentes: aplicar novamente uma transição já efetivada não tem efeito. O OWNER
-   só desiste de um Pix que ainda espera o pagador; uma cobrança com resultado desconhecido só é
-   encerrada pelo que o provedor mostra.
+3. Transições são idempotentes: aplicar novamente uma transição já efetivada não tem efeito. Uma
+   cobrança em aberto só é encerrada pelo que o provedor mostra, nunca por um pedido do OWNER: escolher
+   outro método consulta o provedor sobre a cobrança existente, e a nova só é feita se aquela terminou
+   sem dinheiro (`R-20`, `GOV-43`).
 4. Notificação fora de ordem não rebaixa estado terminal (por exemplo, uma notificação de
    "pendente" que chega depois da confirmação é ignorada). **Dinheiro recebido é a exceção que nunca é
    ignorada:** se a cobrança já estava encerrada sem confirmação, o estado continua o mesmo e o
@@ -302,8 +308,8 @@ Dois estados internos não têm correspondente no provedor, e isso é proposital
 | `EXPIRED` | Validade encerrada (derivado da data; a decisão usa sempre a data no banco) |
 
 Regras: token aleatório criptograficamente seguro, exibido uma única vez; apenas o hash é
-armazenado; uso único; vinculado ao destinatário pretendido e ao tenant de origem; validade
-proposta de 7 dias (**a confirmar**); `ACCEPTED`, `REVOKED` e `EXPIRED` são terminais.
+armazenado; uso único; vinculado ao destinatário pretendido e ao tenant de origem; validade de 7
+dias a partir da criação (`GOV-28`); `ACCEPTED`, `REVOKED` e `EXPIRED` são terminais.
 
 ## 6. Decisões pendentes
 
@@ -313,7 +319,7 @@ proposta de 7 dias (**a confirmar**); `ACCEPTED`, `REVOKED` e `EXPIRED` são ter
 | D2 | Máquina de estados de tarefas | **Decidido em 2026-12-25** (`GOV-05`): conforme seção 2 |
 | D3 | Desarquivamento de projeto | **Decidido em 2026-12-25** (`GOV-14`): fora do P0 |
 | D4 | Contratação com PRO vigente | **Decidido em 2026-12-25** (`GOV-14`): recusada, sem gerar cobrança |
-| D5 | Validade do convite | 7 dias |
+| D5 | Validade do convite | **Decidido em 2026-12-23** (`GOV-28`): 7 dias a partir da criação |
 | D6 | Contagem de `CANCELED` no dashboard | Fora de "concluídas" e "pendentes" |
 | D7 | Mapeamento de estados do PagBank | **Verificado na documentação oficial** (seção 4.1); prova em sandbox pendente |
 | D8 | Prazo definitivo de retenção dos registros financeiros | Pendente. Nada é excluído durante a homologação (`GOV-39`); exigido antes de qualquer produção |

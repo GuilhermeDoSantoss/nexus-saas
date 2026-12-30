@@ -10,7 +10,7 @@
 > a Nexus rule; invalid syntax is `400`.
 
 **Estado:** implementado em 2026-12-24 e usado pela configuração da organização (`ORG-03`).
-Projetos e tarefas usarão o mesmo suporte (`PRJ-03`, `TSK-03`). Revisado no mesmo dia contra o texto
+Projetos e tarefas usam o mesmo suporte (`PRJ-03`, `TSK-03`). Revisado no mesmo dia contra o texto
 das RFCs; a seção 7 registra o que mudou e por quê.
 
 ## 1. Contrato
@@ -30,7 +30,7 @@ das RFCs; a seção 7 registra o que mudou e por quê.
 | Fora da sintaxe (`3`, `"3`, `W/3`, espaço dentro das aspas, tags sem vírgula entre elas) | Sintaxe inválida | `400 request.invalid_precondition` |
 | `*` dentro de uma lista | Inválido pela seção 13.1.1 | `400 request.invalid_precondition` |
 | Mais de 16 elementos | Limite do Nexus ("número razoável", seção 5.6.1.2) | `400 request.invalid_precondition` |
-| Cabeçalhos acima de 8 KB no total | Recusado pelo Tomcat antes da aplicação | `400` em HTML mínimo do container, sem versão do servidor (seção 6) |
+| Cabeçalhos acima de 8 KB no total | Recusado pelo Tomcat antes da aplicação | `400 request.rejected`, no formato de erro da API (seção 6) |
 
 O `412` usa o código do recurso (`organization.version_mismatch` na organização). As respostas da
 aplicação são Problem Details com `code` e `correlationId`, e nenhuma ecoa o valor enviado.
@@ -63,7 +63,7 @@ que pode lê-lo: nenhum papel, permissão ou atribuição de quem lê aparece ne
 (`"0"`, `"1"`), emitida por `VersionPrecondition.entityTag(long)` e lida por
 `VersionPrecondition.condition(String)`, sem variante; uma tag com variante (`"1.owner"`) nunca
 corresponde a um projeto. Toda alteração de projeto passa pelo trigger `projects_stamp_revision`,
-que grava a versão anterior mais um e o horário da transação: a aplicação não tem permissão de
+que grava a versão anterior mais um e o instante da alteração: a aplicação não tem permissão de
 escrever a versão, então nenhuma alteração pode manter a tag com um corpo diferente
 ([consulta e alteração de projetos](../architecture/PROJECT_ACCESS.md)).
 
@@ -164,10 +164,11 @@ aceitável, e a escrita continua presa a essa versão.
 O analisador de lista é manual porque a vírgula é um caractere permitido dentro de uma tag. Dividir
 o texto pela vírgula quebraria tags válidas.
 
-**Limite conhecido.** Cabeçalhos que passam do limite do Tomcat (8 KB no total) são recusados pelo
-parser HTTP antes de o Spring existir. A resposta é uma página HTML mínima, sem versão do servidor e
-sem Problem Details. Isso vale para todas as rotas e já existia antes do `API-04`; está registrado
-no checklist como pendência da plataforma.
+**Cabeçalhos grandes demais.** Cabeçalhos que passam do limite do Tomcat (8 KB no total) são recusados
+pelo parser HTTP antes de o Spring existir, em qualquer rota. Quando este documento foi escrito, a
+resposta era uma página HTML mínima, sem Problem Details. A campanha adversarial (`SEC-03`) corrigiu:
+hoje é `400 request.rejected`, com os cabeçalhos de segurança da API
+(`ContainerLevelRejectionIntegrationTest`).
 
 ## 7. O que mudou na revisão contra as RFCs
 
@@ -180,7 +181,7 @@ no checklist como pendência da plataforma.
 
 **Impacto para clientes.** Tags emitidas antes no formato `"3"` passam a receber `412`, e o cliente
 relê o recurso. Clientes que enviavam lista recebiam `400` e passam a ter a lista avaliada.
-Nenhuma tela consome esses recursos ainda, então ninguém depende do formato antigo.
+Nenhuma tela consumia esses recursos na data da mudança, então ninguém dependia do formato antigo.
 
 ## 8. Como o frontend reage
 

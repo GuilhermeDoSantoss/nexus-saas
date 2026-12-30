@@ -7,24 +7,24 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The payment that the provider should be asked about ({@code PAY-04}). It carries nothing that a
- * notification or a browser said about the money: what they say is not evidence.
+ * O pagamento sobre o qual o provedor deve ser consultado ({@code PAY-04}). Não carrega nada do que
+ * uma notificação ou um navegador disse sobre o dinheiro: o que eles dizem não é evidência.
  *
- * <p>The two charges below only say what to ask about, and never what happened: the provider's
- * answer is what ties a charge to the payment.
+ * <p>As duas cobranças abaixo só dizem por qual perguntar, e nunca o que aconteceu: é a resposta do
+ * provedor que liga uma cobrança ao pagamento.
  *
- * @param context the organization of the payment, found through the payment itself and never taken
- *     from the message that started this. The identity in it is not the author of what happens: the
- *     audit trail names the platform
- * @param paymentId the payment
- * @param located the charge that a person says is the one of this payment, for a payment that does
- *     not know its own; ignored by one that does
- * @param notified a charge that the provider itself announced ({@code PAY-05}). It is asked about
- *     whatever the payment already knows: a second charge of the same payment is somebody's money
- *     too, and one that is confirmed here may have changed there
- * @param mayHaveAnotherCharge whether the provider announced a charge that may be the one of this
- *     payment, and did not answer about it. The time to pay a Pix does not decide anything then:
- *     its money may be there
+ * @param context a organização do pagamento, encontrada pelo próprio pagamento e nunca tirada da
+ *     mensagem que iniciou isto. A identidade nele não é a autora do que acontece: a trilha de
+ *     auditoria nomeia a plataforma
+ * @param paymentId o pagamento
+ * @param located a cobrança que uma pessoa diz ser a deste pagamento, para um pagamento que não
+ *     conhece a dele; ignorada por um que conhece
+ * @param notified uma cobrança que o próprio provedor anunciou ({@code PAY-05}). Pergunta-se por
+ *     ela saiba o pagamento o que souber: uma segunda cobrança do mesmo pagamento também é dinheiro
+ *     de alguém, e uma que está confirmada aqui pode ter mudado lá
+ * @param mayHaveAnotherCharge se o provedor anunciou uma cobrança que pode ser a deste pagamento, e
+ *     não respondeu por ela, ou se quem pergunta não sabe se ele anunciou alguma. O prazo para
+ *     pagar um Pix não decide nada então: o dinheiro dele pode estar lá
  */
 public record ConfirmPaymentCommand(
     TenantContext context,
@@ -40,12 +40,12 @@ public record ConfirmPaymentCommand(
     Objects.requireNonNull(notified, "notified");
   }
 
-  /** The payment knows its charge, or nobody does. */
+  /** O pagamento conhece a própria cobrança, ou ninguém conhece. */
   public ConfirmPaymentCommand(TenantContext context, PaymentId paymentId) {
     this(context, paymentId, Optional.empty(), Optional.empty(), false);
   }
 
-  /** The charge of the payment, which may only be known by what a person said. */
+  /** A cobrança do pagamento, que pode só ser conhecida pelo que uma pessoa disse. */
   public static ConfirmPaymentCommand aboutItsCharge(
       TenantContext context,
       PaymentId paymentId,
@@ -55,7 +55,7 @@ public record ConfirmPaymentCommand(
         context, paymentId, located, Optional.empty(), mayHaveAnotherCharge);
   }
 
-  /** The charge that the provider announced. */
+  /** A cobrança que o provedor anunciou. */
   public static ConfirmPaymentCommand aboutTheAnnounced(
       TenantContext context, PaymentId paymentId, ProviderReference charge) {
     return new ConfirmPaymentCommand(

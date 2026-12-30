@@ -34,9 +34,13 @@ Visão: [da requisição aos dados isolados da organização](diagrams/rendered/
 | Argumentos da função vindos só do token validado; `403`/`404` | **Implementado** (`ISO-06`): emissor e sujeito só da sessão do BFF; `404 tenant.not_found`, `403 tenant.suspended` | `TenantAccessHttpIntegrationTest`, `TenantAccessArgumentResolverTest`; [resolução do tenant](TENANT_ACCESS_RESOLUTION.md) |
 | Lookup de convite por hash e de cobrança por referência | **Implementado** (`ACC-04`, `PAY-05`), pela mesma receita | `InvitationAcceptanceIntegrationTest`, `PaymentNotificationIntegrationTest`, `ApprovedLookupAccess` |
 
-O que foi provado com fixture usa tabelas criadas num schema de teste, nunca em `public`: criar
-`identities`, `tenants` e `memberships` agora anteciparia três microtarefas e deixaria tabelas
-sem dono funcional no schema de produção.
+A lista completa das funções de produção está em `ApprovedLookupAccess.APPLICATION`, conferida contra
+o banco em todo build.
+
+O que foi provado com fixture usa tabelas criadas num schema de teste, nunca em `public`: na data
+desta entrega, criar `identities`, `tenants` e `memberships` anteciparia três microtarefas e deixaria
+tabelas sem dono funcional no schema de produção. As três existem desde o `IAM-04`, o `ORG-01` e o
+`ORG-06`.
 
 ## 2. O problema
 
@@ -64,7 +68,7 @@ necessárias e não pode fazer mais nada.
 | Conceito | O que é | Quem garante | Estado |
 |---|---|---|---|
 | Autenticação | Provar que o token é legítimo: assinatura, emissor, audiência, expiração | Spring Security Resource Server, com busca de chaves limitada (`SEC-06`) | Implementado em `/api/v1/**` |
-| Identidade | Quem é a pessoa para o Nexus: `issuer` + `subject` do token validado | Registro em `identities` | Tabela em `IAM-04` |
+| Identidade | Quem é a pessoa para o Nexus: `issuer` + `subject` do token validado | Registro em `identities` | Implementado (`IAM-04`) |
 | Membership | Vínculo da identidade com uma organização, com papel e status `ACTIVE`/`REVOKED` | `memberships` | Implementado (`ORG-06`) |
 | Lookup restrito | Descobrir as memberships ativas **dessa** identidade antes de haver contexto | Função `SECURITY DEFINER` deste documento | Implementado (`ISO-03`) |
 | Autorização | Decidir se a identidade pode fazer a operação pedida na organização | Tenant Resolver (`ISO-06`) e matriz de permissões (`ACC-01`) | Implementado |
@@ -89,8 +93,9 @@ esses textos:
 
 Os passos 2 e 3 são o Tenant Resolver (`ISO-06`, [resolução do tenant](TENANT_ACCESS_RESOLUTION.md)).
 A consulta de produção aplica o filtro por organização ao resultado da função, numa só instrução
-junto com `lookup.identity_of_principal`. Tokens de integração (`/api/v1`) não chegam ao lookup:
-recebem `403` até existir o vínculo do service principal (`IAM-05`). Testes que fixam o contrato:
+junto com `lookup.identity_of_principal`. Tokens de integração (`/api/v1`) não usam este lookup: o
+vínculo do client com a organização é lido por uma função própria, `lookup.service_principal_link`
+(`IAM-05`, [ADR-016](../adr/ADR-016-service-principal-links.md)). Testes que fixam o contrato:
 cabeçalho e query com outra organização não mudam o resultado, e a identidade da sessão precisa
 coincidir com a do banco.
 
@@ -98,7 +103,7 @@ Dentro do banco, a fronteira é a própria função:
 
 | Quem | Pode | Não pode |
 |---|---|---|
-| `nexus_app` | Executar as funções aprovadas, com quaisquer argumentos | Ler `memberships` sem contexto; ler `identities` e `tenants` na fixture (as policies de runtime dessas tabelas são decididas em `ISO-04` e `ORG-01`); criar, alterar, substituir ou apagar funções; assumir `nexus_lookup` ou `nexus_migrator` |
+| `nexus_app` | Executar as funções aprovadas, com quaisquer argumentos | Ler `memberships` ou `tenants` sem contexto; ler `identities`; criar, alterar, substituir ou apagar funções; assumir `nexus_lookup` ou `nexus_migrator` |
 | `nexus_lookup` | Ser dona das funções; ler as colunas declaradas, por policy só de leitura | Fazer login; escrever; ler outras colunas; criar qualquer objeto ou tabela temporária; ser assumida por `nexus_app` |
 | `nexus_migrator` | Ser dona do schema; criar e transferir funções; assumir `nexus_lookup` com `SET` | Executar a função depois de transferi-la; carregar os privilégios de `nexus_lookup` sem `SET ROLE` (`INHERIT FALSE`); repassar `nexus_lookup` a outra role (sem `ADMIN`); editar a função publicada |
 
@@ -125,7 +130,7 @@ lookup.memberships_of_principal(p_issuer text, p_subject text)
 | Texto vazio, `%`, prefixo, variação de caixa, aspas | Nenhuma linha | Comparação por igualdade, sem padrão |
 | Mesmo `subject` sob outro `issuer` | Outra identidade | A chave é o par |
 | Ordem | Por `tenant_id` | Resultado determinístico para quem consome |
-| Slug ou nome da organização | **Não devolve** | Ver seção 11: a listagem para o usuário (`ORG-03`) precisa de uma decisão própria |
+| Slug ou nome da organização | **Não devolve** | A listagem para o usuário tem função própria, `lookup.organizations_of_principal` (`ORG-03`) |
 
 Em relação ao esboço do ADR-013, a saída perdeu `membership_status`: como só memberships ativas
 são devolvidas, a coluna seria sempre `ACTIVE`. A mudança reduz o que a função revela e está
@@ -170,8 +175,8 @@ migration; o procedimento validado está no [runbook de falha de migration](../o
 ## 7. Matriz de privilégios antes e depois
 
 As duas primeiras colunas foram observadas no catálogo do PostgreSQL do ambiente local (volume
-anterior a esta entrega e volume novo). A terceira é o estado projetado, que hoje só existe na
-fixture dos testes.
+anterior a esta entrega e volume novo). A terceira era o estado projetado naquela data, alcançado no
+`ORG-06`; as funções criadas depois seguem a mesma receita.
 
 | Objeto / privilégio | `main` (`5d74ca8`) | Esta entrega | Quando existir a função de memberships (projetado) |
 |---|---|---|---|
@@ -187,8 +192,8 @@ fixture dos testes.
 ## 8. Como o build exige o modelo
 
 `RestrictedLookupCatalogIntegrationTest` sobe a aplicação e lê o catálogo de `lookup` e `public`
-com `RestrictedLookupCatalog`, contra `ApprovedLookupAccess.APPLICATION`, que hoje declara
-`lookup.identity_of_principal` e a leitura de `identities (id, issuer, subject)`. Para a
+com `RestrictedLookupCatalog`, contra `ApprovedLookupAccess.APPLICATION`, que declara cada função de
+produção e as colunas que ela lê. Para a
 fixture, a mesma verificação roda contra a declaração dela. Toda regra tem uma fixture quebrada
 que precisa ser reportada, ao lado de objetos corretos que não podem ser.
 
@@ -293,9 +298,9 @@ por decisão de produto.
 |---|---|---|
 | Tabelas `tenants`, `memberships` | **Feito** no `ORG-06`: `memberships` criada; leitura de `(id, status)` de `tenants` e de `(tenant_id, identity_id, role, status)` de `memberships` pelo `nexus_lookup`, com policies só de leitura, em changeset próprio | `ORG-06` |
 | Função real | **Feito** no `ORG-06`: receita da seção 6, a mesma assinatura da fixture e a entrada em `ApprovedLookupAccess.APPLICATION`. Diferença da fixture: o resultado tem `tenant_status`, para o resolvedor distinguir organização suspensa (`GOV-15`) | `ORG-06` |
-| Policies da runtime em `tenants`; leitura de identidades de membros do tenant corrente | `tenants`: **feito** no `ORG-01` (policy canônica sobre `id`, regra nominal no verificador). Identidades de membros: `identities` hoje é só inserção para a runtime | `ACC-02` |
+| Policies da runtime em `tenants`; leitura de identidades de membros do tenant corrente | `tenants`: **feito** no `ORG-01` (policy canônica sobre `id`, regra nominal no verificador). Identidades de membros: **feito** sem dar leitura à runtime, que em `identities` só insere; o nome de exibição vem de `lookup.display_names` | `ORG-01`, `GOV-27` |
 | Argumentos só do token validado; `403`/`404` | **Feito** no `ISO-06`: Tenant Resolver, borda HTTP e seus testes | `ISO-06` |
-| Lista de organizações com nome ou slug para a interface | Decidir entre ampliar o resultado desta função (e a declaração) ou criar uma função própria de listagem | `ORG-03` |
+| Lista de organizações com nome ou slug para a interface | **Feito**: função própria de listagem, `lookup.organizations_of_principal`, em vez de ampliar o resultado desta | `ORG-03` |
 | Convite por hash, cobrança por referência | **Feito**, pela mesma receita e com a mesma verificação | `ACC-04`, `PAY-05` |
 
 ## 12. Alternativas consideradas nesta entrega
@@ -313,10 +318,9 @@ por decisão de produto.
 
 ## 13. Trade-offs aceitos
 
-- **Entrega parcial declarada.** O mecanismo, a verificação e a função de identidade valem hoje;
-  a função de memberships só existe quando `tenants` e `memberships` existirem. Até lá, para ela, a
-  garantia é "a receita funciona e qualquer desvio reprova o build", não "o lookup está em
-  produção".
+- **Entrega parcial, já completada.** O `ISO-03` entregou o mecanismo e a verificação; a função de
+  memberships só entrou no schema real com o `ORG-06`, quando `tenants` e `memberships` passaram a
+  existir.
 - **Rigidez proposital.** Adicionar uma função ou uma coluna lida pelo `nexus_lookup` exige mudar
   a declaração no mesmo commit. É o custo de não haver exceção genérica.
 - **Bancos já provisionados** precisam de um passo manual de superusuário. A alternativa
@@ -324,7 +328,8 @@ por decisão de produto.
 - **Superusuário nos testes** para semear tabelas sob `FORCE` (o escritor de produção ainda não
   existe) e para montar estados quebrados dentro de transações desfeitas. Nunca para uma asserção
   sobre o que uma role da aplicação pode fazer.
-- **Custo por chamada** ainda não medido sob carga (seção 10).
+- **Custo por chamada** não medido isoladamente sob carga (seção 10); as leituras completas, que o
+  incluem, estão em [performance](../testing/PERFORMANCE.md).
 
 ## 14. O que quebra se alguém mudar
 

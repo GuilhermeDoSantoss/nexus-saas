@@ -40,14 +40,14 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Notifications of the provider on PostgreSQL and as the runtime role (PAY-05), with payments made
- * with the real provider's name and a provider that the test controls: which payment each one
- * reaches, that it changes nothing by itself, and what the reconciliation does about it.
+ * Notificações do provedor no PostgreSQL e com a role de runtime (PAY-05), com pagamentos feitos
+ * com o nome do provedor real e um provedor que o teste controla: que pagamento cada uma alcança,
+ * que ela não muda nada sozinha e o que a reconciliação faz a respeito.
  */
 @IntegrationTest
 class PaymentNotificationIntegrationTest extends PaymentJourney {
 
-  /** What the provider shows about charges that the simulated one does not know. */
+  /** O que o provedor mostra sobre cobranças que o simulado não conhece. */
   private final Map<ProviderReference, ChargeObservation> shown = new ConcurrentHashMap<>();
 
   private ReceivePaymentNotificationUseCase receive;
@@ -68,9 +68,9 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     });
   }
 
-  // ------------------------------------------------------------------------- a reason to ask
+  // ---------------------------------------------------------------------- um motivo para perguntar
 
-  /** The message is not the confirmation: until the provider is asked, nobody has PRO. */
+  /** A mensagem não é a confirmação: até que o provedor seja consultado, ninguém tem PRO. */
   @ParameterizedTest
   @EnumSource(PaymentMethod.class)
   void aNotificationOnlyMakesThePaymentDue(PaymentMethod method) throws SQLException {
@@ -96,7 +96,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(waiting(payment)).isEmpty();
   }
 
-  /** The organization is suspended, and what it bought is still delivered. */
+  /** A organização está suspensa, e o que ela comprou é entregue mesmo assim. */
   @Test
   void aNotificationReachesASuspendedOrganization() throws SQLException {
     PaymentId payment = buy(PaymentMethod.PIX);
@@ -107,7 +107,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(reconcile.execute(due(a, payment))).containsExactly(ConfirmationOutcome.ACTIVATED);
   }
 
-  /** A message that lies about the state only costs a question. */
+  /** Uma mensagem que mente sobre o estado só custa uma pergunta. */
   @Test
   void aChargeThatTheProviderStillShowsAsUnpaidChangesNothing() throws SQLException {
     provider.follow(SimulatedScenario.PENDING);
@@ -121,7 +121,10 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(nextCheck(payment)).as("and is still being asked about").isPresent();
   }
 
-  /** The provider announces each change, so two messages a second apart are one question. */
+  /**
+   * O provedor anuncia cada mudança, então duas mensagens com um segundo entre elas são uma
+   * pergunta.
+   */
   @Test
   void aMessageRightAfterAQuestionWaitsForThePause() throws SQLException {
     provider.follow(SimulatedScenario.PENDING);
@@ -136,9 +139,12 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(nextCheck(payment)).contains(asked.plusSeconds(15));
   }
 
-  // ---------------------------------------------------------------- the charge that was lost
+  // ---------------------------------------------------------------------- a cobrança que se perdeu
 
-  /** The only automatic way to a payment whose creation was never answered (ADR-007, section 3). */
+  /**
+   * O único caminho automático até um pagamento cuja criação nunca foi respondida (ADR-007, seção
+   * 3).
+   */
   @ParameterizedTest
   @EnumSource(PaymentMethod.class)
   void theLostChargeComesBackAndActivatesPro(PaymentMethod method) throws SQLException {
@@ -160,7 +166,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(asked).as("the provider is not asked twice").hasValue(1);
   }
 
-  /** The card was refused, and nobody of the organization had a way to know. */
+  /** O cartão foi recusado, e ninguém da organização tinha como saber. */
   @Test
   void theLostChargeThatWasRefusedFreesTheOrganizationToBuyAgain() throws SQLException {
     PaymentId card = lostCard();
@@ -174,8 +180,8 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * The Pix was given as unpaid, and the message says that its code is being paid. The provider may
-   * take a moment to show it, and nobody would look at that payment again.
+   * O Pix foi dado como não pago, e a mensagem diz que o código dele está sendo pago. O provedor
+   * pode levar um momento para mostrá-lo, e ninguém olharia de novo para esse pagamento.
    */
   @Test
   void aChargeStillBeingDecidedKeepsAFinishedPaymentLookedAt() throws SQLException {
@@ -197,7 +203,9 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(waiting(pix)).isEmpty();
   }
 
-  /** Somebody looked at the provider's panel. That is worth a question, whatever else waits. */
+  /**
+   * Alguém olhou o painel do provedor. Isso merece uma pergunta, espere-se o que mais se esperar.
+   */
   @Test
   void theChargeThatAPersonLocatedIsAskedAboutWhileAnotherHasNoAnswer() throws SQLException {
     PaymentId card = lostCard();
@@ -213,8 +221,9 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * Its money may be in the charge that nobody could be asked about, so the clock alone does not
-   * give the Pix as unpaid. A person cannot end a Pix, so this cannot last for ever either.
+   * O dinheiro dele pode estar na cobrança sobre a qual ninguém pôde ser consultado, então o
+   * relógio sozinho não dá o Pix como não pago. Uma pessoa não pode encerrar um Pix, então isto
+   * também não pode durar para sempre.
    */
   @Test
   void anAnnouncedChargeWithoutAnAnswerHoldsAPixForADay() throws SQLException {
@@ -242,8 +251,8 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * Whoever knows the identifier of a payment, and could sign, names a charge of somebody else. The
-   * provider says whose it is, and the payment keeps waiting for its own.
+   * Quem conhece o identificador de um pagamento, e conseguisse assinar, nomeia a cobrança de outra
+   * pessoa. O provedor diz de quem ela é, e o pagamento continua esperando a dele.
    */
   @Test
   void theChargeOfAnotherPaymentIsNotTiedToTheOneThatTheMessageNames() throws SQLException {
@@ -262,7 +271,9 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(nextCheck(card)).isPresent();
   }
 
-  /** The provider was faster than its own answer to the creation: the row has no charge yet. */
+  /**
+   * O provedor foi mais rápido do que a própria resposta à criação: a linha ainda não tem cobrança.
+   */
   @Test
   void aNotificationThatArrivesBeforeTheCreationIsAnsweredIsNotLost() throws SQLException {
     provider.beforeAnsweringACreation(outcome -> {
@@ -278,7 +289,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(paidPeriods(a)).containsExactly(payment.toString());
   }
 
-  /** Even the money may be faster. What the creation hears afterwards takes nothing back. */
+  /** Até o dinheiro pode ser mais rápido. O que a criação ouve depois não desfaz nada. */
   @ParameterizedTest
   @EnumSource(PaymentMethod.class)
   void aPaymentConfirmedBeforeItsCreationIsAnsweredStaysConfirmed(PaymentMethod method)
@@ -299,9 +310,11 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(divergencesOf(payment)).isEmpty();
   }
 
-  // ----------------------------------------------------------- repeated, late and out of order
+  // ---------------------------------------------------------- repetidas, atrasadas e fora de ordem
 
-  /** The provider does not publish when it repeats a message: any number has to be harmless. */
+  /**
+   * O provedor não publica quando repete uma mensagem: qualquer quantidade precisa ser inofensiva.
+   */
   @RepeatedTest(5)
   void eightTimesTheSameMessageAreOneChargeToAskAbout() throws Exception {
     provider.follow(SimulatedScenario.TIMEOUT);
@@ -314,7 +327,10 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(waiting(payment)).containsExactly(lost.value());
   }
 
-  /** Messages and workers at once, on a payment that did not know its charge: one period. */
+  /**
+   * Mensagens e workers ao mesmo tempo, em um pagamento que não conhecia a cobrança dele: um
+   * período.
+   */
   @RepeatedTest(5)
   void messagesAndWorkersAtTheSameMomentActivateOnce() throws Exception {
     provider.follow(SimulatedScenario.TIMEOUT);
@@ -335,7 +351,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(waiting(payment)).isEmpty();
   }
 
-  /** The payment is over and was forgotten. The message brings it back for one question. */
+  /** O pagamento terminou e foi esquecido. A mensagem o traz de volta para uma pergunta. */
   @Test
   void aMessageAboutAConfirmedPaymentIsOneMoreQuestionAndNothingElse() throws SQLException {
     PaymentId payment = paid();
@@ -355,7 +371,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(paidPeriods(a)).hasSize(1);
   }
 
-  /** One question for each announcement: none without it, and another when it comes again. */
+  /** Uma pergunta por anúncio: nenhuma sem ele, e outra quando ele chega de novo. */
   @Test
   void aChargeIsAskedAboutOnceForEachTimeItIsAnnounced() throws SQLException {
     PaymentId payment = paid();
@@ -374,12 +390,10 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     }
   }
 
-  /** The payer paid the code of a Pix that the organization had already given up. */
+  /** Alguém pagou o código de um Pix que o provedor já tinha mostrado cancelado. */
   @Test
   void aMessageAboutLateMoneyRecordsTheDivergenceWithoutWaitingForTheWatch() throws SQLException {
-    PaymentId pix = buy(PaymentMethod.PIX);
-    provider.follow(SimulatedScenario.DECLINED);
-    buy(PaymentMethod.CREDIT_CARD);
+    PaymentId pix = canceledPixThatWillShowMoney();
 
     announce(chargeOf(pix), pix);
 
@@ -389,7 +403,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(paidPeriods(a)).isEmpty();
   }
 
-  /** The creation was repeated and the provider made both charges. Both were paid. */
+  /** A criação foi repetida e o provedor fez as duas cobranças. As duas foram pagas. */
   @Test
   void aSecondPaidChargeOfTheSamePaymentIsADivergenceAndNotASecondPeriod() throws SQLException {
     PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
@@ -405,7 +419,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(chargeOf(payment)).as("it keeps its own").isNotEqualTo(second);
   }
 
-  /** What was asked before the message arrived does not answer it. */
+  /** O que foi perguntado antes de a mensagem chegar não a responde. */
   @Test
   void aChargeAnnouncedAgainWhileItIsBeingAskedAboutIsAskedAboutAgain() throws SQLException {
     PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
@@ -428,7 +442,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(waiting(payment)).isEmpty();
   }
 
-  /** One charge that nobody can make sense of does not hide the money of the next. */
+  /** Uma cobrança que ninguém consegue entender não esconde o dinheiro da próxima. */
   @Test
   void aQuestionThatFailsDoesNotSilenceTheOthers() throws SQLException {
     PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
@@ -448,9 +462,9 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * Six questions to a slow provider may last longer than the time until the next check. A message
-   * that arrives then finds the payment due already and moves nothing, and the worker that ends the
-   * last look must not take that check away.
+   * Seis perguntas a um provedor lento podem durar mais do que o tempo até a verificação seguinte.
+   * Uma mensagem que chega então já encontra o pagamento vencido e não move nada, e o worker que
+   * termina o último olhar não pode levar essa verificação embora.
    */
   @Test
   void aCheckWhoseTimeHasComeIsNotTakenAwayByTheEndOfTheLastLook() throws SQLException {
@@ -467,7 +481,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(nextCheck(payment)).contains(past);
   }
 
-  // ------------------------------------------------------------------- what is not a payment
+  // ---------------------------------------------------------------------- o que não é um pagamento
 
   @Test
   void aChargeOfNoPaymentWritesNothing() throws SQLException {
@@ -482,7 +496,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(PaymentFixture.texts(rows)).isEqualTo(before);
   }
 
-  /** A laboratory's payment is not of the provider that sends the message. */
+  /** Um pagamento de laboratório não é do provedor que manda a mensagem. */
   @Test
   void aPaymentMadeWithAnotherProviderIsNotReached() throws SQLException {
     UUID simulated = PaymentFixture.confirmed(a, Instant.now());
@@ -491,7 +505,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
         .isEqualTo(NotificationOutcome.UNKNOWN_CHARGE);
   }
 
-  /** The charge decides which organization it is, whatever else the message says. */
+  /** A cobrança decide qual é a organização, diga a mensagem o que mais disser. */
   @Test
   void theOrganizationComesFromTheChargeAndNotFromTheMessage() throws SQLException {
     TenantId b = plans.organizationOnFree("Outra");
@@ -506,7 +520,9 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(nextCheck(ofB).orElseThrow()).isAfter(Instant.now().plusSeconds(20));
   }
 
-  /** Our identifier alone has to lead to one payment, whatever the organization. */
+  /**
+   * O nosso identificador sozinho precisa levar a um único pagamento, seja qual for a organização.
+   */
   @Test
   void noTwoOrganizationsHaveAPaymentWithTheSameIdentifier() throws SQLException {
     PaymentId ofA = buy(PaymentMethod.PIX);
@@ -517,7 +533,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
         .hasMessageContaining("payments_identifier_once");
   }
 
-  /** The payment's own charge is always asked about, however full the list is. */
+  /** A cobrança do próprio pagamento é sempre consultada, por mais cheia que esteja a lista. */
   @Test
   void chargesWithoutAnAnswerAreBoundedAndNeverPutTheRealOneAside() throws SQLException {
     PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
@@ -539,7 +555,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(nextCheck(payment)).as("so they are still to be asked about").isPresent();
   }
 
-  /** A stranger's charge does not take the place of a check that is already soon. */
+  /** A cobrança de um estranho não toma o lugar de uma verificação que já está próxima. */
   @Test
   void aChargeThatDoesNotFitDoesNotMakeThePaymentDue() throws SQLException {
     PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
@@ -555,7 +571,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(nextCheck(payment)).contains(next);
   }
 
-  /** The limit is about what is still to be asked. A charge that was answered about is done. */
+  /** O limite é sobre o que ainda falta perguntar. Uma cobrança já respondida está concluída. */
   @Test
   void anAnsweredChargeLeavesItsPlaceToAnother() throws SQLException {
     PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
@@ -570,7 +586,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(announce(order(), payment)).isEqualTo(NotificationOutcome.RECORDED);
   }
 
-  /** The two lookups work without an organization. What was announced is only of one. */
+  /** As duas consultas funcionam sem uma organização. O que foi anunciado é de uma só. */
   @Test
   void whatWasAnnouncedIsReachedOnlyInATransactionOfItsOrganization() throws SQLException {
     PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
@@ -584,7 +600,9 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
         .isThrownBy(() -> announcements.answered(a, payment, charge, Instant.now()));
   }
 
-  /** The value goes into the address of a request, so the table refuses what is not one. */
+  /**
+   * O valor vai para o endereço de uma requisição, então a tabela recusa o que não serve para isso.
+   */
   @ParameterizedTest
   @ValueSource(strings = {"", "a/b", "a b", "../orders", "a?b"})
   void theTableRefusesWhatIsNotAReference(String unusable) throws SQLException {
@@ -600,9 +618,9 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     assertThat(PaymentFixture.texts(WRITE, a.value(), payment.value(), "a".repeat(64))).hasSize(1);
   }
 
-  // --------------------------------------------------------------------------------- the scenario
+  // ------------------------------------------------------------------------------------- o cenário
 
-  /** The same payment in another organization, with a charge of its own. */
+  /** O mesmo pagamento em outra organização, com uma cobrança própria. */
   private static final String COPY =
       "insert into public.payments"
           + " select (jsonb_populate_record(p, jsonb_build_object("
@@ -620,7 +638,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     return receive.execute(new PaymentNotification(charge, Optional.of(payment)));
   }
 
-  /** An order that the platform never heard of. */
+  /** Um pedido de que a plataforma nunca teve notícia. */
   private static ProviderReference order() {
     return new ProviderReference("ORDE_" + UUID.randomUUID());
   }
@@ -633,7 +651,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     return new ProviderReference(PaymentFixture.texts(REFERENCE_OF, payment.value()).getFirst());
   }
 
-  /** A Pix whose creation was never answered, given as unpaid and forgotten. */
+  /** Um Pix cuja criação nunca foi respondida, dado como não pago e esquecido. */
   private PaymentId lostPixThatExpired() throws SQLException {
     provider.follow(SimulatedScenario.TIMEOUT);
     PaymentId pix = buy(PaymentMethod.PIX);
@@ -645,9 +663,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     return pix;
   }
 
-  /**
-   * What an operator leaves here, without the operator ({@code PaymentTreatmentIntegrationTest}).
-   */
+  /** O que um operador deixa aqui, sem o operador ({@code PaymentTreatmentIntegrationTest}). */
   private static void located(PaymentId payment, ProviderReference charge) throws SQLException {
     update(
         "update public.payment_checks set located_charge = ?, located_at = clock_timestamp()"
@@ -656,7 +672,7 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
         payment.value());
   }
 
-  /** The charges of {@code payment} that wait for an answer. */
+  /** As cobranças de {@code payment} que esperam uma resposta. */
   private static List<String> waiting(PaymentId payment) throws SQLException {
     return PaymentFixture.texts(
         "select provider_reference from public.payment_notifications"

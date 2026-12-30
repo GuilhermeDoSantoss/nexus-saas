@@ -1,9 +1,9 @@
-# Pull request and main-branch pipeline of Nexus SaaS.
+# Pipeline dos pull requests e da branch principal do Nexus SaaS.
 #
-# Rules (see docs/operations/CI_CD_STRATEGY.md):
-#   - third-party actions are pinned by commit SHA; tools and images by version and digest;
-#   - every job declares the minimum permissions it needs;
-#   - no job calls a payment provider and no secret is required to run this workflow.
+# Regras (ver docs/operations/CI_CD_STRATEGY.md):
+#   - ações de terceiros são fixadas pelo SHA do commit; ferramentas e imagens, por versão e digest;
+#   - cada job declara as permissões mínimas de que precisa;
+#   - nenhum job chama um provedor de pagamento, e nenhum segredo é necessário para rodar o workflow.
 name: CI
 
 on:
@@ -16,26 +16,27 @@ on:
 permissions:
   contents: read
 
-# Pull request: a new push supersedes the run of the previous commit, which is cancelled.
-# Push to main: every merge commit gets its own group and keeps its run. With a group per branch,
-# merging several pull requests in a row cancelled the run of every intermediate commit (and the
-# platform keeps at most one pending run per group, so disabling cancellation alone would still
-# drop runs): those commits ended with no verdict at all.
+# Pull request: um push novo substitui a execução do commit anterior, que é cancelada. Push na main:
+# cada commit de merge tem o próprio grupo e conserva a sua execução. Com um grupo por branch,
+# integrar vários pull requests em seguida cancelava a execução de cada commit intermediário (e a
+# plataforma mantém no máximo uma execução pendente por grupo, então desligar só o cancelamento
+# ainda descartaria execuções): esses commits terminavam sem veredito nenhum.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # BuildKit daemon used by the image job. Pinned like every other tool image: the builder's
-  # default image is a moving tag.
+  # Daemon do BuildKit usado pelo job da imagem. Fixado como as demais imagens de ferramenta: a
+  # imagem padrão do builder é uma tag que muda.
   BUILDKIT_IMAGE: moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
   TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
   GITLEAKS_IMAGE: zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
-  # Node.js of the frontend job: the same image, by digest, as the interface build stage of the
-  # Dockerfile, and the version frontend/.nvmrc names.
+  # Node.js do job do frontend: a mesma imagem, por digest, do estágio que constrói a interface no
+  # Dockerfile, e a versão que frontend/.nvmrc declara.
   NODE_IMAGE: node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
-  # Browsers of the browser tests, with the operating-system libraries they need. The tag is the
-  # @playwright/test version of frontend/package-lock.json: the test runner refuses other browsers.
+  # Navegadores dos testes de navegador, com as bibliotecas do sistema operacional de que precisam.
+  # A tag é a versão do @playwright/test em frontend/package-lock.json: o executor recusa outros
+  # navegadores.
   PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
 
 jobs:
@@ -62,31 +63,31 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      # Also validates the checksum of gradle-wrapper.jar against the official Gradle releases.
+      # Confere também o checksum do gradle-wrapper.jar contra as versões oficiais do Gradle.
       #
-      # The dependency cache is written by pushes to main only and read everywhere else (FND-13).
-      # The action's default writes on the repository's default branch, which is not main while
-      # EXT-06 is open, so main never refreshed it and every job downloaded the changed
-      # dependencies from Maven Central again. Pull requests stay read-only: code under review must
-      # not write a cache that main later restores.
+      # O cache de dependências só é gravado por push na main, e é lido em todo o resto (FND-13). A
+      # condição é explícita porque o padrão da ação é gravar na branch padrão do repositório:
+      # enquanto ela não era a main, a main nunca renovava o cache, e todo job baixava de novo do
+      # Maven Central as dependências alteradas. Pull request só lê: código ainda em revisão não
+      # pode gravar um cache que a main restauraria depois.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-      # Formatting, unit, architecture and integration tests (real PostgreSQL via Testcontainers),
-      # with dependency locking in strict mode.
+      # Formatação e testes unitários, de arquitetura e de integração (PostgreSQL real, com
+      # Testcontainers), com o travamento de dependências em modo estrito.
       #
-      # --no-build-cache: the gate must execute the tests on the commit under review. `clean`
-      # alone does not guarantee it, because setup-gradle restores the Gradle build cache and
-      # Gradle replays a stored "passed" result for every task whose declared inputs did not
-      # change. An input the build cannot see would then never be checked again. Downloaded
-      # dependencies are still cached; only task outputs are not reused.
+      # --no-build-cache: o gate precisa executar os testes sobre o commit em revisão. Só o `clean`
+      # não garante isso, porque o setup-gradle restaura o cache de build do Gradle, e o Gradle
+      # repete um "aprovado" guardado para toda tarefa cujas entradas declaradas não mudaram. Uma
+      # entrada que o build não enxerga nunca mais seria conferida. As dependências baixadas
+      # continuam em cache; só o resultado das tarefas não é reaproveitado.
       - name: Build and verify
         run: ./gradlew clean check --no-daemon --no-build-cache
-      # The image job packages exactly this jar instead of compiling it again (FND-13). It is built
-      # from the classes the tests above ran against, and it spares the image build every download
-      # from Maven Central: building the jar inside the image fetched the whole classpath again,
-      # from a runner address Maven Central rate-limits (HTTP 429), and failed. --offline: the step
-      # above already resolved everything packaging needs.
+      # O job da imagem empacota exatamente este jar, em vez de compilá-lo de novo (FND-13). Ele é
+      # montado com as classes sobre as quais os testes acima rodaram, e poupa ao build da imagem
+      # todo download do Maven Central: construir o jar dentro da imagem baixava o classpath inteiro
+      # outra vez, de um endereço que o Maven Central limita (HTTP 429), e falhava. --offline: o
+      # passo acima já resolveu tudo de que o empacotamento precisa.
       - name: Package the application
         run: ./gradlew :backend:bootJar --no-daemon --offline
       - name: Upload the application jar
@@ -114,8 +115,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # The interface (WEB-01): everything runs in digest-pinned containers, so the result does not
-  # depend on what the runner image happens to ship.
+  # A interface (WEB-01): tudo roda em contêineres fixados por digest, então o resultado não depende
+  # do que a imagem do runner traz.
   frontend:
     name: Frontend lint, tests and build
     runs-on: ubuntu-24.04
@@ -124,40 +125,41 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # npm ci installs exactly the lockfile and verifies each package against its integrity hash.
-      # Lint: ESLint (including the rules that keep markup injection, inline handlers, web storage
-      # and stray network calls out of the code), Stylelint, html-validate and Prettier. Unit
-      # tests: Vitest. Build: proves the bundle builds on the pinned Node.js image; the browser step
-      # below builds it again before testing, and that output is the one the image job packages.
-      # Audit: a known HIGH or CRITICAL advisory in any dependency, build tooling included, fails
-      # the job (the Trivy job covers the packages that ship; this covers the toolchain that
-      # produces the bundle).
+      # O npm ci instala exatamente o lockfile e confere cada pacote contra o hash de integridade.
+      # Lint: ESLint (com as regras que mantêm fora do código injeção de marcação, handlers em
+      # linha, armazenamento web e chamadas de rede avulsas), Stylelint, html-validate e Prettier.
+      # Testes de módulos: Vitest. Build: prova que o pacote é construído na imagem fixada do
+      # Node.js; o passo de navegador, abaixo, constrói de novo antes de testar, e é essa saída que
+      # o job da imagem empacota. Auditoria: um aviso conhecido HIGH ou CRITICAL em qualquer
+      # dependência, ferramentas de build incluídas, reprova o job (o job do Trivy cobre os pacotes
+      # que são distribuídos; este cobre as ferramentas que produzem o pacote).
       #
-      # --user: files created in the mounted directory belong to the runner user, so the next steps
-      # can read and upload them.
+      # --user: os arquivos criados no diretório montado pertencem ao usuário do runner, então os
+      # passos seguintes conseguem lê-los e publicá-los.
       #
-      # openapi/ is mounted read-only beside frontend/, as in the repository: a unit test compares
-      # the actions the interface can describe with the ones the API contract lists. Without the
-      # mount that test cannot read the contract and fails.
+      # O openapi/ é montado só para leitura ao lado do frontend/, como no repositório: um teste de
+      # módulo compara as ações que a interface sabe descrever com as que o contrato da API lista.
+      # Sem a montagem, esse teste não lê o contrato e falha.
       - name: Install, lint, unit tests, build and dependency audit
         run: |
           docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --env CI=true \
             --volume "$PWD/frontend:/frontend" --volume "$PWD/openapi:/openapi:ro" \
             --workdir /frontend "$NODE_IMAGE" \
             sh -euc 'npm ci && npm run lint && npm test && npm run build && npm audit --audit-level=high'
-      # Every page in a real browser, at desktop and phone sizes, under the content security policy
-      # the application sends: rendering, keyboard use, accessibility rules (axe), responsive layout
-      # and a console free of errors and of policy violations. The pages of the product are opened
-      # from the build output, the files the image job packs, so a defect that exists only in the
-      # bundle fails here; `npm run e2e` builds before testing. The design system reference is not
-      # part of the build and is opened on the development server.
+      # Todas as páginas em um navegador de verdade, em tamanho de computador e de celular, sob a
+      # política de segurança de conteúdo que a aplicação envia: renderização, uso pelo teclado,
+      # regras de acessibilidade (axe), layout responsivo e console sem erro nem violação da
+      # política. As páginas do produto são abertas a partir da saída do build, os arquivos que o
+      # job da imagem empacota, então um defeito que só existe no pacote falha aqui; o `npm run e2e`
+      # constrói antes de testar. A referência do design system não faz parte do build e é aberta no
+      # servidor de desenvolvimento.
       #
-      # The Playwright image ships its own, newer Node.js. The tests must run on the version the
-      # project supports (frontend/package.json, engines), so the node binary of NODE_IMAGE is
-      # mounted over the image's, and the step fails if the version in use is not the pinned one:
-      # after an image update the mount could stop taking precedence and nothing else would say so.
-      # Both images are glibc-based, which is also why the packages installed by the step above
-      # work here unchanged.
+      # A imagem do Playwright traz um Node.js próprio, mais novo. Os testes precisam rodar na
+      # versão que o projeto suporta (frontend/package.json, engines), então o binário do node da
+      # NODE_IMAGE é montado sobre o da imagem, e o passo falha se a versão em uso não for a fixada:
+      # depois de uma atualização da imagem, a montagem poderia deixar de prevalecer, e nada mais
+      # avisaria. As duas imagens usam glibc, e por isso os pacotes instalados pelo passo acima
+      # funcionam aqui sem alteração.
       - name: Browser tests (Chromium, desktop and phone sizes)
         run: |
           docker create --name node-runtime "$NODE_IMAGE" > /dev/null
@@ -169,9 +171,9 @@ jobs:
             sh -euc 'test "$(node --version)" = "v$(cat .nvmrc)" \
               || { echo "Node.js $(node --version) in use, v$(cat .nvmrc) pinned" >&2; exit 1; }
               npm run e2e -- --trace off'
-      # The image job packages exactly this output, the one the browser tests above opened, instead
-      # of building it again. Laid out as the `web` stage of the Dockerfile leaves it, so it can
-      # stand in for that stage.
+      # O job da imagem empacota exatamente esta saída, a que os testes de navegador acima abriram,
+      # em vez de construí-la de novo. Disposta como o estágio `web` do Dockerfile a deixa, para
+      # poder ocupar o lugar dele.
       - name: Upload the built interface
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -179,7 +181,8 @@ jobs:
           path: frontend/dist/
           if-no-files-found: error
           retention-days: 7
-      # Screenshots of every page at every tested width, and the failure details when a test fails.
+      # Capturas de todas as páginas em todas as larguras testadas, e os detalhes da falha quando um
+      # teste falha.
       - name: Upload browser test evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -199,17 +202,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Full history of every branch and tag: with fetch-depth 0 the checkout fetches all of
-          # refs/heads and refs/tags, and Gitleaks scans every commit reachable from them. A secret
-          # removed in a later commit, or sitting on any branch of the repository, is still a leaked
-          # secret, so a finding on any branch fails every run, main included. Consequence: a branch
-          # replaced because of a finding must be deleted once its content is preserved elsewhere
-          # (guideline .junie/guidelines_git.md, section 2.2); narrowing this scope is not the fix.
+          # Histórico completo de todas as branches e tags: com fetch-depth 0, o checkout traz tudo
+          # o que há em refs/heads e refs/tags, e o Gitleaks varre todo commit alcançável a partir
+          # daí. Um segredo removido em um commit posterior, ou parado em qualquer branch do
+          # repositório, continua sendo um segredo vazado; por isso um achado em qualquer branch
+          # reprova toda execução, inclusive a da main. Consequência: uma branch substituída por
+          # causa de um achado precisa ser excluída depois que o seu conteúdo estiver preservado em
+          # outro lugar (diretriz .junie/guidelines_git.md, seção 2.2); reduzir este escopo não é a
+          # correção.
           fetch-depth: 0
       - name: Scan the whole history
-        # --verbose prints rule, file, line, commit and fingerprint of each finding; --redact keeps
-        # the matched value out of the log. Without them a red run could only be diagnosed by
-        # reproducing the scan elsewhere.
+        # --verbose mostra regra, arquivo, linha, commit e fingerprint de cada achado; --redact
+        # mantém o valor encontrado fora do log. Sem eles, uma execução vermelha só poderia ser
+        # diagnosticada repetindo a varredura em outro lugar.
         run: |
           docker run --rm --volume "$PWD:/repository:ro" "$GITLEAKS_IMAGE" \
             git /repository --redact --verbose --no-banner --exit-code 1
@@ -223,10 +228,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Prove the local pre-push gate blocks and allows as documented
-        # The hook in scripts/git-hooks only protects a clone that installed it; this job keeps the
-        # hook itself honest. A disposable repository and bare remote, a credential generated at
-        # run time, and the real Gitleaks image: a clean push passes, a credential (also one removed
-        # in a later commit) and a scanner failure are refused (INC-02).
+        # O hook de scripts/git-hooks só protege um clone que o instalou; este job mantém o próprio
+        # hook confiável. Um repositório e um remoto descartáveis, uma credencial gerada na hora e a
+        # imagem real do Gitleaks: um push limpo passa; uma credencial (inclusive a removida em um
+        # commit posterior) e uma falha do scanner são recusadas (INC-02).
         run: scripts/git-hooks/test-pre-push.sh
 
   dependencies:
@@ -237,20 +242,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # HIGH/CRITICAL findings with an available fix block the merge; exceptions require a recorded
-      # risk acceptance (.junie/guidelines_security.md).
+      # Achado HIGH ou CRITICAL com correção disponível bloqueia o merge; exceção exige aceite de
+      # risco registrado (.junie/guidelines_security.md).
       - name: Scan lockfiles, Dockerfile and Compose
         run: |
           docker run --rm --volume "$PWD:/repository:ro" "$TRIVY_IMAGE" \
             filesystem --scanners vuln,misconfig --severity HIGH,CRITICAL \
             --ignore-unfixed --exit-code 1 --no-progress /repository
 
-  # The third-party images the core environment runs next to the backend (L4, SEC-04): PostgreSQL
-  # and Keycloak, at the exact digests of versions.lock, so the scan sees what Compose runs. Same
-  # policy as the backend image: a fixable HIGH/CRITICAL finding fails the job. The only findings
-  # that do not are those an OpenVEX statement under infra/security/vex declares not_affected,
-  # one statement per vulnerability, scoped to the pinned digest, with the evidence in its impact
-  # statement; a new finding, or the same one in another digest, fails again.
+  # As imagens de terceiros que o ambiente básico roda ao lado do backend (L4, SEC-04): PostgreSQL e
+  # Keycloak, nos digests exatos de versions.lock, para a varredura ver o que o Compose roda. A
+  # política é a mesma da imagem do backend: um achado HIGH ou CRITICAL com correção reprova o job.
+  # Os únicos que não reprovam são os que uma declaração OpenVEX em infra/security/vex declara
+  # not_affected, uma declaração por vulnerabilidade, presa ao digest fixado, com a evidência na
+  # declaração de impacto; um achado novo, ou o mesmo em outro digest, volta a reprovar.
   infrastructure-images:
     name: Infrastructure image scan (PostgreSQL, Keycloak)
     runs-on: ubuntu-24.04
@@ -284,46 +289,48 @@ jobs:
           persist-credentials: false
       - name: Generate disposable local credentials
         run: scripts/generate-local-env.sh
-      # Laid out as the build stage of the Dockerfile leaves it, so it can stand in for that stage.
+      # Disposto como o estágio de build do Dockerfile o deixa, para poder ocupar o lugar dele.
       - name: Download the tested application jar
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: backend-jar
           path: image-input/workspace/backend/build/libs
-      # Same idea for the interface: laid out as the `web` stage of the Dockerfile leaves it.
+      # A mesma ideia para a interface: disposta como o estágio `web` do Dockerfile a deixa.
       - name: Download the tested interface build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: frontend-dist
           path: image-input/workspace/frontend/dist
-      # Part of the cache key of the image's OS patch step: the patches are fetched again at least
-      # once a day instead of staying at the level of the build that first filled the cache.
+      # Parte da chave de cache do passo que atualiza o sistema operacional da imagem: as correções
+      # são buscadas de novo ao menos uma vez por dia, em vez de ficarem no nível do build que
+      # primeiro encheu o cache.
       - name: Patch level date
         id: patch-level
         run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: image=${{ env.BUILDKIT_IMAGE }}
-      # The image is identified by the commit it was built from. It is not pushed to any registry:
-      # publishing requires explicit authorization. `nexus-saas-app` and `nexus-saas-migrate` are the
-      # names Compose gives the app and migrate services (one image, two entry points), so the next
-      # steps start exactly this image (--no-build).
+      # A imagem é identificada pelo commit de que foi construída. Não é enviada a nenhum registry:
+      # publicar exige autorização explícita. `nexus-saas-app` e `nexus-saas-migrate` são os nomes
+      # que o Compose dá aos serviços app e migrate (uma imagem, dois pontos de entrada), então os
+      # passos seguintes sobem exatamente esta imagem (--no-build).
       #
-      # The Dockerfile's `build` stage is replaced by the jar the backend job built and tested
-      # (named build context): no Gradle and no Maven Central inside the image build, so a rate
-      # limit there can no longer fail it (FND-13). The image is built from the same jar the tests
-      # passed against. The `web` stage is replaced the same way by the interface the frontend job
-      # linted, tested and built: no Node.js and no npm registry inside the image build. Local
-      # builds (`docker compose build`) still compile and build both from source.
+      # O estágio `build` do Dockerfile é substituído pelo jar que o job do backend construiu e
+      # testou (named build context): nem Gradle nem Maven Central dentro do build da imagem, então
+      # um limite de requisições de lá não consegue mais reprová-lo (FND-13). A imagem é construída
+      # com o mesmo jar sobre o qual os testes passaram. O estágio `web` é substituído do mesmo modo
+      # pela interface que o job do frontend verificou, testou e construiu: nem Node.js nem registry
+      # do npm dentro do build da imagem. Builds locais (`docker compose build`) continuam
+      # compilando e construindo os dois a partir do código-fonte.
       #
-      # Layer cache in the GitHub Actions cache: the runtime stage's operating-system patch layer
-      # depends on the Ubuntu mirrors; it is reused within the same UTC day (OS_PATCH_DATE) and
-      # rebuilt on the first build of the next one, so patches never freeze. Written
-      # by pushes to main only; pull requests read it and never write it, so code under review
-      # cannot plant layers that main reuses. A cache miss is not an error.
+      # Cache de camadas no cache do GitHub Actions: a camada de correções do sistema operacional do
+      # estágio de runtime depende dos espelhos do Ubuntu; é reaproveitada no mesmo dia UTC
+      # (OS_PATCH_DATE) e refeita no primeiro build do dia seguinte, então as correções nunca
+      # congelam. Só push na main grava; pull request lê e nunca grava, para que código em revisão
+      # não plante camadas que a main reaproveite. Uma falta no cache não é erro.
       #
-      # Provenance and SBOM attestations are off: the image is loaded locally and never published,
-      # and the application SBOM comes from the backend job (CycloneDX).
+      # Os atestados de proveniência e de SBOM ficam desligados: a imagem é carregada localmente e
+      # nunca publicada, e o SBOM da aplicação vem do job do backend (CycloneDX).
       - name: Build the backend image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -351,6 +358,43 @@ jobs:
         run: docker compose up --detach --no-build --wait --wait-timeout 300
       - name: HTTP smoke test
         run: scripts/smoke-test.sh
+      # As jornadas do produto em um navegador, contra a aplicação empacotada e o Keycloak reais
+      # (WEB-12): entrada, sessão, organizações, membros e convites, projetos, tarefas, plano e
+      # auditoria. As respostas simuladas do job do frontend provam cada tela; só este passo prova
+      # que a tela e a API se entendem. Roda depois do smoke test, sobre o mesmo banco novo, com um
+      # cenário por vez: os cenários dividem as pessoas sintéticas e o limite de criação de
+      # organizações, que é o de produção.
+      #
+      # Só a senha das pessoas sintéticas entra no contêiner; as do banco e do Keycloak ficam no
+      # .env do runner. O Node.js do projeto é montado como no job do frontend, com a mesma
+      # conferência de versão.
+      - name: Browser journeys against the running application and Keycloak
+        run: |
+          NEXUS_SYNTHETIC_USER_PASSWORD="$(sed -n 's/^NEXUS_SYNTHETIC_USER_PASSWORD=//p' .env)"
+          export NEXUS_SYNTHETIC_USER_PASSWORD
+          docker create --name node-runtime "$NODE_IMAGE" > /dev/null
+          docker cp node-runtime:/usr/local/bin/node "$RUNNER_TEMP/node"
+          docker rm node-runtime > /dev/null
+          docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp \
+            --volume "$PWD/frontend:/frontend" --workdir /frontend "$NODE_IMAGE" npm ci
+          docker run --rm --ipc=host --network host --user "$(id -u):$(id -g)" \
+            --env HOME=/tmp --env CI=true --env NEXUS_SYNTHETIC_USER_PASSWORD \
+            --volume "$RUNNER_TEMP/node:/usr/bin/node:ro" \
+            --volume "$PWD/frontend:/frontend" --workdir /frontend "$PLAYWRIGHT_IMAGE" \
+            sh -euc 'test "$(node --version)" = "v$(cat .nvmrc)" \
+              || { echo "Node.js $(node --version) in use, v$(cat .nvmrc) pinned" >&2; exit 1; }
+              npm run e2e:runtime -- --trace off'
+      # Capturas só do que falhou. Os dados são sintéticos, e o ambiente é apagado no fim do job.
+      - name: Upload the evidence of failed browser journeys
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: runtime-browser-tests
+          path: |
+            frontend/test-results/
+            frontend/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Container status and logs
         if: always()
         run: |

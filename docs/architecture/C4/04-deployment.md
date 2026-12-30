@@ -1,12 +1,12 @@
 # C4 — Deployment
 
 > **Summary (EN):** Three execution environments: local Docker Compose sized for a 4 GB RAM
-> laptop (default core services, plus optional `observability` and `integration` profiles in a
-> single `compose.yaml`), GitHub Actions for
-> the heavy suites, and a reference production topology that is documented but **not
-> provisioned**. Memory limits are initial proposals to be tuned with real measurements.
+> laptop (default core services plus an optional `observability` profile in a single
+> `compose.yaml`; the `integration` profile is planned for P1), GitHub Actions for the heavy
+> suites, and a reference production topology that is documented but **not provisioned**.
 
-Status: Proposta inicial — sem código implementado.
+Status: o ambiente local (core e `observability`) e o pipeline existem; o profile `integration` (P1)
+e a produção de referência, não.
 
 ## 1. Desenvolvimento local — Docker Compose (conjunto core e profiles opcionais)
 
@@ -21,22 +21,23 @@ flowchart TB
         end
 
         subgraph core["Conjunto core — padrão, sem profile"]
-            app["nexus-app<br/>Spring Boot, Java 21<br/>limite proposto 512 MB"]
-            pg[("postgres 17<br/>limite proposto 256 MB<br/>volume nomeado")]
-            kc["keycloak 26<br/>realm importado<br/>limite proposto 768 MB"]
+            migrate["migrate<br/>job: aplica as migrations e termina<br/>limite 384 MiB"]
+            app["app<br/>Spring Boot, Java 21<br/>limite 512 MiB"]
+            pg[("postgres 17<br/>limite 384 MiB<br/>volume nomeado")]
+            kc["keycloak 26<br/>realm importado<br/>limite 768 MiB"]
         end
 
         subgraph obs["Profile observability — sob demanda"]
-            otel["otel-collector<br/>128 MB"]
-            prom["prometheus<br/>256 MB"]
-            tempo["tempo<br/>256 MB"]
-            loki["loki<br/>256 MB"]
-            graf["grafana<br/>256 MB"]
+            otel["otel-collector<br/>160 MiB"]
+            prom["prometheus<br/>256 MiB"]
+            tempo["tempo<br/>384 MiB"]
+            loki["loki<br/>256 MiB"]
+            graf["grafana<br/>192 MiB"]
         end
 
-        subgraph msg["Profile integration — P1, sob demanda"]
-            rabbit[["rabbitmq 4<br/>384 MB"]]
-            redis[("redis 8<br/>128 MB, maxmemory definido")]
+        subgraph msg["Profile integration — P1, ainda não existe"]
+            rabbit[["rabbitmq 4"]]
+            redis[("redis 8<br/>maxmemory definido")]
         end
     end
 
@@ -45,12 +46,14 @@ flowchart TB
     dev --> app
     dev -.-> vite
     vite -.->|"proxy same-origin"| app
+    migrate -->|"Liquibase"| pg
+    migrate -->|"a app só inicia depois que<br/>o job termina com sucesso"| app
     app --> pg
     app --> kc
-    app -->|"saída HTTPS"| pagbank
-    pagbank -.->|"notificação exige URL pública<br/>túnel apenas em homologação"| app
+    app -.->|"previsto: saída HTTPS"| pagbank
+    pagbank -.->|"previsto: notificação exige URL pública<br/>túnel apenas em homologação"| app
     app -.-> otel
-    otel -.-> prom
+    prom -.->|"scrape"| otel
     otel -.-> tempo
     otel -.-> loki
     graf -.-> prom
@@ -60,33 +63,33 @@ flowchart TB
     app -.-> redis
 ```
 
-| Conjunto / profile do Compose | Serviços | Soma dos limites propostos | Quando usar |
+| Conjunto / profile do Compose | Serviços | Soma dos limites | Quando usar |
 |---|---|---|---|
-| Core (padrão, sem profile) | app, PostgreSQL, Keycloak | ~1,5 GB | Desenvolvimento diário |
-| `observability` | + OTel Collector, Prometheus, Tempo, Loki, Grafana | + ~1,15 GB | Sob demanda, de preferência sem o Gradle em execução |
-| `integration` (P1) | + RabbitMQ, Redis, worker | + ~0,5 GB (sem o worker) | Sob demanda |
+| Core (padrão, sem profile) | app, PostgreSQL, Keycloak; o job `migrate` ([ADR-018](../../adr/ADR-018-separate-migration-job.md)) roda antes da app e termina | 1.664 MiB (sem o `migrate`, que nunca roda junto com a app) | Desenvolvimento diário |
+| `observability` | + OTel Collector, Prometheus, Tempo, Loki, Grafana | + 1.248 MiB | Sob demanda, de preferência sem o Gradle em execução |
+| `integration` (P1, ainda não existe) | + RabbitMQ, Redis, worker | A definir | Sob demanda |
 
 Tudo em um único `compose.yaml` na raiz. O profile `integration` do Compose não é o profile
 `integration` do Spring (usado pelos testes de integração).
 
-Os valores de memória são **propostas iniciais não medidas**. Devem ser ajustados com medições
-reais na microtarefa de bootstrap e registrados em [`STACK.md`](../STACK.md). Subir o conjunto
-core e os dois profiles simultaneamente junto com o build não cabe em 4 GB; nesse caso a evidência
-vem do CI.
+Os limites são os do `compose.yaml` (`mem_limit`); o uso medido de cada container está no
+[`STACK.md`](../STACK.md), seção 7.5. O consumo no notebook de 4 GB ainda não foi medido (`FND-10`).
+Subir o conjunto core e os profiles simultaneamente junto com o build não cabe em 4 GB; nesse caso a
+evidência vem do CI.
 
 ## 2. Integração contínua — GitHub Actions
 
 ```mermaid
 flowchart LR
-    pr["Pull Request<br/>ou push na branch principal"]
+    pr["Pull Request, push na branch principal<br/>ou execução manual"]
 
     subgraph runner["Runner GitHub Actions — efêmero"]
         build["Backend<br/>gradlew clean check<br/>unitários, ArchUnit, Spotless"]
-        it["Integração<br/>Testcontainers:<br/>PostgreSQL real, Keycloak"]
-        fe["Frontend<br/>npm ci, lint, testes JS, build Vite"]
-        e2e["E2E<br/>Playwright desktop e mobile<br/>contra o ambiente Compose"]
+        it["Integração<br/>Testcontainers: PostgreSQL real<br/>provedor de identidade de teste"]
+        fe["Frontend<br/>npm ci, lint, testes JS, build Vite,<br/>Playwright desktop e mobile sobre o build"]
         sec["Segurança<br/>CodeQL, Gitleaks, Trivy,<br/>SBOM CycloneDX"]
-        image["Imagem Docker<br/>identificada pelo SHA<br/>somente na branch principal"]
+        image["Imagem Docker<br/>identificada pelo SHA, não publicada<br/>scan e smoke test sobre o Compose"]
+        e2e["Jornadas de navegador<br/>Playwright contra essa imagem,<br/>com o Keycloak real"]
     end
 
     evidence["Relatórios e evidências<br/>artefatos do workflow"]
@@ -95,18 +98,21 @@ flowchart LR
     pr --> fe
     pr --> sec
     build --> it
-    it --> e2e
-    fe --> e2e
-    e2e --> image
-    sec --> image
+    it --> image
+    fe --> image
+    image --> e2e
     build --> evidence
     it --> evidence
+    fe --> evidence
     e2e --> evidence
     sec --> evidence
 ```
 
-Gates vermelhos bloqueiam merge. As suítes que não cabem no notebook de referência
-(Testcontainers com Keycloak, Playwright completo, scanners) têm o CI como fonte de evidência.
+Um check obrigatório vermelho bloqueia o merge (`EXT-06`); quais são obrigatórios, a lista dos jobs e o
+que cada um exige estão na [estratégia de CI/CD](../../operations/CI_CD_STRATEGY.md). As suítes que não
+cabem no notebook de referência (Testcontainers, Playwright completo, scanners) têm o CI como fonte de
+evidência. As jornadas de navegador contra a aplicação real, com Keycloak (`npm run e2e:runtime`),
+rodam no mesmo job que sobe o ambiente para o smoke test, sobre a imagem que ele construiu.
 Nenhuma suíte automatizada chama o sandbox do provedor de pagamentos.
 
 ## 3. Produção de referência — não provisionada
@@ -151,15 +157,18 @@ específicos.
 
 ## Regras e invariantes representadas
 
-- **Sem `latest`:** toda imagem é fixada por versão (e digest, registrado em `STACK.md`).
+- **Sem `latest`:** toda imagem é fixada por versão e digest, registrados no
+  [`versions.lock`](../../../versions.lock).
 - **Roles de banco separadas:** a aplicação conecta com a role de runtime (sem `BYPASSRLS`,
-  sem propriedade das tabelas); migrations usam role distinta.
+  sem propriedade das tabelas); as migrations usam role distinta, só no job `migrate`.
 - **Secrets fora do repositório:** variáveis de ambiente a partir de `.env` local não
   versionado; `.env.example` sem credenciais reais.
-- **HTTPS:** cookie de sessão `Secure` fora do desenvolvimento local. A exceção HTTP local é
-  explícita, restrita ao profile de desenvolvimento e documentada.
-- **Healthchecks:** cada serviço declara healthcheck e a aplicação só inicia depois de
-  PostgreSQL e Keycloak estarem saudáveis.
+- **HTTPS:** cookie de sessão sempre `Secure`, sem exceção por profile: os navegadores tratam
+  `http://localhost` como contexto seguro (ADR-004).
+- **Ordem de subida:** o job `migrate` espera o PostgreSQL saudável, e a aplicação só inicia depois
+  que o job termina com sucesso (ADR-018). Ela não espera o Keycloak: sobe com ele fora do ar, e só o
+  login e a validação de tokens dependem dele. PostgreSQL, Keycloak, aplicação, Prometheus e Grafana
+  têm healthcheck.
 
 ## Caminhos de falha relevantes
 

@@ -10,19 +10,21 @@
 > `404 tenant.not_found`; an active member of a suspended organization gets `403
 > tenant.suspended`; an unreachable database is `503`, never an access decision. The HTTP edge
 > reads the person only from the server-side session and the organization only from the route.
-> Integration tokens are refused with `403 tenant.service_principal_not_linked` until `IAM-05`.
+> An integration token on a route made for people is refused with
+> `403 tenant.service_principal_not_linked`; integration routes resolve the organization through the
+> client's own link (`IAM-05`), and without an active link answer `404 tenant.not_found`.
 > Nothing is cached or kept on the thread; a revocation takes effect on the next request.
 
 **Estado:** implementado, testado e **integrado** na `main` (PR 38, `12f28b6`; CI e CodeQL verdes);
-aceito pelo responsável em 2026-12-22. Nenhuma rota de produção usa o resolvedor ainda: cada
-capacidade de negócio (`ORG-03`, projetos, tarefas) trará as suas. A prova HTTP usa uma rota que
-existe só no contexto de teste.
+aceito pelo responsável em 2026-12-22. Toda rota de organização feita para pessoas passa pelo
+resolvedor desde o `ORG-03`. A prova HTTP desta entrega usa uma rota que existe só no contexto de
+teste; a das rotas reais está na [evidência de autorização](../security/AUTHORIZATION_EVIDENCE.md).
 
 <p align="center">
   <a href="diagrams/rendered/36-restricted-membership-lookup.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="diagrams/rendered/36-restricted-membership-lookup.dark.svg">
-      <img src="diagrams/rendered/36-restricted-membership-lookup.light.svg" width="760" alt="Da requisição aos dados isolados da organização. A pessoa faz login; a sessão do BFF guarda emissor, sujeito e identidade. A requisição nomeia uma organização na rota, que é só um pedido. A borda HTTP lê a pessoa só da sessão e a organização só da rota. O TenantAccessResolver consulta as funções de lookup em uma consulta; sem vínculo, suspensa ou falha viram 404, 403 ou 503; com membership ativa, sai o contexto com o papel, e o TenantTransactionRunner liga a organização à transação, cujas policies de RLS mostram só as linhas dela. A matriz de permissões é planejada.">
+      <img src="diagrams/rendered/36-restricted-membership-lookup.light.svg" width="760" alt="Da requisição aos dados isolados da organização. A pessoa faz login; a sessão do BFF guarda emissor, sujeito e identidade. A requisição nomeia uma organização na rota, que é só um pedido. A borda HTTP lê a pessoa só da sessão e a organização só da rota. O TenantAccessResolver consulta as funções de lookup em uma consulta; sem vínculo, suspensa ou falha viram 404, 403 ou 503; com membership ativa, sai o contexto com o papel, e o TenantTransactionRunner liga a organização à transação, cujas policies de RLS mostram só as linhas dela. Entre os dois, a matriz de permissões decide se o papel permite a ação.">
     </picture>
   </a>
 </p>
@@ -34,7 +36,7 @@ Fonte e variantes: [índice dos diagramas](diagrams/README.md), visão 36.
 | Pergunta | Componente | Estado |
 |---|---|---|
 | Quem é esta pessoa? | Login do BFF: token validado, identidade registrada, sessão no servidor | Implementado (`IAM-02`, `IAM-04`) |
-| Ela pode atuar nesta organização, e com que papel? | **`TenantAccessResolver`** | **Este PR** (`ISO-06`) |
+| Ela pode atuar nesta organização, e com que papel? | **`TenantAccessResolver`** | **Implementado** (`ISO-06`, este documento) |
 | Este papel permite esta ação? | Matriz de permissões de `access` | Implementado (`ACC-01`, [autorização por papel](AUTHORIZATION.md)) |
 | Que linhas esta transação enxerga? | `TenantTransactionRunner` + Row-Level Security | Implementado (`ISO-01`, `ISO-02`) |
 
@@ -69,7 +71,7 @@ transação por conta própria.
      concedido (sessão e banco divergem, por exemplo sessão anterior a uma restauração);
    - organização `SUSPENDED`: `403 tenant.suspended` (`GOV-15`);
    - caso contrário: `TenantAccess(TenantContext(tenant da rota, identidade da sessão), papel)`.
-5. **Operação.** O use case (de cada capacidade futura) consulta a matriz pelo `PermissionGuard` (`ACC-01`) e abre a
+5. **Operação.** O use case de cada capacidade consulta a matriz pelo `PermissionGuard` (`ACC-01`) e abre a
    transação pelo `TenantTransactionRunner`, que executa `set_config('app.tenant_id', ?, true)`
    antes de qualquer SQL. As policies de RLS limitam cada instrução à organização.
 6. **Fim.** O `TenantAccess` é um valor da invocação: não fica na sessão, em cache, em bean de
@@ -83,7 +85,8 @@ transação por conta própria.
 | Identificador malformado na rota | `400` | `tenant.invalid_identifier` |
 | Sem membership, revogada, organização inexistente ou de terceiros | `404` | `tenant.not_found` (um só `detail`, constante) |
 | Membro ativo de organização suspensa | `403` | `tenant.suspended` |
-| Token de integração, com qualquer scope | `403` | `tenant.service_principal_not_linked` |
+| Token de integração numa rota feita para pessoas | `403` | `tenant.service_principal_not_linked` |
+| Token de integração numa rota de integração, sem vínculo ativo com a organização | `404` | `tenant.not_found` ([ADR-016](../adr/ADR-016-service-principal-links.md)) |
 | Token de integração sem o scope da rota | `403` (cadeia de segurança) | `auth.access_denied` com `insufficient_scope` |
 | Banco indisponível | `503` | `platform.dependency_unavailable` |
 | Rota tenant-scoped sem `{tenantId}` (defeito) | `500` | `platform.internal_error` |
@@ -187,8 +190,8 @@ HTTP (`code` e `correlationId`); nenhum identificador de tenant, sujeito ou pess
 
 ## 10. Fora do `ISO-06`
 
-Matriz de permissões (`ACC-01`, entregue depois: [autorização por papel](AUTHORIZATION.md)),
-administração de membros (`ACC-02`), vínculo do service principal
-com a organização (`IAM-05`), provisionamento (`ORG-02`), listagem das organizações da pessoa
-(`ORG-03`) e o runbook de problemas de autorização (`OBS-06`), que depende do `ACC-01` e da primeira
-rota tenant-scoped de produção para ser exercitado no ambiente.
+Entregues depois, cada um com o seu documento: a matriz de permissões (`ACC-01`,
+[autorização por papel](AUTHORIZATION.md)), a administração de membros (`ACC-02`), o vínculo do
+service principal com a organização (`IAM-05`), o provisionamento (`ORG-02`), a listagem das
+organizações da pessoa (`ORG-03`) e o runbook de
+[problemas de autorização](../operations/runbooks/authorization-problems.md).

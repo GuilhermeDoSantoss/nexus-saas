@@ -36,12 +36,12 @@ Ferramentas usadas nos comandos, além de Docker e Compose: `curl`, `jq` e `pyth
 
 | Runbook | Quando usar | Validado em |
 |---|---|---|
-| [Subida do ambiente local](environment-startup.md) | Subir PostgreSQL, Keycloak, o job de migrations e a aplicação e confirmar que estão saudáveis | 2026-12-20: subida a partir do zero (sem containers, sem volume e sem `.env`) e sobre volume existente; o build da imagem pelo Compose (`--build`) não foi exercitado |
-| [A aplicação não alcança o PostgreSQL](postgresql-connection-failure.md) | Readiness `503` ou aplicação em ciclo de reinício por banco parado, banco travado ou credencial errada | 2026-12-20; saturação real do pool não reproduzida |
+| [Subida do ambiente local](environment-startup.md) | Subir PostgreSQL, Keycloak, o job de migrations e a aplicação e confirmar que estão saudáveis | 2026-12-20: subida a partir do zero (sem containers, sem volume e sem `.env`) e sobre volume existente; 2026-12-30: com o job de migrations e com a senha da role de runtime errada. O build da imagem pelo Compose (`--build`) não foi exercitado |
+| [A aplicação não alcança o PostgreSQL](postgresql-connection-failure.md) | Readiness `503` ou aplicação em ciclo de reinício por banco parado, banco travado ou credencial errada | 2026-12-20 e, para as rotas de negócio, o job de migrations e a verificação do schema, 2026-12-30; saturação real do pool não reproduzida |
 | [Falha de migration](migration-failure.md) | O job de migrations (`migrate`, Liquibase) termina com erro, ou a aplicação recusa iniciar sobre um schema atrasado (`GOV-36`) | 2026-12-20, com o Liquibase ainda dentro da aplicação: falha de conexão, credencial da role de migration, checksum divergente, precondição reprovada e lock preso. 2026-12-26, com o job: senha da role de migration errada, schema atrasado, changeset com falha no meio e três jobs concorrentes sobre banco vazio (registro no próprio runbook) |
-| [Keycloak indisponível](keycloak-unavailable.md) | Provedor de identidade parado, travado ou reiniciado; `503` na API de integração | 2026-12-20 |
+| [Keycloak indisponível](keycloak-unavailable.md) | Provedor de identidade parado, travado ou reiniciado; `503` na API de integração | 2026-12-20; login de navegador e sessão aberta, 2026-12-30 |
 | [Readiness não está `UP`](readiness-failure.md) | `/actuator/health/readiness` responde `503` e é preciso achar o componente | 2026-12-20; recusa por `readinessState` não observada |
-| [Diagnóstico de autenticação](authentication-diagnosis.md) | Uma requisição recebe `401`, `403` ou `503` | 2026-12-20; `403` não é alcançável hoje |
+| [Diagnóstico de autenticação](authentication-diagnosis.md) | Uma requisição recebe `401`, `403` ou `503` | 2026-12-20; `403 auth.access_denied` e `404 tenant.not_found`, 2026-12-30 |
 | [Recuperação do ambiente de desenvolvimento](development-environment-recovery.md) | Ambiente local quebrado: containers, volume, `.env` | 2026-12-20: todos os níveis, inclusive apagar o volume, recriar o `.env` e porta ocupada; troca das portas no `.env` não foi exercitada |
 | [Backup e recuperação do PostgreSQL](database-recovery.md) | Perda do banco; restaurar um backup num banco novo sem perder o isolamento | 2026-12-21: exercício completo em laboratório descartável, com 10 recusas, falha no meio desfeita e 3 restaurações adulteradas reprovadas; volume real e PITR não exercitados. Cobre os itens Backup e Restore da lista obrigatória. Reexecutado em 2026-12-26 com a imagem da `main` em `1ca7125`: 29 verificações aprovadas |
 | [Suspensão de organização](organization-suspension.md) | Suspender ou reativar uma organização, com motivo e referência (`ORG-04`, `GOV-21`) | Blocos executados por `OrganizationSuspensionIntegrationTest`, pela suíte de autorização e pelo laboratório de recuperação |
@@ -62,7 +62,7 @@ Ferramentas usadas nos comandos, além de Docker e Compose: `curl`, `jq` e `pyth
 | `service "migrate" didn't complete successfully` ou a aplicação parada em `Created` | [Migration](migration-failure.md) |
 | Liveness `200` e readiness `503` | [Readiness](readiness-failure.md) |
 | `503` com `code` `platform.dependency_unavailable` em `/api/v1/**` | [Keycloak](keycloak-unavailable.md) |
-| `401` em `/api/v1/**` | [Autenticação](authentication-diagnosis.md) |
+| `401`, ou `403 auth.access_denied`, em `/api/v1/**` | [Autenticação](authentication-diagnosis.md) |
 | `403 authorization.permission_denied`, `403 tenant.suspended` ou `404 tenant.not_found` | [Problemas de autorização](authorization-problems.md) |
 | `409 entitlements.quota_exceeded` | [Falha de quota](quota-failure.md) |
 | `429 request.rate_limited`, alerta `NexusRateLimitRefusals`, `NexusConnectionPoolSaturated` ou `NexusReadLatencyHigh` | [Vizinho barulhento](noisy-neighbor.md) |

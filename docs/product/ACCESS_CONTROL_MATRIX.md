@@ -5,11 +5,13 @@
 > task assignee), the rules for granting and changing roles, and the invariants that must never be
 > violated. Everything not explicitly allowed is denied. **The scope of each role was decided by
 > the project owner on 2026-12-20 (`GOV-16`) and refined on 2026-12-22 (`GOV-25`: member listing,
-> plan reading, several OWNERs, MEMBER task creation and ADMIN payments). Q6 and Q7 remain open.**
+> plan reading, several OWNERs, MEMBER task creation and ADMIN payments). Q6 and Q7 were decided on
+> 2026-12-24 (`GOV-05`), and Q7 was completed on 2026-12-26 (`GOV-34`: read-only integration API).**
 
 Status: **alcance dos papéis decidido em 2026-12-20 (`GOV-16`) e refinado em 2026-12-22
-(`GOV-25`, decisões A a E sobre Q2 a Q5 e a leitura de plano); Q6 e Q7 continuam pendentes
-(`GOV-05`).** A matriz está implementada no `ACC-01` com as decisões do `GOV-25`
+(`GOV-25`, decisões A a E sobre Q2 a Q5 e a leitura de plano); Q6 e Q7 decididas em 2026-12-24
+(`GOV-05`), a Q7 completada em 2026-12-26 (`GOV-34`).** A matriz está implementada no `ACC-01` com
+as decisões do `GOV-25`
 ([autorização por papel](../architecture/AUTHORIZATION.md), com a tabela exatamente como está no
 código). Invariantes (seção 5) e escopo por recurso são verificados pelos casos de uso de cada
 capacidade; uma permissão na matriz não significa que a funcionalidade exista. A matriz é a única
@@ -39,8 +41,8 @@ qualquer membro que não seja OWNER, inclusive outro ADMIN (N1, N2, Q8); o MANAG
 restritiva — só os projetos que gerencia, isto é, aqueles a que está atribuído (N4, Q1), o que é
 mais restritivo que o texto literal do blueprint ("cria/gerencia projetos e tarefas") e fica
 registrado como decisão do responsável. As permissões que o blueprint não lista (listar membros,
-ler plano e consumo) e as questões Q2 a Q5 foram **decididas em 2026-12-22 (`GOV-25`)**; Q6 e Q7
-continuam pendentes (`GOV-05`). Detalhe no ADR-005.
+ler plano e consumo) e as questões Q2 a Q5 foram **decididas em 2026-12-22 (`GOV-25`)**; Q6 e Q7,
+em 2026-12-24 (`GOV-05`; seção 6). Detalhe no ADR-005.
 
 ## 1. Princípios
 
@@ -88,13 +90,14 @@ para qualquer papel, na resolução do contexto de tenant (invariante I9).
 |---|:-:|:-:|:-:|:-:|:-:|
 | Listar membros com papel e status (`GOV-25` A) | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Listar colaboradores: identificador público e nome de exibição, sem e-mail, emissor, sujeito ou dado administrativo (`GOV-25` A) | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Listar convites: endereço, papel, estado, validade e quem convidou, nunca o token (`GOV-29`) | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Criar convite | ✅ qualquer papel, inclusive OWNER (`GOV-25` C) | 🔸 N1 | ❌ | ❌ | ❌ |
 | Revogar convite | ✅ qualquer convite | 🔸 N1 | ❌ | ❌ | ❌ |
 | Alterar papel de membro | 🔸 N3 | 🔸 N2 | ❌ | ❌ | ❌ |
 | Remover membro | 🔸 N3 | 🔸 N2 | ❌ | ❌ | ❌ |
 
 - **N1** — ADMIN cria e revoga convites de qualquer papel, exceto OWNER (ADMIN, MANAGER, MEMBER
-  ou VIEWER).
+  ou VIEWER). Na lista, vê também os convites de OWNER, sem poder revogá-los (`GOV-29`).
 - **N2** — ADMIN atua sobre qualquer alvo cujo papel atual não seja OWNER — inclusive outro
   ADMIN — e pode atribuir ADMIN, MANAGER, MEMBER ou VIEWER. ADMIN nunca atua sobre um OWNER e
   nunca concede OWNER (`GOV-16`).
@@ -110,10 +113,13 @@ para qualquer papel, na resolução do contexto de tenant (invariante I9).
 | Atualizar projeto | ✅ | ✅ | 🔸 N4 | ❌ | ❌ |
 | Arquivar projeto | ✅ | ✅ | 🔸 N4 | ❌ | ❌ |
 | Atribuir / remover membros do projeto | ✅ | ✅ | 🔸 N4 | ❌ | ❌ |
-| Ler histórico do projeto | ✅ | ✅ | 🔸 N4 | ❌ | ❌ |
+| Ler histórico do projeto (**ainda não implementado**, `PRJ-06`) | ✅ | ✅ | 🔸 N4 | ❌ | ❌ |
 
-- **N4** — Somente projetos em que o usuário está atribuído. O MANAGER que cria um projeto é
-  atribuído automaticamente a ele.
+- **N4** — Somente projetos em que o usuário está atribuído. Quem cria um projeto, qualquer que seja
+  o papel, é atribuído automaticamente a ele.
+- **Histórico do projeto** — a permissão está na matriz do código, mas nenhuma rota a usa: a leitura
+  (`FR-PRJ-09`) ainda não foi implementada e está registrada como microtarefa `PRJ-06` no
+  [checklist](../PROJECT_CHECKLIST.md).
 
 ### 3.4 Tarefas
 
@@ -146,10 +152,10 @@ O service principal não possui papel de organização. O acesso é a interseç�
 2. scopes concedidos ao client;
 3. operações expostas em `/api/v1`.
 
-O conjunto de scopes e seu mapeamento para as ações acima **ainda não está definido** e deve ser
-decidido antes da primeira integração (`FR-IAM-08`, `FR-IAM-09`). Proposta inicial: scopes de
-leitura e escrita por recurso (`projects:read`, `projects:write`, `tasks:read`, `tasks:write`),
-sem acesso a membros, plano, pagamentos ou auditoria.
+No P0 a API é **somente leitura** (`GOV-34`, 2026-12-26; `FR-IAM-08`, `FR-IAM-09`): `projects:read`
+lista e lê projetos, `tasks:read` lista e lê tarefas, em toda a organização vinculada. Qualquer outra
+rota ou método é negado; membros, convites, plano, pagamentos e auditoria não estão nela. Escrita
+exige nova decisão. Rotas, controles e provas: [API de integração](../architecture/INTEGRATION_API.md).
 
 ## 4. Regras de concessão de papéis
 
@@ -179,9 +185,9 @@ da organização somente se restar outro OWNER.
 
 ## 6. Pontos que exigem decisão
 
-Q1 e Q8 foram **decididas em 2026-12-20 (`GOV-16`)** e Q2 a Q5 em **2026-12-22 (`GOV-25`)**; ficam
-na tabela como registro da decisão e da alternativa descartada. Q6 e Q7 continuam pendentes
-(`GOV-05`).
+Todas foram decididas: Q1 e Q8 em **2026-12-20 (`GOV-16`)**, Q2 a Q5 em **2026-12-22 (`GOV-25`)**, Q6
+e Q7 em **2026-12-24 (`GOV-05`)**, a Q7 completada em **2026-12-26 (`GOV-34`)**. Ficam na tabela como
+registro da decisão e da alternativa descartada.
 
 | # | Questão | Proposta adotada neste documento | Alternativa |
 |---|---|---|---|
@@ -190,8 +196,8 @@ na tabela como registro da decisão e da alternativa descartada. Q6 e Q7 continu
 | Q3 | MEMBER pode criar tarefas nos projetos em que está? (`GOV-25` D) | **Decidido:** não; atualiza o progresso das próprias tarefas, nos projetos a que está atribuído | Descartada: criar tarefas atribuídas a si |
 | Q4 | Pode existir mais de um OWNER? (`GOV-25` C) | **Decidido:** sim; só um OWNER convida ou promove a OWNER; ADMIN nunca. A organização nunca fica sem OWNER ativo, inclusive sob concorrência (I1, `ACC-02`); o primeiro OWNER nasce no provisionamento | Descartada: OWNER único com transferência de propriedade |
 | Q5 | ADMIN pode ler o histórico de pagamentos? (`GOV-25` E) | **Decidido:** não; tudo o que é financeiro é do OWNER | Descartada: somente leitura |
-| Q6 | Quando um membro é removido da organização, o que ocorre com suas atribuições? | Atribuições de projeto são removidas; tarefas ficam sem responsável e o fato é auditado | Bloquear a remoção enquanto houver tarefas abertas |
-| Q7 | Scopes da API de integração | Leitura/escrita de projetos e tarefas | Conjunto mais amplo, definido por caso de integração |
+| Q6 | Quando um membro é removido, o que ocorre com suas atribuições? (`GOV-05`) | **Decidido:** ao sair de um projeto, as tarefas dele ficam sem responsável na mesma transação, com auditoria e histórico preservado. Ao sair da organização vale o mesmo em todos os projetos, e as atribuições de projeto são removidas (`PRJ-05`, `TSK-01`; [participantes](../architecture/PROJECT_PARTICIPANTS.md)) | Descartada: bloquear a remoção enquanto houver tarefas abertas |
+| Q7 | Scopes da API de integração (`GOV-05`, `GOV-34`) | **Decidido:** só leitura, `projects:read` e `tasks:read` (seção 3.5); novos scopes adiados, sempre negados por padrão | Fora do P0: escrita de projetos e tarefas, que exige nova decisão |
 | Q8 | ADMIN atua sobre outro ADMIN? (`GOV-16`) | **Decidido:** sim — o ADMIN gerencia qualquer membro não-owner, como diz o Blueprint v3.1; nunca atua sobre OWNER nem concede OWNER (N1, N2) | Descartada: ADMIN restrito a MANAGER, MEMBER e VIEWER |
 
 ## 7. Cobertura de testes exigida

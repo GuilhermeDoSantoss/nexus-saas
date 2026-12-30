@@ -58,7 +58,7 @@ Cache-Control: no-cache, no-store, max-age=0, must-revalidate
 | Organização inexistente, de outra pessoa, ou associação revogada (antes ou durante a requisição) | `404 tenant.not_found` |
 | Limite de projetos ativos do plano atingido | `409 entitlements.quota_exceeded` |
 | Contador da organização travado por mais de 5 s, ou banco indisponível | `503`; nada é criado e a requisição pode ser repetida |
-| Token de integração (rota do navegador ou da API de integração) | Recusado (`4xx`); a API de integração não tem rota de projetos (`GOV-05` Q7) |
+| Token de integração (rota do navegador ou da API de integração) | Recusado (`4xx`); a API de integração só lê projetos, nunca cria (`GOV-34`, [API de integração](INTEGRATION_API.md)) |
 
 **O que o corpo não decide.** A organização vem da rota e do resolvedor de tenant; o criador, da
 sessão; identificador, status, versão, plano, quota e datas, do servidor. Campos como `tenantId`,
@@ -137,8 +137,8 @@ seção 4).
 
 - Os limites vêm só da tabela `plans` (FREE 5, PRO 50, `ENT-01`). Nenhum número está no código.
 - Plano vigente (`GOV-15`): um período PRO não suspenso que cubra o instante; senão, a linha FREE
-  permanente. Com períodos PRO sobrepostos, vale o que começou por último. O instante é o horário da
-  transação no banco, nunca o relógio da aplicação.
+  permanente. Com períodos PRO sobrepostos, vale o que começou por último. O instante é o relógio do
+  banco lido depois da trava do contador (`clock_timestamp()`, `ENT-04`), nunca o da aplicação.
 - Falha fechada: organização sem contador ou sem a linha FREE é erro interno, nunca criação sem
   limite.
 - Acima do limite (PRO vencido com 12 projetos ativos), a criação é recusada e nada existente é
@@ -146,8 +146,9 @@ seção 4).
   `usage` e na mesma ordem de locks ([arquivamento](PROJECT_ARCHIVING.md)).
 - Downgrade de PRO para FREE: só documentado. As regras de nova contratação e de reativação de
   projeto arquivado dependem do `GOV-14`.
-- Não há rota que ative o PRO: só um pagamento confirmado criará esse período (`PAY`). Os testes
-  usam períodos PRO gravados pelo superusuário do banco de teste.
+- Nenhuma rota ativa o PRO diretamente: só um pagamento confirmado cria esse período (`PAY-04`,
+  [pagamentos](PAYMENTS.md), seção 3), hoje apenas com o provedor simulado. Os testes da criação de
+  projetos usam períodos PRO gravados pelo superusuário do banco de teste.
 
 ## 6. Dados e permissões
 
@@ -161,7 +162,7 @@ seção 4).
 Status, versão e datas do projeto são padrões das colunas: a aplicação não pode escolhê-los. Esta
 tabela mostra as permissões que a criação trouxe; ler, listar e alterar trouxeram as suas com o
 `PRJ-02` e o `PRJ-03` ([consulta e alteração](PROJECT_ACCESS.md), seção 6). Não há `DELETE` em
-projetos nem escrita da aplicação em atribuições depois da criação. A revogação de uma
+projetos; o `DELETE` em atribuições veio com o `PRJ-05` ([participantes](PROJECT_PARTICIPANTS.md)). A revogação de uma
 associação é uma mudança de status, então o criador de um projeto continua referenciável depois de
 sair. Nomes de projeto não são únicos.
 

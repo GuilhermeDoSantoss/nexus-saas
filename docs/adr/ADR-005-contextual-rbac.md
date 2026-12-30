@@ -1,6 +1,7 @@
 # ADR-005 — RBAC contextual por tenant e por recurso
 
-- **Status:** Proposto (a matriz abaixo é uma proposta e precisa de aprovação de produto)
+- **Status:** Proposto. A matriz foi aprovada em `GOV-16` (2026-12-20) e `GOV-25` (2026-12-22) e
+  implementada no `ACC-01`; o aceite formal deste ADR continua em `GOV-11`
 - **Data:** 2026-12-20
 - **Capacidades afetadas:** Memberships, Roles & Invitations; Project e Task Management; Payments;
   Audit Trail
@@ -113,17 +114,17 @@ matriz.
 A leitura restritiva do MANAGER é a única diferença para o texto literal do blueprint e segue o
 menor privilégio: ampliar um acesso depois é compatível; reduzi-lo depois quebra quem já o usa.
 As extensões que o blueprint não lista — listar membros, ler plano e consumo — e as questões Q2 a
-Q5 foram decididas no `GOV-25`; Q6 e Q7 da [matriz de acesso](../product/ACCESS_CONTROL_MATRIX.md)
-continuam pendentes (`GOV-05`).
+Q5 foram decididas no `GOV-25`; Q6 e Q7 da [matriz de acesso](../product/ACCESS_CONTROL_MATRIX.md),
+em 2026-12-24 (`GOV-05`).
 
 Regras complementares propostas:
 
 - **Operador sem acesso implícito** (blueprint): não existe papel de plataforma que enxergue ou
   altere dados de um tenant. Quem opera a plataforma só acessa uma organização se tiver uma
   membership nela, como qualquer identidade; suspender uma organização é ação operacional fora
-  da API de negócio, registrada em runbook (ator e contrato da suspensão seguem em aberto; o
-  efeito da suspensão foi decidido em `GOV-15`). Acesso direto ao banco com privilégio
-  administrativo fica fora do alcance do RLS e é tratado como risco operacional (modelo de
+  da API de negócio, registrada em runbook (efeito da suspensão decidido em `GOV-15`; ator e contrato,
+  em `GOV-21`: operador registrado, por runbook, implementado no `ORG-04`). Acesso direto ao
+  banco com privilégio administrativo fica fora do alcance do RLS e é tratado como risco operacional (modelo de
   ameaças).
 
 - Quem cria um projeto como `MANAGER` é atribuído a ele automaticamente.
@@ -170,7 +171,7 @@ Regras complementares propostas:
 ## Itens não verificados
 
 - O alcance dos cinco papéis foi decidido em 2026-12-20 (`GOV-16`) e refinado em 2026-12-22
-  (`GOV-25`). Q6 e Q7 da matriz ainda precisam de decisão (`GOV-05`).
-- Ator e contrato da suspensão e da reativação de uma organização: o blueprint diz que o
-  operador não tem acesso implícito, e nenhuma decisão define quem executa a ação.
-- A fronteira `access` × `organizations` descrita acima ainda não foi exercitada em código.
+  (`GOV-25`). Q6 e Q7 da matriz foram decididas em 2026-12-24 (`GOV-05`).
+- ~~Ator e contrato da suspensão e da reativação de uma organização~~: decididos em 2026-12-26
+  (`GOV-21`) e implementados no `ORG-04` ([suspensão](../architecture/ORGANIZATION_SUSPENSION.md)).
+- ~~A fronteira `access` × `organizations` descrita acima~~: exercitada em código desde o `ISO-06`.

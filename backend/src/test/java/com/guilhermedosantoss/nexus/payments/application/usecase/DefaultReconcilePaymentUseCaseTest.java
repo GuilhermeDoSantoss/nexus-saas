@@ -43,9 +43,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * One turn of the reconciliation (PAY-06) with recording stand-ins: that the next check is written
- * down and committed before the provider is asked, and when there is no next one. That only one of
- * two workers takes a check is proven against PostgreSQL in {@code
+ * Uma vez da reconciliação (PAY-06) com dublês que registram o que fazem: que a próxima consulta é
+ * gravada e confirmada antes de o provedor ser consultado, e quando não há próxima. Que só um de
+ * dois trabalhadores toma uma consulta é provado no PostgreSQL em {@code
  * PaymentReconciliationIntegrationTest}.
  */
 class DefaultReconcilePaymentUseCaseTest {
@@ -109,7 +109,10 @@ class DefaultReconcilePaymentUseCaseTest {
             "begin", "take", "find", "next check at 2026-12-29T12:02:00Z", "commit", "ask");
   }
 
-  /** The check was committed, so nobody has to repair anything after a failure. */
+  /**
+   * A consulta já tinha sido confirmada no banco, então ninguém precisa consertar nada depois da
+   * falha.
+   */
   @Test
   void aFailureReachesTheCallerWithTheNextCheckAlreadyWritten() {
     given(PaymentStatus.AWAITING_PAYMENT);
@@ -124,7 +127,7 @@ class DefaultReconcilePaymentUseCaseTest {
     assertThat(events).endsWith("next check at 2026-12-29T12:02:00Z", "commit", "ask");
   }
 
-  /** Nothing was written down, and the payment would come first in every round. */
+  /** Nada foi gravado, e o pagamento viria em primeiro lugar em toda rodada. */
   @Test
   void aPaymentThatCannotBeReadIsPutOffAndNotAskedAbout() {
     IllegalStateException failure = new IllegalStateException("synthetic failure");
@@ -136,7 +139,7 @@ class DefaultReconcilePaymentUseCaseTest {
         .containsExactly("begin", "take", "find", "begin", "put off for PT1M", "commit");
   }
 
-  /** The first failure says what happened; the second one alone would hide it. */
+  /** A primeira falha diz o que aconteceu; a segunda, sozinha, a esconderia. */
   @Test
   void theFirstFailureIsTheOneReportedWhenNothingCanBeWritten() {
     IllegalStateException failure = new IllegalStateException("synthetic failure");
@@ -159,7 +162,7 @@ class DefaultReconcilePaymentUseCaseTest {
     assertThat(events).containsExactly("begin", "take", "commit");
   }
 
-  /** It was confirmed since it was found, by whatever else asks the provider. */
+  /** Foi confirmado depois de encontrado, por outro que também pergunta ao provedor. */
   @Test
   void aPaymentWithNothingElseToFindOutIsNotAskedAbout() {
     given(PaymentStatus.CONFIRMED);
@@ -169,7 +172,7 @@ class DefaultReconcilePaymentUseCaseTest {
     assertThat(events).containsExactly("begin", "take", "find", "no next check", "commit");
   }
 
-  /** Whatever the answer is, it is the last thing that anybody wanted to know. */
+  /** Seja qual for a resposta, era a última coisa que alguém queria saber. */
   @ParameterizedTest
   @EnumSource(
       value = ConfirmationOutcome.class,
@@ -195,7 +198,7 @@ class DefaultReconcilePaymentUseCaseTest {
             "commit");
   }
 
-  /** Money may still be there, unseen. */
+  /** Ainda pode haver dinheiro ali, sem ninguém ver. */
   @Test
   void theLastLookIsRepeatedUntilItIsAnswered() {
     given(PaymentStatus.EXPIRED);
@@ -207,7 +210,7 @@ class DefaultReconcilePaymentUseCaseTest {
     assertThat(events).endsWith("next check at 2026-12-31T13:00:00Z", "commit", "ask");
   }
 
-  /** What a person found goes along with the question, and the wait starts again from then. */
+  /** O que uma pessoa achou vai junto com a pergunta, e a espera recomeça a partir dali. */
   @Test
   void theChargeThatAPersonLocatedIsTheOneToAskAbout() {
     given(PaymentStatus.CANCELED, Optional.empty());
@@ -227,9 +230,12 @@ class DefaultReconcilePaymentUseCaseTest {
             "ask about LOCATED-1");
   }
 
-  // ----------------------------------------------------------------- what the provider announced
+  // --------------------------------------------------------------------- o que o provedor anunciou
 
-  /** It may be the charge that was lost, so it is asked about before anything else is decided. */
+  /**
+   * Pode ser a cobrança que se perdeu, então pergunta-se por ela antes de decidir qualquer outra
+   * coisa.
+   */
   @Test
   void theAnnouncedChargesAreAskedAboutFirstAndEachAnswerIsWrittenDown() {
     given(PaymentStatus.PROCESSING, Optional.empty());
@@ -261,7 +267,7 @@ class DefaultReconcilePaymentUseCaseTest {
             "ask");
   }
 
-  /** The Pix would be given as unpaid with its money, perhaps, on the way. */
+  /** O Pix seria dado como não pago com o dinheiro dele, talvez, a caminho. */
   @Test
   void aPaymentThatDoesNotKnowItsChargeWaitsForTheAnswerAboutTheAnnouncedOne() {
     given(PaymentStatus.PROCESSING, Optional.empty());
@@ -273,7 +279,7 @@ class DefaultReconcilePaymentUseCaseTest {
     assertThat(events).endsWith("commit", "ask about the announced ANNOUNCED-1");
   }
 
-  /** A person said which charge it is. The clock still decides nothing if that is not the one. */
+  /** Uma pessoa disse qual é a cobrança. O relógio continua sem decidir nada se não for aquela. */
   @Test
   void theLocatedChargeIsAskedAboutWhileTheAnnouncedOneHasNoAnswer() {
     given(PaymentStatus.PROCESSING, Optional.empty());
@@ -290,7 +296,7 @@ class DefaultReconcilePaymentUseCaseTest {
             "ask about LOCATED-1, which may have another charge");
   }
 
-  /** The organization cannot buy, and a person cannot end a Pix. */
+  /** A organização não consegue comprar, e uma pessoa não consegue encerrar um Pix. */
   @Test
   void thePaymentWaitsForTheAnnouncedChargeForADayAndNoLonger() {
     given(PaymentStatus.PROCESSING, Optional.empty());
@@ -307,7 +313,7 @@ class DefaultReconcilePaymentUseCaseTest {
     assertThat(events).last().isEqualTo("ask");
   }
 
-  /** They are about other money. The payment is looked at again, as after any failure. */
+  /** São sobre outro dinheiro. O pagamento é olhado de novo, como depois de qualquer falha. */
   @Test
   void aQuestionThatFailsDoesNotSilenceTheOthersAndTheFirstFailureIsTheOneReported() {
     given(PaymentStatus.EXPIRED);
@@ -335,7 +341,7 @@ class DefaultReconcilePaymentUseCaseTest {
             "ask");
   }
 
-  /** What failed may be the charge that the payment does not know. */
+  /** A que falhou pode ser a cobrança que o pagamento não conhece. */
   @Test
   void aFailedQuestionIsNotAnAnswerEither() {
     given(PaymentStatus.PROCESSING, Optional.empty());
@@ -348,7 +354,7 @@ class DefaultReconcilePaymentUseCaseTest {
     assertThat(events).last().isEqualTo("ask about the announced ANNOUNCED-1");
   }
 
-  /** That one is a second charge: the payment goes on with its own. */
+  /** Aquela é uma segunda cobrança: o pagamento segue com a sua. */
   @Test
   void aPaymentThatKnowsItsChargeDoesNotWaitForTheAnswerAboutAnother() {
     given(PaymentStatus.AWAITING_PAYMENT);
@@ -372,7 +378,7 @@ class DefaultReconcilePaymentUseCaseTest {
         .endsWith("ask about the announced CHARGE-1", "begin", "answered about CHARGE-1", "commit");
   }
 
-  /** Nothing of its own is left to ask: the announcement is the only reason to be here. */
+  /** Dele mesmo não há mais nada a perguntar: o anúncio é o único motivo para estar aqui. */
   @Test
   void aConfirmedPaymentIsAskedOnlyAboutWhatWasAnnouncedUntilThereIsAnAnswer() {
     given(PaymentStatus.CONFIRMED);
@@ -401,7 +407,7 @@ class DefaultReconcilePaymentUseCaseTest {
             "commit");
   }
 
-  /** One question without an answer is enough for the payment to be looked at again. */
+  /** Uma pergunta sem resposta basta para que o pagamento seja olhado de novo. */
   @Test
   void theLastLookDoesNotEndWhileOneOfTheAnswersIsMissing() {
     given(PaymentStatus.EXPIRED);
@@ -415,7 +421,7 @@ class DefaultReconcilePaymentUseCaseTest {
     assertThat(events).endsWith("ask about the announced ANNOUNCED-1", "ask");
   }
 
-  /** The wait starts again from the newest announcement, and not from the oldest. */
+  /** A espera recomeça a partir do anúncio mais novo, e não do mais antigo. */
   @Test
   void theWaitIsCountedFromTheLastAnnouncement() {
     given(PaymentStatus.CONFIRMED);
@@ -463,11 +469,11 @@ class DefaultReconcilePaymentUseCaseTest {
             Optional.empty(),
             0,
             CREATED_AT,
-            // When it last changed says nothing about how long it has existed.
+            // Quando ele mudou pela última vez não diz nada sobre há quanto tempo existe.
             CREATED_AT.plusSeconds(45));
   }
 
-  /** Answers the payment to {@code find} and fails on every other method. */
+  /** Responde o pagamento a {@code find} e falha em qualquer outro método. */
   private PaymentStore storeWithThePayment() {
     return (PaymentStore)
         Proxy.newProxyInstance(
@@ -544,6 +550,11 @@ class DefaultReconcilePaymentUseCaseTest {
     public List<AnnouncedCharge> unanswered(TenantId tenantId, PaymentId paymentId) {
       assertThat(new DuePayment(tenantId, paymentId)).isEqualTo(DUE);
       return announced;
+    }
+
+    @Override
+    public List<AnnouncedCharge> unsettled(TenantId tenantId) {
+      throw new AssertionError("Only a purchase wants to know");
     }
 
     @Override

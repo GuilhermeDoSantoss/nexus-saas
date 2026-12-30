@@ -126,7 +126,8 @@ trouxer é dinheiro atrasado. Uma consulta que falha não impede as outras do me
 
 ## 3. A confirmação, em uma transação
 
-É a mesma para toda resposta, tenha a pergunta nascido de uma notificação, do intervalo da rotina ou de uma pessoa.
+É a mesma para toda resposta, tenha a pergunta nascido de uma notificação, do intervalo da rotina, de uma pessoa ou de
+uma compra por outro meio, que consulta a cobrança em aberto antes de decidir ([contratação](checkout.md)).
 
 ```mermaid
 sequenceDiagram

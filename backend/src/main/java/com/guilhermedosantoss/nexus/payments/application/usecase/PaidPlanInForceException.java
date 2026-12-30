@@ -5,14 +5,14 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The organization already has a paid period in force, and the product sells no renewal in advance
- * (ADR-012, FR-PAY-09). Answered as {@code 409}, before any call to the provider.
+ * A organização já tem um período pago em vigor, e o produto não vende renovação antecipada
+ * (ADR-012, FR-PAY-09). Respondida como {@code 409}, antes de qualquer cobrança ser pedida.
  */
 public final class PaidPlanInForceException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("payment.plan_already_in_force");
 
   public PaidPlanInForceException() {

@@ -15,7 +15,7 @@ sequenceDiagram
     participant B as Browser - OWNER ou ADMIN
     participant C as InvitationController
     participant R as TenantAccessResolver
-    participant UC as InviteMemberUseCase
+    participant UC as CreateInvitationUseCase
     participant T as TenantTransactionRunner
     participant DB as PostgreSQL
 
@@ -71,7 +71,7 @@ sequenceDiagram
             T->>DB: ROLLBACK
             C-->>B: 409 Problem Details com code específico
         else Convite válido
-            UC->>DB: INSERT memberships no tenant do convite<br/>com a role do convite
+            UC->>DB: INSERT memberships no tenant do convite,<br/>ou reativação da linha revogada, com a role do convite
             UC->>DB: UPDATE invitations para ACCEPTED com accepted_by
             UC->>DB: INSERT audit_events - convite aceito
             T->>DB: COMMIT
@@ -94,7 +94,7 @@ sequenceDiagram
   payload do aceite não carrega tenant.
 - **Sem escalada:** quem convida não pode conceder papel superior ao próprio; `ADMIN` não
   convida `OWNER`.
-- **Expiração avaliada no aceite**, contra o relógio do banco, independentemente de rotina de
+- **Expiração avaliada no aceite**, contra o relógio da aplicação, sem depender de rotina de
   limpeza.
 - **Lookup restrito:** a função devolve apenas `tenant_id` e `invitation_id` para um hash
   exato. Não permite listar convites nem consultar por e-mail.
@@ -106,27 +106,26 @@ sequenceDiagram
 |---|---|
 | Token inexistente ou adulterado | `404` |
 | Convite de outro destinatário | `404`, sem confirmar que o convite existe |
-| Convite expirado | `409` com `code` de expiração |
-| Convite revogado | `409` com `code` de revogação |
-| Convite já consumido (inclusive aceite concorrente perdedor) | `409` |
-| Identidade já é membro ativo da organização | `409`; `UNIQUE (tenant_id, identity_id)` é a barreira final |
-| Organização `SUSPENDED` | `403` com o `code` de organização suspensa; nenhuma membership é criada e o convite não muda de estado (`GOV-15`) |
+| Convite expirado, revogado ou já consumido (inclusive aceite concorrente perdedor) | `409` `invitation.not_pending`, o mesmo código para os três |
+| Identidade já é membro ativo da organização | `409` `invitation.already_member`; `UNIQUE (tenant_id, identity_id)` é a barreira final |
+| Organização `SUSPENDED` | `403` `tenant.suspended`; nenhuma membership é criada e o convite não muda de estado (`GOV-15`) |
 | Quem convida não tem permissão | `403` |
 
 ## Pontos a confirmar
 
-Desenho detalhado do `ACC-03` e decisões abertas em [convites](../INVITATIONS.md): validade
-(`GOV-28`), listagem (`GOV-29`) e prova do destinatário no aceite (`GOV-30`).
+Desenho detalhado e decisões em [convites](../INVITATIONS.md): validade (`GOV-28`), listagem
+(`GOV-29`) e prova do destinatário no aceite (`GOV-30`), todas decididas.
 
 - **Entrega do convite em demonstração:** proposta de exibir o link de aceite uma única vez na
   interface de quem convidou, sem envio de e-mail e sem registrar o token em log. O
   procedimento de demonstração deve ser documentado.
-- **Prazo de expiração padrão** do convite.
+- ~~Prazo de expiração padrão do convite~~: 7 dias a partir da criação (`GOV-28`, 2026-12-23).
 - **Comparação de e-mail:** depende de o provedor de identidade emitir e-mail verificado;
   convites para e-mail ainda sem conta exigem cadastro prévio no Keycloak.
-- **Revogação:** endpoint de revogação (`OWNER`/`ADMIN`) segue o mesmo padrão de transação e
-  não foi desenhado aqui.
-- **Códigos `404` versus `409`** para destinatário divergente e convite inválido.
+- **Revogação:** o endpoint de revogação (`OWNER`/`ADMIN`, `ACC-03`) existe, segue o mesmo padrão de
+  transação e não foi desenhado aqui.
+- ~~Códigos `404` versus `409`~~: destinatário divergente recebe `404 invitation.not_found`; convite
+  que não está mais pendente, `409 invitation.not_pending`.
 
 ## ADRs relacionados
 

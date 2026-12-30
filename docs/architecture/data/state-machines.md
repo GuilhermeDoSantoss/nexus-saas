@@ -2,19 +2,22 @@
 
 > **Summary (EN):** State machines for Task, Payment, Organization, Invitation, Membership and
 > Subscription. Every transition not drawn here is invalid and must be rejected by the domain.
-> The machines are proposals pending approval, except what the project owner decided: the effect of
-> a suspended organization and the meaning of the subscription statuses (`GOV-15`), the role scopes
-> used by the membership rules (`GOV-16`), the task machine (`GOV-05`) and the payment states, of
-> which the last four are terminal (2026-12-27). Payment states are internal; their mapping to the
+> All of them are implemented. The project owner decided the effect of a suspended organization and
+> the meaning of the subscription statuses (`GOV-15`), who suspends and reactivates (`GOV-21`), the
+> role scopes used by the membership rules (`GOV-16`), the task machine (`GOV-05`) and the payment
+> states, of which the last four are terminal (2026-12-27); the payment transitions await
+> acceptance. Payment states are internal; their mapping to the
 > provider's official statuses is in ADR-007, validated against the official documentation and not
 > yet proven in the sandbox.
 
 Status: a máquina de tarefas (seção 1) foi **decidida em 2026-12-25** (`GOV-05`, com `BLOCKED →
 DONE`) e é implementada pelo `TSK-01`. A de pagamentos (seção 2) teve os estados **aprovados em
 2026-12-27** e foi implementada no domínio pelo `PAY-01`, em 2026-12-29; as transições aguardam o
-aceite. As demais máquinas abaixo são **propostas pendentes de aprovação**, exceto o que foi
-**decidido em 2026-12-20**: o efeito da organização suspensa e o significado dos status da assinatura
-(`GOV-15`, seções 3, 6 e 7) e o alcance dos papéis nas regras de membership (`GOV-16`, seção 5).
+aceite. As demais máquinas abaixo também estão **implementadas**: organização (`ORG-01`, `ORG-04`),
+convite (`ACC-03`, `ACC-04`), membership (`ACC-02`, `ACC-04`) e assinatura (`ENT-04`, `PAY-04`,
+`PAY-06`). O efeito da organização suspensa e o significado dos status da assinatura (`GOV-15`, seções
+3, 6 e 7) e o alcance dos papéis nas regras de membership (`GOV-16`, seção 5) foram **decididos em
+2026-12-20**; quem suspende e reativa, em 2026-12-26 (`GOV-21`).
 
 Regra comum: transição não desenhada é inválida. O domínio rejeita a transição com erro de
 domínio, a API responde com Problem Details e nenhum estado é alterado. Toda transição relevante
@@ -70,7 +73,7 @@ stateDiagram-v2
     AWAITING_PAYMENT --> CONFIRMED : confirmação verificada no provedor
     AWAITING_PAYMENT --> DECLINED : recusa verificada
     AWAITING_PAYMENT --> EXPIRED : prazo vencido
-    AWAITING_PAYMENT --> CANCELED : desistência do OWNER ou cancelamento verificado
+    AWAITING_PAYMENT --> CANCELED : cancelamento verificado
     PROCESSING --> AWAITING_PAYMENT : reconciliação indica cobrança ainda aguardando
     PROCESSING --> CONFIRMED : confirmação verificada no provedor
     PROCESSING --> DECLINED : recusa verificada
@@ -98,8 +101,7 @@ independente desta tabela e exercita pelo próprio pagamento, no Pix e em cada c
 um chamador pode pedir.
 Desde o `PAY-02` o banco recusa as transições que não existem, também comparado nos 49 pares, e grava
 cada mudança num histórico que ninguém altera ([pagamentos](../PAYMENTS.md)). O `PAY-03` percorre as
-transições que partem de `CREATED` e a desistência do Pix, com o provedor simulado, e o `PAY-04`
-percorre as que levam a cada desfecho, inclusive `CONFIRMED` e `EXPIRED`. Quem as dispara na
+transições que partem de `CREATED`, com o provedor simulado, e o `PAY-04` percorre as que levam a cada desfecho, inclusive `CONFIRMED` e `EXPIRED`. Quem as dispara na
 aplicação em execução é a rotina de reconciliação (`PAY-06`), que uma notificação do provedor só antecipa (`PAY-05`).
 
 Regras adicionais:
@@ -116,10 +118,10 @@ Regras adicionais:
   prazo pedido ao provedor, passa a valer **o que o provedor devolver**, e só expira a partir dele (com dois
   minutos de margem, quando o provedor ainda o mostra à espera ou quando não há referência para perguntar);
   dinheiro que chega para uma cobrança ainda aberta confirma mesmo depois do prazo.
-- **Desistir não é o mesmo que verificar.** O OWNER só desiste de um Pix que espera o pagador
-  (`giveUp`). Uma cobrança com resultado desconhecido só é encerrada pelo que o provedor mostra, ou pela
-  prova de que nunca foi criada lá (`cancelVerified`): desistir de um cartão em `PROCESSING` liberaria a
-  organização para pagar duas vezes.
+- **Ninguém encerra uma cobrança por vontade** (`R-20`, `GOV-43`). Ela só termina pelo que o provedor
+  mostra, pela prova de que nunca foi criada lá (`cancelVerified`) ou, no Pix, pelo prazo com margem
+  (`expire`). O código de um Pix continua podendo ser pago no provedor, e um cartão em `PROCESSING` pode ter
+  sido cobrado: desistir só deste lado liberaria a organização para pagar duas vezes.
 - **Estados terminais absorvem repetições:** notificação duplicada ou fora de ordem que chegue
   a um pagamento em estado terminal é um no-op idempotente, registrado mas sem efeito. Vale também para a
   resposta da criação que chega depois de a notificação já ter confirmado o pagamento. **A exceção é a
@@ -177,12 +179,12 @@ Política da organização suspensa (decisão `GOV-15`, 2026-12-20):
 - **Nada é excluído, arquivado ou alterado**, e a assinatura não muda: o status da organização
   e o status da assinatura são máquinas independentes (seção 7).
 - A resposta é `403`, e não `404`, porque quem recebe é membro ativo e já vê a organização na
-  própria lista; sem membership ativa a resposta continua `404`. O valor do `code` é fixado no
-  primeiro contrato REST.
+  própria lista; sem membership ativa a resposta continua `404`. O `code` é `tenant.suspended`
+  ([catálogo de erros](../../api/ERROR_CATALOG.md)).
 
-Não há estado de exclusão nesta proposta: organização não é removida no escopo atual. Quem pode
-suspender e reativar ainda não tem ator nem contrato definidos: o blueprint diz que o operador
-da plataforma não tem acesso implícito — ver pontos a confirmar.
+Não há estado de exclusão: organização não é removida no escopo atual. Só um operador da plataforma
+suspende e reativa, por runbook e sem rota HTTP (`GOV-21`, `ORG-04`;
+[suspensão](../ORGANIZATION_SUSPENSION.md)).
 
 ## 4. Invitation
 
@@ -205,8 +207,9 @@ Regras adicionais:
   o papel depois não reativa o convite. Um convite vencido não é transformado em revogação.
 - O aceite é de uso único: a transição `PENDING → ACCEPTED` ocorre sob lock de linha; em
   aceites concorrentes exatamente um vence.
-- A expiração é avaliada no momento do aceite (`expires_at` contra o relógio do banco), mesmo
-  que nenhuma rotina tenha marcado a linha como `EXPIRED` ainda.
+- A expiração é avaliada no momento do aceite (`expires_at` contra o relógio da aplicação), mesmo
+  que a linha ainda não esteja marcada como `EXPIRED`: quem marca é a criação de um novo convite para
+  o mesmo endereço, e não uma rotina.
 
 ## 5. Membership
 
@@ -215,7 +218,7 @@ stateDiagram-v2
     [*] --> ACTIVE : provisionamento ou aceite de convite
     ACTIVE --> ACTIVE : alteração de papel
     ACTIVE --> REVOKED : revogar
-    REVOKED --> [*]
+    REVOKED --> ACTIVE : aceite de um novo convite
 ```
 
 Regras adicionais:
@@ -284,8 +287,8 @@ Regras adicionais:
   mais, até a organização arquivar projetos ou contratar o PRO novamente.
 - **Pagamento pendente, recusado, expirado ou cancelado nunca muda a assinatura.** Só a
   transição do pagamento para `CONFIRMED` cria um período PRO (seção 2).
-- A representação do FREE e dos períodos em `subscriptions` é decidida em `ENT-01`
-  ([modelo relacional](relational-model.md)).
+- O FREE é uma linha permanente, sem fim, por organização, e cada período PRO é outra linha
+  (`ENT-01`; [modelo relacional](relational-model.md), ponto 7).
 
 ## 7. Estados que não se confundem
 

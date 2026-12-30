@@ -23,45 +23,48 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * Payments of an organization, browser API ({@code PAY-03}, ADR-007). Session required, and only an
- * OWNER: every other role answers {@code 403 authorization.permission_denied} on every route.
+ * Pagamentos de uma organização, API do navegador ({@code PAY-03}, ADR-007). Exige sessão, e só um
+ * OWNER: todo outro papel recebe {@code 403 authorization.permission_denied} em todas as rotas.
  *
- * <p><b>Start a purchase</b>: {@code POST .../payments} with {@code {"plan": "PRO", "method":
- * "PIX"}}, the CSRF token and an {@code Idempotency-Key}. The price, the currency and the period
- * come from the catalog. The answer is a payment, new or the one that already existed ({@code
- * CreatePaymentUseCase} says when), with a {@code Location}:
+ * <p><b>Iniciar uma compra</b>: {@code POST .../payments} com {@code {"plan": "PRO", "method":
+ * "PIX"}}, o token CSRF e uma {@code Idempotency-Key}. O preço, a moeda e o período vêm do
+ * catálogo. A resposta é um pagamento, novo ou o que já existia ({@code CreatePaymentUseCase} diz
+ * quando), com um {@code Location}:
  *
  * <ul>
- *   <li>{@code 201} when what happened is known: the Pix can be paid, or the charge was refused or
- *       canceled, which is a result of the purchase and not a failure of the request;
- *   <li>{@code 202} when the provider has not said yet, or its answer was lost: {@code CREATED} or
- *       {@code PROCESSING}. The client reads the payment again later and <strong>never starts
- *       another purchase to find out</strong>;
+ *   <li>{@code 201} quando se sabe o que aconteceu: o Pix pode ser pago, ou a cobrança foi recusada
+ *       ou cancelada, o que é um resultado da compra e não uma falha da requisição;
+ *   <li>{@code 202} quando o provedor ainda não disse, ou a resposta dele se perdeu: {@code
+ *       CREATED} ou {@code PROCESSING}. O cliente lê o pagamento de novo mais tarde e <strong>nunca
+ *       inicia outra compra para descobrir</strong>;
  *   <li>{@code 400 provisioning.invalid_idempotency_key}, {@code payment.invalid_plan}, {@code
- *       payment.invalid_method}, {@code payment.unexpected_field} (see {@link
- *       CreatePaymentRequest}) or {@code request.validation_failed};
- *   <li>{@code 409 payment.idempotency_key_reused}, {@code payment.in_progress} or {@code
- *       payment.plan_already_in_force}; nothing was charged by this request;
- *   <li>{@code 429 request.rate_limited}: a person starts few purchases, and a program that tests
- *       stolen cards starts many;
- *   <li>{@code 503 payment.purchases_unavailable} where there is no provider; {@code 503
- *       payment.result_not_stored} when the charge was asked for and its result was lost here.
+ *       payment.invalid_method}, {@code payment.unexpected_field} (veja {@link
+ *       CreatePaymentRequest}) ou {@code request.validation_failed};
+ *   <li>{@code 409 payment.idempotency_key_reused}, {@code payment.in_progress} ou {@code
+ *       payment.plan_already_in_force}; nada foi cobrado por esta requisição;
+ *   <li>{@code 429 request.rate_limited}: uma pessoa inicia poucas compras, e um programa que testa
+ *       cartões roubados inicia muitas;
+ *   <li>{@code 503 payment.purchases_unavailable} onde não há provedor; {@code 503
+ *       payment.result_not_stored} quando a cobrança foi pedida e o resultado dela se perdeu aqui;
+ *       {@code 503 payment.purchase_not_decided} quando o provedor foi consultado sobre a cobrança
+ *       que já existia e a decisão sobre esta compra não pôde ser tomada. Nada foi cobrado, e o
+ *       pagamento anterior pode ter mudado.
  * </ul>
  *
- * <p><b>Read</b>: {@code GET .../payments/{paymentId}}: {@code 200} with the payment as stored now,
- * including the code of a Pix without an outcome. The client compares {@code expiresAt} with the
- * clock: a Pix past it can no longer be paid, and stays {@code AWAITING_PAYMENT} until the platform
- * hears from the provider what became of it. {@code 404 payment.not_found} when it does not exist
- * or belongs to another organization, the same in both cases.
+ * <p><b>Ler</b>: {@code GET .../payments/{paymentId}}: {@code 200} com o pagamento como está
+ * guardado agora, inclusive o código de um Pix sem desfecho. O cliente compara {@code expiresAt}
+ * com o relógio: um Pix depois do prazo não pode mais ser pago, e continua {@code AWAITING_PAYMENT}
+ * até a plataforma saber do provedor o que foi feito dele. {@code 404 payment.not_found} quando não
+ * existe ou é de outra organização, igual nos dois casos.
  *
- * <p><b>List</b> ({@code PAY-10}): {@code GET .../payments?limit=50&cursor=}: {@code 200 {items,
- * nextCursor}}, newest first, ties by identifier; {@code 400 payment.invalid_cursor}. Each item
- * also says what happened to its money when the status alone would mislead ({@link
- * PaymentHistoryEntryResponse}), and none carries the code of a Pix: to go on with an open payment,
- * read it at its own address.
+ * <p><b>Listar</b> ({@code PAY-10}): {@code GET .../payments?limit=50&cursor=}: {@code 200 {items,
+ * nextCursor}}, do mais novo para o mais antigo, com desempate pelo identificador; {@code 400
+ * payment.invalid_cursor}. Cada item também diz o que aconteceu com o dinheiro quando o estado
+ * sozinho enganaria ({@link PaymentHistoryEntryResponse}), e nenhum traz o código de um Pix: para
+ * continuar um pagamento aberto, leia-o no endereço dele.
  *
- * <p>No route confirms a payment or activates a plan, and none will: that follows only from asking
- * the provider.
+ * <p>Nenhuma rota confirma um pagamento nem ativa um plano, e nenhuma fará isso: só decorre de
+ * perguntar ao provedor.
  */
 public interface PaymentAPI {
 
@@ -78,8 +81,9 @@ public interface PaymentAPI {
       description =
           "Somente OWNER. O preço, a moeda e o período vêm do catálogo; um valor enviado é"
               + " ignorado. Idempotente pela `Idempotency-Key`. Com uma cobrança em aberto do mesmo"
-              + " método, devolve essa cobrança. Com um Pix à espera de pagamento e outro método,"
-              + " desiste do Pix e cria a nova. Não ativa o plano: isso depende da confirmação do"
+              + " método, devolve essa cobrança. Com uma de outro método, consulta o provedor sobre"
+              + " ela: só cria a nova se aquela terminou sem dinheiro, e responde `409` se ela foi"
+              + " paga ou ainda pode ser. Não ativa o plano: isso depende da confirmação do"
               + " provedor.")
   @ApiResponse(
       responseCode = "201",
@@ -136,7 +140,11 @@ public interface PaymentAPI {
       })
   @ProblemResponse(
       status = 503,
-      codes = {"payment.purchases_unavailable", "payment.result_not_stored"})
+      codes = {
+        "payment.purchases_unavailable",
+        "payment.result_not_stored",
+        "payment.purchase_not_decided"
+      })
   @PostMapping(
       path = PAYMENTS_PATH,
       consumes = MediaType.APPLICATION_JSON_VALUE,

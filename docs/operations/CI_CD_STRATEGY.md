@@ -1,8 +1,8 @@
 # Estratégia de CI/CD
 
-> **Summary (EN):** Progressive GitHub Actions pipelines. Pull requests run every gate that
-> applies to the components that already exist; the main branch re-runs the gates, builds the
-> image tagged by commit SHA and runs smoke, E2E and migration-upgrade checks. The `CI` and
+> **Summary (EN):** Progressive GitHub Actions pipelines. Pull requests and the main branch run the
+> same gates: backend, interface, scanners, and the container image, which is built, scanned, started
+> with PostgreSQL and Keycloak, smoke tested and driven by the browser journeys. The `CI` and
 > `CodeQL` workflows exist and run on every pull request and on `main`; the
 > `main-protection` ruleset requires a pull request and the eight checks before a merge (section 6).
 
@@ -47,15 +47,14 @@ Convenções de branch, commit e PR: [`.junie/guidelines_git.md`](../../.junie/g
 | Job | Conteúdo | Existe a partir de |
 |---|---|---|
 | `naming` | Verificação da regra de nomenclatura (regex de `.junie/guidelines_git.md`) | `FND-08` |
-| `backend` | `./gradlew clean check --no-build-cache` na raiz do repositório: formatação (Spotless), `test` (unitários e ArchUnit, sem Docker), `integrationTest` (Testcontainers, PostgreSQL real), verificação de lockfiles | `FND-08` |
-| `contract` | OpenAPI gerado × arquivo versionado em `openapi/` | `API-03` |
+| `backend` | `./gradlew clean check --no-build-cache` na raiz do repositório: formatação (Spotless), `test` (unitários e ArchUnit, sem Docker), `integrationTest` (Testcontainers, PostgreSQL real), verificação de lockfiles e SBOM em CycloneDX, publicado como artefato. Dentro do `integrationTest` ficam também o contrato (OpenAPI gerado × arquivo versionado em `openapi/`, `API-03`) e a aplicação das migrations sobre o estado da versão anterior (`MigrationUpgradeIntegrationTest`, `FND-14`). O job empacota o JAR que o job `image` usa | `FND-08` |
 | `frontend` | **Em execução desde o `WEB-01`** (check `Frontend lint, tests and build`). Dentro da imagem `node` fixada por digest: `npm ci` (lockfile com hash de integridade por pacote), lint de JavaScript, CSS e HTML, formatação, testes de módulos, build de produção e `npm audit --audit-level=high`. O contrato (`openapi/`) entra no container só para leitura, porque um teste de módulo o compara com a interface. Depois, na imagem oficial do Playwright fixada por digest e com o Node 22 do projeto (o passo falha se a versão em uso não for a fixada): testes de navegador sobre o build (Chromium, tamanhos de desktop e de telefone, com verificação de acessibilidade). Publica o build (`frontend-dist`) e a evidência dos testes. O job `image` depende dele e monta a imagem com esse mesmo build | `WEB-01` |
-| `e2e` | Aplicação + PostgreSQL + Keycloak + Playwright (desktop e mobile) | `WEB-12` |
+| `image` | Depende de `backend` e `frontend`. Constrói a imagem, identificada pelo SHA do commit, com o JAR e a interface que os dois jobs testaram; varre a imagem com o Trivy; sobe PostgreSQL, Keycloak, o job de migração e a aplicação; executa o smoke test (saúde, sessão, endpoints autenticados, M2M) e, na imagem do Playwright, as jornadas de navegador contra a aplicação e o Keycloak reais (`npm run e2e:runtime`). Nenhum passo publica a imagem | `FND-08`; jornadas desde a auditoria de aderência (`WEB-12`) |
 | `codeql` | Análise estática em dois jobs: `Analyze (java-kotlin)`, com o build do backend, e `Analyze (javascript-typescript)`, sobre o código-fonte da interface sem instalar dependências (os pacotes de terceiros ficam com o Trivy e o `npm audit`). Consultas `security-extended` nos dois | `FND-09`; JavaScript desde o `WEB-01` |
-| `gitleaks` | Varredura de segredos | `FND-09` |
-| `trivy` | Dependências, configuração e imagem | `FND-09` |
+| `secrets` | Gitleaks sobre todo o histórico | `FND-09` |
+| `pre-push-gate` | Autoteste do hook local de push, em repositório e remoto descartáveis | `INC-02` |
+| `dependencies` | Trivy sobre lockfiles, Dockerfile e Compose | `FND-09` |
 | `infrastructure-images` | Trivy sobre as imagens de PostgreSQL e Keycloak nos digests de `versions.lock`; achado HIGH/CRITICAL com correção falha o job, salvo declaração OpenVEX `not_affected` por vulnerabilidade, presa ao digest, com a evidência ([triagem](../architecture/STACK.md), seção 7.6) | `SEC-04` (`L4`) |
-| `sbom` | CycloneDX, publicado como artefato | `FND-09` |
 
 Relatórios de teste e de scanners são publicados como artefatos do workflow.
 
@@ -66,27 +65,24 @@ dos workflows é o commit em `push` e o PR (`refs/pull/<n>/merge`) em `pull_requ
 execução superada é cancelada (`FND-12`). Com um grupo por branch, integrar vários PRs em
 sequência cancelava a execução de cada commit intermediário, que ficava sem veredito.
 
-Reexecuta todos os gates e acrescenta:
-
-| Job | Conteúdo |
-|---|---|
-| `image` | Build da imagem identificada pelo SHA do commit |
-| `smoke` | Sobe a imagem com PostgreSQL e Keycloak; verifica health e um endpoint autenticado |
-| `migration-upgrade` | Aplica as migrations sobre um banco no estado da versão anterior e valida o resultado. Implementado como teste do job `backend` (`MigrationUpgradeIntegrationTest`, `FND-14`), sem job próprio: assim roda também em todo PR, antes do merge |
-| `e2e-full` | Jornadas completas |
-| `evidence` | Publica relatórios e registra as evidências referenciadas no checklist |
+A `main` executa os mesmos jobs do Pull Request, sem nenhum exclusivo: imagem, smoke test, jornadas de
+navegador e aplicação das migrations sobre a versão anterior também rodam em todo PR, antes do merge.
+A diferença é que só a `main` grava os caches (princípio 8) e publica nela os alertas do CodeQL. O
+registro das evidências no [checklist](../PROJECT_CHECKLIST.md) é manual.
 
 Publicação de imagem em registry, criação de tag de release e qualquer deploy **exigem
 autorização explícita** e não fazem parte dos workflows automáticos iniciais.
 
 ## 4. Execuções sob demanda
 
-| Workflow | Gatilho | Observação |
+Nenhuma destas execuções é um workflow do GitHub: são scripts que uma pessoa roda.
+
+| Execução | Como | Observação |
 |---|---|---|
-| Performance (k6) | Manual | Ambiente e parâmetros registrados com o resultado |
-| Backup e restore | Manual | Ambiente isolado |
-| Homologação de sandbox de pagamentos | Manual, com aprovação | Usa segredos de sandbox; nunca em PR |
-| Observabilidade e integrações P1 completas | Manual ou agendado | Profiles `observability` e `integration` do Compose |
+| Performance (k6) | `scripts/performance/load-test.sh` | Ambiente e parâmetros registrados com o resultado |
+| Backup e restore | `scripts/operations/recovery-lab.sh` | Bancos descartáveis em containers próprios |
+| Disparo dos alertas | `scripts/observability-alerts-demo.sh` | Profile `observability` do Compose |
+| Homologação de sandbox de pagamentos | Ainda não existe: depende da conta de sandbox (`EXT-03`) | Exigirá aprovação e segredos de sandbox; nunca em PR |
 
 ## 5. Ordem de introdução
 
@@ -186,8 +182,8 @@ PR que propõe `main` → `claude/quirky-gauss-50f6dz` perde o sentido e pode se
 6. **Não** adicionar ninguém em **Bypass list**. Salvar em **Create**.
 
 O check `CodeQL` (resultado publicado pelo code scanning, diferente do job `Analyze`) só deve
-virar obrigatório **depois** da triagem `EXT-07`: enquanto os três alertas de CSRF estiverem
-abertos, qualquer PR que altere aquelas linhas fica vermelho nesse check.
+virar obrigatório **depois** da triagem `EXT-07`: enquanto os alertas de CSRF estiverem abertos,
+qualquer PR que altere aquelas linhas ou acrescente uma cadeia sem o token fica vermelho nesse check.
 
 ### 6.3 Pedido de autorização
 
@@ -209,7 +205,7 @@ executaria exatamente isto, nesta ordem:
 Fora da lista, de propósito:
 
 - O check `CodeQL` (publicado pela análise, diferente do job `Analyze (java-kotlin)`) **não** é
-  exigido. Ele falha quando um PR introduz alerta acima do limiar, e os três alertas do `EXT-07`
+  exigido. Ele falha quando um PR introduz alerta acima do limiar, e os alertas do `EXT-07`
   ainda não foram triados; exigi-lo poderia bloquear PRs que tocam as cadeias HTTP antes da sua
   decisão. Pode entrar depois da triagem.
 - Nenhuma branch é apagada; o fechamento do PR 30 é seu.
@@ -289,14 +285,24 @@ deve mostrar os oito como *Required* e o botão de merge bloqueado até ficarem 
 
 A API de code scanning responde `403` a esta integração, então a triagem é feita na interface.
 
-**Alertas do CodeQL (`EXT-07`):** a revisão por alerta, com as linhas atuais (150, 207 e 355) e o
-texto de dispensa de cada um, está em [cadeias HTTP, seção 5.2](../security/HTTP_SECURITY_CHAINS.md#52-revisão-de-2026-12-26-ext-07-sobre-a-main-em-0c24a6f).
+**Alertas do CodeQL (`EXT-07`):** são três, um por cadeia que desliga a proteção CSRF. A revisão de cada
+um, com o texto de dispensa, está em [cadeias HTTP, seção
+5](../security/HTTP_SECURITY_CHAINS.md#5-alertas-do-codeql). Um quarto, o alerta 13 (cadeia das
+notificações do provedor), foi corrigido no código, e a história dele está na [seção 5.5](../security/HTTP_SECURITY_CHAINS.md#55-cadeia-das-notificações-do-provedor-pay-05-2026-12-30).
+
+Os três ficam em `HttpSecurityConfiguration.java`. Linhas na `main` desde `fe5b28b`:
+
+| Cadeia | Linha |
+|---|---|
+| `managementSecurityFilterChain` | 176 |
+| `integrationApiSecurityFilterChain` | 234 |
+| `defaultSecurityFilterChain` | 479 |
 
 Passo a passo na aba Security:
 
 1. Abrir *Security* → *Code scanning*, filtrar por `is:open` e pela regra "Disabled Spring CSRF
    protection".
-2. Em cada alerta, conferir que o arquivo e a linha batem com a tabela da seção 5.2. Um alerta em
+2. Em cada alerta, conferir que o arquivo e a linha batem com a tabela acima. Um alerta em
    outra linha ou em outro arquivo **não** deve ser dispensado: avise a sessão para reanalisá-lo.
 3. *Dismiss alert* → **Won't fix**, com o comentário correspondente da tabela.
 

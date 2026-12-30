@@ -3,7 +3,7 @@
 > **English summary.** `ACC-01` adds the second of the three checks of ADR-005: after the tenant
 > access resolver proved an active membership in an active organization, the `PermissionGuard`
 > answers whether the member's role in that organization allows the action. The answer comes from
-> one table, `RolePermissionMatrix`, in the domain of `access`: 24 actions × 5 roles, every cell
+> one table, `RolePermissionMatrix`, in the domain of `access`: 25 actions × 5 roles, every cell
 > written explicitly (allowed, denied, or allowed under a condition on the resource), no role
 > hierarchy, nothing derived from enum order, and construction fails if any cell is missing.
 > Conditional cells (a project the member is assigned to, a task it is responsible for, a target
@@ -14,15 +14,15 @@
 
 **Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**, com as decisões do `GOV-25`;
 **aceito em 2026-12-23**, com a `main` em `5db4de7` e CI e CodeQL verdes. O primeiro caso de uso de
-negócio que usa a matriz é a [administração de membros](MEMBER_ADMINISTRATION.md) (`ACC-02`);
-projetos, tarefas e pagamentos trarão os seus. Rotas de teste continuam provando as células
-que nenhuma rota de negócio exercita ainda.
+negócio que usou a matriz foi a [administração de membros](MEMBER_ADMINISTRATION.md) (`ACC-02`);
+projetos, tarefas, plano, pagamentos e auditoria também a usam. Só `PROJECT_READ_HISTORY` ainda não
+tem rota. A prova rota por rota está na [evidência de autorização](../security/AUTHORIZATION_EVIDENCE.md).
 
 <p align="center">
   <a href="diagrams/rendered/36-restricted-membership-lookup.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="diagrams/rendered/36-restricted-membership-lookup.dark.svg">
-      <img src="diagrams/rendered/36-restricted-membership-lookup.light.svg" width="760" alt="Da requisição aos dados isolados da organização. A pessoa faz login; a sessão do BFF guarda emissor, sujeito e identidade. A requisição nomeia uma organização na rota. O TenantAccessResolver confirma a membership ativa em organização ativa e entrega o contexto com o papel efetivo. A matriz de permissões decide se o papel permite a ação; sem permissão, 403. O caso de uso de negócio, planejado, verifica os fatos do recurso e as invariantes, e o TenantTransactionRunner liga a organização à transação, cujas policies de RLS mostram só as linhas dela.">
+      <img src="diagrams/rendered/36-restricted-membership-lookup.light.svg" width="760" alt="Da requisição aos dados isolados da organização. A pessoa faz login; a sessão do BFF guarda emissor, sujeito e identidade. A requisição nomeia uma organização na rota. O TenantAccessResolver confirma a membership ativa em organização ativa e entrega o contexto com o papel efetivo. A matriz de permissões decide se o papel permite a ação; sem permissão, 403. O caso de uso de negócio verifica os fatos do recurso e as invariantes, e o TenantTransactionRunner liga a organização à transação, cujas policies de RLS mostram só as linhas dela.">
     </picture>
   </a>
 </p>
@@ -36,8 +36,8 @@ Fonte e variantes: [índice dos diagramas](diagrams/README.md), visão 36.
 | Quem é a pessoa? | Login do BFF, sessão no servidor | Implementado (`IAM-02`) |
 | Ela é membro ativo desta organização ativa, com que papel? | `TenantAccessResolver` | Implementado (`ISO-06`) |
 | **Este papel permite esta ação?** | **`PermissionGuard` e `RolePermissionMatrix`** | **Implementado** (`ACC-01`) |
-| Neste recurso específico? | Matriz, com os fatos que o caso de uso verificou | Implementado; fatos de membros no `ACC-02`, de projetos e tarefas com essas capacidades |
-| As invariantes do negócio continuam válidas? | O caso de uso, na própria transação | Último OWNER no `ACC-02`; projetos e tarefas com as suas capacidades |
+| Neste recurso específico? | Matriz, com os fatos que o caso de uso verificou | Implementado; fatos de membros no `ACC-02`, de projetos no `PRJ-02`, de tarefas no `TSK-02` |
+| As invariantes do negócio continuam válidas? | O caso de uso, na própria transação | Último OWNER no `ACC-02`; quota no `ENT-03`; responsável de tarefa no `TSK-02` e no `TSK-03` |
 | Que linhas a transação enxerga? | `TenantTransactionRunner` + RLS | Implementado (`ISO-01`, `ISO-02`) |
 
 **A matriz decide papel × ação, e as condições sobre o recurso a partir de fatos.** Ela não lê o
@@ -168,7 +168,7 @@ nunca concede OWNER, e o MANAGER lista membros sem poder administrá-los.
 | Organização suspensa | `403` | `tenant.suspended` |
 | Escrita do navegador sem token CSRF | `403` | `auth.csrf_rejected` (antes da matriz) |
 | Papel não permite a ação, ou condição sobre o recurso não satisfeita | `403` | `authorization.permission_denied` |
-| Recurso fora do alcance de leitura do membro (projeto não atribuído) | `404` proposto (decisão de cada módulo com `decide`) | do módulo dono |
+| Recurso fora do alcance de leitura do membro (projeto não atribuído) | `404` (o módulo dono pergunta com `decide`) | `project.not_found`, `task.not_found` |
 | Banco indisponível | `503` | `platform.dependency_unavailable` |
 
 O `detail` da recusa é constante e não cita ação, papel nem identificador. A recusa é registrada
@@ -185,12 +185,14 @@ resolvedor (uma instrução por requisição, `ISO-06`); a matriz não acrescent
 ## 7. Decisões de produto (`GOV-25`)
 
 Decididas pelo responsável em 2026-12-22, sobre as questões que o `GOV-16` deixou abertas
-(`GOV-05`). Q6 (o que acontece com as atribuições de quem é removido) e Q7 (scopes da API de
-integração) continuam pendentes.
+(`GOV-05`). As duas que ficaram pendentes naquela data foram decididas depois: Q6, em 2026-12-24 (as
+tarefas de quem é removido ficam sem responsável, [participantes](PROJECT_PARTICIPANTS.md), seção 4);
+Q7, na mesma data (nenhum scope novo), e o alcance da API de integração em 2026-12-26 (`GOV-34`: só
+ler projetos e tarefas, [API de integração](INTEGRATION_API.md)).
 
 | Decisão | Questão | Na matriz | O que fica fora da matriz |
 |---|---|---|---|
-| A | Q2: quem lista membros | `MEMBER_LIST` para OWNER, ADMIN e MANAGER; `MEMBER_LIST_COLLABORATORS` também para o MEMBER; VIEWER sem as duas | A projeção de dados de cada visão é dos casos de uso de listagem (`ACC-02`, DTOs separados). A identidade não tem nome de exibição: o `IAM-02` não pede nem grava nome, e a forma de obtê-lo é a decisão aberta `GOV-27`; a visão de colaboração traz só o identificador |
+| A | Q2: quem lista membros | `MEMBER_LIST` para OWNER, ADMIN e MANAGER; `MEMBER_LIST_COLLABORATORS` também para o MEMBER; VIEWER sem as duas | A projeção de dados de cada visão é dos casos de uso de listagem (`ACC-02`, DTOs separados). Na data desta decisão a identidade não tinha nome de exibição; o `GOV-27` ([ADR-015](../adr/ADR-015-display-name-writer.md)) o acrescentou, e a visão de colaboração traz o identificador e o nome |
 | B | Leitura de plano e consumo | `PLAN_READ_USAGE` para os cinco papéis | Só informação operacional (plano, limite, usado, disponível); pagamentos são `PAYMENT_READ` |
 | C | Q4: mais de um OWNER | OWNER concede OWNER em `INVITATION_CREATE` e `MEMBER_CHANGE_ROLE`; ADMIN continua com a condição G | "Nunca menos de um OWNER ativo" sob concorrência: lock ordenado e `OwnerContinuity` na transação dos casos de uso de membros (`ACC-02`), com auditoria tipada da alteração ([administração de membros](MEMBER_ADMINISTRATION.md), seção 4) |
 | D | Q3: MEMBER cria tarefa | Continua negado | MEMBER atualiza só o progresso das tarefas pelas quais responde (P + R) |
@@ -204,7 +206,7 @@ restritivas, e o documento de produto foi atualizado.
 
 | Evidência | Onde |
 |---|---|
-| 120 células × 3 perguntas (sem fatos, fatos que satisfazem, fatos que violam cada condição) contra uma tabela esperada escrita à mão a partir deste documento, mais 15 cenários nomeados: 375 casos, medidos na execução do teste (com `INVITATION_LIST`, `GOV-29`) | `RolePermissionMatrixTest` |
+| Todas as células × 3 perguntas (sem fatos, fatos que satisfazem, fatos que violam cada condição) contra uma tabela esperada escrita à mão a partir deste documento, mais 15 cenários nomeados: 390 casos com as 25 ações de hoje | `RolePermissionMatrixTest` |
 | Papel de cada organização, `require` com recusa constante, entradas nulas | `DefaultPermissionGuardTest` (4) |
 | PostgreSQL real com o resolvedor: OWNER em A e MEMBER em B, troca A → B → A, C revogada e D sem vínculo, ADMIN e o OWNER, papel alterado entre operações, revogação, acesso de A não opera em B | `TenantPermissionIntegrationTest` (7) |
 | HTTP com login real e rotas de teste: `204`/`200` permitidos, `403 authorization.permission_denied`, `404`, `403 tenant.suspended`, `401`, CSRF antes da matriz, promoção e rebaixamento entre requisições | `PermissionHttpIntegrationTest` (7) |

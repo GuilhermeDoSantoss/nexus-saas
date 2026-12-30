@@ -94,7 +94,7 @@ Precisa devolver **nenhuma linha**.
 | Causa | Quem resolve | Como |
 |---|---|---|
 | Limite atingido | OWNER, ADMIN ou MANAGER participante do projeto | Arquivar projetos concluídos (`DELETE .../projects/{projectId}` com `If-Match`, `PRJ-04`): o arquivamento libera a vaga na mesma transação |
-| Precisa de mais projetos | OWNER | Plano PRO, pelo checkout, quando o `PAY` existir. Não há outra forma de ativar o PRO, de propósito |
+| Precisa de mais projetos | OWNER | Plano PRO, que só um pagamento confirmado ativa, de propósito. Hoje a contratação existe só pela API (`POST .../payments`) e com o provedor simulado, que não move dinheiro; a página de checkout e o provedor real ainda não existem ([pagamentos](../../architecture/PAYMENTS.md)) |
 | Deriva do contador | Engenharia | Tratar como incidente: preservar o estado (backup, [recuperação do banco](database-recovery.md)), abrir um item no checklist, corrigir por changeset revisado. **Nunca** `update usage` à mão: o contador é a autoridade da quota, e uma correção sem causa conhecida esconde o defeito |
 
 ## Verificação

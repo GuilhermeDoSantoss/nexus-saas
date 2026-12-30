@@ -1,10 +1,10 @@
-%% Nexus SaaS - tenant transaction context: how one unit of work is bound to one tenant.
-%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/shared/application/port/*,
+%% Nexus SaaS - contexto de tenant por transação: como uma unidade de trabalho fica presa a um tenant.
+%% Sustentado por: backend/src/main/java/com/guilhermedosantoss/nexus/shared/application/port/*,
 %% shared/application/dto/TenantContext.java, shared/domain/tenant/*,
 %% shared/adapter/outbound/persistence/JdbcTenantTransactionRunner.java,
 %% docs/architecture/TENANT_TRANSACTION_CONTEXT.md,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/shared/adapter/outbound/persistence/*IntegrationTest.java.
-%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+%% Cores e estilos de borda vêm de theme/<tema>.classes.mmd: nunca escrever uma cor aqui.
 flowchart TB
   accTitle: Contexto de tenant por transação
   accDescr {
@@ -17,8 +17,8 @@ flowchart TB
     volta ao pool sem tenant. Troca de tenant, escrita em transação somente leitura,
     transação aberta por outro componente e repositório fora de transação lançam uma
     violação que condena a transação. As policies de RLS que leem o parâmetro têm forma
-    canônica exigida por verificação de catálogo e estão provadas com tabelas de teste
-    (visão 12); os use cases e as tabelas de negócio estão planejados.
+    canônica exigida por verificação de catálogo e estão provadas com as tabelas de negócio
+    (visão 12). Tudo isso está implementado.
   }
 
   caller["`**Use case**<br/>recebe o TenantContext já validado:<br/>tenant e identidade`"]
@@ -41,12 +41,12 @@ flowchart TB
   policies["`**Policies de RLS (forma canônica)**<br/>comparam cada linha<br/>com current_setting('app.tenant_id');<br/>exigidas por verificação de catálogo`"]
   noteScope["uma transação usa uma única conexão do pool nexus-runtime;<br/>ela volta ao pool sem tenant, em commit e em rollback"]
 
-  subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
+  subgraph legend["Legenda"]
     direction LR
-    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendOutcome["Resultado"]
+    legendImplemented["Implementado"] ~~~ legendOutcome["Resultado"]
   end
 
-  caller -.->|"contexto + trabalho"| port
+  caller -->|"contexto + trabalho"| port
   port --> adapter
   committable --> commit
   committable -->|"commit recusado"| rollback
@@ -55,8 +55,7 @@ flowchart TB
   rollback ~~~ noteScope
   noteScope ~~~ legend
 
-  class port,refuse,bind,work,committable,violation,policies,legendImplemented implemented
-  class caller,legendPlanned planned
+  class caller,port,refuse,bind,work,committable,violation,policies,legendImplemented implemented
   class commit,rollback,legendOutcome neutral
   class noteScope note
   class adapter boundary

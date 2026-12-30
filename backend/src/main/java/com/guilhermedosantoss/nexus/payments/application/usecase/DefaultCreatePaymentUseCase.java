@@ -8,14 +8,18 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanI
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEndedPeriodsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
+import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentCommand;
+import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentDetails;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
+import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore.StoredPayment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentCheck;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentStatus;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PixCode;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PurchaseFingerprint;
@@ -27,64 +31,96 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantNotFoundException;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.Permission;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
+import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 import com.guilhermedosantoss.nexus.shared.domain.idempotency.IdempotencyKey;
 import com.guilhermedosantoss.nexus.shared.domain.idempotency.RequestFingerprint;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * Default {@link CreatePaymentUseCase}: three steps, and no database transaction open during the
- * second (ADR-007, section 3).
+ * {@link CreatePaymentUseCase} padrão: três passos, e nenhuma transação de banco aberta durante o
+ * segundo (ADR-007, seção 3).
  *
  * <ol>
- *   <li><b>Store the intention.</b> One transaction decides whether there is something to charge
- *       and commits the payment as {@code CREATED}. If the application dies after this, the payment
- *       is here, and no charge can exist at the provider without a payment that explains it.
- *   <li><b>Ask the provider.</b> It can take seconds. No connection, no lock and no other request
- *       of the organization waits for it.
- *   <li><b>Store the answer.</b> A second transaction moves the payment. An answer that did not
- *       come is stored too, as {@code PROCESSING}, and blocks another charge until it is known.
+ *   <li><b>Guardar a intenção.</b> Uma transação decide se há algo a cobrar e grava o pagamento
+ *       como {@code CREATED}. Se a aplicação cair depois disso, o pagamento está aqui, e nenhuma
+ *       cobrança pode existir no provedor sem um pagamento que a explique.
+ *   <li><b>Pedir ao provedor.</b> Pode levar segundos. Nenhuma conexão, nenhum lock e nenhuma outra
+ *       requisição da organização espera por ele.
+ *   <li><b>Guardar a resposta.</b> Uma segunda transação move o pagamento. A resposta que não veio
+ *       também é guardada, como {@code PROCESSING}, e bloqueia outra cobrança até que se saiba o
+ *       resultado.
  * </ol>
  *
- * <p><b>Order inside the first transaction, and why.</b>
+ * <p><b>A ordem dentro da primeira transação, e o motivo.</b>
  *
  * <ol>
- *   <li>The plan state of the organization is locked and the price is read ({@code entitlements}).
- *       From here on, purchases of the same organization run one after the other.
- *   <li>The key, then the open charge: what already exists is answered or given up.
- *   <li>The new payment is stored.
- *   <li>Only now, is there a paid period in force? Every wait that a confirmation could end is
- *       behind, so the answer is not out of date when it is used ({@link PaymentStore#insert}). If
- *       there is one, everything rolls back.
- *   <li>There is none, so the previous one, if there was one, is over: its end goes to the trail
- *       now, if the platform's routine did not write it yet. The period being bought begins later,
- *       in another transaction ({@link RecordEndedPeriodsUseCase}).
- *   <li>The caller's membership is locked and the permission decided again with the role it holds
- *       now, so somebody who lost it while the request was on its way buys nothing.
- *   <li>The audit events of the payments, last: the charge given up, if there was one, and the new
- *       one.
+ *   <li>O estado do plano da organização é bloqueado e o preço é lido ({@code entitlements}). Daqui
+ *       em diante, as compras da mesma organização acontecem uma depois da outra.
+ *   <li>A chave e, depois, a cobrança aberta: o que já existe é respondido, ou está no caminho.
+ *   <li>O novo pagamento é guardado.
+ *   <li>Só agora: há um período pago em vigor? Toda espera que uma confirmação poderia encerrar já
+ *       ficou para trás, então a resposta não está velha quando é usada ({@link
+ *       PaymentStore#insert}). Se houver, tudo é desfeito.
+ *   <li>Não há, então o anterior, se existiu, terminou: o fim dele vai para a trilha agora, caso a
+ *       rotina da plataforma ainda não o tenha escrito. O período que está sendo comprado começa
+ *       depois, em outra transação ({@link RecordEndedPeriodsUseCase}).
+ *   <li>O vínculo de quem pede é bloqueado e a permissão é decidida de novo com o papel que a
+ *       pessoa tem agora: quem o perdeu enquanto a requisição estava a caminho não compra nada.
+ *   <li>O provedor anunciou alguma cobrança pela qual ainda não respondeu? Se sim, tudo é desfeito.
+ *   <li>Por último, o evento de auditoria do novo pagamento.
  * </ol>
  *
- * <p>Locks follow ADR-006: {@code usage}, {@code payments}, the row of a period that ended, {@code
- * memberships}. The second transaction locks one payment only.
+ * <p><b>Uma cobrança aberta por outro método está no caminho</b> ({@code R-20}, ADR-007, seção 5).
+ * Ela não é cancelada aqui: o código de um Pix continua podendo ser pago no provedor, que não
+ * documenta uma forma de invalidá-lo, e cancelar só deste lado deixaria a organização pagar duas
+ * vezes. O que se faz é perguntar ao provedor por ela, sem transação aberta, pelo mesmo caminho que
+ * confirma qualquer pagamento ({@link ConfirmPaymentUseCase}), e decidir a compra de novo, uma
+ * única vez, sobre o que ficou gravado:
  *
- * <p><b>The second transaction does not ask for permission again.</b> The charge was already asked
- * for: whoever has lost the role in the meantime, the platform still has to know what the provider
- * answered.
+ * <ul>
+ *   <li>foi paga: o plano dela foi ativado, e a nova compra encontra um período em vigor;
+ *   <li>o provedor a mostra encerrada sem dinheiro: a nova cobrança é feita;
+ *   <li>ainda espera, ou ninguém sabe: a nova compra é recusada. <strong>"Pendente" não garante que
+ *       ela nunca será paga.</strong> A reconciliação continua perguntando, e a organização fica
+ *       livre quando a cobrança terminar.
+ * </ul>
+ *
+ * <p><b>Uma cobrança que o provedor anunciou e pela qual ainda não respondeu</b> também impede a
+ * nova, mesmo que o pagamento dela já tenha terminado aqui ({@link NotifiedCharges#unsettled}): um
+ * pagamento pode ter mais de uma cobrança no provedor, e a que se conhece ter sido recusada nada
+ * diz sobre a outra. A reconciliação pergunta por ela em segundos; se o provedor nunca responder, a
+ * espera termina com a do dinheiro atrasado ({@link PaymentCheck#mayBringMoney}).
+ *
+ * <p>Os locks seguem o ADR-006: {@code usage}, {@code payments}, a linha de um período que
+ * terminou, {@code memberships}. A segunda transação bloqueia um único pagamento.
+ *
+ * <p><b>A segunda transação não pergunta de novo pela permissão.</b> A cobrança já foi pedida:
+ * mesmo que a pessoa tenha perdido o papel nesse meio-tempo, a plataforma ainda precisa saber o que
+ * o provedor respondeu.
  */
 public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
 
-  /** How long a Pix can be paid ({@code GOV-38}). The provider may answer another deadline. */
+  /**
+   * Por quanto tempo um Pix pode ser pago ({@code GOV-38}). O provedor pode responder outro prazo.
+   */
   static final Duration PIX_VALIDITY = Duration.ofMinutes(30);
 
   /**
-   * How many times the answer is applied again after another transaction changed the payment first.
-   * An open payment changes a few times in its whole life, so a third miss in a row is a defect.
+   * Quantas vezes a resposta é aplicada de novo depois que outra transação mudou o pagamento
+   * primeiro. Um pagamento aberto muda poucas vezes em toda a sua vida, então a terceira perda
+   * seguida é um defeito.
    */
   private static final int STORE_ATTEMPTS = 3;
+
+  private static final Logger LOG = LoggerFactory.getLogger(DefaultCreatePaymentUseCase.class);
 
   private final PermissionGuard guard;
   private final TenantTransactionRunner transactions;
@@ -93,11 +129,14 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
   private final RecordEndedPeriodsUseCase endedPeriods;
   private final LockMembershipRoleUseCase membershipRole;
   private final PaymentStore store;
+  private final NotifiedCharges announcements;
   private final Optional<PaymentGateway> gateway;
   private final RecordAuditEventUseCase audit;
+  private final ConfirmPaymentUseCase confirmation;
 
   /**
-   * @param gateway the provider of this environment; empty where purchases are not available
+   * @param gateway o provedor deste ambiente; vazio onde não há compra disponível
+   * @param confirmation o único caminho que pergunta ao provedor e muda um pagamento pela resposta
    */
   public DefaultCreatePaymentUseCase(
       PermissionGuard guard,
@@ -107,8 +146,10 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
       RecordEndedPeriodsUseCase endedPeriods,
       LockMembershipRoleUseCase membershipRole,
       PaymentStore store,
+      NotifiedCharges announcements,
       Optional<PaymentGateway> gateway,
-      RecordAuditEventUseCase audit) {
+      RecordAuditEventUseCase audit,
+      ConfirmPaymentUseCase confirmation) {
     this.guard = Objects.requireNonNull(guard, "guard");
     this.transactions = Objects.requireNonNull(transactions, "transactions");
     this.planOffer = Objects.requireNonNull(planOffer, "planOffer");
@@ -116,8 +157,10 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
     this.endedPeriods = Objects.requireNonNull(endedPeriods, "endedPeriods");
     this.membershipRole = Objects.requireNonNull(membershipRole, "membershipRole");
     this.store = Objects.requireNonNull(store, "store");
+    this.announcements = Objects.requireNonNull(announcements, "announcements");
     this.gateway = Objects.requireNonNull(gateway, "gateway");
     this.audit = Objects.requireNonNull(audit, "audit");
+    this.confirmation = Objects.requireNonNull(confirmation, "confirmation");
   }
 
   @Override
@@ -128,15 +171,69 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
     PaymentGateway provider = gateway.orElseThrow(PurchasesUnavailableException::new);
 
     TenantContext context = command.access().context();
-    Purchase purchase =
-        transactions.execute(context, () -> start(command, key, provider.provider()));
-    StoredPayment current =
-        purchase.isNew() ? charge(context, provider, purchase.payment()) : purchase.payment();
-    return StoredPaymentDetails.of(current);
+    Supplier<Purchase> decision =
+        () -> transactions.execute(context, () -> start(command, key, provider.provider()));
+    Purchase purchase = decision.get();
+    if (purchase.standing() == Standing.IN_THE_WAY) {
+      askAbout(context, purchase.payment());
+      purchase = afterAsking(decision);
+    }
+    return StoredPaymentDetails.of(
+        switch (purchase.standing()) {
+          case NEW -> charge(context, provider, purchase.payment());
+          case RESUMED -> purchase.payment();
+          case IN_THE_WAY -> throw new PaymentInProgressException();
+        });
   }
 
-  /** What the first transaction found or stored. Only a new payment is asked of the provider. */
-  private record Purchase(StoredPayment payment, boolean isNew) {}
+  /** O que a primeira transação encontrou ou guardou, e o que isso é para esta compra. */
+  private record Purchase(StoredPayment payment, Standing standing) {}
+
+  private enum Standing {
+    /** Guardado agora: é o único que se pede ao provedor. */
+    NEW,
+    /** Já existia e responde a esta requisição. */
+    RESUMED,
+    /** É de outro método, e impede a compra enquanto não terminar. */
+    IN_THE_WAY
+  }
+
+  /**
+   * Uma pergunta por requisição. O resultado não é lido daqui: quem decide é o que ficou gravado,
+   * que a compra relê sob o lock do plano.
+   *
+   * <p>Sem a referência da cobrança não há por que perguntar, e o prazo sozinho não decide nada:
+   * esse caso é da reconciliação, que sabe se o provedor anunciou alguma cobrança.
+   *
+   * <p>O resultado vai para o log porque a métrica das consultas é da reconciliação, e um pagamento
+   * que muda aqui não passa por ela.
+   */
+  private void askAbout(TenantContext context, StoredPayment open) {
+    boolean mayHaveAnotherCharge = true;
+    ConfirmationOutcome outcome =
+        confirmation.execute(
+            ConfirmPaymentCommand.aboutItsCharge(
+                context, open.payment().id(), Optional.empty(), mayHaveAnotherCharge));
+    LOG.info(
+        "Payment {} was asked about before a purchase by another method: {}",
+        open.payment().id(),
+        outcome);
+  }
+
+  /**
+   * A mesma decisão, com outra promessa em caso de falha: a consulta que acabou de ser feita pode
+   * ter mudado o pagamento anterior, então a resposta geral, "nada foi alterado", não vale mais. As
+   * recusas não mudam: cada uma diz o que é.
+   */
+  private static Purchase afterAsking(Supplier<Purchase> decision) {
+    try {
+      return decision.get();
+    } catch (NexusException refusal) {
+      throw refusal;
+    } catch (RuntimeException failure) {
+      throw new PurchaseNotDecidedException(failure);
+    }
+  }
 
   private Purchase start(CreatePaymentCommand command, IdempotencyKey key, PaymentProvider from) {
     TenantContext context = command.access().context();
@@ -149,18 +246,19 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
       if (!repeated.get().fingerprint().equals(fingerprint)) {
         throw new PaymentKeyReusedException();
       }
-      return new Purchase(repeated.get(), false);
+      return new Purchase(repeated.get(), Standing.RESUMED);
     }
 
     Optional<StoredPayment> open = store.findOpen(context.tenantId());
-    if (open.isPresent() && open.get().payment().method() == command.method()) {
+    if (open.isPresent()) {
+      // Antes de qualquer resposta sobre a cobrança, e antes de se perguntar por ela ao provedor.
       requireStillAllowed(context);
-      return new Purchase(open.get(), false);
+      boolean sameMethod = open.get().payment().method() == command.method();
+      return new Purchase(open.get(), sameMethod ? Standing.RESUMED : Standing.IN_THE_WAY);
     }
-    Optional<StoredPayment> givenUp = open.map(this::giveUp);
 
-    // Nobody else creates a payment while the plan state is locked, so nothing can be in the way
-    // any more. The constraints of the database still have the last word.
+    // Ninguém mais cria um pagamento enquanto o estado do plano está bloqueado, então nada pode
+    // estar no caminho. As constraints do banco continuam com a última palavra.
     StoredPayment created =
         store
             .insert(newPayment(command, offer), from, key, fingerprint)
@@ -170,9 +268,16 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
     }
     endedPeriods.execute(context);
     requireStillAllowed(context);
-    givenUp.ifPresent(canceled -> record(context, AuditAction.PAYMENT_CANCELED, canceled));
+    if (anotherChargeMayBringMoney(context.tenantId(), offer.offeredAt())) {
+      throw new PaymentInProgressException();
+    }
     record(context, AuditAction.PAYMENT_CREATED, created);
-    return new Purchase(created, true);
+    return new Purchase(created, Standing.NEW);
+  }
+
+  private boolean anotherChargeMayBringMoney(TenantId tenantId, Instant now) {
+    return announcements.unsettled(tenantId).stream()
+        .anyMatch(charge -> PaymentCheck.mayBringMoney(charge.announcedAt(), now));
   }
 
   private static Payment newPayment(CreatePaymentCommand command, PlanOffer offer) {
@@ -189,33 +294,16 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
         deadline);
   }
 
-  /**
-   * Closes the open charge because the organization chose another method. Only a Pix that waits for
-   * the payer: any other one may already have taken the money. The code of the Pix can still be
-   * paid at the provider, and the money would then be a divergence, never a second period ({@code
-   * GOV-39}).
-   */
-  private StoredPayment giveUp(StoredPayment open) {
-    if (open.payment().status() != PaymentStatus.AWAITING_PAYMENT) {
-      throw new PaymentInProgressException();
-    }
-    Payment canceled = open.payment().giveUp().orElseThrow();
-    return store
-        .update(canceled, Optional.empty(), open.version())
-        // It changed while this request was reading it: it may just have been paid.
-        .orElseThrow(PaymentInProgressException::new);
-  }
-
-  /** Steps two and three. */
+  /** Os passos dois e três. */
   private StoredPayment charge(
       TenantContext context, PaymentGateway provider, StoredPayment created) {
     ChargeOutcome outcome;
     try {
       outcome = provider.requestCharge(created.payment());
     } catch (RuntimeException defect) {
-      // The gateway answers with a value whatever happens at the provider, so this is a defect of
-      // ours, and the request fails. But it may have happened after the charge was made: the
-      // payment is left in doubt, as with an answer that never came.
+      // O gateway responde com um valor aconteça o que acontecer no provedor, então isto é um
+      // defeito nosso, e a requisição falha. Mas ele pode ter ocorrido depois de a cobrança ser
+      // feita: o pagamento fica em dúvida, como quando a resposta não chega.
       try {
         store(context, created, new ChargeOutcome.Unknown());
       } catch (RuntimeException another) {
@@ -226,16 +314,16 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
     try {
       return store(context, created, outcome);
     } catch (RuntimeException failure) {
-      // The general answers of the platform to a failure of the database say that nothing changed.
-      // Here something did, at the provider.
+      // As respostas gerais da plataforma para uma falha do banco dizem que nada mudou. Aqui algo
+      // mudou, no provedor.
       throw new ChargeResultNotStoredException(failure);
     }
   }
 
   /**
-   * Stores what the provider answered. A notification or the reconciliation can change the payment
-   * between the read and the write; the answer is then applied to the payment as it is now, because
-   * it may carry a reference that nobody else has.
+   * Guarda o que o provedor respondeu. Uma notificação ou a reconciliação pode mudar o pagamento
+   * entre a leitura e a escrita; a resposta é então aplicada ao pagamento como ele está agora,
+   * porque pode trazer uma referência que ninguém mais tem.
    */
   private StoredPayment store(TenantContext context, StoredPayment created, ChargeOutcome outcome) {
     Optional<PixCode> code =
@@ -267,12 +355,12 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
   }
 
   /**
-   * The payment after the answer; the same instance when the answer brings nothing new.
+   * O pagamento depois da resposta; a mesma instância quando ela não traz nada novo.
    *
-   * <p>The answer is the oldest thing that can be known about the charge. Whatever was learned
-   * while it travelled came from asking the provider about the charge itself, so an answer that
-   * only says "not known yet", or "never made", moves a payment that nobody had heard about, and no
-   * other. The reference is worth keeping in every case.
+   * <p>A resposta é a informação mais antiga que se pode ter sobre a cobrança. O que se soube
+   * enquanto ela viajava veio de perguntar ao provedor pela própria cobrança; por isso uma resposta
+   * que só diz "ainda não sei", ou "nunca foi feita", move um pagamento de que ninguém tinha
+   * notícia, e nenhum outro. A referência vale a pena guardar em qualquer caso.
    */
   private static Payment apply(ChargeOutcome outcome, Payment payment) {
     Payment known = outcome.chargeReference().flatMap(payment::identifyAs).orElse(payment);
@@ -295,8 +383,8 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
   }
 
   /**
-   * An answer that ended the payment is an event of the organization; one that left it open is not,
-   * and the history of statuses already has it.
+   * A resposta que encerrou o pagamento é um evento da organização; a que o deixou aberto não é, e
+   * o histórico de estados já a registra.
    */
   private void recordOutcome(TenantContext context, PaymentStatus before, StoredPayment stored) {
     PaymentStatus now = stored.payment().status();
@@ -314,7 +402,7 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
     audit.execute(new AuditRecord(context, action, payment.payment().id().toString()));
   }
 
-  // The role the caller holds now, under a lock held until commit, asked to the matrix again.
+  // O papel que a pessoa tem agora, sob um lock mantido até o commit, submetido de novo à matriz.
   private void requireStillAllowed(TenantContext context) {
     TenantRole role = membershipRole.execute(context).orElseThrow(TenantNotFoundException::new);
     if (!guard.decideForRole(role, Permission.PLAN_SUBSCRIBE, ResourceFacts.none()).allowed()) {

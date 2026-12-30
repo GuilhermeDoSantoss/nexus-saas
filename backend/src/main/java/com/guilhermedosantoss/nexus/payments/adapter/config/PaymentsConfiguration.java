@@ -86,8 +86,10 @@ class PaymentsConfiguration {
       RecordEndedPeriodsUseCase endedPeriods,
       LockMembershipRoleUseCase membershipRole,
       PaymentStore store,
+      NotifiedCharges announcements,
       Optional<PaymentGateway> gateway,
-      RecordAuditEventUseCase audit) {
+      RecordAuditEventUseCase audit,
+      ConfirmPaymentUseCase confirmation) {
     return new DefaultCreatePaymentUseCase(
         guard,
         transactions,
@@ -96,8 +98,10 @@ class PaymentsConfiguration {
         endedPeriods,
         membershipRole,
         store,
+        announcements,
         gateway,
-        audit);
+        audit,
+        confirmation);
   }
 
   @Bean

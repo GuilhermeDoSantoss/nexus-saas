@@ -2,8 +2,8 @@
 
 > **Summary (EN):** `IAM-04`, delivered. One person is one identity, keyed by the
 > OpenID Connect pair (issuer, subject), never by e-mail; memberships, roles and tenants are
-> separate concepts that arrive later. Delivered: the `identities` table (UUID v4, unique
-> `(issuer, subject)`, only the columns the blueprint requires), the register-only access of the
+> separate concepts with tables of their own. Delivered: the `identities` table (UUID v4, unique
+> `(issuer, subject)`; the optional display name came later, section 11.2), the register-only access of the
 > runtime role (INSERT, no SELECT), resolution through the first production restricted lookup
 > (`lookup.identity_of_principal`), a global-table check that makes the table's access model a
 > build rule, and `RegisterIdentityUseCase`: idempotent, exactly one first access under
@@ -28,7 +28,7 @@ criada no primeiro acesso" e "endpoint de sessão atual", dependendo de `IAM-02`
 | Recusa de emissor não configurado | **Implementado** | `TrustedIdentityIssuers`, ligado ao mesmo `NEXUS_OIDC_ISSUER_URI` da validação do token |
 | Identidade criada **no primeiro acesso** | **Implementado (`IAM-02`)** | O callback do login OIDC chama o caso de uso com `iss` e `sub` do ID token validado, **antes** de a sessão ser autenticada ([sequência de autenticação](sequence/authentication.md)). Falha no registro: nenhuma sessão. Provado em `BrowserLoginIntegrationTest` (primeiro acesso, acessos seguintes, dois logins simultâneos, recusas sem registro) e contra o Keycloak real no smoke test |
 | **Endpoint de sessão atual** (`GET /app/api/v1/session`) | **Implementado (`IAM-02`)** | Devolve `identityId`, `displayName` (desde o `WEB-04`: o nome gravado naquele login, seção 11.2; `null` quando o provedor não informou), `firstAccess` e o endereço de logout do provedor; nenhum token, claim bruta, e-mail ou subject |
-| Proteção da tabela global (grants, policies, verificação) | **Implementado para `identities`** | Fatia mínima do `ISO-04`; `plans` e `provisioning_requests` continuam no `ISO-04` ([classificação](GLOBAL_TABLES.md)) |
+| Proteção da tabela global (grants, policies, verificação) | **Implementado para `identities`** | Fatia mínima do `ISO-04`; `plans` e `provisioning_requests` vieram depois, com a mesma verificação ([classificação](GLOBAL_TABLES.md)) |
 
 A API `/api/v1` (Resource Server) não registra identidades: ela atende integrações por Client
 Credentials, cujo `sub` é um service principal (`IAM-05`), não uma pessoa.
@@ -63,13 +63,16 @@ create table public.identities (
 );
 ```
 
+O `GOV-27` acrescentou `display_name`, opcional: o nome de exibição informado pelo provedor
+(seção 11.2).
+
 | Decisão | Motivo |
 |---|---|
 | Chave externa é o par (`issuer`, `subject`) | O `sub` só é único dentro do emissor e é a única claim que o provedor promete nunca reatribuir |
 | E-mail **não** identifica | Muda, é reaproveitado e pode ser reivindicado em outro provedor. Contas de emissores diferentes com o mesmo e-mail nunca são unidas automaticamente |
 | Sem normalização (trim, caixa, barra final) | OpenID Connect compara como texto exato; qualquer normalização poderia juntar duas pessoas em uma identidade |
 | Valores impossíveis são recusados, não corrigidos | Sujeito vazio, com espaço ou controle, maior que 255 caracteres; emissor que não é URL http(s) |
-| Sem e-mail e nome | O blueprint exige só UUID v4 e a unicidade do par. Dado pessoal sem finalidade não é coletado; entra com a funcionalidade que o usar (sessão do `IAM-02`) |
+| Sem e-mail | O blueprint exige só UUID v4 e a unicidade do par. Dado pessoal sem finalidade não é coletado; o nome entrou quando uma funcionalidade precisou dele (`GOV-27`, seção 11.2) |
 | Nada de token, senha, segredo ou payload de JWT | O Nexus não autentica (ADR-004); o token só é lido para extrair o par |
 
 As mesmas regras valem em dois lugares: no value object `ExternalIdentity` e nas constraints da
@@ -80,7 +83,8 @@ tabela, para quem escrever sem passar pelo domínio.
 | Role | Pode | Não pode |
 |---|---|---|
 | `nexus_app` (runtime) | `INSERT (id, issuer, subject)`, policy `FOR INSERT WITH CHECK (true)` | `SELECT`, `UPDATE`, `DELETE`, `TRUNCATE`; definir `created_at`. Não lista nem procura identidades |
-| `nexus_lookup` | `SELECT (id, issuer, subject)`, policy `FOR SELECT USING (true)`; dona de `lookup.identity_of_principal` | Escrever; ler outra coluna |
+| `nexus_lookup` | `SELECT (id, issuer, subject, display_name)`, policy `FOR SELECT USING (true)`; dona de `lookup.identity_of_principal` e de `lookup.display_names` | Escrever; ler outra coluna |
+| `nexus_profile_writer` | Dona, sem login, de `identity_profile.record_display_name`: localizar a linha pelo par e alterar só `display_name` ([ADR-015](../adr/ADR-015-display-name-writer.md)) | Alterar qualquer outra coluna; inserir ou apagar |
 | `nexus_migrator` | Dona da tabela | Ler linhas sem policy (`FORCE`) |
 
 A runtime descobre o identificador de **um** principal pela função
@@ -159,7 +163,7 @@ Keycloak ──token──▶ Spring Security valida assinatura, iss, aud, exp
 | `IAM-02` (BFF, implementado) | Chama `RegisterIdentityUseCase` no callback do login; expõe `GET /app/api/v1/session` com `firstAccess`. A auditoria e a métrica de primeiro acesso entram com `AUD` e `OBS` |
 | `ORG-02` (provisionamento) | A membership `OWNER` referencia o `IdentityId` |
 | `ISO-03` / `ISO-06` | O lookup de memberships junta `identities` (mesmas colunas já declaradas) com `memberships` e `tenants`; o Resolver valida o tenant da rota |
-| `ACC-02` | Listar membros do tenant corrente exigirá uma policy de leitura nova, restrita ao tenant, declarada e testada |
+| `ACC-02` (implementado) | Lista os membros pela tabela `memberships`; os nomes vêm de `lookup.display_names`, restrita aos membros ativos da organização da transação |
 | `IAM-05` | Service principals têm vínculo próprio com o tenant; não passam por este registro |
 
 ## 8. Provas
@@ -176,7 +180,7 @@ PostgreSQL 17.12 real, aplicação completa, role de runtime.
 | Espera pelo insert em andamento de outra sessão: adota o vencedor no commit, cria no rollback | `IdentityRegistrationIntegrationTest` (espera confirmada em `pg_stat_activity`) |
 | Registro desfeito com a transação que o contém | `IdentityRegistrationIntegrationTest` |
 | Runtime sem leitura, alteração, remoção ou `created_at` próprio; constraints; colunas mínimas | `GlobalIdentityTableIntegrationTest` |
-| Modelo de acesso declarado e exigido | `GlobalTableCatalogIntegrationTest` (7 regras, uma fixture por regra) |
+| Modelo de acesso declarado e exigido | `GlobalTableCatalogIntegrationTest` (uma fixture por regra) |
 | Função de lookup real conforme o modelo do ADR-013 | `RestrictedLookupCatalogIntegrationTest` com `ApprovedLookupAccess.APPLICATION` |
 
 Mutações executadas e revertidas, cada uma detectada: `SELECT` para a runtime; sem a unicidade
@@ -188,8 +192,9 @@ do par; `INSERT` sem `ON CONFLICT`; emissor não conferido; sujeito com `trim`.
 - **`WITH CHECK (true)`:** com uma injeção de SQL, a runtime poderia inserir identidades
   arbitrárias. Não revela dados (não há leitura), e a defesa primária continua sendo SQL
   parametrizado.
-- **Sem e-mail e nome:** decidido no `IAM-02`: nem gravados nem pedidos (escopo só `openid`). Entram
-  quando uma funcionalidade precisar deles, com finalidade aprovada.
+- **Sem e-mail na identidade:** o `IAM-02` não pedia nem gravava e-mail ou nome (escopo só `openid`).
+  Os dois entraram com finalidade aprovada: o nome é gravado (`GOV-27`, seção 11.2); o e-mail
+  verificado fica só na sessão, para o aceite de convites (`ACC-04`, [convites](INVITATIONS.md)).
 
 ## 10. O que quebra se alguém mudar
 
@@ -206,6 +211,7 @@ do par; `INSERT` sem `ON CONFLICT`; emissor não conferido; sujeito com `trim`.
 
 **Problema.** A visão de colaboração (`ACC-02`) e a futura atribuição de tarefas mostram pessoas só
 por identificador. Um gestor não deveria reconhecer colegas por UUID. Nada aqui foi implementado.
+(Registro da proposta e dos fatos daquela data; o que foi implementado está na seção 11.2.)
 
 **Fatos atuais, verificados no repositório.** O login do BFF pede só o escopo `openid`
 (`BrowserLoginConfiguration`); o cliente `nexus-bff` do realm tem como escopo padrão só `basic`, que

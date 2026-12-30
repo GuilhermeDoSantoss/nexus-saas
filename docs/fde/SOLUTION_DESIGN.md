@@ -3,8 +3,8 @@
 > **Summary (EN):** Per-organization solution design on top of Nexus SaaS: tenant configuration,
 > role assignment, project structure, payment path, data migration and operational handoff. For
 > the services company it also specifies the machine-to-machine integration of its fictitious
-> internal system: tenant-bound service principal, scopes, endpoints, error handling and
-> idempotency. Integration details are proposals pending the API design.
+> internal system: tenant-bound service principal, scopes, endpoints and error handling. The
+> integration API is read-only in the P0 (`GOV-34`), so that system cannot create tasks.
 
 > **Nota de simulação:** organizações, pessoas e o sistema "SGC" são **fictícios**. O desenho usa
 > apenas capacidades previstas para o produto; itens marcados como **proposta** dependem de
@@ -19,7 +19,7 @@
 | Acesso humano | Navegador → BFF (`/app/api/v1`) com sessão por cookie protegido; nenhum token acessível ao JavaScript |
 | Acesso de sistemas | API de integração (`/api/v1`) com JWT Bearer obtido por Client Credentials |
 | Papéis | OWNER, ADMIN, MANAGER, MEMBER, VIEWER — [`../product/ACCESS_CONTROL_MATRIX.md`](../product/ACCESS_CONTROL_MATRIX.md) |
-| Tarefas | Estados propostos: `TODO`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `CANCELED` |
+| Tarefas | Estados: `TODO`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `CANCELED` (`GOV-05`) |
 | Planos | FREE (5 projetos ativos) e PRO (50); PRO por R$ 49,90 / 30 dias, valor fictício aprovado para homologação (`GOV-38`) |
 | Erros | Problem Details (RFC 9457) com `code` e `correlationId` |
 
@@ -65,7 +65,7 @@ Regras operacionais da organização:
 | Granularidade | Um projeto por job (cliente + entrega) |
 | Nome | `<cliente> — <entrega>`, por exemplo "Cliente Aurora — Campanha de lançamento" |
 | Equipe | Somente quem atua no job |
-| Prazo | Sem campo próprio: registrado no início do título da tarefa (`[dd/mm] …`), até decisão de produto |
+| Prazo | Campo próprio da tarefa, opcional (`GOV-13`). Não há alerta de atraso: o painel conta as tarefas atrasadas |
 | Encerramento | Arquivar o projeto ao entregar; a quota é liberada |
 
 ### 2.4 Caminho de pagamento
@@ -131,7 +131,7 @@ um a dois dias.
 | Denise, Marcelo | `denise@…`, `marcelo@…` | MANAGER | Contratos em que estão atribuídos |
 | Analistas | `analista01@…` a `analista20@…` | MEMBER | Contratos atribuídos; tarefas próprias |
 | Vera | `vera@vertice-servicos.example.com` | VIEWER | Leitura dos contratos atribuídos |
-| SGC | Service principal `sgc-vertice` | — (escopos M2M: `projects:read`, `tasks:read`; escrita pendente de aprovação) | Somente o tenant `vertice-servicos` (vínculo do `IAM-05`, ainda não implementado) |
+| SGC | Service principal `sgc-vertice` | — (escopos M2M: `projects:read`, `tasks:read`) | Leitura de projetos e tarefas, somente no tenant `vertice-servicos` (vínculo do `IAM-05`) |
 
 Regras operacionais da organização:
 
@@ -146,8 +146,10 @@ Regras operacionais da organização:
 
 ### 3.3 Integração do SGC pela API M2M
 
-**Objetivo:** eliminar a redigitação de ordens de serviço, criando tarefas a partir do SGC e
-devolvendo ao SGC o status das tarefas.
+**Objetivo no P0:** devolver ao SGC o status das tarefas. A outra metade da necessidade, criar
+tarefas a partir do SGC para eliminar a redigitação das ordens de serviço, **não é atendida no P0
+(`GOV-34`)**: a API de integração é somente leitura ([desenho e
+provas](../architecture/INTEGRATION_API.md)).
 
 ```mermaid
 sequenceDiagram
@@ -159,54 +161,51 @@ sequenceDiagram
     S->>A: GET /organizations/{tenantId}/projects
     A->>A: Valida assinatura, exp, iss, aud, escopos e vínculo do service principal com o tenant
     A-->>S: Página de projetos (cursor)
-    S->>A: POST /organizations/{tenantId}/projects/{projectId}/tasks
-    A-->>S: 201 + ETag
-    S->>A: GET .../tasks (consulta periódica de status)
-    A-->>S: Tarefas e versões
+    S->>A: GET /organizations/{tenantId}/projects/{projectId}/tasks (consulta periódica de status)
+    A-->>S: Página de tarefas (cursor)
 ```
 
 | Aspecto | Desenho | Situação |
 |---|---|---|
-| Identidade do sistema | Client confidencial `sgc-vertice` no Keycloak, fluxo Client Credentials | Previsto no produto |
-| Vínculo com o tenant | Associação interna no Nexus entre o service principal e o tenant; um claim do token, sozinho, não autoriza | Previsto no produto; modelo de dados a definir |
-| Escopos | `projects:read`, `tasks:read`, `tasks:write`; `projects:write` somente se a criação de contratos for automatizada | **Proposta** — nomes e granularidade a definir |
-| Privilégio mínimo no piloto | Coordenadores criam os projetos; o SGC apenas lê projetos e cria/atualiza tarefas | Recomendação |
-| Endpoints consumidos | `GET /api/v1/organizations/{tenantId}/projects`; `GET`, `POST` e `PATCH` em `/api/v1/organizations/{tenantId}/projects/{projectId}/tasks` | Conforme contratos previstos; confirmar no OpenAPI |
-| Paginação | Cursor, com limite máximo definido pelo servidor | Previsto |
-| Concorrência | `PATCH` com `If-Match`; `412` exige reler e reaplicar | Previsto |
-| Correlação | O SGC registra o `correlationId` de cada erro | Previsto |
-| Ator na auditoria | O service principal aparece como ator das ações da integração | Previsto |
+| Identidade do sistema | Client confidencial `sgc-vertice` no Keycloak, fluxo Client Credentials | Disponível no produto; um operador cria o client |
+| Vínculo com o tenant | Associação interna no Nexus entre o service principal e o tenant; um claim do token, sozinho, não autoriza | Disponível (`IAM-05`): um operador cria o vínculo pelo [runbook](../operations/runbooks/service-principal-link.md) |
+| Escopos | `projects:read` e `tasks:read` | Definidos; não há escopo de escrita (`GOV-34`) |
+| Privilégio mínimo no piloto | Coordenadores criam projetos e tarefas; o SGC apenas lê | É o que o P0 permite |
+| Endpoints consumidos | `GET` em `/api/v1/organizations/{tenantId}/projects`, `…/projects/{projectId}`, `…/projects/{projectId}/tasks` e `…/projects/{projectId}/tasks/{taskId}` | Disponíveis (`API-07`), no OpenAPI |
+| Paginação | Cursor, com limite máximo definido pelo servidor | Disponível |
+| Concorrência | Não se aplica: nada se altera por aqui, e as respostas não trazem `ETag` | Só na escrita, fora do P0 |
+| Correlação | O SGC registra o `correlationId` de cada erro | Disponível |
+| Ator na auditoria | Não se aplica: a trilha registra mudanças, e a integração não muda nada | Só na escrita, fora do P0 |
 | Segredo | Guardado no cofre do SGC; nunca em repositório, e-mail ou planilha; rotação periódica | Responsabilidade da Vértice |
-| Limite de requisições | Por service principal: rajada de 300 e 50 req/s sustentados (valor inicial, `SEC-02`); o SGC trata `429` esperando os segundos de `Retry-After` | Definido; recalibração com o teste de carga (`VAL-02`) |
+| Limite de requisições | Por service principal: rajada de 300 e 50 req/s sustentados (valor inicial, `SEC-02`); o SGC trata `429` esperando os segundos de `Retry-After` | Definido, sem medição de uso real ([limitação de taxa](../security/RATE_LIMITING.md)) |
 
 **Mapeamento de dados (proposta):**
 
 | SGC | Nexus | Observação |
 |---|---|---|
 | Contrato | Projeto | Criado pelo coordenador; o SGC guarda o identificador do projeto |
-| Ordem de serviço | Tarefa | Título iniciado por `OS-<número>` para permitir conferência |
+| Ordem de serviço | Tarefa | Criada pelo coordenador, com título iniciado por `OS-<número>` para permitir conferência |
 | Responsável da ordem | Responsável da tarefa | Precisa ser membro autorizado do projeto; caso contrário a criação é rejeitada |
-| Situação da ordem | Estado da tarefa | SGC lê o estado; não força transições inválidas |
+| Situação da ordem | Estado da tarefa | SGC lê o estado; não o altera |
 
-**Idempotência (ponto em aberto):** a criação de tarefas pela API ainda não tem
-`Idempotency-Key` definida. Enquanto a decisão não é tomada, o conector adota a regra: após
-timeout ou falha de rede em um `POST`, **consultar** as tarefas do projeto pelo prefixo
-`OS-<número>` antes de reenviar. Recomenda-se ao produto aceitar `Idempotency-Key` nas criações
-da API de integração (questão Q2 do
-[discovery](DISCOVERY_BRIEF_VERTICE_SERVICOS.md#9-questões-abertas)).
+**Escrita pelo SGC: não atendida no P0 (`GOV-34`).** É a metade de criação de `VERT-FR-07`, e o
+responsável confirmou a leitura como limite do P0 (`GOV-45`). Se um dia for aprovada, o desenho precisa de um
+escopo de escrita (`tasks:write`), de `Idempotency-Key` nas criações, para uma retentativa depois de
+timeout não duplicar a tarefa (questão Q2 do
+[discovery](DISCOVERY_BRIEF_VERTICE_SERVICOS.md#9-questões-abertas)), de `If-Match` nas alterações e
+do service principal como ator na auditoria.
 
 ### 3.4 Tratamento de erros no conector
 
 | Resposta | Significado | Ação do SGC |
 |---|---|---|
-| `400` / `422` | Requisição inválida ou regra de negócio violada | Não repetir; registrar `code`, `detail` e `correlationId`; corrigir o dado |
+| `400` | Requisição inválida (limite, cursor ou filtro) | Não repetir; registrar `code`, `detail` e `correlationId`; corrigir o dado |
 | `401` | Token ausente, expirado ou inválido | Obter novo token uma vez e repetir; persistindo, alertar |
-| `403` | Escopo insuficiente | Não repetir; revisar os escopos da credencial |
+| `403` | Escopo insuficiente, operação que a API não oferece ou organização suspensa | Não repetir; o `code` diz qual dos casos é; revisar os escopos da credencial |
 | `404` | Recurso inexistente **ou** de outro tenant | Não repetir; conferir identificadores |
-| `409` | Conflito (duplicidade ou idempotência) | Não repetir; consultar o estado atual |
-| `412` | Versão desatualizada | Reler o recurso, reaplicar a alteração e repetir uma vez |
-| `429` | Limite de requisições | Aguardar o intervalo indicado e repetir com backoff exponencial e jitter |
-| `500` / `503` / falha de rede | Erro transitório | Repetir com backoff, no máximo 5 tentativas; em `POST`, consultar antes de reenviar |
+| `409` / `412` / `422` | Conflito, versão desatualizada ou regra de negócio violada | Não ocorrem no P0: são respostas de escrita, e a integração só lê (`GOV-34`) |
+| `429` | Limite de requisições | Aguardar o intervalo indicado em `Retry-After` e repetir com backoff exponencial e jitter |
+| `500` / `503` / falha de rede | Erro transitório | Repetir com backoff, no máximo 5 tentativas |
 
 O conector nunca registra o token nem o segredo em log.
 
@@ -230,8 +229,8 @@ pela engenharia de pagamentos.
 | Origem | Destino | Como |
 |---|---|---|
 | Contratos ativos (SGC e planilhas) | Projetos | Criados pelos coordenadores, um contrato por vez |
-| Tarefas abertas nas planilhas | Tarefas | Recriação manual; ordens de serviço novas entram pelo SGC |
-| Ordens de serviço em aberto no SGC | Tarefas | Carga inicial pelo próprio conector, em homologação e depois no ambiente definitivo |
+| Tarefas abertas nas planilhas | Tarefas | Recriação manual |
+| Ordens de serviço em aberto no SGC, e as novas | Tarefas | Registro manual pelos coordenadores; o SGC não cria tarefas no P0 (`GOV-34`) |
 | Histórico e contratos encerrados | — | Permanecem nas planilhas e no SGC |
 | Valores financeiros de contrato | — | Não migrados; permanecem no SGC |
 
@@ -253,6 +252,6 @@ pela engenharia de pagamentos.
 |---|---|---|
 | 1 | MANAGER gerencia apenas projetos em que está atribuído — **decidido em 2026-12-20 (`GOV-16`)** | Deixou de ser premissa: a cobertura entre gerentes e coordenadores se faz atribuindo o substituto ao projeto |
 | 2 | Papel é por organização, não por projeto | Com papel por projeto, a tabela 3.2 seria simplificada |
-| 3 | Escopos M2M com granularidade por recurso e operação | Com escopo único, o privilégio mínimo do SGC não é possível |
+| 3 | Escopos M2M com granularidade por recurso e operação — **decidido em 2026-12-26 (`GOV-34`)**, só de leitura | Deixou de ser premissa |
 | 4 | PRO sem renovação automática | Com renovação, a rotina de recontratação desaparece |
-| 5 | Ator de auditoria pode ser um service principal | Sem isso, a integração não é rastreável para a controller |
+| 5 | Ator de auditoria pode ser um service principal, se a integração puder gravar (fora do P0) | Hoje a trilha não tem esse tipo de ator. Sem ele, uma escrita da integração não seria rastreável para a controller |

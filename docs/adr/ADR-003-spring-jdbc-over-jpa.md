@@ -53,5 +53,5 @@ Persistência com **Spring JDBC**, usando `JdbcClient`, SQL explícito e sempre 
 
 ## Itens não verificados
 
-- A API `JdbcClient` existe desde o Spring Framework 6.1; os detalhes de uso no Framework 7
-  serão confirmados na primeira implementação.
+- ~~Detalhes de uso do `JdbcClient` no Spring Framework 7~~ (a API existe desde o 6.1): confirmados na
+  implementação; todos os adapters de persistência o usam.

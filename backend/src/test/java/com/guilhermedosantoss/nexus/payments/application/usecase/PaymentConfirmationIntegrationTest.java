@@ -31,6 +31,7 @@ import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentComma
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
+import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
@@ -94,13 +95,13 @@ import org.springframework.dao.TransientDataAccessException;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Confirming a payment on PostgreSQL, as the runtime role (PAY-04): the payment, the PRO period and
- * the trail are one transaction, and however many confirmations arrive, one period begins. The plan
- * state, the store, the activation and the trail are the real ones; the provider is controlled by
- * the test.
+ * Confirmação de um pagamento no PostgreSQL, com a role de runtime (PAY-04): o pagamento, o período
+ * PRO e a trilha são uma transação só, e, cheguem quantas confirmações chegarem, começa um único
+ * período. O estado do plano, o repositório, a ativação e a trilha são os reais; o provedor é
+ * controlado pelo teste.
  *
- * <p>Every reading of the outcome is the superuser's. The runtime pool of this context has four
- * connections, and one test depends on it being smaller than the confirmations it starts.
+ * <p>Toda leitura do resultado é feita pelo superusuário. O pool de runtime deste contexto tem
+ * quatro conexões, e um teste depende de ele ser menor do que as confirmações que inicia.
  */
 @IntegrationTest
 @ExtendWith(OutputCaptureExtension.class)
@@ -120,6 +121,7 @@ class PaymentConfirmationIntegrationTest {
   @Autowired private ActivateSubscriptionUseCase activation;
   @Autowired private GetEntitlementSummaryUseCase entitlements;
   @Autowired private PaymentStore store;
+  @Autowired private NotifiedCharges announcements;
   @Autowired private PaymentDivergenceLog divergences;
   @Autowired private RecordAuditEventUseCase audit;
   @Autowired private CreateProjectUseCase createProject;
@@ -143,6 +145,7 @@ class PaymentConfirmationIntegrationTest {
   void anOrganizationOnFree() {
     scenario = new TenantAccessScenario(organizations, memberships, transactions);
     plans = new ProjectQuotaScenario(scenario, startFreePlan);
+    confirm = confirming(activation, audit);
     create =
         new DefaultCreatePaymentUseCase(
             guard,
@@ -152,16 +155,17 @@ class PaymentConfirmationIntegrationTest {
             endedPeriods,
             membershipRole,
             store,
+            announcements,
             Optional.of(provider),
-            audit);
-    confirm = confirming(activation, audit);
+            audit,
+            confirm);
     a = plans.organizationOnFree("Confirmação");
     owner = owner(a);
   }
 
-  // ------------------------------------------------------------------------- one confirmed payment
+  // ----------------------------------------------------------------------- um pagamento confirmado
 
-  /** From the purchase to the fifty projects, with everything that is written on the way. */
+  /** Da compra aos cinquenta projetos, com tudo o que é escrito no caminho. */
   @ParameterizedTest
   @EnumSource(PaymentMethod.class)
   void aPaidChargeIsAConfirmedPaymentAndThirtyDaysOfPro(PaymentMethod method) throws SQLException {
@@ -170,7 +174,8 @@ class PaymentConfirmationIntegrationTest {
     assertThat(confirm(payment)).isEqualTo(ConfirmationOutcome.ACTIVATED);
 
     assertThat(PaymentFixture.of(a)).containsExactly(method + " CONFIRMED 4990 2");
-    // One instant for both: the period begins when the payment is confirmed, to the microsecond.
+    // Um só instante para os dois: o período começa quando o pagamento é confirmado, até o
+    // microssegundo.
     assertThat(
             PaymentFixture.texts(
                 "select concat_ws(' ', s.plan_code, s.status, s.ends_at - s.starts_at,"
@@ -194,9 +199,7 @@ class PaymentConfirmationIntegrationTest {
     assertThat(plan.activeProjectLimit()).isEqualTo(50);
   }
 
-  /**
-   * Each event names what it is about, and the one that everybody reads does not name the payment.
-   */
+  /** Cada evento nomeia aquilo de que trata, e o que todos leem não nomeia o pagamento. */
   @Test
   void theEventsNameThePaymentAndThePeriod() throws SQLException {
     PaymentId payment = buy(PaymentMethod.PIX);
@@ -211,14 +214,14 @@ class PaymentConfirmationIntegrationTest {
                 a.value()));
   }
 
-  /** At the moment that the provider is asked, nothing is open and nothing is locked. */
+  /** No momento em que o provedor é consultado, nada está aberto e nada está bloqueado. */
   @Test
   void theProviderIsAskedWithNothingOpenAndNothingLocked() {
     PaymentId payment = buy(PaymentMethod.PIX);
     List<Object> seen = new ArrayList<>();
     provider.whenAsked(reference -> {
       seen.add(TransactionSynchronizationManager.isActualTransactionActive());
-      // Refused at once if anybody held either row.
+      // Recusado na hora se alguém segurasse uma das duas linhas.
       seen.addAll(
           read(
               "select 'free' from public.usage u join public.payments p using (tenant_id)"
@@ -232,8 +235,8 @@ class PaymentConfirmationIntegrationTest {
   }
 
   /**
-   * More confirmations than connections, all waiting for the provider at the same time, and the
-   * application still serves everybody else. With one connection held by each, this would not end.
+   * Mais confirmações do que conexões, todas esperando o provedor ao mesmo tempo, e a aplicação
+   * continua atendendo todos os demais. Com uma conexão presa em cada uma, isto não terminaria.
    */
   @Test
   void aSlowProviderHoldsNoConnection() throws Exception {
@@ -268,11 +271,11 @@ class PaymentConfirmationIntegrationTest {
     }
   }
 
-  // ---------------------------------------------------------------------- one period, and only one
+  // --------------------------------------------------------------------------- um período, e só um
 
   /**
-   * The notification, its repetition, the reconciliation and somebody looking at the page, all with
-   * the same answer in hand at the same time. One of them activates; the others find it done.
+   * A notificação, a repetição dela, a reconciliação e alguém olhando a página, todos com a mesma
+   * resposta em mãos ao mesmo tempo. Um deles ativa; os outros encontram feito.
    */
   @RepeatedTest(5)
   void twelveConfirmationsAtOnceAreOneActivation() throws Exception {
@@ -293,7 +296,7 @@ class PaymentConfirmationIntegrationTest {
     assertActivatedOnce("PIX CONFIRMED 4990 2");
   }
 
-  /** Later on, the payment is not even asked about, and nothing is written again. */
+  /** Mais tarde o pagamento nem é consultado, e nada é escrito de novo. */
   @Test
   void aConfirmationRepeatedLaterChangesNothing() throws SQLException {
     PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
@@ -308,9 +311,9 @@ class PaymentConfirmationIntegrationTest {
   }
 
   /**
-   * The plan ended, the platform's routine did not run yet, and the organization buys again: the
-   * purchase records the end, so whoever reads the trail finds the plan that ended before the one
-   * that began. They are of two transactions, because two events of one have the same instant.
+   * O plano terminou, a rotina da plataforma ainda não rodou e a organização compra de novo: a
+   * compra registra o fim, então quem lê a trilha encontra o plano que terminou antes do que
+   * começou. São de duas transações, porque dois eventos de uma só têm o mesmo instante.
    */
   @Test
   void whoBuysAgainReadsThatThePlanEndedBeforeTheNextBegan() throws SQLException {
@@ -346,8 +349,8 @@ class PaymentConfirmationIntegrationTest {
   }
 
   /**
-   * A period is in force and another payment is confirmed: the money was received and is recorded
-   * as such, there is no second period, and somebody has to give it back.
+   * Há um período em vigor e outro pagamento é confirmado: o dinheiro foi recebido e fica
+   * registrado assim, não há segundo período, e alguém precisa devolvê-lo.
    */
   @Test
   void aPaymentWithAPeriodInForceIsConfirmedAndBuysNothing(CapturedOutput output)
@@ -363,7 +366,7 @@ class PaymentConfirmationIntegrationTest {
     assertThat(paidPeriods()).hasSize(1).doesNotContain(payment.toString());
     assertThat(divergencesOf(payment)).containsExactly("DUPLICATE_PAYMENT 4990 BRL");
     assertThat(trail()).contains(CONFIRMED, DIVERGENT).doesNotContain(ACTIVATED);
-    // The level is on the same line: a warning is what somebody is called for.
+    // O nível está na mesma linha: um aviso é aquilo por que alguém é chamado.
     assertThat(output.getAll().lines())
         .filteredOn(line -> line.contains("Payment " + payment + " received money that"))
         .singleElement()
@@ -371,11 +374,11 @@ class PaymentConfirmationIntegrationTest {
         .contains(" WARN ", "somebody has to look at: DUPLICATE_PAYMENT");
   }
 
-  // -------------------------------------------------------------------------------- all or nothing
+  // ---------------------------------------------------------------------------------- tudo ou nada
 
   /**
-   * The failure comes when the period and its event are written, or when everything is: nothing of
-   * it stays, and the payment is confirmed the next time that somebody asks.
+   * A falha ocorre quando o período e o evento dele são escritos, ou quando tudo já foi: nada disso
+   * fica, e o pagamento é confirmado na próxima vez que alguém perguntar.
    */
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
@@ -403,8 +406,8 @@ class PaymentConfirmationIntegrationTest {
   }
 
   /**
-   * The same for a payment that buys nothing: its confirmation and the record of its divergence are
-   * one fact, or there would be money to give back that nobody knows about.
+   * O mesmo para um pagamento que não compra nada: a confirmação e o registro da divergência são um
+   * fato só, ou haveria dinheiro a devolver de que ninguém sabe.
    */
   @Test
   void aFailureUndoesAPaymentThatBuysNothing() throws SQLException {
@@ -429,8 +432,8 @@ class PaymentConfirmationIntegrationTest {
   }
 
   /**
-   * A caller that opened a transaction around the confirmation would hold it while the provider
-   * thinks. The tenant transaction would be joined in silence; the gateway is what refuses.
+   * Quem abrisse uma transação em volta da confirmação a seguraria enquanto o provedor pensa. A
+   * transação do tenant seria unida em silêncio; quem recusa é o gateway.
    */
   @Test
   void aConfirmationInsideATransactionIsRefusedBeforeTheProviderIsAsked() throws SQLException {
@@ -449,8 +452,8 @@ class PaymentConfirmationIntegrationTest {
   }
 
   /**
-   * Somebody holds the payment for longer than the bounded wait: the confirmation gives up as a
-   * transient failure, with the plan state released and nothing written.
+   * Alguém segura o pagamento por mais tempo do que a espera limitada: a confirmação desiste com
+   * uma falha transitória, com o estado do plano liberado e nada escrito.
    */
   @Test
   void aPaymentHeldByAnotherTransactionIsAPassingFailure() throws SQLException {
@@ -467,12 +470,12 @@ class PaymentConfirmationIntegrationTest {
     assertThat(confirm(payment)).isEqualTo(ConfirmationOutcome.ACTIVATED);
   }
 
-  // --------------------------------------------------------------- purchases, projects, suspension
+  // ------------------------------------------------------------------ compras, projetos, suspensão
 
   /**
-   * The owner gives up the Pix for a card while the Pix is being confirmed. Either the period
-   * begins and the card is never charged, or the Pix was already given up and its money is a
-   * divergence. Never a period and an open charge, never money that nobody knows about.
+   * A pessoa proprietária troca o Pix por um cartão enquanto o Pix está sendo confirmado (R-20). As
+   * duas requisições perguntam ao provedor, e uma só escreve a resposta; seja qual for, o período
+   * começa uma vez e o cartão nunca é cobrado.
    */
   @RepeatedTest(5)
   void aConfirmationAgainstAChangeOfMethodNeverChargesTwice() throws Exception {
@@ -493,27 +496,22 @@ class PaymentConfirmationIntegrationTest {
               }
             });
 
-    if (outcomes.contains("ACTIVATED")) {
-      assertThat(outcomes).containsExactly("ACTIVATED", "refused");
-      assertActivatedOnce("PIX CONFIRMED 4990 2");
-    } else {
-      assertThat(outcomes).containsExactly("DIVERGENCE_RECORDED", "charged");
-      assertThat(PaymentFixture.of(a))
-          .containsExactly("PIX CANCELED 4990 2", "CREDIT_CARD PROCESSING 4990 1");
-      assertThat(divergencesOf(pix)).containsExactly("LATE_PAYMENT 4990 BRL");
-      assertThat(paidPeriods()).isEmpty();
-    }
+    assertThat(outcomes.getFirst()).isIn("ACTIVATED", "UNCHANGED");
+    assertThat(outcomes.getLast()).isEqualTo("refused");
+    assertActivatedOnce("PIX CONFIRMED 4990 2");
   }
 
   /**
-   * The provider already said that the Pix was paid, and the owner gives it up for a card before
-   * the confirmation gets to write anything. What is true under the lock wins: the money is late.
+   * O provedor mostrou o Pix pago a uma confirmação e, antes de ela conseguir escrever, cancelado a
+   * quem trocava de método. Vale o que é verdade sob o lock: o Pix está encerrado, e o dinheiro é
+   * atrasado. Ele não se perde nem ativa um segundo período.
    */
   @Test
-  void aPixGivenUpAfterTheProviderAnsweredIsLateMoney() throws SQLException {
+  void aPixClosedAfterTheProviderShowedItsMoneyIsLateMoney() throws SQLException {
     PaymentId pix = buy(PaymentMethod.PIX);
     provider.whenAsked(reference -> {
       ChargeObservation paid = provider.simulated(reference);
+      provider.whenAskedAbout(ChargeObservation.Canceled::new);
       buy(PaymentMethod.CREDIT_CARD);
       return paid;
     });
@@ -526,7 +524,7 @@ class PaymentConfirmationIntegrationTest {
     assertThat(paidPeriods()).isEmpty();
   }
 
-  /** The purchase waits for the confirmation, and sees the period that it left. */
+  /** A compra espera a confirmação e enxerga o período que ela deixou. */
   @Test
   void aPurchaseThatWaitedForTheConfirmationIsRefused() throws SQLException {
     PaymentId pix = buy(PaymentMethod.PIX);
@@ -537,7 +535,7 @@ class PaymentConfirmationIntegrationTest {
     assertActivatedOnce("PIX CONFIRMED 4990 2");
   }
 
-  /** A project asked for at the limit of FREE, while the PRO is being activated, is created. */
+  /** Um projeto pedido no limite do FREE, enquanto o PRO está sendo ativado, é criado. */
   @Test
   void aProjectThatWaitedForTheConfirmationFindsTheNewLimit() throws Exception {
     ProjectQuotaScenario.occupy(a, owner.context().identityId(), 5);
@@ -551,8 +549,9 @@ class PaymentConfirmationIntegrationTest {
   }
 
   /**
-   * The answer to a purchase is stored by a transaction that locks the payment and not the plan
-   * state. A confirmation that arrives meanwhile waits for it, and decides on what it wrote.
+   * A resposta a uma compra é guardada por uma transação que bloqueia o pagamento e não o estado do
+   * plano. Uma confirmação que chega nesse meio-tempo espera por ela e decide sobre o que ela
+   * escreveu.
    */
   @Test
   void aConfirmationDecidesOnWhatTheLastTransactionWrote() throws Exception {
@@ -577,8 +576,8 @@ class PaymentConfirmationIntegrationTest {
   }
 
   /**
-   * The answer to the creation was lost and the reference of the charge arrived in another way: the
-   * payment is still CREATED when it is confirmed, and its history does not skip a step.
+   * A resposta à criação se perdeu e a referência da cobrança chegou por outro caminho: o pagamento
+   * ainda está CREATED quando é confirmado, e o histórico dele não pula nenhum passo.
    */
   @Test
   void aPaymentThatWasNeverHeardAboutIsProcessingBeforeItIsConfirmed() throws SQLException {
@@ -590,7 +589,7 @@ class PaymentConfirmationIntegrationTest {
     assertThat(paidPeriods()).containsExactly(payment.toString());
   }
 
-  /** The organization is at the limit of FREE: refused before the confirmation, served after it. */
+  /** A organização está no limite do FREE: recusada antes da confirmação, atendida depois dela. */
   @Test
   void theSixthProjectIsCreatedAsSoonAsThePaymentIsConfirmed() throws SQLException {
     ProjectQuotaScenario.occupy(a, owner.context().identityId(), 5);
@@ -605,7 +604,7 @@ class PaymentConfirmationIntegrationTest {
     assertThat(ProjectQuotaScenario.counter(a)).isEqualTo(6);
   }
 
-  /** What was paid for is delivered, and the suspension, which is about something else, stays. */
+  /** O que foi pago é entregue, e a suspensão, que é sobre outra coisa, permanece. */
   @Test
   void aSuspendedOrganizationGetsItsPeriodAndStaysSuspended() throws SQLException {
     PaymentId payment = buy(PaymentMethod.PIX);
@@ -618,14 +617,12 @@ class PaymentConfirmationIntegrationTest {
         .containsExactly("SUSPENDED");
   }
 
-  // ----------------------------------------------------------------------------------- other money
+  // -------------------------------------------------------------------------------- outro dinheiro
 
-  /** The Pix was given up here, for a card that was refused, and then it was paid. */
+  /** O provedor cancelou o Pix, o cartão feito em seguida foi recusado, e o dinheiro apareceu. */
   @Test
   void aLatePaymentIsRecordedOnceAndActivatesNothing() throws SQLException {
-    PaymentId pix = buy(PaymentMethod.PIX);
-    provider.follow(SimulatedScenario.DECLINED);
-    buy(PaymentMethod.CREDIT_CARD);
+    PaymentId pix = canceledPixThatWillShowMoney();
 
     assertThat(confirm(pix)).isEqualTo(ConfirmationOutcome.DIVERGENCE_RECORDED);
     assertThat(confirm(pix)).isEqualTo(ConfirmationOutcome.UNCHANGED);
@@ -636,12 +633,10 @@ class PaymentConfirmationIntegrationTest {
     assertThat(paidPeriods()).isEmpty();
   }
 
-  /** Two confirmations that see the same late money are one divergence and one event. */
+  /** Duas confirmações que veem o mesmo dinheiro atrasado são uma divergência e um evento. */
   @RepeatedTest(3)
   void eightConfirmationsOfTheSameLateMoneyAreOneDivergence() throws Exception {
-    PaymentId pix = buy(PaymentMethod.PIX);
-    provider.follow(SimulatedScenario.DECLINED);
-    buy(PaymentMethod.CREDIT_CARD);
+    PaymentId pix = canceledPixThatWillShowMoney();
 
     List<ConfirmationOutcome> outcomes = simultaneously(8, i -> confirm(pix));
 
@@ -650,7 +645,7 @@ class PaymentConfirmationIntegrationTest {
     assertThat(trail()).containsOnlyOnce(DIVERGENT);
   }
 
-  /** The price is ours. A provider that shows another one confirms nothing. */
+  /** O preço é o nosso. Um provedor que mostra outro não confirma nada. */
   @ParameterizedTest
   @CsvSource({"4989, BRL", "4991, BRL", "4990, USD"})
   void anotherAmountOrCurrencyConfirmsNothing(long cents, String currency) throws SQLException {
@@ -667,7 +662,7 @@ class PaymentConfirmationIntegrationTest {
     assertThat(paidPeriods()).isEmpty();
   }
 
-  /** The provider shows the charge as another payment's. Nobody knows whose money it is. */
+  /** O provedor mostra a cobrança como de outro pagamento. Ninguém sabe de quem é o dinheiro. */
   @Test
   void moneyOfAnotherPaymentChangesNothing() throws SQLException {
     PaymentId payment = buy(PaymentMethod.PIX);
@@ -680,9 +675,9 @@ class PaymentConfirmationIntegrationTest {
     assertNothingWasDecided();
   }
 
-  // -------------------------------------------------------------------------------------- no money
+  // ---------------------------------------------------------------------------------- sem dinheiro
 
-  /** Each answer without money, all the way to the row, its history and the trail. */
+  /** Cada resposta sem dinheiro, até a linha, o histórico dela e a trilha. */
   @ParameterizedTest
   @CsvSource({
     "DECLINED, PIX,         false, CLOSED_UNPAID, DECLINED,         payment.declined SYSTEM",
@@ -724,7 +719,7 @@ class PaymentConfirmationIntegrationTest {
     assertThat(paidPeriods()).isEmpty();
   }
 
-  /** Expired here only because the provider closed the charge; the organization can buy again. */
+  /** Expirou aqui só porque o provedor encerrou a cobrança; a organização pode comprar de novo. */
   @Test
   void anUnpaidChargeFreesTheOrganizationToBuyAgain() throws SQLException {
     PaymentId first = buy(PaymentMethod.CREDIT_CARD);
@@ -739,9 +734,9 @@ class PaymentConfirmationIntegrationTest {
         .containsExactly("CREDIT_CARD DECLINED 4990 2", "CREDIT_CARD CONFIRMED 4990 2");
   }
 
-  // ------------------------------------------------------------------------------------- isolation
+  // ------------------------------------------------------------------------------------ isolamento
 
-  /** The payment of B, asked about in the context of A, does not exist, and nobody is asked. */
+  /** O pagamento de B, pedido no contexto de A, não existe, e ninguém é consultado. */
   @Test
   void aPaymentOfAnotherOrganizationDoesNotExist() throws SQLException {
     TenantId b = plans.organizationOnFree("Outra organização");
@@ -757,7 +752,9 @@ class PaymentConfirmationIntegrationTest {
     assertThat(trail()).isEmpty();
   }
 
-  /** Two organizations pay at the same time: neither waits for the other, and each gets its own. */
+  /**
+   * Duas organizações pagam ao mesmo tempo: nenhuma espera a outra, e cada uma recebe o que é seu.
+   */
   @Test
   void twoOrganizationsAreActivatedIndependently() throws Exception {
     TenantId b = plans.organizationOnFree("Outra compradora");
@@ -769,7 +766,7 @@ class PaymentConfirmationIntegrationTest {
     ConfirmPaymentUseCase together =
         confirming(
             command -> {
-              // Only possible if each of them holds its locks while the other holds its own.
+              // Só é possível se cada uma segura os próprios locks enquanto a outra segura os dela.
               bothInside.countDown();
               await(bothInside);
               return activation.execute(command);
@@ -783,7 +780,7 @@ class PaymentConfirmationIntegrationTest {
     assertThat(PaymentFixture.of(b)).containsExactly("CREDIT_CARD CONFIRMED 4990 2");
   }
 
-  // ------------------------------------------------------------------------------- the provider
+  // ------------------------------------------------------------------------------------ o provedor
 
   private static void failIf(boolean now) {
     if (now) {
@@ -797,7 +794,7 @@ class PaymentConfirmationIntegrationTest {
         transactions,
         store,
         divergences,
-        // As in production, where no gateway is reached without this one around it.
+        // Como em produção, onde nenhum gateway é alcançado sem este em volta dele.
         Optional.of(new ObservedPaymentGateway(provider, new SimpleMeterRegistry())),
         planState,
         activating,
@@ -805,9 +802,9 @@ class PaymentConfirmationIntegrationTest {
   }
 
   /**
-   * Runs {@code request} while the confirmation of {@code payment} is stopped just before its
-   * period begins, and lets the confirmation go on only when PostgreSQL says that the request is
-   * waiting for the plan state. So the request always decides after it, never by luck.
+   * Executa {@code request} enquanto a confirmação de {@code payment} está parada logo antes de o
+   * período começar, e só deixa a confirmação seguir quando o PostgreSQL diz que a requisição está
+   * esperando o estado do plano. Assim a requisição sempre decide depois dela, nunca por sorte.
    */
   private <T> T afterWaitingForTheConfirmationOf(PaymentId payment, Callable<T> request)
       throws Exception {
@@ -838,7 +835,7 @@ class PaymentConfirmationIntegrationTest {
     }
   }
 
-  /** A payment whose reference is known and that no answer has moved from its creation. */
+  /** Um pagamento cuja referência é conhecida e que nenhuma resposta tirou da criação. */
   private PaymentId createdWithItsReference(PaymentMethod method) {
     Payment created =
         Payment.create(
@@ -871,10 +868,20 @@ class PaymentConfirmationIntegrationTest {
     return confirm.execute(command(a, payment));
   }
 
-  /** Nobody in particular: whoever triggers a confirmation is not its author. */
+  /** Ninguém em particular: quem dispara uma confirmação não é o autor dela. */
   private static ConfirmPaymentCommand command(TenantId tenant, PaymentId payment) {
     return new ConfirmPaymentCommand(
         new TenantContext(tenant, new IdentityId(UUID.randomUUID())), payment);
+  }
+
+  /** Um Pix que deu lugar a um cartão recusado, e que o provedor mostra pago dali em diante. */
+  private PaymentId canceledPixThatWillShowMoney() {
+    PaymentId pix = buy(PaymentMethod.PIX);
+    provider.whenAskedAbout(ChargeObservation.Canceled::new);
+    provider.follow(SimulatedScenario.DECLINED);
+    buy(PaymentMethod.CREDIT_CARD);
+    provider.whenAsked(provider::simulated);
+    return pix;
   }
 
   private PaymentId buy(PaymentMethod method) {
@@ -899,9 +906,9 @@ class PaymentConfirmationIntegrationTest {
         new AuthenticatedIdentity(identity, TestIdentityProvider.ISSUER, subject), tenant);
   }
 
-  // ------------------------------------------------------------------------------- reading back
+  // -------------------------------------------------------------------------- leitura do resultado
 
-  /** One payment confirmed, one period, one event of each, and nothing to give back. */
+  /** Um pagamento confirmado, um período, um evento de cada, e nada a devolver. */
   private void assertActivatedOnce(String payment) throws SQLException {
     assertThat(PaymentFixture.of(a)).containsExactly(payment);
     assertThat(paidPeriods()).hasSize(1);
@@ -912,14 +919,14 @@ class PaymentConfirmationIntegrationTest {
         .isEmpty();
   }
 
-  /** As the purchase left it: the Pix waits for its payer and the plan is FREE. */
+  /** Como a compra deixou: o Pix espera por quem paga e o plano é o FREE. */
   private void assertNothingWasDecided() throws SQLException {
     assertThat(PaymentFixture.of(a)).containsExactly("PIX AWAITING_PAYMENT 4990 1");
     assertThat(paidPeriods()).isEmpty();
     assertThat(trail()).hasSize(1).allMatch(event -> event.startsWith("payment.created"));
   }
 
-  /** The payments of the PRO periods of A. */
+  /** Os pagamentos dos períodos PRO de A. */
   private List<String> paidPeriods() throws SQLException {
     return PaymentFixture.texts(
         "select payment_id from public.subscriptions where tenant_id = ? and plan_code = 'PRO'",
@@ -930,7 +937,7 @@ class PaymentConfirmationIntegrationTest {
     return PaymentFixture.texts("select status from public.payments where id = ?", payment.value());
   }
 
-  /** Every status that the payment had, as the database itself recorded them. */
+  /** Todos os estados que o pagamento teve, como o próprio banco os registrou. */
   private static List<String> historyOf(PaymentId payment) throws SQLException {
     return PaymentFixture.texts(
         "select to_status from public.payment_status_changes where payment_id = ? order by version",
@@ -944,7 +951,7 @@ class PaymentConfirmationIntegrationTest {
         payment.value());
   }
 
-  /** What was recorded in A about payments and plans, and who did it. */
+  /** O que foi registrado em A sobre pagamentos e planos, e quem o fez. */
   private List<String> trail() throws SQLException {
     return PaymentFixture.texts(
         "select concat_ws(' ', action, actor_kind, actor_identity_id) from public.audit_events"
@@ -961,7 +968,7 @@ class PaymentConfirmationIntegrationTest {
         action);
   }
 
-  /** A reading inside the provider's answer, where nothing checked can be thrown. */
+  /** Uma leitura dentro da resposta do provedor, onde nenhuma exceção verificada pode sair. */
   private List<String> read(String sql) {
     try {
       return PaymentFixture.texts(sql, a.value());
@@ -970,7 +977,7 @@ class PaymentConfirmationIntegrationTest {
     }
   }
 
-  /** The thirty minutes of the Pix are over, without waiting for them. */
+  /** Os trinta minutos do Pix terminaram, sem esperar por eles. */
   private static void endTheDeadline(PaymentId payment) throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
         PreparedStatement statement =

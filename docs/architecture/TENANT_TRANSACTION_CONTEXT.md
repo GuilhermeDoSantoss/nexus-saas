@@ -13,7 +13,7 @@
 Status: **implementado em `ISO-01`** (porta, adapter, guarda, regras de arquitetura e testes com
 PostgreSQL real). A forma obrigatória das policies de RLS e as provas de isolamento entre
 organizações estão em [`TENANT_ROW_LEVEL_SECURITY.md`](TENANT_ROW_LEVEL_SECURITY.md) (`ISO-02`); as
-tabelas de negócio chegam com seus módulos; a resolução do
+tabelas de negócio vieram depois, com seus módulos; a resolução do
 tenant a partir da rota e da membership está em [`TENANT_ACCESS_RESOLUTION.md`](TENANT_ACCESS_RESOLUTION.md)
 (`ISO-06`). Decisões de origem:
 [ADR-002](../adr/ADR-002-shared-database-row-level-security.md) e
@@ -23,7 +23,7 @@ tenant a partir da rota e da membership está em [`TENANT_ACCESS_RESOLUTION.md`]
   <a href="diagrams/rendered/34-tenant-transaction-context.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="diagrams/rendered/34-tenant-transaction-context.dark.svg">
-      <img src="diagrams/rendered/34-tenant-transaction-context.light.svg" width="680" alt="Contexto de tenant por transação. Um use case, ainda planejado, chama a porta TenantTransactionRunner. Dentro do adapter JdbcTenantTransactionRunner, implementado, a sequência é: recusar contexto ausente ou troca de tenant, vincular o tenant com set_config local à transação, executar o trabalho e confirmar. Uma violação ou um commit recusado levam a rollback. As policies de RLS que leem o parâmetro aparecem como planejadas.">
+      <img src="diagrams/rendered/34-tenant-transaction-context.light.svg" width="680" alt="Contexto de tenant por transação. Um use case chama a porta TenantTransactionRunner. Dentro do adapter JdbcTenantTransactionRunner, implementado, a sequência é: recusar contexto ausente ou troca de tenant, vincular o tenant com set_config local à transação, executar o trabalho e confirmar. Uma violação ou um commit recusado levam a rollback. As policies de RLS que leem o parâmetro têm forma canônica exigida por verificação de catálogo.">
     </picture>
   </a>
 </p>
@@ -210,8 +210,9 @@ transação e confirma que ela não enxerga nem a transação nem o tenant. Cons
   reconciliação de pagamentos e o registro do fim do PRO), e cada uma só pode ser chamada pelo próprio
   agendador;
 - o provisionamento de uma organização nova (`ORG-02`) precisa de uma transação para um tenant
-  que ainda não tem membership. O ponto de emissão desse contexto também fica no módulo `access`
-  e será desenhado em `ORG-02`.
+  que ainda não tem membership. O ponto de emissão desse contexto também fica no módulo `access`:
+  `TenantProvisioning`, que não recebe identificador e só abre a transação de uma organização
+  recém-gerada ([provisionamento](ORGANIZATION_PROVISIONING.md), seção 2).
 
 Chamadas HTTP externas ficam fora da transação: o use case confirma, chama o provedor e abre
 outra transação para gravar o resultado (ADR-006, ADR-007).
@@ -232,8 +233,8 @@ outra transação para gravar o resultado (ADR-006, ADR-007).
 
 ## 6. Trade-offs aceitos
 
-- **Um comando a mais por transação** (`set_config`). Custo ainda não medido; será medido com
-  `EXPLAIN ANALYZE` e tempos reais em `ISO-05`.
+- **Um comando a mais por transação** (`set_config`). O custo isolado não foi medido; as leituras
+  completas sob carga, que já o incluem, estão em [performance](../testing/PERFORMANCE.md).
 - **Falha em um trabalho aninhado condena a transação inteira.** Não há sucesso parcial. É a
   semântica desejada para auditoria e consumo, e a mais simples de raciocinar.
 - **O adapter depende da API do driver PostgreSQL** (`org.postgresql.core`) para ler o estado da
@@ -246,8 +247,9 @@ outra transação para gravar o resultado (ADR-006, ADR-007).
   pool de runtime, e o `lock_timeout` (5 s) é aplicado localmente pelos adapters com contenção
   esperada. Esta classe não aplica nenhum dos dois: o primeiro já vem com a conexão e o segundo só
   faz sentido onde há lock disputado ([STACK](STACK.md), seção 7.8).
-- **Sem transação global ainda.** Operações sobre tabelas que não pertencem a um tenant
-  (identidades, catálogo de planos) terão a própria porta quando existirem (`ISO-04`).
+- **Sem transação global.** Não há porta para uma transação sem tenant. O registro de identidade, no
+  login, não abre transação: cada comando confirma sozinho, e a unicidade é do banco
+  ([identidade global](GLOBAL_IDENTITY.md), seção 5).
 - **Não testado com pooler externo.** O parâmetro local à transação é compatível, em princípio,
   com pooling em modo transação (PgBouncer), mas isso não foi exercitado.
 

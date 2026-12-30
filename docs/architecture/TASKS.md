@@ -286,5 +286,7 @@ Sem código de produção novo: o `TSK-04` prova, em conjunto, o que o `TSK-01` 
 ## 11. Fora do que foi entregue
 
 O módulo de tarefas previsto no checklist (`TSK-01` a `TSK-04`) está completo. Continuam fora, por
-decisão: notificação de prazo (`GOV-13`), contrato M2M de tarefas (`GOV-05` Q7) e consulta do
-histórico de uma tarefa pela API (eventos já gravados; a consulta da auditoria é `AUD-03`).
+decisão: notificação de prazo (`GOV-13`) e escrita de tarefas pela API de integração (`GOV-34`). A
+leitura pela integração foi entregue no `API-07` ([API de integração](INTEGRATION_API.md)), e o
+histórico de uma tarefa é consultado na trilha de auditoria, filtrada pelo recurso (`AUD-03`,
+[auditoria](AUDIT.md), seção 5).

@@ -25,8 +25,8 @@ Relacionados: [subida do ambiente local](environment-startup.md),
 
 ## Impacto
 
-Só o ambiente local. O banco local não guarda nada que as migrations não recriem; ainda assim,
-apagar o volume descarta qualquer dado inserido à mão para um teste.
+Só o ambiente local. As migrations recriam o schema e o catálogo de planos, não os dados: apagar o
+volume descarta as organizações, os projetos e tudo o mais que foi criado pela aplicação ou à mão.
 
 ## Diagnóstico
 
@@ -229,6 +229,9 @@ CREATE ROLE
 PostgreSQL init process complete; ready for start up.
 ```
 
+A saída é de 2026-12-20, quando o script criava três roles. Hoje há uma linha `CREATE ROLE` para cada
+`create role` de [`10-provision-roles.sh`](../../../infra/postgres/init/10-provision-roles.sh).
+
 ## Prevenção
 
 - Não recriar o `.env` de um ambiente em uso. `scripts/generate-local-env.sh` já recusa
@@ -283,7 +286,7 @@ conserta o container que falhou**; ele precisa ser recriado.
 - Conflito nas portas 5432 e 8081: só a 8080 foi ocupada.
 - `.env` copiado de outro checkout com senhas diferentes: equivale ao `.env` recriado, mas não foi
   exercitado por esse caminho.
-- Volume com dados de negócio: ainda não há tabela de negócio; "preservar o volume" foi exercitado
-  apenas com as tabelas do Liquibase.
+- Volume com dados de negócio: as tabelas de negócio são posteriores a esta validação; "preservar o
+  volume" foi exercitado apenas com as tabelas do Liquibase.
 - Reconstrução da imagem (`--build`) como parte da recuperação.
 - A máquina de referência de 4 GB (`FND-10`) e arm64.

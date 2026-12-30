@@ -40,17 +40,17 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Every successful JSON response of every route, produced by the running application, matches the
- * published contract (API-05): required fields present, {@code null} only where the contract allows
- * it, no undeclared field, values inside their enums and formats.
+ * Toda resposta JSON de sucesso de toda rota, produzida pela aplicação em execução, corresponde ao
+ * contrato publicado (API-05): campos obrigatórios presentes, {@code null} só onde o contrato
+ * permite, nenhum campo não declarado, valores dentro dos enums e formatos.
  *
- * <p>Why a test over real responses: the response shapes ({@link ContractShapesConfiguration}) are
- * declarations. This test is what makes them true, and what fails when a change makes a field
- * nullable, renames one or emits a value outside its enum without updating the contract. The
- * scenario reaches both sides of the nullable fields (a task with and without assignee, due date
- * and description; a first page with a next cursor and a last page without one; audit events with
- * and without roles), and the test fails if any route with a JSON success response was not
- * exercised.
+ * <p>Por que testar respostas reais: as formas das respostas ({@link ContractShapesConfiguration})
+ * são declarações. É este teste que as torna verdadeiras, e é ele que falha quando uma mudança
+ * torna um campo nulo, renomeia outro ou emite um valor fora do enum sem atualizar o contrato. O
+ * cenário passa pelos dois lados dos campos que podem ser nulos (tarefa com e sem responsável,
+ * prazo e descrição; primeira página com cursor e última sem; plano com e sem prazo; eventos de
+ * auditoria com e sem papéis), e o teste falha se alguma rota com resposta JSON de sucesso não
+ * tiver sido exercitada.
  */
 @IntegrationTest
 class OpenApiResponseConformanceIntegrationTest {
@@ -81,7 +81,7 @@ class OpenApiResponseConformanceIntegrationTest {
     assertThat(owner.signIn(identityProvider, "conformance-owner-" + suffix).statusCode())
         .isEqualTo(302);
     String ownerId = field(get(owner, "/app/api/v1/session", "/app/api/v1/session"), "identityId");
-    // The other side of the session's nullable field: the owner above signed in without a name.
+    // O outro lado do campo da sessão que pode ser nulo: quem entrou acima não tem nome.
     BrowserSession named = new BrowserSession(port);
     assertThat(
             named
@@ -91,7 +91,7 @@ class OpenApiResponseConformanceIntegrationTest {
     assertThat(field(get(named, "/app/api/v1/session", "/app/api/v1/session"), "displayName"))
         .isEqualTo("Conformance Named");
 
-    // Organization.
+    // Organização.
     String tenant =
         field(
             send(
@@ -112,7 +112,7 @@ class OpenApiResponseConformanceIntegrationTest {
         Map.of("If-Match", etag(owner, organization, ORGANIZATION)),
         "{\"name\":\"Conformidade Renomeada\"}");
 
-    // Projects: one with a description, one without; a first page with a cursor and a last one.
+    // Projetos: um com descrição e outro sem; primeira página com cursor e última sem.
     String withDescription =
         field(
             send(
@@ -144,7 +144,7 @@ class OpenApiResponseConformanceIntegrationTest {
         .isEqualTo(204);
     get(owner, project + "/members", PROJECT + "/members");
 
-    // Tasks: one with every optional field, one with none.
+    // Tarefas: uma com todos os campos opcionais, outra com nenhum.
     String fullTask =
         field(
             send(
@@ -169,7 +169,7 @@ class OpenApiResponseConformanceIntegrationTest {
         Map.of("If-Match", etag(owner, task, TASK)),
         "{\"status\":\"IN_PROGRESS\"}");
 
-    // Invitations, acceptance and member administration.
+    // Convites, aceite e administração de membros.
     String email = "conformance-" + suffix + "@example.com";
     String token =
         field(
@@ -208,20 +208,38 @@ class OpenApiResponseConformanceIntegrationTest {
         "{\"role\":\"VIEWER\"}");
     get(owner, organization + "/collaborators", ORGANIZATION + "/collaborators");
 
-    // The summary: with a number of members for the owner and without one for a VIEWER, which the
-    // invitee is by now.
+    // O resumo: com o número de membros para o OWNER e sem ele para um VIEWER, que é o papel da
+    // pessoa convidada a esta altura.
     get(owner, organization + "/summary?today=2026-12-28", ORGANIZATION + "/summary");
     get(invitee, organization + "/summary?today=2026-12-28", ORGANIZATION + "/summary");
 
-    // Payments: a Pix with its code and deadline (201), and a card that takes its place, still
-    // without a result and with neither (202). Read again, the Pix is over and has no code.
+    // Pagamentos: um Pix com código e prazo (201). Pedir o cartão pergunta por ele ao provedor, e
+    // ele estava pago: o cartão é recusado, o plano ganha um fim e o Pix perde o código.
     String payments = organization + "/payments";
-    String pix = field(purchase(owner, payments, "PIX", 201), "id");
-    purchase(owner, payments, "CREDIT_CARD", 202);
+    String pix = field(check(purchase(owner, payments, "PIX", 201)), "id");
+    get(owner, payments + "/" + pix, ORGANIZATION + "/payments/{paymentId}");
+    purchase(owner, payments, "CREDIT_CARD", 409);
     get(owner, payments + "/" + pix, ORGANIZATION + "/payments/{paymentId}");
 
-    // The history: a payment that is waiting, and money that did not fit, dealt with and not, and
-    // that went back. The page of one item has a next one.
+    // Um cartão ainda sem resultado (202), sem código nem prazo: em outra organização, que continua
+    // no FREE e dá o outro lado do fim do plano, e um histórico com um pagamento à espera.
+    String another =
+        field(
+            send(
+                named,
+                "POST",
+                "/app/api/v1/organizations",
+                "/app/api/v1/organizations",
+                Map.of("Idempotency-Key", UUID.randomUUID().toString()),
+                "{\"name\":\"Outra\",\"slug\":\"conformidade-outra-" + suffix + "\"}"),
+            "id");
+    String anotherOrganization = "/app/api/v1/organizations/" + another;
+    check(purchase(named, anotherOrganization + "/payments", "CREDIT_CARD", 202));
+    get(named, anotherOrganization + "/payments", ORGANIZATION + "/payments");
+    get(named, anotherOrganization + "/subscription", ORGANIZATION + "/subscription");
+
+    // O histórico: um pagamento confirmado, e dinheiro que não conferiu, tratado e por tratar, e
+    // que foi devolvido. A página de um item tem a seguinte.
     TenantId organizationId = new TenantId(UUID.fromString(tenant));
     UUID late = PaymentFixture.confirmed(organizationId, Instant.now());
     PaymentOperator operator = PaymentOperators.register();
@@ -235,13 +253,13 @@ class OpenApiResponseConformanceIntegrationTest {
     get(owner, payments, ORGANIZATION + "/payments");
     get(owner, payments + "?limit=1", ORGANIZATION + "/payments");
 
-    // Plan, usage and the audit trail (role change events carry roles, the others do not).
+    // Plano, consumo e a trilha de auditoria (só os eventos de mudança de papel trazem papéis).
     get(owner, organization + "/subscription", ORGANIZATION + "/subscription");
     get(owner, organization + "/usage", ORGANIZATION + "/usage");
     get(owner, organization + "/audit?limit=2", ORGANIZATION + "/audit");
     get(owner, organization + "/audit", ORGANIZATION + "/audit");
 
-    // Integration API, through a service principal linked to the organization.
+    // API de integração, por um service principal vinculado à organização.
     String subject = "conformance-client-" + suffix;
     ServicePrincipalLinkRunbook.run(
         "link",
@@ -275,7 +293,7 @@ class OpenApiResponseConformanceIntegrationTest {
         .containsAll(operationsWithJsonSuccess());
   }
 
-  // ------------------------------------------------------------------------------ requests
+  // ----------------------------------------------------------------------------------- requisições
 
   private JsonNode get(BrowserSession browser, String path, String template) {
     return check("GET", template, browser.get(path));
@@ -293,21 +311,26 @@ class OpenApiResponseConformanceIntegrationTest {
     return check(method, template, browser.send(method, path, all, body));
   }
 
-  /** A purchase: its status says whether the result is known, so it is asserted too. */
-  private JsonNode purchase(BrowserSession browser, String path, String method, int status) {
+  /** Uma compra: o status diz se o resultado é conhecido, então também é conferido. */
+  private HttpResponse<String> purchase(
+      BrowserSession browser, String path, String method, int status) {
     Map<String, String> headers = new HashMap<>(csrf(browser));
     headers.put("Idempotency-Key", UUID.randomUUID().toString());
     HttpResponse<String> response =
         browser.send("POST", path, headers, "{\"plan\":\"PRO\",\"method\":\"" + method + "\"}");
     assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
-    return check("POST", ORGANIZATION + "/payments", response);
+    return response;
+  }
+
+  private JsonNode check(HttpResponse<String> purchase) {
+    return check("POST", ORGANIZATION + "/payments", purchase);
   }
 
   private void integration(HttpProbe http, String bearer, String path, String template) {
     check("GET", template, http.getWithBearerToken(path, bearer));
   }
 
-  // The single-resource read that also gives the version for a change: checked like any other.
+  // A leitura de um recurso, que também dá a versão para a alteração: conferida como as outras.
   private String etag(BrowserSession browser, String path, String template) {
     HttpResponse<String> read = browser.get(path);
     check("GET", template, read);
@@ -325,7 +348,7 @@ class OpenApiResponseConformanceIntegrationTest {
     return body.get(name).asString();
   }
 
-  // ----------------------------------------------------------------------------- contract
+  // -------------------------------------------------------------------------------------- contrato
 
   private JsonNode check(String method, String template, HttpResponse<String> response) {
     String operation = method + " " + template;
@@ -368,10 +391,10 @@ class OpenApiResponseConformanceIntegrationTest {
     return operations;
   }
 
-  // ---------------------------------------------------------------------------- validation
+  // ------------------------------------------------------------------------------------- validação
 
-  // The subset of JSON Schema the contract uses: $ref, anyOf, type lists, required, properties
-  // (and no undeclared ones), items, enum and the four string formats.
+  // O subconjunto de JSON Schema que o contrato usa: $ref, anyOf, listas de tipos, required,
+  // properties (e nenhuma não declarada), items, enum e os quatro formatos de texto.
   private static void validate(JsonNode value, Schema<?> declared, String at, List<String> errors) {
     Schema<?> schema = resolve(declared);
     if (schema.getAnyOf() != null) {
@@ -421,7 +444,7 @@ class OpenApiResponseConformanceIntegrationTest {
       errors.add(at + " is not an object");
       return;
     }
-    // The swagger model types the property map with a raw Schema.
+    // O modelo do swagger tipa o mapa de propriedades com um Schema sem parâmetro.
     @SuppressWarnings("rawtypes")
     Map<String, Schema> properties = schema.getProperties();
     List<String> required = schema.getRequired() == null ? List.of() : schema.getRequired();

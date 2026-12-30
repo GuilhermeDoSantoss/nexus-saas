@@ -144,7 +144,7 @@ correspondente no provedor.
 
 **Exceção que nunca é descartada em silêncio:** se a consulta autenticada mostrar que o provedor
 recebeu o dinheiro de uma cobrança que localmente está `EXPIRED` ou `CANCELED` (por exemplo, um
-Pix pago depois de o cliente trocar de método), o estado local não regride e o plano não é
+Pix pago no último instante e só informado depois da margem), o estado local não regride e o plano não é
 ativado automaticamente, mas o fato é registrado como **divergência financeira**, com auditoria
 e alerta operacional, para tratamento por runbook (ativação manual ou devolução).
 
@@ -158,20 +158,52 @@ cobrança por acidente.
 |---|---|
 | `CONFIRMED` com PRO vigente | Recusado (regra de nova contratação no ADR-012) |
 | Em aberto, mesmo método | Devolve a cobrança existente (retomada após recarregar a página) |
-| Em `AWAITING_PAYMENT`, método diferente | A existente é cancelada localmente e a nova é criada. O cancelamento no provedor de um Pix ainda não pago **não está documentado** (o endpoint de cancelamento é descrito como devolução ou desfazimento de pré-autorização); a mitigação é validade curta do QR Code e a regra de divergência financeira da seção 4 |
-| Em `CREATED` ou `PROCESSING` (resultado desconhecido), método diferente | Recusado até a reconciliação concluir |
+| Em aberto, método diferente | O provedor é consultado sobre a existente, e a compra é decidida de novo sobre o que ficou gravado: ver a regra abaixo |
 | Terminal não confirmada (`DECLINED`, `EXPIRED`, `CANCELED`) | Nova cobrança permitida |
 
-**Lacuna encontrada no `PAY-03`, a decidir antes do adapter real.** Quem troca de método pode ter acabado de
-pagar o Pix, sem que a confirmação tenha chegado. Hoje o Pix é cancelado localmente e a segunda cobrança é
-criada: se o cartão passar, o cliente pagou duas vezes, e o primeiro dinheiro vira divergência a devolver. A
-referência do Pix está gravada e a porta sabe consultá-la, então **a proposta é perguntar ao provedor antes de
-desistir**, fora de qualquer transação, e recusar a troca (`payment.in_progress`) quando ele não responder que o
-Pix continua sem pagamento. **Aprovada pelo responsável em 2026-12-30, com garantias** (`R-20`, `GOV-43` no
-[checklist](../PROJECT_CHECKLIST.md#decisões-tomadas)), e ainda não implementada. A principal garantia: a resposta
-"pendente" não prova que a cobrança nunca será paga, então ela sozinha não libera uma nova. O que a reconciliação do
-`PAY-06` já garante é achar o dinheiro depois: um Pix cancelado continua a ser consultado até 24 horas além da validade, e
-o pagamento vira divergência. Até o adapter real não há dinheiro em jogo: o único provedor é o simulado.
+**Trocar de método com uma cobrança em aberto** (`R-20`, encontrado no `PAY-03`; aprovado com garantias pelo
+responsável em 2026-12-30, `GOV-43` no [checklist](../PROJECT_CHECKLIST.md#decisões-tomadas)). A primeira versão
+cancelava o Pix só deste lado. Quem troca de método pode ter acabado de pagar o Pix, sem que a confirmação tenha
+chegado, e o código dele continua podendo ser pago depois: se o cartão passasse, o cliente pagaria duas vezes. A regra
+agora vale para qualquer método, inclusive os que vierem depois:
+
+1. A primeira transação encontra a cobrança em aberto e termina. **Nenhuma cobrança é cancelada por um pedido de
+   compra.**
+2. Sem transação aberta, o provedor é consultado pelo identificador original, pelo mesmo caminho que confirma qualquer
+   pagamento. Uma consulta por requisição.
+3. A compra é decidida outra vez, uma única vez, sobre o que ficou **gravado**, e não sobre o que a consulta respondeu:
+
+| O que o provedor mostrou | O que acontece |
+|---|---|
+| Paga | O plano é ativado pela cobrança original; a nova é recusada (`409 payment.plan_already_in_force`) |
+| Recusada, cancelada, ou Pix sem pagamento depois da validade e da margem de dois minutos | A existente é encerrada e a nova cobrança é feita |
+| Ainda sem pagamento | A nova é recusada (`409 payment.in_progress`). **"Pendente" não garante que ela nunca será paga** |
+| Sem resposta, desconhecida, ou de outro valor | A nova é recusada; a consulta seguinte já está marcada na reconciliação, e um valor divergente fica registrado |
+| Não há por que consultar: a referência nunca chegou | A nova é recusada sem consulta; a reconciliação decide, porque é ela que sabe se o provedor anunciou alguma cobrança |
+| Como sendo de outro pagamento | Defeito do adaptador ou do provedor, e não uma resposta: a consulta falha (`500`), nada é cobrado nem encerrado, e o erro se repete até ser investigado |
+
+**Uma cobrança que o provedor anunciou e pela qual ainda não respondeu impede qualquer nova cobrança**, mesmo sem
+pagamento em aberto (`409 payment.in_progress`). A criação repetida pode ter feito duas cobranças para o mesmo
+pagamento: a primeira recusada encerra o pagamento, e a segunda, já anunciada, pode ter sido paga. Conta a cobrança que
+não é a que o pagamento conhece, e a de um pagamento `EXPIRED`, que é o único fim decidido pelo relógio e não pelo
+provedor. A reconciliação pergunta por ela em segundos; sem resposta, deixa de impedir depois de 24 horas, a mesma
+espera do dinheiro atrasado. Divergências já registradas não impedem uma nova compra: o dinheiro delas já é conhecido e
+espera a devolução.
+
+Se a consulta foi feita e o banco para de responder antes da segunda decisão, a resposta é
+`503 payment.purchase_not_decided`, e não a geral, que diria que nada foi alterado.
+
+**Por que esperar, em vez de cancelar no provedor.** O contrato documentado não oferece a invalidação de uma cobrança
+Pix ainda não paga: `POST /charges/{charge_id}/cancel` é descrito para desfazer uma pré-autorização ou devolver um
+pagamento capturado, a resposta de um Pix em `WAITING` não traz o link de cancelamento (só a de uma cobrança `PAID` o
+traz), e a página do Pix diz que o não pago é cancelado automaticamente ao vencer. Foi escolhida a alternativa
+conservadora que a decisão já previa: aguardar o vencimento confirmado. Se o sandbox mostrar que existe uma
+invalidação, ela entra no passo 2, antes de decidir (`EXT-03`).
+
+**Consequência para quem compra.** Quem gerou um Pix e mudou de ideia espera até cerca de 32 minutos (validade de 30
+minutos mais a margem) para usar outro método. A página precisa mostrar esse prazo, que a API já devolve
+(`expiresAt`). **No boleto essa espera seria de dias:** a política de vencimento e de troca do boleto é uma decisão
+comercial a tomar antes de oferecê-lo (`GOV-44`, `PAY-12`).
 
 ### 6. Notificação é gatilho, não evidência
 

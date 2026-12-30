@@ -174,7 +174,9 @@ Changeset `projects/project-read-and-update.sql`, novo (nada aplicado foi editad
 | Função `projects_stamp_revision` e trigger | Nenhuma (`revoke all … from public`) | Move versão e horário em toda alteração de projeto |
 
 Sem `UPDATE` em status, `archived_at`, criador, organização, identificador, datas ou versão; sem
-`DELETE`; sem escrita em atribuições. Um índice novo, `projects_listing (tenant_id, created_at desc,
+`DELETE`; sem escrita em atribuições. Isto é o que esta entrega trouxe: o arquivamento acrescentou
+`UPDATE (status)` ([`PRJ-04`](PROJECT_ARCHIVING.md)) e a administração de participantes, `DELETE` em
+`project_members` ([`PRJ-05`](PROJECT_PARTICIPANTS.md)). Um índice novo, `projects_listing (tenant_id, created_at desc,
 id desc)`, criado depois de medido (seção 9). RLS inalterado (políticas `FOR ALL` com `USING` e
 `WITH CHECK`).
 
@@ -229,7 +231,8 @@ e ordenava todos os projetos dela; com ele, lê só as linhas da página.
 **Observação sem índice.** No escopo "atribuídos" com 10.000 projetos, o planejador ainda escolhe
 varredura com hash de `project_members` (1,7 ms), porque a tabela de atribuições é pequena no
 laboratório. Um índice `(tenant_id, identity_id)` em `project_members` foi medido e não mudou o
-plano; fica para quando houver atribuições em volume (`PRJ-05`), com nova medição.
+plano. O `PRJ-05` criou esse índice (`project_members_by_identity`) por outro motivo: apagar as
+atribuições de quem sai da organização ([participantes](PROJECT_PARTICIPANTS.md)).
 
 ## 10. Limites conhecidos
 
@@ -237,6 +240,7 @@ plano; fica para quando houver atribuições em volume (`PRJ-05`), com nova medi
   (como na criação); uma requisição já resolvida pode terminar ([suspensão](ORGANIZATION_SUSPENSION.md),
   seção 4).
 - Cursores de membros e convites continuam só posicionando a lista quando vêm de outra organização;
-  a vinculação à organização é dos projetos, por causa do FR-API-04.
+  a vinculação à organização começou nos projetos, por causa do FR-API-04, e vale também para as
+  listas criadas depois ([paginação](../api/PAGINATION.md)).
 - Sem idempotência na alteração: repetir o mesmo `PATCH` com o `ETag` já consumido responde `412`,
   o que protege de duplicidade sem chave extra.

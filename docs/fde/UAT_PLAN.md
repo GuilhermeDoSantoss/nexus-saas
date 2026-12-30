@@ -17,6 +17,10 @@
   `Bloqueado`.
 - Um caso só é `Aprovado` com evidência anexada. Defeitos seguem a política de severidade de
   [HOMOLOGATION_PLAN.md](HOMOLOGATION_PLAN.md#8-política-de-severidade-de-defeitos).
+- Passo em que a persona tenta algo que o papel ou a regra não permite é feito por requisição manual,
+  com a sessão dela, quando a tela não oferece o controle: UAT-LUME-03 (passo 4), UAT-LUME-05 (passos
+  3 e 4), UAT-LUME-13 (passo 2) e UAT-VERT-03 (passos 1 a 3). A tela não oferecer o controle também faz
+  parte do resultado esperado.
 - Detalhes de sandbox do provedor (cartões de teste, simulação de pagamento) seguem a
   documentação oficial do PagBank, conferida no
   [ADR-007](../adr/ADR-007-payment-integration-strategy.md); **nada foi executado em sandbox ainda**.
@@ -52,7 +56,7 @@
 | UAT-VERT-04 | Consultar a trilha de auditoria | ADMIN (Sônia) | VERT-FR-04, VERT-NFR-02 | Não executado |
 | UAT-VERT-05 | Projeto de contrato com equipe atribuída | MANAGER (Denise) | VERT-FR-05 | Não executado |
 | UAT-VERT-06 | Atualização concorrente com ETag | MANAGER e MEMBER | VERT-FR-06 | Não executado |
-| UAT-VERT-07 | Integração M2M cria e consulta projetos e tarefas | Integrador (Otávio) | VERT-FR-07, VERT-NFR-05, VERT-NFR-06 | Não executado |
+| UAT-VERT-07 | Integração M2M consulta projetos e tarefas | Integrador (Otávio) | VERT-FR-07 (consulta), VERT-NFR-05, VERT-NFR-06 | Não executado |
 | UAT-VERT-08 | Integração M2M negada fora do tenant ou sem escopo | Integrador (Otávio) | VERT-FR-08, VERT-NFR-05 | Não executado |
 | UAT-VERT-09 | Contratar o PRO com cartão de crédito | OWNER (Roberto) | VERT-FR-09 | Não executado |
 | UAT-VERT-10 | Contratar o PRO com débito e autenticação 3DS | OWNER (Roberto) | VERT-FR-09 | Não executado |
@@ -75,7 +79,8 @@
 
 ### UAT-LUME-02 — Convidar equipe e freelancers com papéis
 - **Persona:** ADMIN (Caio).
-- **Pré-condições:** UAT-LUME-01 aprovado; Caio já é ADMIN.
+- **Pré-condições:** UAT-LUME-01 aprovado; Caio já é ADMIN; contas dos convidados no Keycloak, com o
+  e-mail convidado verificado (sem isso o aceite responde `403`, `GOV-30`).
 - **Passos:** 1) convidar Bianca como MANAGER, Lara como MEMBER e Ícaro como MEMBER; 2) cada
   convidado autentica com o e-mail convidado e aceita; 3) tentar reutilizar um convite aceito;
   4) tentar aceitar um convite autenticado com outro e-mail.
@@ -215,8 +220,9 @@
 - **Passos:** 1) abrir a auditoria; 2) localizar quem alterou o papel de um membro e quando;
   3) navegar pelas páginas; 4) Vera (VIEWER) tenta abrir a auditoria.
 - **Resultado esperado:** eventos com ator, ação, recurso e horário; paginação estável; nenhum
-  token, senha ou dado de cartão; o pagamento feito antes não aparece, porque Sônia não é OWNER; não
-  existe ação de edição ou exclusão; Vera não acessa.
+  token, senha ou dado de cartão; o pagamento feito antes não aparece, porque a trilha não mostra
+  eventos de pagamento a nenhum papel (o OWNER os vê no histórico de pagamentos), mas a ativação do
+  plano aparece; não existe ação de edição ou exclusão; Vera não acessa.
 
 ### UAT-VERT-05 — Projeto de contrato com equipe atribuída
 - **Persona:** MANAGER (Denise).
@@ -234,22 +240,24 @@
 - **Resultado esperado:** a segunda gravação é rejeitada por versão desatualizada, com orientação
   para recarregar; a alteração da primeira é preservada.
 
-### UAT-VERT-07 — Integração M2M cria e consulta projetos e tarefas
+### UAT-VERT-07 — Integração M2M consulta projetos e tarefas
 - **Persona:** Integrador (Otávio), pelo SGC fictício.
 - **Pré-condições:** service principal `sgc-vertice` vinculado ao tenant, com os escopos
-  necessários; projeto de contrato existente.
+  `projects:read` e `tasks:read`; projeto de contrato existente, com tarefas em estados diferentes.
 - **Passos:** 1) obter token por Client Credentials; 2) listar projetos com paginação por cursor;
-  3) criar tarefa em um projeto; 4) consultar a tarefa; 5) atualizar com `If-Match`; 6) repetir a
-  atualização com versão antiga; 7) exceder o limite de requisições.
-- **Resultado esperado:** operações autorizadas concluídas; versão antiga responde `412`;
-  excesso responde `429`; todos os erros em Problem Details com `correlationId`; ações da
-  integração na auditoria com o service principal como ator.
+  3) ler um projeto; 4) listar as tarefas dele, com e sem o filtro de estado; 5) ler uma tarefa;
+  6) tentar criar uma tarefa; 7) exceder o limite de requisições.
+- **Resultado esperado:** leituras concluídas, com os mesmos dados que a tela mostra; a tentativa de
+  criação responde `403` e nada é gravado; excesso responde `429` com `Retry-After`; todos os erros em
+  Problem Details com `correlationId`. As leituras não geram evento de auditoria.
+- **Fora deste caso:** criar e atualizar tarefas pelo SGC, a outra metade de VERT-FR-07, não atendida
+  no P0 (`GOV-34`; confirmado pelo responsável em `GOV-45`).
 
 ### UAT-VERT-08 — Integração M2M negada fora do tenant ou sem escopo
 - **Persona:** Integrador (Otávio).
 - **Pré-condições:** identificador do tenant da Lume conhecido pelo executor.
-- **Passos:** 1) chamar a API sem token; 2) com token expirado; 3) com token sem o escopo de
-  escrita, tentar criar tarefa; 4) com token válido, apontar para o tenant da Lume.
+- **Passos:** 1) chamar a API sem token; 2) com token expirado; 3) com token só de
+  `projects:read`, tentar listar tarefas; 4) com token válido, apontar para o tenant da Lume.
 - **Resultado esperado:** `401` nos dois primeiros; `403` no terceiro; no quarto, resposta que
   não revela a existência de recursos de outro tenant; nenhum dado da Lume lido ou alterado.
 
@@ -293,9 +301,9 @@
 - **Pré-condições:** analista autenticado, com tarefa atribuída.
 - **Passos:** 1) Paulo revoga a membership; 2) o analista tenta atualizar a tarefa na sessão
   aberta; 3) Paulo confere o responsável das tarefas do analista.
-- **Resultado esperado:** operações do analista negadas imediatamente; revogação na auditoria; o
-  tratamento das tarefas que estavam com o analista segue a regra definida pelo produto (a
-  registrar na execução).
+- **Resultado esperado:** operações do analista negadas imediatamente; as tarefas que estavam com ele
+  ficam sem responsável, na mesma operação (`GOV-05`); a revogação e cada tarefa que ficou sem
+  responsável aparecem na auditoria.
 
 ### UAT-VERT-14 — Pessoa com duas organizações alterna o contexto
 - **Persona:** MEMBER (Íris), com membership na Lume e na Vértice.

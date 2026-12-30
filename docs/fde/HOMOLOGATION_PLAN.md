@@ -38,11 +38,13 @@ Cada execução registra o commit testado, a data, o ambiente e quem executou.
       segurança, frontend).
 - [ ] Testes adversariais de isolamento com PostgreSQL real aprovados.
 - [ ] Realm de desenvolvimento do Keycloak reproduzível, com usuários sintéticos.
-- [ ] Credenciais de sandbox do provedor configuradas fora do repositório.
+- [ ] Credenciais de sandbox do provedor configuradas fora do repositório
+      ([passo a passo](../operations/PAGBANK_SANDBOX.md)).
 - [ ] Limitações conhecidas do sandbox registradas (métodos, cartões de teste, 3DS). As publicadas pelo
       PagBank estão no [ADR-007](../adr/ADR-007-payment-integration-strategy.md), conferidas em 2026-12-29;
       faltam as que só o uso do sandbox revela.
-- [ ] Dados sintéticos das duas organizações definidos (seção 4).
+- [ ] Dados sintéticos das duas organizações definidos, com as contas e o client criados no Keycloak e o
+      client vinculado à organização B (seção 4).
 - [ ] Nenhum defeito crítico ou alto conhecido em aberto.
 
 ## 4. Massa de dados sintética
@@ -53,6 +55,11 @@ Cada execução registra o commit testado, a data, o ambiente e quem executou.
 | B — Vértice (`vertice-servicos`) | `roberto@vertice-servicos.example.com`, `sonia@…`, `paulo@…`, `denise@…`, `analista01@…`, `vera@…` | OWNER, ADMIN, ADMIN, MANAGER, MEMBER, VIEWER |
 | Ambas | `iris.consultora@example.com` | MEMBER em A e MEMBER em B |
 | Integração | Service principal `sgc-vertice` | Vinculado somente a B |
+
+O realm de desenvolvimento não traz estas contas nem o client `sgc-vertice`, e não permite
+autocadastro. Quem opera o ambiente cria as contas no Keycloak, com o e-mail verificado (sem isso o
+convite não é aceito, `GOV-30`), cria o client com os scopes `projects:read` e `tasks:read` e o vincula
+a B pelo [runbook](../operations/runbooks/service-principal-link.md).
 
 ## 5. Cenários ponta a ponta
 
@@ -81,7 +88,7 @@ Status de todos os cenários: **Não executado**.
 | HML-19 | Notificação financeira duplicada não duplica a ativação | Uma única assinatura PRO e um único registro de ativação | UAT-VERT-12 |
 | HML-20 | Quota PRO é disponibilizada | Limite de 50 projetos ativos em vigor; criação do sexto projeto passa a ser aceita | UAT-LUME-08 |
 | HML-21 | Atualizações concorrentes respeitam o ETag | Segunda gravação com versão desatualizada recebe `412` | UAT-VERT-06 |
-| HML-22 | Auditoria confirma as ações | Eventos de HML-01 a HML-21 presentes, com ator, ação, recurso e horário; sem tokens ou dados de cartão; alteração direta dos registros negada | UAT-VERT-04 |
+| HML-22 | Auditoria confirma as ações | Eventos das mudanças feitas de HML-01 a HML-21 presentes, com ator, ação, recurso e horário, exceto os de pagamento, que a consulta não mostra a nenhum papel: a evidência deles é o histórico de pagamentos, aberto pelo OWNER, e a ativação do PRO aparece na trilha; sem tokens ou dados de cartão; alteração direta dos registros negada | UAT-VERT-04 |
 | HML-23 | Reinício da aplicação preserva os dados | Organizações, projetos, tarefas, assinaturas e auditoria intactos após reinício | — (técnico) |
 | HML-24 | Restore recupera os dados em ambiente isolado | Contagens e amostras conferem; isolamento entre A e B continua efetivo após o restore; tempo e ponto de recuperação medidos | — (técnico) |
 
@@ -103,8 +110,8 @@ Status de todos os cenários: **Não executado**.
 | HML-NEG-12 | Valor ou moeda divergentes entre cobrança interna e provedor | PRO não é ativado; divergência registrada |
 | HML-NEG-13 | Pix expirado | Cobrança marcada como expirada; nova cobrança pode ser gerada |
 | HML-NEG-14 | Recarregar ou fechar a página durante o Pix | Cobrança existente é recuperada, sem gerar outra |
-| HML-NEG-15 | Vinte criações simultâneas de projeto com cinco vagas de quota | Exatamente cinco criadas e quinze rejeitadas (critério de aceite esperado, a medir) |
-| HML-NEG-16 | Organização suspensa | Toda operação de negócio na organização, leitura ou mutação, pelo BFF e pela API de integração, recebe `403` com código específico; os dados ficam preservados; a organização continua na lista da identidade, com o estado `SUSPENDED`; a assinatura não muda (decisão `GOV-15`). O procedimento para suspender no teste depende do ator e do contrato de suspensão, ainda não definidos |
+| HML-NEG-15 | Vinte criações simultâneas de projeto com cinco vagas de quota | Exatamente cinco criadas e quinze rejeitadas. Coberto por teste automatizado em PostgreSQL real (`ProjectQuotaConcurrencyIntegrationTest`); a execução na homologação continua pendente |
+| HML-NEG-16 | Organização suspensa | Toda operação de negócio na organização, leitura ou mutação, pelo BFF e pela API de integração, recebe `403` com código específico; os dados ficam preservados; a organização continua na lista da identidade, com o estado `SUSPENDED`; a assinatura não muda (decisão `GOV-15`). Para suspender no teste, um operador da plataforma segue o [runbook](../operations/runbooks/organization-suspension.md) (`GOV-21`) |
 
 A simulação de respostas do provedor nos cenários HML-NEG-09 a HML-NEG-13 segue os recursos de sandbox
 descritos na documentação oficial do PagBank. No Pix, o simulador escolhe o resultado pelo **valor** da
@@ -119,7 +126,7 @@ permitir simular é coberto por testes automatizados com respostas controladas e
 | Capturas de tela e traces do Playwright | Jornadas de navegador | Imagens e traces |
 | Requisições e respostas HTTP (sem cookies, tokens ou dados de cartão) | Negativos e integração | Arquivos de texto redigidos |
 | Consultas ao banco comprovando ausência de linhas cruzadas | HML-09, HML-10, HML-24 | Saída de consulta com a role de runtime |
-| Registros de auditoria correspondentes | HML-22 | Exportação da consulta de auditoria |
+| Registros de auditoria correspondentes | HML-22 | Resposta da consulta de auditoria salva em arquivo (o produto não tem exportação) |
 | Identificadores das cobranças de sandbox e seus estados | HML-13 a HML-20 | Tabela com identificador interno, método e estado |
 | Inspeção de banco e logs em busca de dados de cartão | HML-14, HML-15 | Resultado da busca |
 | Tempos de backup, restore e validação | HML-23, HML-24 | Registro cronometrado |

@@ -8,8 +8,10 @@
 
 Status: a resolução do tenant (até `TenantAccess`, `ISO-06`,
 [resolução do tenant](../TENANT_ACCESS_RESOLUTION.md)) e a matriz de permissões com as condições
-sobre o recurso (`ACC-01`, [autorização por papel](../AUTHORIZATION.md)) estão implementadas; os
-use cases de negócio, que verificam os fatos do recurso e as invariantes, são propostos.
+sobre o recurso (`ACC-01`, [autorização por papel](../AUTHORIZATION.md)) estão implementadas, assim
+como os use cases de negócio, que verificam os fatos do recurso e as invariantes. O diagrama mostra o
+caminho de uma pessoa, pelo BFF; o de um service principal, que não tem papel, está em
+[autenticação M2M](m2m-authentication.md).
 
 ```mermaid
 sequenceDiagram
@@ -106,7 +108,7 @@ sequenceDiagram
 | Organização suspensa, em leitura ou mutação de negócio | `403` `tenant.suspended` |
 | Role sem permissão para a ação | `403` `authorization.permission_denied` |
 | Recurso de outro tenant (IDOR/BOLA) | `404` |
-| Recurso do tenant fora do alcance do usuário (ex.: projeto não atribuído a um `MEMBER`) | `404` proposto, para não revelar a existência |
+| Recurso do tenant fora do alcance do usuário (ex.: projeto não atribuído a um `MEMBER`) | `404` `project.not_found`, para não revelar a existência |
 
 ## Caminhos de falha a observar
 
@@ -121,8 +123,9 @@ sequenceDiagram
 - **Código para organização suspensa:** decidido em 2026-12-20 (`GOV-15`) — `403` com `code`
   específico e estável; `404` foi descartado porque a membership existe. Fixado no `ISO-06`:
   `tenant.suspended` ([catálogo de erros](../../api/ERROR_CATALOG.md)).
-- **Código para recurso do próprio tenant fora do alcance** (`404` proposto; `403` é a
-  alternativa mais informativa para o usuário).
+- **Código para recurso do próprio tenant fora do alcance:** implementado como `404`
+  (`project.not_found`), igual ao de um projeto que não existe; `403`, mais informativo, revelaria a
+  existência.
 - **Posição da verificação da matriz:** desenhada dentro do use case (camada de aplicação),
   conforme `ARCHITECTURE.md`; os controllers apenas resolvem o contexto.
 - **Escopo de `MANAGER`:** decidido em 2026-12-20 (`GOV-16`) — cria projetos e administra os

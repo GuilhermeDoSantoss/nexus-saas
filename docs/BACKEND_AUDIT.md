@@ -844,8 +844,8 @@ Os indicadores não mudam: nenhum item foi concluído.
 | Métrica por chamada ao provedor, aviso quando ninguém sabe se a cobrança existe, e a referência de cada cobrança no log antes de o banco gravá-la | A dúvida bloqueia a organização e pede alguém; e o provedor só responde por essa referência | `ObservedPaymentGateway`, [observabilidade](operations/OBSERVABILITY.md) |
 
 O contrato OpenAPI ganhou as duas rotas; nas existentes, só a descrição da auditoria mudou. Nenhuma migration.
-Fica um risco novo a resolver antes do provedor real, o `R-20`: trocar de meio sem perguntar se o Pix acabou de ser
-pago. A correção foi aprovada em 2026-12-30 (`GOV-43`).
+Ficou um risco a resolver antes do provedor real, o `R-20`: trocar de meio sem perguntar se o Pix acabou de ser pago. A
+correção foi aprovada em 2026-12-30 (`GOV-43`) e está na seção 13.21.
 Os indicadores não mudam: nenhum item foi concluído.
 
 ### 13.15 O que a confirmação mudou no backend (`PAY-04`)
@@ -873,7 +873,7 @@ pagamento o mudou. Três changesets, em dois arquivos novos. Os indicadores não
 | A fila é uma tabela, e a proteção contra concorrência é o lock da linha | Vale com duas instâncias, sem lock em memória. A próxima consulta é gravada antes da chamada: uma queda adia o pagamento, nunca o perde | `payment_checks`, changesets de `payments/payment-checks.sql`, `PaymentReconciliationIntegrationTest` |
 | **Um contexto de organização sem pessoa** | Só um membro ativo obtinha um contexto, e a rotina não é ninguém. Vem sem papel e sem permissão, só para a rotina, que só o agendador chama, por duas regras ArchUnit | `SystemTenantAccess`, [contexto de tenant](architecture/TENANT_TRANSACTION_CONTEXT.md), seção 4 |
 | **Duas funções restritas leem mais de uma organização**: a que lista identificadores do que está vencido e a que conta pagamentos sem desfecho | A rotina precisa descobrir em quais organizações há trabalho sem que a role de runtime atravesse o RLS. Emenda ao ADR-013, **a confirmar pelo responsável** | `lookup.payments_to_check`, `lookup.overdue_payments`, [ADR-013](adr/ADR-013-lookup-function-ownership.md) |
-| O Pix que ninguém pagou vence dois minutos depois do prazo e libera a organização; por mais 24 h a rotina ainda pergunta por ele | A organização ficava presa até trocar de meio. Dinheiro tardio não pode passar sem ser visto (`GOV-39`) | `Payment.expire`, `PaymentCheck` |
+| O Pix que ninguém pagou vence dois minutos depois do prazo e libera a organização; por mais 24 h a rotina ainda pergunta por ele | Sem isso a organização ficaria presa. Dinheiro tardio não pode passar sem ser visto (`GOV-39`) | `Payment.expire`, `PaymentCheck` |
 | Ler um pagamento em aberto antecipa a consulta dele; a leitura nunca chama o provedor | Quem acabou de pagar vê a confirmação em segundos, sem que o navegador confirme nada nem dite o ritmo das chamadas | `DefaultGetPaymentUseCase` |
 | Dois alertas, painéis e runbook | Dinheiro sem dono precisa de alguém avisado antes do cliente reclamar | `alerts.yml`, [runbook](operations/runbooks/payment-without-outcome.md) |
 | O verificador de recuperação exige que todo pagamento sem desfecho tenha consulta marcada | Um restore que perdesse a fila deixaria pagamentos que ninguém mais consulta | `verify-restored-database.sh`, `recovery-lab.sh` |
@@ -946,7 +946,62 @@ O endereço fica fora do contrato OpenAPI, que é dos nossos clientes. Cinco cha
 **Nenhuma notificação verdadeira chegou:** falta a conta (`EXT-03`) e uma URL pública (`EXT-04`), e qual dos dois mecanismos
 de origem a conta usa só se descobre lá. Os indicadores não mudam: só o aceite do responsável conclui um item.
 
-### 13.21 Parecer
+### 13.21 O que a troca de meio de pagamento mudou no backend (`R-20`)
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| **Escolher outro meio não cancela mais a cobrança aberta.** O provedor é consultado sobre ela, sem transação aberta, e a compra é decidida de novo sobre o que ficou gravado | O código de um Pix continua podendo ser pago no provedor. Cancelar só deste lado deixava a organização pagar duas vezes | `DefaultCreatePaymentUseCase`, [ADR-007](adr/ADR-007-payment-integration-strategy.md), seção 5 |
+| "Pendente", sem resposta ou de outro valor recusa a troca (`409 payment.in_progress`) | "Pendente" não garante que a cobrança nunca será paga. O provedor não documenta como invalidar um Pix não pago, então a alternativa é esperar o vencimento confirmado | `PaymentMethodChangeIntegrationTest` |
+| **Uma cobrança que o provedor anunciou e pela qual ainda não respondeu impede qualquer compra**, mesmo sem pagamento em aberto | Um pagamento pode ter mais de uma cobrança no provedor. A primeira recusada não diz nada sobre a segunda, que pode ter sido paga | `NotifiedCharges.unsettled`, `PaymentMethodChangeIntegrationTest` |
+| Código novo `503 payment.purchase_not_decided` | Se o banco para de responder depois da consulta, o pagamento anterior pode já ter mudado. A resposta geral diria que nada foi alterado | `PurchaseNotDecidedException`, [catálogo de erros](api/ERROR_CATALOG.md) |
+| O domínio perdeu a desistência (`giveUp`) | Ninguém encerra uma cobrança por vontade. `CANCELED` passa a ser só o que o provedor mostra ou prova | `Payment` |
+
+Nenhuma migration e nenhuma rota nova; no contrato OpenAPI mudaram a descrição da criação e os códigos do `503` dela.
+**A consequência é de produto:** quem gerou um Pix e mudou de ideia espera até cerca de 32 minutos. Nada foi provado no provedor real (`EXT-03`).
+
+### 13.22 O que a auditoria de aderência mudou no backend (2026-12-30)
+
+Os 128 requisitos do blueprint foram conferidos contra o código: 88 conformes, 24 parciais, 3 com divergência, 2 não
+implementados, 3 bloqueados e 8 de versões posteriores ([matriz](BLUEPRINT_TRACEABILITY.md)). Nenhum defeito de
+comportamento foi achado no backend além do `R-20`, tratado antes. As correções são de operação, evidência e documento.
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| O diagnóstico de isolamento por SQL acusa sozinho o que ninguém aprovou | Conhecia três das oito roles e deixava para leitura humana as políticas, no meio de um incidente | [`tenant-isolation-checks.sql`](../infra/postgres/diagnostics/tenant-isolation-checks.sql), `TenantIsolationDiagnosticsIntegrationTest` |
+| O Compose repassa as variáveis que desligam a reconciliação e o fim do PRO | Dois runbooks mandavam usá-las, e elas não chegavam à aplicação | [`compose.yaml`](../compose.yaml), `RunbookSettingsTest` |
+| As jornadas de navegador com o Keycloak real rodam no pipeline | O blueprint pede E2E com serviços reais na `main` | [`ci.yml`](../.github/workflows/ci.yml) |
+| Falhas do banco, do job de migrations e do Keycloak provocadas de novo | Parte dos runbooks descrevia o comportamento atual por dedução | [runbooks](operations/runbooks/README.md) |
+
+**Revisão financeira.** O módulo de pagamentos inteiro foi lido, do domínio às funções do banco. Nenhum caminho cobra duas vezes
+nem abre dois períodos. O que está pronto e o que não está:
+
+| Capacidade | Estado |
+|---|---|
+| Domínio, persistência, idempotência, confirmação, ativação do PRO, reconciliação, divergências, histórico e tratamento por operador | Implementados e provados com PostgreSQL real e o **provedor simulado** |
+| Recebimento de notificação | Implementado com o formato da documentação oficial. **Nenhuma mensagem verdadeira chegou** |
+| Pix, crédito e débito com 3DS no PagBank | **Não implementados.** O adaptador é o `PAY-07` a `PAY-09`; a prova depende da conta de sandbox (`EXT-03`) |
+| Boleto | Não implementado (`PAY-12`) |
+| Tela de contratação | Não implementada (`WEB-09`) |
+| Execução no sandbox | **Nenhuma** |
+
+| # | Achado da revisão financeira | Encaminhamento |
+|---|---|---|
+| 1 | Um pagamento confirmado que o provedor passa a negar só gera log e métrica, sem alerta | Observabilidade financeira |
+| 2 | Falha de conexão durante o `COMMIT` responde `503`, embora a mudança possa ter sido gravada (`R-19`) | Correção autorizada em 2026-12-30; necessária antes de cobrança real |
+| 3 | A rodada de reconciliação pergunta um pagamento por vez: provedor lento atrasa os demais | Tempo limite medido com o adaptador real (`PAY-07`) |
+| 4 | O driver do PostgreSQL pode repetir valores de uma linha na mensagem de erro | Provar com valor sintético e desligar, na entrega de privacidade financeira |
+| 5 | Uma cobrança localizada por operador para um pagamento já encerrado não segura uma compra nova até a rotina perguntar, em até um minuto | Limite conhecido: exige um erro humano anterior, e o dinheiro vira divergência, sem segundo período |
+
+**Indicadores.** O `PRJ-06`, lacuna achada aqui, entra no total do P0 e baixa os percentuais. Nada deixou de estar pronto.
+
+| Indicador | Antes | Agora | Com o boleto (`PAY-12`) no total |
+|---|---|---|---|
+| Backend funcional | 45 / 48 (93,8%) | 45 / 49 (91,8%) | 45 / 49 (91,8%) |
+| Backend do P0 | 67 / 90 (74,4%) | 67 / 91 (73,6%) | 67 / 92 (72,8%) |
+| P0 completo | 67 / 116 (57,8%) | 67 / 117 (57,3%) | 67 / 118 (56,8%) |
+| Projeto completo | 67 / 127 (52,8%) | 67 / 128 (52,3%) | 67 / 129 (51,9%) |
+
+### 13.23 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do

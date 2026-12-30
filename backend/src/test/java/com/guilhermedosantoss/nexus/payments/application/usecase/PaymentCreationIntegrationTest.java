@@ -24,6 +24,7 @@ import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentComman
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentDetails;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
+import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
@@ -55,7 +56,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -77,13 +77,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Starting a purchase on PostgreSQL, as the runtime role (PAY-03): the real plan lock, membership
- * lock, store and audit trail, with a provider that the test controls. What is proven here is what
- * the unit test cannot: that nothing is held while the provider answers, that simultaneous
- * purchases make one charge, and that a purchase that fails leaves nothing.
+ * Início de uma compra no PostgreSQL, com a role de runtime (PAY-03): o lock do plano, o lock do
+ * vínculo, o repositório e a trilha reais, com um provedor que o teste controla. Aqui se prova o
+ * que o teste unitário não consegue: que nada fica preso enquanto o provedor responde, que compras
+ * simultâneas fazem uma cobrança e que uma compra que falha não deixa nada.
  *
- * <p>Every reading of the outcome is the superuser's. The runtime pool of this context has four
- * connections, and one test depends on it being smaller than the purchases it starts.
+ * <p>Toda leitura do resultado é feita pelo superusuário. O pool de runtime deste contexto tem
+ * quatro conexões, e um teste depende de ele ser menor do que as compras que inicia.
  */
 @IntegrationTest
 class PaymentCreationIntegrationTest {
@@ -95,7 +95,9 @@ class PaymentCreationIntegrationTest {
   @Autowired private RecordEndedPeriodsUseCase endedPeriods;
   @Autowired private LockMembershipRoleUseCase membershipRole;
   @Autowired private PaymentStore store;
+  @Autowired private NotifiedCharges announcements;
   @Autowired private RecordAuditEventUseCase audit;
+  @Autowired private ConfirmPaymentUseCase confirmation;
   @Autowired private CreateProjectUseCase createProject;
   @Autowired private TenantAccessResolver resolver;
   @Autowired private StartFreePlanUseCase startFreePlan;
@@ -123,11 +125,11 @@ class PaymentCreationIntegrationTest {
     access = resolver.resolve(owner, a);
   }
 
-  // ------------------------------------------------------------------------- the three steps
+  // -------------------------------------------------------------------------------- os três passos
 
   /**
-   * At the moment that the provider is called: the payment is already there for everybody, no
-   * transaction is open on this thread and the plan state of the organization is not locked.
+   * No momento em que o provedor é chamado: o pagamento já está lá para todos, nenhuma transação
+   * está aberta nesta thread e o estado do plano da organização não está bloqueado.
    */
   @Test
   void theProviderIsCalledWithThePaymentStoredAndNothingLocked() throws SQLException {
@@ -136,7 +138,7 @@ class PaymentCreationIntegrationTest {
       seen.add(
           "transaction open: " + TransactionSynchronizationManager.isActualTransactionActive());
       seen.addAll(read(() -> PaymentFixture.of(a)));
-      // Refused at once if anybody held the row.
+      // Recusado na hora se alguém segurasse a linha.
       seen.addAll(
           read(() ->
               PaymentFixture.texts(
@@ -161,8 +163,8 @@ class PaymentCreationIntegrationTest {
   }
 
   /**
-   * More purchases than connections, all waiting for the provider at the same time, and the
-   * application still serves everybody else. With one connection held by each, this would not end.
+   * Mais compras do que conexões, todas esperando o provedor ao mesmo tempo, e a aplicação continua
+   * atendendo todos os demais. Com uma conexão presa em cada uma, isto não terminaria.
    */
   @Test
   void aSlowProviderHoldsNoConnection() throws Exception {
@@ -187,7 +189,7 @@ class PaymentCreationIntegrationTest {
               .toList();
       await(allWaiting);
 
-      // The same organization goes on working while its own purchase waits.
+      // A mesma organização continua trabalhando enquanto a própria compra espera.
       createProject.execute(new CreateProjectCommand(buyers.getFirst(), "Enquanto espera", null));
 
       answer.countDown();
@@ -200,7 +202,7 @@ class PaymentCreationIntegrationTest {
     }
   }
 
-  /** Each answer of the provider, all the way to the row, its history and the trail. */
+  /** Cada resposta do provedor, até a linha, o histórico e a trilha. */
   @ParameterizedTest
   @CsvSource({
     "APPROVED,     PIX,         AWAITING_PAYMENT, 'CREATED,AWAITING_PAYMENT', ",
@@ -236,8 +238,8 @@ class PaymentCreationIntegrationTest {
   }
 
   /**
-   * A notification moved the payment while the answer was on its way: the code, which exists only
-   * in the answer, is still stored.
+   * Uma notificação moveu o pagamento enquanto a resposta estava a caminho: o código, que só existe
+   * na resposta, é guardado mesmo assim.
    */
   @Test
   void anAnswerOvertakenByANotificationStillBringsItsCode() throws SQLException {
@@ -263,9 +265,9 @@ class PaymentCreationIntegrationTest {
   }
 
   /**
-   * Somebody holds the payment for longer than the bounded wait of the database, so the answer
-   * cannot be stored. The request does not say that nothing happened, and the payment keeps
-   * blocking another charge.
+   * Alguém segura o pagamento por mais tempo do que a espera limitada do banco, então a resposta
+   * não pode ser guardada. A requisição não diz que nada aconteceu, e o pagamento continua
+   * bloqueando outra cobrança.
    */
   @Test
   void anAnswerThatCannotBeStoredLeavesThePurchaseBlocked() throws SQLException {
@@ -288,9 +290,11 @@ class PaymentCreationIntegrationTest {
     assertThat(provider.charges()).isEqualTo(1);
   }
 
-  // ------------------------------------------------------------------------- one charge at a time
+  // -------------------------------------------------------------------------- uma cobrança por vez
 
-  /** The double click, the retry of a proxy: one key, eight times at once, one charge. */
+  /**
+   * O duplo clique, a repetição de um proxy: uma chave, oito vezes ao mesmo tempo, uma cobrança.
+   */
   @RepeatedTest(3)
   void oneRequestSentEightTimesAtOnceIsOneCharge() throws Exception {
     CreatePaymentCommand same = command(PaymentMethod.PIX);
@@ -303,7 +307,9 @@ class PaymentCreationIntegrationTest {
     assertThat(PaymentFixture.audited(a)).hasSize(1);
   }
 
-  /** Two tabs, two owners: each has a key of its own, and the organization still pays once. */
+  /**
+   * Duas abas, dois proprietários: cada um com a própria chave, e a organização ainda paga uma vez.
+   */
   @RepeatedTest(3)
   void eightPurchasesOfTheSameMethodAtOnceAreOneCharge() throws Exception {
     AuthenticatedIdentity second = owner(a);
@@ -318,36 +324,7 @@ class PaymentCreationIntegrationTest {
     assertThat(PaymentFixture.of(a)).containsExactly("CREDIT_CARD PROCESSING 4990 1");
   }
 
-  /**
-   * Two methods at once can legitimately end as two charges, one given up for the other. What never
-   * happens is two that can still be paid, or a charge asked for without its payment.
-   */
-  @RepeatedTest(5)
-  void twoMethodsAtOnceNeverLeaveTwoOpenCharges() throws Exception {
-    List<String> outcomes =
-        simultaneously(
-            8,
-            i -> {
-              try {
-                create.execute(command(i % 2 == 0 ? PaymentMethod.PIX : PaymentMethod.CREDIT_CARD));
-                return "answered";
-              } catch (PaymentInProgressException refused) {
-                return "in progress";
-              }
-            });
-
-    assertThat(outcomes).contains("answered");
-    List<String> payments = PaymentFixture.of(a);
-    assertThat(payments).hasSize(provider.charges());
-    assertThat(payments)
-        .filteredOn(payment -> !payment.contains("CANCELED"))
-        .hasSize(1)
-        .allMatch(payment ->
-            payment.startsWith("PIX AWAITING_PAYMENT")
-                || payment.startsWith("CREDIT_CARD PROCESSING"));
-  }
-
-  /** The other organization is not made to wait, and its charge is its own. */
+  /** A outra organização não espera, e a cobrança dela é só dela. */
   @Test
   void twoOrganizationsBuyAtTheSameTime() throws Exception {
     TenantId b = plans.organizationOnFree("Outra compradora");
@@ -362,11 +339,12 @@ class PaymentCreationIntegrationTest {
     assertThat(PaymentFixture.of(b)).hasSize(1);
   }
 
-  // ---------------------------------------------------------------------------- nothing is left
+  // --------------------------------------------------------------------------- nada fica para trás
 
   /**
-   * The confirmation of an earlier payment, which locks the plan state first as the purchase does,
-   * is committed while the purchase waits: it is seen, and nobody is charged for a second period.
+   * A confirmação de um pagamento anterior, que bloqueia primeiro o estado do plano como a compra
+   * faz, é gravada enquanto a compra espera: ela é vista, e ninguém é cobrado por um segundo
+   * período.
    */
   @Test
   void aPurchaseThatWaitedForAConfirmationSeesTheNewPeriod() throws Exception {
@@ -397,24 +375,7 @@ class PaymentCreationIntegrationTest {
     assertThat(PaymentFixture.audited(a)).isEmpty();
   }
 
-  /** The Pix that would have given way is still there: the refusal undoes the whole step. */
-  @Test
-  void aRefusedPurchaseKeepsThePixThatItWouldHaveGivenUp() throws SQLException {
-    create.execute(command(PaymentMethod.PIX));
-    Instant now = Instant.now();
-    ProjectQuotaScenario.paidPeriod(
-        a, "ACTIVE", now.minus(Duration.ofDays(1)), now.plus(Duration.ofDays(29)));
-
-    assertThatThrownBy(() -> create.execute(command(PaymentMethod.CREDIT_CARD)))
-        .isInstanceOf(PaidPlanInForceException.class);
-
-    assertThat(PaymentFixture.of(a))
-        .containsExactly("PIX AWAITING_PAYMENT 4990 1", "CREDIT_CARD CONFIRMED 4990 0");
-    assertThat(PaymentFixture.audited(a)).hasSize(1);
-    assertThat(provider.charges()).isEqualTo(1);
-  }
-
-  /** Resolved as OWNER, and no longer one when the purchase is stored. */
+  /** Reconhecido como OWNER, e não mais quando a compra é guardada. */
   @Test
   void whoLostTheRoleMeanwhileBuysNothing() throws SQLException {
     owner(a);
@@ -428,7 +389,7 @@ class PaymentCreationIntegrationTest {
     assertNothingHappened();
   }
 
-  /** The trail and the payment are stored together or not at all, and nobody is charged. */
+  /** A trilha e o pagamento são guardados juntos ou não são, e ninguém é cobrado. */
   @Test
   void aFailingAuditLeavesNoPaymentAndARetryWorks() throws SQLException {
     CreatePaymentCommand command = command(PaymentMethod.PIX);
@@ -444,9 +405,9 @@ class PaymentCreationIntegrationTest {
     assertThat(create.execute(command).status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
   }
 
-  // ------------------------------------------------------------------------------- the provider
+  // ------------------------------------------------------------------------------------ o provedor
 
-  /** The simulated provider, with whatever the test does while it answers. */
+  /** O provedor simulado, com o que o teste fizer enquanto ele responde. */
   private static final class ControlledGateway implements PaymentGateway {
 
     private final AtomicInteger charges = new AtomicInteger();
@@ -478,7 +439,7 @@ class PaymentCreationIntegrationTest {
 
     @Override
     public ChargeObservation findCharge(ProviderReference reference) {
-      throw new AssertionError("Starting a purchase never asks what happened to a charge");
+      throw new AssertionError("Nothing in this test asks what happened to a charge");
     }
   }
 
@@ -491,8 +452,10 @@ class PaymentCreationIntegrationTest {
         endedPeriods,
         membershipRole,
         store,
+        announcements,
         Optional.of(provider),
-        trail);
+        trail,
+        confirmation);
   }
 
   private CreatePaymentCommand command(PaymentMethod method) {
@@ -524,7 +487,7 @@ class PaymentCreationIntegrationTest {
     assertThat(PaymentFixture.audited(a)).isEmpty();
   }
 
-  // -------------------------------------------------------------------------------- concurrency
+  // ---------------------------------------------------------------------------------- concorrência
 
   private void lock(Connection connection, String query) {
     try (PreparedStatement statement = connection.prepareStatement(query)) {
@@ -535,7 +498,9 @@ class PaymentCreationIntegrationTest {
     }
   }
 
-  /** A reading of the test inside the provider's answer, where nothing checked can be thrown. */
+  /**
+   * Uma leitura do teste dentro da resposta do provedor, onde nenhuma exceção verificada pode sair.
+   */
   private static <T> T read(Callable<T> reading) {
     try {
       return reading.call();

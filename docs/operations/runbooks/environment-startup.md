@@ -12,8 +12,8 @@
 > the changelog with the migration role and exits, and the backend starts only after it exits with
 > status 0, holding the runtime credential alone. The log sequences and the runtime validation
 > below were recorded on 2026-12-20, before that change; rows and notes marked `GOV-36` describe
-> the current behaviour, either as observed in the migration-failure runbook on 2026-12-26 or, when
-> marked "não observado", as derived from `compose.yaml` and the code.
+> the current behaviour, observed on 2026-12-26 (migration-failure runbook) and on 2026-12-30
+> (startup with the job, wrong runtime password).
 
 Relacionados: [recuperação do ambiente de desenvolvimento](development-environment-recovery.md)
 (ambiente quebrado), [a aplicação não alcança o PostgreSQL](postgresql-connection-failure.md),
@@ -58,8 +58,8 @@ Variáveis obrigatórias do `.env` (somente os nomes): `POSTGRES_SUPERUSER_PASSW
 Sinais de falha na subida e onde tratar cada um. Os sinais sem marca foram observados em
 2026-12-20; os marcados com *(GOV-36)* vêm do job de migrations separado
 ([ADR-018](../../adr/ADR-018-separate-migration-job.md)): as duas primeiras assinaturas foram
-registradas em 2026-12-26 no [runbook de falha de migration](migration-failure.md); as marcadas
-*(GOV-36, não observado)* decorrem do `compose.yaml` e do código atuais.
+registradas em 2026-12-26 no [runbook de falha de migration](migration-failure.md); a da senha da
+role de runtime foi provocada em 2026-12-30.
 
 | Sinal | Causa | Tratar em |
 |---|---|---|
@@ -69,7 +69,7 @@ registradas em 2026-12-26 no [runbook de falha de migration](migration-failure.m
 | A aplicação termina na inicialização com `The database schema is behind the application: ... Run the migration job first.` *(GOV-36)* | Algum changeset do changelog empacotado na aplicação não está aplicado: o job não rodou ou aplicou um changelog mais antigo | [migration](migration-failure.md) |
 | `password authentication failed for user "nexus_migrator"` logo depois de recriar o `.env` (observado em 2026-12-20 no log da aplicação; desde o GOV-36, no log do serviço `migrate`, que termina com código 1 e impede a aplicação de iniciar) | Volume inicializado com as senhas do `.env` anterior | [Recuperação do ambiente](development-environment-recovery.md) |
 | Ciclo de reinício com `UnknownHostException: postgres` e o PostgreSQL `healthy` | Container da aplicação sem rede, depois de uma falha de porta | [Recuperação do ambiente](development-environment-recovery.md), seção "Porta ocupada" |
-| Observado em 2026-12-20: `up --wait` retorna 0, três containers `healthy`, e a readiness responde `503`. Desde o GOV-36: o `migrate` conclui, mas a aplicação entra em ciclo de reinício com `password authentication failed for user "nexus_app"`, porque a verificação do schema consulta o banco como `nexus_app` durante a inicialização *(GOV-36, não observado)* | Senha da role de runtime (`nexus_app`) não confere com a do volume | [PostgreSQL](postgresql-connection-failure.md) |
+| Observado em 2026-12-20: `up --wait` retorna 0, três containers `healthy`, e a readiness responde `503`. Desde o GOV-36: o `migrate` conclui, mas a aplicação entra em ciclo de reinício com `password authentication failed for user "nexus_app"`, porque a verificação do schema consulta o banco como `nexus_app` durante a inicialização; `up --wait` termina com código 1 e `container nexus-saas-app-1 is unhealthy` *(GOV-36, observado em 2026-12-30)* | Senha da role de runtime (`nexus_app`) não confere com a do volume | [PostgreSQL](postgresql-connection-failure.md) |
 | `docker compose ps` mostra a aplicação sempre `Up N seconds (health: starting)` | Ciclo de reinício; conferir `restartCount` | [PostgreSQL](postgresql-connection-failure.md) |
 | Token não é emitido ou a API responde `503` a um token válido | Keycloak fora do ar | [Keycloak](keycloak-unavailable.md) |
 
@@ -146,7 +146,10 @@ scripts/smoke-test.sh
 
 ## Verificação
 
-Saída observada do smoke test (18 verificações):
+Esperado: toda linha começa com `PASS`, e a última é `smoke test passed`. A saída abaixo é a de
+2026-12-20, com as 18 verificações daquela data. Hoje o script confere também as páginas da interface,
+os scopes do token e o login pelo navegador, e o token sem scope recebe `403` `auth.access_denied`,
+não mais `404`:
 
 ```text
 == Backend probes
@@ -191,6 +194,9 @@ CREATE ROLE
 CREATE ROLE
 PostgreSQL init process complete; ready for start up.
 ```
+
+A saída é de 2026-12-20, quando o script criava três roles. Hoje há uma linha `CREATE ROLE` para cada
+`create role` de [`10-provision-roles.sh`](../../../infra/postgres/init/10-provision-roles.sh).
 
 Desde o GOV-36 a aplicação não executa o Liquibase. O resultado das migrations fica no log do
 job, que termina com a linha `migration job: applied N changeset(s); M recorded`:
@@ -292,6 +298,15 @@ atual: a senha de `nexus_app` errada passa a impedir a inicialização (a verifi
 conecta como `nexus_app` ao iniciar), e uma falha de migration passa a parar no serviço `migrate`,
 sem iniciar a aplicação.
 
+Refeito em 2026-12-30, com o serviço `migrate` e a imagem construída da árvore da auditoria de
+aderência ao blueprint:
+
+| Execução | Observado |
+|---|---|
+| Subida com o volume vazio | O job registra `migration job: applied 111 changeset(s); 111 recorded` e termina com 0; só então a aplicação inicia. O log do PostgreSQL traz 8 linhas `CREATE ROLE`. `scripts/smoke-test.sh`: 65 verificações aprovadas |
+| `up --detach --no-build --wait` sobre volume já migrado | Código 0 em 7 s; o job registra `migration job: applied 0 changeset(s); 111 recorded` |
+| Senha de `nexus_app` errada | `up --wait` termina com código 1 em 13 s, `container nexus-saas-app-1 is unhealthy`. Sem intervenção, a aplicação reinicia em ciclo (5 vezes em 25 s), uma linha `password authentication failed for user "nexus_app"` por tentativa |
+
 Tempos de referência medidos aqui (não são metas): Keycloak `healthy` de 10,8 a 12,0 s depois de
 iniciar; recriação da aplicação com `up --wait` em cerca de 6 s; aplicação iniciada em 2,4 a
 3,9 s sobre banco migrado e em 5,9 a 6,6 s sobre banco novo.
@@ -307,7 +322,5 @@ iniciar; recriação da aplicação com `up --wait` em cerca de 6 s; aplicação
   aplicação no host com `SPRING_PROFILES_ACTIVE=dev ./gradlew :backend:bootRun`, precedido de
   `./gradlew :backend:migrateDatabase` (o job de migrations no host, com as variáveis do `.env`
   carregadas): sem ele, a aplicação recusa iniciar sobre um schema atrasado.
-- A subida com o serviço `migrate` (GOV-36): sequência de log, tempos e sinais de falha marcados
-  como não observados na seção "Causas prováveis".
 - Consumo de memória dos containers: não foi medido nesta validação.
 - A máquina de referência de 4 GB (`FND-10` no [checklist](../../PROJECT_CHECKLIST.md)) e arm64.

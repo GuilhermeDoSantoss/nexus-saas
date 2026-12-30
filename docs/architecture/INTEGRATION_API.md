@@ -7,8 +7,8 @@
 > the work runs in a read-only transaction under Row-Level Security. Nothing can be written through
 > this surface, by construction. Same bodies, cursors and filters as the browser API.
 
-**Estado:** implementado e testado (decisão `D-A`, aprovada pelo responsável em 2026-12-26);
-aguarda integração.
+**Estado:** implementado, testado e integrado na `main` (decisão `D-A`); aceito pelo responsável em
+2026-12-26.
 
 ## 1. O que existe
 
@@ -70,7 +70,8 @@ flowchart LR
 
 ## 5. Limites
 
-- Sem escrita, sem webhooks e sem limite de taxa por client (`SEC-02`).
+- Sem escrita e sem webhooks. O limite de taxa é por service principal (`SEC-02`,
+  [limitação de taxa](../security/RATE_LIMITING.md)).
 - O vínculo é administrado pelo operador, por runbook ([vínculo de service
   principal](../operations/runbooks/service-principal-link.md)).
 - Membros e auditoria não estão na API de integração.

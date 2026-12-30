@@ -1,13 +1,14 @@
-%% Nexus SaaS - what an organization is, and the four concepts it is kept apart from.
-%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/organizations/domain/organization/Organization.java,
+%% Nexus SaaS - o que é uma organização e os quatro conceitos dos quais ela fica separada.
+%% Sustentado por: backend/src/main/java/com/guilhermedosantoss/nexus/organizations/domain/organization/Organization.java,
 %% organizations/adapter/outbound/persistence/JdbcOrganizationRepository.java,
 %% backend/src/main/resources/db/changelog/organizations/tenants.sql,
+%% backend/src/main/resources/db/changelog/organizations/organization-workspace.sql,
 %% backend/src/main/resources/db/changelog/identity/global-identities.sql,
 %% backend/src/main/resources/db/changelog/entitlements/plan-catalog-and-entitlements.sql,
 %% organizations/application/usecase/DefaultCreateOrganizationUseCase.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/shared/adapter/outbound/persistence/TenantRootRowLevelSecurityIntegrationTest.java,
 %% docs/architecture/ORGANIZATION.md.
-%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+%% Cores e estilos de borda vêm de theme/<tema>.classes.mmd: nunca escrever uma cor aqui.
 flowchart LR
   accTitle: Organização, identidade, membership, permissão e plano
   accDescr {
@@ -15,7 +16,8 @@ flowchart LR
     implementada. A organização é a empresa cliente e também o tenant, na tabela tenants, já
     implementada: identificador UUID versão 4, slug único global, nome, estado ACTIVE ou
     SUSPENDED e versão, isolada por Row-Level Security sobre o próprio identificador, de modo
-    que cada transação vê somente a sua organização e a role de runtime só lê e cria. A criação
+    que cada transação vê somente a sua organização, e a role de runtime lê, cria e muda o nome, mas
+    não muda o estado nem apaga. A criação
     pelo usuário, implementada, é um endpoint com Idempotency-Key que grava tudo numa transação.
     A membership, implementada, liga uma identidade a uma organização com um papel e um estado,
     isolada por Row-Level Security. A permissão, implementada, é a matriz papel por ação avaliada
@@ -26,16 +28,16 @@ flowchart LR
 
   identity["`**Identidade**<br/>identities, global<br/>a pessoa: issuer e subject`"]
   organization["`**Organização = tenant**<br/>tenants: id UUID v4, slug único,<br/>nome, ACTIVE ou SUSPENDED, versão`"]
-  isolation["`**Row-Level Security sobre id**<br/>cada transação vê só a sua organização;<br/>runtime lê e cria, não altera nem apaga`"]
+  isolation["`**Row-Level Security sobre id**<br/>cada transação vê só a sua organização;<br/>a runtime lê, cria e muda o nome;<br/>não muda o estado nem apaga`"]
   membership["`**Membership**<br/>memberships: identidade + organização<br/>papel e estado (ACTIVE, REVOKED)`"]
   permission["`**Permissão**<br/>matriz papel × ação no backend,<br/>negação por padrão`"]
   plan["`**Plano e assinatura**<br/>catálogo FREE e PRO global;<br/>FREE desde a criação (ENT-01)`"]
   provisioning["`**Criação pelo usuário**<br/>POST com Idempotency-Key,<br/>tudo numa transação (ORG-02)`"]
   note1["estados separados: organização suspensa não é assinatura<br/>vencida, nem membership revogada (GOV-15)"]
 
-  subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
+  subgraph legend["Legenda"]
     direction LR
-    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"]
+    legendImplemented["Implementado"]
   end
 
   organization --> isolation
@@ -48,6 +50,5 @@ flowchart LR
   note1 ~~~ legend
 
   class identity,organization,isolation,membership,permission,plan,provisioning,legendImplemented implemented
-  class legendPlanned planned
   class note1 note
   class legend legendBox

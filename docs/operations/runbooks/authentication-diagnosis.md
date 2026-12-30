@@ -6,8 +6,10 @@
 > `Bearer error="invalid_token"`; a token that could not be verified is `503`
 > `platform.dependency_unavailable` with no challenge. At the default log level a `401` leaves
 > **no log entry**, so the correlation id finds nothing; the reason is obtained by decoding the
-> token claims locally or by temporarily raising two log levels. `403` cannot be produced by the
-> system yet. Every case below was injected and observed on 2026-12-20.
+> token claims locally or by temporarily raising two log levels. A valid token without the scope of the
+> operation, or on an operation the API does not declare, is `403` `auth.access_denied` with
+> `Bearer error="insufficient_scope"`; the smoke test proves it. The `401` and `503` cases below were
+> injected and observed on 2026-12-20, the `403` and `404` ones on 2026-12-30.
 
 Contrato: [catálogo de erros](../../api/ERROR_CATALOG.md), seções 3 e 6. Queda do provedor de
 identidade: [Keycloak indisponível](keycloak-unavailable.md).
@@ -43,19 +45,22 @@ Content-Type: application/problem+json
 
 ### 2. Classificar por status, `code` e desafio
 
-Todas as linhas foram observadas na aplicação em execução.
+As linhas de `401` e `503` foram observadas na aplicação em execução em 2026-12-20; as de `403` e `404`,
+em 2026-12-30, e `scripts/smoke-test.sh` também as exige.
 
 | Status | `code` | `WWW-Authenticate` | Situações que produziram esta resposta |
 |---|---|---|---|
 | `401` | `auth.authentication_required` | `Bearer` | Sem cabeçalho `Authorization`; `Authorization: Basic ...`; token enviado em `?access_token=` (a query string não é aceita como credencial) |
 | `401` | `auth.invalid_token` | `Bearer error="invalid_token"` | `Authorization: Bearer ` sem token; texto que não é JWT; assinatura adulterada; chave desconhecida; token de outro realm; audiência sem `nexus-api`; emissor diferente do configurado; token expirado |
-| `401` | `auth.authentication_required` | ausente | Requisição **fora** de `/api/v1/**` (`/`, `/actuator/env`, `/actuator/health/db`, `/app/api/v1/...`), **mesmo com token válido**: essas superfícies não aceitam bearer token |
+| `401` | `auth.authentication_required` | ausente | Requisição **fora** de `/api/v1/**` (`/console`, `/actuator/env`, `/actuator/health/db`, `/app/api/v1/...`), **mesmo com token válido**: essas superfícies não aceitam bearer token |
 | `503` | `platform.dependency_unavailable` | ausente | A aplicação não conseguiu buscar as chaves do provedor de identidade |
-| `404` | `request.route_not_found` | ausente | Token **aceito**. Ainda não há rota de negócio em `/api/v1/**`; `404` é o resultado de sucesso da autenticação |
+| `403` | `auth.access_denied` | `Bearer error="insufficient_scope"` | Token **aceito**, sem o scope da operação, ou operação que a API não declara (`/api/v1/smoke`, usada nestes exemplos, é uma delas) |
+| `404` | `tenant.not_found` | ausente | Token **aceito**, com o scope da rota, de um client sem vínculo ativo com a organização pedida ([vínculo de service principal](service-principal-link.md)) |
 
-`403` (`auth.access_denied`, `Bearer error="insufficient_scope"`) está no catálogo, mas **não é
-alcançável hoje**: `/api/v1/**` exige apenas autenticação, e as demais superfícies negam antes de
-olhar o token. Ver "Não validado em runtime".
+A API de integração só declara a leitura de projetos e de tarefas, cada rota com um scope
+([API de integração](../../architecture/INTEGRATION_API.md)). As páginas da interface, como `/`, são
+públicas e respondem `200` com ou sem token. As recusas depois da autenticação estão em
+[problemas de autorização](authorization-problems.md).
 
 ### 3. Procurar o `correlationId` no log
 
@@ -63,12 +68,14 @@ olhar o token. Ver "Não validado em runtime".
 docker compose logs --no-log-prefix --since 15m app | grep -c '"correlationId":"<correlation-id>"'
 ```
 
-Resultado observado por status, no nível de log padrão:
+Resultado por status, no nível de log padrão (`401` e `503` observados em 2026-12-20; `403` e `404`,
+em 2026-12-30):
 
 | Status | Linhas encontradas | Conteúdo |
 |---|---|---|
 | `401` | **0** | Nada. A entrada do `401` é emitida em `DEBUG`, desligado por padrão |
-| `404` (token aceito) | 1 | `INFO` `HTTP problem status=404 code=request.route_not_found method=GET route=/**` |
+| `403` (sem o scope, ou operação não declarada) | 1 | `WARN` `HTTP problem status=403 code=auth.access_denied method=GET route=-` |
+| `404` (sem vínculo com a organização) | 1 | `INFO` `HTTP problem status=404 code=tenant.not_found method=GET route=` e o padrão da rota |
 | `503` | 1 | `ERROR` com stack trace; a última linha `Caused by` diz por que as chaves não vieram ([Keycloak indisponível](keycloak-unavailable.md), seção Diagnóstico) |
 
 Portanto: **para um `401`, o log padrão não diz nada**. Ausência de linha não é sinal de que a
@@ -87,11 +94,12 @@ head, payload = sys.stdin.read().strip().split(".")[:2]
 dec = lambda s: json.loads(base64.urlsafe_b64decode(s + "=" * (-len(s) % 4)))
 h, p = dec(head), dec(payload)
 print(json.dumps({"kid": h.get("kid"), "alg": h.get("alg"),
-                  **{k: p.get(k) for k in ("iss", "aud", "azp", "iat", "exp")}}, indent=1))'
+                  **{k: p.get(k) for k in ("iss", "aud", "azp", "scope", "iat", "exp")}}, indent=1))'
 date +%s
 ```
 
-Claims de um token aceito, como observadas:
+Claims de um token aceito, como observadas em 2026-12-20. Hoje o realm emite `aud` só com `nexus-api` e,
+quando o client os pede, os scopes em `scope` (conferido pelo smoke test):
 
 ```json
 {
@@ -113,6 +121,7 @@ Compare com o que a aplicação exige:
 | `aud` | Contém `nexus-api` | `application.yaml` (fixo) | Token com `aud` `account` apenas: `401` |
 | `exp` | No futuro, com tolerância de cerca de 60 s | Padrão do Spring Security | Aceito 55 s depois de `exp`; recusado 65 s depois |
 | `kid` | Presente nas chaves publicadas pelo realm | Keycloak | `kid` desconhecido: `401` |
+| `scope` | Contém o scope da operação: `projects:read` ou `tasks:read` | `IntegrationRouteCatalog` | Sem ele: `403` `auth.access_denied` |
 
 Chaves que o realm publica agora (identificadores públicos; requer `jq`):
 
@@ -196,6 +205,7 @@ rm /tmp/nexus-auth-debug.yaml
 | Client sem o mapper de audiência `nexus-api` | `aud` sem `nexus-api` |
 | Aplicação e Keycloak com emissores diferentes (porta ou host alterado em um só lado) | `iss` diferente de `NEXUS_OIDC_ISSUER_URI` |
 | Token usado na superfície errada | `401` sem `WWW-Authenticate` fora de `/api/v1/**` |
+| Token pedido sem o scope da operação, ou operação que a API não declara | `403` `auth.access_denied`; `scope` ausente nas claims |
 | Provedor de identidade fora do ar ou URL de chaves errada | `503`, log `ERROR` |
 
 ## Recuperação
@@ -205,21 +215,28 @@ rm /tmp/nexus-auth-debug.yaml
 | Token expirado ou emitido antes de um reinício do Keycloak | Pedir token novo (comando em [Keycloak indisponível](keycloak-unavailable.md), seção Verificação) |
 | Audiência ausente | Usar o client `nexus-integration-sample`, que tem o mapper, ou adicionar o mapper `nexus-api` ao client em [`infra/keycloak/realm/nexus-realm.json`](../../../infra/keycloak/realm/nexus-realm.json) |
 | Emissor divergente | Conferir `KEYCLOAK_PORT` no `.env` e recriar os containers com `docker compose up --detach --build --wait`, para que aplicação e Keycloak usem o mesmo valor |
+| Scope ausente | Pedir o token de novo com o parâmetro `scope` (`projects:read`, `tasks:read`). Um scope que o client não recebeu é recusado pelo provedor com `400 invalid_scope` |
 | `503` | [Keycloak indisponível](keycloak-unavailable.md) |
 
 ## Verificação
 
-A mesma requisição passa a responder `404` com `code` `request.route_not_found`, e
-`scripts/smoke-test.sh` termina com `smoke test passed`.
+A requisição a `/api/v1/smoke` passa a responder `403` com `code` `auth.access_denied`: o token foi
+aceito e a operação não existe. A requisição real do cliente responde `200`. `scripts/smoke-test.sh`
+termina com `smoke test passed`.
 
 ## Prevenção
 
 - Clientes devem decidir pelo `code`, renovar o token em `auth.invalid_token` e apenas repetir em
   `platform.dependency_unavailable`.
 - Não deixar o override de log ativo: o nível `TRACE` multiplica o volume de log por requisição.
-- Contagem de rejeições por motivo depende de métricas que ainda não existem (`OBS-02`).
+- A métrica `nexus_http_problems_total` conta as recusas por `status` e `code`, e o alerta
+  `NexusAuthenticationFailures` dispara com muitas recusas de token ou de login
+  ([observabilidade](../OBSERVABILITY.md)).
 
 ## Validação em runtime
+
+O registro abaixo é o daquela data. Desde então, o token aceito em `/api/v1/smoke`, que respondia
+`404`, responde `403 auth.access_denied` (`IAM-03`), e `/` passou a ser uma página pública (`WEB-01`).
 
 Executado em 2026-12-20, entre 12:50 e 12:58 UTC, no Compose local (imagem construída do commit
 `79603d2`, Keycloak 26.8.3). Onde o texto mostra `--build`, a execução usou `--no-build` sobre
@@ -242,6 +259,14 @@ imagem construída antes, porque o build neste sandbox exige argumentos de proxy
 | Provedor fora do ar | Keycloak parado e aplicação reiniciada | `503` `platform.dependency_unavailable`, sem desafio |
 | Token válido fora de `/api/v1/**` | `/`, `/actuator/env`, `/actuator/health/db`, `/app/api/v1/organizations` | `401` `auth.authentication_required`, sem desafio |
 
+Acrescentado em 2026-12-30, com o Keycloak real e os clients de laboratório do realm:
+
+| Caso | Como foi injetado | Resposta observada | Log |
+|---|---|---|---|
+| Sem o scope da operação | Token aceito em `/api/v1/smoke` | `403` `auth.access_denied`, `Bearer error="insufficient_scope"` | 1 linha `WARN`, `route=-` |
+| Client sem vínculo | Token com `projects:read` na rota de projetos de uma organização | `404` `tenant.not_found` | 1 linha `INFO`, com o padrão da rota |
+| Página fora da API, sem sessão | `/console` | `401` `auth.authentication_required` | Nenhuma linha |
+
 Override de log: aplicado em 6,0 s e desfeito em 6,2 s (tempo de `up --wait` para recriar a
 aplicação).
 
@@ -251,14 +276,13 @@ cliente informa só é útil para `403`, demais `4xx` e `5xx`.
 
 ## Não validado em runtime
 
-- `403` `auth.access_denied` com `Bearer error="insufficient_scope"`: nenhuma rota atual o
-  produz. Entra com escopos e autorização (`IAM-03`, `ACC-01`).
 - A mensagem de log de um token **expirado** com o override ativo: a expiração foi observada pela
   resposta HTTP, sem o override.
 - Autenticação por sessão do BFF (`/app/api/v1`), CSRF e logout: entregues no `IAM-02` e
   validados contra o Keycloak real pelo smoke test; o diagnóstico de falha de login do navegador
   (`auth.login_failed`, `auth.csrf_rejected`) ainda não foi exercitado como runbook (`OBS-06`).
-- Vínculo do service principal com o tenant (`IAM-05`).
+- Vínculo do service principal com o tenant (`IAM-05`): tem runbook próprio,
+  [vínculo de service principal](service-principal-link.md).
 - Relógios dessincronizados entre aplicação e Keycloak (os dois containers usam o relógio do
   mesmo host).
 - Qualquer ambiente que não seja o Compose local.

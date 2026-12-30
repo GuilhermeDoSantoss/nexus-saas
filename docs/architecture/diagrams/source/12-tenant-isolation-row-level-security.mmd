@@ -1,17 +1,19 @@
-%% Nexus SaaS - isolation of organisations A and B with PostgreSQL Row-Level Security, end to end.
-%% Backed by: shared/adapter/outbound/persistence/JdbcTenantTransactionRunner.java,
+%% Nexus SaaS - isolamento das organizações A e B com PostgreSQL Row-Level Security, ponta a ponta.
+%% Sustentado por: shared/adapter/outbound/persistence/JdbcTenantTransactionRunner.java,
+%% access/application/usecase/DefaultTenantAccessResolver.java,
 %% bootstrap/security/HttpSecurityConfiguration.java, infra/postgres/init/10-provision-roles.sh,
 %% docs/architecture/TENANT_ROW_LEVEL_SECURITY.md,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/testsupport/TenantIsolationCatalog.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/persistence/TenantIsolationCatalogIntegrationTest.java,
-%% backend/src/test/java/com/guilhermedosantoss/nexus/shared/adapter/outbound/persistence/TenantRowLevelSecurityIntegrationTest.java.
-%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+%% backend/src/test/java/com/guilhermedosantoss/nexus/shared/adapter/outbound/persistence/TenantRowLevelSecurityIntegrationTest.java,
+%% backend/src/test/java/com/guilhermedosantoss/nexus/shared/adapter/outbound/persistence/BusinessTablesIsolationIntegrationTest.java.
+%% Cores e estilos de borda vêm de theme/<tema>.classes.mmd: nunca escrever uma cor aqui.
 flowchart TB
   accTitle: Isolamento das organizações A e B com PostgreSQL Row-Level Security
   accDescr {
-    Uma requisição de A ou de B chega com JWT validado. O tenant da rota é confrontado com
-    a membership ativa e a ação é autorizada pelo use case; essas duas etapas estão
-    planejadas. O TenantTransactionRunner abre uma transação, executa set_config de
+    Uma requisição de A ou de B chega autenticada: sessão do navegador ou JWT validado. O tenant
+    da rota é confrontado com a membership ativa, ou com o vínculo ativo do sistema integrador, e
+    a ação é autorizada pelo use case. O TenantTransactionRunner abre uma transação, executa set_config de
     app.tenant_id com escopo de transação como primeiro comando e só então executa o SQL,
     na mesma conexão do pool nexus-runtime, como a role nexus_app, que não tem BYPASSRLS
     nem é dona de tabela. No PostgreSQL, a policy canônica de cada tabela com tenant_id
@@ -20,8 +22,7 @@ flowchart TB
     não alcançam nenhuma linha, e gravar uma linha para B falha. Sem contexto nada é
     visível nem gravável. No commit ou no rollback o parâmetro some e a conexão volta ao
     pool sem tenant. Uma verificação de catálogo no build reprova qualquer tabela fora da
-    forma canônica. O mecanismo está provado com tabelas de teste; as tabelas de negócio
-    estão planejadas.
+    forma canônica. Tudo isso está implementado e provado com as tabelas de negócio.
   }
 
   subgraph orgs["Duas organizações, um banco"]
@@ -30,8 +31,8 @@ flowchart TB
     orgB["`**Organização B**<br/>usuários e integrações de B`"]
   end
 
-  request["`**Requisição autenticada**<br/>JWT validado: assinatura,<br/>emissor, audiência e validade`"]
-  resolver["`**Tenant Resolver**<br/>tenant da rota × membership ativa<br/>e organização ativa`"]
+  request["`**Requisição autenticada**<br/>sessão do BFF ou JWT validado<br/>(assinatura, emissor, audiência, validade)`"]
+  resolver["`**Tenant Resolver**<br/>tenant da rota × membership ativa<br/>(ou vínculo da integração)<br/>e organização ativa`"]
   authorize["`**Autorização do use case**<br/>papel e recurso, deny-by-default`"]
 
   subgraph app["Aplicação"]
@@ -54,16 +55,16 @@ flowchart TB
   release["`**Commit ou rollback**<br/>o parâmetro some;<br/>a conexão volta ao pool sem tenant`"]
   gate["`**Verificação de catálogo no build**<br/>tabela fora da forma canônica,<br/>TRUNCATE, grant a PUBLIC ou view<br/>sem security_invoker: build falha`"]
 
-  subgraph legend["Legenda · seta contínua: existe hoje · seta tracejada: previsto"]
+  subgraph legend["Legenda"]
     direction LR
-    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendOutcome["Resultado"]
+    legendImplemented["Implementado"] ~~~ legendOutcome["Resultado"]
   end
 
   orgA --> request
   orgB --> request
-  request -.-> resolver
-  resolver -.-> authorize
-  authorize -.->|"contexto validado"| app
+  request --> resolver
+  resolver --> authorize
+  authorize -->|"contexto validado"| app
   hikari -->|"mesma conexão"| policy
   tables --> own
   tables --> cross
@@ -73,8 +74,7 @@ flowchart TB
   gate -->|"verifica"| policy
   release ~~~ legend
 
-  class request,runner,bind,jdbc,hikari,policy,gate,legendImplemented implemented
-  class resolver,authorize,tables,legendPlanned planned
+  class request,resolver,authorize,runner,bind,jdbc,hikari,policy,tables,gate,legendImplemented implemented
   class orgA,orgB,own,cross,noContext,release,legendOutcome neutral
   class app,database,orgs boundary
   class legend legendBox
