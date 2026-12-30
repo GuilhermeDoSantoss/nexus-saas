@@ -40,9 +40,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * The payment history of an organization ({@code PAY-10}) on PostgreSQL, as the runtime role: what
- * an OWNER is told about payments that really went through a purchase, the reconciliation and the
- * hands of an operator; complete and ordered pages; and nothing of another organization.
+ * O histórico de pagamentos de uma organização ({@code PAY-10}) no PostgreSQL, com a role de
+ * runtime: o que um OWNER fica sabendo de pagamentos que de fato passaram por uma compra, pela
+ * reconciliação e pelas mãos de um operador; páginas completas e ordenadas; e nada de outra
+ * organização.
  */
 @IntegrationTest
 class PaymentHistoryIntegrationTest extends PaymentJourney {
@@ -53,8 +54,8 @@ class PaymentHistoryIntegrationTest extends PaymentJourney {
   @Autowired private PaymentHistoryQueries queries;
 
   /**
-   * The outcome of a payment is final, so it alone would mislead: this Pix was given up and paid
-   * afterwards, and this card was approved and its money went back, twice over.
+   * O resultado de um pagamento é final, então ele sozinho enganaria: este Pix foi abandonado e
+   * pago depois, e este cartão foi aprovado e o dinheiro dele voltou, duas vezes.
    */
   @Test
   void theHistoryTellsWhatHappenedToTheMoneyOfEachPayment() throws SQLException {
@@ -99,7 +100,10 @@ class PaymentHistoryIntegrationTest extends PaymentJourney {
                     DivergentMoney.Outcome.MONEY_RETURNED, treatedAt(pix, "DIVERGENCE"))));
   }
 
-  /** An open payment is in the history too, with money that did not fit it and in its currency. */
+  /**
+   * Um pagamento aberto também está no histórico, com o dinheiro que não coube nele e na moeda
+   * dele.
+   */
   @Test
   void moneyOfAnotherAmountAppearsInAPaymentThatIsStillOpen() throws SQLException {
     PaymentId pix = buy(PaymentMethod.PIX);
@@ -122,8 +126,8 @@ class PaymentHistoryIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * A payment that was refunded and to which money came twice: each divergence says what was done
-   * about it, not what was done about the other or about the payment, and the oldest comes first.
+   * Um pagamento que foi devolvido e para o qual chegou dinheiro duas vezes: cada divergência diz o
+   * que foi feito sobre ela, não sobre a outra nem sobre o pagamento, e a mais antiga vem primeiro.
    */
   @Test
   void eachDivergenceCarriesItsOwnTreatment() throws SQLException {
@@ -149,9 +153,9 @@ class PaymentHistoryIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * Paid with a PRO already in force: confirmed, no second period, and the money went back. It is
-   * told as what was done about the divergence and never as a refund, which would interrupt a
-   * period that another payment bought.
+   * Pago com um PRO já em vigor: confirmado, sem segundo período, e o dinheiro voltou. Isso é
+   * contado como o que foi feito sobre a divergência e nunca como devolução do pagamento, que
+   * interromperia um período comprado por outro.
    */
   @Test
   void aDuplicateIsConfirmedWithItsReturnInTheDivergence() throws SQLException {
@@ -176,7 +180,7 @@ class PaymentHistoryIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * An operator said which charge it was, and then that nothing was charged: no money went back.
+   * Um operador disse qual era a cobrança e, depois, que nada foi cobrado: nenhum dinheiro voltou.
    */
   @Test
   void whatAnOperatorFindsOutIsNotMoneyThatWentBack() throws SQLException {
@@ -193,9 +197,9 @@ class PaymentHistoryIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * Seven payments of the same instant, in pages of three: newest first, ties by identifier, none
-   * missing and none twice, although one more is bought between two pages. What diverged stays with
-   * its payment, whichever page it is on.
+   * Sete pagamentos do mesmo instante, em páginas de três: o mais novo primeiro, empates pelo
+   * identificador, nenhum faltando e nenhum repetido, embora mais um seja comprado entre duas
+   * páginas. O que divergiu acompanha o seu pagamento, esteja ele na página em que estiver.
    */
   @Test
   void pagesAreCompleteAndDeterministicWhenPaymentsShareAnInstant() throws SQLException {
@@ -228,7 +232,9 @@ class PaymentHistoryIntegrationTest extends PaymentJourney {
     assertThat(all(owner)).first().extracting(PaymentHistoryEntry::id).isEqualTo(newer);
   }
 
-  /** B has payments and money that did not fit one of them; the OWNER of A is told of none. */
+  /**
+   * B tem pagamentos e dinheiro que não coube em um deles; o OWNER de A não fica sabendo de nenhum.
+   */
   @Test
   void anOrganizationSeesOnlyItsOwnHistory() throws SQLException {
     PaymentId ofB = latePix();
@@ -240,8 +246,8 @@ class PaymentHistoryIntegrationTest extends PaymentJourney {
     PaymentId own = buy(PaymentMethod.CREDIT_CARD);
     assertThat(all(owner)).extracting(PaymentHistoryEntry::id).containsExactly(own);
 
-    // Older than the newest payment of B, as the Pix of B is: only the organization tells them
-    // apart after that position.
+    // Mais antigo do que o pagamento mais novo de B, como o Pix de B também é: depois dessa
+    // posição, só a organização os separa.
     passed(own, Duration.ofHours(1));
     PaymentHistoryEntry newestOfB = all(ownerOfB).getFirst();
     assertThat(newestOfB.id()).isNotEqualTo(ofB);
@@ -252,8 +258,8 @@ class PaymentHistoryIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * Without the context of an organization Row-Level Security would hide every payment, and an
-   * empty page would look like an organization that never bought anything: it is refused instead.
+   * Sem o contexto de uma organização, a Row-Level Security esconderia todos os pagamentos, e uma
+   * página vazia pareceria a de uma organização que nunca comprou nada: em vez disso, é recusado.
    */
   @Test
   void theHistoryIsReadOnlyInsideTheTransactionOfItsOrganization() {
@@ -266,7 +272,7 @@ class PaymentHistoryIntegrationTest extends PaymentJourney {
         .isInstanceOf(TenantTransactionViolationException.class);
   }
 
-  /** Looking at the list says nothing about waiting: the provider is not asked any sooner. */
+  /** Olhar a lista não diz nada sobre esperar: o provedor não é consultado mais cedo por isso. */
   @Test
   void listingDoesNotBringTheNextCheckForward() throws SQLException {
     PaymentId pix = buy(PaymentMethod.PIX);

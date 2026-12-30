@@ -55,11 +55,11 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Starting a purchase (PAY-03) against the real permission matrix and the real aggregate, with
- * recording stand-ins for the other modules, the store and the provider: the order of the steps,
- * that the provider is only called between two transactions, what each answer does to the payment
- * and what a failure at each point leaves behind. The database behaviour is proven against
- * PostgreSQL in {@code PaymentCreationIntegrationTest}.
+ * Início de uma compra (PAY-03) com a matriz de permissões e o agregado reais, e com dublês que
+ * registram o que fazem no lugar dos outros módulos, do repositório e do provedor: a ordem dos
+ * passos, que o provedor só é chamado entre duas transações, o que cada resposta faz ao pagamento e
+ * o que uma falha em cada ponto deixa para trás. O comportamento do banco é provado no PostgreSQL
+ * em {@code PaymentCreationIntegrationTest}.
  */
 class DefaultCreatePaymentUseCaseTest {
 
@@ -84,9 +84,9 @@ class DefaultCreatePaymentUseCaseTest {
 
   private final CreatePaymentUseCase create = useCase(Optional.of(new RecordingGateway()));
 
-  // ------------------------------------------------------------------------------ the three steps
+  // -------------------------------------------------------------------------------- os três passos
 
-  /** The intention is committed before the provider hears of it, and the answer after. */
+  /** A intenção é gravada antes de o provedor saber dela, e a resposta depois. */
   @Test
   void theProviderIsCalledBetweenTwoTransactions() {
     PaymentDetails payment = create.execute(command(KEY, PaymentMethod.PIX));
@@ -114,7 +114,7 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(payment.confirmedAt()).isEmpty();
   }
 
-  /** The price, the currency and the period are the catalog's; who asks is the caller. */
+  /** O preço, a moeda e o período são os do catálogo; quem pede é quem chamou. */
   @ParameterizedTest
   @EnumSource(PaymentMethod.class)
   void theProviderIsAskedForWhatTheCatalogSays(PaymentMethod method) {
@@ -129,14 +129,14 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(asked.tenantId()).isEqualTo(TENANT);
     assertThat(asked.requestedBy()).isEqualTo(CALLER);
     assertThat(asked.id()).isEqualTo(payment.id());
-    // Thirty minutes from the instant of the database, and only for what somebody has to pay.
+    // Trinta minutos a partir do instante do banco, e só para o que alguém precisa pagar.
     assertThat(asked.expiresAt())
         .isEqualTo(
             method == PaymentMethod.PIX ? Optional.of(ASKED_DEADLINE) : Optional.<Instant>empty());
     assertThat(store.only().provider()).isEqualTo(PaymentProvider.SIMULATED);
   }
 
-  // ---------------------------------------------------------------------- refused before charging
+  // ---------------------------------------------------------------------- recusado antes de cobrar
 
   @ParameterizedTest
   @EnumSource(value = TenantRole.class, mode = EnumSource.Mode.EXCLUDE, names = "OWNER")
@@ -153,7 +153,7 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(events).isEmpty();
   }
 
-  /** Without a provider nothing is stored, so the same request is safe when there is one. */
+  /** Sem provedor nada é guardado, então a mesma requisição é segura quando houver um. */
   @Test
   void withoutAProviderNothingIsStored() {
     CreatePaymentUseCase withoutProvider = useCase(Optional.empty());
@@ -163,7 +163,9 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(events).isEmpty();
   }
 
-  /** The plan is read after the payment is stored: storing may have waited for a confirmation. */
+  /**
+   * O plano é lido depois de o pagamento ser guardado: guardar pode ter esperado uma confirmação.
+   */
   @Test
   void aPaidPeriodInForceUndoesThePurchaseBeforeTheProviderIsCalled() {
     paidPlanInForce = true;
@@ -204,9 +206,9 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(asked).isNull();
   }
 
-  // ----------------------------------------------------------------------- what already existed
+  // ------------------------------------------------------------------------------ o que já existia
 
-  /** The repetition answers with the payment as it is now, and nobody is charged again. */
+  /** A repetição responde com o pagamento como ele está agora, e ninguém é cobrado de novo. */
   @Test
   void theSameKeyAndPurchaseAnswerTheOriginalWithoutTheProvider() {
     PaymentDetails first = create.execute(command(KEY, PaymentMethod.PIX));
@@ -219,7 +221,7 @@ class DefaultCreatePaymentUseCaseTest {
         .containsExactly("begin", "lock plan state", "find by key", "lock membership", "commit");
   }
 
-  /** The key is one attempt forever, even when its charge ended badly. */
+  /** A chave é uma única tentativa para sempre, mesmo quando a cobrança dela terminou mal. */
   @Test
   void theSameKeyAnswersTheOriginalAlsoAfterItWasDeclined() {
     provider = payment -> new ChargeOutcome.Declined(Optional.of(REFERENCE));
@@ -244,7 +246,7 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(store.only().payment().status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
   }
 
-  /** Who is no longer an OWNER is not shown the payment through the repetition either. */
+  /** Quem deixou de ser OWNER também não vê o pagamento por meio da repetição. */
   @Test
   void aRepetitionAlsoNeedsTheRoleHeldNow() {
     create.execute(command(KEY, PaymentMethod.PIX));
@@ -255,12 +257,12 @@ class DefaultCreatePaymentUseCaseTest {
         .isInstanceOf(PermissionDeniedException.class);
     assertThatThrownBy(() -> create.execute(command(ANOTHER_KEY, PaymentMethod.PIX)))
         .isInstanceOf(PermissionDeniedException.class);
-    // Refused as someone without the role, before learning that the key was used.
+    // Recusado como quem não tem o papel, antes de saber que a chave foi usada.
     assertThatThrownBy(() -> create.execute(command(KEY, PaymentMethod.CREDIT_CARD)))
         .isInstanceOf(PermissionDeniedException.class);
   }
 
-  /** Another key, same method, charge still open: the purchase is resumed (ADR-007, section 5). */
+  /** Outra chave, mesmo método, cobrança ainda aberta: a compra é retomada (ADR-007, seção 5). */
   @ParameterizedTest
   @EnumSource(PaymentMethod.class)
   void anOpenChargeOfTheSameMethodIsResumed(PaymentMethod method) {
@@ -276,10 +278,9 @@ class DefaultCreatePaymentUseCaseTest {
   }
 
   /**
-   * A Pix past its deadline is still the open charge, with the deadline for the client to compare:
-   * it may have been paid in its last second, and only the provider knows. Hearing it, and freeing
-   * the organization, is the work of the reconciliation (PAY-06). Until then nobody is charged
-   * again.
+   * Um Pix depois do prazo ainda é a cobrança aberta, com o prazo para o cliente comparar: ele pode
+   * ter sido pago no último segundo, e só o provedor sabe. Ouvir isso, e liberar a organização, é
+   * trabalho da reconciliação (PAY-06). Até lá ninguém é cobrado de novo.
    */
   @Test
   void aPixPastItsDeadlineIsStillTheOpenCharge() {
@@ -295,7 +296,7 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(asked).isNull();
   }
 
-  /** A Pix that waits for the payer gives way to the other method, and the trail says so. */
+  /** Um Pix que espera por quem paga dá lugar ao outro método, e a trilha diz isso. */
   @Test
   void aWaitingPixIsGivenUpForAnotherMethod() {
     PaymentDetails pix = create.execute(command(KEY, PaymentMethod.PIX));
@@ -316,7 +317,7 @@ class DefaultCreatePaymentUseCaseTest {
             "audit payment.created");
   }
 
-  /** Nobody knows whether the card was charged: another method could charge twice. */
+  /** Ninguém sabe se o cartão foi cobrado: outro método poderia cobrar duas vezes. */
   @Test
   void aChargeWithoutAResultBlocksAnotherMethod() {
     provider = payment -> new ChargeOutcome.Unknown();
@@ -329,7 +330,7 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(store.payments).hasSize(1);
   }
 
-  /** The Pix changed while it was being given up, and may have been paid: nothing is created. */
+  /** O Pix mudou enquanto era abandonado, e pode ter sido pago: nada é criado. */
   @Test
   void aPixThatChangesWhileBeingGivenUpBlocksThePurchase() {
     create.execute(command(KEY, PaymentMethod.PIX));
@@ -342,7 +343,7 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(asked).isNull();
   }
 
-  /** The constraints of the database have the last word, whatever this code believes. */
+  /** As constraints do banco têm a última palavra, acredite este código no que acreditar. */
   @Test
   void aPaymentThatTheDatabaseDoesNotAcceptIsNotCharged() {
     store.refuseInserts = true;
@@ -352,7 +353,7 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(asked).isNull();
   }
 
-  // ------------------------------------------------------------------------ what each answer does
+  // ----------------------------------------------------------------------- o que cada resposta faz
 
   static Stream<Arguments> answers() {
     return Stream.of(
@@ -384,7 +385,7 @@ class DefaultCreatePaymentUseCaseTest {
             PaymentMethod.PIX, new ChargeOutcome.Unknown(), PaymentStatus.PROCESSING, false, null));
   }
 
-  /** Only an answer that ended the payment is an event of the organization. */
+  /** Só a resposta que encerrou o pagamento é um evento da organização. */
   @ParameterizedTest
   @MethodSource("answers")
   void eachAnswerMovesThePayment(
@@ -409,8 +410,8 @@ class DefaultCreatePaymentUseCaseTest {
   }
 
   /**
-   * A defect of the gateway may happen after the charge was made: the payment is left in doubt and
-   * the request fails with the defect itself.
+   * Um defeito do gateway pode ocorrer depois de a cobrança ser feita: o pagamento fica em dúvida e
+   * a requisição falha com o próprio defeito.
    */
   @Test
   void aFailingGatewayLeavesThePaymentInDoubt() {
@@ -425,7 +426,7 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(store.only().payment().status()).isEqualTo(PaymentStatus.PROCESSING);
   }
 
-  /** Neither failure hides the other, and the payment stays open. */
+  /** Nenhuma das duas falhas esconde a outra, e o pagamento continua aberto. */
   @Test
   void aFailingGatewayWhoseDoubtCannotBeStoredReportsBoth() {
     RuntimeException defect = new IllegalArgumentException("defect injected");
@@ -442,7 +443,7 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(store.only().payment().status()).isEqualTo(PaymentStatus.CREATED);
   }
 
-  /** The charge may exist, so the answer never says that nothing happened. */
+  /** A cobrança pode existir, então a resposta nunca diz que nada aconteceu. */
   @Test
   void anAnswerThatCannotBeStoredIsReportedAsSuch() {
     RuntimeException unavailable = new IllegalStateException("database failure injected");
@@ -458,9 +459,9 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(store.only().payment().status()).isEqualTo(PaymentStatus.CREATED);
   }
 
-  // --------------------------------------------------------- changed while the answer travelled
+  // ------------------------------------------------------------- mudou enquanto a resposta viajava
 
-  /** What a notification could have done before the answer was stored. */
+  /** O que uma notificação poderia ter feito antes de a resposta ser guardada. */
   @Test
   void theAnswerIsAppliedAgainToThePaymentAsItIsNow() {
     store.beforeNextUpdate = () -> store.touch();
@@ -481,7 +482,7 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(events).filteredOn("find"::equals).hasSize(3);
   }
 
-  /** The code of the Pix is only in the answer: without it nobody could pay. */
+  /** O código do Pix só existe na resposta: sem ele ninguém conseguiria pagar. */
   @Test
   void theCodeIsStoredEvenWhenThePaymentAlreadyWaitsForThePayer() {
     whileTheProviderAnswers(
@@ -500,7 +501,7 @@ class DefaultCreatePaymentUseCaseTest {
         new ChargeOutcome.InProgress(REFERENCE));
   }
 
-  /** An answer that knows less than what was learned meanwhile takes nothing back. */
+  /** Uma resposta que sabe menos do que se soube nesse meio-tempo não desfaz nada. */
   @ParameterizedTest
   @MethodSource("answersWithoutAFact")
   void anAnswerWithoutAFactDoesNotUndoWhatWasLearnedMeanwhile(ChargeOutcome answer) {
@@ -519,7 +520,10 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(events).filteredOn(event -> event.startsWith("update")).isEmpty();
   }
 
-  /** A confirmation came from asking the provider about the charge: no older answer undoes it. */
+  /**
+   * A confirmação veio de perguntar ao provedor pela cobrança: nenhuma resposta mais velha a
+   * desfaz.
+   */
   @ParameterizedTest
   @MethodSource("everyAnswer")
   void noAnswerChangesAConfirmedPayment(ChargeOutcome answer) {
@@ -550,7 +554,9 @@ class DefaultCreatePaymentUseCaseTest {
             new ChargeOutcome.Declined(Optional.empty())));
   }
 
-  /** The reference is needed even when the payment is over: money may still arrive for it. */
+  /**
+   * A referência é necessária mesmo com o pagamento encerrado: ainda pode chegar dinheiro por ele.
+   */
   @Test
   void aFinishedPaymentStillLearnsItsReference() {
     whileTheProviderAnswers(Payment::cancelVerified);
@@ -562,7 +568,7 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(events).doesNotContain("audit payment.canceled");
   }
 
-  // --------------------------------------------------------------------------------- the stand-ins
+  // ------------------------------------------------------------------------------------- os dublês
 
   private void whileTheProviderAnswers(Function<Payment, Optional<Payment>> change) {
     Function<Payment, ChargeOutcome> answer = provider;
@@ -573,7 +579,7 @@ class DefaultCreatePaymentUseCaseTest {
         };
   }
 
-  /** The same organization, another request. */
+  /** A mesma organização, outra requisição. */
   private void startOver() {
     events.clear();
     asked = null;
@@ -662,7 +668,10 @@ class DefaultCreatePaymentUseCaseTest {
     }
   }
 
-  /** The store's contract on a list: one version per payment, and an update needs the current. */
+  /**
+   * O contrato do repositório sobre uma lista: uma versão por pagamento, e a atualização exige a
+   * atual.
+   */
   private final class InMemoryStore implements PaymentStore {
 
     private final List<StoredPayment> payments = new ArrayList<>();
@@ -738,13 +747,13 @@ class DefaultCreatePaymentUseCaseTest {
       return Optional.of(put(changed, learned.or(current::pixCode)));
     }
 
-    /** Somebody else changes the payment without changing what it says. */
+    /** Outra pessoa muda o pagamento sem mudar o que ele diz. */
     void touch() {
       StoredPayment last = payments.getLast();
       put(last.payment(), last.pixCode());
     }
 
-    /** Somebody else changes the payment. */
+    /** Outra pessoa muda o pagamento. */
     void replace(Payment changed) {
       put(changed, of(changed.id()).pixCode());
     }

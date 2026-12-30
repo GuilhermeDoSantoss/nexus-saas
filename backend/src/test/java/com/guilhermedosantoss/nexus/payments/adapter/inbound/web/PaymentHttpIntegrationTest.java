@@ -40,12 +40,12 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Buying PRO over real HTTP (PAY-03): the browser login, the session cookie, the CSRF token, the
- * tenant resolver, the matrix, the simulated provider and the stored rows behind each answer. Every
- * assertion about the outcome reads the tables back as the superuser.
+ * A compra do PRO por HTTP real (PAY-03): o login pelo navegador, o cookie de sessão, o token CSRF,
+ * o resolvedor de tenant, a matriz, o provedor simulado e as linhas guardadas por trás de cada
+ * resposta. Toda asserção sobre o resultado relê as tabelas com o superusuário.
  *
- * <p>Organization A is on FREE and belongs to Guilherme, with one member of each other role;
- * organization B belongs to someone else.
+ * <p>A organização A está no FREE e pertence a Guilherme, com um membro de cada um dos outros
+ * papéis; a organização B pertence a outra pessoa.
  */
 @IntegrationTest
 @ExtendWith(OutputCaptureExtension.class)
@@ -83,7 +83,7 @@ class PaymentHttpIntegrationTest {
     scenario.grant(b, signIn("estranho"), MembershipRole.OWNER);
   }
 
-  /** What the page needs to show the Pix: the code, the price of the catalog and the deadline. */
+  /** O que a página precisa para mostrar o Pix: o código, o preço do catálogo e o prazo. */
   @Test
   void aPixIsCreatedAndCanBeReadAtItsAddress() throws SQLException {
     Instant before = Instant.now();
@@ -116,9 +116,9 @@ class PaymentHttpIntegrationTest {
   }
 
   /**
-   * The page that waits for the payer only reads (PAY-06): the answer is what is stored, whoever
-   * reads never waits for the provider, and the next question to it comes sooner. A payment that is
-   * over has nobody waiting for it.
+   * A página que espera por quem paga só lê (PAY-06): a resposta é o que está guardado, quem lê
+   * nunca espera o provedor, e a próxima pergunta a ele vem mais cedo. Um pagamento encerrado não
+   * tem ninguém esperando por ele.
    */
   @Test
   void readingAPaymentThatWaitsBringsItsNextCheckForward() throws SQLException {
@@ -141,7 +141,7 @@ class PaymentHttpIntegrationTest {
     assertThat(PaymentFixture.texts(isDue, over.toString())).containsExactly("f");
   }
 
-  /** A card is not known yet: 202, and the address where the result will be. */
+  /** Um cartão ainda não tem resultado: 202, e o endereço onde o resultado estará. */
   @Test
   void aCardIsAcceptedWithoutAResult() throws SQLException {
     HttpResponse<String> response = buy("guilherme", a, "compra-cartao-da-agencia", CREDIT);
@@ -156,7 +156,7 @@ class PaymentHttpIntegrationTest {
     assertThat(PaymentFixture.of(a)).containsExactly("CREDIT_CARD PROCESSING 4990 1");
   }
 
-  /** FR-PAY-02: whatever the page says about the price, the catalog's is charged. */
+  /** FR-PAY-02: diga a página o que disser sobre o preço, cobra-se o do catálogo. */
   @Test
   void aTamperedPriceChangesNothing() throws SQLException {
     HttpResponse<String> response =
@@ -175,7 +175,10 @@ class PaymentHttpIntegrationTest {
     assertThat(PaymentFixture.of(a)).containsExactly("PIX AWAITING_PAYMENT 4990 1");
   }
 
-  /** GOV-19: a request with a card is refused, and the number is in no answer and in no log. */
+  /**
+   * GOV-19: uma requisição com um cartão é recusada, e o número não está em nenhuma resposta nem em
+   * nenhum log.
+   */
   @Test
   void aCardNumberIsRefusedAndNeverRepeated(CapturedOutput output) throws SQLException {
     String number = "4111111111111111";
@@ -195,7 +198,7 @@ class PaymentHttpIntegrationTest {
     assertThat(PaymentFixture.of(a)).isEmpty();
   }
 
-  /** What is missing or unknown is refused before anything is stored. */
+  /** O que falta ou é desconhecido é recusado antes de qualquer coisa ser guardada. */
   @Test
   void anInvalidRequestBuysNothing() throws SQLException {
     assertProblem(
@@ -220,8 +223,8 @@ class PaymentHttpIntegrationTest {
   }
 
   /**
-   * The answer was lost and the page asks again: the same payment, the same status code. The same
-   * key for something else is an error of the client, and no other payment is shown.
+   * A resposta se perdeu e a página pede de novo: o mesmo pagamento, o mesmo código de status. A
+   * mesma chave para outra coisa é um erro do cliente, e nenhum outro pagamento é mostrado.
    */
   @Test
   void aRepeatedRequestIsTheSamePayment() throws SQLException {
@@ -234,13 +237,13 @@ class PaymentHttpIntegrationTest {
         buy("guilherme", a, "compra-repetida-1", CREDIT), 409, "payment.idempotency_key_reused");
     assertThat(PaymentFixture.of(a)).hasSize(1);
 
-    // The key belongs to the organization: another one may use the same.
+    // A chave pertence à organização: outra pode usar a mesma.
     HttpResponse<String> other = buy("estranho", b, "compra-repetida-1", CREDIT);
     assertThat(other.statusCode()).isEqualTo(202);
     assertThat(other.body()).doesNotContain(JSON.readTree(first.body()).get("id").asString());
   }
 
-  /** The conflicts that the page has to explain, each with its own code. */
+  /** Os conflitos que a página precisa explicar, cada um com o próprio código. */
   @Test
   void whatIsInTheWayIsSaid() throws SQLException {
     buy("guilherme", a, "primeira-compra-1", CREDIT);
@@ -256,7 +259,7 @@ class PaymentHttpIntegrationTest {
         .containsExactly("CREDIT_CARD CONFIRMED 4990 0");
   }
 
-  /** FR-PAY-01, FR-PAY-18: only the OWNER buys, and only the OWNER sees what was bought. */
+  /** FR-PAY-01, FR-PAY-18: só o OWNER compra, e só o OWNER vê o que foi comprado. */
   @Test
   void onlyTheOwnerBuysAndReads() throws SQLException {
     String payment =
@@ -284,9 +287,9 @@ class PaymentHttpIntegrationTest {
   }
 
   /**
-   * PAY-10, FR-PAY-11: the history says how, how much, when and how it ended. The code of a Pix
-   * that can still be paid is only at the address of its payment, and nothing here identifies the
-   * charge at the provider or who asked for it.
+   * PAY-10, FR-PAY-11: o histórico diz como, quanto, quando e como terminou. O código de um Pix que
+   * ainda pode ser pago só está no endereço do pagamento dele, e nada aqui identifica a cobrança no
+   * provedor nem quem a pediu.
    */
   @Test
   void theHistoryListsEveryPaymentAndNoCodeThatPays() {
@@ -338,7 +341,7 @@ class PaymentHttpIntegrationTest {
     assertThat(response.body()).doesNotContain("SIM").doesNotContain("compra-");
   }
 
-  /** The history in pages of two, and every cursor that is not of this list refused. */
+  /** O histórico em páginas de dois, e recusado todo cursor que não seja desta lista. */
   @Test
   void theHistoryIsReadInPages() throws SQLException {
     IdentityId owner = people.get("guilherme");
@@ -371,7 +374,7 @@ class PaymentHttpIntegrationTest {
     }
   }
 
-  /** The general trail, which an ADMIN also reads, says nothing about it, not even that it is. */
+  /** A trilha geral, que um ADMIN também lê, não diz nada sobre isso, nem mesmo que existe. */
   @Test
   void theGeneralAuditTrailDoesNotTellAboutPayments() throws SQLException {
     buy("guilherme", a, "compra-fora-da-trilha", PIX);
@@ -388,7 +391,9 @@ class PaymentHttpIntegrationTest {
     }
   }
 
-  /** A payment is found only in its own organization, and nowhere is it said that it exists. */
+  /**
+   * Um pagamento só é encontrado na própria organização, e em lugar nenhum se diz que ele existe.
+   */
   @Test
   void aPaymentOfAnotherOrganizationDoesNotExist() throws SQLException {
     String payment =
@@ -406,7 +411,7 @@ class PaymentHttpIntegrationTest {
     assertThat(PaymentFixture.of(b)).isEmpty();
   }
 
-  /** A suspended organization starts no purchase; who left it does not even see it. */
+  /** Uma organização suspensa não inicia compra; quem saiu dela nem sequer a vê. */
   @Test
   void aSuspendedOrganizationAndAFormerOwnerBuyNothing() throws SQLException {
     TenantAccessScenario.suspend(b);
@@ -419,7 +424,7 @@ class PaymentHttpIntegrationTest {
     assertThat(PaymentFixture.of(b)).isEmpty();
   }
 
-  /** Without a session, without the CSRF token or with the token of an integration: nothing. */
+  /** Sem sessão, sem o token CSRF ou com o token de uma integração: nada. */
   @Test
   void onlyABrowserSessionWithItsTokenBuys() throws Exception {
     Map<String, String> withoutCsrf = headers("compra-sem-csrf-01");
@@ -449,7 +454,7 @@ class PaymentHttpIntegrationTest {
     assertThat(PaymentFixture.of(a)).isEmpty();
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private HttpResponse<String> buy(String person, TenantId tenant, String key, String body) {
     BrowserSession browser = browsers.get(person);

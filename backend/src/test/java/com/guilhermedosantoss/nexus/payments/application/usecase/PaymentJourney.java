@@ -56,10 +56,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * An organization that buys, and time that passes for its payments, on PostgreSQL and as the
- * runtime role: what the tests of the reconciliation and of the treatment by a person share.
- * Everything is real except the provider, which the test controls. The routine that reconciles by
- * itself is off in this context: each test says when a payment is reconciled.
+ * Uma organização que compra, e o tempo que passa para os pagamentos dela, no PostgreSQL e com a
+ * role de runtime: o que os testes da reconciliação e do tratamento por uma pessoa têm em comum.
+ * Tudo é real, menos o provedor, que o teste controla. A rotina que reconcilia sozinha está
+ * desligada neste contexto: cada teste diz quando um pagamento é reconciliado.
  */
 abstract class PaymentJourney {
 
@@ -97,15 +97,15 @@ abstract class PaymentJourney {
     this(PaymentProvider.SIMULATED);
   }
 
-  /** For what depends on which provider the payments were made with. */
+  /** Para o que depende do provedor com que os pagamentos foram feitos. */
   PaymentJourney(PaymentProvider name) {
     this.provider = new ControlledPaymentGateway(name);
   }
 
   /**
-   * The database is shared, and the list of what is due has a limit of its own, whatever the caller
-   * asks for. Enough payments left behind by other tests would fill it: the payment of a test would
-   * be missing from it, and a payment that must not be there would be missing by chance.
+   * O banco é compartilhado, e a lista do que está vencido tem um limite próprio, peça quem chama o
+   * que pedir. Pagamentos demais deixados por outros testes a encheriam: o pagamento de um teste
+   * ficaria de fora, e um pagamento que não pode estar lá ficaria de fora por acaso.
    */
   @BeforeEach
   void nothingElseIsDue() throws SQLException {
@@ -154,7 +154,7 @@ abstract class PaymentJourney {
     owner = owner(a);
   }
 
-  // ---------------------------------------------------------------------------------- the scenario
+  // ------------------------------------------------------------------------------------- o cenário
 
   static DuePayment due(TenantId tenant, PaymentId payment) {
     return new DuePayment(tenant, payment);
@@ -188,7 +188,7 @@ abstract class PaymentJourney {
         new AuthenticatedIdentity(identity, TestIdentityProvider.ISSUER, subject), tenant);
   }
 
-  /** Time passes for the payment, which is due afterwards. */
+  /** O tempo passa para o pagamento, que depois disso está vencido. */
   static void passed(PaymentId payment, Duration time) throws SQLException {
     asIfReplicated(
         "update public.payments set created_at = created_at - make_interval(secs => ?),"
@@ -200,8 +200,8 @@ abstract class PaymentJourney {
   }
 
   /**
-   * One change with the triggers off, to put a record in the past: they refuse, with reason, to
-   * move the dates of what is stored about a payment. Tests only.
+   * Uma mudança com os triggers desligados, para pôr um registro no passado: eles recusam, com
+   * razão, mover as datas do que está guardado sobre um pagamento. Só em testes.
    */
   static void asIfReplicated(String sql, Object... parameters) throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser()) {
@@ -212,7 +212,7 @@ abstract class PaymentJourney {
     }
   }
 
-  /** Due for so long that it comes before any other payment of the test. */
+  /** Vencido há tanto tempo que vem antes de qualquer outro pagamento do teste. */
   static void isDue(PaymentId payment) throws SQLException {
     update(
         "update public.payment_checks set next_check_at = timestamptz '2001-01-01 UTC'"
@@ -226,7 +226,7 @@ abstract class PaymentJourney {
     }
   }
 
-  /** Something has to change: a statement that finds nothing is a mistake of the test. */
+  /** Algo precisa mudar: um comando que não encontra nada é um erro do teste. */
   private static void execute(Connection superuser, String sql, Object... parameters)
       throws SQLException {
     try (PreparedStatement statement = superuser.prepareStatement(sql)) {
@@ -237,7 +237,7 @@ abstract class PaymentJourney {
     }
   }
 
-  /** Bought, paid and active, with the simulated provider answering by itself. */
+  /** Comprado, pago e ativo, com o provedor simulado respondendo por conta própria. */
   PaymentId paid() throws SQLException {
     provider.follow(SimulatedScenario.APPROVED);
     PaymentId payment = buy(PaymentMethod.CREDIT_CARD);
@@ -246,7 +246,7 @@ abstract class PaymentJourney {
     return payment;
   }
 
-  /** A Pix that was given up here for a card that was refused, and whose money came afterwards. */
+  /** Um Pix abandonado aqui por um cartão que foi recusado, e cujo dinheiro chegou depois. */
   PaymentId latePix() throws SQLException {
     provider.follow(SimulatedScenario.APPROVED);
     PaymentId pix = buy(PaymentMethod.PIX);
@@ -257,7 +257,7 @@ abstract class PaymentJourney {
     return pix;
   }
 
-  /** A card whose creation was never answered, hours ago; the provider is still away. */
+  /** Um cartão cuja criação nunca foi respondida, horas atrás; o provedor continua fora. */
   PaymentId lostCard() throws SQLException {
     provider.follow(SimulatedScenario.TIMEOUT);
     PaymentId card = buy(PaymentMethod.CREDIT_CARD);
@@ -265,7 +265,7 @@ abstract class PaymentJourney {
     return card;
   }
 
-  // ------------------------------------------------------------------------------- reading back
+  // -------------------------------------------------------------------------- leitura do resultado
 
   static Optional<Instant> nextCheck(PaymentId payment) throws SQLException {
     return instant("select next_check_at from public.payment_checks where payment_id = ?", payment);
@@ -311,14 +311,14 @@ abstract class PaymentJourney {
         payment.value());
   }
 
-  /** The payments of the PRO periods of {@code tenant}. */
+  /** Os pagamentos dos períodos PRO de {@code tenant}. */
   static List<String> paidPeriods(TenantId tenant) throws SQLException {
     return PaymentFixture.texts(
         "select payment_id from public.subscriptions where tenant_id = ? and plan_code = 'PRO'",
         tenant.value());
   }
 
-  /** What was recorded in A about payments and plans, and by whom. */
+  /** O que foi registrado em A sobre pagamentos e planos, e por quem. */
   List<String> events() throws SQLException {
     return PaymentFixture.texts(
         "select concat_ws(' ', action, actor_kind) from public.audit_events"

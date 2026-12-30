@@ -8,50 +8,53 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * One charge for the paid plan ({@code PAY-01}, ADR-007). Immutable: every change returns a new
- * payment, or nothing when there is nothing to change, so that a repeated or late observation of
- * the provider does not write the payment again.
+ * Uma cobrança pelo plano pago ({@code PAY-01}, ADR-007). Imutável: toda mudança devolve um novo
+ * pagamento, ou nada quando não há o que mudar, para que uma observação repetida ou atrasada do
+ * provedor não escreva o pagamento outra vez.
  *
- * <p><b>Observations and requests are different things.</b> What the provider shows arrives in any
- * order: the notification of a payment may be handled before the answer that created the charge. An
- * observation about a finished payment is therefore no change ({@link #awaitPayer}, {@link
- * #startProcessing}, {@link #decline}, {@link #cancelVerified}, {@link #expire}), with one
- * exception: a refusal or a cancellation of a <em>confirmed</em> payment is not an old message, it
- * is the money leaving, and it is never absorbed in silence. A request of a person ({@link
- * #giveUp}) is answered: when it cannot be done, it is refused.
+ * <p><b>Observações e pedidos são coisas diferentes.</b> O que o provedor mostra chega em qualquer
+ * ordem: a notificação de um pagamento pode ser tratada antes da resposta que criou a cobrança. Uma
+ * observação sobre um pagamento encerrado, portanto, não é mudança ({@link #awaitPayer}, {@link
+ * #startProcessing}, {@link #decline}, {@link #cancelVerified}, {@link #expire}), com uma exceção:
+ * a recusa ou o cancelamento de um pagamento <em>confirmado</em> não é uma mensagem velha, é o
+ * dinheiro saindo, e nunca é absorvido em silêncio. O pedido de uma pessoa ({@link #giveUp}) é
+ * respondido: quando não pode ser atendido, é recusado.
  *
- * <p><b>Invariants kept here.</b>
+ * <p><b>Invariantes protegidas aqui.</b>
  *
  * <ul>
- *   <li>A payment belongs to one organization for life and remembers who asked for it, what was
- *       bought and for how much. None of that changes after it is created.
- *   <li>The status only moves along the transitions of {@link PaymentStatus}. A terminal status is
- *       never left, whatever arrives later and in whatever order.
- *   <li>The only way to {@link PaymentStatus#CONFIRMED} is {@link #settle}, with the exact amount
- *       and currency, shown by the provider for this very payment and this very charge.
- *   <li>Only a Pix waits for the payer and only a Pix expires ({@link
- *       PaymentMethod#waitsForPayer}). It has a deadline from the start, the one asked of the
- *       provider, and the one that counts is the one the provider answers ({@link #awaitPayer}).
- *   <li>A payment is one charge at the provider: once its reference is known, it is never replaced.
- *   <li>A person can only give up a charge that certainly was not paid yet ({@link #giveUp}). A
- *       charge whose result is unknown is closed by what the provider shows, never by a wish.
+ *   <li>Um pagamento pertence a uma organização por toda a vida e lembra quem o pediu, o que foi
+ *       comprado e por quanto. Nada disso muda depois de criado.
+ *   <li>O estado só anda pelas transições de {@link PaymentStatus}. Um estado terminal nunca é
+ *       deixado, chegue o que chegar depois e em qualquer ordem.
+ *   <li>O único caminho para {@link PaymentStatus#CONFIRMED} é {@link #settle}, com o valor e a
+ *       moeda exatos, mostrados pelo provedor para este mesmo pagamento e esta mesma cobrança.
+ *   <li>Só um Pix espera por quem paga e só um Pix expira ({@link PaymentMethod#waitsForPayer}).
+ *       Ele tem um prazo desde o início, o que foi pedido ao provedor, e o que vale é o que o
+ *       provedor responde ({@link #awaitPayer}).
+ *   <li>Um pagamento é uma cobrança no provedor: depois de conhecida, a referência dela nunca é
+ *       trocada.
+ *   <li>Uma pessoa só pode abandonar uma cobrança que com certeza ainda não foi paga ({@link
+ *       #giveUp}). A cobrança de resultado desconhecido é encerrada pelo que o provedor mostra,
+ *       nunca por um desejo.
  * </ul>
  *
- * <p><b>Invariants kept elsewhere, on purpose.</b> Who may ask for a charge (the permission
- * matrix), that an organization has one open charge at a time and that the same request does not
- * create two (constraints of the database, which see every payment and every concurrent request),
- * and that one payment buys one period ({@code entitlements}, in the transaction that confirms).
+ * <p><b>Invariantes protegidas em outro lugar, de propósito.</b> Quem pode pedir uma cobrança (a
+ * matriz de permissões); que uma organização tem uma cobrança aberta por vez e que a mesma
+ * requisição não cria duas (constraints do banco, que enxergam todos os pagamentos e todas as
+ * requisições simultâneas); e que um pagamento compra um período ({@code entitlements}, na
+ * transação que confirma).
  *
- * <p>The data of the payer (document, name, card) is not here because it is never stored ({@code
- * GOV-19}). The instants come from the caller, which reads them from the database clock.
+ * <p>Os dados de quem paga (documento, nome, cartão) não estão aqui porque nunca são guardados
+ * ({@code GOV-19}). Os instantes vêm de quem chama, que os lê do relógio do banco.
  */
 public final class Payment {
 
   /**
-   * How long after its deadline a Pix without payment is taken as unpaid ({@link #unpaidFrom}).
-   * Somebody can pay in the last second, and the provider needs a moment to show it; two minutes
-   * also cover a small difference between its clock and ours. For the organization, which waits to
-   * be able to buy again, they are nothing next to the validity of the code.
+   * Quanto tempo depois do prazo um Pix sem pagamento é dado como não pago ({@link #unpaidFrom}).
+   * Alguém pode pagar no último segundo, e o provedor precisa de um momento para mostrá-lo; dois
+   * minutos também cobrem uma pequena diferença entre o relógio dele e o nosso. Para a organização,
+   * que espera para poder comprar de novo, eles não são nada perto da validade do código.
    */
   static final Duration UNPAID_MARGIN = Duration.ofMinutes(2);
 
@@ -107,10 +110,11 @@ public final class Payment {
   }
 
   /**
-   * A new payment, {@link PaymentStatus#CREATED}, with a fresh identifier. It exists before the
-   * provider is called, so that a failure never leaves a charge there that nobody knows here.
+   * Um pagamento novo, {@link PaymentStatus#CREATED}, com um identificador recém-criado. Ele existe
+   * antes de o provedor ser chamado, para que uma falha nunca deixe lá uma cobrança que ninguém
+   * conhece aqui.
    *
-   * @param expiresAt the deadline to ask of the provider for a Pix; empty for a card
+   * @param expiresAt o prazo a pedir ao provedor para um Pix; vazio para um cartão
    */
   public static Payment create(
       TenantId tenantId,
@@ -130,7 +134,7 @@ public final class Payment {
         null);
   }
 
-  /** A payment as stored; the constructor checks the invariants again. */
+  /** Um pagamento como está guardado; o construtor confere as invariantes outra vez. */
   public static Payment stored(
       TenantId tenantId,
       PaymentId id,
@@ -154,20 +158,19 @@ public final class Payment {
   }
 
   /**
-   * The payment with the reference that the provider gave to its charge, or empty when it already
-   * has it.
+   * O pagamento com a referência que o provedor deu à cobrança dele, ou vazio quando já a tem.
    *
-   * <p>Not a transition, and accepted in every status: when the answer to the creation is lost, the
-   * reference arrives later, with a notification or because a person located the charge, and by
-   * then the payment may even have expired. It is still needed, to ask the provider whether money
-   * arrived.
+   * <p>Não é uma transição, e é aceito em qualquer estado: quando a resposta à criação se perde, a
+   * referência chega depois, com uma notificação ou porque uma pessoa localizou a cobrança, e a
+   * essa altura o pagamento pode até ter expirado. Ela continua necessária, para perguntar ao
+   * provedor se chegou dinheiro.
    *
-   * <p>The caller has checked that the provider shows this payment as the owner of the charge. A
-   * wrong reference bound here cannot confirm the payment, because {@link #settle} checks the owner
-   * again, but it would hide the right one.
+   * <p>Quem chama já conferiu que o provedor mostra este pagamento como dono da cobrança. Uma
+   * referência errada ligada aqui não consegue confirmar o pagamento, porque {@link #settle}
+   * confere o dono de novo, mas esconderia a certa.
    *
-   * @throws IllegalStateException if the payment has another reference. The first one stays; money
-   *     of the other charge goes through {@link #settle}, which reports it
+   * @throws IllegalStateException se o pagamento tem outra referência. A primeira fica; o dinheiro
+   *     da outra cobrança passa por {@link #settle}, que o relata
    */
   public Optional<Payment> identifyAs(ProviderReference reference) {
     Objects.requireNonNull(reference, "reference");
@@ -179,13 +182,13 @@ public final class Payment {
   }
 
   /**
-   * The Pix exists at the provider and waits for the payer; empty when that is already known, or
-   * when the payment is finished.
+   * O Pix existe no provedor e espera por quem paga; vazio quando isso já se sabe, ou quando o
+   * pagamento está encerrado.
    *
-   * @param deadline until when the provider says that it can be paid. It replaces the one that was
-   *     asked for: with a shorter deadline here, the organization would be free to start another
-   *     charge while the code of this one could still be paid
-   * @throws IllegalStateException for a card, or for a Pix whose reference is not known
+   * @param deadline até quando o provedor diz que ele pode ser pago. Substitui o prazo pedido: com
+   *     um prazo menor aqui, a organização ficaria livre para iniciar outra cobrança enquanto o
+   *     código desta ainda pudesse ser pago
+   * @throws IllegalStateException para um cartão, ou para um Pix cuja referência não é conhecida
    */
   public Optional<Payment> awaitPayer(Instant deadline) {
     Objects.requireNonNull(deadline, "deadline");
@@ -199,48 +202,48 @@ public final class Payment {
   }
 
   /**
-   * The result is not known yet, or not known any more; empty when that is already so, or when the
-   * payment is finished. Until the result is known, the organization cannot start another charge:
-   * the alternative would be to charge twice.
+   * O resultado ainda não é conhecido, ou deixou de ser; vazio quando isso já é assim, ou quando o
+   * pagamento está encerrado. Até que se saiba o resultado, a organização não pode iniciar outra
+   * cobrança: a alternativa seria cobrar duas vezes.
    */
   public Optional<Payment> startProcessing() {
     return observe(PaymentStatus.PROCESSING);
   }
 
   /**
-   * The provider or the bank refused the charge; empty when the payment was already closed without
-   * money.
+   * O provedor ou o banco recusou a cobrança; vazio quando o pagamento já tinha sido encerrado sem
+   * dinheiro.
    *
-   * @throws InvalidPaymentTransitionException if the payment is confirmed
+   * @throws InvalidPaymentTransitionException se o pagamento está confirmado
    */
   public Optional<Payment> decline() {
     return observe(PaymentStatus.DECLINED);
   }
 
   /**
-   * The provider shows the charge as canceled, or it is proven that it was never made there; empty
-   * when the payment was already closed without money, which is what happens when the provider
-   * cancels a Pix that already expired here.
+   * O provedor mostra a cobrança como cancelada, ou está provado que ela nunca foi feita lá; vazio
+   * quando o pagamento já tinha sido encerrado sem dinheiro, que é o que ocorre quando o provedor
+   * cancela um Pix que já expirou aqui.
    *
-   * <p>Never the answer to a doubt: a charge whose result is unknown may have been paid, and
-   * closing it frees the organization to start another one.
+   * <p>Nunca é a resposta a uma dúvida: uma cobrança de resultado desconhecido pode ter sido paga,
+   * e encerrá-la libera a organização para iniciar outra.
    *
-   * @throws InvalidPaymentTransitionException if the payment is confirmed: that is a reversal, with
-   *     a treatment of its own (ADR-012)
+   * @throws InvalidPaymentTransitionException se o pagamento está confirmado: isso é um estorno,
+   *     com tratamento próprio (ADR-012)
    */
   public Optional<Payment> cancelVerified() {
     return observe(PaymentStatus.CANCELED);
   }
 
   /**
-   * The organization does not want this charge any more; empty when it is already canceled.
+   * A organização não quer mais esta cobrança; vazio quando ela já está cancelada.
    *
-   * <p>Only a Pix that waits for the payer can be given up. With any other status the result is
-   * either known or unknown, and neither is changed by wanting it: a card in {@link
-   * PaymentStatus#PROCESSING} given up here and charged there would be paid twice. The code of the
-   * Pix may still be paid at the provider; {@link #settle} then reports the money as late.
+   * <p>Só um Pix que espera por quem paga pode ser abandonado. Em qualquer outro estado o resultado
+   * é conhecido ou desconhecido, e nenhum dos dois muda por vontade: um cartão em {@link
+   * PaymentStatus#PROCESSING} abandonado aqui e cobrado lá seria pago duas vezes. O código do Pix
+   * ainda pode ser pago no provedor; {@link #settle} relata então o dinheiro como atrasado.
    *
-   * @throws InvalidPaymentTransitionException if the payment is not waiting for the payer
+   * @throws InvalidPaymentTransitionException se o pagamento não está esperando por quem paga
    */
   public Optional<Payment> giveUp() {
     if (status == PaymentStatus.CANCELED) {
@@ -253,17 +256,16 @@ public final class Payment {
   }
 
   /**
-   * The deadline passed without payment; empty when the payment is already finished.
+   * O prazo passou sem pagamento; vazio quando o pagamento já está encerrado.
    *
-   * <p>The clock alone does not know whether the Pix was paid. When the reference is known, the
-   * caller asks the provider first, and only expires what the provider does not show as paid;
-   * otherwise money that arrived in time would be reported as late. Unless the provider itself says
-   * that the charge is over, the caller also waits for {@link #unpaidFrom}.
+   * <p>O relógio sozinho não sabe se o Pix foi pago. Quando a referência é conhecida, quem chama
+   * pergunta antes ao provedor e só expira o que ele não mostra como pago; do contrário, um
+   * dinheiro que chegou a tempo seria relatado como atrasado. A menos que o próprio provedor diga
+   * que a cobrança terminou, quem chama também espera por {@link #unpaidFrom}.
    *
-   * @param now the current instant, which must not be before the deadline: until then the payer can
-   *     still pay
-   * @throws InvalidPaymentTransitionException if the payment never heard from the provider
-   * @throws IllegalStateException for a card that is not finished, or before the deadline
+   * @param now o instante atual, que não pode ser anterior ao prazo: até lá ainda se pode pagar
+   * @throws InvalidPaymentTransitionException se o pagamento nunca teve notícia do provedor
+   * @throws IllegalStateException para um cartão que não está encerrado, ou antes do prazo
    */
   public Optional<Payment> expire(Instant now) {
     Objects.requireNonNull(now, "now");
@@ -273,32 +275,33 @@ public final class Payment {
   }
 
   /**
-   * Compares the money that the provider shows as received with this charge, and says what it does
-   * to the payment ({@link Settlement}). This is the only way to a confirmed payment.
+   * Compara o dinheiro que o provedor mostra como recebido com esta cobrança, e diz o que ele faz
+   * ao pagamento ({@link Settlement}). É o único caminho para um pagamento confirmado.
    *
-   * <p>Money of a second charge made for this same payment is reported before anything else,
-   * whatever the status and the amount: it happens when the creation is repeated and the provider
-   * makes two charges, and the one that is not ours to follow has to go back.
+   * <p>O dinheiro de uma segunda cobrança feita para este mesmo pagamento é relatado antes de
+   * qualquer outra coisa, sejam quais forem o estado e o valor: isso ocorre quando a criação é
+   * repetida e o provedor faz duas cobranças, e a que não nos cabe acompanhar precisa voltar.
    *
-   * <p>Money for a charge closed without payment is late whatever its amount, because none of it
-   * will buy anything. For the others the amount must be the exact price: less is not a payment,
-   * and more is somebody's money that has to go back. A payment already confirmed is compared too,
-   * so that a provider that starts showing another amount is noticed instead of being taken for a
-   * repetition.
+   * <p>O dinheiro de uma cobrança encerrada sem pagamento é atrasado seja qual for o valor, porque
+   * nada dele vai comprar coisa alguma. Para as demais, o valor precisa ser o preço exato: menos
+   * não é um pagamento, e mais é o dinheiro de alguém que precisa voltar. Um pagamento já
+   * confirmado também é comparado, para que um provedor que passe a mostrar outro valor seja notado
+   * em vez de ser tomado por repetição.
    *
-   * <p>A charge that is still open here is confirmed even after its deadline: the provider accepted
-   * the money, and the deadline exists to stop waiting, not to refuse it.
+   * <p>Uma cobrança que ainda está aberta aqui é confirmada mesmo depois do prazo: o provedor
+   * aceitou o dinheiro, e o prazo existe para parar de esperar, não para recusá-lo.
    *
-   * <p>The caller registers what it heard before settling, in the same transaction: the reference
-   * ({@link #identifyAs}) and, for a payment that is still {@link PaymentStatus#CREATED} because
-   * the notification came before the answer, {@link #startProcessing}. The exceptions below are
-   * defects of the caller, not situations of the customer.
+   * <p>Quem chama registra o que ouviu antes de liquidar, na mesma transação: a referência ({@link
+   * #identifyAs}) e, para um pagamento que ainda está {@link PaymentStatus#CREATED} porque a
+   * notificação chegou antes da resposta, {@link #startProcessing}. As exceções abaixo são defeitos
+   * de quem chama, não situações do cliente.
    *
-   * @param received what the provider showed, when asked about the charge
-   * @param now the instant of the confirmation, when the period bought begins
-   * @throws InvalidPaymentTransitionException if the payment is still {@link PaymentStatus#CREATED}
-   * @throws IllegalArgumentException if the money is of another payment
-   * @throws IllegalStateException if the reference of this payment is not known
+   * @param received o que o provedor mostrou, quando perguntado sobre a cobrança
+   * @param now o instante da confirmação, quando começa o período comprado
+   * @throws InvalidPaymentTransitionException se o pagamento ainda está {@link
+   *     PaymentStatus#CREATED}
+   * @throws IllegalArgumentException se o dinheiro é de outro pagamento
+   * @throws IllegalStateException se a referência deste pagamento não é conhecida
    */
   public Settlement settle(ReceivedMoney received, Instant now) {
     Objects.requireNonNull(received, "received");
@@ -327,8 +330,8 @@ public final class Payment {
   }
 
   /**
-   * Takes an observation along the state machine. Private: every caller says what was seen, and a
-   * confirmation can only be asked for with the money in hand.
+   * Leva uma observação pela máquina de estados. Privado: cada chamador diz o que foi visto, e uma
+   * confirmação só pode ser pedida com o dinheiro em mãos.
    */
   private Optional<Payment> observe(PaymentStatus next) {
     boolean moneyLeaving =
@@ -343,7 +346,7 @@ public final class Payment {
     return Optional.of(with(next, expiresAt, providerReference, confirmedAt));
   }
 
-  /** The same purchase; only what the life of a charge changes is a parameter. */
+  /** A mesma compra; só o que a vida de uma cobrança muda é parâmetro. */
   private Payment with(
       PaymentStatus newStatus,
       Instant newExpiresAt,
@@ -369,7 +372,7 @@ public final class Payment {
     return id;
   }
 
-  /** The person who asked for the charge, an OWNER at that moment. */
+  /** A pessoa que pediu a cobrança, um OWNER naquele momento. */
   public IdentityId requestedBy() {
     return requestedBy;
   }
@@ -386,25 +389,29 @@ public final class Payment {
     return status;
   }
 
-  /** Until when a Pix can be paid; empty for a card. */
+  /** Até quando um Pix pode ser pago; vazio para um cartão. */
   public Optional<Instant> expiresAt() {
     return Optional.ofNullable(expiresAt);
   }
 
   /**
-   * From when a Pix that is not shown as paid can be given as unpaid: its deadline and a margin.
-   * Empty for a card, which no passage of time closes: it may have been charged.
+   * A partir de quando um Pix que não aparece como pago pode ser dado como não pago: o prazo dele e
+   * uma margem. Vazio para um cartão, que nenhuma passagem de tempo encerra: ele pode ter sido
+   * cobrado.
    */
   public Optional<Instant> unpaidFrom() {
     return expiresAt().map(deadline -> deadline.plus(UNPAID_MARGIN));
   }
 
-  /** The charge at the provider; empty until the provider is heard. */
+  /** A cobrança no provedor; vazio até que se tenha notícia dele. */
   public Optional<ProviderReference> providerReference() {
     return Optional.ofNullable(providerReference);
   }
 
-  /** When the payment was confirmed; empty unless it is {@link PaymentStatus#CONFIRMED}. */
+  /**
+   * Quando o pagamento foi confirmado; vazio a menos que ele esteja {@link
+   * PaymentStatus#CONFIRMED}.
+   */
   public Optional<Instant> confirmedAt() {
     return Optional.ofNullable(confirmedAt);
   }

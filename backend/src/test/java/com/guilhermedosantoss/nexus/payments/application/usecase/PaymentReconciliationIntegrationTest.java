@@ -39,21 +39,21 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * The reconciliation on PostgreSQL, as the runtime role (PAY-06): who takes a check when several
- * workers want it, what is left behind by one that stops halfway, how a payment without an outcome
- * ends, and what each payment is waiting for afterwards. Everything is real except the provider,
- * which the test controls. The routine that does this by itself is off in this context: each test
- * says when a payment is reconciled.
+ * A reconciliação no PostgreSQL, com a role de runtime (PAY-06): quem fica com uma verificação
+ * quando vários workers a querem, o que deixa para trás um que para no meio, como termina um
+ * pagamento sem resultado e o que cada pagamento passa a esperar depois. Tudo é real, menos o
+ * provedor, que o teste controla. A rotina que faz isto sozinha está desligada neste contexto: cada
+ * teste diz quando um pagamento é reconciliado.
  *
- * <p>The database is shared with the other tests. What they left behind is taken out of the list of
- * what is due before each test here, because that list has a limit.
+ * <p>O banco é compartilhado com os outros testes. O que eles deixaram é retirado da lista do que
+ * está vencido antes de cada teste daqui, porque essa lista tem um limite.
  */
 @IntegrationTest
 class PaymentReconciliationIntegrationTest extends PaymentJourney {
 
-  // ------------------------------------------------------------------------------ what is due when
+  // ---------------------------------------------------------------------------- o que vence quando
 
-  /** By then the request that created it has ended, and the payer may have paid. */
+  /** A essa altura a requisição que o criou já terminou, e quem paga pode ter pagado. */
   @Test
   void aPaymentIsBornWithItsFirstCheckAMinuteLater() throws SQLException {
     PaymentId payment = buy(PaymentMethod.PIX);
@@ -66,7 +66,10 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
     assertThat(asked).hasValue(0);
   }
 
-  /** Of every organization, the longest wait first, and never more than a round can treat. */
+  /**
+   * De todas as organizações, a espera mais longa primeiro, e nunca mais do que uma rodada consegue
+   * tratar.
+   */
   @Test
   void whatIsDueComesInTheOrderOfTheWaitAndWithinALimit() throws SQLException {
     TenantId b = plans.organizationOnFree("Outra organização");
@@ -77,7 +80,7 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
       TenantId tenant = even ? a : b;
       IdentityId buyer = even ? owner.context().identityId() : ownerOfB;
       PaymentId payment = new PaymentId(PaymentFixture.declined(tenant, buyer));
-      // One second apart, so that the order of the wait is known.
+      // Com um segundo entre eles, para que a ordem da espera seja conhecida.
       update(
           "update public.payment_checks set next_check_at = timestamptz '2000-01-01 UTC'"
               + " + make_interval(secs => ?) where payment_id = ?",
@@ -99,9 +102,9 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
     }
   }
 
-  // --------------------------------------------------------------------------------- money comes
+  // ------------------------------------------------------------------------------ o dinheiro chega
 
-  /** Nobody of the organization is there, and it may even be suspended. */
+  /** Ninguém da organização está presente, e ela pode até estar suspensa. */
   @ParameterizedTest
   @EnumSource(PaymentMethod.class)
   void aDuePaymentThatWasPaidActivatesProAndIsNotAskedAboutAgain(PaymentMethod method)
@@ -123,9 +126,9 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
     assertThat(asked).hasValue(1);
   }
 
-  // ------------------------------------------------------------------------------- several workers
+  // -------------------------------------------------------------------------------- vários workers
 
-  /** Several instances of the application were told the same payment. One of them asks. */
+  /** Várias instâncias da aplicação receberam o mesmo pagamento. Uma delas pergunta. */
   @RepeatedTest(5)
   void twelveWorkersAreOneQuestion() throws Exception {
     PaymentId payment = buy(PaymentMethod.PIX);
@@ -139,7 +142,10 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
     assertThat(paidPeriods(a)).hasSize(1);
   }
 
-  /** Whoever arrives while the check is being taken goes on, instead of waiting for its end. */
+  /**
+   * Quem chega enquanto a verificação está sendo assumida segue adiante, em vez de esperar o fim
+   * dela.
+   */
   @Test
   void aCheckBeingTakenIsNotWaitedFor() throws Exception {
     PaymentId payment = buy(PaymentMethod.PIX);
@@ -176,8 +182,8 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * A worker so slow that the next check came before its answer: both have the same money in hand,
-   * and the locks of the confirmation leave one period.
+   * Um worker tão lento que a verificação seguinte chegou antes da resposta dele: os dois têm o
+   * mesmo dinheiro em mãos, e os locks da confirmação deixam um único período.
    */
   @Test
   void anAnswerThatArrivesAfterTheNextCheckActivatesNothingTwice() throws Exception {
@@ -209,7 +215,7 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
     assertThat(events()).containsOnlyOnce("payment.confirmed SYSTEM");
   }
 
-  /** It stopped between asking and storing the answer. Nothing has to be released or repaired. */
+  /** Parou entre perguntar e guardar a resposta. Nada precisa ser liberado nem consertado. */
   @Test
   void aWorkerThatStopsHalfwayOnlyDelaysThePayment() throws SQLException {
     PaymentId payment = buy(PaymentMethod.PIX);
@@ -235,8 +241,9 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
   }
 
   /**
-   * The payment cannot be read, so its check could not be taken and nothing of it was stored. It
-   * still loses its place in the queue: otherwise a few like it would fill every round.
+   * O pagamento não pode ser lido, então a verificação dele não pôde ser assumida e nada dela foi
+   * guardado. Mesmo assim ele perde o lugar na fila: do contrário, uns poucos como ele encheriam
+   * todas as rodadas.
    */
   @Test
   void aPaymentThatCannotBeReadDoesNotStayAheadOfTheOthers() throws SQLException {
@@ -269,7 +276,7 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
     assertThat(checks.due(100)).doesNotContain(due(a, payment));
   }
 
-  /** Another worker took it meanwhile, and what that one wrote down stands. */
+  /** Outro worker a assumiu nesse meio-tempo, e o que ele anotou permanece. */
   @Test
   void puttingOffDoesNotTouchACheckThatIsNoLongerDue() throws SQLException {
     PaymentId payment = buy(PaymentMethod.PIX);
@@ -281,9 +288,9 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
     assertThat(nextCheck(payment)).contains(scheduled);
   }
 
-  // ------------------------------------------------------------------------------------ no money
+  // ---------------------------------------------------------------------------------- sem dinheiro
 
-  /** Two minutes after the deadline and still unpaid: the organization can buy again. */
+  /** Dois minutos depois do prazo e ainda sem pagamento: a organização pode comprar de novo. */
   @Test
   void aPixThatNobodyPaidExpiresAndFreesTheOrganization() throws SQLException {
     provider.whenAskedAbout(ChargeObservation.Pending::new);
@@ -305,7 +312,9 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
         .containsExactly("PIX EXPIRED 4990 2", "CREDIT_CARD PROCESSING 4990 1");
   }
 
-  /** The code to pay was in the answer that was lost: the clock is enough, and nobody is asked. */
+  /**
+   * O código para pagar estava na resposta que se perdeu: o relógio basta, e ninguém é consultado.
+   */
   @Test
   void aPixWhoseAnswerWasLostExpiresByTheClock() throws SQLException {
     provider.follow(SimulatedScenario.TIMEOUT);
@@ -323,7 +332,7 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
     assertThat(asked).hasValue(0);
   }
 
-  /** It may have been charged. It is asked about for ever and closed by nobody but a person. */
+  /** Pode ter sido cobrado. Pergunta-se por ele para sempre, e só uma pessoa o encerra. */
   @Test
   void aCardWhoseAnswerWasLostIsNeverClosedByTime() throws SQLException {
     provider.follow(SimulatedScenario.TIMEOUT);
@@ -337,9 +346,9 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
         .isCloseTo(Instant.now().plus(Duration.ofHours(1)), within(10, ChronoUnit.SECONDS));
   }
 
-  // ---------------------------------------------------------------------------------- late money
+  // ----------------------------------------------------------------------------- dinheiro atrasado
 
-  /** Given up here for a card that was refused, and paid afterwards: somebody has to hear of it. */
+  /** Abandonado aqui por um cartão que foi recusado, e pago depois: alguém precisa saber. */
   @Test
   void aPixPaidAfterItWasGivenUpIsFoundAndActivatesNothing() throws SQLException {
     PaymentId pix = buy(PaymentMethod.PIX);
@@ -358,7 +367,7 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
     assertThat(paidPeriods(a)).isEmpty();
   }
 
-  /** One day after the deadline, and only after an answer. */
+  /** Um dia depois do prazo, e só depois de uma resposta. */
   @Test
   void theWatchOverAnUnpaidPixEndsWithItsLastAnswer() throws SQLException {
     PaymentId pix = buy(PaymentMethod.PIX);
@@ -376,9 +385,9 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
     assertThat(nextCheck(pix)).isEmpty();
   }
 
-  // ------------------------------------------------------------------------------ somebody waits
+  // ------------------------------------------------------------------------- alguém está esperando
 
-  /** However often it is read, the provider is asked at most once in every pause. */
+  /** Por mais que seja lido, o provedor é consultado no máximo uma vez a cada pausa. */
   @Test
   void somebodyWaitingBringsTheNextCheckForwardAndNeverPostponesIt() throws SQLException {
     PaymentId payment = buy(PaymentMethod.PIX);
@@ -409,9 +418,9 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
     assertThat(nextCheck(payment)).as("nothing else to find out").isEmpty();
   }
 
-  // ------------------------------------------------------------------------------------- isolation
+  // ------------------------------------------------------------------------------------ isolamento
 
-  /** Two identifiers that do not belong together, as if the list had been tampered with. */
+  /** Dois identificadores que não são um do outro, como se a lista tivesse sido adulterada. */
   @Test
   void aCheckIsOnlyTakenInTheOrganizationOfItsPayment() throws SQLException {
     TenantId b = plans.organizationOnFree("Outra organização");
@@ -425,7 +434,7 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
 
     assertThat(nextCheck(ofB)).contains(before);
     assertThat(asked).hasValue(0);
-    // Outside a transaction of that organization there is no question at all.
+    // Fora de uma transação daquela organização, não existe pergunta nenhuma.
     assertThatThrownBy(() -> checks.take(b, ofB))
         .isInstanceOf(TenantTransactionViolationException.class);
     assertThatThrownBy(() -> transactions.execute(owner.context(), () -> checks.take(b, ofB)))

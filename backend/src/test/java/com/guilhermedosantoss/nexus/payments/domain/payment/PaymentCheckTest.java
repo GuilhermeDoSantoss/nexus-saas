@@ -18,8 +18,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * When the provider is asked again (PAY-06): the wait that grows with the payment, the two moments
- * that it does not pass over, and the payments that are not asked about any more.
+ * Quando o provedor é consultado de novo (PAY-06): a espera que cresce com o pagamento, os dois
+ * momentos que ela não ultrapassa e os pagamentos sobre os quais não se pergunta mais.
  */
 class PaymentCheckTest {
 
@@ -27,7 +27,7 @@ class PaymentCheckTest {
   private static final Instant DEADLINE = Instant.parse("2026-12-29T12:30:00Z");
   private static final ProviderReference REFERENCE = new ProviderReference("ORDER-1");
 
-  /** The whole life of a Pix that nobody pays, from the first check to the last look. */
+  /** A vida inteira de um Pix que ninguém paga, da primeira verificação ao último olhar. */
   @Test
   void aPixThatNobodyPaysIsAskedAboutAFewTimesAndThenForgotten() {
     List<String> asked = new ArrayList<>();
@@ -50,9 +50,9 @@ class PaymentCheckTest {
             "2026-12-29T12:04:00Z",
             "2026-12-29T12:08:00Z",
             "2026-12-29T12:16:00Z",
-            // Two minutes after the deadline: it expires, and the organization can buy again.
+            // Dois minutos depois do prazo: ele expira, e a organização pode comprar de novo.
             "2026-12-29T12:32:00Z",
-            // From here on only money that was late can be found, and once an hour is enough.
+            // Daqui em diante só se pode encontrar dinheiro atrasado, e uma vez por hora basta.
             "2026-12-29T13:04:00Z",
             "2026-12-29T14:04:00Z",
             "2026-12-29T15:04:00Z")
@@ -60,7 +60,9 @@ class PaymentCheckTest {
         .hasSize(31);
   }
 
-  /** No outcome means that somebody cannot buy, so it is asked about for as long as it takes. */
+  /**
+   * Sem resultado, alguém está impedido de comprar, então se pergunta por quanto tempo for preciso.
+   */
   @ParameterizedTest
   @CsvSource({
     "PT0S,   PT1M",
@@ -81,7 +83,7 @@ class PaymentCheckTest {
     }
   }
 
-  /** The database may tell a time before the one it wrote, if its clock is corrected. */
+  /** O banco pode informar uma hora anterior à que escreveu, se o relógio dele for corrigido. */
   @Test
   void aClockThatWentBackStillWaitsAMinute() {
     Instant now = CREATED_AT.minusSeconds(3600);
@@ -90,7 +92,9 @@ class PaymentCheckTest {
         .contains(new PaymentCheck(now.plusSeconds(60), false));
   }
 
-  /** The organization waits for this moment to buy again, so the doubling does not pass over it. */
+  /**
+   * A organização espera este momento para comprar de novo, então a duplicação não o ultrapassa.
+   */
   @Test
   void anOpenPixIsAskedAboutAsSoonAsItCanBeGivenAsUnpaid() {
     Instant unpaidFrom = DEADLINE.plus(Payment.UNPAID_MARGIN);
@@ -104,7 +108,7 @@ class PaymentCheckTest {
         .isEqualTo(unpaidFrom.plus(Duration.ofMinutes(32)));
   }
 
-  /** A Pix given up may still be paid until its deadline, and the provider may show it later. */
+  /** Um Pix abandonado ainda pode ser pago até o prazo dele, e o provedor pode mostrá-lo depois. */
   @ParameterizedTest
   @EnumSource(
       value = PaymentStatus.class,
@@ -140,8 +144,8 @@ class PaymentCheckTest {
   }
 
   /**
-   * The organization gave the payment up, and a person found the charge later (GOV-39). Whatever
-   * the method is: what is watched is the charge, and not the deadline of the payer.
+   * A organização abandonou o pagamento, e uma pessoa localizou a cobrança depois (GOV-39). Seja
+   * qual for o método: o que se vigia é a cobrança, e não o prazo de quem paga.
    */
   @ParameterizedTest
   @EnumSource(PaymentMethod.class)
@@ -165,7 +169,7 @@ class PaymentCheckTest {
     }
   }
 
-  /** After hours without an answer it was asked about once an hour; now there is something new. */
+  /** Depois de horas sem resposta, perguntava-se uma vez por hora; agora há algo novo. */
   @Test
   void anOpenPaymentIsAskedAboutSoonAgainWhenItsChargeIsLocated() {
     Instant located = CREATED_AT.plus(Duration.ofDays(9));
@@ -182,7 +186,10 @@ class PaymentCheckTest {
         .contains(new PaymentCheck(located.plus(Duration.ofHours(49)), false));
   }
 
-  /** The money was seen at the provider after our last look, or for a card that was refused. */
+  /**
+   * O dinheiro foi visto no provedor depois do nosso último olhar, ou para um cartão que foi
+   * recusado.
+   */
   @Test
   void aPersonCanHaveAKnownChargeLookedAtAgain() {
     Instant asked = CREATED_AT.plus(Duration.ofDays(9));
@@ -204,7 +211,7 @@ class PaymentCheckTest {
     }
   }
 
-  /** The organization changed its mind at once, and the code can still be paid for a while. */
+  /** A organização mudou de ideia na hora, e o código ainda pode ser pago por um tempo. */
   @Test
   void lookingAgainBeforeTheDeadlineDoesNotShortenTheWatch() {
     Payment givenUp = payment(PaymentMethod.PIX, PaymentStatus.CANCELED, Optional.of(REFERENCE));
@@ -216,8 +223,8 @@ class PaymentCheckTest {
   }
 
   /**
-   * The provider said that something happened to the charge (PAY-05). It is asked about whatever
-   * the payment is, confirmed included, and one answer is enough.
+   * O provedor disse que algo aconteceu com a cobrança (PAY-05). Pergunta-se por ela seja qual for
+   * o pagamento, inclusive confirmado, e uma resposta basta.
    */
   @ParameterizedTest
   @EnumSource(PaymentMethod.class)
@@ -230,7 +237,7 @@ class PaymentCheckTest {
       }
       for (Optional<ProviderReference> known : List.of(Optional.of(REFERENCE), noReference())) {
         if (over == PaymentStatus.CONFIRMED && known.isEmpty()) {
-          continue; // Money is always of a charge: such a payment does not exist.
+          continue; // Dinheiro é sempre de uma cobrança: um pagamento assim não existe.
         }
         Payment finished = payment(method, over, known);
         PaymentCheck.Since since = since(Optional.empty(), Optional.of(announced));
@@ -245,7 +252,7 @@ class PaymentCheckTest {
     }
   }
 
-  /** The watch for late money is about the payment, and an announcement does not replace it. */
+  /** A vigia por dinheiro atrasado é sobre o pagamento, e um anúncio não a substitui. */
   @Test
   void anAnnouncementDoesNotEndTheWatchOfAPixThatIsOver() {
     Payment expired = payment(PaymentMethod.PIX, PaymentStatus.EXPIRED, Optional.of(REFERENCE));
@@ -259,7 +266,10 @@ class PaymentCheckTest {
         .contains(new PaymentCheck(lastLook, false));
   }
 
-  /** After hours it was asked about once an hour; what was just announced is answered soon. */
+  /**
+   * Depois de horas, perguntava-se uma vez por hora; o que acabou de ser anunciado é respondido
+   * logo.
+   */
   @Test
   void anOpenPaymentIsAskedAboutSoonAgainWhenItsChargeIsAnnounced() {
     Payment open = payment(PaymentMethod.CREDIT_CARD, PaymentStatus.PROCESSING, noReference());
@@ -269,7 +279,7 @@ class PaymentCheckTest {
         .contains(new PaymentCheck(announced.plusSeconds(60), false));
   }
 
-  /** Of the two, the one that was said last is the one that may be answered soon. */
+  /** Dos dois, o que foi dito por último é o que pode ser respondido logo. */
   @Test
   void theNewestReasonToAskIsTheOneThatCounts() {
     Payment open = payment(PaymentMethod.CREDIT_CARD, PaymentStatus.PROCESSING, noReference());
@@ -288,7 +298,7 @@ class PaymentCheckTest {
     return Optional.empty();
   }
 
-  /** A card is never waiting for a payer, and never expires. */
+  /** Um cartão nunca espera por quem paga, e nunca expira. */
   private static List<PaymentStatus> statusesOf(PaymentMethod method) {
     return Arrays.stream(PaymentStatus.values())
         .filter(status ->

@@ -5,15 +5,15 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The organization has a charge whose result nobody knows yet, or that changed while this request
- * was looking at it (ADR-007, section 5). Another one could charge twice, so it is refused until
- * the first has a result. Answered as {@code 409}; nothing was charged by this request.
+ * A organização tem uma cobrança cujo resultado ninguém sabe ainda, ou que mudou enquanto esta
+ * requisição a lia (ADR-007, seção 5). Outra poderia cobrar duas vezes, então é recusada até que a
+ * primeira tenha um resultado. Respondida como {@code 409}; nada foi cobrado por esta requisição.
  */
 public final class PaymentInProgressException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("payment.in_progress");
 
   public PaymentInProgressException() {
