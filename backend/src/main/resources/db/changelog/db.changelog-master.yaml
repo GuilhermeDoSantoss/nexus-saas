@@ -75,3 +75,5 @@ databaseChangeLog:
       file: db/changelog/payments/payment-treatments.sql
   - include:
       file: db/changelog/entitlements/plan-expiration.sql
+  - include:
+      file: db/changelog/payments/payment-history.sql

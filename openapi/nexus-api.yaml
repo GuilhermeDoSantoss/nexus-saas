@@ -4597,6 +4597,277 @@ paths:
       tags:
       - Membros
   /app/api/v1/organizations/{tenantId}/payments:
+    get:
+      description: "Somente OWNER. Mais recentes primeiro. O desfecho de um pagamento\
+        \ não muda, então `divergences` e `reversals` dizem o que o `status` sozinho\
+        \ não diz. Em `divergences`, o dinheiro que chegou e não comprou nada, com\
+        \ o que foi feito dele. Em `reversals`, o dinheiro devolvido ou contestado\
+        \ de um pagamento que comprou um período e continua `CONFIRMED`. **Um pagamento\
+        \ `CONFIRMED` com a divergência `DUPLICATE_PAYMENT` não iniciou período:**\
+        \ o PRO já estava em vigor, e a devolução dele aparece na própria divergê\
+        ncia. As duas listas costumam vir vazias. O código de um Pix não vem aqui:\
+        \ para retomar uma cobrança em aberto, leia o pagamento pelo `id`."
+      operationId: listPayments
+      parameters:
+      - description: "Itens por página, de 1 a 100."
+        in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      - description: Cursor opaco do `nextCursor` da página anterior.
+        in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              example:
+                items:
+                - id: 5f2d7c1e-8a4b-4c3d-9e6f-1a2b3c4d5e6f
+                  plan: PRO
+                  method: PIX
+                  status: EXPIRED
+                  amountCents: 4990
+                  currency: BRL
+                  periodDays: 30
+                  createdAt: 2026-12-29T14:30:00Z
+                  expiresAt: 2026-12-29T15:00:00Z
+                  confirmedAt: null
+                  divergences:
+                  - reason: LATE_PAYMENT
+                    amountCents: 4990
+                    currency: BRL
+                    detectedAt: 2026-12-29T15:04:10Z
+                    outcome: MONEY_RETURNED
+                    treatedAt: 2026-12-29T18:20:00Z
+                  reversals: []
+                nextCursor: null
+              schema:
+                $ref: "#/components/schemas/PaymentPageResponse"
+          description: Uma página do histórico
+        "400":
+          content:
+            application/problem+json:
+              examples:
+                payment.invalid_cursor:
+                  summary: payment.invalid_cursor
+                  value:
+                    code: payment.invalid_cursor
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+                request.invalid_parameter:
+                  summary: request.invalid_parameter
+                  value:
+                    code: request.invalid_parameter
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+                request.validation_failed:
+                  summary: request.validation_failed
+                  value:
+                    code: request.validation_failed
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    details:
+                    - code: Size
+                      field: name
+                      message: size must be between 1 and 150
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 400
+                    title: Validation failed
+                    type: /problems/validation-failed
+                tenant.invalid_identifier:
+                  summary: tenant.invalid_identifier
+                  value:
+                    code: tenant.invalid_identifier
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Requisição inválida. Códigos: `payment.invalid_cursor` `request.invalid_parameter`\
+            \ `request.validation_failed` `tenant.invalid_identifier`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - payment.invalid_cursor
+          - request.invalid_parameter
+          - request.validation_failed
+          - tenant.invalid_identifier
+        "401":
+          content:
+            application/problem+json:
+              examples:
+                auth.authentication_required:
+                  summary: auth.authentication_required
+                  value:
+                    code: auth.authentication_required
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+                auth.session_expired:
+                  summary: auth.session_expired
+                  value:
+                    code: auth.session_expired
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Sem sessão válida. Códigos: `auth.authentication_required`\
+            \ `auth.session_expired`. Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - auth.authentication_required
+          - auth.session_expired
+        "403":
+          content:
+            application/problem+json:
+              examples:
+                authorization.permission_denied:
+                  summary: authorization.permission_denied
+                  value:
+                    code: authorization.permission_denied
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+                tenant.suspended:
+                  summary: tenant.suspended
+                  value:
+                    code: tenant.suspended
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Recusado. Códigos: `authorization.permission_denied` `tenant.suspended`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - authorization.permission_denied
+          - tenant.suspended
+        "404":
+          content:
+            application/problem+json:
+              examples:
+                tenant.not_found:
+                  summary: tenant.not_found
+                  value:
+                    code: tenant.not_found
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 404
+                    title: Resource not found
+                    type: /problems/not-found
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Não encontrado. Códigos: `tenant.not_found`. Significado de\
+            \ cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - tenant.not_found
+        "429":
+          content:
+            application/problem+json:
+              examples:
+                request.rate_limited:
+                  summary: request.rate_limited
+                  value:
+                    code: request.rate_limited
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 429
+                    title: Too many requests
+                    type: /problems/too-many-requests
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Limite de requisições esgotado; esperar os segundos de Retry-After.\
+            \ Códigos: `request.rate_limited`. Significado de cada código no [catá\
+            logo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          headers:
+            Retry-After:
+              description: "Segundos inteiros a esperar; quem espera esse tempo é\
+                \ admitido (RFC 9110, seção 10.2.3)"
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          x-problem-codes:
+          - request.rate_limited
+        "503":
+          content:
+            application/problem+json:
+              examples:
+                platform.dependency_unavailable:
+                  summary: platform.dependency_unavailable
+                  value:
+                    code: platform.dependency_unavailable
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 503
+                    title: Service unavailable
+                    type: /problems/service-unavailable
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Indisponível; nada foi alterado e o pedido pode ser repetido.\
+            \ Códigos: `platform.dependency_unavailable`. Significado de cada código\
+            \ no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.dependency_unavailable
+      security:
+      - browserSession: []
+      summary: Histórico de pagamentos
+      tags:
+      - Pagamentos
     post:
       description: "Somente OWNER. O preço, a moeda e o período vêm do catálogo; um\
         \ valor enviado é ignorado. Idempotente pela `Idempotency-Key`. Com uma cobranç\
@@ -10246,6 +10517,128 @@ components:
       - projects
       - scope
       - tasks
+    PaymentDivergence:
+      type: object
+      properties:
+        amountCents:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        detectedAt:
+          type: string
+          format: date-time
+        outcome:
+          type:
+          - string
+          - "null"
+          enum:
+          - MONEY_RETURNED
+          - NOTHING_TO_RETURN
+          - null
+        reason:
+          type: string
+          enum:
+          - LATE_PAYMENT
+          - AMOUNT_MISMATCH
+          - ANOTHER_CHARGE
+          - DUPLICATE_PAYMENT
+        treatedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+      required:
+      - amountCents
+      - currency
+      - detectedAt
+      - outcome
+      - reason
+      - treatedAt
+    PaymentHistoryEntryResponse:
+      type: object
+      properties:
+        amountCents:
+          type: integer
+          format: int64
+        confirmedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        currency:
+          type: string
+          enum:
+          - BRL
+        divergences:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentDivergence"
+        expiresAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        method:
+          type: string
+          enum:
+          - PIX
+          - DEBIT_CARD
+          - CREDIT_CARD
+        periodDays:
+          type: integer
+          format: int32
+        plan:
+          type: string
+          enum:
+          - PRO
+        reversals:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentReversal"
+        status:
+          type: string
+          enum:
+          - CREATED
+          - AWAITING_PAYMENT
+          - PROCESSING
+          - CONFIRMED
+          - DECLINED
+          - EXPIRED
+          - CANCELED
+      required:
+      - amountCents
+      - confirmedAt
+      - createdAt
+      - currency
+      - divergences
+      - expiresAt
+      - id
+      - method
+      - periodDays
+      - plan
+      - reversals
+      - status
+    PaymentPageResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentHistoryEntryResponse"
+        nextCursor:
+          type:
+          - string
+          - "null"
+      required:
+      - items
+      - nextCursor
     PaymentResponse:
       type: object
       properties:
@@ -10311,6 +10704,20 @@ components:
       - pixCode
       - plan
       - status
+    PaymentReversal:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - REFUND
+          - CHARGEBACK
+        recordedAt:
+          type: string
+          format: date-time
+      required:
+      - kind
+      - recordedAt
     Period:
       type: object
       properties:

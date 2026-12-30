@@ -7,6 +7,7 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.CreateOrganiza
 import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegistry;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.CreateOrganizationUseCase;
 import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
 import com.guilhermedosantoss.nexus.projects.application.dto.CreateProjectCommand;
 import com.guilhermedosantoss.nexus.projects.application.dto.CreateTaskCommand;
 import com.guilhermedosantoss.nexus.projects.application.dto.CreatedProject;
@@ -20,10 +21,16 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantAccessResolver;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantNotFoundException;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
+import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
+import com.guilhermedosantoss.nexus.testsupport.PaymentOperators;
+import com.guilhermedosantoss.nexus.testsupport.PaymentOperators.PaymentOperator;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
 import com.zaxxer.hikari.HikariDataSource;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -46,7 +53,7 @@ import org.springframework.jdbc.support.JdbcTransactionManager;
  * {@code audit_events}, {@code provisioning_requests}, and since {@code PRJ-01} {@code projects}
  * and {@code project_members}, since {@code TSK-04} {@code tasks}, and since {@code PAY-02} {@code
  * payments}, {@code payment_status_changes} and {@code payment_divergences}, and since {@code
- * PAY-06} {@code payment_checks}.
+ * PAY-06} {@code payment_checks}, and since {@code PAY-10} {@code payment_treatments}.
  */
 @IntegrationTest
 class BusinessTablesIsolationIntegrationTest {
@@ -601,6 +608,55 @@ class BusinessTablesIsolationIntegrationTest {
         .isEmpty();
     assertThat(runner.read(b, () -> runtime.sql(check).params(ids).query(String.class).single()))
         .isEqualTo(nextOfB);
+  }
+
+  /**
+   * What happened to the money of B ({@code PAY-10}) is B's to know: from A's transaction its
+   * divergences and treatments are invisible, also when they are asked for by payment, and so are
+   * everybody's without a tenant context. What the organization is not told, the charge at the
+   * provider, the operator and the request, is refused even about A's own.
+   */
+  @Test
+  void aReadsNothingOfWhatHappenedToTheMoneyOfB() throws SQLException {
+    PaymentOperator operator = PaymentOperators.register();
+    Map<TenantContext, UUID> payments = new HashMap<>();
+    for (TenantContext owner : List.of(a, b)) {
+      TenantId tenant = owner.tenantId();
+      UUID payment = PaymentFixture.confirmed(tenant, Instant.now());
+      operator.treat(
+          tenant, PaymentFixture.diverged(tenant, payment), "MONEY_RETURNED", "PAG-TEST-0012");
+      operator.reverse(tenant, new PaymentId(payment), "REFUND", "PAG-TEST-0012");
+      payments.put(owner, payment);
+    }
+
+    Map<String, Integer> rowsOfAPayment = Map.of("payment_divergences", 1, "payment_treatments", 2);
+    for (Map.Entry<String, Integer> table : rowsOfAPayment.entrySet()) {
+      String all = "select payment_id from public." + table.getKey();
+      String ofB = all + " where payment_id = :paymentOfB";
+      Map<String, UUID> paymentOfB = Map.of("paymentOfB", payments.get(b));
+      assertThat(runner.read(a, () -> runtime.sql(all).query(UUID.class).list()))
+          .as(all)
+          .hasSize(table.getValue())
+          .containsOnly(payments.get(a));
+      assertThat(runner.read(a, () -> runtime.sql(ofB).params(paymentOfB).query(UUID.class).list()))
+          .as(ofB)
+          .isEmpty();
+      assertThat(runner.read(b, () -> runtime.sql(ofB).params(paymentOfB).query(UUID.class).list()))
+          .as(ofB)
+          .hasSize(table.getValue());
+      assertThat(runtime.sql(all).query(UUID.class).list()).as("no tenant context").isEmpty();
+    }
+    for (String refused :
+        List.of(
+            "select provider_reference from public.payment_divergences",
+            "select provider_reference from public.payment_treatments",
+            "select operator_id from public.payment_treatments",
+            "select reference from public.payment_treatments",
+            "select * from public.payment_treatments")) {
+      Throwable failure =
+          catchThrowable(() -> runner.read(a, () -> runtime.sql(refused).query().listOfRows()));
+      assertThat(sqlState(failure)).as(refused).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    }
   }
 
   private static String paymentState(UUID payment) {

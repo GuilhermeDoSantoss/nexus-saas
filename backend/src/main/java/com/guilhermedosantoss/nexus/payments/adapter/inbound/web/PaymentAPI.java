@@ -11,6 +11,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,10 +20,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * Payments of an organization, browser API ({@code PAY-03}, ADR-007). Session required, and only an
- * OWNER: every other role answers {@code 403 authorization.permission_denied} on both routes.
+ * OWNER: every other role answers {@code 403 authorization.permission_denied} on every route.
  *
  * <p><b>Start a purchase</b>: {@code POST .../payments} with {@code {"plan": "PRO", "method":
  * "PIX"}}, the CSRF token and an {@code Idempotency-Key}. The price, the currency and the period
@@ -50,6 +53,12 @@ import org.springframework.web.bind.annotation.RequestHeader;
  * clock: a Pix past it can no longer be paid, and stays {@code AWAITING_PAYMENT} until the platform
  * hears from the provider what became of it. {@code 404 payment.not_found} when it does not exist
  * or belongs to another organization, the same in both cases.
+ *
+ * <p><b>List</b> ({@code PAY-10}): {@code GET .../payments?limit=50&cursor=}: {@code 200 {items,
+ * nextCursor}}, newest first, ties by identifier; {@code 400 payment.invalid_cursor}. Each item
+ * also says what happened to its money when the status alone would mislead ({@link
+ * PaymentHistoryEntryResponse}), and none carries the code of a Pix: to go on with an open payment,
+ * read it at its own address.
  *
  * <p>No route confirms a payment or activates a plan, and none will: that follows only from asking
  * the provider.
@@ -140,6 +149,49 @@ public interface PaymentAPI {
           @RequestHeader(IDEMPOTENCY_KEY_HEADER)
           String idempotencyKey,
       @Valid @RequestBody CreatePaymentRequest request);
+
+  @Tag(name = "Pagamentos")
+  @Operation(
+      operationId = "listPayments",
+      summary = "Histórico de pagamentos",
+      description =
+          "Somente OWNER. Mais recentes primeiro. O desfecho de um pagamento não muda, então"
+              + " `divergences` e `reversals` dizem o que o `status` sozinho não diz. Em"
+              + " `divergences`, o dinheiro que chegou e não comprou nada, com o que foi feito dele."
+              + " Em `reversals`, o dinheiro devolvido ou contestado de um pagamento que comprou um"
+              + " período e continua `CONFIRMED`. **Um pagamento `CONFIRMED` com a divergência"
+              + " `DUPLICATE_PAYMENT` não iniciou período:** o PRO já estava em vigor, e a devolução"
+              + " dele aparece na própria divergência. As duas listas costumam vir vazias. O código"
+              + " de um Pix não vem aqui: para retomar uma cobrança em aberto, leia o pagamento pelo"
+              + " `id`.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "Uma página do histórico",
+      content =
+          @Content(
+              schema = @Schema(implementation = PaymentPageResponse.class),
+              examples =
+                  @ExampleObject(
+                      value =
+                          """
+                          {"items": [{"id": "5f2d7c1e-8a4b-4c3d-9e6f-1a2b3c4d5e6f", "plan": "PRO", "method": "PIX", "status": "EXPIRED", "amountCents": 4990, "currency": "BRL", "periodDays": 30, "createdAt": "2026-12-29T14:30:00Z", "expiresAt": "2026-12-29T15:00:00Z", "confirmedAt": null,
+                            "divergences": [{"reason": "LATE_PAYMENT", "amountCents": 4990, "currency": "BRL", "detectedAt": "2026-12-29T15:04:10Z", "outcome": "MONEY_RETURNED", "treatedAt": "2026-12-29T18:20:00Z"}],
+                            "reversals": []}],
+                           "nextCursor": null}
+                          """)))
+  @ProblemResponse(status = 400, codes = "payment.invalid_cursor")
+  @ProblemResponse(status = 403, codes = "authorization.permission_denied")
+  @GetMapping(path = PAYMENTS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+  PaymentPageResponse list(
+      TenantAccess access,
+      @Parameter(description = "Itens por página, de 1 a 100.")
+          @RequestParam(name = "limit", defaultValue = "50")
+          @Min(1)
+          @Max(100)
+          int limit,
+      @Parameter(description = "Cursor opaco do `nextCursor` da página anterior.")
+          @RequestParam(name = "cursor", required = false)
+          String cursor);
 
   @Tag(name = "Pagamentos")
   @Operation(

@@ -3,6 +3,7 @@ package com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
+import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -11,6 +12,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
@@ -509,6 +513,92 @@ class RuntimeQueryPlansIntegrationTest {
     assertThat(open.examined("payments")).isEqualTo(1);
   }
 
+  /**
+   * The payment history ({@code PAY-10}): the first page and one in the middle read, in the order
+   * of the index, the rows that they show and the one that says whether there is another page,
+   * however many payments the organization has had.
+   */
+  @Test
+  void aPageOfThePaymentHistoryReadsOnlyThatPage() throws SQLException {
+    String history =
+        "select id, plan_code, method, status, amount_cents, currency, period_days, expires_at,"
+            + " confirmed_at, created_at from public.payments where tenant_id = ?%s"
+            + " order by created_at desc, id desc limit 51";
+    Plan first = asRuntime(large, history.formatted(""), large);
+    Plan middle =
+        asRuntime(
+            large,
+            history.formatted(" and (created_at, id) < (?, ?)"),
+            large,
+            OffsetDateTime.parse("2026-01-01T04:10:00Z"),
+            UUID.fromString("00000000-0000-4000-8000-000000000000"));
+
+    for (Plan page : List.of(first, middle)) {
+      assertThat(page.returned()).isEqualTo(51);
+      assertThat(page.examined("payments")).isEqualTo(51);
+    }
+  }
+
+  /**
+   * What happened to the money of a page ({@code PAY-10}): with a divergence, its treatment and a
+   * refund in every payment of every organization, which no platform will see, only the rows of the
+   * payments of the page are read.
+   */
+  @Test
+  void whatHappenedToTheMoneyOfAPageReadsOnlyThatPage() throws SQLException {
+    String everyPaymentDiverged =
+        """
+        insert into public.payment_divergences (tenant_id, id, payment_id, provider_reference,
+                                                amount_cents, currency, reason)
+          select tenant_id, gen_random_uuid(), id, 'PLAN-1', 4990, 'BRL', 'LATE_PAYMENT'
+            from public.payments where idempotency_key like 'plan-runtime-payment-%';
+        insert into public.platform_operators (id, handle, db_login)
+          values (gen_random_uuid(), 'plan-operator', 'plan_operator');
+        insert into public.payment_treatments (tenant_id, id, payment_id, kind, divergence_id,
+                                               outcome, operator_id, reference, treated_at)
+          select d.tenant_id, gen_random_uuid(), d.payment_id, k.kind,
+                 case when k.kind = 'DIVERGENCE' then d.id end,
+                 case when k.kind = 'DIVERGENCE' then 'MONEY_RETURNED' end,
+                 (select id from public.platform_operators where handle = 'plan-operator'),
+                 'PLAN-TEST-1', now()
+            from public.payment_divergences d,
+                 (values ('DIVERGENCE'), ('REFUND'), ('NOT_CHARGED')) k (kind)
+           where d.provider_reference = 'PLAN-1';
+        analyze public.payment_divergences, public.payment_treatments
+        """;
+    List<Object> page = new ArrayList<>(List.of(large));
+    page.addAll(paymentsOfLarge(51));
+    String inPage = " in (" + String.join(", ", Collections.nCopies(51, "?")) + ")";
+
+    Plan divergences =
+        asRuntimeAfter(
+            everyPaymentDiverged,
+            large,
+            "select d.payment_id, d.reason, d.amount_cents, d.currency, d.detected_at, t.outcome,"
+                + " t.treated_at from public.payment_divergences d"
+                + " left join public.payment_treatments t"
+                + " on t.tenant_id = d.tenant_id and t.divergence_id = d.id"
+                + " where d.tenant_id = ? and d.payment_id"
+                + inPage
+                + " order by d.detected_at, d.id",
+            page.toArray());
+    Plan reversals =
+        asRuntimeAfter(
+            everyPaymentDiverged,
+            large,
+            "select payment_id, kind, treated_at from public.payment_treatments"
+                + " where tenant_id = ? and payment_id"
+                + inPage
+                + " and kind in ('REFUND', 'CHARGEBACK') order by treated_at, kind",
+            page.toArray());
+
+    assertThat(divergences.returned()).isEqualTo(51);
+    assertThat(divergences.examined("payment_divergences")).isEqualTo(51);
+    assertThat(divergences.examined("payment_treatments")).isEqualTo(51);
+    assertThat(reversals.returned()).isEqualTo(51);
+    assertThat(reversals.examined("payment_treatments")).isEqualTo(51);
+  }
+
   /** Changing a payment ({@code PAY-02}) examines its own row only; rolled back afterwards. */
   @Test
   void changingAPaymentExaminesItsOwnRow() throws SQLException {
@@ -651,6 +741,18 @@ class RuntimeQueryPlansIntegrationTest {
     assertThat(plan.examined("invitations")).isEqualTo(1);
   }
 
+  /** The last {@code count} payments of the large organization, as its history shows them. */
+  private static List<UUID> paymentsOfLarge(int count) throws SQLException {
+    return PaymentFixture.texts(
+            "select id from public.payments where tenant_id = ?"
+                + " order by created_at desc, id desc limit ?",
+            large,
+            count)
+        .stream()
+        .map(UUID::fromString)
+        .toList();
+  }
+
   /** The only payment of the large organization that has no outcome. */
   private static UUID openPaymentOfLarge() throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
@@ -687,19 +789,34 @@ class RuntimeQueryPlansIntegrationTest {
     }
   }
 
-  /** The same, as the lookup role, which executes the body of the security definer functions. */
+  /** The same, over data that only this transaction sees: no other test finds it changed. */
+  private static Plan asRuntimeAfter(
+      String preparation, UUID organization, String sql, Object... parameters) throws SQLException {
+    return asRoleAfter(
+        preparation + ";\nselect set_config('app.tenant_id', '%s', true)".formatted(organization),
+        PostgresTestDatabase.RUNTIME_ROLE,
+        sql,
+        parameters);
+  }
+
+  /** As the lookup role, which executes the body of the security definer functions. */
   private static Plan asLookupRole(String sql, Object... parameters) throws SQLException {
     return asLookupRoleAfter("select 1", sql, parameters);
   }
 
-  /** The same, over data that only this transaction sees: no other test finds it changed. */
+  /** The same, over data that only this transaction sees. */
   private static Plan asLookupRoleAfter(String preparation, String sql, Object... parameters)
       throws SQLException {
+    return asRoleAfter(preparation, PostgresTestDatabase.LOOKUP_ROLE, sql, parameters);
+  }
+
+  private static Plan asRoleAfter(
+      String preparation, String asRole, String sql, Object... parameters) throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser()) {
       superuser.setAutoCommit(false);
       try (Statement role = superuser.createStatement()) {
         role.execute(preparation);
-        role.execute("set local role " + PostgresTestDatabase.LOOKUP_ROLE);
+        role.execute("set local role " + asRole);
       }
       Plan plan = explain(superuser, sql, parameters);
       superuser.rollback();

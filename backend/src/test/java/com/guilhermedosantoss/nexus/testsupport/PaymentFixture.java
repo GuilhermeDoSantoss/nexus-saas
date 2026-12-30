@@ -69,6 +69,24 @@ public final class PaymentFixture {
     return id;
   }
 
+  /** Money that arrived for {@code payment} and that nobody dealt with yet; its identifier. */
+  public static UUID diverged(TenantId tenant, UUID payment) throws SQLException {
+    UUID id = UUID.randomUUID();
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        PreparedStatement statement =
+            superuser.prepareStatement(
+                "insert into public.payment_divergences (tenant_id, id, payment_id,"
+                    + " provider_reference, amount_cents, currency, reason)"
+                    + " values (?, ?, ?, ?, 4990, 'BRL', 'LATE_PAYMENT')")) {
+      statement.setObject(1, tenant.value());
+      statement.setObject(2, id);
+      statement.setObject(3, payment);
+      statement.setString(4, "fixture-" + id);
+      assertThat(statement.executeUpdate()).isEqualTo(1);
+    }
+    return id;
+  }
+
   /**
    * The payments of {@code tenant} in the order they were created, each as {@code method status
    * cents version}.

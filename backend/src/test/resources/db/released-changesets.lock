@@ -106,3 +106,6 @@ payments-operations-functions|nexus|db/changelog/payments/payment-treatments.sql
 entitlements-plan-expiration-record|nexus|db/changelog/entitlements/plan-expiration.sql|9:d16a6353de651e6d84c8b16dc8db5145
 entitlements-plan-expiration-lookup-reads|nexus|db/changelog/entitlements/plan-expiration.sql|9:e0b633b7deaa4ac4efac73164ac1bb43
 entitlements-lookup-expirations-to-record|nexus|db/changelog/entitlements/plan-expiration.sql|9:638d9d24192648a79a1f23fed1a4f504
+payments-history-index|nexus|db/changelog/payments/payment-history.sql|9:7d965191acb8e48ee08b9f01e8441863
+payments-history-reads-divergences|nexus|db/changelog/payments/payment-history.sql|9:5b6512ccc403acbe4a9b2accbb1137fd
+payments-history-reads-treatments|nexus|db/changelog/payments/payment-history.sql|9:a154d23d552bde741d4eb1f0e0c3bd19

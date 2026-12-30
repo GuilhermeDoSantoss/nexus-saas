@@ -118,18 +118,31 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app payment_checks.tenant_id INSERT
       nexus_app payment_checks.tenant_id SELECT
       nexus_app payment_divergences.amount_cents INSERT
+      nexus_app payment_divergences.amount_cents SELECT
       nexus_app payment_divergences.currency INSERT
+      nexus_app payment_divergences.currency SELECT
+      nexus_app payment_divergences.detected_at SELECT
       nexus_app payment_divergences.id INSERT
+      nexus_app payment_divergences.id SELECT
       nexus_app payment_divergences.payment_id INSERT
+      nexus_app payment_divergences.payment_id SELECT
       nexus_app payment_divergences.provider_reference INSERT
       nexus_app payment_divergences.reason INSERT
+      nexus_app payment_divergences.reason SELECT
       nexus_app payment_divergences.tenant_id INSERT
+      nexus_app payment_divergences.tenant_id SELECT
       nexus_app payment_status_changes.changed_at INSERT
       nexus_app payment_status_changes.from_status INSERT
       nexus_app payment_status_changes.payment_id INSERT
       nexus_app payment_status_changes.tenant_id INSERT
       nexus_app payment_status_changes.to_status INSERT
       nexus_app payment_status_changes.version INSERT
+      nexus_app payment_treatments.divergence_id SELECT
+      nexus_app payment_treatments.kind SELECT
+      nexus_app payment_treatments.outcome SELECT
+      nexus_app payment_treatments.payment_id SELECT
+      nexus_app payment_treatments.tenant_id SELECT
+      nexus_app payment_treatments.treated_at SELECT
       nexus_app payments.amount_cents INSERT
       nexus_app payments.amount_cents SELECT
       nexus_app payments.confirmed_at SELECT
@@ -532,8 +545,8 @@ class EffectivePrivilegeInventoryIntegrationTest {
    * The runtime role cannot read, list or search identities or idempotency records, whose rows
    * belong to every customer at once. Of the audit trail it reads exactly the columns the trail
    * query shows (AUD-03, decision D4), never the correlation id, and it still cannot change or
-   * remove any event: no UPDATE, DELETE or TRUNCATE on {@code audit_events}. The history and the
-   * divergences of payments (PAY-02) are written and never read back, changed or removed.
+   * remove any event: no UPDATE, DELETE or TRUNCATE on {@code audit_events}. The states that a
+   * payment went through (PAY-02) are written and never read back, changed or removed.
    */
   @Test
   void theRuntimeRoleReadsNoIdentityOrIdempotencyRecordAndOnlyTheShownAuditColumns()
@@ -564,10 +577,46 @@ class EffectivePrivilegeInventoryIntegrationTest {
                     || line.endsWith(" DELETE")
                     || line.endsWith(" TRUNCATE")));
     assertThat(runtime)
-        .filteredOn(line ->
-            line.contains(" payment_status_changes") || line.contains(" payment_divergences"))
+        .filteredOn(line -> line.contains(" payment_status_changes"))
         .isNotEmpty()
         .allMatch(line -> line.endsWith(" INSERT"));
+  }
+
+  /**
+   * What happened to the money of a payment (PAY-10): the runtime role reads what the OWNER is
+   * shown, and neither the charge at the provider, nor who treated it, nor under which request. It
+   * records a divergence and never a treatment, which is the act of a person (GOV-39), and it
+   * changes and removes nothing.
+   */
+  @Test
+  void theRuntimeRoleReadsOnlyTheShownColumnsOfWhatHappenedToTheMoney() throws SQLException {
+    List<String> runtime =
+        effectivePrivileges().stream()
+            .filter(line ->
+                line.startsWith("nexus_app payment_divergences")
+                    || line.startsWith("nexus_app payment_treatments"))
+            .toList();
+    assertThat(runtime)
+        .filteredOn(line -> line.endsWith(" SELECT"))
+        .containsExactlyInAnyOrder(
+            "nexus_app payment_divergences.amount_cents SELECT",
+            "nexus_app payment_divergences.currency SELECT",
+            "nexus_app payment_divergences.detected_at SELECT",
+            "nexus_app payment_divergences.id SELECT",
+            "nexus_app payment_divergences.payment_id SELECT",
+            "nexus_app payment_divergences.reason SELECT",
+            "nexus_app payment_divergences.tenant_id SELECT",
+            "nexus_app payment_treatments.divergence_id SELECT",
+            "nexus_app payment_treatments.kind SELECT",
+            "nexus_app payment_treatments.outcome SELECT",
+            "nexus_app payment_treatments.payment_id SELECT",
+            "nexus_app payment_treatments.tenant_id SELECT",
+            "nexus_app payment_treatments.treated_at SELECT");
+    assertThat(runtime)
+        .filteredOn(line -> !line.endsWith(" SELECT"))
+        .isNotEmpty()
+        .allMatch(
+            line -> line.startsWith("nexus_app payment_divergences") && line.endsWith(" INSERT"));
   }
 
   private static List<String> effectivePrivileges() throws SQLException {
