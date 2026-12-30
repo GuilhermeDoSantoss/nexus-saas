@@ -46,50 +46,52 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
- * HTTP security baseline: every route is denied unless a filter chain below explicitly allows it.
+ * Base de segurança HTTP: toda rota é negada, a menos que uma das cadeias abaixo a permita de
+ * propósito.
  *
- * <p>One chain per HTTP surface, each with an explicit {@code securityMatcher} and order, so a new
- * route can never fall into a more permissive chain by accident:
+ * <p>Uma cadeia por superfície HTTP, cada uma com {@code securityMatcher} e ordem explícitos, para
+ * que uma rota nova nunca caia por acidente em uma cadeia mais permissiva:
  *
  * <ol>
- *   <li>operational endpoints ({@code /actuator/**}): only the health probes are public;
- *   <li>machine-to-machine integration API ({@code /api/v1/**}): OAuth2 resource server (JWT), each
- *       operation opened by exactly one scope and everything else denied;
- *   <li>browser surface of the backend-for-frontend ({@code /app/**} and the two OIDC login
- *       routes): server-side session established by an OpenID Connect login, with CSRF protection;
- *   <li>pages of the interface and the files they load (the closed catalog of {@link StaticPage}
- *       and {@code /assets/**}): public, read-only, without session or credential;
- *   <li>{@code /webhooks/**}: what the payment provider sends (PAY-05). Without session or token:
- *       the application checks, in the request itself, the proof of who sent it;
- *   <li>everything else: denied.
+ *   <li>endpoints operacionais ({@code /actuator/**}): só as sondas de saúde são públicas;
+ *   <li>API de integração máquina a máquina ({@code /api/v1/**}): resource server OAuth2 (JWT),
+ *       cada operação aberta por exatamente um scope e todo o resto negado;
+ *   <li>superfície do navegador do backend-for-frontend ({@code /app/**} e as duas rotas de login
+ *       OIDC): sessão no servidor, criada por um login OpenID Connect, com proteção de CSRF;
+ *   <li>páginas da interface e os arquivos que elas carregam (o catálogo fechado de {@link
+ *       StaticPage} e {@code /assets/**}): públicas, só leitura, sem sessão nem credencial;
+ *   <li>a notificação do provedor de pagamento, uma operação só (PAY-05). Sem sessão nem token: a
+ *       aplicação confere, na própria requisição, a prova de quem enviou;
+ *   <li>todo o resto: negado.
  * </ol>
  *
- * <p>Business authorization (roles, tenant membership) is NOT decided here. These chains establish
- * who the caller is and, on the integration API, which capability (scope) the client was granted;
- * which organization it may act on, and what a person may do in it, is decided after the chain.
+ * <p>A autorização de negócio (papéis, participação na organização) NÃO é decidida aqui. Estas
+ * cadeias estabelecem quem chama e, na API de integração, qual capacidade (scope) o cliente
+ * recebeu; em qual organização ele pode agir, e o que uma pessoa pode fazer nela, é decidido depois
+ * da cadeia.
  *
- * <p>Only the browser chain keeps server-side state and authenticates with a cookie, and only it
- * needs CSRF protection. On the management, integration, webhook and catch-all chains the
- * protection is disabled: there the CSRF filter would only create an HTTP session for every
- * anonymous state-changing request, a resource-exhaustion vector with no protective value. The
- * chain of the pages keeps the framework default, which costs nothing because that chain only ever
- * sees {@code GET} and {@code HEAD}. The evidence (those chains accept no cookie, cached Basic or
- * Negotiate credentials, or token outside the {@code Authorization} header) and a tripwire that
- * fails the build when a chain gains a browser credential without CSRF protection are in {@code
- * CrossSiteRequestExposureIntegrationTest}; the review is in {@code
- * docs/security/HTTP_SECURITY_CHAINS.md}.
+ * <p>Só a cadeia do navegador guarda estado no servidor e autentica com cookie, e só ela precisa da
+ * proteção de CSRF. Nas cadeias de operação, de integração e na que nega tudo a proteção está
+ * desligada: ali o filtro de CSRF só criaria uma sessão HTTP para cada requisição anônima de
+ * alteração, um vetor de esgotamento de recursos sem valor de proteção. Nas outras duas o filtro
+ * continua ligado, porque não custa nada: a das páginas só recebe {@code GET} e {@code HEAD}, e a
+ * das notificações só recebe a operação que ele dispensa. A evidência (essas cadeias não aceitam
+ * cookie, credencial Basic ou Negotiate em cache, nem token fora do cabeçalho {@code
+ * Authorization}) e uma armadilha que reprova o build quando uma cadeia ganha uma credencial de
+ * navegador sem proteção de CSRF estão em {@code CrossSiteRequestExposureIntegrationTest}; a
+ * revisão está em {@code docs/security/HTTP_SECURITY_CHAINS.md}.
  *
- * <p>Abuse protection on every chain (SEC-02, ADR-019): rate limits per client address before
- * authentication and per caller after it ({@link RateLimitFilter}, {@code 429} with {@code
- * Retry-After}), and security headers: the ones of a JSON API ({@link #apiHeaders}) everywhere
- * except on the pages, which have their own ({@link #pageHeaders}). The request body limit applies
- * before any chain ({@link RequestBodyLimitFilter}).
+ * <p>Proteção contra abuso em toda cadeia (SEC-02, ADR-019): limites de taxa por endereço antes da
+ * autenticação e por quem chama depois dela ({@link RateLimitFilter}, {@code 429} com {@code
+ * Retry-After}), e cabeçalhos de segurança: os de uma API JSON ({@link #apiHeaders}) em todo lugar,
+ * menos nas páginas, que têm os seus ({@link #pageHeaders}). O limite do corpo vale antes de
+ * qualquer cadeia ({@link RequestBodyLimitFilter}).
  *
- * <p>A request refused by any chain is answered with the application's error document (RFC 9457),
- * or with a page when a person opened the address in a browser; the status is the same either way.
- * The refusal happens before Spring MVC, so each chain delegates to the MVC exception resolver
- * through {@link ProblemAuthenticationEntryPoint} and {@link ProblemAccessDeniedHandler} instead of
- * writing a body of its own; the format is defined in one place only.
+ * <p>Uma requisição recusada por qualquer cadeia recebe o documento de erro da aplicação (RFC
+ * 9457), ou uma página quando uma pessoa abriu o endereço no navegador; o status é o mesmo nos dois
+ * casos. A recusa acontece antes do Spring MVC, então cada cadeia delega ao resolvedor de exceções
+ * do MVC por {@link ProblemAuthenticationEntryPoint} e {@link ProblemAccessDeniedHandler} em vez de
+ * escrever um corpo próprio; o formato é definido em um lugar só.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(RateLimitSettings.class)
@@ -104,26 +106,32 @@ class HttpSecurityConfiguration {
   };
 
   /**
-   * Where a successful login lands: the start page of the interface. Fixed: a target taken from the
-   * request would be an open redirect.
+   * Onde um login bem-sucedido chega: a página inicial da interface. É fixo: um destino tirado da
+   * requisição seria um redirecionamento aberto.
    */
   static final String AFTER_LOGIN_PATH = StaticPage.HOME.path();
 
-  /** Where PagBank sends its notifications; {@code POST} only. */
-  private static final String PAYMENT_NOTIFICATIONS_PATH = "/webhooks/payments/pagbank";
+  /**
+   * A única requisição que o provedor de pagamento faz: {@code POST} do endereço exato em que o
+   * PagBank entrega as notificações. É ao mesmo tempo o alcance da cadeia dela, o que a cadeia
+   * permite e o que dispensa da conferência de CSRF; por isso está escrita uma vez só.
+   */
+  private static final RequestMatcher PAYMENT_NOTIFICATION =
+      PathPatternRequestMatcher.withDefaults()
+          .matcher(HttpMethod.POST, "/webhooks/payments/pagbank");
 
-  /** Logout of the local session; POST only, with a CSRF token. */
+  /** Encerramento da sessão local; só POST, com token de CSRF. */
   static final String LOGOUT_PATH = "/app/logout";
 
   private final HandlerExceptionResolver exceptionResolver;
   private final String sessionCookieName;
 
   /**
-   * Creates the configuration.
+   * Cria a configuração.
    *
-   * @param exceptionResolver the composite MVC resolver. The qualifier is required: several beans
-   *     implement the interface and only this one reaches the global exception handler
-   * @param sessionCookieName name of the session cookie, deleted on logout
+   * @param exceptionResolver o resolvedor composto do MVC. O qualificador é obrigatório: vários
+   *     beans implementam a interface e só este chega ao tratador global de exceções
+   * @param sessionCookieName nome do cookie de sessão, apagado no logout
    */
   HttpSecurityConfiguration(
       @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver,
@@ -133,8 +141,8 @@ class HttpSecurityConfiguration {
   }
 
   /**
-   * Admission decisions of the rate limits, shared by every chain so each caller has one budget
-   * whatever surface it calls (SEC-02, ADR-019).
+   * Decisões de admissão dos limites de taxa, compartilhadas por todas as cadeias para que cada um
+   * que chama tenha um orçamento só, qualquer que seja a superfície (SEC-02, ADR-019).
    */
   @Bean
   RateLimitPolicy rateLimitPolicy(RateLimitSettings settings, Clock clock, MeterRegistry meters) {
@@ -142,12 +150,13 @@ class HttpSecurityConfiguration {
   }
 
   /**
-   * Operational endpoints. Orchestrators call the probes without credentials, so they are the only
-   * public routes of this chain (the pages of the interface and the notifications of the payment
-   * provider have chains of their own); any other actuator path is denied even if a future
-   * configuration change exposes it by mistake. The probes are rate limited like any anonymous
-   * request: an orchestrator calls them every few seconds, far below the anonymous limit, while a
-   * flood of readiness checks (each one asks the database) from one address is refused.
+   * Endpoints operacionais. Os orquestradores chamam as sondas sem credencial, então elas são as
+   * únicas rotas públicas desta cadeia (as páginas da interface e as notificações do provedor de
+   * pagamento têm cadeias próprias); qualquer outro caminho do actuator é negado, mesmo que uma
+   * mudança de configuração o exponha por engano. As sondas têm limite de taxa como qualquer
+   * requisição anônima: um orquestrador as chama a cada poucos segundos, muito abaixo do limite,
+   * enquanto uma enxurrada de verificações de prontidão (cada uma consulta o banco) vinda de um
+   * endereço é recusada.
    */
   @Bean
   @Order(1)
@@ -163,7 +172,7 @@ class HttpSecurityConfiguration {
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .requestCache(AbstractHttpConfigurer::disable)
-        // Only GET probes are permitted; there is no state-changing route to protect.
+        // Só as sondas GET são permitidas; não há rota de alteração a proteger.
         .csrf(AbstractHttpConfigurer::disable)
         .headers(HttpSecurityConfiguration::apiHeaders)
         .addFilterAfter(rateLimitFilter(rateLimits, BOTH_STAGES), HeaderWriterFilter.class)
@@ -172,31 +181,32 @@ class HttpSecurityConfiguration {
   }
 
   /**
-   * Integration API for service principals. Tokens are validated for signature, expiry, issuer and
-   * audience by the {@code JwtDecoder} that Spring Boot builds from {@code
+   * API de integração para service principals. A assinatura, a expiração, o emissor e a audiência
+   * dos tokens são validados pelo {@code JwtDecoder} que o Spring Boot monta a partir de {@code
    * spring.security.oauth2.resourceserver.jwt.*}.
    *
-   * <p>Authorization is a closed list ({@link IntegrationRouteCatalog}): each declared operation
-   * requires exactly one scope, compared exactly through the {@code SCOPE_} authorities the
-   * resource server derives from the {@code scope} claim; any other request is denied. A request
-   * without a valid token is answered {@code 401}; a valid token without the scope of the
-   * operation, or aimed at an undeclared operation, {@code 403} with the {@code insufficient_scope}
-   * challenge. The scope never selects the organization: production declares the four {@code GET}
-   * reads of projects and tasks ({@code API-07}), and each one takes its organization from the
-   * service principal's link, checked at every request ({@code IAM-05}; see the catalog).
+   * <p>A autorização é uma lista fechada ({@link IntegrationRouteCatalog}): cada operação declarada
+   * exige exatamente um scope, comparado por igualdade pelas autoridades {@code SCOPE_} que o
+   * resource server tira do claim {@code scope}; qualquer outra requisição é negada. Sem um token
+   * válido a resposta é {@code 401}; com um token válido sem o scope da operação, ou dirigido a uma
+   * operação não declarada, {@code 403} com o desafio {@code insufficient_scope}. O scope nunca
+   * escolhe a organização: a produção declara as quatro leituras {@code GET} de projetos e tarefas
+   * ({@code API-07}), e cada uma tira a organização do vínculo do service principal, conferido a
+   * cada requisição ({@code IAM-05}; ver o catálogo).
    *
-   * <p>CSRF protection is disabled on purpose: this surface is stateless and authenticates with a
-   * bearer token sent explicitly by the client, never with a cookie the browser attaches on its
-   * own, so there is no ambient credential for a forged request to ride on. Do not reuse this chain
-   * for cookie-authenticated routes.
+   * <p>A proteção de CSRF está desligada de propósito: esta superfície não tem estado e autentica
+   * com um token que o cliente envia explicitamente, nunca com um cookie que o navegador anexa
+   * sozinho, então não há credencial de que uma requisição forjada possa se aproveitar. Não
+   * reutilize esta cadeia para rotas autenticadas por cookie.
    *
-   * <p>Refusals carry the fixed RFC 6750 challenges of {@link BearerChallenge} and the error
-   * document as body. Spring Security's own bearer entry point is not used: its challenge explains
-   * why the token was refused and reflects the {@code Host} header.
+   * <p>As recusas levam os desafios fixos da RFC 6750 de {@link BearerChallenge} e o documento de
+   * erro como corpo. O ponto de entrada do próprio Spring Security não é usado: o desafio dele
+   * explica por que o token foi recusado e reflete o cabeçalho {@code Host}.
    *
-   * <p>Rate limits: the client address is charged before the token is validated, so signature
-   * checks of a flood of forged tokens are bounded per address; the service principal is charged
-   * once the token is valid. A request without a token is charged as anonymous.
+   * <p>Limites de taxa: o endereço do cliente é cobrado antes de o token ser validado, então a
+   * conferência de assinaturas de uma enxurrada de tokens forjados é limitada por endereço; o
+   * service principal é cobrado depois que o token é aceito. Uma requisição sem token é cobrada
+   * como anônima.
    */
   @Bean
   @Order(2)
@@ -210,7 +220,7 @@ class HttpSecurityConfiguration {
                 .requestMatchers(route.method(), route.pathPattern())
                 .hasAuthority(route.requiredScope().authority());
           }
-          // Deny by default: an operation nobody declared is closed to every token.
+          // Nega por padrão: uma operação que ninguém declarou está fechada para todo token.
           authorize.anyRequest().denyAll();
         })
         .oauth2ResourceServer(resourceServer ->
@@ -233,43 +243,43 @@ class HttpSecurityConfiguration {
   }
 
   /**
-   * Browser surface of the backend-for-frontend ({@code IAM-02}, ADR-004).
+   * Superfície do navegador do backend-for-frontend ({@code IAM-02}, ADR-004).
    *
-   * <p>Login: {@code GET /oauth2/authorization/keycloak} stores the authorization request (state,
-   * nonce, PKCE verifier) in a new session and redirects to the identity provider; the provider
-   * returns to {@code /login/oauth2/code/keycloak}, where the code is exchanged, the ID token
-   * validated and the identity registered before the session is signed in. The session id is
-   * changed at that moment (session fixation). Any failure answers {@code 401 auth.login_failed}
-   * (or 503 when the provider is unreachable) and leaves no signed-in session.
+   * <p>Login: {@code GET /oauth2/authorization/keycloak} guarda o pedido de autorização (state,
+   * nonce, verificador do PKCE) em uma sessão nova e redireciona ao provedor de identidade; ele
+   * devolve a pessoa a {@code /login/oauth2/code/keycloak}, onde o código é trocado, o ID token é
+   * validado e a identidade é registrada antes de a sessão ser autenticada. O id da sessão é
+   * trocado nesse momento (fixação de sessão). Qualquer falha responde {@code 401
+   * auth.login_failed} (ou 503 quando o provedor está inacessível) e não deixa sessão autenticada.
    *
-   * <p>Tokens stay on the server, in the session, and die with it: the authorized-client store is
-   * the session on purpose. Spring Boot's default store is a map in memory keyed by the user's
-   * name, which would keep the tokens after logout and across sessions.
+   * <p>Os tokens ficam no servidor, na sessão, e morrem com ela: o repositório de clientes
+   * autorizados é a sessão de propósito. O padrão do Spring Boot é um mapa em memória com chave no
+   * nome do usuário, que manteria os tokens depois do logout e entre sessões.
    *
-   * <p>CSRF: the token is a cookie JavaScript reads ({@code XSRF-TOKEN}) and returns in the {@code
-   * X-XSRF-TOKEN} header on every state-changing request; this is the framework's single-page
-   * application mode, which also masks the token against BREACH. The session cookie itself stays
-   * {@code HttpOnly}.
+   * <p>CSRF: o token é um cookie que o JavaScript lê ({@code XSRF-TOKEN}) e devolve no cabeçalho
+   * {@code X-XSRF-TOKEN} em toda requisição de alteração; é o modo do framework para aplicações de
+   * página única, que também mascara o token contra BREACH. O cookie de sessão continua {@code
+   * HttpOnly}.
    *
-   * <p>No redirect to a login page: an anonymous request to {@code /app/**} answers {@code 401} and
-   * the page decides when to start a login. No request cache either, so the target after login is
-   * always {@link #AFTER_LOGIN_PATH}, a page served by the chain below, and never a URL a third
-   * party chose.
+   * <p>Sem redirecionamento a uma página de login: uma requisição anônima a {@code /app/**}
+   * responde {@code 401} e a página decide quando iniciar o login. Também não há cache de
+   * requisição, então o destino depois do login é sempre {@link #AFTER_LOGIN_PATH}, uma página
+   * servida pela cadeia seguinte, e nunca uma URL escolhida por terceiros.
    *
-   * <p>Session limits ({@code IAM-06}): a signed-in session ends after the idle limit without a
-   * request or after the absolute limit since sign-in, whichever comes first; the next request
-   * answers {@code 401 auth.session_expired} and the session is invalidated ({@link
+   * <p>Limites da sessão ({@code IAM-06}): uma sessão autenticada termina depois do limite de
+   * inatividade ou do limite absoluto desde o login, o que vier primeiro; a requisição seguinte
+   * responde {@code 401 auth.session_expired} e a sessão é invalidada ({@link
    * BrowserSessionLifetimeFilter}).
    *
-   * <p>Logout ({@code POST /app/logout}) ends the local session only and answers {@code 204}. The
-   * identity provider's own session is ended by the browser at the address the session endpoint
-   * publishes, which the provider may confirm with the user.
+   * <p>O logout ({@code POST /app/logout}) encerra só a sessão local e responde {@code 204}. A
+   * sessão do próprio provedor de identidade é encerrada pelo navegador no endereço que o endpoint
+   * de sessão publica, e o provedor pode pedir confirmação à pessoa.
    *
-   * <p>Rate limits: charged before CSRF, logout and the login filters, once the session (if any)
-   * has been read, so the start of a sign-in is limited per address before it creates a session,
-   * and a signed-in person is charged by identity. A refused change spends no CSRF work. A session
-   * that only holds a pending sign-in expires after the idle limit, not the container timeout
-   * ({@link PendingLoginRequestRepository}).
+   * <p>Limites de taxa: cobrados antes dos filtros de CSRF, de logout e de login, depois que a
+   * sessão (se houver) foi lida. Assim o início de um login é limitado por endereço antes de criar
+   * uma sessão, e uma pessoa autenticada é cobrada pela identidade. Uma alteração recusada não
+   * gasta trabalho de CSRF. Uma sessão que só guarda um login pendente expira no limite de
+   * inatividade, e não no do container ({@link PendingLoginRequestRepository}).
    */
   @Bean
   @Order(3)
@@ -287,11 +297,11 @@ class HttpSecurityConfiguration {
     SimpleUrlAuthenticationSuccessHandler landing =
         new SimpleUrlAuthenticationSuccessHandler(AFTER_LOGIN_PATH);
     landing.setAlwaysUseDefaultTargetUrl(true);
-    // The session id has already been changed when this runs (fixation protection happens before
-    // the success handler), so the sign-in instant is written into the signed-in session. The
-    // session held a pending sign-in with the short timeout of PendingLoginRequestRepository; once
-    // signed in it gets the container timeout back, within which the lifetime filter enforces the
-    // idle and absolute limits.
+    // O id da sessão já foi trocado quando isto roda (a proteção contra fixação acontece antes do
+    // tratador de sucesso), então o instante do login é escrito na sessão autenticada. A sessão
+    // guardava um login pendente, com o tempo curto de PendingLoginRequestRepository; autenticada,
+    // volta a ter o tempo do container, dentro do qual o filtro de duração aplica os limites de
+    // inatividade e absoluto.
     int signedInTimeoutSeconds = Math.toIntExact(containerTimeout.toSeconds());
     AuthenticationSuccessHandler afterLogin =
         (request, response, authentication) -> {
@@ -303,8 +313,8 @@ class HttpSecurityConfiguration {
     lifetime.requireContainerTimeoutCovers(containerTimeout);
     BrowserSessionLifetimeFilter sessionLifetime =
         new BrowserSessionLifetimeFilter(lifetime, clock, exceptionResolver, sessionCookieName);
-    // Readable by JavaScript (that is how the token reaches the header), so it is not HttpOnly; it
-    // is Secure like the session cookie and never sent on any cross-site request.
+    // Legível pelo JavaScript (é assim que o token chega ao cabeçalho), portanto não é HttpOnly; é
+    // Secure como o cookie de sessão e nunca é enviado em uma requisição vinda de outro site.
     CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
     csrfTokens.setCookieCustomizer(cookie -> cookie.secure(true).sameSite("Strict").path("/"));
 
@@ -327,8 +337,9 @@ class HttpSecurityConfiguration {
                 .accessDeniedHandler(
                     ProblemAccessDeniedHandler.withoutChallenge(exceptionResolver)))
         .requestCache(AbstractHttpConfigurer::disable)
-        // After the header writer (and still before CSRF and logout): the 401 this filter writes
-        // itself for an expired session carries the same security headers as every other answer.
+        // Depois do escritor de cabeçalhos (e ainda antes de CSRF e logout): o 401 que este filtro
+        // escreve por conta própria para uma sessão expirada leva os mesmos cabeçalhos de segurança
+        // de toda outra resposta.
         .addFilterAfter(sessionLifetime, HeaderWriterFilter.class)
         .addFilterBefore(rateLimitFilter(rateLimits, BOTH_STAGES), CsrfFilter.class)
         .headers(HttpSecurityConfiguration::apiHeaders)
@@ -349,36 +360,36 @@ class HttpSecurityConfiguration {
   }
 
   /**
-   * Pages of the interface and the files they load ({@code WEB-01}, ADR-010).
+   * Páginas da interface e os arquivos que elas carregam ({@code WEB-01}, ADR-010).
    *
-   * <p>Public on purpose, like the health probes and nothing else (what the payment provider sends
-   * is permitted without a session, but has to prove where it comes from). The justification: a
-   * page is the same document for every visitor and carries no data; what a signed-in person sees
-   * is fetched by the page from {@code /app/api/v1}, which requires the session. Serving the
-   * document to anyone therefore reveals nothing, and is what lets a visitor reach the sign-in at
-   * all.
+   * <p>Públicas de propósito, como as sondas de saúde e nada mais (o que o provedor de pagamento
+   * envia é permitido sem sessão, mas tem de provar de onde vem). A justificativa: uma página é o
+   * mesmo documento para todo visitante e não traz dado algum; o que uma pessoa autenticada vê é
+   * buscado pela página em {@code /app/api/v1}, que exige a sessão. Servir o documento a qualquer
+   * um, portanto, não revela nada, e é o que permite a um visitante chegar ao login.
    *
-   * <p>What keeps the surface small:
+   * <p>O que mantém a superfície pequena:
    *
    * <ul>
-   *   <li>the matcher is the closed catalog of {@link StaticPage} plus {@code /assets/**}, and only
-   *       for {@code GET} and {@code HEAD}. Any other address or method never enters this chain and
-   *       is denied by the catch-all below, so a new file in the build is not a new route;
-   *   <li>stateless: the chain neither reads nor creates a session. The session cookie a browser
-   *       sends along with a page request is ignored, so a page request cannot keep a session
-   *       alive, and the sign-out, expiry and fixation rules stay entirely in the browser chain;
-   *   <li>the content security policy of documents ({@link PageResponseHeaders}), which lets a page
-   *       load and call this origin only.
+   *   <li>o matcher é o catálogo fechado de {@link StaticPage} mais {@code /assets/**}, e só para
+   *       {@code GET} e {@code HEAD}. Qualquer outro endereço ou método nem entra nesta cadeia e é
+   *       negado pela última, então um arquivo novo no build não é uma rota nova;
+   *   <li>sem estado: a cadeia não lê nem cria sessão. O cookie de sessão que o navegador envia
+   *       junto ao pedir uma página é ignorado, então pedir uma página não mantém uma sessão viva,
+   *       e as regras de logout, expiração e fixação ficam inteiras na cadeia do navegador;
+   *   <li>a política de segurança de conteúdo dos documentos ({@link PageResponseHeaders}), que
+   *       deixa uma página carregar e chamar só esta origem.
    * </ul>
    *
-   * <p>CSRF protection stays at the framework default (enabled). It never runs a check here,
-   * because no state-changing method matches this chain, and with a deferred token a read creates
-   * no session; leaving it on means a route added to this matcher by mistake would be protected
-   * rather than open.
+   * <p>A proteção de CSRF fica no padrão do framework (ligada). Ela nunca confere nada aqui, porque
+   * nenhum método de alteração chega a esta cadeia, e com o token adiado uma leitura não cria
+   * sessão; deixá-la ligada faz com que uma rota acrescentada a este matcher por engano nasça
+   * protegida, e não aberta.
    *
-   * <p>Rate limit: the client address only. One page view is several requests (the document and its
-   * files); charging each to the anonymous budget, sized for API calls, would refuse ordinary
-   * visitors behind one shared address. The address budget still bounds a flood.
+   * <p>Limite de taxa: só o endereço do cliente. Abrir uma página são várias requisições (o
+   * documento e os arquivos dele); cobrar cada uma do orçamento de anônimos, dimensionado para
+   * chamadas de API, recusaria visitantes comuns atrás de um endereço compartilhado. O orçamento
+   * por endereço ainda contém uma enxurrada.
    */
   @Bean
   @Order(4)
@@ -399,39 +410,43 @@ class HttpSecurityConfiguration {
   }
 
   /**
-   * What the payment provider sends ({@code PAY-05}, ADR-007, section 6): one operation, {@code
-   * POST} of one exact path. Any other request under {@code /webhooks} is denied, so a new kind of
-   * message has to be admitted here on purpose.
+   * O que o provedor de pagamento envia ({@code PAY-05}, ADR-007, seção 6): uma operação, {@code
+   * POST} em um caminho exato. Qualquer outra requisição abaixo de {@code /webhooks} nem entra
+   * nesta cadeia e é negada pela última, então um novo tipo de mensagem tem de ser admitido aqui de
+   * propósito.
    *
-   * <p><b>Permitted here, and not open.</b> The sender has no session and no token of ours; what
-   * proves who it is signs the body, so it can only be checked with the body in hand. The
-   * controller does it before anything else and answers {@code 401} without that proof.
+   * <p><b>Permitida aqui, e não aberta.</b> Quem envia não tem sessão nem token nosso; o que prova
+   * quem é assina o corpo, então só pode ser conferido com o corpo na mão. O controller faz isso
+   * antes de qualquer outra coisa e responde {@code 401} sem essa prova.
    *
-   * <p>CSRF protection is disabled on purpose: nothing on this chain reads a cookie or any other
-   * credential that a browser attaches by itself, so a forged request arrives exactly as anonymous
-   * as one from anywhere else, and is refused for lack of the proof.
+   * <p><b>Dispensada da conferência de CSRF, e só ela.</b> Quem envia é um servidor, que não tem
+   * como obter o token. E nada nesta cadeia lê cookie nem outra credencial que o navegador anexe
+   * sozinho: uma requisição forjada chega tão anônima quanto uma vinda de qualquer outro lugar, e é
+   * recusada por falta da prova. O filtro continua na cadeia para que uma operação acrescentada a
+   * ela por engano nasça protegida e negada, e não aberta.
    *
-   * <p>Rate limits: the ones of an anonymous request, by address. They bound how many signatures
-   * somebody can make the application check. A notification refused by them may be a loss: an open
-   * payment that knows its charge is asked about anyway, but the others depend on the provider
-   * sending it again. Behind a proxy, the address has to be the one of the sender ({@code
-   * docs/security/RATE_LIMITING.md}), or a stranger's requests would spend the provider's share.
+   * <p>As duas restrições andam juntas. Se a cadeia voltasse a atender {@code /webhooks/**} com o
+   * filtro ligado, cada {@code POST} anônimo a um endereço vizinho criaria uma sessão HTTP só para
+   * guardar o token que ele não trouxe.
+   *
+   * <p>Limites de taxa: os de uma requisição anônima, por endereço. Eles limitam quantas
+   * assinaturas alguém consegue fazer a aplicação conferir. Uma notificação recusada por eles pode
+   * ser uma perda: um pagamento em aberto que conhece a sua cobrança é consultado de qualquer
+   * forma, mas os outros dependem de o provedor enviá-la de novo. Atrás de um proxy, o endereço tem
+   * de ser o de quem envia ({@code docs/security/RATE_LIMITING.md}), ou as requisições de um
+   * estranho gastariam a parte do provedor.
    */
   @Bean
   @Order(5)
   SecurityFilterChain providerNotificationSecurityFilterChain(
       HttpSecurity http, RateLimitPolicy rateLimits) throws Exception {
-    http.securityMatcher("/webhooks/**")
+    http.securityMatcher(PAYMENT_NOTIFICATION)
         .authorizeHttpRequests(authorize ->
-            authorize
-                .requestMatchers(HttpMethod.POST, PAYMENT_NOTIFICATIONS_PATH)
-                .permitAll()
-                .anyRequest()
-                .denyAll())
+            authorize.requestMatchers(PAYMENT_NOTIFICATION).permitAll().anyRequest().denyAll())
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .requestCache(AbstractHttpConfigurer::disable)
-        .csrf(AbstractHttpConfigurer::disable)
+        .csrf(csrf -> csrf.ignoringRequestMatchers(PAYMENT_NOTIFICATION))
         .headers(HttpSecurityConfiguration::apiHeaders)
         .addFilterAfter(rateLimitFilter(rateLimits, BOTH_STAGES), HeaderWriterFilter.class)
         .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPointWithoutChallenge()));
@@ -439,12 +454,12 @@ class HttpSecurityConfiguration {
   }
 
   /**
-   * Catch-all chain: deny by default.
+   * A última cadeia: nega por padrão.
    *
-   * <p>The container's internal ERROR dispatch is allowed through so that a failure produced by
-   * another chain keeps its real status code. That dispatch cannot be triggered directly by a
-   * client: an external request to the error path is a regular REQUEST dispatch and is denied like
-   * any other route.
+   * <p>O despacho interno de ERROR do container é permitido para que uma falha produzida por outra
+   * cadeia mantenha o status verdadeiro. Um cliente não consegue provocar esse despacho
+   * diretamente: uma requisição externa ao caminho de erro é um despacho REQUEST comum e é negada
+   * como qualquer outra rota.
    */
   @Bean
   @Order(6)
@@ -459,7 +474,8 @@ class HttpSecurityConfiguration {
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .requestCache(AbstractHttpConfigurer::disable)
-        // Every request is denied before reaching a handler; see the class comment on CSRF.
+        // Toda requisição é negada antes de chegar a um tratador; ver o comentário da classe sobre
+        // CSRF.
         .csrf(AbstractHttpConfigurer::disable)
         .headers(HttpSecurityConfiguration::apiHeaders)
         .addFilterAfter(rateLimitFilter(rateLimits, BOTH_STAGES), HeaderWriterFilter.class)
@@ -468,16 +484,17 @@ class HttpSecurityConfiguration {
   }
 
   /**
-   * Security headers of every answer, added to the framework defaults ({@code
+   * Cabeçalhos de segurança de toda resposta, somados aos padrões do framework ({@code
    * X-Content-Type-Options: nosniff}, {@code X-Frame-Options: DENY}, {@code Cache-Control:
-   * no-store} and HSTS on requests that arrived over HTTPS):
+   * no-store} e HSTS nas requisições que chegaram por HTTPS):
    *
    * <ul>
    *   <li>{@code Content-Security-Policy}: {@link ApiResponseHeaders#CONTENT_SECURITY_POLICY};
-   *   <li>{@code Referrer-Policy: no-referrer}: no address of this application, which can carry an
-   *       organization or project id, leaks to another site;
-   *   <li>{@code Cross-Origin-Resource-Policy: same-origin}: another site cannot load these JSON
-   *       documents as a resource of its own page (cross-origin read leaks such as Spectre).
+   *   <li>{@code Referrer-Policy: no-referrer}: nenhum endereço desta aplicação, que pode levar o
+   *       id de uma organização ou de um projeto, vaza para outro site;
+   *   <li>{@code Cross-Origin-Resource-Policy: same-origin}: outro site não consegue carregar estes
+   *       documentos JSON como recurso da página dele (vazamentos de leitura entre origens, como o
+   *       Spectre).
    * </ul>
    */
   private static void apiHeaders(HeadersConfigurer<HttpSecurity> headers) {
@@ -490,14 +507,15 @@ class HttpSecurityConfiguration {
   }
 
   /**
-   * Security headers of a page and of the files it loads: the same as {@link #apiHeaders} except
-   * for the content security policy, which here allows the page to load its own scripts, style
-   * sheets, fonts and images and to call its own backend ({@link PageResponseHeaders}).
+   * Cabeçalhos de segurança de uma página e dos arquivos que ela carrega: os mesmos de {@link
+   * #apiHeaders}, exceto pela política de segurança de conteúdo, que aqui permite à página carregar
+   * os próprios scripts, folhas de estilo, fontes e imagens e chamar o próprio backend ({@link
+   * PageResponseHeaders}).
    *
-   * <p>The framework's {@code Cache-Control: no-store} default stays enabled. It is written only
-   * when the answer has no cache header of its own, so a page ({@code no-cache} with an entity tag)
-   * and a file (immutable for a year) keep theirs, while an error of this chain, such as a file
-   * that does not exist or a refusal by the rate limit, is never stored.
+   * <p>O padrão {@code Cache-Control: no-store} do framework continua ligado. Ele só é escrito
+   * quando a resposta não tem um cabeçalho de cache próprio, então uma página ({@code no-cache} com
+   * etiqueta de entidade) e um arquivo (imutável por um ano) mantêm os seus, enquanto um erro desta
+   * cadeia, como um arquivo que não existe ou uma recusa do limite de taxa, nunca é guardado.
    */
   private static void pageHeaders(HeadersConfigurer<HttpSecurity> headers) {
     headers
@@ -509,8 +527,8 @@ class HttpSecurityConfiguration {
   }
 
   /**
-   * The requests the chain of the pages handles: {@code GET} and {@code HEAD} of each page of the
-   * catalog, by its exact address, and of the files under {@code /assets/}.
+   * As requisições que a cadeia das páginas atende: {@code GET} e {@code HEAD} de cada página do
+   * catálogo, pelo endereço exato, e dos arquivos abaixo de {@code /assets/}.
    */
   private static RequestMatcher pagesAndTheirFiles() {
     PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
@@ -530,8 +548,8 @@ class HttpSecurityConfiguration {
   }
 
   /**
-   * Entry point of the chains that offer no authentication scheme. Callers of those chains are
-   * always anonymous, so no access-denied handler is configured for them.
+   * Ponto de entrada das cadeias que não oferecem esquema de autenticação. Quem chama essas cadeias
+   * é sempre anônimo, então elas não têm tratador de acesso negado.
    */
   private AuthenticationEntryPoint entryPointWithoutChallenge() {
     return ProblemAuthenticationEntryPoint.withoutChallenge(exceptionResolver);

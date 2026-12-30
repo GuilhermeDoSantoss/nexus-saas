@@ -98,7 +98,7 @@ flowchart TB
 |---|---|---|
 | `/app/api/v1` (BFF) | Sessão em cookie `HttpOnly`, `SameSite=Lax`, sempre `Secure` | CSRF em mutações, proteção contra session fixation |
 | `/api/v1` (integração) | JWT Bearer | Assinatura, `exp`, `iss`, `aud`, scopes, vínculo do service principal com o tenant |
-| `/webhooks/payments/pagbank` | Mecanismo oficial do provedor; nada da mensagem vale sem a consulta autenticada, que a rotina de reconciliação faz depois | Sem sessão, sem CSRF, corpo limitado, rate limit |
+| `/webhooks/payments/pagbank` | Mecanismo oficial do provedor; nada da mensagem vale sem a consulta autenticada, que a rotina de reconciliação faz depois | Sem sessão, dispensa de CSRF só para esta operação, corpo limitado, rate limit |
 | `/actuator/**` | Nenhuma nos três probes de saúde; todo o resto é negado | Só o endpoint `health` é exposto, sem detalhes; não há porta de gestão separada |
 
 ## Regras e invariantes representadas

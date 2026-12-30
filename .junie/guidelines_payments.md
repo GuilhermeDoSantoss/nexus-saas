@@ -225,7 +225,7 @@ Persistida no banco, protegida por constraint única `(tenant_id, idempotency_ke
 
 ## 7. Notificações financeiras (webhook de entrada)
 
-Endpoint isolado: `POST /webhooks/payments/pagbank` — sem sessão, sem CSRF, corpo limitado,
+Endpoint isolado: `POST /webhooks/payments/pagbank` — sem sessão, dispensado de CSRF (só ele), corpo limitado,
 rate limit, resposta rápida.
 
 1. Validar a autenticidade pelo **mecanismo oficial do provedor**, sobre o corpo

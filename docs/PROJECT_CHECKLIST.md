@@ -122,8 +122,8 @@ na trilha de auditoria (decisão D2), última parte do `PAY-06`, foi integrado n
 de pagamentos (`PAY-10`), só para o Proprietário e ainda sem tela, foi integrado no PR 117, no mesmo dia
 ([registro](#histórico-de-pagamentos-pay-10),
 [verificação da `main`](#verificação-da-main-depois-do-pr-117)); o aceite formal não foi registrado. As
-notificações do provedor (`PAY-05`) estão em revisão na branch `feat/payment-notifications`, com dois
-defeitos da prova de origem achados e corrigidos na triagem do alerta 13 do CodeQL
+notificações do provedor (`PAY-05`) estão em revisão na branch `feat/payment-notifications` (PR 118), com três
+achados corrigidos na triagem do alerta 13 do CodeQL
 ([registro](#notificações-do-provedor-de-pagamento-pay-05)). Não
 existe integração com um provedor real, e nenhuma chamada ao PagBank foi feita. Em 2026-12-30 o responsável
 aprovou a correção do `R-20` (`GOV-43`), entregue para revisão
@@ -1458,10 +1458,11 @@ Pedidos indica, e quando o provedor repete uma mensagem, só o sandbox responde 
 
 | Verificação | Comando | Resultado |
 |---|---|---|
-| Backend | `./gradlew clean check --no-build-cache` | 4.167 testes, 0 falhas, nenhum pulado: 2.285 em `test` e 1.882 em `integrationTest`. Eram 3.982 na `main` |
+| Backend | `./gradlew clean check --no-build-cache` | 4.174 testes, 0 falhas, nenhum pulado: 2.285 em `test` e 1.889 em `integrationTest`. Eram 3.982 na `main` |
 | Notificações em PostgreSQL real | `PaymentNotificationIntegrationTest` | 48 execuções: a cobrança perdida que volta e ativa o PRO, a mesma mensagem oito vezes ao mesmo tempo, mensagens e rotina simultâneas com um só período, a notificação que chega antes da resposta da criação, a cobrança de outro pagamento, o limite de cobranças à espera |
 | O endereço por HTTP real | `PagBankNotificationHttpIntegrationTest` | 18 execuções: aceita quatro tipos de conteúdo com a prova certa; recusa sem prova, com a de outra conta, a de outra mensagem e a do mecanismo que não foi escolhido; a sessão aberta do próprio dono do pagamento, com o token de CSRF, e um token de integração válido não abrem nada; nada mais existe sob `/webhooks`; nome, e-mail e documento do pagador e o token da conta não chegam ao log |
 | Origem e leitura da mensagem | `PagBankAuthenticityTest`, `PagBankMessageTest`, `PagBankNotificationControllerTest` | 65 execuções aprovadas |
+| Alcance da dispensa de CSRF | `CrossSiteRequestExposureIntegrationTest` | Só o `POST` do provedor é dispensado; sete vizinhos (outro método, outro endereço, a API do navegador) não são atendidos pela cadeia e param no filtro. Reprovado nos 7 casos antes da correção; 5 de 5 mutações detectadas |
 | Limite do corpo | `RequestBodyLimitHttpIntegrationTest` | `multipart` acima de 64 KB recusado com `413`; sem `boundary`, `200` na página pública e `401` nas notificações, no lugar do `500` |
 | Quem pode chamar o quê | `ModularMonolithArchitectureTest` | Só o adaptador que confere a origem inicia o caso de uso que entra numa organização sem pessoa |
 | Privilégio, isolamento e planos | `EffectivePrivilegeInventoryIntegrationTest`, `BusinessTablesIsolationIntegrationTest`, `RuntimeQueryPlansIntegrationTest` | Iguais à lista escrita; nada de outra organização; as duas buscas leem uma linha por índice |
@@ -1533,14 +1534,17 @@ o defeito estava no teste e já existia na `main`.
 | Matriz nova | `dialogs.spec.js`: clique, Escape, foco dentro do diálogo e de volta a quem o abriu, com animação e com movimento reduzido. 13 testes em cada projeto; 260 aprovados em dez repetições; sem a espera, 5 dos 13 falham |
 
 **Triagem do alerta 13 do CodeQL ("Disabled Spring CSRF protection"), aberto por este PR.** Foi investigado sem presumir
-falso positivo. A ficha, com arquivo, linha, cadeia, evidências, risco residual e texto sugerido:
+falso positivo. A análise, com o que mudou, evidências e risco residual:
 [cadeias HTTP](security/HTTP_SECURITY_CHAINS.md#55-cadeia-das-notificações-do-provedor-pay-05-2026-12-30), seção 5.5. Nenhuma
-regra foi suprimida e o CSRF continua ligado na cadeia do navegador. A decisão sobre o alerta é do responsável (`EXT-07`).
+regra foi suprimida e o CSRF continua ligado na cadeia do navegador. A conversa do alerta no PR é encerrada pelo responsável
+(`EXT-07`).
 
-A investigação achou dois defeitos na prova de origem, que o alerta não aponta:
+Dois achados são da prova de origem, que o alerta não aponta. O do alcance é do próprio alerta: a primeira análise concluiu
+que não havia o que corrigir, e a segunda, pedida pelo responsável, mostrou que havia:
 
 | Severidade | Achado | Correção |
 |---|---|---|
+| Baixa | **A exceção de CSRF era maior do que o necessário.** Estava desligada em `/webhooks/**` inteiro, quando só um `POST` de um endereço precisa dela. Nada estava exposto, porque o resto era negado; uma rota acrescentada ali por engano nasceria sem a conferência | A cadeia atende só essa operação e mantém o filtro de CSRF, com essa única dispensa. Teste escrito antes, reprovado nos 7 casos no código anterior; 5 de 5 mutações detectadas |
 | Alta | **A validação era permissiva:** qualquer dos dois mecanismos servia quando a credencial dele existia. Configurar o token da conta para chamar o provedor passaria a aceitar notificações provadas por ele sem ninguém ter escolhido isso, e a prova mais fraca decidiria | `NEXUS_PAGBANK_NOTIFICATION_PROOF` nomeia o único mecanismo em vigor; o padrão é nenhum. Escolher sem a credencial impede a aplicação de subir. O teste por HTTP configura as duas credenciais e recusa a assinatura válida do mecanismo não escolhido |
 | Média | A mensagem posterior à venda recebia `204` sem prova nenhuma. Não mudava pagamento, mas confirmava a um estranho uma mensagem que ninguém conferiu | A prova é conferida antes de qualquer decisão sobre a mensagem. Sem ela, `401` |
 | Teste ausente | Nada provava que uma sessão **de verdade** não dá autoridade ao endereço | O teste entra como o dono do pagamento, com o cookie e o token de CSRF dele, confere que essa sessão abre o pagamento e que a mensagem é recusada com `401` |

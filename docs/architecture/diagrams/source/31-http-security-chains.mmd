@@ -22,8 +22,8 @@ flowchart LR
     responde 401 sem sessão e 401 auth.login_failed a um login recusado. A cadeia das páginas
     entrega, só em GET e HEAD, as páginas do catálogo da interface e os arquivos de /assets,
     sem ler credencial e sem criar sessão, com a política de conteúdo dos documentos. A cadeia
-    das notificações financeiras abre um único endereço, só em POST, ao provedor de pagamento,
-    que não tem sessão nem token: quem o atende confere a prova de origem sobre o corpo, responde
+    das notificações financeiras atende uma única operação, um POST do provedor de pagamento, e só
+    ela é dispensada da conferência de CSRF. O provedor não tem sessão nem token: quem o atende confere a prova de origem sobre o corpo, responde
     401 sem ela e 204 com ela, e a mensagem só provoca uma consulta ao provedor. A cadeia padrão
     nega todas as outras rotas. Toda recusa sai como documento application/problem+json
     com code e correlationId ou, para quem abriu no navegador um endereço fora das APIs, como uma
@@ -36,12 +36,12 @@ flowchart LR
   end
 
   subgraph chains["Cadeias de segurança"]
-    noteOrder["avaliadas em ordem: a primeira cujo<br/>matcher casa decide a resposta<br/>só a cadeia do navegador tem sessão e CSRF<br/>toda recusa: application/problem+json ou,<br/>para quem navega fora das APIs, uma página"]
+    noteOrder["avaliadas em ordem: a primeira cujo<br/>matcher casa decide a resposta<br/>só a cadeia do navegador tem sessão<br/>toda recusa: application/problem+json ou,<br/>para quem navega fora das APIs, uma página"]
     management["`**managementSecurityFilterChain**<br/>@Order(1) · matcher /actuator/**`"]
     integrationApi["`**integrationApiSecurityFilterChain**<br/>@Order(2) · matcher /api/v1/**<br/>OAuth2 Resource Server (JWT)`"]
     browser["`**browserSecurityFilterChain**<br/>@Order(3) · /app/** e rotas de login OIDC<br/>OAuth2 Login com PKCE, sessão e CSRF`"]
     pages["`**staticPagesSecurityFilterChain**<br/>@Order(4) · GET e HEAD das páginas<br/>do catálogo e de /assets/** · sem credencial`"]
-    notifications["`**providerNotificationSecurityFilterChain**<br/>@Order(5) · /webhooks/payments/pagbank<br/>sem sessão; prova de origem no controller`"]
+    notifications["`**providerNotificationSecurityFilterChain**<br/>@Order(5) · só POST /webhooks/payments/pagbank<br/>única operação dispensada do filtro de CSRF<br/>sem sessão; prova de origem no controller`"]
     fallback["`**defaultSecurityFilterChain**<br/>@Order(6) · qualquer outra rota`"]
   end
 

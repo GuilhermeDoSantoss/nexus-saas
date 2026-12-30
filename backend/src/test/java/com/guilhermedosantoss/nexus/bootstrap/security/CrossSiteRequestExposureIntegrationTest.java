@@ -7,6 +7,7 @@ import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
+import jakarta.servlet.http.HttpServletRequest;
 import java.net.http.HttpResponse;
 import java.util.HashMap;
 import java.util.List;
@@ -14,33 +15,38 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CsrfFilter;
 
 /**
- * Evidence behind disabling CSRF protection on the stateless filter chains (CodeQL alert "Disabled
- * Spring CSRF protection", {@code EXT-07}), and proof that the one chain with a browser session
- * enforces it ({@code IAM-02}).
+ * Evidência por trás de desligar a proteção de CSRF nas cadeias sem estado (alerta do CodeQL
+ * "Disabled Spring CSRF protection", {@code EXT-07}), e prova de que a única cadeia com sessão de
+ * navegador a exige ({@code IAM-02}).
  *
- * <p>A cross-site request forgery needs a credential the victim's browser attaches on its own: a
- * cookie, cached HTTP Basic or Negotiate credentials, or a client certificate. The forged request
- * can also only use what a page can send without a CORS preflight: a form post or a simple request,
- * never an {@code Authorization} header. These tests send every such ingredient to every chain and
- * show that none of them authenticates anyone, and that no response creates a cookie a later
- * forgery could ride on.
+ * <p>Uma falsificação entre sites precisa de uma credencial que o navegador da vítima anexe
+ * sozinho: um cookie, credenciais HTTP Basic ou Negotiate em cache, ou um certificado de cliente. A
+ * requisição forjada também só pode usar o que uma página consegue enviar sem um preflight de CORS:
+ * um formulário ou uma requisição simples, nunca um cabeçalho {@code Authorization}. Estes testes
+ * enviam cada um desses ingredientes a cada cadeia e mostram que nenhum autentica ninguém, e que
+ * nenhuma resposta cria um cookie de que uma falsificação posterior pudesse se aproveitar.
  *
- * <p>The browser chain authenticates with a session cookie, the ingredient a forgery needs, so it
- * requires a CSRF token on every state-changing request; the tests below forge requests against a
- * real signed-in session and show they are refused and leave the session intact.
+ * <p>A cadeia do navegador autentica com um cookie de sessão, o ingrediente de que uma falsificação
+ * precisa, então exige um token de CSRF em toda requisição de alteração; os testes abaixo forjam
+ * requisições contra uma sessão autenticada de verdade e mostram que elas são recusadas e deixam a
+ * sessão intacta.
  *
- * <p>The last test is a tripwire: a chain that authenticates through the browser (form login,
- * OAuth2 login, Basic, remember-me, client certificate) must carry CSRF protection, or the build
- * fails. It was written before the browser chain existed and now also proves that this chain has
- * it.
+ * <p>O teste {@code everyChainThatAcceptsBrowserCredentialsHasCsrfProtection} é uma armadilha: uma
+ * cadeia que autentica pelo navegador (formulário, login OAuth2, Basic, remember-me, certificado de
+ * cliente) tem de ter proteção de CSRF, ou o build falha. Foi escrito antes de a cadeia do
+ * navegador existir e hoje também prova que ela a tem.
  */
 @IntegrationTest
 class CrossSiteRequestExposureIntegrationTest {
@@ -49,9 +55,9 @@ class CrossSiteRequestExposureIntegrationTest {
   private static final String FORM = "application/x-www-form-urlencoded";
 
   /**
-   * Cookies a browser may hold for this host. In the local environment Keycloak runs on the same
-   * host on another port, and cookies are not isolated by port, so its session cookies reach the
-   * API too.
+   * Cookies que um navegador pode ter para este host. No ambiente local o Keycloak roda no mesmo
+   * host, em outra porta, e cookies não são isolados por porta, então os cookies de sessão dele
+   * também chegam à API.
    */
   private static final String AMBIENT_COOKIES =
       "JSESSIONID=forged-session; SESSION=forged; KEYCLOAK_SESSION=nexus/abc; AUTH_SESSION_ID=xyz";
@@ -68,10 +74,10 @@ class CrossSiteRequestExposureIntegrationTest {
   }
 
   /**
-   * One path per stateless chain that guards something: integration API, management, notifications
-   * of the payment provider (PAY-05), catch-all. The chain of the pages is left out because it has
-   * nothing to authenticate for: it serves the same public document to everyone and accepts no
-   * state-changing method ({@code StaticPageDeliveryIntegrationTest}).
+   * Um caminho por cadeia sem estado que protege alguma coisa: API de integração, operação,
+   * notificações do provedor de pagamento (PAY-05) e a que nega tudo. A cadeia das páginas fica de
+   * fora porque não tem para que autenticar: serve o mesmo documento público a todos e não aceita
+   * método de alteração ({@code StaticPageDeliveryIntegrationTest}).
    */
   @ParameterizedTest
   @ValueSource(
@@ -97,9 +103,9 @@ class CrossSiteRequestExposureIntegrationTest {
   }
 
   /**
-   * An HTML form is the only way a page on another site can send a token without a preflight. The
-   * token is read from the {@code Authorization} header only, so even a valid token placed in the
-   * form body or in the query string authenticates nobody.
+   * Um formulário HTML é a única forma de uma página de outro site enviar um token sem preflight. O
+   * token só é lido do cabeçalho {@code Authorization}, então nem um token válido no corpo do
+   * formulário ou na query string autentica alguém.
    */
   @Test
   void aValidTokenOutsideTheAuthorizationHeaderIsIgnored() {
@@ -114,8 +120,8 @@ class CrossSiteRequestExposureIntegrationTest {
   }
 
   /**
-   * Another site's script could send the header only after a successful CORS preflight. No origin
-   * is allowed, so the browser never sends the real request.
+   * O script de outro site só conseguiria enviar o cabeçalho depois de um preflight de CORS
+   * concedido. Nenhuma origem é autorizada, então o navegador nunca envia a requisição de verdade.
    */
   @Test
   void aCrossOriginPreflightIsNotGranted() {
@@ -134,9 +140,9 @@ class CrossSiteRequestExposureIntegrationTest {
   }
 
   /**
-   * A successful bearer request must not leave a session behind: a session cookie is precisely the
-   * ambient credential a later forged request would use. A forged session cookie sent along is
-   * ignored, since only the token decides.
+   * Uma requisição com Bearer bem-sucedida não pode deixar uma sessão para trás: um cookie de
+   * sessão é exatamente a credencial que uma requisição forjada depois usaria. Um cookie de sessão
+   * forjado enviado junto é ignorado, porque só o token decide.
    */
   @Test
   void anAuthenticatedRequestCreatesNoSession() {
@@ -156,8 +162,8 @@ class CrossSiteRequestExposureIntegrationTest {
   }
 
   /**
-   * The browser chain with forged ambient credentials and no CSRF token: refused by the CSRF check
-   * before anything else, and no session is created for the forger.
+   * A cadeia do navegador com credenciais ambientes forjadas e sem token de CSRF: recusada pela
+   * conferência de CSRF antes de qualquer outra coisa, e nenhuma sessão é criada para quem forjou.
    */
   @Test
   void aForgedStateChangingRequestToTheBrowserSurfaceIsRefusedWithoutCreatingASession() {
@@ -174,10 +180,10 @@ class CrossSiteRequestExposureIntegrationTest {
   }
 
   /**
-   * The case CSRF protection exists for: a person is signed in, and another site makes their
-   * browser send a state-changing request with the real session cookie. Without the token the
-   * request is refused, and the session is still signed in afterwards (the forged logout did not
-   * happen). A token from another session does not help either.
+   * O caso para o qual a proteção de CSRF existe: uma pessoa está autenticada, e outro site faz o
+   * navegador dela enviar uma alteração com o cookie de sessão verdadeiro. Sem o token a requisição
+   * é recusada, e a sessão continua autenticada depois (o logout forjado não aconteceu). Um token
+   * de outra sessão também não serve.
    */
   @Test
   void aSignedInSessionCannotBeRiddenByAForgedRequest() {
@@ -201,11 +207,11 @@ class CrossSiteRequestExposureIntegrationTest {
   }
 
   /**
-   * Tripwire: a chain that authenticates through the browser must carry CSRF protection. Exactly
-   * one chain does (the browser chain, with the OIDC login), and it has it; the five stateless
-   * chains (management, integration API, pages of the interface, notifications of the payment
-   * provider, catch-all) accept no browser credential. The count is part of the tripwire: a seventh
-   * chain has to be reviewed here.
+   * Armadilha: uma cadeia que autentica pelo navegador tem de ter proteção de CSRF. Exatamente uma
+   * faz isso (a do navegador, com o login OIDC), e ela a tem; as cinco cadeias sem estado
+   * (operação, API de integração, páginas da interface, notificações do provedor de pagamento e a
+   * que nega tudo) não aceitam credencial de navegador. A contagem faz parte da armadilha: uma
+   * sétima cadeia tem de ser revista aqui.
    */
   @Test
   void everyChainThatAcceptsBrowserCredentialsHasCsrfProtection() {
@@ -221,6 +227,62 @@ class CrossSiteRequestExposureIntegrationTest {
         .singleElement()
         .satisfies(
             browser -> assertThat(browser.getFilters()).anyMatch(CsrfFilter.class::isInstance));
+  }
+
+  /**
+   * A única operação que o servidor do provedor de pagamento chama é também a única dispensada da
+   * conferência de CSRF na cadeia dela. Duas partes, porque uma sem a outra não bastaria:
+   *
+   * <ul>
+   *   <li>a cadeia só atende essa operação. Todo o resto abaixo de {@code /webhooks} é negado pela
+   *       última cadeia, onde uma requisição anônima não cria sessão;
+   *   <li>o filtro continua na cadeia, com essa exceção e nenhuma outra. O teste entrega a ele
+   *       requisições que hoje não chegam lá: é o que aconteceria com uma rota acrescentada à
+   *       cadeia por engano, e ela nasceria protegida.
+   * </ul>
+   */
+  @ParameterizedTest
+  @CsvSource({
+    "PUT,    /webhooks/payments/pagbank",
+    "PATCH,  /webhooks/payments/pagbank",
+    "DELETE, /webhooks/payments/pagbank",
+    "POST,   /webhooks/payments/pagbank/other",
+    "POST,   /webhooks/payments/another-provider",
+    "POST,   /webhooks",
+    "POST,   /app/api/v1/organizations"
+  })
+  void onlyTheNotificationOfTheProviderIsExemptFromTheCsrfCheck(String method, String path)
+      throws Exception {
+    MockHttpServletRequest notification =
+        new MockHttpServletRequest("POST", "/webhooks/payments/pagbank");
+    MockHttpServletRequest neighbour = new MockHttpServletRequest(method, path);
+
+    SecurityFilterChain chain = chainOf(notification);
+    assertThat(chain.matches(neighbour)).as("%s %s on the same chain", method, path).isFalse();
+
+    MockFilterChain afterTheNotification = new MockFilterChain();
+    csrfCheckOf(chain).doFilter(notification, new MockHttpServletResponse(), afterTheNotification);
+    assertThat(afterTheNotification.getRequest()).as("the notification goes on").isNotNull();
+    assertThat(notification.getSession(false)).as("and creates no session").isNull();
+
+    MockHttpServletResponse refusal = new MockHttpServletResponse();
+    MockFilterChain afterTheNeighbour = new MockFilterChain();
+    csrfCheckOf(chain).doFilter(neighbour, refusal, afterTheNeighbour);
+    assertThat(refusal.getStatus()).as("%s %s without a token", method, path).isEqualTo(403);
+    assertThat(afterTheNeighbour.getRequest()).as("the neighbour stops there").isNull();
+  }
+
+  /** A cadeia que atende a requisição: a primeira, na ordem em que o framework as consulta. */
+  private SecurityFilterChain chainOf(HttpServletRequest request) {
+    return chains.stream().filter(chain -> chain.matches(request)).findFirst().orElseThrow();
+  }
+
+  private static CsrfFilter csrfCheckOf(SecurityFilterChain chain) {
+    return chain.getFilters().stream()
+        .filter(CsrfFilter.class::isInstance)
+        .map(CsrfFilter.class::cast)
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("the chain has no CSRF check: " + chain));
   }
 
   private static Map<String, String> withFormHeaders(Map<String, String> ambient) {
