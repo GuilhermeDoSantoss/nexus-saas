@@ -152,6 +152,11 @@ services:
       NEXUS_PAGBANK_NOTIFICATION_PROOF: ${NEXUS_PAGBANK_NOTIFICATION_PROOF:-none}
       NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS: ${NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS:-}
       NEXUS_PAGBANK_TOKEN: ${NEXUS_PAGBANK_TOKEN:-}
+      # As duas rotinas de fundo (PAY-06): perguntar ao provedor por pagamentos sem desfecho e
+      # registrar o fim dos períodos pagos. Ligadas, salvo em uma cópia para estudo ou comparação,
+      # que elas alterariam segundos depois de a aplicação subir (runbook database-recovery).
+      NEXUS_PAYMENTS_RECONCILIATION_ENABLED: ${NEXUS_PAYMENTS_RECONCILIATION_ENABLED:-true}
+      NEXUS_ENTITLEMENTS_EXPIRATION_ENABLED: ${NEXUS_ENTITLEMENTS_EXPIRATION_ENABLED:-true}
       # Telemetria (OBS-02, OBS-03): enviada ao coletor do profile de observabilidade só com
       # NEXUS_OTLP_ENABLED=true; sem o profile não há coletor a quem enviar. O laboratório grava
       # todo trace.
