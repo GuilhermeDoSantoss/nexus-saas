@@ -82,7 +82,7 @@
 | VERT-FR-14 / LUME-FR-13 Importação | Importação CSV é P1 | Migração manual | Migrar somente projetos ativos e tarefas abertas; histórico permanece na planilha em leitura | P1 |
 | VERT-FR-18 Notificação ao SGC | Webhooks de saída são P1 | Status no SGC com atraso | Consulta periódica pela API, respeitando o limite de requisições | P1 |
 | VERT-FR-19 Comprovante fiscal | Emissão fiscal não faz parte do produto | Controller sem documento fiscal | Histórico de pagamentos como comprovante de contratação em ambiente de demonstração | Fora de escopo; registrar como limitação |
-| VERT-FR-07 Criação de projetos e tarefas pelo SGC (a consulta é atendida) | A API de integração é somente leitura no P0 (`GOV-34`) | Ordens de serviço continuam digitadas no Nexus | Coordenador cria a tarefa com o número da ordem no título; o SGC consulta o estado | **Não atendido no P0 (`GOV-34`)**; confirmação do responsável pendente em `GOV-45` |
+| VERT-FR-07 Criação de projetos e tarefas pelo SGC (a consulta é atendida) | A API de integração é somente leitura no P0 (`GOV-34`) | Ordens de serviço continuam digitadas no Nexus | Coordenador cria a tarefa com o número da ordem no título; o SGC consulta o estado | **Não atendido no P0 (`GOV-34`)**; confirmado pelo responsável em `GOV-45` |
 | LUME-FR-12 Alerta de atraso (o prazo é atendido) | O prazo por tarefa não gera notificação nem lembrete (`GOV-13`) | Ninguém é avisado de um prazo vencido | Acompanhar as tarefas atrasadas no painel | Não previsto; feedback de produto |
 | LUME-FR-11 Leitura pelo contato do cliente (restrição) | VIEWER enxerga o projeto atribuído inteiro | Tarefas internas visíveis ao cliente da agência | Usar VIEWER externo só em projetos sem conteúdo sensível, até decisão | Decisão de produto pendente |
 | Papel por projeto (Vértice Q6) | O papel vale para a organização inteira | Coordenador que executa em outro contrato mantém poderes de MANAGER | Aceitar o papel mais alto; restringir pela atribuição ao projeto | Avaliar em ABAC (P2) |
@@ -99,4 +99,4 @@
    atraso, que não está previsto.
 4. **A integração M2M é somente leitura no P0** (`GOV-34`), com escopos e limite de requisições
    definidos: o conector do SGC pode começar pela consulta. A criação de tarefas, e com ela a
-   idempotência, depende do responsável (`GOV-45`).
+   idempotência, fica fora do P0 por decisão do responsável (`GOV-45`).

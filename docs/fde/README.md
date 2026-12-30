@@ -97,5 +97,5 @@ Resumo das necessidades que o P0 não cobre (detalhe e contorno em
 | Importação da planilha existente | Ambas | Migração manual | Migração assistida apenas dos itens ativos |
 | SSO com o provedor de identidade corporativo | Vértice | Segunda credencial para os usuários | Contas no Keycloak do Nexus |
 | Alerta de atraso de tarefa (o prazo por tarefa é atendido, `GOV-13`) | Lume | Ninguém é avisado do atraso | Acompanhar as tarefas atrasadas no painel |
-| Criação de tarefas pelo sistema interno: metade de VERT-FR-07, não atendida no P0 (`GOV-34`; confirmação do responsável pendente em `GOV-45`) | Vértice | Ordens de serviço continuam digitadas no Nexus | Coordenador cria a tarefa; o sistema interno consulta o estado |
+| Criação de tarefas pelo sistema interno: metade de VERT-FR-07, não atendida no P0 (`GOV-34`; confirmado pelo responsável em `GOV-45`) | Vértice | Ordens de serviço continuam digitadas no Nexus | Coordenador cria a tarefa; o sistema interno consulta o estado |
 | Notificação de mudança para o sistema interno | Vértice | Integração por consulta periódica | Polling pela API M2M até os webhooks P1 |

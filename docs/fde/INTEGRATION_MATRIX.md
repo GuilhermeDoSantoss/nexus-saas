@@ -51,7 +51,7 @@ flowchart LR
 
 | Integração | Risco | Tratamento proposto |
 |---|---|---|
-| I-05 | A criação de tarefas pelo SGC (`VERT-FR-07`) não é atendida no P0 (`GOV-34`) | Registro manual pelos coordenadores; confirmação do responsável pendente em `GOV-45`. Se a escrita for aprovada, exigir `Idempotency-Key` nas criações, para a retentativa do SGC não duplicar tarefas |
+| I-05 | A criação de tarefas pelo SGC (`VERT-FR-07`) não é atendida no P0 (`GOV-34`) | Registro manual pelos coordenadores; decisão confirmada pelo responsável em `GOV-45`. Se a escrita for aprovada, exigir `Idempotency-Key` nas criações, para a retentativa do SGC não duplicar tarefas |
 | I-05 | Lotes do SGC no início do mês excedem o limite | Limite por service principal: rajada de 300 e 50 req/s sustentados ([limitação de taxa](../security/RATE_LIMITING.md)); o SGC distribui a carga e trata `429` |
 | I-05 / I-06 | Credencial válida usada contra outro tenant | Vínculo interno do service principal com o tenant; resposta que não revela existência |
 | I-07 | Carregar o SDK do provedor exige liberar a origem dele na política de segurança de conteúdo | Só na rota de checkout e origem a origem. A documentação confirma a do script; as do desafio 3DS não são publicadas e serão observadas em sandbox (`GOV-20`, `GOV-22`) |

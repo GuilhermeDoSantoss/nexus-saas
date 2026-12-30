@@ -251,7 +251,7 @@
   criação responde `403` e nada é gravado; excesso responde `429` com `Retry-After`; todos os erros em
   Problem Details com `correlationId`. As leituras não geram evento de auditoria.
 - **Fora deste caso:** criar e atualizar tarefas pelo SGC, a outra metade de VERT-FR-07, não atendida
-  no P0 (`GOV-34`; confirmação do responsável pendente em `GOV-45`).
+  no P0 (`GOV-34`; confirmado pelo responsável em `GOV-45`).
 
 ### UAT-VERT-08 — Integração M2M negada fora do tenant ou sem escopo
 - **Persona:** Integrador (Otávio).

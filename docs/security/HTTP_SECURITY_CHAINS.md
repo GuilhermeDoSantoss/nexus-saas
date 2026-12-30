@@ -238,9 +238,10 @@ uma operação acrescentada a esta cadeia por engano nasce negada e com a confer
 andam juntas. Com o filtro ligado em `/webhooks/**`, cada `POST` anônimo a um endereço vizinho criaria uma sessão HTTP, o
 custo descrito na seção 3.
 
-O CodeQL aponta a chamada que desliga a proteção, e essa chamada deixou de existir aqui. Se o alerta fechar, é por isso, e
-não por supressão, exclusão de consulta ou mudança no scanner. A dispensa de uma operação continua, e a justificativa dela é
-esta seção.
+O CodeQL aponta a chamada que desliga a proteção, e essa chamada deixou de existir aqui. Na análise do commit corrigido
+(`23cc1b9`, 2026-12-30) o resultado foi "No new alerts in code changed by this pull request", sem supressão, exclusão de
+consulta ou mudança no scanner. **Isso não quer dizer que a dispensa acabou:** ela continua para uma operação, e a
+justificativa dela é esta seção.
 
 O que foi conferido no código e por teste:
 

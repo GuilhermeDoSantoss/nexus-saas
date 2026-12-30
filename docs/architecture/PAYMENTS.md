@@ -721,10 +721,37 @@ apontada é apagada ou troca de chave, e memberships e planos não fazem nem uma
 
 ## 11. O que ainda não existe
 
+### 11.1 Estado de cada capacidade
+
+Em 2026-12-30. **Nada foi integrado ao PagBank nem homologado no sandbox:** nenhuma chamada saiu daqui para o provedor.
+"Simulado" quer dizer que o fluxo inteiro roda contra o provedor simulado, que não move dinheiro.
+
+| Capacidade | Estado | Testado localmente | Integrado ao PagBank | Homologado no sandbox | O que falta ou bloqueia |
+|---|---|---|---|---|---|
+| Contrato do provedor (`PAY-00`) | Conferido na documentação oficial | Não se aplica | Não | Não | Provas em sandbox: `EXT-03`, `EXT-04` |
+| Preço e domínio (`PAY-01`) | Implementado | Sim | Não se aplica | Não se aplica | — |
+| Persistência e isolamento (`PAY-02`) | Implementado | Sim, em PostgreSQL real | Não se aplica | Não se aplica | — |
+| Contratação (`PAY-03`) | Implementado, somente simulado | Sim | Não | Não | `PAY-07` a `PAY-09` |
+| Confirmação e ativação (`PAY-04`) | Implementado, somente simulado | Sim | Não | Não | `PAY-07` |
+| Notificações (`PAY-05`) | Implementado | Sim, com chaves próprias | Não | Não | Nenhuma mensagem verdadeira: `EXT-03`, `EXT-04` |
+| Reconciliação e tratamento por operador (`PAY-06`) | Implementado, somente simulado | Sim | Não | Não | `PAY-07` |
+| Pix (`PAY-07`) | Não iniciado | — | Não | Não | Adaptador; homologação: `EXT-03` |
+| Cartão de crédito (`PAY-08`) | Não iniciado | — | Não | Não | Adaptador e SDK; homologação: `EXT-03` |
+| Cartão de débito com 3DS (`PAY-09`) | Não iniciado | — | Não | Não | Política de conteúdo do desafio (`GOV-22`), que só o sandbox decide |
+| Histórico (`PAY-10`) | Implementado, sem tela | Sim | Não se aplica | Não se aplica | A tela, com `WEB-09` |
+| Homologação (`PAY-11`) | Não iniciado | — | Não | Não | `EXT-03`, `EXT-04` |
+| Boleto (`PAY-12`) | Não iniciado | — | Não | Não | Prazo de vencimento a aprovar (`GOV-44`) |
+| Tela de contratação (`WEB-09`) | Não iniciado | — | Não | Não | Depende do que o adaptador devolve |
+| Resultado desconhecido (`R-19`) | Não iniciado, autorizado | — | Não se aplica | Não se aplica | PR próprio, antes da homologação |
+| Troca de meio (`R-20`) | Implementado, somente simulado | Sim | Não | Não | Boleto, com `PAY-12`; prazo na tela, com `WEB-09` |
+| Observabilidade financeira | Parcial: atraso, rotina parada, divergência e falha de consulta têm alerta | Sim | Não se aplica | Não se aplica | Taxas de aprovação e recusa, tempo de confirmação, ativações, e alerta para um confirmado que o provedor passa a negar |
+| Segurança financeira | Parcial: isolamento, só o Proprietário, prova de origem, nenhum dado de cartão aceito | Sim | Não | Não | Prova de que nenhum dado sensível chega a log ou trace, inclusive pelas mensagens do driver do banco |
+
+### 11.2 O que falta no código
+
 | Falta | Entra com |
 |---|---|
 | O adapter do PagBank, que cria e consulta cobranças de verdade. A referência que ele grava em cada pagamento tem de ser o identificador do pedido (`ORDE_…`), que é o que a notificação traz no topo | `PAY-07` |
-| Escolha explícita do mecanismo de autenticidade. O adapter vai precisar do token da conta, e hoje a presença dele já liga a prova por resumo, a mais fraca das duas | `PAY-07` |
 | O que fazer quando a criação é respondida com uma cobrança diferente da que uma notificação já trouxe. Hoje a requisição falha, e a segunda cobrança só aparece se o provedor avisar dela | `PAY-07` |
 | Prova, em sandbox, de qual mecanismo de autenticidade acompanha as notificações, e do reenvio delas | `EXT-03`, `EXT-04` |
 

@@ -285,16 +285,24 @@ deve mostrar os oito como *Required* e o botão de merge bloqueado até ficarem 
 
 A API de code scanning responde `403` a esta integração, então a triagem é feita na interface.
 
-**Alertas do CodeQL (`EXT-07`):** são quatro, um por cadeia que não usa o token CSRF. A revisão de cada
-um, com a linha atual e o texto de dispensa, está em [cadeias HTTP, seção
-5](../security/HTTP_SECURITY_CHAINS.md#5-alertas-do-codeql); a do mais recente, o alerta 13 (cadeia das
-notificações do provedor), na [seção 5.5](../security/HTTP_SECURITY_CHAINS.md#55-cadeia-das-notificações-do-provedor-pay-05-2026-12-30).
+**Alertas do CodeQL (`EXT-07`):** são três, um por cadeia que desliga a proteção CSRF. A revisão de cada
+um, com o texto de dispensa, está em [cadeias HTTP, seção
+5](../security/HTTP_SECURITY_CHAINS.md#5-alertas-do-codeql). Um quarto, o alerta 13 (cadeia das
+notificações do provedor), foi corrigido no código, e a história dele está na [seção 5.5](../security/HTTP_SECURITY_CHAINS.md#55-cadeia-das-notificações-do-provedor-pay-05-2026-12-30).
+
+Os três ficam em `HttpSecurityConfiguration.java`. Linhas depois da integração do PR 118:
+
+| Cadeia | Linha |
+|---|---|
+| `managementSecurityFilterChain` | 176 |
+| `integrationApiSecurityFilterChain` | 234 |
+| `defaultSecurityFilterChain` | 479 |
 
 Passo a passo na aba Security:
 
 1. Abrir *Security* → *Code scanning*, filtrar por `is:open` e pela regra "Disabled Spring CSRF
    protection".
-2. Em cada alerta, conferir que o arquivo e a linha batem com a tabela daquela seção. Um alerta em
+2. Em cada alerta, conferir que o arquivo e a linha batem com a tabela acima. Um alerta em
    outra linha ou em outro arquivo **não** deve ser dispensado: avise a sessão para reanalisá-lo.
 3. *Dismiss alert* → **Won't fix**, com o comentário correspondente da tabela.
 

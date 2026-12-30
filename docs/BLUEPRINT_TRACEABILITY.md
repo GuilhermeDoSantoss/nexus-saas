@@ -79,7 +79,10 @@ da matriz está no histórico do Git.
 | Portfólio e release | `BP-QLT-04`, `BP-DOD-02`, `BP-PLN-02` | `REL-01` a `REL-05` |
 | Checks que não bloqueiam o merge | `BP-QLT-03` | Configuração do responsável no GitHub (`EXT-08`) |
 | Medição no notebook de 4 GB e fontes oficiais fora do alcance da rede | `BP-QLT-06`, `BP-PLN-04` | `FND-10`, `EXT-05` |
-| Escolhas diferentes do blueprint, registradas | `BP-STK-04` (Mockito sem uso), `BP-DLV-12` (comentários em português) | Nenhuma: a segunda é decisão do responsável; a primeira fica à disposição dele |
+| Escolhas diferentes do blueprint, registradas | `BP-STK-04` (Mockito sem uso), `BP-DLV-12` (comentários em português) | A segunda é decisão do responsável. A primeira aguarda a dele: `GOV-46` |
+
+**Requisito a requisito:** o que falta, por quê, de que depende, os testes necessários e a condição de encerramento de cada um
+dos 32 estão em [requisitos em aberto](BLUEPRINT_OPEN_REQUIREMENTS.md).
 
 ### 2.1 Missão, ordem de execução e autoridade
 
@@ -317,8 +320,8 @@ decisão do responsável pelo projeto (D-05 e D-06, decididas em 2026-12-20).
 | D-24 | O diagnóstico de isolamento por SQL parou no início do projeto: conhecia três das oito roles atuais e deixava para leitura humana as políticas; as funções que rodam com o privilégio do dono não apareciam | Reescrito: acusa sozinho role, política ou função que ninguém aprovou, com teste que provoca cada defeito | [`tenant-isolation-checks.sql`](../infra/postgres/diagnostics/tenant-isolation-checks.sql), `TenantIsolationDiagnosticsIntegrationTest` |
 | D-25 | Dois runbooks mandavam desligar rotinas por variáveis que o Compose não repassava à aplicação: o comando não teria efeito | O Compose repassa as duas, ligadas por padrão, e um teste confere as que esses runbooks mandam desligar | [`compose.yaml`](../compose.yaml), `RunbookSettingsTest` |
 | D-26 | A jornada J5 pede que a recusa por limite do plano oriente cada papel; só o Proprietário lia algo sobre o PRO, e sem o número | Todo papel lê o limite do PRO e quem o contrata; o Proprietário lê também que a contratação pelo Nexus ainda não está disponível | `frontend/src/features/projects/projects-page.js` |
-| D-27 | O histórico do projeto consta do PRD como P0 e nunca foi implementado nem registrado como pendência. O blueprint não o pede | Registrado como `PRJ-06` | [PRD](product/PRD.md) (FR-PRJ-09), [checklist](PROJECT_CHECKLIST.md) |
-| D-28 | O discovery simulado espera que um sistema parceiro crie tarefas; a decisão `GOV-34` limitou a API de integração à leitura | Aberta: `GOV-45` | [matriz de integração](fde/INTEGRATION_MATRIX.md) |
+| D-27 | O histórico do projeto consta do PRD como P0 e nunca foi implementado nem registrado como pendência. O blueprint não o pede | Registrado como `PRJ-06` e autorizado pelo responsável em 2026-12-30, em PR próprio | [PRD](product/PRD.md) (FR-PRJ-09), [checklist](PROJECT_CHECKLIST.md) |
+| D-28 | O discovery simulado espera que um sistema parceiro crie tarefas; a decisão `GOV-34` limitou a API de integração à leitura | Decidida em 2026-12-30: só leitura no P0 (`GOV-45`). A criação segue como não atendida | [matriz de integração](fde/INTEGRATION_MATRIX.md) |
 
 ### 3.2 Inconsistências internas encontradas (não são divergências com o blueprint)
 
@@ -383,7 +386,8 @@ O detalhe, as opções e a recomendação de cada uma estão no [checklist](PROJ
 | `GOV-24` | Acesso da runtime às tabelas globais planejadas — **decidida em 2026-12-21**: alternativa A para as duas ([ADR-014](adr/ADR-014-runtime-access-to-planned-global-tables.md)); `provisioning_requests` só com inserção e leitura por função restrita; `plans` com exceção nominal de leitura do catálogo | O modelo relacional previa `SELECT` da runtime nessas tabelas, o que contraria a regra das tabelas globais ([classificação](architecture/GLOBAL_TABLES.md)) |
 | `GOV-25` | Questões abertas da matriz RBAC (Q2 a Q5, leitura de plano e consumo) — **decidida em 2026-12-22**: listagem em duas visões, plano para todos, mais de um OWNER, MEMBER sem criar tarefa, ADMIN sem pagamentos | Extensões da seção 3.3 |
 | `GOV-26` | Retenção das chaves de idempotência do provisionamento — **aguardando decisão** | ADR-014, item 6 |
-| `GOV-45` | Escrita pela API de integração (criar projetos e tarefas) — **aguardando decisão** | Discovery simulado × `GOV-34` (D-28) |
+| `GOV-45` | Escrita pela API de integração (criar projetos e tarefas) — **decidida em 2026-12-30**: só leitura no P0 | Discovery simulado × `GOV-34` (D-28) |
+| `GOV-46` | Mockito, listado no blueprint e sem uso — **aguardando decisão**; recomendação: registrar a exceção | Blueprint × regra de dependência sem uso (`BP-STK-04`) |
 
 ## 4. Verificação das referências entre ADRs
 

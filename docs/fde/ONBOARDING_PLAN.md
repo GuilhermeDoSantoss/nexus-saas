@@ -112,7 +112,7 @@ conformidade e integração.
 |---|---|
 | Controller não aceita o contorno de pagamento | Decisão no kick-off (passo 1); sem decisão, o passo 4 não ocorre |
 | Débito com 3DS indisponível em sandbox ou recusado pelo emissor de teste | Homologar crédito como método principal; registrar a limitação real encontrada |
-| Coordenadores não registram as ordens de serviço, que o SGC não cria no P0 (`GOV-34`) | Combinar no kick-off quem registra cada ordem. Se a escrita for aprovada (`GOV-45`), definir a idempotência antes de o conector criar tarefas, para uma retentativa não as duplicar |
+| Coordenadores não registram as ordens de serviço, que o SGC não cria no P0 (`GOV-34`) | Combinar no kick-off quem registra cada ordem. Se um dia a escrita for aprovada (fora do P0: `GOV-45`), definir a idempotência antes de o conector criar tarefas, para uma retentativa não as duplicar |
 | Operação afetada na migração | Migração contrato a contrato, começando pelo de menor criticidade |
 | OWNER único indisponível | Segundo OWNER ou aceite formal do risco |
 

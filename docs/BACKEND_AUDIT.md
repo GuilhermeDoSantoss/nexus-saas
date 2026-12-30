@@ -987,7 +987,7 @@ nem abre dois períodos. O que está pronto e o que não está:
 | # | Achado da revisão financeira | Encaminhamento |
 |---|---|---|
 | 1 | Um pagamento confirmado que o provedor passa a negar só gera log e métrica, sem alerta | Observabilidade financeira |
-| 2 | Falha de conexão durante o `COMMIT` responde `503`, embora a mudança possa ter sido gravada (`R-19`) | Depende da sua decisão; necessário antes de cobrança real |
+| 2 | Falha de conexão durante o `COMMIT` responde `503`, embora a mudança possa ter sido gravada (`R-19`) | Correção autorizada em 2026-12-30; necessária antes de cobrança real |
 | 3 | A rodada de reconciliação pergunta um pagamento por vez: provedor lento atrasa os demais | Tempo limite medido com o adaptador real (`PAY-07`) |
 | 4 | O driver do PostgreSQL pode repetir valores de uma linha na mensagem de erro | Provar com valor sintético e desligar, na entrega de privacidade financeira |
 | 5 | Uma cobrança localizada por operador para um pagamento já encerrado não segura uma compra nova até a rotina perguntar, em até um minuto | Limite conhecido: exige um erro humano anterior, e o dinheiro vira divergência, sem segundo período |

@@ -188,8 +188,8 @@ sequenceDiagram
 | Responsável da ordem | Responsável da tarefa | Precisa ser membro autorizado do projeto; caso contrário a criação é rejeitada |
 | Situação da ordem | Estado da tarefa | SGC lê o estado; não o altera |
 
-**Escrita pelo SGC: não atendida no P0 (`GOV-34`).** É a metade de criação de `VERT-FR-07`, e a
-confirmação do responsável está pendente em `GOV-45`. Se for aprovada, o desenho precisa de um
+**Escrita pelo SGC: não atendida no P0 (`GOV-34`).** É a metade de criação de `VERT-FR-07`, e o
+responsável confirmou a leitura como limite do P0 (`GOV-45`). Se um dia for aprovada, o desenho precisa de um
 escopo de escrita (`tasks:write`), de `Idempotency-Key` nas criações, para uma retentativa depois de
 timeout não duplicar a tarefa (questão Q2 do
 [discovery](DISCOVERY_BRIEF_VERTICE_SERVICOS.md#9-questões-abertas)), de `If-Match` nas alterações e

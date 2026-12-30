@@ -147,8 +147,8 @@ contratos da empresa.
 service principal lê projetos e tarefas da organização a que foi vinculado, com os scopes
 `projects:read` e `tasks:read` ([PRD](PRD.md), `FR-IAM-08` e `FR-IAM-09`;
 [API de integração](../architecture/INTEGRATION_API.md)). O que esta persona quer gravar (abrir
-projetos, com idempotência nas criações) **não é atendido no P0**; a confirmação do responsável está
-pendente em `GOV-45`.
+projetos, com idempotência nas criações) **não é atendido no P0**, por decisão do
+responsável (`GOV-45`).
 
 ---
 

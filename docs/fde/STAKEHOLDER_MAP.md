@@ -122,5 +122,5 @@ I = informado. "FDE" é o engenheiro de implantação do Nexus (papel simulado).
 | Gerentes mantêm a planilha em paralelo | Lume | Alta | Alto | Data de corte acordada com Marina; migrar jobs ativos, não o histórico |
 | OWNER esquece a recontratação do PRO | Lume | Média | Alto | Lembrete no calendário da Marina; registrar o risco como feedback de produto |
 | Controller rejeita o contorno de pagamento pelo OWNER | Vértice | Média | Alto | Decidir Q1 do discovery no kick-off; registrar a decisão por escrito |
-| Integração entrega menos do que o esperado: no P0 o SGC consulta, mas não cria tarefas (`GOV-34`) | Vértice | Média | Alto | Dizer isso no kick-off, antes de iniciar o conector. Escopos e limite de requisições já estão definidos (Q3 e Q4 do discovery); a escrita depende do responsável (`GOV-45`) |
+| Integração entrega menos do que o esperado: no P0 o SGC consulta, mas não cria tarefas (`GOV-34`) | Vértice | Média | Alto | Dizer isso no kick-off, antes de iniciar o conector. Escopos e limite de requisições já estão definidos (Q3 e Q4 do discovery); a escrita fica fora do P0 por decisão do responsável (`GOV-45`) |
 | Coordenadores resistem à perda de controle de permissões | Vértice | Média | Médio | Mostrar que a atribuição de equipe ao projeto continua com eles |
