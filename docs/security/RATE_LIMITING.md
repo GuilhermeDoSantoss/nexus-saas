@@ -22,7 +22,7 @@ antes de escalar horizontalmente.
 | Estágio | Limite | Chave | O que protege |
 |---|---|---|---|
 | Antes da autenticação | `client-address` | Endereço do cliente (par TCP) | O custo da própria autenticação: verificação de assinatura de tokens (inclusive forjados), leitura de sessão, redirecionamento de login |
-| Depois da autenticação | `anonymous` | Endereço | Probes, início e retorno de login, recusas `401`. O orquestrador sonda a cada poucos segundos, bem abaixo do limite |
+| Depois da autenticação | `anonymous` | Endereço | Probes, início e retorno de login, recusas `401` e as notificações do provedor de pagamento, que não têm sessão nem token (`PAY-05`). O orquestrador sonda a cada poucos segundos, bem abaixo do limite |
 | | `person` | Issuer e subject do ID token guardado na sessão | Tudo o que uma pessoa faz pela API do navegador |
 | | `service-principal` | Issuer e subject do token de integração validado | Tudo o que um cliente de integração faz pela API de integração |
 | Fluxos sensíveis, cobrados antes do limite geral | `sign-in` | Endereço | Cada início de login cria uma sessão no servidor |
@@ -110,6 +110,11 @@ Content-Type: application/problem+json
   antes das cadeias de segurança, até para um anônimo.
 - Sem tamanho declarado (chunked), o corpo é lido por um stream que conta os bytes e falha ao passar
   do limite, com a mesma resposta. A aplicação nunca acumula mais que o limite mais uma leitura.
+- **Um corpo `multipart` é um corpo como outro qualquer.** Nenhuma operação recebe arquivos, então a leitura de
+  `multipart` pelo container fica desligada (`spring.servlet.multipart.enabled: false`). Com o padrão do framework, ele
+  era gravado em disco antes de a aplicação olhar para ele, até 10 MB por requisição e sem passar por este limite, em
+  qualquer endereço aberto; e um sem `boundary` respondia `500`. Corrigido no `PAY-05`. Uma operação que receba
+  arquivos (importação de CSV, no P1) precisa trazer o próprio limite antes de religar isso.
 - **Profundidade de JSON:** o limite de aninhamento do parser (Jackson) recusa 2.000 níveis como
   corpo malformado (`400 request.malformed_body`) dentro dos 64 KB
   (`deeplyNestedJsonIsRefusedAsMalformed`).
@@ -169,7 +174,7 @@ A CSP de API desta entrega continua valendo para todas as rotas de API quando as
 | `Retry-After` arredondado para cima | `RequestRateLimitedExceptionTest` | — |
 | Dez cenários em HTTP real, com limites pequenos | `RateLimitHttpIntegrationTest` (10) | Anônimo recusado e readmitido exatamente após o `Retry-After`; pessoa de A esgotada sem afetar B; service principal; 60 tokens forjados recusados como `401` e o seguinte como `429`; quem navega recebe uma página na recusa; páginas e arquivos da interface limitados só pelo endereço; aceite de convite e contratação do PRO com orçamento próprio, sem gastar o geral; início de login recusado sem criar sessão; 20 requisições simultâneas com 4 fichas: exatamente 4 admitidas |
 | **Os valores de produção**, lidos do `application.yaml` empacotado, não copiados | `ProductionRateLimitsIntegrationTest` (5) | Os nove valores conferidos; 5 organizações criadas e a 6ª recusada; `Retry-After` de até 360 s, recusa 5 s antes do prazo e aceite no prazo com a mesma chave de idempotência; volta uma ficha, não a rajada; 15 criações na primeira hora de quem não para de tentar; 12 criações simultâneas: exatamente 5 admitidas; outra pessoa mantém as 5 dela |
-| Limite de corpo | `RequestBodyLimitHttpIntegrationTest` (5) | `413` antes da autenticação; corpo de exatamente 64 KB lido; chunked acima do limite `413`; chunked dentro do limite processado; 2.000 níveis de JSON `400` |
+| Limite de corpo | `RequestBodyLimitHttpIntegrationTest` (8) | `413` antes da autenticação; corpo de exatamente 64 KB lido; chunked acima do limite `413`; chunked dentro do limite processado; 2.000 níveis de JSON `400`; `multipart` acima do limite `413`, e sem `boundary` a resposta normal da rota, em vez de `500` |
 | Headers em todas as cadeias | `HttpSecurityIntegrationTest` (4 superfícies) | — |
 | Contrato | `openapi/nexus-api.yaml` | `429` com `Retry-After` nas 38 operações; `413` nas 10 com corpo (eram 34 e 9 no `SEC-02`) |
 | Mutações | Cinco, cada uma revertida | Marcador compartilhado entre os dois filtros da cadeia de integração; pessoa contada por endereço; orçamento geral antes do sensível; corpo chunked sem contagem; sessão de login pendente sem timeout curto. Todas reprovadas |
@@ -181,5 +186,5 @@ A CSP de API desta entrega continua valendo para todas as rotas de API quando as
 |---|---|---|
 | **Mais de uma instância** | Cada uma conta sozinha: com N instâncias, o limite efetivo é até N vezes o configurado (com 3, até 15 organizações de uma vez) | **Revisão obrigatória do ADR-019 antes de escalar.** Até lá, uma instância |
 | **Reinício da aplicação** | Os contadores zeram e todos recebem a rajada inteira de novo. Cada reinício concede a uma pessoa até mais 5 organizações | Aceito para uma instância. Quem provoca reinícios em série aparece em `NexusRestartLoop` |
-| **Proxy reverso** | Sem configuração, todos chegam com o endereço do proxy e dividem `client-address`, `anonymous` e `sign-in`: poucos usuários bastam para recusar os outros. Os limites por identidade não mudam | Antes de pôr um proxy, configurar os cabeçalhos encaminhados (seção 1) e exercitar. Nunca aceitar `X-Forwarded-For` de um par que não seja o proxy |
+| **Proxy reverso** | Sem configuração, todos chegam com o endereço do proxy e dividem `client-address`, `anonymous` e `sign-in`: poucos usuários bastam para recusar os outros, e requisições de um estranho podem recusar as notificações do provedor de pagamento, que são o único caminho automático para uma cobrança cuja criação ficou sem resposta. Os limites por identidade não mudam | Antes de pôr um proxy, configurar os cabeçalhos encaminhados (seção 1) e exercitar. Nunca aceitar `X-Forwarded-For` de um par que não seja o proxy |
 | **Várias contas da mesma pessoa** | O limite é por identidade: quem registra dez contas tem dez orçamentos | O cadastro é do provedor de identidade; o limite `sign-in` por endereço freia o uso em massa |

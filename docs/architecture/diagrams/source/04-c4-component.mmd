@@ -8,7 +8,7 @@ flowchart TB
   accTitle: C4 Component da aplicação Nexus SaaS
   accDescr {
     Dentro da aplicação existem hoje, no módulo bootstrap, o ponto de entrada
-    NexusApplication, a configuração de segurança HTTP com cinco cadeias, das quais só a
+    NexusApplication, a configuração de segurança HTTP com seis cadeias, das quais só a
     do navegador tem sessão, a entrega das páginas e arquivos da interface web, a
     configuração de runtime, o tratamento de erros em Problem Details, o filtro de
     correlation id e as métricas e o tracing. O módulo shared tem os contratos de use case,
@@ -17,13 +17,14 @@ flowchart TB
     (login, sessão, tenant resolver e matriz de permissões), projects (projetos, participantes
     e tarefas), entitlements (planos, vigência e quota) e audit (trilha de auditoria) estão
     implementados. O módulo payments está em construção: cria, confirma, reconcilia e lista
-    cobranças com um provedor simulado, que não move dinheiro; o provedor real e as
-    notificações dele estão planejados. O módulo integrations é uma evolução futura de prioridade P1.
+    cobranças com um provedor simulado, que não move dinheiro, e recebe as notificações do
+    provedor real, cuja integração está planejada. O módulo integrations é uma evolução futura
+    de prioridade P1.
   }
 
   subgraph bootstrap["bootstrap"]
     main["`**NexusApplication**<br/>ponto de entrada,<br/>varre os módulos`"]
-    security["`**bootstrap.security**<br/>cinco SecurityFilterChain,<br/>sessão só no navegador`"]
+    security["`**bootstrap.security**<br/>seis SecurityFilterChain,<br/>sessão só no navegador`"]
     errors["`**bootstrap.error**<br/>GlobalProblemHandler,<br/>Problem Details (RFC 9457)`"]
     runtime["`**Configuração de runtime**<br/>probes de health, checagem<br/>do schema, pool nexus-runtime`"]
     correlation["`**bootstrap.observability**<br/>CorrelationIdFilter:<br/>id na resposta e nos logs`"]

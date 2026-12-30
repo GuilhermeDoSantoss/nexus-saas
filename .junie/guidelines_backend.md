@@ -104,7 +104,7 @@ public interface NullaryUseCase<OUT> { OUT execute(); }
 |---|---|---|
 | BFF (browser, sessão + CSRF) | `/app/api/v1` | próprios do BFF |
 | Integração M2M (JWT Bearer) | `/api/v1` | próprios da integração |
-| Notificações financeiras | `/webhooks/payments/pagbank` | isolado em `payments` |
+| Notificações financeiras | `/webhooks/payments/pagbank` | isolado em `payments.adapter.inbound.notification`; fora do contrato OpenAPI, que é o dos clientes |
 
 As duas primeiras superfícies delegam **aos mesmos use cases**. Nenhuma regra é duplicada.
 

@@ -209,6 +209,24 @@ disputa) chegam **na mesma URL em outro formato** (`notificationCode` e `notific
 JSON). O endpoint precisa aceitar esse corpo sem falhar; no P0 ele é registrado e respondido,
 sem efeito no plano (ADR-012).
 
+**Como ficou (`PAY-05`, 2026-12-30).** Os dois mecanismos estão implementados, e cada um só vale com a sua credencial
+configurada; sem nenhuma, toda notificação é recusada com `401`. Cinco pontos do desenho acima ficaram mais precisos:
+
+- **O endpoint não consulta o provedor.** Ele anota a cobrança anunciada e antecipa a consulta que a rotina de
+  reconciliação faz (seção 8). Consultar dentro da requisição faria a resposta esperar por quem a enviou, e uma rajada de mensagens viraria
+  uma rajada de consultas. O tempo que o provedor aguarda e o que ele reenvia não são publicados.
+- **Nada da mensagem é comparado.** Dela saem os dois identificadores; estado, valor e moeda vêm só da consulta.
+- **Não há tabela de eventos.** A mensagem oficial não traz identificador de evento. A linha gravada é a da cobrança
+  anunciada (`payment_notifications`), e a repetição não tem efeito porque a confirmação é idempotente.
+- **A referência de cada pagamento no provedor é o identificador do pedido** (`ORDE_…`), que está no topo da mensagem e
+  serve à consulta `GET /orders/{order_id}`. O adapter do `PAY-07` tem de gravar esse, e não o da cobrança (`CHAR_…`). Uma mensagem sobre outra
+  coisa é respondida com `204` e não provoca nada.
+- **Uma cobrança anunciada segura o vencimento de um Pix que não conhece a sua** (seção 3), porque o dinheiro pode estar
+  nela. Por um dia: depois disso ele vence só pelo relógio, como previsto, e o que aparecer é dinheiro atrasado.
+
+Nada disso foi provado no provedor: as provas usam chaves geradas pelos testes e o formato da documentação. Desenho em
+[pagamentos](../architecture/PAYMENTS.md), seção 4.8.
+
 ### 7. Ativação em uma transação
 
 Lock em `usage` e no pagamento (ordem do ADR-006) → transição idempotente para `CONFIRMED` →
@@ -229,7 +247,7 @@ vinte pagamentos por rodada. Cada pagamento tem a sua próxima consulta marcada 
 **antes** de chamar o provedor: duas instâncias nunca pegam a mesma, e uma queda no meio só adia a seguinte. O
 intervalo cresce com a idade do pagamento, de um minuto a uma hora, e não há limite de tentativas enquanto não
 houver desfecho. A leitura feita pelo cliente não consulta o provedor: ela antecipa a próxima consulta, com pausa
-mínima de quinze segundos. Um Pix encerrado sem pagamento ainda é consultado até 24 horas depois da validade, para
+mínima de quinze segundos. Uma notificação também a antecipa, com a mesma pausa (`PAY-05`). Um Pix encerrado sem pagamento ainda é consultado até 24 horas depois da validade, para
 achar dinheiro tardio. Desenho em [pagamentos](../architecture/PAYMENTS.md), seção 4.
 
 ### 9. Dados de cartão
@@ -266,7 +284,7 @@ O Nexus coleta do pagador **somente** os campos que o contrato oficial do proved
 meio de pagamento escolhido, e não persiste dado pessoal sem finalidade definida. O que a
 conciliação precisa, e só isso, é guardado: identificadores do provedor (pedido e cobrança),
 referência interna, valor, moeda, meio de pagamento, estado e datas. Nenhuma coluna de
-`payments`, das tabelas de histórico e de divergências ou de `payment_events` recebe dado do pagador
+`payments`, das tabelas de histórico e de divergências ou de `payment_notifications` recebe dado do pagador
 ([modelo relacional](../architecture/data/relational-model.md)); quem solicitou a contratação é
 identificado pelo usuário interno (`requested_by`), não por dado digitado no checkout.
 

@@ -27,7 +27,7 @@ erro específico; decisão `GOV-15`), e a autorização segue a
 | `access` | [ResolveTenantAccess](#uc-acc-01--resolvetenantaccessusecase) |
 | `projects` | [CreateProject](#uc-prj-01--createprojectusecase) · [ListProjects](#uc-prj-02--listprojectsusecase) · [GetProject](#uc-prj-03--getprojectusecase) · [UpdateProject](#uc-prj-04--updateprojectusecase) · [AssignProjectMember](#uc-prj-05--assignprojectmemberusecase) · [ArchiveProject](#uc-prj-06--archiveprojectusecase) · [GetOrganizationSummary](#uc-prj-07--getorganizationsummaryusecase) · [CreateTask](#uc-tsk-01--createtaskusecase) · [ListTasks](#uc-tsk-02--listtasksusecase) · [AssignTask](#uc-tsk-03--assigntaskusecase) · [UpdateTask](#uc-tsk-04--updatetaskusecase) · [ChangeTaskStatus](#uc-tsk-05--changetaskstatususecase) |
 | `entitlements` | [GetEntitlementSummary](#uc-ent-01--getentitlementsummaryusecase) · [ReserveProjectSlot](#uc-ent-02--reserveprojectslotusecase) · [ReleaseProjectSlot](#uc-ent-03--releaseprojectslotusecase) · [ActivateSubscription](#uc-ent-04--activatesubscriptionusecase) · [RecordPlanExpiration](#uc-ent-05--recordplanexpirationusecase) |
-| `payments` | [CreatePayment](#uc-pay-01--createpaymentusecase) · [GetPayment](#uc-pay-02--getpaymentusecase) · [ListPayments](#uc-pay-03--listpaymentsusecase) · [HandlePaymentNotification](#uc-pay-04--handlepaymentnotificationusecase) · [ConfirmPayment](#uc-pay-05--confirmpaymentusecase) · [ReconcilePayment](#uc-pay-06--reconcilepaymentusecase) |
+| `payments` | [CreatePayment](#uc-pay-01--createpaymentusecase) · [GetPayment](#uc-pay-02--getpaymentusecase) · [ListPayments](#uc-pay-03--listpaymentsusecase) · [ReceivePaymentNotification](#uc-pay-04--receivepaymentnotificationusecase) · [ConfirmPayment](#uc-pay-05--confirmpaymentusecase) · [ReconcilePayment](#uc-pay-06--reconcilepaymentusecase) |
 | `audit` | [RecordAuditEvent](#uc-aud-01--recordauditeventusecase) · [ListAuditEvents](#uc-aud-02--listauditeventsusecase) |
 
 ---
@@ -381,15 +381,15 @@ memberships e convites.
 | Alternativas | A1. Outro papel → negado. A2. Cursor de outra organização ou alterado → recusado, e o cliente recomeça da primeira página. A3. Nenhuma cobrança → página vazia |
 | Regras de negócio | Nenhum código que paga aparece na lista, nem a referência no provedor, o operador ou o chamado; ler o histórico não antecipa a consulta ao provedor |
 
-### UC-PAY-04 — HandlePaymentNotificationUseCase
+### UC-PAY-04 — ReceivePaymentNotificationUseCase
 
 | Campo | Descrição |
 |---|---|
 | Ator | Provedor de pagamento (endpoint isolado) |
 | Requisitos | FR-PAY-12, FR-PAY-14 |
 | Pré-condições | Requisição recebida no endpoint de notificações financeiras |
-| Fluxo principal | 1. Validar a autenticidade pelo mecanismo oficial do provedor. 2. Extrair somente a referência da cobrança. 3. Localizar a cobrança interna e seu tenant por lookup restrito. 4. Encaminhar para `ConfirmPaymentUseCase`. 5. Responder rapidamente ao provedor |
-| Alternativas | A1. Autenticidade inválida → rejeitada, nenhum estado alterado. A2. Referência desconhecida → registrada e ignorada. A3. Notificação repetida → sem efeito adicional |
+| Fluxo principal | 1. Validar a autenticidade pelo mecanismo oficial do provedor, no adaptador, antes de qualquer consulta ao banco. 2. Extrair somente dois identificadores: o da cobrança no provedor e o nosso. 3. Localizar a cobrança interna e seu tenant por lookup restrito. 4. Numa transação do tenant, anotar a cobrança anunciada e antecipar a consulta que `ReconcilePaymentUseCase` faz. 5. Responder, sem chamar o provedor |
+| Alternativas | A1. Autenticidade inválida → rejeitada, nenhum estado alterado. A2. Cobrança desconhecida → contada e ignorada, com a mesma resposta de uma conhecida. A3. Notificação repetida → a mesma linha, sem efeito adicional. A4. Cinco cobranças de um pagamento já esperam resposta → a nova não é anotada. A5. Aviso de algo posterior à venda → aceito, contado e sem efeito: a mensagem não diz de qual cobrança se trata |
 | Regras de negócio | A notificação é apenas um gatilho; nunca é a evidência da confirmação. O tenant nunca vem do conteúdo da notificação |
 
 ### UC-PAY-05 — ConfirmPaymentUseCase
@@ -409,7 +409,7 @@ memberships e convites.
 |---|---|
 | Ator | Sistema (agendado e sob demanda) |
 | Requisitos | FR-PAY-16, FR-PAY-17 |
-| Fluxo principal | 1. Buscar os pagamentos com a consulta vencida: os que não têm desfecho e, até 24 horas depois da validade, o Pix que terminou sem pagamento. 2. Marcar a consulta seguinte, antes de chamar o provedor. 3. Consultar o provedor e aplicar a resposta via `ConfirmPaymentUseCase`, que também expira o Pix vencido |
+| Fluxo principal | 1. Buscar os pagamentos com a consulta vencida: os que não têm desfecho e, até 24 horas depois da validade, o Pix que terminou sem pagamento, e qualquer um sobre o qual o provedor anunciou algo. 2. Marcar a consulta seguinte, antes de chamar o provedor. 3. Consultar o provedor e aplicar a resposta via `ConfirmPaymentUseCase`, que também expira o Pix vencido |
 | Alternativas | A1. Provedor indisponível → nova tentativa posterior; estado preservado. A2. Identificador do provedor desconhecido, porque a resposta da criação se perdeu → manter como está e esperar a notificação; o provedor não tem consulta pela referência interna, e a criação não pode ser repetida sem os dados do pagador, que não são guardados. Pix sem notificação expira depois da validade; cartão vai para alerta e runbook (ADR-007, seção 3) |
 | Regras de negócio | Recupera resposta perdida e falha parcial; garante progresso mesmo sem receber notificações |
 

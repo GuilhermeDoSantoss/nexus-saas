@@ -129,10 +129,11 @@ projetos ativos que o limite do FREE, todos continuam acessíveis, e só a cria�
 
 ## Cartão cuja resposta se perdeu
 
-O cartão pode ter sido cobrado, e a aplicação não sabe por qual cobrança perguntar. Procure no painel do provedor pelo
+O cartão pode ter sido cobrado, e a aplicação não sabe por qual cobrança perguntar. Se o provedor a
+tivesse anunciado e respondido sobre ela, o caso já estaria resolvido sozinho. Procure no painel do provedor pelo
 `payment_id`, que vai na cobrança como nosso identificador, e pela hora de criação.
 
-**A cobrança está lá, paga, ou ainda em análise.** Informe qual é:
+**A cobrança está lá, paga, recusada ou ainda em análise.** Informe qual é:
 
 <!-- runbook:locate-charge -->
 ```sql
@@ -145,14 +146,13 @@ Em até 10 segundos a aplicação pergunta ao provedor. Consulte o pagamento de 
 | O que se vê | O que aconteceu |
 |---|---|
 | `status` `CONFIRMED`, `provider_reference` preenchida | O dinheiro era deste pagamento, e o PRO começou |
-| `provider_reference` preenchida e o pagamento encerrado | O dinheiro era deste pagamento, que já tinha terminado: virou uma divergência a tratar |
-| `located_charge` preenchida e `provider_reference` vazia | O provedor não respondeu, ainda não decidiu, recusou a cobrança, ou ela é de outro pagamento. O log da aplicação só fala do último caso. Um identificador digitado errado se corrige informando o certo |
+| `status` `DECLINED` ou `CANCELED`, `provider_reference` preenchida, nenhuma divergência | A cobrança é deste pagamento e não foi paga. A organização já pode contratar de novo |
+| `provider_reference` preenchida e uma divergência nova na lista | O dinheiro era deste pagamento, que já tinha terminado. [Tratar](#tratar-uma-divergência) |
+| `status` `PROCESSING`, `provider_reference` preenchida | A cobrança é deste pagamento e está em análise. Daqui em diante a aplicação pergunta sozinha até o fim |
+| `located_charge` preenchida e `provider_reference` vazia | O provedor não respondeu, ou a cobrança é de outro pagamento. O log da aplicação diz qual dos dois. Um identificador digitado errado se corrige informando o certo |
 
-Uma cobrança **em análise** pede que alguém volte: se o provedor a aprovar, o pagamento é confirmado sozinho; se a
-recusar, o pagamento continua em aberto e a organização sem poder contratar, até ser encerrado pelo bloco abaixo.
-
-**A cobrança não está lá, ou está recusada.** Só então encerre o pagamento. Só vale para cartão, sem referência e criado
-há pelo menos 15 minutos:
+**A cobrança não está lá.** Só então encerre o pagamento. Só vale para cartão, sem referência e criado há pelo menos 15
+minutos:
 
 <!-- runbook:close-uncharged -->
 ```sql
@@ -167,12 +167,13 @@ select * from public.close_uncharged_payment(
 Informou uma cobrança? Espere a resposta do provedor antes de encerrar: se ela estiver paga, o cliente fica sem o PRO e
 com um dinheiro a devolver.
 
-Um **Pix** sem referência não passa por aqui: ninguém recebeu o código, e ele expira sozinho.
+Um **Pix** sem referência não passa por aqui: ninguém recebeu o código, e ele expira sozinho. Se o provedor anunciou uma
+cobrança dele e não responde sobre ela, isso leva até um dia.
 
 ## Dinheiro que só aparece no provedor
 
-A aplicação para de perguntar 24 horas depois da validade de um Pix, e não pergunta por um cartão recusado. Se o extrato
-do provedor mostra dinheiro depois disso, informe a cobrança que o pagamento **já tem** (`provider_reference`, no bloco
+A aplicação para de perguntar 24 horas depois da validade de um Pix, e não pergunta por um cartão recusado, a não ser
+que o provedor avise de algo. Se o extrato do provedor mostra dinheiro depois disso, informe a cobrança que o pagamento **já tem** (`provider_reference`, no bloco
 `payment`) com o mesmo bloco da [cobrança localizada](#cartão-cuja-resposta-se-perdeu). A aplicação pergunta de novo em
 até 10 segundos. Se o provedor mostrar o dinheiro, ele vira uma divergência a tratar; o pagamento não é confirmado, e o
 PRO não começa.

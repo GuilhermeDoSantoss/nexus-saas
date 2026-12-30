@@ -96,7 +96,7 @@ sequenceDiagram
             G-->>UC: Resultado desconhecido
             UC->>DB: TX2 - status PROCESSING
             C-->>B: 202 com pagamento em PROCESSING
-            Note over UC,P: Antes de desistir, a própria requisição repete a chamada<br/>com a mesma chave, em número limitado. Depois disso só a<br/>notificação traz os identificadores: não há consulta pela<br/>referência interna. Nunca cria outra cobrança
+            Note over UC,P: Antes de desistir, a própria requisição repete a chamada<br/>com a mesma chave, em número limitado. Depois disso só a<br/>notificação ou uma pessoa trazem os identificadores: não há<br/>consulta pela referência interna. Nunca cria outra cobrança
         end
     end
     loop Atualização controlada do status

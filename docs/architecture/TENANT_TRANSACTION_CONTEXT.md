@@ -276,7 +276,7 @@ Mudanças protegidas por regra de arquitetura (cada uma com violação deliberad
 | Demarcar transação fora do adapter do `shared` | `transactionsAreDemarcatedOnlyByTheSharedPersistenceAdapter` |
 | Construir `TenantContext` fora do módulo `access` | `tenantContextIsCreatedOnlyByTheAccessModule` |
 | Pedir um contexto sem pessoa fora da rotina citada pelo nome | `contextWithoutAPersonIsOnlyForRoutines` |
-| Chamar a rotina de outro lugar que não o seu agendador | `routinesAreStartedOnlyByTheirSchedule` |
+| Chamar a rotina de outro lugar que não o seu adapter: o agendador, ou o endpoint que prova quem enviou a notificação | `routinesAreStartedOnlyFromTheirOwnAdapter` |
 | Nomear `app.tenant_id` ou `set_config` em outra classe | `TenantSettingOwnershipTest` |
 
 Oferecer `REQUIRES_NEW` ou enfraquecer qualquer uma dessas regras exige ADR.

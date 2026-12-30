@@ -33,7 +33,7 @@ Legenda: A = `nexus_app` (runtime), L = `nexus_lookup`, R = `nexus_migrator` (do
 
 Tabelas de negócio com `tenant_id` (`memberships`, `invitations`, `subscriptions`, `usage`,
 `projects`, `project_members`, `tasks`, `payments`, `payment_status_changes`, `payment_divergences`,
-`payment_checks`, `payment_treatments`, `payment_events`, `audit_events`) seguem a forma canônica e não entram
+`payment_checks`, `payment_treatments`, `payment_notifications`, `audit_events`) seguem a forma canônica e não entram
 nesta matriz. `platform_operators` (`GOV-35`) também é global: a aplicação não tem nenhum privilégio nela, e só a
 leem as donas das funções de operador, `nexus_lifecycle` e, desde o `PAY-06`, `nexus_payment_operations`.
 
