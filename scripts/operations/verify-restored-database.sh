@@ -28,13 +28,13 @@
 #      ENT-02); a project change moves its version by one and its archiving time cannot be written
 #      (PRJ-03, PRJ-04); an archived project cannot be reactivated, even by the administrator
 #      (PRJ-04); no project assignment belongs to a revoked membership (PRJ-05); each
-#      organization sees exactly its own payments, the history of every payment ends in its
-#      status, the runtime role reads neither history nor divergences, and no outcome is undone
-#      nor financial record removed, even by the administrator (PAY-02); every confirmed payment
-#      has the PRO period it bought, or the divergence that says why not, and every PRO period has
-#      a confirmed payment (PAY-04); no payment without an outcome was left out of the
-#      reconciliation (PAY-06); the audit trail still refuses changes, even from the
-#      administrator (AUD-01).
+#      organization sees exactly its own payments with what happened to their money (PAY-10), the
+#      states that every payment went through end in its status, the runtime role reads neither
+#      them nor what only the platform's operation needs, and no outcome is undone nor financial
+#      record removed, even by the administrator (PAY-02); every confirmed payment has the PRO
+#      period it bought, or the divergence that says why not, and every PRO period has a confirmed
+#      payment (PAY-04); no payment without an outcome was left out of the reconciliation (PAY-06);
+#      the audit trail still refuses changes, even from the administrator (AUD-01).
 #   4. Constraints still reject invalid data (checked inside a transaction that is rolled back).
 # Output names tables and counts only: no row, identifier or secret is printed.
 
@@ -387,25 +387,33 @@ if [ "$projects" -gt 0 ]; then
     esac
   fi
 fi
-# Payments (PAY-02). A restore that lost one of these would cost money: a payment seen by another
-# organization, a history that no longer explains the status, a confirmation that can be undone, or
-# the evidence of money received that can be deleted. Every statement that could write is rolled
-# back. Skipped when there are no payments.
+# Payments (PAY-02). A restore that lost one of these would cost money: a payment, or what happened
+# to its money, seen by another organization, a history that no longer explains the status, a
+# confirmation that can be undone, or the evidence of money received that can be deleted. Every
+# statement that could write is rolled back. Skipped when there are no payments.
 payments=$(admin "select count(*) from public.payments")
 if [ "$payments" -gt 0 ]; then
   isolated_payments=0
   for tenant in $(admin "select distinct tenant_id from public.payments order by 1"); do
     expected=$(admin "select count(*) from public.payments where tenant_id = '$tenant'")
+    # The money that did not fit a payment and what an operator did about it, which the history of
+    # the organization shows (PAY-10), are as private as the payment.
+    expected_money=$(admin "select (select count(*) from public.payment_divergences
+                                     where tenant_id = '$tenant')
+                                   || ':' || (select count(*) from public.payment_treatments
+                                               where tenant_id = '$tenant')")
     seen=$(as_app "begin; select set_config('app.tenant_id', '$tenant', true) is null;
-                   select count(*) || ':' || count(*) filter (where tenant_id <> '$tenant')
-                     from public.payments;
+                   select (select count(*) || ':' || count(*) filter (where tenant_id <> '$tenant')
+                             from public.payments)
+                          || ':' || (select count(tenant_id) from public.payment_divergences)
+                          || ':' || (select count(tenant_id) from public.payment_treatments);
                    commit;" | sed -n 3p)
-    [ "$seen" = "$expected:0" ] && isolated_payments=$((isolated_payments + expected))
+    [ "$seen" = "$expected:0:$expected_money" ] && isolated_payments=$((isolated_payments + expected))
   done
   if [ "$isolated_payments" = "$payments" ]; then
-    pass "each organization sees exactly its own payments ($payments in total)"
+    pass "each organization sees exactly its own payments and what happened to their money ($payments payments in total)"
   else
-    fail "only $isolated_payments of $payments payments are visible to exactly their organization"
+    fail "only $isolated_payments of $payments payments are visible, with their money, to exactly their organization"
   fi
   unexplained=$(admin "select count(*) from public.payments p
                         where p.status is distinct from (
@@ -445,12 +453,23 @@ if [ "$payments" -gt 0 ]; then
   else
     fail "$forgotten payment(s) left out of the reconciliation"
   fi
-  history=$(as_app "select count(*) from public.payment_status_changes")
-  divergences=$(as_app "select count(*) from public.payment_divergences")
-  case "$history|$divergences" in
-    *"permission denied"*"|"*"permission denied"*) pass "the runtime role reads neither the history nor the divergences of payments" ;;
-    *) fail "the runtime role reads the history or the divergences of payments after the restore" ;;
-  esac
+  # The states a payment went through, the charge at the provider and the operator behind a
+  # treatment are not told to the organization, so the runtime role has no way to read them.
+  refused=0
+  for probe in "count(*) from public.payment_status_changes" \
+    "provider_reference from public.payment_divergences" \
+    "provider_reference from public.payment_treatments" \
+    "operator_id from public.payment_treatments" \
+    "reference from public.payment_treatments"; do
+    case "$(as_app "select $probe")" in
+      *"permission denied"*) refused=$((refused + 1)) ;;
+    esac
+  done
+  if [ "$refused" = 5 ]; then
+    pass "the runtime role reads neither the states a payment went through nor who treated its money"
+  else
+    fail "the runtime role reads financial data of the platform's operation after the restore"
+  fi
   confirmed=$(admin "select id from public.payments where status = 'CONFIRMED' order by id limit 1")
   if [ -n "$confirmed" ]; then
     case "$(admin_expecting_error "begin; update public.payments set status = 'PROCESSING', confirmed_at = null where id = '$confirmed'; rollback;")" in
