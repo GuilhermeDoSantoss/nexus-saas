@@ -38,6 +38,12 @@ tests:
         values: 0x20 1x4 0x95
       - series: nexus_payments_overdue
         values: 0x120
+      - series: nexus_payments_divergences_untreated
+        values: 0x120
+      - series: nexus_payments_checks_total{outcome="failed"}
+        values: 0x120
+      - series: nexus_payments_checks_total{outcome="unchanged"}
+        values: 0+1x120
       - series: 'tasks_scheduled_execution_seconds_count{code_namespace="com.guilhermedosantoss.nexus.payments.adapter.inbound.schedule.PaymentReconciliationJob",outcome="SUCCESS"}'
         values: 0+1x120
       - series: up{job="nexus-backend"}
@@ -59,6 +65,8 @@ tests:
       - {eval_time: 11m, alertname: NexusMigrationLockHeld, exp_alerts: []}
       - {eval_time: 30m, alertname: NexusPaymentWithoutOutcome, exp_alerts: []}
       - {eval_time: 30m, alertname: NexusPaymentReconciliationStopped, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusPaymentDivergenceUntreated, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusPaymentChecksFailing, exp_alerts: []}
       - {eval_time: 30m, alertname: NexusObservabilityTargetDown, exp_alerts: []}
       - {eval_time: 5m, alertname: NexusTelemetryDataLost, exp_alerts: []}
       - {eval_time: 30m, alertname: NexusTelemetryDataLost, exp_alerts: []}
@@ -439,6 +447,66 @@ tests:
             exp_annotations:
               summary: No round of the payment reconciliation has succeeded in ten minutes
               runbook_url: docs/operations/runbooks/payment-without-outcome.md
+
+  # Money that did not fit arrives at 1m, more of it at 2m, and the last of it is treated at 11m. Two
+  # instances of the application report the same number: one alert.
+  - interval: 15s
+    input_series:
+      - series: nexus_payments_divergences_untreated{instance="one"}
+        values: 0x3 1x3 3x35 0x20
+      - series: nexus_payments_divergences_untreated{instance="two"}
+        values: 0x3 1x3 3x35 0x20
+    alert_rule_test:
+      - {eval_time: 45s, alertname: NexusPaymentDivergenceUntreated, exp_alerts: []}
+      - eval_time: 1m
+        alertname: NexusPaymentDivergenceUntreated
+        exp_alerts: &untreated
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Money received that did not fit its payment waits for a person
+              runbook_url: docs/operations/runbooks/payment-treatment.md
+      - {eval_time: 10m45s, alertname: NexusPaymentDivergenceUntreated, exp_alerts: *untreated}
+      - {eval_time: 11m, alertname: NexusPaymentDivergenceUntreated, exp_alerts: []}
+
+  # Nobody knows how many there are while the database does not answer.
+  - interval: 1m
+    input_series:
+      - series: nexus_payments_divergences_untreated
+        values: 0 NaN NaN NaN NaN NaN
+    alert_rule_test:
+      - {eval_time: 5m, alertname: NexusPaymentDivergenceUntreated, exp_alerts: []}
+
+  # One payment whose checks always fail, already old enough to be asked about once an hour: at 10m,
+  # 1h10m, 2h10m and 3h10m. The defect is then corrected, and the alert goes out when fewer than two
+  # failures are left in the last three hours. Other outcomes are not failures.
+  - interval: 1m
+    input_series:
+      - series: nexus_payments_checks_total{outcome="failed"}
+        values: 0x9 1x59 2x59 3x59 4x300
+      - series: nexus_payments_checks_total{outcome="not_known"}
+        values: 0+3x500
+    alert_rule_test:
+      - {eval_time: 1h9m, alertname: NexusPaymentChecksFailing, exp_alerts: []}
+      - eval_time: 1h10m
+        alertname: NexusPaymentChecksFailing
+        exp_alerts: &failing
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Checks of payments at the provider are failing
+              runbook_url: docs/operations/runbooks/payment-without-outcome.md
+      - {eval_time: 4h, alertname: NexusPaymentChecksFailing, exp_alerts: *failing}
+      - {eval_time: 5h, alertname: NexusPaymentChecksFailing, exp_alerts: *failing}
+      - {eval_time: 5h15m, alertname: NexusPaymentChecksFailing, exp_alerts: []}
+
+  # A connection lost in the middle of one check. The next one repairs it, and nobody is called.
+  - interval: 1m
+    input_series:
+      - series: nexus_payments_checks_total{outcome="failed"}
+        values: 0x9 1x200
+    alert_rule_test:
+      - {eval_time: 10m, alertname: NexusPaymentChecksFailing, exp_alerts: []}
+      - {eval_time: 1h, alertname: NexusPaymentChecksFailing, exp_alerts: []}
+      - {eval_time: 3h, alertname: NexusPaymentChecksFailing, exp_alerts: []}
 
   # Tempo stops from 1m to 6m; the other components answer.
   - interval: 15s

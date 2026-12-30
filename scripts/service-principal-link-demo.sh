@@ -25,6 +25,8 @@ set -a
 set +a
 # shellcheck source=scripts/lib/laboratory-identities.sh
 . scripts/lib/laboratory-identities.sh
+# shellcheck source=scripts/lib/runbook.sh
+. scripts/lib/runbook.sh
 
 APP="http://localhost:${NEXUS_HTTP_PORT:-8080}"
 REALM_URL="http://localhost:${KEYCLOAK_PORT:-8081}/realms/nexus"
@@ -72,18 +74,9 @@ create_organization() { # create_organization <name>: prints "<body> <status>"
 
 id_of() { printf '%s' "${1% *}" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'; }
 
-# The SQL block of the runbook that follows the marker <!-- runbook:<name> -->.
-runbook_block() {
-  awk -v marker="<!-- runbook:$1 -->" '
-    $0 == marker { found = 1; next }
-    found && /^```sql/ { inside = 1; next }
-    inside && /^```/ { exit }
-    inside { print }' "$RUNBOOK"
-}
-
 # Runs a runbook block as the database administrator, with the psql variables of the runbook.
 runbook() { # runbook <block> <tenant_id>
-  runbook_block "$1" | docker compose exec -T postgres psql -U postgres -d nexus -At -q \
+  runbook_block "$RUNBOOK" "$1" | docker compose exec -T postgres psql -U postgres -d nexus -At -q \
     -v ON_ERROR_STOP=1 -v tenant_id="$2" -v issuer="$issuer" -v subject="$subject" -f - 2>&1
 }
 

@@ -7,7 +7,7 @@
 # exist under the names the rules query and that the whole path delivers them in time.
 #
 # Usage, with the observability profile running and NEXUS_OTLP_ENABLED=true in .env:
-#   scripts/observability-alerts-demo.sh                 # every group, about 55 minutes
+#   scripts/observability-alerts-demo.sh                 # every group, about an hour
 #   scripts/observability-alerts-demo.sh requests        # one group (or several)
 #
 # Groups, in this order because each one disturbs the environment in a different way:
@@ -16,12 +16,20 @@
 #   database     the projects table locked by another session: pool, server errors and latency;
 #   payments     a card charged at a provider that stops answering, and a reconciliation that cannot read
 #                what it has to ask (PAY-06); no money exists, the provider is the simulated one;
+#   treatment    two cards whose answer was lost, settled by an operator of payments with the SQL of
+#                the runbooks: one charge that the application fails to apply, and one that appears
+#                after the payment was closed (PAY-06);
 #   application  the application stopped, then restarted repeatedly.
 #
 # What it does to the environment: restarts the application, stops Tempo, marks Liquibase's lock as
-# taken, locks a table at a time, makes one payment older than it is and has the simulated provider
-# stop answering for a while. Everything is put back at the end, also when interrupted. Laboratory
-# environment only: while it runs, the application really is unavailable.
+# taken, locks a table at a time, makes payments older than they are, has the simulated provider
+# stop answering for a while and registers one operator, disabled at the end. Everything is put back,
+# also when interrupted. Laboratory environment only: while it runs, the application really is
+# unavailable.
+#
+# NexusPaymentChecksFailing looks three hours back, so it stays lit that long after "treatment", and
+# this script refuses to start over a lit alert. To run it again before that, start from an empty
+# Prometheus: docker compose --profile observability down --volumes.
 #
 # "Fired" means visible in Prometheus and Grafana. Nothing is delivered to anyone: no Alertmanager
 # and no external channel exist in this project, and the script checks that this is still the case.
@@ -36,14 +44,19 @@ set -a
 set +a
 # shellcheck source=scripts/lib/laboratory-identities.sh
 . scripts/lib/laboratory-identities.sh
+# shellcheck source=scripts/lib/runbook.sh
+. scripts/lib/runbook.sh
 
 APP="http://localhost:${NEXUS_HTTP_PORT:-8080}"
 PROM="http://localhost:${PROMETHEUS_PORT:-9090}"
+TREATMENT=docs/operations/runbooks/payment-treatment.md
+SUSPENSION=docs/operations/runbooks/organization-suspension.md
 work=$(mktemp -d)
 failures=0
 background=()
 lock_taken=false
 silent_provider=false
+operator=""
 
 admin() { docker compose exec -T postgres psql -U postgres -d nexus -Atqc "$1"; }
 
@@ -53,6 +66,58 @@ create_organization() { # create_organization <person> <name> <slug prefix>: pri
     -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
     --data "{\"name\":\"$2\",\"slug\":\"$3-$laboratory_run\"}" \
     | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'
+}
+
+# A payment never changes its date, and a trigger refuses it. Only here, only for this payment and
+# only as the superuser of the laboratory, instead of waiting fifteen minutes. Prints how many.
+age_payment() { # age_payment <payment>
+  admin "begin;
+    set local session_replication_role = replica;
+    with aged as (update public.payments set created_at = created_at - interval '16 minutes'
+      where id = '$1' and status = 'PROCESSING' returning 1) select count(*) from aged;
+    commit;"
+}
+
+buy() { # buy <person> <organization>: a PRO by credit card, prints the identifier of the payment
+  browser "$1" -X POST "$APP/app/api/v1/organizations/$2/payments" \
+    -H "X-XSRF-TOKEN: $(csrf_of "$1")" -H "Content-Type: application/json" \
+    -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
+    --data '{"plan":"PRO","method":"CREDIT_CARD"}' | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'
+}
+
+plan_of() { # plan_of <person> <organization>: the plan in force, as the person sees it
+  browser "$1" "$APP/app/api/v1/organizations/$2/usage" | sed -n 's/.*"plan":"\([^"]*\)".*/\1/p'
+}
+
+simulate() { # simulate <scenario>: recreates the application with this answer of the provider
+  NEXUS_PAYMENTS_SIMULATED_SCENARIO="$1" \
+    docker compose up --detach --no-build --no-deps app > /dev/null 2>&1
+  wait_for_application
+}
+
+# The block of a runbook as the administrator of the database, in one transaction, as it asks.
+as_administrator() { # as_administrator <document> <block> <name=value>...
+  local variables=()
+  for variable in "${@:3}"; do variables+=(-v "$variable"); done
+  runbook_block "$1" "$2" | docker compose exec -T postgres psql -U postgres -d nexus -Atq \
+    --single-transaction -v ON_ERROR_STOP=1 "${variables[@]}" -f - 2>&1
+}
+
+# A block of the treatment runbook as the operator would run it: over TCP, with a login and a
+# password of their own.
+as_operator() { # as_operator <block> <name=value>...
+  local variables=()
+  for variable in "${@:2}"; do variables+=(-v "$variable"); done
+  runbook_block "$TREATMENT" "$1" | docker compose exec -T -e PGPASSWORD="$operator_password" \
+    postgres psql -h localhost -U "$operator" -d nexus -Atq -v ON_ERROR_STOP=1 \
+    "${variables[@]}" -f - 2>&1
+}
+
+disable_operator() {
+  if [ -n "$operator" ]; then
+    as_administrator "$SUSPENSION" disable-operator handle="${operator//_/-}" > /dev/null
+    operator=""
+  fi
 }
 
 hold_table() { # hold_table <table>: another session keeps it locked until release_database
@@ -72,6 +137,7 @@ cleanup() {
   local pid
   for pid in "${background[@]}"; do kill "$pid" 2> /dev/null || true; done
   release_database || true
+  disable_operator || true
   if [ "$lock_taken" = true ]; then
     admin "update public.databasechangeloglock set locked = false where id = 1" || true
   fi
@@ -296,22 +362,11 @@ payments_group() {
   create_laboratory_identities bia
   sign_in bia "$(username_of bia)"
   organization=$(create_organization bia Pagamentos pagamentos)
-  payment=$(browser bia -X POST "$APP/app/api/v1/organizations/$organization/payments" \
-    -H "X-XSRF-TOKEN: $(csrf_of bia)" -H "Content-Type: application/json" \
-    -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
-    --data '{"plan":"PRO","method":"CREDIT_CARD"}' | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+  payment=$(buy bia "$organization")
   # The first check comes a minute after the payment, and the provider is silent before that.
   silent_provider=true
-  NEXUS_PAYMENTS_SIMULATED_SCENARIO="timeout" \
-    docker compose up --detach --no-build --no-deps app > /dev/null 2>&1
-  wait_for_application
-  # A payment never changes its date, and a trigger refuses it. Only here, only for this payment and
-  # only as the superuser of the laboratory, instead of waiting fifteen minutes.
-  check "SQL   the payment is now sixteen minutes old" 1 "$(admin "begin;
-    set local session_replication_role = replica;
-    with aged as (update public.payments set created_at = created_at - interval '16 minutes'
-      where id = '$payment' and status = 'PROCESSING' returning 1) select count(*) from aged;
-    commit;")"
+  simulate timeout
+  check "SQL   the payment is now sixteen minutes old" 1 "$(age_payment "$payment")"
   late=$(date +%s)
 
   echo "== payments: another session holds an exclusive lock on the queue of the reconciliation"
@@ -343,6 +398,87 @@ payments_group() {
   check "HTTP  the payment is confirmed without anybody touching it" CONFIRMED \
     "$(admin "select status from public.payments where id = '$payment'")"
   clears NexusPaymentWithoutOutcome "$recovered" 120
+}
+
+treatment_group() {
+  echo "== treatment: two cards whose answer was lost, and an operator with a login of their own"
+  local kept closed first second operator_password refusal started divergence _
+  create_laboratory_identities caio
+  silent_provider=true
+  simulate timeout
+  sign_in caio "$(username_of caio)"
+  kept=$(create_organization caio Localizada localizada)
+  closed=$(create_organization caio Encerrada encerrada)
+  first=$(buy caio "$kept")
+  second=$(buy caio "$closed")
+  check "SQL   the first payment is now sixteen minutes old" 1 "$(age_payment "$first")"
+  check "SQL   the second payment is now sixteen minutes old" 1 "$(age_payment "$second")"
+  simulate approved
+  silent_provider=false
+  sign_in caio "$(username_of caio)"
+
+  operator="payments_demo_$laboratory_run"
+  operator_password=$(tr -d - < /proc/sys/kernel/random/uuid)
+  # The name of the login, with the hyphens that a handle has.
+  as_administrator "$TREATMENT" register-operator handle="${operator//_/-}" login="$operator" > /dev/null
+  printf "alter role %s password '%s'" "$operator" "$operator_password" \
+    | docker compose exec -T postgres psql -U postgres -d nexus -q -f -
+  check "SQL   the operator sees both, without an outcome" 2 \
+    "$(as_operator waiting | grep -cE "($first|$second)\|\|WITHOUT_OUTCOME\|" || true)"
+  refusal=$(docker compose exec -T -e PGPASSWORD="$operator_password" postgres psql -h localhost \
+    -U "$operator" -d nexus -Atqc "select count(*) from public.payments" 2>&1 || true)
+  check "SQL   the operator reads no table" "ERROR:  permission denied for table payments" "$refusal"
+
+  echo "== treatment: the operator finds the first charge, and the application cannot apply the answer"
+  hold_table subscriptions
+  for _ in 1 2; do
+    started=$(date +%s)
+    as_operator locate-charge organization_id="$kept" payment_id="$first" \
+      charge="SIM-PAID-4990-0-${first//-/}" reference=ALERTS-DEMO-0001 > /dev/null
+    # Up to ten seconds until the next round, and five waiting for the table.
+    sleep 20
+  done
+  fires NexusPaymentChecksFailing "$started" 5 75
+  release_database
+  # Nobody asks again: the next check comes by itself, at most about four minutes after the charge
+  # was located.
+  wait_for_payment "$first" CONFIRMED
+  check "HTTP  the first organization has the PRO that it paid for" PRO "$(plan_of caio "$kept")"
+
+  echo "== treatment: the second is closed as not charged, and its charge appears afterwards"
+  as_operator close-uncharged organization_id="$closed" payment_id="$second" \
+    reference=ALERTS-DEMO-0002 > /dev/null
+  wait_for_payment "$second" CANCELED
+  started=$(date +%s)
+  as_operator locate-charge organization_id="$closed" payment_id="$second" \
+    charge="SIM-PAID-4990-0-${second//-/}" reference=ALERTS-DEMO-0003 > /dev/null
+  # The next round, then the push, the scrape and the evaluation. The rule itself does not wait.
+  fires NexusPaymentDivergenceUntreated "$started" 0 75
+  check "HTTP  money that came late starts no plan" FREE "$(plan_of caio "$closed")"
+  divergence=$(admin "select id from public.payment_divergences where payment_id = '$second'")
+  still_firing NexusPaymentDivergenceUntreated
+  started=$(date +%s)
+  as_operator treat-divergence organization_id="$closed" divergence_id="$divergence" \
+    outcome=MONEY_RETURNED reference=ALERTS-DEMO-0004 > /dev/null
+  clears NexusPaymentDivergenceUntreated "$started" 75
+
+  echo "== treatment: the money of the first is returned, and its plan ends"
+  as_operator record-reversal organization_id="$kept" payment_id="$first" kind=REFUND \
+    reference=ALERTS-DEMO-0005 > /dev/null
+  check "HTTP  the first organization is back to the FREE limit" FREE "$(plan_of caio "$kept")"
+  check "SQL   nothing is left to treat" 0 "$(as_operator waiting | wc -l | tr -d ' ')"
+  check "SQL   the history of the first names the operator in each act" 3 \
+    "$(as_operator history organization_id="$kept" payment_id="$first" | grep -c "${operator//_/-}" || true)"
+  disable_operator
+}
+
+wait_for_payment() { # wait_for_payment <payment> <status>
+  local _
+  for _ in $(seq 60); do
+    if [ "$(admin "select status from public.payments where id = '$1'")" = "$2" ]; then break; fi
+    sleep 4
+  done
+  check "SQL   the payment is $2" "$2" "$(admin "select status from public.payments where id = '$1'")"
 }
 
 application_group() {
@@ -380,7 +516,7 @@ check "PROM  no alert before the symptoms" "" "$(firing)"
 check "PROM  no notification channel: a fired alert is seen, not delivered" 0 \
   "$(get "$PROM/api/v1/alertmanagers" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["data"]["activeAlertmanagers"]))')"
 
-for group in "${@:-requests database payments application}"; do
+for group in "${@:-requests database payments treatment application}"; do
   for name in $group; do "${name}_group"; done
 done
 
