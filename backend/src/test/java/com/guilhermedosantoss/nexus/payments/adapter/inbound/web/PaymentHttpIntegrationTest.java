@@ -243,11 +243,15 @@ class PaymentHttpIntegrationTest {
     assertThat(other.body()).doesNotContain(JSON.readTree(first.body()).get("id").asString());
   }
 
-  /** Os conflitos que a página precisa explicar, cada um com o próprio código. */
+  /**
+   * Uma cobrança por outro método ainda aberta, sobre a qual ninguém tem resposta, e um período já
+   * pago: duas recusas diferentes, porque o que a pessoa pode fazer em cada uma é diferente.
+   */
   @Test
   void whatIsInTheWayIsSaid() throws SQLException {
-    buy("guilherme", a, "primeira-compra-1", CREDIT);
+    PaymentFixture.withoutItsCharge(a);
     assertProblem(buy("guilherme", a, "segunda-compra-01", PIX), 409, "payment.in_progress");
+    assertThat(PaymentFixture.of(a)).containsExactly("CREDIT_CARD PROCESSING 4990 0");
 
     Instant now = Instant.now();
     ProjectQuotaScenario.paidPeriod(
@@ -257,6 +261,27 @@ class PaymentHttpIntegrationTest {
     assertThat(PaymentFixture.of(b))
         .as("only the payment of the period in force")
         .containsExactly("CREDIT_CARD CONFIRMED 4990 0");
+  }
+
+  /**
+   * R-20: quem troca de método depois de pagar o Pix, antes de a plataforma saber, não paga duas
+   * vezes. O provedor é consultado, o Pix ativa o plano, e o cartão não é cobrado.
+   */
+  @Test
+  void changingTheMethodOfAPixThatWasJustPaidActivatesItAndChargesNothing() throws SQLException {
+    String pix =
+        JSON.readTree(buy("guilherme", a, "compra-pix-ja-pago-1", PIX).body()).get("id").asString();
+
+    assertProblem(
+        buy("guilherme", a, "troca-para-cartao-1", CREDIT), 409, "payment.plan_already_in_force");
+
+    assertThat(PaymentFixture.of(a)).containsExactly("PIX CONFIRMED 4990 2");
+    assertThat(
+            PaymentFixture.texts(
+                "select payment_id from public.subscriptions"
+                    + " where tenant_id = ? and plan_code = 'PRO'",
+                a.value()))
+        .containsExactly(pix);
   }
 
   /** FR-PAY-01, FR-PAY-18: só o OWNER compra, e só o OWNER vê o que foi comprado. */
@@ -292,9 +317,9 @@ class PaymentHttpIntegrationTest {
    * provedor nem quem a pediu.
    */
   @Test
-  void theHistoryListsEveryPaymentAndNoCodeThatPays() {
+  void theHistoryListsEveryPaymentAndNoCodeThatPays() throws SQLException {
+    UUID card = PaymentFixture.declined(a, people.get("guilherme"));
     JsonNode pix = JSON.readTree(buy("guilherme", a, "compra-pix-do-historico", PIX).body());
-    JsonNode card = JSON.readTree(buy("guilherme", a, "compra-cartao-do-historico", CREDIT).body());
 
     HttpResponse<String> response = browsers.get("guilherme").get(path(a));
 
@@ -304,11 +329,11 @@ class PaymentHttpIntegrationTest {
     assertThat(page.get("nextCursor").isNull()).isTrue();
     JsonNode items = page.get("items");
     assertThat(items.size()).isEqualTo(2);
-    assertThat(items.get(0).get("id")).isEqualTo(card.get("id"));
-    assertThat(items.get(0).get("status").asString()).isEqualTo("PROCESSING");
-    assertThat(items.get(0).get("expiresAt").isNull()).isTrue();
-    JsonNode givenUp = items.get(1);
-    assertThat(givenUp.propertyNames())
+    assertThat(items.get(1).get("id").asString()).isEqualTo(card.toString());
+    assertThat(items.get(1).get("status").asString()).isEqualTo("DECLINED");
+    assertThat(items.get(1).get("expiresAt").isNull()).isTrue();
+    JsonNode open = items.get(0);
+    assertThat(open.propertyNames())
         .containsExactlyInAnyOrder(
             "id",
             "plan",
@@ -322,23 +347,27 @@ class PaymentHttpIntegrationTest {
             "confirmedAt",
             "divergences",
             "reversals");
-    assertThat(givenUp.get("status").asString()).isEqualTo("CANCELED");
     for (String same :
         List.of(
             "id",
             "plan",
             "method",
+            "status",
             "amountCents",
             "currency",
             "periodDays",
             "createdAt",
             "expiresAt",
             "confirmedAt")) {
-      assertThat(givenUp.get(same)).as(same).isEqualTo(pix.get(same));
+      assertThat(open.get(same)).as(same).isEqualTo(pix.get(same));
     }
-    assertThat(givenUp.get("divergences").isEmpty()).isTrue();
-    assertThat(givenUp.get("reversals").isEmpty()).isTrue();
-    assertThat(response.body()).doesNotContain("SIM").doesNotContain("compra-");
+    assertThat(open.get("status").asString()).as("still payable").isEqualTo("AWAITING_PAYMENT");
+    assertThat(open.get("divergences").isEmpty()).isTrue();
+    assertThat(open.get("reversals").isEmpty()).isTrue();
+    assertThat(response.body())
+        .doesNotContain(pix.get("pixCode").asString())
+        .doesNotContain("SIM")
+        .doesNotContain("compra-");
   }
 
   /** O histórico em páginas de dois, e recusado todo cursor que não seja desta lista. */

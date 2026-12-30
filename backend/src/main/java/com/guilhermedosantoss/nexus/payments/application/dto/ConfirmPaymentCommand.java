@@ -23,8 +23,8 @@ import java.util.Optional;
  *     ela saiba o pagamento o que souber: uma segunda cobrança do mesmo pagamento também é dinheiro
  *     de alguém, e uma que está confirmada aqui pode ter mudado lá
  * @param mayHaveAnotherCharge se o provedor anunciou uma cobrança que pode ser a deste pagamento, e
- *     não respondeu por ela. O prazo para pagar um Pix não decide nada então: o dinheiro dele pode
- *     estar lá
+ *     não respondeu por ela, ou se quem pergunta não sabe se ele anunciou alguma. O prazo para
+ *     pagar um Pix não decide nada então: o dinheiro dele pode estar lá
  */
 public record ConfirmPaymentCommand(
     TenantContext context,

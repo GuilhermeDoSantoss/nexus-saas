@@ -38,13 +38,16 @@ enum ProblemStatus {
   }
 
   /**
-   * A redação de uma resposta com estes códigos. O resultado perdido de uma cobrança é o único 503
-   * depois do qual algo pode ter mudado: prometer o contrário convidaria a uma segunda cobrança.
+   * A redação de uma resposta com estes códigos. Só a contratação tem um 503 depois do qual algo
+   * pode ter mudado: o resultado perdido de uma cobrança, e a compra que não pôde ser decidida
+   * depois de se consultar a cobrança aberta. Prometer o contrário convidaria a uma segunda
+   * cobrança.
    */
   String titleFor(Set<String> codes) {
     return codes.contains("payment.result_not_stored")
-        ? "Indisponível; nada foi alterado, exceto em `payment.result_not_stored`, em que a cobrança"
-            + " pode existir. Repita com a mesma `Idempotency-Key`"
+        ? "Indisponível; nada foi alterado, exceto em `payment.result_not_stored`, em que a"
+            + " cobrança pode existir, e em `payment.purchase_not_decided`, em que a cobrança"
+            + " aberta foi consultada e pode ter mudado. Repita com a mesma `Idempotency-Key`"
         : title;
   }
 

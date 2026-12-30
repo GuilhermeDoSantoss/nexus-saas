@@ -45,7 +45,10 @@ import org.springframework.web.bind.annotation.RequestParam;
  *   <li>{@code 429 request.rate_limited}: uma pessoa inicia poucas compras, e um programa que testa
  *       cartões roubados inicia muitas;
  *   <li>{@code 503 payment.purchases_unavailable} onde não há provedor; {@code 503
- *       payment.result_not_stored} quando a cobrança foi pedida e o resultado dela se perdeu aqui.
+ *       payment.result_not_stored} quando a cobrança foi pedida e o resultado dela se perdeu aqui;
+ *       {@code 503 payment.purchase_not_decided} quando o provedor foi consultado sobre a cobrança
+ *       que já existia e a decisão sobre esta compra não pôde ser tomada. Nada foi cobrado, e o
+ *       pagamento anterior pode ter mudado.
  * </ul>
  *
  * <p><b>Ler</b>: {@code GET .../payments/{paymentId}}: {@code 200} com o pagamento como está
@@ -78,8 +81,9 @@ public interface PaymentAPI {
       description =
           "Somente OWNER. O preço, a moeda e o período vêm do catálogo; um valor enviado é"
               + " ignorado. Idempotente pela `Idempotency-Key`. Com uma cobrança em aberto do mesmo"
-              + " método, devolve essa cobrança. Com um Pix à espera de pagamento e outro método,"
-              + " desiste do Pix e cria a nova. Não ativa o plano: isso depende da confirmação do"
+              + " método, devolve essa cobrança. Com uma de outro método, consulta o provedor sobre"
+              + " ela: só cria a nova se aquela terminou sem dinheiro, e responde `409` se ela foi"
+              + " paga ou ainda pode ser. Não ativa o plano: isso depende da confirmação do"
               + " provedor.")
   @ApiResponse(
       responseCode = "201",
@@ -136,7 +140,11 @@ public interface PaymentAPI {
       })
   @ProblemResponse(
       status = 503,
-      codes = {"payment.purchases_unavailable", "payment.result_not_stored"})
+      codes = {
+        "payment.purchases_unavailable",
+        "payment.result_not_stored",
+        "payment.purchase_not_decided"
+      })
   @PostMapping(
       path = PAYMENTS_PATH,
       consumes = MediaType.APPLICATION_JSON_VALUE,

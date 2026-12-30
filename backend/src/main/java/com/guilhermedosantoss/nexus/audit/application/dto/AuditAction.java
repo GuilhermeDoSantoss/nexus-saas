@@ -55,9 +55,9 @@ public enum AuditAction {
   TASK_UNASSIGNED("task.unassigned", "task", IdentifierFormat.UUID),
   // Financeiras: registradas aqui e nunca listadas pela trilha geral (veja financial()).
   PAYMENT_CREATED("payment.created", "payment", IdentifierFormat.UUID),
-  // A cobrança terminou sem comprar nada: recusada pelo provedor ou pelo banco, ou abandonada. A
-  // organização a abandona, ou o provedor prova que ela nunca foi feita, ou um operador da
-  // plataforma constata isso lá, ou trata o dinheiro errado que a mantinha aberta.
+  // A cobrança terminou sem comprar nada: o provedor ou o banco a recusou, o provedor a mostra
+  // cancelada ou prova que ela nunca foi feita, ou um operador da plataforma constata isso lá, ou
+  // trata o dinheiro errado que a mantinha aberta. Nunca porque a organização quis outra (R-20).
   PAYMENT_DECLINED("payment.declined", "payment", IdentifierFormat.UUID),
   PAYMENT_CANCELED("payment.canceled", "payment", IdentifierFormat.UUID),
   PAYMENT_EXPIRED("payment.expired", "payment", IdentifierFormat.UUID),

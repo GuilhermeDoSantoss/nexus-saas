@@ -24,6 +24,7 @@ import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentComman
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentDetails;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
+import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
@@ -55,7 +56,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -95,7 +95,9 @@ class PaymentCreationIntegrationTest {
   @Autowired private RecordEndedPeriodsUseCase endedPeriods;
   @Autowired private LockMembershipRoleUseCase membershipRole;
   @Autowired private PaymentStore store;
+  @Autowired private NotifiedCharges announcements;
   @Autowired private RecordAuditEventUseCase audit;
+  @Autowired private ConfirmPaymentUseCase confirmation;
   @Autowired private CreateProjectUseCase createProject;
   @Autowired private TenantAccessResolver resolver;
   @Autowired private StartFreePlanUseCase startFreePlan;
@@ -322,36 +324,6 @@ class PaymentCreationIntegrationTest {
     assertThat(PaymentFixture.of(a)).containsExactly("CREDIT_CARD PROCESSING 4990 1");
   }
 
-  /**
-   * Dois métodos ao mesmo tempo podem terminar, legitimamente, em duas cobranças, uma abandonada
-   * pela outra. O que nunca ocorre são duas que ainda possam ser pagas, ou uma cobrança pedida sem
-   * o pagamento dela.
-   */
-  @RepeatedTest(5)
-  void twoMethodsAtOnceNeverLeaveTwoOpenCharges() throws Exception {
-    List<String> outcomes =
-        simultaneously(
-            8,
-            i -> {
-              try {
-                create.execute(command(i % 2 == 0 ? PaymentMethod.PIX : PaymentMethod.CREDIT_CARD));
-                return "answered";
-              } catch (PaymentInProgressException refused) {
-                return "in progress";
-              }
-            });
-
-    assertThat(outcomes).contains("answered");
-    List<String> payments = PaymentFixture.of(a);
-    assertThat(payments).hasSize(provider.charges());
-    assertThat(payments)
-        .filteredOn(payment -> !payment.contains("CANCELED"))
-        .hasSize(1)
-        .allMatch(payment ->
-            payment.startsWith("PIX AWAITING_PAYMENT")
-                || payment.startsWith("CREDIT_CARD PROCESSING"));
-  }
-
   /** A outra organização não espera, e a cobrança dela é só dela. */
   @Test
   void twoOrganizationsBuyAtTheSameTime() throws Exception {
@@ -401,23 +373,6 @@ class PaymentCreationIntegrationTest {
     assertThat(provider.charges()).isZero();
     assertThat(PaymentFixture.of(a)).containsExactly("CREDIT_CARD CONFIRMED 4990 0");
     assertThat(PaymentFixture.audited(a)).isEmpty();
-  }
-
-  /** O Pix que teria dado lugar continua lá: a recusa desfaz o passo inteiro. */
-  @Test
-  void aRefusedPurchaseKeepsThePixThatItWouldHaveGivenUp() throws SQLException {
-    create.execute(command(PaymentMethod.PIX));
-    Instant now = Instant.now();
-    ProjectQuotaScenario.paidPeriod(
-        a, "ACTIVE", now.minus(Duration.ofDays(1)), now.plus(Duration.ofDays(29)));
-
-    assertThatThrownBy(() -> create.execute(command(PaymentMethod.CREDIT_CARD)))
-        .isInstanceOf(PaidPlanInForceException.class);
-
-    assertThat(PaymentFixture.of(a))
-        .containsExactly("PIX AWAITING_PAYMENT 4990 1", "CREDIT_CARD CONFIRMED 4990 0");
-    assertThat(PaymentFixture.audited(a)).hasSize(1);
-    assertThat(provider.charges()).isEqualTo(1);
   }
 
   /** Reconhecido como OWNER, e não mais quando a compra é guardada. */
@@ -484,7 +439,7 @@ class PaymentCreationIntegrationTest {
 
     @Override
     public ChargeObservation findCharge(ProviderReference reference) {
-      throw new AssertionError("Starting a purchase never asks what happened to a charge");
+      throw new AssertionError("Nothing in this test asks what happened to a charge");
     }
   }
 
@@ -497,8 +452,10 @@ class PaymentCreationIntegrationTest {
         endedPeriods,
         membershipRole,
         store,
+        announcements,
         Optional.of(provider),
-        trail);
+        trail,
+        confirmation);
   }
 
   private CreatePaymentCommand command(PaymentMethod method) {

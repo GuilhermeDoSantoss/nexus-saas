@@ -143,6 +143,11 @@ class DefaultReceivePaymentNotificationUseCaseTest {
     }
 
     @Override
+    public List<AnnouncedCharge> unsettled(TenantId tenantId) {
+      throw new AssertionError("Only a purchase wants to know");
+    }
+
+    @Override
     public void answered(
         TenantId tenantId, PaymentId paymentId, ProviderReference charge, Instant askedAt) {
       throw new AssertionError("A notification is not an answer");

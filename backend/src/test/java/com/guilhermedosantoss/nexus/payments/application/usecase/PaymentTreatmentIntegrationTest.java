@@ -82,7 +82,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
 
   // --------------------------------------------------------------------- dinheiro que não conferia
 
-  /** Um Pix abandonado por um cartão que foi recusado, e pago depois. */
+  /** Um Pix que o provedor mostrou cancelado, e pago depois. */
   @Test
   void lateMoneyWaitsForAPersonUntilWhatWasDoneIsRecorded() throws SQLException {
     PaymentId pix = latePix();

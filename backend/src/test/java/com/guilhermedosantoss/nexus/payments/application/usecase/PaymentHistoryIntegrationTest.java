@@ -54,8 +54,8 @@ class PaymentHistoryIntegrationTest extends PaymentJourney {
   @Autowired private PaymentHistoryQueries queries;
 
   /**
-   * O resultado de um pagamento é final, então ele sozinho enganaria: este Pix foi abandonado e
-   * pago depois, e este cartão foi aprovado e o dinheiro dele voltou, duas vezes.
+   * O resultado de um pagamento é final, então ele sozinho enganaria: este Pix foi cancelado e pago
+   * depois, e este cartão foi aprovado e o dinheiro dele voltou, duas vezes.
    */
   @Test
   void theHistoryTellsWhatHappenedToTheMoneyOfEachPayment() throws SQLException {

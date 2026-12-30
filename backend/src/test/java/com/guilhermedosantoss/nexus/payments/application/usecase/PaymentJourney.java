@@ -19,6 +19,7 @@ import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.Simulated
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.DuePayment;
+import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
@@ -27,6 +28,7 @@ import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
+import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
 import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
@@ -88,6 +90,7 @@ abstract class PaymentJourney {
 
   TenantAccessScenario scenario;
   ProjectQuotaScenario plans;
+  ConfirmPaymentUseCase confirmation;
   CreatePaymentUseCase create;
   ReconcilePaymentUseCase reconcile;
   TenantId a;
@@ -120,44 +123,53 @@ abstract class PaymentJourney {
   void anOrganizationOnFree() {
     scenario = new TenantAccessScenario(organizations, memberships, transactions);
     plans = new ProjectQuotaScenario(scenario, startFreePlan);
-    create =
-        new DefaultCreatePaymentUseCase(
-            guard,
-            transactions,
-            planOffer,
-            paidPlanInForce,
-            endedPeriods,
-            membershipRole,
-            store,
-            Optional.of(provider),
-            audit);
+    confirmation =
+        new DefaultConfirmPaymentUseCase(
+            transactions, store, divergences, Optional.of(provider), planState, activation, audit);
+    create = purchasing(confirmation);
     reconcile =
         new DefaultReconcilePaymentUseCase(
-            systemAccess,
-            transactions,
-            checks,
-            announcements,
-            store,
-            new DefaultConfirmPaymentUseCase(
-                transactions,
-                store,
-                divergences,
-                Optional.of(provider),
-                planState,
-                activation,
-                audit));
-    provider.whenAsked(reference -> {
-      asked.incrementAndGet();
-      return provider.simulated(reference);
-    });
+            systemAccess, transactions, checks, announcements, store, confirmation);
+    theProviderAnswersByItself();
     a = plans.organizationOnFree("Reconciliação");
     owner = owner(a);
   }
 
   // ------------------------------------------------------------------------------------- o cenário
 
+  /** A compra de verdade, que consulta a cobrança aberta por {@code asking}. */
+  CreatePaymentUseCase purchasing(ConfirmPaymentUseCase asking) {
+    return new DefaultCreatePaymentUseCase(
+        guard,
+        transactions,
+        planOffer,
+        paidPlanInForce,
+        endedPeriods,
+        membershipRole,
+        store,
+        announcements,
+        Optional.of(provider),
+        audit,
+        asking);
+  }
+
   static DuePayment due(TenantId tenant, PaymentId payment) {
     return new DuePayment(tenant, payment);
+  }
+
+  /** O provedor simulado responde por conta própria, e cada pergunta é contada. */
+  void theProviderAnswersByItself() {
+    provider.whenAsked(reference -> {
+      asked.incrementAndGet();
+      return provider.simulated(reference);
+    });
+  }
+
+  /** O provedor tem algo a dizer sobre {@code charge}, que ele mostra como sendo do pagamento. */
+  void theProviderAnnounces(PaymentId payment, ProviderReference charge) {
+    transactions.run(
+        new TenantContext(a, Optional.empty()),
+        () -> assertThat(announcements.announce(a, payment, charge, 5)).isTrue());
   }
 
   void bringForward(PaymentId payment) {
@@ -246,12 +258,23 @@ abstract class PaymentJourney {
     return payment;
   }
 
-  /** Um Pix abandonado aqui por um cartão que foi recusado, e cujo dinheiro chegou depois. */
-  PaymentId latePix() throws SQLException {
+  /**
+   * Um Pix que o provedor mostrou cancelado, e que por isso deu lugar a um cartão, recusado. Se
+   * alguém perguntar por ele de novo, o provedor o mostra pago.
+   */
+  PaymentId canceledPixThatWillShowMoney() {
     provider.follow(SimulatedScenario.APPROVED);
     PaymentId pix = buy(PaymentMethod.PIX);
+    provider.whenAskedAbout(ChargeObservation.Canceled::new);
     provider.follow(SimulatedScenario.DECLINED);
     buy(PaymentMethod.CREDIT_CARD);
+    theProviderAnswersByItself();
+    return pix;
+  }
+
+  /** O mesmo Pix, depois de a plataforma perguntar de novo e encontrar o dinheiro. */
+  PaymentId latePix() throws SQLException {
+    PaymentId pix = canceledPixThatWillShowMoney();
     passed(pix, Duration.ofMinutes(10));
     assertThat(reconcile.execute(due(a, pix))).contains(ConfirmationOutcome.DIVERGENCE_RECORDED);
     return pix;

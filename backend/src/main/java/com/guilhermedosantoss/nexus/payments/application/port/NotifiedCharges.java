@@ -58,6 +58,15 @@ public interface NotifiedCharges {
   List<AnnouncedCharge> unanswered(TenantId tenantId, PaymentId paymentId);
 
   /**
+   * As cobranças da organização, de qualquer pagamento, que esperam resposta e cujo dinheiro
+   * ninguém aqui consegue descartar: as que não são a que o pagamento conhece como sua, e a de um
+   * pagamento que expirou. A própria cobrança de um pagamento em aberto já impede outra compra, e a
+   * de um que terminou por palavra do provedor não traz mais nada. Expirar é o único fim que o
+   * relógio decide, então ali o anúncio pode ser de um dinheiro que chegou tarde.
+   */
+  List<AnnouncedCharge> unsettled(TenantId tenantId);
+
+  /**
    * O provedor respondeu pela cobrança. Não faz nada quando ela foi anunciada de novo depois de
    * {@code askedAt}: a resposta pode ser mais velha do que o que o provedor passou a ter para
    * dizer.

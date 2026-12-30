@@ -38,7 +38,10 @@ public enum PaymentStatus {
   DECLINED,
   /** Um Pix cujo prazo passou sem pagamento. */
   EXPIRED,
-  /** Abandonado pela organização, ou cancelado no provedor, antes de ser pago. */
+  /**
+   * Terminou sem comprar nada: cancelado no provedor antes de ser pago, comprovadamente nunca
+   * criado lá, ou encerrado por um operador da plataforma que tratou um dinheiro de outro valor.
+   */
   CANCELED;
 
   private static final Map<PaymentStatus, Set<PaymentStatus>> NEXT =

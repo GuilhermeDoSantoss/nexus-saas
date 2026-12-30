@@ -348,12 +348,10 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
 
   // ----------------------------------------------------------------------------- dinheiro atrasado
 
-  /** Abandonado aqui por um cartão que foi recusado, e pago depois: alguém precisa saber. */
+  /** O provedor o mostrou cancelado, e depois pago: alguém precisa saber. */
   @Test
-  void aPixPaidAfterItWasGivenUpIsFoundAndActivatesNothing() throws SQLException {
-    PaymentId pix = buy(PaymentMethod.PIX);
-    provider.follow(SimulatedScenario.DECLINED);
-    buy(PaymentMethod.CREDIT_CARD);
+  void aPixPaidAfterItEndedIsFoundAndActivatesNothing() throws SQLException {
+    PaymentId pix = canceledPixThatWillShowMoney();
     passed(pix, Duration.ofMinutes(10));
 
     assertThat(reconcile.execute(due(a, pix))).contains(ConfirmationOutcome.DIVERGENCE_RECORDED);
@@ -370,9 +368,7 @@ class PaymentReconciliationIntegrationTest extends PaymentJourney {
   /** Um dia depois do prazo, e só depois de uma resposta. */
   @Test
   void theWatchOverAnUnpaidPixEndsWithItsLastAnswer() throws SQLException {
-    PaymentId pix = buy(PaymentMethod.PIX);
-    provider.follow(SimulatedScenario.DECLINED);
-    buy(PaymentMethod.CREDIT_CARD);
+    PaymentId pix = canceledPixThatWillShowMoney();
     provider.whenAsked(reference -> new ChargeObservation.Unknown());
     passed(pix, Duration.ofMinutes(30).plusHours(24));
 

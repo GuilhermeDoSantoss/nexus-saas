@@ -29,8 +29,8 @@ import org.slf4j.LoggerFactory;
 public final class DefaultGetPaymentUseCase implements GetPaymentUseCase {
 
   /**
-   * O menor intervalo entre duas perguntas ao provedor sobre o mesmo pagamento, por mais pessoas e
-   * páginas que esperem por ele. Quem acabou de pagar espera mais ou menos isso.
+   * O menor intervalo entre duas perguntas da reconciliação sobre o mesmo pagamento, por mais
+   * pessoas e páginas que esperem por ele. Quem acabou de pagar espera mais ou menos isso.
    */
   static final Duration PAUSE = Duration.ofSeconds(15);
 

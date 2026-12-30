@@ -6,7 +6,7 @@ import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
  * A organização já tem um período pago em vigor, e o produto não vende renovação antecipada
- * (ADR-012, FR-PAY-09). Respondida como {@code 409}, antes de qualquer chamada ao provedor.
+ * (ADR-012, FR-PAY-09). Respondida como {@code 409}, antes de qualquer cobrança ser pedida.
  */
 public final class PaidPlanInForceException extends NexusException {
 

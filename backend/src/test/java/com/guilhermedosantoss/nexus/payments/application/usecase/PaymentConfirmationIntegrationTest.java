@@ -31,6 +31,7 @@ import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentComma
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
+import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
@@ -120,6 +121,7 @@ class PaymentConfirmationIntegrationTest {
   @Autowired private ActivateSubscriptionUseCase activation;
   @Autowired private GetEntitlementSummaryUseCase entitlements;
   @Autowired private PaymentStore store;
+  @Autowired private NotifiedCharges announcements;
   @Autowired private PaymentDivergenceLog divergences;
   @Autowired private RecordAuditEventUseCase audit;
   @Autowired private CreateProjectUseCase createProject;
@@ -143,6 +145,7 @@ class PaymentConfirmationIntegrationTest {
   void anOrganizationOnFree() {
     scenario = new TenantAccessScenario(organizations, memberships, transactions);
     plans = new ProjectQuotaScenario(scenario, startFreePlan);
+    confirm = confirming(activation, audit);
     create =
         new DefaultCreatePaymentUseCase(
             guard,
@@ -152,9 +155,10 @@ class PaymentConfirmationIntegrationTest {
             endedPeriods,
             membershipRole,
             store,
+            announcements,
             Optional.of(provider),
-            audit);
-    confirm = confirming(activation, audit);
+            audit,
+            confirm);
     a = plans.organizationOnFree("Confirmação");
     owner = owner(a);
   }
@@ -469,9 +473,9 @@ class PaymentConfirmationIntegrationTest {
   // ------------------------------------------------------------------ compras, projetos, suspensão
 
   /**
-   * A pessoa proprietária abandona o Pix por um cartão enquanto o Pix está sendo confirmado. Ou o
-   * período começa e o cartão nunca é cobrado, ou o Pix já tinha sido abandonado e o dinheiro dele
-   * é uma divergência. Nunca um período e uma cobrança aberta, nunca dinheiro de que ninguém sabe.
+   * A pessoa proprietária troca o Pix por um cartão enquanto o Pix está sendo confirmado (R-20). As
+   * duas requisições perguntam ao provedor, e uma só escreve a resposta; seja qual for, o período
+   * começa uma vez e o cartão nunca é cobrado.
    */
   @RepeatedTest(5)
   void aConfirmationAgainstAChangeOfMethodNeverChargesTwice() throws Exception {
@@ -492,27 +496,22 @@ class PaymentConfirmationIntegrationTest {
               }
             });
 
-    if (outcomes.contains("ACTIVATED")) {
-      assertThat(outcomes).containsExactly("ACTIVATED", "refused");
-      assertActivatedOnce("PIX CONFIRMED 4990 2");
-    } else {
-      assertThat(outcomes).containsExactly("DIVERGENCE_RECORDED", "charged");
-      assertThat(PaymentFixture.of(a))
-          .containsExactly("PIX CANCELED 4990 2", "CREDIT_CARD PROCESSING 4990 1");
-      assertThat(divergencesOf(pix)).containsExactly("LATE_PAYMENT 4990 BRL");
-      assertThat(paidPeriods()).isEmpty();
-    }
+    assertThat(outcomes.getFirst()).isIn("ACTIVATED", "UNCHANGED");
+    assertThat(outcomes.getLast()).isEqualTo("refused");
+    assertActivatedOnce("PIX CONFIRMED 4990 2");
   }
 
   /**
-   * O provedor já disse que o Pix foi pago, e a pessoa proprietária o abandona por um cartão antes
-   * de a confirmação conseguir escrever. Vale o que é verdade sob o lock: o dinheiro é atrasado.
+   * O provedor mostrou o Pix pago a uma confirmação e, antes de ela conseguir escrever, cancelado a
+   * quem trocava de método. Vale o que é verdade sob o lock: o Pix está encerrado, e o dinheiro é
+   * atrasado. Ele não se perde nem ativa um segundo período.
    */
   @Test
-  void aPixGivenUpAfterTheProviderAnsweredIsLateMoney() throws SQLException {
+  void aPixClosedAfterTheProviderShowedItsMoneyIsLateMoney() throws SQLException {
     PaymentId pix = buy(PaymentMethod.PIX);
     provider.whenAsked(reference -> {
       ChargeObservation paid = provider.simulated(reference);
+      provider.whenAskedAbout(ChargeObservation.Canceled::new);
       buy(PaymentMethod.CREDIT_CARD);
       return paid;
     });
@@ -620,12 +619,10 @@ class PaymentConfirmationIntegrationTest {
 
   // -------------------------------------------------------------------------------- outro dinheiro
 
-  /** O Pix foi abandonado aqui, por um cartão que foi recusado, e depois foi pago. */
+  /** O provedor cancelou o Pix, o cartão feito em seguida foi recusado, e o dinheiro apareceu. */
   @Test
   void aLatePaymentIsRecordedOnceAndActivatesNothing() throws SQLException {
-    PaymentId pix = buy(PaymentMethod.PIX);
-    provider.follow(SimulatedScenario.DECLINED);
-    buy(PaymentMethod.CREDIT_CARD);
+    PaymentId pix = canceledPixThatWillShowMoney();
 
     assertThat(confirm(pix)).isEqualTo(ConfirmationOutcome.DIVERGENCE_RECORDED);
     assertThat(confirm(pix)).isEqualTo(ConfirmationOutcome.UNCHANGED);
@@ -639,9 +636,7 @@ class PaymentConfirmationIntegrationTest {
   /** Duas confirmações que veem o mesmo dinheiro atrasado são uma divergência e um evento. */
   @RepeatedTest(3)
   void eightConfirmationsOfTheSameLateMoneyAreOneDivergence() throws Exception {
-    PaymentId pix = buy(PaymentMethod.PIX);
-    provider.follow(SimulatedScenario.DECLINED);
-    buy(PaymentMethod.CREDIT_CARD);
+    PaymentId pix = canceledPixThatWillShowMoney();
 
     List<ConfirmationOutcome> outcomes = simultaneously(8, i -> confirm(pix));
 
@@ -877,6 +872,16 @@ class PaymentConfirmationIntegrationTest {
   private static ConfirmPaymentCommand command(TenantId tenant, PaymentId payment) {
     return new ConfirmPaymentCommand(
         new TenantContext(tenant, new IdentityId(UUID.randomUUID())), payment);
+  }
+
+  /** Um Pix que deu lugar a um cartão recusado, e que o provedor mostra pago dali em diante. */
+  private PaymentId canceledPixThatWillShowMoney() {
+    PaymentId pix = buy(PaymentMethod.PIX);
+    provider.whenAskedAbout(ChargeObservation.Canceled::new);
+    provider.follow(SimulatedScenario.DECLINED);
+    buy(PaymentMethod.CREDIT_CARD);
+    provider.whenAsked(provider::simulated);
+    return pix;
   }
 
   private PaymentId buy(PaymentMethod method) {

@@ -26,8 +26,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 /**
  * O domínio do pagamento ({@code PAY-01}, {@code GOV-05}, {@code GOV-39}): cada um dos 49 pares de
  * estados contra a máquina de estados documentada, o que uma observação faz a um pagamento em cada
- * estado e por cada método, o que uma pessoa pode abandonar e o que o dinheiro recebido faz,
- * inclusive o que não cabe.
+ * estado e por cada método, e o que o dinheiro recebido faz, inclusive o que não cabe.
  */
 class PaymentRulesTest {
 
@@ -210,20 +209,19 @@ class PaymentRulesTest {
   }
 
   /**
-   * O resultado desconhecido de um cartão não é encerrado pela passagem do tempo, nem pela
-   * organização, que ficaria então livre para iniciar outra cobrança: esta pode ter sido paga.
+   * O resultado desconhecido de um cartão não é encerrado pela passagem do tempo: a organização
+   * ficaria livre para iniciar outra cobrança, e esta pode ter sido paga.
    */
   @ParameterizedTest
   @EnumSource(
       value = PaymentMethod.class,
       names = {"DEBIT_CARD", "CREDIT_CARD"})
-  void anUnknownCardIsClosedNeitherByTimeNorByAWish(PaymentMethod card) {
+  void anUnknownCardIsNotClosedByTime(PaymentMethod card) {
     Payment unknown = card(card, PaymentStatus.PROCESSING);
 
     assertThatThrownBy(() -> unknown.awaitPayer(DEADLINE))
         .isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(() -> unknown.expire(Instant.MAX)).isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(unknown::giveUp).isInstanceOf(InvalidPaymentTransitionException.class);
     assertThatThrownBy(() -> card(card, PaymentStatus.AWAITING_PAYMENT))
         .isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(() -> card(card, PaymentStatus.EXPIRED))
@@ -279,29 +277,6 @@ class PaymentRulesTest {
     assertThat(waiting.awaitPayer(atTheProvider)).isEmpty();
     assertThatThrownBy(() -> waiting.expire(DEADLINE)).isInstanceOf(IllegalStateException.class);
     assertThat(waiting.expire(atTheProvider)).isPresent();
-  }
-
-  // ---- O que uma pessoa pode abandonar.
-
-  /**
-   * Só uma cobrança que com certeza ainda não foi paga: o resto é encerrado pelo que o provedor
-   * mostra.
-   */
-  @ParameterizedTest
-  @EnumSource(PaymentStatus.class)
-  void onlyAPixThatWaitsForThePayerCanBeGivenUp(PaymentStatus status) {
-    Payment payment = pix(status);
-
-    if (status == PaymentStatus.AWAITING_PAYMENT) {
-      Payment givenUp = payment.giveUp().orElseThrow();
-      assertThat(givenUp.status()).isEqualTo(PaymentStatus.CANCELED);
-      assertThat(givenUp.providerReference()).contains(REFERENCE);
-      assertSamePurchase(givenUp, payment);
-    } else if (status == PaymentStatus.CANCELED) {
-      assertThat(payment.giveUp()).isEmpty();
-    } else {
-      assertThatThrownBy(payment::giveUp).isInstanceOf(InvalidPaymentTransitionException.class);
-    }
   }
 
   // ---- A referência no provedor.

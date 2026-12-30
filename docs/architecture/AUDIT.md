@@ -255,7 +255,7 @@ reexecuta esse teste sempre que este documento muda.
 | `task.unassigned` | `task` | UUID | `TSK-01`, `TSK-03` | Tarefa sem responsável: saída do projeto ou da organização, rebaixamento a VIEWER ou `PATCH` |
 | `payment.created` | `payment` | UUID | `PAY-03` | Contratação iniciada por um OWNER; nunca o valor, o método nem a referência do provedor |
 | `payment.declined` | `payment` | UUID | `PAY-03`, `PAY-04` | Cobrança recusada pelo provedor ou pelo banco |
-| `payment.canceled` | `payment` | UUID | `PAY-03`, `PAY-04`, `PAY-06` | Cobrança encerrada sem pagamento: a organização escolheu outro método, está provado que o provedor não a criou, o provedor a encerrou, ou um operador da plataforma verificou no provedor que não foi cobrada ou tratou o único dinheiro que a mantinha em aberto |
+| `payment.canceled` | `payment` | UUID | `PAY-03`, `PAY-04`, `PAY-06` | Cobrança encerrada sem pagamento: está provado que o provedor não a criou, o provedor a encerrou, ou um operador da plataforma verificou no provedor que não foi cobrada ou tratou o único dinheiro que a mantinha em aberto |
 | `payment.expired` | `payment` | UUID | `PAY-04` | Cobrança encerrada pelo provedor depois do prazo do Pix |
 | `payment.confirmed` | `payment` | UUID | `PAY-04` | Pagamento confirmado depois de o provedor ser consultado; autor `SYSTEM` |
 | `payment.divergence_detected` | `payment` | UUID | `PAY-04` | Dinheiro recebido que não corresponde ao que se esperava; uma vez por divergência, autor `SYSTEM` |

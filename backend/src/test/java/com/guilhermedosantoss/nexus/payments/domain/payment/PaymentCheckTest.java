@@ -108,7 +108,7 @@ class PaymentCheckTest {
         .isEqualTo(unpaidFrom.plus(Duration.ofMinutes(32)));
   }
 
-  /** Um Pix abandonado ainda pode ser pago até o prazo dele, e o provedor pode mostrá-lo depois. */
+  /** Um Pix encerrado ainda pode ser pago até o prazo dele, e o provedor pode mostrá-lo depois. */
   @ParameterizedTest
   @EnumSource(
       value = PaymentStatus.class,
@@ -144,8 +144,8 @@ class PaymentCheckTest {
   }
 
   /**
-   * A organização abandonou o pagamento, e uma pessoa localizou a cobrança depois (GOV-39). Seja
-   * qual for o método: o que se vigia é a cobrança, e não o prazo de quem paga.
+   * O pagamento terminou sem dinheiro, e uma pessoa localizou a cobrança depois (GOV-39). Seja qual
+   * for o método: o que se vigia é a cobrança, e não o prazo de quem paga.
    */
   @ParameterizedTest
   @EnumSource(PaymentMethod.class)
@@ -211,14 +211,14 @@ class PaymentCheckTest {
     }
   }
 
-  /** A organização mudou de ideia na hora, e o código ainda pode ser pago por um tempo. */
+  /** O provedor cancelou o Pix antes do prazo; um dinheiro a caminho ainda pode aparecer. */
   @Test
   void lookingAgainBeforeTheDeadlineDoesNotShortenTheWatch() {
-    Payment givenUp = payment(PaymentMethod.PIX, PaymentStatus.CANCELED, Optional.of(REFERENCE));
+    Payment canceled = payment(PaymentMethod.PIX, PaymentStatus.CANCELED, Optional.of(REFERENCE));
     Instant asked = CREATED_AT.plusSeconds(300);
     Instant lastLook = DEADLINE.plus(Duration.ofHours(24));
 
-    assertThat(PaymentCheck.after(givenUp, sinceLocated(asked), lastLook.minusSeconds(1)))
+    assertThat(PaymentCheck.after(canceled, sinceLocated(asked), lastLook.minusSeconds(1)))
         .contains(new PaymentCheck(lastLook, false));
   }
 

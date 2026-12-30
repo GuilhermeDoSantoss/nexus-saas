@@ -5,9 +5,10 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * A organização tem uma cobrança cujo resultado ninguém sabe ainda, ou que mudou enquanto esta
- * requisição a lia (ADR-007, seção 5). Outra poderia cobrar duas vezes, então é recusada até que a
- * primeira tenha um resultado. Respondida como {@code 409}; nada foi cobrado por esta requisição.
+ * A organização tem uma cobrança que ainda pode ser paga, ou que pode já ter sido: uma aberta por
+ * outro método, que o provedor não mostra encerrada, ou uma que ele anunciou e pela qual ainda não
+ * respondeu (ADR-007, seção 5). Outra poderia cobrar duas vezes, então é recusada até que se saiba.
+ * Respondida como {@code 409}; nada foi cobrado por esta requisição.
  */
 public final class PaymentInProgressException extends NexusException {
 
@@ -20,6 +21,7 @@ public final class PaymentInProgressException extends NexusException {
     super(
         CODE,
         ErrorCategory.CONFLICT,
-        "Another charge of the organization is still being processed. Wait for its result.");
+        "The organization has a charge that may still be paid, or may already have been. Nothing"
+            + " was charged by this request.");
   }
 }

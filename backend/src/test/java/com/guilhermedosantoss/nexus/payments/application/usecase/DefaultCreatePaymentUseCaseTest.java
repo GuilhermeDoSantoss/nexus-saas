@@ -11,10 +11,14 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanI
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEndedPeriodsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
+import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentCommand;
+import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentDetails;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
+import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
+import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges.AnnouncedCharge;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
@@ -32,6 +36,7 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionDeniedException;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantNotFoundException;
+import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCategory;
 import com.guilhermedosantoss.nexus.shared.domain.idempotency.IdempotencyKey;
 import com.guilhermedosantoss.nexus.shared.domain.idempotency.InvalidIdempotencyKeyException;
 import com.guilhermedosantoss.nexus.shared.domain.idempotency.RequestFingerprint;
@@ -39,6 +44,7 @@ import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
+import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -82,6 +88,13 @@ class DefaultCreatePaymentUseCaseTest {
       payment -> new ChargeOutcome.AwaitingPayer(REFERENCE, CODE, PROVIDER_DEADLINE);
   private Payment asked;
 
+  /** Quando o provedor anunciou cada cobrança pela qual ainda não respondeu. */
+  private final List<Instant> announced = new ArrayList<>();
+
+  /** O que perguntar pela cobrança aberta faz a ela; por padrão, nada: ela ainda espera. */
+  private Function<ConfirmPaymentCommand, ConfirmationOutcome> asking =
+      question -> ConfirmationOutcome.UNCHANGED;
+
   private final CreatePaymentUseCase create = useCase(Optional.of(new RecordingGateway()));
 
   // -------------------------------------------------------------------------------- os três passos
@@ -101,6 +114,7 @@ class DefaultCreatePaymentUseCaseTest {
             "read plan in force",
             "record ended periods",
             "lock membership",
+            "read announced charges",
             "audit payment.created",
             "commit",
             "ask provider",
@@ -296,51 +310,321 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(asked).isNull();
   }
 
-  /** Um Pix que espera por quem paga dá lugar ao outro método, e a trilha diz isso. */
+  // ---------------------------------------------------------------- uma cobrança de outro método
+
+  /**
+   * R-20: o provedor é consultado sobre a cobrança aberta entre duas transações, e a compra é
+   * decidida de novo desde o começo. O encerramento dela é de quem perguntou, e não desta compra.
+   */
   @Test
-  void aWaitingPixIsGivenUpForAnotherMethod() {
+  void anotherMethodAsksAboutTheOpenChargeAndDecidesAgain() {
     PaymentDetails pix = create.execute(command(KEY, PaymentMethod.PIX));
     startOver();
-    provider = payment -> new ChargeOutcome.InProgress(new ProviderReference("CHARGE-2"));
+    fromNowOnACardIsAccepted();
+    asking = theProviderShows(Payment::cancelVerified);
 
     PaymentDetails card = create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD));
 
-    assertThat(card.id()).isNotEqualTo(pix.id());
-    assertThat(card.status()).isEqualTo(PaymentStatus.PROCESSING);
-    assertThat(store.of(pix.id()).payment().status()).isEqualTo(PaymentStatus.CANCELED);
     assertThat(events)
-        .containsSubsequence(
-            "update CANCELED",
-            "insert CREATED",
+        .containsExactly(
+            "begin",
+            "lock plan state",
+            "find by key",
+            "find open",
             "lock membership",
-            "audit payment.canceled",
-            "audit payment.created");
+            "commit",
+            "ask about " + pix.id(),
+            "begin",
+            "lock plan state",
+            "find by key",
+            "find open",
+            "insert CREATED",
+            "read plan in force",
+            "record ended periods",
+            "lock membership",
+            "read announced charges",
+            "audit payment.created",
+            "commit",
+            "ask provider",
+            "begin",
+            "find",
+            "update PROCESSING",
+            "commit");
+    assertThat(card.id()).isNotEqualTo(pix.id());
+    assertThat(store.of(pix.id()).payment().providerReference()).contains(REFERENCE);
   }
 
-  /** Ninguém sabe se o cartão foi cobrado: outro método poderia cobrar duas vezes. */
+  /** O que o provedor mostra encerrado sem dinheiro não impede mais nada, seja qual for o fim. */
+  @ParameterizedTest
+  @EnumSource(
+      value = PaymentStatus.class,
+      names = {"DECLINED", "EXPIRED", "CANCELED"})
+  void aChargeThatEndedWithoutMoneyFreesTheOrganization(PaymentStatus end) {
+    PaymentDetails pix = create.execute(command(KEY, PaymentMethod.PIX));
+    startOver();
+    fromNowOnACardIsAccepted();
+    asking =
+        theProviderShows(payment ->
+            switch (end) {
+              case DECLINED -> payment.decline();
+              case EXPIRED -> payment.expire(PROVIDER_DEADLINE);
+              default -> payment.cancelVerified();
+            });
+
+    PaymentDetails card = create.execute(command(ANOTHER_KEY, PaymentMethod.DEBIT_CARD));
+
+    assertThat(asked.id()).isEqualTo(card.id());
+    assertThat(store.of(pix.id()).payment().status()).isEqualTo(end);
+  }
+
+  /**
+   * O que decide é o pagamento como ficou guardado, e não o que a pergunta disse ter feito:
+   * qualquer que seja a resposta, com a cobrança ainda aberta ninguém é cobrado outra vez. É o caso
+   * de "pendente", que não garante que ela nunca será paga, e o de um resultado desconhecido.
+   */
+  @ParameterizedTest
+  @EnumSource(ConfirmationOutcome.class)
+  void aChargeThatStaysOpenBlocksAnotherMethodWhateverTheAnswerSaid(ConfirmationOutcome answer) {
+    PaymentDetails pix = create.execute(command(KEY, PaymentMethod.PIX));
+    PaymentStore.StoredPayment before = store.only();
+    startOver();
+    asking = question -> answer;
+
+    assertThatThrownBy(() -> create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD)))
+        .isInstanceOf(PaymentInProgressException.class);
+
+    assertThat(events).containsOnlyOnce("ask about " + pix.id());
+    assertThat(asked).isNull();
+    assertThat(store.only()).as("the open charge, untouched").isEqualTo(before);
+  }
+
+  /** Nem todo cartão tem resultado: também se pergunta por ele, e na dúvida ninguém é cobrado. */
   @Test
-  void aChargeWithoutAResultBlocksAnotherMethod() {
+  void aCardWithoutAResultBlocksAnotherMethod() {
     provider = payment -> new ChargeOutcome.Unknown();
-    create.execute(command(KEY, PaymentMethod.CREDIT_CARD));
+    PaymentDetails card = create.execute(command(KEY, PaymentMethod.CREDIT_CARD));
     startOver();
 
     assertThatThrownBy(() -> create.execute(command(ANOTHER_KEY, PaymentMethod.PIX)))
         .isInstanceOf(PaymentInProgressException.class);
+
+    assertThat(events).contains("ask about " + card.id());
     assertThat(asked).isNull();
     assertThat(store.payments).hasSize(1);
   }
 
-  /** O Pix mudou enquanto era abandonado, e pode ter sido pago: nada é criado. */
+  /** O Pix tinha acabado de ser pago: ele ativou o plano, e a segunda compra não acontece. */
   @Test
-  void aPixThatChangesWhileBeingGivenUpBlocksThePurchase() {
+  void aChargeFoundPaidRefusesTheSecondPurchase() {
     create.execute(command(KEY, PaymentMethod.PIX));
     startOver();
-    store.beforeNextUpdate = () -> store.touch();
+    asking =
+        question -> {
+          store.replace(confirmed(store.of(question.paymentId()).payment()));
+          paidPlanInForce = true;
+          return ConfirmationOutcome.ACTIVATED;
+        };
 
-    assertThatThrownBy(() -> create.execute(command(ANOTHER_KEY, PaymentMethod.DEBIT_CARD)))
-        .isInstanceOf(PaymentInProgressException.class);
+    assertThatThrownBy(() -> create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD)))
+        .isInstanceOf(PaidPlanInForceException.class);
+
     assertThat(events).last().isEqualTo("rolled back");
     assertThat(asked).isNull();
+  }
+
+  /**
+   * O que se pede é só isto: a cobrança do próprio pagamento, sem nada que alguém tenha dito sobre
+   * ela, e sem deixar o relógio decidir por uma cobrança que o provedor talvez tenha anunciado.
+   */
+  @Test
+  void theQuestionIsAboutTheOpenPaymentAndLeavesTheClockOut() {
+    PaymentDetails pix = create.execute(command(KEY, PaymentMethod.PIX));
+    List<ConfirmPaymentCommand> questions = new ArrayList<>();
+    asking =
+        question -> {
+          questions.add(question);
+          return ConfirmationOutcome.UNCHANGED;
+        };
+
+    assertThatThrownBy(() -> create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD)))
+        .isInstanceOf(PaymentInProgressException.class);
+
+    assertThat(questions)
+        .containsExactly(
+            new ConfirmPaymentCommand(
+                new TenantContext(TENANT, CALLER),
+                pix.id(),
+                Optional.empty(),
+                Optional.empty(),
+                true));
+  }
+
+  /** Sem saber o que houve com a primeira, a segunda não é pedida, e a falha não é escondida. */
+  @Test
+  void aQuestionThatFailsChargesNothing() {
+    create.execute(command(KEY, PaymentMethod.PIX));
+    startOver();
+    RuntimeException unavailable = new IllegalStateException("database failure injected");
+    asking =
+        question -> {
+          throw unavailable;
+        };
+
+    assertThatThrownBy(() -> create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD)))
+        .isSameAs(unavailable);
+    assertThat(asked).isNull();
+    assertThat(store.payments).hasSize(1);
+  }
+
+  /**
+   * A consulta pode ter ativado o PRO ou encerrado o Pix. Se depois dela a compra não pode ser
+   * decidida, a resposta geral, "nada foi alterado", seria falsa.
+   */
+  @Test
+  void aPurchaseThatCannotBeDecidedAfterTheQuestionDoesNotSayThatNothingChanged() {
+    create.execute(command(KEY, PaymentMethod.PIX));
+    startOver();
+    RuntimeException unavailable = new IllegalStateException("database failure injected");
+    Function<ConfirmPaymentCommand, ConfirmationOutcome> closing =
+        theProviderShows(Payment::cancelVerified);
+    asking =
+        question -> {
+          auditFailure = unavailable;
+          return closing.apply(question);
+        };
+
+    assertThatThrownBy(() -> create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD)))
+        .isInstanceOfSatisfying(
+            PurchaseNotDecidedException.class,
+            failure -> {
+              assertThat(failure).hasCause(unavailable);
+              assertThat(failure.code().value()).isEqualTo("payment.purchase_not_decided");
+              assertThat(failure.category()).isEqualTo(ErrorCategory.DEPENDENCY_UNAVAILABLE);
+            });
+    assertThat(events).last().isEqualTo("rolled back");
+    assertThat(asked).as("nothing was charged").isNull();
+  }
+
+  /**
+   * O provedor anunciou uma cobrança e ainda não respondeu por ela: o pagamento dela pode ter mais
+   * de uma, então nem o fim dele libera outra. Nada é guardado, e a chave continua livre.
+   */
+  @Test
+  void aChargeThatWasAnnouncedAndNotAnsweredBlocksAnyNewCharge() {
+    announced.add(NOW.minusSeconds(5));
+
+    assertThatThrownBy(() -> create.execute(command(KEY, PaymentMethod.PIX)))
+        .isInstanceOf(PaymentInProgressException.class);
+    assertThat(events).endsWith("lock membership", "read announced charges", "rolled back");
+    assertThat(asked).isNull();
+  }
+
+  /** Quem perdeu o papel não fica sabendo que há uma cobrança: a recusa é a do papel. */
+  @Test
+  void theRoleIsDecidedBeforeTheAnnouncedChargesAreRead() {
+    announced.add(NOW);
+    roleAtCommit = Optional.of(TenantRole.ADMIN);
+
+    assertThatThrownBy(() -> create.execute(command(KEY, PaymentMethod.PIX)))
+        .isInstanceOf(PermissionDeniedException.class);
+    assertThat(events).doesNotContain("read announced charges");
+  }
+
+  /** Um provedor que nunca responde não impede a compra para sempre: vale a espera do atrasado. */
+  @Test
+  void anAnnouncementStopsBlockingAfterADay() {
+    announced.add(NOW.minus(Duration.ofHours(24)));
+
+    PaymentDetails payment = create.execute(command(KEY, PaymentMethod.PIX));
+
+    assertThat(payment.status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
+
+    startOver();
+    store.replace(store.only().payment().cancelVerified().orElseThrow());
+    announced.add(NOW.minus(Duration.ofHours(24)).plusMillis(1));
+    assertThatThrownBy(() -> create.execute(command(ANOTHER_KEY, PaymentMethod.PIX)))
+        .as("a moment before the day is over")
+        .isInstanceOf(PaymentInProgressException.class);
+  }
+
+  /** Quem não pode comprar também não faz a plataforma consultar o provedor. */
+  @Test
+  void whoLostTheRoleDoesNotEvenCauseTheQuestion() {
+    create.execute(command(KEY, PaymentMethod.PIX));
+    startOver();
+    roleAtCommit = Optional.of(TenantRole.ADMIN);
+
+    assertThatThrownBy(() -> create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD)))
+        .isInstanceOf(PermissionDeniedException.class);
+    assertThat(events).last().isEqualTo("rolled back");
+    assertThat(events).noneMatch(event -> event.startsWith("ask"));
+  }
+
+  /** A pergunta leva tempo, e o papel vale no momento em que a nova cobrança seria guardada. */
+  @Test
+  void aRoleLostDuringTheQuestionBuysNothing() {
+    create.execute(command(KEY, PaymentMethod.PIX));
+    startOver();
+    Function<ConfirmPaymentCommand, ConfirmationOutcome> closing =
+        theProviderShows(Payment::cancelVerified);
+    asking =
+        question -> {
+          roleAtCommit = Optional.of(TenantRole.ADMIN);
+          return closing.apply(question);
+        };
+
+    assertThatThrownBy(() -> create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD)))
+        .isInstanceOf(PermissionDeniedException.class);
+    assertThat(events).last().isEqualTo("rolled back");
+    assertThat(asked).isNull();
+  }
+
+  /**
+   * Enquanto se perguntava, outra requisição fez a cobrança por um terceiro método. Uma pergunta
+   * por requisição: esta termina recusada, em vez de perseguir as cobranças dos outros.
+   */
+  @Test
+  void aThirdMethodThatWonMeanwhileIsNotAskedAbout() {
+    PaymentDetails pix = create.execute(command(KEY, PaymentMethod.PIX));
+    startOver();
+    fromNowOnACardIsAccepted();
+    Function<ConfirmPaymentCommand, ConfirmationOutcome> closing =
+        theProviderShows(Payment::cancelVerified);
+    asking =
+        question -> {
+          ConfirmationOutcome closed = closing.apply(question);
+          create.execute(command("chave-de-teste-0003", PaymentMethod.DEBIT_CARD));
+          return closed;
+        };
+
+    assertThatThrownBy(() -> create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD)))
+        .isInstanceOf(PaymentInProgressException.class);
+    assertThat(events)
+        .filteredOn(event -> event.startsWith("ask about"))
+        .containsExactly("ask about " + pix.id());
+    assertThat(events).filteredOn("ask provider"::equals).hasSize(1);
+  }
+
+  /** Duplo clique ao trocar de método: a requisição que chega depois responde com a cobrança. */
+  @Test
+  void theSameRequestThatWonMeanwhileIsAnsweredAndNotChargedAgain() {
+    create.execute(command(KEY, PaymentMethod.PIX));
+    startOver();
+    fromNowOnACardIsAccepted();
+    List<PaymentDetails> winner = new ArrayList<>();
+    Function<ConfirmPaymentCommand, ConfirmationOutcome> closing =
+        theProviderShows(Payment::cancelVerified);
+    asking =
+        question -> {
+          ConfirmationOutcome closed = closing.apply(question);
+          winner.add(create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD)));
+          return closed;
+        };
+
+    PaymentDetails second = create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD));
+
+    assertThat(second).isEqualTo(winner.getFirst());
+    assertThat(events).filteredOn("ask provider"::equals).hasSize(1);
   }
 
   /** As constraints do banco têm a última palavra, acredite este código no que acreditar. */
@@ -579,6 +863,11 @@ class DefaultCreatePaymentUseCaseTest {
         };
   }
 
+  /** Um cartão nunca espera por quem paga: o provedor o aceita e ainda não diz o resultado. */
+  private void fromNowOnACardIsAccepted() {
+    provider = payment -> new ChargeOutcome.InProgress(new ProviderReference("CHARGE-2"));
+  }
+
   /** A mesma organização, outra requisição. */
   private void startOver() {
     events.clear();
@@ -615,6 +904,7 @@ class DefaultCreatePaymentUseCaseTest {
               return roleAtCommit;
             },
         store,
+        announcedCharges(),
         gateway,
         (RecordAuditEventUseCase)
             record -> {
@@ -622,7 +912,44 @@ class DefaultCreatePaymentUseCaseTest {
               if (auditFailure != null) {
                 throw auditFailure;
               }
+            },
+        (ConfirmPaymentUseCase)
+            question -> {
+              assertThat(events).last().as("no transaction is open").isEqualTo("commit");
+              events.add("ask about " + question.paymentId());
+              return asking.apply(question);
             });
+  }
+
+  /** Responde só o que a compra pergunta, e falha em qualquer outro método. */
+  private NotifiedCharges announcedCharges() {
+    return (NotifiedCharges)
+        Proxy.newProxyInstance(
+            NotifiedCharges.class.getClassLoader(),
+            new Class<?>[] {NotifiedCharges.class},
+            (proxy, method, arguments) -> {
+              if (!method.getName().equals("unsettled")) {
+                throw new AssertionError("A purchase never calls " + method.getName());
+              }
+              assertThat(arguments[0]).isEqualTo(TENANT);
+              events.add("read announced charges");
+              return announced.stream().map(at -> new AnnouncedCharge(REFERENCE, at)).toList();
+            });
+  }
+
+  /** A pergunta muda o pagamento guardado como a confirmação de verdade faria. */
+  private Function<ConfirmPaymentCommand, ConfirmationOutcome> theProviderShows(
+      Function<Payment, Optional<Payment>> observation) {
+    return question -> {
+      Payment open = store.of(question.paymentId()).payment();
+      store.replace(observation.apply(open).orElseThrow());
+      return ConfirmationOutcome.CLOSED_UNPAID;
+    };
+  }
+
+  private static Payment confirmed(Payment open) {
+    ReceivedMoney money = new ReceivedMoney(open.id(), REFERENCE, open.terms().price());
+    return ((Settlement.Confirmed) open.settle(money, NOW)).payment();
   }
 
   private final class RecordingGateway implements PaymentGateway {
@@ -642,7 +969,7 @@ class DefaultCreatePaymentUseCaseTest {
 
     @Override
     public ChargeObservation findCharge(ProviderReference reference) {
-      throw new AssertionError("Starting a purchase never asks what happened to a charge");
+      throw new AssertionError("A purchase asks about a charge only through the confirmation");
     }
   }
 

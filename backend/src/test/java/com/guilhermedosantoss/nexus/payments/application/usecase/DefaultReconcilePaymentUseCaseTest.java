@@ -553,6 +553,11 @@ class DefaultReconcilePaymentUseCaseTest {
     }
 
     @Override
+    public List<AnnouncedCharge> unsettled(TenantId tenantId) {
+      throw new AssertionError("Only a purchase wants to know");
+    }
+
+    @Override
     public void answered(
         TenantId tenantId, PaymentId paymentId, ProviderReference charge, Instant askedAt) {
       assertThat(new DuePayment(tenantId, paymentId)).isEqualTo(DUE);

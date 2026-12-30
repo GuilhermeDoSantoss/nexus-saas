@@ -18,18 +18,23 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
  *   <li>a mesma chave e a mesma compra outra vez: o original, sem perguntar ao provedor;
  *   <li>outra chave enquanto há uma cobrança aberta pelo mesmo método: essa, para que voltar à
  *       página retome a compra em vez de começar uma segunda;
- *   <li>outro método enquanto um Pix espera por quem paga: o Pix é abandonado e uma nova cobrança é
- *       feita.
+ *   <li>outro método enquanto há uma cobrança aberta: o provedor é consultado sobre ela, e só se a
+ *       mostrar encerrada sem dinheiro uma nova é feita ({@code R-20}).
  * </ul>
  *
- * <p>As recusas, todas antes de o provedor ser chamado:
+ * <p>As recusas, todas antes de uma nova cobrança ser pedida:
  *
  * @throws PaymentKeyReusedException se a chave já foi usada em outra compra
- * @throws PaidPlanInForceException se a organização tem um período pago em vigor
- * @throws PaymentInProgressException se há uma cobrança aberta por outro método e ninguém sabe o
- *     resultado dela
+ * @throws PaidPlanInForceException se a organização tem um período pago em vigor, inclusive o da
+ *     cobrança aberta que acabou de se descobrir paga
+ * @throws PaymentInProgressException se há uma cobrança aberta por outro método e o provedor não a
+ *     mostra encerrada, ou se ele anunciou uma cobrança da organização e ainda não respondeu por
+ *     ela: qualquer das duas ainda pode trazer dinheiro
+ * @throws PurchaseNotDecidedException se o provedor foi consultado sobre a cobrança aberta e,
+ *     depois disso, não foi possível decidir a compra: nada foi cobrado, mas aquela cobrança pode
+ *     ter mudado
  * @throws PurchasesUnavailableException se este ambiente não tem provedor de pagamento
- * @throws ChargeResultNotStoredException a única depois de o provedor ser chamado: a resposta não
- *     pôde ser guardada, e o pagamento continua aberto
+ * @throws ChargeResultNotStoredException a única depois de a nova cobrança ser pedida: a resposta
+ *     não pôde ser guardada, e o pagamento continua aberto
  */
 public interface CreatePaymentUseCase extends UseCase<CreatePaymentCommand, PaymentDetails> {}

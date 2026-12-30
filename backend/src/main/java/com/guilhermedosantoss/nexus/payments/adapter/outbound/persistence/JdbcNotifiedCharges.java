@@ -64,6 +64,16 @@ final class JdbcNotifiedCharges implements NotifiedCharges {
        order by received_at, provider_reference
       """;
 
+  private static final String UNSETTLED =
+      """
+      select n.provider_reference, n.received_at
+        from public.payment_notifications n
+        join public.payments p on p.tenant_id = n.tenant_id and p.id = n.payment_id
+       where n.tenant_id = :tenantId and n.answered_at is null
+         and (n.provider_reference is distinct from p.provider_reference or p.status = 'EXPIRED')
+       order by n.received_at, n.provider_reference
+      """;
+
   private static final String ANSWERED =
       """
       update public.payment_notifications
@@ -113,7 +123,17 @@ final class JdbcNotifiedCharges implements NotifiedCharges {
 
   @Override
   public List<AnnouncedCharge> unanswered(TenantId tenantId, PaymentId paymentId) {
-    return on(UNANSWERED, tenantId, paymentId)
+    return announced(on(UNANSWERED, tenantId, paymentId));
+  }
+
+  @Override
+  public List<AnnouncedCharge> unsettled(TenantId tenantId) {
+    guard.requireActive(tenantId);
+    return announced(jdbc.sql(UNSETTLED).param("tenantId", tenantId.value()));
+  }
+
+  private static List<AnnouncedCharge> announced(JdbcClient.StatementSpec waiting) {
+    return waiting
         .query((row, number) ->
             new AnnouncedCharge(
                 new ProviderReference(row.getString("provider_reference")),

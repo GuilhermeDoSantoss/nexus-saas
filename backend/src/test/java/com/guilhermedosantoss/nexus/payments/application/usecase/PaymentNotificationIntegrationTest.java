@@ -390,12 +390,10 @@ class PaymentNotificationIntegrationTest extends PaymentJourney {
     }
   }
 
-  /** Alguém pagou o código de um Pix que a organização já tinha abandonado. */
+  /** Alguém pagou o código de um Pix que o provedor já tinha mostrado cancelado. */
   @Test
   void aMessageAboutLateMoneyRecordsTheDivergenceWithoutWaitingForTheWatch() throws SQLException {
-    PaymentId pix = buy(PaymentMethod.PIX);
-    provider.follow(SimulatedScenario.DECLINED);
-    buy(PaymentMethod.CREDIT_CARD);
+    PaymentId pix = canceledPixThatWillShowMoney();
 
     announce(chargeOf(pix), pix);
 

@@ -12,13 +12,12 @@ import java.util.Optional;
  * pagamento, ou nada quando não há o que mudar, para que uma observação repetida ou atrasada do
  * provedor não escreva o pagamento outra vez.
  *
- * <p><b>Observações e pedidos são coisas diferentes.</b> O que o provedor mostra chega em qualquer
- * ordem: a notificação de um pagamento pode ser tratada antes da resposta que criou a cobrança. Uma
+ * <p><b>Toda mudança é uma observação do provedor.</b> O que ele mostra chega em qualquer ordem: a
+ * notificação de um pagamento pode ser tratada antes da resposta que criou a cobrança. Uma
  * observação sobre um pagamento encerrado, portanto, não é mudança ({@link #awaitPayer}, {@link
  * #startProcessing}, {@link #decline}, {@link #cancelVerified}, {@link #expire}), com uma exceção:
  * a recusa ou o cancelamento de um pagamento <em>confirmado</em> não é uma mensagem velha, é o
- * dinheiro saindo, e nunca é absorvido em silêncio. O pedido de uma pessoa ({@link #giveUp}) é
- * respondido: quando não pode ser atendido, é recusado.
+ * dinheiro saindo, e nunca é absorvido em silêncio.
  *
  * <p><b>Invariantes protegidas aqui.</b>
  *
@@ -34,9 +33,9 @@ import java.util.Optional;
  *       provedor responde ({@link #awaitPayer}).
  *   <li>Um pagamento é uma cobrança no provedor: depois de conhecida, a referência dela nunca é
  *       trocada.
- *   <li>Uma pessoa só pode abandonar uma cobrança que com certeza ainda não foi paga ({@link
- *       #giveUp}). A cobrança de resultado desconhecido é encerrada pelo que o provedor mostra,
- *       nunca por um desejo.
+ *   <li>Ninguém encerra uma cobrança por vontade ({@code R-20}): querer outro método não impede que
+ *       esta seja paga no provedor. Ela termina pelo que o provedor mostra, ou pela prova de que
+ *       nunca foi feita lá ({@link #cancelVerified}).
  * </ul>
  *
  * <p><b>Invariantes protegidas em outro lugar, de propósito.</b> Quem pode pedir uma cobrança (a
@@ -233,26 +232,6 @@ public final class Payment {
    */
   public Optional<Payment> cancelVerified() {
     return observe(PaymentStatus.CANCELED);
-  }
-
-  /**
-   * A organização não quer mais esta cobrança; vazio quando ela já está cancelada.
-   *
-   * <p>Só um Pix que espera por quem paga pode ser abandonado. Em qualquer outro estado o resultado
-   * é conhecido ou desconhecido, e nenhum dos dois muda por vontade: um cartão em {@link
-   * PaymentStatus#PROCESSING} abandonado aqui e cobrado lá seria pago duas vezes. O código do Pix
-   * ainda pode ser pago no provedor; {@link #settle} relata então o dinheiro como atrasado.
-   *
-   * @throws InvalidPaymentTransitionException se o pagamento não está esperando por quem paga
-   */
-  public Optional<Payment> giveUp() {
-    if (status == PaymentStatus.CANCELED) {
-      return Optional.empty();
-    }
-    if (status != PaymentStatus.AWAITING_PAYMENT) {
-      throw new InvalidPaymentTransitionException();
-    }
-    return Optional.of(with(PaymentStatus.CANCELED, expiresAt, providerReference, confirmedAt));
   }
 
   /**

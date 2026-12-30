@@ -15,12 +15,14 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
  * <p>É também o que livra uma organização de um Pix que ninguém pagou: passado o prazo para pagar,
  * e se nada o mostra pago, o pagamento expira ({@code PAY-06}).
  *
- * <p>Quem chama só diz que é hora de perguntar, e ninguém acredita nele. É a reconciliação ({@link
- * ReconcilePaymentUseCase}), porque chegou a hora ou porque o provedor anunciou algo ({@link
- * ReceivePaymentNotificationUseCase}).
+ * <p>Quem chama só diz que é hora de perguntar, e ninguém acredita nele. São dois: a reconciliação
+ * ({@link ReconcilePaymentUseCase}), porque chegou a hora ou porque o provedor anunciou algo
+ * ({@link ReceivePaymentNotificationUseCase}), e a compra por outro método, que precisa saber o que
+ * houve com a cobrança aberta antes de fazer uma nova ({@link CreatePaymentUseCase}).
  *
  * <p>Não pede permissão, porque não obedece a ninguém: a resposta depende só do que o provedor
- * mostra. A frequência das perguntas é responsabilidade de quem chama.
+ * mostra. A frequência das perguntas é responsabilidade de quem chama: a reconciliação tem a sua
+ * agenda, e a compra pergunta uma vez por requisição, contida pelo limite de contratações.
  *
  * <p><strong>Nunca é chamado dentro de uma transação</strong>: o provedor pode levar segundos. O
  * gateway se recusa a ser consultado com uma aberta, então quem esquecer disso falha em vez de
