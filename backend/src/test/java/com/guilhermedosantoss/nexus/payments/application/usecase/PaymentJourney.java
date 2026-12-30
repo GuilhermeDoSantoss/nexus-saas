@@ -86,6 +86,20 @@ abstract class PaymentJourney {
   TenantId a;
   TenantAccess owner;
 
+  /**
+   * The database is shared, and the list of what is due has a limit of its own, whatever the caller
+   * asks for. Enough payments left behind by other tests would fill it: the payment of a test would
+   * be missing from it, and a payment that must not be there would be missing by chance.
+   */
+  @BeforeEach
+  void nothingElseIsDue() throws SQLException {
+    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
+        var statement = superuser.createStatement()) {
+      statement.execute(
+          "update public.payment_checks set next_check_at = null where next_check_at is not null");
+    }
+  }
+
   @BeforeEach
   void anOrganizationOnFree() {
     scenario = new TenantAccessScenario(organizations, memberships, transactions);
@@ -180,7 +194,7 @@ abstract class PaymentJourney {
     }
   }
 
-  /** Due for so long that it comes before anything that another test left behind. */
+  /** Due for so long that it comes before any other payment of the test. */
   static void isDue(PaymentId payment) throws SQLException {
     update(
         "update public.payment_checks set next_check_at = timestamptz '2001-01-01 UTC'"
