@@ -1364,6 +1364,12 @@ PostgreSQL temporário): 8 achados, nenhum grave. Cada um foi conferido no códi
 Quem lê um pagamento pelo identificador ainda não vê o que houve com o dinheiro dele: isso só está na lista. Continuam
 abertos o `R-19` e o `R-20`.
 
+**Uma falha no primeiro pipeline deste PR, que não vinha dele.** Um dos 1.369 testes de navegador (`audit.spec.js`, a
+troca do tipo de recurso com um item escolhido) falhou no perfil móvel. Ele esperava a nota do item sumir e lia a lista uma
+vez só; a nota some antes de a resposta chegar, e a leitura encontrou a lista vazia. O defeito é do teste e já estava na
+`main`; a tela se comporta como deve. Com a resposta atrasada em 400 ms ele falha sempre, nos dois perfis; corrigido, espera
+a própria frase e passa no mesmo cenário. As outras leituras desse tipo na suíte foram conferidas e já esperam pela lista.
+
 ### Fim do PRO na auditoria (`PAY-06`, decisão D2)
 
 Branch `feat/paid-period-end-audit`, criada da `main` em `6e93829` (merge do PR 115). Quando os 30 dias acabam, a

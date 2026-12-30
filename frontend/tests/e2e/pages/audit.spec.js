@@ -549,7 +549,8 @@ test.describe('audit trail', () => {
     await resource(page).selectOption({ label: 'Tarefas' });
     await apply(page);
     await expect(itemNote(page)).toBeHidden();
-    expect(await sentences(page)).toEqual(['Davi Rocha concluiu uma tarefa']);
+    // The note leaves before the answer arrives, so the sentence itself has to be waited for.
+    await expect(page.locator('.nx-activity__text')).toHaveText(['Davi Rocha concluiu uma tarefa']);
     expect(trail.queries().at(-1)).toEqual({ limit: '25', resourceType: 'task' });
   });
 
