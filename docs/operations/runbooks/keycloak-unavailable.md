@@ -8,7 +8,8 @@
 > The application contacts Keycloak at most once every 30 s, each attempt bounded to 5 s, and
 > recovers by itself within 30 s of Keycloak's return. In the local environment every Keycloak
 > start generates new signing keys, so tokens issued before a restart stop being accepted. Every
-> step below was executed on 2026-12-20.
+> step below was executed on 2026-12-20. In the records of that date an accepted token shows as `404`;
+> since `IAM-03` the same request answers `403` `auth.access_denied`.
 
 Contrato de erro citado aqui: [catálogo de erros](../../api/ERROR_CATALOG.md), seção 3.
 Para decidir entre `401`, `403` e `503` em uma requisição isolada, use
@@ -34,7 +35,7 @@ mudaram com os limites na busca de chaves e foram observadas de novo com a image
 | `/actuator/health`, `/liveness`, `/readiness` | `200`, `UP`. O Keycloak não faz parte da readiness |
 | Requisição sem token em `/api/v1/**` | `401` `auth.authentication_required`, `WWW-Authenticate: Bearer` (não depende do Keycloak) |
 | Token que não é um JWT | `401` `auth.invalid_token` (recusado antes de qualquer consulta de chave) |
-| Token válido, chave de assinatura **já em cache** na aplicação | Aceito normalmente (`404 request.route_not_found`, porque ainda não há rota de negócio) |
+| Token válido, chave de assinatura **já em cache** na aplicação | Aceito normalmente: `403 auth.access_denied` em `/api/v1/smoke`, que não é uma operação da API (em 2026-12-20, antes do `IAM-03`, a resposta era `404`) |
 | Token cujo `kid` a aplicação não conhece (**SEC-06**) | `401` `auth.invalid_token` em poucos milissegundos. A aplicação não espera pelo Keycloak: tenta buscar as chaves no máximo uma vez a cada 30 s, e essa tentativa dura no máximo 5 s (2 s de conexão e 3 s de leitura) |
 | Qualquer JWT bem formado, aplicação **reiniciada durante a queda** (sem chave em cache) | `503` `platform.dependency_unavailable`, inclusive para um token válido. Uma única tentativa de busca a cada 30 s; as demais requisições recebem `503` em milissegundos (**SEC-06**) |
 | Queda mais longa que 1 h com chaves em cache (**SEC-06**, não observado em runtime) | As chaves deixam de ser usadas depois de 1 h sem confirmação do Keycloak (`maximum-staleness`); a partir daí todo token recebe `503` |
@@ -46,7 +47,11 @@ Consequência prática: durante a queda, quem já tem token continua operando at
 aplicação durante a queda piora o quadro: ela perde as chaves em cache e passa a responder `503`
 a todo token.
 
-O login de navegador (BFF) ainda não existe; o efeito sobre ele não pôde ser observado.
+Login de navegador (BFF): com o Keycloak fora, ninguém entra. Se o provedor cair no meio de um login, o
+retorno responde `503` `platform.dependency_unavailable`, com a página "Não foi possível concluir a
+entrada". Quem já tem sessão continua trabalhando: as requisições não consultam o Keycloak
+([sessão do navegador](../../security/BROWSER_SESSION.md)). Observado em 2026-12-30 (seção Validação
+em runtime).
 
 ## Diagnóstico
 
@@ -159,7 +164,7 @@ Processo encerrado: nenhuma ação. O Docker reinicia o container; acompanhe com
 Não reinicie a aplicação como parte da recuperação: não é necessário, e enquanto o Keycloak
 estiver fora isso elimina as chaves em cache (seção Impacto). Depois que o Keycloak volta, a
 aplicação busca as chaves sozinha na primeira requisição após o intervalo mínimo de 30 s contado
-da última tentativa falha: observado `404` (token aceito) 21 s depois de o Keycloak ficar
+da última tentativa falha: em 2026-12-20, o token voltou a ser aceito 21 s depois de o Keycloak ficar
 `healthy`, sem reiniciar a aplicação.
 
 Depois de qualquer reinício do Keycloak local, **todos os tokens emitidos antes deixam de valer**:
@@ -194,8 +199,8 @@ curl -sS -o /dev/null -w 'HTTP %{http_code}\n' -H "Authorization: Bearer $TOKEN"
   http://127.0.0.1:8080/api/v1/smoke
 ```
 
-`HTTP 404` significa token aceito (ainda não existe rota de negócio). `401` ou `503` significam
-que a recuperação não terminou.
+`HTTP 403` significa token aceito: o comando pede um token sem scope, e `/api/v1/smoke` não é uma
+operação da API. `401` ou `503` significam que a recuperação não terminou.
 
 ## Prevenção
 
@@ -203,10 +208,14 @@ que a recuperação não terminou.
   de reinício não o traz de volta.
 - Clientes devem tratar `503` como "repetir depois" e **não** descartar o token; é para isso que a
   resposta não traz `WWW-Authenticate`.
-- Alerta sobre taxa de `503` com `code` `platform.dependency_unavailable` depende das métricas e
-  do pipeline de telemetria, que ainda não existem (`OBS-02`, `OBS-03`).
+- Não há alerta dedicado a este `503`. A métrica `nexus_http_problems_total` o conta por `status` e
+  `code`, e `NexusServerErrors` dispara quando as respostas `5xx`, de qualquer causa, passam de 5% por
+  cinco minutos ([observabilidade](../OBSERVABILITY.md)).
 
 ## Validação em runtime
+
+O registro abaixo é o daquela data: onde ele mostra `404` para um token aceito, a resposta de hoje é
+`403 auth.access_denied`.
 
 Executado em 2026-12-20, entre 12:49 e 12:56 UTC, no ambiente local do Compose (imagem da
 aplicação construída a partir do commit `79603d2`, Keycloak 26.8.3, Docker 29.9.3, Compose v5.7.1,
@@ -251,13 +260,24 @@ jar). O primeiro cenário foi executado também com a imagem anterior, logo ante
 | Recuperação sem reiniciar a aplicação | Keycloak de volta (`up --wait`), token novo, uma requisição a cada 5 s | — | `503` até +15 s; `404` em +21 s |
 | Ambiente após a revalidação | `scripts/smoke-test.sh` | — | `smoke test passed` |
 
+### Login de navegador com o Keycloak parado
+
+Executado em 2026-12-30, com Chromium e o Keycloak do Compose. O container foi parado depois de o
+Keycloak aceitar a senha e antes de o navegador voltar à aplicação.
+
+| Situação | Observado |
+|---|---|
+| Retorno do login com o provedor parado | `503`, página HTML "Não foi possível concluir a entrada"; no log, `ERROR HTTP problem status=503 code=platform.dependency_unavailable method=GET` |
+| Novo clique em "Entrar" | A aplicação responde `302` para o Keycloak, porque não o consulta antes de redirecionar: é o navegador que não consegue abrir o endereço |
+| Sessão que já estava aberta | `GET /app/api/v1/organizations` continua `200` durante a queda e depois dela |
+| Keycloak de volta | Pronto em cerca de 10 s, sem ação sobre a aplicação |
+
 ## Não validado em runtime
 
 - Queda mais longa que 1 h (`maximum-staleness`): o fim do uso das chaves em cache foi provado
   apenas por teste unitário (`BoundedKeySetSourceTest`), não em runtime.
 - Carga concorrente real contra o Keycloak travado. Os testes de integração provam uma única
   tentativa para quatro chamadores simultâneos; não houve teste de carga.
-- Efeito sobre o login de navegador (BFF) e sobre sessões: a capacidade ainda não existe.
 - Keycloak com armazenamento persistente (chaves estáveis entre reinícios), Keycloak dedicado ou
   gerenciado, e qualquer ambiente que não seja o Compose local.
 - Encerramento do Keycloak pelo limite de memória do container.

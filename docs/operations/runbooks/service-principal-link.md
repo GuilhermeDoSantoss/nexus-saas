@@ -26,7 +26,7 @@ organizações recebe dois clients, um por organização.
   nesta tabela, por desenho.
 - O identificador da organização (`tenant_id`), confirmado com o OWNER que pediu a integração.
 - O emissor e o sujeito do client:
-  - **Emissor:** o `iss` dos tokens do realm, por exemplo `http://localhost:8180/realms/nexus` no
+  - **Emissor:** o `iss` dos tokens do realm, por exemplo `http://localhost:8081/realms/nexus` no
     ambiente local. Precisa ser exatamente o configurado na aplicação.
   - **Sujeito:** o `sub` de um token emitido para o client. No Keycloak é o identificador do
     *service account* do client (em *Clients* → o client → *Service account roles* → o link do

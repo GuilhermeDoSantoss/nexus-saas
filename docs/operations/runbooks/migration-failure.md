@@ -5,9 +5,10 @@
 > starts only after it exits with status 0, and refuses by itself to start on a schema behind its
 > code. A failed job therefore keeps the backend down instead of crash-looping it. Re-observed on
 > 2026-12-26 with the job: wrong migration password, schema behind the code, a changeset failing
-> halfway, three concurrent jobs on an empty database. The detailed Liquibase diagnostics below
-> were first observed on 2026-12-20/21, when Liquibase still ran inside the application; with the
-> job, the same Liquibase lines appear in `docker compose logs migrate`, as plain text.
+> halfway, three concurrent jobs on an empty database. The diagnostics below were run again on
+> 2026-12-30 against the job: database down, wrong password, diverging checksum, stuck lock with
+> and without pending changesets, failed precondition. The evidence of 2026-12-20/21, when
+> Liquibase still ran inside the application, is kept at the end as history.
 
 Regras das migrations: Liquibase forward-only, changeset aplicado é imutável (`CLAUDE.md`, seção
 9). Relacionados: [ADR-018](../../adr/ADR-018-separate-migration-job.md),
@@ -41,120 +42,58 @@ No host, o equivalente é `./gradlew :backend:migrateDatabase` antes do `bootRun
 
 ## Diagnóstico
 
-> Os comandos e as saídas desta seção foram observados quando o Liquibase rodava dentro da
-> aplicação (antes do `GOV-36`). As linhas do Liquibase são as mesmas no job; troque
-> `docker compose logs ... app` por `docker compose logs migrate`, que é texto simples (sem JSON).
-> A contagem de reinícios não se aplica ao job.
-
-1. Falha ou espera? `docker compose ps` mostra `running` nos dois casos; o que distingue é
-   `restartCount`.
+1. Falha ou espera? O job termina quando falha e continua em execução quando espera:
 
 ```bash
-docker compose ps --all
-docker inspect nexus-saas-app-1 \
-  --format 'status={{.State.Status}} health={{.State.Health.Status}} restartCount={{.RestartCount}}'
+docker compose ps --all --format '{{.Service}} {{.Status}}'
 ```
 
-Observado em falha (10 s depois do reinício) e em espera (40 s depois):
+Observado em falha (à esquerda, checksum divergente) e em espera (à direita, lock preso):
 
 ```text
-status=running health=starting restartCount=3     # falha: checksum divergente
-status=running health=starting restartCount=0     # espera: lock preso
+app Created                               app Created
+migrate Exited (1) Less than a second ago migrate Up 27 seconds
+postgres Up 4 minutes (healthy)           postgres Up 5 minutes (healthy)
 ```
 
-2. Linhas do Liquibase. **O motivo de uma falha de validação é escrito em `INFO`**, pelo logger
-   `liquibase.ui`; um filtro só por `ERROR` mostra apenas `Application run failed` e
-   `Validation Failed:` (requer `jq`):
+2. O motivo. **A última mensagem do job, que começa com `migration job:`, diz por que ele parou**:
 
 ```bash
-docker compose logs --no-log-prefix --since 2m app | grep '^{' \
-  | jq -r 'select(.log.logger | startswith("liquibase"))
-           | [.["@timestamp"], .log.level, (.log.logger | split(".") | last), .message] | @tsv'
+docker compose logs --no-log-prefix migrate | grep -A 3 'migration job:'
 ```
 
-Observado com checksum divergente:
+| Falha | Mensagem observada, depois de `The database migration did not complete:` |
+|---|---|
+| PostgreSQL parado | `UnknownHostException: postgres` |
+| Senha da role de migrations errada | `PSQLException: FATAL: password authentication failed for user "nexus_migrator"` |
+| Checksum divergente | `ValidationFailedException: Validation Failed:`, com o changeset e os dois valores nas linhas seguintes |
+| Precondição reprovada | `PreconditionFailedException: Preconditions Failed` |
+
+No checksum divergente, as linhas seguintes foram:
 
 ```text
-INFO  changelog  Reading from public.databasechangelog
-INFO  changelog  Change failed validation!
-INFO  ui         ERROR: Exception Primary Class:  ValidationFailedException
-INFO  ui         ERROR: Exception Primary Reason:  Validation Failed:
      1 changesets check sum
           db/changelog/platform/schema-privileges-baseline.sql::platform-schema-privileges-baseline::nexus was: 9:00000000000000000000000000000000 but is now: 9:7edd5ba15a89a185080258719bc8948a
-INFO  ui         ERROR: Exception Primary Source:  5.0.4
 ```
 
 `was` é o valor gravado em `databasechangelog`; `is now` é o valor calculado a partir do arquivo
 empacotado na imagem.
 
-Observado com o lock preso e um changeset pendente:
-
-```text
-17:17:00  INFO  lockservice  Waiting for changelog lock....
-17:17:10  INFO  lockservice  Waiting for changelog lock....
-17:17:20  INFO  lockservice  Waiting for changelog lock....
-```
-
-Observado com uma precondição reprovada (as nove últimas linhas de uma tentativa). O Liquibase
-libera o lock antes de encerrar, e nenhuma linha diz **qual** precondição falhou:
-
-```text
-INFO  util         Update summary generated
-INFO  command      Update command encountered an exception.
-INFO  lockservice  Successfully released change log lock
-INFO  command      Logging exception.
-INFO  ui           ERROR: Exception Details
-INFO  ui           ERROR: Exception Primary Class:  PreconditionFailedException
-INFO  ui           ERROR: Exception Primary Reason:  Preconditions Failed
-INFO  ui           ERROR: Exception Primary Source:  PostgreSQL 17.12
-INFO  command      Command execution complete
-```
-
-O valor esperado e o valor obtido só aparecem **dentro do stack trace** do evento `ERROR`:
+3. Qual changeset? Na precondição reprovada, a mensagem final não o cita. Ele está na última linha
+   `Running Changeset`:
 
 ```bash
-docker compose logs --no-log-prefix --since 2m app | grep '^{' \
-  | jq -c 'select(.log.level == "ERROR")' | tail -1 \
-  | jq -r '.error.stack_trace' | grep -i -E 'expected|precondition' | head -5
+docker compose logs --no-log-prefix migrate | grep -E '^Running Changeset|encountered an exception' | tail -2
 ```
 
 ```text
-          db/changelog/db.changelog-master.yaml : SQL Precondition failed.  Expected '2' got '1'
+Running Changeset: db/changelog/platform/schema-privileges-baseline.sql::platform-schema-privileges-baseline::nexus
+SEVERE: ChangeSet db/changelog/platform/schema-privileges-baseline.sql::platform-schema-privileges-baseline::nexus encountered an exception.
 ```
 
-A mensagem cita o changelog mestre, não o arquivo do changeset. A consulta da precondição está no
-cabeçalho do changeset (linha `--precondition-sql-check`); o changeset que falhou aparece na
-cadeia de causas do item 3.
-
-3. Para falha de conexão ou de credencial, o último erro e a cadeia de causas:
-
-```bash
-docker compose logs --no-log-prefix --since 5m app | grep '^{' \
-  | jq -c 'select(.log.level == "ERROR")' | tail -1 \
-  | jq -r '.message, (.error.stack_trace | split("\n") | map(select(startswith("Caused by"))) | .[])'
-```
-
-Observado com a senha da role de migration errada:
-
-```text
-Application run failed
-Caused by: liquibase.exception.LiquibaseException: liquibase.exception.DatabaseException: org.postgresql.util.PSQLException: FATAL: password authentication failed for user "nexus_migrator"
-Caused by: liquibase.exception.DatabaseException: org.postgresql.util.PSQLException: FATAL: password authentication failed for user "nexus_migrator"
-Caused by: org.postgresql.util.PSQLException: FATAL: password authentication failed for user "nexus_migrator"
-```
-
-Com o PostgreSQL parado, a última causa foi `java.net.UnknownHostException: postgres`. Com
-checksum divergente, as três causas terminam em `ValidationFailedException: Validation Failed:`,
-sem o detalhe (que está no item 2). Com precondição reprovada, a cadeia observada foi:
-
-```text
-Application run failed
-Caused by: liquibase.exception.MigrationFailedException: Migration failed for changeset db/changelog/platform/schema-privileges-baseline.sql::platform-schema-privileges-baseline::nexus:
-Caused by: liquibase.exception.PreconditionFailedException: Preconditions Failed
-```
-
-(recortada: antes dessas duas há três causas que repetem a primeira, embrulhada em
-`LiquibaseException` e `CommandExecutionException`).
+O valor esperado e o obtido por uma precondição **não aparecem no log do job**. A consulta está no
+cabeçalho do changeset (linha `--precondition-sql-check`, com `expectedResult`): execute-a no banco para ver o
+que falta. Com o lock preso, o log repete, a cada 10 segundos, `Waiting for changelog lock....`.
 
 4. Estado registrado pelo Liquibase, lido **como a role de migration**. A senha vem da variável
    de ambiente do container; não aparece no comando nem na saída:
@@ -163,7 +102,7 @@ Caused by: liquibase.exception.PreconditionFailedException: Preconditions Failed
 docker compose exec -T postgres sh -c 'PGPASSWORD="$NEXUS_DB_MIGRATOR_PASSWORD" psql --host 127.0.0.1 --username nexus_migrator --dbname nexus -x -c "select id, author, filename, dateexecuted, orderexecuted, exectype, md5sum, liquibase from databasechangelog order by orderexecuted" -c "select * from databasechangeloglock"'
 ```
 
-Saída observada em estado saudável:
+Saída observada em estado saudável, em 2026-12-20 (hoje há um registro por changeset):
 
 ```text
 -[ RECORD 1 ]-+-----------------------------------------------------
@@ -197,26 +136,32 @@ docker compose exec -T postgres psql --username postgres --dbname nexus -At -c \
   "select usename, state, left(query, 100) from pg_stat_activity where usename = 'nexus_migrator'"
 ```
 
-Observado enquanto a aplicação esperava o lock (a sessão é da própria aplicação em espera):
+Observado enquanto o job esperava o lock (a única sessão é a do próprio job em espera):
 
 ```text
 nexus_migrator|idle in transaction|SET LOCAL SEARCH_PATH TO public, "$user","public"
 ```
 
-6. As roles que as migrations pressupõem existem? O changeset de base exige `nexus_app` e
-   `nexus_lookup` (`expectedResult:2`, `onFail:HALT`):
+6. As roles que as migrations pressupõem existem? São as oito que o script de provisionamento cria; cada
+   precondição confere as que o seu changeset usa:
 
 ```bash
 docker compose exec -T postgres psql --username postgres --dbname nexus -At -c \
   "select rolname, rolcanlogin, rolsuper, rolbypassrls from pg_roles where rolname like 'nexus_%' order by 1"
 ```
 
-Saída observada em estado saudável (nome, pode conectar, superusuário, `BYPASSRLS`):
+Saída observada em estado saudável (nome, pode conectar, superusuário, `BYPASSRLS`). Os logins
+individuais dos operadores não aparecem, porque não levam o prefixo `nexus_`:
 
 ```text
 nexus_app|t|f|f
+nexus_lifecycle|f|f|f
 nexus_lookup|f|f|f
 nexus_migrator|t|f|f
+nexus_payment_operations|f|f|f
+nexus_payment_operator|f|f|f
+nexus_platform_operator|f|f|f
+nexus_profile_writer|f|f|f
 ```
 
 ## Causas prováveis
@@ -226,10 +171,10 @@ nexus_migrator|t|f|f
 | PostgreSQL inacessível na inicialização | Sim | Última causa `java.net.UnknownHostException: postgres` |
 | Senha de `nexus_migrator` não confere com a do volume | Sim | `FATAL: password authentication failed for user "nexus_migrator"` |
 | Checksum de changeset aplicado diverge do arquivo | Sim | `Validation Failed: 1 changesets check sum ... was: ... but is now: ...` |
-| Lock do changelog preso, com changeset pendente | Sim | `Waiting for changelog lock....` a cada 10 s; `restartCount=0` |
-| Precondição de changeset reprovada (role `nexus_lookup` ausente) | Sim | Causa `PreconditionFailedException: Preconditions Failed`; no stack trace, `SQL Precondition failed.  Expected '2' got '1'` |
-| Volume provisionado antes do schema `lookup` (`ISO-03`) | Sim | `Running Changeset: ...restricted-lookup-schema.sql::tenant-isolation-restricted-lookup-schema::nexus`, seguido de `encountered an exception` e `SQL Precondition failed.  Expected '1' got '0'`; resumo `Run: 0`, `Previously run: 1` |
-| Erro de SQL em changeset novo | Não | Ver "Não validado em runtime" |
+| Lock do changelog preso, com changeset pendente | Sim | `Waiting for changelog lock....` a cada 10 s; `migrate` continua em execução |
+| Precondição de changeset reprovada (role `nexus_lookup` ausente) | Sim | `PreconditionFailedException: Preconditions Failed`; o changeset está na última linha `Running Changeset` |
+| Volume provisionado antes do schema `lookup` (`ISO-03`) | Sim | `Running Changeset: ...restricted-lookup-schema.sql::tenant-isolation-restricted-lookup-schema::nexus`, seguido de `encountered an exception` |
+| Erro de SQL em changeset novo | Só o comportamento do job | O changeset é desfeito por inteiro; o que já tinha sido aplicado permanece. Ver "Não validado em runtime" |
 
 Um checksum diverge por dois motivos, e a recuperação é oposta em cada um:
 
@@ -239,14 +184,21 @@ Um checksum diverge por dois motivos, e a recuperação é oposta em cada um:
   o banco. Foi este o caso injetado.
 
 Sobre o lock: **um lock preso não impede a inicialização quando não há nada a migrar.** Com
-`locked = t` e nenhum changeset pendente, a aplicação iniciou normalmente em 2,7 s e a linha
-continuou marcada como presa. O lock só bloqueia quando existe changeset pendente, ou seja, na
-implantação seguinte que trouxer uma migration.
+`locked = t` e nenhum changeset pendente, o job terminou com `applied 0 changeset(s); 111 recorded`, a
+aplicação ficou saudável em 7 s e a linha continuou marcada como presa. O lock só bloqueia quando existe
+changeset pendente, ou seja, na implantação seguinte que trouxer uma migration.
 
 ## Recuperação
 
-Em todos os casos **não reinicie a aplicação manualmente**: em falha, a política de reinício a
-traz de volta na tentativa seguinte; em espera, ela prossegue sozinha.
+Depois de corrigir a causa, **rode o job de novo**: ele tem `restart: "no"` e não tenta outra vez
+sozinho, e a aplicação só inicia depois que ele termina com sucesso. O mesmo comando serve a todos os
+casos em que o job falhou:
+
+```bash
+docker compose up --detach --wait migrate app
+```
+
+A exceção é o job em espera pelo lock: ele prossegue sozinho quando o lock é liberado.
 
 **PostgreSQL inacessível:**
 
@@ -280,16 +232,16 @@ docker compose exec -T postgres sh -c 'PGPASSWORD="$NEXUS_DB_MIGRATOR_PASSWORD" 
 Saída observada: `UPDATE 1` e a linha do changeset com o valor corrigido.
 
 **Lock preso.** Só libere depois de confirmar, pelo item 5 do Diagnóstico, que não há outra
-migration em execução (outra instância da aplicação ou um cliente conectado como
-`nexus_migrator` além da instância em espera). Liberar um lock de uma migration em andamento
+migration em execução (outro job ou um cliente conectado como `nexus_migrator` além do job em
+espera). Liberar um lock de uma migration em andamento
 permite duas migrations simultâneas.
 
 ```bash
 docker compose exec -T postgres sh -c 'PGPASSWORD="$NEXUS_DB_MIGRATOR_PASSWORD" psql --host 127.0.0.1 --username nexus_migrator --dbname nexus -At -c "update databasechangeloglock set locked = false, lockgranted = null, lockedby = null where id = 1" -c "select id, locked, lockgranted, lockedby from databasechangeloglock"'
 ```
 
-Saída observada: `UPDATE 1` e `1|f||`. A aplicação em espera adquiriu o lock na verificação
-seguinte e concluiu a inicialização.
+Saída observada: `UPDATE 1` e `1|f||`. O job em espera adquiriu o lock na verificação seguinte, aplicou o
+que faltava e terminou; a aplicação iniciou em seguida, sem nenhum outro comando.
 
 **Precondição reprovada por role ausente.** A precondição do changeset de base protege a regra de
 que roles são provisionadas pela infraestrutura. A correção é provisionar a role que falta com as
@@ -393,36 +345,22 @@ de um changeset aplicado é um changeset novo.
 ## Verificação
 
 ```bash
-docker compose up --detach --build --wait
-docker compose logs --no-log-prefix --since 2m app | grep '^{' \
-  | jq -r 'select(.log.logger | startswith("liquibase")) | [.log.level, .message] | @tsv'
+docker compose up --detach --wait migrate app
+docker compose ps --all --format '{{.Service}} {{.Status}}'
+docker compose logs --no-log-prefix migrate | grep 'migration job:'
 scripts/smoke-test.sh
 ```
 
-Linhas observadas quando a migration está em dia:
+Observado quando a migration está em dia, e quando um changeset é aplicado depois de liberar o lock:
 
 ```text
-INFO  Reading from public.databasechangelog
-INFO  Database is up to date, no changesets to execute
-INFO  UPDATE SUMMARY
-INFO  Run:                          0
-INFO  Previously run:               1
-INFO  Total change sets:            1
-INFO  Command execution complete
+migrate Exited (0) 5 seconds ago
+migration job: applied 0 changeset(s); 111 recorded
+
+migration job: applied 1 changeset(s); 111 recorded
 ```
 
-Linhas observadas quando um changeset é aplicado depois de liberar o lock:
-
-```text
-INFO  Successfully acquired change log lock
-INFO  Running Changeset: db/changelog/platform/schema-privileges-baseline.sql::platform-schema-privileges-baseline::nexus
-INFO  ChangeSet db/changelog/platform/schema-privileges-baseline.sql::platform-schema-privileges-baseline::nexus ran successfully in 14ms
-INFO  Run:                          1
-INFO  Liquibase: Update has been successful. Rows affected: 0
-INFO  Successfully released change log lock
-```
-
-Em seguida, `Started NexusApplication in ... seconds` e `smoke test passed`.
+O segundo número é o total de changesets da versão. Em seguida, `app` em `healthy` e `smoke test passed`.
 
 ## Prevenção
 
@@ -431,13 +369,29 @@ Em seguida, `Started NexusApplication in ... seconds` e `smoke test passed`.
 - Depois de um incidente, conferir `databasechangeloglock`: um lock preso só trava a implantação
   seguinte. A métrica `nexus_migration_lock_held` o mostra antes disso, e `NexusMigrationLockHeld`
   avisa. Limite: quem mede é a aplicação, então sem aplicação no ar só há `NexusTelemetryMissing`.
-- O job `migration-upgrade` da branch principal (aplicar as migrations sobre um banco no estado
-  da versão anterior) está previsto em [estratégia de CI/CD](../CI_CD_STRATEGY.md), seção 3, e
-  ainda não existe.
+- `MigrationUpgradeIntegrationTest` roda em todo pull request: aplica o changelog de uma versão anterior,
+  grava dados, aplica a versão atual e confere dados, schema e isolamento. O mesmo teste compara cada
+  changeset já publicado com `released-changesets.lock`, então editar um deles reprova o build antes de
+  chegar a um banco.
 - Roles são provisionadas pela infraestrutura, nunca por migration
   (`infra/postgres/init/10-provision-roles.sh`).
 
 ## Validação em runtime
+
+Executado em 2026-12-30 no Compose local, com o job de migração, Liquibase 5.0.5, PostgreSQL 17.12 e os 111
+changesets:
+
+| Falha injetada | Como | Observado | Recuperação |
+|---|---|---|---|
+| Nenhuma | `up --wait migrate app` com o schema em dia | `applied 0 changeset(s); 111 recorded`; aplicação saudável | |
+| Banco fora | `docker compose stop postgres` e `docker compose run --rm --no-deps migrate` | `UnknownHostException: postgres` | |
+| Senha da role de migrations errada | `alter role nexus_migrator password` com valor aleatório | `up` com código 1; `migrate Exited (1)`; `app Created` | `\getenv` acima e o job de novo |
+| Checksum divergente | `update databasechangelog set md5sum = '9:000...0'` | `up` com código 1; mensagem com o changeset e os dois valores | Valor original regravado |
+| Lock preso, nada a migrar | `update databasechangeloglock set locked = true, ...` | Job concluído, aplicação saudável em 7 s, linha ainda marcada | Nenhuma necessária para subir |
+| Lock preso, changeset pendente | Lock mantido e o registro do changeset de base removido (ele é idempotente) | `migrate` em execução, `Waiting for changelog lock....` a cada 10 s, `app Created` | Lock liberado: o job aplicou 1 changeset e a aplicação iniciou sozinha |
+| Precondição reprovada | Volume novo e `drop role nexus_lookup` antes do primeiro job | `up` com código 1; `Preconditions Failed`; zero changesets registrados e lock livre | `create role` e `grant` acima e o job de novo: 111 changesets aplicados |
+
+### Histórico: antes do job de migração
 
 Executado em 2026-12-20 no Compose local (Liquibase 5.0.4, PostgreSQL 17.12, Docker 29.9.3,
 x86_64, sandbox de nuvem), em três rodadas:
@@ -460,7 +414,7 @@ x86_64, sandbox de nuvem), em três rodadas:
 | Schema `lookup` ausente | Volume existente, criado antes de `ISO-03` (só com `platform-schema-privileges-baseline`); imagem reconstruída com o código de `ISO-03` e `docker compose up --detach --no-build --no-deps --force-recreate app` | Ciclo de reinício (`Restarting (1)`); `SQL Precondition failed.  Expected '1' got '0'` no changeset `tenant-isolation-restricted-lookup-schema`; `Run: 0`, `Previously run: 1` | `create schema if not exists lookup authorization nexus_migrator` como superusuário; a aplicação foi reiniciada manualmente para encurtar a espera e ficou `healthy` em até 6 s (a política de reinício faria o mesmo; esse caminho não foi cronometrado); changeset `EXECUTED`; ACL como na conferência acima; `smoke test passed` (18 de 18) |
 | Precondição reprovada | Volume novo; só o PostgreSQL iniciado; `drop role nexus_lookup` como superusuário, antes da primeira migration; depois `up --wait` | `up --wait` retornou 1 depois de 19,9 s com `container nexus-saas-app-1 is unhealthy`; ciclo de reinício (`restartCount` 3 e, pouco depois, 5); causa `PreconditionFailedException: Preconditions Failed`; no stack trace, `Expected '2' got '1'`; lock liberado e `databasechangelog` com zero linhas depois da falha | `create role` e `grant` acima: readiness `200` em 1,0 s, pela política de reinício; `up --wait` retornou 0; changeset registrado como `EXECUTED` com o checksum original; `smoke test passed` |
 
-Estado do banco ao fim das injeções de checksum e de lock: checksum original, lock livre,
+Estado do banco ao fim das injeções de 2026-12-20 de checksum e de lock: checksum original, lock livre,
 changeset de base registrado de novo. Depois de todas as injeções o volume foi apagado e recriado
 ([recuperação do ambiente](development-environment-recovery.md), nível 4): o banco atual não
 guarda nenhum resíduo delas.
@@ -468,13 +422,12 @@ guarda nenhum resíduo delas.
 Também executado, sem injeção: leitura das duas tabelas como `nexus_migrator`; recusa da mesma
 leitura como `nexus_app`; dono das tabelas.
 
-Achados registrados, não corrigidos:
+Achados daquela rodada, com a situação em 2026-12-30:
 
-- **O motivo da falha de validação sai em `INFO`** (`liquibase.ui`, com o texto
-  `ERROR: Exception Primary Reason`). Quem filtra o log por `ERROR` ou `WARN` não encontra o
-  changeset nem os checksums.
-- **A precondição reprovada não é identificada na mensagem**: `Preconditions Failed`, sem a
-  consulta nem os valores, que só estão no stack trace.
+- **O motivo da falha de validação saía só em `INFO`.** Resolvido com o job: a última mensagem traz o
+  changeset e os dois checksums.
+- **A precondição reprovada não é identificada na mensagem final.** Continua assim: o changeset está na
+  linha `Running Changeset`, e a consulta, no cabeçalho dele.
 - **Um lock preso passa despercebido** enquanto não houver changeset pendente. Corrigido em
   2026-12-26 com o alerta `NexusMigrationLockHeld` (`OBS-07`).
 
@@ -490,8 +443,8 @@ Nenhum item abaixo foi injetado; não os trate como procedimento.
   injetada.
 - **Fim da espera pelo lock.** A espera foi interrompida aos 50 s pela liberação do lock; o que
   acontece quando o Liquibase desiste de esperar não foi observado.
-- **Erro de SQL em changeset novo** e migration parcialmente aplicada.
-- Upgrade de migrations sobre um banco com dados, rollback de versão da aplicação com esquema já
-  migrado, duas instâncias iniciando ao mesmo tempo, e qualquer ambiente que não seja o Compose
+- **Recuperação de um erro de SQL em changeset novo.** O comportamento do job foi observado em 2026-12-26
+  ([ADR-018](../../adr/ADR-018-separate-migration-job.md)); corrigir o changeset e publicar a correção, não.
+- Rollback de versão da aplicação com esquema já migrado, e qualquer ambiente que não seja o Compose
   local.
 - A máquina de referência de 4 GB (`FND-10`) e arm64.

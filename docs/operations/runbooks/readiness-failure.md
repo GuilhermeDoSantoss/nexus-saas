@@ -148,7 +148,7 @@ inicialização ou no encerramento). Esse caso não foi observado; ver "Não val
 | `db` | PostgreSQL parado | Sim |
 | `db` | PostgreSQL travado | Sim |
 | `db` | Senha de `nexus_app` divergente | Sim |
-| `db` | Pool saturado pela aplicação | Não |
+| `db` | Pool saturado | Não neste runbook |
 | `readinessState` | Aplicação iniciando ou encerrando | Não |
 
 O Keycloak **não** é causa: com ele parado a readiness permaneceu `200`, e com ele pausado o
@@ -185,7 +185,9 @@ e `smoke test passed`.
   refletem a liveness. A prova é a probe de readiness ou o smoke test.
 - Não acrescentar o Keycloak ao grupo de readiness: a queda do provedor de identidade retiraria
   de rotação uma instância que ainda atende tokens com chave em cache.
-- Alerta sobre readiness depende do pipeline de telemetria, ainda inexistente (`OBS-03`).
+- Não há alerta sobre a readiness. Com o profile de observabilidade ligado, a mesma causa aparece em
+  `NexusServerErrors` (respostas `5xx`) ou em `NexusConnectionPoolSaturated`
+  ([observabilidade](../OBSERVABILITY.md)).
 
 ## Validação em runtime
 
@@ -215,6 +217,7 @@ da imagem é só de liveness (decisão documentada no [`Dockerfile`](../../../Do
 - `readinessState` recusando tráfego (`REFUSING_TRAFFIC`). Durante a inicialização observada, a
   porta recusou ou derrubou a conexão (`curl: (7)` e `curl: (56)`) em vez de responder `503`; o
   encerramento gracioso (`server.shutdown: graceful`) não foi sondado.
-- Readiness `DOWN` por saturação do pool causada pela aplicação: não há rota que segure conexão.
+- Readiness `DOWN` por saturação do pool: o laboratório de alertas satura o pool com uma tabela
+  trancada, mas não registra a readiness.
 - Comportamento de um orquestrador real diante do `503` (retirada de rotação, reinício).
 - A máquina de referência de 4 GB (`FND-10`) e arm64.

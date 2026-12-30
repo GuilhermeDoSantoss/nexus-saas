@@ -10,9 +10,9 @@
 > `GOV-36` (2026-12-26) migrations run in the separate `migrate` service: a database unreachable by
 > it, or a wrong migration password, makes the job exit with status 1 and the application is not
 > started; the application then checks at startup, as `nexus_app`, that its schema is current, so a
-> wrong runtime password now stops startup too. Of the `GOV-36` behaviour, only the wrong migration
-> password was observed (2026-12-26, migration-failure runbook); the rest is derived from the code
-> and `compose.yaml` and has not been injected here yet. True pool saturation could not be
+> wrong runtime password now stops startup too. The wrong migration password was observed on
+> 2026-12-26 (migration-failure runbook); the other `GOV-36` cases and the `503` of a business
+> route with PostgreSQL stopped were injected on 2026-12-30. True pool saturation could not be
 > reproduced.
 
 Relacionados: [falha de readiness](readiness-failure.md) (como achar o componente que falha),
@@ -24,16 +24,17 @@ Relacionados: [falha de readiness](readiness-failure.md) (como achar o component
 |---|---|
 | Aplicação em execução, banco inacessível | `/actuator/health/readiness` e `/actuator/health` respondem `503` com `{"status":"DOWN"}`; `/actuator/health/liveness` continua `200` |
 | Aplicação iniciando, banco inacessível | Porta 8080 recusa ou derruba a conexão (`curl: (7)` ou `curl: (56)`); o container reinicia sem parar |
-| Subida com o banco inacessível ou senha da role de migration errada *(GOV-36)* | O serviço `migrate` termina com código 1 e a aplicação fica em `Created`, sem iniciar; a causa está em `docker compose logs migrate` (senha errada observada em 2026-12-26 no [runbook de falha de migration](migration-failure.md); banco inacessível não observado com o job) |
-| Senha da role de runtime errada | Observado em 2026-12-20: aplicação iniciava normalmente e o container ficava `healthy`; só a readiness acusava `503`. Desde o GOV-36, a aplicação já em execução continua assim até precisar de conexão nova, mas um reinício a deixa em ciclo de reinício: a verificação do schema conecta como `nexus_app` ao iniciar *(GOV-36, não observado)* |
+| Subida com o banco inacessível ou senha da role de migration errada *(GOV-36)* | O serviço `migrate` termina com código 1 e a aplicação fica em `Created`, sem iniciar; a causa está em `docker compose logs migrate` (senha errada observada em 2026-12-26 no [runbook de falha de migration](migration-failure.md); banco parado observado em 2026-12-30: `migration job: The database migration did not complete: UnknownHostException: postgres`) |
+| Senha da role de runtime errada | Observado em 2026-12-20: aplicação iniciava normalmente e o container ficava `healthy`; só a readiness acusava `503`. Desde o GOV-36, a aplicação já em execução continua assim até precisar de conexão nova, mas um reinício a deixa em ciclo de reinício: a verificação do schema conecta como `nexus_app` ao iniciar *(GOV-36, observado em 2026-12-30)* |
 
 ## Impacto
 
-- Com o banco fora, nenhuma operação que dependa de dados funciona. Hoje ainda não existe rota de
-  negócio: o único efeito visível por HTTP é a readiness. Um orquestrador que consulte a
-  readiness tira a instância de rotação; o Compose local **não consulta**.
+- Com o banco fora, nenhuma operação que dependa de dados funciona: as rotas de negócio respondem `503`
+  `platform.dependency_unavailable`. As páginas da interface continuam abrindo, sem dados. Um
+  orquestrador que consulte a readiness tira a instância de rotação; o Compose local **não consulta**.
 - A autenticação não depende do banco: com o PostgreSQL parado, um token válido continuou sendo
-  aceito em `/api/v1/**` (`404 request.route_not_found`).
+  aceito em `/api/v1/**` (em 2026-12-20, `404 request.route_not_found`; hoje, sem o scope de uma
+  operação, `403 auth.access_denied`).
 - O container da aplicação continua `healthy` para o Docker durante a queda do banco. É
   deliberado: o healthcheck da imagem usa só a liveness, para que uma queda do banco não faça o
   Docker matar um processo saudável ([`Dockerfile`](../../../Dockerfile)).
@@ -104,7 +105,7 @@ inicialização, a linha é `ERROR SpringApplication  Application run failed`.
 
 Leitura das estatísticas do pool na mensagem do HikariCP: `total=0` significa que o pool **não
 tem conexão nenhuma** (o banco não responde). Saturação pela própria aplicação apareceria como
-`total` igual ao máximo (8) e `active` igual a `total`; esse caso não foi reproduzido.
+`total` igual ao máximo (8) e `active` igual a `total`; esse caso não foi reproduzido neste runbook.
 
 4. Lado do banco:
 
@@ -147,7 +148,7 @@ prováveis).
 | `.env` recriado sem apagar o volume | As senhas do `.env` deixam de conferir com as gravadas no volume: a aplicação entrou em ciclo de reinício com `password authentication failed for user "nexus_migrator"`. Injetado na validação da [recuperação do ambiente de desenvolvimento](development-environment-recovery.md). Desde o GOV-36 a mesma falha para o serviço `migrate` (código 1) e a aplicação não é iniciada |
 | Container da aplicação sem rede | Observado depois de um `up` que falhou por porta ocupada; o PostgreSQL estava saudável |
 | Senha de role alterada diretamente no banco | Injetado aqui com `ALTER ROLE` |
-| Pool saturado pela aplicação | Não reproduzido: nenhuma rota atual segura uma conexão |
+| Pool saturado | Não injetado neste runbook. Outra sessão que tranca uma tabela o provoca: medido no laboratório de alertas ([observabilidade](../OBSERVABILITY.md), seção 5.1). Tratar em [vizinho barulhento](noisy-neighbor.md) |
 
 Dois comportamentos que mudam a leitura do incidente:
 
@@ -232,8 +233,10 @@ INFO  HikariDataSource  nexus-runtime - Start completed.
 - Depois de `docker compose up --wait`, rodar sempre `scripts/smoke-test.sh`: o `--wait` olha o
   healthcheck do Docker (liveness) e retornou sucesso com a readiness em `DOWN`.
 - Nunca recriar o `.env` sem apagar o volume do PostgreSQL (regra em `CLAUDE.md`, seção 12).
-- Alerta de saturação do pool e de readiness depende das métricas e do pipeline de telemetria,
-  ainda inexistentes (`OBS-02`, `OBS-03`).
+- Com o profile de observabilidade ligado, `NexusConnectionPoolSaturated` avisa que há requisições
+  esperando conexão, e `NexusServerErrors`, que as respostas `5xx` passaram de 5%
+  ([observabilidade](../OBSERVABILITY.md)). Não há alerta sobre a readiness, e nenhum alerta é enviado
+  a alguém.
 
 ## Validação em runtime
 
@@ -258,24 +261,28 @@ intervalo (id `sha256:d688e51b65ba`); injeção, saídas e tempos estão em
 Todas essas execuções antecedem o GOV-36 ([ADR-018](../../adr/ADR-018-separate-migration-job.md)).
 Com o código atual, três linhas da tabela mudam: "banco parado na inicialização" falha na
 verificação do schema, e não no bean `liquibase`; "senha de `nexus_app` errada" deixa a aplicação
-em ciclo de reinício depois do `restart`; "senha de `nexus_migrator` errada" não afeta a aplicação
-em execução nem o seu reinício, e só aparece na próxima execução do serviço `migrate`. Essas
-leituras vêm do código e ainda não foram injetadas.
+em ciclo de reinício; "senha de `nexus_migrator` errada" não afeta a aplicação em execução nem o seu
+reinício, porque ela não recebe essa credencial, e só aparece na próxima execução do serviço
+`migrate`. As duas primeiras foram provocadas em 2026-12-30:
+
+| Falha injetada | Como | Observado | Recuperação e tempo medido |
+|---|---|---|---|
+| Banco parado, rota de negócio | `docker compose stop postgres`, sessão de navegador aberta | `GET /app/api/v1/organizations`: `503` `platform.dependency_unavailable`; a página `/organizations` continua `200`; readiness `503`. No log, avisos do HikariCP (`Failed to validate connection`) e a entrada do problema | `docker compose start postgres`: readiness `200` em menos de 1 s e a mesma requisição `200`, com a mesma sessão |
+| Banco parado na inicialização | `docker compose stop postgres` e `docker compose restart app` | Ciclo de reinício (6 vezes em 30 s): bean `schemaCurrencyCheck`, causa `UnknownHostException: postgres` | `docker compose start postgres`: readiness `200` em cerca de 5 s, sem ação sobre a aplicação |
+| Senha de `nexus_app` errada | Container da aplicação recriado com `NEXUS_DB_APP_PASSWORD` diferente | Ciclo de reinício (5 vezes em 25 s), `password authentication failed for user "nexus_app"`; `docker compose up --wait` termina com código 1 em 13 s | Container recriado com a senha certa: `healthy` |
+| Banco parado, job de migrations | `docker compose run --rm --no-deps migrate` | Código 1 em 1 s, com a causa em uma linha: `migration job: The database migration did not complete: UnknownHostException: postgres` | O job não altera nada; rodar de novo com o banco no ar |
 
 Achado registrado em 2026-12-20: **credencial errada da role de runtime não era detectada na
 inicialização**. O Docker marcava o container como `healthy` e `docker compose up --wait` retornava
 sucesso com a readiness em `DOWN`. A probe de readiness acusava; o smoke test a consulta, mas não
 foi executado nesse estado. Desde o GOV-36 a verificação do schema conecta como `nexus_app` durante
-a inicialização, e a credencial errada passa a impedir a subida (derivado do código, não
-reinjetado).
+a inicialização, e a credencial errada impede a subida (observado em 2026-12-30, tabela acima).
 
 ## Não validado em runtime
 
-- Saturação real do pool (`total=8, active=8`): exige uma rota que segure conexão, e ainda não
-  existe rota de negócio. O sintoma descrito para esse caso é leitura da mensagem do HikariCP,
-  não observação.
-- Resposta `503` `platform.dependency_unavailable` em rota de negócio quando o banco falha
-  (prevista no [catálogo de erros](../../api/ERROR_CATALOG.md)): não há rota que acesse o banco.
+- Saturação do pool (`total=8, active=8`) como caso deste runbook: a mensagem do HikariCP descrita
+  para ela é leitura, não observação. O laboratório de alertas a provoca com uma tabela trancada, e
+  mede o alerta, não a mensagem.
 - Esgotamento de `max_connections` (40) no PostgreSQL.
 - Falha das conexões antigas ao fim do `max-lifetime` (25 minutos) depois de uma troca de senha:
   o intervalo não foi aguardado.
