@@ -56,6 +56,8 @@ const ACTIONS = {
   // Nobody of the organization does this: the platform does, when a payment is confirmed. The
   // trail says that the plan began, and nothing about the payment.
   'subscription.activated': 'ativou o plano PRO',
+  // The days that were bought are over. Nobody does this either: the platform writes it down.
+  'subscription.expired': 'encerrou o plano PRO no fim do período',
   // The team that operates the platform does this, when the money of the plan went back. Not even
   // that is said here, because an ADMIN reads this too: the team tells the owner.
   'subscription.suspended': 'interrompeu o plano PRO',

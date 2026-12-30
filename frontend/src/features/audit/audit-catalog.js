@@ -132,6 +132,7 @@ export const RESOURCE_TYPES = [
     iconNode: BadgeCheck,
     actions: {
       'subscription.activated': 'Plano PRO ativado',
+      'subscription.expired': 'Plano PRO encerrado',
       'subscription.suspended': 'Plano PRO interrompido',
     },
   },

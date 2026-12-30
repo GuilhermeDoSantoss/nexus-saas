@@ -132,18 +132,15 @@ describe('actorName', () => {
     expect(actorName(event({ actor }), ANA)).toBe('A equipe que opera o Nexus');
   });
 
-  it('is the platform for what nobody did, and not an unidentified person', () => {
+  it.each([
+    ['subscription.activated', 'O Nexus ativou o plano PRO'],
+    ['subscription.expired', 'O Nexus encerrou o plano PRO no fim do período'],
+  ])('is the platform for %s, which nobody did, and not an unidentified person', (action, said) => {
     const actor = { kind: 'SYSTEM', identityId: null, currentDisplayName: null };
-    const activation = event({
-      action: 'subscription.activated',
-      resourceType: 'subscription',
-      actor,
-    });
+    const ofThePlan = event({ action, resourceType: 'subscription', actor });
 
-    expect(`${actorName(activation, ANA)} ${describeAction(activation)}`).toBe(
-      'O Nexus ativou o plano PRO',
-    );
-    expect(projectOf(activation)).toBeNull();
+    expect(`${actorName(ofThePlan, ANA)} ${describeAction(ofThePlan)}`).toBe(said);
+    expect(projectOf(ofThePlan)).toBeNull();
   });
 
   it('tells who interrupted the plan, and nothing about the money that left', () => {
