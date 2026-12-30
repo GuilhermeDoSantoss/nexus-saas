@@ -38,7 +38,8 @@ Cada execução registra o commit testado, a data, o ambiente e quem executou.
       segurança, frontend).
 - [ ] Testes adversariais de isolamento com PostgreSQL real aprovados.
 - [ ] Realm de desenvolvimento do Keycloak reproduzível, com usuários sintéticos.
-- [ ] Credenciais de sandbox do provedor configuradas fora do repositório.
+- [ ] Credenciais de sandbox do provedor configuradas fora do repositório
+      ([passo a passo](../operations/PAGBANK_SANDBOX.md)).
 - [ ] Limitações conhecidas do sandbox registradas (métodos, cartões de teste, 3DS). As publicadas pelo
       PagBank estão no [ADR-007](../adr/ADR-007-payment-integration-strategy.md), conferidas em 2026-12-29;
       faltam as que só o uso do sandbox revela.

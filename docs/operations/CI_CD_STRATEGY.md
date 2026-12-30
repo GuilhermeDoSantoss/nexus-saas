@@ -290,7 +290,7 @@ um, com o texto de dispensa, está em [cadeias HTTP, seção
 5](../security/HTTP_SECURITY_CHAINS.md#5-alertas-do-codeql). Um quarto, o alerta 13 (cadeia das
 notificações do provedor), foi corrigido no código, e a história dele está na [seção 5.5](../security/HTTP_SECURITY_CHAINS.md#55-cadeia-das-notificações-do-provedor-pay-05-2026-12-30).
 
-Os três ficam em `HttpSecurityConfiguration.java`. Linhas depois da integração do PR 118:
+Os três ficam em `HttpSecurityConfiguration.java`. Linhas na `main` desde `fe5b28b`:
 
 | Cadeia | Linha |
 |---|---|
