@@ -32,7 +32,7 @@ class ArchitectureRulesDetectionTest {
 
   private static final String FIXTURE_ROOT = "com.guilhermedosantoss.architecturefixture";
   private static final Set<String> FIXTURE_MODULES =
-      Set.of("access", "billing", "catalog", "payments", "shared");
+      Set.of("access", "billing", "catalog", "entitlements", "payments", "shared");
 
   private static final String VIOLATING_ROOT = FIXTURE_ROOT + ".violating";
   private static final String COMPLIANT_ROOT = FIXTURE_ROOT + ".compliant";
@@ -146,6 +146,26 @@ class ArchitectureRulesDetectionTest {
                 "another module listing payments of every organization",
                 VIOLATING_RULES.routinesAreStartedOnlyByTheirSchedule()),
             "EveryOrganizationListingUseCase"),
+        arguments(
+            named(
+                "controller starting the second routine of the platform",
+                VIOLATING_RULES.routinesAreStartedOnlyByTheirSchedule()),
+            "ExpirationStartingController"),
+        arguments(
+            named(
+                "controller listing the organizations whose plan ended",
+                VIOLATING_RULES.routinesAreStartedOnlyByTheirSchedule()),
+            "ExpirationListingController"),
+        arguments(
+            named(
+                "schedule of a module starting the routine of another",
+                VIOLATING_RULES.routinesAreStartedOnlyByTheirSchedule()),
+            "ForeignRoutineSchedule"),
+        arguments(
+            named(
+                "another use case of the second module with a routine asking for its context",
+                VIOLATING_RULES.contextWithoutAPersonIsOnlyForRoutines()),
+            "ExpirationRequestUseCase"),
         arguments(
             named(
                 "business module building an authenticated identity",

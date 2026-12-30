@@ -9,7 +9,7 @@ import java.util.Set;
  * object ({@code ISO-03}, ADR-013).
  *
  * <p>Why a declaration: the restricted lookups are the only sanctioned path across tenants, before
- * a tenant context exists or, for the reconciliation of payments, without any. They are safe only
+ * a tenant context exists or, for the routines of the platform, without any. They are safe only
  * while each one is exactly what was reviewed: a named function with a fixed signature and result,
  * reading named columns through read-only policies. The catalog checks ({@link
  * RestrictedLookupCatalog}, {@link TenantIsolationCatalog}) accept what is declared here and report
@@ -76,10 +76,10 @@ public record ApprovedLookupAccess(
    *       running application reports a stuck migration job ({@code OBS-07}). {@code
    *       databasechangeloglock (locked)} is what it reads: never who holds it, nor since when.
    *   <li>{@code lookup.payments_to_check}: the payments, of any organization, that are due to be
-   *       asked about at the provider ({@code PAY-06}). The only function that lists work instead
-   *       of answering about something the caller names, so it is bounded and returns two
-   *       identifiers and nothing about the payment. {@code payment_checks (tenant_id, payment_id,
-   *       next_check_at)} is what it reads.
+   *       asked about at the provider ({@code PAY-06}). It lists work instead of answering about
+   *       something the caller names, so it is bounded and returns two identifiers and nothing
+   *       about the payment. {@code payment_checks (tenant_id, payment_id, next_check_at)} is what
+   *       it reads.
    *   <li>{@code lookup.overdue_payments}: how many payments have been without an outcome for too
    *       long, one number for the platform ({@code PAY-06}, {@code OBS-02}). {@code payments
    *       (status, created_at, expires_at)} is what it reads: never whose, how much or which
@@ -95,6 +95,11 @@ public record ApprovedLookupAccess(
    *       operator; the application cannot ask. {@code payment_divergences (tenant_id, id,
    *       payment_id, reason, detected_at)}, {@code payment_treatments (tenant_id, divergence_id)}
    *       and {@code payments (tenant_id, id, status, created_at, expires_at)} are what it reads.
+   *   <li>{@code lookup.expirations_to_record}: the organizations that have a paid period which
+   *       ended and is not in their audit trail yet ({@code PAY-06}, ADR-012). Like {@code
+   *       payments_to_check}, it lists work, so it is bounded; it returns the organization and
+   *       nothing about the period. {@code subscriptions (tenant_id, status, ends_at,
+   *       expiration_recorded_at)} is what it reads: never which plan, nor which payment.
    *   <li>{@code identities (id, issuer, subject, display_name)}: what the principal functions and
    *       the display name function read.
    *   <li>{@code tenants (id, status, name, slug)} and {@code memberships (tenant_id, identity_id,
@@ -128,6 +133,7 @@ public record ApprovedLookupAccess(
                   "lookup.payments_to_check(integer)", "TABLE(tenant_id uuid, payment_id uuid)"),
               Map.entry("lookup.overdue_payments()", "bigint"),
               Map.entry("lookup.untreated_divergences()", "bigint"),
+              Map.entry("lookup.expirations_to_record(integer)", "TABLE(tenant_id uuid)"),
               Map.entry(
                   "lookup.payments_to_treat(integer)",
                   "TABLE(tenant_id uuid, payment_id uuid, divergence_id uuid, reason text,"
@@ -155,7 +161,10 @@ public record ApprovedLookupAccess(
               Map.entry(
                   "payment_divergences",
                   Set.of("tenant_id", "id", "payment_id", "reason", "detected_at")),
-              Map.entry("payment_treatments", Set.of("tenant_id", "divergence_id"))),
+              Map.entry("payment_treatments", Set.of("tenant_id", "divergence_id")),
+              Map.entry(
+                  "subscriptions",
+                  Set.of("tenant_id", "status", "ends_at", "expiration_recorded_at"))),
           Map.of(
               "lookup.payments_to_treat(integer)",
               ApprovedOperatorAccess.PAYMENT_OPERATIONS.owner()));

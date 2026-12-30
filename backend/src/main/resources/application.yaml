@@ -227,6 +227,17 @@ nexus:
       requests: 20
       per: 1h
 
+  entitlements:
+    # The routine that writes into the audit trail that a paid period ended (PAY-06, ADR-012). It
+    # runs inside the application, in every instance: which one records each end is settled in the
+    # database. The plan itself does not depend on it: it changes at the exact end of the period.
+    expiration:
+      enabled: true
+      # The pause between two rounds, and so how late the event usually is at most. It is later when
+      # the application was stopped, or when a round of the other routine takes long: they share one
+      # thread.
+      interval: 1m
+
   # Payment provider (PAY-03, ADR-007): `none` or `simulated`.
   payments:
     # None by default: an installation sells nothing until somebody says how, and purchases answer

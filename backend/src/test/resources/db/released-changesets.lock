@@ -103,3 +103,6 @@ payments-operations-operators|nexus|db/changelog/payments/payment-treatments.sql
 payments-lookup-payments-to-treat|nexus|db/changelog/payments/payment-treatments.sql|9:26b0e83209b78dac93044f6314287329
 payments-lookup-untreated-divergences|nexus|db/changelog/payments/payment-treatments.sql|9:4e8e37b33841384ef96a32b049501110
 payments-operations-functions|nexus|db/changelog/payments/payment-treatments.sql|9:e2282d112cdb5cb7daac35b5c376e706
+entitlements-plan-expiration-record|nexus|db/changelog/entitlements/plan-expiration.sql|9:d16a6353de651e6d84c8b16dc8db5145
+entitlements-plan-expiration-lookup-reads|nexus|db/changelog/entitlements/plan-expiration.sql|9:e0b633b7deaa4ac4efac73164ac1bb43
+entitlements-lookup-expirations-to-record|nexus|db/changelog/entitlements/plan-expiration.sql|9:638d9d24192648a79a1f23fed1a4f504

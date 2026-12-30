@@ -7,6 +7,7 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.ActivateSub
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanInForceUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProjectQuotaUseCase;
+import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEndedPeriodsUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.port.IdentityRegistry;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
@@ -63,6 +64,7 @@ abstract class PaymentJourney {
   @Autowired TenantTransactionRunner transactions;
   @Autowired LockProPlanOfferUseCase planOffer;
   @Autowired IsPaidPlanInForceUseCase paidPlanInForce;
+  @Autowired RecordEndedPeriodsUseCase endedPeriods;
   @Autowired LockMembershipRoleUseCase membershipRole;
   @Autowired LockProjectQuotaUseCase planState;
   @Autowired ActivateSubscriptionUseCase activation;
@@ -110,6 +112,7 @@ abstract class PaymentJourney {
             transactions,
             planOffer,
             paidPlanInForce,
+            endedPeriods,
             membershipRole,
             store,
             Optional.of(provider),

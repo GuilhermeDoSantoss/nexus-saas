@@ -20,6 +20,11 @@ nexus:
     invitation-creation: {burst: 1000000, requests: 1000000, per: 1s}
     invitation-acceptance: {burst: 1000000, requests: 1000000, per: 1s}
     payment-creation: {burst: 1000000, requests: 1000000, per: 1s}
+  # Off for the same reason as the reconciliation below: tests leave ended periods unrecorded on
+  # purpose. Its own test turns it on (PlanExpirationJobIntegrationTest).
+  entitlements:
+    expiration:
+      enabled: false
   payments:
     provider: simulated
     # The tests ask when they want to: a routine running by itself would confirm the payments that

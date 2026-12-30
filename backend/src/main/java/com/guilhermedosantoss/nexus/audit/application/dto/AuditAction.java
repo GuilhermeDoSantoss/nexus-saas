@@ -71,6 +71,9 @@ public enum AuditAction {
   // About the plan and not about the money, so the general trail shows it (FR-ENT-08): its
   // resource is the period, and never the payment that bought it.
   SUBSCRIPTION_ACTIVATED("subscription.activated", "subscription", IdentifierFormat.UUID),
+  // The period reached its end and the organization is back on FREE. Nobody does it: it is written
+  // a moment after it happened (ADR-012, decision D2).
+  SUBSCRIPTION_EXPIRED("subscription.expired", "subscription", IdentifierFormat.UUID),
   // The period ended before its time, because its money left. Also written by a procedure, and also
   // shown: the people of the organization need to know that the plan changed, and not why.
   SUBSCRIPTION_SUSPENDED("subscription.suspended", "subscription", IdentifierFormat.UUID);

@@ -69,7 +69,9 @@ eventos `payment.*` (`PAY-03`, `PAY-04`), que a consulta não devolve, e `subscr
 ela devolve. Na contratação, o autor é o OWNER que a pediu, inclusive quando o provedor recusa na hora; o que a
 confirmação grava depois tem autor `SYSTEM`. O que o operador da plataforma registra sobre um pagamento
 (`PAY-06`) também é `payment.*`, com o operador como autor; se o dinheiro saiu, `subscription.suspended` diz que
-o período foi interrompido, e a consulta o devolve. A lista completa,
+o período foi interrompido, e a consulta o devolve. O fim natural do período é `subscription.expired` (`PAY-06`), com
+autor `SYSTEM`: gravado uma vez, por uma rotina ou pela compra seguinte, normalmente até um minuto depois do fim
+([planos e limites](ENTITLEMENTS.md), seção 3.3). A lista completa,
 com o tipo de recurso e o formato de cada identificador, é o catálogo da seção 6, verificado contra o
 código.
 
@@ -119,7 +121,7 @@ ambiente.
 | Paginação | Cursor opaco do `API-02` (tipo `audit`): instante em microssegundos, identificador e uma impressão digital da organização e de **todos** os filtros. Cursor de outros filtros ou de outra organização: `400 audit.invalid_cursor` |
 | Filtros (D6) | Exatos e combinados por E: `action` e `resourceType` nos formatos fechados da trilha; `resourceId` como gravado; `from` inclusivo e `to` exclusivo, instantes ISO-8601. Formato inválido ou período invertido: `400 audit.invalid_filter`, sem ecoar o valor. Assim, um erro de digitação não se confunde com uma página vazia |
 | Resposta | `{items: [{id, occurredAt, action, resourceType, resourceId, actor: {kind, identityId, currentDisplayName}, previousRole, newRole}], nextCursor}`; `previousRole` e `newRole` só em troca de papel; `kind` é `IDENTITY`, `PLATFORM_OPERATOR` (`ORG-04`) ou `SYSTEM` (`PAY-04`), e só uma pessoa vem com `identityId` e nome |
-| O que é financeiro | **Nunca aparece, para nenhum papel:** os eventos `payment.*` são gravados e a consulta não os devolve, nem quando um filtro os pede pelo nome (a página vem vazia). A rota também é do ADMIN, que não vê nada financeiro (`GOV-25`; decisão do responsável, 2026-12-27). A exclusão está na instrução SQL, então uma página não fica curta por causa deles. O OWNER vê a situação de um pagamento no próprio pagamento; o que um operador registrou sobre ele (`PAY-06`) ainda não aparece lá, e é avisado por uma pessoa. `subscription.activated` e `subscription.suspended` aparecem: dizem que o plano começou ou foi interrompido, com o identificador do período, e nada do pagamento nem do motivo |
+| O que é financeiro | **Nunca aparece, para nenhum papel:** os eventos `payment.*` são gravados e a consulta não os devolve, nem quando um filtro os pede pelo nome (a página vem vazia). A rota também é do ADMIN, que não vê nada financeiro (`GOV-25`; decisão do responsável, 2026-12-27). A exclusão está na instrução SQL, então uma página não fica curta por causa deles. O OWNER vê a situação de um pagamento no próprio pagamento; o que um operador registrou sobre ele (`PAY-06`) ainda não aparece lá, e é avisado por uma pessoa. `subscription.activated`, `subscription.expired` e `subscription.suspended` aparecem: dizem que o plano começou, acabou ou foi interrompido, com o identificador do período, e nada do pagamento nem do motivo |
 | Cache | `Cache-Control: no-store` |
 | API de integração | Não exposta |
 | Ordem das verificações | Formato dos filtros e do cursor é conferido na borda HTTP, antes da permissão: um pedido malformado recebe `400` mesmo de quem não lê a trilha. Isso não revela dado (só o formato é julgado), e é o mesmo comportamento das listas de tarefas e projetos |
@@ -262,6 +264,7 @@ reexecuta esse teste sempre que este documento muda.
 | `payment.chargeback_recorded` | `payment` | UUID | `PAY-06` | O operador registrou a contestação de um pagamento confirmado; mesmo formato |
 | `payment.charge_located` | `payment` | UUID | `PAY-06` | O operador informou qual é a cobrança de um pagamento cuja resposta se perdeu, ou que há algo novo na que ele já conhece; nunca a referência dela; mesmo formato |
 | `subscription.activated` | `subscription` | UUID | `PAY-04` | Período do plano PRO iniciado; identificador do período, nunca o do pagamento; autor `SYSTEM` |
+| `subscription.expired` | `subscription` | UUID | `PAY-06` | Período do plano PRO encerrado no fim do prazo; identificador do período, nunca o do pagamento; autor `SYSTEM`; gravado uma vez, normalmente até um minuto depois do fim |
 | `subscription.suspended` | `subscription` | UUID | `PAY-06` | Período do plano PRO interrompido porque o dinheiro dele saiu; identificador do período, nunca o do pagamento nem o motivo; ator é o identificador do operador |
 <!-- audit-action-catalog:end -->
 

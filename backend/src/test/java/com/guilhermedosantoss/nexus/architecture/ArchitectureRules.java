@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.architecture;
 
 import static com.tngtech.archunit.base.DescribedPredicate.describe;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
@@ -10,6 +11,7 @@ import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.CompositeArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.List;
@@ -36,15 +38,20 @@ final class ArchitectureRules {
   /** Module that validates tenant access; the only one allowed to create a tenant context. */
   private static final String ACCESS_MODULE = "access";
 
-  /** Module with a routine that works without a person; the only one, for now (PAY-06). */
-  private static final String MODULE_WITH_ROUTINES = "payments";
-
-  /** The routine, by name: the use cases beside it answer requests. */
-  private static final String ROUTINE = "DefaultReconcilePaymentUseCase";
-
-  /** Contracts that act on any organization, or name them, without asking who wants it. */
-  private static final Set<String> ROUTINE_CONTRACTS =
-      Set.of("FindDuePaymentsUseCase", "ReconcilePaymentUseCase");
+  /**
+   * The routines that work without a person, by name (PAY-06): the use cases beside them answer
+   * requests. A new one is a security decision, taken here.
+   */
+  private static final List<Routine> ROUTINES =
+      List.of(
+          new Routine(
+              "payments",
+              "DefaultReconcilePaymentUseCase",
+              Set.of("FindDuePaymentsUseCase", "ReconcilePaymentUseCase")),
+          new Routine(
+              "entitlements",
+              "DefaultRecordPlanExpirationUseCase",
+              Set.of("FindExpiredPlansUseCase", "RecordPlanExpirationUseCase")));
 
   /** Modules every business module may build on; they must never know a business module. */
   private static final Set<String> FOUNDATION_MODULES = Set.of(SHARED_KERNEL, "audit");
@@ -310,23 +317,28 @@ final class ArchitectureRules {
   /**
    * The contract gives a context for any organization, without asking who wants it. In a
    * controller, or in a use case that answers one, it would replace the membership check with
-   * whatever identifier the client sent. So the routine is named, and the rest of its module is
+   * whatever identifier the client sent. So each routine is named, and the rest of its module is
    * left out.
    */
   ArchRule contextWithoutAPersonIsOnlyForRoutines() {
-    String routines = root + "." + MODULE_WITH_ROUTINES;
     return noClasses()
         .that()
         .resideInAPackage(root + "..")
         .and()
-        .resideOutsideOfPackages(root + "." + ACCESS_MODULE + "..", routines + ".adapter.config..")
-        .and()
-        .doNotHaveFullyQualifiedName(routines + ".application.usecase." + ROUTINE)
+        .resideOutsideOfPackage(root + "." + ACCESS_MODULE + "..")
+        .and(
+            describe(
+                "are not a routine nor what wires it",
+                candidate ->
+                    ROUTINES.stream()
+                        .noneMatch(routine ->
+                            routine.isWiredIn(root, candidate)
+                                || routine.isImplementedBy(root, candidate))))
         .should()
         .dependOnClassesThat()
         .haveFullyQualifiedName(
             root + "." + SHARED_KERNEL + ".application.usecase.SystemTenantAccess")
-        .as("only the platform's routine may ask for a context without a person")
+        .as("only the routines of the platform may ask for a context without a person")
         .because("nothing in that contract checks who is asking for the organization")
         .allowEmptyShould(true);
   }
@@ -334,34 +346,65 @@ final class ArchitectureRules {
   /**
    * The other way around the membership check: calling the routine itself, which obtains the
    * context and works in whatever organization it is given. Only a clock may start it, never a
-   * request.
+   * request, and only the clock of its own module.
    */
   ArchRule routinesAreStartedOnlyByTheirSchedule() {
-    String routines = root + "." + MODULE_WITH_ROUTINES;
+    return CompositeArchRule.of(ROUTINES.stream().map(this::isStartedOnlyByItsSchedule).toList())
+        .as("only its schedule may start a routine of the platform")
+        .because("a routine works in any organization, without checking who asked");
+  }
+
+  private ArchRule isStartedOnlyByItsSchedule(Routine routine) {
     return noClasses()
         .that()
         .resideInAPackage(root + "..")
         .and()
-        .resideOutsideOfPackages(
-            routines + ".adapter.inbound.schedule..", routines + ".adapter.config..")
+        .resideOutsideOfPackage(routine.modulePackage(root) + ".adapter.inbound.schedule..")
         .and(
             describe(
-                "do not implement a contract of a routine",
+                "neither wire it nor implement one of its contracts",
                 candidate ->
-                    candidate.getAllRawInterfaces().stream()
-                        .noneMatch(implemented -> isRoutineContract(routines, implemented))))
+                    !routine.isWiredIn(root, candidate)
+                        && candidate.getAllRawInterfaces().stream()
+                            .noneMatch(implemented -> routine.hasContract(root, implemented))))
         .should()
         .dependOnClassesThat(
             describe(
-                "are the contract of a routine", target -> isRoutineContract(routines, target)))
-        .as("only its schedule may start a routine of the platform")
-        .because("a routine works in any organization, without checking who asked")
+                "are a contract of " + routine.implementation(),
+                target -> routine.hasContract(root, target)))
         .allowEmptyShould(true);
   }
 
-  private static boolean isRoutineContract(String routines, JavaClass candidate) {
-    return candidate.getPackageName().equals(routines + ".application.usecase")
-        && ROUTINE_CONTRACTS.contains(candidate.getSimpleName());
+  /**
+   * A routine of the platform.
+   *
+   * @param module the module it belongs to
+   * @param implementation the only use case of that module that works without a person
+   * @param contracts the ones that act on any organization, or name them, without asking who wants
+   *     it
+   */
+  private record Routine(String module, String implementation, Set<String> contracts) {
+
+    String modulePackage(String root) {
+      return root + "." + module;
+    }
+
+    boolean isImplementedBy(String root, JavaClass candidate) {
+      return candidate.getName().equals(useCases(root) + "." + implementation);
+    }
+
+    boolean isWiredIn(String root, JavaClass candidate) {
+      return resideInAPackage(modulePackage(root) + ".adapter.config..").test(candidate);
+    }
+
+    boolean hasContract(String root, JavaClass candidate) {
+      return candidate.getPackageName().equals(useCases(root))
+          && contracts.contains(candidate.getSimpleName());
+    }
+
+    private String useCases(String root) {
+      return modulePackage(root) + ".application.usecase";
+    }
   }
 
   /**
