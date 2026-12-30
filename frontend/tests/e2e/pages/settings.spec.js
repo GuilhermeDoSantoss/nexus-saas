@@ -19,6 +19,7 @@ import {
   withCsrfCookie,
 } from '../support/backend.js';
 import { watchConsole } from '../support/console.js';
+import { waitUntilOpen } from '../support/dialogs.js';
 import { simulateSettings } from '../support/settings.js';
 
 /** The address of the settings of an organization. */
@@ -372,6 +373,7 @@ test.describe('settings of an organization', () => {
     await expect(nameField(page)).toHaveValue('Aurora Digital');
     expect(settings.changes()).toHaveLength(1);
     // Closing reads the organization again: the button leaves with the role that offered it.
+    await waitUntilOpen(dialog(page));
     await page.keyboard.press('Escape');
     await expect(dialog(page)).toHaveCount(0);
     await expect(rename(page)).toBeHidden();

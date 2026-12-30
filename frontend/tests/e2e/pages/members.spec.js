@@ -23,6 +23,7 @@ import {
   withCsrfCookie,
 } from '../support/backend.js';
 import { watchConsole } from '../support/console.js';
+import { pressToClose, waitUntilOpen } from '../support/dialogs.js';
 import { simulateOverview } from '../support/overview.js';
 import {
   ANA,
@@ -544,8 +545,14 @@ test.describe('members page', () => {
 
     for (const [how, close] of [
       ['Cancelar', (page) => dialog(page).getByRole('button', { name: 'Cancelar' }).click()],
-      ['Escape', (page) => page.keyboard.press('Escape')],
-      ['the close button', (page) => dialog(page).getByRole('button', { name: 'Fechar' }).click()],
+      [
+        'Escape',
+        async (page) => {
+          await waitUntilOpen(dialog(page));
+          await page.keyboard.press('Escape');
+        },
+      ],
+      ['the close button', (page) => pressToClose(dialog(page), 'Fechar')],
     ]) {
       test(`changes nothing and gives the focus back when closed with ${how}`, async ({ page }) => {
         const people = await openAs(page);
@@ -820,7 +827,7 @@ test.describe('members page', () => {
       await expectAccessible(page);
       expect(people.changes()).toEqual([]);
 
-      await question.getByRole('button', { name: 'Remover da organização' }).click();
+      await pressToClose(question, 'Remover da organização');
 
       await expect(toast(page, 'Pessoa removida')).toContainText(
         `Davi Rocha não participa mais de ${AURORA.name}.`,
@@ -850,7 +857,7 @@ test.describe('members page', () => {
       const opener = page.getByRole('button', { name: 'Remover Elisa Prado' });
 
       await opener.click();
-      await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
+      await pressToClose(dialog(page), 'Cancelar');
 
       await expect(dialog(page)).toHaveCount(0);
       await expect(opener).toBeFocused();
@@ -865,7 +872,7 @@ test.describe('members page', () => {
       const button = page.getByRole('button', { name: `Remover ${CARLA.displayName}` });
 
       await button.click();
-      await dialog(page).getByRole('button', { name: 'Remover da organização' }).click();
+      await pressToClose(dialog(page), 'Remover da organização');
 
       // A disabled button starts nothing, by click or by key: that is what is asserted here. A
       // second request is not attempted because the browser would not even deliver the click.
@@ -883,7 +890,7 @@ test.describe('members page', () => {
       await expect(issuedByAna).toContainText('Pendente');
 
       await page.getByRole('button', { name: 'Remover Ana Souza' }).click();
-      await dialog(page).getByRole('button', { name: 'Remover da organização' }).click();
+      await pressToClose(dialog(page), 'Remover da organização');
 
       await expect(toast(page, 'Pessoa removida')).toBeVisible();
       await expect(issuedByAna).toContainText('Revogado');
@@ -899,7 +906,7 @@ test.describe('members page', () => {
       people.refuseNext('DELETE', /^\/members\//, sessionExpired());
 
       await page.getByRole('button', { name: 'Remover Elisa Prado' }).click();
-      await dialog(page).getByRole('button', { name: 'Remover da organização' }).click();
+      await pressToClose(dialog(page), 'Remover da organização');
 
       await expect(page.getByRole('dialog', { name: 'Sua sessão terminou' })).toBeVisible();
       // One notice and nothing over it; nothing was removed and nothing is read without a
@@ -920,7 +927,7 @@ test.describe('members page', () => {
       people.refuseNext('DELETE', /^\/members\//, problem(409, 'organization.last_owner'));
 
       await page.getByRole('button', { name: 'Sair da organização' }).click();
-      await dialog(page).getByRole('button', { name: 'Sair da organização' }).click();
+      await pressToClose(dialog(page), 'Sair da organização');
 
       const refusal = toast(page, 'A organização precisa de uma pessoa proprietária');
       // Written to be true of the person's own entry too.
@@ -946,7 +953,7 @@ test.describe('members page', () => {
 
         await page.getByRole('button', { name: 'Remover Elisa Prado' }).click();
         const before = people.requests.length;
-        await dialog(page).getByRole('button', { name: 'Remover da organização' }).click();
+        await pressToClose(dialog(page), 'Remover da organização');
 
         // An error stays on screen until the person dismisses it.
         await expect(toast(page, title)).toBeVisible();
@@ -982,7 +989,7 @@ test.describe('members page', () => {
       await page.getByRole('button', { name: 'Sair da organização' }).click();
       await expect(dialog(page)).toHaveAccessibleName(`Sair de ${AURORA.name}?`);
       await expect(dialog(page)).toContainText('Você perde o acesso a esta organização agora');
-      await dialog(page).getByRole('button', { name: 'Sair da organização' }).click();
+      await pressToClose(dialog(page), 'Sair da organização');
 
       await expect(page).toHaveURL('/organizations');
       expect(people.changes().map(({ method, resource }) => `${method} ${resource}`)).toEqual([
@@ -1361,7 +1368,7 @@ test.describe('members page', () => {
         `O link entregue a ${PENDING} deixa de funcionar agora.`,
       );
       await expectAccessible(page);
-      await dialog(page).getByRole('button', { name: 'Revogar convite' }).click();
+      await pressToClose(dialog(page), 'Revogar convite');
 
       await expect(toast(page, 'Convite revogado')).toContainText(
         `O link entregue a ${PENDING} não funciona mais.`,
@@ -1385,7 +1392,7 @@ test.describe('members page', () => {
       const people = await openAs(page);
 
       await revoke(page).click();
-      await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
+      await pressToClose(dialog(page), 'Cancelar');
 
       await expect(revoke(page)).toBeFocused();
       expect(people.changes()).toEqual([]);
@@ -1413,7 +1420,7 @@ test.describe('members page', () => {
 
         await revoke(page).click();
         const before = people.requests.length;
-        await dialog(page).getByRole('button', { name: 'Revogar convite' }).click();
+        await pressToClose(dialog(page), 'Revogar convite');
 
         await expect(toast(page, title)).toContainText(text);
         await expect.poll(() => people.requests.length).toBe(before + 3);
@@ -1426,7 +1433,7 @@ test.describe('members page', () => {
       people.refuseNext('DELETE', /^\/invitations\//, problem(403, 'tenant.suspended'));
 
       await revoke(page).click();
-      await dialog(page).getByRole('button', { name: 'Revogar convite' }).click();
+      await pressToClose(dialog(page), 'Revogar convite');
 
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
         `${AURORA.name} está suspensa`,
@@ -1528,7 +1535,7 @@ test.describe('members page', () => {
       people.refuseNext('GET', '/members', problem(404, 'tenant.not_found'));
 
       await page.getByRole('button', { name: 'Remover Elisa Prado' }).click();
-      await dialog(page).getByRole('button', { name: 'Remover da organização' }).click();
+      await pressToClose(dialog(page), 'Remover da organização');
       await expect(page.getByRole('button', { name: 'Remover Elisa Prado' })).toBeDisabled();
       await page.getByText('Removidos', { exact: true }).click();
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
@@ -1706,7 +1713,7 @@ test.describe('members page', () => {
     await expect(page.getByRole('list', { name: 'Membros removidos' })).toBeVisible();
     await page.getByText('Ativos', { exact: true }).click();
     await page.getByRole('button', { name: 'Remover Elisa Prado' }).click();
-    await dialog(page).getByRole('button', { name: 'Remover da organização' }).click();
+    await pressToClose(dialog(page), 'Remover da organização');
     await expect(toast(page, 'Pessoa removida')).toBeVisible();
 
     expect([...asked]).toEqual([AURORA.id]);

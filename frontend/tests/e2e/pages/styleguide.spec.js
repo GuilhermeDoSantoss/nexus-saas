@@ -9,6 +9,7 @@
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
 import { watchConsole } from '../support/console.js';
+import { pressToClose } from '../support/dialogs.js';
 import { focusIndicator, rememberRestingStyles } from '../support/focus.js';
 import { DEVELOPMENT_URL } from '../support/servers.js';
 
@@ -164,7 +165,7 @@ test.describe('design system', () => {
     await expect(dialog).toHaveCount(0);
 
     await opener.click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Arquivar projeto' }).click();
+    await pressToClose(page.getByRole('dialog'), 'Arquivar projeto');
     await expect(result).toHaveText('Ação confirmada.');
   });
 

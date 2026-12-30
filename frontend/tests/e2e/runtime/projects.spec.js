@@ -22,6 +22,7 @@ import { expect, test } from '@playwright/test';
 import { DOCUMENT_CONTENT_SECURITY_POLICY } from '../../../content-security-policy.js';
 import { expectAccessible } from '../support/accessibility.js';
 import { watchConsole } from '../support/console.js';
+import { pressToClose } from '../support/dialogs.js';
 import {
   createProject,
   csrfHeader,
@@ -267,7 +268,7 @@ test('a member added to a project finds it and only reads it; removed, she loses
     // The owner removes her from the project, and only from it.
     await page.getByRole('button', { name: `Remover ${CARLA.name}` }).click();
     await expect(dialog(page)).toHaveAccessibleName(`Remover ${CARLA.name} do projeto?`);
-    await dialog(page).getByRole('button', { name: 'Remover do projeto' }).click();
+    await pressToClose(dialog(page), 'Remover do projeto');
     await expect(toast(page, 'Participante removido')).toBeVisible();
     await expect(participantList(page).getByRole('listitem')).toHaveCount(1);
 
@@ -336,7 +337,7 @@ test('archiving makes the project read-only and gives its slot back to the plan'
   await page.getByRole('button', { name: 'Arquivar', exact: true }).click();
   await expect(dialog(page)).toHaveAccessibleName(`Arquivar o projeto ${project.name}?`);
   await expect(dialog(page)).toContainText('O arquivamento não pode ser desfeito.');
-  await dialog(page).getByRole('button', { name: 'Arquivar projeto' }).click();
+  await pressToClose(dialog(page), 'Arquivar projeto');
 
   // Read-only on the page, and for the application.
   await expect(toast(page, 'Projeto arquivado')).toBeVisible();

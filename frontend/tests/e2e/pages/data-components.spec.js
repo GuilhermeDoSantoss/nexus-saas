@@ -11,6 +11,7 @@ import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
 import { problem, SESSION, sessionExpired, signedIn } from '../support/backend.js';
 import { watchConsole } from '../support/console.js';
+import { pressToClose } from '../support/dialogs.js';
 import { DEVELOPMENT_URL } from '../support/servers.js';
 
 test.use({ baseURL: DEVELOPMENT_URL });
@@ -294,7 +295,7 @@ test.describe('a session that ended', () => {
     // person who left, and would act as whoever signed in next.
     await page.route('**/app/api/v1/session', (route) => route.fulfill(signedIn(BRUNO)));
     await opener(page).click();
-    await dialog(page).getByRole('button', { name: 'Fechar' }).click();
+    await pressToClose(dialog(page), 'Fechar');
     await expect(dialog(page)).toHaveCount(0);
 
     await returnToTab(page);
@@ -407,7 +408,7 @@ test.describe('a session that ended while a dialog of the page is open', () => {
     await expect(simulate(page)).toBeFocused();
     await expect(field(page)).toHaveValue('Atlas');
 
-    await pageDialog(page).getByRole('button', { name: 'Cancelar' }).click();
+    await pressToClose(pageDialog(page), 'Cancelar');
     await expect(pageDialog(page)).toHaveCount(0);
     // The page behind scrolls again: the notice left nothing that holds the lock.
     await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
@@ -417,7 +418,7 @@ test.describe('a session that ended while a dialog of the page is open', () => {
     await simulate(page).click();
     await expect(notice(page)).toBeVisible();
 
-    await pageDialog(page).getByRole('button', { name: 'Cancelar' }).click();
+    await pressToClose(pageDialog(page), 'Cancelar');
     await expect(pageDialog(page)).toHaveCount(0);
     await expect(page.locator('#sg-modal [role="alert"]')).toHaveCount(0);
 

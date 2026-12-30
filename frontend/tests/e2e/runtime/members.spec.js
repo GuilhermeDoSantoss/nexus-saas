@@ -27,6 +27,7 @@ import { expect, test } from '@playwright/test';
 import { DOCUMENT_CONTENT_SECURITY_POLICY } from '../../../content-security-policy.js';
 import { expectAccessible } from '../support/accessibility.js';
 import { watchConsole } from '../support/console.js';
+import { pressToClose } from '../support/dialogs.js';
 import {
   createOrganizationWithinLimit,
   listInvitations,
@@ -228,7 +229,7 @@ test('the only owner can neither give up the role nor leave the organization', a
   await entry(activeMembers(page), ANA.name)
     .getByRole('button', { name: 'Sair da organização' })
     .click();
-  await dialog(page).getByRole('button', { name: 'Sair da organização' }).click();
+  await pressToClose(dialog(page), 'Sair da organização');
   await expect(toast(page, 'A organização precisa de uma pessoa proprietária')).toBeVisible();
 
   // Nothing changed: she is still there, as its owner.
@@ -358,7 +359,7 @@ test('the owner removes a member, who loses the organization at once', async ({
 
   await page.getByRole('button', { name: `Remover ${CARLA.name}` }).click();
   await expect(dialog(page)).toHaveAccessibleName(`Remover ${CARLA.name}?`);
-  await dialog(page).getByRole('button', { name: 'Remover da organização' }).click();
+  await pressToClose(dialog(page), 'Remover da organização');
 
   await expect(toast(page, 'Pessoa removida')).toContainText(
     `${CARLA.name} não participa mais de ${organization.name}.`,
@@ -415,7 +416,7 @@ test('a pending invitation is revoked on the page and its link stops working', a
   await expect(page.locator('.modal')).toHaveCount(0);
   await page.getByRole('button', { name: `Revogar o convite de ${BRUNO.email}` }).click();
   await expect(dialog(page)).toHaveAccessibleName('Revogar este convite?');
-  await dialog(page).getByRole('button', { name: 'Revogar convite' }).click();
+  await pressToClose(dialog(page), 'Revogar convite');
 
   await expect(toast(page, 'Convite revogado')).toBeVisible();
   const revoked = newestInvitation(page, BRUNO.email);

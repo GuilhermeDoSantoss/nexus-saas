@@ -1351,7 +1351,7 @@ usa, e quando o provedor repete uma mensagem, só o sandbox responde (`EXT-03`, 
 | Mutações | Um defeito por vez em cópias do código e da migration | 102 defeitos introduzidos, 102 detectados. Na primeira rodada, 10 de 80 passaram: cada um ganhou um teste ou deu lugar a um defeito melhor |
 | Ambiente real em volume novo | Imagens construídas desta árvore, `scripts/smoke-test.sh` e `npm run e2e:runtime` | Smoke com 65 verificações; 54 de 54 cenários com Keycloak real. Mensagens assinadas enviadas à imagem empacotada, com uma chave de laboratório: `204` só com a assinatura certa; a rotina perguntou sobre a cobrança 6 segundos depois; `multipart` de 9 MB recusado com `413`; nenhum dado do pagador no log |
 | Recuperação | `scripts/operations/recovery-lab.sh` | 111 changesets, catálogo idêntico (547 fatos), 23 tabelas, 40 verificações e 21 recusas esperadas ([runbook](operations/runbooks/database-recovery.md)) |
-| Interface | Nenhum código da interface mudou | A suíte do CI roda no PR |
+| Interface | `npm run lint`, `npm run e2e` e `npm run e2e:runtime` | Nenhum código da interface mudou; os testes de navegador mudaram, pela falha descrita no fim desta seção. Lint sem achados; 1.369 aprovados, 233 pulados por projeto (desktop ou mobile) e 0 falhas; 54 de 54 com Keycloak real |
 
 **Decisões que tomei, para o seu aceite:**
 
@@ -1398,6 +1398,17 @@ Cada um foi conferido no código antes de corrigir.
 - Nos primeiros segundos depois de a aplicação subir, a contagem das notificações existe, mas a consulta por período mostra
   zero. O exercício com a imagem mostrou isso, e o runbook passou a dizer onde olhar.
 - Continuam abertos o `R-19` e o `R-20`.
+
+**Falha do pipeline no PR 118, corrigida na mesma branch.** Um teste de navegador reprovou uma vez no CI
+(`project.spec.js`, o foco depois de remover uma pessoa do projeto), com 1.368 aprovados. Esta entrega não muda a interface:
+o defeito estava no teste e já existia na `main`.
+
+| Item | Conteúdo |
+|---|---|
+| Causa | O teste respondia à pergunta de confirmação enquanto ela ainda abria. O Bootstrap ignora esse clique, e o diálogo ficava na tela. O Playwright espera o botão parar, mas a abertura começa com ele parado: em 137 de 240 aberturas medidas, o botão parecia pronto cerca de 290 ms antes da hora. A tecla Escape se perde do mesmo jeito |
+| Efeito para quem usa | Um clique nesse instante é ignorado, e a pergunta continua na tela para ser respondida. É o comportamento documentado do componente, e não mudou |
+| Correção | `pressToClose` e `waitUntilOpen` (`tests/e2e/support/dialogs.js`) esperam o diálogo terminar de abrir. Usados nos 40 pontos em que um teste fecha um diálogo logo depois de abri-lo; nenhum teste foi pulado, repetido ou ganhou tempo maior |
+| Prova | Com a abertura atrasada de propósito em um segundo, o clique e o Escape antigos falham 5 vezes em 5, com o erro do CI. Com a espera, cada um passa 20 vezes em 20: 5 com o atraso e 15 na velocidade do produto |
 
 ### Histórico de pagamentos (`PAY-10`)
 
