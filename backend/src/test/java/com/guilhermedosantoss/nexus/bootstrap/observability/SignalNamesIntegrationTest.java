@@ -8,6 +8,7 @@ import com.guilhermedosantoss.nexus.testsupport.RepositoryFiles;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
+import io.micrometer.core.instrument.Timer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -155,17 +156,24 @@ class SignalNamesIntegrationTest {
     return signals;
   }
 
-  /** Como o collector traduz cada tipo de métrica: o nome, a unidade e o que o tipo tem. */
+  /**
+   * Como o collector traduz cada tipo de métrica: o nome, a unidade e o que o tipo tem. As faixas
+   * de um tempo só existem quando quem o mede as declara: sem elas, um percentil no painel ficaria
+   * vazio para sempre.
+   */
   private static List<String> inPrometheus(Meter meter) {
     String name = meter.getId().getName().replace('.', '_');
     return switch (meter.getId().getType()) {
       case COUNTER -> List.of(name + "_total");
-      case TIMER ->
-          List.of(
-              name + "_seconds_count",
-              name + "_seconds_sum",
-              name + "_seconds_max",
-              name + "_seconds_bucket");
+      case TIMER -> {
+        List<String> series =
+            new ArrayList<>(
+                List.of(name + "_seconds_count", name + "_seconds_sum", name + "_max_seconds"));
+        if (meter instanceof Timer timer && timer.takeSnapshot().histogramCounts().length > 0) {
+          series.add(name + "_seconds_bucket");
+        }
+        yield series;
+      }
       default -> List.of(name);
     };
   }
