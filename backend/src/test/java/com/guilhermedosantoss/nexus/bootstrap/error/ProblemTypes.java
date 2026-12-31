@@ -1,26 +1,31 @@
 package com.guilhermedosantoss.nexus.bootstrap.error;
 
 import java.util.Arrays;
+import java.util.Map;
 
 /**
- * The {@code type} and {@code title} a problem of a given status and code carries, as {@link
- * ProblemDetailFactory} writes them. A test-side view of the package-private {@link ProblemType},
- * so the examples of the OpenAPI contract (API-03) show exactly what the API answers, from the same
- * table, instead of a copy that could drift.
+ * O {@code type} e o {@code title} de um problema com um status e um código dados, como a {@link
+ * ProblemDetailFactory} os escreve. É a visão, para os testes, do {@link ProblemType}, que é
+ * privado do pacote: os exemplos do contrato OpenAPI (API-03) mostram exatamente o que a API
+ * responde, pela mesma tabela, e não por uma cópia que poderia divergir.
  */
 public final class ProblemTypes {
 
-  private static final String VALIDATION_CODE = "request.validation_failed";
+  /** Os códigos cujo tipo não é o geral do status deles. */
+  private static final Map<String, ProblemType> OWN_TYPES =
+      Map.of(
+          PlatformError.VALIDATION_FAILED.code().value(), ProblemType.VALIDATION_FAILED,
+          PlatformError.OUTCOME_UNKNOWN.code().value(), ProblemType.OUTCOME_UNKNOWN);
 
   private ProblemTypes() {}
 
-  /** The type URI and title of {@code code} answered with {@code status}. */
+  /** A URI do tipo e o título de {@code code} respondido com {@code status}. */
   public static Description of(int status, String code) {
-    if (VALIDATION_CODE.equals(code)) {
-      return describe(ProblemType.VALIDATION_FAILED);
+    if (OWN_TYPES.containsKey(code)) {
+      return describe(OWN_TYPES.get(code));
     }
     return Arrays.stream(ProblemType.values())
-        .filter(type -> type != ProblemType.VALIDATION_FAILED)
+        .filter(type -> !OWN_TYPES.containsValue(type))
         .filter(type -> type.status().value() == status)
         .findFirst()
         .map(ProblemTypes::describe)
@@ -31,6 +36,6 @@ public final class ProblemTypes {
     return new Description(type.uri().toString(), type.title());
   }
 
-  /** A problem type as it appears in the body. */
+  /** Um tipo de problema como aparece no corpo. */
   public record Description(String type, String title) {}
 }

@@ -457,17 +457,19 @@ alteração de configurações troca apenas o nome). O que o backend faz numa tr
 apenas relata: cria a organização, torna a pessoa proprietária, inicia o plano FREE com o uso
 zerado e registra a criação na auditoria ([provisionamento](ORGANIZATION_PROVISIONING.md)). O
 pedido é enviado uma vez: o formulário aceita um envio por vez e leva uma chave de idempotência que
-continua a mesma enquanto o conteúdo é o mesmo. Por isso esta é a única alteração em que um envio
-sem resposta é descrito como seguro para repetir ("Envie de novo, sem alterar os dados e sem sair
-desta página"): a segunda tentativa recebe a resposta da primeira, em vez de criar outra
-organização. Para quem ainda não participa de nenhuma organização o título é "Crie sua organização"
-e não existe "Cancelar", porque não há para onde voltar; no primeiro login na plataforma
-(`firstAccess`), o texto também dá as boas-vindas. Criada, a pessoa vai para a página da
-organização, que confirma com um aviso e tira a marca do endereço, para que uma recarga não o
-repita. A marca é só uma dica escrita num endereço, que qualquer pessoa pode digitar: o aviso
-afirma apenas o que a resposta do backend sustenta. Quem cria uma organização é proprietário dela,
-então a marca de criação na página de quem não é proprietário não confirma nada, e é retirada do
-mesmo jeito.
+continua a mesma enquanto o conteúdo é o mesmo. Quando a resposta se perde, a página procura na lista
+da pessoa uma organização com aquele identificador, que é único na plataforma: se ela apareceu, segue
+como um sucesso. Senão, orienta a enviar de novo sem alterar os dados e sem sair da página: a segunda
+tentativa recebe a resposta da primeira, em vez de criar outra organização. Dados diferentes seriam
+outro pedido, com outra chave: antes de enviá-los a página confere o que houve com o primeiro, e
+não envia nada se ele já criou a organização ou se não foi possível conferir. Para quem ainda não
+participa de nenhuma organização o título é "Crie sua organização" e não existe "Cancelar", porque
+não há para onde voltar; no primeiro login na plataforma (`firstAccess`), o texto também dá as
+boas-vindas. Criada, a pessoa vai para a página da organização, que confirma com um aviso e tira a
+marca do endereço, para que uma recarga não o repita. A marca é só uma dica escrita num endereço,
+que qualquer pessoa pode digitar: o aviso afirma apenas o que a resposta do backend sustenta. Quem
+cria uma organização é proprietário dela, então a marca de criação na página de quem não é
+proprietário não confirma nada, e é retirada do mesmo jeito.
 
 **Página da organização.** Confirma onde a pessoa está e o que pode fazer ali: nome, identificador
 e situação da organização, e o papel da pessoa com o que ele permite
@@ -513,11 +515,12 @@ em cookie; vive no endereço da aba, e por isso uma recarga o mantém.
   |---|---|---|
   | `invitation.not_found` | Não há convite para a conta: link incompleto ou convite de outro e-mail (o backend não distingue, e o texto também não) | Sai |
   | `invitation.not_pending` | Já aceito, cancelado ou vencido | Sai |
-  | `invitation.already_member` | A pessoa já participa; nada mudou | Sai |
+  | `invitation.already_member` | A pessoa já participa: a organização está na lista dela | Sai |
   | `invitation.inviter_not_authorized` | Quem convidou não pode mais conceder o papel | Sai |
   | `organization.membership_already_exists` | A participação foi registrada por outro pedido ao mesmo tempo | Sai |
   | `invitation.recipient_unverified` | O e-mail da conta ainda não foi confirmado no provedor | Fica |
   | `tenant.suspended`, `429`, `503` | Texto compartilhado (seção 5.1) | Fica |
+  | Sem resposta, `500` | A página lê de novo as organizações da pessoa. Se há exatamente uma nova, diz "Você já participa de …" e oferece abri-la, sem ir para lá sozinha: ela pode ter entrado por outro convite, aceito em outra aba. Senão, "Não foi possível confirmar o resultado da operação", com o link "Ver suas organizações" | Fica: um convite só pode ser usado uma vez |
 
   Quando o botão sai, entra "Ver suas organizações", que recebe o foco se o botão o tinha. Uma
   sessão que termina no momento do aceite é anunciada uma vez, pelo aviso de sessão (seção 5.3),
@@ -667,7 +670,8 @@ nenhuma dessas rotas aceita chave de idempotência. Por isso:
 | `403 authorization.permission_denied` | Texto compartilhado de falta de permissão (seção 5.1) | Idem |
 | `429 request.rate_limited` | "Muitas tentativas em pouco tempo", com os segundos a aguardar | Idem |
 | `403 tenant.suspended`, `404 tenant.not_found` | O estado da página muda (tabela acima) | Cancela o que está em curso e não pede mais nada à organização |
-| Sem resposta, `5xx` | "Não foi possível confirmar a ação", com a orientação de conferir antes de repetir | Lê as listas de novo: é assim que a pessoa descobre o que aconteceu |
+| Sem resposta, `500` | O que a leitura do estado real mostrou, ou "Não foi possível confirmar o resultado da operação" | Lê o papel em vigor, os convites ou as listas, e nunca envia de novo ([resultado desconhecido](#resultado-desconhecido-r-19)) |
+| `503 platform.dependency_unavailable` | "Serviço temporariamente indisponível": nada foi alterado | Lê as listas de novo |
 | `401` | O aviso de sessão encerrada (seção 5.3), uma vez | Nada é lido de novo: sem sessão nada mudou e nada pode ser lido. As listas ficam como estavam e o formulário aberto mantém o que foi digitado |
 
 Os textos das recusas dizem o que aconteceu e que nada foi alterado; nenhum afirma que a lista já
@@ -784,11 +788,11 @@ estar velhos. O botão é sempre oferecido a quem cria, e a recusa
 `409 entitlements.quota_exceeded` é explicada no diálogo, com o que foi digitado mantido: "O plano
 não tem vaga para outro projeto ativo", o que libera uma vaga e o limite do PRO, de 50 projetos
 ativos. Sobre o PRO, o proprietário lê também que a contratação ainda não está disponível; os demais
-papéis que criam projetos, quem o contrata. A rota não aceita chave de idempotência; por isso uma
-criação que termina sem
-resposta é dita como não confirmada, sem botão de repetir, e a lista é lida de novo quando o
-diálogo fecha, que é como a pessoa descobre se o projeto existe. Depois de criar, a lista e o uso
-são lidos de novo.
+papéis que criam projetos, quem o contrata. A rota não aceita chave de idempotência; por isso, quando
+a resposta de uma criação se perde, o diálogo procura na lista um projeto com o mesmo nome e diz o que
+encontrou, com a data e a hora, antes de a pessoa decidir se cria de novo
+([resultado desconhecido](#resultado-desconhecido-r-19)). Depois de criar, a lista e o uso são lidos de
+novo.
 
 **Página do projeto.** Nome, situação, datas de criação e de atualização, descrição (ou "Este
 projeto não tem descrição") e participantes. O caminho de volta para a lista fica acima do nome.
@@ -870,7 +874,7 @@ não recebe os nomes; a leitura dos nomes falhou). Uma falha dos nomes nunca der
 | `404 project.not_found` | O estado "projeto não encontrado" | Cancela o que está em curso e não pede mais nada do projeto |
 | `403 authorization.permission_denied` | "Seu papel não permite esta alteração", com a orientação de atualizar a página | Lê a página de novo |
 | `403 tenant.suspended`, `404 tenant.not_found` | O estado da organização | Como na seção 3.3 |
-| Sem resposta, `5xx` | "Não foi possível confirmar a ação" | Lê a página de novo: é assim que a pessoa descobre o que aconteceu |
+| Sem resposta, `500` | O que a leitura do projeto ou da lista mostrou, ou "Não foi possível confirmar o resultado da operação" | Lê o estado real e nunca envia de novo ([resultado desconhecido](#resultado-desconhecido-r-19)) |
 | `401` | O aviso de sessão encerrada (seção 5.3), uma vez | Nada é lido de novo, e o que foi digitado fica |
 
 **Leitor de tela.** O nome, a situação, as datas e a descrição ficam na região da página que anuncia
@@ -989,9 +993,9 @@ no mesmo diálogo, e só um segundo envio, feito pela pessoa, a substitui. Uma m
 do formulário também é dita: quem corrige o título precisa saber que a tarefa foi cancelada nesse
 meio-tempo.
 
-**Criar.** A tarefa nasce em "A fazer". A rota não aceita chave de idempotência; uma criação que
-termina sem resposta é dita como não confirmada, sem botão de repetir, e as tarefas são lidas de novo
-quando o diálogo fecha. Pelo mesmo motivo, um diálogo que está fechando não aceita mais nada: durante
+**Criar.** A tarefa nasce em "A fazer". A rota não aceita chave de idempotência; quando a resposta de
+uma criação se perde, o diálogo procura entre as tarefas da própria pessoa uma com o mesmo título, como
+na criação de projeto ([resultado desconhecido](#resultado-desconhecido-r-19)). Pelo mesmo motivo, um diálogo que está fechando não aceita mais nada: durante
 os 150 ms da animação, um segundo clique ou Enter criaria a segunda tarefa. A regra está no componente
 comum (`shared/components/dialog.js`) e protege também a criação de projeto. Quando os filtros em uso escondem a tarefa recém-criada, o aviso de sucesso
 diz isso.
@@ -1271,6 +1275,7 @@ projeto e da tarefa (seções 3.4 e 3.5):
 | Mesmo nome, ou só espaços a mais | A tela diz que nada mudou e não envia o pedido |
 | Nome com mais de 150 caracteres | O campo diz que passou do limite, e nada é cortado em silêncio. A contagem é a do backend: depois de normalizar os espaços, e um símbolo vale um caractere |
 | Nome recusado pela API | O erro aparece no campo, com o que foi digitado |
+| A resposta se perdeu | A organização é lida de novo. Se já tem o nome enviado, a alteração é dada como feita; se está na versão que a pessoa abriu, o diálogo diz que o nome não foi salvo até agora; se está em outra, mostra o nome atual sem atribuir a mudança a ninguém |
 
 Salvo o nome, ele muda em todos os lugares da página (título, cabeçalho, seletor e dados) sem recarregar,
 e a alteração aparece na auditoria. O nome em si não vai para a trilha.
@@ -1404,7 +1409,7 @@ JavaScript: a sessão é um cookie `HttpOnly`, e nada é gravado em `localStorag
 | Regra | Como é cumprida | Por quê |
 |---|---|---|
 | Nada é repetido sozinho | Nenhuma requisição é reenviada pelo cliente, nem leitura. Única exceção: depois de `403 auth.csrf_rejected` a sessão é lida de novo (o que emite o token atual) e a mesma requisição é enviada mais uma vez | A recusa de CSRF acontece num filtro, antes de qualquer controller: a alteração não foi executada, então repetir não a aplica duas vezes. Em qualquer outro caso, só a pessoa sabe se ainda quer a ação |
-| Alteração sem veredito | `ApiError.outcomeUnknown` é verdadeiro quando uma alteração termina sem resposta, com falha do servidor ou com sucesso ilegível. A mensagem manda conferir antes de repetir, e nenhum botão "tentar novamente" é oferecido. A exceção é o `503 platform.dependency_unavailable` da própria aplicação: é um veredito, e a pessoa pode repetir | Uma recusa (`4xx`) é um veredito: nada foi feito. Sem resposta, a alteração pode ter sido gravada. O contrato define o `503` da aplicação, em toda operação, como "nada foi alterado e o pedido pode ser repetido" (a transação não abriu ou foi desfeita); um `503` escrito por algo na frente da aplicação não traz esse código e continua sem veredito |
+| Alteração sem veredito | `ApiError.outcomeUnknown` é verdadeiro quando uma alteração termina sem resposta, com falha do servidor ou com sucesso ilegível. A tela lê o estado real e diz o que encontrou; nada é enviado de novo por ela ([resultado desconhecido](#resultado-desconhecido-r-19)). A exceção é o `503 platform.dependency_unavailable` da própria aplicação: é um veredito, e a pessoa pode repetir | Uma recusa (`4xx`) é um veredito: nada foi feito. Sem resposta, a alteração pode ter sido gravada. O contrato define o `503` da aplicação, em toda operação, como "nada foi alterado e o pedido pode ser repetido" (a transação não abriu ou foi desfeita), e desde o `R-19` a dúvida tem código próprio, `500 platform.outcome_unknown`; um `503` escrito por algo na frente da aplicação não traz esse código e continua sem veredito |
 | Espera limitada | 30 s por requisição (`DEFAULT_TIMEOUT_MS`), contados desde a obtenção do token CSRF até o fim da leitura do corpo | O servidor desiste muito antes (8 s de instrução no banco, 3 s por conexão); o limite existe para a conexão que emudece |
 | Cancelamento | Toda chamada aceita `signal`. Quem cancelou recebe o próprio cancelamento, nunca um erro de rede. `createLatestOnly` cancela a tarefa anterior e garante que ela não entregue resultado, mesmo que a resposta já tenha chegado | Busca, filtro e troca de página: a resposta de uma pergunta que ninguém mais faz não pode sobrescrever a atual |
 | Versão (`ETag` e `If-Match`) | `requestVersioned` devolve `{ value, etag }` e recusa resposta sem `ETag` forte; `ifMatch` só aceita uma tag forte, só em alteração, e a envia como recebeu | A API responde `412` a uma versão antiga e `428` à falta dela; a tag nunca é montada nem editada no navegador |
@@ -1429,11 +1434,47 @@ conhece melhor):
 | `429` | "Muitas tentativas em pouco tempo", com a espera que o servidor informou em `Retry-After` | Sim | Não |
 | `503` | "Serviço temporariamente indisponível" | Sim, também em alteração, quando a resposta é a da aplicação (`platform.dependency_unavailable`) | Sim |
 | Outro `5xx` ou resposta fora do contrato | "Algo deu errado do nosso lado" | Sim, em leitura | Sim, quando existe; sem ele, o texto não o menciona |
-| Alteração sem veredito | "Não foi possível confirmar a ação", com a orientação de conferir antes de repetir | Não | Sim, quando existe |
-| Alteração sem veredito, enviada com chave de idempotência | "Não recebemos a confirmação", com a orientação de enviar de novo sem alterar os dados | Sim: a pessoa envia o formulário de novo | Sim, quando existe |
+| Alteração sem veredito | "Não foi possível confirmar o resultado da operação", com a orientação de consultar a situação atual. A tela troca o texto pelo que a leitura do estado real mostrar | Não; a leitura pode ser refeita por "Verificar de novo" | Sim, quando existe |
+| Alteração sem veredito, enviada com chave de idempotência | O mesmo título, com a orientação de enviar de novo sem alterar os dados | Sim: a pessoa envia o formulário de novo | Sim, quando existe |
 
 Uma recusa a `HEAD` não tem corpo, e portanto não tem código: ela é descrita pelo status, com os
 textos da tabela (`client.refusal_without_body`), em vez de cair em "resposta fora do contrato".
+
+#### Resultado desconhecido (`R-19`)
+
+Uma alteração pode ser confirmada no servidor e a resposta se perder: a conexão caiu, o tempo esgotou, ou
+a própria aplicação não recebeu do banco a confirmação do `COMMIT` (`500 platform.outcome_unknown`,
+[catálogo de erros](../api/ERROR_CATALOG.md), seção 3). Um sucesso ilegível, inclusive um `200` ou `201`
+sem corpo, é o mesmo caso. A tela então não sabe se algo mudou, e segue cinco regras:
+
+1. **Não afirma** que algo mudou nem que nada mudou.
+2. **Não envia de novo.** A única coisa que ela repete é a leitura, que não altera nada.
+3. **Lê o estado real**, com prazo de 10 s (`readRealState`, em `shared/api/unknown-outcome.js`), e diz o
+   que ele mostra.
+4. **Mantém o que foi digitado** e diz se repetir aquela operação é seguro.
+5. **Não esquece a dúvida.** Uma recusa que venha depois não a apaga, porque fala do segundo pedido e
+   não do primeiro: entra como uma linha a mais ("O novo pedido não foi aceito"), e o código de suporte
+   continua a ser o do pedido sem resposta. Só um sucesso, uma prova pela leitura ou fechar o diálogo
+   a encerra.
+
+| Operação | O que a tela lê | Quando a leitura prova | Quando não prova |
+|---|---|---|---|
+| Criar organização | As organizações da pessoa | Há uma nova com o identificador pedido, que é único: segue como um sucesso | Orienta a enviar de novo sem alterar os dados: a mesma `Idempotency-Key` devolve a organização já criada. Com dados diferentes, confere a primeira antes de enviar |
+| Alterar organização, projeto ou tarefa | O recurso | A versão atual tem tudo o que foi **enviado**, mesmo que o formulário já tenha outra coisa: segue como um sucesso | Está na versão aberta: "não foi salva até agora". Está em outra: mostra o que mudou, sem dizer quem mudou, que pode ter sido a própria pessoa. Repetir é seguro: a versão é conferida |
+| Mudar a situação de uma tarefa | A tarefa | Está na situação pedida: segue como um sucesso | Diz que a situação pode ter mudado ou não. Repetir é seguro: a versão é conferida |
+| Arquivar projeto | O projeto, com o botão ainda ocupado | Está arquivado: segue como um sucesso | "Não foi arquivado até agora". Repetir é seguro |
+| Criar projeto | Os 100 projetos mais recentes | Nada é provado: um projeto com o mesmo nome é mostrado com data e hora, e a pessoa decide | Diz que ele ainda não aparece. **Repetir pode criar um segundo** |
+| Criar tarefa | As 100 tarefas mais recentes do projeto | Idem, só entre as tarefas da própria pessoa | Idem |
+| Criar convite | Os 100 convites mais recentes | Há um convite pendente para o e-mail, mas o link se perdeu com a resposta: a tela orienta a revogar e criar outro | Repetir é seguro: o segundo é recusado |
+| Alterar papel | O papel em vigor da pessoa | É o papel enviado, e ainda o escolhido: segue como um sucesso | É o de antes: "não foi alterado até agora". É outro: diz qual é, sem dizer quem o mudou. Repetir é seguro |
+| Aceitar convite | As organizações da pessoa | Nada é provado: havendo exatamente uma nova, a página diz que a pessoa já participa dela e oferece abri-la | Repetir é seguro: um convite só é usado uma vez |
+| Remover membro, revogar convite, incluir ou retirar participante | As listas da página | A lista mostra | Um aviso pede para conferir na lista. Repetir é seguro |
+| Sair | Nada | — | Diz que a sessão pode continuar ativa e mantém o botão |
+
+"Até agora" é parte do texto de propósito: o pedido ainda pode estar a caminho do servidor quando a
+leitura termina. Quando nem a leitura funciona, o formulário oferece "Verificar de novo", que só lê. A
+contratação do PRO segue a mesma regra pela `Idempotency-Key`, e a tela dela é a do `WEB-09`
+([pagamentos](PAYMENTS.md), seção 2.2).
 
 ### 5.2 Organização, listas e versões
 
@@ -1513,10 +1554,10 @@ alguém volta para a aba; uma aba em segundo plano não mantém a sessão viva.
   </tr>
 </table>
 
-Uma alteração que termina sem confirmação é dita como tal, sem botão de tentar de novo
-(seção 5.1):
+Uma alteração que termina sem confirmação é dita como tal, sem afirmar que algo mudou ou não
+([resultado desconhecido](#resultado-desconhecido-r-19)):
 
-<img src="../assets/screenshots/web-form-unknown-outcome.light.png" width="760" alt="Formulário da página de referência depois de um envio sem resposta: alerta 'Não foi possível confirmar a ação', com o texto 'Não recebemos a confirmação do servidor, então não sabemos se a alteração foi salva. Atualize a página e confira antes de tentar de novo', e o campo 'Nome do projeto' ainda preenchido com 'Atlas'.">
+<img src="../assets/screenshots/web-form-unknown-outcome.light.png" width="760" alt="Formulário da página de referência depois de um envio sem resposta: alerta 'Não foi possível confirmar o resultado da operação', com o texto 'Não recebemos a confirmação do servidor: a alteração pode ter sido salva ou não. Consulte a situação atual antes de tentar novamente.', e o campo 'Nome do projeto' ainda preenchido com 'Atlas'.">
 
 As três capturas são da página de referência do Design System, com respostas simuladas; a origem
 está na [política de capturas](../assets/screenshots/README.md).
@@ -1674,10 +1715,11 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
 - O estado "acima do limite" (um período PRO que termina com mais projetos ativos do que o FREE
   permite) não foi reproduzido contra a aplicação real, porque exigiria esperar os 30 dias do período.
   Está coberto com resposta simulada, nos testes de módulo do cartão e nos testes do backend.
-- Uma criação de projeto que termina sem resposta não pode ser repetida com segurança: a rota não
-  aceita chave de idempotência. A tela diz que não foi possível confirmar e lê a lista de novo;
-  repetir às cegas poderia criar dois projetos e consumir duas vagas do plano. Fica como extensão
-  a decidir no backend.
+- Uma criação de projeto ou de tarefa que termina sem resposta não pode ser repetida com segurança: as
+  rotas não aceitam chave de idempotência. A tela procura o item na lista antes de a pessoa decidir, o
+  que reduz o risco e não o elimina: nomes repetidos são aceitos, e o pedido pode terminar depois da
+  leitura. Aceitar `Idempotency-Key` nas duas rotas fecharia o caso e muda o contrato: é uma extensão
+  proposta, pendente de aprovação.
 - O Nexus não envia e-mail: quem convida entrega o link, que a tela mostra uma única vez. Um link
   perdido não é recuperável (o backend guarda só o hash do token); a saída é revogar o convite e
   criar outro, e a tela diz isso.
@@ -1752,10 +1794,9 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
   por segurança. Voltar ao endereço de origem exigiria uma lista fechada de destinos no backend;
   não foi feito nesta entrega, porque nenhuma jornada entregue depende disso (o convite usa a
   outra aba).
-- A repetição de uma alteração depois de um `503` da aplicação se apoia na frase do contrato ("nada
-  foi alterado"). Uma falha de conexão durante o `COMMIT` também sai como `503`, e nesse caso a
-  alteração pode ter sido gravada: risco `R-19` do [checklist](../PROJECT_CHECKLIST.md), com a
-  correção proposta no backend.
+- A busca do convite, do projeto e da tarefa depois de uma resposta perdida lê só os 100 itens mais
+  recentes, e a do papel de um membro, no máximo dez páginas de 100. Quando o que se procura não está
+  ali, a tela diz que não sabe.
 - O aviso de sessão só enxerga diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap,
   porque os acompanha pelos eventos deles. Uma sobreposição feita de outro modo receberia o
   diálogo de sessão por cima; a diretriz de frontend proíbe esse outro modo.

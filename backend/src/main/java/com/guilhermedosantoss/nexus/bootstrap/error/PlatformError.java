@@ -4,15 +4,15 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import org.springframework.http.HttpStatusCode;
 
 /**
- * Failures detected by the platform itself, before or outside any use case: HTTP transport, request
- * validation, authentication, authorization at the HTTP edge and infrastructure.
+ * Falhas percebidas pela própria plataforma, antes ou fora de qualquer caso de uso: transporte
+ * HTTP, validação da requisição, autenticação, autorização na borda HTTP e infraestrutura.
  *
- * <p>Each constant fixes the code and the text the caller receives. The texts are written here
- * instead of being taken from framework exceptions for two reasons: framework messages change
- * between versions, which would silently change the contract, and some of them echo request content
- * or internal class names.
+ * <p>Cada constante fixa o código e o texto que o cliente recebe. Os textos são escritos aqui, e
+ * não tirados das exceções do framework, por dois motivos: as mensagens do framework mudam entre
+ * versões, o que mudaria o contrato em silêncio, e algumas repetem conteúdo da requisição ou nomes
+ * internos de classes.
  *
- * <p>Business failures are not listed here: each module declares its own codes by extending {@code
+ * <p>As falhas de negócio não estão aqui: cada módulo declara os próprios códigos estendendo {@code
  * NexusException}.
  */
 enum PlatformError {
@@ -82,6 +82,11 @@ enum PlatformError {
       ProblemType.INTERNAL_ERROR,
       "platform.internal_error",
       "An unexpected error occurred. Quote the correlation id when contacting support."),
+  OUTCOME_UNKNOWN(
+      ProblemType.OUTCOME_UNKNOWN,
+      "platform.outcome_unknown",
+      "The server could not confirm whether the change was saved. Check the current state before"
+          + " repeating the request."),
   DEPENDENCY_UNAVAILABLE(
       ProblemType.SERVICE_UNAVAILABLE,
       "platform.dependency_unavailable",
@@ -98,12 +103,12 @@ enum PlatformError {
   }
 
   /**
-   * Platform error that represents a bare status code, used when the framework or the servlet
-   * container rejected the request and reported nothing but the status.
+   * Erro da plataforma que representa um status sem mais nada, usado quando o framework ou o
+   * container recusou a requisição e só informou o status.
    *
-   * <p>Any server error collapses into {@link #INTERNAL_ERROR}, except 503, which tells the caller
-   * that retrying is worthwhile. A client error without a specific entry is reported as {@link
-   * #REQUEST_REJECTED}; the caller of this method keeps the original status in that case.
+   * <p>Todo erro do servidor vira {@link #INTERNAL_ERROR}, menos o 503, que diz ao cliente que vale
+   * a pena repetir. Um erro do cliente sem entrada própria é relatado como {@link
+   * #REQUEST_REJECTED}; quem chama este método mantém o status original nesse caso.
    */
   static PlatformError ofStatus(HttpStatusCode status) {
     return switch (status.value()) {

@@ -1,7 +1,7 @@
 /**
- * The single HTTP client: same origin, CSRF token on state-changing requests only, one error type
- * for every failure, a bounded wait, conditional and idempotent requests, the single repetition
- * after a CSRF refusal and the announcement of a lost session.
+ * O único cliente HTTP: mesma origem, token de CSRF só no que altera, um tipo de erro para toda
+ * falha, espera com limite, requisições condicionais e idempotentes, a única repetição, depois de
+ * uma recusa de CSRF, e o aviso de sessão perdida.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -27,20 +27,20 @@ const json = (body, status = 200, headers = {}) =>
     headers: { 'Content-Type': 'application/json', ...headers },
   });
 
-/** A Problem Details answer as the backend writes it. */
+/** Uma resposta Problem Details como o backend a escreve. */
 const problem = (status, code, headers = {}) =>
   new Response(JSON.stringify({ status, code }), {
     status,
     headers: { 'Content-Type': 'application/problem+json', ...headers },
   });
 
-/** A fetch that never answers: it ends the way the real one does, when its signal aborts. */
+/** Um fetch que nunca responde: termina como o de verdade, quando o sinal dele é abortado. */
 const hanging = (_path, { signal }) =>
   new Promise((_resolve, reject) => {
     signal.addEventListener('abort', () => reject(signal.reason), { once: true });
   });
 
-/** Expires every cookie of the test document. */
+/** Vence todos os cookies do documento de teste. */
 function clearCookies() {
   for (const pair of document.cookie.split(';')) {
     const name = pair.split('=')[0].trim();
@@ -149,7 +149,8 @@ describe('send', () => {
   });
 
   it('answers null to HEAD, whose answer never has a body to read', async () => {
-    // What a server answers to HEAD: the headers of the GET, `Content-Type` included, and no body.
+    // O que um servidor responde a HEAD: os cabeçalhos do GET, inclusive `Content-Type`, e nenhum
+    // corpo.
     fetch.mockResolvedValue(
       new Response(null, { status: 200, headers: { 'Content-Type': 'application/json' } }),
     );
@@ -186,8 +187,9 @@ describe('send', () => {
     });
   });
 
-  // The last three start with a single slash and still resolve to another host: the browser
-  // reads a backslash as a slash and drops tabs and line breaks before resolving.
+  // Os três últimos começam com uma barra só e mesmo assim levam a outro host: o navegador lê a
+  // barra invertida como barra e descarta tabulações e quebras de linha antes de resolver o
+  // endereço.
   it.each([
     'https://attacker.example/app/api/v1/session',
     '//attacker.example/x',
@@ -390,7 +392,7 @@ describe('conditional and idempotent requests', () => {
 
   it('sends the key of the intent as Idempotency-Key', async () => {
     fetch.mockResolvedValue(json({}, 201));
-    // A key as the interface makes them, so the client is proven with the format it will get.
+    // Uma chave como a interface as faz, para o cliente ser provado com o formato que vai receber.
     const idempotencyKey = newIdempotencyKey();
 
     await send('/app/api/v1/organizations', { method: 'POST', body: {}, idempotencyKey });
@@ -416,7 +418,7 @@ describe('CSRF refusal', () => {
     document.cookie = 'XSRF-TOKEN=stale; path=/';
   });
 
-  /** A backend that refuses the first token and issues another on the session read. */
+  /** Um backend que recusa o primeiro token e emite outro na leitura da sessão. */
   function backendThatRenewsTheToken(answerOfTheRepetition) {
     let changes = 0;
     fetch.mockImplementation(async (path) => {
@@ -496,6 +498,11 @@ describe('outcome of a change', () => {
     ['failed on the server', async () => problem(500, 'platform.internal_error')],
     ['was answered by a gateway', async () => new Response('<html>', { status: 502 })],
     ['succeeded with a body that cannot be read', async () => new Response('<html>')],
+    [
+      // Um 201 cortado no caminho: o contrato promete um corpo, e só o 204 vem sem ele.
+      'succeeded with nothing where the contract promises a body',
+      async () => new Response(null, { status: 201, headers: { 'Content-Length': '0' } }),
+    ],
   ])('is unknown when the change %s', async (_case, answer) => {
     fetch.mockImplementation(answer);
 

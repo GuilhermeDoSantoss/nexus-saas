@@ -1,7 +1,7 @@
 /**
- * The change of state of a task: on which version it is made, and what happens when the task had
- * already changed. The rule under test is one: a change that was not made is never made again
- * without the person having seen the task as it is now.
+ * A mudança de situação de uma tarefa: sobre qual versão ela é feita, e o que acontece quando a
+ * tarefa já tinha mudado ou quando a resposta se perde. A regra em teste é uma: uma mudança nunca é
+ * enviada de novo sem que a pessoa tenha visto a tarefa como está agora.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';
@@ -28,7 +28,7 @@ const problem = (status, code) =>
     headers: { 'Content-Type': 'application/problem+json' },
   });
 
-/** Everything that was asked, as `METHOD If-Match body`. */
+/** Tudo o que foi pedido, como `MÉTODO If-Match corpo`. */
 const asked = () =>
   fetch.mock.calls.map(([, { method, headers, body }]) =>
     [method, new Headers(headers).get('If-Match'), body].filter(Boolean).join(' '),
@@ -101,13 +101,30 @@ describe('moveTask', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('lets a lost answer through: whether the change was made is not known', async () => {
-    fetch.mockRejectedValueOnce(new TypeError('connection reset'));
+  it('reads the task after a lost answer, and counts the change as made when it is there', async () => {
+    fetch
+      .mockRejectedValueOnce(new TypeError('connection reset'))
+      .mockResolvedValueOnce(answer('IN_PROGRESS', '"4"'));
 
     await expect(
       moveTask(scope, PORTAL, { task: task('TODO'), etag: '"3"', to: 'IN_PROGRESS' }),
-    ).rejects.toMatchObject({ name: 'ApiError' });
-    expect(fetch).toHaveBeenCalledTimes(1);
+    ).resolves.toMatchObject({ moved: true, value: task('IN_PROGRESS'), etag: '"4"' });
+
+    // Uma alteração e uma leitura: a mudança nunca é enviada outra vez.
+    expect(asked()).toEqual(['PATCH "3" {"status":"IN_PROGRESS"}', 'GET']);
+  });
+
+  it.each([
+    ['is still where it was', () => Promise.resolve(answer('TODO', '"3"'))],
+    ['is somewhere else', () => Promise.resolve(answer('BLOCKED', '"7"'))],
+    ['cannot be read either', () => Promise.reject(new TypeError('connection reset'))],
+  ])('lets a lost answer through, as unknown, when the task %s', async (_, reading) => {
+    fetch.mockRejectedValueOnce(new TypeError('connection reset')).mockImplementationOnce(reading);
+
+    await expect(
+      moveTask(scope, PORTAL, { task: task('TODO'), etag: '"3"', to: 'IN_PROGRESS' }),
+    ).rejects.toMatchObject({ name: 'ApiError', outcomeUnknown: true });
+    expect(asked()).toEqual(['PATCH "3" {"status":"IN_PROGRESS"}', 'GET']);
   });
 });
 
@@ -124,15 +141,18 @@ describe('describeSuperseded', () => {
     const { variant, message } = describeSuperseded(task('IN_PROGRESS'), task('BLOCKED'), 'DONE');
 
     expect(variant).toBe('danger');
-    expect(message).toContain('a situação agora é “Bloqueada”');
+    expect(message).toContain('A situação agora é “Bloqueada”');
     expect(message).toContain('não foi aplicado');
+    // Pode ter sido a própria pessoa, por um pedido cuja resposta se perdeu.
+    expect(message).not.toContain('Outra pessoa');
   });
 
   it('says that something else changed when the state is the same', () => {
     const { variant, message } = describeSuperseded(task('TODO'), task('TODO'), 'IN_PROGRESS');
 
     expect(variant).toBe('danger');
-    expect(message).toContain('A situação não foi mudada');
+    expect(message).toContain('A situação continua a mesma');
+    expect(message).not.toContain('Outra pessoa');
   });
 });
 
@@ -160,7 +180,7 @@ describe('confirmMove', () => {
     const back = [...modal.querySelectorAll('button')].find(
       ({ textContent }) => textContent === 'Voltar',
     );
-    // Two buttons that say "cancelar" would leave the person guessing which one cancels what.
+    // Dois botões que dizem "cancelar" deixariam a pessoa adivinhando qual cancela o quê.
     expect(document.activeElement).toBe(back);
     back.click();
 

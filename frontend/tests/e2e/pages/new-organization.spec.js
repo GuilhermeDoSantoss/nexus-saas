@@ -1,6 +1,6 @@
 /**
- * Creation of an organization (`/new-organization`): what is sent, what each refusal looks like,
- * and what protects the person from creating two. The backend answers are simulated
+ * Criação de uma organização (`/new-organization`): o que é enviado, como cada recusa aparece, e o
+ * que protege a pessoa de criar duas. As respostas do backend são simuladas
  * (tests/e2e/support/backend.js).
  */
 import { expect, test } from '@playwright/test';
@@ -20,7 +20,7 @@ import {
 import { watchConsole } from '../support/console.js';
 import { emptySummaryOf, simulateOverview } from '../support/overview.js';
 
-/** The organization the scenarios create, and the answer of the backend for it. */
+/** A organização que os cenários criam, e a resposta do backend para ela. */
 const CREATED = {
   id: '5c1e7a90-2b3d-4f6a-8e9b-0a1c2d3e4f5a',
   name: 'Oficina Boreal',
@@ -28,12 +28,12 @@ const CREATED = {
 };
 
 /**
- * Answers the creation and records each request that reached it.
+ * Responde a criação e registra cada requisição que chegou a ela.
  *
  * @param {import('@playwright/test').Page} page
  * @param {(request: import('@playwright/test').Request, index: number) => object | 'abort'} answer
- *   what `route.fulfill` receives for each request, or 'abort' to drop the connection
- * @returns {Promise<import('@playwright/test').Request[]>} the requests, as they arrive
+ *   o que `route.fulfill` recebe em cada requisição, ou 'abort' para derrubar a conexão
+ * @returns {Promise<import('@playwright/test').Request[]>} as requisições, conforme chegam
  */
 async function answerCreation(page, answer) {
   const requests = [];
@@ -51,9 +51,9 @@ async function answerCreation(page, answer) {
 const created = () => ({ status: 201, json: CREATED });
 
 /**
- * The backend once the organization exists: the page that opens after the creation finds it in
- * the person's list, as its owner, with nothing in it yet. The form still reads the list the test
- * gave, from before the creation.
+ * O backend depois que a organização existe: a página que abre após a criação a encontra na lista
+ * da pessoa, que é proprietária dela, ainda sem nada dentro. O formulário continua lendo a lista
+ * que o teste deu, de antes da criação.
  *
  * @param {import('@playwright/test').Page} page
  * @returns {Promise<void>}
@@ -70,13 +70,13 @@ async function answerCreated(page) {
 }
 
 /**
- * The message of the error of a field, read where the form writes it.
+ * A mensagem do erro de um campo, lida onde o formulário a escreve.
  *
- * The accessible description of a field joins its help text and its error; an assertion on the
- * description passes on the help alone when the two share words.
+ * A descrição acessível de um campo junta o texto de ajuda e o erro; uma verificação sobre a
+ * descrição passa só com a ajuda quando os dois têm palavras em comum.
  *
  * @param {import('@playwright/test').Page} page
- * @param {string} field the `name` of the field
+ * @param {string} field o `name` do campo
  * @returns {import('@playwright/test').Locator}
  */
 const fieldError = (page, field) => page.locator(`.invalid-feedback[id$="-${field}-error"]`);
@@ -148,7 +148,7 @@ test.describe('new organization page', () => {
     await name.fill('Ação & Reação Consultoria');
     await expect(slug).toHaveValue('acao');
 
-    // Cleared by hand, it follows the name again.
+    // Apagado à mão, ele volta a acompanhar o nome.
     await slug.fill('');
     await name.fill('Reação');
     await expect(slug).toHaveValue('reacao');
@@ -163,13 +163,13 @@ test.describe('new organization page', () => {
     const name = page.getByLabel('Nome da organização');
     await page.getByLabel('Identificador').fill('oficina-boreal');
 
-    // 151 letters: one more than the backend takes.
+    // 151 letras: uma a mais do que o backend aceita.
     await name.fill('a'.repeat(151));
     await page.getByRole('button', { name: 'Criar organização' }).click();
     await expect(fieldError(page, 'name')).toHaveText('Use até 150 caracteres no nome.');
     expect(creations).toHaveLength(0);
 
-    // 150 once the run of spaces counts as one, which is how the backend stores it: sent.
+    // 150 quando a sequência de espaços conta como um, que é como o backend o guarda: enviado.
     await name.fill(`${'a'.repeat(75)}    ${'b'.repeat(74)}`);
     await page.getByRole('button', { name: 'Criar organização' }).click();
     await expect.poll(() => creations.length).toBe(1);
@@ -226,7 +226,7 @@ test.describe('new organization page', () => {
     await expect(page).toHaveURL('/new-organization');
     await expect(page.getByRole('button', { name: 'Criar organização' })).toBeEnabled();
 
-    // Another identifier is another request: it carries a key of its own.
+    // Outro identificador é outro pedido: leva uma chave própria.
     await slug.fill('oficina-boreal');
     await expect(slug).not.toHaveAttribute('aria-invalid');
     await page.getByRole('button', { name: 'Criar organização' }).click();
@@ -281,7 +281,7 @@ test.describe('new organization page', () => {
     await page.getByRole('button', { name: 'Criar organização' }).click();
 
     const alert = page.getByRole('alert');
-    await expect(alert).toContainText('Não recebemos a confirmação');
+    await expect(alert).toContainText('Não foi possível confirmar o resultado da operação');
     await expect(alert).toContainText('Envie de novo, sem alterar os dados');
     await expect(page.getByLabel('Nome da organização')).toHaveValue('Oficina Boreal');
     await expect(page.getByLabel('Identificador')).toHaveValue('oficina-boreal');
@@ -294,6 +294,119 @@ test.describe('new organization page', () => {
       creations[0].headers()['idempotency-key'],
     );
     expect(creations[1].postDataJSON()).toEqual(creations[0].postDataJSON());
+  });
+
+  test.describe('when the answer never arrived', () => {
+    const submit = (page) => page.getByRole('button', { name: 'Criar organização' }).click();
+    const alert = (page) => page.getByRole('alert');
+
+    /**
+     * Preenche e envia a criação a um servidor que perde a primeira resposta.
+     *
+     * @param {import('@playwright/test').Page} page
+     * @param {{ applied: boolean, readable?: boolean, owned?: object[] }} options se a organização
+     *   foi gravada, se a lista da pessoa pode ser lida depois do envio, e as que ela já tinha
+     * @returns {Promise<{ creations: import('@playwright/test').Request[], list: { readable:
+     *   boolean } }>} as criações enviadas, e a lista, que o teste pode voltar a deixar ler
+     */
+    async function loseCreation(page, { applied, readable = true, owned = [] }) {
+      await signedInWith(page, { organizations: owned });
+      const list = { readable, items: [] };
+      await page.route('**/app/api/v1/organizations', (route) => {
+        if (route.request().method() !== 'GET' || creations.length === 0) {
+          return route.fallback();
+        }
+        return route.fulfill(
+          list.readable
+            ? { json: { items: list.items } }
+            : problem(503, 'platform.dependency_unavailable'),
+        );
+      });
+      const creations = await answerCreation(page, (_, index) => {
+        if (index > 0) {
+          return created();
+        }
+        list.items = applied ? [...owned, { ...CREATED, status: 'ACTIVE', role: 'OWNER' }] : owned;
+        return 'abort';
+      });
+      await answerCreated(page);
+      await page.goto('/new-organization');
+      await page.getByLabel('Nome da organização').fill('Oficina Boreal');
+      await submit(page);
+      return { creations, list };
+    }
+
+    test('opens the organization when the list already has it, without asking again', async ({
+      page,
+    }) => {
+      const { creations } = await loseCreation(page, { applied: true });
+
+      await expect(page).toHaveURL(`/overview?organization=${CREATED.id}`);
+      expect(creations).toHaveLength(1);
+    });
+
+    test('does not take for the new one an organization the person already had', async ({
+      page,
+    }) => {
+      const owned = [{ ...CREATED, name: 'Oficina antiga', status: 'ACTIVE', role: 'OWNER' }];
+      const { creations } = await loseCreation(page, { applied: false, owned });
+
+      await expect(alert(page)).toContainText('Envie de novo, sem alterar os dados');
+      await expect(page).toHaveURL('/new-organization');
+      expect(creations).toHaveLength(1);
+    });
+
+    test('sends no other data before saying that the first organization exists', async ({
+      page,
+    }) => {
+      const { creations, list } = await loseCreation(page, { applied: true, readable: false });
+      await expect(alert(page)).toContainText('Envie de novo, sem alterar os dados');
+
+      await page.getByLabel('Nome da organização').fill('Oficina Austral');
+      list.readable = true;
+      await submit(page);
+
+      await expect(alert(page)).toContainText('A organização do seu pedido anterior foi criada');
+      await expect(alert(page)).toContainText('“Oficina Boreal” já é sua');
+      await expect(page.getByLabel('Nome da organização')).toHaveValue('Oficina Austral');
+      await expectAccessible(page);
+      expect(creations).toHaveLength(1);
+
+      await page.getByRole('button', { name: 'Abrir organização' }).click();
+      await expect(page).toHaveURL(`/overview?organization=${CREATED.id}`);
+      expect(creations).toHaveLength(1);
+    });
+
+    test('sends no other data while the list cannot tell', async ({ page }) => {
+      const { creations } = await loseCreation(page, { applied: true, readable: false });
+      await expect(alert(page)).toContainText('Envie de novo, sem alterar os dados');
+
+      await page.getByLabel('Nome da organização').fill('Oficina Austral');
+      await submit(page);
+
+      await expect(alert(page)).toContainText('Os dados de agora não foram enviados');
+      await expect(page.getByLabel('Nome da organização')).toHaveValue('Oficina Austral');
+      expect(creations).toHaveLength(1);
+    });
+
+    test('sends the new data, as another request, when the first was not carried out', async ({
+      page,
+    }) => {
+      const { creations } = await loseCreation(page, { applied: false });
+      await expect(alert(page)).toContainText('Envie de novo, sem alterar os dados');
+
+      await page.getByLabel('Nome da organização').fill('Oficina Austral');
+      await submit(page);
+
+      await expect(page).toHaveURL(`/overview?organization=${CREATED.id}`);
+      expect(creations.map((request) => request.postDataJSON().name)).toEqual([
+        'Oficina Boreal',
+        'Oficina Austral',
+      ]);
+      expect(creations[1].headers()['idempotency-key']).not.toBe(
+        creations[0].headers()['idempotency-key'],
+      );
+    });
   });
 
   test('says how long to wait when the creation limit was reached', async ({ page }) => {
@@ -323,7 +436,7 @@ test.describe('new organization page', () => {
 
     await page.getByRole('button', { name: 'Criar organização' }).click();
     await expect(name).toHaveAttribute('aria-invalid', 'true');
-    // The refusal covers a name that is too long and one with characters nobody sees.
+    // A recusa cobre um nome longo demais e um com caracteres que ninguém vê.
     await expect(fieldError(page, 'name')).toHaveText(
       'O nome precisa ter até 150 caracteres e não pode ter caracteres de controle. Se ele foi colado, digite-o de novo.',
     );
@@ -332,8 +445,8 @@ test.describe('new organization page', () => {
     code = 'organization.invalid_slug';
     await page.getByRole('button', { name: 'Criar organização' }).click();
     await expect(slug).toHaveAttribute('aria-invalid', 'true');
-    // The help of the field starts with the same rule, so the description alone proves nothing:
-    // the message of the error is read where it is written.
+    // A ajuda do campo começa com a mesma regra, então a descrição sozinha não prova nada: a
+    // mensagem do erro é lida onde é escrita.
     await expect(fieldError(page, 'slug')).toHaveText(/^Use de 3 a 63 caracteres/);
   });
 
@@ -362,7 +475,7 @@ test.describe('new organization page', () => {
     await page.goto('/new-organization');
     await expect(page.getByLabel('Nome da organização')).toBeVisible();
 
-    // Nothing takes the focus on load: a screen reader starts at the top of the page.
+    // Nada toma o foco ao carregar: um leitor de tela começa no topo da página.
     expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BODY');
     await page.getByLabel('Nome da organização').focus();
     await page.keyboard.type('Oficina Boreal');
@@ -417,7 +530,9 @@ test.describe('new organization page', () => {
 
     await page.getByLabel('Nome da organização').fill('Oficina Boreal');
     await page.getByRole('button', { name: 'Criar organização' }).click();
-    await expect(page.getByRole('alert')).toContainText('Não recebemos a confirmação');
+    await expect(page.getByRole('alert')).toContainText(
+      'Não foi possível confirmar o resultado da operação',
+    );
     await expectAccessible(page);
   });
 });

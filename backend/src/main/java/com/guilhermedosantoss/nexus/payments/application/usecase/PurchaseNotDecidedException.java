@@ -10,9 +10,11 @@ import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
  *
  * <p>Existe porque a resposta geral para um banco indisponível diz que nada foi alterado, e a
  * interface conta com isso para oferecer a repetição. Aqui seria falso: a consulta pode ter
- * confirmado o pagamento anterior e ativado o PRO, ou tê-lo encerrado. O que se pode afirmar é que
- * esta requisição não cobrou nada. Repeti-la com a mesma chave é seguro e mostra o estado atual.
- * Respondida como {@code 503}; a causa vai para o log com o identificador de correlação.
+ * confirmado o pagamento anterior e ativado o PRO, ou tê-lo encerrado. Se foi a confirmação da nova
+ * compra que ficou sem resposta (R-19), ela pode até estar guardada, sem cobrança. O que se pode
+ * afirmar é que esta requisição não cobrou nada. Repeti-la com a mesma chave é seguro e mostra o
+ * estado atual. Respondida como {@code 503}; a causa vai para o log com o identificador de
+ * correlação.
  */
 public final class PurchaseNotDecidedException extends NexusException {
 

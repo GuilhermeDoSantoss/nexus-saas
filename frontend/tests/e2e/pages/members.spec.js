@@ -1,11 +1,13 @@
 /**
- * The members and invitations of one organization (`/members?organization=<id>`): what each role
- * is offered, the two lists with their states, and every change the page makes, with the refusals
- * the contract defines. The backend is simulated and keeps state between requests
- * (tests/e2e/support/people.js), so a list read after a change shows that change.
+ * Os membros e os convites de uma organização (`/members?organization=<id>`): o que cada papel
+ * recebe, as duas listas com os seus estados, e toda alteração que a página faz, com as recusas que
+ * o contrato define. O backend é simulado e guarda estado entre as requisições
+ * (tests/e2e/support/people.js), então uma lista lida depois de uma alteração mostra essa
+ * alteração.
  *
- * What these tests cannot prove is that the backend applies the rules the screen describes; that
- * is proven by the backend's own suites and, end to end, by tests/e2e/runtime/members.spec.js.
+ * O que estes testes não provam é que o backend aplica as regras que a tela descreve; isso é
+ * provado pelas suítes do próprio backend e, de ponta a ponta, por
+ * tests/e2e/runtime/members.spec.js.
  */
 import { expectAccessible } from '../support/accessibility.js';
 import {
@@ -39,28 +41,28 @@ import { expect, test } from '../support/test.js';
 
 const MEMBERS = `/members?organization=${AURORA.id}`;
 
-/** The names of the people in the list on screen, in order. */
+/** Os nomes das pessoas da lista na tela, em ordem. */
 const namesIn = (list) => list.locator('.nx-people__name > span:first-child').allTextContents();
 
-/** The entry of one person or one invitation. */
+/** O item de uma pessoa ou de um convite. */
 const entry = (list, text) => list.getByRole('listitem').filter({ hasText: text });
 
 /**
- * Opens the page as the signed-in person with a role in the organization of the tests.
+ * Abre a página como quem está com a sessão aberta, com um papel na organização dos testes.
  *
  * @param {import('@playwright/test').Page} page
  * @param {object} [options]
- * @param {string} [options.role] the role of the signed-in person
- * @param {object} [options.state] the members and invitations of the simulated backend
- * @returns {Promise<Awaited<ReturnType<typeof simulatePeople>>>} the simulated backend
+ * @param {string} [options.role] o papel de quem está com a sessão aberta
+ * @param {object} [options.state] os membros e os convites do backend simulado
+ * @returns {Promise<Awaited<ReturnType<typeof simulatePeople>>>} o backend simulado
  */
 async function openAs(page, { role = 'OWNER', state = {} } = {}) {
   await signedInWith(page, { organizations: [{ ...AURORA, role }, LUME, VERTICE] });
   const people = await simulatePeople(page, AURORA.id, { members: members(role), ...state });
   await page.goto(MEMBERS);
   await expect(page.getByRole('heading', { level: 1, name: 'Membros' })).toBeVisible();
-  // The title is there before the lists are: a scenario that counts requests, or reads what is on
-  // screen, starts once the first read of each is over.
+  // O título aparece antes das listas: um cenário que conta requisições, ou lê o que está na tela,
+  // começa quando a primeira leitura de cada uma terminou.
   await expect(page.locator('main .placeholder-glow')).toHaveCount(0);
   return people;
 }
@@ -71,22 +73,22 @@ const dialog = (page) => page.getByRole('dialog');
 const toast = (page, title) => page.locator('.toast').filter({ hasText: title });
 
 /**
- * Asserts that a dialog which may not be left is still there after every way of leaving it was
- * tried. Bootstrap takes the `show` class away the moment a dialog starts to close, so the class
- * still being there right after the attempts is a verdict, not a matter of timing.
+ * Confere que um diálogo que não pode ser deixado continua lá depois de tentados todos os jeitos de
+ * deixá-lo. O Bootstrap retira a classe `show` no instante em que um diálogo começa a fechar; ela
+ * ainda estar lá logo depois das tentativas é um veredito, e não questão de tempo.
  */
 async function expectCannotBeLeft(page, isMobile) {
   await expect(dialog(page).getByRole('button', { name: 'Fechar' })).toBeHidden();
   await page.keyboard.press('Escape');
   if (!isMobile) {
-    // Outside the dialog, on the backdrop.
+    // Fora do diálogo, no fundo.
     await page.mouse.click(5, 5);
   }
   await expect(page.locator('.modal')).toHaveClass(/\bshow\b/);
   await expect(page.locator('.modal')).toHaveCount(1);
 }
 
-/** Thirty members, one page and a bit: enough for the list to offer a second page. */
+/** Trinta membros, uma página e um pouco: o bastante para a lista oferecer uma segunda. */
 const manyMembers = () =>
   Array.from({ length: 30 }, (_, index) => ({
     identityId: `d0000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
@@ -102,7 +104,7 @@ test.describe('members page', () => {
     await withCsrfCookie(context, baseURL);
   });
 
-  // ------------------------------------------------------------------------ what a role sees
+  // ----------------------------------------------------------------------------- o que um papel vê
 
   test('shows a proprietário who participates, with which role, and who was invited', async ({
     page,
@@ -121,13 +123,13 @@ test.describe('members page', () => {
       'Elisa Prado',
       'Pessoa sem nome (final 9da4)',
     ]);
-    // The person's own entry is marked, and says in full what its second button does.
+    // O item da própria pessoa é marcado, e diz por extenso o que o segundo botão dele faz.
     const own = entry(list, 'Bruno Lima');
     await expect(own).toContainText('Você');
     await expect(own).toContainText('Proprietário');
     await expect(own).toContainText('Entrou em 11 de dez. de 2026');
     await expect(own.getByRole('button', { name: 'Sair da organização' })).toBeVisible();
-    // A proprietário changes and removes anyone, the other proprietário included.
+    // Um proprietário altera e remove qualquer um, inclusive o outro proprietário.
     await expect(list.getByRole('button', { name: /^Alterar papel/ })).toHaveCount(6);
     await expect(list.getByRole('button', { name: /^Remover / })).toHaveCount(5);
     await expect(entry(list, 'Elisa Prado')).toContainText('Leitor');
@@ -138,23 +140,23 @@ test.describe('members page', () => {
     await expect(pending).toContainText('Membro');
     await expect(pending).toContainText('Pendente');
     await expect(pending).toContainText(
-      // With the hour, on the clock of the person: the invitation is refused from that instant
-      // on, not from the end of that day.
+      // Com a hora, no relógio da pessoa: o convite é recusado a partir desse instante, não do fim
+      // desse dia.
       'Criado em 19 de jan. de 2027 por você · Vence em 26 de jan. de 2027, 09:00',
     );
-    // Issued by somebody else: the contract gives no name, and the page invents none.
+    // Emitido por outra pessoa: o contrato não dá nome, e a página não inventa um.
     await expect(entry(invited, 'heitor.alves@example.com')).not.toContainText('por você');
     await expect(entry(invited, 'iris.campos@example.com')).toContainText('Aceito');
     await expect(entry(invited, 'joao.pires@example.com')).toContainText('Revogado');
-    // Past its validity and never accepted: named as such, with the day it stopped working.
+    // Passado da validade e nunca aceito: nomeado assim, com o dia em que deixou de valer.
     const expired = entry(invited, 'karina.dias@example.com');
     await expect(expired).toContainText('Vencido');
     await expect(expired).toContainText('Venceu em 12 de jan. de 2027');
-    // Only what is still pending can be revoked.
+    // Só o que ainda está pendente pode ser revogado.
     await expect(invited.getByRole('button', { name: /^Revogar/ })).toHaveCount(2);
     await expect(page.getByRole('main')).toContainText('O Nexus não envia e-mail');
 
-    // One request per list, with the page size of the product, and nothing else.
+    // Uma requisição por lista, com o tamanho de página do produto, e nada mais.
     expect(people.requests.map(({ method, resource }) => `${method} ${resource}`).sort()).toEqual([
       'GET /invitations?limit=25',
       'GET /members?status=ACTIVE&limit=25',
@@ -199,19 +201,19 @@ test.describe('members page', () => {
     const list = activeMembers(page);
     await expect(list.getByRole('listitem')).toHaveCount(6);
 
-    // The proprietária is listed and cannot be touched.
+    // A proprietária é listada e não pode ser alterada.
     await expect(entry(list, 'Ana Souza')).toContainText('Proprietário');
     await expect(entry(list, 'Ana Souza').getByRole('button')).toHaveCount(0);
     await expect(entry(list, 'Carla Mendes').getByRole('button')).toHaveCount(2);
 
-    // The role of proprietário is not among the ones an administrador grants.
+    // O papel de proprietário não está entre os que um administrador concede.
     await list.getByRole('button', { name: 'Alterar papel de Carla Mendes' }).click();
     await expect(dialog(page).getByRole('radio')).toHaveCount(4);
     await expect(dialog(page).getByRole('radio', { name: 'Proprietário' })).toHaveCount(0);
     await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
     await expect(dialog(page)).toHaveCount(0);
 
-    // Nor is the invitation that grants it revocable, or creatable.
+    // Nem o convite que o concede pode ser revogado, ou criado.
     const invited = invitationList(page);
     await expect(entry(invited, 'heitor.alves@example.com').getByRole('button')).toHaveCount(0);
     await expect(
@@ -233,7 +235,7 @@ test.describe('members page', () => {
     await expect(page.getByRole('region', { name: 'Convites' })).toContainText(
       'Com o seu papel, você consulta a lista de membros.',
     );
-    // The list of invitations would only be refused: it is not requested.
+    // A lista de convites só seria recusada: ela não é pedida.
     expect(people.requests.map(({ resource }) => resource)).toEqual([
       '/members?status=ACTIVE&limit=25',
     ]);
@@ -258,7 +260,7 @@ test.describe('members page', () => {
         'Seu papel não dá acesso aos membros',
       );
       await expect(page.getByRole('main')).toContainText(`Seu papel aqui é ${label}.`);
-      // Who reads what, as the matrix has it: a gestor reads the members and not the invitations.
+      // Quem lê o quê, como está na matriz: um gestor lê os membros e não os convites.
       await expect(page.getByRole('main')).toContainText(
         'a lista de membros é de quem é proprietário, administrador ou gestor, e os convites, de quem é proprietário ou administrador',
       );
@@ -266,8 +268,8 @@ test.describe('members page', () => {
         'href',
         `/overview?organization=${AURORA.id}`,
       );
-      // The sections of the organization are the ones this role has, and none is marked: the
-      // page on screen is not one of them.
+      // As seções da organização são as que este papel tem, e nenhuma está marcada: a página na
+      // tela não é uma delas.
       const nav = page.getByRole('navigation', { name: 'Seções da organização' });
       await expect(nav.getByRole('link')).toHaveText(['Visão geral', 'Projetos', 'Plano']);
       await expect(nav.locator('[aria-current]')).toHaveCount(0);
@@ -342,21 +344,21 @@ test.describe('members page', () => {
     await expect(page).toHaveURL('/?session=expired');
   });
 
-  // --------------------------------------------------------------------------- the two lists
+  // -------------------------------------------------------------------------------- as duas listas
 
   test('shows the removed members in a view of their own, with nothing to do to them', async ({
     page,
   }) => {
     const people = await openAs(page);
 
-    // A real choice between two options, named as a group.
+    // Uma escolha de verdade entre duas opções, nomeada como um grupo.
     await expect(page.getByRole('group', { name: 'Situação dos membros' })).toBeVisible();
     await page.getByText('Removidos', { exact: true }).click();
 
     const removed = page.getByRole('list', { name: 'Membros removidos' });
     await expect(removed.getByRole('listitem')).toHaveCount(1);
-    // The application no longer answers the name of a removed member: the entry says so, and the
-    // view explains it instead of leaving it to look like a fault.
+    // A aplicação não responde mais o nome de um membro removido: o item diz isso, e a visão
+    // explica, em vez de deixar parecer um defeito.
     const gone = entry(removed, 'Pessoa removida (final ae05)');
     await expect(gone).toContainText('Entrou em 13 de dez. de 2026 · Saiu em 17 de jan. de 2027');
     await expect(gone).toContainText('Membro');
@@ -370,7 +372,7 @@ test.describe('members page', () => {
     await page.getByText('Ativos', { exact: true }).click();
     await expect(activeMembers(page).getByRole('listitem')).toHaveCount(6);
     await expect(page.getByRole('radio', { name: 'Ativos' })).toBeChecked();
-    // The explanation belongs to the view of the removed ones and leaves with it.
+    // A explicação pertence à visão dos removidos e sai com ela.
     await expect(page.getByRole('main')).not.toContainText('deixa de exibir o nome');
   });
 
@@ -406,7 +408,7 @@ test.describe('members page', () => {
       '/members?status=ACTIVE&limit=25&cursor=c25',
       '/members?status=ACTIVE&limit=25',
     ]);
-    // A list with nothing in it says what to do next.
+    // Uma lista sem nada diz o que fazer a seguir.
     await expect(page.getByRole('heading', { name: 'Nenhum convite criado' })).toBeVisible();
   });
 
@@ -457,7 +459,7 @@ test.describe('members page', () => {
 
     await expect(entry(activeMembers(page), markup)).toBeVisible();
     await expect(entry(invitationList(page), `${markup}@example.com`)).toBeVisible();
-    // The name also reaches the title of a dialog and the name of a button.
+    // O nome também chega ao título de um diálogo e ao nome de um botão.
     await page.getByRole('button', { name: `Alterar papel de ${markup}` }).click();
     await expect(dialog(page).getByRole('heading')).toHaveText(`Alterar o papel de ${markup}`);
 
@@ -466,7 +468,7 @@ test.describe('members page', () => {
     console.expectClean();
   });
 
-  // ------------------------------------------------------------------------- changing a role
+  // ------------------------------------------------------------------------------ mudança de papel
 
   test.describe('changing a role', () => {
     test('says what else changes, saves once and reads the lists again', async ({ page }) => {
@@ -478,7 +480,7 @@ test.describe('members page', () => {
 
       const form = dialog(page);
       await expect(form).toHaveAccessibleName('Alterar o papel de Ana Souza');
-      // The role in force is the one chosen and has the focus: Enter right away changes nothing.
+      // O papel em vigor é o escolhido e tem o foco: um Enter logo de saída não muda nada.
       await expect(form.getByRole('radio', { name: 'Administrador' })).toBeChecked();
       await expect(form.getByRole('radio', { name: 'Administrador' })).toBeFocused();
       await expect(form.getByRole('radio')).toHaveCount(5);
@@ -513,8 +515,9 @@ test.describe('members page', () => {
           csrf: 'e2e-csrf-token',
         },
       ]);
-      // Both lists are read again: a change of role may have revoked invitations. This one did:
-      // the invitation Ana had issued is shown as revoked, with nothing left to do to it.
+      // As duas listas são lidas de novo: uma mudança de papel pode ter revogado convites. Esta
+      // revogou: o convite que Ana tinha emitido aparece como revogado, sem nada mais a fazer com
+      // ele.
       expect(
         people.requests
           .slice(before + 1)
@@ -524,8 +527,8 @@ test.describe('members page', () => {
       const issuedByAna = entry(invitationList(page), 'heitor.alves@example.com');
       await expect(issuedByAna).toContainText('Revogado');
       await expect(issuedByAna.getByRole('button')).toHaveCount(0);
-      // The button that opened the dialog was redrawn: the focus rests on the list, not on the
-      // top of the document.
+      // O botão que abriu o diálogo foi redesenhado: o foco fica na lista, e não no topo do
+      // documento.
       await expect(activeMembers(page)).toBeFocused();
       console.expectClean();
     });
@@ -598,13 +601,13 @@ test.describe('members page', () => {
         await dialog(page).getByRole('radio', { name: 'Administrador' }).check();
         await dialog(page).getByRole('button', { name: 'Salvar papel' }).click();
 
-        // Said in the dialog, which stays open with the choice the person made.
+        // Dito no diálogo, que continua aberto com a escolha que a pessoa fez.
         await expect(dialog(page).getByRole('alert')).toContainText(title);
         await expect(dialog(page).getByRole('alert')).toContainText(text);
-        // Nothing is claimed about the list behind: it is only read when the dialog closes.
+        // Nada se afirma sobre a lista atrás: ela só é lida quando o diálogo fecha.
         await expect(dialog(page).getByRole('alert')).not.toContainText('lista foi atualizada');
         await expect(dialog(page).getByRole('radio', { name: 'Administrador' })).toBeChecked();
-        // Released: the person corrects the choice or leaves.
+        // Liberado: a pessoa corrige a escolha ou sai.
         await expect(dialog(page).getByRole('button', { name: 'Fechar' })).toBeVisible();
         expect(people.changes()).toHaveLength(1);
         const before = people.requests.length;
@@ -642,15 +645,13 @@ test.describe('members page', () => {
         await dialog(page).getByRole('radio', { name: 'Membro' }).check();
         await dialog(page).getByRole('button', { name: 'Salvar papel' }).click();
 
+        // O papel é lido antes da mensagem: ela diz o que o servidor tem agora.
         await expect(dialog(page).getByRole('alert')).toContainText(
-          'Não foi possível confirmar a ação',
-        );
-        await expect(dialog(page).getByRole('alert')).toContainText(
-          'não sabemos se a alteração foi salva',
+          'O papel não foi alterado até agora',
         );
         expect(attempts).toBe(1);
 
-        // Closing reads the lists again, which is how the person finds out what happened.
+        // Fechar lê as listas de novo: o que ficou atrás do diálogo também é posto em dia.
         const before = people.requests.length;
         await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
         await expect.poll(() => people.requests.length).toBe(before + 2);
@@ -684,7 +685,8 @@ test.describe('members page', () => {
       state.role = 'ADMIN';
       await dialog(page).getByRole('button', { name: 'Salvar papel' }).click();
 
-      // The page is read again from the start: what it offers is what an administrador may do.
+      // A página é lida de novo desde o início: o que ela oferece é o que um administrador pode
+      // fazer.
       await expect(entry(activeMembers(page), 'Bruno Lima')).toContainText('Administrador');
       await expect(entry(activeMembers(page), 'Ana Souza').getByRole('button')).toHaveCount(0);
       await expect(page).toHaveURL(MEMBERS);
@@ -737,19 +739,19 @@ test.describe('members page', () => {
       );
       await expect(page.locator('.modal')).toHaveCount(0);
       await expect(page.locator('.nx-people')).toHaveCount(0);
-      // The button that opened the dialog left with the lists: the focus goes to the content of
-      // the page, where the suspension is read, and no section of the organization is offered.
+      // O botão que abriu o diálogo saiu com as listas: o foco vai para o conteúdo da página, onde
+      // se lê a suspensão, e nenhuma seção da organização é oferecida.
       await expect(page.getByRole('main')).toBeFocused();
       await expect(page.getByRole('navigation', { name: 'Seções da organização' })).toHaveCount(0);
-      // Nothing else is asked of an organization that accepts no operation.
+      // Nada mais é pedido a uma organização que não aceita operação.
       expect(people.requests).toHaveLength(before + 1);
-      // The title of the document stops naming an organization the page no longer shows.
+      // O título do documento deixa de nomear uma organização que a página não mostra mais.
       await expect(page).toHaveTitle('Membros · Nexus');
     });
 
     /**
-     * The answer is shown in the dialog and nowhere else, and a change cannot be called back: a
-     * dialog closed while the request is on its way would take the answer with it.
+     * A resposta aparece no diálogo e em mais nenhum lugar, e uma alteração não pode ser desfeita
+     * no caminho: um diálogo fechado com a requisição em andamento levaria a resposta junto.
      */
     test('cannot be left while the change is on its way, and then says what happened', async ({
       page,
@@ -766,7 +768,7 @@ test.describe('members page', () => {
       await expect(dialog(page).getByRole('button', { name: 'Cancelar' })).toBeDisabled();
       await expectCannotBeLeft(page, isMobile);
       await expect.poll(() => people.changes()).toHaveLength(1);
-      // The lists behind are not read while the dialog is there.
+      // As listas atrás não são lidas enquanto o diálogo está lá.
       const before = people.requests.length;
       held.release();
 
@@ -789,14 +791,15 @@ test.describe('members page', () => {
       await dialog(page).getByRole('radio', { name: 'Membro' }).check();
       await dialog(page).getByRole('button', { name: 'Salvar papel' }).click();
 
-      // One notice, of the page, drawn inside the dialog that is open; the form adds none.
+      // Um aviso, da página, desenhado dentro do diálogo que está aberto; o formulário não
+      // acrescenta outro.
       await expect(dialog(page)).toContainText('Sua sessão terminou');
       await expect(page.locator('.modal')).toHaveCount(1);
       await expect(dialog(page).locator('form [role="alert"]')).toHaveCount(0);
       await expect(dialog(page).getByRole('radio', { name: 'Membro' })).toBeChecked();
       const before = people.requests.length;
 
-      // Nothing was changed and nothing can be read without a session: closing asks for nothing.
+      // Nada foi alterado e nada pode ser lido sem sessão: fechar não pede nada.
       await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
       await expect(page.locator('.modal')).toHaveCount(0);
       await expect(entry(activeMembers(page), 'Carla Mendes')).toContainText('Gestor');
@@ -804,7 +807,7 @@ test.describe('members page', () => {
     });
   });
 
-  // ---------------------------------------------------------------------- removing a member
+  // -------------------------------------------------------------------------- remoção de um membro
 
   test.describe('removing a member', () => {
     test('asks first, saying what the removal brings, and removes once', async ({ page }) => {
@@ -816,13 +819,13 @@ test.describe('members page', () => {
       const question = dialog(page);
       await expect(question).toHaveAccessibleName('Remover Davi Rocha?');
       await expect(question).toContainText('sai dos projetos de que participa');
-      // Wider than the role of leitor: every task, the done ones and the ones of archived
-      // projects included, loses this assignee.
+      // Maior que a do papel de leitor: toda tarefa, inclusive as concluídas e as de projetos
+      // arquivados, perde este responsável.
       await expect(question).toContainText(
         'todas as tarefas atribuídas a ela ficam sem responsável, inclusive as concluídas',
       );
       await expect(question).toContainText('os convites pendentes que ela emitiu são revogados');
-      // The safe answer has the focus.
+      // A resposta segura tem o foco.
       await expect(question.getByRole('button', { name: 'Cancelar' })).toBeFocused();
       await expectAccessible(page);
       expect(people.changes()).toEqual([]);
@@ -844,7 +847,7 @@ test.describe('members page', () => {
       ]);
       await expect(activeMembers(page)).toBeFocused();
 
-      // The person is now among the removed ones.
+      // A pessoa agora está entre os removidos.
       await page.getByText('Removidos', { exact: true }).click();
       await expect(
         page.getByRole('list', { name: 'Membros removidos' }).getByRole('listitem'),
@@ -874,8 +877,8 @@ test.describe('members page', () => {
       await button.click();
       await pressToClose(dialog(page), 'Remover da organização');
 
-      // A disabled button starts nothing, by click or by key: that is what is asserted here. A
-      // second request is not attempted because the browser would not even deliver the click.
+      // Um botão desabilitado não inicia nada, por clique ou por tecla: é isto que se confere aqui.
+      // Uma segunda requisição não é tentada porque o navegador nem entregaria o clique.
       await expect(button).toBeDisabled();
       await expect(button).toHaveAttribute('aria-busy', 'true');
       held.release();
@@ -895,7 +898,7 @@ test.describe('members page', () => {
       await expect(toast(page, 'Pessoa removida')).toBeVisible();
       await expect(issuedByAna).toContainText('Revogado');
       await expect(issuedByAna.getByRole('button')).toHaveCount(0);
-      // The invitations of somebody else are untouched.
+      // Os convites de outra pessoa ficam como estavam.
       await expect(entry(invitationList(page), 'gabriela.nunes@example.com')).toContainText(
         'Pendente',
       );
@@ -909,8 +912,8 @@ test.describe('members page', () => {
       await pressToClose(dialog(page), 'Remover da organização');
 
       await expect(page.getByRole('dialog', { name: 'Sua sessão terminou' })).toBeVisible();
-      // One notice and nothing over it; nothing was removed and nothing is read without a
-      // session, so the lists the person was looking at stay.
+      // Um aviso e nada sobre ele; nada foi removido e nada é lido sem sessão, então as listas que
+      // a pessoa estava vendo ficam.
       await expect(page.locator('.toast')).toHaveCount(0);
       await expect(activeMembers(page).getByRole('listitem')).toHaveCount(6);
       await expect(invitationList(page).getByRole('listitem')).toHaveCount(5);
@@ -930,7 +933,7 @@ test.describe('members page', () => {
       await pressToClose(dialog(page), 'Sair da organização');
 
       const refusal = toast(page, 'A organização precisa de uma pessoa proprietária');
-      // Written to be true of the person's own entry too.
+      // Escrito para ser verdade também sobre o item da própria pessoa.
       await expect(refusal).toContainText(
         'Hoje só há uma pessoa proprietária ativa. Dê o papel de proprietário a outra pessoa antes de continuar.',
       );
@@ -945,7 +948,7 @@ test.describe('members page', () => {
       [404, 'organization.member_not_found', 'Não encontramos esta pessoa'],
       [409, 'organization.membership_changed_concurrently', 'Seu papel mudou durante a ação'],
       [403, 'authorization.permission_denied', 'Você não tem permissão para isso'],
-      [500, 'platform.internal_error', 'Não foi possível confirmar a ação'],
+      [500, 'platform.internal_error', 'Não foi possível confirmar o resultado da operação'],
     ]) {
       test(`explains the refusal ${code} and reads the lists again`, async ({ page }) => {
         const people = await openAs(page);
@@ -955,10 +958,11 @@ test.describe('members page', () => {
         const before = people.requests.length;
         await pressToClose(dialog(page), 'Remover da organização');
 
-        // An error stays on screen until the person dismisses it.
+        // Um erro fica na tela até a pessoa dispensá-lo.
         await expect(toast(page, title)).toBeVisible();
         await expect(page.locator('.toast[role="alert"]')).toHaveCount(1);
-        // The same texts answer a change of role: none speaks of "a removal before yours".
+        // Os mesmos textos respondem a uma mudança de papel: nenhum fala de "uma remoção antes da
+        // sua".
         await expect(toast(page, title)).not.toContainText('concluiu a remoção');
         await expect
           .poll(() =>
@@ -973,7 +977,7 @@ test.describe('members page', () => {
             'GET /members?status=ACTIVE&limit=25',
           ]);
         await expect(entry(activeMembers(page), 'Elisa Prado')).toBeVisible();
-        // The list was redrawn under the button that was pressed: the focus stays in it.
+        // A lista foi redesenhada embaixo do botão que foi pressionado: o foco fica nela.
         await expect(activeMembers(page)).toBeFocused();
       });
     }
@@ -1014,12 +1018,12 @@ test.describe('members page', () => {
     });
   });
 
-  // ------------------------------------------------------------------------------- inviting
+  // --------------------------------------------------------------------------------------- convite
 
   test.describe('inviting a person', () => {
     const LINK = (baseURL) => `${baseURL}/invitation#token=${INVITATION_TOKEN}`;
 
-    /** Fills and sends the creation form. */
+    /** Preenche e envia o formulário de criação. */
     async function invite(page, { email = 'lia.moraes@example.com', role } = {}) {
       await page.getByRole('button', { name: 'Convidar pessoa' }).first().click();
       await dialog(page).getByLabel('E-mail da pessoa').fill(email);
@@ -1043,7 +1047,7 @@ test.describe('members page', () => {
       const form = dialog(page);
       await expect(form).toHaveAccessibleName('Convidar pessoa');
       await expect(form.getByLabel('E-mail da pessoa')).toBeFocused();
-      // The role most people get is the one chosen; no role with more authority by default.
+      // O papel que a maioria recebe é o escolhido; nenhum com mais autoridade vem por padrão.
       await expect(form.getByRole('radio', { name: 'Membro' })).toBeChecked();
       await expect(form).toContainText('O Nexus não envia e-mail.');
       await expectAccessible(page);
@@ -1056,9 +1060,9 @@ test.describe('members page', () => {
       await expect(created).toHaveAccessibleName('Convite criado');
       await expect(created.getByLabel('Link do convite')).toHaveValue(LINK(baseURL));
       await expect(created).toContainText('Ele aparece somente agora');
-      // The limit with its hour: the link is refused from that instant on.
+      // O limite com a hora: o link é recusado a partir desse instante.
       await expect(created).toContainText('O link vale até 27 de jan. de 2027, 09:00.');
-      // The address as the backend keeps it, which is the one the person signs in with.
+      // O endereço como o backend o guarda, que é aquele com que a pessoa entra.
       await expect(created).toContainText(
         'precisa entrar no Nexus com o e-mail lia.moraes@example.com, já verificado',
       );
@@ -1068,13 +1072,13 @@ test.describe('members page', () => {
         {
           method: 'POST',
           resource: '/invitations',
-          // Trimmed and otherwise as typed: the backend is what normalizes an address.
+          // Aparado e, de resto, como digitado: quem normaliza um endereço é o backend.
           body: { email: 'Lia.Moraes@Example.com', role: 'MANAGER' },
           csrf: 'e2e-csrf-token',
         },
       ]);
 
-      // Nothing closes it but the control that says the link was copied.
+      // Nada o fecha além do controle que diz que o link foi copiado.
       await expectCannotBeLeft(page, isMobile);
       await expect(created.getByLabel('Link do convite')).toHaveValue(LINK(baseURL));
 
@@ -1085,7 +1089,7 @@ test.describe('members page', () => {
       );
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(LINK(baseURL));
 
-      // The token is in the dialog and nowhere else the browser keeps things.
+      // O token está no diálogo e em mais nenhum lugar em que o navegador guarda coisas.
       const kept = await page.evaluate(() => ({
         local: JSON.stringify(localStorage),
         session: JSON.stringify(sessionStorage),
@@ -1097,9 +1101,9 @@ test.describe('members page', () => {
 
       await created.getByRole('button', { name: 'Já copiei o link' }).click();
 
-      // The dialog leaves the document when its closing transition ends, and the link with it.
+      // O diálogo sai do documento quando a transição de fechamento termina, e o link com ele.
       await expect(page.locator('.modal')).toHaveCount(0);
-      // Once closed, the link is gone from the page, and the list shows the new invitation.
+      // Depois de fechado, o link não está mais na página, e a lista mostra o convite novo.
       expect(await page.content()).not.toContain(INVITATION_TOKEN);
       await expect(invitationList(page).getByRole('listitem')).toHaveCount(6);
       await expect(entry(invitationList(page), 'lia.moraes@example.com')).toContainText('Gestor');
@@ -1109,9 +1113,8 @@ test.describe('members page', () => {
     });
 
     /**
-     * The link exists only in the answer to the creation and is shown only in this dialog. Closed
-     * while the request is on its way, the dialog would leave behind an invitation nobody can
-     * deliver.
+     * O link só existe na resposta da criação e só aparece neste diálogo. Fechado com a requisição
+     * em andamento, o diálogo deixaria para trás um convite que ninguém pode entregar.
      */
     test('cannot be left while the invitation is being created, so its link is never lost', async ({
       page,
@@ -1130,7 +1133,7 @@ test.describe('members page', () => {
 
       await expect(dialog(page)).toHaveAccessibleName('Convite criado');
       await expect(dialog(page).getByLabel('Link do convite')).toHaveValue(LINK(baseURL));
-      // Still not to be left by accident: only by the control that says the link was copied.
+      // Ainda não pode ser deixado por acidente: só pelo controle que diz que o link foi copiado.
       await expectCannotBeLeft(page, isMobile);
       expect(people.changes()).toHaveLength(1);
     });
@@ -1159,7 +1162,7 @@ test.describe('members page', () => {
           input.value.slice(input.selectionStart, input.selectionEnd),
         ),
       ).toBe(LINK(baseURL));
-      // The button does not claim a copy that did not happen.
+      // O botão não afirma uma cópia que não aconteceu.
       await expect(dialog(page).getByRole('button', { name: 'Copiar link' })).toBeVisible();
     });
 
@@ -1168,8 +1171,8 @@ test.describe('members page', () => {
     }) => {
       const people = await openAs(page);
 
-      // A no-break space is what a copy from a table or a message leaves around an address. The
-      // browser strips ordinary spaces from an e-mail field by itself, and not this one.
+      // Um espaço não separável é o que uma cópia de tabela ou de mensagem deixa em volta de um
+      // endereço. O navegador retira sozinho os espaços comuns de um campo de e-mail, e este não.
       await invite(page, { email: '\u00a0lia.moraes@example.com\u00a0' });
 
       await expect(dialog(page).getByRole('heading', { name: 'Convite criado' })).toBeVisible();
@@ -1206,7 +1209,7 @@ test.describe('members page', () => {
         const field = dialog(page).getByLabel('E-mail da pessoa');
         await expect(field).toHaveAttribute('aria-invalid', 'true');
         await expect(dialog(page)).toContainText(text);
-        // What was typed is kept for the correction.
+        // O que foi digitado fica para ser corrigido.
         await expect(field).toHaveValue('gabriela.nunes@example.com');
         await expect(dialog(page)).toHaveAccessibleName('Convidar pessoa');
         await expectAccessible(page);
@@ -1217,7 +1220,7 @@ test.describe('members page', () => {
       [409, 'organization.membership_changed_concurrently', 'Seu papel mudou durante a ação', ''],
       [400, 'organization.invalid_member_role', 'Papel não aceito', ''],
       [403, 'authorization.permission_denied', 'Você não tem permissão para isso', ''],
-      // The wait the server asked for is said with its number.
+      // A espera que o servidor pediu é dita com o número dela.
       [
         429,
         'request.rate_limited',
@@ -1264,13 +1267,13 @@ test.describe('members page', () => {
         await invite(page);
 
         await expect(dialog(page).getByRole('alert')).toContainText(
-          'Não foi possível confirmar a ação',
+          'O convite não aparece entre os mais recentes',
         );
-        // No link is shown that was not built from a token.
+        // Não aparece nenhum link que não tenha sido montado a partir de um token.
         await expect(dialog(page).getByLabel('Link do convite')).toHaveCount(0);
         expect(people.changes()).toHaveLength(1);
 
-        // The invitation may exist: closing reads the list, where it would be found and revoked.
+        // O convite pode existir: fechar lê a lista, onde ele seria encontrado e revogado.
         const before = people.requests.length;
         await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
         await expect.poll(() => people.requests.length).toBe(before + 2);
@@ -1296,12 +1299,12 @@ test.describe('members page', () => {
       await invite(page);
 
       await expect(dialog(page).getByRole('alert')).toContainText(
-        'não sabemos se a alteração foi salva',
+        'O convite não aparece entre os mais recentes',
       );
       await expect(dialog(page).getByLabel('Link do convite')).toHaveCount(0);
       expect(attempts).toBe(1);
 
-      // The invitation may exist: closing reads the lists, where it would be found and revoked.
+      // O convite pode existir: fechar lê as listas, onde ele seria encontrado e revogado.
       const before = people.requests.length;
       await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
       await expect.poll(() => people.requests.length).toBe(before + 2);
@@ -1318,8 +1321,8 @@ test.describe('members page', () => {
       await dialog(page).getByRole('button', { name: 'Criar convite' }).click();
       await dialog(page).getByRole('button', { name: 'Já copiei o link' }).click();
 
-      // The button that opened the dialog went away with the empty state: the focus rests on the
-      // list that took its place.
+      // O botão que abriu o diálogo sumiu com o estado vazio: o foco fica na lista que tomou o seu
+      // lugar.
       await expect(invitationList(page).getByRole('listitem')).toHaveCount(1);
       await expect(invitationList(page)).toBeFocused();
     });
@@ -1330,9 +1333,9 @@ test.describe('members page', () => {
       await page.getByRole('button', { name: 'Convidar pessoa' }).first().click();
       await expect(dialog(page).getByLabel('E-mail da pessoa')).toBeFocused();
 
-      // Two rounds. After the last control the focus leaves the document for the browser's own
-      // interface (the active element is then the body) and comes back into the dialog: what must
-      // never happen is a control of the page behind receiving it.
+      // Duas voltas. Depois do último controle o foco sai do documento para a interface do próprio
+      // navegador (o elemento ativo passa a ser o body) e volta para dentro do diálogo: o que nunca
+      // pode acontecer é um controle da página atrás recebê-lo.
       const visited = [];
       for (let press = 0; press < 12; press += 1) {
         await page.keyboard.press('Tab');
@@ -1352,7 +1355,7 @@ test.describe('members page', () => {
     });
   });
 
-  // ------------------------------------------------------------------ revoking an invitation
+  // ----------------------------------------------------------------------- revogação de um convite
 
   test.describe('revoking an invitation', () => {
     const PENDING = 'gabriela.nunes@example.com';
@@ -1439,18 +1442,18 @@ test.describe('members page', () => {
         `${AURORA.name} está suspensa`,
       );
       await expect(page.locator('.toast')).toHaveCount(0);
-      // The button that was pressed is gone with the list: the focus is not left on the document.
+      // O botão que foi pressionado se foi com a lista: o foco não fica no documento.
       await expect(page.getByRole('main')).toBeFocused();
       await expect(page.getByRole('navigation', { name: 'Seções da organização' })).toHaveCount(0);
     });
   });
 
-  // ---------------------------------------------- an organization that stops being shown
+  // ----------------------------------------------------- uma organização que deixa de ser mostrada
 
   /**
-   * The organization may be suspended, or the person removed from it, while the page is open. A
-   * read of a list is as likely to find that out as a change, and the page then shows the state
-   * itself instead of an error inside a list of an organization that is no longer there.
+   * A organização pode ser suspensa, ou a pessoa removida dela, com a página aberta. Uma leitura de
+   * lista pode descobrir isso tanto quanto uma alteração, e a página então mostra o próprio estado,
+   * em vez de um erro dentro da lista de uma organização que não está mais lá.
    */
   test.describe('finding out from a list that the organization cannot be shown', () => {
     test('shows "not found" when the view of the removed members is refused', async ({ page }) => {
@@ -1466,7 +1469,7 @@ test.describe('members page', () => {
       await expect(page.locator('.toast')).toHaveCount(0);
       await expect(page.getByRole('navigation', { name: 'Seções da organização' })).toHaveCount(0);
       await expect(page).toHaveTitle('Membros · Nexus');
-      // Nothing more is asked of an organization that is not the person's.
+      // Nada mais é pedido a uma organização que não é da pessoa.
       const asked = people.requests.length;
       await expect(page.getByRole('main')).toBeVisible();
       expect(people.requests).toHaveLength(asked);
@@ -1484,10 +1487,10 @@ test.describe('members page', () => {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
         `${AURORA.name} está suspensa`,
       );
-      // Not an error over a list that stayed: the lists are gone and nothing is said twice.
+      // Não é um erro sobre uma lista que ficou: as listas se foram e nada é dito duas vezes.
       await expect(page.locator('.toast')).toHaveCount(0);
       await expect(page.locator('.nx-people, .nx-paged-list')).toHaveCount(0);
-      // The button that was pressed left with the list: the focus goes to the content.
+      // O botão que foi pressionado saiu com a lista: o foco vai para o conteúdo.
       await expect(page.getByRole('main')).toBeFocused();
     });
 
@@ -1519,15 +1522,15 @@ test.describe('members page', () => {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
         `${AURORA.name} está suspensa`,
       );
-      // The members that had been read leave with the rest: nothing of the organization stays.
+      // Os membros que tinham sido lidos saem com o resto: nada da organização fica.
       await expect(page.locator('.nx-people, .nx-paged-list')).toHaveCount(0);
       await expect(page.getByRole('alert')).toHaveCount(1);
     });
 
     /**
-     * A change cannot be called back. One that ends after the page left the organization still
-     * says what it did, and asks the organization for nothing: there are no lists to bring up to
-     * date anymore.
+     * Uma alteração não pode ser desfeita no caminho. Uma que termina depois de a página ter
+     * deixado a organização ainda diz o que fez, e não pede nada à organização: não há mais listas
+     * a pôr em dia.
      */
     test('asks nothing more when a change in flight ends after the page left', async ({ page }) => {
       const people = await openAs(page);
@@ -1564,17 +1567,17 @@ test.describe('members page', () => {
     await expect(toast(page, 'Serviço temporariamente indisponível')).toBeVisible();
     await expect(activeMembers(page).getByRole('listitem')).toHaveCount(25);
     await expect(entry(activeMembers(page), 'Pessoa 01')).toBeVisible();
-    // The move can be asked again, and then succeeds.
+    // A virada de página pode ser pedida de novo, e então funciona.
     await paging.getByRole('button', { name: 'Próxima' }).click();
     await expect(activeMembers(page).getByRole('listitem')).toHaveCount(5);
   });
 
-  // ----------------------------------------------------------------- keyboard and assistive
+  // ---------------------------------------------------------------- teclado e tecnologia assistiva
 
   /**
-   * A dialog takes the focus only once it is on screen. A second Enter before that, on a button
-   * that still had the focus, opened a second dialog over the first: two backdrops, and a focus
-   * trap that held neither.
+   * Um diálogo só recebe o foco quando está na tela. Um segundo Enter antes disso, em um botão que
+   * ainda tinha o foco, abria um segundo diálogo sobre o primeiro: dois fundos, e um confinamento
+   * de foco que não prendia nenhum dos dois.
    */
   for (const opener of ['Convidar pessoa', 'Alterar papel de Davi Rocha', 'Remover Davi Rocha']) {
     test(`opens one dialog however many times Enter is pressed on "${opener}"`, async ({
@@ -1592,11 +1595,11 @@ test.describe('members page', () => {
       await expect(dialog(page)).toBeVisible();
       await expect(page.locator('.modal')).toHaveCount(1);
       await expect(page.locator('.modal-backdrop')).toHaveCount(1);
-      // And nothing was sent by the keys that arrived while it opened.
+      // E nada foi enviado pelas teclas que chegaram enquanto ele abria.
       expect(people.changes()).toEqual([]);
 
-      // Closed, it gives the focus back to the button it took it from. The dialog takes the
-      // focus when it has finished opening, and Bootstrap ignores Escape until then.
+      // Fechado, ele devolve o foco ao botão de que o tirou. O diálogo recebe o foco quando termina
+      // de abrir, e o Bootstrap ignora Escape até lá.
       await expect(page.locator('.modal :focus')).toHaveCount(1);
       await page.keyboard.press('Escape');
       await expect(page.locator('.modal')).toHaveCount(0);
@@ -1624,8 +1627,8 @@ test.describe('members page', () => {
   });
 
   /**
-   * The surface of the chosen option differs from the track by a shade. What marks it is an edge
-   * the other option does not have, with at least 3:1 against what is on both sides of it.
+   * A superfície da opção escolhida difere da trilha por um tom. O que a marca é uma borda que a
+   * outra opção não tem, com ao menos 3:1 contra o que está dos dois lados dela.
    */
   test('marks the view on screen with an edge, not with a shade alone', async ({ page }) => {
     await openAs(page);
@@ -1641,7 +1644,7 @@ test.describe('members page', () => {
           });
         return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
       };
-      // A color that is not opaque is no edge at all: it counts as no contrast.
+      // Uma cor que não é opaca não é borda nenhuma: conta como sem contraste.
       const opaque = (color) => (channels(color)[3] ?? 1) === 1;
       const contrast = (one, other) => {
         if (!opaque(one) || !opaque(other)) {
@@ -1663,7 +1666,7 @@ test.describe('members page', () => {
         edgeAgainstTrack: contrast(chosen.borderTopColor, track),
         edgeAgainstSurface: contrast(chosen.borderTopColor, chosen.backgroundColor),
         edgeWidth: chosen.borderTopWidth,
-        // Fully transparent: the other option has room for an edge and shows none.
+        // Totalmente transparente: a outra opção tem lugar para uma borda e não mostra nenhuma.
         otherEdge: other.borderTopColor,
         sameSize: chosen.height === other.height,
       };
@@ -1677,9 +1680,9 @@ test.describe('members page', () => {
   });
 
   /**
-   * The page draws inside a region that announces what arrives in it. The lists are redrawn after
-   * every change, filter and page move, and would be read aloud whole each time: they opt out, and
-   * what matters is announced by a status, an alert or a notice.
+   * A página desenha dentro de uma região que anuncia o que chega nela. As listas são redesenhadas
+   * depois de cada alteração, filtro e virada de página, e seriam lidas em voz alta inteiras a cada
+   * vez: elas ficam de fora, e o que importa é anunciado por um estado, um alerta ou um aviso.
    */
   test('keeps the redraws of the lists out of the live region of the page', async ({ page }) => {
     await openAs(page);
@@ -1695,7 +1698,7 @@ test.describe('members page', () => {
     expect(announced).toEqual(['off', 'off']);
   });
 
-  // ------------------------------------------------------------------- the whole page, again
+  // --------------------------------------------------------------------- a página inteira, de novo
 
   test('asks only for the organization of the address, whatever is done on the page', async ({
     page,
@@ -1745,7 +1748,7 @@ test.describe('members page', () => {
           .map((button) => button.getAttribute('aria-label') ?? button.textContent.trim()),
       );
 
-    // The person's own entry has the two buttons that need no name of a person.
+    // O item da própria pessoa tem os dois botões que não precisam do nome de ninguém.
     expect(names.filter((name) => name === 'Alterar papel de Bruno Lima')).toHaveLength(1);
     expect(new Set(names).size).toBe(names.length);
     expect(names).toContain('Remover Ana Souza');

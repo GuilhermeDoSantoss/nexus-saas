@@ -1,25 +1,28 @@
 /**
- * The one HTTP client of the interface: every call to the backend goes through this module, so the
- * rules below hold for all screens and cannot be forgotten in one of them.
+ * O único cliente HTTP da interface: toda chamada ao backend passa por este módulo, para que as
+ * regras abaixo valham em todas as telas e não possam ser esquecidas em uma delas.
  *
- * - Same origin only. The destination is always a path of this application; the browser attaches
- *   the session cookie because the request is same-origin (`credentials: 'same-origin'`), and no
- *   call ever goes to the identity provider or to another host.
- * - No token is read, stored or sent by this code. The session lives in an `HttpOnly` cookie the
- *   script cannot see, and nothing is ever written to `localStorage` or `sessionStorage`.
- * - Every state-changing request carries the CSRF token (see csrf.js). GET and HEAD do not: they
- *   change nothing, and sending the token on them would only spread it.
- * - A failure is always an `ApiError` (problem.js), whether the server answered with a Problem
- *   Details document, with something else, with a success that cannot be read, too late or not at
- *   all. The one exception is a request the caller cancelled, which ends with the caller's own
- *   cancellation.
- * - Nothing is repeated behind the caller's back, with a single exception that cannot run a
- *   change twice (see {@link CSRF_REJECTED_CODE}). A change that ended without a verdict is
- *   reported as such (`ApiError.outcomeUnknown`) and repeating it is a decision of the person.
- * - A request waits a bounded time ({@link DEFAULT_TIMEOUT_MS}), so a screen never stays loading
- *   forever behind a connection that stopped answering.
- * - A lost session (`401`) is announced to whoever registered with {@link onSessionLost}, once
- *   per failed request, besides being thrown to the caller.
+ * - Só a mesma origem. O destino é sempre um caminho desta aplicação; o navegador anexa o cookie de
+ *   sessão porque a requisição é da mesma origem (`credentials: 'same-origin'`), e nenhuma chamada
+ *   vai ao provedor de identidade nem a outro servidor.
+ * - Nenhum token é lido, guardado ou enviado por este código. A sessão vive em um cookie
+ *   `HttpOnly`, que o script não enxerga, e nada é escrito em `localStorage` ou `sessionStorage`.
+ * - Toda requisição que altera algo leva o token CSRF (csrf.js). `GET` e `HEAD` não levam: não
+ *   alteram nada, e enviar o token neles só o espalharia.
+ * - Uma falha é sempre um `ApiError` (problem.js), tenha o servidor respondido com um documento
+ *   Problem Details, com outra coisa, com um sucesso que não pode ser lido, tarde demais ou de
+ *   jeito nenhum. A única exceção é a requisição que quem chamou cancelou, que termina com o
+ *   próprio cancelamento.
+ * - Um sucesso só conta quando a resposta é a que o contrato promete. Um `200` ou um `201` sem
+ *   corpo não é: algo no caminho cortou a resposta, e a alteração fica sem veredito. Resposta sem
+ *   corpo por contrato é o `204`.
+ * - Nada é repetido sem que quem chamou saiba, com uma única exceção, que não pode aplicar uma
+ *   alteração duas vezes ({@link CSRF_REJECTED_CODE}). Uma alteração que terminou sem veredito é
+ *   informada como tal (`ApiError.outcomeUnknown`), e repeti-la é decisão da pessoa.
+ * - Uma requisição espera um tempo limitado ({@link DEFAULT_TIMEOUT_MS}), para nenhuma tela ficar
+ *   carregando para sempre atrás de uma conexão que parou de responder.
+ * - Uma sessão perdida (`401`) é anunciada a quem se registrou com {@link onSessionLost}, uma vez
+ *   por requisição que falhou, além de ser lançada para quem chamou.
  */
 import { CSRF_HEADER, readCsrfToken } from './csrf.js';
 import {
@@ -31,67 +34,70 @@ import {
 } from './problem.js';
 import { anySignal } from '../utils/cancellation.js';
 
-/** Base path of the browser API of the backend-for-frontend. */
+/** Caminho base da API do navegador, do backend-for-frontend. */
 export const API_BASE_PATH = '/app/api/v1';
 
 /**
- * How long a request waits for its answer. The server gives up on its own work much earlier (the
- * database statement limit is 8 s and a connection is awaited for 3 s), so an answer that takes
- * longer than this is not coming: the wait only exists for the connection that hangs in silence.
+ * Quanto uma requisição espera pela resposta. O servidor desiste do próprio trabalho antes disso
+ * (um comando no banco tem limite de 8 s, uma conexão é aguardada por 3 s, e a resposta do banco,
+ * por 15 s), então uma resposta que demora mais do que isto não vem: a espera só existe para a
+ * conexão que trava em silêncio.
  */
 export const DEFAULT_TIMEOUT_MS = 30_000;
 
 const SAFE_METHODS = new Set(['GET', 'HEAD']);
 
 /**
- * The one refusal after which the same request is sent a second time.
+ * A única recusa depois da qual a mesma requisição é enviada uma segunda vez.
  *
- * The backend checks the CSRF token in a filter, before any controller: a request refused with
- * this code was not carried out, so sending it again cannot apply a change twice. It happens when
- * the token cookie changed between being read and the request arriving (a sign-in or a sign-out
- * in another tab). The session is read again, which issues the current token, and the request is
- * repeated once (docs/api/ERROR_CATALOG.md, `auth.csrf_rejected`).
+ * O backend confere o token CSRF em um filtro, antes de qualquer controller: uma requisição
+ * recusada com este código não foi executada, e enviá-la de novo não pode aplicar uma alteração
+ * duas vezes. Acontece quando o cookie do token muda entre ser lido e a requisição chegar (uma
+ * entrada ou uma saída em outra aba). A sessão é lida de novo, o que emite o token atual, e a
+ * requisição é repetida uma vez (docs/api/ERROR_CATALOG.md, `auth.csrf_rejected`).
  */
 const CSRF_REJECTED_CODE = 'auth.csrf_rejected';
 
-/** Format the API accepts for `Idempotency-Key` (openapi/nexus-api.yaml). */
+/** Formato que a API aceita em `Idempotency-Key` (openapi/nexus-api.yaml). */
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{16,128}$/;
 
 /**
- * A strong entity tag as RFC 9110 writes it: quoted, not prefixed by `W/`. The API answers `428`
- * to `*` and `412` to a weak tag (docs/api/CONDITIONAL_REQUESTS.md), so neither is ever sent.
+ * Uma etiqueta de entidade forte, como a RFC 9110 a escreve: entre aspas, sem o prefixo `W/`. A API
+ * responde `428` a `*` e `412` a uma etiqueta fraca (docs/api/CONDITIONAL_REQUESTS.md); nenhuma das
+ * duas é enviada.
  */
 const STRONG_ENTITY_TAG = /^"[\x21\x23-\x7e\x80-\xff]*"$/;
 
 /**
  * @typedef {object} RequestOptions
- * @property {string} [method] HTTP method; defaults to GET
- * @property {unknown} [body] value sent as JSON; omitted when undefined
- * @property {Record<string, string>} [headers] additional request headers
- * @property {AbortSignal} [signal] cancels the request when aborted
- * @property {string} [ifMatch] the `ETag` of the version being changed, exactly as it was
- *   received; required by every change of a versioned resource, which the API otherwise refuses
- *   with `428`
- * @property {string} [idempotencyKey] key of the person's intent (idempotency.js); the API then
- *   carries a repeated request out only once
- * @property {number} [timeoutMs] how long to wait for the answer; defaults to
- *   {@link DEFAULT_TIMEOUT_MS}
- * @property {boolean} [announceSessionLoss] false for the calls whose `401` is an expected
- *   answer and not a session lost in the middle of the work; defaults to true
+ * @property {string} [method] método HTTP; GET por padrão
+ * @property {unknown} [body] valor enviado como JSON; omitido quando undefined
+ * @property {Record<string, string>} [headers] cabeçalhos a mais
+ * @property {AbortSignal} [signal] cancela a requisição quando abortado
+ * @property {string} [ifMatch] o `ETag` da versão que está sendo alterada, exatamente como foi
+ *   recebido; exigido por toda alteração de um recurso com versão, que sem ele a API recusa com
+ *   `428`
+ * @property {string} [idempotencyKey] chave da intenção da pessoa (idempotency.js); com ela, a API
+ *   executa uma só vez uma requisição repetida
+ * @property {number} [timeoutMs] quanto esperar pela resposta; {@link DEFAULT_TIMEOUT_MS} por
+ *   padrão
+ * @property {boolean} [announceSessionLoss] false para as chamadas cujo `401` é uma resposta
+ *   esperada, e não uma sessão perdida no meio do trabalho; true por padrão
  */
 
 /** @type {Set<(error: ApiError) => void>} */
 const sessionLossListeners = new Set();
 
 /**
- * Registers who is told when a request finds no session.
+ * Registra quem é avisado quando uma requisição descobre que não há sessão.
  *
- * A session ends by its time limits while a page is open. The request that discovers it fails
- * with `401` like any other error, and the listener is what turns that into the one reaction of
- * the whole page (session-recovery.js) instead of a different message in each screen.
+ * Uma sessão termina pelos seus prazos com a página aberta. A requisição que descobre isso falha
+ * com `401` como qualquer outro erro, e o ouvinte é o que transforma essa falha em uma única reação
+ * da página inteira (session-recovery.js), em vez de uma mensagem diferente em cada tela.
  *
- * @param {(error: ApiError) => void} listener called with the `401` error of each failed request
- * @returns {() => void} removes the listener
+ * @param {(error: ApiError) => void} listener chamado com o erro `401` de cada requisição que
+ *   falhou
+ * @returns {() => void} remove o ouvinte
  */
 export function onSessionLost(listener) {
   sessionLossListeners.add(listener);
@@ -101,46 +107,50 @@ export function onSessionLost(listener) {
 }
 
 /**
- * Sends one request to a path of this application.
+ * Envia uma requisição a um caminho desta aplicação.
  *
- * @param {string} path absolute path on this origin, for instance `/app/logout`
+ * @param {string} path caminho absoluto nesta origem, por exemplo `/app/logout`
  * @param {RequestOptions} [options]
- * @returns {Promise<unknown>} the parsed JSON body, or null when the answer has no content
- * @throws {ApiError} on any status outside 2xx, on a success whose body is not readable JSON,
- *   when no answer arrives and when it takes longer than the timeout
- * @throws {unknown} the reason of `signal` (an `AbortError` by default) when the caller cancels
- * @throws {TypeError} when `path` is not a path of this origin, or a header option is malformed
+ * @returns {Promise<unknown>} o corpo JSON lido, ou null quando a resposta não tem conteúdo por
+ *   contrato
+ * @throws {ApiError} com qualquer status fora de 2xx, com um sucesso cujo corpo não é JSON legível,
+ *   quando nenhuma resposta chega e quando ela demora mais do que o limite
+ * @throws {unknown} a razão de `signal` (um `AbortError` por padrão) quando quem chamou cancela
+ * @throws {TypeError} quando `path` não é um caminho desta origem, ou um cabeçalho opcional está
+ *   malformado
  */
 export async function send(path, options) {
   return (await exchange(path, options)).data;
 }
 
 /**
- * Sends one request to the browser API.
+ * Envia uma requisição à API do navegador.
  *
- * @param {string} resource path under the API base, starting with `/`, for instance `/session`
+ * @param {string} resource caminho sob a base da API, começando com `/`, por exemplo `/session`
  * @param {RequestOptions} [options]
- * @returns {Promise<unknown>} the parsed JSON body, or null when the answer has no content
- * @throws {ApiError} see {@link send}
+ * @returns {Promise<unknown>} o corpo JSON lido, ou null quando a resposta não tem conteúdo por
+ *   contrato
+ * @throws {ApiError} veja {@link send}
  */
 export function request(resource, options) {
   return send(`${API_BASE_PATH}${resource}`, options);
 }
 
 /**
- * Sends one request to the browser API for a resource that carries a version.
+ * Envia uma requisição à API do navegador para um recurso que tem versão.
  *
- * Several people can change the same organization, project or task. A read returns the version it
- * saw as an `ETag`, and a change must name that version in `ifMatch`: when somebody else changed
- * the resource in between, the API refuses with `412` instead of overwriting their work. The tag
- * is kept exactly as received, next to the value it describes, and never built or edited here.
+ * Várias pessoas podem alterar a mesma organização, o mesmo projeto ou a mesma tarefa. Uma leitura
+ * devolve em `ETag` a versão que viu, e uma alteração precisa nomear essa versão em `ifMatch`:
+ * quando outra pessoa alterou o recurso nesse meio tempo, a API recusa com `412` em vez de
+ * sobrescrever o trabalho dela. A etiqueta é guardada exatamente como veio, ao lado do valor que
+ * descreve, e nunca é montada nem editada aqui.
  *
  * @template T
- * @param {string} resource path under the API base, starting with `/`
+ * @param {string} resource caminho sob a base da API, começando com `/`
  * @param {RequestOptions} [options]
- * @returns {Promise<{ value: T, etag: string }>} the body and the tag of the version it describes
- * @throws {ApiError} see {@link send}; also `client.unexpected_response` when the answer carries
- *   no strong `ETag`, because the next change could then never be accepted
+ * @returns {Promise<{ value: T, etag: string }>} o corpo e a etiqueta da versão que ele descreve
+ * @throws {ApiError} veja {@link send}; também `client.unexpected_response` quando a resposta não
+ *   traz um `ETag` forte, porque a próxima alteração nunca poderia ser aceita
  */
 export async function requestVersioned(resource, options) {
   const { data, etag } = await exchange(`${API_BASE_PATH}${resource}`, options, {
@@ -150,15 +160,16 @@ export async function requestVersioned(resource, options) {
 }
 
 /**
- * Appends query parameters to a resource path.
+ * Acrescenta parâmetros de consulta a um caminho de recurso.
  *
- * Values are encoded by `URLSearchParams`, never concatenated, so a search term or a cursor cannot
- * add a parameter of its own or change the path. Absent values (`undefined`, `null`, empty string)
- * are left out: for the API, an absent filter and an empty one are different requests.
+ * Os valores são codificados por `URLSearchParams`, nunca concatenados: um termo de busca ou um
+ * cursor não consegue acrescentar um parâmetro próprio nem mudar o caminho. Valores ausentes
+ * (`undefined`, `null`, texto vazio) ficam de fora: para a API, um filtro ausente e um vazio são
+ * requisições diferentes.
  *
- * @param {string} resource path under the API base, without a query string
+ * @param {string} resource caminho sob a base da API, sem query string
  * @param {Record<string, string | number | boolean | null | undefined>} parameters
- * @returns {string} the resource followed by its query string, when any parameter is present
+ * @returns {string} o recurso seguido da sua query string, quando há algum parâmetro
  */
 export function withQuery(resource, parameters) {
   const query = new URLSearchParams();
@@ -172,13 +183,13 @@ export function withQuery(resource, parameters) {
 }
 
 /**
- * Validates the request, sends it and applies the two reactions that belong to every call: the
- * single repetition after a CSRF refusal and the announcement of a lost session.
+ * Valida a requisição, envia e aplica as duas reações que pertencem a toda chamada: a única
+ * repetição depois de uma recusa de CSRF e o anúncio de uma sessão perdida.
  *
- * @param {string} path absolute path on this origin
+ * @param {string} path caminho absoluto nesta origem
  * @param {RequestOptions} [options]
  * @param {object} [expectation]
- * @param {boolean} [expectation.versioned] the answer must carry a strong `ETag`
+ * @param {boolean} [expectation.versioned] a resposta precisa trazer um `ETag` forte
  * @returns {Promise<{ data: unknown, etag: string | null }>}
  */
 async function exchange(path, options = {}, { versioned = false } = {}) {
@@ -195,9 +206,10 @@ async function exchange(path, options = {}, { versioned = false } = {}) {
   if (!isPathOfThisOrigin(path)) {
     throw new TypeError('The HTTP client only calls paths of this origin');
   }
-  // Cancelled before being sent: nothing leaves the browser, not even the read for a CSRF token.
+  // Cancelada antes de ser enviada: nada sai do navegador, nem a leitura que busca um token CSRF.
   signal?.throwIfAborted();
-  // `fetch` only normalizes the case of some methods; `patch` would be sent as written and refused.
+  // O `fetch` só normaliza a caixa de alguns métodos; `patch` seria enviado como está escrito e
+  // recusado.
   const method = givenMethod.toUpperCase();
   const write = !SAFE_METHODS.has(method);
 
@@ -238,7 +250,8 @@ async function exchange(path, options = {}, { versioned = false } = {}) {
       if (!(write && error instanceof ApiError && error.code === CSRF_REJECTED_CODE)) {
         throw error;
       }
-      // Refused before any controller ran, so this is still the first time the change is tried.
+      // Recusada antes de qualquer controller executar: esta ainda é a primeira vez que a alteração
+      // é tentada.
       return await attempt(path, prepared, { renewCsrfToken: true });
     }
   } catch (error) {
@@ -246,8 +259,8 @@ async function exchange(path, options = {}, { versioned = false } = {}) {
       for (const listener of sessionLossListeners) {
         listener(error);
       }
-      // Lets a component know whether the page is already reacting, so the person is told once:
-      // by the page when it listens, by the component when nobody does.
+      // Diz a um componente se a página já está reagindo, para a pessoa ser avisada uma vez: pela
+      // página, quando ela escuta; pelo componente, quando ninguém escuta.
       error.sessionLossAnnounced = sessionLossListeners.size > 0;
     }
     throw error;
@@ -255,17 +268,17 @@ async function exchange(path, options = {}, { versioned = false } = {}) {
 }
 
 /**
- * Sends the prepared request once and reads its answer, within the time limit.
+ * Envia uma vez a requisição preparada e lê a resposta, dentro do limite de tempo.
  *
- * The order matters: the timer starts before the CSRF token is obtained, because obtaining it may
- * itself be a request, and it is only cleared after the body was read, because a body can stall
- * as well as headers can.
+ * A ordem importa: o cronômetro começa antes de o token CSRF ser obtido, porque obtê-lo pode ser
+ * ele mesmo uma requisição, e só é desligado depois de o corpo ser lido, porque um corpo pode
+ * travar tanto quanto os cabeçalhos.
  *
- * @param {string} path absolute path on this origin
- * @param {object} prepared the validated request (see {@link exchange})
+ * @param {string} path caminho absoluto nesta origem
+ * @param {object} prepared a requisição validada (veja {@link exchange})
  * @param {object} csrf
- * @param {boolean} csrf.renewCsrfToken read the session again before sending, even when a token
- *   is present: the previous one was just refused
+ * @param {boolean} csrf.renewCsrfToken lê a sessão de novo antes de enviar, mesmo com um token
+ *   presente: o anterior acabou de ser recusado
  * @returns {Promise<{ data: unknown, etag: string | null }>}
  */
 async function attempt(path, prepared, { renewCsrfToken }) {
@@ -275,8 +288,8 @@ async function attempt(path, prepared, { renewCsrfToken }) {
   const linked = anySignal([signal, timeout.signal]);
 
   /**
-   * What ended the wait, if something did. The caller's cancellation comes first: whoever
-   * cancelled is not interested in learning that the request would also have timed out.
+   * O que encerrou a espera, se algo a encerrou. O cancelamento de quem chamou vem primeiro: quem
+   * cancelou não quer saber que a requisição também teria passado do limite de tempo.
    */
   const interruption = () => {
     if (signal?.aborted) {
@@ -309,7 +322,7 @@ async function attempt(path, prepared, { renewCsrfToken }) {
 
     if (!response.ok) {
       const error = await toApiError(response, { write, bodiless: method === 'HEAD' });
-      // A request cancelled while its error was being read was cancelled, not refused.
+      // Uma requisição cancelada enquanto o seu erro era lido foi cancelada, não recusada.
       if (signal?.aborted) {
         throw signal.reason;
       }
@@ -320,18 +333,16 @@ async function attempt(path, prepared, { renewCsrfToken }) {
     if (versioned && !(etag !== null && STRONG_ENTITY_TAG.test(etag))) {
       throw unreadableBodyError(response, { write });
     }
-    // `HEAD` asks for the headers only: its answer never has a body to read.
-    if (
-      method === 'HEAD' ||
-      response.status === 204 ||
-      response.headers.get('Content-Length') === '0'
-    ) {
+    // O `HEAD` pede só os cabeçalhos, e o `204` não tem corpo por definição. Qualquer outro sucesso
+    // traz um corpo; vazio, ele não é legível, e a leitura abaixo falha como deve.
+    if (method === 'HEAD' || response.status === 204) {
       return { data: null, etag };
     }
     try {
       return { data: await response.json(), etag };
     } catch {
-      // The body is read after the headers, so a cancellation or the timeout can still arrive here.
+      // O corpo é lido depois dos cabeçalhos: um cancelamento ou o limite de tempo ainda pode
+      // chegar aqui.
       throw interruption() ?? unreadableBodyError(response, { write });
     }
   } finally {
@@ -341,14 +352,15 @@ async function attempt(path, prepared, { renewCsrfToken }) {
 }
 
 /**
- * Whether a destination is a path of this application.
+ * Se um destino é um caminho desta aplicação.
  *
- * The answer comes from resolving the value the way the browser will, not from its spelling:
- * `//host`, `/\host` and a path with a tab or a line break after the first slash all start with a
- * slash and all resolve to another host, where a state-changing request would carry the CSRF token.
+ * A resposta vem de resolver o valor como o navegador vai resolver, e não da grafia dele: `//host`,
+ * `/\host` e um caminho com uma tabulação ou uma quebra de linha depois da primeira barra começam
+ * todos com uma barra e levam todos a outro servidor, para onde uma requisição que altera algo
+ * levaria o token CSRF.
  *
- * @param {string} path the destination given to {@link send}
- * @returns {boolean} true when the request stays on the origin of the page
+ * @param {string} path o destino dado a {@link send}
+ * @returns {boolean} true quando a requisição fica na origem da página
  */
 function isPathOfThisOrigin(path) {
   if (typeof path !== 'string' || !path.startsWith('/')) {
@@ -362,19 +374,19 @@ function isPathOfThisOrigin(path) {
 }
 
 /**
- * The CSRF token for a state-changing request.
+ * O token CSRF de uma requisição que altera algo.
  *
- * The backend issues the cookie on its first answer to this browser. A page that changes state
- * before reading anything has no cookie yet, so one harmless read is made first; its outcome does
- * not matter (signed out, it answers 401 and still issues the token). The same read is made when
- * the token was just refused, to receive the current one. If the token is still missing the
- * request goes without it and the backend refuses it (`403 auth.csrf_rejected`), which the caller
- * sees as any other error.
+ * O backend emite o cookie na primeira resposta a este navegador. Uma página que altera algo antes
+ * de ler qualquer coisa ainda não tem cookie; por isso uma leitura inofensiva é feita antes, e o
+ * resultado dela não importa (sem sessão, ela responde 401 e emite o token do mesmo jeito). A mesma
+ * leitura é feita quando o token acabou de ser recusado, para receber o atual. Se o token continuar
+ * faltando, a requisição segue sem ele e o backend a recusa (`403 auth.csrf_rejected`), o que quem
+ * chamou vê como qualquer outro erro.
  *
  * @param {object} options
- * @param {boolean} options.renew read the session even when a token is present
- * @param {AbortSignal} options.signal the cancellation and the time limit of the request
- * @returns {Promise<string | null>} the token, or null when the backend issued none
+ * @param {boolean} options.renew lê a sessão mesmo com um token presente
+ * @param {AbortSignal} options.signal o cancelamento e o limite de tempo da requisição
+ * @returns {Promise<string | null>} o token, ou null quando o backend não emitiu nenhum
  */
 async function csrfToken({ renew, signal }) {
   const present = readCsrfToken();
@@ -388,7 +400,8 @@ async function csrfToken({ renew, signal }) {
       signal,
     });
   } catch {
-    // Offline or cancelled: the state-changing request that follows fails for the same reason.
+    // Sem rede ou cancelada: a requisição que altera algo, que vem a seguir, falha pelo mesmo
+    // motivo.
   }
   return readCsrfToken();
 }

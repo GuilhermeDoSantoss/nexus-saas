@@ -3,7 +3,7 @@
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
 > in every delivery. As of the last update `main`
-> (`b6a46f5`, pull requests up to 117 merged) holds the whole backend planned before payments
+> (`6ad266b`, pull requests up to 119 merged) holds the whole backend planned before payments
 > (identity, isolation, organizations with suspension, members, invitations, projects, tasks, plans
 > and usage, audit, the partner read API, the OpenAPI 3.1 contract, HTTP abuse protection and
 > observability), the interface foundation (`WEB-01`: two pages served by the application, the
@@ -48,10 +48,12 @@
 > `PAY-06`) was merged by pull request 116 (merge `fb1aaa1`, pipeline green), and the payment history
 > (`PAY-10`), still without a screen, by pull request 117 (merge `b6a46f5`, pipeline green), both on
 > 2026-12-30 UTC; the formal acceptance of either is not recorded. The endpoint that receives the
-> notifications of the payment provider (`PAY-05`) is delivered for review, with two defects in the
-> proof of origin found and corrected during the triage of CodeQL alert 13; no real notification has
-> been received. On 2026-12-30 the owner approved the correction of `R-20` (`GOV-43`), delivered for
-> review: asking for another payment method now asks the provider about the open charge. They added boleto as a
+> notifications of the payment provider (`PAY-05`) was merged by pull request 118 (merge `fe5b28b`,
+> pipeline green), with three defects found and corrected during the triage of CodeQL alert 13; no
+> real notification has been received. Pull request 119 (merge `6ad266b`, pipeline green) brought the
+> correction of `R-20` (`GOV-43`), by which asking for another payment method asks the provider about
+> the open charge, and the adherence audit. The correction of `R-19` is delivered for review: a change
+> whose result is not known is no longer reported as if nothing had been saved. The owner also added boleto as a
 > fourth payment method, which extends the original scope (`GOV-44`), and changed the language of the
 > technical comments to Brazilian Portuguese (`GOV-42`). The 128 requirements of the blueprint were
 > checked against the code on the same day ([traceability](BLUEPRINT_TRACEABILITY.md)).
@@ -59,8 +61,8 @@
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2026-12-30 · **Estado do repositório:** `main` em `b6a46f5` (PRs até o 117
-integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-117)).
+**Última atualização:** 2026-12-30 · **Estado do repositório:** `main` em `6ad266b` (PRs até o 119
+integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-dos-prs-118-e-119)).
 No merge do PR 113, 1 dos 1.600 testes de navegador tinha falhado por um defeito real da interface no
 telefone, sem relação com o conteúdo do PR; o PR 114 o corrigiu
 ([causa e correção](#verificação-da-main-depois-do-pr-113)). No merge do PR 100, 1 dos 474
@@ -126,10 +128,11 @@ notificações do provedor (`PAY-05`) foram integradas no PR 118, em 2026-12-30,
 achados corrigidos na triagem do alerta 13 do CodeQL, que a análise do commit corrigido já não aponta
 ([registro](#notificações-do-provedor-de-pagamento-pay-05)); o aceite formal não foi registrado. Não
 existe integração com um provedor real, e nenhuma chamada ao PagBank foi feita. Em 2026-12-30 o responsável
-aprovou a correção do `R-20` (`GOV-43`), entregue para revisão
+aprovou a correção do `R-20` (`GOV-43`), integrada no PR 119
 ([registro](#troca-de-meio-de-pagamento-r-20-gov-43)), acrescentou o boleto como quarto meio de pagamento (`GOV-44`) e
 passou os comentários técnicos para o português brasileiro (`GOV-42`). Na mesma data, os 128 requisitos do blueprint foram
-conferidos contra o código ([auditoria de aderência](#auditoria-de-aderência-ao-blueprint-v31)).
+conferidos contra o código ([auditoria de aderência](#auditoria-de-aderência-ao-blueprint-v31)). A correção do
+`R-19`, autorizada na mesma data, está entregue para revisão ([registro](#resultado-desconhecido-de-uma-gravação-r-19)).
 `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
 
@@ -202,7 +205,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | GOV-40 | Processamento assíncrono e cache. Agendador de reconciliação financeira **no P0**, mínimo, protegido contra execução concorrente e processamento duplicado, sem RabbitMQ. ADR-008 (Outbox e RabbitMQ) aceito como direção, com implementação só depois de o P0 ser validado e aceito. ADR-009 (Redis) só com necessidade demonstrada por medição, e nunca como autoridade de autorização, quota ou confirmação financeira | 2026-12-27 | `PAY-06`; [ADR-008](adr/ADR-008-transactional-outbox-and-rabbitmq.md), [ADR-009](adr/ADR-009-tenant-scoped-redis-cache.md); `MSG`, `WHK`, `IMP`, `FLG` | O agendador do P0 roda dentro da aplicação, em uma instância. A proteção contra concorrência precisa valer no banco, e não em memória, para continuar correta com uma segunda instância (mesma ressalva do ADR-019) |
 | GOV-41 | Endpoint agregado de resumo para o dashboard, com atualização do contrato OpenAPI: respeita tenant e permissões, sem N+1, sem carregar páginas inteiras para obter totais e sem revelar projeto que o chamador não pode ver | 2026-12-27 | `WEB-05`; `openapi/nexus-api.yaml` | Os totais de MEMBER e VIEWER dependem dos projetos de que participam: a consulta agregada precisa aplicar o mesmo recorte de visibilidade das listagens, e o custo disso seria medido com `EXPLAIN` antes de aceitar a entrega. **Atendido em 2026-12-28 (em revisão):** o recorte é o mesmo predicado SQL da lista de projetos, e a medição, com 1.053.500 tarefas, deu até 17,6 ms no maior caso ([resumo da organização](architecture/ORGANIZATION_SUMMARY.md), seção 6) |
 | GOV-42 | Comentários técnicos de autoria do projeto em **português brasileiro**, no lugar do inglês: Java, JavaScript, CSS, HTML, SQL, YAML, Dockerfile, Compose, shell, workflows, testes, configuração e fontes de diagrama. Identificadores, contratos, códigos de erro, diretivas, licenças e commits continuam como são. Changeset já aplicado não muda para traduzir comentário | 2026-12-30 | [`CLAUDE.md`](../CLAUDE.md) seção 4.1; [`guidelines_java.md`](../.junie/guidelines_java.md) seção 8 | Arquivo tocado por uma correção sai traduzido; o restante vai em lotes sem mudança de comportamento. Medido em 2026-12-30: cerca de 34,7 mil linhas de comentário, quase todas ainda em inglês |
-| GOV-43 | `R-20` aprovado com garantias. Antes de trocar o meio de um pagamento pendente (Pix ou boleto): consultar o provedor, conferir o estado real, preservar o identificador original e verificar se já há confirmação. Pagamento confirmado conclui a ativação. Resultado desconhecido bloqueia nova cobrança e vai para a reconciliação. Pendente: usar o cancelamento oficial, se existir; se não, só liberar com condição segura. **"Pendente" não garante que a cobrança nunca será paga** | 2026-12-30 | **Implementada** na branch `fix/payment-method-change` ([registro](#troca-de-meio-de-pagamento-r-20-gov-43)); [ADR-007](adr/ADR-007-payment-integration-strategy.md), seção 5 | A documentação do PagBank não descreve o cancelamento de um Pix não pago, então vale a alternativa autorizada: esperar o vencimento confirmado. No boleto essa espera seria de dias: a política é decisão comercial a tomar antes do `PAY-12` |
+| GOV-43 | `R-20` aprovado com garantias. Antes de trocar o meio de um pagamento pendente (Pix ou boleto): consultar o provedor, conferir o estado real, preservar o identificador original e verificar se já há confirmação. Pagamento confirmado conclui a ativação. Resultado desconhecido bloqueia nova cobrança e vai para a reconciliação. Pendente: usar o cancelamento oficial, se existir; se não, só liberar com condição segura. **"Pendente" não garante que a cobrança nunca será paga** | 2026-12-30 | **Implementada**, integrada no PR 119 (merge `6ad266b`) ([registro](#troca-de-meio-de-pagamento-r-20-gov-43)); [ADR-007](adr/ADR-007-payment-integration-strategy.md), seção 5 | A documentação do PagBank não descreve o cancelamento de um Pix não pago, então vale a alternativa autorizada: esperar o vencimento confirmado. No boleto essa espera seria de dias: a política é decisão comercial a tomar antes do `PAY-12` |
 | GOV-44 | **Boleto acrescentado ao escopo**, como quarto meio de pagamento: linha digitável, vencimento, visualização protegida, consulta, confirmação, reconciliação, retomada, vencido, pago com atraso e histórico. Sem juros, multa ou desconto inventados; só o Proprietário; ver ou baixar o boleto nunca conta como pagamento | 2026-12-30 | `PAY-12`; completa a `GOV-38` | **Amplia o escopo original do blueprint, que prevê três meios.** Antes do código: conferir na documentação oficial a identificação do pagador, o endereço, o vencimento e o sandbox. O impacto no percentual é apresentado à parte |
 | GOV-45 | A API de integração (M2M) continua **só de leitura** para projetos e tarefas durante o P0. Nenhuma criação, alteração ou exclusão por ela | 2026-12-30 | Confirma a `GOV-34`. A criação esperada no discovery simulado (`VERT-FR-07`) segue marcada como não atendida em [`docs/fde/`](fde/REQUIREMENTS_TRACEABILITY.md) | Nenhum scope de escrita existe. Se um dia for aprovada, exige scopes novos, `Idempotency-Key` na criação, `If-Match` na alteração e a integração como autora na trilha de auditoria |
 
@@ -465,8 +468,8 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | R-16 | Recusas do container antes do Spring (cabeçalhos acima de 8 KB, linha de requisição inválida) saem como página HTML mínima do Tomcat, sem Problem Details nem `correlationId` | Baixa | Baixo | Medido em 2026-12-24 com um `If-Match` de 20 KB: `400 text/html`, sem versão do servidor nem dado do pedido. Vale para todas as rotas e já existia antes do `API-04`. Correção proposta para o `API-05`: uma página de erro do container que responda `application/problem+json` com `request.rejected` | **Resolvido** na campanha adversarial (`SEC-03`, PR 91, commit `bc88894`): o container responde `application/problem+json` com `correlationId` e os cabeçalhos de segurança (`ContainerProblemReportValve`, `ContainerLevelRejectionIntegrationTest`). A linha tinha ficado aberta por engano; reconferido no `WEB-10` |
 | R-17 | O `statement_timeout` por transação, previsto no critério original do `ENT-02` e no ADR-006, ainda não existe; só o `lock_timeout` de 5 s é aplicado, localmente, pela reserva de quota, pela administração de membros e pela alteração de projetos | Média | Médio | Uma consulta lenta presa a uma conexão ocupa o pool de 8 até terminar. Proposta: aplicar `lock_timeout` e `statement_timeout` no executor de transação, com valores medidos, numa microtarefa própria (fundação de persistência) | **Resolvido em 2026-12-26** (branch `fix/statement-timeout`): `statement_timeout` de 8 s como padrão de sessão do pool de runtime, valor medido; registro "Limite de execução das instruções (`R-17`)" **Aceito pelo responsável em 2026-12-26** (8 s no pool); cobertura confirmada para M2M, leitura e escrita, fora do executor e fora do pool administrativo ([STACK](architecture/STACK.md), seção 7.8) |
 | R-18 | Carimbos de alteração com `now()` (início da transação) recusados pelas constraints de criação quando a transação esperou um lock e alterou uma linha criada depois que ela começou: um membro removido enquanto uma tarefa era criada para ele tinha a remoção recusada (`500`) e a tarefa ficava atribuída a quem saía. Achado pelo gate do `API-03` (`TaskCreationConcurrencyIntegrationTest`, intermitente: 2 de 2 gates completos, cerca de 1 em 30 isolado) | Média | Alto | Quatro triggers passam a usar `clock_timestamp()` (`tasks`, `projects` alteração e arquivamento, `memberships` revogação), em changesets novos; prova determinística sem threads (`RevisionStampClockIntegrationTest`: 3 de 3 falham antes, 3 de 3 passam depois); a classe que falhava passou 120 de 120 em 10 reexecuções e o gate completo passou 2 de 2 | **Corrigido**: integrado na `main` em `1fe90b9` (PR 77), CI 51889716094 e CodeQL 51889716087 verdes |
-| R-19 | O contrato diz, em toda resposta `503`, que "nada foi alterado e o pedido pode ser repetido", e a interface confia nisso para oferecer a repetição de uma alteração (`WEB-02`). Uma falha de conexão durante o `COMMIT` também sai como `503 platform.dependency_unavailable`: o `JdbcTransactionManager` que o Spring Boot configura traduz a exceção do commit em `DataAccessResourceFailureException`, que o `GlobalProblemHandler` responde como `503`. Nesse intervalo o banco pode ter gravado a alteração, e a resposta afirma que não. Achado por leitura de código na revisão do `WEB-02` (classe do gerenciador conferida no Spring Boot 4.1.4); não reproduzido em teste | Baixa | Médio | Proposta, em PR próprio do backend: responder falha na fase de commit como `500`, que a interface já trata como resultado desconhecido, com teste que derruba a conexão no commit. Alternativa: restringir a frase do contrato. Enquanto isso, a criação de organização leva `Idempotency-Key`; nas demais alterações, repetir depois de um `503` ocorrido exatamente nesse intervalo poderia duplicar um registro | **Aberto**, com a correção **autorizada pelo responsável em 2026-12-30**: em PR próprio, antes de qualquer homologação financeira real, revendo toda operação que grava, no backend e na interface |
-| R-20 | Trocar de meio de pagamento cancela o Pix sem perguntar ao provedor se ele acabou de ser pago. Se foi, e o cartão passar, o cliente paga duas vezes; o primeiro dinheiro vira divergência a devolver (`GOV-39`). Achado na revisão do `PAY-03` | Baixa | Alto | Com o `PAY-06`, o Pix trocado continua a ser consultado por 24 horas e o dinheiro é achado sozinho; a cobrança dupla em si não é evitada. **Correção** (`GOV-43`): nenhuma cobrança é cancelada por um pedido de compra; o provedor é consultado fora de transação, e a nova só é feita se a anterior terminou sem dinheiro (ADR-007, seção 5) | **Corrigido, entregue para revisão** em 2026-12-30 ([registro](#troca-de-meio-de-pagamento-r-20-gov-43)). Encerra com a integração. Sobra o que só o sandbox mostra: se existe um modo de invalidar um Pix não pago |
+| R-19 | Uma alteração pode ser gravada sem que a aplicação, ou a pessoa, receba a confirmação: a conexão com o banco cai durante o `COMMIT`, ou a resposta HTTP se perde. A resposta e as telas não diziam que o resultado era desconhecido, e algumas afirmavam que nada tinha sido alterado. Achado por leitura de código na revisão do `WEB-02`. **A premissa registrada estava errada:** a leitura dizia que essa falha respondia `503`, "nada foi alterado"; com a conexão cortada de verdade, a resposta era `500 platform.internal_error` | Baixa | Médio | **Correção:** código próprio, `500 platform.outcome_unknown`, só quando o banco não respondeu ao `COMMIT`; `503` só com rollback comprovado; a interface lê o estado real, não envia de novo e diz se repetir é seguro ([catálogo de erros](api/ERROR_CATALOG.md), seção 3; [interface](architecture/WEB_FRONTEND.md#resultado-desconhecido-r-19)). **Residual:** criar projeto e criar tarefa não têm chave de idempotência; quem repetir depois de conferir a lista pode criar um segundo. Uma compra por cartão gravada sem resposta não é cobrada e segura novas compras até um operador agir ([runbook](operations/runbooks/payment-treatment.md#cartão-cuja-resposta-se-perdeu)) | **Corrigido, entregue para revisão** em 2026-12-30 ([registro](#resultado-desconhecido-de-uma-gravação-r-19)). Encerra com a integração |
+| R-20 | Trocar de meio de pagamento cancela o Pix sem perguntar ao provedor se ele acabou de ser pago. Se foi, e o cartão passar, o cliente paga duas vezes; o primeiro dinheiro vira divergência a devolver (`GOV-39`). Achado na revisão do `PAY-03` | Baixa | Alto | Com o `PAY-06`, o Pix trocado continua a ser consultado por 24 horas e o dinheiro é achado sozinho; a cobrança dupla em si não é evitada. **Correção** (`GOV-43`): nenhuma cobrança é cancelada por um pedido de compra; o provedor é consultado fora de transação, e a nova só é feita se a anterior terminou sem dinheiro (ADR-007, seção 5) | **Corrigido** e integrado em 2026-12-30 (PR 119, merge `6ad266b`; [registro](#troca-de-meio-de-pagamento-r-20-gov-43)). Sobra o que só o sandbox mostra: se existe um modo de invalidar um Pix não pago |
 
 ## Registro de testes e verificações executados
 
@@ -1335,6 +1338,79 @@ histórico tem teste de módulo, mas não foi observada em navegador (no Chromiu
 não é restaurada desse cache); a revisão independente não cobriu o CSS nem a documentação. O que não foi executado está na tabela
 "Não executado".
 
+### Resultado desconhecido de uma gravação (`R-19`)
+
+Branch `fix/unknown-write-outcome`, criada a partir da `main` em `6ad266b`. Uma alteração podia ser gravada sem que ninguém
+recebesse a confirmação, e nem a API nem as telas diziam isso. Autorizada em 2026-12-30, para antes de qualquer homologação
+financeira.
+
+**O registro do risco estava errado, e a correção começou por prová-lo.** Ele dizia, por leitura de código, que a falha durante
+o `COMMIT` respondia `503`, "nada foi alterado". Com a conexão cortada de verdade, a resposta era
+`500 platform.internal_error`. O mesmo teste mostrou um defeito que ninguém tinha visto: a conexão perdida **antes** do `COMMIT`
+também respondia `500`, quando é certo que nada foi gravado.
+
+| Pedido da autorização | Como ficou |
+|---|---|
+| Diferenciar os quatro casos | Recusada: `4xx`. Rollback comprovado: `503`. Confirmada: `2xx`. Desconhecida: `500 platform.outcome_unknown` ([catálogo](api/ERROR_CATALOG.md), seção 3) |
+| Não afirmar que nada foi gravado | A aplicação só nega a gravação quando o `COMMIT` não foi pedido ou o banco o recusou. O que não está provado é dúvida |
+| Preservar os dados digitados | O formulário continua aberto com tudo o que foi digitado |
+| Consultar o estado real | A tela lê o recurso ou a lista, com prazo de 10 s, e diz o que encontrou ([tabela por operação](architecture/WEB_FRONTEND.md#resultado-desconhecido-r-19)) |
+| Orientar | Cada operação diz se repetir é seguro. "Verificar de novo" só lê |
+| Evitar nova gravação automática | Nada é reenviado pela interface nem pela aplicação |
+| Preservar a chave de idempotência | Criar organização e contratar o PRO repetem com a mesma chave e recebem o mesmo resultado |
+| Casos financeiros | Sem confirmação da intenção de compra, nenhuma cobrança é pedida ao provedor. O texto na tela de contratação entra com ela (`WEB-09`) |
+
+**Operações cobertas:** as 16 de escrita da API do navegador (15 rotas; a contratação do PRO ainda não tem tela), cada uma com a
+conexão cortada antes e depois de o banco aplicar o `COMMIT`, mais o login e a notificação do provedor. Quatorze das 16 não
+duplicam quando repetidas. **Criar projeto e criar tarefa duplicam**, porque não têm chave nem versão: a interface procura o item
+antes de a pessoa decidir, o que reduz o risco e não o elimina.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Gate completo do backend | `./gradlew clean check --no-build-cache` | 4.320 testes, 0 falhas, 0 ignorados (2.302 unitários e de arquitetura, 2.018 de integração; eram 4.255) |
+| Corte no `COMMIT`, em PostgreSQL real | `TransactionOutcomeIntegrationTest`, `UnknownWriteOutcomeHttpIntegrationTest`, `PagBankNotificationOutcomeHttpIntegrationTest` | Um intermediário de rede corta a conexão antes do `COMMIT`, depois dele, ou a deixa muda; oito estados de recusa do banco, um por um |
+| Nenhuma cobrança a mais | Contador de pedidos ao provedor simulado, nas compras em dúvida | Zero pedidos quando a intenção de compra ficou em dúvida, também na repetição; um só quando a dúvida é sobre o resultado |
+| Testes de módulos da interface | `npm run lint && npm test` | Lint limpo; 1.895 testes aprovados (eram 1.821) |
+| Navegador sobre o build, backend simulado | `npm run e2e -- --trace off` | 1.481 aprovados, 233 ignorados, 0 falhas (eram 1.395 e 233) |
+| Defeitos inseridos de propósito | 23 no backend e 60 na interface | 83 de 83 detectados. Três da interface sobreviveram na primeira rodada: dois mostraram testes que faltavam, escritos em seguida, e um mostrou uma condição sem efeito, removida |
+| Ambiente real em volume novo | `scripts/smoke-test.sh`, `npm run e2e:runtime` | Smoke com 65 verificações e 54 de 54 cenários com o Keycloak real |
+| Banco mudo durante o `COMMIT`, na imagem | Contêiner do PostgreSQL pausado enquanto um projeto era criado pela tela | `500 platform.outcome_unknown` em 15,5 s; a tela não afirmou nada; com o banco de volta, "Verificar de novo" achou o projeto. Um projeto no banco |
+| Conexão derrubada durante o `COMMIT`, na imagem | Sessão do banco encerrada no mesmo ponto | A mesma resposta, em 2,6 s; nada gravado; a pessoa pediu de novo e ficou um projeto |
+| Consultas do runbook | [Alteração em dúvida](operations/runbooks/postgresql-connection-failure.md#alteração-em-dúvida), com o código de suporte da tela e com transações deixadas abertas | Na trilha, uma linha no primeiro caso e nenhuma no segundo. A transação parada antes do `COMMIT` foi encerrada e nada gravou; a que confirmava terminou e gravou |
+
+Os ensaios na imagem usaram um gatilho de laboratório que atrasa o `COMMIT`, em volumes descartados depois.
+
+**Code Review.** Duas revisões independentes leram a entrega sem alterá-la, uma na interface e outra no backend e na documentação.
+Nenhuma encontrou envio repetido sem a pessoa pedir. A principal falha era da interface: ela anunciava a dúvida e a esquecia no
+passo seguinte.
+
+| Severidade | Achado | Correção |
+|---|---|---|
+| Alta | A dúvida sumia no envio seguinte. Uma recusa por limite do plano dizia "nada foi criado", quando o primeiro pedido tinha criado o projeto que ocupou a vaga | A dúvida só termina com um sucesso, uma prova pela leitura ou o diálogo fechado. A recusa entra como uma linha a mais, sem negar o primeiro pedido |
+| Média | Desfazer uma alteração em dúvida era impedido com "nada foi alterado" | Com um pedido em dúvida, voltar ao valor de antes é uma alteração, e segue |
+| Média | Na edição, a segunda verificação desmentia a primeira | A leitura é comparada com o que foi enviado e com a versão daquele envio, e não com o formulário |
+| Média | A mudança da própria pessoa era atribuída a "outra pessoa" | O texto diz o que a versão atual tem, sem nomear ninguém |
+| Média | Um item antigo com o mesmo nome escondia que o pedido ainda podia chegar | O aviso mostra a data do item e mantém a ressalva |
+| Média | No aceite de convite, qualquer organização nova era aberta como a do convite | A página diz que a pessoa já participa dela e oferece abri-la |
+| Média | Mudar os dados depois da dúvida podia criar uma segunda organização | A página confere o primeiro pedido antes de enviar outro |
+| Média | O login grava fora do executor de transações, e a documentação prometia que o `503` provava o contrário | Documentado como exceção segura de repetir, e provado com a resposta cortada em cada gravação |
+| Média | Uma compra gravada sem resposta nunca é cobrada, e no cartão bloqueia a organização. Os documentos só diziam que repetir é seguro | A consequência está escrita, com o caminho do operador; testes por Pix e por cartão |
+| Média | O runbook concluía "nada foi gravado" com a transação talvez ainda aberta no banco | O primeiro passo passou a ser procurar a transação aberta |
+| Média | O catálogo dava `500 platform.internal_error` como prova de rollback, e um `Error` do Java durante a confirmação saía sem o código da dúvida | O catálogo diz que esse código não prova nada; o executor e as ações depois do `COMMIT` tratam `Error` |
+| Baixa | Doze pontos menores: botão livre durante a leitura do arquivamento, papel em vigor não nomeado, `201` sem corpo tido como sucesso, cobrança única deduzida em vez de contada, Javadoc e contagens imprecisos, os dois limites de tempo do banco fora do Compose | Corrigidos, com teste onde havia comportamento |
+
+**Limitações conhecidas:**
+
+- A procura de um projeto ou de uma tarefa olha os 100 mais recentes e compara o nome. Aceitar `Idempotency-Key` nas duas
+  criações eliminaria a duplicação: é extensão proposta, pendente de aprovação.
+- "Até agora" é literal: um pedido ainda a caminho pode ser gravado depois de a tela ter lido.
+- Uma compra por cartão gravada sem resposta segura novas compras da organização até um operador agir
+  ([runbook](operations/runbooks/payment-treatment.md#cartão-cuja-resposta-se-perdeu)). É o preço de nunca cobrar na dúvida.
+- Se a rede cai antes de o `COMMIT` chegar, a transação fica aberta no banco, com os locks dela, até o PostgreSQL perceber. Um limite
+  próprio (`idle_in_transaction_session_timeout`) está recomendado e pendente de decisão ([STACK](architecture/STACK.md), seção 7.8).
+- O limite de 15 s vale para toda resposta do banco. Uma consulta mais lenta que isso já era cancelada antes, pelo
+  `statement_timeout`.
+
 ### Auditoria de aderência ao Blueprint v3.1
 
 Branch `docs/blueprint-adherence-audit`, criada a partir da entrega do `R-20`. Pedida em 2026-12-30: comparar tudo o que
@@ -1395,8 +1471,8 @@ scanners tinham passado, e **não havia conflito com a `main`**.
 | 118 | O alerta 13 do CodeQL abriu uma conversa, e o ruleset exige conversas resolvidas | A causa foi corrigida no código ([registro](#notificações-do-provedor-de-pagamento-pay-05)). Depois da nova análise, a conversa passou a constar como resolvida |
 | 119 | A mesma conversa, repetida, porque a branch contém os commits do 118 | A correção foi trazida por merge |
 
-**Ordem obrigatória: 118 e depois 119.** O responsável integrou o 118 em 2026-12-30 (merge `fe5b28b`, com a mesma árvore do head
-revisado). O ruleset também exige a branch atualizada, então a `main` foi trazida para o 119 por merge, sem conflito.
+**Ordem obrigatória: 118 e depois 119.** O responsável integrou o 118 em 2026-12-30 (merge `fe5b28b`) e o 119 em seguida (merge
+`6ad266b`), cada um com a mesma árvore do head revisado. O ruleset também exige a branch atualizada, então a `main` foi trazida para o 119 por merge, sem conflito.
 
 O merge do 118 no 119 foi simulado antes num worktree descartável. Três documentos conflitaram em linhas vizinhas
 (`ARCHITECTURE.md`, `C4/02-container.md` e `HTTP_SECURITY_CHAINS.md`): ficou o texto corrigido pela auditoria, com a descrição
@@ -2935,6 +3011,20 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois dos PRs 118 e 119
+
+Integrados pelo responsável em 2026-12-30: o 118 (`feat/payment-notifications`) às 21:39 UTC e o 119
+(`docs/blueprint-adherence-audit`, com o `R-20` e a auditoria) às 22:05 UTC.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff <head do PR> <merge>` | Vazio nos dois: a `main` é igual ao último commit revisado de cada PR |
+| Pipeline de `fe5b28b` | GitHub Actions, check runs do commit | 10 de 10 com sucesso |
+| Pipeline de `6ad266b` | Idem | 10 de 10 com sucesso, o último concluído às 22:20 UTC |
+| PRs abertos | `GET /pulls?state=open` | Nenhum às 23:10 UTC |
+
+O merge não muda os indicadores: `PAY-05` continua `Entregue para revisão` até o aceite do responsável.
 
 ### Verificação da `main` depois do PR 117
 

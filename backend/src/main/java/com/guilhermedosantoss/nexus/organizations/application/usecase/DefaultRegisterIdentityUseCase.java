@@ -10,12 +10,16 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Default {@link RegisterIdentityUseCase}: validate, check the issuer, delegate to the registry.
+ * {@link RegisterIdentityUseCase} padrão: valida, confere o emissor e delega ao registro.
  *
- * <p>Order matters: the values are validated and the issuer is checked before the registry is
- * touched, so an untrusted or malformed principal never reaches the database, not even as a failed
- * insert. The use case adds no rule of its own on uniqueness or concurrency: those are the
- * registry's contract, enforced by the database, because a check made here could always be raced.
+ * <p>A ordem importa: os valores são validados e o emissor é conferido antes de o registro ser
+ * tocado, então um principal malformado ou de um emissor sem confiança nunca chega ao banco, nem
+ * como um INSERT que falhou. O caso de uso não acrescenta regra própria sobre unicidade ou
+ * concorrência: isso é contrato do registro, garantido pelo banco, porque uma conferência feita
+ * aqui sempre poderia perder uma corrida.
+ *
+ * <p>Os dois passos podem ser repetidos sem efeito a mais, e o login conta com isso: se a conexão
+ * com o banco cair no meio, a pessoa entra de novo, sem precisar conferir nada antes (R-19).
  */
 public final class DefaultRegisterIdentityUseCase implements RegisterIdentityUseCase {
 
@@ -36,12 +40,12 @@ public final class DefaultRegisterIdentityUseCase implements RegisterIdentityUse
       throw new UntrustedIdentityIssuerException(externalIdentity.issuer());
     }
     RegisteredIdentity registered = registry.register(externalIdentity);
-    // After the registration: the writer only updates an existing row. The name is cleaned here;
-    // a claim with nothing usable clears the stored name (GOV-27).
+    // Depois do registro, porque a função de escrita só altera uma linha que existe. O nome é limpo
+    // aqui; uma claim sem nada aproveitável apaga o nome guardado (GOV-27).
     Optional<DisplayName> displayName = DisplayName.fromClaim(input.displayName());
     registry.recordDisplayName(externalIdentity, displayName);
-    // Returned only after it was stored, so what the person sees as their own name in the session
-    // is what colleagues see in the lists, never the raw claim.
+    // Devolvido só depois de gravado, para o nome que a pessoa vê como seu na sessão ser o que os
+    // colegas veem nas listas, e nunca a claim como chegou.
     return registered.named(displayName.map(DisplayName::value));
   }
 }

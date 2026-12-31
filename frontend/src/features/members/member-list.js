@@ -1,23 +1,27 @@
 /**
- * The members of the organization on screen: who participates, with which role, and the two
- * changes a proprietário or an administrador makes to them.
+ * Os membros da organização na tela: quem participa, com que papel, e as duas mudanças que um
+ * proprietário ou um administrador faz neles.
  *
- * Part of the members page (members-page.js), which explains the rules both lists follow. What
- * is specific to this one:
+ * Parte da página de membros (members-page.js), que explica as regras que as duas listas seguem. O
+ * que é próprio desta:
  *
- * - Two views of the same list, in force and removed, chosen by a filter that is applied as soon
- *   as it is chosen. It is the only filter the API offers for members; there is no search by name.
- * - A change of role is a form in a dialog (change-dialog.js). The roles offered are the ones the
- *   person may grant (permissions.js), each with what it allows, and what else the change brings
- *   is shown, and announced, as the choice is made (role-change.js).
- * - A removal is confirmed first, with its consequences in the question. They are wider than the
- *   ones of the role of leitor: every task of the person loses its assignee, done ones and the
- *   ones of archived projects included (docs/architecture/TASKS.md, section 4).
- * - A person who changes their own role or removes themselves no longer has the page they are
- *   looking at: it starts over with the new role, or the browser leaves for a page they can read.
+ * - Duas visões da mesma lista, em vigor e removidos, escolhidas por um filtro aplicado assim que é
+ *   escolhido. É o único filtro que a API oferece para membros; não há busca por nome.
+ * - Uma mudança de papel é um formulário em um diálogo (change-dialog.js). Os papéis oferecidos são
+ *   os que a pessoa pode conceder (permissions.js), cada um com o que permite, e o que mais a
+ *   mudança traz é mostrado, e anunciado, conforme a escolha é feita (role-change.js).
+ * - Uma remoção é confirmada antes, com as consequências na pergunta. Elas são maiores que as do
+ *   papel de leitor: toda tarefa da pessoa fica sem responsável, inclusive as concluídas e as de
+ *   projetos arquivados (docs/architecture/TASKS.md, seção 4).
+ * - Quem muda o próprio papel ou remove a si mesmo não tem mais a página que está vendo: ela
+ *   recomeça com o papel novo, ou o navegador vai para uma página que a pessoa pode ler.
  */
 import { UserX, Users } from 'lucide';
+import { LARGEST_PAGE } from '../../shared/api/cursor-pager.js';
+import { OUTCOME_UNKNOWN_TITLE } from '../../shared/api/error-messages.js';
 import { listMembers } from '../../shared/api/organization-members.js';
+import { listMyOrganizations } from '../../shared/api/organizations-api.js';
+import { itemsOf, readPages } from '../../shared/api/read-pages.js';
 import { setButtonBusy } from '../../shared/components/busy-button.js';
 import { attempt, openChangeDialog } from '../../shared/components/change-dialog.js';
 import { confirmAction } from '../../shared/components/confirm-dialog.js';
@@ -44,11 +48,11 @@ import { roleChangeConsequences } from './role-change.js';
 /** @typedef {import('../../shared/utils/roles.js').RoleCode} RoleCode */
 
 /**
- * Texts for the refusals of a change to a member, by error code.
+ * Textos das recusas de uma mudança em um membro, por código de erro.
  *
- * Each one is shown in two places, a notice over the page (a removal) and the form of a dialog (a
- * change of role), about the person acting or about somebody else, and has to be true in all of
- * them. None says that the list was read again: in the dialog that only happens when it closes.
+ * Cada um aparece em dois lugares, um aviso sobre a página (uma remoção) e o formulário de um
+ * diálogo (uma mudança de papel), a respeito de quem age ou de outra pessoa, e precisa ser verdade
+ * em todos. Nenhum diz que a lista foi lida de novo: no diálogo isso só acontece quando ele fecha.
  */
 const MEMBER_MESSAGES = {
   'organization.last_owner': {
@@ -70,10 +74,42 @@ const MEMBER_MESSAGES = {
   },
 };
 
+/** A resposta da mudança de papel se perdeu e o papel em vigor também não pôde ser lido. */
+const ROLE_UNCONFIRMED = {
+  title: OUTCOME_UNKNOWN_TITLE,
+  message:
+    'Não recebemos a confirmação do servidor: o papel pode ter sido alterado ou não. Salvar de novo é seguro: pedir o mesmo papel outra vez não muda mais nada.',
+};
+
 /**
- * The two views of the members list, in the order of the filter. `note` is said above the list
- * of a view that needs explaining: the application stops answering the name of a member once
- * removed, and without a word about it the entries of that view would look like a fault.
+ * O que dizer quando o papel em vigor foi lido e não prova a mudança pedida.
+ *
+ * O papel de antes ainda em vigor é "até agora", porque o pedido pode estar a caminho do servidor.
+ * Qualquer outro papel mostra que houve uma mudança, desta pessoa ou de outra: a leitura não diz de
+ * quem, então o texto diz só qual é o papel e o que salvar vai fazer.
+ *
+ * @param {RoleCode} now o papel em vigor
+ * @param {RoleCode} before o papel que o membro tinha na lista
+ * @returns {import('../../shared/api/error-messages.js').ErrorText}
+ */
+function roleFinding(now, before) {
+  return now === before
+    ? {
+        title: 'O papel não foi alterado até agora',
+        message:
+          'Não recebemos a confirmação do servidor, e o papel em vigor ainda é o de antes. Salvar de novo é seguro: pedir o mesmo papel outra vez não muda mais nada.',
+      }
+    : {
+        title: `O papel em vigor agora é ${describeRole(now).label}`,
+        message:
+          'Não é o papel que está escolhido abaixo. Para trocar, salve de novo; para manter o papel em vigor, cancele.',
+      };
+}
+
+/**
+ * As duas visões da lista de membros, na ordem do filtro. `note` é dita acima da lista de uma visão
+ * que precisa de explicação: a aplicação deixa de responder o nome de um membro removido, e sem uma
+ * palavra sobre isso os itens dessa visão pareceriam um defeito.
  */
 const MEMBER_VIEWS = [
   { status: 'ACTIVE', option: 'Ativos', label: 'Membros ativos' },
@@ -86,26 +122,54 @@ const MEMBER_VIEWS = [
 ];
 
 /**
- * Creates the members list of the page.
+ * Cria a lista de membros da página.
  *
  * @param {import('./people-view.js').PeopleContext} context
- * @returns {{
- *   filter: HTMLElement,
- *   element: HTMLElement,
- *   open: () => void,
- *   refresh: () => void,
- *   cancel: () => void,
- * }} `filter` chooses the view and belongs next to the title of the section; `element` holds the
- *   list on screen; `open` starts it, `refresh` reads its page again, `cancel` drops what is in
- *   flight
+ * @returns {{ filter: HTMLElement, element: HTMLElement, open: () => void, refresh: () => void,
+ *   cancel: () => void, }} `filter` escolhe a visão e fica ao lado do título da seção; `element`
+ *   guarda a lista na tela; `open` a inicia, `refresh` lê a sua página de novo, `cancel` abandona o
+ *   que está em andamento
  */
 export function createMemberList({ session, organization, scope, page }) {
   const actorRole = organization.role;
 
   /**
-   * Asks for the new role of a member and applies it.
+   * O papel em vigor de quem está na página, pela lista das próprias organizações. Não pela lista
+   * de membros: quem acabou de deixar de administrar não a recebe mais, e a recusa pareceria uma
+   * leitura que falhou.
    *
-   * @param {Member} member the member, as the list answered it
+   * @param {AbortSignal} signal
+   * @returns {Promise<string | null>} null quando a organização não é mais da pessoa
+   */
+  async function readOwnRole(signal) {
+    const organizations = await listMyOrganizations({ signal });
+    return organizations.find(({ id }) => id === organization.id)?.role ?? null;
+  }
+
+  /**
+   * O papel em vigor de um membro. A API não responde um membro sozinho; a lista é lida página por
+   * página até ele aparecer, dentro do limite de `readPages`.
+   *
+   * @param {string} identityId
+   * @param {AbortSignal} signal
+   * @returns {Promise<string | null>} null quando ele não foi encontrado: nada se afirma então
+   */
+  async function readRoleOf(identityId, signal) {
+    let role = /** @type {string | null} */ (null);
+    await readPages(
+      (cursor) => listMembers(scope, { status: 'ACTIVE', cursor, limit: LARGEST_PAGE, signal }),
+      (result) => {
+        role = itemsOf(result).find((listed) => listed?.identityId === identityId)?.role ?? null;
+        return role === null;
+      },
+    );
+    return role;
+  }
+
+  /**
+   * Pede o novo papel de um membro e o aplica.
+   *
+   * @param {Member} member o membro, como a lista o respondeu
    */
   function askRoleChange(member) {
     const self = member.identityId === session.identityId;
@@ -117,7 +181,7 @@ export function createMemberList({ session, organization, scope, page }) {
       choices: grantableRoles(actorRole).map((code) => ({ value: code, ...describeRole(code) })),
       selected: member.role,
     });
-    // Announced when it changes: what the choice brings is part of the choice.
+    // Anunciado quando muda: o que a escolha traz faz parte da escolha.
     const consequences = el('div', {
       className: 'nx-consequences',
       attrs: { 'aria-live': 'polite' },
@@ -147,10 +211,11 @@ export function createMemberList({ session, organization, scope, page }) {
       submitLabel: 'Salvar papel',
       initialFocus: role.inputs.find((input) => input.checked) ?? null,
       form: {
-        // Named for no field on purpose: the message is about the choice as a whole, and is
-        // shown above the group instead of under its first option.
-        validate: () =>
-          chosen() === member.role
+        // Sem nome de campo de propósito: a mensagem é sobre a escolha inteira, e aparece acima do
+        // grupo em vez de embaixo da primeira opção. Com um pedido em dúvida, o papel da lista pode
+        // não ser mais o atual, e escolhê-lo é desfazer a mudança: o pedido segue.
+        validate: (_values, { inDoubt }) =>
+          !inDoubt && chosen() === member.role
             ? { unchanged: 'Este já é o papel atual. Escolha outro papel ou cancele.' }
             : {},
         messages: MEMBER_MESSAGES,
@@ -160,11 +225,23 @@ export function createMemberList({ session, organization, scope, page }) {
         await changeMemberRole(scope, member.identityId, to);
         return to;
       },
+      async findOutcome(values, { signal }) {
+        const to = /** @type {RoleCode} */ (values.get('role'));
+        const now = /** @type {RoleCode | null} */ (
+          await (self ? readOwnRole(signal) : readRoleOf(member.identityId, signal))
+        );
+        // Feito só quando o papel em vigor é o enviado e continua a ser o escolhido: quem mudou de
+        // ideia depois de enviar ainda tem o que decidir.
+        return now === to && chosen() === to
+          ? { answer: to }
+          : { finding: now && roleFinding(now, member.role) };
+      },
+      unknownOutcome: ROLE_UNCONFIRMED,
       onDone(granted, { dialog, submit }) {
         if (self) {
-          // What this page offers follows the person's own role: it starts over with the new
-          // one, or leaves for the page every role can read. Busy until the browser is gone,
-          // so the change is not sent a second time on the way out.
+          // O que esta página oferece segue o papel da própria pessoa: ela recomeça com o novo, ou
+          // vai para a página que todo papel pode ler. Ocupado até o navegador sair, para a mudança
+          // não ser enviada pela segunda vez no caminho.
           setButtonBusy(submit, true);
           if (canListMembers(granted)) {
             window.location.reload();
@@ -184,10 +261,10 @@ export function createMemberList({ session, organization, scope, page }) {
   }
 
   /**
-   * Confirms and carries out the removal of a member.
+   * Confirma e executa a remoção de um membro.
    *
-   * @param {Member} member the member, as the list answered it
-   * @param {HTMLButtonElement} button the control that was activated
+   * @param {Member} member o membro, como a lista o respondeu
+   * @param {HTMLButtonElement} button o controle que foi acionado
    */
   async function askRemoval(member, button) {
     const self = member.identityId === session.identityId;
@@ -221,7 +298,7 @@ export function createMemberList({ session, organization, scope, page }) {
       return;
     }
     if (self) {
-      // The person no longer belongs here: nothing of this organization may stay on screen.
+      // A pessoa não faz mais parte daqui: nada desta organização pode continuar na tela.
       window.location.assign(ORGANIZATIONS_PATH);
       return;
     }
@@ -234,7 +311,7 @@ export function createMemberList({ session, organization, scope, page }) {
   }
 
   /**
-   * Draws one member.
+   * Desenha um membro.
    *
    * @param {Member} member
    * @returns {HTMLElement}
@@ -249,8 +326,8 @@ export function createMemberList({ session, organization, scope, page }) {
         el('button', {
           className: 'btn btn-sm btn-secondary',
           text: 'Alterar papel',
-          // The visible words first, then who: several buttons with the same words are told
-          // apart, and voice control still finds each by what is written on it.
+          // As palavras visíveis primeiro, depois quem: vários botões com as mesmas palavras se
+          // distinguem, e o controle por voz ainda encontra cada um pelo que está escrito nele.
           attrs: { type: 'button', 'aria-label': `Alterar papel de ${name}` },
         })
       );
@@ -259,8 +336,8 @@ export function createMemberList({ session, organization, scope, page }) {
         el('button', {
           className: 'btn btn-sm btn-outline-danger',
           text: self ? 'Sair da organização' : 'Remover',
-          // The person's own entry says what the button does in full: "Sair" alone is the
-          // sign-out of the account menu.
+          // O item da própria pessoa diz por extenso o que o botão faz: "Sair" sozinho é o do menu
+          // da conta.
           attrs: { type: 'button', 'aria-label': self ? null : `Remover ${name}` },
         })
       );
@@ -284,7 +361,7 @@ export function createMemberList({ session, organization, scope, page }) {
   }
 
   /**
-   * Creates the members list for one view (in force or removed).
+   * Cria a lista de membros de uma visão (em vigor ou removidos).
    *
    * @param {typeof MEMBER_VIEWS[number]} view
    */
@@ -300,8 +377,8 @@ export function createMemberList({ session, organization, scope, page }) {
           limit,
           signal,
         }),
-      // A read may be what finds out that the organization was suspended or is no longer the
-      // person's: the page then replaces both lists with that state.
+      // Uma leitura pode ser o que descobre que a organização foi suspensa ou não é mais da pessoa:
+      // a página então troca as duas listas por esse estado.
       onFailure: page.leavesPage,
       renderItem: memberItem,
       renderEmpty: () =>
@@ -315,7 +392,7 @@ export function createMemberList({ session, organization, scope, page }) {
     });
   }
 
-  /** What the holder shows for a view: its note, when it has one, and its list. */
+  /** O que aparece para uma visão: a nota dela, quando tem uma, e a lista. */
   const viewContent = (view, list) => [
     view.note ? el('p', { className: 'nx-people__note', text: view.note }) : null,
     list.element,
@@ -324,7 +401,7 @@ export function createMemberList({ session, organization, scope, page }) {
   let members = membersList(MEMBER_VIEWS[0]);
   const membersHolder = el('div', {}, viewContent(MEMBER_VIEWS[0], members));
 
-  /** The filter of the members list: one choice, applied as soon as it is made. */
+  /** O filtro da lista de membros: uma escolha, aplicada assim que é feita. */
   const filter = el('fieldset', { className: 'nx-segmented' }, [
     el('legend', { className: 'visually-hidden', text: 'Situação dos membros' }),
     ...MEMBER_VIEWS.flatMap((view, index) => {
@@ -351,7 +428,8 @@ export function createMemberList({ session, organization, scope, page }) {
     if (!view) {
       return;
     }
-    // A new list for the new view: the one on screen is dropped with whatever it had in flight.
+    // Uma lista nova para a visão nova: a que está na tela é abandonada com o que tivesse em
+    // andamento.
     members.cancel();
     members = membersList(view);
     membersHolder.replaceChildren(...viewContent(view, members).filter(Boolean));

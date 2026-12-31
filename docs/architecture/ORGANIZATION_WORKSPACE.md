@@ -61,6 +61,7 @@ que só lê projetos e tarefas ([API de integração](INTEGRATION_API.md)).
 | `409` | O papel do próprio chamador mudou durante a requisição | `organization.membership_changed_concurrently` |
 | `412` | Nenhuma tag do `If-Match` corresponde à atual (versão antiga, tag fraca, de outro papel, sem papel ou que não é versão) | `organization.version_mismatch` |
 | `503` | Banco indisponível, ou a revalidação esperou demais por outra alteração | `platform.dependency_unavailable` |
+| `500` | O banco não confirmou se o nome foi gravado; repetir com o mesmo `If-Match` é seguro | `platform.outcome_unknown` |
 
 **`If-Match` ausente: `428` desde o `API-04`.** Até 2026-12-24 a ausência respondia `400
 request.invalid_parameter`, contrato temporário registrado aqui. A decisão do responsável adotou

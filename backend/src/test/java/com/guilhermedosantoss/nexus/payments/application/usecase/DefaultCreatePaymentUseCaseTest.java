@@ -34,6 +34,7 @@ import com.guilhermedosantoss.nexus.payments.domain.payment.Settlement;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.application.port.TransactionOutcomeUnknownException;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionDeniedException;
 import com.guilhermedosantoss.nexus.shared.application.usecase.TenantNotFoundException;
 import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCategory;
@@ -84,6 +85,10 @@ class DefaultCreatePaymentUseCaseTest {
   private Optional<TenantRole> roleAtCommit = Optional.of(TenantRole.OWNER);
   private boolean paidPlanInForce;
   private RuntimeException auditFailure;
+
+  /** O banco confirma a transação com que isto acontece, e a resposta não chega. */
+  private boolean losesTheAnswerOfTheNextCommit;
+
   private Function<Payment, ChargeOutcome> provider =
       payment -> new ChargeOutcome.AwaitingPayer(REFERENCE, CODE, PROVIDER_DEADLINE);
   private Payment asked;
@@ -502,6 +507,45 @@ class DefaultCreatePaymentUseCaseTest {
               assertThat(failure.category()).isEqualTo(ErrorCategory.DEPENDENCY_UNAVAILABLE);
             });
     assertThat(events).last().isEqualTo("rolled back");
+    assertThat(asked).as("nothing was charged").isNull();
+  }
+
+  /**
+   * A confirmação da nova compra ficou sem resposta, depois da consulta (R-19): ela está guardada,
+   * e a resposta continua sendo verdadeira, porque nada foi cobrado. A repetição a encontra, e não
+   * cobra.
+   */
+  @Test
+  void aPurchaseStoredWithoutAnAnswerAfterTheQuestionIsNotCharged() {
+    create.execute(command(KEY, PaymentMethod.PIX));
+    startOver();
+    Function<ConfirmPaymentCommand, ConfirmationOutcome> closing =
+        theProviderShows(Payment::cancelVerified);
+    asking =
+        question -> {
+          losesTheAnswerOfTheNextCommit = true;
+          return closing.apply(question);
+        };
+
+    assertThatThrownBy(() -> create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD)))
+        .isInstanceOf(PurchaseNotDecidedException.class)
+        .hasCauseInstanceOf(TransactionOutcomeUnknownException.class);
+    PaymentDetails repeated = create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD));
+
+    assertThat(repeated.method()).isEqualTo(PaymentMethod.CREDIT_CARD);
+    assertThat(repeated.status()).isEqualTo(PaymentStatus.CREATED);
+    assertThat(asked).as("nothing was charged").isNull();
+  }
+
+  /** Antes da consulta não há nada mais exato a dizer: a dúvida segue como veio, sem cobrança. */
+  @Test
+  void aPurchaseStoredWithoutAnAnswerIsNotCharged() {
+    losesTheAnswerOfTheNextCommit = true;
+
+    assertThatThrownBy(() -> create.execute(command(KEY, PaymentMethod.CREDIT_CARD)))
+        .isInstanceOf(TransactionOutcomeUnknownException.class);
+
+    assertThat(store.only().payment().status()).isEqualTo(PaymentStatus.CREATED);
     assertThat(asked).as("nothing was charged").isNull();
   }
 
@@ -982,7 +1026,14 @@ class DefaultCreatePaymentUseCaseTest {
       try {
         T result = work.get();
         events.add("commit");
+        if (losesTheAnswerOfTheNextCommit) {
+          losesTheAnswerOfTheNextCommit = false;
+          throw new TransactionOutcomeUnknownException(
+              new IllegalStateException("connection lost"));
+        }
         return result;
+      } catch (TransactionOutcomeUnknownException doubt) {
+        throw doubt;
       } catch (RuntimeException failure) {
         events.add("rolled back");
         throw failure;

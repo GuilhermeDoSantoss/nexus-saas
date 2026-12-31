@@ -1,7 +1,7 @@
 /**
- * The header of the internal pages, exercised on the list of organizations: the organization
- * switcher, the account menu and the sign-out, with the mouse and with the keyboard. The backend
- * answers are simulated (tests/e2e/support/backend.js).
+ * O cabeçalho das páginas internas, exercitado na lista de organizações: a troca de organização, o
+ * menu da conta e a saída, com o mouse e com o teclado. As respostas do backend são simuladas
+ * (tests/e2e/support/backend.js).
  */
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
@@ -22,11 +22,11 @@ import { simulateOverview } from '../support/overview.js';
 const ACCOUNT_MENU = `Menu da conta de ${SESSION.displayName}`;
 
 /**
- * Opens the account menu and returns the "Sair" button inside it.
+ * Abre o menu da conta e devolve o botão "Sair" dentro dele.
  *
- * The button is found by its place in the document, not by its role: the menu closes when an item
- * is activated, and a role query no longer sees a button that is not displayed, while the tests
- * still have to read its state (busy, disabled) after the activation.
+ * O botão é encontrado pelo lugar no documento, e não pelo papel: o menu fecha quando um item é
+ * acionado, e uma busca por papel não vê mais um botão que não é exibido, enquanto os testes ainda
+ * precisam ler o estado dele (ocupado, desabilitado) depois do acionamento.
  */
 async function openAccountMenu(page) {
   await page.getByRole('button', { name: ACCOUNT_MENU }).click();
@@ -146,7 +146,7 @@ test.describe('application header', () => {
     expect(layout.accountRight, 'the account menu stays on screen').toBeLessThanOrEqual(
       layout.width,
     );
-    // The whole name is still what assistive technology reads.
+    // O nome inteiro continua sendo o que a tecnologia assistiva lê.
     await expect(
       page.getByRole('button', { name: `Organização atual: ${long.name}` }),
     ).toBeVisible();
@@ -242,14 +242,14 @@ test.describe('application header', () => {
 
     const toast = page.getByRole('alert');
     await expect(toast).toContainText('Não foi possível sair');
-    await expect(toast).toContainText('Sua sessão continua ativa.');
+    await expect(toast).toContainText('Sua sessão pode continuar ativa neste navegador.');
     await expect(page).toHaveURL('/organizations');
-    // "Sair" is hidden again with its menu, so the control that opens the menu takes the focus:
-    // it is not left on the document.
+    // "Sair" fica escondido de novo com o menu, então o controle que abre o menu recebe o foco: ele
+    // não fica no documento.
     await expect(
       page.getByRole('button', { name: `Menu da conta de ${SESSION.displayName}` }),
     ).toBeFocused();
-    // The way out works again once the failure is over.
+    // A saída volta a funcionar depois que a falha passa.
     await expect(await openAccountMenu(page)).toBeEnabled();
   });
 

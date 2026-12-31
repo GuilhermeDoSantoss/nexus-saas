@@ -1,7 +1,7 @@
 /**
- * Acceptance of an invitation (`/invitation#token=<token>`): the token never travels in an
- * address, nothing is accepted by opening the link, and each refusal says what to do next. The
- * backend answers are simulated (tests/e2e/support/backend.js).
+ * O aceite de um convite (`/invitation#token=<token>`): o token nunca viaja em um endereço, abrir o
+ * link não aceita nada, e cada recusa diz o que fazer em seguida. As respostas do backend são
+ * simuladas (tests/e2e/support/backend.js).
  */
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
@@ -26,15 +26,15 @@ import { simulateOverview } from '../support/overview.js';
 
 const LINK = `/invitation#token=${TOKEN}`;
 
-/** Another token of the right form: the first one backwards. */
+/** Outro token no formato certo: o primeiro de trás para a frente. */
 const OTHER_TOKEN = Array.from(TOKEN).reverse().join('');
 
 /**
- * Changes only the fragment of the address, as pasting another link of the same page in the tab
- * does, and waits for the page to be loaded again: a change of fragment loads nothing by itself.
+ * Muda só o fragmento do endereço, como faz quem cola outro link da mesma página na aba, e espera a
+ * página ser carregada de novo: uma mudança de fragmento, sozinha, não carrega nada.
  *
  * @param {import('@playwright/test').Page} page
- * @param {string} token the token of the link pasted
+ * @param {string} token o token do link colado
  * @returns {Promise<void>}
  */
 async function pasteLinkInSameTab(page, token) {
@@ -46,11 +46,11 @@ async function pasteLinkInSameTab(page, token) {
 }
 
 /**
- * Answers the acceptance and records each request that reached it.
+ * Responde ao aceite e registra cada requisição que chegou a ele.
  *
  * @param {import('@playwright/test').Page} page
- * @param {object | (() => object)} answer what `route.fulfill` receives
- * @returns {Promise<import('@playwright/test').Request[]>} the requests, as they arrive
+ * @param {object | (() => object)} answer o que o `route.fulfill` recebe
+ * @returns {Promise<import('@playwright/test').Request[]>} as requisições, conforme chegam
  */
 async function answerAcceptance(page, answer) {
   const requests = [];
@@ -61,7 +61,7 @@ async function answerAcceptance(page, answer) {
   return requests;
 }
 
-/** Every address the page asked for, to prove the token is in none of them. */
+/** Todos os endereços que a página pediu, para provar que o token não está em nenhum. */
 function addressesAskedFor(page) {
   const addresses = [];
   page.on('request', (request) => addresses.push(request.url()));
@@ -88,7 +88,7 @@ test.describe('invitation page', () => {
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aceitar convite');
     await expect(page.getByText(`Você entrou como ${SESSION.displayName}`)).toBeVisible();
-    // Opening the link accepted nothing.
+    // Abrir o link não aceitou nada.
     expect(acceptances).toHaveLength(0);
 
     await page.getByRole('button', { name: 'Aceitar convite' }).click();
@@ -101,7 +101,7 @@ test.describe('invitation page', () => {
     expect(acceptances[0].method()).toBe('POST');
     expect(acceptances[0].postDataJSON()).toEqual({ token: TOKEN });
     expect(acceptances[0].headers()['x-xsrf-token']).toBe(CSRF_TOKEN);
-    // The token went in the body of that one request and in no address.
+    // O token foi no corpo daquela única requisição, e em nenhum endereço.
     expect(addresses.filter((address) => address.includes(TOKEN))).toEqual([]);
     expect(acceptances[0].headers().referer ?? '').not.toContain(TOKEN);
     console.expectClean();
@@ -164,7 +164,7 @@ test.describe('invitation page', () => {
       'invitation.already_member',
       409,
       'Você já participa desta organização',
-      'a organização já está na sua lista',
+      'A organização já está na sua lista.',
     ],
     [
       'invitation.inviter_not_authorized',
@@ -192,8 +192,8 @@ test.describe('invitation page', () => {
       await expect(alert.getByRole('heading', { level: 2 })).toHaveText(title);
       await expect(alert).toContainText(guidance);
       await expect(alert).not.toContainText(code);
-      // Trying again cannot change this answer: the button gives way to the next step, which
-      // takes the focus the button held instead of leaving it on the document.
+      // Tentar de novo não muda esta resposta: o botão dá lugar ao próximo passo, que recebe o foco
+      // que era do botão em vez de deixá-lo no documento.
       await expect(page.getByRole('button', { name: 'Aceitar convite' })).toHaveCount(0);
       const wayOut = page.getByRole('main').getByRole('link', { name: 'Ver suas organizações' });
       await expect(wayOut).toHaveAttribute('href', '/organizations');
@@ -223,7 +223,7 @@ test.describe('invitation page', () => {
 
     await page.getByRole('button', { name: 'Aceitar convite' }).click();
 
-    // The text of the suspension, and not the one of a role that does not allow the action.
+    // O texto da suspensão, e não o de um papel que não permite a ação.
     await expect(page.getByRole('alert').getByRole('heading', { level: 2 })).toHaveText(
       'Organização suspensa',
     );
@@ -238,12 +238,11 @@ test.describe('invitation page', () => {
     await signedInWith(page);
     const acceptances = await answerAcceptance(page, accepted());
     await simulateOverview(page, LUME);
-    // The test runner waits for a navigation in flight to end before it looks at anything, so
-    // the interval between the answer of the acceptance and the departure cannot be observed
-    // from outside. The page keeps the record itself: each change of the document writes down
-    // how the button is, and the last note is how the document was left. The storage of the
-    // session is the notebook of the test, which survives the change of document; the interface
-    // keeps nothing there.
+    // O executor de testes espera uma navegação em curso terminar antes de olhar qualquer coisa,
+    // então o intervalo entre a resposta do aceite e a saída não pode ser observado de fora. A
+    // própria página faz o registro: cada mudança do documento anota como está o botão, e a última
+    // anotação é como o documento foi deixado. O armazenamento da sessão é o caderno do teste, que
+    // sobrevive à troca de documento; a interface não guarda nada ali.
     await page.addInitScript(() => {
       new MutationObserver(() => {
         const button = Array.from(document.querySelectorAll('button')).find((candidate) =>
@@ -276,7 +275,7 @@ test.describe('invitation page', () => {
 
     await page.getByRole('button', { name: 'Aceitar convite' }).click();
 
-    // Said once, by the notice; the page does not repeat it next to the button.
+    // Dito uma vez, pelo aviso; a página não o repete ao lado do botão.
     const notice = page.getByRole('dialog', { name: 'Sua sessão terminou' });
     await expect(notice).toBeVisible();
     await expect(page.locator('.nx-invitation__outcome')).toBeEmpty();
@@ -321,13 +320,13 @@ test.describe('invitation page', () => {
     const signIn = page.getByRole('link', { name: 'Entrar em nova aba' });
     await expect(signIn).toHaveAttribute('href', '/oauth2/authorization/keycloak');
     await expect(signIn).toHaveAttribute('target', '_blank');
-    // The tab that signs in gets no handle on the page that holds the token.
+    // A aba em que se entra não recebe nenhuma referência à página que tem o token.
     await expect(signIn).toHaveAttribute('rel', 'noopener');
-    // The visitor is not sent away, and nothing is accepted on their behalf.
+    // O visitante não é mandado embora, e nada é aceito em nome dele.
     await expect(page).toHaveURL(LINK);
     expect(acceptances).toHaveLength(0);
     expect(addresses.filter((address) => address.includes(TOKEN))).toEqual([]);
-    // The refusal of the session is the expected answer here.
+    // A recusa da sessão é a resposta esperada aqui.
     expect(console.problems.filter((problem) => !problem.includes('401'))).toEqual([]);
   });
 
@@ -343,7 +342,7 @@ test.describe('invitation page', () => {
     await page.goto(LINK);
     await expect(page.getByRole('link', { name: 'Entrar em nova aba' })).toBeVisible();
 
-    // The person signed in on the other tab and came back to this one.
+    // A pessoa entrou na outra aba e voltou para esta.
     answer = signedIn();
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 
@@ -352,20 +351,21 @@ test.describe('invitation page', () => {
     await expect(
       page.getByRole('button', { name: `Menu da conta de ${SESSION.displayName}` }),
     ).toBeVisible();
-    // Coming back shows the acceptance; it does not accept.
+    // Voltar mostra o aceite; não aceita.
     expect(acceptances).toHaveLength(0);
     await expect(page).toHaveURL(LINK);
 
-    // A later return to the tab leaves the acceptance as it is: nothing is drawn again and
-    // nothing is sent. Drawing it again would ask for the organizations of the header again.
+    // Um retorno posterior à aba deixa o aceite como está: nada é desenhado de novo e nada é
+    // enviado. Desenhar de novo pediria outra vez as organizações do cabeçalho.
     const button = await page.getByRole('button', { name: 'Aceitar convite' }).elementHandle();
     const reads = session.count;
     expect(listed.count()).toBe(1);
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    // The session watcher of the page reads the session on a return; wait for that read.
+    // O observador da sessão lê a sessão em um retorno; espera essa leitura.
     await expect.poll(() => session.count).toBeGreaterThan(reads);
-    // A request of the page made after that read and awaited to its end: by the time it settles,
-    // whatever the page does with the answer of the read has started. An ordering, not a pause.
+    // Uma requisição da página, feita depois daquela leitura e aguardada até o fim: quando ela
+    // termina, o que a página for fazer com a resposta da leitura já começou. É uma ordem, não uma
+    // pausa.
     await page.evaluate(() => fetch('/app/api/v1/session').then((response) => response.text()));
     expect(listed.count()).toBe(1);
     expect(await button.evaluate((node) => node.isConnected)).toBe(true);
@@ -386,7 +386,7 @@ test.describe('invitation page', () => {
     await said.focus();
     await page.keyboard.press('Enter');
 
-    // The button is gone with its state: the focus is on the title of the new one, not lost.
+    // O botão saiu junto com o estado dele: o foco está no título do novo, e não perdido.
     await expect(page.getByRole('heading', { level: 1, name: 'Aceitar convite' })).toBeFocused();
   });
 
@@ -401,7 +401,7 @@ test.describe('invitation page', () => {
     reachable = false;
     await page.getByRole('button', { name: 'Já entrei' }).click();
 
-    // Not "no session": the page could not ask, and the person may well have signed in.
+    // Não é "sem sessão": a página não conseguiu perguntar, e a pessoa pode muito bem ter entrado.
     await expect(
       page.getByText(
         'Não foi possível verificar sua sessão agora. Confira a conexão e tente de novo.',
@@ -426,7 +426,7 @@ test.describe('invitation page', () => {
     await page.goto(LINK);
     await expect(page.getByText(`Você entrou como ${SESSION.displayName}`)).toBeVisible();
 
-    // The person signed out and in again, with the invited account, on another tab.
+    // A pessoa saiu e entrou de novo, com a conta convidada, em outra aba.
     answer = signedIn(other);
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 
@@ -473,7 +473,7 @@ test.describe('invitation page', () => {
     await signedInWith(page);
     const acceptances = await answerAcceptance(page, accepted());
     await simulateOverview(page, LUME);
-    // A link cut when it was copied, then pasted whole over it in the same tab.
+    // Um link cortado na hora de copiar, e depois colado inteiro por cima, na mesma aba.
     await page.goto(`/invitation#token=${TOKEN.slice(0, 30)}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'Este link de convite está incompleto',
@@ -482,7 +482,7 @@ test.describe('invitation page', () => {
     await pasteLinkInSameTab(page, TOKEN);
     await expect(page.getByRole('button', { name: 'Aceitar convite' })).toBeVisible();
 
-    // Another invitation opened over this one: the page accepts the one the address shows.
+    // Outro convite aberto por cima deste: a página aceita o que o endereço mostra.
     await pasteLinkInSameTab(page, OTHER_TOKEN);
     await expect(page).toHaveURL(`/invitation#token=${OTHER_TOKEN}`);
     await page.getByRole('button', { name: 'Aceitar convite' }).click();

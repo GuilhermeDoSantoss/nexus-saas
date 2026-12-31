@@ -1,34 +1,38 @@
 /**
- * A simulated backend for the members and the invitations of one organization.
+ * Um backend simulado para os membros e os convites de uma organização.
  *
- * Unlike the single answers of backend.js, this one keeps state: a test removes a member and the
- * next read of the list no longer has it, which is what the screen relies on after every change.
- * The routes, the bodies and the status codes are the ones of the contract
- * (openapi/nexus-api.yaml); nothing here exists that the backend does not answer.
+ * Ao contrário das respostas avulsas de backend.js, este guarda estado: um teste remove um membro e
+ * a próxima leitura da lista não o tem mais, que é do que a tela depende depois de cada alteração.
+ * As rotas, os corpos e os códigos de status são os do contrato (openapi/nexus-api.yaml); nada
+ * existe aqui que o backend não responda.
  *
- * Two things the backend does to the data are done here as well, because the screen shows them:
+ * Duas coisas que o backend faz com os dados são feitas aqui também, porque a tela as mostra:
  *
- * - an invited address is stored, and answered, without the spaces around it and in lower case
+ * - um endereço convidado é guardado, e respondido, sem os espaços em volta e em minúsculas
  *   (docs/architecture/INVITATIONS.md);
- * - a member who loses the authority to invite has the pending invitations they issued revoked in
- *   the same change: all of them on a removal or a role below administrador, the ones for the
- *   role of proprietário when a proprietário becomes administrador (the same document, on the
- *   loss of authority). Without this a test could not tell "both lists were read again" from
- *   "both requests were sent".
+ * - um membro que perde a autoridade de convidar tem os convites pendentes que emitiu revogados na
+ *   mesma alteração: todos, em uma remoção ou em um papel abaixo de administrador; os para o papel
+ *   de proprietário, quando um proprietário passa a administrador (o mesmo documento, sobre a perda
+ *   de autoridade). Sem isto um teste não distinguiria "as duas listas foram lidas de novo" de "as
+ *   duas requisições foram enviadas".
  *
- * It decides nothing about permissions. A test that needs a refusal says so with `refuseNext`,
- * with the code the backend would use.
+ * Ele não decide nada sobre permissões. Um teste que precisa de uma recusa diz isso com
+ * `refuseNext`, com o código que o backend usaria. Um que precisa de uma resposta perdida usa
+ * `loseNext`, e diz se a alteração foi gravada antes: do lado do navegador os dois casos são
+ * iguais.
  */
 import { AURORA, INVITATION_TOKEN, SESSION } from './backend.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** A fixed "now" for the dates of the fixtures, so no assertion depends on the day of the run. */
+/**
+ * Um "agora" fixo para as datas dos dados de teste: nenhuma verificação depende do dia da execução.
+ */
 const NOW = Date.parse('2027-01-20T12:00:00Z');
 
 const at = (days) => new Date(NOW + days * DAY).toISOString();
 
-/** Synthetic people; the first is the signed-in person of the tests. */
+/** Pessoas fictícias; a primeira é quem está com a sessão aberta nos testes. */
 export const BRUNO = { identityId: SESSION.identityId, displayName: SESSION.displayName };
 export const ANA = { identityId: '5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60', displayName: 'Ana Souza' };
 export const CARLA = {
@@ -43,18 +47,18 @@ export const ELISA = {
   identityId: '8d403f51-ae60-4fbd-a192-405f6e7d8c93',
   displayName: 'Elisa Prado',
 };
-/** Somebody who never signed in with a name. */
+/** Alguém que nunca entrou com um nome. */
 export const UNNAMED = { identityId: '9e514062-bf71-40ce-b2a3-51607f8e9da4', displayName: null };
 /**
- * Somebody who was removed. The application answers names only for whoever participates in the
- * organization at that moment, so a removed member never has one (MEMBER_ADMINISTRATION.md).
+ * Alguém que foi removido. A aplicação só responde nomes de quem participa da organização naquele
+ * momento, então um membro removido nunca tem um (MEMBER_ADMINISTRATION.md).
  */
 export const REMOVED = { identityId: 'af625173-c082-41df-83b4-6271809fae05', displayName: null };
 
 /**
- * The members of the organization of the tests, as the administrative list answers them.
+ * Os membros da organização dos testes, como a lista administrativa os responde.
  *
- * @param {string} [actorRole] the role of the signed-in person in the organization
+ * @param {string} [actorRole] o papel de quem está com a sessão aberta na organização
  * @returns {object[]}
  */
 export function members(actorRole = AURORA.role) {
@@ -76,7 +80,7 @@ export function members(actorRole = AURORA.role) {
   ];
 }
 
-/** The invitations of the organization of the tests, newest first, one in each status. */
+/** Os convites da organização dos testes, do mais novo ao mais antigo, um em cada situação. */
 export function invitations() {
   const invitation = (suffix, email, role, status, invitedBy, created) => ({
     id: `c0a80101-0000-4000-8000-0000000000${suffix}`,
@@ -97,22 +101,21 @@ export function invitations() {
 }
 
 /**
- * Starts the simulated members and invitations of an organization.
+ * Inicia os membros e os convites simulados de uma organização.
  *
  * @param {import('@playwright/test').Page} page
- * @param {string} tenantId the organization of the routes
+ * @param {string} tenantId a organização das rotas
  * @param {object} [state]
- * @param {object[]} [state.members] the members, active and removed
- * @param {object[]} [state.invitations] the invitations, newest first
- * @returns {Promise<{
- *   members: object[],
- *   invitations: object[],
- *   requests: Array<{ method: string, resource: string, body: unknown, csrf: string | null }>,
- *   changes: () => Array<{ method: string, resource: string, body: unknown, csrf: string | null }>,
- *   refuseNext: (method: string, resource: string | RegExp, answer: object) => void,
- *   hold: (method: string, resource: string | RegExp) => { release: () => void },
- * }>} the state, everything that was asked, and two ways to shape the next answer: a refusal, or
- *   an answer that waits until the test releases it
+ * @param {object[]} [state.members] os membros, ativos e removidos
+ * @param {object[]} [state.invitations] os convites, do mais novo ao mais antigo
+ * @returns {Promise<{ members: object[], invitations: object[], requests: Array<{ method: string,
+ *   resource: string, body: unknown, csrf: string | null }>, changes: () => Array<{ method: string,
+ *   resource: string, body: unknown, csrf: string | null }>, refuseNext: (method: string, resource:
+ *   string | RegExp, answer: object) => void, loseNext: (method: string, resource: string | RegExp,
+ *   options: { applied: boolean }) => void, hold: (method: string, resource: string | RegExp) => {
+ *   release: () => void }, }>} o estado, tudo o que foi pedido, e três jeitos de moldar a próxima
+ *   resposta: uma recusa; uma resposta que se perde, com a alteração gravada (`applied`) ou não; e
+ *   uma que espera até o teste liberá-la
  */
 export async function simulatePeople(page, tenantId, state = {}) {
   const people = {
@@ -123,6 +126,9 @@ export async function simulatePeople(page, tenantId, state = {}) {
     refuseNext(method, resource, answer) {
       overrides.push({ method, resource, answer });
     },
+    loseNext(method, resource, { applied }) {
+      overrides.push({ method, resource, lost: true, applied });
+    },
     hold(method, resource) {
       let release;
       const released = new Promise((resolve) => {
@@ -132,11 +138,11 @@ export async function simulatePeople(page, tenantId, state = {}) {
       return { release };
     },
   };
-  /** @type {Array<{ method: string, resource: string | RegExp, answer?: object, wait?: Promise<void> }>} */
+  /** @type {Array<{ method: string, resource: string | RegExp, answer?: object, wait?: Promise<void>, lost?: boolean, applied?: boolean }>} */
   const overrides = [];
   const base = `/app/api/v1/organizations/${tenantId}`;
 
-  /** Revokes the pending invitations a member issued, as the backend does in the same change. */
+  /** Revoga os convites pendentes que um membro emitiu, como o backend faz na mesma alteração. */
   function revokeInvitationsOf(identityId, onlyRole = null) {
     for (const invitation of people.invitations) {
       if (
@@ -149,7 +155,7 @@ export async function simulatePeople(page, tenantId, state = {}) {
     }
   }
 
-  /** One page of a list, with an opaque cursor that is the index of its first item. */
+  /** Uma página de uma lista, com um cursor opaco que é o índice do primeiro item dela. */
   function pageOf(items, url) {
     const limit = Number(url.searchParams.get('limit') ?? 50);
     const start = Number((url.searchParams.get('cursor') ?? 'c0').slice(1));
@@ -159,7 +165,7 @@ export async function simulatePeople(page, tenantId, state = {}) {
     };
   }
 
-  /** The answer of the contract for a request, changing the state as the backend would. */
+  /** A resposta do contrato para uma requisição, alterando o estado como o backend alteraria. */
   function answer(method, resource, url, body) {
     if (method === 'GET' && resource === '/members') {
       const status = url.searchParams.get('status') ?? 'ACTIVE';
@@ -187,7 +193,7 @@ export async function simulatePeople(page, tenantId, state = {}) {
       if (method === 'DELETE') {
         found.status = 'REVOKED';
         found.revokedAt = at(0);
-        // From here on the application no longer answers this person's name.
+        // Daqui em diante a aplicação não responde mais o nome desta pessoa.
         found.displayName = null;
         revokeInvitationsOf(found.identityId);
         return { status: 204 };
@@ -204,8 +210,8 @@ export async function simulatePeople(page, tenantId, state = {}) {
         expiresAt: at(7),
       };
       people.invitations.unshift(created);
-      // The fields of the contract for a creation: the listing's, without who issued it, plus
-      // the token, which no other answer carries.
+      // Os campos do contrato para uma criação: os da listagem, sem quem o emitiu, mais o token,
+      // que nenhuma outra resposta traz.
       const { id, email, role, status, createdAt, expiresAt } = created;
       return {
         status: 201,
@@ -227,7 +233,7 @@ export async function simulatePeople(page, tenantId, state = {}) {
     const resource = url.pathname.slice(base.length);
     const method = request.method();
     const body = request.postDataJSON();
-    // Recorded before anything is waited for, so the record is there as soon as the request is.
+    // Registrada antes de qualquer espera: o registro existe assim que a requisição existe.
     people.requests.push({
       method,
       resource: `${resource}${url.search}`,
@@ -245,6 +251,12 @@ export async function simulatePeople(page, tenantId, state = {}) {
       return route.fulfill(answer(method, resource, url, body));
     }
     const [override] = overrides.splice(index, 1);
+    if (override.lost) {
+      if (override.applied) {
+        answer(method, resource, url, body);
+      }
+      return route.abort('connectionreset');
+    }
     if (override.wait) {
       await override.wait;
       return route.fulfill(answer(method, resource, url, body));

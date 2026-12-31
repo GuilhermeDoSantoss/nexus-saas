@@ -105,10 +105,18 @@ notificação de um cartão recusado, e as divergências que já têm registro e
 | Já há cobrança em aberto de outro meio, e o provedor a mostra paga | Ela ativa o plano; o pedido recebe `409 payment.plan_already_in_force` e nada mais é cobrado |
 | Já há cobrança em aberto de outro meio que ainda espera, ou sobre a qual não há resposta | `409 payment.in_progress`: ela ainda pode ser paga. Nada é cobrado |
 | O provedor anunciou uma cobrança da organização e ainda não respondeu por ela | `409 payment.in_progress`, mesmo sem nada em aberto: ela pode ter sido paga |
-| A cobrança em aberto foi consultada e, em seguida, o banco não respondeu | `503 payment.purchase_not_decided`: nada foi cobrado, mas aquela cobrança pode ter mudado. Repetir com a mesma chave é seguro |
+| A cobrança em aberto foi consultada e, em seguida, o banco não respondeu | `503 payment.purchase_not_decided`: nada foi cobrado, mas aquela cobrança pode ter mudado, e a compra nova pode ter ficado guardada sem cobrança. Repetir com a mesma chave é seguro |
 | PRO em vigor, sem cobrança em aberto | `409 payment.plan_already_in_force`; o provedor não é chamado e nada fica gravado |
 | Ambiente sem provedor | `503 payment.purchases_unavailable`; nada fica gravado |
 | O provedor respondeu e a resposta não pôde ser gravada | `503 payment.result_not_stored`: a cobrança pode existir, e a resposta diz isso em vez de "nada foi alterado". O pagamento continua `CREATED` e bloqueia outra cobrança |
+| O banco não confirmou se a intenção de compra foi gravada | `500 platform.outcome_unknown`: nenhuma cobrança foi pedida ao provedor, mas o pagamento pode existir. Repetir com a mesma chave é seguro |
+
+**Uma compra guardada sem resposta nunca é cobrada.** Quem repete com a mesma chave recebe o pagamento `CREATED`, sem
+cobrança: a segunda requisição não sabe se a primeira chegou a falar com o provedor, e na dúvida ninguém cobra (`R-19`).
+Enquanto ele estiver aberto, a organização não compra por outro meio. Um Pix se encerra sozinho, cerca de 32 minutos
+depois. Um cartão não, porque o tempo não prova que ele não foi cobrado: depois de 15 minutos o alerta
+`NexusPaymentWithoutOutcome` chama um operador, que confere no provedor e o
+[encerra](../operations/runbooks/payment-treatment.md#cartão-cuja-resposta-se-perdeu).
 
 ### 2.3 A porta e o provedor simulado
 
@@ -154,9 +162,9 @@ responde a tempo ou está fora do ar. O código do Pix dele começa com "PIX SIM
 - **Suspender a organização durante a consulta não impede a compra que já estava em andamento.** O papel de quem pede é
   relido no fim, a suspensão não. Foi aceito por escrito: a janela é a de uma chamada ao provedor, e um pagamento
   confirmado de organização suspensa já ativa o período sem desbloqueá-la.
-- **Falha de conexão no instante exato do `COMMIT`** da primeira transação recebe a resposta geral da plataforma,
-  "nada foi alterado", sem certeza (`R-19`). Aqui a `Idempotency-Key` protege: repetir com a mesma chave encontra o
-  pagamento, se ele tiver sido gravado.
+- **Falha de conexão no instante exato do `COMMIT`** da primeira transação responde `500 platform.outcome_unknown`
+  (`R-19`): a aplicação não sabe se o pagamento foi gravado, e diz isso. Nenhuma cobrança foi pedida ao provedor. Repetir
+  com a mesma `Idempotency-Key` encontra o pagamento, se ele existir, e nunca cria um segundo.
 - **Nada foi provado no PagBank.** O provedor simulado prova o nosso lado do contrato, não o dele.
 
 ### 2.6 O histórico (`PAY-10`)
@@ -742,7 +750,7 @@ Em 2026-12-30. **Nada foi integrado ao PagBank nem homologado no sandbox:** nenh
 | Homologação (`PAY-11`) | Não iniciado | — | Não | Não | `EXT-03`, `EXT-04` |
 | Boleto (`PAY-12`) | Não iniciado | — | Não | Não | Prazo de vencimento a aprovar (`GOV-44`) |
 | Tela de contratação (`WEB-09`) | Não iniciado | — | Não | Não | Depende do que o adaptador devolve |
-| Resultado desconhecido (`R-19`) | Não iniciado, autorizado | — | Não se aplica | Não se aplica | PR próprio, antes da homologação |
+| Resultado desconhecido (`R-19`) | Implementado, somente simulado | Sim | Não | Não | O texto na tela de contratação, com `WEB-09` |
 | Troca de meio (`R-20`) | Implementado, somente simulado | Sim | Não | Não | Boleto, com `PAY-12`; prazo na tela, com `WEB-09` |
 | Observabilidade financeira | Parcial: atraso, rotina parada, divergência e falha de consulta têm alerta | Sim | Não se aplica | Não se aplica | Taxas de aprovação e recusa, tempo de confirmação, ativações, e alerta para um confirmado que o provedor passa a negar |
 | Segurança financeira | Parcial: isolamento, só o Proprietário, prova de origem, nenhum dado de cartão aceito | Sim | Não | Não | Prova de que nenhum dado sensível chega a log ou trace, inclusive pelas mensagens do driver do banco |

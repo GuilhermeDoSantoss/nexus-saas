@@ -68,6 +68,9 @@ navegador informa apenas plano e método. O valor é persistido em centavos inte
    resposta HTTP não diz "nada foi alterado", porque algo mudou no provedor
    (`payment.result_not_stored`), e o pagamento em `CREATED` bloqueia outra cobrança.
 
+Se o banco não confirmar a transação 1, a aplicação não sabe se o pagamento foi gravado: responde
+`500 platform.outcome_unknown` e não pede a cobrança ao provedor (`R-19`).
+
 Resultado desconhecido (timeout, falha de rede, resposta perdida): o pagamento fica em
 `PROCESSING` e é **reconciliado** antes de qualquer nova tentativa que possa gerar outra
 cobrança.

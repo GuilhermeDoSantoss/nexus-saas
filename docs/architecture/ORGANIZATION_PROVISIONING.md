@@ -43,6 +43,7 @@ duas pessoas sintéticas). O `Location` da resposta é o endereço da organizaç
 | `409` | Slug já usado por qualquer organização | `organization.slug_unavailable` |
 | `409` | Mesma chave da mesma pessoa com outro nome ou slug | `provisioning.idempotency_key_reused` |
 | `503` | Banco indisponível; nada criado | `platform.dependency_unavailable` |
+| `500` | O banco não confirmou se a criação foi gravada; repetir com a mesma chave é seguro | `platform.outcome_unknown` |
 
 Não há `422`: todas as recusas de entrada são de formato (`400`) ou de unicidade (`409`), sem regra
 de negócio adicional. Identificador, dono e plano nunca vêm do cliente: campos extras no corpo são

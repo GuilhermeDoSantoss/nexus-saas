@@ -139,7 +139,8 @@ Sem consulta individual, reenvio ou edição: não há requisito que os peça.
 | `403` | Papel sem a ação; ADMIN com papel OWNER; organização suspensa; sem CSRF | `authorization.permission_denied`, `tenant.suspended`, `auth.csrf_rejected` |
 | `404` | Organização sem membership ativa; convite inexistente, de outra organização ou com identificador que não é UUID | `tenant.not_found`, `invitation.not_found` |
 | `409` | Já existe convite pendente para o endereço; revogar convite vencido ou terminal; papel do ator mudou durante a requisição | `invitation.already_pending`, `invitation.not_pending`, `organization.membership_changed_concurrently` |
-| `503` | Banco indisponível ou espera de lock estourada | `platform.dependency_unavailable` |
+| `503` | Banco indisponível ou espera de lock estourada; nada foi alterado | `platform.dependency_unavailable` |
+| `500` | O banco não confirmou se a alteração foi gravada. Numa criação, o convite pode existir sem que ninguém tenha recebido o link | `platform.outcome_unknown` |
 
 **Convidar quem já é membro.** O aplicativo não sabe o e-mail das pessoas (identidade por emissor
 e sujeito, sem e-mail), então não consegue recusar na criação sem passar a guardar e-mails. O convite

@@ -1,58 +1,60 @@
 /**
- * A simulated backend for the projects of one organization: the projects, their participants and
- * tasks, the people who can be added to one, the members and the usage of the plan.
+ * Um backend simulado para os projetos de uma organização: os projetos, os participantes e as
+ * tarefas deles, as pessoas que podem ser adicionadas a um, os membros e o consumo do plano.
  *
- * It keeps state, like people.js: a test archives a project and the next read of the usage has
- * one slot more, which is what the screens rely on after every change. The routes, the bodies and
- * the status codes are the ones of the contract (openapi/nexus-api.yaml); nothing here exists
- * that the backend does not answer.
+ * Ele guarda estado, como people.js: um teste arquiva um projeto e a próxima leitura do consumo tem
+ * uma vaga a mais, que é do que as telas dependem depois de cada alteração. As rotas, os corpos e
+ * os códigos de status são os do contrato (openapi/nexus-api.yaml); nada existe aqui que o backend
+ * não responda.
  *
- * What the backend does to the data, and the screens show, is done here as well:
+ * O que o backend faz com os dados, e as telas mostram, é feito aqui também:
  *
- * - a project carries a version, answered as its entity tag. A change names the version it was
- *   made on (`If-Match`) and is refused with `412 project.version_mismatch` when that is no longer
- *   the current one, and with `428` when it names none. An edit that changes nothing does not
- *   move the version;
- * - an archived project refuses an edit with `409 project.archived`, judged BEFORE the version
- *   (DefaultUpdateProjectUseCase); an archiving judges the version first and then does nothing to
- *   a project that is already archived (DefaultArchiveProjectUseCase);
- * - a creation is refused with `409 entitlements.quota_exceeded` when the plan has no slot left,
- *   and the usage is always counted from the projects, never kept apart from them;
- * - names and descriptions are stored as the backend normalizes them (BoundedText): a name with
- *   its runs of white space collapsed and trimmed, a blank description as none;
- * - a task carries a version too. A change is judged in the order of the backend
- *   (DefaultUpdateTaskUseCase): the project is archived, the state cannot be reached from the
- *   current one, the assignee cannot have the task, and only then the version;
- * - whoever has a task participates in the project and is not a leitor. Reopening a finished task
- *   judges the person who has it again; removing a participant leaves their open tasks without
- *   anybody.
+ * - um projeto tem versão, respondida como a sua etiqueta de entidade. Uma alteração nomeia a
+ *   versão sobre a qual foi feita (`If-Match`) e é recusada com `412 project.version_mismatch`
+ *   quando essa não é mais a atual, e com `428` quando não nomeia nenhuma. Uma edição que não muda
+ *   nada não move a versão;
+ * - um projeto arquivado recusa uma edição com `409 project.archived`, julgado ANTES da versão
+ *   (DefaultUpdateProjectUseCase); um arquivamento julga a versão primeiro e depois não faz nada em
+ *   um projeto já arquivado (DefaultArchiveProjectUseCase);
+ * - uma criação é recusada com `409 entitlements.quota_exceeded` quando o plano não tem vaga, e o
+ *   consumo é sempre contado a partir dos projetos, nunca guardado à parte;
+ * - nomes e descrições são guardados como o backend os normaliza (BoundedText): um nome com as
+ *   sequências de espaços reduzidas e as pontas aparadas, uma descrição em branco como nenhuma;
+ * - uma tarefa também tem versão. Uma mudança é julgada na ordem do backend
+ *   (DefaultUpdateTaskUseCase): o projeto está arquivado, a situação não pode ser alcançada a
+ *   partir da atual, o responsável não pode ter a tarefa, e só então a versão;
+ * - quem tem uma tarefa participa do projeto e não é leitor. Reabrir uma tarefa concluída julga de
+ *   novo quem a tem; remover um participante deixa as tarefas abertas dele sem ninguém.
  *
- * It decides nothing about permissions or about which projects a role reads: a test gives the
- * projects that person would be answered, and asks for a refusal with `refuseNext`, with the code
- * the backend would use.
+ * Ele não decide nada sobre permissões nem sobre quais projetos um papel lê: um teste dá os
+ * projetos que aquela pessoa receberia, e pede uma recusa com `refuseNext`, com o código que o
+ * backend usaria. Uma resposta perdida é pedida com `loseNext`, dizendo se a alteração foi gravada
+ * antes: do lado do navegador os dois casos são iguais.
  */
 import { SESSION, problem } from './backend.js';
 import { ANA, BRUNO, CARLA, DAVI, UNNAMED, members } from './people.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** A fixed "now" for the dates of the fixtures, so no assertion depends on the day of the run. */
+/**
+ * Um "agora" fixo para as datas dos dados de teste: nenhuma verificação depende do dia da execução.
+ */
 const NOW = Date.parse('2027-01-20T12:00:00Z');
 
 const at = (days) => new Date(NOW + days * DAY).toISOString();
 
-/** The identifiers of the projects of the fixtures, by what each is used for. */
+/** Os identificadores dos projetos dos dados de teste, pelo uso de cada um. */
 export const PORTAL_ID = 'd1000000-0000-4000-8000-000000000001';
 export const CAMPAIGN_ID = 'd1000000-0000-4000-8000-000000000002';
 export const ARCHIVE_ID = 'd1000000-0000-4000-8000-000000000003';
-/** The identifier the simulated backend gives the next project it creates. */
+/** O identificador que o backend simulado dá ao próximo projeto que cria. */
 export const CREATED_ID = 'd1000000-0000-4000-8000-000000000099';
-/** An identifier with the form of one that names no project. */
+/** Um identificador com a forma de um, que não nomeia projeto nenhum. */
 export const UNKNOWN_PROJECT_ID = 'd1000000-0000-4000-8000-0000000000ff';
 
 /**
- * The projects of the organization of the tests, newest first: two active ones and an archived
- * one, with and without a description.
+ * Os projetos da organização dos testes, do mais novo ao mais antigo: dois ativos e um arquivado,
+ * com e sem descrição.
  *
  * @returns {object[]}
  */
@@ -90,8 +92,8 @@ export function projects() {
 }
 
 /**
- * Who participates in each project of the fixtures. The signed-in person takes part in the
- * first one.
+ * Quem participa de cada projeto dos dados de teste. Quem está com a sessão aberta participa do
+ * primeiro.
  *
  * @returns {Record<string, Array<{ identityId: string, assignedAt: string }>>}
  */
@@ -105,8 +107,8 @@ export function participants() {
 }
 
 /**
- * The people who can be added to a project: the active members of the organization, without
- * their roles, as `GET /collaborators` answers them.
+ * As pessoas que podem ser adicionadas a um projeto: os membros ativos da organização, sem os
+ * papéis, como `GET /collaborators` os responde.
  *
  * @returns {Array<{ identityId: string, displayName: string | null }>}
  */
@@ -117,7 +119,7 @@ export function collaborators() {
   }));
 }
 
-/** The identifiers of the tasks of the fixtures, by what each is used for. */
+/** Os identificadores das tarefas dos dados de teste, pelo uso de cada uma. */
 export const KICKOFF_ID = 'e2000000-0000-4000-8000-000000000001';
 export const LOGIN_ID = 'e2000000-0000-4000-8000-000000000002';
 export const REPORT_ID = 'e2000000-0000-4000-8000-000000000003';
@@ -125,13 +127,13 @@ export const CONTRACT_ID = 'e2000000-0000-4000-8000-000000000004';
 export const SURVEY_ID = 'e2000000-0000-4000-8000-000000000005';
 export const PROTOTYPE_ID = 'e2000000-0000-4000-8000-000000000006';
 export const OLD_SITE_ID = 'e2000000-0000-4000-8000-000000000007';
-/** The identifier the simulated backend gives the next task it creates. */
+/** O identificador que o backend simulado dá à próxima tarefa que cria. */
 export const CREATED_TASK_ID = 'e2000000-0000-4000-8000-000000000099';
 
 /**
- * The tasks of each project of the fixtures, newest first: at least one in every state, with and
- * without a person, a due date and a description. The due dates are far from any day a test runs
- * on, so which ones are late does not depend on it.
+ * As tarefas de cada projeto dos dados de teste, da mais nova à mais antiga: ao menos uma em cada
+ * situação, com e sem pessoa, prazo e descrição. Os prazos estão longe de qualquer dia em que um
+ * teste rode; quais estão atrasadas não depende disso.
  *
  * @returns {Record<string, object[]>}
  */
@@ -170,7 +172,7 @@ export function tasks() {
   };
 }
 
-/** The states a task can go to from each one (docs/architecture/TASKS.md). */
+/** As situações para onde uma tarefa pode ir a partir de cada uma (docs/architecture/TASKS.md). */
 const TASK_TRANSITIONS = {
   TODO: ['IN_PROGRESS', 'CANCELED'],
   IN_PROGRESS: ['TODO', 'BLOCKED', 'DONE', 'CANCELED'],
@@ -179,19 +181,21 @@ const TASK_TRANSITIONS = {
   CANCELED: [],
 };
 
-/** A single line of text as the backend stores it, and a longer one, blank as none. */
+/** Uma linha de texto como o backend a guarda, e um texto maior, em branco como nenhum. */
 const lineOf = (text) => text.replace(/\s+/g, ' ').trim();
 const textOf = (text) => (typeof text === 'string' && text.trim() !== '' ? text.trim() : null);
 
-/** The entity tag of a version, in the form the backend writes one: opaque and quoted. */
+/**
+ * A etiqueta de entidade de uma versão, na forma em que o backend a escreve: opaca e entre aspas.
+ */
 const tagOf = (version) => `"${version}.e2e"`;
 
-/** The fields of a project that the contract answers; the version travels as the entity tag. */
+/** Os campos de um projeto que o contrato responde; a versão viaja como a etiqueta de entidade. */
 function bodyOf({ id, name, description, status, createdAt, updatedAt }) {
   return { id, name, description, status, createdAt, updatedAt };
 }
 
-/** The fields of a task that the contract answers. */
+/** Os campos de uma tarefa que o contrato responde. */
 function taskBodyOf(projectId, task) {
   const body = { ...task, projectId };
   delete body.version;
@@ -199,39 +203,36 @@ function taskBodyOf(projectId, task) {
 }
 
 /**
- * Starts the simulated projects of an organization.
+ * Inicia os projetos simulados de uma organização.
  *
  * @param {import('@playwright/test').Page} page
- * @param {string} tenantId the organization of the routes
+ * @param {string} tenantId a organização das rotas
  * @param {object} [state]
- * @param {object[]} [state.projects] the projects this person is answered, newest first
- * @param {Record<string, object[]>} [state.participants] the participants of each project
- * @param {object[]} [state.collaborators] the people who can be added to a project
- * @param {Record<string, object[]>} [state.tasks] the tasks of each project, newest first
- * @param {object[]} [state.members] the members of the organization, with their roles
- * @param {'FREE' | 'PRO'} [state.plan] the plan in force
- * @param {number} [state.limit] how many active projects the plan allows
- * @param {number} [state.otherActiveProjects] active projects of the organization that this
- *   person is not answered: they count in the usage and never appear in the list
- * @returns {Promise<{
- *   projects: object[],
- *   participants: Record<string, object[]>,
- *   collaborators: object[],
- *   tasks: Record<string, object[]>,
- *   members: object[],
- *   requests: Array<{ method: string, resource: string, body: unknown, csrf: string | null, ifMatch: string | null }>,
- *   changes: () => Array<{ method: string, resource: string, body: unknown, csrf: string | null, ifMatch: string | null }>,
- *   refuseNext: (method: string, resource: string | RegExp, answer: object) => void,
+ * @param {object[]} [state.projects] os projetos que esta pessoa recebe, do mais novo ao mais
+ *   antigo
+ * @param {Record<string, object[]>} [state.participants] os participantes de cada projeto
+ * @param {object[]} [state.collaborators] as pessoas que podem ser adicionadas a um projeto
+ * @param {Record<string, object[]>} [state.tasks] as tarefas de cada projeto, da mais nova à mais
+ *   antiga
+ * @param {object[]} [state.members] os membros da organização, com os papéis
+ * @param {'FREE' | 'PRO'} [state.plan] o plano em vigor
+ * @param {number} [state.limit] quantos projetos ativos o plano permite
+ * @param {number} [state.otherActiveProjects] projetos ativos da organização que esta pessoa não
+ *   recebe: contam no consumo e nunca aparecem na lista
+ * @returns {Promise<{ projects: object[], participants: Record<string, object[]>, collaborators:
+ *   object[], tasks: Record<string, object[]>, members: object[], requests: Array<{ method: string,
+ *   resource: string, body: unknown, csrf: string | null, ifMatch: string | null }>, changes: () =>
+ *   Array<{ method: string, resource: string, body: unknown, csrf: string | null, ifMatch: string |
+ *   null }>, refuseNext: (method: string, resource: string | RegExp, answer: object) => void,
+ *   loseNext: (method: string, resource: string | RegExp, options: { applied: boolean }) => void,
  *   hold: (method: string, resource: string | RegExp, answer?: object) => { release: () => void },
- *   changedElsewhere: (projectId: string, changes: object) => void,
- *   taskChangedElsewhere: (projectId: string, taskId: string, changes: object) => void,
- *   task: (projectId: string, taskId: string) => object,
- *   tagOf: (projectId: string) => string,
- *   taskTagOf: (projectId: string, taskId: string) => string,
- * }>} the state, everything that was asked, two ways to shape the next answer (a refusal, or an
- *   answer that waits until the test releases it) and `changedElsewhere` and
- *   `taskChangedElsewhere`, which change a project or a task as another person would: its version
- *   moves and nothing tells the page
+ *   changedElsewhere: (projectId: string, changes: object) => void, taskChangedElsewhere:
+ *   (projectId: string, taskId: string, changes: object) => void, task: (projectId: string, taskId:
+ *   string) => object, tagOf: (projectId: string) => string, taskTagOf: (projectId: string, taskId:
+ *   string) => string, }>} o estado, tudo o que foi pedido, três jeitos de moldar a próxima
+ *   resposta (uma recusa; uma resposta que se perde, com a alteração gravada, `applied`, ou não;
+ *   uma que espera até o teste liberá-la) e `changedElsewhere` e `taskChangedElsewhere`, que mudam
+ *   um projeto ou uma tarefa como outra pessoa mudaria: a versão se move e nada avisa a página
  */
 export async function simulateWorkspace(page, tenantId, state = {}) {
   const workspace = {
@@ -244,6 +245,9 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
     changes: () => workspace.requests.filter(({ method }) => method !== 'GET'),
     refuseNext(method, resource, answer) {
       overrides.push({ method, resource, answer });
+    },
+    loseNext(method, resource, { applied }) {
+      overrides.push({ method, resource, lost: true, applied });
     },
     hold(method, resource, answer) {
       let release;
@@ -265,7 +269,7 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
     tagOf: (projectId) => tagOf(workspace.projects.find(({ id }) => id === projectId).version),
     taskTagOf: (projectId, taskId) => tagOf(workspace.task(projectId, taskId).version),
   };
-  /** @type {Array<{ method: string, resource: string | RegExp, answer?: object, wait?: Promise<void> }>} */
+  /** @type {Array<{ method: string, resource: string | RegExp, answer?: object, wait?: Promise<void>, lost?: boolean, applied?: boolean }>} */
   const overrides = [];
   const base = `/app/api/v1/organizations/${tenantId}`;
   const plan = state.plan ?? 'FREE';
@@ -275,7 +279,7 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
   const activeProjects = () =>
     workspace.projects.filter(({ status }) => status === 'ACTIVE').length + otherActiveProjects;
 
-  /** One page of a list, with an opaque cursor that is the index of its first item. */
+  /** Uma página de uma lista, com um cursor opaco que é o índice do primeiro item dela. */
   function pageOf(items, url) {
     const pageLimit = Number(url.searchParams.get('limit') ?? 50);
     const start = Number((url.searchParams.get('cursor') ?? 'c0').slice(1));
@@ -285,14 +289,14 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
     };
   }
 
-  /** A project with its entity tag, as a read or a change answers it. */
+  /** Um projeto com a sua etiqueta de entidade, como uma leitura ou uma alteração o responde. */
   const projectAnswer = (project, status = 200, headers = {}) => ({
     status,
     headers: { ETag: tagOf(project.version), ...headers },
     json: bodyOf(project),
   });
 
-  /** The refusal of a precondition, or null when the tag names the current version. */
+  /** A recusa de uma precondição, ou null quando a etiqueta nomeia a versão atual. */
   function preconditionRefusal({ version }, ifMatch, mismatch = 'project.version_mismatch') {
     if (ifMatch === null) {
       return problem(428, 'request.precondition_required');
@@ -300,14 +304,14 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
     return ifMatch === tagOf(version) ? null : problem(412, mismatch);
   }
 
-  /** A task with its entity tag, as a read or a change answers it. */
+  /** Uma tarefa com a sua etiqueta de entidade, como uma leitura ou uma alteração a responde. */
   const taskAnswer = (projectId, task, status = 200, headers = {}) => ({
     status,
     headers: { ETag: tagOf(task.version), ...headers },
     json: taskBodyOf(projectId, task),
   });
 
-  /** The refusal of a person who cannot have a task of the project, or null. */
+  /** A recusa de uma pessoa que não pode ter uma tarefa do projeto, ou null. */
   function assigneeRefusal(projectId, assigneeId) {
     if (assigneeId === null) {
       return null;
@@ -324,14 +328,15 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
     return member?.role === 'VIEWER' ? problem(422, 'task.assignee_not_eligible') : null;
   }
 
-  /** The answer for a route of the tasks of a project. */
+  /** A resposta de uma rota das tarefas de um projeto. */
   function taskRouteAnswer(method, project, taskId, url, body, ifMatch) {
     const list = (workspace.tasks[project.id] ??= []);
     if (!taskId) {
       if (method === 'GET') {
         const status = url.searchParams.get('status');
         const assigneeId = url.searchParams.get('assigneeId');
-        // The identifier of a person is a version 4 UUID, for the real backend too (IdentityId).
+        // O identificador de uma pessoa é um UUID versão 4, também para o backend real
+        // (IdentityId).
         if (assigneeId !== null && !/^.{14}4.{4}[89ab].{16}$/.test(assigneeId)) {
           return problem(400, 'task.invalid_filter');
         }
@@ -403,7 +408,7 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
     return taskAnswer(project.id, task);
   }
 
-  /** The answer of the contract for a request, changing the state as the backend would. */
+  /** A resposta do contrato para uma requisição, alterando o estado como o backend alteraria. */
   function answer(method, resource, url, body, ifMatch) {
     if (method === 'GET' && resource === '/usage') {
       const active = activeProjects();
@@ -446,7 +451,7 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
         version: 1,
       };
       workspace.projects.unshift(created);
-      // Whoever creates a project participates in it (PRJ-01).
+      // Quem cria um projeto participa dele (PRJ-01).
       workspace.participants[created.id] = [{ identityId: SESSION.identityId, assignedAt: at(0) }];
       return projectAnswer(created, 201, { Location: `${base}/projects/${created.id}` });
     }
@@ -539,7 +544,7 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
     const body = request.postDataJSON();
     const headers = request.headers();
     const ifMatch = headers['if-match'] ?? null;
-    // Recorded before anything is waited for, so the record is there as soon as the request is.
+    // Registrada antes de qualquer espera: o registro existe assim que a requisição existe.
     workspace.requests.push({
       method,
       resource: `${resource}${url.search}`,
@@ -558,6 +563,12 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
       return route.fulfill(answer(method, resource, url, body, ifMatch));
     }
     const [override] = overrides.splice(index, 1);
+    if (override.lost) {
+      if (override.applied) {
+        answer(method, resource, url, body, ifMatch);
+      }
+      return route.abort('connectionreset');
+    }
     if (override.wait) {
       await override.wait;
       return route.fulfill(override.answer ?? answer(method, resource, url, body, ifMatch));

@@ -1,18 +1,18 @@
 /**
- * The tasks of a project, on the page of the project (`/project?organization=…&project=…`): the
- * board and the list, the filters, what each role is offered, the creation, the edition, the
- * changes of state, and what happens when somebody else changed the task meanwhile.
+ * As tarefas de um projeto, na página do projeto (`/project?organization=…&project=…`): o quadro e
+ * a lista, os filtros, o que cada papel recebe, a criação, a edição, as mudanças de situação, e o
+ * que acontece quando outra pessoa mudou a tarefa nesse meio tempo.
  *
- * The backend is simulated and keeps state between requests (tests/e2e/support/workspace.js). It
- * judges a change in the order the real one does: the project, the life cycle, the assignee and,
- * last, the version. The rules these tests exist for:
+ * O backend é simulado e guarda estado entre as requisições (tests/e2e/support/workspace.js). Ele
+ * julga uma mudança na ordem em que o real julga: o projeto, o ciclo de vida, o responsável e, por
+ * último, a versão. As regras pelas quais estes testes existem:
  *
- * - everything the mouse does by dragging is done with buttons, in the board and in the list;
- * - a change that the life cycle does not allow is never offered;
- * - a change that was not made is never sent again by the page, and what was typed is kept.
+ * - tudo o que o mouse faz arrastando é feito com botões, no quadro e na lista;
+ * - uma mudança que o ciclo de vida não permite nunca é oferecida;
+ * - uma mudança que não foi feita nunca é enviada de novo pela página, e o que foi digitado fica.
  *
- * What they cannot prove is that the backend enforces any of it; that is proven by the backend's
- * own suites and, end to end, by tests/e2e/runtime/tasks.spec.js.
+ * O que eles não provam é que o backend impõe qualquer uma delas; isso é provado pelas suítes do
+ * próprio backend e, de ponta a ponta, por tests/e2e/runtime/tasks.spec.js.
  */
 import { expectAccessible } from '../support/accessibility.js';
 import {
@@ -53,7 +53,7 @@ const CONTRACT = 'Validar o contrato com o jurídico';
 const SURVEY = 'Ouvir os clientes atuais';
 const PROTOTYPE = 'Testar o protótipo antigo';
 
-/** The columns of the board, by their names, with the state each holds. */
+/** As colunas do quadro, pelos nomes, com a situação que cada uma guarda. */
 const COLUMNS = [
   ['A fazer', 'TODO'],
   ['Em andamento', 'IN_PROGRESS'],
@@ -85,11 +85,11 @@ const assigneeFilter = (page) => section(page).getByLabel('Responsável', { exac
 const statusFilter = (page) => section(page).getByLabel('Situação', { exact: true });
 const peopleOffered = (select) => select.locator('option').allTextContents();
 
-/** The changes the page asked for, as `METHOD resource`. */
+/** As alterações que a página pediu, como `MÉTODO recurso`. */
 const changesOf = (workspace) =>
   workspace.changes().map(({ method, resource }) => `${method} ${resource}`);
 
-/** Opens the page of a project and waits until its tasks and its people are on screen. */
+/** Abre a página de um projeto e espera até as tarefas e as pessoas dele estarem na tela. */
 async function openAs(
   page,
   { role = 'OWNER', projectId = PORTAL_ID, view = null, search = '', state = {} } = {},
@@ -105,21 +105,21 @@ async function openAs(
   return workspace;
 }
 
-/** Waits until nothing on the page is still being read. */
+/** Espera até nada na página ainda estar sendo lido. */
 async function settled(page) {
   await expect(page.getByRole('heading', { level: 2, name: 'Tarefas' })).toBeVisible();
   await expect(page.locator('main .placeholder-glow')).toHaveCount(0);
 }
 
-/** Opens the dialog of a task and waits until it is read and has finished opening. */
+/** Abre o diálogo de uma tarefa e espera até ela ser lida e ele terminar de abrir. */
 async function openTask(page, title) {
   await page.getByRole('button', { name: title, exact: true }).click();
   await expect(dialog(page).getByRole('heading', { name: 'Descrição' })).toBeVisible();
-  // The dialog takes the focus when it has finished opening; the keys wait for that.
+  // O diálogo recebe o foco quando termina de abrir; as teclas esperam por isso.
   await expect(dialog(page)).toBeFocused();
 }
 
-/** Opens the edition of a task, from its dialog, with the people already offered. */
+/** Abre a edição de uma tarefa, pelo diálogo dela, com as pessoas já oferecidas. */
 async function openEdition(page, title) {
   await openTask(page, title);
   await dialog(page).getByRole('button', { name: 'Editar tarefa' }).click();
@@ -127,7 +127,7 @@ async function openEdition(page, title) {
   await expect(dialog(page)).toContainText('O papel de leitor não recebe.');
 }
 
-/** The names of the buttons that change the state, in the dialog of a task. */
+/** Os nomes dos botões que mudam a situação, no diálogo de uma tarefa. */
 const movesOffered = (page) =>
   dialog(page).getByRole('group', { name: 'Mudar a situação' }).getByRole('button');
 
@@ -136,7 +136,7 @@ test.describe('tasks of a project', () => {
     await withCsrfCookie(context, baseURL);
   });
 
-  // ------------------------------------------------------------------------ two ways to see them
+  // ------------------------------------------------------------------------- dois jeitos de vê-las
 
   test('opens on the board where its columns fit, and on the list elsewhere', async ({
     page,
@@ -149,7 +149,7 @@ test.describe('tasks of a project', () => {
     await expect(
       section(page).getByRole('radio', { name: isMobile ? 'Lista' : 'Quadro' }),
     ).toBeChecked();
-    // Opened by the size of the screen and not by a choice: the address does not say it.
+    // Aberto pelo tamanho da tela e não por uma escolha: o endereço não diz qual.
     expect(new URL(page.url()).searchParams.has('view')).toBe(false);
   });
 
@@ -172,7 +172,7 @@ test.describe('tasks of a project', () => {
     expect(await titlesIn(column(page, 'Concluídas'))).toEqual([SURVEY]);
     expect(await titlesIn(column(page, 'Canceladas'))).toEqual([PROTOTYPE]);
 
-    // Who does it and until when, and what is late: only what is still to be done.
+    // Quem faz e até quando, e o que está atrasado: só o que ainda está por fazer.
     await expect(task(page, KICKOFF)).toContainText('Prazo: 10 de mar. de 2020');
     await expect(task(page, KICKOFF)).toContainText('Responsável: Bruno Lima (você)');
     await expect(task(page, KICKOFF).getByText('Atrasada')).toBeVisible();
@@ -184,7 +184,7 @@ test.describe('tasks of a project', () => {
     await expect(task(page, LOGIN)).toContainText('Sem responsável');
     await expect(task(page, LOGIN)).not.toContainText('Prazo');
 
-    // One read of each column, whatever else the page asks for.
+    // Uma leitura de cada coluna, peça a página o que mais pedir.
     expect(
       workspace.requests
         .map(({ resource }) => resource)
@@ -230,7 +230,7 @@ test.describe('tasks of a project', () => {
     const workspace = await openAs(page, { view: 'board' });
     const before = workspace.requests.length;
 
-    // The input is under its label, which is what a person presses.
+    // O controle está embaixo do rótulo, que é o que uma pessoa pressiona.
     await section(page).getByText('Lista', { exact: true }).click();
     await expect(taskList(page).getByRole('listitem')).toHaveCount(6);
     await expect(board(page)).toHaveCount(0);
@@ -271,7 +271,7 @@ test.describe('tasks of a project', () => {
 
     await expect(column(page, 'A fazer').getByRole('listitem')).toHaveCount(2);
     expect(workspace.requests.slice(before)).toHaveLength(1);
-    // The number is about the column and not about the page of it on screen.
+    // O número é sobre a coluna, e não sobre a página dela que está na tela.
     await expect(board(page).getByRole('heading', { name: 'A fazer' })).toHaveText(
       'A fazer10+mais de 10 tarefas',
     );
@@ -313,7 +313,7 @@ test.describe('tasks of a project', () => {
 
     await expect(section(page).getByText('Os nomes não puderam ser carregados')).toBeVisible();
     await expect(task(page, REPORT)).toContainText(`Pessoa (final ${CARLA.identityId.slice(-4)})`);
-    // The person's own name comes from the session.
+    // O nome da própria pessoa vem da sessão.
     await expect(task(page, KICKOFF)).toContainText('Bruno Lima (você)');
   });
 
@@ -333,14 +333,14 @@ test.describe('tasks of a project', () => {
     const note = section(page).getByText('Os nomes não puderam ser carregados');
     await expect(note).toBeVisible();
 
-    // The two columns this reads again have nobody to name.
+    // As duas colunas que isto lê de novo não têm ninguém a nomear.
     await page.getByRole('button', { name: `Iniciar ${LOGIN}` }).click();
     await expect(column(page, 'Em andamento').getByRole('listitem')).toHaveCount(1);
 
     await expect(task(page, REPORT)).toContainText(`Pessoa (final ${CARLA.identityId.slice(-4)})`);
     await expect(note).toBeVisible();
 
-    // The person's own tasks: nothing on screen is without a name anymore.
+    // As tarefas da própria pessoa: nada na tela está mais sem nome.
     await assigneeFilter(page).selectOption({ label: 'Minhas tarefas' });
     await expect(task(page, REPORT)).toHaveCount(0);
     await expect(note).toBeHidden();
@@ -379,7 +379,7 @@ test.describe('tasks of a project', () => {
     ).toHaveCount(3);
     await section(page).getByRole('button', { name: 'Tentar novamente' }).click();
     await expect(taskList(page).getByRole('listitem')).toHaveCount(6);
-    // The button that was pressed is gone, and the focus is still where the tasks are.
+    // O botão que foi pressionado se foi, e o foco continua onde estão as tarefas.
     await expect(section(page).locator('.nx-paged-list__region')).toBeFocused();
   });
 
@@ -401,13 +401,13 @@ test.describe('tasks of a project', () => {
     await expect(page.locator('main img, .modal img')).toHaveCount(0);
   });
 
-  // --------------------------------------------------------------------------------- filters
+  // --------------------------------------------------------------------------------------- filtros
 
   test('filters by person and by state, keeps both in the address, and opens again on them', async ({
     page,
   }) => {
     const workspace = await openAs(page, { view: 'list' });
-    // Everybody in the project, by name; the person themselves is "Minhas tarefas".
+    // Todos do projeto, por nome; a própria pessoa é "Minhas tarefas".
     expect(await peopleOffered(assigneeFilter(page))).toEqual([
       'Todos os responsáveis',
       'Minhas tarefas',
@@ -428,7 +428,7 @@ test.describe('tasks of a project', () => {
       `${TASKS_ROUTE}?assigneeId=${BRUNO.identityId}&limit=25`,
       `${TASKS_ROUTE}?status=DONE&assigneeId=${BRUNO.identityId}&limit=25`,
     ]);
-    // "me" and not the identifier: the address can be sent to a colleague.
+    // "me", e não o identificador: o endereço pode ser enviado a um colega.
     const { searchParams } = new URL(page.url());
     expect(Object.fromEntries(searchParams)).toEqual({
       organization: AURORA.id,
@@ -471,7 +471,7 @@ test.describe('tasks of a project', () => {
     await expect(taskList(page).getByRole('listitem')).toHaveCount(6);
     await expect(assigneeFilter(page)).toHaveValue('');
     await expect(statusFilter(page)).toHaveValue('');
-    // The button that was pressed is gone: the focus goes to the filters it cleared.
+    // O botão que foi pressionado se foi: o foco vai para os filtros que ele limpou.
     await expect(assigneeFilter(page)).toBeFocused();
     expect(new URL(page.url()).searchParams.has('status')).toBe(false);
     expect(new URL(page.url()).searchParams.has('assignee')).toBe(false);
@@ -480,7 +480,7 @@ test.describe('tasks of a project', () => {
   test('clears the filters on screen also where a click does not focus the button', async ({
     page,
   }) => {
-    // Safari does not give the focus to a button that is clicked; an event does not either.
+    // O Safari não dá o foco a um botão que é clicado; um evento também não.
     await openAs(page, { view: 'list', search: `&status=DONE&assignee=${CARLA.identityId}` });
 
     await section(page).getByRole('button', { name: 'Limpar filtros' }).dispatchEvent('click');
@@ -504,7 +504,7 @@ test.describe('tasks of a project', () => {
     ).toEqual([`${TASKS_ROUTE}?limit=25`]);
   });
 
-  // ------------------------------------------------------------------------- what each role does
+  // -------------------------------------------------------------------------- o que cada papel faz
 
   for (const role of ['OWNER', 'ADMIN', 'MANAGER']) {
     test(`offers ${role} the creation, the edition and the next step of every task`, async ({
@@ -522,7 +522,7 @@ test.describe('tasks of a project', () => {
       ]) {
         await expect(section(page).getByRole('button', { name, exact: true })).toBeVisible();
       }
-      // Nothing leaves a canceled task: the only button is the one that opens it.
+      // Nada sai de uma tarefa cancelada: o único botão é o que a abre.
       await expect(task(page, PROTOTYPE).getByRole('button')).toHaveCount(1);
       await openTask(page, LOGIN);
       await expect(dialog(page).getByRole('button', { name: 'Editar tarefa' })).toBeVisible();
@@ -533,7 +533,7 @@ test.describe('tasks of a project', () => {
     const workspace = await openAs(page, { role: 'MEMBER', view: 'board' });
 
     await expect(createButton(page)).toHaveCount(0);
-    // The role by the name the rest of the product gives it.
+    // O papel pelo nome que o resto do produto lhe dá.
     await expect(
       section(page).getByText(
         'Com o papel de membro, você muda a situação das tarefas atribuídas a você',
@@ -557,7 +557,7 @@ test.describe('tasks of a project', () => {
     await movesOffered(page).first().click();
     await expect(toast(page, 'Tarefa iniciada')).toContainText(KICKOFF);
     expect(workspace.changes().map(({ body }) => body)).toEqual([{ status: 'IN_PROGRESS' }]);
-    // The list of members, with the roles, would be refused to this role.
+    // A lista de membros, com os papéis, seria recusada a este papel.
     expect(workspace.requests.map(({ resource }) => resource)).not.toContainEqual(
       expect.stringMatching(/^\/members/),
     );
@@ -570,7 +570,7 @@ test.describe('tasks of a project', () => {
 
     await expect(createButton(page)).toHaveCount(0);
     await expect(section(page).getByText('você acompanha as tarefas sem alterá-las')).toBeVisible();
-    // Only the titles, which open the tasks.
+    // Só os títulos, que abrem as tarefas.
     await expect(section(page).getByRole('listitem').getByRole('button')).toHaveCount(6);
     await openTask(page, KICKOFF);
     await expect(dialog(page).locator('.modal-body').getByRole('button')).toHaveCount(0);
@@ -600,7 +600,7 @@ test.describe('tasks of a project', () => {
     ).toBeHidden();
   });
 
-  // --------------------------------------------------------------------------------- one task
+  // ------------------------------------------------------------------------------------ uma tarefa
 
   test.describe('the dialog of a task', () => {
     test('shows everything about the task, read again when it opens', async ({ page }) => {
@@ -621,7 +621,7 @@ test.describe('tasks of a project', () => {
       await expect(dialog(page).locator('dd').nth(1)).toHaveText('Bruno Lima (você)');
       await expect(dialog(page).locator('dd').nth(2)).toHaveText('10 de mar. de 2020');
       await expect(dialog(page).locator('dd').nth(3)).toContainText('por Ana Souza');
-      // The line breaks it was typed with are kept.
+      // As quebras de linha com que foi digitada são mantidas.
       await expect(dialog(page).locator('.nx-project__description-text')).toHaveText(
         'Reunir os objetivos do cliente.\nLevar o cronograma.',
         { useInnerText: true },
@@ -664,7 +664,7 @@ test.describe('tasks of a project', () => {
       await expect(dialog(page).getByRole('button', { name: 'Editar tarefa' })).toBeVisible();
     });
 
-    /** The first button changes the task: a second Enter on the title would press it. */
+    /** O primeiro botão muda a tarefa: um segundo Enter no título o pressionaria. */
     test('takes the focus without putting it on a button, and gives it back to the title', async ({
       page,
       isMobile,
@@ -690,7 +690,7 @@ test.describe('tasks of a project', () => {
       workspace.refuseNext('GET', routeOf(REPORT_ID), problem(404, 'task.not_found'));
       await page.getByRole('button', { name: REPORT, exact: true }).click();
       await expect(dialog(page).getByRole('alert')).toContainText('Não encontramos esta tarefa');
-      // Asking again would be answered the same: it is not offered.
+      // Pedir de novo teria a mesma resposta: isso não é oferecido.
       await expect(dialog(page).getByRole('button', { name: 'Tentar novamente' })).toHaveCount(0);
       await expectAccessible(page);
     });
@@ -709,7 +709,7 @@ test.describe('tasks of a project', () => {
       const slow = workspace.hold('GET', routeOf(REPORT_ID));
 
       await dialog(page).getByRole('button', { name: 'Tentar novamente' }).click();
-      // The button that was pressed is gone, and the keyboard is still in the dialog.
+      // O botão que foi pressionado se foi, e o teclado continua no diálogo.
       await expect(dialog(page).getByText('Carregando a tarefa')).toBeAttached();
       await expect(dialog(page)).toBeFocused();
       slow.release();
@@ -727,7 +727,7 @@ test.describe('tasks of a project', () => {
       await expect(page.locator('.modal')).toHaveCount(0);
       slow.release();
 
-      // The late answer opens nothing.
+      // A resposta atrasada não abre nada.
       await openTask(page, LOGIN);
       await expect(dialog(page)).toHaveAccessibleName(LOGIN);
     });
@@ -747,7 +747,7 @@ test.describe('tasks of a project', () => {
     });
   });
 
-  // ------------------------------------------------------------------------- changes of state
+  // -------------------------------------------------------------------------- mudanças de situação
 
   test.describe('changing the state', () => {
     test('finishes a task in one click on the board, and reads only the two columns', async ({
@@ -868,7 +868,7 @@ test.describe('tasks of a project', () => {
       const button = page.getByRole('button', { name: `Concluir ${REPORT}` });
 
       await button.click();
-      // The change was made and the column of the card is still being read.
+      // A mudança foi feita e a coluna do cartão ainda está sendo lida.
       await expect(toast(page, 'Tarefa concluída')).toBeVisible();
       await expect(button).toHaveAttribute('aria-busy', 'true');
       await expect(button).toBeFocused();
@@ -914,7 +914,7 @@ test.describe('tasks of a project', () => {
       await expect(back).toBeFocused();
       await expectAccessible(page);
       await back.click();
-      // Back to the task, with nothing asked for.
+      // De volta à tarefa, sem nada pedido.
       await expect(dialog(page)).toHaveAccessibleName(CONTRACT);
       expect(workspace.changes()).toEqual([]);
 
@@ -937,7 +937,7 @@ test.describe('tasks of a project', () => {
       await expect(dialog(page).getByRole('button', { name: 'Editar tarefa' })).toBeDisabled();
       await expect(dialog(page).getByRole('button', { name: 'Fechar' })).toHaveCount(0);
       await page.keyboard.press('Escape');
-      // A dialog on its way out is still visible for a moment, but loses this class at once.
+      // Um diálogo que está saindo continua visível por um instante, mas perde esta classe na hora.
       await expect(page.locator('.modal')).toHaveClass(/\bshow\b/);
       slow.release();
 
@@ -962,10 +962,10 @@ test.describe('tasks of a project', () => {
         toast(page, 'O responsável não pode receber esta tarefa de volta'),
       ).toContainText('antes de reabrir, a tarefa precisa de outro responsável, ou de nenhum');
       expect(survey.status).toBe('DONE');
-      // A refusal stays until it is dismissed, and on a phone it is over the list.
+      // Uma recusa fica até ser dispensada, e em um celular ela está sobre a lista.
       await toast(page, 'O responsável').getByRole('button', { name: 'Fechar' }).click();
 
-      // The way out the text points to works: nobody does it, and it can be reopened.
+      // A saída para onde o texto aponta funciona: ninguém a faz, e ela pode ser reaberta.
       await openEdition(page, SURVEY);
       await assigneeSelect(page).selectOption({ label: 'Sem responsável' });
       await save(page);
@@ -1031,7 +1031,7 @@ test.describe('tasks of a project', () => {
 
       await movesOffered(page).filter({ hasText: 'Concluir' }).click();
       await expect(page.locator('.modal')).not.toHaveClass(/\bshow\b/);
-      // The page is not read under the dialog: the change is still the last thing asked for.
+      // A página não é lida embaixo do diálogo: a mudança ainda é a última coisa pedida.
       await expect(page.locator('.modal')).toHaveCount(1);
       expect(workspace.requests.at(-1).method).toBe('PATCH');
 
@@ -1057,7 +1057,7 @@ test.describe('tasks of a project', () => {
     });
   });
 
-  // ------------------------------------------------- somebody else changed the task meanwhile
+  // -------------------------------------------------- outra pessoa mudou a tarefa nesse meio tempo
 
   test.describe('when somebody else moved the task first', () => {
     test('changes nothing from the card, says what the state is now, and shows it', async ({
@@ -1069,7 +1069,7 @@ test.describe('tasks of a project', () => {
       await page.getByRole('button', { name: `Concluir ${REPORT}` }).click();
 
       await expect(toast(page, 'A tarefa mudou antes do seu pedido')).toContainText(
-        'a situação agora é “Bloqueada”. O que você pediu não foi aplicado.',
+        'A situação agora é “Bloqueada”, e o que você pediu não foi aplicado.',
       );
       await expect(column(page, 'Bloqueadas').getByRole('listitem')).toHaveCount(2);
       expect(workspace.changes()).toEqual([]);
@@ -1105,9 +1105,11 @@ test.describe('tasks of a project', () => {
         return route.abort('connectionreset');
       });
 
+      // A consulta que diria que a tarefa já está concluída também se perde.
+      workspace.loseNext('GET', routeOf(REPORT_ID), { applied: false });
       await movesOffered(page).filter({ hasText: 'Concluir' }).click();
       await expect(dialog(page).getByRole('alert')).toContainText(
-        'não sabemos se a alteração foi salva',
+        'Não foi possível confirmar o resultado da operação',
       );
       await movesOffered(page).filter({ hasText: 'Concluir' }).click();
 
@@ -1127,7 +1129,7 @@ test.describe('tasks of a project', () => {
 
       await expect(column(page, 'Bloqueadas').getByRole('listitem')).toHaveCount(2);
       await expect(column(page, 'Em andamento').getByRole('listitem')).toHaveCount(0);
-      // The tasks and nothing else: one read for each column.
+      // As tarefas e nada mais: uma leitura por coluna.
       expect(
         workspace.requests.slice(before).map(({ resource }) => resource.split('?')[0]),
       ).toEqual(COLUMNS.map(() => TASKS_ROUTE));
@@ -1167,7 +1169,7 @@ test.describe('tasks of a project', () => {
       await page.getByRole('button', { name: `Concluir ${REPORT}` }).click();
 
       await expect(column(page, 'Concluídas')).toContainText('Montar o relatório final');
-      // The notice names the task as the board now does.
+      // O aviso nomeia a tarefa como o quadro agora a nomeia.
       await expect(toast(page, 'Tarefa concluída')).toContainText('Montar o relatório final');
       expect(workspace.task(PORTAL_ID, REPORT_ID)).toMatchObject({
         status: 'DONE',
@@ -1179,12 +1181,12 @@ test.describe('tasks of a project', () => {
       [
         'a version that is no longer the one shown',
         { title: 'Montar o relatório final' },
-        'A situação não foi mudada: confira a versão atual',
+        'A versão atual não é mais a que você viu. A situação continua a mesma',
       ],
       [
         'a change the state it has now does not allow',
         { status: 'DONE' },
-        'a situação agora é “Concluída”. O que você pediu não foi aplicado.',
+        'A situação agora é “Concluída”, e o que você pediu não foi aplicado.',
       ],
     ]) {
       test(`shows in the dialog the task as it is now after ${name}, and never insists`, async ({
@@ -1208,7 +1210,7 @@ test.describe('tasks of a project', () => {
         expect(changesOf(workspace)).toEqual([`PATCH ${routeOf(REPORT_ID)}`]);
         await expectAccessible(page);
 
-        // The page behind is read again when the dialog closes, and only then.
+        // A página atrás é lida de novo quando o diálogo fecha, e só então.
         const before = workspace.requests.length;
         await page.keyboard.press('Escape');
         await expect(page.locator('.modal')).toHaveCount(0);
@@ -1222,7 +1224,7 @@ test.describe('tasks of a project', () => {
     }
   });
 
-  // ----------------------------------------------------------------------------- drag and drop
+  // ----------------------------------------------------------------------------- arrastar e soltar
 
   test.describe('dragging a card', () => {
     test.skip(({ isMobile }) => isMobile, 'The browser drags with a mouse, not with a finger.');
@@ -1301,12 +1303,12 @@ test.describe('tasks of a project', () => {
       await page.getByRole('button', { name: `Concluir ${REPORT}` }).click();
       await expect.poll(() => workspace.changes().length).toBe(1);
 
-      // By its corner: a press on the button, which is disabled now, would start no drag at all.
+      // Pelo canto: pressionar o botão, agora desabilitado, não iniciaria arrasto nenhum.
       await task(page, REPORT).dragTo(columnBox(page, 'Canceladas'), {
         sourcePosition: { x: 6, y: 6 },
       });
 
-      // Not even the question that a cancellation asks first.
+      // Nem mesmo a pergunta que um cancelamento faz antes.
       await expect(page.locator('.modal')).toHaveCount(0);
       slow.release();
       await expect(toast(page, 'Tarefa concluída')).toBeVisible();
@@ -1334,7 +1336,7 @@ test.describe('tasks of a project', () => {
     });
   });
 
-  // -------------------------------------------------------------------------------- creation
+  // --------------------------------------------------------------------------------------- criação
 
   test.describe('creating a task', () => {
     test('sends what was filled, once, and shows the new task', async ({ page }) => {
@@ -1345,7 +1347,7 @@ test.describe('tasks of a project', () => {
       await expect(dialog(page)).toHaveAccessibleName('Nova tarefa');
       await expect(titleField(page)).toBeFocused();
       await expect(dialog(page)).toContainText('O papel de leitor não recebe.');
-      // Who takes part in the project, without the leitores.
+      // Quem participa do projeto, sem os leitores.
       expect(await peopleOffered(assigneeSelect(page))).toEqual([
         'Sem responsável',
         'Bruno Lima (você)',
@@ -1379,7 +1381,7 @@ test.describe('tasks of a project', () => {
           ifMatch: null,
         },
       ]);
-      // The creation and one read of the list: the project did not change.
+      // A criação e uma leitura da lista: o projeto não mudou.
       expect(workspace.requests.slice(before)).toHaveLength(2);
       await expect(createButton(page)).toBeFocused();
       console.expectClean();
@@ -1522,30 +1524,18 @@ test.describe('tasks of a project', () => {
       const workspace = await openAs(page, { view: 'list' });
       await createButton(page).click();
       await titleField(page).fill('Publicar o manual');
-      let lost = 0;
-      // The task is created and the answer never arrives.
-      await page.route('**/tasks', async (route) => {
-        if (route.request().method() !== 'POST') {
-          return route.fallback();
-        }
-        lost += 1;
-        workspace.tasks[PORTAL_ID].unshift({
-          ...tasks()[PORTAL_ID][1],
-          id: CREATED_TASK_ID,
-          title: 'Publicar o manual',
-        });
-        return route.abort('connectionreset');
-      });
+      // A tarefa é criada e a resposta nunca chega.
+      workspace.loseNext('POST', TASKS_ROUTE, { applied: true });
 
       await submitCreation(page);
       await expect(dialog(page).getByRole('alert')).toContainText(
-        'não sabemos se a alteração foi salva',
+        'Você já tem uma tarefa com este título',
       );
       await expect(titleField(page)).toHaveValue('Publicar o manual');
       await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
 
       await expect(task(page, 'Publicar o manual')).toBeVisible();
-      expect(lost).toBe(1);
+      expect(workspace.changes()).toHaveLength(1);
     });
 
     test('says that the project was archived, and shows it read-only behind the dialog', async ({
@@ -1564,7 +1554,7 @@ test.describe('tasks of a project', () => {
     });
   });
 
-  // --------------------------------------------------------------------------------- edition
+  // ---------------------------------------------------------------------------------------- edição
 
   test.describe('editing a task', () => {
     test('changes the assignee, the due date and the text, sending only what changed', async ({
@@ -1595,7 +1585,7 @@ test.describe('tasks of a project', () => {
           ifMatch: version,
         },
       ]);
-      // The change and one read of the list. The version edited is the one the dialog had read.
+      // A mudança e uma leitura da lista. A versão editada é a que o diálogo tinha lido.
       expect(workspace.requests.slice(before)).toHaveLength(2);
       console.expectClean();
     });
@@ -1632,7 +1622,7 @@ test.describe('tasks of a project', () => {
       expect(workspace.changes()).toEqual([]);
     });
 
-    /** Half a date reads as an empty field: saving would remove the date the task had. */
+    /** Meia data é lida como um campo vazio: salvar apagaria o prazo que a tarefa tinha. */
     test('refuses half a date instead of taking it for no date', async ({ page, isMobile }) => {
       test.skip(isMobile, 'The date is typed with a keyboard in the desktop project.');
       const workspace = await openAs(page, { view: 'list' });
@@ -1647,7 +1637,7 @@ test.describe('tasks of a project', () => {
       expect(workspace.changes()).toEqual([]);
     });
 
-    /** Otherwise saving the title would silently take the task away from who does it. */
+    /** Senão salvar o título tiraria em silêncio a tarefa de quem a faz. */
     test('keeps an assignee who can no longer be chosen until the person changes it', async ({
       page,
     }) => {
@@ -1698,7 +1688,7 @@ test.describe('tasks of a project', () => {
       await expect(versionNotice(page)).toContainText(
         'A situação da tarefa também mudou: agora é “Em andamento”.',
       );
-      // What was typed is still in the fields; what was not touched is up to date.
+      // O que foi digitado continua nos campos; o que não foi tocado está em dia.
       await expect(titleField(page)).toHaveValue('Preparar a abertura');
       await expect(dueDateField(page)).toHaveValue('2099-01-15');
       await expect(assigneeSelect(page)).toHaveValue(DAVI.identityId);
@@ -1711,7 +1701,7 @@ test.describe('tasks of a project', () => {
       await save(page);
 
       await expect(toast(page, 'Tarefa atualizada')).toBeVisible();
-      // Neither the state nor the description of the other person was touched.
+      // Nem a situação nem a descrição da outra pessoa foram tocadas.
       expect(workspace.task(PORTAL_ID, KICKOFF_ID)).toMatchObject({
         title: 'Preparar a abertura',
         dueDate: '2099-01-15',
@@ -1734,7 +1724,7 @@ test.describe('tasks of a project', () => {
 
       await expect(assigneeSelect(page)).toHaveValue(CARLA.identityId);
       await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
-      // The page is as old as the version that was refused: it is read again.
+      // A página está tão antiga quanto a versão que foi recusada: ela é lida de novo.
       await expect(task(page, KICKOFF)).toContainText('Carla Mendes');
       expect(workspace.task(PORTAL_ID, KICKOFF_ID).assigneeId).toBe(CARLA.identityId);
       expect(workspace.changes()).toHaveLength(1);
@@ -1756,7 +1746,7 @@ test.describe('tasks of a project', () => {
     });
   });
 
-  // -------------------------------------------------------------------- the page around them
+  // ----------------------------------------------------------------------- a página em volta delas
 
   test('shows a task without its assignee once that person left the project', async ({ page }) => {
     await openAs(page, { view: 'board' });

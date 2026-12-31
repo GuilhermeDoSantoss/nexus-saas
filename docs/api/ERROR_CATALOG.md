@@ -119,7 +119,8 @@ São três páginas, e a escolha segue o que a pessoa pode fazer, não o motivo 
 | `/problems/too-many-requests` | Too many requests | `429` | Limite de requisições do chamador esgotado; o cabeçalho `Retry-After` diz quantos segundos esperar ([limitação de taxa](../security/RATE_LIMITING.md)) |
 | `/problems/business-rule-violation` | Business rule violation | `422` | Regra de negócio rejeita uma requisição bem formada, quando o contrato da operação documentar |
 | `/problems/internal-error` | Internal server error | `500` | Defeito. O corpo traz apenas um texto fixo e o `correlationId` |
-| `/problems/service-unavailable` | Service unavailable | `503` | Dependência temporariamente indisponível; repetir a requisição é adequado |
+| `/problems/outcome-unknown` | Outcome unknown | `500` | A alteração foi executada e o banco não confirmou se ela ficou gravada (`R-19`). Conferir o estado atual antes de repetir |
+| `/problems/service-unavailable` | Service unavailable | `503` | Dependência temporariamente indisponível; nada foi alterado, e repetir a requisição é adequado. As exceções são dois códigos próprios da compra (seção 4) e o login: a identidade da pessoa pode ter sido registrada antes da falha, e entrar de novo encontra a mesma |
 
 Status `4xx` sem linha própria, informado pelo container ou pelo framework (por exemplo `431`),
 mantém o status original e usa o tipo padrão da RFC: `about:blank`, com `title` igual à
@@ -159,8 +160,9 @@ aplicação; mensagens do framework nunca são repassadas.
 | `request.unsupported_media_type` | `/problems/unsupported-media-type` | `415` | Transporte | `Content-Type` não suportado |
 | `request.body_too_large` | `/problems/content-too-large` | `413` | Transporte | Corpo acima de 64 KB: recusado pelo `Content-Length` declarado, antes de qualquer outro filtro, ou durante a leitura, quando o corpo chega sem tamanho declarado |
 | `request.rate_limited` | `/problems/too-many-requests` | `429` | Limitação de taxa | Limite do chamador esgotado (por endereço, pessoa, service principal ou fluxo sensível); `Retry-After` em segundos |
-| `platform.internal_error` | `/problems/internal-error` | `500` | Infraestrutura | Falha inesperada |
-| `platform.dependency_unavailable` | `/problems/service-unavailable` | `503` | Infraestrutura | Banco inacessível ou saturado, transação que não pôde ser aberta, condição transitória de banco, chaves do provedor de identidade indisponíveis |
+| `platform.internal_error` | `/problems/internal-error` | `500` | Infraestrutura | Falha inesperada. Não diz nada sobre a gravação: um defeito depois do `COMMIT` responde o mesmo que um antes dele. Numa alteração, tratar como resultado desconhecido |
+| `platform.outcome_unknown` | `/problems/outcome-unknown` | `500` | Infraestrutura | A conexão com o banco caiu, ou ficou muda por 15 s, depois de o `COMMIT` de uma alteração ser pedido. A gravação pode existir. Só alterações respondem com este código |
+| `platform.dependency_unavailable` | `/problems/service-unavailable` | `503` | Infraestrutura | Banco inacessível ou saturado, transação que não pôde ser aberta, conexão perdida antes do `COMMIT`, condição transitória de banco, chaves do provedor de identidade indisponíveis. Nada foi alterado |
 
 Regras de segurança que este conjunto materializa:
 
@@ -178,10 +180,36 @@ Regras de segurança que este conjunto materializa:
   corretos descartarem uma credencial válida.
 - **Defeito não vira indisponibilidade.** Violação de constraint ou erro de SQL que chegue à borda
   é `500`. Responder `503` convidaria o cliente a repetir algo que nunca vai funcionar.
+- **Dúvida não vira certeza (`R-19`).** Quando uma alteração falha, a API só diz que nada mudou se
+  isso estiver provado. A tabela abaixo mostra os quatro casos.
 - **Recurso de outro tenant responde `404`, nunca `403`,** para não confirmar a existência.
 - **Entrada do cliente não vira erro de servidor.** Query string que o container não consegue
   decodificar responde `400`. Sem esse tratamento, qualquer chamador elevaria a taxa de `5xx` e os
   alertas que a observam.
+
+O que a resposta de uma alteração prova sobre a gravação (`R-19`):
+
+| Caso | O que aconteceu | Resposta | Repetir |
+|---|---|---|---|
+| Recusada antes da gravação | Validação, autorização, regra de negócio, versão desatualizada | `4xx` com o código da recusa | Só depois de corrigir o motivo |
+| Rollback comprovado | O trabalho falhou antes do `COMMIT`, ou o banco respondeu que o recusou | `503 platform.dependency_unavailable` | Seguro |
+| Confirmada | O banco respondeu ao `COMMIT` | `2xx` | Não se aplica |
+| Resultado desconhecido | O `COMMIT` foi pedido e a resposta não chegou, ou o cliente ficou sem resposta, ou houve um defeito | `500 platform.outcome_unknown`, `500 platform.internal_error`, ou nenhuma | Conferir o estado atual antes |
+
+O que acontece quando a pessoa repete, igual, uma alteração que tinha sido gravada sem resposta. Cada
+linha é um caso de `UnknownWriteOutcomeHttpIntegrationTest`, com o corte feito antes e depois de o
+banco aplicar o `COMMIT`:
+
+| Alteração | A repetição responde | Duplica? |
+|---|---|---|
+| Criar organização, com a mesma `Idempotency-Key` | `201`, a mesma organização | Não |
+| Contratar o PRO, com a mesma `Idempotency-Key` | `201` ou `202`, o mesmo pagamento | Não |
+| Alterar organização, projeto ou tarefa; arquivar projeto | `412`, a versão enviada não é mais a atual | Não |
+| Convidar; revogar ou aceitar convite | `409` (`invitation.already_pending`, `invitation.not_pending`) | Não |
+| Alterar o papel de um membro | `200`, nada muda | Não |
+| Remover membro | `409 organization.membership_already_revoked` | Não |
+| Incluir ou retirar participante | `204`, nada muda | Não |
+| Criar projeto ou tarefa | `201`, **outro** projeto ou tarefa | **Sim.** Não há chave nem versão, e o servidor não sabe que é a mesma intenção. A interface confere a lista antes de deixar repetir |
 
 Desafios `WWW-Authenticate` da API de integração (`/api/v1/**`, RFC 6750 seção 3):
 
@@ -282,8 +310,8 @@ Códigos de negócio publicados:
 | `payment.in_progress` | `CONFLICT` | `409` | `PaymentInProgressException` (`payments.application.usecase`) | A organização tem uma cobrança que ainda pode ser paga ou que pode já ter sido: uma aberta por outro método, ou uma que o provedor anunciou e pela qual ainda não respondeu (ADR-007, seção 5). Nada foi cobrado por este pedido. O cliente lê o histórico: havendo uma cobrança aberta, mostra-a com o prazo dela (`expiresAt`); não havendo, pede para tentar de novo em instantes |
 | `payment.plan_already_in_force` | `CONFLICT` | `409` | `PaidPlanInForceException` (`payments.application.usecase`) | A organização tem um período pago vigente, e não há contratação antecipada (FR-PAY-09). Nada foi cobrado por este pedido. O período pode ter acabado de começar: se havia uma cobrança aberta por outro método, ela foi consultada e estava paga |
 | `payment.purchases_unavailable` | `DEPENDENCY_UNAVAILABLE` | `503` | `PurchasesUnavailableException` (`payments.application.usecase`) | O ambiente foi iniciado sem provedor de pagamento, que é o padrão. Esta requisição não gravou nem cobrou nada; o resto da plataforma funciona. Vale também para uma chave já usada: sem provedor, a API não procura a cobrança anterior |
-| `payment.result_not_stored` | `DEPENDENCY_UNAVAILABLE` | `503` | `ChargeResultNotStoredException` (`payments.application.usecase`) | A cobrança foi pedida ao provedor e o resultado não pôde ser gravado. A cobrança pode existir, e a resposta diz isso; o pagamento fica em aberto e bloqueia outro. Repetir com a mesma `Idempotency-Key` mostra o pagamento, sem nova cobrança |
-| `payment.purchase_not_decided` | `DEPENDENCY_UNAVAILABLE` | `503` | `PurchaseNotDecidedException` (`payments.application.usecase`) | O provedor foi consultado sobre a cobrança aberta por outro método e, depois disso, a compra não pôde ser decidida. Nada foi cobrado por este pedido, mas aquela cobrança pode ter mudado, inclusive ativado o PRO; por isso a resposta não é a geral, que diz que nada foi alterado. Repetir com a mesma `Idempotency-Key` é seguro |
+| `payment.result_not_stored` | `DEPENDENCY_UNAVAILABLE` | `503` | `ChargeResultNotStoredException` (`payments.application.usecase`) | A cobrança foi pedida ao provedor e não se confirmou que o resultado ficou gravado. A cobrança pode existir, e a resposta diz isso; o pagamento fica em aberto e bloqueia outro. Repetir com a mesma `Idempotency-Key` mostra o pagamento, sem nova cobrança |
+| `payment.purchase_not_decided` | `DEPENDENCY_UNAVAILABLE` | `503` | `PurchaseNotDecidedException` (`payments.application.usecase`) | O provedor foi consultado sobre a cobrança aberta por outro método e, depois disso, a compra não pôde ser decidida. Nada foi cobrado por este pedido, mas aquela cobrança pode ter mudado, inclusive ativado o PRO, e a compra nova pode ter ficado guardada, sem cobrança; por isso a resposta não é a geral, que diz que nada foi alterado. Repetir com a mesma `Idempotency-Key` é seguro |
 | `audit.invalid_filter` | `INVALID_INPUT` | `400` | Borda HTTP da auditoria (`audit.adapter.inbound.web`) | Um filtro da trilha não está nos formatos fechados que a trilha grava (ação, tipo de recurso, identificador de recurso), ou o período não é de instantes ISO-8601 com o fim depois do início (`AUD-03`, D6). O valor não é ecoado |
 | `audit.invalid_cursor` | `INVALID_INPUT` | `400` | Borda HTTP da auditoria (`audit.adapter.inbound.web`) | O `cursor` não é um que a API emitiu para a trilha desta organização com estes filtros: malformado, editado, de outros filtros ou de outra organização (FR-API-04, `AUD-03`). O valor não é ecoado |
 
@@ -418,6 +446,8 @@ Testes que provam cada regra:
 | Regra | Teste |
 |---|---|
 | Tabelas das seções 2 e 3 iguais ao código | `ProblemCatalogTest` |
+| A conexão com o banco cortada antes e depois de o `COMMIT` ser aplicado, em cada alteração da API do navegador: a mesma resposta, e nenhuma duplicação que não esteja na tabela | `UnknownWriteOutcomeHttpIntegrationTest` |
+| O que prova um rollback e o que é dúvida, inclusive o banco que fica mudo | `TransactionOutcomeIntegrationTest` |
 | Contrato completo em toda origem de erro, sobre HTTP real | `ProblemDetailsIntegrationTest` |
 | `instance` reduzido; `about:blank` com `type` e `title` | `ProblemDetailFactoryTest` |
 | `details`, falha de conversão e status `5xx` do framework preservado | `GlobalProblemHandlerValidationTest` |

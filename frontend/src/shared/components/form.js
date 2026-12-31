@@ -1,39 +1,44 @@
 /**
- * Behaviour of a form that sends a change to the API.
+ * Comportamento de um formulário que envia uma alteração à API.
  *
- * A screen declares its fields in HTML and says what submitting means; everything a form must get
- * right is here, once:
+ * A tela declara os seus campos em HTML e diz o que enviar significa; o que todo formulário precisa
+ * acertar está aqui, uma vez:
  *
- * - One submission at a time. A second Enter or a second click while the request is in flight is
- *   ignored, and the submit button shows it is working. This is what keeps a double click from
- *   creating two projects; where the API offers an idempotency key, the screen sends one as well.
- * - The button is released when the request settles, whatever the outcome, so a failure never
- *   leaves the form locked.
- * - A refusal that names fields marks those fields: `aria-invalid`, a message tied to the field by
- *   `aria-describedby`, and focus on the first of them, so the error is read where it must be
- *   fixed. A refusal about the form as a whole is shown above the fields and announced
- *   (`role="alert"`). So is a refusal that names something this form has no field for: the
- *   screen's own validation shows its message there, and a refusal of the API shows the general
- *   description, because its per-field texts ("fill in this field") mean nothing away from the
- *   field. Either way the person is told; a message nobody sees is the same as no message.
- * - What the person typed is never cleared by a failure. Only the screen decides, on success,
- *   whether to reset the form.
- * - The messages are the interface's (error-messages.js). The text the API wrote and the value it
- *   refused are never shown.
- * - A session that ended is not reported here when the page as a whole reacts to it
- *   (session-recovery.js): the form keeps its content for the person to submit again. On a page
- *   that does not watch the session, the form says it, because nobody else will.
+ * - Um envio por vez. Um segundo Enter ou um segundo clique com a requisição em andamento é
+ *   ignorado, e o botão mostra que está trabalhando. É isto que impede um clique duplo de criar
+ *   dois projetos; onde a API oferece chave de idempotência, a tela envia uma também.
+ * - O botão é liberado quando a requisição termina, qualquer que seja o resultado: uma falha nunca
+ *   deixa o formulário travado.
+ * - Uma recusa que nomeia campos marca esses campos: `aria-invalid`, uma mensagem ligada ao campo
+ *   por `aria-describedby` e foco no primeiro deles, para o erro ser lido onde precisa ser
+ *   corrigido. Uma recusa sobre o formulário inteiro aparece acima dos campos e é anunciada
+ *   (`role="alert"`). O mesmo vale para a recusa que nomeia algo de que este formulário não tem
+ *   campo: a validação da tela mostra ali a sua mensagem, e uma recusa da API mostra a descrição
+ *   geral, porque os textos por campo ("preencha este campo") nada dizem longe do campo. De um
+ *   jeito ou de outro a pessoa fica sabendo; mensagem que ninguém vê equivale a nenhuma.
+ * - O que a pessoa digitou nunca é apagado por uma falha. Só a tela decide, no sucesso, se limpa o
+ *   formulário.
+ * - Um envio que ficou sem resposta continua em dúvida até que se prove o que houve com ele. O que
+ *   vem depois não apaga essa mensagem: um campo a corrigir, um cancelamento ou a recusa de um
+ *   segundo envio nada dizem sobre o primeiro. A recusa entra como uma linha a mais na mensagem da
+ *   dúvida, e nunca no lugar dela; sozinha, ela diria "nada foi criado" a quem talvez já tenha o
+ *   que criou.
+ * - As mensagens são da interface (error-messages.js). O texto que a API escreveu e o valor que ela
+ *   recusou nunca são mostrados.
+ * - Uma sessão que terminou não é informada aqui quando a página inteira reage a ela
+ *   (session-recovery.js): o formulário guarda o conteúdo para a pessoa enviar de novo. Em uma
+ *   página que não acompanha a sessão, é o formulário que avisa, porque ninguém mais avisaria.
  *
- * Expected markup: a `<form novalidate>` whose fields have a `name` equal to the name the API
- * uses for them, and a submit button. The message of a field is created after it, inside the
- * field's parent, and the message of the form at its top; no placeholder is needed in the HTML.
+ * Marcação esperada: um `<form novalidate>` cujos campos têm `name` igual ao nome que a API usa, e
+ * um botão de envio. A mensagem de um campo é criada depois dele, dentro do pai do campo, e a do
+ * formulário, no topo; o HTML não precisa de lugar reservado.
  *
- * Validation here is a courtesy, never a control: the backend validates again and is the only
- * authority.
+ * A validação daqui é uma cortesia, nunca um controle: o backend valida de novo e é a única
+ * autoridade.
  */
 import { CircleAlert } from 'lucide';
 import { describeError, describeFieldErrors } from '../api/error-messages.js';
-import { isAnnouncedSessionLoss } from '../api/problem.js';
+import { ApiError, isAnnouncedSessionLoss } from '../api/problem.js';
 import { isCancellation } from '../utils/cancellation.js';
 import { el } from '../utils/dom.js';
 import { setButtonBusy } from './busy-button.js';
@@ -42,31 +47,54 @@ import { icon } from './icon.js';
 let sequence = 0;
 
 /**
- * Wires a form.
+ * Uma mensagem sobre o formulário inteiro.
  *
- * @param {HTMLFormElement} form the form, with `novalidate`
+ * @typedef {object} FormMessage
+ * @property {string} title o que aconteceu, em poucas palavras
+ * @property {string} message o que isso significa e o que a pessoa pode fazer
+ * @property {string | null} [note] o que mais aconteceu, em uma linha própria: a recusa de um novo
+ *   envio enquanto o anterior continua em dúvida
+ * @property {string | null} [supportCode] identificador para informar ao suporte
+ * @property {{ label: string, run: (button: HTMLButtonElement) => void }} [action] um passo a mais
+ *   que a mensagem oferece, como um botão dentro dela
+ */
+
+/**
+ * Liga um formulário.
+ *
+ * @param {HTMLFormElement} form o formulário, com `novalidate`
  * @param {object} options
- * @param {(values: FormData) => Promise<unknown>} options.submit sends the change; receives the
- *   fields as they are at the moment of submission
- * @param {(result: unknown) => void} [options.onSuccess] called with what `submit` resolved
- * @param {(values: FormData) => Record<string, string>} [options.validate] checks made before
- *   sending, for an immediate answer: field name to message, empty when all is well. A name that
- *   is not a field of this form has its message shown above the fields
- * @param {Record<string, { field: string, message: string }>} [options.fieldsByCode] for the
- *   error codes that are about one field: which field, and what to tell the person
- * @param {Record<string, string>} [options.fieldMessages] the screen's text for a field refused
- *   by the API's validation, replacing the generic text of the rule
- * @param {Record<string, { title: string, message: string }>} [options.messages] the screen's
- *   texts for errors about the form as a whole, by code
- * @param {boolean} [options.safeToRepeat] true when `submit` sends an idempotency key that stays
- *   the same while the content does (idempotency.js): a submission that ended without a verdict is
- *   then described as safe to send again, instead of asking the person to check first
- * @returns {{ clearErrors: () => void }} `clearErrors` removes every message, for a screen that
- *   reuses the form (a dialog opened again)
+ * @param {(values: FormData) => Promise<unknown>} options.submit envia a alteração; recebe os
+ *   campos como estão no momento do envio
+ * @param {(result: unknown) => void} [options.onSuccess] chamado com o que `submit` resolveu
+ * @param {(values: FormData) => Record<string, string>} [options.validate] conferências feitas
+ *   antes do envio, para uma resposta imediata: nome do campo para mensagem, vazio quando está tudo
+ *   certo. Um nome que não é campo deste formulário tem a mensagem mostrada acima dos campos
+ * @param {Record<string, { field: string, message: string }>} [options.fieldsByCode] para os
+ *   códigos de erro que falam de um campo: qual campo, e o que dizer à pessoa
+ * @param {Record<string, string>} [options.fieldMessages] o texto da tela para um campo recusado
+ *   pela validação da API, no lugar do texto genérico da regra
+ * @param {Record<string, { title: string, message: string }>} [options.messages] os textos da tela
+ *   para erros sobre o formulário inteiro, por código
+ * @param {() => (FormMessage | null)} [options.standingDoubt] o que dizer sobre o envio que ainda
+ *   está em dúvida, ou null quando não há nenhum. É uma função, chamada só na hora de mostrar,
+ *   porque o texto depende do que a leitura do estado encontrou depois da falha (change-dialog.js).
+ *   Sem ela, um envio sem veredito recebe o texto comum e não é lembrado
+ * @returns {{ clearErrors: () => void, showError: (description: FormMessage) => void }}
+ *   `clearErrors` remove toda mensagem, para a tela que reaproveita o formulário (um diálogo aberto
+ *   de novo); `showError` mostra uma mensagem sobre o formulário inteiro fora de um envio
  */
 export function bindForm(
   form,
-  { submit, onSuccess, validate, fieldsByCode, fieldMessages, messages, safeToRepeat = false },
+  {
+    submit,
+    onSuccess,
+    validate,
+    fieldsByCode,
+    fieldMessages,
+    messages,
+    standingDoubt = () => null,
+  },
 ) {
   sequence += 1;
   const formId = sequence;
@@ -74,32 +102,32 @@ export function bindForm(
   /** @type {HTMLElement | null} */
   let formError = null;
 
-  /** The control of a field, or null when the form has none by that name. */
+  /** O controle de um campo, ou null quando o formulário não tem um com esse nome. */
   function control(name) {
     const found = form.elements.namedItem(name);
-    // A group of radio buttons answers as a list: its first button stands for the group.
+    // Um grupo de botões de opção responde como lista: o primeiro botão representa o grupo.
     const first = found instanceof RadioNodeList ? found[0] : found;
     return first instanceof HTMLElement ? first : null;
   }
 
-  /** Identifier of the element that holds the message of a field. */
+  /** Identificador do elemento que guarda a mensagem de um campo. */
   const feedbackIdOf = (field) => `nx-form-${formId}-${field.getAttribute('name')}-error`;
 
-  /** Marks a field as invalid and ties the message to it. */
+  /** Marca um campo como inválido e liga a mensagem a ele. */
   function showFieldError(field, message) {
     const feedbackId = feedbackIdOf(field);
     let feedback = document.getElementById(feedbackId);
     if (!feedback) {
       feedback = el('div', { className: 'invalid-feedback', attrs: { id: feedbackId } });
-      // A screen reader reads the message when focus arrives at the field, as its description. A
-      // field that already has the focus (Enter was pressed in it) is not read again, so there the
-      // message has to announce itself.
+      // O leitor de tela lê a mensagem quando o foco chega ao campo, como descrição dele. Um campo
+      // que já tem o foco (o Enter foi pressionado nele) não é lido de novo: ali a mensagem precisa
+      // anunciar a si mesma.
       if (document.activeElement === field) {
         feedback.setAttribute('role', 'alert');
       }
       field.parentElement?.append(feedback);
     }
-    // Written as text: the message is the interface's, and stays text even if that changes.
+    // Escrita como texto: a mensagem é da interface, e continua texto mesmo que isso mude.
     feedback.textContent = message;
     field.classList.add('is-invalid');
     field.setAttribute('aria-invalid', 'true');
@@ -109,7 +137,7 @@ export function bindForm(
     }
   }
 
-  /** Removes the message of a field, keeping the help text it was already described by. */
+  /** Remove a mensagem de um campo e mantém o texto de ajuda que já o descrevia. */
   function clearFieldError(field) {
     if (!field.classList.contains('is-invalid')) {
       return;
@@ -128,50 +156,80 @@ export function bindForm(
     }
   }
 
-  function clearErrors() {
+  function clearFieldErrors() {
     for (const field of form.querySelectorAll('.is-invalid')) {
       clearFieldError(/** @type {HTMLElement} */ (field));
     }
+  }
+
+  function clearFormError() {
     formError?.remove();
     formError = null;
   }
 
+  function clearErrors() {
+    clearFieldErrors();
+    clearFormError();
+  }
+
   /**
-   * Shows a message about the form as a whole, above the fields, and moves focus to it.
-   *
-   * @param {{ title: string, message: string, supportCode?: string | null }} description
+   * O botão de uma mensagem que oferece um passo a mais, como verificar o estado de novo. Não envia
+   * o formulário (`type="button"`), e quem executa recebe o botão para mostrá-lo ocupado.
    */
-  function showFormError(description) {
-    formError?.remove();
+  function actionButton({ label, run }) {
+    const button = /** @type {HTMLButtonElement} */ (
+      el('button', {
+        className: 'btn btn-sm btn-secondary',
+        text: label,
+        attrs: { type: 'button' },
+      })
+    );
+    button.addEventListener('click', () => run(button));
+    return button;
+  }
+
+  /**
+   * Mostra uma mensagem sobre o formulário inteiro, acima dos campos.
+   *
+   * @param {FormMessage} description
+   * @param {object} [options]
+   * @param {boolean} [options.focus] se o foco vai até a mensagem. Não vai quando ela só volta para
+   *   a tela e a pessoa está em outro lugar, como em um campo a corrigir; true por padrão
+   */
+  function showError(description, { focus = true } = {}) {
+    clearFormError();
     formError = el(
       'div',
       { className: 'alert alert-danger nx-alert', attrs: { role: 'alert', tabindex: '-1' } },
       [
         icon(CircleAlert, { className: 'nx-alert__icon' }),
         el('div', { className: 'nx-alert__content' }, [
-          // Styled as the title of the alert without being a heading: an error inside a form is
-          // not a section of the page.
+          // Tem a aparência do título do alerta sem ser um título: um erro dentro de um formulário
+          // não é uma seção da página.
           el('p', { className: 'alert-heading', text: description.title }),
           el('p', { text: description.message }),
+          description.note && el('p', { text: description.note }),
           description.supportCode &&
             el('p', { className: 'small' }, [
               'Código de suporte: ',
               el('span', { className: 'nx-code', text: description.supportCode }),
             ]),
+          description.action && actionButton(description.action),
         ]),
       ],
     );
     form.prepend(formError);
-    formError.focus();
+    if (focus) {
+      formError.focus();
+    }
   }
 
   /**
-   * Marks the given fields and focuses the first one.
+   * Marca os campos dados e leva o foco ao primeiro.
    *
-   * @param {Map<string, string> | Array<[string, string]>} entries field name to message
-   * @returns {string[]} the messages of the names that are not fields of this form: the caller
-   *   must say something above the fields instead, because a message nobody sees is the same as
-   *   no message
+   * @param {Map<string, string> | Array<[string, string]>} entries nome do campo para mensagem
+   * @returns {string[]} as mensagens dos nomes que não são campos deste formulário: quem chama
+   *   precisa dizer algo acima dos campos, porque mensagem que ninguém vê equivale a nenhuma
    */
   function showFieldErrors(entries) {
     let first = null;
@@ -189,20 +247,50 @@ export function bindForm(
     return unplaced;
   }
 
-  /** Shows a failed submission where the person can act on it. */
+  /** Mostra um envio que falhou onde a pessoa pode agir sobre ele. */
   function report(error) {
-    // Cancelled, or a session that ended and that the page is already announcing: not this
-    // form's to report.
+    const doubt = standingDoubt();
+    // Cancelado, ou uma sessão que terminou e que a página já está anunciando: não é este
+    // formulário que informa. A dúvida de um envio anterior, sim, continua a ser dele.
     if (isCancellation(error) || isAnnouncedSessionLoss(error)) {
+      if (doubt !== null) {
+        showError(doubt, { focus: false });
+      }
       return;
     }
     const fields = describeFieldErrors(error, { fieldsByCode, fieldMessages });
+    if (doubt !== null) {
+      showError(withDoubt(error, doubt), { focus: fields.size === 0 });
+      showFieldErrors(fields);
+      return;
+    }
     if (fields.size === 0 || showFieldErrors(fields).length > 0) {
-      showFormError(describeError(error, { messages, safeToRepeat }));
+      showError(describeError(error, { messages }));
     }
   }
 
-  // A field being corrected stops being shown as wrong; the backend judges it again on submit.
+  /**
+   * A mensagem de uma falha enquanto há um envio em dúvida: quem fala é a dúvida.
+   *
+   * Da recusa de um envio posterior entra só o título. O texto dela foi escrito para um único
+   * envio, e "nada foi criado" ou "nada foi alterado" seria lido como resposta sobre o anterior. O
+   * código de suporte continua a ser o do envio em dúvida, que é o que alguém precisa procurar.
+   *
+   * @param {unknown} error a falha do envio que acabou de terminar
+   * @param {FormMessage} doubt o que se sabe do envio em dúvida, que pode ser este mesmo
+   * @returns {FormMessage}
+   */
+  function withDoubt(error, doubt) {
+    const refused = error instanceof ApiError && !error.outcomeUnknown;
+    return {
+      ...doubt,
+      note: refused
+        ? `O novo pedido não foi aceito. Motivo: ${describeError(error, { messages }).title}.`
+        : null,
+    };
+  }
+
+  // Um campo em correção deixa de aparecer como errado; o backend o julga de novo no envio.
   form.addEventListener('input', (event) => {
     const name = event.target instanceof Element ? event.target.getAttribute('name') : null;
     const field = name ? control(name) : null;
@@ -216,19 +304,34 @@ export function bindForm(
     if (submitting) {
       return;
     }
-    clearErrors();
+    clearFieldErrors();
     const values = new FormData(form);
+    const doubt = standingDoubt();
     const problems = Object.entries(validate?.(values) ?? {});
     if (problems.length > 0) {
+      // Nada foi enviado agora: a mensagem de um envio em dúvida, que está na tela, continua
+      // valendo.
+      if (doubt === null) {
+        clearFormError();
+      }
       const unplaced = showFieldErrors(problems);
       if (unplaced.length > 0) {
-        showFormError({ title: 'Revise os dados informados', message: unplaced.join(' ') });
+        const note = unplaced.join(' ');
+        showError(
+          doubt === null
+            ? { title: 'Revise os dados informados', message: note }
+            : { ...doubt, note },
+        );
       }
       return;
     }
+    // Sai também a mensagem de um envio em dúvida, com o seu "verificar de novo": durante o envio
+    // não se verifica nada. Se ele não terminar em sucesso, ela volta (`report`).
+    clearFormError();
 
-    // The button that was used, or the form's default one after Enter in a field. `elements`
-    // also lists a button placed outside the form and tied to it by `form=`, as dialogs do.
+    // O botão que foi usado, ou o padrão do formulário depois de um Enter em um campo. `elements`
+    // lista também um botão posto fora do formulário e ligado a ele por `form=`, como os diálogos
+    // fazem.
     const button =
       event.submitter instanceof HTMLButtonElement
         ? event.submitter
@@ -256,5 +359,5 @@ export function bindForm(
     onSuccess?.(result);
   });
 
-  return { clearErrors };
+  return { clearErrors, showError };
 }

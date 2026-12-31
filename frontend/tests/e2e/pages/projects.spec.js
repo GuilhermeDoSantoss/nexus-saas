@@ -705,7 +705,7 @@ test.describe('projects page', () => {
       await submitCreation(page);
 
       await expect(dialog(page).getByRole('alert')).toContainText(
-        'não sabemos se a alteração foi salva',
+        'O projeto ainda não aparece na lista',
       );
       await expect(dialog(page).getByLabel('Nome')).toHaveValue('Talvez criado');
       expect(attempts).toBe(1);

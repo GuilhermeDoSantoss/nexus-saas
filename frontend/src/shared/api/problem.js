@@ -1,77 +1,73 @@
 /**
- * Errors of the backend-for-frontend as the interface sees them.
+ * Os erros do backend-for-frontend como a interface os vê.
  *
- * The API answers every failure with a Problem Details document (RFC 9457, docs/api/
- * ERROR_CATALOG.md): `status`, a stable `code`, a human `detail` and a `correlationId`. This module
- * turns that document, or the absence of any answer, into one error type, so a screen branches on
- * `status` and `code` and never on text.
+ * A API responde toda falha com um documento Problem Details (RFC 9457, docs/api/ERROR_CATALOG.md):
+ * `status`, um `code` estável, um `detail` legível e um `correlationId`. Este módulo transforma
+ * esse documento, ou a ausência de qualquer resposta, em um único tipo de erro, para que uma tela
+ * decida por `status` e `code`, nunca por texto.
  *
- * Nothing here is shown to the person as is: `detail` is written for integrators, in the API's
- * language. The wording for people comes from error-messages.js. Two values of an answer do reach
- * the screen, each in a form checked here first: `correlationId`, which the person gives to
- * support, only in the format the backend issues; and the wait of `Retry-After`, only as a
- * number of seconds.
+ * Nada daqui é mostrado à pessoa como veio: `detail` é escrito para quem integra, no idioma da API.
+ * O texto para pessoas vem de error-messages.js. Dois valores de uma resposta chegam à tela, cada
+ * um em uma forma conferida aqui antes: `correlationId`, que a pessoa informa ao suporte, só no
+ * formato que o backend emite; e a espera do `Retry-After`, só como número de segundos.
  */
 
-/** Code used when the request never got an answer (offline, DNS, connection reset). */
+/** Código usado quando a requisição não teve resposta (sem rede, DNS, conexão derrubada). */
 export const NETWORK_ERROR_CODE = 'client.network_unreachable';
 
-/** Code used when no answer arrived within the time the client is willing to wait. */
+/** Código usado quando nenhuma resposta chegou no tempo que o cliente aceita esperar. */
 export const TIMEOUT_ERROR_CODE = 'client.request_timeout';
 
 /**
- * Code used when the answer is not what the contract promises: an error that is not a Problem
- * Details document, or a success whose body is not readable JSON.
+ * Código usado quando a resposta não é o que o contrato promete: um erro que não é um documento
+ * Problem Details, ou um sucesso cujo corpo não é JSON legível.
  */
 export const UNEXPECTED_RESPONSE_CODE = 'client.unexpected_response';
 
 /**
- * Code used when the application refused a request whose answer has no body by definition (a
- * `HEAD`): the status is the application's, and the code that would say more was not sent. The
- * wording is then chosen by the status alone.
+ * Código usado quando a aplicação recusou uma requisição cuja resposta não tem corpo por definição
+ * (um `HEAD`): o status é o da aplicação, e o código que diria mais não foi enviado. O texto então
+ * é escolhido só pelo status.
  */
 export const BODILESS_REFUSAL_CODE = 'client.refusal_without_body';
 
 /**
- * Code of the application's own "unavailable, try again" (`503`). The contract states for every
- * operation that nothing was changed when it answers this (openapi/nexus-api.yaml,
- * docs/api/ERROR_CATALOG.md): the transaction could not be opened or was rolled back.
- *
- * Known gap, on the server side: a connection lost while the transaction commits is answered
- * with this same code, and a change may then have been stored (risk R-19 in
- * docs/PROJECT_CHECKLIST.md). The interface follows the contract; the correction belongs to the
- * backend.
+ * Código do "indisponível, tente de novo" da própria aplicação (`503`). O contrato afirma, para
+ * toda operação, que nada foi alterado quando ela responde isto (openapi/nexus-api.yaml,
+ * docs/api/ERROR_CATALOG.md): a transação não pôde ser aberta ou foi desfeita antes do pedido de
+ * gravação. Uma conexão perdida durante a gravação não chega com este código: ela responde `500
+ * platform.outcome_unknown`.
  */
 export const DEPENDENCY_UNAVAILABLE_CODE = 'platform.dependency_unavailable';
 
 /**
- * A correlation id as the backend issues and accepts it (docs/api/ERROR_CATALOG.md, section 6).
- * The value is shown to the person as the support code, so anything else an intermediary may have
- * put in its place is not passed on.
+ * Um identificador de correlação como o backend o emite e aceita (docs/api/ERROR_CATALOG.md, seção
+ * 6). O valor é mostrado à pessoa como código de suporte, então qualquer outra coisa que um
+ * intermediário tenha posto no lugar não é repassada.
  */
 const CORRELATION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$/;
 
 /**
- * The correlation id of an answer, when it is one.
+ * O identificador de correlação de uma resposta, quando é um.
  *
- * @param {unknown} value what the header or the problem document carried
- * @returns {string | null} the identifier, or null when absent or not in the backend's format
+ * @param {unknown} value o que o cabeçalho ou o documento de problema trouxe
+ * @returns {string | null} o identificador, ou null quando ausente ou fora do formato do backend
  */
 function correlationIdOf(value) {
   return typeof value === 'string' && CORRELATION_ID.test(value) ? value : null;
 }
 
-/** A failed call to the backend. */
+/** Uma chamada ao backend que falhou. */
 export class ApiError extends Error {
   /**
    * @param {object} problem
-   * @param {number} problem.status HTTP status, or 0 when there was no answer
-   * @param {string} problem.code stable code of the catalog, or one of the `client.*` codes above
-   * @param {string} [problem.detail] description for integrators; not a message for the screen
-   * @param {string | null} [problem.correlationId] identifier of the request in the server logs
-   * @param {Array<object>} [problem.details] per-field validation errors, when the API sends them
-   * @param {number | null} [problem.retryAfterSeconds] wait asked by the server (`Retry-After`)
-   * @param {boolean} [problem.write] whether the failed request was meant to change state
+   * @param {number} problem.status status HTTP, ou 0 quando não houve resposta
+   * @param {string} problem.code código estável do catálogo, ou um dos códigos `client.*` acima
+   * @param {string} [problem.detail] descrição para quem integra; não é mensagem para a tela
+   * @param {string | null} [problem.correlationId] identificador da requisição nos logs do servidor
+   * @param {Array<object>} [problem.details] erros de validação por campo, quando a API os envia
+   * @param {number | null} [problem.retryAfterSeconds] espera pedida pelo servidor (`Retry-After`)
+   * @param {boolean} [problem.write] se a requisição que falhou pretendia alterar algo
    */
   constructor({
     status,
@@ -91,12 +87,14 @@ export class ApiError extends Error {
     this.details = details;
     this.retryAfterSeconds = retryAfterSeconds;
     /**
-     * True when a state-changing request ended without a verdict: it may or may not have been
-     * carried out. A refusal (4xx) is a verdict, the request did nothing, and so is the
-     * application's own `503`, which the contract defines as "nothing was changed". No answer at
-     * all, any other server failure (a `500`, or a `503` written by something in front of the
-     * application) and a success that could not be read are not: the change may be saved.
-     * Screens must then tell the person to check before repeating, and never repeat by themselves.
+     * Verdadeiro quando uma requisição que altera algo terminou sem veredito: ela pode ter sido
+     * cumprida ou não. Uma recusa (4xx) é um veredito, a requisição não fez nada, e também o é o
+     * `503` da própria aplicação, que o contrato define como "nada foi alterado". Não são: resposta
+     * nenhuma, qualquer outra falha do servidor (um `500`, inclusive o `platform.outcome_unknown`,
+     * com que a aplicação diz que ela mesma não sabe, ou um `503` escrito por algo na frente da
+     * aplicação) e um sucesso que não pôde ser lido. A alteração pode estar salva. As telas então
+     * consultam o estado real ou pedem à pessoa que o confira antes de repetir, e nunca repetem por
+     * conta própria.
      */
     this.outcomeUnknown =
       write &&
@@ -104,23 +102,24 @@ export class ApiError extends Error {
         (status >= 500 && !(status === 503 && code === DEPENDENCY_UNAVAILABLE_CODE)) ||
         (status >= 200 && status < 300));
     /**
-     * True when this `401` was handed to a listener of the page (`onSessionLost` in
-     * http-client.js): the page as a whole is telling the person that the session ended, and a
-     * component must not say the same thing a second time. False means nobody else will.
+     * Verdadeiro quando este `401` foi entregue a um ouvinte da página (`onSessionLost` em
+     * http-client.js): a página como um todo está avisando a pessoa de que a sessão terminou, e um
+     * componente não pode dizer o mesmo outra vez. Falso significa que ninguém mais dirá.
      */
     this.sessionLossAnnounced = false;
   }
 }
 
 /**
- * The wait the server asked for, from the `Retry-After` header.
+ * A espera que o servidor pediu, do cabeçalho `Retry-After`.
  *
- * The API sends whole seconds, never less than one (docs/security/RATE_LIMITING.md). The other
- * form HTTP allows, a date, is not used by this API; it and anything else unreadable count as no
- * indication, and the screen then asks for "a moment" instead of naming a number it cannot trust.
+ * A API envia segundos inteiros, nunca menos de um (docs/security/RATE_LIMITING.md). A outra forma
+ * que o HTTP permite, uma data, não é usada por esta API; ela e qualquer coisa ilegível contam como
+ * ausência de indicação, e a tela então pede "um momento" em vez de citar um número em que não pode
+ * confiar.
  *
- * @param {Response} response the refused response
- * @returns {number | null} seconds to wait, or null when the header is absent or unreadable
+ * @param {Response} response a resposta recusada
+ * @returns {number | null} segundos de espera, ou null quando o cabeçalho falta ou é ilegível
  */
 function retryAfterSeconds(response) {
   const value = response.headers.get('Retry-After');
@@ -132,13 +131,13 @@ function retryAfterSeconds(response) {
 }
 
 /**
- * Whether an error is a session that ended and that the page is already announcing.
+ * Se um erro é uma sessão que terminou e que a página já está anunciando.
  *
- * A component asks this before saying anything about a failure: the person must hear that the
- * session ended once, from the page when it watches the session (session-recovery.js), from the
- * component when nobody else will.
+ * Um componente pergunta isto antes de dizer qualquer coisa sobre uma falha: a pessoa precisa ouvir
+ * uma vez que a sessão terminou, da página quando ela acompanha a sessão (session-recovery.js), do
+ * componente quando ninguém mais dirá.
  *
- * @param {unknown} error what a call of the API threw
+ * @param {unknown} error o que uma chamada da API lançou
  * @returns {boolean}
  */
 export function isAnnouncedSessionLoss(error) {
@@ -146,22 +145,22 @@ export function isAnnouncedSessionLoss(error) {
 }
 
 /**
- * Builds the error of a response whose status is not a success.
+ * Constrói o erro de uma resposta cujo status não é de sucesso.
  *
- * The body is read as JSON only when the server says it is a Problem Details document; anything
- * else (an HTML page from a proxy, an empty body) becomes `client.unexpected_response` with the
- * real status, and the correlation id is still taken from the header when present.
+ * O corpo só é lido como JSON quando o servidor diz que é um documento Problem Details; qualquer
+ * outra coisa (uma página HTML de um proxy, um corpo vazio) vira `client.unexpected_response` com o
+ * status real, e o identificador de correlação ainda é lido do cabeçalho quando presente.
  *
- * A refused `HEAD` is the exception: it carries the headers of the refusal and, by definition,
- * no body. When those headers say the application answered, the status is trusted and the error
- * gets `client.refusal_without_body`; reading it as an unexpected answer would describe a plain
- * "not found" as a failure of the service.
+ * Um `HEAD` recusado é a exceção: ele traz os cabeçalhos da recusa e, por definição, nenhum corpo.
+ * Quando esses cabeçalhos dizem que foi a aplicação que respondeu, o status é confiável e o erro
+ * recebe `client.refusal_without_body`; lê-lo como resposta inesperada descreveria um simples "não
+ * encontrado" como falha do serviço.
  *
- * @param {Response} response a response with `ok === false`
+ * @param {Response} response uma resposta com `ok === false`
  * @param {object} [request]
- * @param {boolean} [request.write] whether the request was meant to change state
- * @param {boolean} [request.bodiless] whether the answer has no body by definition (`HEAD`)
- * @returns {Promise<ApiError>} never rejects: an unreadable body still produces an error object
+ * @param {boolean} [request.write] se a requisição pretendia alterar algo
+ * @param {boolean} [request.bodiless] se a resposta não tem corpo por definição (`HEAD`)
+ * @returns {Promise<ApiError>} nunca rejeita: um corpo ilegível ainda produz um objeto de erro
  */
 export async function toApiError(response, { write = false, bodiless = false } = {}) {
   const correlationId = correlationIdOf(response.headers.get('X-Correlation-Id'));
@@ -181,22 +180,22 @@ export async function toApiError(response, { write = false, bodiless = false } =
         details: Array.isArray(problem.details) ? problem.details : [],
       });
     } catch {
-      // Falls through: a body that claims to be a problem document and is not valid JSON.
+      // Segue adiante: um corpo que se diz documento de problema e não é JSON válido.
     }
   }
   return new ApiError({ ...common, code: UNEXPECTED_RESPONSE_CODE, correlationId });
 }
 
 /**
- * The error of a success whose body cannot be read as JSON: the page of a proxy answering in the
- * application's place, a body cut on the way, or a document without what the contract promises.
- * The caller asked for data and got none, so this is a failure like any other, with the status
- * the server really sent.
+ * O erro de um sucesso cujo corpo não pode ser lido como JSON: a página de um proxy que respondeu
+ * no lugar da aplicação, um corpo cortado no caminho ou um documento sem o que o contrato promete.
+ * Quem chamou pediu dados e não recebeu nenhum, então isto é uma falha como qualquer outra, com o
+ * status que o servidor de fato enviou.
  *
- * @param {Response} response a response with `ok === true` whose body was not what was promised
+ * @param {Response} response uma resposta com `ok === true` cujo corpo não era o prometido
  * @param {object} [request]
- * @param {boolean} [request.write] whether the request was meant to change state
- * @returns {ApiError} the real status and the `client.unexpected_response` code
+ * @param {boolean} [request.write] se a requisição pretendia alterar algo
+ * @returns {ApiError} o status real e o código `client.unexpected_response`
  */
 export function unreadableBodyError(response, { write = false } = {}) {
   return new ApiError({
@@ -208,22 +207,22 @@ export function unreadableBodyError(response, { write = false } = {}) {
 }
 
 /**
- * The error of a request that got no answer at all.
+ * O erro de uma requisição que não teve resposta nenhuma.
  *
  * @param {object} [request]
- * @param {boolean} [request.write] whether the request was meant to change state
- * @returns {ApiError} status 0 and the `client.network_unreachable` code
+ * @param {boolean} [request.write] se a requisição pretendia alterar algo
+ * @returns {ApiError} status 0 e o código `client.network_unreachable`
  */
 export function networkError({ write = false } = {}) {
   return new ApiError({ status: 0, code: NETWORK_ERROR_CODE, write });
 }
 
 /**
- * The error of a request the client stopped waiting for.
+ * O erro de uma requisição que o cliente deixou de esperar.
  *
  * @param {object} [request]
- * @param {boolean} [request.write] whether the request was meant to change state
- * @returns {ApiError} status 0 and the `client.request_timeout` code
+ * @param {boolean} [request.write] se a requisição pretendia alterar algo
+ * @returns {ApiError} status 0 e o código `client.request_timeout`
  */
 export function timeoutError({ write = false } = {}) {
   return new ApiError({ status: 0, code: TIMEOUT_ERROR_CODE, write });

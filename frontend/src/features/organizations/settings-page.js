@@ -1,34 +1,34 @@
 /**
- * The settings of one organization (`/settings?organization=<id>`).
+ * As configurações de uma organização (`/settings?organization=<id>`).
  *
- * The data that identify the organization and the one of them that can be changed: its name. For
- * whoever administers it; a proprietário changes the name, an administrador reads.
+ * Os dados que identificam a organização e o único deles que pode ser mudado: o nome. Para quem a
+ * administra; um proprietário muda o nome, um administrador lê.
  *
- * Depends on `GET /app/api/v1/session` and `GET /app/api/v1/organizations` (app-page.js) and on
- * `GET` and `PATCH` of the organization (organization-settings-api.js). States of the page:
+ * Depende de `GET /app/api/v1/session` e `GET /app/api/v1/organizations` (app-page.js) e de `GET` e
+ * `PATCH` da organização (organization-settings-api.js). Estados da página:
  *
- *   loading        the skeleton already in the document;
- *   content        the data, with their own loading and error states (loaded-region.js);
- *   no permission  the person's role does not administer: said plainly, with the way back, and
- *                  nothing is asked of the API;
- *   suspended      the organization is suspended: named, explained, nothing else shown;
- *   not found      the address names no organization of this person.
+ *   carregando       o esqueleto que já está no documento;
+ *   conteúdo         os dados, com os seus próprios estados de carga e de erro (loaded-region.js);
+ *   sem permissão    o papel da pessoa não administra: dito com clareza, com o caminho de volta, e
+ *                    nada é pedido à API;
+ *   suspensa         a organização está suspensa: nomeada, explicada, nada mais mostrado;
+ *   não encontrada   o endereço não nomeia organização desta pessoa.
  *
- * Rules that matter when changing this:
+ * Regras que importam ao alterar isto:
  *
- * - What is offered follows the role in the last answer about the organization, not the one the
- *   page was opened with: the answer is newer. The backend judges the change again.
- * - The change names the version the person saw. When somebody changed the name meanwhile, nothing
- *   is overwritten and nothing is sent again by the page: the dialog shows what is current and the
- *   person decides (edit-dialog.js).
- * - A person who is no longer proprietário is refused before the version is even compared. The
- *   dialog says so and keeps what was typed; closing it reads the organization again, and the
- *   button leaves with the role that offered it.
- * - The name is on the header, on the title of the document and on the page, and the role decides
- *   the sections offered. A version that brings another name or another role updates all of them,
- *   so the screen never says two things about one organization.
- * - The organization comes from the address, is bound to an organization scope, and every request
- *   goes through that scope.
+ * - O que é oferecido segue o papel da última resposta sobre a organização, não o de quando a
+ *   página foi aberta: a resposta é mais nova. O backend julga a mudança de novo.
+ * - A mudança nomeia a versão que a pessoa viu. Quando alguém mudou o nome nesse meio tempo, nada é
+ *   sobrescrito e nada é enviado de novo pela página: o diálogo mostra o que é atual e a pessoa
+ *   decide (edit-dialog.js).
+ * - Quem não é mais proprietário é recusado antes mesmo de a versão ser comparada. O diálogo diz
+ *   isso e mantém o que foi digitado; fechá-lo lê a organização de novo, e o botão sai junto com o
+ *   papel que o oferecia.
+ * - O nome está no cabeçalho, no título do documento e na página, e o papel decide as seções
+ *   oferecidas. Uma versão que traz outro nome ou outro papel atualiza todos eles: a tela nunca diz
+ *   duas coisas sobre uma organização.
+ * - A organização vem do endereço, é ligada a um escopo de organização, e toda requisição passa por
+ *   esse escopo.
  */
 import { Pencil } from 'lucide';
 import { createOrganizationScope } from '../../shared/api/organization-scope.js';
@@ -67,13 +67,13 @@ const content = /** @type {HTMLElement} */ (document.getElementById('settings-co
 const header = /** @type {HTMLElement} */ (document.getElementById('app-header'));
 const navigation = /** @type {HTMLElement} */ (document.getElementById('section-nav'));
 
-/** The title the document has while it names no organization, as settings.html declares it. */
+/** O título do documento quando ele não nomeia organização, como settings.html o declara. */
 const PAGE_TITLE = document.title;
 
 /**
- * The refusal of a version that is no longer the current one, pointing at what the dialog shows
- * under it. It speaks of this request only: the name may have been changed by an earlier one of
- * the same person, whose answer never arrived.
+ * A recusa de uma versão que não é mais a atual, apontando para o que o diálogo mostra embaixo
+ * dela. Fala só deste pedido: o nome pode ter sido mudado por um anterior da mesma pessoa, cuja
+ * resposta nunca chegou.
  */
 const RENAME_MESSAGES = {
   'organization.version_mismatch': {
@@ -83,21 +83,21 @@ const RENAME_MESSAGES = {
 };
 
 /**
- * Draws the page for a person whose role administers the organization.
+ * Desenha a página para uma pessoa cujo papel administra a organização.
  *
  * @param {object} context
- * @param {import('../../shared/components/app-page.js').AppPage} context.app the session and the
- *   person's organizations
- * @param {MyOrganization} context.organization the organization on screen, as the backend listed
- *   it for this person
- * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope the
- *   scope every request of the page goes through
+ * @param {import('../../shared/components/app-page.js').AppPage} context.app a sessão e as
+ *   organizações da pessoa
+ * @param {MyOrganization} context.organization a organização na tela, como o backend a listou para
+ *   esta pessoa
+ * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope o
+ *   escopo por que passa toda requisição da página
  * @returns {void}
  */
 function showSettings({ app, organization, scope }) {
-  /** What was last read about the organization; null until the first answer. */
+  /** O que foi lido por último sobre a organização; null até a primeira resposta. */
   let version = /** @type {OrganizationVersion | null} */ (null);
-  /** The organization as the header, the navigation and the title show it now. */
+  /** A organização como o cabeçalho, a navegação e o título a mostram agora. */
   let shown = organization;
 
   const page = createOrganizationPageHost({
@@ -119,16 +119,16 @@ function showSettings({ app, organization, scope }) {
   );
   rename.addEventListener('click', askName);
 
-  /** Writes the name where the page has it. It was typed by a person: always as text. */
+  /** Escreve o nome onde a página o tem. Foi digitado por uma pessoa: sempre como texto. */
   function writeName() {
     document.title = `Configurações · ${shown.name} · Nexus`;
     eyebrow.textContent = shown.name;
   }
 
   /**
-   * Takes a version as the current one, and brings what is outside the data up to it: the button,
-   * the name above the page and on the title, and the name and the role on the header, with the
-   * sections that role is offered.
+   * Toma uma versão como a atual, e põe em dia com ela o que está fora dos dados: o botão, o nome
+   * acima da página e no título, e o nome e o papel no cabeçalho, com as seções que esse papel
+   * recebe.
    *
    * @param {OrganizationVersion} read
    */
@@ -136,7 +136,7 @@ function showSettings({ app, organization, scope }) {
     version = read;
     const { name, role } = read.value;
     rename.hidden = !canRenameOrganization(role);
-    // Only when something changed: redrawing the header would close its menus.
+    // Só quando algo mudou: redesenhar o cabeçalho fecharia os menus dele.
     if (name === shown.name && role === shown.role) {
       return;
     }
@@ -167,7 +167,7 @@ function showSettings({ app, organization, scope }) {
           detailItem('Identificador', el('span', { className: 'nx-code', text: slug })),
           detailItem('Situação', organizationStatusBadge(status)),
           detailItem('Seu papel', describeRole(role).label),
-          // The value integrations put in the path of their requests, and what support asks for.
+          // O valor que as integrações põem no caminho das suas requisições, e que o suporte pede.
           detailItem(
             'Código para integrações',
             el('span', { className: 'nx-code', text: organization.id }),
@@ -179,11 +179,11 @@ function showSettings({ app, organization, scope }) {
   });
 
   /**
-   * Asks for the new name and saves it on the version on screen.
+   * Pede o novo nome e o salva sobre a versão na tela.
    *
-   * The field has no `maxlength`: the browser counts what was typed before the spaces are
-   * normalized, and in units a person does not count in, so it would cut in silence a pasted name
-   * that fits. A name that is too long is said to be, as in the creation of an organization.
+   * O campo não tem `maxlength`: o navegador conta o que foi digitado antes de os espaços serem
+   * normalizados, e em unidades em que uma pessoa não conta; ele cortaria em silêncio um nome
+   * colado que cabe. Um nome longo demais é dito como tal, como na criação de uma organização.
    */
   function askName() {
     if (version === null) {
@@ -222,7 +222,7 @@ function showSettings({ app, organization, scope }) {
         fieldMessages: NAME_FIELD_MESSAGES,
         messages: RENAME_MESSAGES,
       },
-      readCurrent: () => readOrganization(scope),
+      readCurrent: (options) => readOrganization(scope, options),
       save: (changes, etag) =>
         renameOrganization(scope, /** @type {string} */ (changes.name), etag),
       onCurrent: (current) => details.show(current),
@@ -282,14 +282,14 @@ function showSettings({ app, organization, scope }) {
 }
 
 /**
- * Decides which state the page starts in and draws it.
+ * Decide em que estado a página começa e o desenha.
  *
- * Nothing is requested for an address that names no organization of this person, for a suspended
- * one, or for a role that does not administer it.
+ * Nada é pedido para um endereço que não nomeia organização desta pessoa, para uma suspensa, nem
+ * para um papel que não a administra.
  *
- * @param {import('../../shared/components/app-page.js').AppPage} app the session and the person's
- *   organizations
- * @param {string | null} organizationId the identifier in the address, already checked for form
+ * @param {import('../../shared/components/app-page.js').AppPage} app a sessão e as organizações da
+ *   pessoa
+ * @param {string | null} organizationId o identificador do endereço, com a forma já conferida
  * @returns {void}
  */
 function start(app, organizationId) {
@@ -315,7 +315,7 @@ function start(app, organizationId) {
     return;
   }
   const scope = createOrganizationScope(organization.id);
-  // Leaving the page closes the scope: nothing in flight is delivered to a page on its way out.
+  // Sair da página fecha o escopo: nada em andamento é entregue a uma página que está saindo.
   window.addEventListener('pagehide', () => scope.close(), { once: true });
   showSettings({ app, organization, scope });
 }

@@ -1,33 +1,41 @@
 /**
- * Creation of an organization (`/new-organization`): the first screen of a person who belongs to
- * none, and the way to another one for everybody else.
+ * Criação de uma organização (`/new-organization`): a primeira tela de quem não participa de
+ * nenhuma, e o caminho para mais uma, para os outros.
  *
- * Depends on `GET /app/api/v1/session` and `GET /app/api/v1/organizations` (app-page.js) and on
- * `POST /app/api/v1/organizations`. States:
+ * Depende de `GET /app/api/v1/session` e `GET /app/api/v1/organizations` (app-page.js) e de `POST
+ * /app/api/v1/organizations`. Estados:
  *
- *   loading   the skeleton already in the document;
- *   form      name and short name, the second suggested from the first until the person edits it;
- *   refused   the field that must change is marked (a short name already in use, a name or a
- *             short name the API does not accept), or the reason is shown above the fields (too
- *             many organizations created in a short time, a failure of the service). What was
- *             typed is never cleared;
- *   created   the browser goes to the page of the new organization;
- *   error     the shared error state, when the page itself could not load.
+ *   carregando   o esqueleto que já está no documento;
+ *   formulário   nome e identificador, o segundo sugerido a partir do primeiro até a pessoa
+ *                editá-lo;
+ *   recusado     o campo que precisa mudar é marcado (um identificador em uso, um nome ou um
+ *                identificador que a API não aceita), ou o motivo aparece acima dos campos (muitas
+ *                organizações criadas em pouco tempo, uma falha do serviço). O que foi digitado
+ *                nunca é apagado;
+ *   em dúvida    a resposta se perdeu: a página procura a organização na lista da pessoa. Se ela
+ *                está lá, a página segue para ela; se não, diz que não sabe e que repetir é seguro;
+ *   criada       o navegador vai para a página da organização nova;
+ *   erro         o estado de erro comum, quando a própria página não pôde carregar.
  *
- * What the backend does in one transaction, and this page only reports: the organization is
- * created, the person becomes its owner, it starts on the FREE plan with its usage at zero, and
- * the creation is recorded in the audit trail. Either all of it happened or none of it did.
+ * O que o backend faz em uma transação, e esta página só informa: a organização é criada, a pessoa
+ * passa a ser proprietária dela, ela começa no plano FREE com o consumo em zero, e a criação fica
+ * registrada na trilha de auditoria. Ou tudo isso aconteceu, ou nada aconteceu.
  *
- * Sent once: the form allows one submission at a time, and the request carries an idempotency key
- * that stays the same while the content does (idempotency.js). A double click, or a second attempt
- * after an answer that never arrived, is answered with the organization already created instead
- * of creating another.
+ * Uma organização por pedido. O formulário permite um envio por vez, e a requisição leva uma chave
+ * de idempotência que é a mesma enquanto o conteúdo é o mesmo (idempotency.js): um clique duplo, ou
+ * uma segunda tentativa depois de uma resposta que nunca chegou, recebe a organização já criada em
+ * vez de criar outra. A chave não cobre quem edita os dados depois de uma resposta perdida: para a
+ * API é outro pedido, e ele criaria a segunda organização. Por isso, com um pedido em dúvida, dados
+ * diferentes só são enviados depois de a lista mostrar que o primeiro não foi atendido até ali.
  *
- * A session that ends while the form is filled in does not lose it: the page keeps what was typed
- * and offers a sign-in in another tab (session-recovery.js).
+ * Uma sessão que termina com o formulário preenchido não o perde: a página mantém o que foi
+ * digitado e oferece a entrada em outra aba (session-recovery.js).
  */
-import { createOrganization } from '../../shared/api/organizations-api.js';
+import { describeError } from '../../shared/api/error-messages.js';
 import { createIdempotentIntent } from '../../shared/api/idempotency.js';
+import { createOrganization, listMyOrganizations } from '../../shared/api/organizations-api.js';
+import { isAnnouncedSessionLoss } from '../../shared/api/problem.js';
+import { isOutcomeUnknown, readRealState } from '../../shared/api/unknown-outcome.js';
 import { openAppPage, showContent } from '../../shared/components/app-page.js';
 import { setButtonBusy } from '../../shared/components/busy-button.js';
 import { textField } from '../../shared/components/fields.js';
@@ -49,7 +57,7 @@ const header = /** @type {HTMLElement} */ (document.getElementById('app-header')
 
 const SLUG_RULE = `Use de ${SLUG_MIN_LENGTH} a ${SLUG_MAX_LENGTH} caracteres: letras minúsculas sem acento, números e hífens entre eles.`;
 
-/** Texts for the refusals that are about one field of this form, by error code. */
+/** Os textos das recusas que falam de um campo deste formulário, por código de erro. */
 const FIELDS_BY_CODE = {
   'organization.slug_unavailable': {
     field: 'slug',
@@ -59,9 +67,9 @@ const FIELDS_BY_CODE = {
   ...NAME_FIELDS_BY_CODE,
 };
 
-/** Texts for the refusals about the form as a whole, by error code. */
+/** Os textos das recusas sobre o formulário inteiro, por código de erro. */
 const MESSAGES = {
-  // Cannot happen while the key follows the content; said plainly if a defect ever sends it.
+  // Não acontece enquanto a chave acompanha o conteúdo; dito com clareza se um defeito a enviar.
   'provisioning.idempotency_key_reused': {
     title: 'Não foi possível criar a organização',
     message: 'Atualize a página e preencha o formulário de novo.',
@@ -69,13 +77,14 @@ const MESSAGES = {
 };
 
 /**
- * Keeps the short name following the name until the person writes one of their own.
+ * Mantém o identificador acompanhando o nome até a pessoa escrever um próprio.
  *
- * A short name cleared by hand goes back to following the name. A suggestion is written through an
- * `input` event, like typing, so a message shown on the short name goes away when its value does.
+ * Um identificador apagado à mão volta a acompanhar o nome. A sugestão é escrita por meio de um
+ * evento `input`, como a digitação, para a mensagem mostrada no identificador sair junto com o
+ * valor.
  *
- * @param {HTMLInputElement} name the name field
- * @param {HTMLInputElement} slug the short name field
+ * @param {HTMLInputElement} name o campo do nome
+ * @param {HTMLInputElement} slug o campo do identificador
  * @returns {void}
  */
 function followName(name, slug) {
@@ -98,10 +107,10 @@ function followName(name, slug) {
 }
 
 /**
- * Checks made before sending, for an immediate answer. The backend validates again.
+ * Conferências feitas antes do envio, para uma resposta imediata. O backend valida de novo.
  *
- * @param {FormData} values the fields as submitted
- * @returns {Record<string, string>} field name to message; empty when all is well
+ * @param {FormData} values os campos, como enviados
+ * @returns {Record<string, string>} nome do campo para mensagem; vazio quando está tudo certo
  */
 function validate(values) {
   const problems = {};
@@ -116,10 +125,10 @@ function validate(values) {
 }
 
 /**
- * Renders the form.
+ * Desenha o formulário.
  *
- * @param {import('../../shared/components/app-page.js').AppPage} page the session and the
- *   organizations the person already has
+ * @param {import('../../shared/components/app-page.js').AppPage} page a sessão e as organizações
+ *   que a pessoa já tem
  * @returns {void}
  */
 function showForm({ session, organizations }) {
@@ -135,8 +144,8 @@ function showForm({ session, organizations }) {
     idPrefix: 'organization',
     name: 'slug',
     label: 'Identificador',
-    // Only what the backend does: the short name is unique, and a later change of the
-    // organization's settings changes the name alone.
+    // Só o que o backend faz: o identificador é único, e uma mudança posterior nas configurações da
+    // organização altera apenas o nome.
     help: `${SLUG_RULE} É único na plataforma e não pode ser alterado depois.`,
     attrs: { autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' },
   });
@@ -170,29 +179,114 @@ function showForm({ session, organizations }) {
   );
 
   const intent = createIdempotentIntent();
-  bindForm(form, {
+  /** As organizações que a pessoa já tinha, para reconhecer na lista a que acabou de ser criada. */
+  const known = new Set(organizations.map(({ id }) => id));
+  /** O último pedido sem resposta, enquanto não se sabe se a organização foi criada. */
+  let inDoubt =
+    /** @type {{ organization: { name: string, slug: string }, error: unknown } | null} */ (null);
+
+  /**
+   * Procura na lista da pessoa a organização de um pedido em dúvida.
+   *
+   * O identificador é único na plataforma: uma organização com ele, que a pessoa não tinha, é a
+   * deste pedido.
+   *
+   * @param {{ slug: string }} sought
+   * @returns {Promise<import('../../shared/api/organizations-api.js').MyOrganization | null>}
+   */
+  async function findCreated({ slug: soughtSlug }) {
+    const mine = await readRealState((signal) => listMyOrganizations({ signal }));
+    return mine.find((listed) => listed.slug === soughtSlug && !known.has(listed.id)) ?? null;
+  }
+
+  /**
+   * Envia o pedido uma vez. Quando a resposta se perde, a lista diz se ele foi atendido; não
+   * mostrar nada, ou não poder ser lida, mantém a dúvida.
+   */
+  async function createOnce(organization) {
+    try {
+      return await createOrganization(organization, {
+        idempotencyKey: intent.keyFor(organization),
+      });
+    } catch (error) {
+      if (!isOutcomeUnknown(error)) {
+        throw error;
+      }
+      inDoubt = { organization, error };
+      const created = await findCreated(organization).catch(() => null);
+      if (created === null) {
+        throw error;
+      }
+      return created;
+    }
+  }
+
+  /** O que dizer do pedido em dúvida; null quando não há nenhum. */
+  const describeDoubt = () => inDoubt && describeError(inDoubt.error, { safeToRepeat: true });
+
+  const { showError } = bindForm(form, {
     validate,
     fieldsByCode: FIELDS_BY_CODE,
     fieldMessages: { ...NAME_FIELD_MESSAGES, slug: SLUG_RULE },
     messages: MESSAGES,
-    // The key below is the same for the same content, so sending again after an answer that
-    // never arrived cannot create a second organization.
-    safeToRepeat: true,
-    submit(values) {
+    // A chave é a mesma para o mesmo conteúdo: enviar de novo depois de uma resposta que nunca
+    // chegou não cria uma segunda organização.
+    standingDoubt: describeDoubt,
+    async submit(values) {
       const organization = {
         name: String(values.get('name')).trim(),
         slug: String(values.get('slug')).trim(),
       };
-      return createOrganization(organization, { idempotencyKey: intent.keyFor(organization) });
+      const doubtful = inDoubt?.organization;
+      if (
+        doubtful &&
+        (doubtful.name !== organization.name || doubtful.slug !== organization.slug)
+      ) {
+        // Dados diferentes são outro pedido, com outra chave: antes, o que houve com o primeiro.
+        try {
+          const created = await findCreated(doubtful);
+          if (created !== null) {
+            return { earlier: created };
+          }
+        } catch (error) {
+          if (isAnnouncedSessionLoss(error)) {
+            throw error;
+          }
+          return { unchecked: true };
+        }
+      }
+      return { created: await createOnce(organization) };
     },
-    onSuccess(created) {
-      const { id } =
-        /** @type {import('../../shared/api/organizations-api.js').CreatedOrganization} */ (
-          created
-        );
-      // Busy until the browser leaves. The intent is deliberately not ended: a submission that
-      // slipped in before the navigation would carry the same key and be answered with this
-      // same organization.
+    onSuccess(result) {
+      const { created, earlier } =
+        /** @type {{ created?: import('../../shared/api/organizations-api.js').CreatedOrganization,
+         *   earlier?: import('../../shared/api/organizations-api.js').MyOrganization,
+         *   unchecked?: true }} */ (result);
+      if (earlier) {
+        // A dúvida acabou, e a organização agora é uma das que a pessoa tem: enviar de novo cria
+        // outra, por decisão dela.
+        inDoubt = null;
+        known.add(earlier.id);
+        showError({
+          title: 'A organização do seu pedido anterior foi criada',
+          message: `“${earlier.name}” já é sua, e os dados de agora não foram enviados. Abra-a, ou envie de novo se quer mesmo criar outra.`,
+          action: {
+            label: 'Abrir organização',
+            run: () => window.location.assign(overviewAddress(earlier.id)),
+          },
+        });
+        return;
+      }
+      if (!created) {
+        showError({
+          .../** @type {NonNullable<ReturnType<typeof describeDoubt>>} */ (describeDoubt()),
+          note: 'Os dados de agora não foram enviados: não foi possível conferir se a organização do pedido anterior foi criada, e enviá-los poderia criar uma segunda. Tente de novo em instantes.',
+        });
+        return;
+      }
+      const { id } = created;
+      // Ocupado até o navegador sair. A intenção não é encerrada, de propósito: um envio que
+      // escapasse antes da navegação levaria a mesma chave e receberia esta mesma organização.
       setButtonBusy(submit, true);
       window.location.assign(
         isOrganizationId(id) ? overviewAddress(id, { created: '1' }) : ORGANIZATIONS_PATH,

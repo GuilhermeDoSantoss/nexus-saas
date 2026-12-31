@@ -1,6 +1,6 @@
 /**
- * Behaviour of a form that sends a change: one submission at a time, errors shown where they are
- * fixed, and nothing the person typed lost by a failure.
+ * Comportamento de um formulário que envia uma alteração: um envio por vez, erros mostrados onde
+ * são corrigidos, e nada do que a pessoa digitou perdido por uma falha.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, networkError } from '../../src/shared/api/problem.js';
@@ -8,7 +8,7 @@ import { bindForm } from '../../src/shared/components/form.js';
 import { cancellation } from '../../src/shared/utils/cancellation.js';
 import { el } from '../../src/shared/utils/dom.js';
 
-/** Text only the API could have written; the form must never show it. */
+/** Texto que só a API poderia ter escrito; o formulário nunca pode mostrá-lo. */
 const INTERNAL = 'ERROR: duplicate key value violates unique constraint "projects_pkey"';
 
 afterEach(() => {
@@ -16,8 +16,8 @@ afterEach(() => {
 });
 
 /**
- * A form like the ones of the product: a labelled field with help text, a second field, a group
- * of radio buttons and a submit button.
+ * Um formulário como os do produto: um campo com rótulo e texto de ajuda, um segundo campo, um
+ * grupo de botões de opção e um botão de envio.
  */
 function projectForm() {
   const name = el('input', {
@@ -50,7 +50,7 @@ function projectForm() {
   return { form, name, description, submitButton };
 }
 
-/** A promise settled by the test, standing for a request in flight. */
+/** Uma promessa que o teste resolve, no lugar de uma requisição em andamento. */
 function deferred() {
   let resolve;
   let reject;
@@ -61,13 +61,16 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-/** Lets the handlers that follow a settled submission run. */
+/** Deixa rodar o que se segue a um envio terminado. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const validationError = (details) =>
   new ApiError({ status: 400, code: 'request.validation_failed', detail: INTERNAL, details });
 
-/** A `401` the HTTP client already handed to the watcher of the page (session-recovery.js). */
+/**
+ * Um `401` que o cliente HTTP já entregou a quem acompanha a sessão da página
+ * (session-recovery.js).
+ */
 function announcedSessionLoss() {
   const error = new ApiError({ status: 401, code: 'auth.session_expired' });
   error.sessionLossAnnounced = true;
@@ -112,7 +115,7 @@ describe('submitting', () => {
     bindForm(form, { submit });
 
     form.requestSubmit();
-    // A double click, and Enter pressed again in a field, before the first answer.
+    // Um clique duplo, e o Enter pressionado de novo em um campo, antes da primeira resposta.
     form.requestSubmit();
     form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
 
@@ -204,25 +207,25 @@ describe('a refusal that names fields', () => {
     expect(name.getAttribute('aria-invalid')).toBe('true');
     expect(name.classList.contains('is-invalid')).toBe(true);
     const [help, feedback] = name.getAttribute('aria-describedby').split(' ');
-    // The help text the field already had keeps describing it.
+    // O texto de ajuda que o campo já tinha continua a descrevê-lo.
     expect(help).toBe('name-help');
     expect(document.getElementById(feedback).textContent).toBe('Preencha este campo.');
     expect(document.getElementById(feedback).className).toBe('invalid-feedback');
     expect(description.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(name);
-    // Nothing about the form as a whole: the fields say it all.
+    // Nada sobre o formulário inteiro: os campos dizem tudo.
     expect(form.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('never shows the text or the value the API sent', async () => {
-    // A value nothing else on the page contains, so its absence can be told.
+    // Um valor que nada mais na página contém, para a ausência dele poder ser afirmada.
     const refused = 'valor-recusado-7f3a';
     const { form } = projectForm();
     bindForm(form, {
       submit: vi.fn().mockRejectedValue(
         validationError([
           { field: 'name', code: 'Size', message: INTERNAL, rejectedValue: refused },
-          // Also for a field this form does not have, whose refusal goes above the fields.
+          // Também para um campo que este formulário não tem, cuja recusa vai para cima dos campos.
           { field: 'ownerId', code: 'NotNull', message: INTERNAL, rejectedValue: refused },
         ]),
       ),
@@ -275,7 +278,7 @@ describe('a refusal that names fields', () => {
     expect(name.classList.contains('is-invalid')).toBe(false);
     expect(name.getAttribute('aria-describedby')).toBe('name-help');
     expect(form.querySelectorAll('.invalid-feedback')).toHaveLength(1);
-    // The other field was not touched and is still wrong.
+    // O outro campo não foi tocado e continua errado.
     expect(description.getAttribute('aria-invalid')).toBe('true');
   });
 
@@ -329,7 +332,7 @@ describe('a refusal that names fields', () => {
   });
 
   it('falls back to the message of the form when a refused field is not on screen', async () => {
-    // A message tied to nothing would be a message nobody reads.
+    // Uma mensagem ligada a nada seria uma mensagem que ninguém lê.
     const { form } = projectForm();
     bindForm(form, {
       submit: vi
@@ -398,26 +401,48 @@ describe('a refusal about the form as a whole', () => {
     await settled();
 
     expect(form.querySelector('[role="alert"]').textContent).toContain(
-      'Não foi possível confirmar a ação',
+      'Não foi possível confirmar o resultado da operação',
     );
   });
 
-  it('says that sending again is safe when the screen sends an idempotency key', async () => {
-    const { form, name } = projectForm();
-    name.value = 'Portal do cliente';
+  it('uses the text the screen has for a change without a verdict, asked at that moment', async () => {
+    const { form } = projectForm();
+    let text = null;
     bindForm(form, {
-      safeToRepeat: true,
-      submit: vi.fn().mockRejectedValue(networkError({ write: true })),
+      standingDoubt: () => text,
+      submit: vi.fn(() => {
+        text = { title: 'O convite foi criado', message: 'O link não chegou até aqui.' };
+        return Promise.reject(networkError({ write: true }));
+      }),
     });
 
     form.requestSubmit();
     await settled();
 
     const alert = form.querySelector('[role="alert"]');
-    expect(alert.textContent).toContain('Não recebemos a confirmação');
-    expect(alert.textContent).toContain('Envie de novo, sem alterar os dados');
-    // What the person typed is the request to repeat: it is still there.
-    expect(name.value).toBe('Portal do cliente');
+    expect(alert.textContent).toContain('O convite foi criado');
+    expect(alert.textContent).toContain('O link não chegou até aqui.');
+  });
+
+  it('shows a message with an action, and hands the button over when it is used', async () => {
+    const { form } = projectForm();
+    const submit = vi.fn();
+    const run = vi.fn();
+    const { showError } = bindForm(form, { submit });
+
+    showError({
+      title: 'Ainda sem confirmação',
+      message: 'Confira.',
+      action: { label: 'Verificar de novo', run },
+    });
+    const button = form.querySelector('[role="alert"] button');
+    expect(button.textContent).toBe('Verificar de novo');
+    button.click();
+    await settled();
+
+    expect(run).toHaveBeenCalledExactlyOnceWith(button);
+    // O botão da mensagem nunca envia o formulário.
+    expect(submit).not.toHaveBeenCalled();
   });
 
   it('is replaced, not repeated, by the next failure and removed by the next attempt', async () => {
@@ -459,8 +484,8 @@ describe('a refusal about the form as a whole', () => {
   });
 
   it('says that the session ended on a page where nobody else will', async () => {
-    // No watcher was told (http-client.js leaves the error unmarked): silence here would be a
-    // button that does nothing.
+    // Ninguém foi avisado (http-client.js deixa o erro sem marca): o silêncio aqui seria um botão
+    // que não faz nada.
     const { form, name } = projectForm();
     name.value = 'Atlas';
     bindForm(form, {
@@ -474,6 +499,123 @@ describe('a refusal about the form as a whole', () => {
 
     expect(form.querySelector('[role="alert"]').textContent).toContain('Sua sessão terminou');
     expect(name.value).toBe('Atlas');
+  });
+});
+
+describe('a submission still in doubt', () => {
+  const DOUBT = {
+    title: 'Não sabemos se foi salvo',
+    message: 'Pode ter sido, ou não.',
+    supportCode: 'suporte-0001',
+  };
+  const message = (form) => form.querySelector('.nx-alert');
+
+  /**
+   * Um formulário com um envio cuja resposta se perdeu, já com a mensagem na tela.
+   *
+   * @param {() => Promise<unknown>} next o que acontece com o envio seguinte
+   * @param {object} [options] outras opções do formulário
+   */
+  async function inDoubt(next, options = {}) {
+    const built = projectForm();
+    let doubt = null;
+    const submit = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        doubt = DOUBT;
+        return Promise.reject(networkError({ write: true }));
+      })
+      .mockImplementationOnce(next);
+    bindForm(built.form, { submit, standingDoubt: () => doubt, ...options });
+    built.form.requestSubmit();
+    await settled();
+    expect(message(built.form).textContent).toContain(DOUBT.title);
+    return { ...built, submit };
+  }
+
+  it('is still what is said when the next submission is refused, which speaks of itself', async () => {
+    const { form } = await inDoubt(
+      () =>
+        Promise.reject(
+          new ApiError({ status: 503, code: 'project.x', correlationId: 'suporte-0002' }),
+        ),
+      { messages: { 'project.x': { title: 'Limite atingido', message: 'Nada foi criado.' } } },
+    );
+
+    form.requestSubmit();
+    await settled();
+
+    expect(message(form).textContent).toContain(DOUBT.title);
+    expect(message(form).textContent).toContain(
+      'O novo pedido não foi aceito. Motivo: Limite atingido.',
+    );
+    // O texto da recusa fala de um pedido só; aqui há dois, e o primeiro pode ter sido gravado.
+    expect(message(form).textContent).not.toContain('Nada foi criado');
+    // Quem procura no servidor precisa do pedido sem resposta, e não do que foi respondido.
+    expect(message(form).textContent).toContain('suporte-0001');
+    expect(message(form).textContent).not.toContain('suporte-0002');
+    expect(document.activeElement).toBe(message(form));
+  });
+
+  it('stays on screen, with the focus on the field, when the next one is refused by a field', async () => {
+    const { form, name } = await inDoubt(() =>
+      Promise.reject(validationError([{ field: 'name', code: 'Size' }])),
+    );
+
+    form.requestSubmit();
+    await settled();
+
+    expect(message(form).textContent).toContain(DOUBT.title);
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(name);
+  });
+
+  it('stays on screen when a check made before sending stops the next one', async () => {
+    let problems = {};
+    const { form, name, submit } = await inDoubt(() => Promise.resolve(), {
+      validate: () => problems,
+    });
+
+    problems = { name: 'Escreva um nome.' };
+    form.requestSubmit();
+    await settled();
+    expect(message(form).textContent).toContain(DOUBT.title);
+    expect(document.activeElement).toBe(name);
+
+    problems = { unchanged: 'Mude ao menos um campo.' };
+    form.requestSubmit();
+    await settled();
+    expect(message(form).textContent).toContain(DOUBT.title);
+    expect(message(form).textContent).toContain('Mude ao menos um campo.');
+    expect(form.querySelectorAll('.nx-alert')).toHaveLength(1);
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['is cancelled', () => cancellation()],
+    ['finds that the session ended, which the page announces', () => announcedSessionLoss()],
+  ])('comes back without taking the focus when the next one %s', async (_, failure) => {
+    const { form, description } = await inDoubt(() => Promise.reject(failure()));
+
+    form.requestSubmit();
+    expect(message(form)).toBeNull();
+    description.focus();
+    await settled();
+
+    expect(message(form).textContent).toContain(DOUBT.title);
+    expect(message(form).textContent).not.toContain('O novo pedido');
+    expect(document.activeElement).toBe(description);
+  });
+
+  it('leaves the screen when the next one succeeds', async () => {
+    const onSuccess = vi.fn();
+    const { form } = await inDoubt(() => Promise.resolve('saved'), { onSuccess });
+
+    form.requestSubmit();
+    await settled();
+
+    expect(message(form)).toBeNull();
+    expect(onSuccess).toHaveBeenCalledExactlyOnceWith('saved');
   });
 });
 
@@ -496,7 +638,7 @@ describe('checks made before sending', () => {
   });
 
   it('announce the message of the field the person is in, which gets no focus to read it', async () => {
-    // Enter pressed in the field: focus is already there, so nothing would be read.
+    // Enter pressionado no campo: o foco já está lá, então nada seria lido.
     const { form, name } = projectForm();
     bindForm(form, {
       submit: vi.fn(),

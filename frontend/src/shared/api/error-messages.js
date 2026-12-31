@@ -1,23 +1,24 @@
 /**
- * What a failed request means for the person, in their language.
+ * O que uma requisição que falhou significa para a pessoa, na língua dela.
  *
- * The API describes every failure for integrators: a status, a stable `code` and an English
- * `detail` (docs/api/ERROR_CATALOG.md). None of that is shown. This module chooses the wording
- * from `code` and `status` only, so the texts are the interface's own, written once, and a
- * message of the server can never bring internal information to the screen.
+ * A API descreve cada falha para quem integra: um status, um `code` estável e um `detail` em inglês
+ * (docs/api/ERROR_CATALOG.md). Nada disso é mostrado. Este módulo escolhe o texto só a partir de
+ * `code` e `status`: os textos são da interface, escritos uma vez, e uma mensagem do servidor nunca
+ * leva informação interna para a tela.
  *
- * The messages here are the ones every screen shares: transport, session, permission, rate limit
- * and unavailability. A screen that knows more adds its own texts per code (`messages`): "this
- * project is archived" says more than "the action could not be completed".
+ * As mensagens daqui são as que toda tela compartilha: transporte, sessão, permissão, limite de
+ * requisições e indisponibilidade. A tela que sabe mais acrescenta os seus textos por código
+ * (`messages`): "este projeto está arquivado" diz mais do que "não foi possível concluir a ação".
  *
- * Order of the decision, first match wins:
+ * Ordem da decisão; vale a primeira que servir:
  *
- *   1. a change that ended without a verdict: the person must check before repeating, unless the
- *      screen sent it with an idempotency key, in which case repeating is the way to find out;
- *   2. the screen's own text for the code;
- *   3. the shared text for the code;
- *   4. the shared text for the status;
- *   5. the text for anything unexpected.
+ *   1. uma alteração que terminou sem veredito: a pessoa precisa conferir antes de repetir, a menos
+ *      que a tela a tenha enviado com uma chave de idempotência; nesse caso repetir é o jeito de
+ *      descobrir;
+ *   2. o texto da própria tela para o código;
+ *   3. o texto comum para o código;
+ *   4. o texto comum para o status;
+ *   5. o texto do que ninguém esperava.
  */
 import {
   ApiError,
@@ -28,23 +29,32 @@ import {
 
 /**
  * @typedef {object} ErrorDescription
- * @property {string} title what happened, in a few words
- * @property {string} message what it means and what the person can do
- * @property {string | null} supportCode correlation id to give to support, when the failure is
- *   one that support would investigate
- * @property {boolean} retryable whether offering to try the same thing again makes sense
+ * @property {string} title o que aconteceu, em poucas palavras
+ * @property {string} message o que isso significa e o que a pessoa pode fazer
+ * @property {string | null} supportCode identificador de correlação para informar ao suporte,
+ *   quando a falha é das que o suporte investigaria
+ * @property {boolean} retryable se faz sentido oferecer a mesma tentativa de novo
  */
 
 /** @typedef {{ title: string, message: string }} ErrorText */
 
-/** A state-changing request that ended without a verdict (see `ApiError.outcomeUnknown`). */
+/**
+ * Título de todo resultado desconhecido. Exportado porque cada operação explica a dúvida com as
+ * suas palavras, e a pessoa deve reconhecer a mesma situação em qualquer tela.
+ */
+export const OUTCOME_UNKNOWN_TITLE = 'Não foi possível confirmar o resultado da operação';
+
+/**
+ * Uma alteração que terminou sem veredito (veja `ApiError.outcomeUnknown`). Não afirma que algo foi
+ * gravado nem que nada foi: as duas coisas podem ter acontecido.
+ */
 const OUTCOME_UNKNOWN = {
-  title: 'Não foi possível confirmar a ação',
+  title: OUTCOME_UNKNOWN_TITLE,
   message:
-    'Não recebemos a confirmação do servidor, então não sabemos se a alteração foi salva. Atualize a página e confira antes de tentar de novo.',
+    'Não recebemos a confirmação do servidor: a alteração pode ter sido salva ou não. Consulte a situação atual antes de tentar novamente.',
 };
 
-/** What nobody expected. */
+/** O que ninguém esperava. */
 const UNEXPECTED = {
   title: 'Algo deu errado do nosso lado',
   message:
@@ -52,21 +62,20 @@ const UNEXPECTED = {
 };
 
 /**
- * The same, when the failure has a support code. Apart because the two are not the same request:
- * asking for a code that is not on the screen would leave the person looking for it.
+ * O mesmo, quando a falha tem código de suporte. Separado porque não são o mesmo pedido: pedir um
+ * código que não está na tela deixaria a pessoa procurando por ele.
  */
 const UNEXPECTED_WITH_SUPPORT_CODE =
   'Tente novamente em instantes. Se o problema continuar, informe o código de suporte a quem administra o serviço.';
 
 /**
- * The same situation for a creation sent with an idempotency key (idempotency.js). The API carries
- * such a request out once however many times it arrives, so repeating it is safe and is also how
- * the person learns the outcome: the answer of the second attempt is the answer of the first. The
- * condition is in the text because it is what keeps the key the same: edited content is another
- * request.
+ * A mesma situação em uma criação enviada com chave de idempotência (idempotency.js). A API executa
+ * esse pedido uma vez, não importa quantas vezes ele chegue; repetir é seguro e é também como a
+ * pessoa descobre o resultado: a resposta da segunda tentativa é a da primeira. A condição está no
+ * texto porque é ela que mantém a chave igual: conteúdo editado é outro pedido.
  */
 const OUTCOME_UNKNOWN_SAFE_TO_REPEAT = {
-  title: 'Não recebemos a confirmação',
+  title: OUTCOME_UNKNOWN_TITLE,
   message:
     'Envie de novo, sem alterar os dados e sem sair desta página. O pedido leva uma chave que impede a duplicidade: se ele já foi atendido, nada é criado outra vez.',
 };
@@ -90,8 +99,8 @@ const BY_CODE = {
     title: 'Não foi possível validar o pedido',
     message: 'Atualize a página e tente novamente.',
   },
-  // The role of whoever acts changed while the request ran: nothing was applied. Any change to an
-  // organization, to its members or to its invitations may be answered this.
+  // O papel de quem age mudou enquanto a requisição corria: nada foi aplicado. Qualquer alteração
+  // de uma organização, dos seus membros ou dos seus convites pode receber esta resposta.
   'organization.membership_changed_concurrently': {
     title: 'Seu papel mudou durante a ação',
     message:
@@ -123,8 +132,8 @@ const BY_STATUS = {
     title: 'Não encontramos este item',
     message: 'Ele pode ter sido removido, ou você não tem acesso a ele.',
   },
-  // A conflict has many causes (a duplicate, a limit reached, a state that no longer allows the
-  // action). The shared text claims none of them; the screen names the cause by code.
+  // Um conflito tem muitas causas (uma duplicata, um limite atingido, um estado que não permite
+  // mais a ação). O texto comum não afirma nenhuma; a tela diz a causa pelo código.
   409: {
     title: 'A ação não pôde ser concluída',
     message:
@@ -158,23 +167,23 @@ const BY_STATUS = {
 };
 
 /**
- * Failures after which trying the same thing again can work without leaving the page: the ones
- * that end by themselves (no connection, a busy server, a rate limit), and the session that
- * ended, which the person restores by signing in again in another tab.
+ * Falhas depois das quais tentar a mesma coisa pode funcionar sem sair da página: as que terminam
+ * sozinhas (falta de conexão, servidor ocupado, limite de requisições) e a sessão que terminou, que
+ * a pessoa restaura entrando de novo em outra aba.
  */
 const RETRYABLE_STATUS = new Set([0, 401, 429, 500, 502, 503, 504]);
 
 /**
- * Reads an entry of a lookup table by a key that came from a response.
+ * Lê uma entrada de uma tabela por uma chave que veio de uma resposta.
  *
- * Only the table's own entries count. A plain property read would also answer for the names every
- * object inherits (`constructor`, `toString`), and a code or a field with such a name would put a
- * function where a text is expected.
+ * Só contam as entradas da própria tabela. Uma leitura comum de propriedade responderia também
+ * pelos nomes que todo objeto herda (`constructor`, `toString`), e um código ou um campo com um
+ * nome desses poria uma função onde se espera um texto.
  *
  * @template T
- * @param {Record<string | number, T>} table the lookup table
- * @param {unknown} key the key, as received
- * @returns {T | undefined} the entry, or undefined when the table has none of its own
+ * @param {Record<string | number, T>} table a tabela de consulta
+ * @param {unknown} key a chave, como foi recebida
+ * @returns {T | undefined} a entrada, ou undefined quando a tabela não tem uma própria
  */
 function entry(table, key) {
   return (typeof key === 'string' || typeof key === 'number') && Object.hasOwn(table, key)
@@ -183,35 +192,43 @@ function entry(table, key) {
 }
 
 /**
- * Describes a failure for the person.
+ * Descreve uma falha para a pessoa.
  *
- * @param {unknown} error what a call of the API threw
+ * @param {unknown} error o que uma chamada da API lançou
  * @param {object} [options]
- * @param {Record<string, ErrorText>} [options.messages] the screen's own texts, by `code`
- * @param {boolean} [options.safeToRepeat] true only when the failed request carried an
- *   idempotency key that the screen sends again with the same content; a change that ended
- *   without a verdict is then described as safe to repeat
+ * @param {Record<string, ErrorText>} [options.messages] os textos da própria tela, por `code`
+ * @param {boolean} [options.safeToRepeat] true só quando a requisição que falhou levou uma chave de
+ *   idempotência que a tela envia de novo com o mesmo conteúdo; uma alteração sem veredito é então
+ *   descrita como segura de repetir
+ * @param {ErrorText | null} [options.unknownOutcome] o texto da tela para uma alteração sem
+ *   veredito, quando ela sabe o que a leitura do estado mostrou ou se repetir é seguro; prevalece
+ *   sobre os textos daqui
  * @returns {ErrorDescription}
  */
-export function describeError(error, { messages = {}, safeToRepeat = false } = {}) {
+export function describeError(
+  error,
+  { messages = {}, safeToRepeat = false, unknownOutcome = null } = {},
+) {
   if (!(error instanceof ApiError)) {
-    // Not an answer of the API: a defect of the interface itself. Nothing of it is shown.
+    // Não é resposta da API: é um defeito da própria interface. Nada dele é mostrado.
     return { ...UNEXPECTED, supportCode: null, retryable: true };
   }
   if (error.outcomeUnknown) {
-    return safeToRepeat
-      ? { ...OUTCOME_UNKNOWN_SAFE_TO_REPEAT, supportCode: error.correlationId, retryable: true }
-      : { ...OUTCOME_UNKNOWN, supportCode: error.correlationId, retryable: false };
+    return {
+      ...(unknownOutcome ?? (safeToRepeat ? OUTCOME_UNKNOWN_SAFE_TO_REPEAT : OUTCOME_UNKNOWN)),
+      supportCode: error.correlationId,
+      retryable: safeToRepeat,
+    };
   }
   const own = entry(messages, error.code);
   const text = own ?? entry(BY_CODE, error.code) ?? entry(BY_STATUS, error.status) ?? UNEXPECTED;
-  // Only for what support would look up: a failure of the service, or an answer nobody expected.
-  // A refusal the person can understand and act on needs no code.
+  // Só para o que o suporte consultaria: uma falha do serviço, ou uma resposta que ninguém
+  // esperava. Uma recusa que a pessoa entende e sabe resolver não precisa de código.
   const supportCode = error.status >= 500 || text === UNEXPECTED ? error.correlationId : null;
 
   let { message } = text;
   if (error.status === 429 && !own) {
-    // The wait is announced with the server's number unless the screen wrote its own text.
+    // A espera é anunciada com o número do servidor, a menos que a tela tenha escrito o seu texto.
     message = rateLimitMessage(error);
   } else if (text === UNEXPECTED && supportCode) {
     message = UNEXPECTED_WITH_SUPPORT_CODE;
@@ -225,9 +242,10 @@ export function describeError(error, { messages = {}, safeToRepeat = false } = {
 }
 
 /**
- * The wait to announce after a rate limit, with the number the server gave when it gave one.
+ * A espera a anunciar depois de um limite de requisições, com o número que o servidor deu, quando
+ * deu.
  *
- * @param {ApiError} error a `429`
+ * @param {ApiError} error um `429`
  * @returns {string}
  */
 function rateLimitMessage(error) {
@@ -243,9 +261,8 @@ function rateLimitMessage(error) {
 }
 
 /**
- * Rules of field validation the API reports in `details[].code` (docs/api/ERROR_CATALOG.md,
- * section 5), in the person's language. `details[].message` is written for integrators and is
- * not shown.
+ * Regras de validação de campo que a API informa em `details[].code` (docs/api/ERROR_CATALOG.md,
+ * seção 5), na língua da pessoa. `details[].message` é escrito para quem integra e não é mostrado.
  *
  * @type {Record<string, string>}
  */
@@ -258,19 +275,19 @@ const FIELD_RULES = {
 const INVALID_FIELD = 'O valor informado não é válido.';
 
 /**
- * The field errors of a refused request, by field name.
+ * Os erros de campo de uma requisição recusada, por nome de campo.
  *
- * Two shapes of the API become the same answer here. A body that fails validation is a `400`
- * with `details`, one entry per rejected field. A value the domain refuses is a `400` with a code
- * of its own and no field (`project.invalid_name`); the screen says which field that code is about.
+ * Duas formas da API viram a mesma resposta aqui. Um corpo que falha na validação é um `400` com
+ * `details`, uma entrada por campo rejeitado. Um valor que o domínio recusa é um `400` com código
+ * próprio e sem campo (`project.invalid_name`); a tela diz a que campo esse código se refere.
  *
- * @param {unknown} error what a call of the API threw
+ * @param {unknown} error o que uma chamada da API lançou
  * @param {object} [options]
- * @param {Record<string, { field: string, message: string }>} [options.fieldsByCode] for the
- *   codes that are about one field of the form: which field, and what to tell the person
- * @param {Record<string, string>} [options.fieldMessages] the screen's own text for a field,
- *   replacing the generic text of the rule
- * @returns {Map<string, string>} field name to message; empty when the error names no field
+ * @param {Record<string, { field: string, message: string }>} [options.fieldsByCode] para os
+ *   códigos que falam de um campo do formulário: qual campo, e o que dizer à pessoa
+ * @param {Record<string, string>} [options.fieldMessages] o texto da própria tela para um campo, no
+ *   lugar do texto genérico da regra
+ * @returns {Map<string, string>} nome do campo para mensagem; vazio quando o erro não nomeia campo
  */
 export function describeFieldErrors(error, { fieldsByCode = {}, fieldMessages = {} } = {}) {
   const fields = new Map();

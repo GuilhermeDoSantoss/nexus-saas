@@ -24,6 +24,9 @@ info:
     ## Idempotência
     `POST /app/api/v1/organizations` exige `Idempotency-Key`: a repetição com a mesma chave e o mesmo corpo devolve o mesmo `201` sem criar nada; a mesma chave com outro corpo é `409 provisioning.idempotency_key_reused`.
 
+    ## Resultado desconhecido
+    Uma alteração respondida com `500 platform.outcome_unknown`, ou que fica sem resposta, pode ter sido gravada: o servidor executou o pedido e não recebeu do banco a confirmação. Não repita às cegas; leia o estado atual e decida. A repetição é segura nas rotas com `Idempotency-Key`, com a mesma chave, e nas que exigem `If-Match`, com a mesma tag: se a primeira valeu, a segunda é recusada com `412`. Em membros, participantes e convites, o estado atual recusa a segunda ou a torna sem efeito. Só criar um projeto ou uma tarefa não tem proteção nenhuma, e repetir pode criar outro. Já um `503 platform.dependency_unavailable` significa que nada foi alterado.
+
     ## Erros
     Todo erro é `application/problem+json` (RFC 9457) com `code` estável e `correlationId` (também no cabeçalho `X-Correlation-Id`). Trate `code`, não o texto. Nenhuma resposta de erro repete valores enviados nem revela dados internos.
 
@@ -1337,6 +1340,28 @@ paths:
                 minimum: 1
           x-problem-codes:
           - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/invitations/accept
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
         "503":
           content:
             application/problem+json:
@@ -1750,6 +1775,28 @@ paths:
                 minimum: 1
           x-problem-codes:
           - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
         "503":
           content:
             application/problem+json:
@@ -2299,6 +2346,28 @@ paths:
                 minimum: 1
           x-problem-codes:
           - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
         "503":
           content:
             application/problem+json:
@@ -3432,6 +3501,28 @@ paths:
                 minimum: 1
           x-problem-codes:
           - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/invitations
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
         "503":
           content:
             application/problem+json:
@@ -3681,6 +3772,28 @@ paths:
                 minimum: 1
           x-problem-codes:
           - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/invitations/6e7f8a9b-0c1d-4e2f-9a3b-4c5d6e7f8a9b
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
         "503":
           content:
             application/problem+json:
@@ -4219,6 +4332,28 @@ paths:
                 minimum: 1
           x-problem-codes:
           - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/members/2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
         "503":
           content:
             application/problem+json:
@@ -4568,6 +4703,28 @@ paths:
                 minimum: 1
           x-problem-codes:
           - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/members/2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
         "503":
           content:
             application/problem+json:
@@ -5259,6 +5416,28 @@ paths:
                 minimum: 1
           x-problem-codes:
           - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
         "503":
           content:
             application/problem+json:
@@ -6081,6 +6260,28 @@ paths:
                 minimum: 1
           x-problem-codes:
           - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
         "503":
           content:
             application/problem+json:
@@ -6359,6 +6560,28 @@ paths:
                 minimum: 1
           x-problem-codes:
           - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
         "503":
           content:
             application/problem+json:
@@ -6960,6 +7183,28 @@ paths:
                 minimum: 1
           x-problem-codes:
           - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
         "503":
           content:
             application/problem+json:
@@ -7471,6 +7716,28 @@ paths:
                 minimum: 1
           x-problem-codes:
           - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/members/2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
         "503":
           content:
             application/problem+json:
@@ -7726,6 +7993,28 @@ paths:
                 minimum: 1
           x-problem-codes:
           - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/members/2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
         "503":
           content:
             application/problem+json:
@@ -8403,6 +8692,28 @@ paths:
                 minimum: 1
           x-problem-codes:
           - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
         "503":
           content:
             application/problem+json:
@@ -9122,6 +9433,28 @@ paths:
                 minimum: 1
           x-problem-codes:
           - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/projects/4a8b2c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d/tasks/9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
         "503":
           content:
             application/problem+json:

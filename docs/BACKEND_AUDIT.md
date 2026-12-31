@@ -637,18 +637,18 @@ das regras de alerta e do painel, que deixam as páginas estáticas fora das tax
 latência da API, ganharam os quatro endereços. O destino depois do login continua fixo em `/home`:
 quem decide para onde a pessoa vai é a página de início, com o que a API responde.
 
-**O risco `R-19` nas duas telas que gravam.** A decisão continua pendente, e as telas foram
-desenhadas para não depender dela:
+**O risco `R-19` nas duas telas que gravam.** As telas foram desenhadas antes da correção, para não
+depender dela (corrigido depois: seção 13.23):
 
-- **Criação de organização.** O pedido leva `Idempotency-Key`. Se a resposta for um `503` depois de
+- **Criação de organização.** O pedido leva `Idempotency-Key`. Se a resposta se perder depois de
   um `COMMIT` que na verdade ocorreu, o reenvio com a mesma chave devolve a organização já criada,
   em vez de criar outra. A tela orienta a enviar de novo sem alterar os dados.
 - **Aceite de convite.** Não há chave de idempotência, e não precisa: o convite é de uso único. Se
   o aceite foi gravado e a resposta se perdeu, a nova tentativa recebe `409 invitation.not_pending`,
   e a tela diz que, se a pessoa já aceitou, a organização está na lista dela.
 
-Nos dois casos a pessoa chega ao estado certo, mas depois de uma mensagem de erro que não
-precisaria existir. Corrigir o `R-19` continua recomendado.
+Nos dois casos a pessoa chegava ao estado certo, mas depois de uma mensagem de erro que não
+precisaria existir.
 
 ### 13.7 O que o `WEB-06` mudou no backend
 
@@ -669,18 +669,17 @@ na perda de autoridade e a desatribuição de tarefas não foram tocadas.
 **O risco `R-19` nas alterações da tela de membros.** Nenhuma delas leva `Idempotency-Key`, e a tela
 não repete nenhuma sozinha. Depois de qualquer falha de uma alteração, as listas são lidas de novo
 (quando o diálogo fecha, ou na hora, para os botões de uma linha), que é como a pessoa descobre o
-que aconteceu. No caso do `R-19` a mensagem mostrada é a do `503`, "nada foi alterado", que é
-justamente a parte errada; o que protege a pessoa é a releitura e a recusa de uma repetição.
+que aconteceu. O que a protege é a releitura e a recusa de uma repetição. Desde a correção do `R-19`
+(seção 13.23) a tela também diz o que a leitura mostrou.
 
-- **Alterar papel e remover.** Se a alteração foi gravada e a resposta saiu como `503`, a lista
+- **Alterar papel e remover.** Se a alteração foi gravada e a resposta se perdeu, a lista
   relida mostra o papel novo ou a pessoa entre os removidos. Repetir a remoção responde
   `409 organization.membership_already_revoked`, e a tela diz que a pessoa já foi removida.
 - **Revogar convite.** A lista relida mostra "Revogado"; repetir responde `409 invitation.not_pending`.
 - **Criar convite.** É o caso com custo real: se o convite foi gravado e a resposta se perdeu, o
   link, que o backend entrega uma única vez, não chega a ninguém. O convite aparece como pendente na
   lista relida, uma nova criação para o mesmo e-mail responde `409 invitation.already_pending`, e o
-  caminho é revogar e criar outro. Nada fica inconsistente, mas a pessoa refaz o trabalho por causa
-  de uma resposta que dizia "nada foi alterado".
+  caminho é revogar e criar outro. Nada fica inconsistente, mas a pessoa refaz o trabalho.
 
 Uma observação desta entrega, sem mudança de código: no ambiente real, a repetição idempotente de
 uma criação de organização foi contada pelo limite de criações como qualquer tentativa
@@ -705,19 +704,17 @@ Nenhuma migration, nenhuma tabela, nenhuma permissão, nenhuma rota e nenhuma mu
 OpenAPI. A cota, a versão, a visibilidade do projeto e quem pode alterá-lo continuam decididas no
 backend; a tela nunca impede uma criação pelos números que mostra.
 
-**O risco `R-19` nas alterações de projeto.** O `503` de uma falha durante o `COMMIT` diz "nada foi
-alterado", que pode ser falso. A tela não repete nada sozinha, lê de novo depois de qualquer falha,
-e o que acontece se a pessoa repetir depende da operação:
+**O risco `R-19` nas alterações de projeto.** Uma alteração pode ter sido gravada e a resposta se
+perder. A tela não repete nada sozinha, lê de novo depois de qualquer falha, e o que acontece se a
+pessoa repetir depende da operação:
 
 - **Editar e arquivar** levam a versão (`If-Match`). Se a primeira foi gravada, a repetição sobre a
   versão antiga responde `412`, e a tela mostra a versão atual. Nada é aplicado duas vezes.
 - **Adicionar e remover participante** são idempotentes: repetir responde `204` e não muda nada.
 - **Criar** é o caso com custo real: a rota não aceita chave de idempotência, e uma repetição depois
-  de uma gravação confirmada cria um segundo projeto, que ocupa outra vaga do plano. No `503` a tela
-  mostra o texto do contrato; a lista e o uso, lidos de novo quando o diálogo fecha, mostram o projeto
-  que existe. Um segundo projeto criado por engano pode ser arquivado, o que devolve a vaga.
-
-O caso da criação é mais um motivo para decidir o `R-19`.
+  de uma gravação confirmada cria um segundo projeto, que ocupa outra vaga do plano. Desde a
+  correção do `R-19` (seção 13.23) o diálogo procura o projeto antes de a pessoa decidir. Um segundo
+  projeto criado por engano pode ser arquivado, o que devolve a vaga.
 
 **Segunda parte, tarefas.** Nenhuma mudança no backend: nem no catálogo de páginas, porque as
 tarefas ficam na página do projeto. A tela usa os contratos de `TSK-01` a `TSK-04` como estão. O que o
@@ -786,9 +783,9 @@ rotas do `AUD-03` e do `ORG-03`, sem nenhuma alteração nelas.
 
 Nenhuma migration, nenhuma tabela, nenhuma permissão, nenhuma rota e nenhuma mudança no contrato OpenAPI.
 
-O `R-19` alcança a alteração do nome, com efeito menor que nas criações: se a resposta `503` esconde um nome
-já gravado, o segundo envio leva a versão antiga e recebe `412`, e o diálogo diz que a versão atual já tem o
-que a pessoa escreveu. Nada é gravado duas vezes.
+O `R-19` alcança a alteração do nome, com efeito menor que nas criações: se a resposta de um nome já gravado
+se perde, um segundo envio leva a versão antiga e recebe `412`. Nada é gravado duas vezes. Desde a correção
+(seção 13.23) a tela lê a organização e, se ela já tem o nome digitado, dá a alteração como feita.
 
 **Segunda parte: a mesma recusa, em dois formatos.** A falha no retorno do login, o endereço fora do
 catálogo e a indisponibilidade respondiam Problem Details em JSON também a quem está navegando. Agora quem
@@ -987,7 +984,7 @@ nem abre dois períodos. O que está pronto e o que não está:
 | # | Achado da revisão financeira | Encaminhamento |
 |---|---|---|
 | 1 | Um pagamento confirmado que o provedor passa a negar só gera log e métrica, sem alerta | Observabilidade financeira |
-| 2 | Falha de conexão durante o `COMMIT` responde `503`, embora a mudança possa ter sido gravada (`R-19`) | Correção autorizada em 2026-12-30; necessária antes de cobrança real |
+| 2 | Falha de conexão durante o `COMMIT` não era dita como dúvida, embora a mudança possa ter sido gravada (`R-19`) | Corrigido na entrega do `R-19` (seção 13.23) |
 | 3 | A rodada de reconciliação pergunta um pagamento por vez: provedor lento atrasa os demais | Tempo limite medido com o adaptador real (`PAY-07`) |
 | 4 | O driver do PostgreSQL pode repetir valores de uma linha na mensagem de erro | Provar com valor sintético e desligar, na entrega de privacidade financeira |
 | 5 | Uma cobrança localizada por operador para um pagamento já encerrado não segura uma compra nova até a rotina perguntar, em até um minuto | Limite conhecido: exige um erro humano anterior, e o dinheiro vira divergência, sem segundo período |
@@ -1001,7 +998,40 @@ nem abre dois períodos. O que está pronto e o que não está:
 | P0 completo | 67 / 116 (57,8%) | 67 / 117 (57,3%) | 67 / 118 (56,8%) |
 | Projeto completo | 67 / 127 (52,8%) | 67 / 128 (52,3%) | 67 / 129 (51,9%) |
 
-### 13.23 Parecer
+### 13.23 O que o resultado desconhecido mudou no backend (`R-19`)
+
+**A premissa registrada estava errada.** O risco dizia, por leitura de código, que uma falha durante o `COMMIT`
+respondia `503`, "nada foi alterado". Com a conexão cortada de verdade, a resposta era `500 platform.internal_error`,
+que não dizia nada sobre a gravação. E havia um segundo defeito, que ninguém tinha visto: uma conexão perdida
+**antes** do `COMMIT` também respondia `500`, quando é certo que nada foi gravado.
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| Código novo `500 platform.outcome_unknown`, só quando o `COMMIT` foi pedido e o banco não o recusou | É o único caso em que a aplicação não sabe. O `503` continua a prometer que nada mudou, e agora isso é provado | `JdbcTenantTransactionRunner`, `TransactionOutcomeUnknownException`, `GlobalProblemHandler` |
+| Conexão perdida antes do `COMMIT` responde `503` | Depois de perder a conexão, o Spring entrega a falha do rollback no lugar da original, e a borda não a reconhecia | `JdbcTenantTransactionRunner` |
+| O driver espera 15 s por uma resposta do banco (`socketTimeout`) | Uma conexão que emudecia prendia a requisição e uma vaga do pool até o TCP desistir | `application.yaml`, [STACK](architecture/STACK.md), seção 7.8 |
+| O que roda depois da transação não derruba a resposta | Uma métrica que falhasse transformaria em erro uma alteração já gravada | `AfterCommit` |
+
+As 16 operações de escrita da API do navegador (15 rotas; a contratação do PRO ainda não tem tela, `WEB-09`) foram
+exercitadas por HTTP com a conexão cortada antes e depois de o banco aplicar o `COMMIT`, e a repetição de cada uma foi
+conferida (`UnknownWriteOutcomeHttpIntegrationTest`). Só duas duplicam:
+criar projeto e criar tarefa, que não têm chave de idempotência nem versão. A interface procura o item antes de
+deixar repetir. Aceitar `Idempotency-Key` nas duas é extensão proposta, pendente de aprovação.
+
+As outras duas portas de entrada que gravam também foram cortadas:
+
+- **Login.** O registro da identidade se confirma comando a comando, fora do executor de tenant. Perdida a resposta, a
+  pessoa recebe `503` e entra de novo: a identidade é a mesma, e continua sendo uma só.
+- **Notificação do provedor.** Responde `500`, e nunca `204`: o provedor envia de novo, e a cobrança é anotada uma vez.
+
+**O que fica em aberto na compra.** Uma compra gravada sem resposta não é cobrada, nem na repetição. Um Pix se encerra
+sozinho em cerca de 32 minutos; um cartão segura novas compras da organização até um operador agir
+([pagamentos](architecture/PAYMENTS.md), seção 2.2). É o preço de nunca cobrar na dúvida, e já valia para a queda da
+aplicação no mesmo ponto.
+
+Nenhuma migration e nenhuma rota nova; no contrato OpenAPI, cada escrita ganhou o exemplo do código novo.
+
+### 13.24 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -1042,9 +1072,6 @@ do `PAY-06`, seção 13.17) foi integrado no PR 115 (merge `6e93829`), também c
 13.19) foi integrado no PR 117 (merge `b6a46f5`), também com os 10 check runs verdes
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-117)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
-novos), relato privado de vulnerabilidades, `FND-10` e a decisão sobre o risco `R-19` (falha no
-`COMMIT` respondida como `503`), que as telas do `WEB-04`, a de membros e as de projetos toleram
-(seções 13.6, 13.7 e 13.8), assim como a de tarefas. A correção no backend continua recomendada: criar
-um projeto ou uma tarefa não é uma operação de uso único, e nas duas o texto "nada foi alterado" pode
-levar a uma duplicata.
+novos), relato privado de vulnerabilidades e `FND-10`. O risco `R-19` foi corrigido (seção 13.23); fica
+para decisão se criar projeto e criar tarefa passam a aceitar `Idempotency-Key`.
 Travam pagamentos reais em sandbox, e só eles: `EXT-03`, `EXT-04` e `GOV-22`.

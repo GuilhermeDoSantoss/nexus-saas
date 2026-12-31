@@ -5,21 +5,21 @@ import java.net.URI;
 import org.springframework.http.HttpStatus;
 
 /**
- * Closed catalogue of problem types of the HTTP API (RFC 9457 {@code type}, {@code title} and
- * {@code status}).
+ * Catálogo fechado dos tipos de problema da API HTTP ({@code type}, {@code title} e {@code status}
+ * da RFC 9457).
  *
- * <p>A problem type says which class of problem occurred; the {@code code} extension says exactly
- * which situation. Clients are expected to branch on {@code code} and to use the type and title for
- * generic handling and display.
+ * <p>O tipo diz que classe de problema aconteceu; a extensão {@code code} diz exatamente qual
+ * situação. Espera-se que o cliente decida pelo {@code code} e use o tipo e o título para
+ * tratamento genérico e exibição.
  *
- * <p>The {@code type} is a relative URI reference ({@code /problems/<slug>}). The project owns no
- * public documentation host, and an invented absolute URL would either dangle or tie the contract
- * to a hosting choice. A relative reference is valid per RFC 9457 section 3.1.1, is identical in
- * every environment and becomes dereferenceable without changing the identifier once the
- * application serves the catalogue at that path.
+ * <p>O {@code type} é uma referência relativa ({@code /problems/<slug>}). O projeto não tem um
+ * endereço público de documentação, e uma URL absoluta inventada apontaria para lugar nenhum ou
+ * amarraria o contrato a uma hospedagem. A referência relativa é válida pela RFC 9457, seção 3.1.1,
+ * é idêntica em todo ambiente e passa a ser resolvível, sem mudar o identificador, quando a
+ * aplicação servir o catálogo naquele caminho.
  *
- * <p>Slugs, titles and statuses are public contract and are mirrored in {@code
- * docs/api/ERROR_CATALOG.md}; a test fails when the two diverge.
+ * <p>Slugs, títulos e status são contrato público e estão espelhados em {@code
+ * docs/api/ERROR_CATALOG.md}; um teste reprova quando os dois divergem.
  */
 enum ProblemType {
   BAD_REQUEST("bad-request", "Bad request", HttpStatus.BAD_REQUEST),
@@ -40,6 +40,7 @@ enum ProblemType {
       "business-rule-violation", "Business rule violation", HttpStatus.UNPROCESSABLE_CONTENT),
   TOO_MANY_REQUESTS("too-many-requests", "Too many requests", HttpStatus.TOO_MANY_REQUESTS),
   INTERNAL_ERROR("internal-error", "Internal server error", HttpStatus.INTERNAL_SERVER_ERROR),
+  OUTCOME_UNKNOWN("outcome-unknown", "Outcome unknown", HttpStatus.INTERNAL_SERVER_ERROR),
   SERVICE_UNAVAILABLE("service-unavailable", "Service unavailable", HttpStatus.SERVICE_UNAVAILABLE);
 
   private static final String TYPE_PREFIX = "/problems/";
@@ -55,8 +56,8 @@ enum ProblemType {
   }
 
   /**
-   * Problem type of a business failure. The switch is exhaustive on purpose: a new {@link
-   * ErrorCategory} does not compile until its HTTP meaning is decided here.
+   * Tipo de problema de uma falha de negócio. O {@code switch} é exaustivo de propósito: uma {@link
+   * ErrorCategory} nova não compila enquanto o significado HTTP dela não for decidido aqui.
    */
   static ProblemType of(ErrorCategory category) {
     return switch (category) {
