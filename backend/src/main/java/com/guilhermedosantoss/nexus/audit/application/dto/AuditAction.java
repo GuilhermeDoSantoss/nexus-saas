@@ -65,6 +65,10 @@ public enum AuditAction {
   // Chegou dinheiro que não compra nada: atrasado, de outro valor, ou de uma segunda compra
   // (GOV-39).
   PAYMENT_DIVERGENCE_DETECTED("payment.divergence_detected", "payment", IdentifierFormat.UUID),
+  // O provedor passou a mostrar recusado ou cancelado um pagamento que está confirmado aqui. O
+  // pagamento e o plano não mudam: uma pessoa apura o que aconteceu com o dinheiro.
+  PAYMENT_CONTRADICTION_DETECTED(
+      "payment.contradiction_detected", "payment", IdentifierFormat.UUID),
   // O que uma pessoa fez a respeito de um pagamento (PAY-06, GOV-39). Escritas pelos procedimentos
   // do operador no banco, com o operador da plataforma como ator, como as dos dois estados de uma
   // organização.
@@ -72,6 +76,8 @@ public enum AuditAction {
   PAYMENT_REFUND_RECORDED("payment.refund_recorded", "payment", IdentifierFormat.UUID),
   PAYMENT_CHARGEBACK_RECORDED("payment.chargeback_recorded", "payment", IdentifierFormat.UUID),
   PAYMENT_CHARGE_LOCATED("payment.charge_located", "payment", IdentifierFormat.UUID),
+  PAYMENT_CONTRADICTION_DISMISSED(
+      "payment.contradiction_dismissed", "payment", IdentifierFormat.UUID),
   // Sobre o plano e não sobre o dinheiro, então a trilha geral a mostra (FR-ENT-08): o recurso é o
   // período, e nunca o pagamento que o comprou.
   SUBSCRIPTION_ACTIVATED("subscription.activated", "subscription", IdentifierFormat.UUID),

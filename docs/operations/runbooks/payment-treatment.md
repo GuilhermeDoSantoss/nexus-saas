@@ -1,8 +1,8 @@
-# Runbook: tratar um pagamento (dinheiro que não confere, devolução, contestação, cobrança perdida)
+# Runbook: tratar um pagamento (dinheiro que não confere, pagamento que o provedor nega, devolução, contestação, cobrança perdida)
 
 > **Summary (EN):** What a person does about a payment that the platform cannot settle by itself
-> (`PAY-06`, `GOV-39`): money that did not fit its payment, a refund, a chargeback, and a card whose
-> answer was lost. Only a registered platform operator of the payments group acts, connected with
+> (`PAY-06`, `GOV-39`): money that did not fit its payment, a confirmed payment that the provider
+> now denies, a refund, a chargeback, and a card whose answer was lost. Only a registered platform operator of the payments group acts, connected with
 > **their own PostgreSQL login**, by calling versioned functions that write the record, the change
 > and the audit event in one transaction. **None of them moves money, confirms a payment or starts a
 > plan**: the money goes back at the provider, by hand, and this procedure records that it was done.
@@ -19,6 +19,7 @@ Relacionados: [pagamentos](../../architecture/PAYMENTS.md) (seção 4.6),
 | Sinal | O que fazer |
 |---|---|
 | Alerta `NexusPaymentDivergenceUntreated` | [Ver o que está esperando](#1-ver-o-que-está-esperando) e tratar cada divergência |
+| Alerta `NexusPaymentContradicted` | [Pagamento confirmado que o provedor passou a negar](#pagamento-confirmado-que-o-provedor-passou-a-negar) |
 | Alerta `NexusPaymentWithoutOutcome`, com um cartão sem referência de cobrança | [Cartão cuja resposta se perdeu](#cartão-cuja-resposta-se-perdeu) |
 | O provedor avisou de uma contestação, ou a equipe devolveu um pagamento confirmado | [Devolução ou contestação](#devolução-ou-contestação-de-um-pagamento-confirmado) |
 | O extrato do provedor mostra dinheiro de um pagamento que aqui está recusado, vencido ou cancelado | [Dinheiro que só aparece no provedor](#dinheiro-que-só-aparece-no-provedor) |
@@ -32,6 +33,7 @@ Não use para um pagamento em aberto **com** referência de cobrança: a aplica�
 |---|---|---|
 | Tratar uma divergência | O que foi feito do dinheiro | A divergência sai da lista. Se o pagamento só estava em aberto por causa dela, ele é encerrado e a organização volta a poder contratar |
 | Registrar devolução ou contestação | Que o dinheiro de um pagamento confirmado saiu | O pagamento continua confirmado, porque foi. O período do PRO que ele comprou, se ainda corre, é interrompido na hora: a organização volta ao limite do FREE, sem perder projetos nem dados |
+| Registrar que o pagamento contradito continua pago | Que o painel do provedor mostra o dinheiro lá | O pagamento sai da lista. Nada muda nele nem no PRO, que nunca deixaram de valer |
 | Informar qual é a cobrança | O identificador da cobrança no provedor, como o operador o encontrou | Nada, por si só: a aplicação pergunta ao provedor sobre ela em segundos, e só a resposta dele vale |
 | Encerrar um cartão que não foi cobrado | Que o provedor não mostra cobrança paga | O pagamento é encerrado e a organização volta a poder contratar |
 
@@ -79,6 +81,7 @@ select * from public.payments_to_treat();
 | `AMOUNT_MISMATCH` | O valor ou a moeda não são os da cobrança | [Tratar uma divergência](#tratar-uma-divergência) |
 | `ANOTHER_CHARGE` | Uma segunda cobrança da mesma contratação | [Tratar uma divergência](#tratar-uma-divergência): devolver a segunda, e não a do pagamento |
 | `DUPLICATE_PAYMENT` | Pagamento válido de quem já tinha o PRO em vigor | [Tratar uma divergência](#tratar-uma-divergência). Não registre como devolução: o plano em vigor é de outro pagamento |
+| `CONTRADICTED` | O provedor passou a mostrar recusado ou cancelado um pagamento que está confirmado aqui | [Pagamento confirmado que o provedor passou a negar](#pagamento-confirmado-que-o-provedor-passou-a-negar) |
 | `WITHOUT_OUTCOME` | Em aberto 15 minutos além do prazo | Se o mesmo pagamento também aparece com uma divergência, trate a divergência. Senão, ver o pagamento abaixo: `provider_reference` vazio em cartão é [resposta perdida](#cartão-cuja-resposta-se-perdeu); preenchido é o [outro runbook](payment-without-outcome.md) |
 
 Um pagamento, com o que é preciso para achá-lo no painel do provedor:
@@ -88,7 +91,8 @@ Um pagamento, com o que é preciso para achá-lo no painel do provedor:
 select * from public.payment_to_treat(:'organization_id', :'payment_id');
 ```
 
-Tudo o que se sabe dele, do mais antigo ao mais novo: situações, divergências e o que cada operador registrou:
+Tudo o que se sabe dele, do mais antigo ao mais novo: situações, divergências, contradições e o que cada operador
+registrou:
 
 <!-- runbook:history -->
 ```sql
@@ -110,6 +114,36 @@ select * from public.treat_payment_divergence(
 A saída diz o pagamento, a situação em que ele ficou e o instante. Se ele estava em aberto só por causa desse dinheiro
 (`AMOUNT_MISMATCH`), foi encerrado agora e aparece como `CANCELED`: avise a organização de que ela já pode contratar de
 novo. Um `LATE_PAYMENT` já estava encerrado antes, e nada muda para ela.
+
+## Pagamento confirmado que o provedor passou a negar
+
+A aplicação perguntou ao provedor sobre uma cobrança que está confirmada aqui, e ele respondeu que ela foi recusada
+(`DECLINED`) ou cancelada (`CANCELED`). Pode ser o dinheiro saindo, ou uma resposta antiga. A aplicação não tem como
+distinguir, e por isso não decide: **o pagamento continua confirmado e o PRO continua valendo até você registrar o que
+apurou.**
+
+1. Veja o que o provedor respondeu, no histórico do pagamento: `CONTRADICTION_DETECTED`, com a resposta em `detail`.
+2. Ache a cobrança no painel do provedor pela `provider_reference` do bloco `payment`.
+3. Registre o que o painel mostra:
+
+| No painel, a cobrança está | O que registrar | O que acontece com o PRO |
+|---|---|---|
+| Paga | O bloco abaixo | Nada |
+| Devolvida, pela equipe ou pelo provedor | [Devolução](#devolução-ou-contestação-de-um-pagamento-confirmado), `REFUND` | É interrompido na hora |
+| Tomada de volta pelo banco do pagador | [Contestação](#devolução-ou-contestação-de-um-pagamento-confirmado), `CHARGEBACK` | É interrompido na hora |
+| Recusada ou cancelada, sem sinal de que o dinheiro entrou | Nada ainda: abra um chamado no provedor | Continua valendo até haver resposta |
+
+<!-- runbook:dismiss-contradiction -->
+```sql
+select * from public.dismiss_payment_contradiction(
+  :'organization_id', :'payment_id', :'reference');
+```
+
+- **Só registre como pago o que o painel mostra pago.** O registro apaga o alerta, e ninguém mais será chamado por essa
+  resposta.
+- Se o provedor voltar a negar o pagamento depois do registro, é uma contradição nova: ela volta à lista, e o alerta
+  volta a disparar. Depois de uma devolução ou contestação registrada, não: o motivo já é conhecido.
+- O Proprietário não vê nada disso no histórico de pagamentos. Ele vê a devolução ou a contestação, se houver uma.
 
 ## Devolução ou contestação de um pagamento confirmado
 
@@ -234,6 +268,7 @@ Todo erro desfaz a transação inteira: nada muda.
 | `NXO02` | `the organization has no such payment` (ou `divergence`) | Os dois identificadores não são do mesmo registro | Copiar os dois da mesma linha da lista |
 | `NXO03` | `the divergence was already treated`, `the payment already has a REFUND` (ou `CHARGEBACK`) | Repetição | Nada a fazer: conferir o histórico |
 | `NXO03` | `the payment is ..., and only the money of a confirmed one can be reversed` | Devolução de um pagamento que não foi confirmado | Se há dinheiro dele, tratar a divergência. Se não há divergência, é [dinheiro que só aparece no provedor](#dinheiro-que-só-aparece-no-provedor) |
+| `NXO03` | `no contradiction of the payment waits for a person` | Já foi registrado, ou o provedor não negou este pagamento | Conferir o histórico |
 | `NXO03` | `the payment has another charge` | A cobrança informada não é a do pagamento | Copiar a `provider_reference` do bloco `payment` |
 | `NXO03` | `the charge of the payment is known, and the provider says how it ends` | Só se encerra um cartão sem referência de cobrança | [Pagamento sem desfecho](payment-without-outcome.md) |
 | `NXO03` | `a Pix ends by itself at its deadline`, `the payment is recent, and its answer may still arrive`, `the payment is ...` | O pagamento não pode ser encerrado por uma pessoa | Esperar, ou conferir a situação atual |
@@ -244,7 +279,8 @@ Todo erro desfaz a transação inteira: nada muda.
 ## Verificação
 
 - A linha sai da lista (`waiting`), e o histórico do pagamento mostra o ato com o seu `handle` e a referência.
-- `NexusPaymentDivergenceUntreated` apaga quando a última divergência é tratada.
+- `NexusPaymentDivergenceUntreated` apaga quando a última divergência é tratada, e `NexusPaymentContradicted`, quando
+  alguém registra o que apurou sobre o último pagamento contradito.
 - Depois de uma devolução ou contestação, a página **Plano** da organização mostra o FREE.
 
 ## Validação em runtime

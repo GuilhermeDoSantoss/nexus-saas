@@ -19,22 +19,22 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Runs the reconciliation of payments, one round after the other, inside the application ({@code
+ * Executa a reconciliação dos pagamentos, uma rodada depois da outra, dentro da aplicação ({@code
  * PAY-06}, GOV-40).
  *
- * <p><b>Nothing here prevents two rounds at the same time</b>, and nothing has to: with two
- * instances of the application, each payment is taken by one of them in the database ({@link
- * ReconcilePaymentUseCase}). Within an instance, a round begins when the previous one has ended.
+ * <p><b>Nada aqui impede duas rodadas ao mesmo tempo</b>, e nada precisa impedir: com duas
+ * instâncias da aplicação, cada pagamento é tomado por uma delas no banco ({@link
+ * ReconcilePaymentUseCase}). Dentro de uma instância, uma rodada começa quando a anterior terminou.
  *
- * <p><b>One payment never stops the others.</b> A failure is counted, reported with the identifier
- * of the payment, and the round goes on: the payment has a time to be asked about again, written
- * down before the provider was asked or because its check could not be taken. A failure to find the
- * payments ends the round, is reported by the framework, and leaves the round without success in
- * {@code tasks_scheduled_execution_seconds}, which the alert watches.
+ * <p><b>Um pagamento nunca para os outros.</b> Uma falha é contada, informada com o identificador
+ * do pagamento, e a rodada continua: o pagamento já tem uma hora para ser consultado de novo,
+ * gravada antes de o provedor ser consultado ou porque a vez dele não pôde ser tomada. Uma falha ao
+ * procurar os pagamentos encerra a rodada, é informada pelo framework e deixa a rodada sem sucesso
+ * em {@code tasks_scheduled_execution_seconds}, que é o que o alerta observa.
  *
- * <p>What is counted ({@code nexus_payments_checks_total}) is what each question changed. The
- * series exist from the start, at zero: a counter that is born with its first event is born without
- * a previous value to compare with, and that event would be missed.
+ * <p>O que é contado ({@code nexus_payments_checks_total}) é o que cada pergunta mudou. As séries
+ * existem desde o início, valendo zero: um contador que nasce com o primeiro evento nasce sem um
+ * valor anterior com que ser comparado, e esse evento se perderia.
  */
 @Component
 @ConditionalOnProperty(name = "nexus.payments.reconciliation.enabled", havingValue = "true")
@@ -65,7 +65,7 @@ class PaymentReconciliationJob {
     checks(FAILED);
   }
 
-  /** One round. The next one begins the configured interval after this one ends. */
+  /** Uma rodada. A próxima começa o intervalo configurado depois de esta terminar. */
   @Scheduled(fixedDelayString = "${nexus.payments.reconciliation.interval}")
   void round() {
     for (DuePayment due : findDuePayments.execute()) {
@@ -77,8 +77,8 @@ class PaymentReconciliationJob {
   }
 
   /**
-   * The application is closing: the payment being asked about is finished, and no other begins. The
-   * ones left are still due, for another instance or for the next start.
+   * A aplicação está encerrando: o pagamento que está sendo consultado termina, e nenhum outro
+   * começa. Os que sobram continuam vencidos, para outra instância ou para o próximo início.
    */
   @EventListener(ContextClosedEvent.class)
   void stop() {
@@ -103,8 +103,8 @@ class PaymentReconciliationJob {
     switch (outcome) {
       case ACTIVATED, CONFIRMED_WITHOUT_PERIOD, DIVERGENCE_RECORDED, CLOSED_UNPAID ->
           LOG.info("Payment {} reconciled: {}", payment, outcome);
-      // Reported already: a contradiction by the use case, before anything else could fail, and a
-      // provider that does not answer by the gateway.
+      // Já informados: a contradição por quem a registrou, na mesma transação que ouviu a resposta,
+      // e o provedor que não responde pelo gateway.
       case CONTRADICTED, NOT_KNOWN, UNCHANGED -> {}
     }
   }

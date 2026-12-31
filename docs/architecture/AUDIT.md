@@ -259,10 +259,12 @@ reexecuta esse teste sempre que este documento muda.
 | `payment.expired` | `payment` | UUID | `PAY-04` | Cobrança encerrada pelo provedor depois do prazo do Pix |
 | `payment.confirmed` | `payment` | UUID | `PAY-04` | Pagamento confirmado depois de o provedor ser consultado; autor `SYSTEM` |
 | `payment.divergence_detected` | `payment` | UUID | `PAY-04` | Dinheiro recebido que não corresponde ao que se esperava; uma vez por divergência, autor `SYSTEM` |
+| `payment.contradiction_detected` | `payment` | UUID | `PAY-06` | O provedor passou a mostrar recusado ou cancelado um pagamento confirmado aqui; uma vez por contradição que espera por alguém, autor `SYSTEM`; nem o pagamento nem o plano mudam por causa dela |
 | `payment.divergence_treated` | `payment` | UUID | `PAY-06` | O operador da plataforma registrou o que foi feito do dinheiro de uma divergência; ator é o identificador do operador; `correlation_id` é a referência da mudança |
 | `payment.refund_recorded` | `payment` | UUID | `PAY-06` | O operador registrou a devolução de um pagamento confirmado; mesmo formato |
 | `payment.chargeback_recorded` | `payment` | UUID | `PAY-06` | O operador registrou a contestação de um pagamento confirmado; mesmo formato |
 | `payment.charge_located` | `payment` | UUID | `PAY-06` | O operador informou qual é a cobrança de um pagamento cuja resposta se perdeu, ou que há algo novo na que ele já conhece; nunca a referência dela; mesmo formato |
+| `payment.contradiction_dismissed` | `payment` | UUID | `PAY-06` | O operador conferiu no provedor que o pagamento contradito continua pago; mesmo formato |
 | `subscription.activated` | `subscription` | UUID | `PAY-04` | Período do plano PRO iniciado; identificador do período, nunca o do pagamento; autor `SYSTEM` |
 | `subscription.expired` | `subscription` | UUID | `PAY-06` | Período do plano PRO encerrado no fim do prazo; identificador do período, nunca o do pagamento; autor `SYSTEM`; gravado uma vez, normalmente até um minuto depois do fim |
 | `subscription.suspended` | `subscription` | UUID | `PAY-06` | Período do plano PRO interrompido porque o dinheiro dele saiu; identificador do período, nunca o do pagamento nem o motivo; ator é o identificador do operador |

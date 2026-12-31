@@ -12,29 +12,29 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Platform operators who treat payments ({@code PAY-06}, {@code GOV-39}) as the treatment runbook
- * creates and uses them: registered by the administrator with the runbook's own block, and acting
- * with the runbook's blocks connected with their own login.
+ * Operadores da plataforma que tratam pagamentos ({@code PAY-06}, {@code GOV-39}), como o runbook
+ * de tratamento os cria e os usa: cadastrados pelo administrador com o próprio bloco do runbook, e
+ * agindo com os blocos do runbook, conectados com o próprio login.
  *
- * <p>Every act goes through the text of the runbook and not through a copy of its SQL, so a block
- * that stopped working fails the tests of what it does.
+ * <p>Todo ato passa pelo texto do runbook, e não por uma cópia do SQL dele: um bloco que deixou de
+ * funcionar falha os testes do que ele faz.
  */
 public final class PaymentOperators {
 
-  /** The runbook whose blocks this class runs. */
+  /** O runbook cujos blocos esta classe executa. */
   public static final OperatorRunbook RUNBOOK =
       new OperatorRunbook("docs/operations/runbooks/payment-treatment.md");
 
   private PaymentOperators() {}
 
-  /** An operator of the payments group. The answers are the columns of each row, as text. */
+  /** Um operador do grupo de pagamentos. As respostas são as colunas de cada linha, como texto. */
   public record PaymentOperator(Operator identity) {
 
     public PaymentOperator {
       Objects.requireNonNull(identity, "identity");
     }
 
-    /** What waits for a person, of every organization. */
+    /** O que espera por uma pessoa, de todas as organizações. */
     public List<String> waiting() throws SQLException {
       return run("waiting", Map.of());
     }
@@ -59,7 +59,7 @@ public final class PaymentOperators {
     }
 
     /**
-     * @param kind {@code REFUND} or {@code CHARGEBACK}
+     * @param kind {@code REFUND} ou {@code CHARGEBACK}
      */
     public List<String> reverse(TenantId tenant, PaymentId payment, String kind, String reference)
         throws SQLException {
@@ -101,7 +101,18 @@ public final class PaymentOperators {
               "reference", reference));
     }
 
-    /** A session of the operator, for a test that has to hold a transaction open. */
+    /** O provedor continua mostrando como pago o pagamento que tinha contradito. */
+    public List<String> dismissContradiction(TenantId tenant, PaymentId payment, String reference)
+        throws SQLException {
+      return run(
+          "dismiss-contradiction",
+          Map.of(
+              "organization_id", tenant.value(),
+              "payment_id", payment.value(),
+              "reference", reference));
+    }
+
+    /** Uma sessão do operador, para um teste que precisa manter uma transação aberta. */
     public Connection connect() throws SQLException {
       return DriverManager.getConnection(
           PostgresTestDatabase.shared().jdbcUrl(), identity.login(), identity.password());
@@ -116,12 +127,12 @@ public final class PaymentOperators {
     }
   }
 
-  /** Registers a new operator who only treats payments. */
+  /** Cadastra um operador novo que só trata pagamentos. */
   public static PaymentOperator register() throws SQLException {
     return new PaymentOperator(PlatformOperators.register(RUNBOOK));
   }
 
-  /** Lets somebody who is already an operator treat payments too, with the same login. */
+  /** Permite que alguém que já é operador trate pagamentos também, com o mesmo login. */
   public static PaymentOperator authorize(Operator operator) throws SQLException {
     RUNBOOK.query("authorize-operator", Map.of("handle", operator.handle()));
     return new PaymentOperator(operator);

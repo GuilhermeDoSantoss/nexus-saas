@@ -10,6 +10,7 @@ import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentStatus;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PixCode;
 import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PurchaseTerms;
+import com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence.AfterCommit;
 import com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence.LockWaitTimeouts;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
 import com.guilhermedosantoss.nexus.shared.domain.idempotency.IdempotencyKey;
@@ -19,6 +20,7 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -29,20 +31,24 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link PaymentStore} over {@code payments} ({@code PAY-02}), as the runtime role.
+ * {@link PaymentStore} sobre {@code payments} ({@code PAY-02}), com a role de runtime.
  *
- * <p>Every statement names the organization and runs under the {@code payments_tenant_isolation}
- * policy. The insert names only what was bought and how, so a payment is born {@code CREATED} at
- * version 0; the update writes only what the life of a charge changes. The version, the change time
- * and the history of statuses are written by the triggers of the table.
+ * <p>Todo comando nomeia a organização e roda sob a política {@code payments_tenant_isolation}. O
+ * insert nomeia só o que foi comprado e como, então um pagamento nasce {@code CREATED} na versão 0;
+ * o update grava só o que a vida de uma cobrança muda. A versão, a hora da mudança e o histórico de
+ * estados são escritos pelos triggers da tabela.
  *
- * <p>Plans, methods, statuses and providers are stored as the names of their constants. Renaming a
- * constant changes what is written and what can be read, and needs a migration of the stored rows
- * and of the constraint that lists them.
+ * <p>Planos, meios, estados e provedores são guardados pelos nomes das suas constantes. Renomear
+ * uma constante muda o que é gravado e o que pode ser lido, e exige uma migration das linhas
+ * guardadas e da restrição que as lista.
+ *
+ * <p>É daqui que sai a contagem de como os pagamentos terminam ({@link PaymentOutcomeMeters}): toda
+ * mudança de um pagamento feita pela aplicação passa por este {@code update}.
  */
 @Component
 final class JdbcPaymentStore implements PaymentStore {
@@ -52,9 +58,9 @@ final class JdbcPaymentStore implements PaymentStore {
           + " provider, provider_reference, payload_hash, pix_code, expires_at, confirmed_at,"
           + " created_at, updated_at, version";
 
-  // No conflict target: both the key and the open payment may be in the way, and a statement names
-  // at most one of them. Any other unique violation is impossible for a row that has a random
-  // identifier and no reference yet.
+  // Sem alvo para o conflito: tanto a chave quanto o pagamento aberto podem estar no caminho, e um
+  // comando nomeia no máximo um deles. Qualquer outra violação de unicidade é impossível para uma
+  // linha que tem um identificador aleatório e ainda não tem referência.
   private static final String INSERT =
       """
       insert into public.payments
@@ -73,14 +79,15 @@ final class JdbcPaymentStore implements PaymentStore {
 
   private static final String LOCK = FIND + " for update";
 
-  // Not now(), which is the start of the transaction (decision D1).
+  // E não now(), que é o início da transação (decisão D1).
   private static final String CLOCK = "select clock_timestamp()";
 
   private static final String FIND_BY_KEY =
       SELECT + " where tenant_id = :tenantId and idempotency_key = :key";
 
-  // The statuses come from the domain and are written into the statement, not bound: the partial
-  // index payments_one_open_per_organization only serves a condition that the planner can read.
+  // Os estados vêm do domínio e são escritos no comando, e não passados como parâmetro: o índice
+  // parcial payments_one_open_per_organization só serve a uma condição que o planejador consegue
+  // ler.
   private static final String FIND_OPEN =
       SELECT
           + " where tenant_id = :tenantId and status in ("
@@ -90,23 +97,32 @@ final class JdbcPaymentStore implements PaymentStore {
               .collect(Collectors.joining(", "))
           + ")";
 
+  // "before" é a mesma linha, como o comando a encontrou: é o que diz se foi esta mudança que
+  // encerrou o pagamento, sem uma consulta a mais. Ela não pode estar desatualizada, porque a
+  // versão exigida é a que quem chama leu: se outra transação mudou a linha nesse meio-tempo, a
+  // versão não confere e nada é gravado.
   private static final String UPDATE =
       """
       update public.payments
          set status = :status, provider_reference = :reference, expires_at = :expiresAt,
              confirmed_at = :confirmedAt,
              pix_code = case when :finished then null else coalesce(:pixCode, pix_code) end
+        from (select status as previous_status
+                from public.payments
+               where tenant_id = :tenantId and id = :id) before
        where tenant_id = :tenantId and id = :id and version = :version
-      returning\s\
+      returning previous_status,\s\
       """
           + COLUMNS;
 
   private final JdbcClient jdbc;
   private final TenantTransactionGuard guard;
+  private final PaymentOutcomeMeters outcomes;
 
-  JdbcPaymentStore(JdbcClient jdbc, TenantTransactionGuard guard) {
+  JdbcPaymentStore(JdbcClient jdbc, TenantTransactionGuard guard, PaymentOutcomeMeters outcomes) {
     this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
     this.guard = Objects.requireNonNull(guard, "guard");
+    this.outcomes = Objects.requireNonNull(outcomes, "outcomes");
   }
 
   @Override
@@ -116,7 +132,8 @@ final class JdbcPaymentStore implements PaymentStore {
       IdempotencyKey key,
       RequestFingerprint fingerprint) {
     if (created.status() != PaymentStatus.CREATED || created.providerReference().isPresent()) {
-      // The insert names neither column, so storing it would silently forget what is known.
+      // O insert não nomeia nenhuma das duas colunas, então guardá-lo esqueceria em silêncio o que
+      // já se sabe.
       throw new IllegalArgumentException("Only a payment that was just created is inserted");
     }
     guard.requireActive(created.tenantId());
@@ -154,8 +171,8 @@ final class JdbcPaymentStore implements PaymentStore {
   @Override
   public Optional<LockedPayment> lock(TenantId tenantId, PaymentId paymentId) {
     guard.requireActive(tenantId);
-    // The clock is read in a statement of its own, after the lock: inside the locking statement it
-    // could be computed before the wait.
+    // O relógio é lido em um comando próprio, depois do lock: dentro do comando que bloqueia, ele
+    // poderia ser calculado antes da espera.
     return waiting(
             jdbc.sql(LOCK).param("tenantId", tenantId.value()).param("id", paymentId.value()))
         .map(stored -> new LockedPayment(stored, now()));
@@ -184,7 +201,7 @@ final class JdbcPaymentStore implements PaymentStore {
   public Optional<StoredPayment> update(
       Payment changed, Optional<PixCode> learned, long readVersion) {
     guard.requireActive(changed.tenantId());
-    return waiting(
+    JdbcClient.StatementSpec update =
         jdbc.sql(UPDATE)
             .param("tenantId", changed.tenantId().value())
             .param("id", changed.id().value())
@@ -195,26 +212,53 @@ final class JdbcPaymentStore implements PaymentStore {
             .param("expiresAt", utc(changed.expiresAt()))
             .param("confirmedAt", utc(changed.confirmedAt()))
             .param("finished", changed.status().isTerminal())
-            .param("pixCode", learned.map(PixCode::value).orElse(null)));
+            .param("pixCode", learned.map(PixCode::value).orElse(null));
+    return waiting(update, JdbcPaymentStore::toUpdated).map(this::counted);
+  }
+
+  /** O que uma mudança gravou, e o estado em que ela encontrou o pagamento. */
+  private record Updated(PaymentStatus before, StoredPayment stored) {}
+
+  private static Updated toUpdated(ResultSet row, int number) throws SQLException {
+    return new Updated(
+        PaymentStatus.valueOf(row.getString("previous_status")), toStored(row, number));
   }
 
   /**
-   * The lock and both writes can wait for another transaction of the same payment or organization.
-   * The store does not bound the wait, but a caller that already did, by locking the usage counter
-   * first (ADR-006), must see the same transient failure here as in the other modules.
+   * Conta o desfecho, se foi esta mudança que o deu, e só depois do commit. Um pagamento já
+   * encerrado ainda pode mudar, quando a cobrança dele fica conhecida, e isso não é outro desfecho.
+   */
+  private StoredPayment counted(Updated updated) {
+    StoredPayment stored = updated.stored();
+    Payment payment = stored.payment();
+    if (!updated.before().isTerminal() && payment.status().isTerminal()) {
+      Duration untilTheOutcome = Duration.between(stored.createdAt(), stored.updatedAt());
+      AfterCommit.run(() -> outcomes.record(payment.method(), payment.status(), untilTheOutcome));
+    }
+    return stored;
+  }
+
+  /**
+   * O lock e as duas escritas podem esperar por outra transação do mesmo pagamento ou da mesma
+   * organização. O repositório não limita a espera, mas quem já a limitou, bloqueando antes o
+   * contador de uso (ADR-006), precisa ver aqui a mesma falha transitória dos outros módulos.
    */
   private static Optional<StoredPayment> waiting(JdbcClient.StatementSpec statement) {
+    return waiting(statement, JdbcPaymentStore::toStored);
+  }
+
+  private static <T> Optional<T> waiting(JdbcClient.StatementSpec statement, RowMapper<T> mapper) {
     try {
-      return statement.query(JdbcPaymentStore::toStored).optional();
+      return statement.query(mapper).optional();
     } catch (DataAccessException failure) {
       throw LockWaitTimeouts.asTransient(failure, "A payment of the organization");
     }
   }
 
   /**
-   * The columns already passed the constraints of the table, which repeat the invariants of the
-   * aggregate. The constructors check them again, so a row that no longer fits (a constant that was
-   * renamed, a constraint that was dropped) fails here instead of being read as something else.
+   * As colunas já passaram pelas restrições da tabela, que repetem as invariantes do aggregate. Os
+   * construtores as conferem de novo, para que uma linha que já não serve (uma constante renomeada,
+   * uma restrição removida) falhe aqui, em vez de ser lida como outra coisa.
    */
   private static StoredPayment toStored(ResultSet row, int number) throws SQLException {
     Payment payment =

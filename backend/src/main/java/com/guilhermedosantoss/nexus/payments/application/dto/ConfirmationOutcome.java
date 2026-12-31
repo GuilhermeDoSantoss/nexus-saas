@@ -1,38 +1,38 @@
 package com.guilhermedosantoss.nexus.payments.application.dto;
 
-/** What asking the provider about a payment changed here ({@code PAY-04}). */
+/** O que mudou aqui ao perguntar ao provedor sobre um pagamento ({@code PAY-04}). */
 public enum ConfirmationOutcome {
-  /** The payment is confirmed and the PRO period that it bought has begun. */
+  /** O pagamento está confirmado, e o período PRO que ele comprou começou. */
   ACTIVATED,
   /**
-   * The payment is confirmed, and bought nothing: the organization already had a period in force.
-   * The money is recorded as a divergence and has to go back ({@code GOV-39}).
+   * O pagamento está confirmado e não comprou nada: a organização já tinha um período em vigor. O
+   * dinheiro é registrado como divergência e precisa voltar ({@code GOV-39}).
    */
   CONFIRMED_WITHOUT_PERIOD,
-  /** Money arrived that does not settle the payment. Recorded now, for a person to treat. */
+  /** Chegou dinheiro que não quita o pagamento. Registrado agora, para uma pessoa tratar. */
   DIVERGENCE_RECORDED,
   /**
-   * No money will come: the provider shows it, or the time to pay a Pix is over and nothing shows
-   * it as paid. The payment is finished, and the plan is as is.
+   * Nenhum dinheiro virá: o provedor o mostra, ou o prazo para pagar um Pix acabou e nada o mostra
+   * pago. O pagamento terminou, e o plano fica como está.
    */
   CLOSED_UNPAID,
   /**
-   * There is an answer, and nothing new in it: the charge still waits, or what the provider shows
-   * was already recorded.
+   * Há uma resposta, e nada novo nela: a cobrança ainda espera, ou o que o provedor mostra já
+   * estava registrado.
    */
   UNCHANGED,
   /**
-   * There is no answer: the provider gave none, or there is nothing to ask it by, or it is still
-   * deciding a charge that nobody would look at again (a second one of the payment, or the one of a
-   * payment that already ended). What happened to the money is as unknown as before, and somebody
-   * has to ask again.
+   * Não há resposta: o provedor não deu nenhuma, ou não há por onde perguntar, ou ele ainda está
+   * decidindo uma cobrança para a qual ninguém mais olharia (uma segunda do pagamento, ou a de um
+   * pagamento que já terminou). O que aconteceu com o dinheiro continua tão desconhecido quanto
+   * antes, e alguém precisa perguntar de novo.
    */
   NOT_KNOWN,
   /**
-   * The provider shows as refused or canceled a payment that is confirmed here. It is either the
-   * answer to an older question or the money leaving, and the two cannot be told apart. Nothing
-   * changes and nothing is recorded: it is written to the log where it is found, because a reversal
-   * is treated by a person (ADR-012).
+   * O provedor mostra como recusado ou cancelado um pagamento que está confirmado aqui. Ou é a
+   * resposta a uma pergunta antiga, ou é o dinheiro saindo, e as duas não podem ser distinguidas. O
+   * pagamento e o plano não mudam; a contradição é registrada e gera um alerta até uma pessoa
+   * apurar (ADR-012). Uma que já esperava por alguém é {@link #UNCHANGED}.
    */
   CONTRADICTED
 }

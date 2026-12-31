@@ -32,6 +32,7 @@ import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentContradictionLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
@@ -123,6 +124,7 @@ class PaymentConfirmationIntegrationTest {
   @Autowired private PaymentStore store;
   @Autowired private NotifiedCharges announcements;
   @Autowired private PaymentDivergenceLog divergences;
+  @Autowired private PaymentContradictionLog contradictions;
   @Autowired private RecordAuditEventUseCase audit;
   @Autowired private CreateProjectUseCase createProject;
   @Autowired private TenantAccessResolver resolver;
@@ -794,6 +796,7 @@ class PaymentConfirmationIntegrationTest {
         transactions,
         store,
         divergences,
+        contradictions,
         // Como em produção, onde nenhum gateway é alcançado sem este em volta dele.
         Optional.of(new ObservedPaymentGateway(provider, new SimpleMeterRegistry())),
         planState,

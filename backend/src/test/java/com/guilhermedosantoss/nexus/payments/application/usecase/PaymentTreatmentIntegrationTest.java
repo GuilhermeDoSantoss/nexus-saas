@@ -533,6 +533,8 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
             "locate_payment_charge",
             List.of("gen_random_uuid()", "gen_random_uuid()", "'CHARGE-1'", "'PAG-0001'"),
             "close_uncharged_payment",
+            List.of("gen_random_uuid()", "gen_random_uuid()", "'PAG-0001'"),
+            "dismiss_payment_contradiction",
             List.of("gen_random_uuid()", "gen_random_uuid()", "'PAG-0001'"));
     try (Connection session = operator.connect()) {
       for (Map.Entry<String, List<String>> act : acts.entrySet()) {
@@ -675,6 +677,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
             () -> notYet.reverse(a, payment, "REFUND", REFERENCE),
             () -> notYet.locate(a, payment, "CHARGE-2", REFERENCE),
             () -> notYet.closeUncharged(a, payment, REFERENCE),
+            () -> notYet.dismissContradiction(a, payment, REFERENCE),
             () -> notYet.treat(a, UUID.randomUUID(), "MONEY_RETURNED", REFERENCE),
             () -> operator.identity().suspend(a.value(), "TERMS_VIOLATION", REFERENCE))) {
       assertRefused(act, "42501", "permission denied for function");
@@ -705,6 +708,7 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
               () -> nobody.reverse(a, payment, "REFUND", REFERENCE),
               () -> nobody.locate(a, payment, "CHARGE-2", REFERENCE),
               () -> nobody.closeUncharged(a, payment, REFERENCE),
+              () -> nobody.dismissContradiction(a, payment, REFERENCE),
               () -> nobody.treat(a, UUID.randomUUID(), "MONEY_RETURNED", REFERENCE))) {
         assertRefused(act, "NXO01");
       }
@@ -742,10 +746,13 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
           List.of(
               "select count(*) from public.payments",
               "select count(*) from public.payment_divergences",
+              "select count(*) from public.payment_contradictions",
               "select count(*) from public.payment_treatments",
               "select count(*) from public.subscriptions",
               "select count(*) from public.audit_events",
               "select lookup.untreated_divergences()",
+              "select lookup.untreated_contradictions()",
+              "select lookup.open_payments()",
               "set role nexus_payment_operations",
               "create temporary table payments (id uuid)")) {
         assertRefused(() -> execute(session, sql), "42501");
@@ -767,6 +774,8 @@ class PaymentTreatmentIntegrationTest extends PaymentJourney {
                   + " gen_random_uuid())",
               "select * from public.record_payment_reversal(gen_random_uuid(), gen_random_uuid(),"
                   + " 'REFUND', 'PAG-TEST-0001')",
+              "select * from public.dismiss_payment_contradiction(gen_random_uuid(),"
+                  + " gen_random_uuid(), 'PAG-TEST-0001')",
               "update public.payment_checks set located_charge = 'CHARGE-2', located_at = now()")) {
         assertRefused(() -> execute(runtime, sql), "42501");
       }

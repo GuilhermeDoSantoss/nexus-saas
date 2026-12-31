@@ -11,30 +11,38 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Reports what about payments waits for somebody to act ({@code PAY-06}), of the whole platform and
- * of no one in particular:
+ * Informa o que, nos pagamentos, espera por alguém ({@code PAY-06}), na plataforma inteira e sem
+ * dizer de quem é:
  *
  * <ul>
- *   <li>{@code nexus_payments_overdue}: payments without an outcome for longer than they should.
- *       Each one is an organization that cannot buy, and may be one that has already paid. A card
- *       whose answer was lost stays like this until a person finds out what happened;
- *   <li>{@code nexus_payments_divergences_untreated}: money that did not fit its payment and about
- *       which nobody recorded what was done. Each one is money of a customer that bought nothing.
+ *   <li>{@code nexus_payments_overdue}: pagamentos sem desfecho há mais tempo do que deveriam. Cada
+ *       um é uma organização que não consegue comprar, e que talvez já tenha pago. Um cartão cuja
+ *       resposta se perdeu fica assim até uma pessoa descobrir o que aconteceu;
+ *   <li>{@code nexus_payments_divergences_untreated}: dinheiro que não serviu ao pagamento e sobre
+ *       o qual ninguém registrou o que foi feito. Cada um é dinheiro de um cliente que não comprou
+ *       nada;
+ *   <li>{@code nexus_payments_contradictions_untreated}: pagamentos confirmados que o provedor
+ *       passou a negar e que ninguém apurou. Cada um é um PRO em vigor cujo dinheiro talvez não
+ *       esteja mais lá;
+ *   <li>{@code nexus_payments_open}: pagamentos que ainda não têm desfecho, vencidos ou não. É o
+ *       único que não pede ação: um Pix recém-criado está aberto, e isso é o esperado.
  * </ul>
  *
- * <p>These numbers are what calls that person. They are read from the payments, and not from what
- * the reconciliation did, so they also rise when it is not running, and they go down when, and only
- * when, the situation is over. With more than one instance each one reports the same number: an
- * alert takes the largest, and never the sum.
+ * <p>São esses números que chamam a pessoa. Eles são lidos dos pagamentos, e não do que a
+ * reconciliação fez: por isso também sobem quando ela não está rodando, e descem quando, e só
+ * quando, a situação termina. Com mais de uma instância, cada uma informa o mesmo número: um alerta
+ * usa o maior, e nunca a soma.
  *
- * <p>The database is asked each time the metrics are exported. When it cannot answer, the value is
- * not a number, never 0: 0 would claim that nobody is waiting.
+ * <p>O banco é consultado a cada vez que as métricas são exportadas. Quando ele não consegue
+ * responder, o valor é "não é um número", e nunca 0: 0 afirmaria que ninguém está esperando.
  */
 @Component
 final class PaymentsAwaitingAttentionGauges implements MeterBinder {
 
   static final String OVERDUE = "nexus.payments.overdue";
   static final String UNTREATED_DIVERGENCES = "nexus.payments.divergences.untreated";
+  static final String UNTREATED_CONTRADICTIONS = "nexus.payments.contradictions.untreated";
+  static final String OPEN = "nexus.payments.open";
 
   private static final Logger LOG = LoggerFactory.getLogger(PaymentsAwaitingAttentionGauges.class);
 
@@ -46,14 +54,31 @@ final class PaymentsAwaitingAttentionGauges implements MeterBinder {
 
   @Override
   public void bindTo(MeterRegistry registry) {
-    Gauge.builder(OVERDUE, this, gauges -> gauges.count("select lookup.overdue_payments()"))
-        .description("Payments without an outcome for longer than they should")
-        .register(registry);
-    Gauge.builder(
-            UNTREATED_DIVERGENCES,
-            this,
-            gauges -> gauges.count("select lookup.untreated_divergences()"))
-        .description("Money that did not fit its payment and that nobody treated yet")
+    gauge(
+        registry,
+        OVERDUE,
+        "Payments without an outcome for longer than they should",
+        "select lookup.overdue_payments()");
+    gauge(
+        registry,
+        UNTREATED_DIVERGENCES,
+        "Money that did not fit its payment and that nobody treated yet",
+        "select lookup.untreated_divergences()");
+    gauge(
+        registry,
+        UNTREATED_CONTRADICTIONS,
+        "Confirmed payments that the provider now denies and that nobody looked into yet",
+        "select lookup.untreated_contradictions()");
+    gauge(
+        registry,
+        OPEN,
+        "Payments that have no outcome yet, late or not",
+        "select lookup.open_payments()");
+  }
+
+  private void gauge(MeterRegistry registry, String name, String description, String question) {
+    Gauge.builder(name, this, gauges -> gauges.count(question))
+        .description(description)
         .register(registry);
   }
 
@@ -61,8 +86,8 @@ final class PaymentsAwaitingAttentionGauges implements MeterBinder {
     try {
       return jdbc.sql(question).query(Long.class).single();
     } catch (DataAccessException unavailable) {
-      // DEBUG: the exporter asks every 15 seconds, and the database being down is reported once by
-      // the health check and by the requests that fail.
+      // DEBUG: o exportador pergunta a cada 15 segundos, e o banco fora do ar já é informado uma
+      // vez pela verificação de saúde e pelas requisições que falham.
       LOG.debug("What waits for attention could not be counted", unavailable);
       return Double.NaN;
     }

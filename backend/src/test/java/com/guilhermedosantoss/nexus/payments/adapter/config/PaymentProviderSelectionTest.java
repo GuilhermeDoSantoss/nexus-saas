@@ -16,6 +16,7 @@ import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.Simulated
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentContradictionLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentHistoryQueries;
@@ -200,6 +201,7 @@ class PaymentProviderSelectionTest {
             LockMembershipRoleUseCase.class,
             PaymentStore.class,
             PaymentDivergenceLog.class,
+            PaymentContradictionLog.class,
             PaymentCheckQueue.class,
             NotifiedCharges.class,
             PaymentHistoryQueries.class,

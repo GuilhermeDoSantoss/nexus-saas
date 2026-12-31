@@ -22,6 +22,7 @@ import com.guilhermedosantoss.nexus.payments.application.dto.DuePayment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentContradictionLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
@@ -78,6 +79,7 @@ abstract class PaymentJourney {
   @Autowired PaymentCheckQueue checks;
   @Autowired NotifiedCharges announcements;
   @Autowired PaymentDivergenceLog divergences;
+  @Autowired PaymentContradictionLog contradictions;
   @Autowired RecordAuditEventUseCase audit;
   @Autowired TenantAccessResolver resolver;
   @Autowired StartFreePlanUseCase startFreePlan;
@@ -125,7 +127,14 @@ abstract class PaymentJourney {
     plans = new ProjectQuotaScenario(scenario, startFreePlan);
     confirmation =
         new DefaultConfirmPaymentUseCase(
-            transactions, store, divergences, Optional.of(provider), planState, activation, audit);
+            transactions,
+            store,
+            divergences,
+            contradictions,
+            Optional.of(provider),
+            planState,
+            activation,
+            audit);
     create = purchasing(confirmation);
     reconcile =
         new DefaultReconcilePaymentUseCase(

@@ -44,17 +44,17 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 
 /**
- * Adversarial isolation over the business tables that exist ({@code ISO-05}, the slice unblocked by
- * {@code ORG-02}): two organizations provisioned through the real use case, then every way the
- * runtime role could reach the other one, on a pool of exactly one connection so that every
- * transaction reuses the connection of the previous one.
+ * Isolamento sob ataque nas tabelas de negócio que existem ({@code ISO-05}, a parte liberada pelo
+ * {@code ORG-02}): duas organizações provisionadas pelo caso de uso real, e então todo caminho pelo
+ * qual a role de runtime poderia alcançar a outra, em um pool de exatamente uma conexão, para que
+ * cada transação reaproveite a conexão da anterior.
  *
- * <p>Tables covered: {@code tenants}, {@code memberships}, {@code subscriptions}, {@code usage},
- * {@code audit_events}, {@code provisioning_requests}, and since {@code PRJ-01} {@code projects}
- * and {@code project_members}, since {@code TSK-04} {@code tasks}, and since {@code PAY-02} {@code
- * payments}, {@code payment_status_changes} and {@code payment_divergences}, and since {@code
- * PAY-06} {@code payment_checks}, since {@code PAY-10} {@code payment_treatments}, and since {@code
- * PAY-05} {@code payment_notifications}.
+ * <p>Tabelas cobertas: {@code tenants}, {@code memberships}, {@code subscriptions}, {@code usage},
+ * {@code audit_events}, {@code provisioning_requests}; {@code projects} e {@code project_members}
+ * ({@code PRJ-01}); {@code tasks} ({@code TSK-04}); {@code payments}, {@code
+ * payment_status_changes} e {@code payment_divergences} ({@code PAY-02}); {@code payment_checks} e
+ * {@code payment_contradictions} ({@code PAY-06}); {@code payment_treatments} ({@code PAY-10}); e
+ * {@code payment_notifications} ({@code PAY-05}).
  */
 @IntegrationTest
 class BusinessTablesIsolationIntegrationTest {
@@ -71,7 +71,7 @@ class BusinessTablesIsolationIntegrationTest {
   private static AuthenticatedIdentity bruno;
   private static String keyOfAna;
 
-  /** Two people, each OWNER of one organization created by the provisioning use case. */
+  /** Duas pessoas, cada uma OWNER de uma organização criada pelo caso de uso de provisionamento. */
   @BeforeAll
   static void provisionTwoOrganizations(
       @Autowired DataSource migratedApplicationDatabase,
@@ -112,7 +112,10 @@ class BusinessTablesIsolationIntegrationTest {
     assertThat(visibleMemberships(b)).containsExactly(bruno.identityId().value());
   }
 
-  /** Reading B's rows by identifier from A's transaction finds nothing: the row does not exist. */
+  /**
+   * Ler as linhas de B pelo identificador, na transação de A, não encontra nada: a linha não
+   * existe.
+   */
   @Test
   void aCannotReadBByIdentifier() {
     assertThat(
@@ -138,8 +141,8 @@ class BusinessTablesIsolationIntegrationTest {
   }
 
   /**
-   * Associating anything with B from A's transaction is refused by the policy's WITH CHECK, in
-   * every table the runtime role may write.
+   * Associar qualquer coisa a B na transação de A é recusado pelo WITH CHECK da política, em toda
+   * tabela em que a role de runtime pode escrever.
    */
   @Test
   void aCannotAttachAnythingToB() {
@@ -190,12 +193,12 @@ class BusinessTablesIsolationIntegrationTest {
   }
 
   /**
-   * Projects ({@code PRJ-01} to {@code PRJ-03}, {@code ENT-02}): from A's transaction, B's
-   * projects, assignments and quota are invisible and unchangeable, even with the counter, name and
-   * description privileges; a project cannot be created in B; the columns that are not editable
-   * (status, creator, organization, version, dates) refuse any update; and the composite foreign
-   * keys refuse what the policy alone would not, a creator or member from B and a project of B
-   * attached to A. Without a context nothing is written.
+   * Projetos ({@code PRJ-01} a {@code PRJ-03}, {@code ENT-02}): na transação de A, os projetos, as
+   * atribuições e a quota de B são invisíveis e não podem ser mudados, nem com os privilégios sobre
+   * o contador, o nome e a descrição; um projeto não pode ser criado em B; as colunas que não são
+   * editáveis (situação, criador, organização, versão, datas) recusam qualquer alteração; e as
+   * chaves estrangeiras compostas recusam o que a política sozinha não recusaria: um criador ou
+   * membro de B e um projeto de B ligado a A. Sem contexto, nada é escrito.
    */
   @Test
   void aReachesNoneOfBsProjectsAndCannotMixThemWithItsOwn(
@@ -341,11 +344,12 @@ class BusinessTablesIsolationIntegrationTest {
   }
 
   /**
-   * Tasks ({@code TSK-04}): from A's transaction, B's tasks are invisible and unreachable by every
-   * privilege the runtime role has on {@code tasks}; the columns it may not write (organization,
-   * project, creator, version, dates) and {@code DELETE} are refused outright; an insert for B is
-   * refused by the policy; and A cannot point its own task at B's project, at a creator or an
-   * assignee from B. Every statement is constant with its identifiers bound as parameters.
+   * Tarefas ({@code TSK-04}): na transação de A, as tarefas de B são invisíveis e fora do alcance
+   * de todo privilégio que a role de runtime tem em {@code tasks}; as colunas que ela não pode
+   * escrever (organização, projeto, criador, versão, datas) e o {@code DELETE} são recusados de
+   * imediato; uma inserção para B é recusada pela política; e A não consegue apontar a própria
+   * tarefa para o projeto de B, nem para um criador ou responsável de B. Toda instrução é
+   * constante, com os identificadores passados como parâmetros.
    */
   @Test
   void aReachesNoneOfBsTasksAndCannotMixThemWithItsOwn(
@@ -450,10 +454,11 @@ class BusinessTablesIsolationIntegrationTest {
   }
 
   /**
-   * Payments ({@code PAY-02}): from A's transaction, B's payments are invisible and unreachable by
-   * every privilege the runtime role has on them; nothing can be written into B's payments, history
-   * or divergences; A cannot ask in the name of a person from B, nor record a divergence on B's
-   * payment as if it were its own; and an open payment of B does not get in the way of A's.
+   * Pagamentos ({@code PAY-02}): na transação de A, os pagamentos de B são invisíveis e fora do
+   * alcance de todo privilégio que a role de runtime tem neles; nada pode ser escrito nos
+   * pagamentos, no histórico ou nas divergências de B; A não consegue pedir em nome de uma pessoa
+   * de B, nem registrar uma divergência no pagamento de B como se fosse dela; e um pagamento em
+   * aberto de B não atrapalha o de A.
    */
   @Test
   void aReachesNoneOfBsPaymentsAndCannotMixThemWithItsOwn() {
@@ -518,8 +523,8 @@ class BusinessTablesIsolationIntegrationTest {
               runner.run(
                   a,
                   () -> {
-                    // A's own payment is finished first: the open one would be refused before the
-                    // reference to the person from B is looked at.
+                    // O pagamento da própria A é terminado antes: o que está em aberto seria
+                    // recusado antes de a referência à pessoa de B ser olhada.
                     runtime
                         .sql(
                             "update public.payments set status = 'CANCELED' where id = :paymentOfA")
@@ -537,10 +542,10 @@ class BusinessTablesIsolationIntegrationTest {
   }
 
   /**
-   * When the payments of B are asked about at the provider ({@code PAY-06}) is not A's to see or to
-   * decide: postponing a check would leave B waiting for what it has already paid. The one place
-   * where both appear is the lookup of the routine, which tells the two identifiers and nothing
-   * else.
+   * Quando os pagamentos de B são consultados no provedor ({@code PAY-06}) não é assunto de A, nem
+   * para ver nem para decidir: adiar uma consulta deixaria B esperando pelo que já pagou. O único
+   * lugar em que as duas aparecem é a consulta da rotina, que diz os dois identificadores e mais
+   * nada.
    */
   @Test
   void aNeitherSeesNorMovesTheChecksOfBsPayments() {
@@ -612,9 +617,9 @@ class BusinessTablesIsolationIntegrationTest {
   }
 
   /**
-   * What the provider announced about B's payments ({@code PAY-05}) is not A's to read, to answer
-   * or to add to: an announcement written into another organization would decide what is asked
-   * about its money. Nobody removes one, not even its own.
+   * O que o provedor anunciou sobre os pagamentos de B ({@code PAY-05}) não é de A: nem ler, nem
+   * responder, nem acrescentar. Um anúncio escrito em outra organização decidiria o que é
+   * perguntado sobre o dinheiro dela. Ninguém remove um, nem o próprio.
    */
   @Test
   void aReachesNothingOfWhatWasAnnouncedAboutThePaymentsOfB() throws SQLException {
@@ -680,10 +685,53 @@ class BusinessTablesIsolationIntegrationTest {
   }
 
   /**
-   * What happened to the money of B ({@code PAY-10}) is B's to know: from A's transaction its
-   * divergences and treatments are invisible, also when they are asked for by payment, and so are
-   * everybody's without a tenant context. What the organization is not told, the charge at the
-   * provider, the operator and the request, is refused even about A's own.
+   * O que o provedor passou a negar em B não é de A: ler, registrar em nome dela ou ligar um
+   * registro próprio a um pagamento dela. Uma contradição escrita em outra organização chamaria uma
+   * pessoa por um motivo que não existe. Ninguém remove nem altera uma, nem a própria.
+   */
+  @Test
+  void aReachesNothingOfWhatTheProviderDeniedInB() throws SQLException {
+    UUID paymentOfB = PaymentFixture.confirmed(b.tenantId(), Instant.now());
+    Map<String, Object> ids =
+        Map.of("a", a.tenantId().value(), "b", b.tenantId().value(), "paymentOfB", paymentOfB);
+    String insert =
+        "insert into public.payment_contradictions (tenant_id, id, payment_id, answer)"
+            + " values (%s, gen_random_uuid(), :paymentOfB, 'CANCELED')";
+    runner.run(b, () -> runtime.sql(insert.formatted(":b")).params(ids).update());
+    String denied =
+        "select payment_id from public.payment_contradictions where payment_id = :paymentOfB";
+
+    assertThat(runner.read(a, () -> runtime.sql(denied).params(ids).query(UUID.class).list()))
+        .isEmpty();
+    assertThat(runtime.sql(denied).params(ids).query(UUID.class).list())
+        .as("no tenant context, no rows")
+        .isEmpty();
+    Throwable inTheNameOfB =
+        catchThrowable(
+            () -> runner.run(a, () -> runtime.sql(insert.formatted(":b")).params(ids).update()));
+    assertThat(sqlState(inTheNameOfB)).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    Throwable dangling =
+        catchThrowable(
+            () -> runner.run(a, () -> runtime.sql(insert.formatted(":a")).params(ids).update()));
+    assertThat(sqlState(dangling)).isEqualTo(FOREIGN_KEY_VIOLATION);
+    for (String refused :
+        List.of(
+            "update public.payment_contradictions set answer = 'DECLINED'",
+            "delete from public.payment_contradictions",
+            "select answer from public.payment_contradictions")) {
+      Throwable failure =
+          catchThrowable(() -> runner.run(b, () -> runtime.sql(refused).query().listOfRows()));
+      assertThat(sqlState(failure)).as(refused).isEqualTo(INSUFFICIENT_PRIVILEGE);
+    }
+    assertThat(runner.read(b, () -> runtime.sql(denied).params(ids).query(UUID.class).list()))
+        .containsExactly(paymentOfB);
+  }
+
+  /**
+   * O que aconteceu com o dinheiro de B ({@code PAY-10}) só B pode saber: na transação de A, as
+   * divergências e os tratamentos dela são invisíveis, também quando pedidos pelo pagamento, e sem
+   * contexto de tenant os de todas são. O que a organização não fica sabendo, a cobrança no
+   * provedor, o operador e o pedido, é recusado até sobre os da própria A.
    */
   @Test
   void aReadsNothingOfWhatHappenedToTheMoneyOfB() throws SQLException {
@@ -752,7 +800,10 @@ class BusinessTablesIsolationIntegrationTest {
     return runtime.sql("select active_projects from public.usage").query(Integer.class).single();
   }
 
-  /** Changing or removing B's rows is impossible from A, and for most tables from anywhere. */
+  /**
+   * Mudar ou remover as linhas de B é impossível a partir de A e, na maioria das tabelas, de
+   * qualquer lugar.
+   */
   @Test
   void aCannotChangeOrRemoveBsRows() {
     for (String statement :
@@ -773,9 +824,9 @@ class BusinessTablesIsolationIntegrationTest {
   }
 
   /**
-   * Organization settings ({@code ORG-03}) let the runtime role change the name and version of an
-   * organization. From A's transaction the canonical policy hides B's row: the update changes zero
-   * rows and B keeps its name and version.
+   * As configurações da organização ({@code ORG-03}) deixam a role de runtime mudar o nome e a
+   * versão de uma organização. Na transação de A, a política canônica esconde a linha de B: a
+   * alteração muda zero linhas, e B mantém o nome e a versão.
    */
   @Test
   void aRenamesNoneOfBsOrganizationWithTheSettingsPrivilege() {
@@ -810,9 +861,10 @@ class BusinessTablesIsolationIntegrationTest {
   }
 
   /**
-   * Member administration ({@code ACC-02}) lets the runtime role change the role and status of a
-   * membership. That privilege never reaches B: from A's transaction the canonical policy hides B's
-   * rows, so an update aimed at them changes zero rows, and B's members keep their roles.
+   * A administração de membros ({@code ACC-02}) deixa a role de runtime mudar o papel e a situação
+   * de uma membership. Esse privilégio nunca alcança B: na transação de A, a política canônica
+   * esconde as linhas de B, então uma alteração dirigida a elas muda zero linhas, e os membros de B
+   * mantêm os papéis.
    */
   @Test
   void aChangesNoneOfBsMembershipsWithTheRoleAndStatusPrivilege() {
@@ -843,7 +895,9 @@ class BusinessTablesIsolationIntegrationTest {
         .isEqualTo(1);
   }
 
-  /** A → B → A on the same connection: no context, row or setting carries over. */
+  /**
+   * A → B → A na mesma conexão: nenhum contexto, linha ou configuração passa de uma para a outra.
+   */
   @Test
   void switchingOrganizationsOnTheSameConnectionLeavesNothingBehind() {
     for (int round = 0; round < 3; round++) {
@@ -861,7 +915,7 @@ class BusinessTablesIsolationIntegrationTest {
         .isZero();
   }
 
-  /** A transaction of A that fails leaves the connection clean for the next one. */
+  /** Uma transação de A que falha deixa a conexão limpa para a próxima. */
   @Test
   void aRolledBackTransactionDoesNotContaminateTheNext() {
     Throwable failure =
@@ -879,7 +933,7 @@ class BusinessTablesIsolationIntegrationTest {
         .isZero();
   }
 
-  /** The runtime role cannot switch Row-Level Security off or take another role. */
+  /** A role de runtime não consegue desligar o Row-Level Security nem assumir outra role. */
   @Test
   void theRuntimeRoleCannotStepAroundThePolicies() {
     Throwable rowSecurityOff =
@@ -920,8 +974,9 @@ class BusinessTablesIsolationIntegrationTest {
   }
 
   /**
-   * Identities get nothing they were not given: Bruno resolves his own organization and is told
-   * Ana's does not exist; the idempotency lookup tells him nothing about Ana's key.
+   * Identidades não recebem nada que não lhes foi dado: Bruno resolve a própria organização e fica
+   * sabendo que a de Ana não existe; a consulta de idempotência não lhe diz nada sobre a chave de
+   * Ana.
    */
   @Test
   void anIdentityReachesOnlyWhatItsMembershipsGrant(@Autowired TenantAccessResolver resolver) {

@@ -12,6 +12,7 @@ import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentComma
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentContradictionLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
@@ -44,19 +45,16 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 
 /**
- * Confirming a payment (PAY-04) with the real aggregate and recording stand-ins for the store, the
- * provider and the other modules: the order of the steps, that nothing is open while the provider
- * is asked, and what each answer does to a payment in each status. The transaction, the locks and
- * the concurrency are proven against PostgreSQL in {@code PaymentConfirmationIntegrationTest}.
+ * A confirmação de um pagamento (PAY-04) com o agregado real e com dublês que registram o que a
+ * loja, o provedor e os outros módulos receberam: a ordem dos passos, que nada fica aberto enquanto
+ * o provedor é consultado, e o que cada resposta faz com um pagamento em cada estado. A transação,
+ * os locks e a concorrência são provados no PostgreSQL em {@code
+ * PaymentConfirmationIntegrationTest}.
  */
-@ExtendWith(OutputCaptureExtension.class)
 class DefaultConfirmPaymentUseCaseTest {
 
   private static final TenantContext CONTEXT =
@@ -69,6 +67,7 @@ class DefaultConfirmPaymentUseCaseTest {
   private final List<String> events = new ArrayList<>();
   private final List<AuditRecord> audited = new ArrayList<>();
   private final List<Settlement.Divergent> divergences = new ArrayList<>();
+  private final List<PaymentContradictionLog.Answer> contradictions = new ArrayList<>();
   private final OnePaymentStore store = new OnePaymentStore();
   private ActivateSubscriptionCommand activated;
   private boolean freeToActivate = true;
@@ -81,9 +80,9 @@ class DefaultConfirmPaymentUseCaseTest {
   private final ConfirmPaymentUseCase confirm =
       useCase(Optional.of(new RecordingGateway(PaymentProvider.SIMULATED)));
 
-  // -------------------------------------------------------------------------------- the money came
+  // ----------------------------------------------------------------------------- o dinheiro chegou
 
-  /** Everything that the confirmation does is between one begin and one commit. */
+  /** Tudo o que a confirmação faz fica entre um só começo e um só commit. */
   @Test
   void theProviderIsAskedBetweenTheReadingAndTheOnlyTransactionThatWrites() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
@@ -106,7 +105,7 @@ class DefaultConfirmPaymentUseCaseTest {
             "commit");
   }
 
-  /** The instant is the one read under the lock, for the payment and for the period alike. */
+  /** O instante é o lido sob o lock, tanto para o pagamento quanto para o período. */
   @ParameterizedTest
   @EnumSource(PaymentMethod.class)
   void thePeriodIsWhatThePaymentBoughtFromTheInstantOfItsConfirmation(PaymentMethod method) {
@@ -123,7 +122,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(divergences).isEmpty();
   }
 
-  /** Nobody of the organization did any of this, whoever started it. */
+  /** Ninguém da organização fez nada disso, seja quem for que a tenha começado. */
   @Test
   void everyEventIsOfThePlatformAndOfThePayment() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
@@ -141,7 +140,7 @@ class DefaultConfirmPaymentUseCaseTest {
         });
   }
 
-  /** The Pix is open here past its deadline and was paid: the money is what counts. */
+  /** Aqui o Pix está em aberto depois do prazo e foi pago: o que conta é o dinheiro. */
   @Test
   void anOpenPixPaidAfterItsDeadlineIsConfirmed() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
@@ -151,7 +150,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(confirm()).isEqualTo(ConfirmationOutcome.ACTIVATED);
   }
 
-  /** The charge is in order; what does not fit is a second period (GOV-39). */
+  /** A cobrança está em ordem; o que não cabe é um segundo período (GOV-39). */
   @Test
   void aSecondPaymentIsConfirmedAndItsMoneyHasToGoBack() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
@@ -168,7 +167,7 @@ class DefaultConfirmPaymentUseCaseTest {
         .containsExactly("payment.confirmed", "payment.divergence_detected");
   }
 
-  /** The notification came before the answer to the creation, whose reference is known since. */
+  /** A notificação chegou antes da resposta à criação, cuja referência é conhecida desde então. */
   @Test
   void aPaymentHeardOfForTheFirstTimeGoesThroughProcessing() {
     given(PaymentMethod.CREDIT_CARD, PaymentStatus.CREATED);
@@ -179,7 +178,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(events).containsSubsequence("update PROCESSING", "update CONFIRMED", "activate");
   }
 
-  // ----------------------------------------------------------------------- money that does not fit
+  // ------------------------------------------------------------------------ dinheiro que não serve
 
   @ParameterizedTest
   @EnumSource(
@@ -233,7 +232,7 @@ class DefaultConfirmPaymentUseCaseTest {
         .containsExactly(DivergenceReason.ANOTHER_CHARGE);
   }
 
-  /** The provider shows the same money at every question. It is one event, not one for each. */
+  /** O provedor mostra o mesmo dinheiro a cada pergunta. É um evento só, e não um por pergunta. */
   @Test
   void theSameDivergenceIsAnEventOnlyOnce() {
     given(PaymentMethod.PIX, PaymentStatus.EXPIRED);
@@ -245,7 +244,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(auditedActions()).containsExactly("payment.divergence_detected");
   }
 
-  /** A reference bound to the wrong payment: it is not known whose money it is. */
+  /** Uma referência ligada ao pagamento errado: não se sabe de quem é o dinheiro. */
   @Test
   void moneyOfAnotherPaymentStopsEverything() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
@@ -259,7 +258,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(audited).isEmpty();
   }
 
-  // ---------------------------------------------------------------------------- no money will come
+  // ----------------------------------------------------------------------------- não virá dinheiro
 
   @ParameterizedTest
   @EnumSource(PaymentMethod.class)
@@ -274,7 +273,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(activated).isNull();
   }
 
-  /** The provider has one word for both. From the deadline on, it expired. */
+  /** O provedor tem uma palavra só para os dois casos. Do prazo em diante, expirou. */
   @Test
   void aChargeClosedByTheProviderIsCanceledUntilTheDeadlineAndExpiredFromItOn() {
     shown = canceled();
@@ -316,9 +315,9 @@ class DefaultConfirmPaymentUseCaseTest {
     }
   }
 
-  // ------------------------------------------------------------------------------ nothing is known
+  // ---------------------------------------------------------------------------------- nada se sabe
 
-  /** No approval, no refusal and no transaction: there is nothing to write. */
+  /** Nem aprovação, nem recusa, nem transação: não há o que gravar. */
   @Test
   void aChargeThatStillWaitsChangesNothing() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
@@ -329,7 +328,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(events).containsExactly("begin read", "find", "commit", "ask about CHARGE-1");
   }
 
-  /** Silence is not an answer: however late it is, the Pix may have been paid. */
+  /** Silêncio não é resposta: por mais tarde que seja, o Pix pode ter sido pago. */
   @Test
   void aProviderThatDoesNotAnswerChangesNothingEvenLongAfterTheDeadline() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
@@ -360,9 +359,9 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(events).doesNotContain("ask about CHARGE-1", "begin");
   }
 
-  // --------------------------------------------------------------------------- nobody paid the Pix
+  // --------------------------------------------------------------------------- ninguém pagou o Pix
 
-  /** The first instant at which a Pix that is not shown as paid is given as unpaid. */
+  /** O primeiro instante em que um Pix que não aparece como pago é dado como não pago. */
   private static final Instant UNPAID_FROM = DEADLINE.plus(Duration.ofMinutes(2));
 
   @ParameterizedTest
@@ -396,7 +395,7 @@ class DefaultConfirmPaymentUseCaseTest {
             "commit");
   }
 
-  /** The payer may have paid between the question and now, and the answer would not know it. */
+  /** Quem paga pode ter pago entre a pergunta e agora, e a resposta não saberia. */
   @Test
   void anAnswerToAQuestionAskedBeforeTheMarginExpiresNothing() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
@@ -409,7 +408,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(store.payment().status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
   }
 
-  /** The code to pay was in the answer that was lost, so nobody ever had it. */
+  /** O código para pagar estava na resposta que se perdeu, então ninguém chegou a tê-lo. */
   @Test
   void aPixThatNobodyCanAskAboutExpiresByTheClock() {
     for (PaymentStatus open : List.of(PaymentStatus.CREATED, PaymentStatus.PROCESSING)) {
@@ -433,7 +432,7 @@ class DefaultConfirmPaymentUseCaseTest {
     }
   }
 
-  /** Where nothing is sold any more, an old Pix must not hold the organization for ever. */
+  /** Onde nada mais é vendido, um Pix antigo não pode prender a organização para sempre. */
   @Test
   void aPixThatNobodyCanAskAboutExpiresWithoutAProviderToo() {
     givenWithoutReference(PaymentMethod.PIX, PaymentStatus.PROCESSING);
@@ -443,7 +442,7 @@ class DefaultConfirmPaymentUseCaseTest {
         .isEqualTo(ConfirmationOutcome.CLOSED_UNPAID);
   }
 
-  /** It may have been charged: only the provider or a person can tell (ADR-007, section 3). */
+  /** Pode ter sido cobrado: só o provedor ou uma pessoa sabe dizer (ADR-007, seção 3). */
   @ParameterizedTest
   @EnumSource(value = PaymentMethod.class, mode = EnumSource.Mode.EXCLUDE, names = "PIX")
   void noTimeEverClosesACard(PaymentMethod card) {
@@ -461,7 +460,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(events).doesNotContain("begin");
   }
 
-  /** The late answer to the creation brought what was missing: now there is what to ask. */
+  /** A resposta atrasada da criação trouxe o que faltava: agora há o que perguntar. */
   @Test
   void aReferenceLearnedWhileDecidingKeepsThePixOpen() {
     givenWithoutReference(PaymentMethod.PIX, PaymentStatus.PROCESSING);
@@ -487,7 +486,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(store.payment().status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
   }
 
-  /** The other answer was newer. Nothing is contradicted: ours only said "not yet". */
+  /** A outra resposta era mais nova. Nada é contradito: a nossa só dizia "ainda não". */
   @Test
   void aPixPaidWhileItWasBeingGivenAsUnpaidStaysPaid() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
@@ -501,7 +500,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(audited).isEmpty();
   }
 
-  /** A Pix that is over is still asked about, and "not paid" is the answer that ends the watch. */
+  /** Um Pix que terminou ainda é consultado, e "não pago" é a resposta que encerra a vigília. */
   @Test
   void aPixThatIsOverAndStillUnpaidStaysAsItEnded() {
     given(PaymentMethod.PIX, PaymentStatus.CANCELED);
@@ -521,9 +520,9 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(events).doesNotContain("ask about CHARGE-1");
   }
 
-  // ------------------------------------------------------------ the charge that a person located
+  // ----------------------------------------------------------- a cobrança que uma pessoa localizou
 
-  /** The provider says whose charge it is, and only then does the payment take it as its own. */
+  /** O provedor diz de quem é a cobrança, e só então o pagamento a assume como sua. */
   @Test
   void aLocatedChargeThatWasPaidForThePaymentConfirmsIt() {
     givenWithoutReference(PaymentMethod.CREDIT_CARD, PaymentStatus.CREATED);
@@ -549,7 +548,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(store.payment().providerReference()).contains(REFERENCE);
   }
 
-  /** It ended here without money, and there was some: the reference and the divergence are kept. */
+  /** Aqui terminou sem dinheiro, e havia algum: a referência e a divergência são guardadas. */
   @Test
   void aLocatedChargeOfAPaymentThatIsOverIsLateMoney() {
     for (PaymentStatus over : List.of(PaymentStatus.DECLINED, PaymentStatus.CANCELED)) {
@@ -567,7 +566,7 @@ class DefaultConfirmPaymentUseCaseTest {
     }
   }
 
-  /** The reference is of this payment, and the amount is not: both are facts. */
+  /** A referência é deste pagamento, e o valor não é: os dois são fatos. */
   @Test
   void aLocatedChargeOfAnotherAmountIsKeptAndConfirmsNothing() {
     givenWithoutReference(PaymentMethod.CREDIT_CARD, PaymentStatus.PROCESSING);
@@ -582,7 +581,7 @@ class DefaultConfirmPaymentUseCaseTest {
         .containsExactly(DivergenceReason.AMOUNT_MISMATCH);
   }
 
-  /** The provider says that the charge is of this payment, so the rest of the answer is too. */
+  /** O provedor diz que a cobrança é deste pagamento, então o resto da resposta também é. */
   @Test
   void aLocatedChargeWithoutMoneyIsTiedToThePaymentAndDecidesWhatIsStillOpen() {
     Map<PaymentStatus, ChargeObservation> endings =
@@ -611,7 +610,7 @@ class DefaultConfirmPaymentUseCaseTest {
             "payment.declined", "payment.canceled", "payment.declined", "payment.canceled");
   }
 
-  /** It is already over: the charge is worth knowing, and there is nothing left to decide. */
+  /** Já terminou: vale a pena conhecer a cobrança, e não resta nada a decidir. */
   @Test
   void aLocatedChargeWithoutMoneyOfAPaymentThatIsOverIsOnlyTied() {
     for (ChargeObservation says : List.of(pending(), declined(), canceled())) {
@@ -626,7 +625,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(audited).isEmpty();
   }
 
-  /** A typing mistake must not decide what happens to a customer who may have paid. */
+  /** Um erro de digitação não pode decidir o que acontece com um cliente que pode ter pago. */
   @Test
   void aLocatedChargeOfAnotherPaymentChangesNothing() {
     for (PaymentStatus status :
@@ -656,7 +655,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(events).doesNotContain("begin");
   }
 
-  /** Its time is over and nothing shows that it was paid, whoever said what about its charge. */
+  /** O prazo acabou e nada mostra que foi pago, seja lá o que alguém disse sobre a cobrança. */
   @Test
   void anOpenPixExpiresAlsoWhenTheLocatedChargeIsNotItsMoney() {
     List<ChargeObservation> answers = new ArrayList<>(ofAnotherPayment());
@@ -678,7 +677,7 @@ class DefaultConfirmPaymentUseCaseTest {
     }
   }
 
-  /** The payment has its charge, so what somebody typed is not even asked about. */
+  /** O pagamento já tem a cobrança dele, então nem se pergunta sobre a que alguém digitou. */
   @Test
   void aPaymentThatKnowsItsChargeIgnoresTheLocatedOne() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
@@ -691,8 +690,8 @@ class DefaultConfirmPaymentUseCaseTest {
   }
 
   /**
-   * The answer to the creation arrived late, with another charge. The payment keeps the first one
-   * that it learned, and the money of the other is a second charge of the same purchase.
+   * A resposta à criação chegou tarde, com outra cobrança. O pagamento fica com a primeira que
+   * conheceu, e o dinheiro da outra é uma segunda cobrança da mesma compra.
    */
   @Test
   void aChargeLearnedWhileTheLocatedOneWasAskedAboutIsKept() {
@@ -711,11 +710,11 @@ class DefaultConfirmPaymentUseCaseTest {
         .containsExactly(DivergenceReason.ANOTHER_CHARGE);
   }
 
-  // ------------------------------------------------------- the charge that the provider announced
+  // ------------------------------------------------------------ a cobrança que o provedor anunciou
 
   private static final ProviderReference ANNOUNCED = new ProviderReference("ANNOUNCED-1");
 
-  /** The answer to the creation was lost, and the notification is what brings the charge. */
+  /** A resposta à criação se perdeu, e é a notificação que traz a cobrança. */
   @Test
   void anAnnouncedChargeIsTheOneAskedAboutAndConfirmsThePaymentThatDidNotKnowIt() {
     givenWithoutReference(PaymentMethod.CREDIT_CARD, PaymentStatus.CREATED);
@@ -728,7 +727,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(store.payment().providerReference()).contains(ANNOUNCED);
   }
 
-  /** Nothing else asks about a confirmed payment, and the provider would not speak for nothing. */
+  /** Nada mais pergunta sobre um pagamento confirmado, e o provedor não falaria à toa. */
   @Test
   void aConfirmedPaymentIsAskedAboutWhenItsOwnChargeIsAnnounced() {
     Map<ChargeObservation, ConfirmationOutcome> outcomes =
@@ -743,6 +742,7 @@ class DefaultConfirmPaymentUseCaseTest {
             ConfirmationOutcome.NOT_KNOWN);
     outcomes.forEach((says, outcome) -> {
       given(PaymentMethod.PIX, PaymentStatus.CONFIRMED);
+      contradictions.clear();
       shown = says;
 
       assertThat(confirmAnnounced(REFERENCE)).as(says.toString()).isEqualTo(outcome);
@@ -754,10 +754,11 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(store.payment().status()).isEqualTo(PaymentStatus.CONFIRMED);
     assertThat(activated).isNull();
     assertThat(divergences).isEmpty();
-    assertThat(audited).isEmpty();
+    assertThat(auditedActions())
+        .containsExactly("payment.contradiction_detected", "payment.contradiction_detected");
   }
 
-  /** The creation was repeated and the provider made two charges. The money of both is real. */
+  /** A criação foi repetida e o provedor fez duas cobranças. O dinheiro das duas é real. */
   @ParameterizedTest
   @EnumSource(value = PaymentStatus.class, mode = EnumSource.Mode.EXCLUDE, names = "CREATED")
   void theMoneyOfASecondChargeIsADivergenceWhateverThePaymentIs(PaymentStatus status) {
@@ -774,7 +775,7 @@ class DefaultConfirmPaymentUseCaseTest {
         .containsExactly(DivergenceReason.ANOTHER_CHARGE);
   }
 
-  /** What became of it says nothing about the payment, which follows its own charge. */
+  /** O que foi feito dela não diz nada sobre o pagamento, que segue a própria cobrança. */
   @Test
   void aSecondChargeWithoutMoneyDecidesNothing() {
     for (PaymentStatus status : List.of(PaymentStatus.AWAITING_PAYMENT, PaymentStatus.CONFIRMED)) {
@@ -792,7 +793,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(audited).isEmpty();
   }
 
-  /** It may still be paid, and nothing else would look at it again. */
+  /** Ela ainda pode ser paga, e nada mais voltaria a olhar para ela. */
   @Test
   void aSecondChargeThatStillWaitsHasNoAnswerYet() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
@@ -806,7 +807,7 @@ class DefaultConfirmPaymentUseCaseTest {
         .isEqualTo(PaymentStatus.AWAITING_PAYMENT);
   }
 
-  /** The provider just said that something happened: giving the Pix as unpaid would be a guess. */
+  /** O provedor acabou de dizer que algo aconteceu: dar o Pix como não pago seria adivinhar. */
   @Test
   void anAnnouncedChargeWithoutAnAnswerNeverExpiresThePix() {
     shown = new ChargeObservation.Unknown();
@@ -824,9 +825,9 @@ class DefaultConfirmPaymentUseCaseTest {
   }
 
   /**
-   * The same when it is the payment itself that is asked about: a charge that the provider
-   * announced and did not answer about may be the one that nobody here knows. What a person located
-   * is still asked about, and its money counts.
+   * O mesmo quando a consulta é sobre o próprio pagamento: uma cobrança que o provedor anunciou e
+   * sobre a qual não respondeu pode ser a que ninguém aqui conhece. A que uma pessoa localizou
+   * continua sendo consultada, e o dinheiro dela conta.
    */
   @Test
   void aPixThatMayHaveAnotherChargeIsNotGivenAsUnpaidByTheClock() {
@@ -851,7 +852,7 @@ class DefaultConfirmPaymentUseCaseTest {
         .isEqualTo(ConfirmationOutcome.ACTIVATED);
   }
 
-  /** Nobody else would look at it again, and the message says that something is happening. */
+  /** Ninguém mais voltaria a olhar para ela, e a mensagem diz que algo está acontecendo. */
   @ParameterizedTest
   @EnumSource(
       value = PaymentStatus.class,
@@ -871,7 +872,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(audited).isEmpty();
   }
 
-  /** The message named our payment, and the provider does not confirm it: nothing follows. */
+  /** A mensagem citou o nosso pagamento, e o provedor não o confirma: nada acontece. */
   @Test
   void anAnnouncedChargeOfAnotherPaymentChangesNothing() {
     for (PaymentStatus status :
@@ -890,7 +891,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(events).doesNotContain("begin");
   }
 
-  /** Its own charge, announced, answers exactly like in any other check. */
+  /** A própria cobrança, anunciada, responde exatamente como em qualquer outra consulta. */
   @Test
   void theOwnChargeOfAnOpenPixAnnouncedAsUnpaidExpiresAfterTheMargin() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
@@ -902,9 +903,9 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(store.payment().status()).isEqualTo(PaymentStatus.EXPIRED);
   }
 
-  // ------------------------------------------------------------- the payment moved in the meantime
+  // ------------------------------------------------------------ o pagamento mudou nesse meio-tempo
 
-  /** What decides is the payment under the lock, and not the one that was read before asking. */
+  /** O que decide é o pagamento sob o lock, e não o que foi lido antes da pergunta. */
   @Test
   void aPaymentConfirmedWhileTheProviderAnsweredIsNotConfirmedAgain() {
     given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
@@ -917,30 +918,77 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(audited).isEmpty();
   }
 
-  /** An older answer, or the money leaving: nobody knows which, so it is said and not decided. */
-  @Test
-  void aRefusalOfAConfirmedPaymentIsReportedAndNothingChanges(CapturedOutput output) {
-    for (ChargeObservation leaving : List.of(declined(), canceled())) {
-      given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
-      lockedAt = DEADLINE.plusSeconds(1);
-      shown = leaving;
-      whileAsking = () -> store.put(at(PaymentMethod.PIX, PaymentStatus.CONFIRMED));
+  /**
+   * Uma resposta antiga, ou o dinheiro saindo: ninguém sabe qual das duas, então isso é registrado
+   * e não decidido. O registro e o evento estão na mesma transação que bloqueou o pagamento, e o
+   * pagamento e o plano ficam como estão.
+   */
+  @ParameterizedTest
+  @EnumSource(PaymentContradictionLog.Answer.class)
+  void aRefusalOfAConfirmedPaymentIsRecordedAndNothingChanges(
+      PaymentContradictionLog.Answer answer) {
+    given(PaymentMethod.PIX, PaymentStatus.AWAITING_PAYMENT);
+    lockedAt = DEADLINE.plusSeconds(1);
+    shown =
+        switch (answer) {
+          case DECLINED -> declined();
+          case CANCELED -> canceled();
+        };
+    whileAsking = () -> store.put(at(PaymentMethod.PIX, PaymentStatus.CONFIRMED));
 
-      assertThat(confirm()).isEqualTo(ConfirmationOutcome.CONTRADICTED);
+    assertThat(confirm()).isEqualTo(ConfirmationOutcome.CONTRADICTED);
 
-      assertThat(store.payment().status()).isEqualTo(PaymentStatus.CONFIRMED);
-      assertThat(audited).isEmpty();
-    }
-    assertThat(
-            output.getAll().lines().filter(line -> line.contains(store.payment().id().toString())))
-        .hasSize(2)
-        .allSatisfy(line ->
-            assertThat(line)
-                .contains(" WARN ")
-                .contains("is confirmed here and refused or canceled at the provider"));
+    assertThat(contradictions).containsExactly(answer);
+    assertThat(events)
+        .endsWith(
+            "begin",
+            "lock plan state",
+            "lock payment",
+            "contradicted " + answer,
+            "audit payment.contradiction_detected",
+            "commit");
+    assertThat(audited)
+        .singleElement()
+        .satisfies(event -> {
+          assertThat(event.bySystem()).isTrue();
+          assertThat(event.resourceId()).isEqualTo(store.payment().id().toString());
+        });
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.CONFIRMED);
+    assertThat(activated).isNull();
   }
 
-  /** Whichever step fails, the caller hears of it and the transaction does not commit. */
+  /** O provedor diz o mesmo toda vez que é consultado, e uma pessoa já foi chamada. */
+  @Test
+  void aContradictionThatAlreadyWaitsForSomebodyIsNotAnotherEvent() {
+    given(PaymentMethod.CREDIT_CARD, PaymentStatus.CONFIRMED);
+    shown = canceled();
+    assertThat(confirmAnnounced(REFERENCE)).isEqualTo(ConfirmationOutcome.CONTRADICTED);
+    audited.clear();
+
+    assertThat(confirmAnnounced(REFERENCE)).isEqualTo(ConfirmationOutcome.UNCHANGED);
+
+    assertThat(audited).isEmpty();
+    assertThat(store.payment().status()).isEqualTo(PaymentStatus.CONFIRMED);
+  }
+
+  /**
+   * Só a cobrança do próprio pagamento o contradiz. Uma segunda, recusada ou cancelada, não diz
+   * nada sobre o dinheiro que o confirmou.
+   */
+  @Test
+  void aSecondChargeThatWasRefusedDoesNotContradictTheConfirmedPayment() {
+    for (ChargeObservation refused : List.of(declined(), canceled())) {
+      given(PaymentMethod.PIX, PaymentStatus.CONFIRMED);
+      shown = refused;
+
+      assertThat(confirmAnnounced(ANNOUNCED)).isEqualTo(ConfirmationOutcome.UNCHANGED);
+    }
+
+    assertThat(contradictions).isEmpty();
+    assertThat(audited).isEmpty();
+  }
+
+  /** Seja qual for o passo que falha, quem chamou fica sabendo e a transação não é confirmada. */
   @Test
   void aFailureOfTheActivationOrOfTheTrailReachesTheCaller() {
     IllegalStateException failure = new IllegalStateException("synthetic failure");
@@ -965,8 +1013,9 @@ class DefaultConfirmPaymentUseCaseTest {
   }
 
   /**
-   * The payment is locked, so nobody else can change it: a change that finds another version is a
-   * defect of this application. It must never go on as if the confirmation had been stored.
+   * O pagamento está bloqueado, então ninguém mais pode mudá-lo: uma mudança que encontra outra
+   * versão é um defeito desta aplicação. Ela nunca pode seguir como se a confirmação tivesse sido
+   * gravada.
    */
   @Test
   void aChangeThatWasNotStoredStopsEverything() {
@@ -981,7 +1030,7 @@ class DefaultConfirmPaymentUseCaseTest {
     assertThat(audited).isEmpty();
   }
 
-  // --------------------------------------------------------------------------------- the stand-ins
+  // ------------------------------------------------------------------------------------- os dublês
 
   private ConfirmationOutcome confirm() {
     return confirm.execute(command());
@@ -1024,7 +1073,7 @@ class DefaultConfirmPaymentUseCaseTest {
     return new ChargeObservation.Canceled(store.id);
   }
 
-  /** Every answer that says something, about a charge that turns out to be of another payment. */
+  /** Toda resposta que diz alguma coisa, sobre uma cobrança que se revela de outro pagamento. */
   private static List<ChargeObservation> ofAnotherPayment() {
     PaymentId another = PaymentId.generate();
     return List.of(
@@ -1050,18 +1099,18 @@ class DefaultConfirmPaymentUseCaseTest {
     store.put(at(method, status));
   }
 
-  /** The answer to the creation was lost, and nobody knows the charge. */
+  /** A resposta à criação se perdeu, e ninguém conhece a cobrança. */
   private void givenWithoutReference(PaymentMethod method, PaymentStatus status) {
     store.put(payment(method, status, Optional.empty()));
   }
 
-  /** The database's clock, before the provider is asked and under the lock. */
+  /** O relógio do banco, antes de o provedor ser consultado e sob o lock. */
   private void itIs(Instant now) {
     readAt = now;
     lockedAt = now;
   }
 
-  /** The payment of this test, always with the same identifier. */
+  /** O pagamento deste teste, sempre com o mesmo identificador. */
   private Payment at(PaymentMethod method, PaymentStatus status) {
     return payment(method, status, Optional.of(REFERENCE));
   }
@@ -1109,6 +1158,12 @@ class DefaultConfirmPaymentUseCaseTest {
         (tenant, divergence) -> {
           assertThat(tenant).isEqualTo(CONTEXT.tenantId());
           return !divergences.contains(divergence) && divergences.add(divergence);
+        },
+        (tenant, payment, answer) -> {
+          assertThat(tenant).isEqualTo(CONTEXT.tenantId());
+          assertThat(payment).isEqualTo(store.payment().id());
+          events.add("contradicted " + answer);
+          return contradictions.isEmpty() && contradictions.add(answer);
         },
         gateway,
         context -> {
@@ -1172,7 +1227,7 @@ class DefaultConfirmPaymentUseCaseTest {
     }
   }
 
-  /** One payment, whose version moves with every change. */
+  /** Um pagamento, cuja versão avança a cada mudança. */
   private final class OnePaymentStore implements PaymentStore {
 
     private final PaymentId id = PaymentId.generate();
