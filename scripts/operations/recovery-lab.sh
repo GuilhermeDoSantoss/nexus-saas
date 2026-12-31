@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 #
-# Disposable recovery exercise of the Nexus database (VAL-03): source, backup, independent target,
-# restore, verification, application start, failure scenarios and timings.
+# Exercício descartável de recuperação do banco do Nexus (VAL-03): origem, backup, destino
+# independente, restauração, verificação, subida da aplicação, cenários de falha e tempos.
 #
-# Usage:
-#   scripts/operations/recovery-lab.sh <application image> <backup directory outside the repository>
+# Uso:
+#   scripts/operations/recovery-lab.sh <imagem da aplicação> <pasta de backup fora do repositório>
 #
-# Everything runs in its own Docker network with its own containers (nexus-recovery-*), its own
-# random passwords (generated here, never printed) and its own ports on 127.0.0.1 (15432 source,
-# 15433 target, 15434 unprovisioned target, 18080 application). The development environment, its
-# volume and its .env are never touched. Containers and the network are removed on exit, even on
-# failure; the backup files stay in the directory given, outside the repository.
+# Tudo roda numa rede própria do Docker, com containers próprios (nexus-recovery-*), senhas
+# aleatórias próprias (geradas aqui, nunca impressas) e portas próprias em 127.0.0.1 (15432 origem,
+# 15433 destino, 15434 destino sem provisionamento, 18080 aplicação). O ambiente de desenvolvimento,
+# o volume e o .env dele nunca são tocados. Os containers e a rede são removidos na saída, mesmo em
+# falha; os arquivos de backup ficam na pasta indicada, fora do repositório.
 #
-# The data is synthetic: two identities and two organizations written through the runtime role
-# into the real tables: identities, tenants, memberships, and what provisioning adds (plan period,
-# usage counter, audit event, idempotency record), plus projects, tasks, a suspension and payments.
-# Tables that do not exist yet are not exercised;
-# their checks join the verification when the capabilities exist.
+# Os dados são sintéticos: duas identidades e duas organizações gravadas pela role de runtime nas
+# tabelas de verdade: identidades, organizações, memberships e o que o provisionamento acrescenta
+# (período do plano, contador de uso, evento de auditoria, registro de idempotência), mais projetos,
+# tarefas, uma suspensão e pagamentos. Tabela que ainda não existe não é exercitada; as conferências
+# dela entram na verificação quando a capacidade existir.
 
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=lib/postgres-tools.sh
@@ -27,7 +27,7 @@ backup_root=$(safe_output_dir "${2:?usage: recovery-lab.sh <application image> <
 network=nexus-recovery-lab
 source_port=15432 target_port=15433 bare_port=15434 app_port=18080
 image=$(postgres_tools_image)
-# Copies made below for the failure scenarios hold the same data as the backup.
+# As cópias feitas abaixo para os cenários de falha têm os mesmos dados do backup.
 umask 077
 
 secret() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
@@ -49,8 +49,9 @@ results=()
 record() { results+=("$1"); log "RESULT $1"; }
 elapsed() { echo $(($(date +%s) - $1)); }
 
-# start_database <name> <port> <provisioned: yes|no>: the same image, settings and provisioning
-# script as the development environment; "no" gives a bare cluster for the refusal scenario.
+# start_database <nome> <porta> <provisionado: yes|no>: a mesma imagem, as mesmas configurações e o
+# mesmo script de provisionamento do ambiente de desenvolvimento; "no" dá um cluster vazio para o
+# cenário da recusa.
 start_database() {
   local mounts=()
   [ "$3" = yes ] && mounts=(-v "$REPOSITORY_ROOT/infra/postgres/init:/docker-entrypoint-initdb.d:ro")
@@ -69,8 +70,8 @@ start_database() {
   die "database $1 did not start"
 }
 
-# The migration job (GOV-36), as Compose runs it: the same image with the job's entry point, the
-# migration credential only, run to completion before the application. Prints what it applied.
+# O job de migração (GOV-36), como o Compose o executa: a mesma imagem com o ponto de entrada do
+# job, só com a credencial de migração, até o fim e antes da aplicação. Imprime o que aplicou.
 migrate() {
   docker run --rm --network "$network" \
     -e NEXUS_DB_URL="jdbc:postgresql://$1:5432/nexus" -e NEXUS_DB_MIGRATOR_PASSWORD \
@@ -78,14 +79,15 @@ migrate() {
     --entrypoint java "$app_image" \
     -cp application.jar com.guilhermedosantoss.nexus.bootstrap.migration.DatabaseMigrationJob
 }
-# start_application <database container>: the real image, after the migration job; it refuses to
-# start on a schema behind its code. The identity provider is not needed to start (keys are
-# fetched lazily). Both routines are off (PAY-06): the reconciliation would move the next check of
-# the payments on the restored database, which is compared with the backup again further on, and the
-# record of the plans that ended would write into it on the day that the source has one to record.
+# start_application <container do banco>: a imagem de verdade, depois do job de migração; ela se
+# recusa a subir com o schema atrás do código. O provedor de identidade não é preciso para subir (as
+# chaves são buscadas só quando fazem falta). As duas rotinas ficam desligadas (PAY-06): a
+# reconciliação moveria a próxima pergunta dos pagamentos no banco restaurado, que volta a ser
+# comparado com o backup mais adiante, e o registro dos planos que terminaram escreveria nele no dia
+# em que a origem tivesse um para registrar.
 start_application() {
   docker rm -f nexus-recovery-app >/dev/null 2>&1 || true
-  # The runtime credential only: the application never holds the migration credential.
+  # Só a credencial de runtime: a aplicação nunca tem a de migração.
   docker run -d --name nexus-recovery-app --network "$network" -p "127.0.0.1:$app_port:8080" \
     -e NEXUS_DB_URL="jdbc:postgresql://$1:5432/nexus" \
     -e NEXUS_DB_APP_PASSWORD \
@@ -133,10 +135,10 @@ for n in 1 2; do
                        insert into public.tenants (id, slug, name)
                        values ('$tenant', 'synthetic-org-$n', 'Organização Sintética $n'); commit;" >/dev/null
 done
-# Memberships (ORG-06), also written by the runtime role inside each organization's transaction:
-# person 1 is OWNER of organization 1 and VIEWER of organization 2, person 2 is MEMBER of
-# organization 1. One person in two organizations is what the membership lookup must still
-# resolve after the restore.
+# Memberships (ORG-06), também gravadas pela role de runtime dentro da transação de cada
+# organização: a pessoa 1 é OWNER da organização 1 e VIEWER da 2; a pessoa 2 é MEMBER da 1. Uma
+# pessoa em duas organizações é o que a consulta de memberships ainda precisa resolver depois da
+# restauração.
 member() { # member <organization n> <person n> <role>
   local org person
   org=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-$1'")
@@ -148,9 +150,9 @@ member() { # member <organization n> <person n> <role>
 member 1 1 OWNER
 member 2 1 VIEWER
 member 1 2 MEMBER
-# What provisioning writes besides the organization and its OWNER (ORG-02, ENT-01, AUD-01): the
-# idempotency record, the FREE baseline, the usage counter and the audit event, written by the
-# runtime role inside each organization's transaction, exactly as the use case writes them.
+# O que o provisionamento grava além da organização e do OWNER dela (ORG-02, ENT-01, AUD-01): o
+# registro de idempotência, a base FREE, o contador de uso e o evento de auditoria, gravados pela
+# role de runtime dentro da transação de cada organização, exatamente como o caso de uso os grava.
 provisioned() { # provisioned <organization n> <creator n>
   local org person
   org=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-$1'")
@@ -170,10 +172,10 @@ provisioned() { # provisioned <organization n> <creator n>
 }
 provisioned 1 1
 provisioned 2 2
-# Projects (PRJ-01, ENT-02): what one creation writes, by the runtime role in one organization's
-# transaction: the counter advanced, the project, the creator's assignment and the audit event.
-# Organization 1 gets two projects, created by its OWNER, and organization 2 none, so the restore has
-# to bring back different counters per organization, each matching its own active projects.
+# Projetos (PRJ-01, ENT-02): o que uma criação grava, pela role de runtime na transação de uma
+# organização: o contador avançado, o projeto, a participação de quem criou e o evento de auditoria.
+# A organização 1 ganha dois projetos, criados pelo OWNER, e a 2 nenhum, então a restauração precisa
+# trazer de volta contadores diferentes por organização, cada um igual aos projetos ativos dela.
 project() { # project <organization n> <creator n> <project n>
   local org person id
   org=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-$1'")
@@ -193,11 +195,11 @@ project() { # project <organization n> <creator n> <project n>
 }
 project 1 1 1
 project 1 1 2
-# Tasks (TSK-01 to TSK-03), as the runtime role in organization 1: an open task of the active
-# project held by its creator, a finished one, and an open one of the project archived next, so the
-# restore brings back statuses, an assignee that must still be a participant, and a task of an
-# archived project. The database stamps version and dates; status is set by an update, as the
-# application does.
+# Tarefas (TSK-01 a TSK-03), como a role de runtime na organização 1: uma aberta do projeto ativo,
+# com quem a criou; uma concluída; e uma aberta do projeto arquivado em seguida. Assim a restauração
+# traz de volta situações, um responsável que ainda precisa ser participante e a tarefa de um
+# projeto arquivado. O banco carimba a versão e as datas; a situação é mudada por um update, como a
+# aplicação faz.
 task() { # task <project n> <title> <status>
   local org person project id
   org=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-1'")
@@ -217,9 +219,9 @@ task() { # task <project n> <title> <status>
 task 1 'Tarefa Sintética aberta' IN_PROGRESS
 task 1 'Tarefa Sintética concluída' DONE
 task 2 'Tarefa Sintética do arquivado' TODO
-# Archiving (PRJ-04), as the runtime role in one transaction: the status (the database stamps when),
-# one slot back on the counter, and the audit event. The restore must bring back an archived project
-# whose counter still equals the active projects.
+# O arquivamento (PRJ-04), como a role de runtime numa transação só: a situação (o banco carimba
+# quando), uma vaga devolvida ao contador e o evento de auditoria. A restauração precisa trazer de
+# volta um projeto arquivado com o contador ainda igual aos projetos ativos.
 org1=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-1'")
 archived=$(as_admin $source_port "select id from public.projects where tenant_id = '$org1' and name = 'Projeto Sintético 2'")
 creator=$(as_admin $source_port "select id from public.identities where subject = 'synthetic-person-1'")
@@ -231,13 +233,14 @@ as_app $source_port "begin; select set_config('app.tenant_id', '$org1', true);
                        (tenant_id, id, actor_identity_id, action, resource_type, resource_id)
                      values ('$org1', gen_random_uuid(), '$creator', 'project.archived', 'project', '$archived');
                      commit;" >/dev/null
-# Payments (PAY-02, PAY-04, PAY-06), as the runtime role in organization 1, for what a restore must
-# not lose: a Pix whose PRO period already ended, one that was paid, with the PRO period in force and
-# money of a second charge recorded as a divergence and a third one that the provider announced and has
-# not been asked about yet (PAY-05), and one still waiting for its payer. The events of
-# the confirmation and of the end have no identity: the platform did it. The simulated provider is
-# named, so nothing here looks like a real charge.
-# The database writes the history of all of them; no statement below mentions it.
+# Pagamentos (PAY-02, PAY-04, PAY-06), como a role de runtime na organização 1, pelo que uma
+# restauração não pode perder: um Pix cujo período do PRO já terminou; um que foi pago, com o
+# período em vigor, o dinheiro de uma segunda cobrança registrado como divergência, uma terceira que
+# o provedor anunciou e sobre a qual ainda não se perguntou (PAY-05), e a resposta em que ele passou
+# a negar o pagamento, à espera de uma pessoa; e um que ainda espera quem vai pagar. Os eventos da
+# confirmação e do fim não têm identidade: foi a plataforma. O provedor simulado é citado pelo nome,
+# para nada aqui parecer uma cobrança de verdade. O banco escreve o histórico de todos; nenhuma
+# instrução abaixo o menciona.
 payment() { # payment <reference> <changes made after the charge was created>
   local id
   id=$(as_admin $source_port "select gen_random_uuid()")
@@ -255,8 +258,8 @@ payment() { # payment <reference> <changes made after the charge was created>
                        $(printf '%s' "$2" | sed "s/PAYMENT_ID/$id/g")
                        commit;" >/dev/null
 }
-# The PRO period that organization 1 had before (PAY-06): it ended, and the platform recorded that in
-# the audit trail. The restore must bring the mark and the event back together.
+# O período do PRO que a organização 1 teve antes (PAY-06): ele terminou, e a plataforma registrou
+# isso na trilha de auditoria. A restauração precisa trazer de volta a marca e o evento juntos.
 payment SIMULATED-CHARGE-0 "update public.payments
                                set status = 'CONFIRMED', confirmed_at = now(), pix_code = null
                              where tenant_id = '$org1' and id = 'PAYMENT_ID';
@@ -287,14 +290,17 @@ payment SIMULATED-CHARGE-1 "update public.payments
                                     4990, 'BRL', 'ANOTHER_CHARGE');
                             insert into public.payment_notifications
                               (tenant_id, payment_id, provider_reference)
-                            values ('$org1', 'PAYMENT_ID', 'SIMULATED-CHARGE-4');"
+                            values ('$org1', 'PAYMENT_ID', 'SIMULATED-CHARGE-4');
+                            insert into public.payment_contradictions
+                              (tenant_id, id, payment_id, answer)
+                            values ('$org1', gen_random_uuid(), 'PAYMENT_ID', 'CANCELED');"
 payment SIMULATED-CHARGE-3 ""
-# Suspension (ORG-04, GOV-35), by the operator procedure, the way the runbook runs it: an operator
-# is registered with an individual role in nexus_platform_operator, and the change runs with that role
-# as the session's user (the administrator switches the session authorization instead of logging in
-# with a password, so no credential exists in this script). Organization 2 is suspended with a reason,
-# a history row and an audit event. The restore must bring it back suspended, with its history and
-# trail, and the procedure must still work on the target.
+# A suspensão (ORG-04, GOV-35), pelo procedimento do operador, do jeito que o runbook a executa: um
+# operador é registrado com uma role individual em nexus_platform_operator, e a mudança roda com
+# essa role como usuário da sessão (o administrador troca a autorização da sessão em vez de entrar
+# com uma senha, então não existe credencial neste script). A organização 2 é suspensa com um
+# motivo, uma linha de histórico e um evento de auditoria. A restauração precisa trazê-la suspensa,
+# com o histórico e a trilha, e o procedimento precisa continuar funcionando no destino.
 as_admin $source_port "create role recovery_lab_operator nologin in role nexus_platform_operator" >/dev/null
 as_admin $source_port "insert into public.platform_operators (id, handle, db_login)
                        values (gen_random_uuid(), 'recovery-lab-operator', 'recovery_lab_operator')" >/dev/null
@@ -302,9 +308,9 @@ org2=$(as_admin $source_port "select id from public.tenants where slug = 'synthe
 as_admin $source_port "set session authorization recovery_lab_operator;
                        select status from public.change_organization_status(
                          '$org2', 'SUSPENDED', 'CUSTOMER_REQUEST', 'RECOVERY-LAB-0001')" >/dev/null
-# The money of the second charge is treated by an operator of payments (PAY-06), with a login of the
-# other group: the restore must bring the record back with its audit event, and the procedure must
-# still work on the target.
+# O dinheiro da segunda cobrança é tratado por um operador de pagamentos (PAY-06), com um login do
+# outro grupo: a restauração precisa trazer o registro de volta com o evento de auditoria dele, e o
+# procedimento precisa continuar funcionando no destino.
 as_admin $source_port "create role recovery_lab_payments nologin in role nexus_payment_operator" >/dev/null
 as_admin $source_port "insert into public.platform_operators (id, handle, db_login)
                        values (gen_random_uuid(), 'recovery-lab-payments', 'recovery_lab_payments')" >/dev/null
@@ -314,7 +320,7 @@ as_admin $source_port "set session authorization recovery_lab_payments;
                               public.treat_payment_divergence(w.organization_id, w.divergence_id,
                                 'MONEY_RETURNED', 'RECOVERY-LAB-0002') t
                         where w.reason = 'ANOTHER_CHARGE'" >/dev/null
-record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.projects") projects, $(as_admin $source_port "select count(*) from public.tasks") tasks, $(as_admin $source_port "select count(*) from public.subscriptions") plan periods, $(as_admin $source_port "select count(*) from public.payments") payments, $(as_admin $source_port "select count(*) from public.payment_status_changes") changes of their status, $(as_admin $source_port "select count(*) from public.payment_divergences") financial divergence(s), $(as_admin $source_port "select count(*) from public.payment_treatments") treated by an operator, $(as_admin $source_port "select count(*) from public.payment_notifications") charge(s) announced by the provider, $(as_admin $source_port "select count(*) from public.audit_events") audit events, $(as_admin $source_port "select count(*) from public.provisioning_requests") idempotency records, $(as_admin $source_port "select count(*) from public.tenants where status = 'SUSPENDED'") suspended organization(s), $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
+record "source state: $(as_admin $source_port "select count(*) from public.identities") identities, $(as_admin $source_port "select count(*) from public.tenants") organizations, $(as_admin $source_port "select count(*) from public.memberships") memberships, $(as_admin $source_port "select count(*) from public.projects") projects, $(as_admin $source_port "select count(*) from public.tasks") tasks, $(as_admin $source_port "select count(*) from public.subscriptions") plan periods, $(as_admin $source_port "select count(*) from public.payments") payments, $(as_admin $source_port "select count(*) from public.payment_status_changes") changes of their status, $(as_admin $source_port "select count(*) from public.payment_divergences") financial divergence(s), $(as_admin $source_port "select count(*) from public.payment_treatments") treated by an operator, $(as_admin $source_port "select count(*) from public.payment_notifications") charge(s) announced by the provider, $(as_admin $source_port "select count(*) from public.payment_contradictions") denial(s) of a confirmed payment, $(as_admin $source_port "select count(*) from public.audit_events") audit events, $(as_admin $source_port "select count(*) from public.provisioning_requests") idempotency records, $(as_admin $source_port "select count(*) from public.tenants where status = 'SUSPENDED'") suspended organization(s), $(as_admin $source_port "select count(*) from public.databasechangelog") changesets"
 
 log "== 6-8. Backup and integrity"
 t=$(date +%s)
@@ -322,8 +328,8 @@ dump=$(PGPASSWORD="$POSTGRES_SUPERUSER_PASSWORD" "$OPERATIONS_DIR/backup-postgre
   --host 127.0.0.1 --port $source_port --database nexus --user postgres --output-dir "$backup_root")
 record "backup: $(elapsed "$t") s end to end, $(file_bytes "$dump") bytes, checksum and table of contents verified"
 base=$(basename "$dump" .dump)
-# A write after the backup: the restore must NOT contain it. This is the recovery point made
-# visible: a logical backup holds the database as it was when the dump started, nothing later.
+# Uma gravação depois do backup: a restauração NÃO pode contê-la. É o ponto de recuperação tornado
+# visível: um backup lógico tem o banco como ele estava quando o dump começou, e nada de depois.
 late=$(as_admin $source_port "select gen_random_uuid()")
 as_app $source_port "begin; select set_config('app.tenant_id', '$late', true);
                      insert into public.tenants (id, slug, name)
@@ -338,8 +344,8 @@ restore() { # restore <port> <backup file> [confirm]: exit status of the restore
     --host 127.0.0.1 --port "$1" --database nexus --user postgres \
     --confirm-target "${3:-nexus@127.0.0.1:$1}"
 }
-# refused <description> <cause> <command...>: the command must fail, and say so for that cause. A
-# script that breaks also fails, and would pass for a refusal if only the exit status were judged.
+# refused <descrição> <causa> <comando...>: o comando precisa falhar, e dizer que foi por aquela
+# causa. Um script que quebra também falha, e passaria por recusa se só o código de saída valesse.
 refused() {
   local output
   if output=$("${@:3}" 2>&1); then
@@ -357,9 +363,9 @@ verify() {
     --backup "$dump" --host 127.0.0.1 --port $target_port --database nexus --user postgres
 }
 
-# Every check of the exercise that did not behave as required: a refusal that did not happen or a
-# verification that failed. Counted, shown in the summary and turned into the exit status, so the
-# exercise cannot report success while one of its checks failed.
+# Toda conferência do exercício que não se comportou como devia: uma recusa que não aconteceu ou uma
+# verificação que reprovou. São contadas, mostradas no resumo e transformadas no código de saída,
+# para o exercício nunca anunciar sucesso com uma conferência reprovada.
 lab_failures=0
 
 log "== Failure scenarios (before the real restore, against the same empty target)"
@@ -374,8 +380,8 @@ for ext in manifest catalog data; do cp "$backup_root/$base.$ext" "$backup_root/
 (cd "$backup_root" && sha256_write "$base-truncated.dump" >"$base-truncated.sha256")
 refused "truncated backup with a matching checksum (interrupted copy)" \
   "not a usable backup" restore $target_port "$backup_root/$base-truncated.dump"
-# Cut inside the data section: the table of contents still reads, so the restore starts, writes,
-# and fails on the missing data. The single transaction must leave the target empty.
+# Cortado dentro da seção de dados: o índice do arquivo ainda pode ser lido, então a restauração
+# começa, grava e falha pelos dados que faltam. A transação única precisa deixar o destino vazio.
 head -c "$(($(file_bytes "$dump") * 97 / 100))" "$dump" >"$backup_root/$base-cut-in-data.dump"
 for ext in manifest catalog data; do cp "$backup_root/$base.$ext" "$backup_root/$base-cut-in-data.$ext"; done
 (cd "$backup_root" && sha256_write "$base-cut-in-data.dump" >"$base-cut-in-data.sha256")
@@ -423,39 +429,42 @@ as_admin $target_port "grant select on public.identities to nexus_app" >/dev/nul
 refused "verification of a restore where the runtime role can read identities" \
   "the runtime role can read identities directly" verify
 as_admin $target_port "revoke select on public.identities from nexus_app" >/dev/null
-# A disabled trigger would silently lift the append-only protection of the audit trail (AUD-01).
+# Um trigger desligado retiraria em silêncio a proteção da trilha de auditoria contra mudança
+# (AUD-01).
 as_admin $target_port "alter table public.audit_events disable trigger audit_events_reject_update_delete" >/dev/null
 refused "verification of a restore where the audit trail trigger is disabled" \
   "audit_events_reject_update_delete" verify
 as_admin $target_port "alter table public.audit_events enable trigger audit_events_reject_update_delete" >/dev/null
-# A payment whose history was lost: the status is there and nothing explains it (PAY-02). The guard is
-# lifted only to injure the data, and put back before the verification, so the data alone is judged.
+# Um pagamento cujo histórico se perdeu: a situação está lá e nada a explica (PAY-02). A proteção só
+# é suspensa para estragar os dados, e volta antes da verificação, para só os dados serem julgados.
 as_admin $target_port "alter table public.payment_status_changes disable trigger payment_status_changes_reject_direct_write;
                        create table public.lab_kept as select * from public.payment_status_changes where to_status = 'CONFIRMED';
                        delete from public.payment_status_changes where to_status = 'CONFIRMED';
                        alter table public.payment_status_changes enable trigger payment_status_changes_reject_direct_write" >/dev/null
-# The data fingerprint refuses this too, so the answer of the payment check itself is required.
+# A impressão dos dados também recusa isto, então a resposta da própria conferência dos pagamentos é
+# exigida.
 refused "verification of a restore that lost part of the history of a payment" \
   "that their history does not explain" verify
 as_admin $target_port "alter table public.payment_status_changes disable trigger payment_status_changes_reject_direct_write;
                        insert into public.payment_status_changes select * from public.lab_kept;
                        drop table public.lab_kept;
                        alter table public.payment_status_changes enable trigger payment_status_changes_reject_direct_write" >/dev/null
-# An organization that paid and has no period (PAY-04): the payment came back and the plan did not.
+# Uma organização que pagou e não tem período (PAY-04): o pagamento voltou, e o plano não.
 as_admin $target_port "create table public.lab_kept as select * from public.subscriptions where plan_code = 'PRO';
                        delete from public.subscriptions where plan_code = 'PRO'" >/dev/null
 refused "verification of a restore that lost the period of a confirmed payment" \
   "paid for and not delivered" verify
 as_admin $target_port "insert into public.subscriptions select * from public.lab_kept;
                        drop table public.lab_kept" >/dev/null
-# The opposite: a PRO period that hangs on the Pix that nobody has paid yet.
+# O contrário: um período do PRO pendurado no Pix que ninguém pagou ainda.
 as_admin $target_port "insert into public.subscriptions (tenant_id, id, plan_code, payment_id, starts_at, ends_at)
                        select tenant_id, 'e0000000-0000-4000-8000-000000000001', 'PRO', id, now(), now() + interval '30 days'
                          from public.payments where status = 'AWAITING_PAYMENT'" >/dev/null
 refused "verification of a restore with a PRO period whose payment is not confirmed" \
   "1 PRO period(s) that nobody paid for" verify
 as_admin $target_port "delete from public.subscriptions where id = 'e0000000-0000-4000-8000-000000000001'" >/dev/null
-# A Pix whose next check did not come back (PAY-06): nobody would ever ask the provider about it.
+# Um Pix cuja próxima pergunta não voltou (PAY-06): ninguém jamais perguntaria ao provedor sobre
+# ele.
 as_admin $target_port "create table public.lab_kept as
                          select c.* from public.payment_checks c
                            join public.payments p on (p.tenant_id, p.id) = (c.tenant_id, c.payment_id)
@@ -466,7 +475,7 @@ refused "verification of a restore that lost the next check of a payment" \
   "1 payment(s) left out of the reconciliation" verify
 as_admin $target_port "insert into public.payment_checks select * from public.lab_kept;
                        drop table public.lab_kept" >/dev/null
-# A confirmed payment with a charge that the provider announced, and no next check (PAY-05).
+# Um pagamento confirmado com uma cobrança anunciada pelo provedor, e sem próxima pergunta (PAY-05).
 as_admin $target_port "create table public.lab_kept as
                          select c.* from public.payment_checks c
                            join public.payment_notifications n
@@ -479,7 +488,7 @@ as_admin $target_port "update public.payment_checks c set next_check_at = k.next
                          from public.lab_kept k
                         where (c.tenant_id, c.payment_id) = (k.tenant_id, k.payment_id);
                        drop table public.lab_kept" >/dev/null
-# What an operator did about a payment, without the audit event of that act (PAY-06).
+# O que um operador fez sobre um pagamento, sem o evento de auditoria daquele ato (PAY-06).
 as_admin $target_port "alter table public.audit_events disable trigger audit_events_reject_update_delete;
                        create table public.lab_kept as select * from public.audit_events where action = 'payment.divergence_treated';
                        delete from public.audit_events where action = 'payment.divergence_treated';
@@ -488,7 +497,8 @@ refused "verification of a restore that lost the audit event of a treatment" \
   "1 treatment(s) of payments without their audit event" verify
 as_admin $target_port "insert into public.audit_events select * from public.lab_kept;
                        drop table public.lab_kept" >/dev/null
-# A period whose end was recorded, without the event that says so (PAY-06): nobody would write it again.
+# Um período cujo fim foi registrado, sem o evento que o conta (PAY-06): ninguém o escreveria de
+# novo.
 as_admin $target_port "alter table public.audit_events disable trigger audit_events_reject_update_delete;
                        create table public.lab_kept as select * from public.audit_events where action = 'subscription.expired';
                        delete from public.audit_events where action = 'subscription.expired';

@@ -16,39 +16,43 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Rules of the observability configuration that a reviewer would otherwise check by hand (OBS-04,
- * OBS-07, guidelines_observability.md sections 4, 7 and 8).
+ * Regras da configuração de observabilidade que um revisor teria de conferir à mão (OBS-04, OBS-07,
+ * guidelines_observability.md, seções 4, 7 e 8).
  *
  * <ul>
- *   <li>every alert names a runbook, and the runbook exists: an alert without a procedure is not
- *       created;
- *   <li>every dashboard and panel says what it answers, and dashboards have unique ids;
- *   <li>no query of a dashboard or an alert groups or filters by a high-cardinality label (tenant,
- *       identity, project, user, raw path): such a label would multiply the series per customer and
- *       expose who is who in a shared tool;
- *   <li>the error-rate and read-latency figures leave out every page of the interface and their
- *       files, whatever the page catalog holds.
+ *   <li>todo alerta diz qual é o runbook dele, e o runbook existe: um alerta sem procedimento não é
+ *       criado;
+ *   <li>todo dashboard e todo painel dizem o que respondem, e os dashboards têm ids únicos;
+ *   <li>nenhuma consulta de dashboard ou de alerta agrupa ou filtra por um rótulo de alta
+ *       cardinalidade (tenant, identidade, projeto, usuário, caminho bruto): um rótulo desses
+ *       multiplicaria as séries por cliente e mostraria quem é quem em uma ferramenta
+ *       compartilhada;
+ *   <li>a taxa de erro e a latência das leituras deixam de fora toda página da interface e os
+ *       arquivos delas, qualquer que seja o conteúdo do catálogo de páginas.
  * </ul>
  */
 class ObservabilityConfigurationFilesTest {
 
   private static final String ALERTS = "infra/observability/prometheus/alerts.yml";
-  private static final List<String> DASHBOARDS =
+  static final List<String> DASHBOARDS =
       List.of(
           "infra/observability/grafana/dashboards/nexus-overview.json",
           "infra/observability/grafana/dashboards/nexus-security.json",
           "infra/observability/grafana/dashboards/nexus-database-jvm.json",
-          "infra/observability/grafana/dashboards/nexus-business.json");
-  // Label names that would identify a customer or a resource: never a label, whatever the value.
+          "infra/observability/grafana/dashboards/nexus-business.json",
+          "infra/observability/grafana/dashboards/nexus-payments.json");
+  // Nomes de rótulo que identificariam um cliente ou um recurso: nunca um rótulo, qualquer que seja
+  // o valor.
   private static final Pattern FORBIDDEN_LABEL =
       Pattern.compile("(?i)(tenant.*|identity.*|project_?id|user.*|http_url|path)");
-  // Label names in a query: those compared in a selector ({name="..."}, {name=~"..."}) and those
-  // listed in a grouping (by (a, b), without (a)). Values are not label names and are not checked.
+  // Os nomes de rótulo em uma consulta: os comparados em um seletor ({name="..."}, {name=~"..."}) e
+  // os listados em um agrupamento (by (a, b), without (a)). Valores não são nomes e não são
+  // conferidos.
   private static final Pattern SELECTOR_LABEL =
       Pattern.compile("([a-zA-Z_][a-zA-Z0-9_]*)\\s*(=~|!~|!=|=)");
   private static final Pattern GROUPING = Pattern.compile("\\b(?:by|without)\\s*\\(([^)]*)\\)");
   private static final Pattern SELECTOR = Pattern.compile("\\{([^}]*)\\}");
-  // The selector that leaves the delivery of the interface out of a figure: uri!~"<expression>".
+  // O seletor que deixa a entrega da interface fora de um número: uri!~"<expressão>".
   private static final Pattern INTERFACE_EXCLUSION = Pattern.compile("uri!~\"([^\"]*)\"");
 
   @Test
@@ -100,12 +104,12 @@ class ObservabilityConfigurationFilesTest {
   }
 
   /**
-   * Pages and their files are served from the image without touching the database: they keep
-   * answering while the API fails, in milliseconds, and one visit asks for several. Counted in the
-   * total they would dilute the error rate and the read latency until an outage no longer raised
-   * the alert. The two rules, and the two panels that show the same figures, therefore leave them
-   * out by address. The addresses come from the page catalog, so a page added to {@link StaticPage}
-   * and not to the selector fails here instead of quietly weakening the alert.
+   * As páginas e os arquivos delas são servidos da imagem sem tocar o banco: continuam respondendo
+   * enquanto a API falha, em milissegundos, e uma visita pede vários. Contados no total, diluiriam
+   * a taxa de erro e a latência das leituras até uma queda não disparar mais o alerta. Por isso as
+   * duas regras, e os dois painéis que mostram os mesmos números, os deixam de fora pelo endereço.
+   * Os endereços vêm do catálogo de páginas, então uma página acrescentada a {@link StaticPage} e
+   * não ao seletor falha aqui, em vez de enfraquecer o alerta em silêncio.
    */
   @Test
   void errorAndLatencyFiguresLeaveOutEveryPageOfTheInterfaceAndNothingElse() {
@@ -119,21 +123,21 @@ class ObservabilityConfigurationFilesTest {
       }
     }
 
-    // NexusServerErrors and NexusReadLatencyHigh, and the panel of each.
+    // NexusServerErrors e NexusReadLatencyHigh, e o painel de cada um.
     assertThat(inRules).hasSize(2);
     assertThat(inPanels).hasSize(2);
     Set<String> spellings = new HashSet<>(inRules);
     spellings.addAll(inPanels);
     assertThat(spellings).as("one spelling in rules and panels").hasSize(1);
 
-    // Prometheus anchors a label expression at both ends, as Pattern.matches does.
+    // O Prometheus ancora a expressão de um rótulo nas duas pontas, como faz Pattern.matches.
     Pattern exclusion = Pattern.compile(spellings.iterator().next());
     for (StaticPage page : StaticPage.values()) {
       assertThat(exclusion.matcher(page.path()).matches()).as("page %s", page.path()).isTrue();
     }
     assertThat(exclusion.matcher(StaticPage.ASSETS_PATH_PATTERN).matches()).isTrue();
-    // What stays in the figures: every API surface, the probes, the values the instrumentation
-    // uses when no route matched, and series that carry no address at all.
+    // O que fica nos números: toda superfície da API, as verificações de saúde, os valores que a
+    // instrumentação usa quando nenhuma rota serviu, e as séries que não têm endereço nenhum.
     assertThat(
             List.of(
                 "/app/api/v1/session",

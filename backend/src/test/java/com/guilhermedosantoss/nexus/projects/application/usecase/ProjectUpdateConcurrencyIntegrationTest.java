@@ -1,5 +1,7 @@
 package com.guilhermedosantoss.nexus.projects.application.usecase;
 
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.awaitLockWaiters;
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.openConnections;
 import static com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario.counter;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,8 +31,6 @@ import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,28 +41,27 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * Concurrent changes of the same project from the same version (PRJ-03, FR-PRJ-05): no change is
- * silently lost.
+ * Mudanças simultâneas do mesmo projeto a partir da mesma versão (PRJ-03, FR-PRJ-05): nenhuma
+ * mudança se perde em silêncio.
  *
- * <p><b>How the race is made deterministic.</b> A separate connection holds the project row; ten
- * changes, each in its own connection and transaction, all read version 0 as their precondition and
- * are started together. The test waits until PostgreSQL itself shows the ten waiting on that row
- * lock (no sleep decides the interleaving), then releases it. Exactly one change can apply to
- * version 0; every other one then finds version 1 and answers {@link StaleProjectVersionException}.
- * At the same time, organization B changes its own project, and neither organization sees the
- * other's change.
+ * <p><b>Como a corrida é determinística.</b> Outra conexão segura a linha do projeto; dez mudanças,
+ * cada uma na própria conexão e transação, têm a versão 0 como pré-condição e começam juntas. O
+ * teste espera até o próprio PostgreSQL mostrar as dez esperando pelo lock daquela linha (nenhuma
+ * pausa decide a ordem), e então o libera. Exatamente uma mudança pode valer para a versão 0; cada
+ * uma das outras encontra a versão 1 e responde {@link StaleProjectVersionException}. Ao mesmo
+ * tempo, a organização B muda o próprio projeto, e nenhuma das duas vê a mudança da outra.
  *
- * <p>The pool is widened to 24 connections, the same property as the quota race, so both share one
- * application context.
+ * <p>O pool é alargado para 24 conexões, a mesma propriedade da corrida da quota, para que as duas
+ * compartilhem um contexto da aplicação.
  */
 @IntegrationTest
 @TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=24")
@@ -81,6 +80,7 @@ class ProjectUpdateConcurrencyIntegrationTest {
   @Autowired private OrganizationRepository organizations;
   @Autowired private MembershipRepository memberships;
   @Autowired private IdentityRegistry identities;
+  @Autowired private DataSource runtimePool;
 
   private TenantAccessScenario scenario;
   private TenantId a;
@@ -99,9 +99,9 @@ class ProjectUpdateConcurrencyIntegrationTest {
   }
 
   /**
-   * Ten changes from version 0: one applied, nine stale, no other outcome. The stored name is the
-   * winner's, the version is 1, one {@code project.updated} event exists, and the counter is the
-   * creation's alone. B's project, changed during the race, holds B's change only.
+   * Dez mudanças a partir da versão 0: uma aplicada, nove desatualizadas, nenhum outro desfecho. O
+   * nome gravado é o da vencedora, a versão é 1, existe um evento {@code project.updated}, e o
+   * contador é só o da criação. O projeto de B, mudado durante a corrida, tem só a mudança de B.
    */
   @RepeatedTest(3)
   void tenChangesFromOneVersionApplyExactlyOnce() throws Exception {
@@ -110,6 +110,7 @@ class ProjectUpdateConcurrencyIntegrationTest {
     ProjectId ofA = create.execute(new CreateProjectCommand(changerOfA, "Disputado", null)).id();
     ProjectId ofB = create.execute(new CreateProjectCommand(changerOfB, "Vizinho", null)).id();
 
+    openConnections(runtimePool, CHANGES + 1);
     ExecutorService pool = Executors.newFixedThreadPool(CHANGES + 1);
     List<Future<String>> results = new ArrayList<>();
     try (Connection holder = PostgresTestDatabase.shared().connectAsSuperuser()) {
@@ -124,7 +125,7 @@ class ProjectUpdateConcurrencyIntegrationTest {
         results.add(pool.submit(() -> change(changerOfA, ofA, name)));
       }
       Future<String> neighbour = pool.submit(() -> change(changerOfB, ofB, "Mudanca de B"));
-      awaitLockWaiters(CHANGES);
+      awaitLockWaiters(CHANGES, "%from public.projects p%for update of p%", results);
       holder.rollback();
 
       List<String> outcomes = new ArrayList<>();
@@ -165,21 +166,6 @@ class ProjectUpdateConcurrencyIntegrationTest {
     }
   }
 
-  // Polls PostgreSQL until it shows the changes waiting on a lock: the wait itself is the
-  // database's, the poll only observes it.
-  private static void awaitLockWaiters(int expected) throws SQLException {
-    long deadline = System.nanoTime() + WAIT_LIMIT.toNanos();
-    while (number(
-            "select count(*) from pg_stat_activity where wait_event_type = 'Lock'"
-                + " and query like '%from public.projects p%for update of p%'")
-        < expected) {
-      if (System.nanoTime() > deadline) {
-        throw new AssertionError("The changes never all waited on the project lock");
-      }
-      LockSupport.parkNanos(Duration.ofMillis(10).toNanos());
-    }
-  }
-
   private AuthenticatedIdentity person(TenantId tenant) {
     String subject = "corrida-owner-" + UUID.randomUUID();
     IdentityId identity =
@@ -188,14 +174,5 @@ class ProjectUpdateConcurrencyIntegrationTest {
             .identityId();
     scenario.grant(tenant, identity, MembershipRole.OWNER);
     return new AuthenticatedIdentity(identity, TestIdentityProvider.ISSUER, subject);
-  }
-
-  private static int number(String sql) throws SQLException {
-    try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
-        PreparedStatement statement = superuser.prepareStatement(sql);
-        ResultSet rows = statement.executeQuery()) {
-      rows.next();
-      return rows.getInt(1);
-    }
   }
 }

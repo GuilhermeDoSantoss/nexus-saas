@@ -9,7 +9,9 @@ import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
 import com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence.NoOpenTransaction;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -17,22 +19,22 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Measures and reports every call to a provider, whichever it is ({@code PAY-03}): how many, how
- * long and how they ended ({@code nexus_payments_provider_requests_seconds}).
+ * Mede e relata toda chamada a um provedor, seja ele qual for ({@code PAY-03}): quantas foram,
+ * quanto demoraram e como terminaram ({@code nexus_payments_provider_requests_seconds}).
  *
- * <p>Around the gateway, and not inside each one, so that a new provider cannot be added without
- * being observed, and the simulated one is seen exactly like the real one. For the same reason it
- * is here that a call inside a transaction is refused, before the provider hears of it ({@link
+ * <p>Em volta do gateway, e não dentro de cada um, para que um provedor novo não possa entrar sem
+ * ser observado, e para que o simulado seja visto exatamente como o real. Pela mesma razão é aqui
+ * que uma chamada dentro de uma transação é recusada, antes de o provedor saber dela ({@link
  * NoOpenTransaction}).
  *
- * <p>A call that ended in doubt, that never reached the provider or that broke here is also a
- * warning in the log, with our identifier of the payment and nothing else of it: a doubt blocks the
- * next purchase of the organization, and somebody has to be able to find it.
+ * <p>Uma chamada que terminou em dúvida, que não chegou ao provedor ou que quebrou aqui também é um
+ * aviso no log, com o nosso identificador do pagamento e nada mais dele: uma dúvida bloqueia a
+ * próxima compra da organização, e alguém precisa conseguir encontrá-la.
  *
- * <p>The reference of a charge that exists is logged as soon as it is known. The provider can only
- * be asked by that reference, and the transaction that stores it comes later and can fail, or the
- * application can stop before it; the log is then the only place that has it. It pays nothing and
- * names nobody. The code of a Pix is never logged.
+ * <p>A referência de uma cobrança que existe vai para o log assim que é conhecida. Só com ela se
+ * pode perguntar ao provedor, e a transação que a grava vem depois e pode falhar, ou a aplicação
+ * pode parar antes dela; o log é, então, o único lugar que a tem. Ela não paga nada e não
+ * identifica ninguém. O código de um Pix nunca vai para o log.
  */
 public final class ObservedPaymentGateway implements PaymentGateway {
 
@@ -40,14 +42,32 @@ public final class ObservedPaymentGateway implements PaymentGateway {
 
   private static final String CALL = "the payment provider";
 
+  private static final String REQUEST_CHARGE = "request_charge";
+  private static final String FIND_CHARGE = "find_charge";
+  private static final String FAILED = "failed";
+
+  /** Todas as formas como cada chamada pode terminar, como o rótulo as escreve. */
+  private static final Map<String, List<String>> OUTCOMES =
+      Map.of(
+          REQUEST_CHARGE,
+          List.of("awaiting_payer", "in_progress", "declined", "not_created", "unknown", FAILED),
+          FIND_CHARGE,
+          List.of("paid", "pending", "declined", "canceled", "unknown", FAILED));
+
   private static final Logger LOG = LoggerFactory.getLogger(ObservedPaymentGateway.class);
 
   private final PaymentGateway provider;
   private final MeterRegistry meters;
 
+  /**
+   * Toda série existe desde o início, em zero: uma que nascesse com a primeira falha já apareceria
+   * valendo um, e o {@code increase()} do Prometheus, que compara duas leituras, nunca a veria.
+   */
   public ObservedPaymentGateway(PaymentGateway provider, MeterRegistry meters) {
     this.provider = Objects.requireNonNull(provider, "provider");
     this.meters = Objects.requireNonNull(meters, "meters");
+    OUTCOMES.forEach(
+        (operation, outcomes) -> outcomes.forEach(outcome -> requests(operation, outcome)));
   }
 
   @Override
@@ -62,7 +82,7 @@ public final class ObservedPaymentGateway implements PaymentGateway {
     try {
       outcome =
           measured(
-              "request_charge",
+              REQUEST_CHARGE,
               () -> provider.requestCharge(payment),
               answer ->
                   switch (answer) {
@@ -97,7 +117,7 @@ public final class ObservedPaymentGateway implements PaymentGateway {
     NoOpenTransaction.requireFor(CALL);
     ChargeObservation observation =
         measured(
-            "find_charge",
+            FIND_CHARGE,
             () -> provider.findCharge(reference),
             answer ->
                 switch (answer) {
@@ -113,22 +133,25 @@ public final class ObservedPaymentGateway implements PaymentGateway {
     return observation;
   }
 
-  /** An exception is a defect of the gateway: counted as {@code failed} and never swallowed. */
+  /** Uma exceção é um defeito do gateway: contada como {@code failed} e nunca engolida. */
   private <T> T measured(String operation, Supplier<T> call, Function<T, String> outcomeOf) {
     Timer.Sample sample = Timer.start(meters);
-    String outcome = "failed";
+    String outcome = FAILED;
     try {
       T answer = call.get();
       outcome = outcomeOf.apply(answer);
       return answer;
     } finally {
-      sample.stop(
-          Timer.builder(REQUESTS_METER)
-              .description("Calls to the payment provider")
-              .tag("provider", provider.provider().name().toLowerCase(Locale.ROOT))
-              .tag("operation", operation)
-              .tag("outcome", outcome)
-              .register(meters));
+      sample.stop(requests(operation, outcome));
     }
+  }
+
+  private Timer requests(String operation, String outcome) {
+    return Timer.builder(REQUESTS_METER)
+        .description("Calls to the payment provider")
+        .tag("provider", provider.provider().name().toLowerCase(Locale.ROOT))
+        .tag("operation", operation)
+        .tag("outcome", outcome)
+        .register(meters);
   }
 }

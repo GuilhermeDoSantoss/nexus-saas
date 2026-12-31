@@ -12,6 +12,7 @@ import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedP
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentContradictionLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentHistoryQueries;
@@ -109,12 +110,13 @@ class PaymentsConfiguration {
       TenantTransactionRunner transactions,
       PaymentStore store,
       PaymentDivergenceLog divergences,
+      PaymentContradictionLog contradictions,
       Optional<PaymentGateway> gateway,
       LockProjectQuotaUseCase planState,
       ActivateSubscriptionUseCase activation,
       RecordAuditEventUseCase audit) {
     return new DefaultConfirmPaymentUseCase(
-        transactions, store, divergences, gateway, planState, activation, audit);
+        transactions, store, divergences, contradictions, gateway, planState, activation, audit);
   }
 
   @Bean

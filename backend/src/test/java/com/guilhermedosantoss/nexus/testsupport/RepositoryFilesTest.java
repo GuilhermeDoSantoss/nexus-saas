@@ -7,20 +7,20 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
 /**
- * Guards the rule that lets the build trust a test result it did not just produce: a test may only
- * read a repository file that its Gradle task declares as an input.
+ * Guarda a regra que deixa o build confiar num resultado de teste que ele não acabou de produzir:
+ * um teste só pode ler um arquivo do repositório que a tarefa dele declare como entrada.
  *
- * <p>Without the rule a contract test can stop protecting anything without ever failing. The error
- * catalogue test, for example, compares the code with a Markdown document; while that document was
- * not a declared input, editing it left the test task reported as up to date and the comparison was
- * never executed again.
+ * <p>Sem a regra, um teste de contrato pode deixar de proteger qualquer coisa sem nunca falhar. O
+ * do catálogo de erros, por exemplo, compara o código com um documento em Markdown; enquanto o
+ * documento não era uma entrada declarada, editá-lo deixava a tarefa dada como em dia, e a
+ * comparação nunca mais era executada.
  */
 class RepositoryFilesTest {
 
   private static final String DECLARED_FILE = "versions.lock";
 
-  /** Exists at the repository root and is deliberately read by no test. */
-  private static final String UNDECLARED_FILE = "README.md";
+  /** Existe na raiz do repositório, e nenhum teste o lê, de propósito. */
+  private static final String UNDECLARED_FILE = "CLAUDE.md";
 
   @Test
   void aDeclaredFileIsRead() {
@@ -28,8 +28,8 @@ class RepositoryFilesTest {
   }
 
   /**
-   * The rejection must come from the declaration check, not from the file being absent: the
-   * dangerous case is precisely a file that is there, can be read and is invisible to the build.
+   * A recusa precisa vir da conferência da declaração, e não da falta do arquivo: o caso perigoso é
+   * justamente o de um arquivo que está lá, pode ser lido e é invisível para o build.
    */
   @Test
   void anExistingFileThatTheTaskDoesNotDeclareIsRejected() {
@@ -44,8 +44,8 @@ class RepositoryFilesTest {
   }
 
   /**
-   * Gradle accepts a declared input that does not exist, so a file renamed without updating the
-   * build script would leave a dead entry that protects nothing.
+   * O Gradle aceita uma entrada declarada que não existe, então um arquivo renomeado sem mudar o
+   * script do build deixaria uma declaração morta, que não protege nada.
    */
   @Test
   void everyDeclaredInputExists() {

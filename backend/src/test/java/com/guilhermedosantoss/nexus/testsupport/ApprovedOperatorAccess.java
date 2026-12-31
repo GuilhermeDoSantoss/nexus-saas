@@ -10,25 +10,25 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Exactly what one group of operator functions may do, as reviewed with the migration that creates
- * it: the owner of the functions, which privileges and policies it holds on each table, and who
- * executes them ({@code GOV-35}, {@code GOV-39}).
+ * Exatamente o que um grupo de funções de operador pode fazer, como foi revisado com a migration
+ * que o cria: a dona das funções, quais privilégios e políticas ela tem em cada tabela, e quem as
+ * executa ({@code GOV-35}, {@code GOV-39}).
  *
- * <p>The owner has no login: its privileges are exercised only through its SECURITY DEFINER
- * functions. Each tenant-scoped policy uses the canonical tenant expression, so the functions reach
- * only the organization their transaction binds. The catalog verifiers ({@link
- * TenantIsolationCatalog}, {@link GlobalTableCatalog}) accept these entries and nothing else for
- * these roles; {@code OperatorAccessCatalogIntegrationTest} proves the database holds every one of
- * them and no other, so a declaration cannot drift from its migration in either direction. Widening
- * one is a security decision.
+ * <p>A dona não tem login: os privilégios dela só são exercidos pelas suas funções SECURITY
+ * DEFINER. Cada política por organização usa a expressão canônica de tenant, então as funções só
+ * alcançam a organização que a transação delas vincula. Os verificadores do catálogo ({@link
+ * TenantIsolationCatalog}, {@link GlobalTableCatalog}) aceitam estas entradas e nada mais para
+ * estas roles; {@code OperatorAccessCatalogIntegrationTest} prova que o banco tem cada uma delas e
+ * nenhuma outra, então uma declaração não se afasta da migration em nenhum dos dois sentidos.
+ * Alargar uma é uma decisão de segurança.
  *
- * @param owner the role that owns the functions
- * @param operators the group whose members execute them
- * @param functions the functions of the operators, as {@code name(argument types)}
- * @param helpers what those functions share and nobody else may execute
- * @param grants privileges per table, as {@code PRIVILEGE(column)}: column grants only, never
- *     table-wide
- * @param policies policies per table, each permissive and for the owner alone
+ * @param owner a role dona das funções
+ * @param operators o grupo cujos membros as executam
+ * @param functions as funções dos operadores, como {@code name(argument types)}
+ * @param helpers o que essas funções compartilham e ninguém mais pode executar
+ * @param grants privilégios por tabela, como {@code PRIVILEGE(column)}: só por coluna, nunca da
+ *     tabela inteira
+ * @param policies políticas por tabela, cada uma permissiva e só para a dona
  */
 public record ApprovedOperatorAccess(
     String owner,
@@ -39,16 +39,18 @@ public record ApprovedOperatorAccess(
     Map<String, Set<OwnerPolicy>> policies) {
 
   /**
-   * One policy as PostgreSQL stores it.
+   * Uma política como o PostgreSQL a guarda.
    *
-   * @param command {@code r} (select), {@code a} (insert), {@code w} (update) or {@code *} (all)
-   * @param using deparsed {@code USING} expression, or null when the command has none
-   * @param check deparsed {@code WITH CHECK} expression, or null when the command has none
+   * @param command {@code r} (select), {@code a} (insert), {@code w} (update) ou {@code *} (todos)
+   * @param using expressão {@code USING} como o banco a escreve, ou null quando o comando não tem
+   * @param check expressão {@code WITH CHECK} como o banco a escreve, ou null quando o comando não
+   *     tem
    */
   public record OwnerPolicy(String command, String using, String check) {}
 
-  // What both owners do with the registry. UPDATE(status) exists only because PostgreSQL requires
-  // it to lock a row FOR SHARE; the check of the update policy is false, so no row can be changed.
+  // O que as duas donas fazem com o cadastro de operadores. UPDATE(status) só existe porque o
+  // PostgreSQL o exige para bloquear uma linha com FOR SHARE; a condição da política de alteração é
+  // falsa, então nenhuma linha pode ser mudada.
   private static final Set<String> REGISTRY_GRANTS =
       Set.of(
           "SELECT(id)", "SELECT(handle)", "SELECT(status)", "SELECT(db_login)", "UPDATE(status)");
@@ -76,7 +78,7 @@ public record ApprovedOperatorAccess(
   private static final OwnerPolicy WITHIN_THE_ORGANIZATION =
       new OwnerPolicy("*", CANONICAL_EXPRESSION, CANONICAL_EXPRESSION);
 
-  /** Suspend, reactivate and inspect one organization ({@code ORG-04}, {@code GOV-35}). */
+  /** Suspender, reativar e consultar uma organização ({@code ORG-04}, {@code GOV-35}). */
   public static final ApprovedOperatorAccess ORGANIZATION_LIFECYCLE =
       new ApprovedOperatorAccess(
           "nexus_lifecycle",
@@ -116,11 +118,11 @@ public record ApprovedOperatorAccess(
               REGISTRY_POLICIES));
 
   /**
-   * Treat a payment that the platform could not settle ({@code PAY-06}, {@code GOV-39}).
+   * Tratar um pagamento que a plataforma não conseguiu resolver ({@code PAY-06}, {@code GOV-39}).
    *
-   * <p>Three policies say what this owner is for. A payment that it writes is {@code CANCELED},
-   * never confirmed; a period that it writes is {@code SUSPENDED}, never active; and the usage
-   * counter is only locked.
+   * <p>Três políticas dizem para que serve esta dona. Um pagamento que ela escreve é {@code
+   * CANCELED}, nunca confirmado; um período que ela escreve é {@code SUSPENDED}, nunca ativo; e o
+   * contador de consumo só é bloqueado.
    */
   public static final ApprovedOperatorAccess PAYMENT_OPERATIONS =
       new ApprovedOperatorAccess(
@@ -131,6 +133,7 @@ public record ApprovedOperatorAccess(
               "record_payment_reversal(uuid,uuid,text,text)",
               "locate_payment_charge(uuid,uuid,text,text)",
               "close_uncharged_payment(uuid,uuid,text)",
+              "dismiss_payment_contradiction(uuid,uuid,text)",
               "payments_to_treat()",
               "payment_to_treat(uuid,uuid)",
               "payment_treatment_history(uuid,uuid)"),
@@ -174,6 +177,8 @@ public record ApprovedOperatorAccess(
                   "currency",
                   "reason",
                   "detected_at"),
+              "payment_contradictions",
+              columns("SELECT", "tenant_id", "id", "payment_id", "answer", "detected_at"),
               "payment_checks",
               union(
                   columns("SELECT", "tenant_id", "payment_id", "next_check_at", "located_charge"),
@@ -185,6 +190,7 @@ public record ApprovedOperatorAccess(
                   "payment_id",
                   "kind",
                   "divergence_id",
+                  "contradiction_id",
                   "outcome",
                   "provider_reference",
                   "operator_id",
@@ -213,6 +219,8 @@ public record ApprovedOperatorAccess(
               Set.of(WITHIN_THE_ORGANIZATION),
               "payment_divergences",
               Set.of(new OwnerPolicy("r", CANONICAL_EXPRESSION, null)),
+              "payment_contradictions",
+              Set.of(new OwnerPolicy("r", CANONICAL_EXPRESSION, null)),
               "payment_checks",
               Set.of(WITHIN_THE_ORGANIZATION),
               "payment_treatments",
@@ -222,13 +230,13 @@ public record ApprovedOperatorAccess(
               "platform_operators",
               REGISTRY_POLICIES));
 
-  /** Every group of operator functions of the platform. */
+  /** Todos os grupos de funções de operador da plataforma. */
   public static final List<ApprovedOperatorAccess> ALL =
       List.of(ORGANIZATION_LIFECYCLE, PAYMENT_OPERATIONS);
 
   /**
-   * Whether {@code privilege} (as {@code PRIVILEGE(column)}) on {@code table} is declared for
-   * {@code grantee}, the owner of some group of functions.
+   * Se {@code privilege} (como {@code PRIVILEGE(column)}) em {@code table} está declarado para
+   * {@code grantee}, a dona de algum grupo de funções.
    */
   public static boolean allowsGrant(String grantee, String table, String privilege) {
     return ALL.stream()
@@ -236,7 +244,7 @@ public record ApprovedOperatorAccess(
         .anyMatch(access -> access.grants.getOrDefault(table, Set.of()).contains(privilege));
   }
 
-  /** Whether a stored policy is exactly one declared for {@code table} and one owner alone. */
+  /** Se uma política gravada é exatamente uma declarada para {@code table} e uma só dona. */
   public static boolean allowsPolicy(
       String table,
       String command,

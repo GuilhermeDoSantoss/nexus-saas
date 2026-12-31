@@ -1,5 +1,7 @@
 package com.guilhermedosantoss.nexus.projects.application.usecase;
 
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.awaitLockWaiters;
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.openConnections;
 import static com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario.activeProjects;
 import static com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario.assignments;
 import static com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario.audited;
@@ -40,9 +42,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -50,18 +52,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * ENT-03, the concurrency proof of the project quota (FR-ENT-03), on PostgreSQL, as the runtime
- * role, through the real use cases and adapters.
+ * ENT-03: a prova de concorrência da quota de projetos (FR-ENT-03), no PostgreSQL, com a role de
+ * runtime, pelos casos de uso e adaptadores reais.
  *
- * <p><b>How contention is made certain, not likely.</b> A separate connection locks the
- * organization's usage row; the creations start, each on its own thread, connection and
- * transaction; the test waits until PostgreSQL itself shows all of them waiting on that lock, and
- * only then releases it. They are then served one by one in lock order. No sleep decides the
- * outcome.
+ * <p><b>Como a disputa é garantida, e não provável.</b> Outra conexão bloqueia a linha de consumo
+ * da organização; as criações começam, cada uma na sua thread, conexão e transação; o teste espera
+ * até o próprio PostgreSQL mostrar todas esperando por aquele lock, e só então o libera. Elas são
+ * atendidas uma a uma, na ordem do lock. Nenhuma pausa decide o resultado.
  *
- * <p>The runtime pool of this context holds 24 connections, more than the creations, so that each
- * has its own transaction for the whole race (the shared integration pool has 4). Every assertion
- * about the outcome reads the tables back as the superuser.
+ * <p>O pool de runtime deste contexto tem 24 conexões, mais que as criações, para que cada uma
+ * tenha a própria transação durante toda a corrida (o pool compartilhado da integração tem 4). Toda
+ * asserção sobre o resultado relê as tabelas como superusuário.
  */
 @IntegrationTest
 @TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=24")
@@ -78,6 +79,7 @@ class ProjectQuotaConcurrencyIntegrationTest {
   @Autowired private MembershipRepository memberships;
   @Autowired private TenantTransactionRunner transactions;
   @Autowired private IdentityRegistry identities;
+  @Autowired private DataSource runtimePool;
 
   private TenantAccessScenario scenario;
   private ProjectQuotaScenario quota;
@@ -89,10 +91,11 @@ class ProjectQuotaConcurrencyIntegrationTest {
   }
 
   /**
-   * The acceptance criterion: an organization on FREE with five free slots, twenty distinct
-   * creations at once. Exactly five are created and fifteen are refused by quota, with no other
-   * outcome (no timeout, no unavailability); the database holds five active projects, a counter of
-   * five, five assignments and five {@code project.created} events, one per project.
+   * O critério de aceite: uma organização no FREE com cinco vagas e vinte criações distintas ao
+   * mesmo tempo. Exatamente cinco são criadas e quinze são recusadas pela quota, sem nenhum outro
+   * desfecho (nem tempo esgotado, nem indisponibilidade); o banco fica com cinco projetos ativos,
+   * um contador em cinco, cinco atribuições e cinco eventos {@code project.created}, um por
+   * projeto.
    */
   @RepeatedTest(3)
   void twentyCreationsForFiveFreeSlotsCreateExactlyFive() throws Exception {
@@ -113,7 +116,7 @@ class ProjectQuotaConcurrencyIntegrationTest {
         .isEqualTo(5);
   }
 
-  /** One slot left and ten creations at once, by OWNER, ADMIN and MANAGER: exactly one. */
+  /** Uma vaga e dez criações ao mesmo tempo, de OWNER, ADMIN e MANAGER: exatamente uma. */
   @Test
   void oneSlotLeftGoesToExactlyOneOfTenCreations() throws Exception {
     TenantId tenant = quota.organizationOnFree("Última vaga");
@@ -134,8 +137,8 @@ class ProjectQuotaConcurrencyIntegrationTest {
   }
 
   /**
-   * Two organizations race at the same time, ten creations each, with five slots each. Each gets
-   * exactly five: one organization never consumes, blocks or sees the other's quota.
+   * Duas organizações disputam ao mesmo tempo, com dez criações e cinco vagas cada uma. Cada uma
+   * recebe exatamente cinco: uma organização nunca consome, bloqueia nem vê a quota da outra.
    */
   @Test
   void twoOrganizationsRacingAtOnceKeepTheirOwnQuota() throws Exception {
@@ -154,7 +157,7 @@ class ProjectQuotaConcurrencyIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------ the race
+  // ------------------------------------------------------------------------------------- a corrida
 
   private Map<String, Long> raceOnHeldCounter(TenantId tenant, TenantAccess creator, int count)
       throws Exception {
@@ -162,13 +165,14 @@ class ProjectQuotaConcurrencyIntegrationTest {
   }
 
   /**
-   * Starts {@code count} creations together. With {@code holdCounter}, a separate connection holds
-   * the usage row of {@code tenant} until PostgreSQL shows {@code count} transactions waiting on a
-   * lock, then releases it; otherwise the creations only start together at a barrier.
+   * Começa {@code count} criações juntas. Com {@code holdCounter}, outra conexão segura a linha de
+   * consumo de {@code tenant} até o PostgreSQL mostrar {@code count} transações esperando por um
+   * lock, e então a libera; sem ele, as criações só começam juntas, em uma barreira.
    */
   private Map<String, Long> race(
       int count, Function<Integer, TenantAccess> creator, TenantId tenant, boolean holdCounter)
       throws Exception {
+    openConnections(runtimePool, count);
     ExecutorService pool = Executors.newFixedThreadPool(count);
     CyclicBarrier start = new CyclicBarrier(count);
     List<Future<String>> results = new ArrayList<>();
@@ -200,7 +204,7 @@ class ProjectQuotaConcurrencyIntegrationTest {
             }));
       }
       if (holdCounter) {
-        awaitLockWaiters(count);
+        awaitLockWaiters(count, "%from public.usage%for update%", results);
         holder.rollback();
       }
       List<String> outcomes = new ArrayList<>();
@@ -215,21 +219,6 @@ class ProjectQuotaConcurrencyIntegrationTest {
         holder.close();
       }
       pool.shutdownNow();
-    }
-  }
-
-  // Polls PostgreSQL until it shows the creations waiting on a lock: the wait itself is the
-  // database's, the poll only observes it.
-  private static void awaitLockWaiters(int expected) throws SQLException {
-    long deadline = System.nanoTime() + WAIT_LIMIT.toNanos();
-    while (number(
-            "select count(*) from pg_stat_activity where wait_event_type = 'Lock'"
-                + " and query like '%from public.usage%for update%'")
-        < expected) {
-      if (System.nanoTime() > deadline) {
-        throw new AssertionError("The creations never all waited on the usage lock");
-      }
-      LockSupport.parkNanos(Duration.ofMillis(10).toNanos());
     }
   }
 

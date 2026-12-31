@@ -13,36 +13,38 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * The complete inventory of what each application role can <em>effectively</em> do with the
- * persistent objects of the application schemas ({@code ISO-04}).
+ * O inventário completo do que cada role da aplicação pode <em>efetivamente</em> fazer com os
+ * objetos persistentes dos schemas da aplicação ({@code ISO-04}).
  *
- * <p>The catalog verifiers ({@code TenantIsolationCatalog}, {@code GlobalTableCatalog}, {@code
- * RestrictedLookupCatalog}) read access control lists and compare them with declarations, rule by
- * rule. This test asks PostgreSQL the other question: through every path it knows (a direct grant,
- * a column grant, {@code PUBLIC}, membership in another role), what may {@code nexus_app}, {@code
- * nexus_lookup}, {@code nexus_profile_writer} (ADR-015), {@code nexus_lifecycle} and {@code
- * nexus_platform_operator} (GOV-35), {@code nexus_payment_operations} and {@code
- * nexus_payment_operator} (PAY-06) and {@code PUBLIC} do with each table, column, function and
- * schema of {@code public}, {@code lookup} and {@code identity_profile}? The answer is compared,
- * line by line and in both directions, with the inventory below. A privilege gained by any route (a
- * careless {@code GRANT ... TO PUBLIC}, a role membership, a default privilege) or lost by a
- * migration fails here, even if it slipped past a declaration.
+ * <p>Os verificadores do catálogo ({@code TenantIsolationCatalog}, {@code GlobalTableCatalog},
+ * {@code RestrictedLookupCatalog}) leem as listas de controle de acesso e as comparam com
+ * declarações, regra a regra. Este teste faz ao PostgreSQL a outra pergunta: por todo caminho que
+ * ele conhece (uma permissão direta, uma por coluna, {@code PUBLIC}, a participação em outra role),
+ * o que {@code nexus_app}, {@code nexus_lookup}, {@code nexus_profile_writer} (ADR-015), {@code
+ * nexus_lifecycle} e {@code nexus_platform_operator} (GOV-35), {@code nexus_payment_operations} e
+ * {@code nexus_payment_operator} (PAY-06) e {@code PUBLIC} podem fazer com cada tabela, coluna,
+ * função e schema de {@code public}, {@code lookup} e {@code identity_profile}? A resposta é
+ * comparada, linha a linha e nos dois sentidos, com o inventário abaixo. Um privilégio ganho por
+ * qualquer caminho (um {@code GRANT ... TO PUBLIC} descuidado, a participação em uma role, um
+ * privilégio padrão) ou perdido por uma migration falha aqui, mesmo que tenha escapado de uma
+ * declaração.
  *
- * <p>Row-Level Security is not part of this inventory: these are the statements a role may run;
- * which rows they reach is decided by the policies, proven by the isolation suites. Database-level
- * privileges ({@code CONNECT}, {@code TEMPORARY}) depend on how the test container created the
- * database and are proven by {@code DatabaseFoundationIntegrationTest} instead.
+ * <p>Row-Level Security não faz parte deste inventário: aqui estão as instruções que uma role pode
+ * executar; quais linhas elas alcançam é decidido pelas políticas, provadas pelas suítes de
+ * isolamento. Os privilégios do banco ({@code CONNECT}, {@code TEMPORARY}) dependem de como o
+ * contêiner de teste criou o banco e são provados por {@code DatabaseFoundationIntegrationTest}.
  *
- * <p>Changing this list is a security decision: a new line must come with the migration that grants
- * it, its declaration in the catalog verifiers, and the reason in the architecture documentation.
+ * <p>Mudar esta lista é uma decisão de segurança: uma linha nova vem com a migration que a concede,
+ * com a declaração dela nos verificadores do catálogo e com o motivo na documentação de
+ * arquitetura.
  */
 @IntegrationTest
 class EffectivePrivilegeInventoryIntegrationTest {
 
   /**
-   * Effective privileges, one per line: {@code <role> <object> <privilege>}. A table-level
-   * privilege is listed once on the table; column lines appear only where the role has the
-   * privilege on some columns and not on the whole table.
+   * Privilégios efetivos, um por linha: {@code <role> <objeto> <privilégio>}. Um privilégio da
+   * tabela é listado uma vez, na tabela; as linhas de coluna só aparecem onde a role tem o
+   * privilégio em algumas colunas e não na tabela inteira.
    */
   private static final String EXPECTED =
       """
@@ -95,6 +97,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app lookup.memberships_of_principal EXECUTE
       nexus_app lookup.migration_lock_held EXECUTE
       nexus_app lookup.missing_changesets EXECUTE
+      nexus_app lookup.open_payments EXECUTE
       nexus_app lookup.organizations_of_principal EXECUTE
       nexus_app lookup.overdue_payments EXECUTE
       nexus_app lookup.payment_by_identifier EXECUTE
@@ -102,6 +105,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app lookup.payments_to_check EXECUTE
       nexus_app lookup.provisioning_result EXECUTE
       nexus_app lookup.service_principal_link EXECUTE
+      nexus_app lookup.untreated_contradictions EXECUTE
       nexus_app lookup.untreated_divergences EXECUTE
       nexus_app memberships SELECT
       nexus_app memberships.identity_id INSERT
@@ -119,6 +123,13 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app payment_checks.payment_id SELECT
       nexus_app payment_checks.tenant_id INSERT
       nexus_app payment_checks.tenant_id SELECT
+      nexus_app payment_contradictions.answer INSERT
+      nexus_app payment_contradictions.id INSERT
+      nexus_app payment_contradictions.id SELECT
+      nexus_app payment_contradictions.payment_id INSERT
+      nexus_app payment_contradictions.payment_id SELECT
+      nexus_app payment_contradictions.tenant_id INSERT
+      nexus_app payment_contradictions.tenant_id SELECT
       nexus_app payment_divergences.amount_cents INSERT
       nexus_app payment_divergences.amount_cents SELECT
       nexus_app payment_divergences.currency INSERT
@@ -145,6 +156,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_app payment_status_changes.tenant_id INSERT
       nexus_app payment_status_changes.to_status INSERT
       nexus_app payment_status_changes.version INSERT
+      nexus_app payment_treatments.contradiction_id SELECT
       nexus_app payment_treatments.divergence_id SELECT
       nexus_app payment_treatments.kind SELECT
       nexus_app payment_treatments.outcome SELECT
@@ -336,6 +348,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_lookup lookup.memberships_of_principal EXECUTE
       nexus_lookup lookup.migration_lock_held EXECUTE
       nexus_lookup lookup.missing_changesets EXECUTE
+      nexus_lookup lookup.open_payments EXECUTE
       nexus_lookup lookup.organizations_of_principal EXECUTE
       nexus_lookup lookup.overdue_payments EXECUTE
       nexus_lookup lookup.payment_by_identifier EXECUTE
@@ -344,6 +357,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_lookup lookup.payments_to_treat EXECUTE
       nexus_lookup lookup.provisioning_result EXECUTE
       nexus_lookup lookup.service_principal_link EXECUTE
+      nexus_lookup lookup.untreated_contradictions EXECUTE
       nexus_lookup lookup.untreated_divergences EXECUTE
       nexus_lookup memberships.identity_id SELECT
       nexus_lookup memberships.role SELECT
@@ -352,12 +366,19 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_lookup payment_checks.next_check_at SELECT
       nexus_lookup payment_checks.payment_id SELECT
       nexus_lookup payment_checks.tenant_id SELECT
+      nexus_lookup payment_contradictions.detected_at SELECT
+      nexus_lookup payment_contradictions.id SELECT
+      nexus_lookup payment_contradictions.payment_id SELECT
+      nexus_lookup payment_contradictions.tenant_id SELECT
       nexus_lookup payment_divergences.detected_at SELECT
       nexus_lookup payment_divergences.id SELECT
       nexus_lookup payment_divergences.payment_id SELECT
       nexus_lookup payment_divergences.reason SELECT
       nexus_lookup payment_divergences.tenant_id SELECT
+      nexus_lookup payment_treatments.contradiction_id SELECT
       nexus_lookup payment_treatments.divergence_id SELECT
+      nexus_lookup payment_treatments.kind SELECT
+      nexus_lookup payment_treatments.payment_id SELECT
       nexus_lookup payment_treatments.tenant_id SELECT
       nexus_lookup payments.created_at SELECT
       nexus_lookup payments.expires_at SELECT
@@ -401,6 +422,11 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_payment_operations payment_checks.next_check_at UPDATE
       nexus_payment_operations payment_checks.payment_id SELECT
       nexus_payment_operations payment_checks.tenant_id SELECT
+      nexus_payment_operations payment_contradictions.answer SELECT
+      nexus_payment_operations payment_contradictions.detected_at SELECT
+      nexus_payment_operations payment_contradictions.id SELECT
+      nexus_payment_operations payment_contradictions.payment_id SELECT
+      nexus_payment_operations payment_contradictions.tenant_id SELECT
       nexus_payment_operations payment_divergences.amount_cents SELECT
       nexus_payment_operations payment_divergences.currency SELECT
       nexus_payment_operations payment_divergences.detected_at SELECT
@@ -421,6 +447,8 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_payment_operations payment_status_changes.to_status SELECT
       nexus_payment_operations payment_status_changes.version INSERT
       nexus_payment_operations payment_status_changes.version SELECT
+      nexus_payment_operations payment_treatments.contradiction_id INSERT
+      nexus_payment_operations payment_treatments.contradiction_id SELECT
       nexus_payment_operations payment_treatments.divergence_id INSERT
       nexus_payment_operations payment_treatments.divergence_id SELECT
       nexus_payment_operations payment_treatments.id INSERT
@@ -461,6 +489,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_payment_operations platform_operators.status UPDATE
       nexus_payment_operations public.acting_payment_operator EXECUTE
       nexus_payment_operations public.close_uncharged_payment EXECUTE
+      nexus_payment_operations public.dismiss_payment_contradiction EXECUTE
       nexus_payment_operations public.locate_payment_charge EXECUTE
       nexus_payment_operations public.payment_to_treat EXECUTE
       nexus_payment_operations public.payment_treatment_history EXECUTE
@@ -479,6 +508,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_payment_operations usage.tenant_id SELECT
       nexus_payment_operations usage.updated_at UPDATE
       nexus_payment_operator public.close_uncharged_payment EXECUTE
+      nexus_payment_operator public.dismiss_payment_contradiction EXECUTE
       nexus_payment_operator public.locate_payment_charge EXECUTE
       nexus_payment_operator public.payment_to_treat EXECUTE
       nexus_payment_operator public.payment_treatment_history EXECUTE
@@ -498,9 +528,9 @@ class EffectivePrivilegeInventoryIntegrationTest {
       nexus_profile_writer schema public USAGE
       """;
 
-  // has_*_privilege answers for the effective privilege: direct grants, column grants, PUBLIC and
-  // inherited role memberships all count. Only the application schemas are inventoried; fixture
-  // schemas created by other tests and the system catalogs are out of scope.
+  // has_*_privilege responde pelo privilégio efetivo: contam as permissões diretas, as por coluna,
+  // as de PUBLIC e as herdadas de outras roles. Só os schemas da aplicação são inventariados; os
+  // schemas de fixture criados por outros testes e os catálogos do sistema ficam de fora.
   private static final String EFFECTIVE_PRIVILEGES =
       """
       with roles(r) as (values ('nexus_app'), ('nexus_lookup'), ('nexus_profile_writer'),
@@ -547,18 +577,19 @@ class EffectivePrivilegeInventoryIntegrationTest {
     assertThat(effectivePrivileges()).containsExactlyElementsOf(EXPECTED.lines().toList());
   }
 
-  /** {@code PUBLIC} reaches nothing: every privilege of the application is granted by name. */
+  /** {@code PUBLIC} não alcança nada: todo privilégio da aplicação é concedido pelo nome. */
   @Test
   void publicHasNoPrivilegeOnAnyApplicationObject() throws SQLException {
     assertThat(effectivePrivileges()).noneMatch(line -> line.startsWith("public "));
   }
 
   /**
-   * The runtime role cannot read, list or search identities or idempotency records, whose rows
-   * belong to every customer at once. Of the audit trail it reads exactly the columns the trail
-   * query shows (AUD-03, decision D4), never the correlation id, and it still cannot change or
-   * remove any event: no UPDATE, DELETE or TRUNCATE on {@code audit_events}. The states that a
-   * payment went through (PAY-02) are written and never read back, changed or removed.
+   * A role de runtime não consegue ler, listar nem procurar identidades ou registros de
+   * idempotência, cujas linhas são de todos os clientes ao mesmo tempo. Da trilha de auditoria ela
+   * lê exatamente as colunas que a consulta da trilha mostra (AUD-03, decisão D4), nunca o
+   * correlation id, e continua sem poder mudar ou remover evento nenhum: nem UPDATE, nem DELETE,
+   * nem TRUNCATE em {@code audit_events}. Os estados por que um pagamento passou (PAY-02) são
+   * escritos e nunca relidos, mudados ou removidos.
    */
   @Test
   void theRuntimeRoleReadsNoIdentityOrIdempotencyRecordAndOnlyTheShownAuditColumns()
@@ -595,10 +626,10 @@ class EffectivePrivilegeInventoryIntegrationTest {
   }
 
   /**
-   * What happened to the money of a payment (PAY-10): the runtime role reads what the OWNER is
-   * shown, and neither the charge at the provider, nor who treated it, nor under which request. It
-   * records a divergence and never a treatment, which is the act of a person (GOV-39), and it
-   * changes and removes nothing.
+   * O que aconteceu com o dinheiro de um pagamento (PAY-10): a role de runtime lê o que o OWNER vê,
+   * e nem a cobrança no provedor, nem quem a tratou, nem sob qual pedido. Ela registra uma
+   * divergência ou uma contradição, da qual sabe que existe e não o que o provedor respondeu, e
+   * nunca um tratamento, que é o ato de uma pessoa (GOV-39); e não muda nem remove nada.
    */
   @Test
   void theRuntimeRoleReadsOnlyTheShownColumnsOfWhatHappenedToTheMoney() throws SQLException {
@@ -618,6 +649,7 @@ class EffectivePrivilegeInventoryIntegrationTest {
             "nexus_app payment_divergences.payment_id SELECT",
             "nexus_app payment_divergences.reason SELECT",
             "nexus_app payment_divergences.tenant_id SELECT",
+            "nexus_app payment_treatments.contradiction_id SELECT",
             "nexus_app payment_treatments.divergence_id SELECT",
             "nexus_app payment_treatments.kind SELECT",
             "nexus_app payment_treatments.outcome SELECT",

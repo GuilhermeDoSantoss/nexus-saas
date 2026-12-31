@@ -1,41 +1,46 @@
 #!/usr/bin/env bash
 #
-# Laboratory measurement of the alerts (OBS-07): provokes each symptom on the running Compose
-# environment and measures how long Prometheus takes to raise the alert and to clear it after
-# recovery. The rules themselves are proved with synthetic series in the gate
-# (AlertRulesIntegrationTest); this script proves what synthetic series cannot, that the metrics
-# exist under the names the rules query and that the whole path delivers them in time.
+# Medição dos alertas em laboratório (OBS-07): provoca cada sintoma no ambiente do Compose em
+# execução e mede quanto o Prometheus leva para acender o alerta e para apagá-lo depois da
+# recuperação. As regras em si são provadas com séries sintéticas no gate
+# (AlertRulesIntegrationTest); este script prova o que séries sintéticas não provam: que as métricas
+# existem com os nomes que as regras consultam e que o caminho inteiro as entrega a tempo.
 #
-# Usage, with the observability profile running and NEXUS_OTLP_ENABLED=true in .env:
-#   scripts/observability-alerts-demo.sh                 # every group, about an hour
-#   scripts/observability-alerts-demo.sh requests        # one group (or several)
+# Uso, com o profile observability no ar e NEXUS_OTLP_ENABLED=true no .env:
+#   scripts/observability-alerts-demo.sh                 # todos os grupos, mais de uma hora
+#   scripts/observability-alerts-demo.sh requests        # um grupo (ou vários)
 #
-# Groups, in this order because each one disturbs the environment in a different way:
-#   requests     first burst of refusals after a restart, refused tokens, migration lock left taken,
-#                Tempo stopped, telemetry lost: independent symptoms, provoked together;
-#   database     the projects table locked by another session: pool, server errors and latency;
-#   payments     a card charged at a provider that stops answering, and a reconciliation that cannot read
-#                what it has to ask (PAY-06); no money exists, the provider is the simulated one;
-#   treatment    two cards whose answer was lost, settled by an operator of payments with the SQL of
-#                the runbooks: one charge that the application fails to apply, and one that appears
-#                after the payment was closed (PAY-06);
-#   application  the application stopped, then restarted repeatedly.
+# Os grupos, nesta ordem porque cada um perturba o ambiente de um jeito:
+#   requests     primeira rajada de recusas depois de reiniciar, tokens recusados, lock de migração
+#                preso, Tempo parado, telemetria perdida: sintomas independentes, provocados juntos;
+#   database     a tabela de projetos bloqueada por outra sessão: pool, erros do servidor e
+#                latência;
+#   provider     um provedor de pagamento que recusa todas as chamadas, notificações que não provam
+#                nada e um pagamento confirmado que o provedor passa a negar, apurado por um
+#                operador (PAY-06);
+#   payments     um cartão cobrado em um provedor que para de responder, e uma reconciliação que não
+#                consegue ler o que precisa perguntar (PAY-06); não existe dinheiro, o provedor é o
+#                simulado;
+#   treatment    dois cartões cuja resposta se perdeu, resolvidos por um operador de pagamentos com
+#                o SQL dos runbooks: uma cobrança que a aplicação não consegue aplicar, e uma que
+#                aparece depois de o pagamento ser encerrado (PAY-06);
+#   application  a aplicação parada e depois reiniciada várias vezes.
 #
-# What it does to the environment: restarts the application, stops Tempo, marks Liquibase's lock as
-# taken, locks a table at a time, makes payments older than they are, has the simulated provider
-# stop answering for a while and registers one operator, disabled at the end. Everything is put back,
-# also when interrupted. Laboratory environment only: while it runs, the application really is
-# unavailable.
+# O que ele faz com o ambiente: reinicia a aplicação, para o Tempo, marca como preso o lock do
+# Liquibase, bloqueia uma tabela por vez, envelhece pagamentos, faz o provedor simulado parar de
+# responder, recusar e negar o que tinha confirmado, e registra operadores, desativados no fim. Tudo
+# é desfeito, também quando ele é interrompido. Só para laboratório: enquanto roda, a aplicação fica
+# indisponível de verdade.
 #
-# NexusPaymentChecksFailing looks three hours back, so it stays lit that long after "treatment", and
-# this script refuses to start over a lit alert. To run it again before that, start from an empty
-# Prometheus: docker compose --profile observability down --volumes.
+# NexusPaymentChecksFailing olha três horas para trás, então fica aceso por esse tempo depois de
+# "treatment", e este script se recusa a começar com um alerta aceso. Para rodar de novo antes
+# disso, comece de um Prometheus vazio: docker compose --profile observability down --volumes.
 #
-# "Fired" means visible in Prometheus and Grafana. Nothing is delivered to anyone: no Alertmanager
-# and no external channel exist in this project, and the script checks that this is still the case.
+# "Disparou" quer dizer visível no Prometheus e no Grafana. Nada é entregue a ninguém: este projeto
+# não tem Alertmanager nem canal externo, e o script confere que continua assim.
 #
-# Evidence: ALERT lines with the measured time from the symptom, next to the expected range. Nothing
-# secret is printed. Exit status 1 if any check fails.
+# Evidência: linhas ALERT com o tempo medido desde o sintoma, ao lado da faixa esperada. Nada
+# secreto é impresso. Código de saída 1 se alguma conferência falhar.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a
@@ -57,6 +62,7 @@ background=()
 lock_taken=false
 silent_provider=false
 operator=""
+operator_password=""
 
 admin() { docker compose exec -T postgres psql -U postgres -d nexus -Atqc "$1"; }
 
@@ -68,8 +74,8 @@ create_organization() { # create_organization <person> <name> <slug prefix>: pri
     | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'
 }
 
-# A payment never changes its date, and a trigger refuses it. Only here, only for this payment and
-# only as the superuser of the laboratory, instead of waiting fifteen minutes. Prints how many.
+# Um pagamento nunca muda de data, e um trigger recusa a mudança. Só aqui, só para este pagamento e
+# só como o superusuário do laboratório, em vez de esperar quinze minutos. Imprime quantos.
 age_payment() { # age_payment <payment>
   admin "begin;
     set local session_replication_role = replica;
@@ -89,13 +95,36 @@ plan_of() { # plan_of <person> <organization>: the plan in force, as the person 
   browser "$1" "$APP/app/api/v1/organizations/$2/usage" | sed -n 's/.*"plan":"\([^"]*\)".*/\1/p'
 }
 
-simulate() { # simulate <scenario>: recreates the application with this answer of the provider
-  NEXUS_PAYMENTS_SIMULATED_SCENARIO="$1" \
+simulate() { # simulate <scenario> [<name=value>...]: recreates the application with this answer of the provider
+  env NEXUS_PAYMENTS_SIMULATED_SCENARIO="$1" "${@:2}" \
     docker compose up --detach --no-build --no-deps app > /dev/null 2>&1
   wait_for_application
 }
 
-# The block of a runbook as the administrator of the database, in one transaction, as it asks.
+# O provedor passa a mostrar como cancelada uma cobrança que mostrava como paga, e avisa. O provedor
+# simulado escreve na referência da cobrança como ela termina, então a mudança é feita ali, só para
+# este pagamento e só como o superusuário do laboratório. Imprime quantos.
+deny_payment() { # deny_payment <payment>
+  admin "begin;
+    set local session_replication_role = replica;
+    update public.payments set provider_reference = replace(provider_reference, 'SIM-PAID-', 'SIM-VOID-')
+     where id = '$1' and status = 'CONFIRMED';
+    insert into public.payment_notifications as n (tenant_id, payment_id, provider_reference)
+      select tenant_id, id, provider_reference from public.payments where id = '$1'
+      on conflict (tenant_id, payment_id, provider_reference)
+        do update set received_at = clock_timestamp(), answered_at = null;
+    with brought_forward as (update public.payment_checks set next_check_at = clock_timestamp()
+      where payment_id = '$1' returning 1) select count(*) from brought_forward;
+    commit;"
+}
+
+# Uma notificação de um pedido que nenhum pagamento daqui tem, com esta prova. Imprime o status.
+notify() { # notify <x-authenticity-token>
+  get -o /dev/null -w '%{http_code}' -X POST "$APP/webhooks/payments/pagbank" \
+    -H "Content-Type: application/json" -H "x-authenticity-token: $1" --data-binary "$announcement"
+}
+
+# O bloco de um runbook como o administrador do banco, em uma transação, como ele pede.
 as_administrator() { # as_administrator <document> <block> <name=value>...
   local variables=()
   for variable in "${@:3}"; do variables+=(-v "$variable"); done
@@ -103,14 +132,24 @@ as_administrator() { # as_administrator <document> <block> <name=value>...
     --single-transaction -v ON_ERROR_STOP=1 "${variables[@]}" -f - 2>&1
 }
 
-# A block of the treatment runbook as the operator would run it: over TCP, with a login and a
-# password of their own.
+# Um bloco do runbook de tratamento como o operador o executaria: por TCP, com login e senha
+# próprios.
 as_operator() { # as_operator <block> <name=value>...
   local variables=()
   for variable in "${@:2}"; do variables+=(-v "$variable"); done
   runbook_block "$TREATMENT" "$1" | docker compose exec -T -e PGPASSWORD="$operator_password" \
     postgres psql -h localhost -U "$operator" -d nexus -Atq -v ON_ERROR_STOP=1 \
     "${variables[@]}" -f - 2>&1
+}
+
+# Um operador de pagamentos com login próprio, como o runbook registra um.
+register_operator() { # register_operator <what for>
+  operator="payments_$1_$laboratory_run"
+  operator_password=$(tr -d - < /proc/sys/kernel/random/uuid)
+  # O nome do login, com os hífens que o identificador público tem.
+  as_administrator "$TREATMENT" register-operator handle="${operator//_/-}" login="$operator" > /dev/null
+  printf "alter role %s password '%s'" "$operator" "$operator_password" \
+    | docker compose exec -T postgres psql -U postgres -d nexus -q -f -
 }
 
 disable_operator() {
@@ -129,7 +168,7 @@ hold_table() { # hold_table <table>: another session keeps it locked until relea
 }
 
 release_database() {
-  # Ends only the session this script opened, found by its application name.
+  # Encerra só a sessão que este script abriu, achada pelo nome de aplicação dela.
   admin "select pg_terminate_backend(pid) from pg_stat_activity where application_name = 'nexus-alerts-demo'" > /dev/null
 }
 
@@ -187,8 +226,8 @@ fires() { # fires <alert> <epoch of the symptom> <expected from (s)> <expected t
   fi
 }
 
-# Asked right before each recovery. An alert that went out by itself during the symptom is a defect
-# of its rule, and "cleared after 0 s" would report it as a success.
+# Perguntado logo antes de cada recuperação. Um alerta que se apagou sozinho durante o sintoma é um
+# defeito da regra, e "apagou depois de 0 s" contaria isso como sucesso.
 still_firing() { # still_firing <alert>...
   local alert
   for alert in "$@"; do
@@ -221,7 +260,7 @@ wait_for_application() {
   return 1
 }
 
-# Waits until Prometheus holds a start time of the application later than <epoch>.
+# Espera até o Prometheus ter um horário de início da aplicação posterior a <epoch>.
 wait_for_new_process() {
   local _
   for _ in $(seq 60); do
@@ -240,8 +279,8 @@ browser() {
 
 sign_in() { # sign_in <person> <username>
   local authorization action callback
-  # A restarted application forgot the session and the provider did not: with the same cookies it
-  # would not show the form that this function fills.
+  # Uma aplicação reiniciada esqueceu a sessão, e o provedor de identidade não: com os mesmos
+  # cookies ele não mostraria o formulário que esta função preenche.
   rm -f "$work/$1"
   authorization=$(browser "$1" -o /dev/null -w '%{redirect_url}' "$APP/oauth2/authorization/keycloak")
   action=$(browser "$1" "$authorization" | tr -d '\n' \
@@ -264,7 +303,7 @@ requests_group() {
   check "PROM  the refusal counters exist before the first refusal" 9 \
     "$(value_of 'nexus_rate_limit_refused_total == 0')"
 
-  # Three forged tokens per second until this group ends.
+  # Três tokens forjados por segundo até este grupo terminar.
   tokens=$(date +%s)
   while true; do
     get -o /dev/null -H "Authorization: Bearer forged" "$APP/api/v1/organizations?[1-3]" || true
@@ -284,9 +323,9 @@ requests_group() {
   get --parallel --parallel-max 20 -o /dev/null "$APP/actuator/health/liveness?[1-1500]" \
     > /dev/null 2>&1 || true
 
-  # Expected ranges: the rule's `for`, plus up to 15 s each for the push, the scrape and the
-  # evaluation. Refusals and tokens also need their five-minute rate to pass the threshold, and the
-  # collector retries for five minutes before it gives up.
+  # Faixas esperadas: o `for` da regra, mais até 15 s para cada um: o envio, a coleta e a avaliação.
+  # As recusas e os tokens ainda precisam que a taxa de cinco minutos passe do limite, e o coletor
+  # tenta por cinco minutos antes de desistir.
   fires NexusRateLimitRefusals "$burst" 60 135
   fires NexusObservabilityTargetDown "$tempo" 120 175
   fires NexusMigrationLockHeld "$locked" 300 350
@@ -307,7 +346,7 @@ requests_group() {
   clears NexusMigrationLockHeld "$locked" 60
   clears NexusObservabilityTargetDown "$tempo" 90
   clears NexusAuthenticationFailures "$tokens" 330
-  # The comparison looks ten minutes back, so the alert outlives the last loss by that long.
+  # A comparação olha dez minutos para trás, então o alerta dura esse tempo depois da última perda.
   clears NexusTelemetryDataLost "$tempo" 780
 }
 
@@ -323,10 +362,11 @@ database_group() {
 
   hold_table projects
   held=$(date +%s)
-  # Sixteen readers for a pool of eight connections, each asking again as soon as it is answered.
-  # They share one person, whose limit is 20 requests per second. The lock keeps them far below it
-  # (each read waits for its timeout); once the database answers, the same pace would be 70 per
-  # second, and the recovery would be measured on refusals. So they slow down to 16 per second.
+  # Dezesseis leitores para um pool de oito conexões, cada um perguntando de novo assim que é
+  # atendido. Eles dividem uma pessoa, cujo limite é de 20 requisições por segundo. O bloqueio os
+  # mantém bem abaixo disso (cada leitura espera o próprio tempo máximo); quando o banco volta a
+  # responder, o mesmo ritmo seria de 70 por segundo, e a recuperação seria medida sobre recusas.
+  # Por isso eles caem para 16 por segundo.
   for worker in $(seq 16); do
     cp "$work/ana" "$work/reader-$worker"
     while true; do
@@ -346,7 +386,7 @@ database_group() {
   touch "$work/released"
   release_database
   held=$(date +%s)
-  # The rule averages the last minute; the push and the scrape come on top.
+  # A regra tira a média do último minuto; o envio e a coleta vêm por cima.
   clears NexusConnectionPoolSaturated "$held" 105
   clears NexusServerErrors "$held" 360
   clears NexusReadLatencyHigh "$held" 360
@@ -356,6 +396,95 @@ database_group() {
   background=()
 }
 
+provider_group() {
+  echo "== provider: every call is refused, and every notification proves nothing"
+  local token announcement digest restarted failing refused recovered number organization payment first=""
+  local organizations=()
+  token="laboratory-$(tr -d - < /proc/sys/kernel/random/uuid)"
+  announcement="{\"id\":\"ORDE_ALERTS_DEMO\",\"reference_id\":\"$(cat /proc/sys/kernel/random/uuid)\"}"
+  digest=$(printf '%s-%s' "$token" "$announcement" | sha256sum | cut -d ' ' -f 1)
+  create_laboratory_identities duda
+  # Deixado para trás por uma interrupção, um provedor que recusa é tão ruim quanto um que não
+  # responde.
+  silent_provider=true
+  restarted=$(date +%s)
+  simulate unavailable NEXUS_PAGBANK_NOTIFICATION_PROOF=x-authenticity-token NEXUS_PAGBANK_TOKEN="$token"
+  wait_for_new_process "$restarted"
+  sign_in duda "$(username_of duda)"
+  for number in 1 2 3; do
+    organizations+=("$(create_organization duda "Provedor $number" "provedor-$number")")
+  done
+  failing=$(date +%s)
+  for organization in "${organizations[@]}"; do
+    payment=$(buy duda "$organization")
+    check "SQL   nothing was charged, and the organization is free to buy" CANCELED \
+      "$(admin "select status from public.payments where id = '$payment'")"
+  done
+  refused=$(date +%s)
+  for number in 1 2 3; do
+    check "HTTP  a notification with the proof of another credential answers 401" 401 "$(notify "${digest//[0-7]/8}")"
+  done
+  # A regra não espera: o envio, a coleta e a avaliação.
+  fires NexusPaymentNotificationsRefused "$refused" 0 75
+  fires NexusPaymentProviderFailing "$failing" 120 195
+
+  echo "== provider: recovery, the provider answers and a notification proves who sent it"
+  still_firing NexusPaymentNotificationsRefused NexusPaymentProviderFailing
+  check "HTTP  a notification with the right proof answers 204" 204 "$(notify "$digest")"
+  recovered=$(date +%s)
+  clears NexusPaymentNotificationsRefused "$recovered" 75
+  restarted=$(date +%s)
+  simulate approved NEXUS_PAGBANK_NOTIFICATION_PROOF=x-authenticity-token NEXUS_PAGBANK_TOKEN="$token"
+  wait_for_new_process "$restarted"
+  sign_in duda "$(username_of duda)"
+  recovered=$(date +%s)
+  # Três compras, cada uma com uma cobrança criada e depois uma pergunta respondida: seis chamadas
+  # boas contra as três que falharam.
+  for organization in "${organizations[@]}"; do
+    payment=$(buy duda "$organization")
+    browser duda -o /dev/null "$APP/app/api/v1/organizations/$organization/payments/$payment"
+    wait_for_payment "$payment" CONFIRMED
+    first=${first:-$payment}
+  done
+  clears NexusPaymentProviderFailing "$recovered" 150
+
+  echo "== provider: a confirmed payment that the provider now shows as canceled"
+  organization=${organizations[0]}
+  register_operator denial
+  check "SQL   the provider denies the first payment, and announces it" 1 "$(deny_payment "$first")"
+  failing=$(date +%s)
+  # Até dez segundos até a próxima rodada, e depois o envio, a coleta e a avaliação.
+  fires NexusPaymentContradicted "$failing" 0 75
+  check "SQL   the payment is still confirmed" CONFIRMED \
+    "$(admin "select status from public.payments where id = '$first'")"
+  check "HTTP  and the organization still has its PRO" PRO "$(plan_of duda "$organization")"
+  check "SQL   the operator sees it waiting" 1 \
+    "$(as_operator waiting | grep -cE "$first\|\|CONTRADICTED\|" || true)"
+  still_firing NexusPaymentContradicted
+  recovered=$(date +%s)
+  as_operator dismiss-contradiction organization_id="$organization" payment_id="$first" \
+    reference=ALERTS-DEMO-0101 > /dev/null
+  clears NexusPaymentContradicted "$recovered" 75
+  check "HTTP  the organization keeps its PRO" PRO "$(plan_of duda "$organization")"
+
+  echo "== provider: it denies the payment again, and this time the money did leave"
+  check "SQL   the provider denies the first payment again" 1 "$(deny_payment "$first")"
+  failing=$(date +%s)
+  fires NexusPaymentContradicted "$failing" 0 75
+  recovered=$(date +%s)
+  as_operator record-reversal organization_id="$organization" payment_id="$first" kind=CHARGEBACK \
+    reference=ALERTS-DEMO-0102 > /dev/null
+  clears NexusPaymentContradicted "$recovered" 75
+  check "HTTP  only now the organization is back to the FREE limit" FREE "$(plan_of duda "$organization")"
+  check "SQL   the history tells both denials and what was done about each" 4 \
+    "$(as_operator history organization_id="$organization" payment_id="$first" \
+      | grep -cE "\|(CONTRADICTION_DETECTED|STILL_PAID|CHARGEBACK)\|" || true)"
+  disable_operator
+  docker compose up --detach --no-build --no-deps app > /dev/null 2>&1
+  silent_provider=false
+  wait_for_application
+}
+
 payments_group() {
   echo "== payments: a card charged at a provider that stops answering"
   local organization payment late stopped recovered _
@@ -363,7 +492,8 @@ payments_group() {
   sign_in bia "$(username_of bia)"
   organization=$(create_organization bia Pagamentos pagamentos)
   payment=$(buy bia "$organization")
-  # The first check comes a minute after the payment, and the provider is silent before that.
+  # A primeira pergunta vem um minuto depois do pagamento, e o provedor para de responder antes
+  # disso.
   silent_provider=true
   simulate timeout
   check "SQL   the payment is now sixteen minutes old" 1 "$(age_payment "$payment")"
@@ -373,7 +503,7 @@ payments_group() {
   hold_table payment_checks
   stopped=$(date +%s)
 
-  # The second rule looks ten minutes back, and an application this young is not judged before that.
+  # A segunda regra olha dez minutos para trás, e uma aplicação tão nova não é julgada antes disso.
   fires NexusPaymentWithoutOutcome "$late" 300 350
   fires NexusPaymentReconciliationStopped "$stopped" 570 660
 
@@ -402,7 +532,7 @@ payments_group() {
 
 treatment_group() {
   echo "== treatment: two cards whose answer was lost, and an operator with a login of their own"
-  local kept closed first second operator_password refusal started divergence _
+  local kept closed first second refusal started divergence _
   create_laboratory_identities caio
   silent_provider=true
   simulate timeout
@@ -417,12 +547,7 @@ treatment_group() {
   silent_provider=false
   sign_in caio "$(username_of caio)"
 
-  operator="payments_demo_$laboratory_run"
-  operator_password=$(tr -d - < /proc/sys/kernel/random/uuid)
-  # The name of the login, with the hyphens that a handle has.
-  as_administrator "$TREATMENT" register-operator handle="${operator//_/-}" login="$operator" > /dev/null
-  printf "alter role %s password '%s'" "$operator" "$operator_password" \
-    | docker compose exec -T postgres psql -U postgres -d nexus -q -f -
+  register_operator demo
   check "SQL   the operator sees both, without an outcome" 2 \
     "$(as_operator waiting | grep -cE "($first|$second)\|\|WITHOUT_OUTCOME\|" || true)"
   refusal=$(docker compose exec -T -e PGPASSWORD="$operator_password" postgres psql -h localhost \
@@ -435,13 +560,13 @@ treatment_group() {
     started=$(date +%s)
     as_operator locate-charge organization_id="$kept" payment_id="$first" \
       charge="SIM-PAID-4990-0-${first//-/}" reference=ALERTS-DEMO-0001 > /dev/null
-    # Up to ten seconds until the next round, and five waiting for the table.
+    # Até dez segundos até a próxima rodada, e cinco esperando pela tabela.
     sleep 20
   done
   fires NexusPaymentChecksFailing "$started" 5 75
   release_database
-  # Nobody asks again: the next check comes by itself, at most about four minutes after the charge
-  # was located.
+  # Ninguém pergunta de novo: a próxima vez vem sozinha, no máximo uns quatro minutos depois de a
+  # cobrança ser localizada.
   wait_for_payment "$first" CONFIRMED
   check "HTTP  the first organization has the PRO that it paid for" PRO "$(plan_of caio "$kept")"
 
@@ -452,7 +577,7 @@ treatment_group() {
   started=$(date +%s)
   as_operator locate-charge organization_id="$closed" payment_id="$second" \
     charge="SIM-PAID-4990-0-${second//-/}" reference=ALERTS-DEMO-0003 > /dev/null
-  # The next round, then the push, the scrape and the evaluation. The rule itself does not wait.
+  # A próxima rodada, e depois o envio, a coleta e a avaliação. A regra em si não espera.
   fires NexusPaymentDivergenceUntreated "$started" 0 75
   check "HTTP  money that came late starts no plan" FREE "$(plan_of caio "$closed")"
   divergence=$(admin "select id from public.payment_divergences where payment_id = '$second'")
@@ -516,7 +641,7 @@ check "PROM  no alert before the symptoms" "" "$(firing)"
 check "PROM  no notification channel: a fired alert is seen, not delivered" 0 \
   "$(get "$PROM/api/v1/alertmanagers" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["data"]["activeAlertmanagers"]))')"
 
-for group in "${@:-requests database payments treatment application}"; do
+for group in "${@:-requests database provider payments treatment application}"; do
   for name in $group; do "${name}_group"; done
 done
 

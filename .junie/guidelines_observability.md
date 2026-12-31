@@ -53,8 +53,10 @@ Não misturar: nem todo evento técnico é evento de auditoria, e auditoria não
 ### Redação obrigatória
 
 Nunca registrar: senha, token, cookie, header `Authorization`, secret, token ou hash de
-convite, CVV, número completo de cartão, payload de pagamento, corpo de request/response de
-provedor, dado pessoal desnecessário. E-mail mascarado (`j***@dominio`).
+convite, CVV, número completo de cartão, CPF ou CNPJ, código Pix, linha digitável, payload de
+pagamento, corpo de request/response de provedor, dado pessoal desnecessário. E-mail mascarado
+(`j***@dominio`). Um dado novo desta lista ganha o padrão em `SensitiveDataRedactor` e a amostra no
+teste dele, na mesma mudança.
 
 - Não logar objetos inteiros de request/DTO; logar campos escolhidos.
 - Exceção inesperada: stack trace no log, nunca na resposta HTTP.

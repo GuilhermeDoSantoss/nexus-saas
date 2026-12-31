@@ -1,13 +1,16 @@
 package com.guilhermedosantoss.nexus.audit.adapter.outbound.persistence;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.audit.application.port.AuditTrail;
 import com.guilhermedosantoss.nexus.audit.domain.event.AuditEvent;
 import com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence.AfterCommit;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Types;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -17,25 +20,25 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link AuditTrail} over {@code audit_events}.
+ * {@link AuditTrail} sobre {@code audit_events}.
  *
- * <p>Order: the guard first (the active tenant transaction must be the event's organization), then
- * one {@code INSERT}. The time is the database's. The correlation id is taken from the logging
- * context the correlation filter fills for every HTTP request ({@code correlationId}), so the
- * business record and the technical logs of one request can be joined without threading the id
- * through every use case; outside a request it is absent. Only a value of the format the filter
- * accepts is stored, so nothing else can be smuggled into the column through the logging context. A
- * role change also stores the previous and the new role ({@code ACC-02}); other events store
- * neither. An event without an actor is stored without one, and the database itself writes that the
- * platform is its author ({@code PAY-04}): this role may not write the kind of author.
+ * <p>A ordem: primeiro a guarda (a transação de tenant ativa precisa ser a da organização do
+ * evento), e depois um {@code INSERT}. A hora é a do banco. O correlation id vem do contexto de log
+ * que o filtro de correlação preenche em toda requisição HTTP ({@code correlationId}), para que o
+ * registro de negócio e os logs técnicos de uma requisição possam ser ligados sem passar o
+ * identificador por todo caso de uso; fora de uma requisição, ele fica ausente. Só um valor no
+ * formato que o filtro aceita é gravado, então nada mais consegue entrar na coluna pelo contexto de
+ * log. Uma mudança de papel grava também o papel anterior e o novo ({@code ACC-02}); os outros
+ * eventos não gravam nenhum dos dois. Um evento sem autor é gravado sem autor, e o próprio banco
+ * escreve que o autor é a plataforma ({@code PAY-04}): esta role não pode escrever o tipo de autor.
  *
- * <p>Business metric (OBS-02): every appended event is counted by action ({@code
- * nexus_audit_events_total}) <em>after</em> the transaction commits, through a transaction
- * synchronization, so an operation that rolls back is never counted; organizations provisioned,
- * invitations created and accepted, projects created and tasks completed are all audited actions,
- * so they need no counter of their own. The action is a closed catalogue; no tenant or identity is
- * a label. Events written by the operator procedure in SQL (suspension, reactivation) do not pass
- * through here and are not counted.
+ * <p>Métrica de negócio (OBS-02): todo evento gravado é contado por ação ({@code
+ * nexus_audit_events_total}) <em>depois</em> do commit, por uma sincronização de transação, então
+ * uma operação desfeita nunca é contada. Organizações provisionadas, convites criados e aceitos,
+ * projetos criados e tarefas concluídas são todos ações auditadas, e não precisam de um contador
+ * próprio. A ação vem de um catálogo fechado; nenhum tenant e nenhuma identidade é rótulo. Os
+ * eventos que o procedimento do operador grava em SQL (suspensão, reativação) não passam por aqui e
+ * não são contados.
  */
 @Component
 final class JdbcAuditTrail implements AuditTrail {
@@ -54,8 +57,8 @@ final class JdbcAuditTrail implements AuditTrail {
          :previousRole, :newRole)
       """;
 
-  // One row per element of the two arrays, in their order; every other value is shared by the
-  // batch. The arrays are parameters, so the statement text never depends on the data.
+  // Uma linha por elemento dos dois arrays, na ordem deles; todos os outros valores são comuns ao
+  // lote. Os arrays são parâmetros, então o texto da instrução nunca depende dos dados.
   private static final String APPEND_ALL =
       """
       insert into public.audit_events
@@ -70,10 +73,17 @@ final class JdbcAuditTrail implements AuditTrail {
   private final TenantTransactionGuard guard;
   private final MeterRegistry meters;
 
+  /**
+   * Toda ação do catálogo tem o seu contador desde o início, em zero. Um que nascesse com o
+   * primeiro evento já apareceria valendo um, e o {@code increase()} do Prometheus, que compara
+   * duas leituras, perderia a primeira ativação do PRO, ou a primeira organização, depois de cada
+   * subida.
+   */
   JdbcAuditTrail(JdbcClient jdbc, TenantTransactionGuard guard, MeterRegistry meters) {
     this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
     this.guard = Objects.requireNonNull(guard, "guard");
     this.meters = Objects.requireNonNull(meters, "meters");
+    Arrays.stream(AuditAction.values()).map(AuditAction::code).forEach(this::events);
   }
 
   @Override
@@ -127,8 +137,8 @@ final class JdbcAuditTrail implements AuditTrail {
     return event.actor().map(IdentityId::value).orElse(null);
   }
 
-  // Stored as the names the database checks (audit_events_role_change_valid); explicit, so renaming
-  // a constant can never change what the trail says.
+  // Gravados com os nomes que o banco confere (audit_events_role_change_valid); explícitos, para
+  // que renomear uma constante nunca mude o que a trilha diz.
   private static String roleName(TenantRole role) {
     if (role == null) {
       return null;
@@ -147,10 +157,17 @@ final class JdbcAuditTrail implements AuditTrail {
     return value != null && CORRELATION_ID.matcher(value).matches() ? value : null;
   }
 
-  // Counted when the transaction commits, never before: a rollback leaves the counter as it was
-  // (AfterCommit; without a managed transaction nothing is counted, and the guard above already
-  // requires one).
+  // Contado quando a transação é confirmada, e nunca antes: um rollback deixa o contador como
+  // estava (AfterCommit; sem uma transação gerenciada nada é contado, e a guarda acima já exige
+  // uma).
   private void countAfterCommit(String action, int events) {
-    AfterCommit.run(() -> meters.counter(EVENTS_METER, "action", action).increment(events));
+    AfterCommit.run(() -> events(action).increment(events));
+  }
+
+  private Counter events(String action) {
+    return Counter.builder(EVENTS_METER)
+        .description("Audited events, by action, counted after the commit")
+        .tag("action", action)
+        .register(meters);
   }
 }

@@ -15,7 +15,7 @@ decisões citadas estão no [checklist](PROJECT_CHECKLIST.md).
 |---|---|---|
 | Pagamento | 13 | Adaptador, tela e sandbox do PagBank |
 | Entrega final | 10 | Homologação, UAT, documentos e publicação |
-| Processamento assíncrono | 5 | O P1, depois do aceite do P0; o painel financeiro e a medida no notebook são do P0 |
+| Processamento assíncrono | 5 | O P1, depois do aceite do P0; a medida no notebook é do P0 |
 | Divergências e fatores externos | 4 | Uma decisão, uma configuração do repositório, os lotes de tradução e acesso de rede |
 | **Total** | **32** | |
 
@@ -63,15 +63,15 @@ Não falta código. Falta executar os roteiros com o produto completo e escrever
 
 ## 3. Processamento assíncrono: a parte do P0 está pronta
 
-O próprio blueprint põe quase tudo o que falta aqui no P1, que só começa depois do aceite do P0 (`GOV-40`). **Duas partes são
-do P0:** o painel financeiro (`BP-OPS-01`) e a medida no notebook (`BP-QLT-06`).
+O próprio blueprint põe quase tudo o que falta aqui no P1, que só começa depois do aceite do P0 (`GOV-40`). **Uma parte é
+do P0:** a medida no notebook (`BP-QLT-06`). O painel financeiro (`BP-OPS-01`), que também era, foi entregue em 2026-12-31.
 
 | Requisito | O que existe hoje | O que falta e por quê | Depende de | Testes necessários | Fecha quando |
 |---|---|---|---|---|---|
 | **BP-ARC-02** (Parcial). Fluxos: navegador → BFF MVC com sessão OIDC → tenant resolver → módulos; parceiro M2M → `/api/v1` com JWT → mesmos use cases; módulos → JDBC → PostgreSQL com RLS; P1: outbox → RabbitMQ → worker → webhook permitido | Navegador e parceiro M2M implementados; a API de integração tem casos de uso próprios de leitura sobre o mesmo domínio (`IntegrationProjectAPI`, `DefaultIntegrationAccessResolver`). **Testes:** `TenantAccessHttpIntegrationTest`, `IntegrationProjectApiHttpIntegrationTest` | **O fluxo com outbox, RabbitMQ, worker e webhook de saída.** É do P1. A API de parceiros é só de leitura no P0, por decisão (`GOV-34`, `GOV-45`) | Aceite do P0, ADR-008 | Entrega repetida, ordem, indisponibilidade da fila e destino proibido | Um evento sai do outbox e chega ao webhook permitido sem perda nem efeito duplicado |
 | **BP-ARC-06** (Parcial). `entitlements`: FREE/PRO, consumo e limites atômicos; ativa o PRO após a confirmação de `payments`; feature flags no P1 | `DefaultActivateSubscriptionUseCase`, `DefaultReserveProjectSlotUseCase`. **Testes:** `PlanValidityIntegrationTest`, `ProjectQuotaConcurrencyIntegrationTest`, `PaymentConfirmationIntegrationTest` | **Feature flags.** É do P1 | Aceite do P0 | Uma flag nunca concede o que a autorização nega | Flags por organização, sem substituir plano, cota ou permissão |
 | **BP-ARC-07** (Parcial). `audit` e `integrations`: auditoria append-only, outbox e jobs; não decidem permissão de negócio | Módulo `audit`: trilha append-only, sem decidir permissão de negócio. **Testes:** `AuditTrailIntegrationTest`, `AuditTrailSecurityIntegrationTest` | **O módulo `integrations`, com outbox e jobs.** É do P1 | Aceite do P0, ADR-008 | Os do `BP-ARC-02` | Módulo sem decisão de negócio, protegido por teste de arquitetura |
-| **BP-OPS-01** (Parcial). Dashboard RED por rota, contagem de rejeições de autorização, pool do banco, quota e backlog | Quatro dashboards em `infra/observability/grafana/`: RED por rota, recusas, pool, quota. **Testes:** `ObservabilityConfigurationFilesTest` | **O painel de backlog, e o painel financeiro próprio.** Backlog só existe com filas. O financeiro é do P0 e está autorizado | Observabilidade financeira (P0); filas (P1) | Cada painel com valor conhecido; disparo e recuperação dos alertas | Painel financeiro em uso no P0; o de backlog, junto das filas |
+| **BP-OPS-01** (Parcial). Dashboard RED por rota, contagem de rejeições de autorização, pool do banco, quota e backlog | Cinco dashboards em `infra/observability/grafana/`: RED por rota, recusas, pool, quota e pagamentos. **Testes:** `ObservabilityConfigurationFilesTest`, `SignalNamesIntegrationTest` | **O painel de backlog.** Backlog só existe com filas | Filas (P1) | Painel com valor conhecido; disparo e recuperação do alerta | O painel de backlog em uso, junto das filas |
 | **BP-QLT-06** (Parcial). Compose core com recursos limitados; profiles `integration` e `observability`; suítes completas em CI ou ambiente remoto autorizado (notebook de 4 GB) | Limites de memória no `compose.yaml`; profile `observability`. **Testes:** `scripts/performance/memory-budget-simulation.sh`: coube em 4 GiB e em 2,75 GiB | **A medida no notebook de 4 GB e o profile `integration`.** A máquina é do responsável; o profile nasce com RabbitMQ e Redis | `FND-10`, P1 | Subida, smoke e `:backend:test` no notebook, com o consumo anotado | Consumo real registrado no notebook. O profile, com o P1 |
 
 ## 4. Divergências e fatores externos: fecham com uma decisão ou uma configuração

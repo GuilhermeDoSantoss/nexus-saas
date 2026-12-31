@@ -89,7 +89,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | OpenAPI 3.1, springdoc 3.x, Bean Validation, RFC 9457 | Atendido | `API-01`, `API-03` |
 | JUnit, Mockito, Testcontainers, ArchUnit, Spotless | Atendido | 2.614 testes no gate; regras ArchUnit em todo build |
 | Keycloak 26, Actuator | Atendido | Realm reproduzível (`IAM-01`) |
-| Micrometer, OpenTelemetry Collector, Prometheus, Grafana, Tempo, Loki | Atendido | Profile `observability` com os cinco serviços, métricas e traces por OTLP, logs redigidos no Loki, 4 dashboards e 14 alertas ([observabilidade](operations/OBSERVABILITY.md)) |
+| Micrometer, OpenTelemetry Collector, Prometheus, Grafana, Tempo, Loki | Atendido | Profile `observability` com os cinco serviços, métricas e traces por OTLP, logs e traces redigidos antes de sair, 5 dashboards e 17 alertas ([observabilidade](operations/OBSERVABILITY.md)) |
 | Trivy, Gitleaks, CodeQL, SBOM CycloneDX, imagens por digest | Atendido | Jobs do CI; `InfrastructureImagePinningTest` |
 | MVC, Tomcat 11, OAuth2 Client e Resource Server, JdbcClient, PostgreSQL 17, Liquibase, HikariCP | Atendido | Código e lockfile |
 | Proibições (microsserviços, MongoDB, Kafka, ORM, JWT no `localStorage`, Undertow) | Atendido | Lockfile sem esses artefatos; sessão por cookie sem JWT (`IAM-02`) |
@@ -160,7 +160,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Release tag | Ausente | `REL-04` |
 | Compose core limitado, profiles, secrets externos, `.env.example`, healthchecks, backup/restore | Atendido | `FND-06`, `VAL-03`; medição na máquina de 4 GB pendente (`FND-10`); simulada com limite de cgroup: pico residente de 2,1 GiB dentro de 4 GiB e de 2,75 GiB, sem OOM |
 | Entregáveis do repositório | Parcial | Existem README, C4, sequências, STACK, ADRs, PRD, threat model, testing, runbooks, checklist, `SECURITY.md`, `compose.yaml`, workflows, scripts, `openapi/`. Nomes diferentes do Blueprint: discovery e métricas em `docs/fde/DISCOVERY_BRIEF_*` e `docs/product/HYPOTHESES_AND_METRICS.md`; onboarding em `docs/fde/ONBOARDING_PLAN.md`. **Sem documento de handoff** (`DOC-02`) |
-| Dashboard RED por rota, rejeições de autorização, pool, quota, backlog | Atendido | 4 dashboards e 14 alertas (`OBS-02` a `OBS-04`, PR 90; os quatro de pagamento com o `PAY-06`); o painel de backlog depende de mensageria (P1) |
+| Dashboard RED por rota, rejeições de autorização, pool, quota, backlog | Atendido | 5 dashboards e 17 alertas (`OBS-02` a `OBS-04`, PR 90; os sete de pagamento com o `PAY-06`); o painel de backlog depende de mensageria (P1) |
 | Runbooks: cross-tenant, noisy neighbor, quota, migração, restauração; RTO/RPO | Atendido para as capacidades existentes | Cross-tenant, noisy neighbor, quota, migração e restauração escritos e validados; RTO e RPO medidos só no laboratório de restauração |
 
 ### 2.6 Seção 08: checkout PRO
@@ -1044,7 +1044,33 @@ que já eram gravados ([histórico do projeto](architecture/PROJECT_HISTORY.md))
 
 Nenhuma migration, tabela ou privilégio novo.
 
-### 13.25 Parecer
+### 13.25 O que a privacidade e a observabilidade financeira mudaram no backend (2026-12-31)
+
+**Nenhum vazamento real foi encontrado.** As falhas abaixo foram provadas com dados sintéticos, antes de existir um
+provedor real que mande CPF, Copia e Cola ou linha digitável de verdade.
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| O log mascara CPF, CNPJ, Copia e Cola, linha digitável e código de barras, e segredos dentro de JSON, em variáveis com prefixo, em campos `camelCase`, no cabeçalho `Basic` e depois do primeiro cookie | Nada disso era mascarado: a última barreira tinha sido feita antes dos pagamentos | `SensitiveDataRedactor` |
+| O mascaramento termina em milissegundos com 400 mil caracteres hostis | Os padrões de e-mail e de JWT levavam um tempo proporcional ao quadrado do texto, e o de e-mail estourava a pilha com um domínio de milhares de partes | `SensitiveDataRedactor` |
+| Um UUID e o identificador de um trace saem sempre inteiros do log | O padrão de cartão apagava um pedaço de um em cada 450: justamente o identificador que se copia para procurar | `SensitiveDataRedactor` |
+| O trace passa pelo mesmo mascaramento antes de sair | A instrumentação grava no span a mensagem e a pilha de cada exceção. O que o log escondia chegava ao Tempo pelo outro caminho | `RedactingSpanExporter` |
+| O pagamento confirmado que o provedor passa a negar fica registrado e chama alguém | Era só uma linha de log: ninguém era avisado, e não havia como saber se alguém tinha apurado | `payment_contradictions`, `NexusPaymentContradicted`, [pagamentos](architecture/PAYMENTS.md), seções 4.6 e 5.7 |
+| Indicadores de aprovação, recusa, expiração, tempo até a confirmação, pendentes, divergências e duplicidade | Só existiam contagens de eventos | `PaymentOutcomeMeters`, `PaymentsAwaitingAttentionGauges` |
+| Os contadores de auditoria e de pagamentos existem em zero desde a subida, como já existiam os das recusas da plataforma | O Prometheus não tinha com o que comparar o primeiro valor: a primeira ativação do PRO depois de cada subida não contava | `JdbcAuditTrail`, `ObservedPaymentGateway` |
+
+A migration cria uma tabela e duas funções de contagem, e acrescenta um ato ao operador (registrar que o pagamento
+continua pago). A role da aplicação sabe que há uma contradição à espera, e não lê o que o provedor respondeu.
+
+**Achado da revisão independente, corrigido antes da entrega.** O dinheiro de um pagamento em duplicidade é devolvido
+pelo tratamento da divergência dele, e não por uma devolução. A primeira versão não sabia disso: depois de devolvido, a
+resposta "cancelado" do provedor abria uma contradição que o operador só podia encerrar com um registro falso. Agora o
+tratamento da duplicidade também explica o que o provedor passa a responder.
+
+**O que o PRO faz numa contradição:** nada. Ele continua valendo até uma pessoa registrar a devolução ou a contestação,
+como a regra aprovada determina.
+
+### 13.26 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -1088,7 +1114,9 @@ do `PAY-06`, seção 13.17) foi integrado no PR 115 (merge `6e93829`), também c
 13.21 e 13.22), no PR 119 (merge `6ad266b`)
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-dos-prs-118-e-119)). O resultado desconhecido (seção 13.23)
 veio no PR 120 (merge `607ca82`), com os 10 check runs verdes
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-120)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-120)), e o histórico do projeto (`PRJ-06`, seção
+13.24), no PR 121 (merge `c69a4aa`), do mesmo modo
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-121)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades e `FND-10`. O risco `R-19` está encerrado; fica
 para decisão se criar projeto e criar tarefa passam a aceitar `Idempotency-Key`.

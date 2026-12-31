@@ -26,29 +26,30 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code EXPLAIN (ANALYZE, BUFFERS)} of the runtime statements on the tables that exist, executed
- * the way production executes them ({@code ISO-05}): as the runtime role, inside a transaction
- * bound to one organization, so the Row-Level Security predicate is part of every plan.
+ * {@code EXPLAIN (ANALYZE, BUFFERS)} das instruções de runtime nas tabelas que existem, executadas
+ * como a produção as executa ({@code ISO-05}): com a role de runtime, dentro de uma transação
+ * vinculada a uma organização, então a condição do Row-Level Security faz parte de todo plano.
  *
- * <p>The dataset mixes organization sizes: 1,000 organizations, one with 2,000 members (50 of them
- * removed), one with 3, and 298 with 60: 19,883 memberships. Projects and tasks follow the same
- * sizes: 40 projects (half of them archived) of 100 tasks, one of 3 tasks, and two of 50 tasks in
- * each medium organization: 33,803 tasks. Payments are more than any real organization will have:
- * 500 in the large one and 5 in each of the others with members, 1,995 in all, one of them open in
- * each organization. Statistics are collected before planning.
+ * <p>Os dados misturam tamanhos de organização: 1.000 organizações, uma com 2.000 membros (50 deles
+ * removidos), uma com 3 e 298 com 60: 19.883 memberships. Projetos e tarefas seguem os mesmos
+ * tamanhos: 40 projetos (metade arquivados) de 100 tarefas, um de 3 tarefas, e dois de 50 tarefas
+ * em cada organização média: 33.803 tarefas. Os pagamentos são mais do que qualquer organização
+ * real terá: 500 na grande e 5 em cada uma das outras com membros, 1.995 ao todo, um deles em
+ * aberto em cada organização. As estatísticas são coletadas antes do planejamento.
  *
- * <p>The assertions do not name plan nodes or indexes. Each one bounds the rows a statement
- * <em>examines</em> on the table (rows produced plus rows removed by filters, over all loops): a
- * statement of one organization must never examine rows of other organizations. That property is
- * what the tenant-leading keys exist for, and it fails for a sequential scan of a large table, a
- * policy predicate the planner cannot use, or a missing key, whatever the plan is called. Tiny
- * tables (the two-row plan catalog) are measured and logged without a bound: a sequential scan is
- * the right plan there. For the same reason a bounded table needs enough rows of other
- * organizations, whatever the other suites left in the shared database: while the measured
- * organization held a quarter of the memberships and all the participations, reading the whole
- * table was a sensible plan, and two bounds passed or failed with the order of the suites. Timings
- * and buffers are logged for the record, never asserted: they are laboratory figures from a test
- * container, not production numbers.
+ * <p>As asserções não citam nós do plano nem índices. Cada uma limita as linhas que uma instrução
+ * <em>examina</em> na tabela (as produzidas mais as removidas por filtros, em todas as repetições):
+ * uma instrução de uma organização nunca pode examinar linhas de outras. É para essa propriedade
+ * que existem as chaves que começam pela organização, e ela falha com uma leitura sequencial de uma
+ * tabela grande, com uma condição de política que o planejador não consegue usar ou com uma chave
+ * que falta, seja qual for o nome do plano. Tabelas minúsculas (o catálogo de planos, de duas
+ * linhas) são medidas e registradas no log sem limite: ali a leitura sequencial é o plano certo.
+ * Pelo mesmo motivo, uma tabela com limite precisa de linhas suficientes de outras organizações,
+ * seja lá o que as outras suítes deixaram no banco compartilhado: enquanto a organização medida
+ * tinha um quarto das memberships e todas as participações, ler a tabela inteira era um plano
+ * razoável, e dois limites passavam ou falhavam conforme a ordem das suítes. Tempos e buffers vão
+ * para o log como registro e nunca são verificados: são números de laboratório de um contêiner de
+ * teste, e não de produção.
  */
 @IntegrationTest
 class RuntimeQueryPlansIntegrationTest {
@@ -69,14 +70,14 @@ class RuntimeQueryPlansIntegrationTest {
   private static final int LARGE_PROJECT_TASKS = 100;
   private static final int SMALL_PROJECT_TASKS = 3;
 
-  /** Members of the large organization who participate in all of its projects. */
+  /** Membros da organização grande que participam de todos os projetos dela. */
   private static final int LARGE_PARTICIPANTS = 5;
 
-  /** Members of each medium organization who participate in all of its projects. */
+  /** Membros de cada organização média que participam de todos os projetos dela. */
   private static final int MEDIUM_PARTICIPANTS = 20;
 
   /**
-   * The large organization's projects in which its last member participates, half of them active.
+   * Os projetos da organização grande de que o último membro dela participa, metade deles ativa.
    */
   private static final int ASSIGNED_PROJECTS = 4;
 
@@ -90,8 +91,8 @@ class RuntimeQueryPlansIntegrationTest {
   private static UUID participantOfLarge;
 
   /**
-   * Seeded by the superuser, analyzed by the owner of the tables. The data source parameter makes
-   * the application context (and therefore the migrations) start before the seed.
+   * Semeado pelo superusuário e analisado pela dona das tabelas. O parâmetro do data source faz o
+   * contexto da aplicação (e portanto as migrations) começar antes da semeadura.
    */
   @BeforeAll
   static void seedOrganizationsOfDifferentSizes(@Autowired DataSource migratedApplicationDatabase)
@@ -106,7 +107,8 @@ class RuntimeQueryPlansIntegrationTest {
       statement.execute(
           "insert into public.tenants (id, slug, name) select id, 'plan-runtime-' || n || '-'"
               + " || substr(id::text, 1, 8), 'Plano ' || n from plan_org");
-      // Organization 1 is large, 2 is small, 3 to 300 are medium, the rest have no member.
+      // A organização 1 é grande, a 2 é pequena, as de 3 a 300 são médias, e as demais não têm
+      // membro.
       statement.execute(
           "create temporary table plan_member (org int not null, n int not null, id uuid not null"
               + " default gen_random_uuid())");
@@ -141,8 +143,9 @@ class RuntimeQueryPlansIntegrationTest {
               + " payload_hash, organization_id) select m.id, 'organization.create',"
               + " gen_random_uuid()::text, repeat('0', 64), o.id"
               + " from plan_member m join plan_org o on o.n = m.org where m.n = 1");
-      // Invitations (ACC-03): many in the large organization, a few in each medium one, two in the
-      // small one; one minute apart, each sent by the organization's owner, every address distinct.
+      // Convites (ACC-03): muitos na organização grande, alguns em cada média, dois na pequena; com
+      // um minuto entre eles, cada um enviado pelo OWNER da organização, e todos os endereços
+      // distintos.
       statement.execute(
           "insert into public.invitations (tenant_id, id, email, role, token_hash, created_at,"
               + " expires_at, invited_by)"
@@ -157,8 +160,8 @@ class RuntimeQueryPlansIntegrationTest {
               + " when o.n = 2 then 2 else "
               + MEDIUM_INVITATIONS
               + " end) i");
-      // Projects and tasks (WEB-05): odd projects of the large organization are active, even ones
-      // archived; every status in turn, a due date on one task in three.
+      // Projetos e tarefas (WEB-05): os projetos ímpares da organização grande estão ativos, os
+      // pares arquivados; todos os estados em rodízio, e prazo em uma tarefa a cada três.
       statement.execute(
           "create temporary table plan_project (org int not null, n int not null, tasks int not"
               + " null, id uuid not null default gen_random_uuid())");
@@ -188,7 +191,8 @@ class RuntimeQueryPlansIntegrationTest {
               + " timestamptz '2026-01-01 00:00:00+00' + t * interval '1 minute'"
               + " from plan_project p join plan_org o on o.n = p.org"
               + " join plan_member m on m.org = p.org and m.n = 1, generate_series(1, p.tasks) t");
-      // Payments (PAY-02): the first of each organization is open, the others were declined.
+      // Pagamentos (PAY-02): o primeiro de cada organização está em aberto, e os outros foram
+      // recusados.
       statement.execute(
           "insert into public.payments (tenant_id, id, requested_by, plan_code, period_days,"
               + " amount_cents, currency, method, status, provider, provider_reference,"
@@ -204,8 +208,8 @@ class RuntimeQueryPlansIntegrationTest {
               + " else "
               + OTHER_PAYMENTS
               + " end) p");
-      // In the large organization, the last member participates in the first projects and the ones
-      // before them in every project; in the medium ones, the first members in every project.
+      // Na organização grande, o último membro participa dos primeiros projetos, e os que vêm antes
+      // dele, de todos; nas médias, os primeiros membros participam de todos.
       statement.execute(
           "insert into public.project_members (tenant_id, project_id, identity_id)"
               + " select o.id, p.id, m.id from plan_project p"
@@ -246,7 +250,7 @@ class RuntimeQueryPlansIntegrationTest {
     LOGGER.info("PostgreSQL under test: {}", serverVersion());
   }
 
-  /** Reading one organization ({@code ORG-03}) examines its own row only. */
+  /** Ler uma organização ({@code ORG-03}) examina só a linha dela. */
   @Test
   void readingAnOrganizationExaminesItsOwnRow() throws SQLException {
     Plan plan =
@@ -258,7 +262,7 @@ class RuntimeQueryPlansIntegrationTest {
     assertThat(plan.examined("tenants")).isEqualTo(1);
   }
 
-  /** Renaming ({@code ORG-03}): the guarded update reaches one row; rolled back afterwards. */
+  /** Renomear ({@code ORG-03}): a alteração protegida alcança uma linha; desfeita em seguida. */
   @Test
   void renamingAnOrganizationExaminesItsOwnRow() throws SQLException {
     Plan plan =
@@ -272,8 +276,8 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * The collaboration view ({@code ACC-02}): a page of 51 rows for the large organization, all
-   * three rows of the small one, and never a row of another organization.
+   * A visão de colaboração ({@code ACC-02}): uma página de 51 linhas para a organização grande, as
+   * três linhas da pequena, e nunca uma linha de outra organização.
    */
   @Test
   void aPageOfCollaboratorsExaminesOnlyThatPageOfItsOrganization() throws SQLException {
@@ -291,10 +295,10 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * The history of removed members ({@code ACC-02}) filters the status inside the organization's
-   * key range: it examines up to every membership of that organization, never another's. Measured
-   * on the largest organization of the dataset, this is the known cost recorded in the
-   * documentation; a status index would only be justified by far larger organizations.
+   * O histórico de membros removidos ({@code ACC-02}) filtra a situação dentro da faixa de chaves
+   * da organização: examina até todas as memberships dela, e nunca as de outra. Medido na maior
+   * organização destes dados, este é o custo conhecido e registrado na documentação; um índice por
+   * situação só se justificaria com organizações muito maiores.
    */
   @Test
   void theHistoryOfRemovedMembersStaysInsideTheOrganization() throws SQLException {
@@ -310,8 +314,8 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * The size of the collaboration view ({@code WEB-05}): counting walks the memberships of the
-   * organization, removed ones included, and none of another.
+   * O tamanho da visão de colaboração ({@code WEB-05}): a contagem percorre as memberships da
+   * organização, inclusive as removidas, e nenhuma de outra.
    */
   @Test
   void countingTheActiveMembersStaysInsideTheOrganization() throws SQLException {
@@ -324,10 +328,10 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * The indicators of the summary ({@code WEB-05}) examine the projects of the organization and, at
-   * worst, all of its tasks: PostgreSQL chooses between walking the active projects one by one and
-   * reading the tasks of the organization at once. Never a row of another organization, which is
-   * why no index of their own was created for them.
+   * Os indicadores do resumo ({@code WEB-05}) examinam os projetos da organização e, no pior caso,
+   * todas as tarefas dela: o PostgreSQL escolhe entre percorrer os projetos ativos um a um e ler de
+   * uma vez as tarefas da organização. Nunca uma linha de outra organização, e é por isso que
+   * nenhum índice próprio foi criado para eles.
    */
   @Test
   void theIndicatorsStayInsideTheOrganization() throws SQLException {
@@ -347,9 +351,9 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * The same indicators for whoever reads only the projects they participate in, which is what
-   * three of the five roles are answered: the participation is one more condition on the projects,
-   * and it never makes the statement leave the organization.
+   * Os mesmos indicadores para quem só lê os projetos de que participa, que é o que três dos cinco
+   * papéis recebem: a participação é mais uma condição sobre os projetos, e nunca faz a instrução
+   * sair da organização.
    */
   @Test
   void theIndicatorsOfAParticipantStayInsideTheOrganization() throws SQLException {
@@ -375,7 +379,7 @@ class RuntimeQueryPlansIntegrationTest {
             (long) projects * LARGE_PROJECT_TASKS);
   }
 
-  /** The statement of the summary, with {@code readable} as the condition on the projects. */
+  /** A instrução do resumo, com {@code readable} como a condição sobre os projetos. */
   private static String indicatorsOf(String readable) {
     return """
     with visible as (select p.id, p.status from public.projects p where p.tenant_id = ?%s)
@@ -395,7 +399,7 @@ class RuntimeQueryPlansIntegrationTest {
         .formatted(readable);
   }
 
-  /** The plan catalog ({@code ENT-01}) has two rows: measured, not bounded. */
+  /** O catálogo de planos ({@code ENT-01}) tem duas linhas: medido, sem limite. */
   @Test
   void thePlanCatalogIsReadByCode() throws SQLException {
     Plan plan =
@@ -408,8 +412,8 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * The idempotency lookup ({@code ORG-02}) as the role that executes it inside the security
-   * definer function: one row of a thousand, through the unique key.
+   * A consulta de idempotência ({@code ORG-02}) com a role que a executa dentro da função security
+   * definer: uma linha entre mil, pela chave única.
    */
   @Test
   void theIdempotencyLookupExaminesOneRecord() throws SQLException {
@@ -438,8 +442,9 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * A page of invitations ({@code ACC-03}), newest first, examines only that page of its
-   * organization, on the first page and after a cursor: the statements are the repository's own.
+   * Uma página de convites ({@code ACC-03}), dos mais novos aos mais antigos, examina só aquela
+   * página da organização dela, na primeira página e depois de um cursor: as instruções são as do
+   * próprio repositório.
    */
   @Test
   void aPageOfInvitationsExaminesOnlyThatPageOfItsOrganization() throws SQLException {
@@ -471,8 +476,8 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * Freeing an address whose pending invitation expired ({@code ACC-03}) examines at most that one
-   * row, through the one-pending-per-address index, whatever the size of the organization.
+   * Liberar um endereço cujo convite pendente expirou ({@code ACC-03}) examina no máximo aquela
+   * linha, pelo índice de um pendente por endereço, seja qual for o tamanho da organização.
    */
   @Test
   void freeingAnExpiredAddressExaminesOneInvitation() throws SQLException {
@@ -489,9 +494,9 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * What a purchase looks for before and after it inserts ({@code PAY-02}): the payment of a key
-   * and the open payment of the organization, each one row through its own unique index, however
-   * many payments the organization has had.
+   * O que uma compra procura antes e depois de inserir ({@code PAY-02}): o pagamento de uma chave e
+   * o pagamento em aberto da organização, cada um uma linha pelo próprio índice único, por mais
+   * pagamentos que a organização tenha tido.
    */
   @Test
   void thePaymentOfAKeyAndTheOpenPaymentAreOneRowEach() throws SQLException {
@@ -516,9 +521,9 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * The payment history ({@code PAY-10}): the first page and one in the middle read, in the order
-   * of the index, the rows that they show and the one that says whether there is another page,
-   * however many payments the organization has had.
+   * O histórico de pagamentos ({@code PAY-10}): a primeira página e uma do meio leem, na ordem do
+   * índice, as linhas que mostram e a que diz se há outra página, por mais pagamentos que a
+   * organização tenha tido.
    */
   @Test
   void aPageOfThePaymentHistoryReadsOnlyThatPage() throws SQLException {
@@ -542,9 +547,9 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * What happened to the money of a page ({@code PAY-10}): with a divergence, its treatment and a
-   * refund in every payment of every organization, which no platform will see, only the rows of the
-   * payments of the page are read.
+   * O que aconteceu com o dinheiro de uma página ({@code PAY-10}): com uma divergência, o
+   * tratamento dela e uma devolução em todo pagamento de toda organização, o que nenhuma plataforma
+   * verá, só são lidas as linhas dos pagamentos da página.
    */
   @Test
   void whatHappenedToTheMoneyOfAPageReadsOnlyThatPage() throws SQLException {
@@ -601,7 +606,10 @@ class RuntimeQueryPlansIntegrationTest {
     assertThat(reversals.examined("payment_treatments")).isEqualTo(51);
   }
 
-  /** Changing a payment ({@code PAY-02}) examines its own row only; rolled back afterwards. */
+  /**
+   * Mudar um pagamento ({@code PAY-02}) examina só a linha dele, uma vez para saber em que estado
+   * estava e outra para mudá-la; desfeito em seguida.
+   */
   @Test
   void changingAPaymentExaminesItsOwnRow() throws SQLException {
     UUID payment = openPaymentOfLarge();
@@ -610,18 +618,23 @@ class RuntimeQueryPlansIntegrationTest {
         asRuntime(
             large,
             "update public.payments set status = 'CANCELED', pix_code = null"
-                + " where tenant_id = ? and id = ? and version = 0 returning version",
+                + " from (select status as previous_status from public.payments"
+                + " where tenant_id = ? and id = ?) before"
+                + " where tenant_id = ? and id = ? and version = 0"
+                + " returning previous_status, version",
+            large,
+            payment,
             large,
             payment);
 
     assertThat(plan.returned()).isEqualTo(1);
-    assertThat(plan.examined("payments")).isEqualTo(1);
+    assertThat(plan.examined("payments")).isEqualTo(2);
   }
 
   /**
-   * What the reconciliation asks every ten seconds ({@code PAY-06}), of all the organizations at
-   * once: only the checks it will return are read, in the order of the index, among many more that
-   * are due and all the ones that are not.
+   * O que a reconciliação pergunta a cada dez segundos ({@code PAY-06}), de todas as organizações
+   * de uma vez: só são lidas as consultas que ela vai devolver, na ordem do índice, entre muitas
+   * outras que estão na hora e todas as que não estão.
    */
   @Test
   void findingThePaymentsToAskAboutReadsOnlyTheOnesReturned() throws SQLException {
@@ -641,8 +654,8 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * How many payments have no outcome for too long ({@code PAY-06}): the ones that are still open
-   * are read, at most one for each organization, however many payments were ever made.
+   * Quantos pagamentos estão sem desfecho há tempo demais ({@code PAY-06}): são lidos os que ainda
+   * estão em aberto, no máximo um por organização, por mais pagamentos que já tenham sido feitos.
    */
   @Test
   void countingTheOverduePaymentsReadsOnlyTheOpenOnes() throws SQLException {
@@ -668,9 +681,9 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * What the record of the plans that ended asks every minute ({@code PAY-06}), of all the
-   * organizations at once: only the periods it answers with are read, in the order of the index.
-   * The FREE baselines, the periods that still run and the history are not in the way.
+   * O que o registro dos planos que terminaram pergunta a cada minuto ({@code PAY-06}), de todas as
+   * organizações de uma vez: só são lidos os períodos com que ele responde, na ordem do índice. As
+   * bases FREE, os períodos que ainda correm e o histórico não atrapalham.
    */
   @Test
   void findingThePlansThatEndedReadsOnlyTheOnesReturned() throws SQLException {
@@ -700,14 +713,13 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * What each notification of the provider asks ({@code PAY-05}), by the charge and by our own
-   * identifier: one payment is read, among the payments of all the organizations. The provider
-   * decides how often this happens; whoever cannot prove to be it does not get here.
+   * O que cada notificação do provedor pergunta ({@code PAY-05}), pela cobrança e pelo nosso
+   * próprio identificador: é lido um pagamento, entre os de todas as organizações. É o provedor que
+   * decide a frequência disto; quem não consegue provar que é ele não chega aqui.
    *
-   * <p>What the bound does not see: without an index that begins with the identifier, PostgreSQL
-   * walks the whole primary key and still reports one row. That index is proven by what else it
-   * does, which is to refuse the same identifier twice ({@code
-   * PaymentNotificationIntegrationTest}).
+   * <p>O que o limite não vê: sem um índice que comece pelo identificador, o PostgreSQL percorre a
+   * chave primária inteira e ainda informa uma linha. Esse índice é provado pelo que mais ele faz,
+   * que é recusar o mesmo identificador duas vezes ({@code PaymentNotificationIntegrationTest}).
    */
   @Test
   void findingThePaymentOfANotificationExaminesOneRow() throws SQLException {
@@ -731,7 +743,7 @@ class RuntimeQueryPlansIntegrationTest {
     }
   }
 
-  /** Taking the check of a payment ({@code PAY-06}) examines its own row only. */
+  /** Tomar a consulta de um pagamento ({@code PAY-06}) examina só a linha dela. */
   @Test
   void takingTheCheckOfAPaymentExaminesItsOwnRow() throws SQLException {
     UUID payment = openPaymentOfLarge();
@@ -749,9 +761,9 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * The acceptance lookup ({@code ACC-04}) finds one invitation by the SHA-256 of its token through
-   * the unique index, as the role that runs the function's body, among all the invitations of all
-   * organizations.
+   * A consulta do aceite ({@code ACC-04}) encontra um convite pelo SHA-256 do token dele, pelo
+   * índice único, com a role que executa o corpo da função, entre todos os convites de todas as
+   * organizações.
    */
   @Test
   void theAcceptanceLookupExaminesOneInvitation() throws SQLException {
@@ -775,7 +787,7 @@ class RuntimeQueryPlansIntegrationTest {
     assertThat(plan.examined("invitations")).isEqualTo(1);
   }
 
-  /** The last {@code count} payments of the large organization, as its history shows them. */
+  /** Os últimos {@code count} pagamentos da organização grande, como o histórico dela os mostra. */
   private static List<UUID> paymentsOfLarge(int count) throws SQLException {
     return PaymentFixture.texts(
             "select id from public.payments where tenant_id = ?"
@@ -787,7 +799,7 @@ class RuntimeQueryPlansIntegrationTest {
         .toList();
   }
 
-  /** The only payment of the large organization that has no outcome. */
+  /** O único pagamento da organização grande que não tem desfecho. */
   private static UUID openPaymentOfLarge() throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
         PreparedStatement statement =
@@ -802,8 +814,8 @@ class RuntimeQueryPlansIntegrationTest {
   }
 
   /**
-   * {@code EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)} as the runtime role, in a transaction bound to
-   * {@code organization} and rolled back: the update measured above changes nothing.
+   * {@code EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)} com a role de runtime, em uma transação
+   * vinculada a {@code organization} e desfeita: a alteração medida acima não muda nada.
    */
   private static Plan asRuntime(UUID organization, String sql, Object... parameters)
       throws SQLException {
@@ -823,7 +835,7 @@ class RuntimeQueryPlansIntegrationTest {
     }
   }
 
-  /** The same, over data that only this transaction sees: no other test finds it changed. */
+  /** O mesmo, sobre dados que só esta transação vê: nenhum outro teste os encontra mudados. */
   private static Plan asRuntimeAfter(
       String preparation, UUID organization, String sql, Object... parameters) throws SQLException {
     return asRoleAfter(
@@ -833,12 +845,12 @@ class RuntimeQueryPlansIntegrationTest {
         parameters);
   }
 
-  /** As the lookup role, which executes the body of the security definer functions. */
+  /** Com a role de consulta, que executa o corpo das funções security definer. */
   private static Plan asLookupRole(String sql, Object... parameters) throws SQLException {
     return asLookupRoleAfter("select 1", sql, parameters);
   }
 
-  /** The same, over data that only this transaction sees. */
+  /** O mesmo, sobre dados que só esta transação vê. */
   private static Plan asLookupRoleAfter(String preparation, String sql, Object... parameters)
       throws SQLException {
     return asRoleAfter(preparation, PostgresTestDatabase.LOOKUP_ROLE, sql, parameters);
@@ -883,17 +895,18 @@ class RuntimeQueryPlansIntegrationTest {
     }
   }
 
-  /** An executed plan, read from PostgreSQL's JSON output. */
+  /** Um plano executado, lido da saída JSON do PostgreSQL. */
   private record Plan(JsonNode top) {
 
-    /** Rows produced by the top node, once per loop. */
+    /** Linhas produzidas pelo nó do topo, por repetição. */
     long returned() {
       return top.get("Actual Rows").asLong() * top.get("Actual Loops").asLong();
     }
 
     /**
-     * Rows a scan of {@code table} looked at: produced plus removed by a filter or an index
-     * recheck, over all loops, summed over every scan of that table in the plan.
+     * Linhas que uma leitura de {@code table} olhou: as produzidas mais as removidas por um filtro
+     * ou por uma nova verificação do índice, em todas as repetições, somadas em toda leitura
+     * daquela tabela no plano.
      */
     long examined(String table) {
       return examined(top, table);
@@ -901,7 +914,7 @@ class RuntimeQueryPlansIntegrationTest {
 
     private static long examined(JsonNode node, String table) {
       long total = 0;
-      // Only scan nodes look at rows; a ModifyTable node names the table too but only writes.
+      // Só nós de leitura olham linhas; um nó ModifyTable também cita a tabela, mas só escreve.
       if (node.path("Node Type").asString("").endsWith("Scan")
           && node.has("Relation Name")
           && table.equals(node.get("Relation Name").asString())) {

@@ -13,6 +13,8 @@ import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRep
 import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationRepository;
 import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdentity;
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentContradictionLog;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentContradictionLog.Answer;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
@@ -69,11 +71,11 @@ import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * Payments on PostgreSQL, as the runtime role ({@code PAY-02}): what is stored is what the domain
- * decided, a repeated or concurrent request never leaves a second charge, a change applies only to
- * the version read, an outcome is never undone, the history is written by the database and money
- * that does not fit is recorded once. What the application must never do is refused by the
- * database, not only avoided by the code.
+ * Pagamentos no PostgreSQL, com a role de runtime ({@code PAY-02}): o que fica gravado é o que o
+ * domínio decidiu, um pedido repetido ou simultâneo nunca deixa uma segunda cobrança, uma mudança
+ * só vale para a versão lida, um desfecho nunca é desfeito, o histórico é escrito pelo banco e o
+ * dinheiro que não serve é registrado uma vez. O que a aplicação nunca pode fazer é recusado pelo
+ * banco, e não só evitado pelo código.
  */
 @IntegrationTest
 class PaymentStoreIntegrationTest {
@@ -84,6 +86,7 @@ class PaymentStoreIntegrationTest {
 
   @Autowired private PaymentStore payments;
   @Autowired private PaymentDivergenceLog divergences;
+  @Autowired private PaymentContradictionLog contradictions;
   @Autowired private TenantTransactionRunner transactions;
   @Autowired private JdbcClient runtime;
   @Autowired private OrganizationRepository organizations;
@@ -105,9 +108,9 @@ class PaymentStoreIntegrationTest {
     ownerOfB = owner(b);
   }
 
-  // ------------------------------------------------------------------------------ what is stored
+  // ------------------------------------------------------------------------------- o que é gravado
 
-  /** What comes back is the payment that the domain created, found in the three ways. */
+  /** O que volta é o pagamento que o domínio criou, encontrado das três formas. */
   @ParameterizedTest
   @EnumSource(PaymentMethod.class)
   void aPaymentIsBornCreatedAtVersionZeroAndIsReadBackAsTheDomainMadeIt(PaymentMethod method) {
@@ -129,9 +132,9 @@ class PaymentStoreIntegrationTest {
   }
 
   /**
-   * The life of a Pix, step by step: each change moves the version by one, the code stays while the
-   * Pix can be paid and is erased with the outcome, and each status leaves one line of history with
-   * the version and the instant of the payment.
+   * A vida de um Pix, passo a passo: cada mudança avança a versão em um, o código fica enquanto o
+   * Pix pode ser pago e é apagado com o desfecho, e cada estado deixa uma linha de histórico com a
+   * versão e o instante do pagamento.
    */
   @Test
   void aPixIsPaidAndItsCodeIsErasedWithTheOutcome() throws SQLException {
@@ -176,8 +179,8 @@ class PaymentStoreIntegrationTest {
   }
 
   /**
-   * No outcome keeps the organization blocked. Not even the confirmation: a new period is bought
-   * when the paid one ends.
+   * Nenhum desfecho mantém a organização bloqueada. Nem a confirmação: um novo período é comprado
+   * quando o que foi pago termina.
    */
   @ParameterizedTest
   @EnumSource(
@@ -196,8 +199,8 @@ class PaymentStoreIntegrationTest {
   }
 
   /**
-   * Learning the identifier without changing the status moves the version, so a decision taken on
-   * the older version is refused, and writes no history.
+   * Conhecer o identificador sem mudar o estado avança a versão, então uma decisão tomada sobre a
+   * versão anterior é recusada, e não escreve histórico.
    */
   @Test
   void learningTheReferenceIsAChangeWithoutAStatus() throws SQLException {
@@ -212,8 +215,8 @@ class PaymentStoreIntegrationTest {
   }
 
   /**
-   * The code of a Pix can arrive after a notification has already moved the payment: it is stored
-   * with the payment as it was read, and writes no history.
+   * O código de um Pix pode chegar depois de uma notificação já ter mudado o pagamento: ele é
+   * gravado com o pagamento como foi lido, e não escreve histórico.
    */
   @Test
   void aCodeThatArrivesLateIsStoredWithThePaymentAsItWasRead() throws SQLException {
@@ -229,9 +232,9 @@ class PaymentStoreIntegrationTest {
   }
 
   /**
-   * The deadline is the provider's, whose clock is not ours; and the confirmation is dated by a
-   * transaction that may have begun before the payment was created. Instants that look out of order
-   * are stored: refusing them would lose the only trace of a charge that exists there.
+   * O prazo é do provedor, cujo relógio não é o nosso; e a confirmação leva a data de uma transação
+   * que pode ter começado antes de o pagamento ser criado. Instantes que parecem fora de ordem são
+   * gravados: recusá-los perderia o único rastro de uma cobrança que existe lá.
    */
   @Test
   void instantsThatLookOutOfOrderAreStillRecorded() {
@@ -254,12 +257,12 @@ class PaymentStoreIntegrationTest {
     assertThat(confirmed.payment().confirmedAt()).contains(past);
   }
 
-  // ------------------------------------------------------------------- one charge per request
+  // ----------------------------------------------------------------------- uma cobrança por pedido
 
   /**
-   * A key identifies one attempt forever, also after its payment is finished: the repetition finds
-   * the original payment and what it asked for. The same key in another organization is another
-   * attempt.
+   * Uma chave identifica uma tentativa para sempre, também depois de o pagamento terminar: a
+   * repetição encontra o pagamento original e o que ele pediu. A mesma chave em outra organização é
+   * outra tentativa.
    */
   @Test
   void aRepeatedKeyStoresNothingAndFindsTheOriginal() throws SQLException {
@@ -278,9 +281,9 @@ class PaymentStoreIntegrationTest {
   }
 
   /**
-   * While a payment has no outcome the organization cannot have another, whatever the method and
-   * whoever asks; and the transaction that was told so can go on and find the one that is open. The
-   * case that matters most is a card in {@code PROCESSING}: it may have been paid.
+   * Enquanto um pagamento não tem desfecho, a organização não pode ter outro, seja qual for o meio
+   * e quem for que peça; e a transação que ouviu isso consegue continuar e encontrar o que está em
+   * aberto. O caso que mais importa é um cartão em {@code PROCESSING}: ele pode ter sido pago.
    */
   @ParameterizedTest
   @EnumSource(
@@ -303,8 +306,8 @@ class PaymentStoreIntegrationTest {
   }
 
   /**
-   * Two requests at the same time: the second waits for the first to end. If the first commits the
-   * second stores nothing and finds it; if the first fails, the second is the one that is stored.
+   * Dois pedidos ao mesmo tempo: o segundo espera o primeiro terminar. Se o primeiro é confirmado,
+   * o segundo não grava nada e o encontra; se o primeiro falha, é o segundo que fica gravado.
    */
   @ParameterizedTest
   @EnumSource(Ending.class)
@@ -343,9 +346,10 @@ class PaymentStoreIntegrationTest {
   }
 
   /**
-   * A request that arrives while the open payment is being confirmed waits for that transaction. If
-   * it commits, the request <em>is stored</em>, although the organization has just paid: that is
-   * why the caller reads the paid period after inserting. If it fails, the payment is still open.
+   * Um pedido que chega enquanto o pagamento em aberto está sendo confirmado espera por aquela
+   * transação. Se ela é confirmada, o pedido <em>é gravado</em>, embora a organização tenha acabado
+   * de pagar: é por isso que quem chama lê o período pago depois de inserir. Se ela falha, o
+   * pagamento continua em aberto.
    */
   @ParameterizedTest
   @EnumSource(Ending.class)
@@ -384,8 +388,8 @@ class PaymentStoreIntegrationTest {
   }
 
   /**
-   * A caller that bounded its lock waits gets, from both writes, the failure that the HTTP edge
-   * answers as temporary, and not as a defect.
+   * Quem limitou a própria espera por locks recebe, das duas escritas, a falha que a borda HTTP
+   * responde como temporária, e não como defeito.
    */
   @Test
   void aBoundedWaitEndsAsATransientFailure() throws Exception {
@@ -430,7 +434,7 @@ class PaymentStoreIntegrationTest {
     ROLLBACK
   }
 
-  /** Eight simultaneous sends of the same request: one payment, and everyone can find it. */
+  /** Oito envios simultâneos do mesmo pedido: um pagamento, e todos conseguem encontrá-lo. */
   @Test
   void eightSimultaneousSendsOfOneRequestLeaveOnePayment() throws Exception {
     IdempotencyKey key = newKey();
@@ -452,9 +456,9 @@ class PaymentStoreIntegrationTest {
     assertThat(paymentsOf(a)).isEqualTo(1);
   }
 
-  // ----------------------------------------------------------------------- one change per version
+  // ------------------------------------------------------------------------ uma mudança por versão
 
-  /** Eight confirmations decided on the same version: one is stored, the others are told so. */
+  /** Oito confirmações decididas sobre a mesma versão: uma é gravada, e as outras ficam sabendo. */
   @Test
   void simultaneousConfirmationsOfTheSameVersionStoreOne() throws Exception {
     StoredPayment open = finishable(PaymentMethod.CREDIT_CARD);
@@ -475,11 +479,11 @@ class PaymentStoreIntegrationTest {
         .containsExactly("0 - CREATED", "1 CREATED PROCESSING", "3 PROCESSING CONFIRMED");
   }
 
-  // --------------------------------------------------------------------- what is never undone
+  // ------------------------------------------------------------------------ o que nunca é desfeito
 
   /**
-   * The database accepts exactly the transitions of the domain, in the 49 pairs, even from a writer
-   * that skips it: a step left out would stay in the history forever.
+   * O banco aceita exatamente as transições do domínio, nos 49 pares, mesmo de quem escreve sem
+   * passar por ele: um passo pulado ficaria no histórico para sempre.
    */
   @Test
   void theDatabaseKnowsTheSameTransitionsAsTheDomain() throws SQLException {
@@ -503,7 +507,7 @@ class PaymentStoreIntegrationTest {
     assertThat(differences).isEmpty();
   }
 
-  /** Stores a Pix directly in one status and moves it to another; what the database answered. */
+  /** Grava um Pix diretamente em um estado e o leva a outro; o que o banco respondeu. */
   private String transition(Connection superuser, PaymentStatus from, PaymentStatus to)
       throws SQLException {
     UUID id = UUID.randomUUID();
@@ -536,8 +540,8 @@ class PaymentStoreIntegrationTest {
   }
 
   /**
-   * A finished payment stays finished, even for a writer that skips the domain; what it may still
-   * learn is the identifier of its charge, once.
+   * Um pagamento terminado continua terminado, mesmo para quem escreve sem passar pelo domínio; o
+   * que ele ainda pode conhecer é o identificador da cobrança dele, uma vez.
    */
   @ParameterizedTest
   @EnumSource(
@@ -566,7 +570,7 @@ class PaymentStoreIntegrationTest {
         .isEqualTo("payments_provider_reference_is_final");
   }
 
-  /** The confirmation of a payment is as final as its status: its instant never moves. */
+  /** A confirmação de um pagamento é tão definitiva quanto o estado: o instante dela nunca muda. */
   @Test
   void theInstantOfAConfirmationNeverMoves() {
     StoredPayment confirmed = confirm(finishable(PaymentMethod.DEBIT_CARD));
@@ -579,8 +583,8 @@ class PaymentStoreIntegrationTest {
   }
 
   /**
-   * A charge of a provider belongs to one payment, in any organization: what a notification names
-   * has one owner. The same text given by another provider is another charge.
+   * Uma cobrança de um provedor é de um pagamento só, em qualquer organização: o que uma
+   * notificação nomeia tem um dono. O mesmo texto dado por outro provedor é outra cobrança.
    */
   @Test
   void aChargeOfTheProviderBelongsToOnePayment() {
@@ -622,11 +626,11 @@ class PaymentStoreIntegrationTest {
             stored -> assertThat(stored.provider()).isEqualTo(PaymentProvider.PAGBANK));
   }
 
-  // ------------------------------------------------------------------- what is never written
+  // ------------------------------------------------------------------------- o que nunca é escrito
 
   /**
-   * What was bought, by whom, for how much and with which key is never changed by the application,
-   * a payment is never born in another status, and no record is deleted.
+   * O que foi comprado, por quem, por quanto e com qual chave nunca é mudado pela aplicação, um
+   * pagamento nunca nasce em outro estado, e nenhum registro é apagado.
    */
   @Test
   void theRuntimeRoleCannotWriteWhatIsNotTheApplications() {
@@ -657,15 +661,20 @@ class PaymentStoreIntegrationTest {
             "delete from public.payment_status_changes",
             "select * from public.payment_divergences",
             "update public.payment_divergences set reason = 'LATE_PAYMENT'",
-            "delete from public.payment_divergences")) {
+            "delete from public.payment_divergences",
+            "select answer from public.payment_contradictions",
+            "select detected_at from public.payment_contradictions",
+            "update public.payment_contradictions set answer = 'DECLINED'",
+            "delete from public.payment_contradictions")) {
       Throwable refused = catchThrowable(() -> inA(() -> runtime.sql(statement).update()));
       assertThat(sqlState(refused)).as(statement).isEqualTo(INSUFFICIENT_PRIVILEGE);
     }
   }
 
   /**
-   * The runtime role holds the {@code INSERT} on the history because the trigger writes with its
-   * rights; a statement of its own is refused, so the history cannot say what did not happen.
+   * A role de runtime tem o {@code INSERT} no histórico porque o gatilho escreve com os direitos
+   * dela; uma instrução dela própria é recusada, então o histórico não tem como dizer o que não
+   * aconteceu.
    */
   @Test
   void theHistoryCannotBeWrittenByAStatement() throws SQLException {
@@ -688,11 +697,15 @@ class PaymentStoreIntegrationTest {
     assertThat(history(stored)).containsExactly("0 - CREATED");
   }
 
-  /** Not even a privileged session deletes a payment or rewrites its history and divergences. */
+  /**
+   * Nem uma sessão privilegiada apaga um pagamento ou reescreve o histórico, as divergências e as
+   * contradições dele.
+   */
   @Test
   void aPrivilegedSessionCannotRemoveOrRewriteTheRecords() {
     StoredPayment stored = store(PaymentMethod.PIX);
     inA(() -> divergences.register(a, late(stored, 4990)));
+    inA(() -> contradictions.register(a, stored.payment().id(), Answer.CANCELED));
     UUID id = stored.payment().id().value();
     for (String statement :
         List.of(
@@ -700,13 +713,20 @@ class PaymentStoreIntegrationTest {
             "update public.payment_status_changes set changed_at = now() where payment_id = ?",
             "delete from public.payment_status_changes where payment_id = ?",
             "update public.payment_divergences set amount_cents = 1 where payment_id = ?",
-            "delete from public.payment_divergences where payment_id = ?")) {
+            "delete from public.payment_divergences where payment_id = ?",
+            "update public.payment_contradictions set answer = 'DECLINED' where payment_id = ?",
+            "delete from public.payment_contradictions where payment_id = ?")) {
       assertThatThrownBy(() -> superuser(statement, id))
           .as(statement)
           .hasMessageContaining("keeps financial records")
           .satisfies(failure -> assertThat(sqlState(failure)).isEqualTo(INSUFFICIENT_PRIVILEGE));
     }
-    for (String table : List.of("payments", "payment_status_changes", "payment_divergences")) {
+    for (String table :
+        List.of(
+            "payments",
+            "payment_status_changes",
+            "payment_divergences",
+            "payment_contradictions")) {
       assertThatThrownBy(() -> superuser("truncate public." + table + " cascade"))
           .as(table)
           .hasMessageContaining(table + " keeps financial records: TRUNCATE refused");
@@ -714,8 +734,8 @@ class PaymentStoreIntegrationTest {
   }
 
   /**
-   * The constraints repeat the invariants of the domain, for a writer that skips it. Both payments
-   * are in {@code PROCESSING}, from where every outcome is a transition that exists.
+   * As constraints repetem as invariantes do domínio, para quem escreve sem passar por ele. Os dois
+   * pagamentos estão em {@code PROCESSING}, de onde todo desfecho é uma transição que existe.
    */
   @Test
   void theConstraintsRefuseWhatTheDomainRefuses() {
@@ -765,7 +785,7 @@ class PaymentStoreIntegrationTest {
             .isEqualTo(constraint));
   }
 
-  /** A payment belongs to a member of its own organization. */
+  /** Um pagamento é de um membro da própria organização. */
   @Test
   void whoAsksIsAMemberOfTheOrganizationThatPays() {
     Throwable refused =
@@ -775,10 +795,10 @@ class PaymentStoreIntegrationTest {
   }
 
   /**
-   * No column is meant for data of the payer or of a card (ADR-007, section 10): the columns of the
-   * six tables are a closed list. A new one fails here, to be looked at with that question. What is
-   * written in the columns that exist is the business of their value objects, and of the
-   * constraints on what an operator types: the number of a request and the identifier of a charge.
+   * Nenhuma coluna é destinada a dados de quem paga ou de um cartão (ADR-007, seção 10): as colunas
+   * das sete tabelas são uma lista fechada. Uma nova falha aqui, para ser olhada com essa pergunta.
+   * O que é escrito nas colunas que existem é assunto dos value objects delas, e das constraints
+   * sobre o que um operador digita: o número de um pedido e o identificador de uma cobrança.
    */
   @Test
   void noColumnIsMeantForDataOfThePayer() throws SQLException {
@@ -790,24 +810,50 @@ class PaymentStoreIntegrationTest {
         .containsExactly(
             "payment_checks: checked_at located_at located_charge next_check_at payment_id"
                 + " tenant_id",
+            "payment_contradictions: answer detected_at id payment_id tenant_id",
             "payment_divergences: amount_cents currency detected_at id payment_id"
                 + " provider_reference reason tenant_id",
             "payment_notifications: answered_at payment_id provider_reference received_at"
                 + " tenant_id",
             "payment_status_changes: changed_at from_status payment_id tenant_id to_status"
                 + " version",
-            "payment_treatments: divergence_id id kind operator_id outcome payment_id"
-                + " provider_reference reference tenant_id treated_at",
+            "payment_treatments: contradiction_id divergence_id id kind operator_id outcome"
+                + " payment_id provider_reference reference tenant_id treated_at",
             "payments: amount_cents confirmed_at created_at currency expires_at id"
                 + " idempotency_key method payload_hash period_days pix_code plan_code provider"
                 + " provider_reference requested_by status tenant_id updated_at version");
   }
 
-  // ------------------------------------------------------------------------------- divergences
+  /**
+   * O que o banco recusa não repete a linha recusada. O PostgreSQL costuma citá-la inteira no erro,
+   * e o driver leva o texto para a mensagem da exceção, que vai para o log: seria o código que paga
+   * um Pix, escrito por um defeito qualquer. Com Row-Level Security valendo para quem escreve, ele
+   * não cita. A sessão privilegiada, para quem ela não vale, mostra o que apareceria.
+   */
+  @Test
+  void whatTheDatabaseRefusesDoesNotRepeatTheRow() {
+    StoredPayment waiting = open(PaymentStatus.AWAITING_PAYMENT);
+    UUID id = waiting.payment().id().value();
+    String change = "update public.payments set expires_at = null where id = ?";
+
+    Throwable ofTheApplication =
+        catchThrowable(() -> inA(() -> runtime.sql(change).param(id).update()));
+    Throwable ofAPrivilegedSession = catchThrowable(() -> superuser(change, id));
+
+    assertThat(constraint(ofTheApplication)).isEqualTo("payments_only_pix_has_deadline");
+    assertThat(ofTheApplication).asString().doesNotContain("Failing row", PIX_CODE.value());
+    assertThat(ofTheApplication.getCause())
+        .asString()
+        .doesNotContain("Failing row", PIX_CODE.value());
+    assertThat(ofAPrivilegedSession).asString().contains("Failing row", PIX_CODE.value());
+  }
+
+  // ---------------------------------------------------------------------------------- divergências
 
   /**
-   * The same money is recorded once, with the first reason: the provider shows it every time it is
-   * asked, and only the first time is news. Another amount, currency or charge is other money.
+   * O mesmo dinheiro é registrado uma vez, com o primeiro motivo: o provedor o mostra toda vez que
+   * é consultado, e só a primeira é novidade. Outro valor, outra moeda ou outra cobrança é outro
+   * dinheiro.
    */
   @Test
   void moneyThatDoesNotFitIsRecordedOnceWithTheFirstReason() throws SQLException {
@@ -859,7 +905,7 @@ class PaymentStoreIntegrationTest {
             "ANOTHER_CHARGE 4000 BRL");
   }
 
-  /** Every reason that the domain gives can be stored: a new one needs a migration first. */
+  /** Todo motivo que o domínio dá pode ser gravado: um novo precisa antes de uma migration. */
   @ParameterizedTest
   @EnumSource(DivergenceReason.class)
   void everyReasonOfTheDomainCanBeStored(DivergenceReason reason) {
@@ -871,7 +917,7 @@ class PaymentStoreIntegrationTest {
         .isTrue();
   }
 
-  /** Eight readings of the same money at the same time: it is news for one of them. */
+  /** Oito leituras do mesmo dinheiro ao mesmo tempo: é novidade para uma delas. */
   @Test
   void simultaneousReadingsOfTheSameMoneyRecordItOnce() throws Exception {
     Settlement.Divergent money = late(store(PaymentMethod.PIX), 4990);
@@ -881,9 +927,9 @@ class PaymentStoreIntegrationTest {
         .containsOnlyOnce(true);
   }
 
-  // ------------------------------------------------------------------------------- misuse
+  // ------------------------------------------------------------------------------------ uso errado
 
-  /** Outside a transaction of the organization nothing is read or written. */
+  /** Fora de uma transação da organização nada é lido nem escrito. */
   @Test
   void everyMethodNeedsATransactionOfTheOrganization() {
     StoredPayment stored = store(PaymentMethod.PIX);
@@ -895,7 +941,8 @@ class PaymentStoreIntegrationTest {
             () -> payments.findOpen(a),
             () -> payments.update(stored.payment(), Optional.empty(), 0),
             () -> insert(payment(a, ownerOfA, PaymentMethod.PIX), newKey()),
-            () -> divergences.register(a, late(stored, 4990)));
+            () -> divergences.register(a, late(stored, 4990)),
+            () -> contradictions.register(a, id, Answer.CANCELED));
     for (Runnable use : uses) {
       assertThatThrownBy(use::run).isInstanceOf(TenantTransactionViolationException.class);
       assertThatThrownBy(() ->
@@ -907,7 +954,9 @@ class PaymentStoreIntegrationTest {
     }
   }
 
-  /** The insert does not store a status or a reference, so a payment that has one is refused. */
+  /**
+   * A inserção não grava estado nem referência, então um pagamento que já tem um deles é recusado.
+   */
   @Test
   void onlyAPaymentThatWasJustCreatedIsInserted() {
     Payment processing =
@@ -921,7 +970,7 @@ class PaymentStoreIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------- scenario
+  // ------------------------------------------------------------------------------------- o cenário
 
   private static Payment payment(TenantId tenant, IdentityId requestedBy, PaymentMethod method) {
     Optional<Instant> deadline =
@@ -929,7 +978,7 @@ class PaymentStoreIntegrationTest {
     return Payment.create(tenant, requestedBy, TERMS, method, deadline);
   }
 
-  /** The payment after each change, all of which must have changed it. */
+  /** O pagamento depois de cada mudança, todas as quais precisam tê-lo mudado. */
   @SafeVarargs
   private static Payment moved(
       StoredPayment stored, Function<Payment, Optional<Payment>>... changes) {
@@ -952,7 +1001,7 @@ class PaymentStoreIntegrationTest {
     return inA(() -> insert(payment(a, ownerOfA, method), newKey())).orElseThrow();
   }
 
-  /** The open payment of A in each status that has no outcome. */
+  /** O pagamento em aberto de A em cada estado que não tem desfecho. */
   private StoredPayment open(PaymentStatus status) {
     return switch (status) {
       case CREATED -> store(PaymentMethod.PIX);
@@ -965,13 +1014,13 @@ class PaymentStoreIntegrationTest {
     };
   }
 
-  /** A Pix whose charge exists at the provider, with the deadline that was asked for. */
+  /** Um Pix cuja cobrança existe no provedor, com o prazo que foi pedido. */
   private static Payment waitingForPayer(StoredPayment created) {
     Instant deadline = created.payment().expiresAt().orElseThrow();
     return moved(created, p -> p.identifyAs(newReference()), p -> p.awaitPayer(deadline));
   }
 
-  /** A payment that the provider is working on. */
+  /** Um pagamento em que o provedor está trabalhando. */
   private StoredPayment finishable(PaymentMethod method) {
     StoredPayment stored = store(method);
     return change(stored, moved(stored, Payment::startProcessing), null);
@@ -982,13 +1031,13 @@ class PaymentStoreIntegrationTest {
         .orElseThrow();
   }
 
-  /** A Pix that waited for the payer, with its code, and reached {@code outcome}. */
+  /** Um Pix que esperou por quem paga, com o código dele, e chegou a {@code outcome}. */
   private StoredPayment finish(StoredPayment created, PaymentStatus outcome) {
     StoredPayment waiting = change(created, waitingForPayer(created), PIX_CODE);
     return change(waiting, outcomeOf(waiting, outcome), null);
   }
 
-  /** A Pix whose answer was lost, so its charge was never identified, and that is finished. */
+  /** Um Pix cuja resposta se perdeu, então a cobrança nunca foi identificada, e que terminou. */
   private StoredPayment finishWithoutReference(PaymentStatus outcome) {
     StoredPayment processing = finishable(PaymentMethod.PIX);
     return change(processing, outcomeOf(processing, outcome), null);
@@ -1004,7 +1053,7 @@ class PaymentStoreIntegrationTest {
     };
   }
 
-  /** The payment confirmed by the exact money of its charge, which must be known. */
+  /** O pagamento confirmado pelo dinheiro exato da cobrança dele, que precisa ser conhecida. */
   private static Payment settled(StoredPayment open) {
     Payment payment = open.payment();
     ReceivedMoney money =
@@ -1039,7 +1088,7 @@ class PaymentStoreIntegrationTest {
     return new ProviderReference("SIM-" + UUID.randomUUID());
   }
 
-  /** PostgreSQL keeps microseconds: a finer instant would not come back equal. */
+  /** O PostgreSQL guarda microssegundos: um instante mais fino não voltaria igual. */
   private static Instant now() {
     return Instant.now().truncatedTo(ChronoUnit.MICROS);
   }
@@ -1067,9 +1116,9 @@ class PaymentStoreIntegrationTest {
     return transactions.execute(context, () -> work.apply(context));
   }
 
-  // ------------------------------------------------------------------------------- reading back
+  // --------------------------------------------------------------------------------------- relendo
 
-  /** Field by field: a payment is an entity and has no equality of its own. */
+  /** Campo a campo: um pagamento é uma entidade e não tem igualdade própria. */
   private static void assertStored(Optional<StoredPayment> found, StoredPayment expected) {
     assertThat(found).get().usingRecursiveComparison().isEqualTo(expected);
   }
@@ -1079,9 +1128,9 @@ class PaymentStoreIntegrationTest {
   }
 
   /**
-   * The history of a payment, one line per change: version, from and to. A line whose instant is
-   * not the one that the payment carries for that version, or that is before the previous line,
-   * says so.
+   * O histórico de um pagamento, uma linha por mudança: versão, de onde e para onde. Uma linha cujo
+   * instante não é o que o pagamento traz para aquela versão, ou que vem antes da linha anterior,
+   * diz isso.
    */
   private static List<String> history(StoredPayment stored) throws SQLException {
     return query(
@@ -1109,7 +1158,7 @@ class PaymentStoreIntegrationTest {
     }
   }
 
-  /** The constraint that refuses the statement, sent by a session that no privilege stops. */
+  /** A constraint que recusa a instrução, enviada por uma sessão que nenhum privilégio impede. */
   private static String refusal(String sql, UUID payment) {
     return constraint(catchThrowable(() -> superuser(sql, payment)));
   }

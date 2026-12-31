@@ -9,6 +9,7 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProject
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentContradictionLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
@@ -31,64 +32,69 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Default {@link ConfirmPaymentUseCase}: read the payment, ask the provider with no transaction
- * open, and apply the answer in one transaction (ADR-007, section 7).
+ * {@link ConfirmPaymentUseCase} padrão: lê o pagamento, consulta o provedor sem nenhuma transação
+ * aberta e aplica a resposta em uma transação (ADR-007, seção 7).
  *
- * <p><b>Order inside that transaction, and why.</b>
+ * <p><b>A ordem dentro dessa transação, e o motivo.</b>
  *
  * <ol>
- *   <li>The plan state of the organization is locked, then the payment (ADR-006: {@code usage}
- *       before {@code payments}). Confirmations of the same payment run one after the other, and so
- *       do those of two payments of the same organization, a purchase and a project creation.
- *   <li>The clock is read, with every wait behind: this is the instant of the confirmation and the
- *       first of the period.
- *   <li>The payment, as it is now and not as it was when the provider was asked, says what the
- *       answer does to it. A second confirmation finds it confirmed and does nothing.
- *   <li>The payment is stored, the period begins, the events are recorded. A failure in any of them
- *       undoes the others, and the payment waits for the next time somebody asks.
+ *   <li>O estado do plano da organização é bloqueado, e depois o pagamento (ADR-006: {@code usage}
+ *       antes de {@code payments}). Confirmações do mesmo pagamento acontecem uma depois da outra,
+ *       e o mesmo vale para as de dois pagamentos da mesma organização, para uma compra e para a
+ *       criação de um projeto.
+ *   <li>O relógio é lido, com todas as esperas já feitas: este é o instante da confirmação e o
+ *       primeiro do período.
+ *   <li>O pagamento, como está agora e não como estava quando o provedor foi consultado, diz o que
+ *       a resposta faz com ele. Uma segunda confirmação o encontra confirmado e não faz nada.
+ *   <li>O pagamento é gravado, o período começa, os eventos são registrados. Uma falha em qualquer
+ *       um deles desfaz os outros, e o pagamento espera pela próxima vez em que alguém perguntar.
  * </ol>
  *
- * <p><b>What is asked.</b> A payment that finished without money is asked about too: that is how
- * money that arrives late is found. A confirmed one is asked about only when the provider itself
- * announced something ({@code PAY-05}): what could change it, a reversal, is not automated ({@code
- * GOV-39}), but it has to be noticed. A payment of a provider that is not the one of this
- * environment cannot be asked about.
+ * <p><b>Sobre o que se pergunta.</b> Também se pergunta sobre um pagamento que terminou sem
+ * dinheiro: é assim que se encontra o dinheiro que chega atrasado. Sobre um confirmado, só quando o
+ * próprio provedor anunciou alguma coisa ({@code PAY-05}): o que poderia mudá-lo, a saída do
+ * dinheiro, não é automatizado ({@code GOV-39}), mas precisa ser notado. Sobre um pagamento de um
+ * provedor que não é o deste ambiente não há como perguntar.
  *
- * <p><b>A charge that somebody else names</b>, a person or the provider's notification, is only a
- * claim: the provider is asked about it, and what counts is the payment that the answer shows it as
- * belonging to.
+ * <p><b>Um pagamento confirmado que o provedor passa a mostrar recusado ou cancelado</b> continua
+ * confirmado, e o período que ele comprou continua valendo: a resposta pode ser antiga, e tirar o
+ * plano de quem pagou é uma decisão de uma pessoa (ADR-012). O que acontece é o registro, que gera
+ * um alerta até alguém apurar ({@link PaymentContradictionLog}).
  *
- * <ul>
- *   <li>This payment, which does not know its charge because the answer to its creation was lost:
- *       the reference is stored, and the answer applies like any other. A refused card frees the
- *       organization without anybody having to look at the provider's panel.
- *   <li>This payment, which already has another charge: the first one stays, and money of the
- *       second is recorded as what it is. While the second is still being decided, there is no
- *       answer yet.
- *   <li>Another payment: nothing changes here, and another claim may still be right.
- * </ul>
- *
- * <p><b>What an unpaid Pix needs to expire</b> ({@link Payment#unpaidFrom}), so that the
- * organization can buy again. In both cases the time was already over when the question was asked;
- * otherwise a payment made while the answer travelled would be missed.
+ * <p><b>Uma cobrança que outra pessoa nomeia</b>, um operador ou a notificação do provedor, é só
+ * uma alegação: o provedor é consultado sobre ela, e o que vale é o pagamento a que a resposta diz
+ * que ela pertence.
  *
  * <ul>
- *   <li>With a reference, the provider has to show it as not paid. No answer is not an answer: the
- *       payment stays open and is asked about again.
- *   <li>Without one, there is nothing to ask by, and the clock is enough: the code to pay came in
- *       the same answer that was lost, so nobody ever had it. If money appears anyway, the
- *       notification brings the charge and the money is a divergence. While the provider has not
- *       answered about a charge that it announced, there is something to ask by, and the clock
- *       decides nothing ({@link ConfirmPaymentCommand#mayHaveAnotherCharge}).
+ *   <li>Este pagamento, que não conhece a própria cobrança porque a resposta à criação se perdeu: a
+ *       referência é gravada, e a resposta se aplica como qualquer outra. Um cartão recusado libera
+ *       a organização sem que ninguém precise olhar o painel do provedor.
+ *   <li>Este pagamento, que já tem outra cobrança: a primeira fica, e o dinheiro da segunda é
+ *       registrado como o que é. Enquanto a segunda ainda está sendo decidida, ainda não há
+ *       resposta.
+ *   <li>Outro pagamento: nada muda aqui, e outra alegação ainda pode estar certa.
  * </ul>
  *
- * <p>A card never expires: the charge happens at once, and it may have been paid (ADR-007, section
- * 3).
+ * <p><b>O que um Pix não pago precisa para expirar</b> ({@link Payment#unpaidFrom}), e a
+ * organização poder comprar de novo. Nos dois casos o prazo já tinha acabado quando a pergunta foi
+ * feita; do contrário, um pagamento feito enquanto a resposta viajava se perderia.
  *
- * <p><b>A charge that is still being decided</b> changes nothing. For an open payment that is an
- * answer, since it is asked about again anyway. For one that ended without money it is not, when
- * the provider has just announced the charge: nobody else would look at it, and its money may be on
- * the way.
+ * <ul>
+ *   <li>Com uma referência, o provedor precisa mostrá-lo como não pago. Nenhuma resposta não é uma
+ *       resposta: o pagamento continua aberto e será consultado de novo.
+ *   <li>Sem referência não há por onde perguntar, e o relógio basta: o código para pagar vinha na
+ *       mesma resposta que se perdeu, então ninguém nunca o teve. Se mesmo assim aparecer dinheiro,
+ *       a notificação traz a cobrança e o dinheiro é uma divergência. Enquanto o provedor não
+ *       respondeu sobre uma cobrança que ele anunciou, há por onde perguntar, e o relógio não
+ *       decide nada ({@link ConfirmPaymentCommand#mayHaveAnotherCharge}).
+ * </ul>
+ *
+ * <p>Um cartão nunca expira: a cobrança acontece na hora, e pode ter sido paga (ADR-007, seção 3).
+ *
+ * <p><b>Uma cobrança que ainda está sendo decidida</b> não muda nada. Para um pagamento aberto isso
+ * é uma resposta, porque ele será consultado de novo de qualquer forma. Para um que terminou sem
+ * dinheiro não é, quando o provedor acabou de anunciar a cobrança: ninguém mais olharia para ela, e
+ * o dinheiro pode estar a caminho.
  */
 public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase {
 
@@ -97,18 +103,20 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
   private final TenantTransactionRunner transactions;
   private final PaymentStore store;
   private final PaymentDivergenceLog divergences;
+  private final PaymentContradictionLog contradictions;
   private final Optional<PaymentGateway> gateway;
   private final LockProjectQuotaUseCase planState;
   private final ActivateSubscriptionUseCase activation;
   private final RecordAuditEventUseCase audit;
 
   /**
-   * @param gateway the provider of this environment; empty where purchases are not available
+   * @param gateway o provedor deste ambiente; vazio onde as compras não estão disponíveis
    */
   public DefaultConfirmPaymentUseCase(
       TenantTransactionRunner transactions,
       PaymentStore store,
       PaymentDivergenceLog divergences,
+      PaymentContradictionLog contradictions,
       Optional<PaymentGateway> gateway,
       LockProjectQuotaUseCase planState,
       ActivateSubscriptionUseCase activation,
@@ -116,6 +124,7 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
     this.transactions = Objects.requireNonNull(transactions, "transactions");
     this.store = Objects.requireNonNull(store, "store");
     this.divergences = Objects.requireNonNull(divergences, "divergences");
+    this.contradictions = Objects.requireNonNull(contradictions, "contradictions");
     this.gateway = Objects.requireNonNull(gateway, "gateway");
     this.planState = Objects.requireNonNull(planState, "planState");
     this.activation = Objects.requireNonNull(activation, "activation");
@@ -145,8 +154,8 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
       if (charge.equals(own)) {
         throw new IllegalArgumentException("The provider shows the charge as of another payment");
       }
-      // Not an incident of the platform: somebody named the charge of another payment. Nothing
-      // changes here, and this line says why.
+      // Não é um incidente da plataforma: alguém nomeou a cobrança de outro pagamento. Nada muda
+      // aqui, e esta linha diz por quê.
       LOG.warn("The charge said to be of payment {} belongs to another payment", id);
     }
     if (own.isEmpty() && announced.isEmpty() && known.timeToPayIsOver()) {
@@ -157,14 +166,14 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
         : ConfirmationOutcome.UNCHANGED;
   }
 
-  /** The payment before the provider is asked, and the database's time at that moment. */
+  /** O pagamento antes de o provedor ser consultado, e a hora do banco naquele momento. */
   private record Known(StoredPayment stored, Instant at) {
 
     Payment payment() {
       return stored.payment();
     }
 
-    /** Whether an open Pix can be given as unpaid, if nothing shows it as paid. */
+    /** Se um Pix aberto pode ser dado como não pago, caso nada o mostre pago. */
     boolean timeToPayIsOver() {
       return !payment().status().isTerminal() && canBeUnpaid(payment(), at);
     }
@@ -176,7 +185,7 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
     return new Known(stored, store.now());
   }
 
-  /** No transaction is open here. What cannot be asked about is not known. */
+  /** Nenhuma transação está aberta aqui. O que não pode ser consultado não se sabe. */
   private ChargeObservation ask(Known known, ProviderReference charge) {
     return gateway
         .filter(provider -> provider.provider() == known.stored().provider())
@@ -184,7 +193,7 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
         .orElseGet(ChargeObservation.Unknown::new);
   }
 
-  /** Nobody knows which charge to ask about: only the time to pay a Pix can decide something. */
+  /** Ninguém sabe sobre qual cobrança perguntar: só o prazo para pagar um Pix pode decidir algo. */
   private ConfirmationOutcome withNothingToAskBy(ConfirmPaymentCommand command, Known known) {
     TenantContext context = command.context();
     return known.timeToPayIsOver() && !command.mayHaveAnotherCharge()
@@ -192,7 +201,7 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
         : ConfirmationOutcome.NOT_KNOWN;
   }
 
-  /** Applies what the provider shows about a charge that it says to be of this payment. */
+  /** Aplica o que o provedor mostra sobre uma cobrança que ele diz ser deste pagamento. */
   private ConfirmationOutcome apply(
       ConfirmPaymentCommand command,
       Known known,
@@ -200,7 +209,7 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
       ChargeObservation.Answer answer) {
     boolean itsOwn = known.payment().providerReference().filter(charge::equals).isPresent();
     if (itsOwn && answer instanceof ChargeObservation.Pending && !known.timeToPayIsOver()) {
-      // What the reconciliation hears most of the time: nothing to write, so nothing to lock.
+      // O que a reconciliação ouve na maioria das vezes: nada a gravar, então nada a bloquear.
       return undecided(command, known.payment());
     }
     return onLocked(
@@ -214,7 +223,7 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
         });
   }
 
-  /** The provider has not decided yet, and it matters whether there is money to wait for. */
+  /** O provedor ainda não decidiu, e importa saber se há dinheiro por que esperar. */
   private static ConfirmationOutcome undecided(ConfirmPaymentCommand command, Payment payment) {
     PaymentStatus status = payment.status();
     boolean endedWithoutMoney = status.isTerminal() && status != PaymentStatus.CONFIRMED;
@@ -231,9 +240,14 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
     TenantContext context = command.context();
     return switch (answer) {
       case ChargeObservation.Paid paid -> settle(context, locked, paid.received());
-      case ChargeObservation.Declined declined -> close(context, locked, Payment::decline);
+      case ChargeObservation.Declined declined ->
+          close(context, locked, PaymentContradictionLog.Answer.DECLINED, Payment::decline);
       case ChargeObservation.Canceled canceled ->
-          close(context, locked, payment -> canceled(payment, locked.lockedAt()));
+          close(
+              context,
+              locked,
+              PaymentContradictionLog.Answer.CANCELED,
+              payment -> canceled(payment, locked.lockedAt()));
       case ChargeObservation.Pending pending ->
           known.timeToPayIsOver()
               ? expire(context, locked)
@@ -242,9 +256,9 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
   }
 
   /**
-   * A second charge of a payment that follows another one. Only its money matters here: refused or
-   * canceled, it says nothing about the payment. While it may still be paid there is no answer, and
-   * it has to be asked about again: nothing else would ever look at it.
+   * Uma segunda cobrança de um pagamento que segue outra. Só o dinheiro dela importa aqui: recusada
+   * ou cancelada, ela não diz nada sobre o pagamento. Enquanto ainda pode ser paga não há resposta,
+   * e é preciso perguntar de novo: nada mais olharia para ela.
    */
   private ConfirmationOutcome applyToASecond(
       TenantContext context, LockedPayment locked, ChargeObservation.Answer answer) {
@@ -257,8 +271,8 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
   }
 
   /**
-   * The payment with the charge that the provider shows as its own. If it already has one, or
-   * learned it while we were asking, it keeps that one.
+   * O pagamento com a cobrança que o provedor mostra como sendo dele. Se ele já tem uma, ou ficou
+   * sabendo dela enquanto perguntávamos, continua com aquela.
    */
   private LockedPayment tie(LockedPayment locked, ProviderReference charge) {
     Payment payment = locked.stored().payment();
@@ -288,10 +302,10 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
   }
 
   /**
-   * A payment that is still {@code CREATED} is one whose creation was never answered. It leaves
-   * that state here either because its charge became known in another way, or because it is a Pix
-   * whose time is over. It is stored as in progress before anything else: a payment is neither
-   * confirmed nor expired straight from its creation, and the history keeps each step.
+   * Um pagamento que ainda está {@code CREATED} é um cuja criação nunca foi respondida. Ele sai
+   * desse estado aqui porque a cobrança dele ficou conhecida por outro caminho, ou porque é um Pix
+   * cujo prazo acabou. Antes de qualquer outra coisa, é gravado como em andamento: um pagamento não
+   * é confirmado nem expira direto da criação, e o histórico guarda cada passo.
    */
   private LockedPayment heard(LockedPayment locked) {
     StoredPayment stored = locked.stored();
@@ -335,9 +349,10 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
   }
 
   /**
-   * The provider shows the same money every time it is asked, so only the first time is an event.
+   * O provedor mostra o mesmo dinheiro toda vez que é consultado, então só a primeira vez é um
+   * evento.
    *
-   * @return whether it is the first time
+   * @return se é a primeira vez
    */
   private boolean register(TenantContext context, Settlement.Divergent divergent) {
     boolean isNew = divergences.register(context.tenantId(), divergent);
@@ -347,23 +362,33 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
     return isNew;
   }
 
+  /** O provedor mostra a cobrança do pagamento como recusada ou cancelada. */
   private ConfirmationOutcome close(
       TenantContext context,
       LockedPayment locked,
+      PaymentContradictionLog.Answer answer,
       Function<Payment, Optional<Payment>> observation) {
     Payment payment = locked.stored().payment();
-    if (payment.status() == PaymentStatus.CONFIRMED) {
-      // The money may be leaving, and nothing else tells anybody about it. It is written here, and
-      // not by who receives the outcome: by then the question may be marked as answered, and a
-      // failure in between would leave no trace of the only answer.
-      LOG.warn(
-          "Payment {} is confirmed here and refused or canceled at the provider", payment.id());
-      return ConfirmationOutcome.CONTRADICTED;
-    }
-    return finish(context, locked, observation.apply(payment));
+    return payment.status() == PaymentStatus.CONFIRMED
+        ? contradict(context, payment.id(), answer)
+        : finish(context, locked, observation.apply(payment));
   }
 
-  /** Stores the payment that ended without money; empty when it had already ended. */
+  /**
+   * O dinheiro pode estar saindo, e nada mais avisa ninguém. O registro é feito aqui, na transação
+   * que ouviu a resposta, e não por quem recebe o resultado: até lá a pergunta pode já estar
+   * marcada como respondida, e uma falha no meio não deixaria rastro da única resposta.
+   */
+  private ConfirmationOutcome contradict(
+      TenantContext context, PaymentId payment, PaymentContradictionLog.Answer answer) {
+    if (!contradictions.register(context.tenantId(), payment, answer)) {
+      return ConfirmationOutcome.UNCHANGED;
+    }
+    record(context, AuditAction.PAYMENT_CONTRADICTION_DETECTED, payment);
+    return ConfirmationOutcome.CONTRADICTED;
+  }
+
+  /** Grava o pagamento que terminou sem dinheiro; vazio quando ele já tinha terminado. */
   private ConfirmationOutcome finish(
       TenantContext context, LockedPayment locked, Optional<Payment> closed) {
     if (closed.isEmpty()) {
@@ -374,14 +399,14 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
     return ConfirmationOutcome.CLOSED_UNPAID;
   }
 
-  /** An unpaid Pix also ends as canceled at the provider. Past its deadline, it expired. */
+  /** Um Pix não pago também termina como cancelado no provedor. Depois do prazo, ele expirou. */
   private static Optional<Payment> canceled(Payment payment, Instant now) {
     boolean deadlinePassed =
         payment.expiresAt().filter(deadline -> !now.isBefore(deadline)).isPresent();
     return deadlinePassed ? payment.expire(now) : payment.cancelVerified();
   }
 
-  /** The reference may have been stored while we were deciding, and then there is what to ask. */
+  /** A referência pode ter sido gravada enquanto decidíamos, e então há sobre o que perguntar. */
   private ConfirmationOutcome expireWithoutAsking(TenantContext context, LockedPayment locked) {
     return locked.stored().payment().providerReference().isPresent()
         ? ConfirmationOutcome.NOT_KNOWN
@@ -389,8 +414,8 @@ public final class DefaultConfirmPaymentUseCase implements ConfirmPaymentUseCase
   }
 
   /**
-   * Gives a Pix as unpaid, if that still holds for the payment as it is now: its deadline may have
-   * been replaced, and it may even have been confirmed, by a newer answer than ours.
+   * Dá um Pix como não pago, se isso ainda vale para o pagamento como está agora: o prazo dele pode
+   * ter sido trocado, e ele pode até ter sido confirmado, por uma resposta mais nova que a nossa.
    */
   private ConfirmationOutcome expire(TenantContext context, LockedPayment locked) {
     Payment payment = locked.stored().payment();

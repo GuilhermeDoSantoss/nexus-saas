@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.testsupport;
 
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -10,26 +11,27 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
+import javax.sql.DataSource;
 
 /**
- * Threads of the concurrency tests of payments: started together, waited for within a limit, and
- * observed at the database when what matters is that one of them is waiting. No sleep decides a
- * result here.
+ * As threads dos testes de concorrência: começam juntas, são esperadas dentro de um limite e são
+ * observadas no banco quando o que importa é que uma delas esteja esperando. Nenhuma pausa decide
+ * um resultado aqui.
  */
 public final class Concurrently {
 
-  /** Longer than any bounded wait of the application, so that reaching it is always a failure. */
+  /** Mais que qualquer espera limitada da aplicação: chegar até ele é sempre uma falha. */
   private static final Duration LIMIT = Duration.ofSeconds(20);
 
   private Concurrently() {}
 
-  /** Something that one of the threads does. */
+  /** Algo que uma das threads faz. */
   @FunctionalInterface
   public interface Work<T> {
     T run(int index) throws Exception;
   }
 
-  /** Runs {@code work} on {@code times} threads released at once; the results are in order. */
+  /** Executa {@code work} em {@code times} threads liberadas juntas; os resultados vêm em ordem. */
   public static <T> List<T> simultaneously(int times, Work<T> work) throws Exception {
     ExecutorService threads = Executors.newFixedThreadPool(times);
     CountDownLatch start = new CountDownLatch(1);
@@ -58,7 +60,7 @@ public final class Concurrently {
     return future.get(LIMIT.toSeconds(), TimeUnit.SECONDS);
   }
 
-  /** Unchecked, so that it can be used where a stand-in answers. */
+  /** Sem exceção verificada, para poder ser usada onde um dublê responde. */
   public static void await(CountDownLatch latch) {
     try {
       if (!latch.await(LIMIT.toSeconds(), TimeUnit.SECONDS)) {
@@ -71,18 +73,57 @@ public final class Concurrently {
   }
 
   /**
-   * Returns when PostgreSQL itself says that a statement like {@code statement} (a {@code LIKE}
-   * pattern) is waiting for a lock.
+   * Deixa {@code count} conexões abertas em {@code pool} antes de uma corrida em que todas precisam
+   * esperar ao mesmo tempo pelo mesmo lock. A espera de cada uma é limitada (cinco segundos, na
+   * aplicação), e o pool abre as conexões uma de cada vez: numa máquina ocupada, a primeira desiste
+   * antes de a última chegar, e a corrida não é a que o teste descreve.
    */
-  public static void awaitLockWaiter(String statement) throws SQLException {
+  public static void openConnections(DataSource pool, int count) throws SQLException {
+    List<Connection> opened = new ArrayList<>();
+    try {
+      while (opened.size() < count) {
+        opened.add(pool.getConnection());
+      }
+    } finally {
+      for (Connection connection : opened) {
+        connection.close();
+      }
+    }
+  }
+
+  /**
+   * Volta quando o próprio PostgreSQL diz que uma instrução como {@code statement} (um padrão de
+   * {@code LIKE}) está esperando por um lock.
+   */
+  public static void awaitLockWaiter(String statement) throws Exception {
+    awaitLockWaiters(1, statement, List.of());
+  }
+
+  /**
+   * Volta quando {@code expected} instruções como {@code statement} esperam por um lock. Um dos
+   * {@code contenders} que termina antes disso já desmente o teste: a falha é imediata e diz como
+   * ele terminou.
+   */
+  public static void awaitLockWaiters(
+      int expected, String statement, List<? extends Future<?>> contenders) throws Exception {
     long deadline = System.nanoTime() + LIMIT.toNanos();
-    while (PaymentFixture.texts(
-            "select 'waiting' from pg_stat_activity"
-                + " where wait_event_type = 'Lock' and query like ?",
-            statement)
-        .isEmpty()) {
+    int waiting;
+    while ((waiting =
+            PaymentFixture.texts(
+                    "select 'waiting' from pg_stat_activity"
+                        + " where wait_event_type = 'Lock' and query like ?",
+                    statement)
+                .size())
+        < expected) {
+      String progress = "%d of %d waited for a lock: %s".formatted(waiting, expected, statement);
+      for (Future<?> contender : contenders) {
+        if (contender.isDone()) {
+          throw new AssertionError(
+              "One ended (%s) when only %s".formatted(contender.get(), progress));
+        }
+      }
       if (System.nanoTime() > deadline) {
-        throw new AssertionError("Nothing ever waited for a lock: " + statement);
+        throw new AssertionError("Only " + progress);
       }
       LockSupport.parkNanos(Duration.ofMillis(10).toNanos());
     }

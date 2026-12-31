@@ -1,25 +1,25 @@
-# Alert rules of the observability profile (OBS-07). Symptom based (guidelines_observability.md,
-# section 8): error rate, latency, saturation, refusals and restarts, never a guessed cause. Every
-# rule names the runbook that handles it (annotation runbook_url); ObservabilityConfigurationFilesTest
-# fails the build when a rule has no runbook or the runbook file does not exist, and
-# AlertRulesIntegrationTest runs alerts.test.yml against these rules with promtool: each one fires on
-# its symptom, stays silent in healthy operation and clears after recovery.
+# Regras de alerta do profile observability (OBS-07). Baseadas em sintoma (guidelines_observability.md,
+# seção 8): taxa de erro, latência, saturação, recusas e reinícios, nunca uma causa suposta. Toda regra
+# diz qual runbook a trata (anotação runbook_url); ObservabilityConfigurationFilesTest reprova o build
+# quando uma regra não tem runbook ou o arquivo dele não existe, e AlertRulesIntegrationTest executa
+# alerts.test.yml contra estas regras com o promtool: cada uma dispara com o seu sintoma, fica calada em
+# operação saudável e se apaga depois da recuperação.
 #
-# An alert that fires here is only visible in Prometheus and Grafana. No notification is delivered to
-# anyone: there is no Alertmanager and no external channel (docs/operations/OBSERVABILITY.md).
+# Um alerta que dispara aqui só é visível no Prometheus e no Grafana. Nenhuma notificação é entregue a
+# ninguém: não há Alertmanager nem canal externo (docs/operations/OBSERVABILITY.md).
 #
-# Thresholds are starting hypotheses, as the rate limits are: they come from the project's targets
-# (p95 of reads 200 ms, Blueprint) and from the measured baseline of the laboratories, and are
-# recalibrated with the load test (VAL-02). Labels are only the closed sets of the meters (route
-# template, status, code, limit); no tenant or identity.
+# Os limites são hipóteses iniciais, como os limites de requisição: vêm dos alvos do projeto (p95 das
+# leituras em 200 ms, Blueprint) e do que os laboratórios mediram, e são recalibrados com o teste de
+# carga (VAL-02). Os rótulos são só os conjuntos fechados das métricas (template da rota, status, código,
+# limite); nenhum tenant e nenhuma identidade.
 groups:
   - name: nexus-backend
     rules:
       - alert: NexusTelemetryMissing
-        # The application stopped pushing metrics: down, or the collector unreachable. The collector
-        # drops a series one minute after its last push (metric_expiration), and the two minutes
-        # below let a deployment restart the application without raising it: about 3 minutes from
-        # the stop to the alert. Not absent_over_time: its window would only add to that delay.
+        # A aplicação parou de enviar métricas: fora do ar, ou sem alcançar o collector. O collector
+        # esquece uma série um minuto depois do último envio (metric_expiration), e os dois minutos
+        # abaixo deixam uma implantação reiniciar a aplicação sem disparar: cerca de 3 minutos da
+        # parada até o alerta. Sem absent_over_time: a janela dele só aumentaria essa demora.
         expr: absent(process_uptime_seconds)
         for: 2m
         labels:
@@ -29,8 +29,8 @@ groups:
           runbook_url: docs/operations/runbooks/environment-startup.md
 
       - alert: NexusRestartLoop
-        # More than two process starts in fifteen minutes: a restart loop (OBS-07, item e), visible
-        # without reading the container's restart count.
+        # Mais de duas subidas do processo em quinze minutos: um ciclo de reinícios (OBS-07, item e),
+        # visível sem ler a contagem de reinícios do container.
         expr: changes(process_start_time_seconds[15m]) > 2
         labels:
           severity: critical
@@ -39,15 +39,15 @@ groups:
           runbook_url: docs/operations/runbooks/development-environment-recovery.md
 
       - alert: NexusServerErrors
-        # More than 5% of the requests answered with 5xx over five minutes. The dominant cause is
-        # the database (503 platform.dependency_unavailable); the runbook starts there. Refusals by
-        # the rate limiter (429) are left out: one client that insists sends enough of them to dilute
-        # the rate and hide an outage from everyone else. NexusRateLimitRefusals reports them.
-        # The pages of the interface and their files (WEB-01) are left out of the total for the same
-        # reason: they are served from the image without touching the database, so they keep
-        # answering 200 while every API request fails, and one visit asks for several of them. The
-        # list of addresses follows the page catalog (StaticPage); ObservabilityConfigurationFilesTest
-        # fails when a page is added and this selector is not. A 5xx of any address still counts.
+        # Mais de 5% das requisições respondidas com 5xx em cinco minutos. A causa dominante é o banco
+        # (503 platform.dependency_unavailable), e o runbook começa por ele. As recusas do limitador
+        # (429) ficam de fora: um cliente que insiste manda o bastante para diluir a taxa e esconder dos
+        # outros uma queda. NexusRateLimitRefusals é quem as informa.
+        # As páginas da interface e os arquivos delas (WEB-01) ficam fora do total pela mesma razão: são
+        # servidos da imagem sem tocar o banco, então continuam respondendo 200 enquanto toda requisição
+        # da API falha, e uma visita pede vários deles. A lista de endereços acompanha o catálogo de
+        # páginas (StaticPage); ObservabilityConfigurationFilesTest reprova quando uma página entra e
+        # este seletor não muda. Um 5xx de qualquer endereço continua contando.
         expr: |
           sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
             / sum(rate(http_server_requests_seconds_count{status!="429",uri!~"/|/home|/organizations|/new-organization|/overview|/projects|/project|/members|/plan|/audit|/settings|/invitation|/assets/.*"}[5m])) > 0.05
@@ -59,9 +59,9 @@ groups:
           runbook_url: docs/operations/runbooks/postgresql-connection-failure.md
 
       - alert: NexusReadLatencyHigh
-        # p95 of GET requests above the project's target (200 ms) for ten minutes. Refusals (429)
-        # are left out for the same reason: they are answered in milliseconds without any work.
-        # So are the pages of the interface and their files, served from memory and from the image.
+        # p95 dos GET acima do alvo do projeto (200 ms) por dez minutos. As recusas (429) ficam de fora
+        # pela mesma razão: são respondidas em milissegundos, sem trabalho nenhum. As páginas da
+        # interface e os arquivos delas também, servidos da memória e da imagem.
         expr: |
           histogram_quantile(0.95,
             sum by (le) (rate(http_server_requests_seconds_bucket{method="GET",status!="429",uri!~"/|/home|/organizations|/new-organization|/overview|/projects|/project|/members|/plan|/audit|/settings|/invitation|/assets/.*"}[5m]))) > 0.2
@@ -73,11 +73,11 @@ groups:
           runbook_url: docs/operations/runbooks/noisy-neighbor.md
 
       - alert: NexusConnectionPoolSaturated
-        # Requests waiting for a database connection for two minutes: the pool (8) is exhausted. The
-        # gauge is a snapshot, and waiting requests time out and return in waves, so a sample now and
-        # then reads zero with every connection busy. Averaging one minute keeps such a sample from
-        # starting the two minutes again: compared directly, the alert took 236 s instead of about
-        # 150 and went out during the incident (measured with observability-alerts-demo.sh).
+        # Requisições esperando uma conexão com o banco por dois minutos: o pool (8) está esgotado. A
+        # métrica é um retrato do instante, e as requisições em espera desistem e voltam em ondas, então
+        # de vez em quando uma amostra lê zero com todas as conexões ocupadas. A média de um minuto
+        # impede que essa amostra recomece os dois minutos: comparado direto, o alerta levou 236 s em vez
+        # de cerca de 150 e se apagou durante o incidente (medido com observability-alerts-demo.sh).
         expr: max(avg_over_time(hikaricp_connections_pending[1m])) >= 1
         for: 2m
         labels:
@@ -87,7 +87,7 @@ groups:
           runbook_url: docs/operations/runbooks/noisy-neighbor.md
 
       - alert: NexusRateLimitRefusals
-        # Sustained refusals by a rate limit: one caller (or one address) above its budget.
+        # Recusas sustentadas por um limite de requisições: um chamador (ou um endereço) acima do seu.
         expr: sum by (limit) (rate(nexus_rate_limit_refused_total[5m])) > 1
         for: 1m
         labels:
@@ -97,8 +97,8 @@ groups:
           runbook_url: docs/operations/runbooks/noisy-neighbor.md
 
       - alert: NexusAuthenticationFailures
-        # Refused tokens and failed sign-ins above one per second for five minutes: a credential
-        # problem at an integrator, or someone trying tokens.
+        # Tokens recusados e logins falhos acima de um por segundo por cinco minutos: um problema de
+        # credencial em um integrador, ou alguém experimentando tokens.
         expr: |
           sum(rate(nexus_http_problems_total{code=~"auth.invalid_token|auth.login_failed"}[5m])) > 1
         for: 5m
@@ -109,10 +109,10 @@ groups:
           runbook_url: docs/operations/runbooks/authentication-diagnosis.md
 
       - alert: NexusMigrationLockHeld
-        # Liquibase's lock taken for five minutes. A healthy migration takes seconds; a lock that
-        # stays is usually left by a job killed halfway, and the next job waits for it without a
-        # limit, so the new release never starts. Reported by the application of the previous
-        # release; with no application running, NexusTelemetryMissing is the signal.
+        # O lock do Liquibase preso há cinco minutos. Uma migração saudável leva segundos; um lock que
+        # fica costuma ser de um job morto no meio, e o próximo job espera por ele sem limite, então a
+        # versão nova nunca sobe. Quem informa é a aplicação da versão anterior; sem nenhuma no ar, o
+        # sinal é NexusTelemetryMissing.
         expr: max(nexus_migration_lock_held) == 1
         for: 5m
         labels:
@@ -121,17 +121,17 @@ groups:
           summary: The database migration lock has been held for five minutes
           runbook_url: docs/operations/runbooks/migration-failure.md
 
-  # The money of the customers (PAY-06). Each one calls a person because nothing else would: a payment
-  # that nobody resolves shows no error to anyone but the organization that cannot buy, and money that
-  # did not fit its payment shows none at all.
+  # O dinheiro dos clientes (PAY-06). Cada uma chama uma pessoa porque nada mais chamaria: um pagamento
+  # que ninguém resolve não mostra erro a ninguém além da organização que não consegue contratar, e um
+  # dinheiro que não serviu, ou que o provedor passou a negar, não mostra nenhum.
   - name: nexus-payments
     rules:
       - alert: NexusPaymentWithoutOutcome
-        # At least one payment has been without an outcome for longer than it should: fifteen minutes
-        # past the deadline of a Pix, or past the creation of a card (lookup.overdue_payments). The
-        # number is already late when it rises; the five minutes only keep a payment that is being
-        # resolved right now from calling anyone. Each instance reports the same number: the largest,
-        # never the sum. A database that does not answer is not a number, and compares as false.
+        # Pelo menos um pagamento está sem desfecho há mais tempo do que deveria: quinze minutos além do
+        # prazo de um Pix, ou da criação de um cartão (lookup.overdue_payments). O número já sobe
+        # atrasado; os cinco minutos só evitam chamar alguém por um pagamento que está sendo resolvido
+        # agora. Toda instância informa o mesmo número: o maior, nunca a soma. Um banco que não responde
+        # não é um número, e a comparação é falsa.
         expr: max(nexus_payments_overdue) > 0
         for: 5m
         labels:
@@ -141,12 +141,12 @@ groups:
           runbook_url: docs/operations/runbooks/payment-without-outcome.md
 
       - alert: NexusPaymentReconciliationStopped
-        # No round of the reconciliation ended well in ten minutes, and one begins every ten seconds:
-        # nobody asks the provider, and what customers paid is not confirmed. A round that fails
-        # counts with another outcome. Written as the absence of success, and not as a count that
-        # stopped, so that a routine that never ran is seen too. An application that started less than
-        # ten minutes ago has not had the time to be judged, and with none running
-        # NexusTelemetryMissing is the signal.
+        # Nenhuma rodada da reconciliação terminou bem em dez minutos, e uma começa a cada dez segundos:
+        # ninguém pergunta ao provedor, e o que os clientes pagaram não é confirmado. Uma rodada que
+        # falha conta com outro desfecho. Escrito como a ausência de sucesso, e não como uma contagem que
+        # parou, para que uma rotina que nunca rodou também seja vista. Uma aplicação que subiu há menos
+        # de dez minutos ainda não teve tempo de ser julgada, e sem nenhuma no ar o sinal é
+        # NexusTelemetryMissing.
         expr: |
           max(process_uptime_seconds) > 600
             unless sum(increase(tasks_scheduled_execution_seconds_count{code_namespace="com.guilhermedosantoss.nexus.payments.adapter.inbound.schedule.PaymentReconciliationJob",outcome="SUCCESS"}[10m])) > 0
@@ -157,10 +157,10 @@ groups:
           runbook_url: docs/operations/runbooks/payment-without-outcome.md
 
       - alert: NexusPaymentDivergenceUntreated
-        # A customer paid something that bought nothing: too late, another amount, or twice
-        # (lookup.untreated_divergences). No `for`: it is true from the moment it is recorded, and
-        # only the record of what a person did about the money ends it. The largest of the instances,
-        # never the sum. A database that does not answer is not a number, and compares as false.
+        # Um cliente pagou algo que não comprou nada: tarde demais, outro valor ou em dobro
+        # (lookup.untreated_divergences). Sem `for`: é verdade desde o momento em que é gravado, e só o
+        # registro do que uma pessoa fez com o dinheiro o encerra. O maior entre as instâncias, nunca a
+        # soma. Um banco que não responde não é um número, e a comparação é falsa.
         expr: max(nexus_payments_divergences_untreated) > 0
         labels:
           severity: warning
@@ -169,12 +169,11 @@ groups:
           runbook_url: docs/operations/runbooks/payment-treatment.md
 
       - alert: NexusPaymentChecksFailing
-        # The answer of the provider about a payment could not be read or applied, twice in three
-        # hours. The round goes on and ends well, so the rule above does not see it, and an unpaid
-        # Pix that is still watched for late money is not overdue either: this is the only signal.
-        # Three hours because no payment waits more than one hour between two checks, until its last
-        # look (PaymentCheck); a single failure is usually a connection that was lost, and the next
-        # check repairs it.
+        # A resposta do provedor sobre um pagamento não pôde ser lida ou aplicada, duas vezes em três
+        # horas. A rodada segue e termina bem, então a regra da rotina parada não vê isso, e um Pix não
+        # pago que ainda é vigiado por dinheiro atrasado também não está vencido: este é o único sinal.
+        # Três horas porque nenhum pagamento espera mais de uma hora entre duas consultas, até a última
+        # (PaymentCheck); uma falha só costuma ser uma conexão perdida, e a consulta seguinte a repara.
         expr: sum(increase(nexus_payments_checks_total{outcome="failed"}[3h])) > 1.5
         labels:
           severity: warning
@@ -182,13 +181,60 @@ groups:
           summary: Checks of payments at the provider are failing
           runbook_url: docs/operations/runbooks/payment-without-outcome.md
 
-  # The observability stack watching itself: without these, a component that stops leaves empty
-  # dashboards and silent alerts, which look like a healthy system.
+      - alert: NexusPaymentContradicted
+        # O provedor passou a recusar ou cancelar um pagamento que já estava confirmado aqui, e ninguém
+        # apurou ainda (lookup.untreated_contradictions). O PRO continua valendo: desligá-lo é uma decisão
+        # comercial, e só uma pessoa descobre se o dinheiro voltou. Lido do banco, e não do contador do
+        # que a reconciliação fez: um reinício da aplicação não o apaga. Sem `for`, pela mesma razão da
+        # divergência acima, e do mesmo modo o maior entre as instâncias.
+        expr: max(nexus_payments_contradictions_untreated) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: The provider denies a payment that was already confirmed
+          runbook_url: docs/operations/runbooks/payment-treatment.md
+
+      - alert: NexusPaymentProviderFailing
+        # Mais da metade das chamadas ao provedor em quinze minutos terminou sem resposta útil: a cobrança
+        # não foi criada, ninguém sabe se foi, ou a chamada quebrou. Quem compra agora fica sem PRO ou em
+        # dúvida, e o alerta de pagamento sem desfecho só chegaria depois do prazo do Pix. Uma recusa do
+        # cartão é uma resposta, e não conta. Pelo menos três, porque um pagamento sozinho é consultado
+        # quatro vezes nos primeiros quinze minutos, e uma falha solta não é uma queda; os dois minutos
+        # dão tempo de a consulta seguinte, um minuto depois, desmentir um tropeço da rede.
+        expr: |
+          sum(increase(nexus_payments_provider_requests_seconds_count{outcome=~"not_created|unknown|failed"}[15m])) > 2.5
+            and sum(increase(nexus_payments_provider_requests_seconds_count{outcome=~"not_created|unknown|failed"}[15m]))
+              / sum(increase(nexus_payments_provider_requests_seconds_count[15m])) > 0.5
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Most calls to the payment provider are failing
+          runbook_url: docs/operations/runbooks/payment-without-outcome.md
+
+      - alert: NexusPaymentNotificationsRefused
+        # Três notificações ou mais recusadas em uma hora por não provarem quem as enviou, e nenhuma
+        # aceita: é o que se vê quando a credencial da conta mudou lá e não aqui. Os pagamentos em aberto
+        # continuam sendo confirmados pela reconciliação, e por isso ninguém nota; o que só chega por
+        # notificação se perde: uma segunda cobrança, ou a negação do que já estava confirmado. O endereço
+        # é público, e qualquer um pode mandar lixo para ele: por isso basta uma aceita na mesma hora para
+        # calar o alerta. As de depois da venda são contadas à parte, com prova ou sem.
+        expr: |
+          sum(increase(nexus_payments_notifications_total{result="refused"}[1h])) > 2.5
+            unless sum(increase(nexus_payments_notifications_total{result!~"refused|post_transactional"}[1h])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: Every notification of the payment provider is being refused
+          runbook_url: docs/operations/runbooks/payment-without-outcome.md
+
+  # A pilha de observabilidade olhando para si mesma: sem estas, um componente que para deixa painéis
+  # vazios e alertas mudos, que parecem um sistema saudável.
   - name: nexus-observability
     rules:
       - alert: NexusObservabilityTargetDown
-        # A component does not answer Prometheus: stopped, restarting in a loop or out of memory.
-        # For job nexus-backend it means the collector's port with the application's metrics.
+        # Um componente não responde ao Prometheus: parado, reiniciando em ciclo ou sem memória. No job
+        # nexus-backend, é a porta do collector com as métricas da aplicação.
         expr: up == 0
         for: 2m
         labels:
@@ -198,11 +244,11 @@ groups:
           runbook_url: docs/operations/runbooks/observability-stack-failure.md
 
       - alert: NexusTelemetryDataLost
-        # The collector gave up sending traces or logs, or refused what it received: data that will
-        # never be in Tempo, Loki or Prometheus. It retries for five minutes before giving up, so a
-        # short stop of Tempo or Loki does not raise it. The failure counters are born with their
-        # first loss, which rate() and increase() read as no change; comparing the total with the
-        # one of ten minutes ago, or with zero when there was none, sees the first loss too.
+        # O collector desistiu de enviar traces ou logs, ou recusou o que recebeu: dados que nunca estarão
+        # no Tempo, no Loki ou no Prometheus. Ele tenta por cinco minutos antes de desistir, então uma
+        # parada curta do Tempo ou do Loki não dispara. Os contadores de falha nascem com a primeira
+        # perda, que rate() e increase() leem como nenhuma mudança; comparar o total com o de dez minutos
+        # atrás, ou com zero quando não havia nenhum, vê também a primeira perda.
         expr: |
           sum({__name__=~"otelcol_exporter_send_failed_(spans|log_records)_total|otelcol_receiver_refused_(spans|log_records|metric_points)_total"})
             - (sum({__name__=~"otelcol_exporter_send_failed_(spans|log_records)_total|otelcol_receiver_refused_(spans|log_records|metric_points)_total"} offset 10m) or vector(0)) > 0

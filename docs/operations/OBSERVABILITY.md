@@ -3,14 +3,16 @@
 > **English summary.** The backend instruments itself with Micrometer (HTTP server timers with
 > latency histograms, the connection pool, JVM and process) and with meters of its own: problems by
 > status and code, rate-limit refusals by limit, audited business events by action, counted after
-> commit, and, for payments, the calls to the provider, what each check of the reconciliation
-> changed, what became of each notification of the provider, how many payments have been without an
-> outcome for too long and how much money that fits no payment waits for a person. Metrics and traces leave
-> over OTLP to an OpenTelemetry Collector; the structured JSON logs, redacted at the source, are written to a bounded file the collector reads. The optional
-> Compose profile `observability` runs the collector, Prometheus, Tempo, Loki and Grafana with four
-> dashboards and fourteen alert rules as code, each alert pointing to a runbook. The stack also watches
-> itself. An alert that fires is seen in Prometheus and Grafana; nothing is delivered to anyone. No
-> label carries a tenant, identity or raw path. Everything below was exercised against the running stack.
+> commit, and, for payments, how each one ended and how long it took, the calls to the provider,
+> what each check of the reconciliation changed, what became of each notification, how many payments
+> have been without an outcome for too long, and how much money that fits no payment, or was denied
+> after its confirmation, waits for a person. Metrics and traces leave over OTLP to an OpenTelemetry
+> Collector, the traces redacted before they leave; the structured JSON logs, redacted at the source,
+> are written to a bounded file the collector reads. The optional Compose profile `observability`
+> runs the collector, Prometheus, Tempo, Loki and Grafana with five dashboards and seventeen alert
+> rules as code, each alert pointing to a runbook. The stack also watches itself. An alert that fires
+> is seen in Prometheus and Grafana; nothing is delivered to anyone. No label carries a tenant,
+> identity or raw path. Everything below was exercised against the running stack.
 
 **Estado:** `OBS-01` a `OBS-05` aceitos em 2026-12-26. O `OBS-07` foi aceito em 2026-12-27, depois
 das correções da branch `fix/backend-closure`, com três limitações que continuam valendo: nenhum
@@ -22,13 +24,13 @@ tabela da seção 5.1 registra uma única observação, de 691 s; o script não 
 
 ```text
              OTLP (métricas, traces)              scrape 15 s
- aplicação ─────────────────────────► collector ◄──────────── Prometheus ──► alertas (14)
+ aplicação ─────────────────────────► collector ◄──────────── Prometheus ──► alertas (17)
      │                                   │  │
      │ JSON redigido (arquivo, volume)   │  └──── OTLP ────► Tempo
      └──────────────────────────────────►│
                                          └────── OTLP ────► Loki
                                                               ▲
-                                     Grafana (4 dashboards, 3 fontes de dados, só leitura)
+                                     Grafana (5 dashboards, 3 fontes de dados, só leitura)
 
  Prometheus coleta também as métricas do próprio collector, do Tempo, do Loki, do Grafana e dele mesmo
 ```
@@ -65,36 +67,58 @@ Sem o profile, o conjunto core sobe como antes e nada é exportado.
 | `nexus_rate_limit_refused_total` | `RateLimitPolicy` | `limit` (9 valores) | Qual limite está recusando, sem identificar o chamador |
 | `nexus_migration_lock_held` | `MigrationLockGauge`, pela função `lookup.migration_lock_held()` | nenhum | Se o lock de migração do Liquibase está preso agora (0 ou 1) |
 | `nexus_audit_events_total` | `JdbcAuditTrail`, **depois do commit** | `action` (catálogo de auditoria) | Eventos de negócio: organizações provisionadas, convites, projetos, tarefas, contratações |
-| `nexus_payments_provider_requests_seconds_{count,sum,max}` | `ObservedPaymentGateway`, em toda chamada ao provedor de pagamento | `provider` (`simulated`), `operation` (`request_charge`, `find_charge`), `outcome` | Quanto o provedor demora e como responde. `unknown` é a cobrança que ninguém sabe se existe: bloqueia a organização e deixa um `WARN` com o identificador do pagamento. `failed` é defeito do nosso lado, com o mesmo `WARN`. A referência de cada cobrança criada sai em `INFO` com o identificador do pagamento, antes de o banco gravá-la: é com ela que se pergunta ao provedor |
+| `nexus_payments_provider_requests_seconds_{count,sum,bucket}`, `nexus_payments_provider_requests_max_seconds` | `ObservedPaymentGateway`, em toda chamada ao provedor de pagamento | `provider` (`simulated`), `operation` (`request_charge`, `find_charge`), `outcome` | Quanto o provedor demora e como responde. `unknown` é a cobrança que ninguém sabe se existe: bloqueia a organização e deixa um `WARN` com o identificador do pagamento. `failed` é defeito do nosso lado, com o mesmo `WARN`. A referência de cada cobrança criada sai em `INFO` com o identificador do pagamento, antes de o banco gravá-la: é com ela que se pergunta ao provedor |
+| `nexus_payments_outcome_seconds_{count,sum,bucket}`, `nexus_payments_outcome_max_seconds` | `PaymentOutcomeMeters`, onde a mudança é gravada, **depois do commit** | `method` (`pix`, `credit_card`, `debit_card`), `outcome` (`confirmed`, `declined`, `expired`, `canceled`) | Como os pagamentos terminam e quanto tempo levam desde a criação: aprovação, recusa, expiração e tempo de confirmação. O que um operador encerra no banco não passa por aqui |
+| `nexus_payments_open` | `PaymentsAwaitingAttentionGauges`, pela função `lookup.open_payments()` | nenhum | Quantos pagamentos ainda não têm resultado, no prazo ou não. É um indicador, e não um problema: um Pix recém-criado está aberto |
+| `nexus_payments_divergences_total` | `PaymentOutcomeMeters`, **depois do commit** | `reason` (`late_payment`, `amount_mismatch`, `another_charge`, `duplicate_payment`) | Dinheiro que chegou e não serviu ao pagamento. Os dois últimos motivos são a duplicidade |
+| `nexus_payments_contradictions_untreated` | `PaymentsAwaitingAttentionGauges`, pela função `lookup.untreated_contradictions()` | nenhum | Quantos pagamentos confirmados aqui o provedor passou a negar e ninguém apurou, somando todas as organizações e sem dizer de quem |
 | `nexus_payments_overdue` | `PaymentsAwaitingAttentionGauges`, pela função `lookup.overdue_payments()` | nenhum | Quantos pagamentos estão sem desfecho 15 min além do prazo, somando todas as organizações e sem dizer de quem (`PAY-06`) |
 | `nexus_payments_divergences_untreated` | `PaymentsAwaitingAttentionGauges`, pela função `lookup.untreated_divergences()` | nenhum | Quantas vezes chegou dinheiro que não confere e ninguém registrou o que fez com ele, somando todas as organizações e sem dizer de quem (`PAY-06`) |
-| `nexus_payments_checks_total` | `PaymentReconciliationJob`, a rotina que pergunta ao provedor | `outcome` (8 valores: `activated`, `confirmed_without_period`, `divergence_recorded`, `closed_unpaid`, `unchanged`, `not_known`, `contradicted`, `failed`) | O que a reconciliação descobriu em cada consulta. `contradicted` é um pagamento confirmado aqui e desfeito lá: deixa um `WARN` com o identificador, e nenhum alerta |
+| `nexus_payments_checks_total` | `PaymentReconciliationJob`, a rotina que pergunta ao provedor | `outcome` (8 valores: `activated`, `confirmed_without_period`, `divergence_recorded`, `closed_unpaid`, `unchanged`, `not_known`, `contradicted`, `failed`) | O que a reconciliação descobriu em cada consulta. `contradicted` é um pagamento confirmado aqui que o provedor passou a negar: fica registrado no banco, deixa um `WARN` com o identificador e dispara `NexusPaymentContradicted` até alguém o apurar |
 | `nexus_payments_notifications_total` | `PagBankNotificationController`, o endereço que recebe o provedor de pagamento | `result` (7 valores: `recorded`, `unknown_charge`, `too_many_charges`, `refused`, `unrecognized`, `post_transactional`, `failed`) | O que foi feito de cada notificação (`PAY-05`). `refused` é a que nada provou: ou um estranho, ou a prova configurada não é a da conta. `post_transactional` conta com e sem prova; o log diz qual foi. `failed` é a provada que não pôde ser gravada. As recusadas pelo limite de requisições ou de corpo não chegam aqui: saem em `nexus_http_problems_total` |
-| `tasks_scheduled_execution_seconds_{count,sum,max}` | Spring, em toda rotina agendada | `code_namespace` (a classe da rotina), `code_function`, `outcome` (`SUCCESS`, `ERROR`), `exception` | Se cada rotina ainda roda, e se termina. São duas: a reconciliação de pagamentos e o registro do fim do PRO |
+| `tasks_scheduled_execution_seconds_{count,sum}`, `tasks_scheduled_execution_max_seconds` | Spring, em toda rotina agendada | `code_namespace` (a classe da rotina), `code_function`, `outcome` (`SUCCESS`, `ERROR`), `exception` | Se cada rotina ainda roda, e se termina. São duas: a reconciliação de pagamentos e o registro do fim do PRO |
 
-As recusas por código e por limite são registradas **em zero na subida**. Sem isso, a primeira recusa
-criava a série já com valor, o Prometheus não tinha ponto anterior para comparar, e a primeira rajada
-depois de cada subida não contava em nenhum `rate()`.
+Os contadores que um alerta ou um painel compara no tempo são registrados **em zero na subida**: recusas da plataforma
+por código e por limite, eventos de auditoria por ação e tudo o que é de pagamentos. Os códigos de erro de negócio de
+cada módulo não são: nenhum alerta os lê, e a série deles aparece com a primeira ocorrência. Sem o zero, a primeira ocorrência criava a série já com valor, o
+Prometheus não tinha ponto anterior para comparar, e o que aconteceu primeiro depois de cada subida não contava em
+nenhum `rate()`. Num sistema com poucos pagamentos por dia, "o primeiro" é quase todos.
 
 O collector esquece uma série **1 minuto** depois do último envio (`metric_expiration`; o padrão são 5).
 Com o padrão, as métricas de uma aplicação morta continuavam no Prometheus, e o alerta de ausência
 levava mais de 8 minutos. A aplicação envia a cada 15 s, então 1 minuto tolera três envios perdidos.
 
 Os eventos gravados em SQL pelos procedimentos do operador (suspensão, reativação e tratamento de
-pagamentos) não passam pelo Java e não são contados. A confirmação de um pagamento (`payment.confirmed`), a ativação do PRO
-(`subscription.activated`), o fim dele (`subscription.expired`) e o dinheiro que não confere
-(`payment.divergence_detected`) são contados. Cada
-divergência nova deixa também um `WARN` com o identificador do pagamento, e
-`nexus_payments_divergences_untreated` conta as que ninguém tratou ([runbook](runbooks/payment-treatment.md)).
+pagamentos) não passam pelo Java e não são contados. A confirmação de um pagamento (`payment.confirmed`), a ativação do
+PRO (`subscription.activated`), o fim dele (`subscription.expired`), o dinheiro que não confere
+(`payment.divergence_detected`) e o pagamento que o provedor passou a negar (`payment.contradiction_detected`) são
+contados. As duas últimas situações deixam também um `WARN` com o identificador do pagamento, e
+`nexus_payments_divergences_untreated` e `nexus_payments_contradictions_untreated` contam as que ninguém tratou
+([runbook](runbooks/payment-treatment.md)).
 
 ### Logs
 
 JSON ECS no stdout, com `correlationId`, `traceId` e `spanId` em cada linha de requisição. Todo
-valor de texto passa pelo `SensitiveDataRedactor` antes de ser escrito: credenciais `Bearer`, JWT,
-valores de chaves que nomeiam segredos (`password=`, `token=`, `client_secret:`), cookies da
-aplicação, tokens de convite, números de cartão que passam no Luhn e e-mails, mascarados como
-`j***@domínio`. Trade-off aceito: um número de 13 a 19 dígitos que por acaso passe no Luhn (por
-exemplo, um epoch em milissegundos) também é mascarado.
+valor de texto passa pelo `SensitiveDataRedactor` antes de ser escrito. Ele retira:
+
+| O que | Como reconhece |
+|---|---|
+| Credenciais | `Bearer`, JWT, cookies, tokens de convite, a senha dentro de um endereço (`https://user:…@host`) e o valor de toda chave cujo nome termina como o de um segredo (`password`, `NEXUS_PAGBANK_TOKEN`, `clientSecret`, `security_code`), como propriedade, lista, em JSON ou no cabeçalho `Authorization` |
+| O que serve para pagar | Pix copia e cola, mesmo cortado no meio; linha digitável e código de barras de boleto |
+| Documento | CPF e CNPJ: com a pontuação toda, pela forma; sem ela ou só com parte dela, pelos dígitos verificadores; e o valor de `cpf`, `cnpj` e `tax_id` |
+| Cartão | De 13 a 19 dígitos que passam na conta de Luhn |
+| E-mail | Mostrado como `j***@domínio` |
+
+Trade-off aceito: um em cada dez números de 13 a 19 dígitos passa no Luhn (um instante em
+milissegundos, por exemplo), e um em cada cem de 11 passa na conta do CPF. Esses também são mascarados. Um UUID e o
+identificador de um trace saem sempre inteiros, porque é por eles que se procura.
+**O que ele não reconhece:** nome, endereço ou telefone soltos no texto; e um documento, um cartão ou um e-mail escritos
+de um jeito incomum, como o cartão com pontos entre os grupos ou a arroba codificada de uma URL. Eles só ficam de fora
+porque ninguém os registra. O tempo do mascaramento cresce com o tamanho do texto, e não com o quadrado dele: parte do que se registra vem
+de fora.
+
+O que cada canal pode mostrar de um pagamento, e como isso é provado, está em
+[pagamentos, seção 8](../architecture/PAYMENTS.md#8-dados-do-pagador-gov-19).
 
 ### Traces
 
@@ -102,6 +126,10 @@ Span do servidor HTTP, da cadeia de segurança e da autorização, com o atribut
 `nexus.correlation_id`. Esse atributo nunca vira rótulo de métrica. Um `401` é registrado em
 `DEBUG` e por isso não tem linha de log, mas é encontrado no Tempo pelo correlation id que o
 cliente recebeu (item a do `OBS-07`).
+
+A instrumentação grava no span a mensagem e a pilha de toda exceção que ela observa. Por isso o `RedactingSpanExporter`
+aplica aos atributos, aos eventos e à descrição do resultado de cada span o mesmo mascaramento dos logs, antes de o span
+sair do processo.
 
 ## 4. Dashboards (`infra/observability/grafana/dashboards`)
 
@@ -111,9 +139,12 @@ cliente recebeu (item a do `OBS-07`).
 | Recusas e abuso | Quem está sendo recusado, por quê, e algum chamador está acima do seu orçamento? |
 | Banco, pool e JVM | O pool de conexões e a JVM estão saturando? |
 | Eventos de negócio | O que os clientes estão fazendo, contado depois do commit? |
+| Pagamentos | Os clientes estão conseguindo pagar, o PRO está sendo ativado, e há dinheiro esperando por uma pessoa? |
 
 Cada painel tem descrição; o teste `ObservabilityConfigurationFilesTest` cobra a descrição, ids
-únicos, `editable: false` e nenhum rótulo de alta cardinalidade nas consultas.
+únicos, `editable: false` e nenhum rótulo de alta cardinalidade nas consultas. `SignalNamesIntegrationTest` cobra que
+toda série da aplicação citada num painel ou numa regra exista de verdade, com os rótulos e os valores que a consulta
+usa.
 
 ## 5. Alertas (`infra/observability/prometheus/alerts.yml`)
 
@@ -131,6 +162,9 @@ Cada painel tem descrição; o teste `ObservabilityConfigurationFilesTest` cobra
 | `NexusPaymentReconciliationStopped` | Nenhuma rodada da reconciliação terminou em 10 min, com a aplicação no ar há mais que isso | [Pagamento sem desfecho](runbooks/payment-without-outcome.md) |
 | `NexusPaymentDivergenceUntreated` | Alguma divergência financeira sem tratamento registrado, sem espera: o dinheiro já está com a plataforma | [Tratamento de pagamentos](runbooks/payment-treatment.md) |
 | `NexusPaymentChecksFailing` | Duas ou mais consultas ao provedor em que a aplicação não conseguiu aplicar a resposta, nas últimas 3 h | [Pagamento sem desfecho](runbooks/payment-without-outcome.md) |
+| `NexusPaymentContradicted` | Algum pagamento confirmado que o provedor passou a negar, sem espera: o dinheiro talvez não esteja mais lá, e o PRO que ele comprou continua valendo | [Tratamento de pagamentos](runbooks/payment-treatment.md) |
+| `NexusPaymentProviderFailing` | Três ou mais chamadas ao provedor sem resposta útil em 15 min, sendo mais da metade delas, por 2 min | [Pagamento sem desfecho](runbooks/payment-without-outcome.md) |
+| `NexusPaymentNotificationsRefused` | Três ou mais notificações sem prova em 1 h, e nenhuma provada nesse tempo | [Pagamento sem desfecho](runbooks/payment-without-outcome.md) |
 | `NexusObservabilityTargetDown` | Um componente da pilha sem responder por 2 min | [Pilha de observabilidade](runbooks/observability-stack-failure.md) |
 | `NexusTelemetryDataLost` | O collector descartou ou recusou telemetria nos últimos 10 min | [Pilha de observabilidade](runbooks/observability-stack-failure.md) |
 
@@ -177,9 +211,29 @@ Os dois que dependem de uma pessoa vieram com o tratamento operacional, medidos 
 segunda falha porque uma só costuma ser uma conexão perdida. Nas duas medições, a plataforma se recuperou sozinha: com a
 trava solta, a consulta seguinte confirmou o pagamento e ativou o PRO.
 
-**O que eles não veem.** Uma devolução ou contestação feita no provedor sem que ninguém a registre aqui: só o painel do
-provedor a mostra, e a detecção automática é posterior ao P0
+Os três sobre o que o provedor responde foram medidos três vezes em 2026-12-31 (grupo `provider`), a última com o código
+final:
+
+| Alerta | Sintoma provocado | Esperado | Medido | Limpou em |
+|---|---|---|---|---|
+| `NexusPaymentNotificationsRefused` | Três notificações assinadas com outra credencial | até 75 s | **15 s**, 21 s e 15 s | 15 a 30 s depois da primeira provada |
+| `NexusPaymentProviderFailing` | Três compras que o provedor não atende | 120 a 195 s | **137 s**, 142 s e 137 s | 26 a 33 s depois de ele voltar a atender |
+| `NexusPaymentContradicted` | O provedor passa a mostrar como cancelada a cobrança de um pagamento confirmado, duas vezes | até 75 s | **16 a 30 s**, nas seis vezes | 15 a 31 s depois do registro do operador |
+
+`NexusPaymentNotificationsRefused` olha para um endereço público: um estranho consegue acendê-lo. Por isso ele se cala
+assim que uma notificação provada chega na mesma hora, e o runbook ensina a separar o estranho da credencial trocada.
+
+**O que eles não veem.** Uma devolução ou contestação feita no provedor sem que ninguém a registre aqui. Se o provedor
+anunciar uma mudança na cobrança e passar a respondê-la como recusada ou cancelada, `NexusPaymentContradicted` chama
+alguém. Se ele não anunciar nada, só o painel dele a mostra: um pagamento confirmado não volta a ser perguntado por conta
+própria, e a detecção automática completa é posterior ao P0
 ([ADR-012](../adr/ADR-012-subscription-expiration-and-reversals.md)).
+
+**Defeito achado ao olhar o painel com dados.** A linha do pior tempo de resposta do provedor nunca aparecia. A consulta
+pedia `..._seconds_max`, e no Prometheus de verdade a série se chama `..._max_seconds`: o nome final só nasce no
+collector. O teste repetia o mesmo engano, porque deduzia o nome em vez de observá-lo. Os dois foram corrigidos, e
+`scripts/observability-demo.sh` passou a comparar todos os nomes citados nos painéis e nas regras com os que o Prometheus
+em execução conhece; com o nome antigo, ele reprova.
 
 **Defeito achado ao medir o painel.** Com o banco sem responder, a métrica de pagamentos sem desfecho vale `NaN`, para
 nunca afirmar que não há ninguém esperando. O painel mostrava `0`, porque usava o último número válido do período.
@@ -231,12 +285,16 @@ depois da recuperação, menos `NexusPaymentChecksFailing`, que olha três horas
 
 | Prova | Onde | Resultado |
 |---|---|---|
-| Redação | `SensitiveDataRedactorTest` (7) | Cada padrão removido; identificadores, rotas e códigos preservados; aplicada a valores aninhados pelo customizador |
-| Medidores | `TelemetryIntegrationTest` (4) | Problema contado por status e código; provisionamento contado uma vez, por ação; ação depois do commit roda no commit e nunca no rollback, com o gerenciador de transações real; nenhum medidor da suíte tem rótulo de tenant ou identidade, nem valor com identificador |
-| Regras de alerta | `AlertRulesIntegrationTest` (3), `promtool test rules` | 27 cenários sintéticos: cada regra tem ao menos um em que dispara e um em que fica em silêncio; configuração do Prometheus e do collector validada com as imagens fixadas do Compose |
+| Redação dos traces | `RedactingSpanExporterTest` (7) | Mensagem e pilha da exceção, atributos, eventos, ligações e descrição mascarados; o nome de um atributo basta para esconder o valor; a cadeia montada pelo Spring Boot, da observação ao exportador; identificadores do span preservados |
+| Redação | `SensitiveDataRedactorTest` (71) | Cada padrão removido, em cada forma em que se escreve; identificadores (20 mil sorteados), rotas, durações e códigos preservados; textos de 400 mil caracteres preparados para travar os padrões; aplicada a valores aninhados pelo customizador |
+| Medidores | `TelemetryIntegrationTest` (5) | Problema contado por status e código; provisionamento contado uma vez, por ação; ação depois do commit roda no commit e nunca no rollback, com o gerenciador de transações real; nenhum medidor da suíte tem rótulo de tenant ou identidade, nem valor com identificador |
+| Indicadores financeiros | `PaymentIndicatorsIntegrationTest`, `PaymentOutcomeMetersTest` | Cada desfecho contado uma vez, por meio, com o tempo desde a criação, só depois do commit; toda combinação possível em zero desde a subida |
+| Nomes dos sinais | `SignalNamesIntegrationTest` (2) | Toda série, todo rótulo e todo valor citado nos painéis e nas regras existe nos medidores da aplicação |
+| Dados de pagamento em todos os canais | `FinancialDataPrivacyIntegrationTest`, `PublishedContentPrivacyTest` | [Pagamentos, seção 8](../architecture/PAYMENTS.md#8-dados-do-pagador-gov-19) |
+| Regras de alerta | `AlertRulesIntegrationTest` (3), `promtool test rules` | 36 cenários sintéticos: cada regra tem ao menos um em que dispara e um em que fica em silêncio; configuração do Prometheus e do collector validada com as imagens fixadas do Compose |
 | Disparo real | `scripts/observability-alerts-demo.sh` | Falhas reais, tempos na seção 5.1 |
-| Configuração | `ObservabilityConfigurationFilesTest` (3), `promtool check rules`, `otelcol validate` | 14 regras válidas, cada uma com runbook existente; configuração do collector válida; as regras e os painéis de erro e latência deixam fora do total exatamente as páginas do catálogo da interface. Mutações: rótulo `tenant_id` num painel, runbook inexistente num alerta e página fora do filtro, todas reprovadas |
-| Ponta a ponta | `scripts/observability-demo.sh` (24 verificações; cria a própria pessoa e a própria organização, sem depender de outro laboratório) | Métricas no Prometheus, `401` achado no Tempo pelo correlation id, linha de log achada no Loki pelo correlation id, nenhuma credencial, JWT ou e-mail na última hora de logs do Loki, 4 dashboards e 3 fontes de dados provisionados, seis alvos no ar, contadores de recusa desde a subida, lock de migração livre, 14 regras com runbook |
+| Configuração | `ObservabilityConfigurationFilesTest` (3), `promtool check rules`, `otelcol validate` | 17 regras válidas, cada uma com runbook existente; configuração do collector válida; as regras e os painéis de erro e latência deixam fora do total exatamente as páginas do catálogo da interface. Mutações: rótulo `tenant_id` num painel, runbook inexistente num alerta e página fora do filtro, todas reprovadas |
+| Ponta a ponta | `scripts/observability-demo.sh` (35 verificações; cria a própria pessoa e a própria organização, sem depender de outro laboratório) | Métricas no Prometheus, `401` achado no Tempo pelo correlation id, linha de log achada no Loki pelo correlation id, nenhuma credencial, JWT ou e-mail na última hora de logs do Loki, nada do que os pagamentos da execução carregaram em rótulo, span ou linha de log, 5 dashboards e 3 fontes de dados provisionados, seis alvos no ar, contadores de recusa desde a subida, lock de migração livre, 17 regras com runbook, e toda série citada nos painéis e nas regras presente no Prometheus com aquele nome |
 | Recusas por limite | [Vizinho barulhento](runbooks/noisy-neighbor.md), validação em runtime | Aumento da métrica igual ao número de recusas de cada cenário do laboratório de abuso; `NexusRateLimitRefusals` em `firing` |
 
 **Memória medida** neste ambiente, com a pilha inteira em execução depois dos laboratórios:

@@ -1,28 +1,33 @@
 #!/usr/bin/env bash
 #
-# Laboratory demonstration of the observability profile (OBS-01 to OBS-07) against the running
-# Compose environment: real requests go through the application, and each signal is then read
-# where an operator would read it.
+# Demonstração em laboratório do profile de observabilidade (OBS-01 a OBS-07) contra o ambiente do
+# Compose em execução: requisições reais atravessam a aplicação, e cada sinal é lido onde um
+# operador o leria.
 #
-#   metrics: Prometheus has the RED, pool, JVM and application meters, with bounded labels only;
-#   traces:  a request is found in Tempo by the correlation id its client received, even a 401,
-#            which is logged at DEBUG and so not in the default logs (OBS-07, item a);
-#   logs:    the same request's structured log line is in Loki, joined by correlation and trace id;
-#            no credential, JWT or e-mail address appears in any line Loki holds (OBS-01);
-#   Grafana: the four dashboards and the three data sources are provisioned, as code;
-#   alerts:  the twelve rules are loaded, each with its runbook, and the stack scrapes its own five
-#            components. That each alert really fires, and when, is measured by
-#            scripts/observability-alerts-demo.sh.
+#   métricas: o Prometheus tem os medidores RED, do pool, da JVM e da aplicação, só com rótulos
+#             limitados;
+#   traces:   uma requisição é achada no Tempo pelo identificador de correlação que o cliente
+#             recebeu, até um 401, que é registrado em DEBUG e por isso não está nos logs (OBS-07,
+#             item a);
+#   logs:     a linha estruturada da mesma requisição está no Loki, ligada pela correlação e pelo
+#             trace;
+#   dados:    nenhuma credencial, dado pessoal ou código que paga aparece no que o Prometheus, o
+#             Loki e o Tempo guardam (OBS-01, OBS-03);
+#   Grafana:  os cinco painéis e as três fontes de dados são provisionados como código, e toda série
+#             própria que eles e os alertas consultam existe no Prometheus com aquele nome;
+#   alertas:  as dezessete regras estão carregadas, cada uma com o runbook, e a pilha coleta os
+#             próprios cinco componentes. Que cada alerta dispara de verdade, e em quanto tempo, é
+#             medido por scripts/observability-alerts-demo.sh.
 #
-# It prepares everything it reads: a person created for this run signs in and uses the product, so
-# the result does not depend on another laboratory having run before.
+# Ele prepara tudo o que lê: uma pessoa criada para esta execução entra e usa o produto, então o
+# resultado não depende de outro laboratório ter rodado antes.
 #
-# Usage, with the observability profile running and NEXUS_OTLP_ENABLED=true in .env:
+# Uso, com o profile observability no ar e NEXUS_OTLP_ENABLED=true no .env:
 #   docker compose --profile observability up --detach --wait
 #   scripts/observability-demo.sh
 #
-# Evidence, labelled in the output: HTTP (the application), PROM (Prometheus), TEMPO, LOKI,
-# GRAFANA. Nothing secret is printed. Exit status 1 if any check fails.
+# Evidência, com a origem em cada linha: HTTP (a aplicação), PROM (Prometheus), TEMPO, LOKI,
+# GRAFANA. Nada secreto é impresso. Código de saída 1 se alguma conferência falhar.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a
@@ -72,15 +77,16 @@ csrf_of() { awk '$6 == "XSRF-TOKEN" { v = $7 } END { print v }' "$jars/$1"; }
 proxy() { get -G "$GRAFANA/api/datasources/proxy/uid/$1" "${@:2}"; }
 
 echo "== HTTP  real requests, each with a correlation id chosen here"
-# Shaped so the log redactor (OBS-01) leaves it alone, as it does with real correlation ids: no run
-# of 13 or more digits (one in ten passes the check digit of a card number) and not 43 characters
-# long (an invitation token). Either would hide the line this script looks for.
+# Num formato que o mascaramento de logs (OBS-01) deixa como está, como faz com os identificadores
+# de verdade: sem sequência de 13 dígitos ou mais (uma em dez passa no dígito verificador de um
+# cartão) e sem 43 caracteres (um token de convite). Qualquer um esconderia a linha que este script
+# procura.
 letters() { od -An -N12 -tu1 /dev/urandom | tr -s ' \n' '\n' | awk 'NF { printf "%c", 97 + $1 % 26 }'; }
 unauthenticated="obs-demo-anonymous-$(letters)"
 logged="obs-demo-forbidden-$(letters)"
 check "HTTP  an anonymous read of the session answers 401" 401 \
   "$(get -o /dev/null -w '%{http_code}' -H "X-Correlation-Id: $unauthenticated" "$APP/app/api/v1/session")"
-# A 403 is logged at WARN, so it has a log line to find (a 401 is logged at DEBUG only).
+# Um 403 é registrado em WARN, então tem uma linha de log para achar (um 401, só em DEBUG).
 check "HTTP  a logout without the CSRF token answers 403" 403 \
   "$(get -o /dev/null -w '%{http_code}' -X POST -H "X-Correlation-Id: $logged" "$APP/app/logout")"
 for _ in $(seq 20); do get -o /dev/null "$APP/actuator/health/liveness"; done
@@ -88,15 +94,45 @@ for _ in $(seq 20); do get -o /dev/null "$APP/actuator/health/liveness"; done
 echo "== HTTP  a person of this run signs in and creates an organization"
 create_laboratory_identities ana
 sign_in ana "$(username_of ana)"
-# Route templates exist in the metrics only for requests that reached a controller: a 401 stops
-# before it. These two requests give the checks below their own data.
+# Os modelos de rota só existem nas métricas para requisições que chegaram a um controller: um 401
+# para antes. Estas duas dão às conferências abaixo os próprios dados.
 check "HTTP  the session of a signed-in person answers 200" 200 \
   "$(browser ana -o /dev/null -w '%{http_code}' "$APP/app/api/v1/session")"
 check "HTTP  an organization is created" 201 \
-  "$(browser ana -o /dev/null -w '%{http_code}' -X POST "$APP/app/api/v1/organizations" \
+  "$(browser ana -o "$jars/organization" -w '%{http_code}' -X POST "$APP/app/api/v1/organizations" \
     -H "X-XSRF-TOKEN: $(csrf_of ana)" -H "Content-Type: application/json" \
     -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
     --data "{\"name\":\"Observabilidade\",\"slug\":\"observabilidade-$laboratory_run\"}")"
+
+echo "== HTTP  payments that carry what no signal may keep"
+# O código Pix é o que a aplicação devolve a quem compra. O resto é o que chega de fora: uma página
+# adulterada com um cartão, e um aviso do provedor com os dados de quem pagou. Tudo sintético.
+payments="$APP/app/api/v1/organizations/$(sed 's/.*"id":"\([^"]*\)".*/\1/' "$jars/organization")/payments"
+buy() { # buy <file of the answer> <body>
+  browser ana -o "$1" -w '%{http_code}' -X POST "$payments" -H "X-XSRF-TOKEN: $(csrf_of ana)" \
+    -H "Content-Type: application/json" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
+    --data "$2"
+}
+canary_card=4111111111111111
+canary_document=12345678909
+canary_payer=pagadora-canario
+canary_line="00190.00009 01234.567890 12345.678901 1 23450000004990"
+canary_token="canary-$(letters)"
+check "HTTP  a Pix is created, with the code that pays it" 201 \
+  "$(buy "$jars/pix" '{"plan":"PRO","method":"PIX"}')"
+canary_pix=$(sed 's/.*"pixCode":"\([^"]*\)".*/\1/' "$jars/pix")
+check "HTTP  a request with the number of a card answers 400" 400 \
+  "$(buy /dev/null "{\"plan\":\"PRO\",\"method\":\"CREDIT_CARD\",\"card\":{\"number\":\"$canary_card\"}}")"
+check "HTTP  a notification that proves nothing answers 401" 401 \
+  "$(get -o /dev/null -w '%{http_code}' -X POST "$APP/webhooks/payments/pagbank" \
+    -H "Content-Type: application/json" -H "x-authenticity-token: $canary_token" --data "{
+      \"id\":\"ORDE_OBS_DEMO\",\"customer\":{\"name\":\"$canary_payer\",\"tax_id\":\"$canary_document\"},
+      \"charges\":[{\"payment_method\":{\"boleto\":{\"formatted_barcode\":\"$canary_line\"}}}]}")"
+# Quantas linhas da entrada citam algum deles. O código Pix é procurado inteiro.
+leaks() {
+  grep -cF -e "$canary_pix" -e "$canary_card" -e "$canary_document" -e "$canary_payer" \
+    -e "$canary_line" -e "$canary_token" || true
+}
 
 echo "== PROM  metrics pushed by the application through the collector (wait for one push, 15 s)"
 sleep 35
@@ -129,6 +165,11 @@ import json,re,sys
 ids=[s["metric"].get("uri","") for s in json.load(sys.stdin)["data"]["result"] if re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-", s["metric"].get("uri",""))]
 print(len(ids))')"
 
+check "PROM  the refused notification is counted" true \
+  "$([ "$(series 'nexus_payments_notifications_total{result="refused"} > 0')" -gt 0 ] && echo true || echo false)"
+check "PROM  no label of any series carries what the payments carried" 0 \
+  "$(prom '{__name__=~".+"}' | leaks)"
+
 echo "== TEMPO the 401 is found by the correlation id its client received (OBS-07, item a)"
 found=0
 for _ in 1 2 3 4; do
@@ -141,9 +182,20 @@ for _ in 1 2 3 4; do
 done
 check "TEMPO one trace for the correlation id of the 401" 1 "$found"
 
+# O caminho das três requisições acima, inteiro: atributos, eventos e exceções de cada span.
+now=$(date +%s)
+proxy tempo/api/search --data-urlencode 'q={ span.uri =~ ".*payments.*" }' \
+  --data-urlencode "start=$((now - 900))" --data-urlencode "end=$now" --data-urlencode limit=50 \
+  | python3 -c 'import json,sys
+for t in json.load(sys.stdin).get("traces",[]): print(t["traceID"])' > "$jars/traces"
+while read -r trace; do proxy "tempo/api/traces/$trace"; echo; done < "$jars/traces" > "$jars/spans"
+check "TEMPO the three requests about payments have their traces" true \
+  "$([ "$(wc -l < "$jars/traces")" -ge 3 ] && echo true || echo false)"
+check "TEMPO no span carries what the payments carried" 0 "$(leaks < "$jars/spans")"
+
 echo "== LOKI the logged request is in Loki, joined by correlation id and trace id"
 lines=0
-# Up to 80 s: the line goes through the file, the collector's queue and Loki's ingester.
+# Até 80 s: a linha passa pelo arquivo, pela fila do coletor e pelo recebimento do Loki.
 for _ in 1 2 3 4 5 6 7 8; do
   lines=$(proxy loki/loki/api/v1/query_range --data-urlencode "query={service_name=\"nexus-backend\"} | correlationId=\"$logged\"" \
     --data-urlencode 'limit=10' | python3 -c 'import json,sys; print(sum(len(s["values"]) for s in json.load(sys.stdin)["data"]["result"]))')
@@ -152,19 +204,39 @@ for _ in 1 2 3 4 5 6 7 8; do
 done
 check "LOKI  the request's log line is found by its correlation id" true \
   "$([ "$lines" -gt 0 ] && echo true || echo false)"
+check "LOKI  the refused notification has its log line" true \
+  "$([ "$(proxy loki/loki/api/v1/query_range --data-urlencode 'query={service_name="nexus-backend"} |= "notification"' \
+    --data-urlencode "start=$(( $(date +%s) - 900 ))000000000" --data-urlencode 'limit=100' \
+    | grep -c PagBankNotificationController)" -gt 0 ] && echo true || echo false)"
+check "LOKI  no line of this run carries what the payments carried" 0 \
+  "$(proxy loki/loki/api/v1/query_range --data-urlencode 'query={service_name="nexus-backend"}' \
+    --data-urlencode "start=$(( $(date +%s) - 900 ))000000000" --data-urlencode 'limit=5000' | leaks)"
 check "LOKI  no credential, token or e-mail address in the last hour of logs" 0 \
   "$(proxy loki/loki/api/v1/query_range --data-urlencode 'query={service_name="nexus-backend"} |~ "(?i)(bearer [a-z0-9]|eyJ[A-Za-z0-9_-]{8,}\\.|password=[^\\[]|[a-z0-9._%+-]{2,}@[a-z0-9-]+\\.)"' \
     --data-urlencode "start=$(( $(date +%s) - 3600 ))000000000" --data-urlencode 'limit=100' \
     | python3 -c 'import json,sys; print(sum(len(s["values"]) for s in json.load(sys.stdin)["data"]["result"]))')"
 
 echo "== GRAFANA dashboards and data sources, provisioned as code"
-check "GRAFANA four Nexus dashboards" 4 \
+check "GRAFANA five Nexus dashboards" 5 \
   "$(get "$GRAFANA/api/search?tag=nexus&type=dash-db" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
 check "GRAFANA Prometheus, Tempo and Loki data sources" "loki prometheus tempo" \
   "$(get "$GRAFANA/api/datasources" | python3 -c 'import json,sys; print(" ".join(sorted(d["uid"] for d in json.load(sys.stdin))))')"
 
+# O nome final de cada série é o collector que dá, e não a aplicação: um painel que pergunta por
+# outro fica vazio sem erro nenhum. Só aqui os dois lados se encontram. Os comentários das regras
+# ficam de fora, porque também citam nomes.
+grep -hv '^ *#' infra/observability/grafana/dashboards/*.json infra/observability/prometheus/alerts.yml \
+  | grep -oE 'nexus_[a-z_]+' | sort -u > "$jars/asked"
+get "$PROM/api/v1/label/__name__/values" \
+  | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin)["data"]))' \
+  | sort -u > "$jars/stored"
+check "PROM  the dashboards and the rules ask for series of the application" true \
+  "$([ "$(wc -l < "$jars/asked")" -gt 5 ] && echo true || echo false)"
+check "PROM  every one of them exists under that name" "" \
+  "$(comm -23 "$jars/asked" "$jars/stored" | paste -sd ' ')"
+
 echo "== PROM  alert rules loaded, each with its runbook"
-check "PROM  fourteen alert rules" 14 \
+check "PROM  seventeen alert rules" 17 \
   "$(get "$PROM/api/v1/rules" | python3 -c 'import json,sys; print(sum(len(g["rules"]) for g in json.load(sys.stdin)["data"]["groups"]))')"
 check "PROM  every rule names a runbook" 0 \
   "$(get "$PROM/api/v1/rules" | python3 -c '

@@ -45,10 +45,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * The audit trail query (AUD-03) on PostgreSQL, as the runtime role: deterministic order with ties
- * on the same instant, pages without gaps, every filter inside the statement, organization B never
- * visible, the current name of an active author and none for one who left, role changes with both
- * roles, and the trail still immutable and still hiding its correlation id.
+ * A consulta da trilha de auditoria (AUD-03) no PostgreSQL, com a role de runtime: ordem
+ * determinística com empates no mesmo instante, páginas sem lacunas, todo filtro dentro da
+ * instrução, a organização B nunca visível, o nome atual de um autor ativo e nenhum para quem saiu,
+ * mudanças de papel com os dois papéis, e a trilha ainda imutável e ainda sem mostrar o seu
+ * correlation id.
  */
 @IntegrationTest
 class AuditTrailQueryIntegrationTest {
@@ -85,8 +86,9 @@ class AuditTrailQueryIntegrationTest {
   }
 
   /**
-   * Seven events written in one transaction share one instant; pages of three follow them newest
-   * first, ties broken by identifier descending, with no gap and no repetition.
+   * Sete eventos gravados em uma transação têm o mesmo instante; páginas de três os seguem do mais
+   * novo para o mais antigo, com o empate decidido pelo identificador decrescente, sem lacuna e sem
+   * repetição.
    */
   @Test
   void pagesAreCompleteAndDeterministicWhenEventsShareAnInstant() {
@@ -122,7 +124,10 @@ class AuditTrailQueryIntegrationTest {
         .isSortedAccordingTo((x, y) -> y.toString().compareTo(x.toString()));
   }
 
-  /** Each filter narrows inside the statement; B's events never appear in A, filtered or not. */
+  /**
+   * Cada filtro restringe dentro da instrução; os eventos de B nunca aparecem em A, com filtro ou
+   * sem.
+   */
   @Test
   void filtersNarrowAndAnotherOrganizationIsNeverVisible() throws SQLException {
     String project = UUID.randomUUID().toString();
@@ -150,9 +155,9 @@ class AuditTrailQueryIntegrationTest {
   }
 
   /**
-   * What happened to a payment is recorded and is not shown here to anybody: an ADMIN reads this
-   * trail and may not read payments ({@code GOV-25}). Asking for it by name finds nothing, and a
-   * page is as full as if the payments were not there.
+   * O que acontece com um pagamento é registrado e não é mostrado aqui a ninguém: um ADMIN lê esta
+   * trilha e não pode ler pagamentos ({@code GOV-25}). Pedir pelo nome não encontra nada, e uma
+   * página vem tão cheia como se os pagamentos não existissem.
    */
   @Test
   void whatHappenedToPaymentsIsRecordedAndNotShown() throws SQLException {
@@ -163,7 +168,7 @@ class AuditTrailQueryIntegrationTest {
     financial.forEach(action -> write(a, owner, action, payment));
     write(a, owner, AuditAction.PROJECT_CREATED, UUID.randomUUID().toString());
 
-    assertThat(PaymentFixture.audited(a)).as("recorded").hasSize(financial.size()).hasSize(10);
+    assertThat(PaymentFixture.audited(a)).as("recorded").hasSize(financial.size()).hasSize(12);
     for (AuthenticatedIdentity reader : List.of(owner, admin)) {
       KeysetSlice<AuditEntry> page = page(reader, AuditFilter.none(), PageRequest.first(2));
       assertThat(page.items())
@@ -180,8 +185,8 @@ class AuditTrailQueryIntegrationTest {
   }
 
   /**
-   * The period is {@code [from, to)}: an event at exactly {@code from} is included, one at exactly
-   * {@code to} is not, so consecutive periods neither repeat nor lose an event.
+   * O período é {@code [from, to)}: um evento exatamente em {@code from} entra, e um exatamente em
+   * {@code to} não, então períodos seguidos não repetem nem perdem um evento.
    */
   @Test
   void thePeriodIncludesItsStartAndExcludesItsEnd() {
@@ -205,8 +210,8 @@ class AuditTrailQueryIntegrationTest {
   }
 
   /**
-   * D5: the author's current name when it is an active member with one; nothing for a member
-   * without a name or one who left, whose identifier stays. A role change carries both roles.
+   * D5: o nome atual do autor quando ele é um membro ativo que tem nome; nada para um membro sem
+   * nome ou que saiu, e o identificador dele fica. Uma mudança de papel leva os dois papéis.
    */
   @Test
   void authorsShowTheirCurrentNameOrNothingAndRoleChangesBothRoles() throws SQLException {
@@ -242,8 +247,8 @@ class AuditTrailQueryIntegrationTest {
   }
 
   /**
-   * The runtime role reads the trail but still cannot change or remove an event, nor read the
-   * correlation id: the grant added for the query is a column list of reads only.
+   * A role de runtime lê a trilha e continua sem poder mudar ou remover um evento, e sem ler o
+   * correlation id: a permissão acrescentada para a consulta é uma lista de colunas, só de leitura.
    */
   @Test
   void theTrailStaysImmutableAndItsCorrelationIdHidden() {
@@ -263,7 +268,7 @@ class AuditTrailQueryIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ----------------------------------------------------------------------------------------- apoio
 
   private KeysetSlice<AuditEntry> page(
       AuthenticatedIdentity reader, AuditFilter filter, PageRequest<AuditCursor> page) {
@@ -295,7 +300,7 @@ class AuditTrailQueryIntegrationTest {
         .actorCurrentName();
   }
 
-  // One event in its own transaction, so consecutive writes get increasing instants.
+  // Um evento na própria transação, para que gravações seguidas tenham instantes crescentes.
   private void write(
       TenantId tenant, AuthenticatedIdentity actor, AuditAction action, String resource) {
     transactions.execute(

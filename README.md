@@ -131,7 +131,7 @@ distingue cores.
 | Demais telas do produto: checkout | Planejado (P0) | [plano de entrega](docs/DELIVERY_PLAN.md) |
 | Campanha adversarial do backend: 49 ataques reproduzíveis contra a pilha real (identidade, API de integração, sessão, isolamento, entrada, transporte); realm endurecido; imagens de PostgreSQL e Keycloak varridas no CI | Implementado (em revisão); a parte das páginas vem com o frontend | [campanha](docs/security/ADVERSARIAL_CAMPAIGN.md) |
 | Performance de laboratório: 50 req/s por 10 min com p95 de leitura de 3,5 a 3,8 ms e 0 falhas (hipótese do Blueprint: 200 ms); memória simulada dentro de 4 GiB | Medido em laboratório (`VAL-02`, aceito); não é SLA de produção | [performance](docs/testing/PERFORMANCE.md) |
-| Métricas, traces, logs, dashboards e alertas | Implementado no profile `observability` (OTel Collector, Prometheus, Tempo, Loki, Grafana), com quatorze alertas em código | [Observabilidade](docs/operations/OBSERVABILITY.md) |
+| Métricas, traces, logs, dashboards e alertas | Implementado no profile `observability` (OTel Collector, Prometheus, Tempo, Loki, Grafana), com cinco dashboards e dezessete alertas em código | [Observabilidade](docs/operations/OBSERVABILITY.md) |
 | Redis, RabbitMQ, worker e integrações | Futuro (P1/P2) | [ADR-008](docs/adr/ADR-008-transactional-outbox-and-rabbitmq.md), [ADR-009](docs/adr/ADR-009-tenant-scoped-redis-cache.md) |
 | Ambiente de produção | Não existe: projeto de laboratório | [`DELIVERY_PLAN.md`](docs/DELIVERY_PLAN.md) |
 
@@ -524,7 +524,7 @@ aprofundar: [estratégia de CI/CD](docs/operations/CI_CD_STRATEGY.md)
 | Estratégia de testes | Quais níveis de teste rodam hoje e quais estão planejados | [claro](docs/architecture/diagrams/rendered/29-test-strategy.light.svg) · [escuro](docs/architecture/diagrams/rendered/29-test-strategy.dark.svg) |
 | Integração entre sistemas (M2M) | Como um sistema parceiro obtém token com scopes mínimos, como fica preso a uma organização e quais dados pode ler | [claro](docs/architecture/diagrams/rendered/09-machine-to-machine-authentication.light.svg) · [escuro](docs/architecture/diagrams/rendered/09-machine-to-machine-authentication.dark.svg) |
 | Login com Keycloak, PKCE e BFF | Como a pessoa entra e por que o token nunca chega ao navegador | [claro](docs/architecture/diagrams/rendered/08-browser-authentication-bff.light.svg) · [escuro](docs/architecture/diagrams/rendered/08-browser-authentication-bff.dark.svg) |
-| Modelo de dados implementado | Catorze das vinte e uma tabelas migradas: globais, raiz da organização e tenant-scoped, com chaves e relações | [claro](docs/architecture/diagrams/rendered/17-entity-relationship.light.svg) · [escuro](docs/architecture/diagrams/rendered/17-entity-relationship.dark.svg) |
+| Modelo de dados implementado | Catorze das vinte e duas tabelas migradas: globais, raiz da organização e tenant-scoped, com chaves e relações | [claro](docs/architecture/diagrams/rendered/17-entity-relationship.light.svg) · [escuro](docs/architecture/diagrams/rendered/17-entity-relationship.dark.svg) |
 | Cadeias de segurança HTTP | Como cada tipo de requisição é respondido | [claro](docs/architecture/diagrams/rendered/31-http-security-chains.light.svg) · [escuro](docs/architecture/diagrams/rendered/31-http-security-chains.dark.svg) |
 | Roles e privilégios do banco | Quem conecta com qual role e o que cada uma pode | [claro](docs/architecture/diagrams/rendered/32-database-roles-and-privileges.light.svg) · [escuro](docs/architecture/diagrams/rendered/32-database-roles-and-privileges.dark.svg) |
 

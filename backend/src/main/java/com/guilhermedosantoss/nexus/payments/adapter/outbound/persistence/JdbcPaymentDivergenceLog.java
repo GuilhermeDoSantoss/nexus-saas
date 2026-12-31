@@ -14,15 +14,15 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link PaymentDivergenceLog} over {@code payment_divergences}, as the runtime role.
+ * {@link PaymentDivergenceLog} sobre {@code payment_divergences}, com a role de runtime.
  *
- * <p>Whether the divergence is new is decided by the unique constraint, with {@code on conflict do
- * nothing}, and told by the number of rows written: two transactions that see the same money at the
- * same time record it once, without reading the table.
+ * <p>Quem decide se a divergência é nova é a restrição de unicidade, com {@code on conflict do
+ * nothing}, e quem conta isso é o número de linhas gravadas: duas transações que veem o mesmo
+ * dinheiro ao mesmo tempo o registram uma vez só, sem ler a tabela.
  *
- * <p>A new divergence is also a warning in the log, once it is committed, with our identifier of
- * the payment and the reason: it is money that somebody has to return or to explain. How much it
- * is, and of whom, stays in the database.
+ * <p>Depois de gravada, uma divergência nova também é um aviso no log, com o nosso identificador do
+ * pagamento e o motivo, e uma contagem ({@link PaymentOutcomeMeters}): é dinheiro que alguém
+ * precisa devolver ou explicar. Quanto é, e de quem, fica no banco.
  */
 @Component
 final class JdbcPaymentDivergenceLog implements PaymentDivergenceLog {
@@ -39,10 +39,13 @@ final class JdbcPaymentDivergenceLog implements PaymentDivergenceLog {
 
   private final JdbcClient jdbc;
   private final TenantTransactionGuard guard;
+  private final PaymentOutcomeMeters outcomes;
 
-  JdbcPaymentDivergenceLog(JdbcClient jdbc, TenantTransactionGuard guard) {
+  JdbcPaymentDivergenceLog(
+      JdbcClient jdbc, TenantTransactionGuard guard, PaymentOutcomeMeters outcomes) {
     this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
     this.guard = Objects.requireNonNull(guard, "guard");
+    this.outcomes = Objects.requireNonNull(outcomes, "outcomes");
   }
 
   @Override
@@ -62,11 +65,13 @@ final class JdbcPaymentDivergenceLog implements PaymentDivergenceLog {
             .update();
     boolean isNew = inserted == 1;
     if (isNew) {
-      AfterCommit.run(() ->
-          LOG.warn(
-              "Payment {} received money that somebody has to look at: {}",
-              received.payment(),
-              divergence.reason()));
+      AfterCommit.run(() -> {
+        LOG.warn(
+            "Payment {} received money that somebody has to look at: {}",
+            received.payment(),
+            divergence.reason());
+        outcomes.recordDivergence(divergence.reason());
+      });
     }
     return isNew;
   }

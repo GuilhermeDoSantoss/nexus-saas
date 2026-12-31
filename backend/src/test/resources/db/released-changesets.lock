@@ -114,3 +114,7 @@ payments-identifier-index|nexus|db/changelog/payments/payment-notifications.sql|
 payments-notification-lookup-reads|nexus|db/changelog/payments/payment-notifications.sql|9:0edcb8d4c5d3b8a15d90f1bb98c618c0
 payments-lookup-payment-of-charge|nexus|db/changelog/payments/payment-notifications.sql|9:82403a64845356d74a395d8d26a09a95
 payments-lookup-payment-by-identifier|nexus|db/changelog/payments/payment-notifications.sql|9:3370e71121a7e332d49d6ffef16d9265
+payments-contradictions-table|nexus|db/changelog/payments/payment-contradictions.sql|9:3e8c2ed459209dbd6be323f87b06d98c
+payments-treatments-still-paid|nexus|db/changelog/payments/payment-contradictions.sql|9:21cea692e34d231df849c4a7188afdcc
+payments-lookup-contradictions|nexus|db/changelog/payments/payment-contradictions.sql|9:d8f068c4fd8837f4e024be7ea5bab5dc
+payments-operations-contradictions|nexus|db/changelog/payments/payment-contradictions.sql|9:28100b25a4c81dbd7a457e90d85b1f2c

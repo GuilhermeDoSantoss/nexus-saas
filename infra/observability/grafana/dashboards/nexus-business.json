@@ -76,7 +76,8 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "decimals": 0
         },
         "overrides": []
       },
@@ -116,7 +117,8 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "decimals": 0
         },
         "overrides": []
       },
@@ -156,7 +158,8 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "decimals": 0
         },
         "overrides": []
       },
@@ -196,7 +199,8 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "decimals": 0
         },
         "overrides": []
       },
@@ -212,179 +216,6 @@
         {
           "refId": "A",
           "expr": "(sum(increase(nexus_audit_events_total{action=\"task.completed\"}[24h]))) or vector(0)",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        }
-      ]
-    },
-    {
-      "id": 6,
-      "type": "stat",
-      "title": "Pagamentos sem resultado",
-      "description": "Pagamentos abertos há mais de 15 minutos além do prazo do Pix, ou da criação de um cartão. Cada um é uma organização que não consegue contratar e que pode já ter pago. \"Sem resposta\" quer dizer que o banco não pôde ser consultado, e não que esteja tudo bem.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 12,
-        "w": 6,
-        "h": 4
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "mappings": [
-            {
-              "type": "special",
-              "options": {
-                "match": "nan",
-                "result": {
-                  "text": "Sem resposta",
-                  "color": "orange"
-                }
-              }
-            }
-          ],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "last"
-          ]
-        },
-        "colorMode": "value"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "max(nexus_payments_overdue)",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        }
-      ]
-    },
-    {
-      "id": 8,
-      "type": "stat",
-      "title": "Dinheiro sem tratamento",
-      "description": "Quantas vezes chegou dinheiro que não serviu ao pagamento dele (atrasado, de outro valor ou em dobro) e ninguém registrou ainda o que foi feito. Qualquer número acima de zero é dinheiro de cliente parado: veja o runbook de tratamento de pagamentos.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 16,
-        "w": 6,
-        "h": 4
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "mappings": [
-            {
-              "type": "special",
-              "options": {
-                "match": "nan",
-                "result": {
-                  "text": "Sem resposta",
-                  "color": "orange"
-                }
-              }
-            }
-          ],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "last"
-          ]
-        },
-        "colorMode": "value"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "max(nexus_payments_divergences_untreated)",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        }
-      ]
-    },
-    {
-      "id": 7,
-      "type": "timeseries",
-      "title": "Perguntas ao provedor sobre pagamentos, pelo que mudaram",
-      "description": "O que a reconciliação obteve em cada pergunta, por minuto: ativou o PRO, registrou uma divergência, fechou um Pix não pago, nada mudou, ninguém sabe ou falhou.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 6,
-        "y": 12,
-        "w": 18,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (outcome) (rate(nexus_payments_checks_total[5m])) * 60",
-          "legendFormat": "{{outcome}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
