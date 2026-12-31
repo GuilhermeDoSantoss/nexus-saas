@@ -6,8 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
@@ -95,6 +99,13 @@ class SensitiveDataRedactorTest {
         "NEXUS_DB_PASSWORD: canary-value",
         "Settings[clientSecret=canary-value, retries=2]",
         "Authorization: Basic canary-value",
+        "{Authorization=[Basic canary-value], Accept=[*/*]}",
+        "{token=[start, canary-value]}",
+        "{\"client_secret\":[\"start\",\"canary-value\"]}",
+        "password='start canary-value'",
+        "password='canary-value",
+        "refused by https://user:canary-value@proxy.example.com:8443/path",
+        "refused by redis://:canary-value@cache.example.com:6379",
         "\"authorization\":\"Basic canary-value\"",
         "Cookie: AUTH_SESSION_ID=canary-value; KEYCLOAK_IDENTITY=canary-value",
         "Set-Cookie: theme=\"dark\"; KEYCLOAK_IDENTITY=canary-value",
@@ -114,6 +125,10 @@ class SensitiveDataRedactorTest {
         .isEqualTo("{\"access_token\":\"[REDACTED]\",\"expires_in\":300}");
     assertThat(SensitiveDataRedactor.redact("Settings[clientSecret=canary-value, retries=2]"))
         .isEqualTo("Settings[clientSecret=[REDACTED], retries=2]");
+    assertThat(SensitiveDataRedactor.redact("{Authorization=[Basic canary-value], Accept=[*/*]}"))
+        .isEqualTo("{Authorization=[REDACTED], Accept=[*/*]}");
+    assertThat(SensitiveDataRedactor.redact("GET https://user:canary-value@proxy.example.com/a"))
+        .isEqualTo("GET https://user:[REDACTED]@proxy.example.com/a");
   }
 
   /** O que o provedor de pagamento recebe do cartão nunca passa por aqui, e não fica se passar. */
@@ -138,6 +153,8 @@ class SensitiveDataRedactorTest {
         "payer 11.222.333/0001-81 refused",
         "payer 11222333000181 refused",
         "payer 12.ABC.345/01DE-35 refused",
+        "payer 123456789-09 refused",
+        "payer 11222333/0001-81 refused",
       })
   void removesTheDocumentOfAPerson(String text) {
     assertThat(SensitiveDataRedactor.redact(text)).isEqualTo("payer [REDACTED] refused");
@@ -179,6 +196,9 @@ class SensitiveDataRedactorTest {
     assertThat(SensitiveDataRedactor.redact("card 4111 1111 1111 1111 refused"))
         .isEqualTo("card [REDACTED] refused");
     assertThat(SensitiveDataRedactor.redact("card 4111111111111111")).isEqualTo("card [REDACTED]");
+    assertThat(SensitiveDataRedactor.redact("card-4111-1111-1111-1111-visa"))
+        .isEqualTo("card-[REDACTED]-visa");
+    assertThat(SensitiveDataRedactor.redact("visa4111111111111111")).isEqualTo("visa[REDACTED]");
     assertThat(SensitiveDataRedactor.redact("took 1234567890123 ns")).contains("1234567890123");
     assertThat(SensitiveDataRedactor.redact("took 12345678901 ns")).contains("12345678901");
   }
@@ -216,6 +236,14 @@ class SensitiveDataRedactorTest {
         Named.of("a value that never ends", "\"password\":\"" + "x".repeat(LONG)),
         Named.of("a value of escaped quotes", "\"password\":\"" + "\\\"".repeat(LONG / 2)),
         Named.of("starts of a token", "eyJabcd.".repeat(LONG / 8)),
+        Named.of("starts of a token without a dot", "eyJabcd-".repeat(LONG / 8)),
+        Named.of("words that may hold a token", "a".repeat(63).concat(".").repeat(LONG / 64)),
+        Named.of("addresses with a user", "://a:".repeat(LONG / 5)),
+        Named.of("a user that never ends", "https://a:" + "b".repeat(LONG)),
+        Named.of("lists that never end", "token=[".repeat(LONG / 7)),
+        Named.of("quotes that never end", "token='".repeat(LONG / 7)),
+        Named.of("hexadecimal digits", "0a".repeat(LONG / 2)),
+        Named.of("parts of an identifier", "0a1b2c3d-".repeat(LONG / 9)),
         Named.of("starts of a pix code", "00020126580014 ".repeat(LONG / 15)),
         Named.of("cookie headers", "cookie: ".repeat(LONG / 8)));
   }
@@ -234,12 +262,45 @@ class SensitiveDataRedactorTest {
     assertThat(SensitiveDataRedactor.redact("")).isEmpty();
   }
 
+  /**
+   * Um identificador é o que se copia de um lugar para procurar em outro. Alguns só têm dígitos
+   * bastantes para parecer um cartão, e um em cada 450 perdia um pedaço. Só fica de fora o que é
+   * igual a um cartão: o identificador de um span em que os 16 caracteres sejam dígitos.
+   */
+  @Test
+  void neverTouchesAnIdentifierWhateverItsDigits() {
+    Random random = new Random(20261231);
+    for (int attempt = 0; attempt < 20_000; attempt++) {
+      byte[] bytes = new byte[16];
+      random.nextBytes(bytes);
+      UUID id = UUID.nameUUIDFromBytes(bytes);
+      String trace = HexFormat.of().formatHex(bytes);
+      String span = trace.substring(16);
+      if (span.chars().allMatch(Character::isDigit)) {
+        continue;
+      }
+      String line =
+          "payment %s of CHAR_%s traceparent=00-%s-%s-01"
+              .formatted(id, id.toString().toUpperCase(Locale.ROOT), trace, span);
+
+      assertThat(SensitiveDataRedactor.redact(line)).isEqualTo(line);
+    }
+  }
+
+  /** Um token colado no fim de outra palavra continua sendo um token. */
+  @ParameterizedTest
+  @ValueSource(strings = {"session-", "nexus_", "v1:", "id="})
+  void removesATokenGluedToAWord(String word) {
+    assertThat(SensitiveDataRedactor.redact("got " + word + JWT + " back"))
+        .isEqualTo("got " + word + "[REDACTED] back");
+  }
+
   /** O componente que escreve o log aplica o mascaramento a todo texto, inclusive o aninhado. */
   @Test
   void theCustomizerRedactsEveryTextValueOfAStructuredEntry() {
     Map<String, Object> entry = new LinkedHashMap<>();
     entry.put("message", "login failed for joana@example.com");
-    entry.put("error", Map.of("message", "upstream said Bearer " + JWT));
+    entry.put("error", Map.of("message", "upstream said Bearer " + JWT, "tax_id", "123"));
     entry.put("correlationId", "0f8fad5b-d9cb-469f-a165-70867728950e");
 
     JsonWriter<Map<String, Object>> writer =
@@ -257,6 +318,7 @@ class SensitiveDataRedactorTest {
     assertThat(json)
         .contains("j***@example.com")
         .contains("Bearer [REDACTED]")
+        .contains("\"tax_id\":\"[REDACTED]\"")
         .contains("0f8fad5b-d9cb-469f-a165-70867728950e")
         .doesNotContain("joana@")
         .doesNotContain(JWT);

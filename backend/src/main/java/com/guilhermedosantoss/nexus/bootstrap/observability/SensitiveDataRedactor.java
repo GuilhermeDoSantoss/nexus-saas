@@ -23,8 +23,9 @@ import java.util.regex.Pattern;
  *   <li>o valor de uma chave cujo nome termina como o de um segredo ({@code password}, {@code
  *       client_secret}, {@code NEXUS_PAGBANK_TOKEN}, {@code securityCode}) ou de um documento
  *       ({@code tax_id}), escrita como propriedade, como campo de um objeto ou em JSON, inclusive
- *       dentro de outro JSON. Entre aspas, o valor vai até a aspa que fecha; sem elas, até o
- *       próximo separador;
+ *       dentro de outro JSON. Entre aspas, o valor vai até a aspa que fecha; numa lista, que é como
+ *       se imprime um cabeçalho, até o colchete que fecha; solto, até o próximo separador;
+ *   <li>a senha escrita dentro de um endereço ({@code https://user:secret@host});
  *   <li>o cabeçalho de cookies inteiro, até o fim da linha, porque o nome de um cookie de outro
  *       sistema não é conhecido aqui; e os cookies da aplicação onde quer que apareçam;
  *   <li>um token de convite (43 caracteres em base64url, único formato desse tamanho que a
@@ -32,8 +33,8 @@ import java.util.regex.Pattern;
  *   <li>o que serve para pagar uma cobrança: um Pix copia e cola, reconhecido pelo começo que todo
  *       código tem, mesmo cortado no meio; e a linha digitável ou o código de barras de um boleto,
  *       os únicos números de 44 a 48 dígitos que se escrevem;
- *   <li>um CPF ou CNPJ. Com pontuação a forma já basta. Só com dígitos, valem os dígitos
- *       verificadores: sem eles, toda duração em nanossegundos seria mascarada;
+ *   <li>um CPF ou CNPJ. Com a pontuação toda a forma já basta. Sem ela, ou só com parte dela,
+ *       valem os dígitos verificadores: sem eles, toda duração em nanossegundos seria mascarada;
  *   <li>um número de cartão: de 13 a 19 dígitos, agrupados ou não, que passam na conta de Luhn;
  *   <li>um e-mail, mostrado como {@code j***@dominio}: o domínio ajuda a investigar, a pessoa não é
  *       necessária ({@code guidelines_observability.md}, seção 3).
@@ -41,10 +42,15 @@ import java.util.regex.Pattern;
  *
  * <p><b>O erro possível é para o lado seguro.</b> Um em cada cem números de 11 dígitos passa na
  * conta do CPF, e um em cada dez de 13 a 19 passa na de Luhn. Um deles mascarado custa um dado de
- * diagnóstico; o contrário custaria o dado de uma pessoa.
+ * diagnóstico; o contrário custaria o dado de uma pessoa. Um identificador não é um número: um UUID
+ * e os identificadores de um trace saem inteiros, porque é por eles que se procura. A exceção é o de
+ * um span que, por acaso, só tenha dígitos (um em cada dois mil) e passe na conta: é igual a um
+ * cartão.
  *
- * <p><b>O que ele não reconhece:</b> um nome, um endereço ou um telefone soltos no texto. Esses só
- * ficam de fora porque ninguém os escreve no log.
+ * <p><b>O que ele não reconhece:</b> um nome, um endereço ou um telefone soltos no texto; e um
+ * documento, um cartão ou um e-mail escritos de um jeito que ninguém usa, como o cartão com pontos
+ * entre os grupos ou a arroba codificada de uma URL. Esses só ficam de fora porque ninguém os
+ * escreve no log.
  *
  * <p>Sem estado: serve a qualquer thread. Os padrões são compilados uma vez, e o tempo de cada um
  * cresce com o tamanho do texto, e não com o quadrado dele: parte do que se registra vem de fora, e
@@ -56,16 +62,29 @@ public final class SensitiveDataRedactor {
 
   private static final Pattern BEARER =
       Pattern.compile("(?i)\\b(bearer\\s+)[A-Za-z0-9\\-._~+/]+=*");
+
+  // Procura uma vez em cada palavra, e não a partir de cada hífen dentro dela: era isso que fazia o
+  // tempo crescer com o quadrado do texto. O que vem colado antes do token tem um limite pelo mesmo
+  // motivo.
   private static final Pattern JWT =
-      Pattern.compile("\\beyJ[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]*");
+      Pattern.compile(
+          "(?<![A-Za-z0-9_-])([A-Za-z0-9_-]{0,64}?)"
+              + "eyJ[A-Za-z0-9_-]{4,}+\\.[A-Za-z0-9_-]{4,}+\\.[A-Za-z0-9_-]*+");
 
   // O que separa uma chave do valor, e o valor entre aspas: num JSON ou num JSON dentro de outro,
   // em que a aspa vem com uma barra. O valor solto muda de regra para regra.
   private static final String SEPARATOR = "(\\\\?\"?\\s*[=:]\\s*)";
   private static final String QUOTED_VALUE = "(\")(?:[^\"\\\\]++|\\\\.)*+|(\\\\\")[^\"\\\\]*+";
 
+  // O nome de um campo cujo valor nunca sai, seja qual for a forma do valor.
+  private static final String SENSITIVE_NAME =
+      "password|passwd|pwd|secret|token|api[_-]?key|private[_-]?key|authorization"
+          + "|cvv|cvc|security[_-]?code|encrypted|cpf|cnpj|tax[_-]?id";
+  private static final Pattern NAME_OF_A_SENSITIVE_FIELD =
+      Pattern.compile("(?i)(?:cookie|" + SENSITIVE_NAME + ")$");
+
   // Um cabeçalho de cookies tem vários valores separados por ponto e vírgula, e solto ele vai até o
-  // fim da linha. Vem antes da regra das chaves, que pararia no primeiro valor.
+  // fim da linha. Não é uma das chaves abaixo porque nelas o valor solto para no separador.
   private static final Pattern COOKIE_HEADER =
       Pattern.compile("(?i)(cookie)" + SEPARATOR + "(?:" + QUOTED_VALUE + "|[^\\r\\n]+)");
 
@@ -73,12 +92,17 @@ public final class SensitiveDataRedactor {
   // Um valor solto pode ter o esquema de autorização na frente.
   private static final Pattern SENSITIVE_KEY_VALUE =
       Pattern.compile(
-          "(?i)(password|passwd|pwd|secret|token|api[_-]?key|private[_-]?key|authorization"
-              + "|cvv|cvc|security[_-]?code|encrypted|cpf|cnpj|tax[_-]?id)"
+          "(?i)("
+              + SENSITIVE_NAME
+              + ")"
               + SEPARATOR
               + "(?:"
               + QUOTED_VALUE
+              + "|'[^'\\r\\n]*+'?+"
+              + "|\\[[^\\]\\r\\n]*+\\]?+"
               + "|(?:(?:basic|bearer|digest)\\s+)?[^\\s\",;&}]+)");
+  private static final Pattern PASSWORD_IN_AN_ADDRESS =
+      Pattern.compile("(://[^\\s/:@]*+:)[^\\s/@]++@");
   private static final Pattern APPLICATION_COOKIE =
       Pattern.compile("\\b(NEXUS_SESSION|XSRF-TOKEN|JSESSIONID)=[^;\\s\",]+");
   private static final Pattern INVITATION_TOKEN =
@@ -101,9 +125,19 @@ public final class SensitiveDataRedactor {
               + "|[0-9A-Z]{2}\\.[0-9A-Z]{3}\\.[0-9A-Z]{3}/[0-9A-Z]{4}-\\d{2})(?![0-9A-Za-z])");
   // Depois de um ponto, é a parte decimal de uma duração.
   private static final Pattern BARE_DOCUMENT =
-      Pattern.compile("(?<![0-9A-Za-z.])(?:\\d{14}|\\d{11})(?![0-9A-Za-z])");
+      Pattern.compile("(?<![0-9A-Za-z.])(\\d{8}/?\\d{4}-?\\d{2}|\\d{9}-?\\d{2})(?![0-9A-Za-z])");
+
+  // Um UUID, ou o identificador de um trace (32) ou de um span (16), que têm ao menos uma letra: só
+  // com dígitos, os 16 são a forma de um cartão.
+  private static final String IDENTIFIER =
+      "(?<![0-9A-Za-z])(?:[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}"
+          + "|(?=[0-9]*+[A-Fa-f])(?:[0-9A-Fa-f]{32}|[0-9A-Fa-f]{16}))(?![0-9A-Za-z])";
+
+  // O identificador vem antes e é consumido inteiro, sem grupo: o número do cartão, no grupo, não
+  // pode começar dentro dele nem entrar nele por um espaço ou hífen.
   private static final Pattern CARD_CANDIDATE =
-      Pattern.compile("(?<!\\d)(?:\\d[ -]?){12,18}\\d(?!\\d)");
+      Pattern.compile(
+          IDENTIFIER + "|(?<!\\d)((?:\\d(?:[ -](?!" + IDENTIFIER + "))?){12,18}\\d)(?!\\d)");
 
   // Só começa onde começa uma palavra, e só olha o domínio, que fica no texto. Sem as duas coisas,
   // um texto longo sem arroba levava um tempo proporcional ao quadrado do tamanho, e um domínio com
@@ -129,9 +163,10 @@ public final class SensitiveDataRedactor {
     }
     String result = text;
     result = BEARER.matcher(result).replaceAll("$1" + REDACTED);
-    result = JWT.matcher(result).replaceAll(REDACTED);
+    result = JWT.matcher(result).replaceAll("$1" + REDACTED);
     result = COOKIE_HEADER.matcher(result).replaceAll("$1$2$3$4" + REDACTED);
     result = SENSITIVE_KEY_VALUE.matcher(result).replaceAll("$1$2$3$4" + REDACTED);
+    result = PASSWORD_IN_AN_ADDRESS.matcher(result).replaceAll("$1" + REDACTED + "@");
     result = APPLICATION_COOKIE.matcher(result).replaceAll("$1=" + REDACTED);
     result = INVITATION_TOKEN.matcher(result).replaceAll(REDACTED);
     result = PIX_CODE.matcher(result).replaceAll(REDACTED);
@@ -142,12 +177,27 @@ public final class SensitiveDataRedactor {
     return EMAIL.matcher(result).replaceAll("$1***@");
   }
 
-  /** Mascara os candidatos cujos dígitos, sem os separadores, passam na conta. */
+  /**
+   * O valor de um campo que chega separado do nome dele, como o atributo de um span: o nome pode
+   * dizer que é um segredo, e o valor sozinho não.
+   *
+   * @param name nome do campo; {@code null} quando ele não tem um
+   * @param value valor do campo; {@code null} volta como veio
+   */
+  static String redact(String name, String value) {
+    boolean secret = name != null && NAME_OF_A_SENSITIVE_FIELD.matcher(name).find();
+    return secret && value != null ? REDACTED : redact(value);
+  }
+
+  /**
+   * Mascara os candidatos cujos dígitos, sem os separadores, passam na conta. O candidato é o grupo
+   * do padrão; o que foi encontrado sem ele fica como está.
+   */
   private static String redactNumbers(String text, Pattern candidate, Predicate<String> check) {
     return candidate
         .matcher(text)
         .replaceAll(found ->
-            check.test(found.group().replaceAll("[ -]", ""))
+            found.group(1) != null && check.test(found.group(1).replaceAll("[ /-]", ""))
                 ? Matcher.quoteReplacement(REDACTED)
                 : Matcher.quoteReplacement(found.group()));
   }

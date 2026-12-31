@@ -5,11 +5,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.api.trace.TraceFlags;
+import io.opentelemetry.api.trace.TraceState;
 import io.opentelemetry.sdk.common.CompletableResultCode;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import io.opentelemetry.sdk.trace.data.EventData;
+import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
 import io.opentelemetry.sdk.trace.export.SpanExporter;
@@ -70,6 +75,53 @@ class RedactingSpanExporterTest {
     assertThat(span.getAttributes().get(AttributeKey.longKey("attempt"))).isEqualTo(2L);
     assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.ERROR);
     assertThat(span.getStatus().getDescription()).isEqualTo("token=[REDACTED]");
+  }
+
+  /**
+   * O valor de um atributo não diz o que é: quem diz é o nome. Um cabeçalho capturado chega como
+   * {@code http.request.header.authorization}, e um documento curto não tem forma nenhuma.
+   */
+  @Test
+  void theNameOfAnAttributeSaysThatItsValueIsASecret() {
+    AttributeKey<List<String>> header =
+        AttributeKey.stringArrayKey("http.request.header.authorization");
+    SpanData span =
+        export(started ->
+            started
+                .setAttribute("payer.tax_id", "123")
+                .setAttribute(header, List.of("Basic canary-value", "canary-value"))
+                .setAttribute("http.request.header.cookie", "theme=dark")
+                .setAttribute("http.route", "/app/api/v1/session"));
+
+    assertThat(span.getAttributes().get(AttributeKey.stringKey("payer.tax_id")))
+        .isEqualTo("[REDACTED]");
+    assertThat(span.getAttributes().get(header)).containsExactly("[REDACTED]", "[REDACTED]");
+    assertThat(span.getAttributes().get(AttributeKey.stringKey("http.request.header.cookie")))
+        .isEqualTo("[REDACTED]");
+    assertThat(span.getAttributes().get(AttributeKey.stringKey("http.route")))
+        .isEqualTo("/app/api/v1/session");
+  }
+
+  /** Um evento pode ter texto livre no nome, e uma ligação com outro trace tem atributos. */
+  @Test
+  void theEventsAndTheLinksAreRedactedToo() {
+    SpanData span =
+        export(started ->
+            started
+                .addEvent("retry for joana@example.com")
+                .addLink(
+                    SpanContext.create(
+                        "0af7651916cd43dd8448eb211c80319c",
+                        "b7ad6b7169203331",
+                        TraceFlags.getSampled(),
+                        TraceState.getDefault()),
+                    Attributes.of(AttributeKey.stringKey("reason"), "cpf=1")));
+
+    assertThat(span.getEvents().getFirst().getName()).isEqualTo("retry for j***@example.com");
+    LinkData link = span.getLinks().getFirst();
+    assertThat(link.getSpanContext().getTraceId()).isEqualTo("0af7651916cd43dd8448eb211c80319c");
+    assertThat(link.getAttributes().get(AttributeKey.stringKey("reason")))
+        .isEqualTo("cpf=[REDACTED]");
   }
 
   /** O que liga o span ao resto do trace não muda: só o texto livre passa pelo mascaramento. */
