@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.bootstrap.observability;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
 import com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence.AfterCommit;
 import com.guilhermedosantoss.nexus.testsupport.BrowserSession;
 import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
@@ -12,6 +13,7 @@ import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
 import java.net.http.HttpResponse;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -24,8 +26,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The application's own meters, measured in the running application (OBS-02): what they count,
- * when, and with which labels.
+ * As métricas da própria aplicação, medidas com ela em execução (OBS-02): o que contam, quando, e
+ * com quais rótulos.
  */
 @IntegrationTest
 class TelemetryIntegrationTest {
@@ -45,7 +47,7 @@ class TelemetryIntegrationTest {
     this.port = port;
   }
 
-  /** Every problem answered is counted by status and code. */
+  /** Todo erro respondido é contado por status e código. */
   @Test
   void everyProblemIsCountedByStatusAndCode() {
     double before =
@@ -59,7 +61,7 @@ class TelemetryIntegrationTest {
         .isEqualTo(before + 1);
   }
 
-  /** A committed organization provisioning is counted once, by its audited action. */
+  /** A criação confirmada de uma organização é contada uma vez, pela ação auditada. */
   @Test
   void aCommittedBusinessOperationIsCountedByItsAuditedAction() {
     double before = count("nexus.audit.events", "action", "organization.provisioned");
@@ -86,8 +88,20 @@ class TelemetryIntegrationTest {
   }
 
   /**
-   * The after-commit hook behind the business metric runs on commit and never on rollback, with the
-   * application's real transaction manager.
+   * Toda ação do catálogo já tem a sua série antes de acontecer pela primeira vez. Sem isso, a
+   * primeira ativação do PRO depois de cada subida não apareceria em nenhum painel.
+   */
+  @Test
+  void everyAuditedActionHasItsCounterBeforeItHappens() {
+    assertThat(meters.find("nexus.audit.events").counters())
+        .extracting(counter -> counter.getId().getTag("action"))
+        .containsExactlyInAnyOrder(
+            Arrays.stream(AuditAction.values()).map(AuditAction::code).toArray(String[]::new));
+  }
+
+  /**
+   * O gancho de depois do commit, que sustenta a métrica de negócio, roda no commit e nunca no
+   * rollback, com o gerenciador de transações real da aplicação.
    */
   @Test
   void anActionScheduledAfterCommitRunsOnCommitAndNeverOnRollback() {
@@ -108,9 +122,9 @@ class TelemetryIntegrationTest {
   }
 
   /**
-   * Cardinality guard over every meter the application registered so far (the whole suite shares
-   * this context): no tag names a tenant, identity, user or project, and no tag value is an
-   * identifier. Routes are templates, never paths with real ids.
+   * Guarda da cardinalidade sobre toda métrica que a aplicação registrou até aqui (a suíte inteira
+   * compartilha este contexto): nenhum rótulo é de tenant, identidade, usuário ou projeto, e nenhum
+   * valor é um identificador. As rotas são templates, nunca caminhos com ids reais.
    */
   @Test
   void noMeterIsLabelledByTenantIdentityOrIdentifier() {

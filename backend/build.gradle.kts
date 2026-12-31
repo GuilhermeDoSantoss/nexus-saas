@@ -161,6 +161,7 @@ tasks.test {
         "infra/observability/grafana/dashboards/nexus-security.json",
         "infra/observability/grafana/dashboards/nexus-database-jvm.json",
         "infra/observability/grafana/dashboards/nexus-business.json",
+        "infra/observability/grafana/dashboards/nexus-payments.json",
         "docs/operations/runbooks/environment-startup.md",
         "docs/operations/runbooks/development-environment-recovery.md",
         "docs/operations/runbooks/postgresql-connection-failure.md",
@@ -214,6 +215,12 @@ val integrationTest by tasks.registering(Test::class) {
         "infra/observability/prometheus/alerts.yml",
         "infra/observability/prometheus/alerts.test.yml",
         "infra/observability/otel-collector/config.yaml",
+        // SignalNamesIntegrationTest: o que os alertas e os painéis perguntam existe na aplicação.
+        "infra/observability/grafana/dashboards/nexus-overview.json",
+        "infra/observability/grafana/dashboards/nexus-security.json",
+        "infra/observability/grafana/dashboards/nexus-database-jvm.json",
+        "infra/observability/grafana/dashboards/nexus-business.json",
+        "infra/observability/grafana/dashboards/nexus-payments.json",
     )
     // Com -PupdateOpenApi, o OpenApiContractIntegrationTest grava openapi/nexus-api.yaml em vez de
     // compará-lo (API-03); o resultado é revisado no pull request como qualquer outra mudança.

@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
@@ -21,6 +22,7 @@ import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -35,9 +37,9 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * What is seen of every call to a provider (PAY-03): one measure per call, named by how it ended, a
- * warning for each one that left a doubt, and the reference of each charge that exists, without
- * anything that could pay or identify a customer.
+ * O que se vê de cada chamada a um provedor (PAY-03): uma medida por chamada, com o nome de como
+ * ela terminou, um aviso para cada uma que deixou dúvida, e a referência de cada cobrança que
+ * existe, sem nada que pudesse pagar ou identificar um cliente.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class ObservedPaymentGatewayTest {
@@ -51,6 +53,9 @@ class ObservedPaymentGatewayTest {
           new PurchaseTerms(PaidPlan.PRO, Money.brl(4990), 30),
           PaymentMethod.CREDIT_CARD,
           Optional.empty());
+
+  /** Seis formas de um pedido terminar, e seis de uma pergunta. */
+  private static final int SERIES = 12;
 
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
 
@@ -95,8 +100,8 @@ class ObservedPaymentGatewayTest {
   }
 
   /**
-   * The provider can only be asked by its own reference. Between this answer and the second
-   * transaction the log is the only place that has it, and the transaction can fail.
+   * Só com a referência do próprio provedor se pode perguntar a ele. Entre esta resposta e a
+   * segunda transação, o log é o único lugar que a tem, e a transação pode falhar.
    */
   @ParameterizedTest
   @MethodSource("answersThatIdentifyTheCharge")
@@ -135,7 +140,7 @@ class ObservedPaymentGatewayTest {
     }
   }
 
-  /** A defect of the gateway is counted and goes on to whoever called. */
+  /** Um defeito do gateway é contado e segue para quem chamou. */
   @Test
   void aDefectIsMeasuredReportedAndNotSwallowed(CapturedOutput output) {
     RuntimeException defect = new IllegalStateException("defect injected");
@@ -149,12 +154,12 @@ class ObservedPaymentGatewayTest {
                 .requestCharge(PAYMENT))
         .isSameAs(defect);
     assertMeasured("request_charge", "failed");
-    // The charge may have been made before the defect, and the payment is left in doubt.
+    // A cobrança pode ter sido feita antes do defeito, e o pagamento fica em dúvida.
     assertThat(output)
         .contains("WARN", "Nobody knows whether the charge of payment", PAYMENT.id().toString());
   }
 
-  /** The provider is not even reached, and a defect of ours is not measured as one of its calls. */
+  /** O provedor nem é alcançado, e um defeito nosso não é medido como uma das chamadas dele. */
   @Test
   void nothingIsAskedWhileATransactionIsOpen() {
     PaymentGateway gateway =
@@ -175,7 +180,34 @@ class ObservedPaymentGatewayTest {
     } finally {
       TransactionSynchronizationManager.setActualTransactionActive(false);
     }
-    assertThat(meters.getMeters()).isEmpty();
+    assertThat(calls()).isEmpty();
+  }
+
+  /**
+   * O Prometheus compara duas leituras: uma série que nasce junto com a primeira falha já vale um,
+   * e o alerta nunca vê essa falha.
+   */
+  @Test
+  void everyOutcomeIsAtZeroBeforeTheFirstCall() {
+    observed(null, null);
+
+    assertThat(meters.get(ObservedPaymentGateway.REQUESTS_METER).timers())
+        .extracting(
+            timer -> timer.getId().getTag("operation"), timer -> timer.getId().getTag("outcome"))
+        .containsExactlyInAnyOrder(
+            tuple("request_charge", "awaiting_payer"),
+            tuple("request_charge", "in_progress"),
+            tuple("request_charge", "declined"),
+            tuple("request_charge", "not_created"),
+            tuple("request_charge", "unknown"),
+            tuple("request_charge", "failed"),
+            tuple("find_charge", "paid"),
+            tuple("find_charge", "pending"),
+            tuple("find_charge", "declined"),
+            tuple("find_charge", "canceled"),
+            tuple("find_charge", "unknown"),
+            tuple("find_charge", "failed"));
+    assertThat(calls()).isEmpty();
   }
 
   @Test
@@ -183,10 +215,21 @@ class ObservedPaymentGatewayTest {
     assertThat(observed(null, null).provider()).isEqualTo(PaymentProvider.SIMULATED);
   }
 
-  /** One series, one call, and only the three labels, none of which grows with the customers. */
+  /** As séries que já contaram alguma coisa. */
+  private List<Timer> calls() {
+    return meters.get(ObservedPaymentGateway.REQUESTS_METER).timers().stream()
+        .filter(timer -> timer.count() > 0)
+        .toList();
+  }
+
+  /**
+   * Uma chamada em uma das séries que já existiam, e só os três rótulos, nenhum dos quais cresce
+   * com os clientes.
+   */
   private void assertMeasured(String operation, String outcome) {
-    assertThat(meters.getMeters()).hasSize(1);
-    Timer timer = meters.get(ObservedPaymentGateway.REQUESTS_METER).timer();
+    assertThat(meters.getMeters()).hasSize(SERIES);
+    assertThat(calls()).hasSize(1);
+    Timer timer = calls().getFirst();
     assertThat(timer.count()).isEqualTo(1);
     Meter.Id id = timer.getId();
     assertThat(id.getTags()).hasSize(3);

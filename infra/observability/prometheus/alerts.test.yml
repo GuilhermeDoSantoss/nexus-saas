@@ -1,17 +1,17 @@
-# Synthetic tests of the alert rules (OBS-07), run by AlertRulesIntegrationTest in the gate:
+# Testes sintéticos das regras de alerta (OBS-07), executados por AlertRulesIntegrationTest no gate:
 #   promtool test rules alerts.test.yml
 #
-# For each rule: the symptom raises it at the expected moment and not before, and it clears after
-# recovery. The first test is healthy operation, where nothing may fire. Series are written as
-# start+increment x repetitions, one sample per interval; `_` is a missing sample.
+# Para cada regra: o sintoma a dispara no momento esperado e não antes, e ela se apaga depois da
+# recuperação. O primeiro teste é a operação saudável, em que nada pode disparar. As séries são escritas
+# como início+incremento x repetições, uma amostra por intervalo; `_` é uma amostra que falta.
 rule_files:
   - alerts.yml
 
 evaluation_interval: 15s
 
 tests:
-  # Healthy operation for 30 minutes, with traffic, a few refusals and failures below the thresholds
-  # and one migration that takes the lock for one minute: no alert at any of the moments checked.
+  # Operação saudável por 30 minutos, com tráfego, algumas recusas e falhas abaixo dos limites e uma
+  # migração que prende o lock por um minuto: nenhum alerta em nenhum dos momentos conferidos.
   - interval: 15s
     input_series:
       - series: process_uptime_seconds
@@ -40,6 +40,16 @@ tests:
         values: 0x120
       - series: nexus_payments_divergences_untreated
         values: 0x120
+      - series: nexus_payments_contradictions_untreated
+        values: 0x120
+      - series: nexus_payments_provider_requests_seconds_count{outcome="awaiting_payer"}
+        values: 0+1x120
+      - series: nexus_payments_provider_requests_seconds_count{outcome="unknown"}
+        values: 0x120
+      - series: nexus_payments_notifications_total{result="recorded"}
+        values: 0+1x120
+      - series: nexus_payments_notifications_total{result="refused"}
+        values: 0x120
       - series: nexus_payments_checks_total{outcome="failed"}
         values: 0x120
       - series: nexus_payments_checks_total{outcome="unchanged"}
@@ -67,12 +77,15 @@ tests:
       - {eval_time: 30m, alertname: NexusPaymentReconciliationStopped, exp_alerts: []}
       - {eval_time: 30m, alertname: NexusPaymentDivergenceUntreated, exp_alerts: []}
       - {eval_time: 30m, alertname: NexusPaymentChecksFailing, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusPaymentContradicted, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusPaymentProviderFailing, exp_alerts: []}
+      - {eval_time: 30m, alertname: NexusPaymentNotificationsRefused, exp_alerts: []}
       - {eval_time: 30m, alertname: NexusObservabilityTargetDown, exp_alerts: []}
       - {eval_time: 5m, alertname: NexusTelemetryDataLost, exp_alerts: []}
       - {eval_time: 30m, alertname: NexusTelemetryDataLost, exp_alerts: []}
 
-  # The series ends at 5m (the collector dropped it one minute after the last push) and comes back
-  # at 10m. The rule's own delay is 2 minutes.
+  # A série termina em 5m (o collector a esqueceu um minuto depois do último envio) e volta em 10m. A
+  # espera da própria regra é de 2 minutos.
   - interval: 15s
     input_series:
       - series: process_uptime_seconds
@@ -88,7 +101,7 @@ tests:
               runbook_url: docs/operations/runbooks/environment-startup.md
       - {eval_time: 10m15s, alertname: NexusTelemetryMissing, exp_alerts: []}
 
-  # A deployment: the series is absent for one minute and a half.
+  # Uma implantação: a série some por um minuto e meio.
   - interval: 15s
     input_series:
       - series: process_uptime_seconds
@@ -97,7 +110,7 @@ tests:
       - {eval_time: 6m30s, alertname: NexusTelemetryMissing, exp_alerts: []}
       - {eval_time: 8m, alertname: NexusTelemetryMissing, exp_alerts: []}
 
-  # Two restarts are not a loop; the third one in fifteen minutes is, and it clears when they stop.
+  # Dois reinícios não são um ciclo; o terceiro em quinze minutos é, e se apaga quando eles param.
   - interval: 15s
     input_series:
       - series: process_start_time_seconds
@@ -113,7 +126,7 @@ tests:
               runbook_url: docs/operations/runbooks/development-environment-recovery.md
       - {eval_time: 25m, alertname: NexusRestartLoop, exp_alerts: []}
 
-  # 10% of the answers are 5xx for ten minutes, then none.
+  # 10% das respostas são 5xx por dez minutos, e depois nenhuma.
   - interval: 15s
     input_series:
       - series: http_server_requests_seconds_count{method="GET",status="200"}
@@ -131,7 +144,7 @@ tests:
               runbook_url: docs/operations/runbooks/postgresql-connection-failure.md
       - {eval_time: 20m, alertname: NexusServerErrors, exp_alerts: []}
 
-  # One read in five takes between 0.2 and 0.5 s for fifteen minutes, then all are fast.
+  # Uma leitura em cada cinco leva entre 0,2 e 0,5 s por quinze minutos, e depois todas são rápidas.
   - interval: 15s
     input_series:
       - series: http_server_requests_seconds_bucket{method="GET",le="0.2"}
@@ -151,9 +164,10 @@ tests:
               runbook_url: docs/operations/runbooks/noisy-neighbor.md
       - {eval_time: 25m, alertname: NexusReadLatencyHigh, exp_alerts: []}
 
-  # One client insists after being refused: 100 refusals per second, answered in under 5 ms, while
-  # the three requests per second of everyone else fail or take a second. The refusals must not hide
-  # the outage; over every answer the error rate would be 2.9% and the p95 under 200 ms.
+  # Um cliente insiste depois de recusado: 100 recusas por segundo, respondidas em menos de 5 ms,
+  # enquanto as três requisições por segundo de todos os outros falham ou levam um segundo. As recusas
+  # não podem esconder a queda; sobre todas as respostas, a taxa de erro seria 2,9% e o p95, abaixo de
+  # 200 ms.
   - interval: 15s
     input_series:
       - series: http_server_requests_seconds_count{method="GET",status="503"}
@@ -188,7 +202,7 @@ tests:
               summary: p95 of reads above 200 ms
               runbook_url: docs/operations/runbooks/noisy-neighbor.md
 
-  # Nothing but refusals: the limit is doing its job, and neither error nor latency is reported.
+  # Só recusas: o limite está fazendo o trabalho dele, e nem erro nem latência são informados.
   - interval: 15s
     input_series:
       - series: http_server_requests_seconds_count{method="GET",status="429"}
@@ -203,10 +217,10 @@ tests:
       - {eval_time: 14m, alertname: NexusServerErrors, exp_alerts: []}
       - {eval_time: 14m, alertname: NexusReadLatencyHigh, exp_alerts: []}
 
-  # Many visitors load the interface while the API is down: 100 requests per second for pages and
-  # their files, answered from the image in under 5 ms, and the three API requests per second fail
-  # or take a second. The interface must not hide the outage; over every answer the error rate would
-  # be 2.9% and the p95 under 200 ms.
+  # Muitos visitantes carregam a interface com a API fora do ar: 100 requisições por segundo de páginas
+  # e arquivos, respondidas da imagem em menos de 5 ms, e as três requisições por segundo da API falham
+  # ou levam um segundo. A interface não pode esconder a queda; sobre todas as respostas, a taxa de erro
+  # seria 2,9% e o p95, abaixo de 200 ms.
   - interval: 15s
     input_series:
       - series: http_server_requests_seconds_count{method="GET",uri="/app/api/v1/session",status="503"}
@@ -257,8 +271,8 @@ tests:
               summary: p95 of reads above 200 ms
               runbook_url: docs/operations/runbooks/noisy-neighbor.md
 
-  # A page of the interface itself fails with 5xx while nothing else is requested: an address left
-  # out of the total still counts as an error, so a broken delivery is not silent.
+  # Uma página da própria interface falha com 5xx sem que nada mais seja pedido: um endereço fora do
+  # total ainda conta como erro, para que uma entrega quebrada não fique muda.
   - interval: 15s
     input_series:
       - series: http_server_requests_seconds_count{method="GET",uri="/app/api/v1/session",status="200"}
@@ -274,7 +288,7 @@ tests:
               summary: Server error rate above 5%
               runbook_url: docs/operations/runbooks/postgresql-connection-failure.md
 
-  # Three requests wait for a connection from 1m to 6m.
+  # Três requisições esperam uma conexão de 1m a 6m.
   - interval: 15s
     input_series:
       - series: hikaricp_connections_pending
@@ -290,8 +304,9 @@ tests:
               runbook_url: docs/operations/runbooks/noisy-neighbor.md
       - {eval_time: 7m, alertname: NexusConnectionPoolSaturated, exp_alerts: []}
 
-  # The same symptom as really measured: requests time out and return in waves, so a sample now and
-  # then reads zero with every connection busy. The alert must fire in time and must not flap.
+  # O mesmo sintoma como foi medido de verdade: as requisições desistem e voltam em ondas, então de vez
+  # em quando uma amostra lê zero com todas as conexões ocupadas. O alerta precisa disparar a tempo e
+  # não pode piscar.
   - interval: 15s
     input_series:
       - series: hikaricp_connections_pending
@@ -313,7 +328,7 @@ tests:
               summary: Requests waiting for a database connection
               runbook_url: docs/operations/runbooks/noisy-neighbor.md
 
-  # Two short bursts that queued for a moment: not a saturated pool.
+  # Duas rajadas curtas que esperaram por um instante: não é um pool saturado.
   - interval: 15s
     input_series:
       - series: hikaricp_connections_pending
@@ -323,9 +338,9 @@ tests:
       - {eval_time: 3m30s, alertname: NexusConnectionPoolSaturated, exp_alerts: []}
       - {eval_time: 5m, alertname: NexusConnectionPoolSaturated, exp_alerts: []}
 
-  # The first burst after a start: the counter exists at zero (the application registers it) and
-  # 1,000 refusals arrive at once, two minutes later. The alert clears when the burst leaves the
-  # five-minute window.
+  # A primeira rajada depois de uma subida: o contador existe em zero (a aplicação o registra) e 1.000
+  # recusas chegam de uma vez, dois minutos depois. O alerta se apaga quando a rajada sai da janela de
+  # cinco minutos.
   - interval: 15s
     input_series:
       - series: nexus_rate_limit_refused_total{limit="client-address"}
@@ -341,8 +356,8 @@ tests:
               runbook_url: docs/operations/runbooks/noisy-neighbor.md
       - {eval_time: 10m, alertname: NexusRateLimitRefusals, exp_alerts: []}
 
-  # Why the application registers the counters at zero: born with the burst, the same refusals raise
-  # nothing. This documents the defect the registration fixes; it is not a behaviour to rely on.
+  # Por que a aplicação registra os contadores em zero: nascidos com a rajada, as mesmas recusas não
+  # disparam nada. Isto documenta o defeito que o registro corrige; não é um comportamento em que confiar.
   - interval: 15s
     input_series:
       - series: nexus_rate_limit_refused_total{limit="client-address"}
@@ -350,8 +365,8 @@ tests:
     alert_rule_test:
       - {eval_time: 3m15s, alertname: NexusRateLimitRefusals, exp_alerts: []}
 
-  # Two refused tokens per second for nine minutes, then none. The rate is averaged over five
-  # minutes, so it passes one per second after about two and a half, and the rule waits five more.
+  # Dois tokens recusados por segundo por nove minutos, e depois nenhum. A taxa é a média de cinco
+  # minutos, então passa de um por segundo depois de uns dois e meio, e a regra espera mais cinco.
   - interval: 15s
     input_series:
       - series: nexus_http_problems_total{status="401",code="auth.invalid_token"}
@@ -367,7 +382,7 @@ tests:
               runbook_url: docs/operations/runbooks/authentication-diagnosis.md
       - {eval_time: 15m, alertname: NexusAuthenticationFailures, exp_alerts: []}
 
-  # A job killed at 1m leaves the lock taken; an operator releases it at 11m.
+  # Um job morto em 1m deixa o lock preso; um operador o solta em 11m.
   - interval: 15s
     input_series:
       - series: nexus_migration_lock_held
@@ -383,8 +398,8 @@ tests:
               runbook_url: docs/operations/runbooks/migration-failure.md
       - {eval_time: 11m30s, alertname: NexusMigrationLockHeld, exp_alerts: []}
 
-  # Two payments become overdue at 1m and are resolved at 11m. Two instances of the application
-  # report the same two: one alert, not one for each.
+  # Dois pagamentos vencem em 1m e são resolvidos em 11m. Duas instâncias da aplicação informam os mesmos
+  # dois: um alerta, e não um para cada.
   - interval: 15s
     input_series:
       - series: nexus_payments_overdue{instance="one"}
@@ -402,8 +417,8 @@ tests:
               runbook_url: docs/operations/runbooks/payment-without-outcome.md
       - {eval_time: 11m30s, alertname: NexusPaymentWithoutOutcome, exp_alerts: []}
 
-  # The database does not answer, so nobody knows how many there are: not a number is no payment
-  # overdue. A database that is down has its own alert.
+  # O banco não responde, então ninguém sabe quantos são: "não é um número" não é pagamento vencido. Um
+  # banco fora do ar tem o seu próprio alerta.
   - interval: 1m
     input_series:
       - series: nexus_payments_overdue
@@ -411,8 +426,8 @@ tests:
     alert_rule_test:
       - {eval_time: 10m, alertname: NexusPaymentWithoutOutcome, exp_alerts: []}
 
-  # The rounds begin to fail at 5m, in an application that has been running for long, and one ends
-  # well again at 20m. The last success, at 5m, leaves the ten minutes just before 15m.
+  # As rodadas começam a falhar em 5m, numa aplicação que está no ar há muito, e uma volta a terminar bem
+  # em 20m. O último sucesso, em 5m, sai da janela de dez minutos pouco antes de 15m.
   - interval: 15s
     input_series:
       - series: process_uptime_seconds
@@ -432,8 +447,8 @@ tests:
               runbook_url: docs/operations/runbooks/payment-without-outcome.md
       - {eval_time: 20m15s, alertname: NexusPaymentReconciliationStopped, exp_alerts: []}
 
-  # A routine that never ran leaves no series at all. It is judged once the application is ten
-  # minutes old: a start is not a stopped routine.
+  # Uma rotina que nunca rodou não deixa série nenhuma. Ela é julgada quando a aplicação completa dez
+  # minutos: uma subida não é uma rotina parada.
   - interval: 15s
     input_series:
       - series: process_uptime_seconds
@@ -448,8 +463,8 @@ tests:
               summary: No round of the payment reconciliation has succeeded in ten minutes
               runbook_url: docs/operations/runbooks/payment-without-outcome.md
 
-  # Money that did not fit arrives at 1m, more of it at 2m, and the last of it is treated at 11m. Two
-  # instances of the application report the same number: one alert.
+  # Um dinheiro que não serviu chega em 1m, mais dele em 2m, e o último é tratado em 11m. Duas instâncias
+  # da aplicação informam o mesmo número: um alerta.
   - interval: 15s
     input_series:
       - series: nexus_payments_divergences_untreated{instance="one"}
@@ -468,7 +483,7 @@ tests:
       - {eval_time: 10m45s, alertname: NexusPaymentDivergenceUntreated, exp_alerts: *untreated}
       - {eval_time: 11m, alertname: NexusPaymentDivergenceUntreated, exp_alerts: []}
 
-  # Nobody knows how many there are while the database does not answer.
+  # Ninguém sabe quantos são enquanto o banco não responde.
   - interval: 1m
     input_series:
       - series: nexus_payments_divergences_untreated
@@ -476,9 +491,9 @@ tests:
     alert_rule_test:
       - {eval_time: 5m, alertname: NexusPaymentDivergenceUntreated, exp_alerts: []}
 
-  # One payment whose checks always fail, already old enough to be asked about once an hour: at 10m,
-  # 1h10m, 2h10m and 3h10m. The defect is then corrected, and the alert goes out when fewer than two
-  # failures are left in the last three hours. Other outcomes are not failures.
+  # Um pagamento cujas consultas sempre falham, já antigo o bastante para ser consultado de hora em hora:
+  # em 10m, 1h10m, 2h10m e 3h10m. O defeito então é corrigido, e o alerta se apaga quando restam menos de
+  # duas falhas nas últimas três horas. Os outros desfechos não são falhas.
   - interval: 1m
     input_series:
       - series: nexus_payments_checks_total{outcome="failed"}
@@ -498,7 +513,7 @@ tests:
       - {eval_time: 5h, alertname: NexusPaymentChecksFailing, exp_alerts: *failing}
       - {eval_time: 5h15m, alertname: NexusPaymentChecksFailing, exp_alerts: []}
 
-  # A connection lost in the middle of one check. The next one repairs it, and nobody is called.
+  # Uma conexão perdida no meio de uma consulta. A seguinte a repara, e ninguém é chamado.
   - interval: 1m
     input_series:
       - series: nexus_payments_checks_total{outcome="failed"}
@@ -508,7 +523,141 @@ tests:
       - {eval_time: 1h, alertname: NexusPaymentChecksFailing, exp_alerts: []}
       - {eval_time: 3h, alertname: NexusPaymentChecksFailing, exp_alerts: []}
 
-  # Tempo stops from 1m to 6m; the other components answer.
+  # O provedor nega em 1m um pagamento confirmado. A aplicação reinicia em 5m e volta em 6m com o mesmo
+  # número, porque ele vem do banco: o alerta volta sozinho. Uma pessoa apura e registra em 11m. Duas
+  # instâncias da aplicação informam o mesmo número: um alerta.
+  - interval: 15s
+    input_series:
+      - series: nexus_payments_contradictions_untreated{instance="one"}
+        values: 0x3 1x15 stale _x3 1x19 0x20
+      - series: nexus_payments_contradictions_untreated{instance="two"}
+        values: 0x3 1x15 stale _x3 1x19 0x20
+    alert_rule_test:
+      - {eval_time: 45s, alertname: NexusPaymentContradicted, exp_alerts: []}
+      - eval_time: 1m
+        alertname: NexusPaymentContradicted
+        exp_alerts: &contradicted
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: The provider denies a payment that was already confirmed
+              runbook_url: docs/operations/runbooks/payment-treatment.md
+      - {eval_time: 5m45s, alertname: NexusPaymentContradicted, exp_alerts: []}
+      - {eval_time: 6m, alertname: NexusPaymentContradicted, exp_alerts: *contradicted}
+      - {eval_time: 10m45s, alertname: NexusPaymentContradicted, exp_alerts: *contradicted}
+      - {eval_time: 11m, alertname: NexusPaymentContradicted, exp_alerts: []}
+
+  # Ninguém sabe quantos são enquanto o banco não responde.
+  - interval: 1m
+    input_series:
+      - series: nexus_payments_contradictions_untreated
+        values: 0 NaN NaN NaN NaN NaN
+    alert_rule_test:
+      - {eval_time: 5m, alertname: NexusPaymentContradicted, exp_alerts: []}
+
+  # O provedor para de responder logo depois de um Pix ter sido criado: as consultas de 1m, 2m, 4m e 8m
+  # terminam sem resposta. A terceira, em 4m, passa do mínimo; a regra espera mais dois minutos. O
+  # provedor volta em 16m, e as respostas boas passam a ser a maioria. Um cartão recusado é uma resposta.
+  - interval: 15s
+    input_series:
+      - series: nexus_payments_provider_requests_seconds_count{operation="request_charge",outcome="awaiting_payer"}
+        values: 0 1x200
+      - series: nexus_payments_provider_requests_seconds_count{operation="find_charge",outcome="unknown"}
+        values: 0x3 1x3 2x7 3x15 4x170
+      - series: nexus_payments_provider_requests_seconds_count{operation="find_charge",outcome="pending"}
+        values: 0x63 1 2 3 4 5 5x130
+    alert_rule_test:
+      - {eval_time: 5m45s, alertname: NexusPaymentProviderFailing, exp_alerts: []}
+      - eval_time: 6m
+        alertname: NexusPaymentProviderFailing
+        exp_alerts: &providerFailing
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: Most calls to the payment provider are failing
+              runbook_url: docs/operations/runbooks/payment-without-outcome.md
+      - {eval_time: 15m45s, alertname: NexusPaymentProviderFailing, exp_alerts: *providerFailing}
+      - {eval_time: 17m, alertname: NexusPaymentProviderFailing, exp_alerts: []}
+
+  # Uma queda de um segundo que pega dez pagamentos de uma vez. Um minuto depois todos são consultados de
+  # novo e respondidos: ninguém é chamado.
+  - interval: 15s
+    input_series:
+      - series: nexus_payments_provider_requests_seconds_count{outcome="unknown"}
+        values: 0x3 10x100
+      - series: nexus_payments_provider_requests_seconds_count{outcome="pending"}
+        values: 0x7 10x100
+    alert_rule_test:
+      - {eval_time: 2m, alertname: NexusPaymentProviderFailing, exp_alerts: []}
+      - {eval_time: 5m, alertname: NexusPaymentProviderFailing, exp_alerts: []}
+
+  # Dez cartões recusados pelo emissor e duas chamadas sem resposta: o provedor está respondendo.
+  - interval: 15s
+    input_series:
+      - series: nexus_payments_provider_requests_seconds_count{outcome="declined"}
+        values: 0x3 10x100
+      - series: nexus_payments_provider_requests_seconds_count{outcome="failed"}
+        values: 0x3 2x100
+    alert_rule_test:
+      - {eval_time: 5m, alertname: NexusPaymentProviderFailing, exp_alerts: []}
+
+  # Uma de cada: a cobrança que não chegou a ser criada, a que ninguém sabe se existe e a chamada que
+  # quebrou aqui. Para quem compra, as três são o provedor sem funcionar.
+  - interval: 15s
+    input_series:
+      - series: nexus_payments_provider_requests_seconds_count{outcome="not_created"}
+        values: 0x3 1x100
+      - series: nexus_payments_provider_requests_seconds_count{outcome="unknown"}
+        values: 0x3 1x100
+      - series: nexus_payments_provider_requests_seconds_count{outcome="failed"}
+        values: 0x3 1x100
+    alert_rule_test:
+      - {eval_time: 2m45s, alertname: NexusPaymentProviderFailing, exp_alerts: []}
+      - {eval_time: 5m, alertname: NexusPaymentProviderFailing, exp_alerts: *providerFailing}
+
+  # Duas falhas e nenhuma outra chamada: pouco para dizer que o provedor caiu.
+  - interval: 15s
+    input_series:
+      - series: nexus_payments_provider_requests_seconds_count{outcome="unknown"}
+        values: 0x3 1x3 2x100
+    alert_rule_test:
+      - {eval_time: 10m, alertname: NexusPaymentProviderFailing, exp_alerts: []}
+
+  # A credencial da conta mudou lá e não aqui: tudo o que chega depois de 5m é recusado. A terceira
+  # recusa, em 15m, passa do mínimo, mas a última aceita, em 4m, só sai da janela de uma hora em 1h04m.
+  # Corrigida a credencial, a primeira aceita, em 1h30m, apaga o alerta.
+  - interval: 1m
+    input_series:
+      - series: nexus_payments_notifications_total{result="recorded"}
+        values: 0x3 1x85 2x60
+      - series: nexus_payments_notifications_total{result="refused"}
+        values: 0x4 1x4 2x4 3x9 4x9 5x9 6x9 7x9 8x9 9x70
+      - series: nexus_payments_notifications_total{result="post_transactional"}
+        values: 0+1x149
+    alert_rule_test:
+      - {eval_time: 20m, alertname: NexusPaymentNotificationsRefused, exp_alerts: []}
+      - {eval_time: 1h2m, alertname: NexusPaymentNotificationsRefused, exp_alerts: []}
+      - eval_time: 1h5m
+        alertname: NexusPaymentNotificationsRefused
+        exp_alerts: &refused
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Every notification of the payment provider is being refused
+              runbook_url: docs/operations/runbooks/payment-without-outcome.md
+      - {eval_time: 1h28m, alertname: NexusPaymentNotificationsRefused, exp_alerts: *refused}
+      - {eval_time: 1h30m, alertname: NexusPaymentNotificationsRefused, exp_alerts: []}
+
+  # O endereço é público: um estranho manda lixo sem parar enquanto as notificações do provedor continuam
+  # sendo aceitas. Não é a credencial.
+  - interval: 1m
+    input_series:
+      - series: nexus_payments_notifications_total{result="refused"}
+        values: 0+5x90
+      - series: nexus_payments_notifications_total{result="unknown_charge"}
+        values: 0x20 1x30 2x40
+    alert_rule_test:
+      - {eval_time: 30m, alertname: NexusPaymentNotificationsRefused, exp_alerts: []}
+      - {eval_time: 1h15m, alertname: NexusPaymentNotificationsRefused, exp_alerts: []}
+
+  # O Tempo para de 1m a 6m; os outros componentes respondem.
   - interval: 15s
     input_series:
       - series: up{job="tempo",instance="tempo:3200"}
@@ -526,8 +675,8 @@ tests:
               runbook_url: docs/operations/runbooks/observability-stack-failure.md
       - {eval_time: 6m30s, alertname: NexusObservabilityTargetDown, exp_alerts: []}
 
-  # The collector gives up on 40 spans at 5m: the counter is born with them. It clears ten minutes
-  # later when nothing else is lost, and a second loss raises it again.
+  # O collector desiste de 40 spans em 5m: o contador nasce com eles. Apaga-se dez minutos depois, quando
+  # nada mais se perde, e uma segunda perda o dispara de novo.
   - interval: 15s
     input_series:
       - series: otelcol_exporter_send_failed_spans_total{exporter="otlp_http/tempo"}
