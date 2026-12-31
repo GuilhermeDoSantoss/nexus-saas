@@ -113,6 +113,10 @@ Span do servidor HTTP, da cadeia de segurança e da autorização, com o atribut
 `DEBUG` e por isso não tem linha de log, mas é encontrado no Tempo pelo correlation id que o
 cliente recebeu (item a do `OBS-07`).
 
+A instrumentação grava no span a mensagem e a pilha de toda exceção que ela observa. Por isso o `RedactingSpanExporter`
+aplica aos atributos, aos eventos e à descrição do resultado de cada span o mesmo mascaramento dos logs, antes de o span
+sair do processo.
+
 ## 4. Dashboards (`infra/observability/grafana/dashboards`)
 
 | Dashboard | Pergunta |
@@ -241,6 +245,7 @@ depois da recuperação, menos `NexusPaymentChecksFailing`, que olha três horas
 
 | Prova | Onde | Resultado |
 |---|---|---|
+| Redação dos traces | `RedactingSpanExporterTest` (5) | Mensagem e pilha da exceção, atributos e descrição mascarados; a cadeia montada pelo Spring Boot, da observação ao exportador; identificadores do span preservados |
 | Redação | `SensitiveDataRedactorTest` (49) | Cada padrão removido, em cada forma em que se escreve; identificadores, rotas, durações e códigos preservados; textos de 400 mil caracteres preparados para travar os padrões; aplicada a valores aninhados pelo customizador |
 | Medidores | `TelemetryIntegrationTest` (4) | Problema contado por status e código; provisionamento contado uma vez, por ação; ação depois do commit roda no commit e nunca no rollback, com o gerenciador de transações real; nenhum medidor da suíte tem rótulo de tenant ou identidade, nem valor com identificador |
 | Regras de alerta | `AlertRulesIntegrationTest` (3), `promtool test rules` | 27 cenários sintéticos: cada regra tem ao menos um em que dispara e um em que fica em silêncio; configuração do Prometheus e do collector validada com as imagens fixadas do Compose |
