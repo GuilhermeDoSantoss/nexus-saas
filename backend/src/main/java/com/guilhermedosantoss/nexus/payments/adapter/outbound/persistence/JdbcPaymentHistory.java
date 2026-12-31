@@ -31,21 +31,22 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link PaymentHistoryQueries} over {@code payments}, {@code payment_divergences} and {@code
- * payment_treatments}, as the runtime role.
+ * {@link PaymentHistoryQueries} sobre {@code payments}, {@code payment_divergences} e {@code
+ * payment_treatments}, como a role de runtime.
  *
- * <p><b>Three statements for a page, one for an empty one.</b> The payments come first, already
- * ordered and limited by the index of the history; then, for exactly those, what diverged and what
- * went back. One statement for everything would repeat a payment for each combination of the two,
- * and the page would have to be cut after the join instead of by the index.
+ * <p><b>Três instruções para uma página, uma para a vazia.</b> Os pagamentos vêm primeiro, já
+ * ordenados e limitados pelo índice do histórico; depois, exatamente para eles, o que divergiu e o
+ * que voltou. Uma instrução só para tudo repetiria um pagamento para cada combinação dos dois, e a
+ * página teria de ser cortada depois do join, e não pelo índice.
  *
- * <p>Each statement sees what is committed when it starts. An operator who acts between two of them
- * can make one answer show an open payment beside the treatment that has just closed it; the next
- * reading is right. A list that decides nothing does not justify a stricter isolation.
+ * <p>Cada instrução vê o que está confirmado quando ela começa. Um operador que age entre duas
+ * delas pode fazer uma resposta mostrar um pagamento em aberto ao lado do tratamento que acabou de
+ * fechá-lo; a leitura seguinte está certa. Uma lista que não decide nada não justifica um
+ * isolamento mais estrito.
  *
- * <p><b>What is selected is what the organization is told.</b> The columns that identify a charge
- * at the provider, an operator or a request are not among the privileges of the role on the two
- * last tables, so asking for one of them here would fail instead of leaking it.
+ * <p><b>O que se seleciona é o que a organização fica sabendo.</b> As colunas que identificam uma
+ * cobrança no provedor, um operador ou um chamado não estão entre os privilégios da role nas duas
+ * últimas tabelas, então pedir uma delas aqui falharia em vez de vazar.
  */
 @Component
 final class JdbcPaymentHistory implements PaymentHistoryQueries {
@@ -58,13 +59,13 @@ final class JdbcPaymentHistory implements PaymentHistoryQueries {
        where tenant_id = :tenantId\
       """;
 
-  // Both fragments start with a space: they are appended to the statement above.
+  // Os dois trechos começam com um espaço: são acrescentados à instrução acima.
   private static final String AFTER_POSITION = " and (created_at, id) < (:createdAt, :id)";
 
   private static final String NEWEST_FIRST = " order by created_at desc, id desc limit :rows";
 
-  // A divergence has at most one treatment (payment_treatments_one_per_divergence), so the join
-  // never repeats it.
+  // Uma divergência tem no máximo um tratamento (payment_treatments_one_per_divergence), então o
+  // join nunca a repete.
   private static final String DIVERGENCES =
       """
       select d.payment_id, d.reason, d.amount_cents, d.currency, d.detected_at, t.outcome,
@@ -76,8 +77,8 @@ final class JdbcPaymentHistory implements PaymentHistoryQueries {
        order by d.detected_at, d.id
       """;
 
-  // The kinds are written, not bound: the partial index payment_treatments_once_per_payment only
-  // serves a condition that the planner can read.
+  // Os tipos são escritos, e não passados como parâmetro: o índice parcial
+  // payment_treatments_once_per_payment só serve a uma condição que o planejador consegue ler.
   private static final String REVERSALS =
       """
       select payment_id, kind, treated_at
@@ -132,7 +133,7 @@ final class JdbcPaymentHistory implements PaymentHistoryQueries {
     return statement.query((row, number) -> payment(row)).list();
   }
 
-  /** What {@code sql} finds for each payment, in the order of the statement. */
+  /** O que {@code sql} acha para cada pagamento, na ordem da instrução. */
   private <T> Map<PaymentId, List<T>> byPayment(
       String sql, TenantId tenantId, List<UUID> payments, RowMapper<T> found) {
     return jdbc

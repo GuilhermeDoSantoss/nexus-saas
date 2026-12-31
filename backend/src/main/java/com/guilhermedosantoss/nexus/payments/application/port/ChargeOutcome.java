@@ -7,22 +7,22 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * How a request for a charge ended, seen from here ({@link PaymentGateway#requestCharge}).
+ * Como terminou um pedido de cobrança, visto daqui ({@link PaymentGateway#requestCharge}).
  *
- * <p>Sealed, so that a new way of ending does not compile until every caller has decided what it
- * does to the payment. The distinction that matters most is between {@link NotCreated} and {@link
- * Unknown}: the first is a proof that no charge exists, and frees the organization to try again;
- * the second is a doubt, and a doubt about money never does.
+ * <p>É selado, para um jeito novo de terminar não compilar até quem chama decidir o que ele faz com
+ * o pagamento. A distinção que mais importa é entre {@link NotCreated} e {@link Unknown}: o
+ * primeiro prova que não existe cobrança, e libera a organização para tentar de novo; o segundo é
+ * uma dúvida, e uma dúvida sobre dinheiro nunca libera.
  *
- * <p>None of them says that the charge was paid. A card approved on the spot is {@link InProgress}:
- * the confirmation comes only from asking the provider about the charge afterwards ({@link
- * PaymentGateway#findCharge}), with the amount in hand.
+ * <p>Nenhum deles diz que a cobrança foi paga. Um cartão aprovado na hora é {@link InProgress}: a
+ * confirmação só vem de perguntar ao provedor sobre a cobrança depois ({@link
+ * PaymentGateway#findCharge}), com o valor na mão.
  */
 public sealed interface ChargeOutcome {
 
   /**
-   * How the provider names the charge, when the answer says so. It is the only thing that the
-   * provider can be asked about the charge with, so no answer that brings it may lose it.
+   * Como o provedor chama a cobrança, quando a resposta diz. É a única coisa com que se pode
+   * perguntar a ele sobre ela, então nenhuma resposta que a traga pode perdê-la.
    */
   default Optional<ProviderReference> chargeReference() {
     return switch (this) {
@@ -35,11 +35,11 @@ public sealed interface ChargeOutcome {
   }
 
   /**
-   * The Pix exists at the provider and waits for the payer.
+   * O Pix existe no provedor e espera quem vai pagar.
    *
-   * @param reference the charge, as the provider names it
-   * @param code the text that the payer pays
-   * @param deadline until when the provider accepts it, which may differ from what was asked
+   * @param reference a cobrança, como o provedor a chama
+   * @param code o texto com que se paga
+   * @param deadline até quando o provedor o aceita, o que pode ser diferente do que foi pedido
    */
   record AwaitingPayer(ProviderReference reference, PixCode code, Instant deadline)
       implements ChargeOutcome {
@@ -52,10 +52,10 @@ public sealed interface ChargeOutcome {
   }
 
   /**
-   * The provider has the charge, and its result is still to be verified: a card, under analysis or
-   * already approved, or a status that this platform does not know.
+   * O provedor tem a cobrança, e o resultado ainda precisa ser conferido: um cartão, em análise ou
+   * já aprovado, ou um status que esta plataforma não conhece.
    *
-   * @param reference the charge, as the provider names it
+   * @param reference a cobrança, como o provedor a chama
    */
   record InProgress(ProviderReference reference) implements ChargeOutcome {
 
@@ -65,9 +65,9 @@ public sealed interface ChargeOutcome {
   }
 
   /**
-   * The provider or the bank refused. Nothing was charged.
+   * O provedor ou o banco recusou. Nada foi cobrado.
    *
-   * @param reference the refused charge, when the provider made one to refuse it
+   * @param reference a cobrança recusada, quando o provedor criou uma para recusá-la
    */
   record Declined(Optional<ProviderReference> reference) implements ChargeOutcome {
 
@@ -77,14 +77,14 @@ public sealed interface ChargeOutcome {
   }
 
   /**
-   * It is proven that the provider made no charge: the request never left, or was refused before
-   * being processed. Never used for a guess: see {@link Unknown}.
+   * Está provado que o provedor não criou cobrança: o pedido nem saiu, ou foi recusado antes de ser
+   * processado. Nunca é usado para um palpite: veja {@link Unknown}.
    */
   record NotCreated() implements ChargeOutcome {}
 
   /**
-   * Nobody here knows whether the charge exists: the answer did not come in time, was lost, or
-   * could not be understood. It may have been made, and a card may even have been charged.
+   * Ninguém aqui sabe se a cobrança existe: a resposta não veio a tempo, se perdeu ou não pôde ser
+   * entendida. Ela pode ter sido criada, e um cartão pode até ter sido cobrado.
    */
   record Unknown() implements ChargeOutcome {}
 }

@@ -4,15 +4,15 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * The identifier that the provider gave to a charge: the only one it can be asked about, since the
- * provider has no query by our own reference (ADR-007, section 3).
+ * O identificador que o provedor deu a uma cobrança: o único com que se pode perguntar sobre ela,
+ * já que o provedor não tem consulta pela nossa referência (ADR-007, seção 3).
  *
- * <p>Opaque: which of the identifiers of a provider it is, and what it looks like, is decided by
- * the adapter. The alphabet and the length are checked because the value comes from outside and
- * ends up in the path of a request, in a log and in a runbook command, where a slash, a line break
- * or a space would change the meaning of what surrounds it.
+ * <p>É opaco: qual dos identificadores de um provedor ele é, e como se parece, é o adaptador que
+ * decide. O alfabeto e o tamanho são conferidos porque o valor vem de fora e vai parar no caminho
+ * de uma requisição, num log e num comando de runbook, onde uma barra, uma quebra de linha ou um
+ * espaço mudaria o sentido do que está em volta.
  *
- * @param value 1 to 64 letters, digits, hyphens or underscores
+ * @param value de 1 a 64 letras, dígitos, hífens ou sublinhados
  */
 public record ProviderReference(String value) {
 
@@ -21,7 +21,7 @@ public record ProviderReference(String value) {
   public ProviderReference {
     Objects.requireNonNull(value, "value");
     if (!SHAPE.matcher(value).matches()) {
-      // The value is not repeated: it is outside data that failed the check.
+      // O valor não é repetido: é um dado de fora que não passou na conferência.
       throw new IllegalArgumentException("Not the identifier of a charge at the provider");
     }
   }

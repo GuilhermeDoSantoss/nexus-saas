@@ -11,35 +11,38 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * A charge of the simulated provider, written whole in its own reference: how it ends, how much, of
- * which payment and until when.
+ * Uma cobrança do provedor simulado, escrita inteira na própria referência: como ela termina,
+ * quanto é, de qual pagamento e até quando.
  *
- * <p>Why there is no list of charges in memory: the payment outlives the process, and after a
- * restart a list would have forgotten the charges that open payments are waiting for. Written in
- * the reference, a charge is the same for every instance and forever, and asking twice for the same
- * payment gives the same charge without any lock.
+ * <p>Por que não há uma lista de cobranças em memória: o pagamento vive mais que o processo, e
+ * depois de um reinício a lista teria esquecido as cobranças que os pagamentos em aberto esperam.
+ * Escrita na referência, a cobrança é a mesma para toda instância e para sempre, e pedir duas vezes
+ * para o mesmo pagamento dá a mesma cobrança sem nenhum lock.
  *
- * <p>The form is {@code SIM-<ending>-<cents>-<deadline in seconds>-<payment without hyphens>}, at
- * most 64 characters, which is what a reference may have. A card has no deadline and writes zero.
+ * <p>A forma é {@code SIM-<fim>-<centavos>-<validade em segundos>-<pagamento sem hífens>}, com no
+ * máximo 64 caracteres, que é o que uma referência pode ter. Um cartão não tem validade e escreve
+ * zero.
  *
- * @param ending how it ends, for whoever asks about it later
- * @param payment the payment of ours that it charges
- * @param amount how much it charges
- * @param deadline until when it can be paid; empty for a card
+ * @param ending como ela termina, para quem perguntar depois
+ * @param payment o pagamento nosso que ela cobra
+ * @param amount quanto ela cobra
+ * @param deadline até quando pode ser paga; vazio para um cartão
  */
 record SimulatedCharge(Ending ending, PaymentId payment, Money amount, Optional<Instant> deadline) {
 
-  /** How a charge of the simulated provider ends. Four letters each: the reference is short. */
+  /**
+   * Como uma cobrança do provedor simulado termina. Quatro letras cada um: a referência é curta.
+   */
   enum Ending {
-    /** Shown as paid from the first time that somebody asks. */
+    /** Aparece como paga desde a primeira vez que alguém pergunta. */
     PAID,
-    /** Refused. */
+    /** Recusada. */
     DENY,
-    /** Nobody pays it. */
+    /** Ninguém a paga. */
     OPEN,
-    /** Canceled at the provider. */
+    /** Cancelada no provedor. */
     VOID,
-    /** In a status that this platform does not know. */
+    /** Num status que esta plataforma não conhece. */
     ODDS
   }
 
@@ -51,7 +54,7 @@ record SimulatedCharge(Ending ending, PaymentId payment, Money amount, Optional<
         ending,
         payment.id(),
         payment.terms().price(),
-        // Whole seconds, as the real contract writes a deadline.
+        // Segundos inteiros, como o contrato de verdade escreve uma validade.
         payment.expiresAt().map(instant -> Instant.ofEpochSecond(instant.getEpochSecond())));
   }
 
@@ -65,7 +68,7 @@ record SimulatedCharge(Ending ending, PaymentId payment, Money amount, Optional<
                 payment.toString().replace("-", "")));
   }
 
-  /** The charge that the reference names, or empty when it is not one of this provider. */
+  /** A cobrança que a referência nomeia, ou vazio quando ela não é deste provedor. */
   static Optional<SimulatedCharge> parse(ProviderReference reference) {
     Matcher parts = REFERENCE.matcher(reference.value());
     if (!parts.matches()) {
@@ -84,7 +87,7 @@ record SimulatedCharge(Ending ending, PaymentId payment, Money amount, Optional<
               Money.brl(Long.parseLong(parts.group(2))),
               deadline == 0 ? Optional.empty() : Optional.of(Instant.ofEpochSecond(deadline))));
     } catch (IllegalArgumentException notOurs) {
-      // An ending that does not exist, or an identifier that no payment could have.
+      // Um fim que não existe, ou um identificador que nenhum pagamento poderia ter.
       return Optional.empty();
     }
   }

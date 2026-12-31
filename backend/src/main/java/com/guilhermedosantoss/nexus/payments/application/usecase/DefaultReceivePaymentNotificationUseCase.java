@@ -14,35 +14,36 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Default {@link ReceivePaymentNotificationUseCase}: find the payment, write the charge down, and
- * bring its next check forward, the last two in one short transaction.
+ * Implementação padrão de {@link ReceivePaymentNotificationUseCase}: acha o pagamento, anota a
+ * cobrança e adianta a próxima consulta dele, as duas últimas numa transação curta só.
  *
- * <p><b>Why the provider is not asked right here.</b> Its answer can take seconds, how long the
- * sender of a notification waits is not published, and a burst of messages would become a burst of
- * questions. The notification would also need its own answer to every failure that the
- * reconciliation already handles: a provider out of reach, two workers with the same payment, an
- * application that stops halfway. So it only says that there is something to ask, and there is one
- * place that asks.
+ * <p><b>Por que o provedor não é perguntado aqui mesmo.</b> A resposta dele pode levar segundos,
+ * quanto tempo quem envia uma notificação espera não é publicado, e uma rajada de mensagens viraria
+ * uma rajada de perguntas. A notificação também precisaria de uma resposta própria para cada falha
+ * que a reconciliação já trata: um provedor fora de alcance, dois workers com o mesmo pagamento,
+ * uma aplicação que para no meio. Por isso ela só diz que há o que perguntar, e um lugar só
+ * pergunta.
  *
- * <p><b>How the payment is found.</b> By the charge, which is how the platform wrote the
- * association down. When no payment has that charge, by our own identifier: the answer that brought
- * the charge was lost, or has not arrived yet, and this message is the only automatic way to it
- * (ADR-007, section 3). Which one it was changes nothing afterwards: a charge that the payment does
- * not know is only tied to it if the provider, when asked, shows it as belonging to that payment.
+ * <p><b>Como o pagamento é achado.</b> Pela cobrança, que é como a plataforma anotou a ligação.
+ * Quando nenhum pagamento tem aquela cobrança, pelo nosso próprio identificador: a resposta que
+ * trouxe a cobrança se perdeu, ou ainda não chegou, e esta mensagem é o único caminho automático
+ * até ela (ADR-007, seção 3). Qual dos dois foi não muda nada depois: uma cobrança que o pagamento
+ * não conhece só é ligada a ele se o provedor, perguntado, a mostrar como daquele pagamento.
  */
 public final class DefaultReceivePaymentNotificationUseCase
     implements ReceivePaymentNotificationUseCase {
 
   /**
-   * The shortest pause between two questions about one payment. The provider announces each change
-   * of a charge, so two messages a second apart are common, and one question answers both.
+   * A menor pausa entre duas perguntas sobre um pagamento. O provedor anuncia cada mudança de uma
+   * cobrança, então duas mensagens com um segundo de diferença são comuns, e uma pergunta responde
+   * às duas.
    */
   static final Duration PAUSE = Duration.ofSeconds(15);
 
   /**
-   * How many charges of one payment may wait for an answer. A payment has one charge, or two when
-   * its creation was repeated and the provider made both. Each one that waits is a question in
-   * every check of the payment, and holds the payments behind it.
+   * Quantas cobranças de um pagamento podem esperar resposta. Um pagamento tem uma cobrança, ou
+   * duas quando a criação foi repetida e o provedor fez as duas. Cada uma que espera é uma pergunta
+   * em toda consulta do pagamento, e segura os pagamentos atrás dele.
    */
   static final int MOST_WAITING_CHARGES = 5;
 
@@ -53,7 +54,7 @@ public final class DefaultReceivePaymentNotificationUseCase
   private final TenantTransactionRunner transactions;
 
   /**
-   * @param provider the provider that sends the notifications: only payments made with it are found
+   * @param provider o provedor que envia as notificações: só são achados pagamentos feitos com ele
    */
   public DefaultReceivePaymentNotificationUseCase(
       PaymentProvider provider,
@@ -83,8 +84,8 @@ public final class DefaultReceivePaymentNotificationUseCase
   }
 
   /**
-   * The charge first and the check after it. A worker that took the check before this commits does
-   * not see the charge, and finds the check brought forward when it is done.
+   * A cobrança primeiro, e a consulta depois. Um worker que pegou a consulta antes de isto ser
+   * confirmado não vê a cobrança, e acha a consulta adiantada quando termina.
    */
   private NotificationOutcome writeDown(DuePayment payment, PaymentNotification notification) {
     TenantContext context = access.contextOf(payment.tenantId());

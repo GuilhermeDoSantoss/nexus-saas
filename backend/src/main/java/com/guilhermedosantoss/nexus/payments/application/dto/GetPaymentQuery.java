@@ -5,10 +5,10 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import java.util.Objects;
 
 /**
- * A request to read one payment of the organization.
+ * Um pedido para ler um pagamento da organização.
  *
- * @param access the resolved access of whoever asks
- * @param paymentId which payment
+ * @param access o acesso já resolvido de quem pede
+ * @param paymentId qual pagamento
  */
 public record GetPaymentQuery(TenantAccess access, PaymentId paymentId) {
 

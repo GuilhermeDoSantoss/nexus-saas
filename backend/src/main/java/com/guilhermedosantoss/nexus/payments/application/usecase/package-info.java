@@ -1,6 +1,6 @@
 /**
- * Use cases of the {@code payments} module. They authorize, coordinate the transactions around the
- * call to the provider and record the audit events; what a payment may become is decided by the
- * domain.
+ * Casos de uso do módulo {@code payments}. Eles autorizam, coordenam as transações em volta da
+ * chamada ao provedor e registram os eventos de auditoria; o que um pagamento pode virar é o
+ * domínio que decide.
  */
 package com.guilhermedosantoss.nexus.payments.application.usecase;

@@ -6,16 +6,16 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * What the platform takes from a notification of the payment provider ({@code PAY-05}): which
- * charge to ask about, and nothing else.
+ * O que a plataforma aproveita de uma notificação do provedor de pagamento ({@code PAY-05}): sobre
+ * qual cobrança perguntar, e mais nada.
  *
- * <p>What is missing is on purpose. The status and the amount that the message brings are not
- * evidence (ADR-007, section 6), the data of the payer has no use here ({@code GOV-19}), and there
- * is no organization in it, because the message could name any ({@code FR-PAY-14}).
+ * <p>O que falta é de propósito. O status e o valor que a mensagem traz não são evidência (ADR-007,
+ * seção 6), os dados de quem paga não têm uso aqui ({@code GOV-19}), e não há organização nela,
+ * porque a mensagem poderia citar qualquer uma ({@code FR-PAY-14}).
  *
- * @param charge the charge, as the provider names it
- * @param payment our own identifier, as the provider returned it; empty when the message brings
- *     none, or something that this platform could not have sent
+ * @param charge a cobrança, como o provedor a chama
+ * @param payment o nosso identificador, como o provedor o devolveu; vazio quando a mensagem não
+ * traz nenhum, ou traz algo que esta plataforma não poderia ter enviado
  */
 public record PaymentNotification(ProviderReference charge, Optional<PaymentId> payment) {
 

@@ -1,33 +1,33 @@
 package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 
 /**
- * What the simulated provider does with every charge it is asked for ({@code PAY-03}). One scenario
- * for the whole environment, chosen by configuration: the price is fixed by the catalog, so the
- * amount cannot choose the result, as it does in the sandbox of a real provider.
+ * O que o provedor simulado faz com toda cobrança que lhe pedem ({@code PAY-03}). Um cenário para o
+ * ambiente inteiro, escolhido por configuração: o preço é fixado pelo catálogo, então o valor não
+ * pode escolher o resultado, como faz no sandbox de um provedor de verdade.
  */
 public enum SimulatedScenario {
 
-  /** The charge is accepted, and shown as paid when somebody asks about it. */
+  /** A cobrança é aceita, e aparece como paga quando alguém pergunta sobre ela. */
   APPROVED,
 
-  /** The charge is refused at once. */
+  /** A cobrança é recusada na hora. */
   DECLINED,
 
   /**
-   * Nobody pays. A Pix waits until its deadline and is then closed by the provider, which is how it
-   * expires here; a card stays under analysis.
+   * Ninguém paga. Um Pix espera até a validade e então é encerrado pelo provedor, que é como ele
+   * expira aqui; um cartão continua em análise.
    */
   PENDING,
 
-  /** The charge is accepted and then canceled at the provider, before any payment. */
+  /** A cobrança é aceita e depois cancelada no provedor, antes de qualquer pagamento. */
   CANCELED,
 
-  /** The provider answers with a status that this platform does not know. */
+  /** O provedor responde com um status que esta plataforma não conhece. */
   UNRECOGNIZED,
 
-  /** The answer never comes, and nobody here knows whether the charge was made. */
+  /** A resposta nunca chega, e ninguém aqui sabe se a cobrança foi criada. */
   TIMEOUT,
 
-  /** The provider cannot be reached, so it is certain that no charge was made. */
+  /** Não se consegue falar com o provedor, então é certo que nenhuma cobrança foi criada. */
   UNAVAILABLE
 }

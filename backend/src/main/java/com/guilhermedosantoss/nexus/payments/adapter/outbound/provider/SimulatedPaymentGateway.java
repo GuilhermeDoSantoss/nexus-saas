@@ -15,17 +15,18 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The provider of development and of the automated tests ({@code PAY-03}, ADR-007): deterministic,
- * without network and without money. It proves how this platform reacts to each thing that a
- * provider can do; <strong>it proves nothing about PagBank</strong>, whose contract is verified in
- * its own sandbox.
+ * O provedor do desenvolvimento e dos testes automatizados ({@code PAY-03}, ADR-007):
+ * determinístico, sem rede e sem dinheiro. Ele prova como esta plataforma reage a cada coisa que um
+ * provedor pode fazer; <strong>não prova nada sobre o PagBank</strong>, cujo contrato é conferido
+ * no sandbox dele.
  *
- * <p><b>It approves charges that nobody paid</b>, so it can never run where customers are. The
- * configuration that creates it refuses to start the application at a public address ({@code
- * PaymentsConfiguration}), and every payment it answers for is stored as {@code SIMULATED}.
+ * <p><b>Ele aprova cobranças que ninguém pagou</b>, então nunca pode rodar onde há clientes. A
+ * configuração que o cria se recusa a subir a aplicação num endereço público ({@code
+ * PaymentsConfiguration}), e todo pagamento pelo qual ele responde fica gravado como {@code
+ * SIMULATED}.
  *
- * <p>The answer is a function of the payment, of the scenario and of the clock. There is no state,
- * so concurrent calls for the same payment are the same charge.
+ * <p>A resposta é uma função do pagamento, do cenário e do relógio. Não há estado, então chamadas
+ * simultâneas para o mesmo pagamento são a mesma cobrança.
  */
 public final class SimulatedPaymentGateway implements PaymentGateway {
 
@@ -59,7 +60,7 @@ public final class SimulatedPaymentGateway implements PaymentGateway {
     };
   }
 
-  /** A Pix waits for the payer; a card is only known after somebody asks. */
+  /** Um Pix espera quem vai pagar; um cartão só é conhecido depois que alguém pergunta. */
   private static ChargeOutcome accepted(SimulatedCharge charge) {
     ProviderReference reference = charge.reference();
     return charge
@@ -69,7 +70,10 @@ public final class SimulatedPaymentGateway implements PaymentGateway {
         .orElseGet(() -> new ChargeOutcome.InProgress(reference));
   }
 
-  /** Deliberately not a Pix code: a bank application refuses to read it, so nobody can pay it. */
+  /**
+   * De propósito, não é um código Pix: o aplicativo do banco se recusa a lê-lo, e ninguém consegue
+   * pagá-lo.
+   */
   private static PixCode pixCode(ProviderReference reference) {
     return new PixCode("PIX SIMULADO - SEM VALOR - " + reference.value());
   }

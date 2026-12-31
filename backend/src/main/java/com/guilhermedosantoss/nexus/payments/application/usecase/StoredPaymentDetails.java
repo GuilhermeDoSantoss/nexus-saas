@@ -4,7 +4,7 @@ import com.guilhermedosantoss.nexus.payments.application.dto.PaymentDetails;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore.StoredPayment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 
-/** The one place that decides which part of a stored payment leaves the module. */
+/** O único lugar que decide que parte de um pagamento gravado sai do módulo. */
 final class StoredPaymentDetails {
 
   private StoredPaymentDetails() {}

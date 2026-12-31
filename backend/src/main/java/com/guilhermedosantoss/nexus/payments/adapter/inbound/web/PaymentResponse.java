@@ -5,24 +5,23 @@ import com.guilhermedosantoss.nexus.payments.domain.payment.PixCode;
 import java.time.Instant;
 
 /**
- * A payment as an OWNER of its organization sees it. There is no reference of the provider, because
- * nobody outside the platform needs it, and nothing of the payer or of a card, because none of it
- * is stored.
+ * Um pagamento como o OWNER da organização o vê. Não há referência do provedor, porque ninguém fora
+ * da plataforma precisa dela, nem nada de quem paga ou de um cartão, porque nada disso é guardado.
  *
- * @param id the server-generated identifier
- * @param plan the plan being bought
- * @param method how it is paid
- * @param status where the payment is; {@code CREATED} and {@code PROCESSING} are waiting for the
- *     provider, {@code AWAITING_PAYMENT} for the payer
- * @param amountCents how much, in whole cents
- * @param currency the currency of the amount, ISO 4217
- * @param periodDays how many days it buys, counted from the confirmation
- * @param pixCode the text to paste in the bank application, which is also what the QR code says;
- *     {@code null} for a card, and after the payment has an outcome; it no longer pays after {@code
- *     expiresAt}
- * @param expiresAt until when the Pix can be paid, ISO 8601 in UTC; {@code null} for a card
- * @param confirmedAt when the money was confirmed, ISO 8601 in UTC; {@code null} until then
- * @param createdAt the database's time of the creation, ISO 8601 in UTC
+ * @param id o identificador gerado pelo servidor
+ * @param plan o plano que está sendo comprado
+ * @param method como é pago
+ * @param status onde o pagamento está; {@code CREATED} e {@code PROCESSING} esperam o provedor,
+ * {@code AWAITING_PAYMENT} espera quem vai pagar
+ * @param amountCents quanto, em centavos inteiros
+ * @param currency a moeda do valor, ISO 4217
+ * @param periodDays quantos dias ele compra, contados da confirmação
+ * @param pixCode o texto para colar no aplicativo do banco, que é também o que o QR code diz;
+ * {@code null} para um cartão, e depois de o pagamento ter um desfecho; não paga mais depois de
+ * {@code expiresAt}
+ * @param expiresAt até quando o Pix pode ser pago, ISO 8601 em UTC; {@code null} para um cartão
+ * @param confirmedAt quando o dinheiro foi confirmado, ISO 8601 em UTC; {@code null} até lá
+ * @param createdAt a hora da criação, pelo relógio do banco, ISO 8601 em UTC
  */
 public record PaymentResponse(
     String id,
@@ -52,7 +51,7 @@ public record PaymentResponse(
         payment.createdAt().toString());
   }
 
-  /** Whoever has the code can pay with it, so it does not reach a log line. */
+  /** Quem tem o código pode pagar com ele, então ele não chega a uma linha de log. */
   @Override
   public String toString() {
     return "PaymentResponse[id=%s, method=%s, status=%s]".formatted(id, method, status);

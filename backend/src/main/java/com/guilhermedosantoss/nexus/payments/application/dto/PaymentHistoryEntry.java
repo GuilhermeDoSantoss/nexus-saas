@@ -11,33 +11,33 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A payment in the history of its organization ({@code PAY-10}, FR-PAY-11): what was bought, how,
- * for how much, when and how it ended, with what happened to its money afterwards.
+ * Um pagamento no histórico da organização ({@code PAY-10}, FR-PAY-11): o que foi comprado, como,
+ * por quanto, quando e como terminou, com o que aconteceu ao dinheiro depois.
  *
- * <p><b>Why the status is not enough.</b> The outcome of a payment is final, and money does not
- * always respect it. A Pix paid after its deadline stays {@code EXPIRED}; a payment that was
- * returned, or that was confirmed with another period in force and started none, stays {@code
- * CONFIRMED}. {@code divergences} and {@code reversals} say so. Both are empty for almost every
- * payment.
+ * <p><b>Por que o status não basta.</b> O desfecho de um pagamento é definitivo, e o dinheiro nem
+ * sempre o respeita. Um Pix pago depois da validade continua {@code EXPIRED}; um pagamento que foi
+ * devolvido, ou que foi confirmado com outro período em vigor e não começou nenhum, continua {@code
+ * CONFIRMED}. {@code divergences} e {@code reversals} dizem isso. Os dois são vazios em quase todo
+ * pagamento.
  *
- * <p><b>What it leaves out.</b> The code of a Pix, which pays: whoever wants to go on with an open
- * payment reads that one payment ({@link PaymentDetails}). The reference at the provider, who asked
- * for the payment, the idempotency key, and the operator and the request behind a treatment, which
- * only the platform needs. Nothing of a payer or of a card is stored to begin with ({@code
- * GOV-19}).
+ * <p><b>O que fica de fora.</b> O código de um Pix, com que se paga: quem quer continuar um
+ * pagamento em aberto lê aquele pagamento ({@link PaymentDetails}). A referência no provedor, quem
+ * pediu o pagamento, a chave de idempotência, e o operador e o chamado de um tratamento, de que só
+ * a plataforma precisa. Nada de quem paga ou de um cartão chega a ser guardado ({@code GOV-19}).
  *
- * @param id our identifier, the one that the payment is read by
- * @param plan what was bought
- * @param method how it is paid
- * @param status where the payment is
- * @param price how much, as the catalog said when it was created
- * @param periodDays how many days were on sale; whether they started is not for this number to say
- * @param expiresAt until when a Pix can or could be paid; empty for a card
- * @param confirmedAt when the money was confirmed; empty when it was not
- * @param createdAt when it was created
- * @param divergences money that arrived for this payment and bought nothing, the oldest first
- * @param reversals money of the period that this payment bought and that went back, the oldest
- *     first
+ * @param id o nosso identificador, aquele pelo qual o pagamento é lido
+ * @param plan o que foi comprado
+ * @param method como é pago
+ * @param status onde o pagamento está
+ * @param price quanto, como o catálogo dizia quando ele foi criado
+ * @param periodDays quantos dias estavam à venda; se eles começaram não é este número que diz
+ * @param expiresAt até quando um Pix pode ou podia ser pago; vazio para um cartão
+ * @param confirmedAt quando o dinheiro foi confirmado; vazio quando não foi
+ * @param createdAt quando ele foi criado
+ * @param divergences dinheiro que chegou para este pagamento e não comprou nada, o mais antigo
+ * primeiro
+ * @param reversals dinheiro do período que este pagamento comprou e que voltou, o mais antigo
+ * primeiro
  */
 public record PaymentHistoryEntry(
     PaymentId id,
@@ -65,7 +65,10 @@ public record PaymentHistoryEntry(
     reversals = List.copyOf(Objects.requireNonNull(reversals, "reversals"));
   }
 
-  /** This payment with what happened to its money, which is read after the page is known. */
+  /**
+   * Este pagamento com o que aconteceu ao dinheiro dele, que é lido depois de a página ser
+   * conhecida.
+   */
   public PaymentHistoryEntry with(List<DivergentMoney> divergences, List<Reversal> reversals) {
     return new PaymentHistoryEntry(
         id,
@@ -81,7 +84,7 @@ public record PaymentHistoryEntry(
         reversals);
   }
 
-  /** Where the page after this payment starts. */
+  /** Onde começa a página depois deste pagamento. */
   public PaymentCursor position() {
     return new PaymentCursor(createdAt, id);
   }

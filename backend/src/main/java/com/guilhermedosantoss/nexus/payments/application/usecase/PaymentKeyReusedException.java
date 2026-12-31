@@ -5,15 +5,15 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The key already started another purchase in this organization, of another plan or with another
- * method. Answering with that payment would tell the client that what it has just asked for was
- * done. Answered as {@code 409}; nothing was charged.
+ * A chave já começou outra compra nesta organização, de outro plano ou com outro meio. Responder
+ * com aquele pagamento diria ao cliente que o que ele acabou de pedir foi feito. Respondida como
+ * {@code 409}; nada foi cobrado.
  */
 public final class PaymentKeyReusedException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("payment.idempotency_key_reused");
 
   public PaymentKeyReusedException() {

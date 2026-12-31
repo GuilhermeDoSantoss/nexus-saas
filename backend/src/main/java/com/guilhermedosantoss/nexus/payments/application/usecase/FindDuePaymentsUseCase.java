@@ -5,11 +5,13 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.NullaryUseCase;
 import java.util.List;
 
 /**
- * Which payments, of any organization, are due to be asked about at the provider ({@code PAY-06}).
+ * Quais pagamentos, de qualquer organização, estão na hora de ser perguntados ao provedor ({@code
+ * PAY-06}).
  *
- * <p>A few at a time, the longest wait first. It only finds them: {@link ReconcilePaymentUseCase}
- * takes each one, and is what decides whether it is still due.
+ * <p>Poucos por vez, o que espera há mais tempo primeiro. Ele só os acha: {@link
+ * ReconcilePaymentUseCase} pega cada um, e é quem decide se ainda está na hora.
  *
- * <p>For the platform's own routine. It answers across organizations, so no request reaches it.
+ * <p>É para a rotina da própria plataforma. Responde por todas as organizações, então nenhuma
+ * requisição chega a ele.
  */
 public interface FindDuePaymentsUseCase extends NullaryUseCase<List<DuePayment>> {}

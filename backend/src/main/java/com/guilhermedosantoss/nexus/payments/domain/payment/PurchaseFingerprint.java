@@ -4,18 +4,18 @@ import com.guilhermedosantoss.nexus.shared.domain.idempotency.RequestFingerprint
 import java.util.Objects;
 
 /**
- * The canonical form of a request to buy a plan: the plan and the payment method, which is all that
- * a person decides.
+ * A forma canônica de um pedido para comprar um plano: o plano e o meio de pagamento, que é tudo o
+ * que uma pessoa decide.
  *
- * <p><b>What is left out, on purpose.</b> The data of the payer (document, name, protected card): a
- * hash of a personal document is found by trying them all, so storing one would be storing the
- * document (ADR-007, section 10). A repetition of the same attempt with a corrected document is
- * therefore the same request, and gets the payment that already exists; a new attempt sends a new
- * key. The price is left out too: it comes from the catalog, and a request repeated after the
- * catalog changed is still the same request.
+ * <p><b>O que fica de fora, de propósito.</b> Os dados de quem paga (documento, nome, cartão
+ * protegido): o hash de um documento pessoal é achado tentando todos, então guardar um seria
+ * guardar o documento (ADR-007, seção 10). Repetir a mesma tentativa com um documento corrigido é,
+ * portanto, o mesmo pedido, e recebe o pagamento que já existe; uma tentativa nova envia uma chave
+ * nova. O preço também fica de fora: ele vem do catálogo, e um pedido repetido depois de o catálogo
+ * mudar continua sendo o mesmo.
  *
- * <p>Changing the form changes the hash of every request already stored: a client that repeats one
- * of them would be told that it reused its key.
+ * <p>Mudar a forma muda o hash de todo pedido já gravado: um cliente que repetisse um deles ouviria
+ * que reusou a chave.
  */
 public final class PurchaseFingerprint {
 
@@ -23,7 +23,7 @@ public final class PurchaseFingerprint {
 
   private PurchaseFingerprint() {}
 
-  /** The fingerprint of buying this plan with this method. */
+  /** A impressão de comprar este plano com este meio. */
   public static RequestFingerprint of(PaidPlan plan, PaymentMethod method) {
     Objects.requireNonNull(plan, "plan");
     Objects.requireNonNull(method, "method");

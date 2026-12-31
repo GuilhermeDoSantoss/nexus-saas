@@ -4,19 +4,21 @@ import com.guilhermedosantoss.nexus.payments.domain.payment.Settlement;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 
 /**
- * Record of the money that the provider received and that does not fit its payment ({@code
- * payment_divergences}, {@code GOV-39}). Append-only: a divergence is never changed nor removed.
+ * Registro do dinheiro que o provedor recebeu e que não serve ao pagamento dele ({@code
+ * payment_divergences}, {@code GOV-39}). Só de acréscimo: uma divergência nunca é alterada nem
+ * removida.
  *
- * <p>Runs inside a tenant transaction of the payment's organization, the one that looked at the
- * payment, and fails outside one.
+ * <p>Roda dentro de uma transação da organização do pagamento, a mesma que olhou para ele, e falha
+ * fora de uma.
  */
 public interface PaymentDivergenceLog {
 
   /**
-   * Records the divergence, unless this money is already recorded for this payment. The provider
-   * shows the same money every time it is asked; the first record and its reason stay.
+   * Registra a divergência, a não ser que este dinheiro já esteja registrado para este pagamento. O
+   * provedor mostra o mesmo dinheiro toda vez que é perguntado; o primeiro registro e o motivo dele
+   * ficam.
    *
-   * @return whether it is new. Only a new one is audited and raises an alert
+   * @return se ela é nova. Só uma nova é auditada e gera alerta
    */
   boolean register(TenantId tenantId, Settlement.Divergent divergence);
 }

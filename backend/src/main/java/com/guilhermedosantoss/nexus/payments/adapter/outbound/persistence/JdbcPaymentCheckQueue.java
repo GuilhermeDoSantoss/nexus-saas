@@ -20,16 +20,16 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link PaymentCheckQueue} over {@code payment_checks}, as the runtime role.
+ * {@link PaymentCheckQueue} sobre {@code payment_checks}, como a role de runtime.
  *
- * <p>What is due is asked of the restricted function {@code lookup.payments_to_check} (ADR-013),
- * because the runtime role sees the rows of one organization at a time and the question is about
- * all of them. Everything else is done on the rows of one organization, in its transaction.
+ * <p>O que está na hora é perguntado à função restrita {@code lookup.payments_to_check} (ADR-013),
+ * porque a role de runtime vê as linhas de uma organização por vez, e a pergunta é sobre todas. O
+ * resto é feito nas linhas de uma organização, na transação dela.
  *
- * <p>A row is taken with {@code for update skip locked}: whoever finds it locked goes on to the
- * next payment instead of waiting for a worker that is doing the same thing. The condition on
- * {@code next_check_at} is evaluated again by the database on the locked row, so a check that
- * another worker has just moved is not taken a second time.
+ * <p>Uma linha é pega com {@code for update skip locked}: quem a acha trancada vai para o próximo
+ * pagamento, em vez de esperar um worker que está fazendo a mesma coisa. A condição sobre {@code
+ * next_check_at} é avaliada de novo pelo banco na linha trancada, então uma consulta que outro
+ * worker acabou de mover não é pega uma segunda vez.
  */
 @Component
 final class JdbcPaymentCheckQueue implements PaymentCheckQueue {
@@ -61,8 +61,8 @@ final class JdbcPaymentCheckQueue implements PaymentCheckQueue {
          and next_check_at <= clock_timestamp()
       """;
 
-  // A check whose time has come while the questions were being asked is left as it is: whoever
-  // wanted it sooner found it due already, and changed nothing that could be seen here.
+  // Uma consulta cuja hora chegou enquanto as perguntas eram feitas fica como está: quem a queria
+  // antes já a achou na hora, e não mudou nada que se pudesse ver aqui.
   private static final String FINISH =
       """
       update public.payment_checks
@@ -71,7 +71,8 @@ final class JdbcPaymentCheckQueue implements PaymentCheckQueue {
          and next_check_at = :scheduled and next_check_at > clock_timestamp()
       """;
 
-  // A null next_check_at compares as unknown, so a payment with nothing to find out stays that way.
+  // Um next_check_at nulo se compara como desconhecido, então um pagamento sem nada a descobrir
+  // continua assim.
   private static final String BRING_FORWARD =
       """
       with waiting as (
@@ -88,8 +89,8 @@ final class JdbcPaymentCheckQueue implements PaymentCheckQueue {
          and c.next_check_at > w.sooner
       """;
 
-  // Both functions ignore nulls: without a last check the time is now, and a payment that had
-  // nothing left to find out gets its next check back.
+  // As duas funções ignoram nulos: sem uma última consulta, a hora é agora, e um pagamento que não
+  // tinha mais nada a descobrir ganha a próxima consulta de volta.
   private static final String REOPEN =
       """
       update public.payment_checks
@@ -126,7 +127,7 @@ final class JdbcPaymentCheckQueue implements PaymentCheckQueue {
         .optional();
   }
 
-  /** The two columns are filled together, by a constraint of the table. */
+  /** As duas colunas são preenchidas juntas, por uma constraint da tabela. */
   private static Optional<LocatedCharge> located(ResultSet row) throws SQLException {
     String charge = row.getString("located_charge");
     return charge == null

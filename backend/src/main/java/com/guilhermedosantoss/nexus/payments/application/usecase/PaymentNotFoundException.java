@@ -5,15 +5,15 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * No payment of the organization of the route has this identifier. The same answer when it exists
- * in another organization (Row-Level Security hides it), so that nobody can find out which
- * identifiers exist. Answered as {@code 404}; the detail is constant.
+ * Nenhum pagamento da organização da rota tem este identificador. A resposta é a mesma quando ele
+ * existe em outra organização (o Row-Level Security o esconde), para ninguém conseguir descobrir
+ * quais identificadores existem. Respondida como {@code 404}; o detalhe é constante.
  */
 public final class PaymentNotFoundException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("payment.not_found");
 
   public PaymentNotFoundException() {

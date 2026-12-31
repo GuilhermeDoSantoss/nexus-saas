@@ -12,12 +12,12 @@ import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
 import java.util.Objects;
 
 /**
- * Default {@link ListPaymentsUseCase}: the permission first, before any connection is taken, then
- * the page in one read-only tenant transaction.
+ * Implementação padrão de {@link ListPaymentsUseCase}: a permissão primeiro, antes de pegar
+ * qualquer conexão, e depois a página, numa transação só de leitura da organização.
  *
- * <p><b>Listing asks nothing of the provider.</b> Reading one open payment brings its next check
- * forward, because somebody is waiting for that one ({@link DefaultGetPaymentUseCase}). Opening the
- * history does not say so, and a list that did would write on every page that is read.
+ * <p><b>Listar não pergunta nada ao provedor.</b> Ler um pagamento em aberto adianta a próxima
+ * consulta dele, porque alguém está esperando por aquele ({@link DefaultGetPaymentUseCase}). Abrir
+ * o histórico não diz isso, e uma lista que adiantasse escreveria a cada página lida.
  */
 public final class DefaultListPaymentsUseCase implements ListPaymentsUseCase {
 

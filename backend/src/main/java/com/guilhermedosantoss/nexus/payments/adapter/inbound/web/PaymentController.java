@@ -21,12 +21,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Thin controller of {@link PaymentAPI}: converts, delegates, translates. Authorization, price,
- * idempotency and the call to the provider are the use cases'.
+ * Controller fino da {@link PaymentAPI}: converte, delega, traduz. Autorização, preço, idempotência
+ * e a chamada ao provedor são dos casos de uso.
  *
- * <p>The status of the answer is about the result, not about whether the payment is new: a client
- * that repeats a request because it lost the answer must be told the same thing that it would have
- * been told the first time.
+ * <p>O status da resposta fala do resultado, e não de o pagamento ser novo: um cliente que repete
+ * uma requisição porque perdeu a resposta precisa ouvir o mesmo que teria ouvido na primeira vez.
  */
 @RestController
 class PaymentController implements PaymentAPI {

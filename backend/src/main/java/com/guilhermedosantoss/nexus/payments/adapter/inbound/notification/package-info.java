@@ -1,10 +1,9 @@
 /**
- * What the payment provider sends to the platform without having been asked ({@code PAY-05}). The
- * only place that knows the format of its messages and how they prove who sent them; past it there
- * are only the identifiers of a charge and of a payment.
+ * O que o provedor de pagamento envia à plataforma sem ter sido perguntado ({@code PAY-05}). É o
+ * único lugar que conhece o formato das mensagens dele e como elas provam quem as enviou; daqui
+ * para dentro só existem os identificadores de uma cobrança e de um pagamento.
  *
- * <p>Apart from the browser API of the module on purpose: these requests have no person, no session
- * and no organization, and a rule of the architecture lets only this package write a notification
- * down.
+ * <p>Fica separado da API do navegador de propósito: estas requisições não têm pessoa, sessão nem
+ * organização, e uma regra da arquitetura só deixa este pacote anotar uma notificação.
  */
 package com.guilhermedosantoss.nexus.payments.adapter.inbound.notification;

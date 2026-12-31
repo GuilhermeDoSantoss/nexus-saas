@@ -6,13 +6,13 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import java.util.Objects;
 
 /**
- * A request to buy a plan ({@code PAY-03}). It has no price, no currency and no period: whoever
- * asks chooses what and how to pay, never how much.
+ * Um pedido para comprar um plano ({@code PAY-03}). Não tem preço, moeda nem período: quem pede
+ * escolhe o que comprar e como pagar, e nunca quanto.
  *
- * @param access the resolved access of whoever asks
- * @param idempotencyKey the key of this attempt, as sent; validated by the use case
- * @param plan what to buy
- * @param method how it is paid
+ * @param access o acesso já resolvido de quem pede
+ * @param idempotencyKey a chave desta tentativa, como veio; quem a valida é o caso de uso
+ * @param plan o que comprar
+ * @param method como é pago
  */
 public record CreatePaymentCommand(
     TenantAccess access, String idempotencyKey, PaidPlan plan, PaymentMethod method) {
@@ -23,7 +23,7 @@ public record CreatePaymentCommand(
     Objects.requireNonNull(method, "method");
   }
 
-  /** The key is the client's secret for this attempt; it never reaches a log line. */
+  /** A chave é o segredo do cliente para esta tentativa; nunca chega a uma linha de log. */
   @Override
   public String toString() {
     return "CreatePaymentCommand[access=%s, idempotencyKey=<redacted>, plan=%s, method=%s]"

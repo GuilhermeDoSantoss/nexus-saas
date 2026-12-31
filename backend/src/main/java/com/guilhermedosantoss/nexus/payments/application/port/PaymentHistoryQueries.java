@@ -7,17 +7,18 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.List;
 
 /**
- * Reads the payment history ({@code PAY-10}), apart from {@link PaymentStore}: the store loads one
- * payment to decide about it, with its version and what identifies the charge, and none of that
- * belongs in a list. Runs inside the tenant transaction of {@code tenantId}; Row-Level Security
- * keeps every payment, divergence and treatment of another organization out of reach.
+ * Lê o histórico de pagamentos ({@code PAY-10}), separado de {@link PaymentStore}: aquela porta
+ * carrega um pagamento para decidir sobre ele, com a versão e o que identifica a cobrança, e nada
+ * disso cabe numa lista. Roda dentro da transação da organização {@code tenantId}; o Row-Level
+ * Security mantém fora de alcance todo pagamento, divergência e tratamento de outra.
  */
 public interface PaymentHistoryQueries {
 
   /**
-   * At most {@code page.rowsToRead()} payments of the organization, newest first, ties by
-   * identifier descending, strictly after {@code page.after()} when present, each with its
-   * divergences and reversals. The number of statements does not depend on the size of the page.
+   * No máximo {@code page.rowsToRead()} pagamentos da organização, os mais novos primeiro, com
+   * empate decidido pelo identificador em ordem decrescente, estritamente depois de {@code
+   * page.after()} quando presente, cada um com as divergências e as devoluções dele. O número de
+   * instruções não depende do tamanho da página.
    */
   List<PaymentHistoryEntry> page(TenantId tenantId, PageRequest<PaymentCursor> page);
 }

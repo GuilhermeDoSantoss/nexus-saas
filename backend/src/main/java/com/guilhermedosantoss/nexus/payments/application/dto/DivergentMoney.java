@@ -7,14 +7,15 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Money that the provider received and that bought nothing ({@code GOV-39}), as the organization is
- * told about it. It did not settle its payment, or it did and a period was already in force ({@link
- * DivergenceReason#DUPLICATE_PAYMENT}): that payment is confirmed and started no period.
+ * Dinheiro que o provedor recebeu e que não comprou nada ({@code GOV-39}), como a organização fica
+ * sabendo dele. Ele não quitou o pagamento, ou quitou com um período já em vigor ({@link
+ * DivergenceReason#DUPLICATE_PAYMENT}): aquele pagamento está confirmado e não começou período
+ * nenhum.
  *
- * @param reason why it bought nothing
- * @param received how much arrived, in the currency that the provider said
- * @param detectedAt when the platform found it, which can be later than when it was paid
- * @param treatment what a person did about it; empty while it waits for somebody
+ * @param reason por que não comprou nada
+ * @param received quanto chegou, na moeda que o provedor disse
+ * @param detectedAt quando a plataforma o achou, o que pode ser depois de ter sido pago
+ * @param treatment o que uma pessoa fez sobre ele; vazio enquanto espera alguém
  */
 public record DivergentMoney(
     DivergenceReason reason, Money received, Instant detectedAt, Optional<Treatment> treatment) {
@@ -26,17 +27,20 @@ public record DivergentMoney(
     Objects.requireNonNull(treatment, "treatment");
   }
 
-  /** What an operator of the platform stated after solving it. The platform moves no money. */
+  /**
+   * O que um operador da plataforma declarou depois de resolver. A plataforma não movimenta
+   * dinheiro.
+   */
   public enum Outcome {
-    /** The money was returned to the payer, at the provider. */
+    /** O dinheiro foi devolvido a quem pagou, no provedor. */
     MONEY_RETURNED,
-    /** There was none to return: for example, the provider had already returned it. */
+    /** Não havia o que devolver: por exemplo, o provedor já tinha devolvido. */
     NOTHING_TO_RETURN
   }
 
   /**
-   * The end of a divergence. By whom and under which request is of the platform's operation, and is
-   * not told here.
+   * O fim de uma divergência. Por quem e com qual chamado é da operação da plataforma, e não é
+   * contado aqui.
    */
   public record Treatment(Outcome outcome, Instant treatedAt) {
 

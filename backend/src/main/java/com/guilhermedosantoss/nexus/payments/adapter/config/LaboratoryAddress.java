@@ -5,18 +5,18 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * Whether an address can only be one of a laboratory: this same machine, or a name that no public
- * network resolves.
+ * Se um endereço só pode ser de um laboratório: esta mesma máquina, ou um nome que nenhuma rede
+ * pública resolve.
  *
- * <p>The question is about the public base URL of the application because that one cannot be wrong
- * where customers are: the browser login redirects to it, so an installation that claimed to be
- * {@code localhost} would let nobody in. A profile or a flag, on the other hand, can be copied to
- * production by mistake and nothing would fail.
+ * <p>A pergunta é sobre a URL pública da aplicação porque essa não pode estar errada onde há
+ * clientes: o login do navegador redireciona para ela, então uma instalação que dissesse ser {@code
+ * localhost} não deixaria ninguém entrar. Já um profile ou uma flag podem ser copiados para
+ * produção por engano, e nada falharia.
  */
 final class LaboratoryAddress {
 
-  // 127.0.0.0/8 written as four numbers. A name that only begins like it, such as
-  // 127.0.0.1.example.com, is not one.
+  // 127.0.0.0/8 escrito como quatro números. Um nome que só começa assim, como
+  // 127.0.0.1.example.com, não é um.
   private static final Pattern IPV4_LOOPBACK = Pattern.compile("127(\\.[0-9]{1,3}){3}");
 
   private LaboratoryAddress() {}
@@ -30,7 +30,7 @@ final class LaboratoryAddress {
     return name.equals("localhost")
         || name.equals("[::1]")
         || IPV4_LOOPBACK.matcher(name).matches()
-        // Reserved by RFC 2606 and RFC 6761: they never exist in the public name system.
+        // Reservados pelas RFC 2606 e RFC 6761: nunca existem no sistema público de nomes.
         || name.endsWith(".localhost")
         || name.endsWith(".test")
         || name.endsWith(".invalid");

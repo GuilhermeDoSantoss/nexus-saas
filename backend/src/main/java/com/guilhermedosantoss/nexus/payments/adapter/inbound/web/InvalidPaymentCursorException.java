@@ -5,15 +5,15 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The {@code cursor} is not one the API issued for the payment history of this organization ({@code
- * PAY-10}, FR-API-04): malformed, edited, of another list, or issued while listing another
- * organization. Constant detail; the rejected value is never echoed.
+ * O {@code cursor} não é um que a API emitiu para o histórico de pagamentos desta organização
+ * ({@code PAY-10}, FR-API-04): malformado, editado, de outra lista, ou emitido ao listar outra
+ * organização. O detalhe é constante; o valor recusado nunca é repetido.
  */
 final class InvalidPaymentCursorException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   static final ErrorCode CODE = ErrorCode.of("payment.invalid_cursor");
 
   InvalidPaymentCursorException() {

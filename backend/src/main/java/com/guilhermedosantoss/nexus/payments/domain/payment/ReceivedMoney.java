@@ -4,19 +4,20 @@ import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import java.util.Objects;
 
 /**
- * What the provider showed as received for one charge, when it was asked with our credentials.
+ * O que o provedor mostrou como recebido por uma cobrança, quando foi perguntado com as nossas
+ * credenciais.
  *
- * <p>This is the only evidence that settles a payment ({@link Payment#settle}). It is never built
- * from a notification, from the browser or from the answer to the creation of the charge: a
- * notification only says that it is time to ask.
+ * <p>É a única evidência que quita um pagamento ({@link Payment#settle}). Nunca é montada a partir
+ * de uma notificação, do navegador ou da resposta à criação da cobrança: uma notificação só diz que
+ * está na hora de perguntar.
  *
- * <p>It carries both ends of the link between a charge there and a payment here. Every charge costs
- * the same, so the amount would not tell one customer's money from another's.
+ * <p>Ela traz as duas pontas da ligação entre uma cobrança lá e um pagamento aqui. Toda cobrança
+ * custa o mesmo, então o valor não distinguiria o dinheiro de um cliente do de outro.
  *
- * @param payment our own identifier, as the provider shows it on the charge, and not as the caller
- *     already knew it
- * @param reference the charge the provider answered about
- * @param amount how much it shows as received, in the currency it says
+ * @param payment o nosso identificador, como o provedor o mostra na cobrança, e não como quem
+ * perguntou já o conhecia
+ * @param reference a cobrança sobre a qual o provedor respondeu
+ * @param amount quanto ele mostra como recebido, na moeda que ele diz
  */
 public record ReceivedMoney(PaymentId payment, ProviderReference reference, Money amount) {
 

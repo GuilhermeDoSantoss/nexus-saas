@@ -5,10 +5,11 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import java.util.Objects;
 
 /**
- * A page of the payment history of an organization ({@code PAY-10}).
+ * Uma página do histórico de pagamentos de uma organização ({@code PAY-10}).
  *
- * @param access the caller's resolved access; never built from client input
- * @param page the position and size, already bound to this organization by the edge
+ * @param access o acesso já resolvido de quem chama; nunca é montado a partir do que o cliente
+ * envia
+ * @param page a posição e o tamanho, já presos a esta organização pela borda
  */
 public record ListPaymentsQuery(TenantAccess access, PageRequest<PaymentCursor> page) {
 

@@ -1,5 +1,5 @@
 /**
- * Outbound ports of the {@code payments} module: what the use cases need from the database and from
- * the payment provider, stated without any type of either.
+ * Portas de saída do módulo {@code payments}: o que os casos de uso precisam do banco e do provedor
+ * de pagamento, dito sem nenhum tipo de um nem de outro.
  */
 package com.guilhermedosantoss.nexus.payments.application.port;

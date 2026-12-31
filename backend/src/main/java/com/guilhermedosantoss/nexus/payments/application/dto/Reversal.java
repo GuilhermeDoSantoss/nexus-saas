@@ -4,15 +4,15 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * The money of a payment that bought a period, and that went back to the payer. The payment stays
- * {@code CONFIRMED}, because it was, and its period is suspended if it is still running (ADR-012).
- * A payment can have one of each kind.
+ * O dinheiro de um pagamento que comprou um período, e que voltou a quem pagou. O pagamento
+ * continua {@code CONFIRMED}, porque foi, e o período dele é suspenso se ainda está correndo
+ * (ADR-012). Um pagamento pode ter um de cada tipo.
  *
- * <p>A payment that was confirmed with another period in force bought nothing, and the return of
- * its money is not here: it is what was done about its divergence ({@link DivergentMoney}).
+ * <p>Um pagamento confirmado com outro período em vigor não comprou nada, e a devolução do dinheiro
+ * dele não está aqui: é o que se fez sobre a divergência dele ({@link DivergentMoney}).
  *
- * @param kind which way it went back
- * @param recordedAt when an operator recorded it, which can be later than when it happened
+ * @param kind de que jeito ele voltou
+ * @param recordedAt quando um operador o registrou, o que pode ser depois de ter acontecido
  */
 public record Reversal(Kind kind, Instant recordedAt) {
 
@@ -22,14 +22,14 @@ public record Reversal(Kind kind, Instant recordedAt) {
   }
 
   /**
-   * Which way. The other acts that an operator records about a payment are not of this kind: what
-   * was done about a divergence is told with it, and finding the charge of a payment, or that there
-   * is none, moves no money.
+   * De que jeito. Os outros atos que um operador registra sobre um pagamento não são deste tipo: o
+   * que se fez sobre uma divergência é contado com ela, e achar a cobrança de um pagamento, ou que
+   * não há nenhuma, não movimenta dinheiro.
    */
   public enum Kind {
-    /** It was returned to the payer, at the provider. */
+    /** Foi devolvido a quem pagou, no provedor. */
     REFUND,
-    /** The payer disputed it through their bank. */
+    /** Quem pagou o contestou no próprio banco. */
     CHARGEBACK
   }
 }
