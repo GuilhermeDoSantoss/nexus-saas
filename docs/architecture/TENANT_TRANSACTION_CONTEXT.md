@@ -168,12 +168,22 @@ conexão, em que a requisição seguinte usa exatamente a conexão que acabou de
 | Comando SQL falha e a exceção se propaga | `DataAccessException` | Idem |
 | Comando SQL falha e o trabalho **engole** a exceção | `UnexpectedRollbackException` | Idem |
 | Falha no próprio commit (constraint adiada) | `DuplicateKeyException` | Idem |
+| Conexão perdida antes do `COMMIT` | A falha que interrompeu o trabalho (`503` na borda) | Nada persistido: o PostgreSQL desfaz a transação de uma conexão que cai |
+| Conexão perdida, ou muda, durante o `COMMIT` | `TransactionOutcomeUnknownException` (`500 platform.outcome_unknown` na borda) | **Não se sabe**: a gravação pode existir (`R-19`) |
+| Conexão perdida no fim de uma leitura | `DataAccessResourceFailureException` (`503`) | Não havia o que gravar |
 
 O terceiro caso merece destaque. O PostgreSQL aborta a transação no primeiro comando que falha
 e responde ao `COMMIT` seguinte com um rollback; o driver JDBC não reporta isso. Sem tratamento,
 o trabalho retornaria normalmente e o chamador receberia "sucesso" sem nada gravado. O runner
 consulta o estado da transação no driver antes de confirmar e transforma esse caso em falha.
 O comportamento foi observado primeiro como teste vermelho e só então corrigido.
+
+Os três últimos se distinguem por um ponto só: se o `COMMIT` chegou a ser pedido. O runner marca esse
+ponto, em vez de deduzi-lo da exceção, porque depois de perder a conexão o Spring entrega a falha do
+rollback, igual nos dois casos. Pedido o `COMMIT`, só a recusa do próprio banco prova que nada foi
+gravado: constraint (classe 23), conflito entre transações (classe 40, menos `40003`), transação já
+abortada (`25P02`) e cancelamento (`57014`). Todo o resto é dúvida, inclusive um `Error` do Java no meio
+da confirmação.
 
 ## 3. Transações aninhadas
 
@@ -242,7 +252,8 @@ outra transação para gravar o resultado (ADR-006, ADR-007).
   driver: uma mudança nela quebra a compilação, não o comportamento em silêncio.
 - **Exceções do Spring atravessam a porta.** `UnexpectedRollbackException` e as exceções de
   acesso a dados chegam ao use case sem que ele as referencie; a borda HTTP as trata como erro
-  interno ou dependência indisponível.
+  interno ou dependência indisponível. `TransactionOutcomeUnknownException` é da aplicação, e tem
+  resposta própria.
 - **Timeouts fora desta classe.** O `statement_timeout` (8 s) é padrão de sessão de toda conexão do
   pool de runtime, e o `lock_timeout` (5 s) é aplicado localmente pelos adapters com contenção
   esperada. Esta classe não aplica nenhum dos dois: o primeiro já vem com a conexão e o segundo só

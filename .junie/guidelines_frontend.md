@@ -150,6 +150,16 @@ frontend/
   de tentar novamente, só em leitura. Exceção: o `503 platform.dependency_unavailable` da
   aplicação pode ser repetido também em alteração, porque o contrato garante que nada foi
   alterado.
+- **Alteração sem resposta não é falha nem sucesso (`R-19`).** Com `ApiError.outcomeUnknown`, a tela
+  não diz que algo mudou nem que nada mudou, não envia de novo e mantém o que foi digitado. Lê o estado
+  real com prazo (`readRealState`) e conta o que ele mostra: num diálogo, por `findOutcome` de
+  `openChangeDialog`; numa edição com versão, `openEditDialog` já faz isso. O texto diz se repetir
+  aquela operação é seguro, e por quê; quando não é (criação sem chave de idempotência), a tela procura o
+  item antes de a pessoa decidir. "Até agora" acompanha toda leitura que não achou a mudança: o
+  pedido ainda pode estar a caminho. A dúvida não é esquecida no passo seguinte: uma recusa, um erro de
+  campo ou uma edição desfeita não a apagam; só um sucesso, uma prova pela leitura ou fechar o diálogo.
+  A leitura é comparada com o que foi enviado, e não com o que está no formulário, e a tela não
+  atribui a mudança a ninguém. Teste a sequência depois da dúvida, e não só a dúvida.
 - `ETag` recebido é guardado junto do recurso e devolvido em `If-Match` nas alterações, sem
   edição. Uma edição envia só os campos que a pessoa mudou (`changedFields`): o campo em que ela
   não mexeu nunca sobrescreve o que outra pessoa fez nele.

@@ -51,6 +51,7 @@ resolvedor de tenant ([resolução do tenant](TENANT_ACCESS_RESOLUTION.md)): sem
 | `404` | Membro inexistente nesta organização (só para quem administra) | `organization.member_not_found` |
 | `409` | Último OWNER; membership já revogada; papel do próprio chamador mudou durante a operação | `organization.last_owner`, `organization.membership_already_revoked`, `organization.membership_changed_concurrently` |
 | `503` | Banco indisponível, ou outra alteração segurou as linhas além de 5 s; nada mudou | `platform.dependency_unavailable` |
+| `500` | O banco não confirmou se a alteração foi gravada: conferir o papel ou a lista | `platform.outcome_unknown` |
 
 **Paginação.** Ordem estável por identidade; padrão de 50 itens, máximo de 100; `nextCursor` é
 opaco (Base64url) e nulo na última página. Um cursor só indica "depois de qual identidade" e é lido
@@ -250,8 +251,9 @@ backend. O que vale lembrar ao mexer em qualquer um dos dois lados:
   porque as regras são: a remoção desatribui **todas** as tarefas da pessoa, concluídas e de
   projetos arquivados inclusive; o papel de leitor, só as abertas de projetos ativos
   ([tarefas](TASKS.md), seção 4).
-- **Nenhuma repetição automática.** As rotas não aceitam chave de idempotência; uma alteração que
-  terminou sem resposta é relatada como não confirmada, e a lista é lida de novo.
+- **Nenhuma repetição automática.** As rotas não aceitam chave de idempotência. Quando a resposta de uma
+  alteração se perde, a tela lê o papel em vigor ou as listas e diz o que encontrou; repetir é seguro nas
+  duas operações ([resultado desconhecido](WEB_FRONTEND.md#resultado-desconhecido-r-19)).
 - **O diálogo de alteração de papel não pode ser deixado durante o pedido.** A resposta aparece
   nele e em nenhum outro lugar, e a alteração não pode ser chamada de volta; a espera é limitada
   pelo tempo máximo de todo pedido da interface.

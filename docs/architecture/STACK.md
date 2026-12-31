@@ -478,12 +478,20 @@ verificações embutidas foram as usadas localmente; CodeQL só roda no GitHub (
 
 ### 7.8 Timeouts do banco (`R-17`)
 
-Dois limites com papéis diferentes, aplicados em lugares diferentes:
+Três limites com papéis diferentes, aplicados em lugares diferentes:
 
 | Limite | Onde | Valor | O que corta | Resposta |
 |---|---|---|---|---|
 | `lock_timeout` | `set local` nos adapters com contenção esperada (reserva de quota, administração de membros, alteração e arquivamento de projeto, registro do fim de um período PRO) | 5 s | Só a **espera por um lock** | `55P03` → `CannotAcquireLockException` → `503` |
 | `statement_timeout` | Parâmetro de inicialização do pool de runtime (`spring.datasource.hikari.data-source-properties.options`), padrão de sessão de toda conexão do pool | 8 s (`NEXUS_DB_STATEMENT_TIMEOUT`) | **Qualquer instrução**, incluindo o tempo em que esperou lock | `57014` → `TransientDataAccessException` → `503` |
+| `socketTimeout` do driver | Propriedade do mesmo pool (`spring.datasource.hikari.data-source-properties.socketTimeout`), desde o `R-19` | 15 s (`NEXUS_DB_ANSWER_TIMEOUT_SECONDS`) | A **espera por uma resposta** que não vem: rede cortada, banco congelado | Conexão descartada. Antes do `COMMIT`, `503`; no `COMMIT`, `500 platform.outcome_unknown` |
+
+**Por que o terceiro.** Os dois primeiros são do banco: quem cancela é ele, e ele precisa estar
+alcançável para responder. Numa conexão que emudece, sem o limite do driver a requisição e uma vaga do
+pool ficam presas até o TCP desistir. O valor fica acima do `statement_timeout`, para que uma instrução
+lenta continue a ser cancelada pelo banco, com prova de que nada foi gravado, e abaixo dos 30 s que a
+interface espera. Quem aumentar o `statement_timeout` aumenta este junto. Prova:
+`TransactionOutcomeIntegrationTest`, com a conexão calada depois do `COMMIT`.
 
 **Por que padrão de sessão do pool, e não `set local` no executor de transação.** O limite vale
 para toda instrução da role de runtime, inclusive as que rodam fora do executor (lookups anteriores
@@ -538,9 +546,12 @@ aplicação espera algo externo (nenhuma chamada HTTP dentro de transação) e t
 de tempo total, se for preciso, é `idle_in_transaction_session_timeout` ou um limite no executor, a
 decidir com os pagamentos.
 
-**Fora do escopo:** `idle_in_transaction_session_timeout` não é necessário hoje, porque nenhuma
-transação da aplicação fica aberta à espera de algo externo (regra: nenhuma chamada HTTP dentro de
-transação).
+**Fora do escopo:** `idle_in_transaction_session_timeout` não está configurado. Nenhuma transação da
+aplicação fica aberta à espera de algo externo (regra: nenhuma chamada HTTP dentro de transação), mas a
+análise do `R-19` mostrou um caso que ele cobriria: se a rede cai antes de o `COMMIT` chegar, a sessão fica
+`idle in transaction` no banco, com os locks que tomou, até o PostgreSQL perceber a queda. O
+[runbook](../operations/runbooks/postgresql-connection-failure.md#alteração-em-dúvida) ensina a encontrá-la e
+a encerrá-la. Recomendação, pendente de decisão: 60 s, bem acima de qualquer transação da aplicação.
 
 ## 8. Ferramentas de documentação
 

@@ -30,7 +30,9 @@ Relacionados: [falha de readiness](readiness-failure.md) (como achar o component
 ## Impacto
 
 - Com o banco fora, nenhuma operação que dependa de dados funciona: as rotas de negócio respondem `503`
-  `platform.dependency_unavailable`. As páginas da interface continuam abrindo, sem dados. Um
+  `platform.dependency_unavailable`. Uma alteração que perdeu a conexão no instante do `COMMIT` responde
+  `500` `platform.outcome_unknown`: ela pode ter sido gravada ([alteração em
+  dúvida](#alteração-em-dúvida)). As páginas da interface continuam abrindo, sem dados. Um
   orquestrador que consulte a readiness tira a instância de rotação; o Compose local **não consulta**.
 - A autenticação não depende do banco: com o PostgreSQL parado, um token válido continuou sendo
   aceito em `/api/v1/**` (em 2026-12-20, `404 request.route_not_found`; hoje, sem o scope de uma
@@ -138,6 +140,56 @@ Na validação de 2026-12-20, nenhuma linha de `nexus_app` não era, sozinha, si
 de runtime só era criado no primeiro uso. Desde o GOV-36 a verificação do schema abre o pool
 durante a inicialização, então uma aplicação pronta já tem sessões de `nexus_app` (ver Causas
 prováveis).
+
+### Alteração em dúvida
+
+Quem recebeu `500 platform.outcome_unknown`, ou ficou sem resposta durante a queda, quer saber se a
+alteração valeu. A trilha de auditoria responde: o evento é gravado na mesma transação da alteração,
+então os dois existem ou nenhum existe. O `correlationId` está na resposta que a pessoa recebeu e no
+log:
+
+```bash
+docker compose logs app | grep -F "platform.outcome_unknown"
+```
+
+Com o banco de volta, como administrador, veja primeiro se a transação da pessoa ainda está aberta no
+servidor. O PostgreSQL pode levar minutos para perceber que a conexão caiu, e até lá a alteração não
+aparece na trilha:
+
+```bash
+docker compose exec -T postgres psql -X -U postgres -d nexus -P pager=off <<'SQL'
+select pid, state, date_trunc('second', xact_start) as aberta_desde, left(query, 60) as comando
+  from pg_stat_activity
+ where usename = 'nexus_app' and xact_start is not null
+ order by xact_start;
+SQL
+```
+
+| O que se vê, em transações abertas antes da falha | O que fazer |
+|---|---|
+| Nenhuma linha | A consulta seguinte é conclusiva |
+| `active`, com `COMMIT` no comando | O banco ainda está confirmando. Esperar e repetir |
+| `idle in transaction` | O `COMMIT` nunca chegou ao banco. A alteração será desfeita quando ele notar a queda, e até lá segura os locks que tomou. Para desfazer agora: `select pg_terminate_backend(<pid>);` |
+
+Só então procure o evento:
+
+```bash
+docker compose exec -T postgres psql -X -U postgres -d nexus -P pager=off \
+  -v correlacao="'<correlationId da resposta>'" <<'SQL'
+select e.occurred_at, e.tenant_id, e.action, e.resource_type, e.resource_id
+  from public.audit_events e
+ where e.correlation_id = :correlacao
+ order by e.occurred_at;
+SQL
+```
+
+| Resultado | Conclusão |
+|---|---|
+| `payment.created` | A compra foi gravada, e **nenhuma cobrança foi pedida** ao provedor. Um Pix se encerra sozinho em cerca de 32 minutos. Um cartão segura novas compras da organização até um operador agir: seguir [cartão cuja resposta se perdeu](payment-treatment.md#cartão-cuja-resposta-se-perdeu) |
+| Qualquer outra linha | A alteração foi gravada. Não repetir |
+| Nenhuma linha | Nada foi gravado, ou o pedido não mudava nada (o mesmo papel, um participante que já estava no projeto). Repetir segue a tabela do [catálogo de erros](../../api/ERROR_CATALOG.md), seção 3 |
+
+Não corrija o banco à mão: não há estado intermediário a desfazer.
 
 ## Causas prováveis
 
@@ -271,6 +323,17 @@ reinício, porque ela não recebe essa credencial, e só aparece na próxima exe
 | Banco parado na inicialização | `docker compose stop postgres` e `docker compose restart app` | Ciclo de reinício (6 vezes em 30 s): bean `schemaCurrencyCheck`, causa `UnknownHostException: postgres` | `docker compose start postgres`: readiness `200` em cerca de 5 s, sem ação sobre a aplicação |
 | Senha de `nexus_app` errada | Container da aplicação recriado com `NEXUS_DB_APP_PASSWORD` diferente | Ciclo de reinício (5 vezes em 25 s), `password authentication failed for user "nexus_app"`; `docker compose up --wait` termina com código 1 em 13 s | Container recriado com a senha certa: `healthy` |
 | Banco parado, job de migrations | `docker compose run --rm --no-deps migrate` | Código 1 em 1 s, com a causa em uma linha: `migration job: The database migration did not complete: UnknownHostException: postgres` | O job não altera nada; rodar de novo com o banco no ar |
+
+As consultas da seção [Alteração em dúvida](#alteração-em-dúvida) foram executadas em 2026-12-31, na
+imagem do `R-19`, com duas transações abertas como `nexus_app` e um gatilho de laboratório que
+atrasava o `COMMIT`:
+
+| Situação provocada | Observado |
+|---|---|
+| Transação parada antes do `COMMIT` | `idle in transaction` na primeira consulta. `pg_terminate_backend` devolveu `t`, a sessão recebeu `FATAL: terminating connection due to administrator command` e nada foi gravado |
+| `COMMIT` em andamento | `active`, com `COMMIT` no comando. Terminou sozinha, e a linha ficou gravada |
+| Nenhuma transação aberta | Nenhuma linha |
+| Busca na trilha | Uma linha para o código de um projeto criado; nenhuma para um código que não existe |
 
 Achado registrado em 2026-12-20: **credencial errada da role de runtime não era detectada na
 inicialização**. O Docker marcava o container como `healthy` e `docker compose up --wait` retornava

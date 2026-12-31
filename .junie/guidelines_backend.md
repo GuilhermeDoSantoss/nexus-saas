@@ -160,6 +160,21 @@ Como um módulo reporta uma falha:
   `domain` e `application` não conhecem status.
 - Um código novo entra no catálogo no mesmo commit. Código publicado não muda de significado
   nem é renomeado: integradores decidem por ele.
+- **Só se diz que nada mudou quando isso está provado (`R-19`).** A resposta de uma alteração distingue
+  quatro casos: recusada antes da gravação (`4xx`), desfeita com prova (`503
+  platform.dependency_unavailable`), confirmada (`2xx`) e resultado desconhecido (`500
+  platform.outcome_unknown`). Quem decide é o executor de transação de tenant, por um ponto só: se o
+  `COMMIT` chegou a ser pedido. Um caso de uso só captura
+  `TransactionOutcomeUnknownException` para dizer algo mais exato que também não negue a gravação (a
+  compra, depois de falar com o provedor), e o que roda depois da transação (`AfterCommit`) nunca
+  transforma em falha uma alteração já gravada. `500 platform.internal_error` não prova nada.
+- Gravação fora do executor de tenant se confirma comando a comando, e a falha não diz quais ficaram. Só
+  é aceita quando repetir a operação inteira chega ao mesmo estado, como o registro da identidade no
+  login, e um teste prova a repetição.
+- Rota nova que grava entra na tabela de repetição do
+  [catálogo de erros](../docs/api/ERROR_CATALOG.md) e em `UnknownWriteOutcomeHttpIntegrationTest`: o que a
+  repetição responde quando a primeira tinha sido gravada sem resposta. Se a resposta é "cria outro",
+  a rota precisa de `Idempotency-Key`, ou da decisão registrada de não ter.
 - Exceção que não é `NexusException` nunca tem a mensagem copiada para a resposta: vira `500`
   com texto fixo, e o detalhe vai para o log com o `correlationId`.
 
