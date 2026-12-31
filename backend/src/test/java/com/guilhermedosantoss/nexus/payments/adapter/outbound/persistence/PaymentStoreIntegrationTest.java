@@ -824,6 +824,30 @@ class PaymentStoreIntegrationTest {
                 + " provider_reference requested_by status tenant_id updated_at version");
   }
 
+  /**
+   * O que o banco recusa não repete a linha recusada. O PostgreSQL costuma citá-la inteira no erro,
+   * e o driver leva o texto para a mensagem da exceção, que vai para o log: seria o código que paga
+   * um Pix, escrito por um defeito qualquer. Com Row-Level Security valendo para quem escreve, ele
+   * não cita. A sessão privilegiada, para quem ela não vale, mostra o que apareceria.
+   */
+  @Test
+  void whatTheDatabaseRefusesDoesNotRepeatTheRow() {
+    StoredPayment waiting = open(PaymentStatus.AWAITING_PAYMENT);
+    UUID id = waiting.payment().id().value();
+    String change = "update public.payments set expires_at = null where id = ?";
+
+    Throwable ofTheApplication =
+        catchThrowable(() -> inA(() -> runtime.sql(change).param(id).update()));
+    Throwable ofAPrivilegedSession = catchThrowable(() -> superuser(change, id));
+
+    assertThat(constraint(ofTheApplication)).isEqualTo("payments_only_pix_has_deadline");
+    assertThat(ofTheApplication).asString().doesNotContain("Failing row", PIX_CODE.value());
+    assertThat(ofTheApplication.getCause())
+        .asString()
+        .doesNotContain("Failing row", PIX_CODE.value());
+    assertThat(ofAPrivilegedSession).asString().contains("Failing row", PIX_CODE.value());
+  }
+
   // ---------------------------------------------------------------------------------- divergências
 
   /**

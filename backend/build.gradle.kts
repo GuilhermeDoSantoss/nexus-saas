@@ -154,6 +154,10 @@ tasks.test {
         "frontend/unavailable.html",
         // OpenApiExamplesConformanceTest: todo exemplo do contrato passa na validação real.
         "openapi/nexus-api.yaml",
+        // PublishedContentPrivacyTest: nada do que é publicado parece um segredo ou um dado de quem
+        // paga.
+        "README.md",
+        "docs/assets/screenshots/README.md",
         // ObservabilityConfigurationFilesTest: todo alerta cita um runbook que existe, e nenhuma
         // consulta de dashboard ou de alerta usa um label de alta cardinalidade (OBS-04, OBS-07).
         "infra/observability/prometheus/alerts.yml",
