@@ -1,42 +1,42 @@
 #!/usr/bin/env bash
 #
-# Proves that a restored database is the backup it came from, with its security model intact
-# (VAL-03). Run after restore-postgres.sh and before any application connects to the target.
+# Prova que um banco restaurado é o backup de onde veio, com o modelo de segurança intacto (VAL-03).
+# Roda depois de restore-postgres.sh e antes de qualquer aplicação se conectar ao destino.
 #
-# Usage:
-#   PGPASSWORD=<administrator> NEXUS_DB_APP_PASSWORD=<runtime role> \
+# Uso:
+#   PGPASSWORD=<administrador> NEXUS_DB_APP_PASSWORD=<role de runtime> \
 #     scripts/operations/verify-restored-database.sh \
 #     --backup /secure/backups/nexus-20261221T090000Z.dump \
 #     --host 127.0.0.1 --port 5433 --database nexus --user postgres
 #
-# Checks, each one a reason to refuse the restored database:
-#   1. Catalog fingerprint identical to the one taken with the backup: owners, grants (column
-#      grants included), ENABLE and FORCE Row-Level Security, every policy, the lookup functions
-#      (SECURITY DEFINER, pinned search_path, owner nexus_lookup, EXECUTE grants), constraints,
-#      indexes, role attributes and memberships.
-#   2. Data fingerprint identical: every table, row count and content checksum, the Liquibase
-#      history included (so the application will not re-run any migration).
-#   3. Isolation, as the runtime role itself (nexus_app), not as the administrator:
-#      without a tenant nothing is visible; with each organization's context exactly that
-#      organization is visible; a malformed context fails; identities cannot be read directly;
-#      the identity lookup answers a registered principal and nothing for an unknown one;
-#      each organization sees exactly its own memberships, and the membership lookup returns
-#      exactly the active memberships of a principal (ORG-06); the idempotency records cannot be
-#      read directly and the provisioning lookup answers only their own identity (ORG-02); a
-#      plan period cannot be written for another organization (ENT-01); each organization sees
-#      exactly its own projects and every usage counter equals its active projects (PRJ-01,
-#      ENT-02); a project change moves its version by one and its archiving time cannot be written
-#      (PRJ-03, PRJ-04); an archived project cannot be reactivated, even by the administrator
-#      (PRJ-04); no project assignment belongs to a revoked membership (PRJ-05); each
-#      organization sees exactly its own payments with what happened to their money (PAY-10), the
-#      states that every payment went through end in its status, the runtime role reads neither
-#      them nor what only the platform's operation needs, and no outcome is undone nor financial
-#      record removed, even by the administrator (PAY-02); every confirmed payment has the PRO
-#      period it bought, or the divergence that says why not, and every PRO period has a confirmed
-#      payment (PAY-04); no payment without an outcome was left out of the reconciliation (PAY-06);
-#      the audit trail still refuses changes, even from the administrator (AUD-01).
-#   4. Constraints still reject invalid data (checked inside a transaction that is rolled back).
-# Output names tables and counts only: no row, identifier or secret is printed.
+# As conferências, cada uma um motivo para recusar o banco restaurado:
+#   1. Impressão do catálogo idêntica à tirada com o backup: donos, concessões (as de coluna
+#      também), ENABLE e FORCE Row-Level Security, cada policy, as funções de consulta (SECURITY
+#      DEFINER, search_path fixo, dono nexus_lookup, concessões de EXECUTE), constraints, índices,
+#      atributos das roles e grupos.
+#   2. Impressão dos dados idêntica: cada tabela, contagem de linhas e resumo do conteúdo, com o
+#      histórico do Liquibase incluído (para a aplicação não repetir nenhuma migration).
+#   3. Isolamento, como a própria role de runtime (nexus_app), e não como o administrador:
+#      sem organização nada é visível; com o contexto de cada uma, só ela é visível; um contexto
+#      malformado falha; as identidades não são lidas diretamente; a consulta de identidade responde
+#      a um principal registrado, e nada a um desconhecido; cada organização vê exatamente as
+#      próprias memberships, e a consulta delas devolve exatamente as ativas de um principal
+#      (ORG-06); os registros de idempotência não são lidos diretamente, e a consulta do
+#      provisionamento responde só à própria identidade (ORG-02); um período de plano não é gravado
+#      para outra organização (ENT-01); cada organização vê exatamente os próprios projetos, e todo
+#      contador de uso é igual aos projetos ativos (PRJ-01, ENT-02); a mudança de um projeto move a
+#      versão em um, e a hora do arquivamento não é gravada pela aplicação (PRJ-03, PRJ-04); um
+#      projeto arquivado não volta a ativo, nem pelo administrador (PRJ-04); nenhuma participação em
+#      projeto é de uma membership revogada (PRJ-05); cada organização vê exatamente os próprios
+#      pagamentos, com o que aconteceu com o dinheiro (PAY-10); os estados por que cada pagamento
+#      passou terminam no estado dele; a role de runtime não os lê, nem o que só a operação da
+#      plataforma precisa; nenhum desfecho se desfaz e nenhum registro financeiro sai, nem pelo
+#      administrador (PAY-02); todo pagamento confirmado tem o período do PRO que comprou, ou a
+#      divergência que diz por que não, e todo período do PRO tem um pagamento confirmado (PAY-04);
+#      nenhum pagamento sem desfecho ficou fora da reconciliação (PAY-06); a trilha de auditoria
+#      continua recusando mudanças, até do administrador (AUD-01).
+#   4. As constraints continuam recusando dado inválido (dentro de uma transação desfeita).
+# A saída só cita tabelas e contagens: nenhuma linha, identificador ou segredo é impresso.
 
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=lib/postgres-tools.sh
@@ -67,8 +67,8 @@ fail() {
   failures=$((failures + 1))
 }
 admin() { psql_query "$host" "$port" "$database" "$user" "$1"; }
-# Runs as the runtime role, with its own password. Always succeeds and returns what PostgreSQL
-# answered, the error message included: several probes below EXPECT a refusal.
+# Roda como a role de runtime, com a senha dela. Sempre termina bem e devolve o que o PostgreSQL
+# respondeu, mensagem de erro incluída: várias perguntas abaixo ESPERAM uma recusa.
 as_app() {
   (
     export PGPASSWORD="$NEXUS_DB_APP_PASSWORD"
@@ -76,13 +76,13 @@ as_app() {
       -c "$1" 2>&1
   ) || true
 }
-# The administrator's answer to a statement that is EXPECTED to fail, error message included.
+# A resposta do administrador a uma instrução que se ESPERA que falhe, mensagem de erro incluída.
 admin_expecting_error() { psql_query "$host" "$port" "$database" "$user" "$1" 2>&1 || true; }
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# 1. Catalog
+# 1. Catálogo
 psql_file "$host" "$port" "$database" "$user" catalog-fingerprint.sql >"$work/catalog"
 if diff -u "$backup_dir/$base.catalog" "$work/catalog" >"$work/catalog.diff"; then
   pass "catalog identical to the backup ($(wc -l <"$work/catalog" | tr -d ' ') facts)"
@@ -91,7 +91,7 @@ else
   grep -E '^[-+][a-z]' "$work/catalog.diff" >&2 || true
 fi
 
-# 2. Data, Liquibase history included
+# 2. Dados, histórico do Liquibase incluído
 psql_file "$host" "$port" "$database" "$user" data-fingerprint.sql >"$work/data"
 if diff -q "$backup_dir/$base.data" "$work/data" >/dev/null; then
   pass "data identical to the backup ($(wc -l <"$work/data" | tr -d ' ') tables, $(admin "select count(*) from public.databasechangelog") changesets recorded)"
@@ -100,7 +100,7 @@ else
     | sed -n 's/^[<>] table|\([^|]*\)|.*/\1/p' | sort -u | tr '\n' ' ')"
 fi
 
-# 3. Isolation as the runtime role
+# 3. Isolamento, como a role de runtime
 visible=$(as_app "select count(*) from public.tenants")
 if [ "$visible" = 0 ]; then
   pass "no tenant context: no organization visible"
@@ -134,9 +134,9 @@ case "$(as_app "select count(*) from public.identities")" in
   *) fail "the runtime role can read identities directly" ;;
 esac
 
-# AUD-03 (decision D4): the runtime role reads the audit trail of the organization of its
-# transaction only, never the correlation id, and still cannot change an event. Each organization
-# must see exactly its own events, compared with the administrator's count.
+# AUD-03 (decisão D4): a role de runtime lê só a trilha da organização da transação dela, nunca o
+# identificador de correlação, e continua sem poder mudar um evento. Cada organização precisa ver
+# exatamente os próprios eventos, comparados com a contagem do administrador.
 trail_ok=0
 for tenant in $(admin "select id from public.tenants order by id"); do
   expected=$(admin "select count(*) from public.audit_events where tenant_id = '$tenant'")
@@ -165,9 +165,9 @@ else
   fail "the runtime role reached audit columns or changes it must not ($hidden_or_refused of 3 refused)"
 fi
 
-# The runtime role may rename its own organization (ORG-03: UPDATE of name and version only).
-# Identity, slug, status and creation time stay out of its reach, and the rename is still confined
-# to the organization of the transaction. The probes that do write are rolled back.
+# A role de runtime pode renomear a própria organização (ORG-03: UPDATE só do nome e da versão).
+# Identidade, slug, situação e hora da criação ficam fora do alcance dela, e a troca do nome
+# continua presa à organização da transação. O que chega a gravar é desfeito.
 refused=0
 for column in id slug status created_at; do
   case "$(as_app "update public.tenants set $column = $column")" in
@@ -207,7 +207,7 @@ else
   fail "no identity to probe the lookup function with"
 fi
 
-# Memberships (ORG-06): each organization sees exactly its own, with nothing of another.
+# Memberships (ORG-06): cada organização vê exatamente as suas, e nada de outra.
 memberships=$(admin "select count(*) from public.memberships")
 visible_memberships=$(as_app "select count(*) from public.memberships")
 if [ "$visible_memberships" = 0 ]; then
@@ -230,8 +230,8 @@ else
   fail "only $isolated_memberships of $memberships memberships are visible to exactly their organization"
 fi
 
-# The membership lookup: for the person with the most active memberships, exactly those rows,
-# as the runtime role, the only role allowed to execute it; nothing for an unknown principal.
+# A consulta de memberships: para a pessoa com mais memberships ativas, exatamente aquelas linhas,
+# como a role de runtime, a única que pode executá-la; e nada para um principal desconhecido.
 person=$(admin "select identity_id from public.memberships where status = 'ACTIVE'
                  group by identity_id order by count(*) desc, identity_id limit 1")
 if [ -n "$person" ]; then
@@ -265,8 +265,8 @@ if [ -n "$request" ]; then
     *"permission denied"*) pass "idempotency records cannot be read directly by the runtime role" ;;
     *) fail "the runtime role can read the idempotency records" ;;
   esac
-  # Any organization identifier other than the one bound works: when the backup holds a single
-  # organization, a random one stands in, and the policy must still refuse the row.
+  # Serve qualquer organização que não seja a do contexto: quando o backup tem uma só, uma aleatória
+  # fica no lugar, e a policy precisa recusar a linha do mesmo jeito.
   other=$(admin "select coalesce((select id::text from public.tenants where id <> '$3' order by id limit 1),
                                  gen_random_uuid()::text)")
   case "$(as_app "begin; select set_config('app.tenant_id', '$3', true);
@@ -276,8 +276,8 @@ if [ -n "$request" ]; then
     *) fail "a plan period was accepted for another organization" ;;
   esac
 fi
-# Projects (PRJ-01, ENT-02): each organization sees exactly its own projects, and its usage counter
-# still equals its active projects, the invariant the quota lock keeps.
+# Projetos (PRJ-01, ENT-02): cada organização vê exatamente os seus, e o contador de uso continua
+# igual aos projetos ativos, que é a invariante que o lock da quota mantém.
 projects=$(admin "select count(*) from public.projects")
 if [ "$projects" -gt 0 ]; then
   isolated_projects=0
@@ -302,9 +302,9 @@ if [ "$projects" -gt 0 ]; then
   else
     fail "$drift usage counter(s) differ from the active projects of their organization"
   fi
-  # PRJ-03, PRJ-04: a change of a project, as the runtime role in its organization, moves the version
-  # by one (the trigger came back with the restore); when it was archived is never the application's
-  # to write. Both rolled back.
+  # PRJ-03, PRJ-04: a mudança de um projeto, como a role de runtime na organização dela, move a
+  # versão em um (o trigger voltou com a restauração); quando ele foi arquivado nunca é a aplicação
+  # que escreve. As duas são desfeitas.
   set -- $(admin "select tenant_id || ' ' || id || ' ' || version from public.projects
                    order by tenant_id, id limit 1")
   bumped=$(as_app "begin; select set_config('app.tenant_id', '$1', true) is null;
@@ -319,8 +319,8 @@ if [ "$projects" -gt 0 ]; then
   else
     fail "the project revision trigger or the column privileges did not come back as before"
   fi
-  # PRJ-05, GOV-05 Q6: a revoked membership keeps no project assignment, so a member who returns
-  # through a new invitation gets no old project back.
+  # PRJ-05, GOV-05 Q6: uma membership revogada não guarda participação em projeto, então quem volta
+  # por um convite novo não recebe de volta projeto antigo.
   stale=$(admin "select count(*) from public.project_members pm
                    join public.memberships m
                      on m.tenant_id = pm.tenant_id and m.identity_id = pm.identity_id
@@ -330,10 +330,10 @@ if [ "$projects" -gt 0 ]; then
   else
     fail "$stale project assignment(s) belong to revoked memberships"
   fi
-  # Tasks (TSK-01 to TSK-04): each organization sees exactly its own tasks; a change of a task, as
-  # the runtime role in its organization, moves its version by one and no task can be deleted (both
-  # rolled back); and no open task of an active project is held by a VIEWER (N6), the invariant the
-  # role change keeps. Skipped when there are no tasks.
+  # Tarefas (TSK-01 a TSK-04): cada organização vê exatamente as suas; a mudança de uma tarefa, como
+  # a role de runtime na organização dela, move a versão em um, e nenhuma tarefa pode ser apagada
+  # (as duas desfeitas); e nenhuma tarefa aberta de um projeto ativo está com um VIEWER (N6), que é
+  # a invariante mantida pela troca de papel. Pulado quando não há tarefas.
   tasks=$(admin "select count(*) from public.tasks")
   if [ "$tasks" -gt 0 ]; then
     isolated_tasks=0
@@ -377,8 +377,8 @@ if [ "$projects" -gt 0 ]; then
   else
     fail "$viewer_held open task(s) of active projects are held by a VIEWER: regularize before use"
   fi
-  # PRJ-04: an archived project restored as archived never goes back to ACTIVE, not even from the
-  # administrator: the archive trigger came back with the restore. Skipped when nothing is archived.
+  # PRJ-04: um projeto restaurado como arquivado nunca volta a ACTIVE, nem pelo administrador: o
+  # trigger do arquivamento voltou com a restauração. Pulado quando nada está arquivado.
   archived=$(admin "select id from public.projects where status = 'ARCHIVED' order by id limit 1")
   if [ -n "$archived" ]; then
     case "$(admin_expecting_error "begin; update public.projects set status = 'ACTIVE' where id = '$archived'; rollback;")" in
@@ -387,30 +387,33 @@ if [ "$projects" -gt 0 ]; then
     esac
   fi
 fi
-# Payments (PAY-02). A restore that lost one of these would cost money: a payment, or what happened
-# to its money, seen by another organization, a history that no longer explains the status, a
-# confirmation that can be undone, or the evidence of money received that can be deleted. Every
-# statement that could write is rolled back. Skipped when there are no payments.
+# Pagamentos (PAY-02). Uma restauração que perdesse um destes custaria dinheiro: um pagamento, ou o
+# que aconteceu com o dinheiro dele, visto por outra organização; um histórico que não explica mais
+# a situação; uma confirmação que pode ser desfeita; ou a evidência de um dinheiro recebido que pode
+# ser apagada. Toda instrução que poderia gravar é desfeita. Pulado quando não há pagamentos.
 payments=$(admin "select count(*) from public.payments")
 if [ "$payments" -gt 0 ]; then
   isolated_payments=0
   for tenant in $(admin "select distinct tenant_id from public.payments order by 1"); do
     expected=$(admin "select count(*) from public.payments where tenant_id = '$tenant'")
-    # The money that did not fit a payment and what an operator did about it, which the history of
-    # the organization shows (PAY-10), and the charges that the provider announced (PAY-05), are as
-    # private as the payment.
+    # O dinheiro que não serviu a um pagamento e o que um operador fez dele, que o histórico da
+    # organização mostra (PAY-10), as cobranças que o provedor anunciou (PAY-05) e os pagamentos que
+    # ele passou a negar são tão privados quanto o pagamento.
     expected_money=$(admin "select (select count(*) from public.payment_divergences
                                      where tenant_id = '$tenant')
                                    || ':' || (select count(*) from public.payment_treatments
                                                where tenant_id = '$tenant')
                                    || ':' || (select count(*) from public.payment_notifications
+                                               where tenant_id = '$tenant')
+                                   || ':' || (select count(*) from public.payment_contradictions
                                                where tenant_id = '$tenant')")
     seen=$(as_app "begin; select set_config('app.tenant_id', '$tenant', true) is null;
                    select (select count(*) || ':' || count(*) filter (where tenant_id <> '$tenant')
                              from public.payments)
                           || ':' || (select count(tenant_id) from public.payment_divergences)
                           || ':' || (select count(tenant_id) from public.payment_treatments)
-                          || ':' || (select count(*) from public.payment_notifications);
+                          || ':' || (select count(*) from public.payment_notifications)
+                          || ':' || (select count(tenant_id) from public.payment_contradictions);
                    commit;" | sed -n 3p)
     [ "$seen" = "$expected:0:$expected_money" ] && isolated_payments=$((isolated_payments + expected))
   done
@@ -429,9 +432,9 @@ if [ "$payments" -gt 0 ]; then
   else
     fail "$unexplained payment(s) are in a status that their history does not explain"
   fi
-  # Payment and period are written in one transaction (PAY-04), so one without the other is damage.
-  # The one exception is a second payment while a period was in force: it buys nothing, and the
-  # divergence recorded with it says so.
+  # O pagamento e o período são gravados numa transação só (PAY-04), então um sem o outro é dano. A
+  # única exceção é um segundo pagamento enquanto um período valia: ele não compra nada, e a
+  # divergência gravada junto diz isso.
   undelivered=$(admin "select count(*) from public.payments p
                         where p.status = 'CONFIRMED'
                           and not exists (select 1 from public.subscriptions s
@@ -444,10 +447,10 @@ if [ "$payments" -gt 0 ]; then
   else
     fail "$undelivered period(s) paid for and not delivered"
   fi
-  # A payment without its next check is one that the provider is never asked about again: the
-  # customer paid, or cannot buy, and nothing in the application would notice (PAY-06). The same for
-  # a charge that the provider announced and has not been asked about, whatever the payment is
-  # (PAY-05): nothing else would ever look at it.
+  # Um pagamento sem a próxima pergunta é um pagamento sobre o qual ninguém mais pergunta ao
+  # provedor: o cliente pagou, ou não consegue comprar, e nada na aplicação perceberia (PAY-06). O
+  # mesmo vale para uma cobrança que o provedor anunciou e sobre a qual ainda não se perguntou, seja
+  # qual for a situação do pagamento (PAY-05): nada mais olharia para ela.
   forgotten=$(admin "select count(*) from public.payments p
                        left join public.payment_checks c
                          on (c.tenant_id, c.payment_id) = (p.tenant_id, p.id)
@@ -462,19 +465,21 @@ if [ "$payments" -gt 0 ]; then
   else
     fail "$forgotten payment(s) left out of the reconciliation"
   fi
-  # The states a payment went through, the charge at the provider and the operator behind a
-  # treatment are not told to the organization, so the runtime role has no way to read them.
+  # Os estados por que um pagamento passou, a cobrança no provedor, o operador por trás de um
+  # tratamento e o que o provedor passou a responder não são contados à organização, então a role de
+  # runtime não tem como lê-los.
   refused=0
   for probe in "count(*) from public.payment_status_changes" \
     "provider_reference from public.payment_divergences" \
     "provider_reference from public.payment_treatments" \
     "operator_id from public.payment_treatments" \
-    "reference from public.payment_treatments"; do
+    "reference from public.payment_treatments" \
+    "answer from public.payment_contradictions"; do
     case "$(as_app "select $probe")" in
       *"permission denied"*) refused=$((refused + 1)) ;;
     esac
   done
-  if [ "$refused" = 5 ]; then
+  if [ "$refused" = 6 ]; then
     pass "the runtime role reads neither the states a payment went through nor who treated its money"
   else
     fail "the runtime role reads financial data of the platform's operation after the restore"
@@ -487,22 +492,25 @@ if [ "$payments" -gt 0 ]; then
     esac
   fi
   kept=0
-  for table in payments payment_status_changes payment_divergences payment_treatments; do
-    # Row triggers need a row to fire for: an empty table has nothing to protect.
+  for table in payments payment_status_changes payment_divergences payment_treatments \
+    payment_contradictions; do
+    # Um trigger de linha precisa de uma linha para disparar: uma tabela vazia não tem o que
+    # proteger.
     if [ "$(admin "select count(*) from public.$table")" = 0 ]; then kept=$((kept + 1)); continue; fi
     case "$(admin_expecting_error "begin; delete from public.$table; rollback;")" in
       *"keeps financial records"*) kept=$((kept + 1)) ;;
     esac
   done
-  if [ "$kept" = 4 ]; then
-    pass "no payment, history, divergence or treatment can be deleted, even by the administrator"
+  if [ "$kept" = 5 ]; then
+    pass "no payment, history, divergence, contradiction or treatment can be deleted, even by the administrator"
   else
     fail "financial records can be deleted after the restore"
   fi
-  # PAY-06: what an operator did about a payment came back with the audit event of the same request,
-  # and the procedure still works for an operator identified by the session's role (a temporary one,
-  # in a transaction that is rolled back, as for the suspension below). A reversal is the act that
-  # needs every privilege of its owner: the counter, the payment, the period and the trail.
+  # PAY-06: o que um operador fez sobre um pagamento voltou com o evento de auditoria do mesmo
+  # pedido, e o procedimento continua funcionando para um operador identificado pela role da sessão
+  # (um temporário, numa transação desfeita, como na suspensão abaixo). A devolução é o ato que
+  # precisa de todos os privilégios do dono da função: o contador, o pagamento, o período e a
+  # trilha.
   unexplained=$(admin "select count(*) from public.payment_treatments t
                         where not exists (select 1 from public.audit_events e
                                            where e.tenant_id = t.tenant_id
@@ -544,8 +552,8 @@ if [ "$payments" -gt 0 ]; then
     fi
   fi
 fi
-# The other direction is asked even when there is no payment at all, because that is how a restore
-# without the payments would look: a PRO period whose payment is missing or was never confirmed.
+# O sentido contrário é perguntado mesmo quando não há pagamento nenhum, porque é essa a cara de uma
+# restauração sem os pagamentos: um período do PRO cujo pagamento falta ou nunca foi confirmado.
 unpaid=$(admin "select count(*) from public.subscriptions s
                   left join public.payments p on (p.tenant_id, p.id) = (s.tenant_id, s.payment_id)
                  where s.plan_code <> 'FREE' and p.status is distinct from 'CONFIRMED'")
@@ -554,9 +562,9 @@ if [ "$unpaid" = 0 ]; then
 else
   fail "$unpaid PRO period(s) that nobody paid for"
 fi
-# PAY-06: the end of a period and its audit event are written in one transaction. A mark without the
-# event is an end that the organization will never read about, because nobody writes it again; an
-# event without the mark would be written a second time.
+# PAY-06: o fim de um período e o evento de auditoria dele são gravados numa transação só. A marca
+# sem o evento é um fim que a organização nunca vai ler, porque ninguém o escreve de novo; o evento
+# sem a marca seria escrito uma segunda vez.
 mismatched=$(admin "select count(*) from public.subscriptions s
                      where (s.expiration_recorded_at is not null) is distinct from
                            exists (select 1 from public.audit_events e
@@ -574,13 +582,13 @@ case "$(admin_expecting_error "begin; delete from public.audit_events; rollback;
   *) fail "the audit trail accepted a change after the restore" ;;
 esac
 
-# ORG-04, GOV-35: every suspended organization came back with its reason, its history and its audit
-# event; the procedure still works on the restored database for an operator identified by the
-# session's role (a temporary operator created inside a transaction that is rolled back: roles are
-# cluster objects, so the operators' own logins are not in the dump, and nothing created here
-# survives the check); and the runtime role still cannot run it. Skipped when no organization is
-# suspended. A suspension recorded before the procedure existed (reason UNRECORDED) has no history by
-# definition, so it is only required to keep its reason.
+# ORG-04, GOV-35: toda organização suspensa voltou com o motivo, o histórico e o evento de
+# auditoria; o procedimento continua funcionando no banco restaurado para um operador identificado
+# pela role da sessão (um temporário, criado numa transação desfeita: roles são do cluster, então os
+# logins dos operadores não estão no dump, e nada do que é criado aqui sobrevive à conferência); e a
+# role de runtime continua sem poder executá-lo. Pulado quando nenhuma organização está suspensa.
+# Uma suspensão registrada antes de o procedimento existir (motivo UNRECORDED) não tem histórico por
+# definição, então só precisa ter mantido o motivo.
 suspended_org=$(admin "select id from public.tenants where status = 'SUSPENDED' order by id limit 1")
 if [ -n "$suspended_org" ]; then
   incomplete=$(admin "select count(*) from public.tenants t
