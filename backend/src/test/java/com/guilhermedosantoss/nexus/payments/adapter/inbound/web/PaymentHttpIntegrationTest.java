@@ -14,6 +14,7 @@ import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
 import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
 import com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
 import java.net.URI;
@@ -52,8 +53,8 @@ import tools.jackson.databind.json.JsonMapper;
 class PaymentHttpIntegrationTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
-  private static final String PIX = "{\"plan\":\"PRO\",\"method\":\"PIX\"}";
-  private static final String CREDIT = "{\"plan\":\"PRO\",\"method\":\"CREDIT_CARD\"}";
+  private static final String PIX = SyntheticPayer.purchase("PIX");
+  private static final String CREDIT = SyntheticPayer.purchase("CREDIT_CARD");
 
   private final int port;
   private final TestIdentityProvider identityProvider = TestIdentityProvider.shared();
@@ -164,8 +165,8 @@ class PaymentHttpIntegrationTest {
             "guilherme",
             a,
             "compra-adulterada-1",
-            "{\"plan\":\"PRO\",\"method\":\"PIX\",\"amountCents\":1,\"amount\":0.01,"
-                + "\"currency\":\"USD\",\"periodDays\":3650}");
+            with(
+                PIX, "\"amountCents\":1,\"amount\":0.01,\"currency\":\"USD\",\"periodDays\":3650"));
 
     assertThat(response.statusCode()).isEqualTo(201);
     JsonNode pix = JSON.readTree(response.body());
@@ -188,9 +189,7 @@ class PaymentHttpIntegrationTest {
             "guilherme",
             a,
             "compra-com-cartao",
-            "{\"plan\":\"PRO\",\"method\":\"CREDIT_CARD\",\"card\":{\"number\":\""
-                + number
-                + "\",\"securityCode\":\"987\"}}");
+            with(CREDIT, "\"card\":{\"number\":\"" + number + "\",\"securityCode\":\"987\"}"));
 
     assertThat(assertProblem(response, 400, "payment.unexpected_field").rawBody())
         .doesNotContain(number, "securityCode");
@@ -202,15 +201,19 @@ class PaymentHttpIntegrationTest {
   @Test
   void anInvalidRequestBuysNothing() throws SQLException {
     assertProblem(
-        buy("guilherme", a, "chave-valida-da-agencia", "{\"plan\":\"FREE\",\"method\":\"PIX\"}"),
+        buy("guilherme", a, "chave-valida-da-agencia", PIX.replace("PRO", "FREE")),
         400,
         "payment.invalid_plan");
     assertProblem(
-        buy("guilherme", a, "chave-valida-da-agencia", "{\"plan\":\"PRO\",\"method\":\"BOLETO\"}"),
+        buy("guilherme", a, "chave-valida-da-agencia", PIX.replace("PIX", "BOLETO")),
         400,
         "payment.invalid_method");
     assertProblem(
         buy("guilherme", a, "chave-valida-da-agencia", "{\"plan\":\"PRO\"}"),
+        400,
+        "request.validation_failed");
+    assertProblem(
+        buy("guilherme", a, "chave-valida-da-agencia", "{\"plan\":\"PRO\",\"method\":\"PIX\"}"),
         400,
         "request.validation_failed");
     for (String key : new String[] {null, "curta", "com espaco no meio da chave"}) {
@@ -220,6 +223,37 @@ class PaymentHttpIntegrationTest {
     }
     assertProblem(buy("guilherme", a, "curta", PIX), 400, "provisioning.invalid_idempotency_key");
     assertThat(PaymentFixture.of(a)).isEmpty();
+  }
+
+  /**
+   * PAY-07: o documento de quem paga vai para o provedor e para mais nenhum lugar. Recusado ou
+   * aceito, ele não está em nenhuma resposta, em nenhum log e em nenhuma coluna do banco.
+   */
+  @Test
+  void theDocumentOfThePayerIsKeptNowhere(CapturedOutput output) throws SQLException {
+    String mistyped = "12345678900";
+    HttpResponse<String> refused =
+        buy("guilherme", a, "documento-errado-1", PIX.replace(SyntheticPayer.CPF, mistyped));
+    assertThat(assertProblem(refused, 400, "payment.invalid_payer_document").rawBody())
+        .doesNotContain(mistyped);
+    assertThat(PaymentFixture.of(a)).isEmpty();
+
+    HttpResponse<String> accepted = buy("guilherme", a, "documento-certo-01", PIX);
+
+    assertThat(accepted.statusCode()).isEqualTo(201);
+    assertThat(accepted.body()).doesNotContain(SyntheticPayer.CPF);
+    assertThat(output).doesNotContain(mistyped).doesNotContain(SyntheticPayer.CPF);
+    assertThat(
+            PaymentFixture.texts(
+                "select to_jsonb(p)::text from public.payments p where tenant_id = ?", a.value()))
+        .hasSize(1)
+        .noneMatch(row -> row.contains(SyntheticPayer.CPF));
+    assertThat(
+            PaymentFixture.texts(
+                "select to_jsonb(e)::text from public.audit_events e where tenant_id = ?",
+                a.value()))
+        .isNotEmpty()
+        .noneMatch(row -> row.contains(SyntheticPayer.CPF));
   }
 
   /**
@@ -492,6 +526,11 @@ class PaymentHttpIntegrationTest {
     headers.put(
         BrowserSession.CSRF_HEADER, browser.cookie(BrowserSession.CSRF_COOKIE).orElseThrow());
     return browser.send("POST", path(tenant), headers, body);
+  }
+
+  /** O corpo de uma compra com mais alguma coisa dentro. */
+  private static String with(String purchase, String fields) {
+    return purchase.replaceFirst("}$", "," + fields + "}");
   }
 
   private static Map<String, String> headers(String key) {

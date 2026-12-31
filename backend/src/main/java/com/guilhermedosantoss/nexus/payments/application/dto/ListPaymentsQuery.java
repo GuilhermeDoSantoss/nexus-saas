@@ -8,7 +8,7 @@ import java.util.Objects;
  * Uma página do histórico de pagamentos de uma organização ({@code PAY-10}).
  *
  * @param access o acesso já resolvido de quem chama; nunca é montado a partir do que o cliente
- * envia
+ *     envia
  * @param page a posição e o tamanho, já presos a esta organização pela borda
  */
 public record ListPaymentsQuery(TenantAccess access, PageRequest<PaymentCursor> page) {

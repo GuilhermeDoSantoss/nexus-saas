@@ -12,7 +12,7 @@ import java.util.Objects;
  * <p>É uma posição, e nunca uma permissão: quem pode ler é decidido de novo a cada página.
  *
  * @param createdAt a hora da criação do último pagamento mostrado, na precisão de microssegundos do
- * banco
+ *     banco
  * @param id o identificador do último pagamento mostrado
  */
 public record PaymentCursor(Instant createdAt, PaymentId id) {

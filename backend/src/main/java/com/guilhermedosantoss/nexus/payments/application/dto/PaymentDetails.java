@@ -22,7 +22,7 @@ import java.util.Optional;
  * @param price quanto, como o catálogo dizia quando ele foi criado
  * @param periodDays quantos dias ele compra, contados da confirmação
  * @param pixCode o código para pagar, enquanto um Pix não tem desfecho; não paga mais depois de
- * {@code expiresAt}
+ *     {@code expiresAt}
  * @param expiresAt até quando um Pix pode ser pago; vazio para um cartão
  * @param confirmedAt quando o dinheiro foi confirmado; vazio até lá
  * @param createdAt quando ele foi criado

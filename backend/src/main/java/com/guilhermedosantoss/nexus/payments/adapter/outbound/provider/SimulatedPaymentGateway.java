@@ -5,14 +5,18 @@ import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PixCode;
 import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
 import com.guilhermedosantoss.nexus.payments.domain.payment.ReceivedMoney;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * O provedor do desenvolvimento e dos testes automatizados ({@code PAY-03}, ADR-007):
@@ -44,8 +48,15 @@ public final class SimulatedPaymentGateway implements PaymentGateway {
   }
 
   @Override
-  public ChargeOutcome requestCharge(Payment payment) {
+  public Set<PaymentMethod> methods() {
+    return EnumSet.allOf(PaymentMethod.class);
+  }
+
+  /** O documento é exigido como o provedor de verdade exige, e não é usado para nada. */
+  @Override
+  public ChargeOutcome requestCharge(Payment payment, PayerDocument payer) {
     Objects.requireNonNull(payment, "payment");
+    Objects.requireNonNull(payer, "payer");
     return switch (scenario) {
       case APPROVED -> accepted(SimulatedCharge.of(payment, Ending.PAID));
       case PENDING -> accepted(SimulatedCharge.of(payment, Ending.OPEN));

@@ -14,6 +14,7 @@ import com.guilhermedosantoss.nexus.payments.domain.payment.ReceivedMoney;
 import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -26,8 +27,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The provider of development and tests (PAY-03): what each scenario answers, that a charge is the
- * same for whoever asks about it later, and that what it returns could never move money.
+ * O provedor de desenvolvimento e testes (PAY-03): o que cada cenário responde, que a cobrança é a
+ * mesma para quem perguntar por ela depois, e que o que ele devolve nunca poderia mover dinheiro.
  */
 class SimulatedPaymentGatewayTest {
 
@@ -40,17 +41,18 @@ class SimulatedPaymentGatewayTest {
     Payment payment = payment(PaymentMethod.PIX);
 
     ChargeOutcome.AwaitingPayer waiting =
-        (ChargeOutcome.AwaitingPayer) gateway(SimulatedScenario.APPROVED).requestCharge(payment);
+        (ChargeOutcome.AwaitingPayer)
+            gateway(SimulatedScenario.APPROVED).requestCharge(payment, SyntheticPayer.DOCUMENT);
 
     assertThat(waiting.deadline()).isEqualTo(WHOLE_SECONDS);
     assertThat(waiting.code().value())
         .startsWith("PIX SIMULADO - SEM VALOR")
         .endsWith(waiting.reference().value());
-    // Every real code begins with the version of its format.
+    // Todo código de verdade começa pela versão do formato.
     assertThat(waiting.code().value()).doesNotStartWith("000201");
   }
 
-  /** The real contract gives a card an answer that is not a result yet. */
+  /** O contrato real dá a um cartão uma resposta que ainda não é um resultado. */
   @ParameterizedTest
   @EnumSource(
       value = PaymentMethod.class,
@@ -59,7 +61,7 @@ class SimulatedPaymentGatewayTest {
     Payment payment = payment(method);
     SimulatedPaymentGateway gateway = gateway(SimulatedScenario.APPROVED);
 
-    ChargeOutcome outcome = gateway.requestCharge(payment);
+    ChargeOutcome outcome = gateway.requestCharge(payment, SyntheticPayer.DOCUMENT);
 
     ProviderReference reference = ((ChargeOutcome.InProgress) outcome).reference();
     assertThat(gateway.findCharge(reference)).isEqualTo(paid(payment, reference));
@@ -71,23 +73,25 @@ class SimulatedPaymentGatewayTest {
     SimulatedPaymentGateway gateway = gateway(SimulatedScenario.DECLINED);
 
     Payment payment = payment(method);
-    ChargeOutcome outcome = gateway.requestCharge(payment);
+    ChargeOutcome outcome = gateway.requestCharge(payment, SyntheticPayer.DOCUMENT);
 
     ProviderReference reference = ((ChargeOutcome.Declined) outcome).reference().orElseThrow();
     assertThat(gateway.findCharge(reference))
         .isEqualTo(new ChargeObservation.Declined(payment.id()));
   }
 
-  /** The provider closes a Pix at its deadline, not a moment before; a card has no deadline. */
+  /** O provedor encerra um Pix no prazo dele, nem um instante antes; um cartão não tem prazo. */
   @Test
   void aPixThatNobodyPaysIsClosedAtItsDeadline() {
     SimulatedPaymentGateway gateway = gateway(SimulatedScenario.PENDING);
     Payment pixPayment = payment(PaymentMethod.PIX);
     Payment cardPayment = payment(PaymentMethod.CREDIT_CARD);
     ProviderReference pix =
-        ((ChargeOutcome.AwaitingPayer) gateway.requestCharge(pixPayment)).reference();
+        ((ChargeOutcome.AwaitingPayer) gateway.requestCharge(pixPayment, SyntheticPayer.DOCUMENT))
+            .reference();
     ProviderReference card =
-        ((ChargeOutcome.InProgress) gateway.requestCharge(cardPayment)).reference();
+        ((ChargeOutcome.InProgress) gateway.requestCharge(cardPayment, SyntheticPayer.DOCUMENT))
+            .reference();
 
     SimulatedPaymentGateway before =
         gateway(SimulatedScenario.PENDING, WHOLE_SECONDS.minusMillis(1));
@@ -102,63 +106,75 @@ class SimulatedPaymentGatewayTest {
     SimulatedPaymentGateway gateway = gateway(SimulatedScenario.CANCELED);
 
     Payment payment = payment(PaymentMethod.PIX);
-    ChargeOutcome outcome = gateway.requestCharge(payment);
+    ChargeOutcome outcome = gateway.requestCharge(payment, SyntheticPayer.DOCUMENT);
 
     assertThat(gateway.findCharge(((ChargeOutcome.AwaitingPayer) outcome).reference()))
         .isEqualTo(new ChargeObservation.Canceled(payment.id()));
   }
 
-  /** A status that nobody knows is never an approval and never a refusal. */
+  /** Uma situação que ninguém conhece nunca é uma aprovação nem uma recusa. */
   @Test
   void anUnrecognizedStatusSaysNothing() {
     SimulatedPaymentGateway gateway = gateway(SimulatedScenario.UNRECOGNIZED);
 
-    ChargeOutcome outcome = gateway.requestCharge(payment(PaymentMethod.PIX));
+    ChargeOutcome outcome =
+        gateway.requestCharge(payment(PaymentMethod.PIX), SyntheticPayer.DOCUMENT);
 
     assertThat(gateway.findCharge(((ChargeOutcome.InProgress) outcome).reference()))
         .isEqualTo(new ChargeObservation.Unknown());
   }
 
-  /** No answer and no connection are different: only the second is sure that nothing was made. */
+  /**
+   * Ficar sem resposta e ficar sem conexão são diferentes: só o segundo garante que nada foi feito.
+   */
   @Test
   void noAnswerIsADoubtAndNoConnectionIsNot() {
     Payment payment = payment(PaymentMethod.CREDIT_CARD);
 
-    assertThat(gateway(SimulatedScenario.TIMEOUT).requestCharge(payment))
+    assertThat(gateway(SimulatedScenario.TIMEOUT).requestCharge(payment, SyntheticPayer.DOCUMENT))
         .isEqualTo(new ChargeOutcome.Unknown());
-    assertThat(gateway(SimulatedScenario.UNAVAILABLE).requestCharge(payment))
+    assertThat(
+            gateway(SimulatedScenario.UNAVAILABLE).requestCharge(payment, SyntheticPayer.DOCUMENT))
         .isEqualTo(new ChargeOutcome.NotCreated());
   }
 
-  /** While the provider does not answer, an old charge has no answer either. */
+  /** Enquanto o provedor não responde, uma cobrança antiga também não tem resposta. */
   @ParameterizedTest
   @EnumSource(
       value = SimulatedScenario.class,
       names = {"TIMEOUT", "UNAVAILABLE"})
   void aProviderThatDoesNotAnswerKnowsNothingAboutAnOldCharge(SimulatedScenario scenario) {
     ChargeOutcome accepted =
-        gateway(SimulatedScenario.APPROVED).requestCharge(payment(PaymentMethod.PIX));
+        gateway(SimulatedScenario.APPROVED)
+            .requestCharge(payment(PaymentMethod.PIX), SyntheticPayer.DOCUMENT);
     ProviderReference reference = ((ChargeOutcome.AwaitingPayer) accepted).reference();
 
     assertThat(gateway(scenario).findCharge(reference)).isEqualTo(new ChargeObservation.Unknown());
   }
 
-  /** Asking twice for one payment is one charge, and another instance knows it: after a restart. */
+  /**
+   * Pedir duas vezes por um pagamento é uma cobrança só, e outra instância a conhece: depois de a
+   * aplicação reiniciar.
+   */
   @Test
   void theSamePaymentIsTheSameChargeForEveryInstance() {
     Payment payment = payment(PaymentMethod.PIX);
-    ChargeOutcome first = gateway(SimulatedScenario.APPROVED).requestCharge(payment);
+    ChargeOutcome first =
+        gateway(SimulatedScenario.APPROVED).requestCharge(payment, SyntheticPayer.DOCUMENT);
 
-    assertThat(gateway(SimulatedScenario.APPROVED).requestCharge(payment)).isEqualTo(first);
+    assertThat(gateway(SimulatedScenario.APPROVED).requestCharge(payment, SyntheticPayer.DOCUMENT))
+        .isEqualTo(first);
     ProviderReference reference = ((ChargeOutcome.AwaitingPayer) first).reference();
     assertThat(gateway(SimulatedScenario.DECLINED).findCharge(reference))
         .as("how a charge ends is decided when it is made")
         .isEqualTo(paid(payment, reference));
-    assertThat(gateway(SimulatedScenario.APPROVED).requestCharge(payment(PaymentMethod.PIX)))
+    assertThat(
+            gateway(SimulatedScenario.APPROVED)
+                .requestCharge(payment(PaymentMethod.PIX), SyntheticPayer.DOCUMENT))
         .isNotEqualTo(first);
   }
 
-  /** The largest amount that the reference can write still fits what a reference may have. */
+  /** O maior valor que a referência consegue escrever ainda cabe no que uma referência pode ter. */
   @Test
   void theReferenceOfTheLargestChargeFits() {
     Payment payment = payment(PaymentMethod.PIX, 9_999_999, Instant.ofEpochSecond(9_999_999_999L));
@@ -175,7 +191,7 @@ class SimulatedPaymentGatewayTest {
         });
   }
 
-  /** A reference of another provider, or a tampered one, is unknown: never paid. */
+  /** Uma referência de outro provedor, ou adulterada, é desconhecida: nunca paga. */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -183,7 +199,7 @@ class SimulatedPaymentGatewayTest {
         "SIM-PAID-4990-0",
         "SIM-GOOD-4990-0-5f2d7c1e8a4b4c3d9e6f1a2b3c4d5e6f",
         "SIM-PAID-0-0-5f2d7c1e8a4b4c3d9e6f1a2b3c4d5e6f",
-        // The third group of the identifier would not be of version 4.
+        // O terceiro grupo do identificador não seria da versão 4.
         "SIM-PAID-4990-0-5f2d7c1e8a4b1c3d9e6f1a2b3c4d5e6f"
       })
   void aReferenceOfNobodyIsUnknown(String reference) {

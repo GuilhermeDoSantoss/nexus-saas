@@ -13,6 +13,6 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
  * plataforma que decide ({@code PAY-06}), e nunca um navegador que recarrega.
  *
  * @throws PaymentNotFoundException se a organização não tem esse pagamento, que é também a resposta
- * para o pagamento de outra organização
+ *     para o pagamento de outra organização
  */
 public interface GetPaymentUseCase extends UseCase<GetPaymentQuery, PaymentDetails> {}

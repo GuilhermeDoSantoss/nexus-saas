@@ -32,22 +32,29 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.SystemTenantAcces
 import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
+import java.net.URI;
+import java.net.http.HttpClient;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.ClassPathResource;
 
@@ -140,7 +147,7 @@ class PaymentProviderSelectionTest {
 
   /** Um provedor que não existe é erro de quem o escreveu, e não um "none" silencioso. */
   @ParameterizedTest
-  @ValueSource(strings = {"simulado", "pagbank", "true"})
+  @ValueSource(strings = {"simulado", "pag-seguro", "true"})
   void anUnknownNameStopsTheApplication(String name) {
     provider(name, "http://localhost:8080").run(context -> assertThat(context).hasFailed());
   }
@@ -152,7 +159,10 @@ class PaymentProviderSelectionTest {
         .run(context -> {
           assertThat(context.getBean(PaymentSettings.class).simulatedScenario())
               .isEqualTo(SimulatedScenario.TIMEOUT);
-          assertThat(context.getBean(PaymentGateway.class).requestCharge(card()))
+          assertThat(
+                  context
+                      .getBean(PaymentGateway.class)
+                      .requestCharge(card(), SyntheticPayer.DOCUMENT))
               .isEqualTo(new ChargeOutcome.Unknown());
         });
   }
@@ -326,6 +336,181 @@ class PaymentProviderSelectionTest {
         });
   }
 
+  /** O PagBank é medido como qualquer outro, cobra só por Pix, e o log diz que é o de testes. */
+  @ParameterizedTest
+  @ValueSource(strings = {"https://sandbox.api.pagseguro.com", "http://localhost:9099"})
+  void pagBankIsUsedAtItsSandboxOrInALaboratory(String address, CapturedOutput output) {
+    pagBank()
+        .withPropertyValues("nexus.payments.pagbank.base-url=" + address)
+        .run(context -> {
+          assertThat(context).hasNotFailed().hasSingleBean(PaymentGateway.class);
+          PaymentGateway gateway = context.getBean(PaymentGateway.class);
+          assertThat(gateway).isInstanceOf(ObservedPaymentGateway.class);
+          assertThat(gateway.provider()).isEqualTo(PaymentProvider.PAGBANK);
+          assertThat(gateway.methods()).containsExactly(PaymentMethod.PIX);
+        });
+    assertThat(output)
+        .contains("WARN", "Payments go to PagBank at " + URI.create(address).getHost())
+        .doesNotContain("synthetic-account");
+  }
+
+  /** O token iria junto com um redirecionamento, e uma conexão que não abre tem fim. */
+  @Test
+  void theClientNeverFollowsARedirectAndGivesUpOnTheConnection() {
+    pagBank()
+        .run(context -> {
+          HttpClient client = context.getBean(HttpClient.class);
+          assertThat(client.followRedirects()).isEqualTo(HttpClient.Redirect.NEVER);
+          assertThat(client.connectTimeout()).contains(Duration.ofSeconds(3));
+          assertThat(client.version()).isEqualTo(HttpClient.Version.HTTP_1_1);
+        });
+  }
+
+  /**
+   * Um caractere que não se vê, colado com o token, impede a aplicação de subir sem dizer o que foi
+   * configurado: o texto do erro é o que alguém copia para pedir ajuda.
+   */
+  @Test
+  void aTokenWithAHiddenCharacterStopsTheApplicationWithoutShowingIt() {
+    pagBank()
+        .withPropertyValues("nexus.payments.pagbank.token=synthetic\u200Baccount")
+        .run(context ->
+            assertThat(context)
+                .getFailure()
+                .hasMessageNotContaining("synthetic")
+                .rootCause()
+                .hasMessageContaining("character that cannot be sent")
+                .hasMessageNotContaining("synthetic"));
+  }
+
+  /**
+   * A quebra de linha que sobra de um arquivo de segredo não faz parte do token. Ela entra como o
+   * ambiente a entregaria, porque {@code withPropertyValues} apara o valor antes de o repassar.
+   */
+  @Test
+  void whatIsLeftAroundTheTokenIsNotPartOfIt() {
+    pagBank()
+        .withInitializer(context ->
+            context
+                .getEnvironment()
+                .getPropertySources()
+                .addFirst(
+                    new MapPropertySource(
+                        "secret file",
+                        Map.of("nexus.payments.pagbank.token", " synthetic-account\r\n"))))
+        .run(context -> assertThat(context).hasNotFailed());
+  }
+
+  /** O padrão do que é empacotado aponta para o sandbox, e o prazo de uma chamada é curto. */
+  @Test
+  void whatIsPackagedCallsOnlyTheSandbox() throws IOException {
+    assertThat(
+            new YamlPropertySourceLoader()
+                .load("packaged application.yaml", new ClassPathResource("application.yaml")))
+        .extracting(
+            source -> source.getProperty("nexus.payments.pagbank.base-url"),
+            source -> source.getProperty("nexus.payments.pagbank.notification-url"),
+            source -> source.getProperty("nexus.payments.pagbank.connect-timeout"),
+            source -> source.getProperty("nexus.payments.pagbank.response-timeout"))
+        .containsExactly(
+            tuple(
+                "${NEXUS_PAGBANK_BASE_URL:https://sandbox.api.pagseguro.com}",
+                "${NEXUS_PAGBANK_NOTIFICATION_URL:}",
+                "3s",
+                "10s"));
+  }
+
+  /**
+   * Nenhuma cobrança real está autorizada: o endereço da produção, e qualquer outro, impede a
+   * aplicação de subir em vez de receber o token.
+   */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "https://api.pagseguro.com",
+        "http://sandbox.api.pagseguro.com",
+        "https://sandbox.api.pagseguro.com/orders",
+        "https://sandbox.api.pagseguro.com.example.com",
+        "https://pagbank.example.com",
+        ""
+      })
+  void anotherAddressNeverReceivesTheToken(String address) {
+    pagBank()
+        .withPropertyValues("nexus.payments.pagbank.base-url=" + address)
+        .run(context -> assertThat(context).hasFailed());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "   "})
+  void pagBankNeedsTheTokenOfTheAccount(String token) {
+    pagBank()
+        .withPropertyValues("nexus.payments.pagbank.token=" + token)
+        .run(context ->
+            assertThat(context)
+                .getFailure()
+                .rootCause()
+                .hasMessageContaining("needs the token of the account"));
+  }
+
+  /** Uma credencial guardada, sem o provedor escolhido, não passa a cobrar ninguém. */
+  @Test
+  void theCredentialAloneDoesNotTurnPagBankOn() {
+    pagBank()
+        .withPropertyValues("nexus.payments.provider=none")
+        .run(context ->
+            assertThat(context)
+                .hasNotFailed()
+                .doesNotHaveBean(PaymentGateway.class)
+                .doesNotHaveBean(HttpClient.class));
+  }
+
+  /** O endereço das notificações é o desta aplicação, seguro, e com um mecanismo que as prove. */
+  @Test
+  void theAddressOfTheNotificationsMustBeOursAndProvable() {
+    String ours = "https://nexus.example.com/webhooks/payments/pagbank";
+    ApplicationContextRunner proven =
+        pagBank()
+            .withPropertyValues("nexus.payments.pagbank.notification-proof=x-authenticity-token");
+    proven
+        .withPropertyValues("nexus.payments.pagbank.notification-url=" + ours)
+        .run(context -> assertThat(context).hasNotFailed());
+    pagBank()
+        .withPropertyValues("nexus.payments.pagbank.notification-url=" + ours)
+        .run(context ->
+            assertThat(context)
+                .getFailure()
+                .rootCause()
+                .hasMessageContaining("needs a notification-proof"));
+    for (String address :
+        List.of(
+            ours.replace("https", "http"),
+            "https://nexus.example.com/",
+            ours + "/",
+            ours + "?chave=1",
+            "/webhooks/payments/pagbank",
+            "https:///webhooks/payments/pagbank")) {
+      proven
+          .withPropertyValues("nexus.payments.pagbank.notification-url=" + address)
+          .run(context -> assertThat(context).as(address).hasFailed());
+    }
+  }
+
+  /** Quem compra espera por esta chamada: ela tem fim, e o da conexão vem antes. */
+  @ParameterizedTest
+  @CsvSource({"0s, 10s", "-1s, 10s", "3s, 3s", "4s, 3s", "3s, 10001ms"})
+  void aCallWithoutAUsefulLimitStopsTheApplication(String connect, String response) {
+    provider("none", "http://localhost:8080")
+        .withPropertyValues(
+            "nexus.payments.pagbank.connect-timeout=" + connect,
+            "nexus.payments.pagbank.response-timeout=" + response)
+        .run(context -> assertThat(context).hasFailed());
+  }
+
+  private ApplicationContextRunner pagBank() {
+    return provider("pagbank", "https://nexus.example.com")
+        .withPropertyValues("nexus.payments.pagbank.token=synthetic-account");
+  }
+
   private static Payment card() {
     return Payment.create(
         new TenantId(UUID.randomUUID()),
@@ -344,6 +529,10 @@ class PaymentProviderSelectionTest {
         "nexus.payments.pagbank.notification-proof=none",
         "nexus.payments.pagbank.webhook-public-keys=",
         "nexus.payments.pagbank.token=",
+        "nexus.payments.pagbank.base-url=https://sandbox.api.pagseguro.com",
+        "nexus.payments.pagbank.notification-url=",
+        "nexus.payments.pagbank.connect-timeout=3s",
+        "nexus.payments.pagbank.response-timeout=10s",
         "nexus.security.browser-login.application-base-url=" + publicAddress);
   }
 }

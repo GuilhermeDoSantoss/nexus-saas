@@ -39,6 +39,7 @@ import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
 import com.guilhermedosantoss.nexus.testsupport.ProjectFixture;
 import com.guilhermedosantoss.nexus.testsupport.ServicePrincipalLinkRunbook;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
 import java.net.http.HttpResponse;
@@ -428,7 +429,7 @@ class AuthorizationBoundaryHttpIntegrationTest {
             "POST",
             path(PaymentAPI.PAYMENTS_PATH, tenant),
             Map.of(PaymentAPI.IDEMPOTENCY_KEY_HEADER, key),
-            "{\"plan\":\"PRO\",\"method\":\"PIX\"}",
+            SyntheticPayer.purchase("PIX"),
             () ->
                 text(
                     "select count(*)::text from public.payments"

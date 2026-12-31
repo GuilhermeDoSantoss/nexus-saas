@@ -19,7 +19,7 @@ final class UnexpectedPaymentFieldException extends NexusException {
     super(
         CODE,
         ErrorCategory.INVALID_INPUT,
-        "The request has a field that a purchase does not accept. Send only the plan and the"
-            + " method, and never the data of a card.");
+        "The request has a field that a purchase does not accept. Send only the plan, the"
+            + " method and the document of the payer, and never the data of a card.");
   }
 }

@@ -173,6 +173,14 @@ linha. Não use `docker compose logs` para isso: ele perde o que veio antes de o
 |---|---|
 | `The provider did not say what happened to charge …` | Consulta sem resposta. A linha traz a referência da cobrança, e não o pagamento |
 | `Nobody knows whether the charge of payment … was made` | Criação sem resposta: é o caso `has_reference` = `f` |
+| `No charge was made for payment …` | Certeza de que nada foi cobrado. A linha anterior diz o motivo, se o provedor deu um |
+| `The provider refused the charge of payment …: [40002 customer.tax_id]` | Recusa do PagBank antes de cobrar: o código de erro dele, ou o nome do motivo quando o código não vem, e o campo que ele aponta |
+| `The provider answered HTTP … for the charge of payment …: […]` | Uma resposta que não prova se houve cobrança, com os motivos que o PagBank deu. `?` no lugar do motivo é um texto que não tem a forma de um código. Conferir no painel do provedor |
+| `The provider refused the credential of this installation: HTTP …` | `ERROR`. O token foi revogado, ou a conta perdeu a permissão. Nenhuma compra passa e nenhum pagamento é confirmado até corrigir ([credencial](../PAGBANK_SANDBOX.md)) |
+| `The provider answered HTTP … when asked about charge …` | O motivo de uma consulta sem resposta. `404` não prova que a cobrança não existe: o PagBank também o usa quando está sem sincronia |
+| `The provider answered the charge of payment … with order …, which does not prove to be of it` | `ERROR`. O pedido devolvido não é deste pagamento. Conferir no painel do provedor se há uma cobrança dele |
+| `Order … has 2 charges` | `ERROR`. O pedido deveria ter uma cobrança só, e a rotina não decide entre duas. Conferir no painel do provedor |
+| `The provider set another deadline for payment …` | O Pix vence na hora que o PagBank devolveu, e não na pedida. Uma diferença de horas inteiras indica fuso trocado |
 | `Payment … reconciled: ACTIVATED` | Resolvido: pago, com o PRO ativo |
 | `Payment … was asked about before a purchase by another method: …` | Alguém escolheu outro meio, e a cobrança aberta foi consultada na hora. O fim da linha diz o que mudou, com as mesmas palavras de `reconciled:`. Essa consulta não aparece em `nexus_payments_checks_total` |
 | `Payment … reconciled: DIVERGENCE_RECORDED` | Chegou dinheiro que não confere. Só a primeira resposta escreve esta linha |

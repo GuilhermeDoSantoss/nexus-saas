@@ -43,6 +43,7 @@ import com.guilhermedosantoss.nexus.testsupport.ControlledPaymentGateway;
 import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
 import java.sql.Connection;
@@ -157,6 +158,7 @@ abstract class PaymentJourney {
         membershipRole,
         store,
         announcements,
+        checks,
         Optional.of(provider),
         audit,
         asking);
@@ -194,7 +196,12 @@ abstract class PaymentJourney {
   PaymentId buy(TenantAccess buyer, PaymentMethod method) {
     return create
         .execute(
-            new CreatePaymentCommand(buyer, "compra-" + UUID.randomUUID(), PaidPlan.PRO, method))
+            new CreatePaymentCommand(
+                buyer,
+                "compra-" + UUID.randomUUID(),
+                PaidPlan.PRO,
+                method,
+                SyntheticPayer.DOCUMENT))
         .id();
   }
 

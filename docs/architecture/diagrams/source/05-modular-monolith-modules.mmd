@@ -13,8 +13,8 @@ flowchart TB
     shared. As setas mostram as dependências permitidas pela arquitetura documentada:
     contínuas onde já existe código, tracejadas onde ainda não. Os módulos access,
     organizations, projects, entitlements e audit estão implementados; payments está em
-    construção: cria, confirma, reconcilia e lista cobranças com um provedor simulado e recebe
-    as notificações do provedor real, cuja integração está planejada; integrations é uma evolução
+    construção: cria, confirma, reconcilia e lista cobranças com um provedor simulado ou por Pix
+    no sandbox do PagBank, ainda não homologado; integrations é uma evolução
     futura. As regras de dependência são verificadas pelo ArchUnit a cada build.
   }
 
@@ -23,7 +23,7 @@ flowchart TB
   subgraph modules["Módulos"]
     access["`**access**<br/>principal, permissões,<br/>tenant resolver`"]
     projects["`**projects**<br/>projetos, membros,<br/>tarefas`"]
-    payments["`**payments**<br/>checkout, cobranças,<br/>PaymentGateway<br/>(com provedor simulado)`"]
+    payments["`**payments**<br/>checkout, cobranças,<br/>PaymentGateway<br/>(simulado, Pix em sandbox)`"]
     integrations["`**integrations**<br/>outbox, CSV,<br/>webhooks`"]
     organizations["`**organizations**<br/>tenant, identidade,<br/>membership, convite`"]
     entitlements["`**entitlements**<br/>planos, assinaturas,<br/>quotas`"]

@@ -9,8 +9,9 @@
 
 Status: **controles do backend atual implementados e testados** (prova de cada um no modelo de
 ameaças), inclusive a política de conteúdo das páginas (`WEB-01`) e os controles financeiros, estes
-**só com o provedor simulado** ([pagamentos](../architecture/PAYMENTS.md)). **Ainda não existem:** a página de
-checkout, com a política dedicada dela, e a integração com o provedor real.
+**sem nenhum provedor homologado**: o simulado e o adaptador do Pix pelo PagBank, que só aceita o sandbox
+([pagamentos](../architecture/PAYMENTS.md), seção 2.7). **Ainda não existem:** a página de checkout, com a política
+dedicada dela, e os cartões.
 Regras operacionais: [`.junie/guidelines_security.md`](../../.junie/guidelines_security.md).
 Modelo de ameaças: [`threat-model/`](threat-model/README.md).
 

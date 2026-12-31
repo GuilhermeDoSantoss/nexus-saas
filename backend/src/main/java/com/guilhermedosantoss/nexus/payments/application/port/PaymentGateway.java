@@ -1,7 +1,10 @@
 package com.guilhermedosantoss.nexus.payments.application.port;
 
+import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
+import java.util.Set;
 
 /**
  * O provedor de pagamento, nos termos deste produto (ADR-007, seção 1). Nada do provedor atravessa
@@ -15,12 +18,12 @@ import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
  * <p><b>Contrato de toda implementação.</b>
  *
  * <ul>
- * <li>Ela responde em tempo limitado. O que pode dar errado no provedor é um valor do resultado, e
- * nunca uma exceção; uma exceção é um defeito da implementação.
- * <li>Ela mantém os dados de quem paga e do cartão em memória só durante a chamada, e nunca os
- * registra em log ({@code GOV-19}).
- * <li>Um status ou um corpo que ela não reconhece é desconhecido, e nunca uma aprovação nem uma
- * recusa.
+ *   <li>Ela responde em tempo limitado. O que pode dar errado no provedor é um valor do resultado,
+ *       e nunca uma exceção; uma exceção é um defeito da implementação.
+ *   <li>Ela mantém os dados de quem paga e do cartão em memória só durante a chamada, e nunca os
+ *       registra em log ({@code GOV-19}).
+ *   <li>Um status ou um corpo que ela não reconhece é desconhecido, e nunca uma aprovação nem uma
+ *       recusa.
  * </ul>
  */
 public interface PaymentGateway {
@@ -29,6 +32,12 @@ public interface PaymentGateway {
    * Qual provedor é este; fica gravado com o pagamento, para nenhum outro ser perguntado sobre ele.
    */
   PaymentProvider provider();
+
+  /**
+   * Os meios pelos quais este provedor cobra neste ambiente. Uma compra por outro é recusada antes
+   * de existir um pagamento; {@link #requestCharge} nunca é chamada para ela.
+   */
+  Set<PaymentMethod> methods();
 
   /**
    * Pede ao provedor a cobrança de um pagamento que já está gravado.
@@ -40,8 +49,9 @@ public interface PaymentGateway {
    * chamada.</strong>
    *
    * @param payment o pagamento recém-criado: o que cobrar, como e até quando
+   * @param payer o documento de quem paga, que o provedor exige e que só existe nesta requisição
    */
-  ChargeOutcome requestCharge(Payment payment);
+  ChargeOutcome requestCharge(Payment payment, PayerDocument payer);
 
   /**
    * Pergunta ao provedor o que aconteceu com uma cobrança. Pode ser repetida: não muda nada lá.

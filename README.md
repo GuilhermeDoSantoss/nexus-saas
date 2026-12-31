@@ -25,11 +25,12 @@ contratação de planos.
 > pages served by the application under a strict content security policy), the landing page and
 > the first product screens (sign-in through Keycloak, creating and switching organizations, the
 > dashboard of an organization, members and invitations, projects and tasks, plan and usage, audit
-> trail and settings). **No real payment is possible yet:** the backend creates charges, confirms
-> them and activates the PRO plan only through a simulated provider that moves no money and that the
-> application refuses to run at a public address; the checkout page and the integration with the real
-> provider do not exist. Every diagram
-> below marks what is implemented and what is only planned.
+> trail and settings). **No real payment is possible:** the backend creates charges, confirms them
+> and activates the PRO plan through a simulated provider that moves no money and that the
+> application refuses to run at a public address. The adapter for the sandbox of the real provider
+> (PagBank) exists and has only been proven against a local server: it has never called PagBank. The
+> checkout page does not exist yet. Every diagram below marks what is implemented and what is only
+> planned.
 
 **Nesta página:** [o problema](#o-problema-que-o-nexus-resolve) ·
 [o que existe hoje](#o-que-existe-hoje) · [o sistema em imagens](#o-sistema-em-imagens) ·
@@ -112,6 +113,7 @@ distingue cores.
 | Fim do PRO na auditoria: o plano volta ao FREE no instante exato, por cálculo, sem depender de rotina nenhuma; uma rotina registra o fim uma única vez, normalmente até um minuto depois, para o Proprietário e o Administrador verem quando o limite mudou | Implementado (`PAY-06`): oito rodadas simultâneas gravam um evento só, em PostgreSQL, e a rotina foi observada na imagem da aplicação | [planos](docs/architecture/ENTITLEMENTS.md), seção 3.3; [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
 | Histórico de pagamentos, só para o Proprietário: tudo o que a organização contratou, com o dinheiro que chegou e não comprou nada e o que foi devolvido ou contestado, porque a situação sozinha engana; nenhum código que paga, nenhuma referência do provedor e nada de quem tratou o caso | Implementado (`PAY-10`): isolamento, privilégios por coluna, páginas e planos provados em PostgreSQL. Falta a tela, que vem com o checkout | [pagamentos](docs/architecture/PAYMENTS.md), seção 2.6; [paginação](docs/api/PAGINATION.md) |
 | Notificações do provedor de pagamento: um endereço próprio aceita só o que traz a prova oficial de origem, e a mensagem nunca confirma nada, só faz a aplicação perguntar ao provedor na hora; uma cobrança cuja resposta se perdeu é encontrada por elas | Implementado (`PAY-05`), com mensagens no formato da documentação oficial e chaves geradas pelos testes. **Nenhuma notificação verdadeira chegou ainda** | [pagamentos](docs/architecture/PAYMENTS.md), seção 4.8; [segurança](docs/security/HTTP_SECURITY_CHAINS.md) |
+| Pix pelo PagBank: a API pede a cobrança ao ambiente de testes do provedor e devolve o Copia e Cola e o prazo; uma resposta que não se reconhece nunca libera outra cobrança; o documento de quem paga não é guardado; a aplicação não sobe com o endereço de produção | Adaptador pronto (`PAY-07`), provado contra um servidor local que responde como a documentação oficial. **Nenhuma chamada chegou ao PagBank ainda** | [pagamentos](docs/architecture/PAYMENTS.md#27-o-pix-pelo-pagbank-pay-07); [conta de testes](docs/operations/PAGBANK_SANDBOX.md) |
 | Página de checkout | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
 | PagBank (sandbox) | Em validação: nenhuma chamada ao provedor foi feita | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md) |
 | Login pelo navegador (BFF, OIDC com PKCE), sessão no servidor, CSRF e logout | Implementado, provado contra o Keycloak real no smoke test | [sequência de autenticação](docs/architecture/sequence/authentication.md), [cadeias HTTP](docs/security/HTTP_SECURITY_CHAINS.md), [ADR-004](docs/adr/ADR-004-oidc-bff-and-resource-server.md) |
@@ -154,8 +156,8 @@ isolamento entre organizações e controle de acesso. Organizações, projetos e
 auditoria já existem no backend e são usados pela API, sob as duas garantias. A interface web tem a
 fundação, a camada que conversa com a API, a landing page e as telas de organizações, membros e
 convites, projetos e tarefas, dashboard, plano e consumo, auditoria e configurações. O checkout do PRO
-está planejado, e a integração com o PagBank está em validação: o contrato foi conferido na documentação
-oficial, sem nenhuma chamada ao provedor.
+está planejado, e a integração com o PagBank está em validação: o adaptador existe e segue a
+documentação oficial, mas ainda não fez nenhuma chamada ao provedor.
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/01-product-overview.light.svg">
@@ -179,13 +181,13 @@ termina; a aplicação recebe apenas a de runtime, sem posse de objetos e sem `B
 ([ADR-018](docs/adr/ADR-018-separate-migration-job.md)).
 A interface web é servida pela própria aplicação, na mesma origem do BFF (login pelo navegador e
 sessão). A observabilidade é um profile opcional do Compose; a cobrança pelo PagBank está
-planejada; worker, fila e cache são futuros.
+em validação, com o adaptador pronto e nenhuma chamada feita; worker, fila e cache são futuros.
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/03-c4-container.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/03-c4-container.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/03-c4-container.light.svg" width="700" alt="Diagrama C4 de containers. Implementados: a interface web, servida pela aplicação; a aplicação Spring Boot, com a API do navegador, a API de integração e as probes; o job de migração; o PostgreSQL acessado por roles separadas de migrations e de runtime, com Row-Level Security forçada; a validação de JWT contra o Keycloak; e a observabilidade, como profile opcional. Em validação: PagBank, com a cobrança ainda prevista. Futuros: worker, RabbitMQ e Redis.">
+      <img src="docs/architecture/diagrams/rendered/03-c4-container.light.svg" width="700" alt="Diagrama C4 de containers. Implementados: a interface web, servida pela aplicação; a aplicação Spring Boot, com a API do navegador, a API de integração e as probes; o job de migração; o PostgreSQL acessado por roles separadas de migrations e de runtime, com Row-Level Security forçada; a validação de JWT contra o Keycloak; e a observabilidade, como profile opcional. Em validação: a cobrança pelo PagBank, com o adaptador pronto e nenhuma chamada ao sandbox. Futuros: worker, RabbitMQ e Redis.">
     </picture>
   </a>
 </p>
@@ -202,14 +204,14 @@ Um módulo por capacidade de negócio. Módulos só conversam por `application.u
 `application.dto` do módulo dono, ou pelo `shared`; nenhum lê tabelas de outro. Essas regras não
 são convenção: o ArchUnit as verifica a cada build, e uma violação quebra o build. Hoje há código
 em `bootstrap`, `shared`, `access`, `organizations`, `projects`, `entitlements` e `audit`;
-`payments` cria, confirma, reconcilia e lista cobranças com um provedor simulado, e `integrations`
-tem apenas a declaração do pacote.
+`payments` cria, confirma, reconcilia e lista cobranças com um provedor simulado, ou por Pix no sandbox do
+PagBank (adaptador pronto, ainda não homologado), e `integrations` tem apenas a declaração do pacote.
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/05-modular-monolith-modules.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg" width="660" alt="Módulos do monólito modular. Implementados: bootstrap, que compõe a aplicação e contém segurança HTTP, erros HTTP, observabilidade e as páginas da interface web; shared, com contratos de use case, erros de domínio, contexto de tenant por transação e contrato de autorização; e os módulos access, organizations, projects, entitlements e audit, ligados por setas contínuas onde a dependência já existe no código. Em construção: payments, que cria, confirma, reconcilia e lista cobranças com um provedor simulado. Futuro: integrations. Um bloco lista as regras verificadas pelo ArchUnit.">
+      <img src="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg" width="660" alt="Módulos do monólito modular. Implementados: bootstrap, que compõe a aplicação e contém segurança HTTP, erros HTTP, observabilidade e as páginas da interface web; shared, com contratos de use case, erros de domínio, contexto de tenant por transação e contrato de autorização; e os módulos access, organizations, projects, entitlements e audit, ligados por setas contínuas onde a dependência já existe no código. Em construção: payments, que cria, confirma, reconcilia e lista cobranças com um provedor simulado ou, por Pix, no sandbox do PagBank. Futuro: integrations. Um bloco lista as regras verificadas pelo ArchUnit.">
     </picture>
   </a>
 </p>
@@ -837,6 +839,6 @@ acompanham a largura da página.
   **fictícias** e todos os dados são sintéticos.
 - Metas de performance, métricas de produto e projeções financeiras presentes na documentação são
   **hipóteses**, não resultados.
-- Nenhuma cobrança real é realizada: o provedor de pagamento de hoje é simulado, e a integração
-  prevista usa exclusivamente ambiente de sandbox.
+- Nenhuma cobrança real é realizada: o provedor padrão do ambiente local é simulado, e a integração
+  com o PagBank só aceita o ambiente de testes dele.
 - O projeto não declara conformidade com PCI DSS, LGPD ou qualquer outra norma.

@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.payments.application.dto;
 
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import java.util.Objects;
@@ -13,20 +14,29 @@ import java.util.Objects;
  * @param idempotencyKey a chave desta tentativa, como veio; quem a valida é o caso de uso
  * @param plan o que comprar
  * @param method como é pago
+ * @param payer o documento de quem paga: vai ao provedor e não é guardado
  */
 public record CreatePaymentCommand(
-    TenantAccess access, String idempotencyKey, PaidPlan plan, PaymentMethod method) {
+    TenantAccess access,
+    String idempotencyKey,
+    PaidPlan plan,
+    PaymentMethod method,
+    PayerDocument payer) {
 
   public CreatePaymentCommand {
     Objects.requireNonNull(access, "access");
     Objects.requireNonNull(plan, "plan");
     Objects.requireNonNull(method, "method");
+    Objects.requireNonNull(payer, "payer");
   }
 
-  /** A chave é o segredo do cliente para esta tentativa; nunca chega a uma linha de log. */
+  /**
+   * A chave é o segredo do cliente para esta tentativa e nunca chega a uma linha de log; o
+   * documento já se esconde sozinho.
+   */
   @Override
   public String toString() {
-    return "CreatePaymentCommand[access=%s, idempotencyKey=<redacted>, plan=%s, method=%s]"
-        .formatted(access, plan, method);
+    return "CreatePaymentCommand[access=%s, idempotencyKey=<redacted>, plan=%s, method=%s, payer=%s]"
+        .formatted(access, plan, method, payer);
   }
 }

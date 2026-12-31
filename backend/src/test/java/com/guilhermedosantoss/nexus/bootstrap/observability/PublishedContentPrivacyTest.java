@@ -39,6 +39,8 @@ class PublishedContentPrivacyTest {
   @ValueSource(
       strings = {
         "tax_id: '12345678909'",
+        "example: 11.222.333/0001-81",
+        "example: 12.ABC.345/01DF-16",
         "number: \"4111111111111111\"",
         "pixCode: 00020101021226580014br.gov.bcb.pix0136synthetic-key-that-is-nobody-s-at-all",
         "formatted_barcode: 00190.00009 01234.567890 12345.678901 1 23450000004990",
@@ -53,10 +55,12 @@ class PublishedContentPrivacyTest {
   /**
    * A documentação fala de tokens e de e-mails, e os logs escondem todo valor que venha depois
    * dessas palavras. Aqui interessa só a forma do valor, e os endereços reservados para exemplos
-   * (RFC 2606 e RFC 6761) não são de ninguém.
+   * (RFC 2606 e RFC 6761) não são de ninguém. O mesmo vale para o CNPJ com que a Receita Federal
+   * explica o formato alfanumérico: só ele, e por inteiro.
    */
   private static String withoutTheVocabulary(String line) {
     return line.replaceAll("[\\w.+-]+@example\\.(com|test)", "")
+        .replace("12.ABC.345/01DE-35", "")
         .replaceAll("(?i)bearer", "")
         .replaceAll("[:=]", " ");
   }

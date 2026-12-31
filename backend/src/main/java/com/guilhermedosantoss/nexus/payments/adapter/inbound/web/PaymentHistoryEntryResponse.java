@@ -18,16 +18,16 @@ import java.util.List;
  * @param amountCents quanto foi cobrado, em centavos inteiros
  * @param currency a moeda do valor, ISO 4217
  * @param periodDays quantos dias estavam à venda. Eles começam com a confirmação, menos para um
- * pagamento confirmado com outro período em vigor, que tem um {@code DUPLICATE_PAYMENT} entre as
- * divergências e não começa nenhum
+ *     pagamento confirmado com outro período em vigor, que tem um {@code DUPLICATE_PAYMENT} entre
+ *     as divergências e não começa nenhum
  * @param createdAt a hora da criação, pelo relógio do banco, ISO 8601 em UTC
  * @param expiresAt até quando o Pix pode ou podia ser pago, ISO 8601 em UTC; {@code null} para um
- * cartão
+ *     cartão
  * @param confirmedAt quando o dinheiro foi confirmado, ISO 8601 em UTC; {@code null} quando não foi
  * @param divergences dinheiro que chegou para este pagamento e não comprou nada, o mais antigo
- * primeiro, com a devolução dele quando houve uma; quase sempre vazio
+ *     primeiro, com a devolução dele quando houve uma; quase sempre vazio
  * @param reversals dinheiro de um pagamento que comprou um período e que voltou a quem pagou, o
- * mais antigo primeiro; quase sempre vazio
+ *     mais antigo primeiro; quase sempre vazio
  */
 public record PaymentHistoryEntryResponse(
     String id,
@@ -76,7 +76,7 @@ public record PaymentHistoryEntryResponse(
    * Dinheiro que tinha comprado um período e voltou.
    *
    * @param kind {@code REFUND} quando foi devolvido no provedor, {@code CHARGEBACK} quando quem
-   * pagou o contestou no próprio banco
+   *     pagou o contestou no próprio banco
    * @param recordedAt quando foi registrado aqui, ISO 8601 em UTC
    */
   public record PaymentReversal(String kind, String recordedAt) {

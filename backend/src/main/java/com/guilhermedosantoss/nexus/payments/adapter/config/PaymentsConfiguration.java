@@ -9,6 +9,7 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEnded
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
 import com.guilhermedosantoss.nexus.payments.adapter.inbound.notification.PagBankAuthenticity;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
+import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.PagBankPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
@@ -37,6 +38,7 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.application.usecase.SystemTenantAccess;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.URI;
+import java.net.http.HttpClient;
 import java.time.Clock;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -78,6 +80,37 @@ class PaymentsConfiguration {
         new SimulatedPaymentGateway(settings.simulatedScenario(), clock), meters);
   }
 
+  /**
+   * O cliente que fala com o PagBank. Não segue redirecionamentos, porque o token iria junto, e usa
+   * HTTP/1.1, em que cada pedido tem a sua conexão enquanto dura e uma falha é de um pedido só.
+   */
+  @Bean(destroyMethod = "shutdownNow")
+  @ConditionalOnProperty(name = "nexus.payments.provider", havingValue = "pagbank")
+  HttpClient pagBankHttpClient(PaymentSettings settings) {
+    return HttpClient.newBuilder()
+        .version(HttpClient.Version.HTTP_1_1)
+        .followRedirects(HttpClient.Redirect.NEVER)
+        .connectTimeout(settings.pagbank().connectTimeout())
+        .build();
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "nexus.payments.provider", havingValue = "pagbank")
+  PaymentGateway pagBankPaymentGateway(
+      PaymentSettings settings, HttpClient pagBankHttpClient, MeterRegistry meters) {
+    PaymentSettings.PagBank account = settings.pagbank();
+    account.requireAbleToCharge();
+    LOG.warn("Payments go to PagBank at {}: no money moves", account.baseUrl().getHost());
+    return new ObservedPaymentGateway(
+        new PagBankPaymentGateway(
+            pagBankHttpClient,
+            account.baseUrl(),
+            account.token().strip(),
+            account.responseTimeout(),
+            account.notifications()),
+        meters);
+  }
+
   @Bean
   CreatePaymentUseCase createPaymentUseCase(
       PermissionGuard guard,
@@ -88,6 +121,7 @@ class PaymentsConfiguration {
       LockMembershipRoleUseCase membershipRole,
       PaymentStore store,
       NotifiedCharges announcements,
+      PaymentCheckQueue checks,
       Optional<PaymentGateway> gateway,
       RecordAuditEventUseCase audit,
       ConfirmPaymentUseCase confirmation) {
@@ -100,6 +134,7 @@ class PaymentsConfiguration {
         membershipRole,
         store,
         announcements,
+        checks,
         gateway,
         audit,
         confirmation);

@@ -35,9 +35,9 @@ import java.util.Optional;
  * @param confirmedAt quando o dinheiro foi confirmado; vazio quando não foi
  * @param createdAt quando ele foi criado
  * @param divergences dinheiro que chegou para este pagamento e não comprou nada, o mais antigo
- * primeiro
+ *     primeiro
  * @param reversals dinheiro do período que este pagamento comprou e que voltou, o mais antigo
- * primeiro
+ *     primeiro
  */
 public record PaymentHistoryEntry(
     PaymentId id,

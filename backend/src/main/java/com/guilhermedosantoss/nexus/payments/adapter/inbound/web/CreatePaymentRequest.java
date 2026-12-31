@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -13,8 +14,11 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * Corpo de {@code POST .../payments} (PAY-03): {@code {"plan": "PRO", "method": "PIX"}}. O que
- * comprar e como pagar, e mais nada.
+ * Corpo de {@code POST .../payments} (PAY-03): o que comprar, como pagar e o CPF ou CNPJ de quem
+ * paga, e mais nada.
+ *
+ * <p>O documento é o único dado pessoal que se pede, porque o provedor não cria cobrança sem ele
+ * ({@code PAY-07}). Ele vai para o provedor e não é gravado, nem registrado em log, nem devolvido.
  *
  * <p><b>Por que este corpo, diferente dos outros, recusa o que não conhece.</b> Um campo ignorado
  * em silêncio não faz mal num projeto. Aqui ele poderia ser o número de um cartão, enviado por uma
@@ -42,13 +46,20 @@ public final class CreatePaymentRequest {
   @Size(max = 32)
   private final String method;
 
+  @NotNull
+  @Size(max = 32)
+  private final String payerDocument;
+
   private boolean unexpectedField;
 
   @JsonCreator
   public CreatePaymentRequest(
-      @JsonProperty("plan") String plan, @JsonProperty("method") String method) {
+      @JsonProperty("plan") String plan,
+      @JsonProperty("method") String method,
+      @JsonProperty("payerDocument") String payerDocument) {
     this.plan = plan;
     this.method = method;
+    this.payerDocument = payerDocument;
   }
 
   @JsonAnySetter
@@ -68,6 +79,16 @@ public final class CreatePaymentRequest {
     return method;
   }
 
+  /** O exemplo é o que a Receita Federal publicou para o CNPJ com letras: não é de ninguém. */
+  @Schema(
+      description =
+          "CPF ou CNPJ de quem paga, com ou sem pontuação. Exigido pelo provedor; é repassado a"
+              + " ele e não é guardado",
+      example = "12.ABC.345/01DE-35")
+  public String getPayerDocument() {
+    return payerDocument;
+  }
+
   /** O plano a comprar; quem chama já conferiu {@link #requireOnlyKnownFields()}. */
   PaidPlan paidPlan() {
     return constant(PaidPlan.values(), plan, InvalidPurchasePlanException::new);
@@ -77,10 +98,14 @@ public final class CreatePaymentRequest {
     return constant(PaymentMethod.values(), method, InvalidPaymentMethodException::new);
   }
 
+  PayerDocument payer() {
+    return PayerDocument.parse(payerDocument).orElseThrow(InvalidPayerDocumentException::new);
+  }
+
   /**
-   * Antes de ler o plano e o meio, para uma requisição com dados de cartão ser respondida sobre
-   * isso, e não sobre os valores deles. Uma requisição sem plano ou sem meio já foi recusada antes,
-   * na validação do corpo, e os dados de cartão dela também não foram lidos.
+   * Antes de ler o resto do corpo, para uma requisição com dados de cartão ser respondida sobre
+   * isso, e não sobre os outros valores. Uma requisição sem um dos campos já foi recusada antes, na
+   * validação do corpo, e os dados de cartão dela também não foram lidos.
    */
   void requireOnlyKnownFields() {
     if (unexpectedField) {

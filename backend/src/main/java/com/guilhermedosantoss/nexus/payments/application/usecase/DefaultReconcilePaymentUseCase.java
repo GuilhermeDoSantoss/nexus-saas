@@ -60,11 +60,12 @@ import java.util.function.Supplier;
  * olhado mais uma vez:
  *
  * <ul>
- * <li>que uma cobrança anunciada foi respondida, a não ser que tenha sido anunciada de novo nesse
- * meio tempo;
- * <li>que não resta nada a descobrir, para um pagamento terminado cuja última consulta foi
- * respondida. Isso não é gravado por cima de uma consulta que alguém pediu enquanto esperávamos:
- * uma pessoa pode ter acabado de dizer onde está a cobrança perdida, ou o provedor anunciou algo.
+ *   <li>que uma cobrança anunciada foi respondida, a não ser que tenha sido anunciada de novo nesse
+ *       meio tempo;
+ *   <li>que não resta nada a descobrir, para um pagamento terminado cuja última consulta foi
+ *       respondida. Isso não é gravado por cima de uma consulta que alguém pediu enquanto
+ *       esperávamos: uma pessoa pode ter acabado de dizer onde está a cobrança perdida, ou o
+ *       provedor anunciou algo.
  * </ul>
  */
 public final class DefaultReconcilePaymentUseCase implements ReconcilePaymentUseCase {
@@ -155,7 +156,9 @@ public final class DefaultReconcilePaymentUseCase implements ReconcilePaymentUse
     private final List<ConfirmationOutcome> outcomes = new ArrayList<>();
     private RuntimeException failure;
 
-    /** @return se o provedor disse algo sobre o que foi perguntado */
+    /**
+     * @return se o provedor disse algo sobre o que foi perguntado
+     */
     boolean answerTo(Supplier<ConfirmationOutcome> question) {
       try {
         ConfirmationOutcome outcome = question.get();

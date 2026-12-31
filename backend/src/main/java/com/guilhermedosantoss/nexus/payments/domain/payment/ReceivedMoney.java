@@ -15,7 +15,7 @@ import java.util.Objects;
  * custa o mesmo, então o valor não distinguiria o dinheiro de um cliente do de outro.
  *
  * @param payment o nosso identificador, como o provedor o mostra na cobrança, e não como quem
- * perguntou já o conhecia
+ *     perguntou já o conhecia
  * @param reference a cobrança sobre a qual o provedor respondeu
  * @param amount quanto ele mostra como recebido, na moeda que ele diz
  */

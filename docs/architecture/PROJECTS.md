@@ -147,7 +147,7 @@ seção 4).
 - Downgrade de PRO para FREE: só documentado. As regras de nova contratação e de reativação de
   projeto arquivado dependem do `GOV-14`.
 - Nenhuma rota ativa o PRO diretamente: só um pagamento confirmado cria esse período (`PAY-04`,
-  [pagamentos](PAYMENTS.md), seção 3), hoje apenas com o provedor simulado. Os testes da criação de
+  [pagamentos](PAYMENTS.md), seção 3), até a homologação do PagBank, apenas com o provedor simulado. Os testes da criação de
   projetos usam períodos PRO gravados pelo superusuário do banco de teste.
 
 ## 6. Dados e permissões

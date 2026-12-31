@@ -4,15 +4,15 @@
 > with its `Idempotency-Key` before the provider is called; the provider call happens outside
 > any database transaction; the result is persisted in a second transaction. An unknown outcome
 > leaves the payment in `PROCESSING` and must be resolved before any other charge. The provider has no
-> query by our own reference, and the payer's data is never stored, so the call can only be repeated
-> (same idempotency key) while the original request is still running. Creating a charge never
-> activates the plan.
+> query by our own reference, and the payer's data is never stored, so nothing can repeat the call after
+> the original request ends; and even that request does not, until the sandbox proves that it is safe.
+> Creating a charge never activates the plan.
 
 Status: desenho conciliado em 2026-12-29 com o contrato do provedor
 ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md)) e com as decisões financeiras `GOV-38` e
-`GOV-39`. **Implementado no `PAY-03` com o provedor simulado** ([pagamentos](../PAYMENTS.md), seção 2). Ainda
-não existem a página de checkout, o SDK e o adapter do PagBank: por isso a repetição da chamada com a mesma
-chave, desenhada abaixo, fica para o adapter real (`PAY-07` em diante).
+`GOV-39`. **Implementado no `PAY-03` com o provedor simulado** ([pagamentos](../PAYMENTS.md), seção 2) **e, no `PAY-07`,
+com o adapter do PagBank para o Pix** (seção 2.7), que ainda não fez nenhuma chamada ao PagBank. Ainda não existem a página
+de checkout e o SDK. A repetição da chamada com a mesma chave só entra se o sandbox provar que ela é segura.
 
 ```mermaid
 sequenceDiagram
@@ -33,7 +33,7 @@ sequenceDiagram
         S-->>B: Dados protegidos pelo mecanismo oficial
         Note over B,S: Número completo e CVV não são enviados<br/>em claro ao Nexus
     end
-    B->>C: POST /app/api/v1/organizations/{tenantId}/payments<br/>Idempotency-Key, plano e método
+    B->>C: POST /app/api/v1/organizations/{tenantId}/payments<br/>Idempotency-Key, plano, método e documento do pagador
     C->>UC: execute com TenantContext
     UC->>UC: Autoriza: somente OWNER
     alt Não é OWNER
@@ -110,7 +110,7 @@ sequenceDiagram
             G-->>UC: Resultado desconhecido
             UC->>DB: TX2 - status PROCESSING
             C-->>B: 202 com pagamento em PROCESSING
-            Note over UC,P: Antes de desistir, a própria requisição repete a chamada<br/>com a mesma chave, em número limitado. Depois disso só a<br/>notificação ou uma pessoa trazem os identificadores: não há<br/>consulta pela referência interna. Nunca cria outra cobrança
+            Note over UC,P: A chamada não é repetida: sem prova da idempotência,<br/>repetir poderia cobrar de novo. Só a notificação ou uma<br/>pessoa trazem os identificadores: não há consulta pela<br/>referência interna. Nunca cria outra cobrança
         end
     end
     loop Atualização controlada do status
@@ -132,9 +132,9 @@ sequenceDiagram
   devolvem a mesma cobrança sem nova chamada ao provedor; payload diferente resulta em `409`.
 - **Resultado desconhecido não é falha.** Timeout leva a `PROCESSING`, e nenhuma outra cobrança é
   aceita até o resultado ser conhecido. O provedor **não oferece consulta pela referência interna**: a
-  recuperação segue a ordem do ADR-007, seção 3 (repetir a chamada com a mesma chave de idempotência,
-  só enquanto a requisição original está em andamento, porque os dados do pagador não são guardados;
-  esperar a notificação; sem identificador, alerta e runbook).
+  recuperação segue o ADR-007, seção 3 (esperar a notificação; sem identificador, alerta e runbook).
+  Repetir a chamada com a mesma chave de idempotência depende de prova no sandbox, e só caberia
+  enquanto a requisição original está em andamento, porque os dados do pagador não são guardados.
 - **Criar cobrança não ativa plano.** Nenhum ramo deste diagrama toca em `subscriptions`. A
   ativação ocorre apenas no fluxo de [confirmação financeira](payment-confirmation.md).
 - **Dados de cartão:** protegidos no browser pelo mecanismo oficial do provedor; número
@@ -160,7 +160,8 @@ sequenceDiagram
 | Clique duplo / retry HTTP | Mesma cobrança; nenhuma duplicidade |
 | Mesma chave com outro plano ou método | `409` |
 | Aplicação cai entre TX1 e a chamada ao provedor, ou depois da resposta e antes de TX2 | Pagamento fica `CREATED`, e daqui não dá para saber qual dos dois aconteceu. A reconciliação não repete a chamada: os dados do pagador não foram guardados. Um cartão continua `CREATED`, bloqueando outra cobrança, até a notificação ou uma pessoa resolver. Um Pix expira depois da validade, passando por `PROCESSING` |
-| Timeout do provedor | A própria requisição repete a chamada com a mesma chave, em número limitado (no adapter real); sem resposta, `PROCESSING` |
+| Timeout do provedor | `PROCESSING`, sem repetir a chamada |
+| A criação é respondida com uma cobrança diferente da que uma notificação já trouxe | O pagamento fica com a primeira; a segunda é anotada e perguntada pela reconciliação |
 | Provedor fora do ar antes de receber o pedido | É certo que a cobrança não existe: `CANCELED`, e a organização pode tentar de novo na hora |
 | O banco não confirma se a TX1 foi gravada | `500 platform.outcome_unknown`. Nenhuma cobrança é pedida ao provedor, nem na repetição: com a mesma chave, ela encontra o pagamento `CREATED`, se ele existir. Um Pix se encerra sozinho depois da validade; um cartão espera um operador |
 | O provedor respondeu e o banco não aceitou a resposta | `503 payment.result_not_stored`. O pagamento continua `CREATED` e bloqueia outra cobrança. A resposta diz que a cobrança pode existir, em vez de "nada foi alterado", e a referência dela já está no log |

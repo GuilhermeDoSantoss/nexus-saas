@@ -50,8 +50,8 @@ flowchart TB
     migrate -->|"a app só inicia depois que<br/>o job termina com sucesso"| app
     app --> pg
     app --> kc
-    app -.->|"previsto: saída HTTPS"| pagbank
-    pagbank -.->|"previsto: notificação exige URL pública<br/>túnel apenas em homologação"| app
+    app -.->|"HTTPS, só com o provedor pagbank ligado<br/>ainda sem nenhuma chamada feita"| pagbank
+    pagbank -.->|"notificação: exige URL pública<br/>túnel apenas em homologação"| app
     app -.-> otel
     prom -.->|"scrape"| otel
     otel -.-> tempo

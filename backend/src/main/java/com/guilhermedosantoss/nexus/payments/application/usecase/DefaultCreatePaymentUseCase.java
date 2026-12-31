@@ -14,14 +14,15 @@ import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentComman
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentDetails;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
-import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore.StoredPayment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentCheck;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentStatus;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PixCode;
+import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PurchaseFingerprint;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PurchaseTerms;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
@@ -56,7 +57,9 @@ import org.slf4j.LoggerFactory;
  *       requisição da organização espera por ele.
  *   <li><b>Guardar a resposta.</b> Uma segunda transação move o pagamento. A resposta que não veio
  *       também é guardada, como {@code PROCESSING}, e bloqueia outra cobrança até que se saiba o
- *       resultado.
+ *       resultado. Se uma notificação já trouxe outra cobrança deste pagamento, ele fica com a
+ *       primeira, e a da resposta é anotada para a reconciliação perguntar por ela: as duas podem
+ *       receber dinheiro.
  * </ol>
  *
  * <p><b>A ordem dentro da primeira transação, e o motivo.</b>
@@ -130,6 +133,7 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
   private final LockMembershipRoleUseCase membershipRole;
   private final PaymentStore store;
   private final NotifiedCharges announcements;
+  private final PaymentCheckQueue checks;
   private final Optional<PaymentGateway> gateway;
   private final RecordAuditEventUseCase audit;
   private final ConfirmPaymentUseCase confirmation;
@@ -147,6 +151,7 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
       LockMembershipRoleUseCase membershipRole,
       PaymentStore store,
       NotifiedCharges announcements,
+      PaymentCheckQueue checks,
       Optional<PaymentGateway> gateway,
       RecordAuditEventUseCase audit,
       ConfirmPaymentUseCase confirmation) {
@@ -158,6 +163,7 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
     this.membershipRole = Objects.requireNonNull(membershipRole, "membershipRole");
     this.store = Objects.requireNonNull(store, "store");
     this.announcements = Objects.requireNonNull(announcements, "announcements");
+    this.checks = Objects.requireNonNull(checks, "checks");
     this.gateway = Objects.requireNonNull(gateway, "gateway");
     this.audit = Objects.requireNonNull(audit, "audit");
     this.confirmation = Objects.requireNonNull(confirmation, "confirmation");
@@ -172,7 +178,7 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
 
     TenantContext context = command.access().context();
     Supplier<Purchase> decision =
-        () -> transactions.execute(context, () -> start(command, key, provider.provider()));
+        () -> transactions.execute(context, () -> start(command, key, provider));
     Purchase purchase = decision.get();
     if (purchase.standing() == Standing.IN_THE_WAY) {
       askAbout(context, purchase.payment());
@@ -180,7 +186,7 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
     }
     return StoredPaymentDetails.of(
         switch (purchase.standing()) {
-          case NEW -> charge(context, provider, purchase.payment());
+          case NEW -> charge(command, provider, purchase.payment());
           case RESUMED -> purchase.payment();
           case IN_THE_WAY -> throw new PaymentInProgressException();
         });
@@ -235,7 +241,7 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
     }
   }
 
-  private Purchase start(CreatePaymentCommand command, IdempotencyKey key, PaymentProvider from) {
+  private Purchase start(CreatePaymentCommand command, IdempotencyKey key, PaymentGateway from) {
     TenantContext context = command.access().context();
     PlanOffer offer = planOffer.execute(context);
     RequestFingerprint fingerprint = PurchaseFingerprint.of(command.plan(), command.method());
@@ -250,10 +256,16 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
     }
 
     Optional<StoredPayment> open = store.findOpen(context.tenantId());
+    boolean sameMethod =
+        open.filter(charge -> charge.payment().method() == command.method()).isPresent();
+    // Uma compra que já existe continua, mesmo se o meio deixou de ser oferecido. Uma nova é
+    // recusada antes de se perguntar por outra cobrança por causa de uma que não será feita.
+    if (!sameMethod && !from.methods().contains(command.method())) {
+      throw new PaymentMethodUnavailableException();
+    }
     if (open.isPresent()) {
       // Antes de qualquer resposta sobre a cobrança, e antes de se perguntar por ela ao provedor.
       requireStillAllowed(context);
-      boolean sameMethod = open.get().payment().method() == command.method();
       return new Purchase(open.get(), sameMethod ? Standing.RESUMED : Standing.IN_THE_WAY);
     }
 
@@ -261,7 +273,7 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
     // estar no caminho. As constraints do banco continuam com a última palavra.
     StoredPayment created =
         store
-            .insert(newPayment(command, offer), from, key, fingerprint)
+            .insert(newPayment(command, offer), from.provider(), key, fingerprint)
             .orElseThrow(PaymentInProgressException::new);
     if (paidPlanInForce.execute(context)) {
       throw new PaidPlanInForceException();
@@ -296,10 +308,11 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
 
   /** Os passos dois e três. */
   private StoredPayment charge(
-      TenantContext context, PaymentGateway provider, StoredPayment created) {
+      CreatePaymentCommand command, PaymentGateway provider, StoredPayment created) {
+    TenantContext context = command.access().context();
     ChargeOutcome outcome;
     try {
-      outcome = provider.requestCharge(created.payment());
+      outcome = provider.requestCharge(created.payment(), command.payer());
     } catch (RuntimeException defect) {
       // O gateway responde com um valor aconteça o que acontecer no provedor, então isto é um
       // defeito nosso, e a requisição falha. Mas ele pode ter ocorrido depois de a cobrança ser
@@ -338,6 +351,11 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
                 store
                     .find(context.tenantId(), created.payment().id())
                     .orElseThrow(() -> new IllegalStateException("The payment is gone"));
+            Optional<ProviderReference> second = secondCharge(outcome, current.payment());
+            if (second.isPresent()) {
+              follow(context, current.payment(), second.get());
+              return current;
+            }
             Payment changed = apply(outcome, current.payment());
             boolean codeIsNews =
                 code.isPresent() && current.pixCode().isEmpty() && !changed.status().isTerminal();
@@ -352,6 +370,37 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
           }
           throw new IllegalStateException("The payment kept changing while its answer was stored");
         });
+  }
+
+  /**
+   * A cobrança da resposta, quando o pagamento já é conhecido por outra: o provedor fez duas, e
+   * anunciou a primeira antes de responder com a segunda.
+   */
+  private static Optional<ProviderReference> secondCharge(ChargeOutcome outcome, Payment payment) {
+    return outcome
+        .chargeReference()
+        .filter(
+            charge -> payment.providerReference().filter(own -> !own.equals(charge)).isPresent());
+  }
+
+  /**
+   * O pagamento continua com a primeira cobrança, e o código da segunda não é entregue a ninguém.
+   * Mas ela existe no provedor e pode receber dinheiro: entra na fila das anunciadas, e o que se
+   * souber dela segue o caminho de qualquer outra ({@link ConfirmPaymentUseCase}).
+   */
+  private void follow(TenantContext context, Payment payment, ProviderReference second) {
+    boolean waiting =
+        announcements.announce(
+            context.tenantId(),
+            payment.id(),
+            second,
+            DefaultReceivePaymentNotificationUseCase.MOST_WAITING_CHARGES);
+    checks.reopen(context.tenantId(), payment.id(), DefaultReceivePaymentNotificationUseCase.PAUSE);
+    LOG.warn(
+        "The provider answered the purchase of payment {} with a second charge {}, {}",
+        payment.id(),
+        second.value(),
+        waiting ? "which will be asked about" : "which is not followed: too many wait already");
   }
 
   /**

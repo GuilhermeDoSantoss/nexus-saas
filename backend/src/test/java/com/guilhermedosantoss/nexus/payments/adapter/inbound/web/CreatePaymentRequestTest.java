@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -13,8 +14,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The body of a purchase as Jackson reads it (PAY-03): what is ignored, what is refused, and that
- * nothing sent by mistake stays in the object.
+ * O corpo de uma compra como o Jackson o lê (PAY-03): o que é ignorado, o que é recusado, e que
+ * nada enviado por engano fica no objeto.
  */
 class CreatePaymentRequestTest {
 
@@ -24,14 +25,24 @@ class CreatePaymentRequestTest {
   @ParameterizedTest
   @EnumSource(PaymentMethod.class)
   void thePlanAndTheMethodAreRead(PaymentMethod method) {
-    CreatePaymentRequest request = read("{\"plan\":\"PRO\",\"method\":\"" + method.name() + "\"}");
+    CreatePaymentRequest request = read(SyntheticPayer.purchase(method.name()));
 
     assertThatCode(request::requireOnlyKnownFields).doesNotThrowAnyException();
     assertThat(request.paidPlan()).isEqualTo(PaidPlan.PRO);
     assertThat(request.paymentMethod()).isEqualTo(method);
+    assertThat(request.payer()).isEqualTo(SyntheticPayer.DOCUMENT);
   }
 
-  /** FR-PAY-02: a price in the request changes nothing, and is not an error either. */
+  /** PAY-07: o que não é um CPF nem um CNPJ é recusado, e o que veio não é repetido. */
+  @ParameterizedTest
+  @ValueSource(strings = {"12345678900", "", "nao-e-um-documento", CARD_NUMBER})
+  void whatIsNotTheDocumentOfAPayerIsRefused(String document) {
+    assertThatThrownBy(() -> new CreatePaymentRequest("PRO", "PIX", document).payer())
+        .isInstanceOf(InvalidPayerDocumentException.class)
+        .hasMessage("The document of the payer is not a CPF or a CNPJ.");
+  }
+
+  /** FR-PAY-02: um preço na requisição não muda nada, e também não é um erro. */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -47,7 +58,9 @@ class CreatePaymentRequestTest {
     assertThatCode(request::requireOnlyKnownFields).doesNotThrowAnyException();
   }
 
-  /** GOV-19: a card never reaches this platform, whatever the name or the shape of the field. */
+  /**
+   * GOV-19: um cartão nunca chega a esta plataforma, qualquer que seja o nome ou a forma do campo.
+   */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -70,14 +83,14 @@ class CreatePaymentRequestTest {
     assertThat(request)
         .usingRecursiveComparison()
         .ignoringFields("unexpectedField")
-        .isEqualTo(new CreatePaymentRequest("PRO", "PIX"));
+        .isEqualTo(new CreatePaymentRequest("PRO", "PIX", null));
   }
 
-  /** The exact names; and the value that was refused is not repeated. */
+  /** Os nomes exatos; e o valor recusado não é repetido. */
   @ParameterizedTest
   @ValueSource(strings = {"pro", "FREE", "", " PRO", CARD_NUMBER})
   void anotherPlanIsRefused(String plan) {
-    assertThatThrownBy(() -> new CreatePaymentRequest(plan, "PIX").paidPlan())
+    assertThatThrownBy(() -> new CreatePaymentRequest(plan, "PIX", SyntheticPayer.CPF).paidPlan())
         .isInstanceOf(InvalidPurchasePlanException.class)
         .message()
         .doesNotContain(CARD_NUMBER);
@@ -86,13 +99,14 @@ class CreatePaymentRequestTest {
   @ParameterizedTest
   @ValueSource(strings = {"pix", "BOLETO", "", "PIX ", CARD_NUMBER})
   void anotherMethodIsRefused(String method) {
-    assertThatThrownBy(() -> new CreatePaymentRequest("PRO", method).paymentMethod())
+    assertThatThrownBy(
+            () -> new CreatePaymentRequest("PRO", method, SyntheticPayer.CPF).paymentMethod())
         .isInstanceOf(InvalidPaymentMethodException.class)
         .message()
         .doesNotContain(CARD_NUMBER);
   }
 
-  /** The code pays, so a line of log with the answer must not carry it. */
+  /** O código paga, então uma linha de log com a resposta não pode levá-lo. */
   @Test
   void theAnswerDoesNotShowItsCodeAsText() {
     PaymentResponse answer =

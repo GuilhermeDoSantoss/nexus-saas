@@ -13,13 +13,15 @@
 > `Idempotency-Key` never creates two payments, an organization has one charge without an outcome at
 > a time, and a charge of the provider belongs to at most one payment. An outcome is final, a
 > transition that does not exist is refused, the runtime role deletes nothing and cannot change what
-> was bought. No column is meant for data of the payer or of a card. An OWNER buys through
+> was bought. No column is meant for data of the payer or of a card: the document that PagBank demands
+> exists only in memory, while the request that carries it lasts. An OWNER buys through
 > `POST /payments` in three steps, with no database transaction open while the provider is asked; an
 > answer that never came blocks another charge until it is known. A payment is confirmed only by
 > asking the provider, and then the payment, the PRO period and the audit events are one transaction:
 > however many confirmations arrive together, one period begins. Money that does not settle its payment
-> is recorded and activates nothing. The only provider so far is a simulated one, which the application
-> refuses to run at any public address, and an installation has no provider until somebody chooses one.
+> is recorded and activates nothing. There are two providers: a simulated one, which the application
+> refuses to run at any public address, and PagBank, which charges by Pix alone and may only be called at
+> its sandbox. An installation has no provider until somebody chooses one.
 > A routine inside the application asks the provider about every payment without an outcome until it has
 > one, releases an organization whose Pix was not paid, and keeps looking for late money for a day. The
 > next question is written down before the provider is called, so two instances never take the same one
@@ -30,11 +32,13 @@
 > it and with what went back, because an outcome is final and would mislead by itself. A notification of
 > the provider is believed only about who sent it, by one of the two proofs that the provider documents:
 > it writes down that a charge is to be asked about, and the same routine asks. It never confirms
-> anything, it finds a payment whose charge was lost with the answer to its creation, and it was proven
-> only with keys of our own, because no sandbox account exists yet.
+> anything, and it finds a payment whose charge was lost with the answer to its creation. Everything about
+> PagBank was proven only against a local server that answers as its documentation shows and with keys of
+> our own: no call has ever reached it, because no sandbox account exists yet.
 
 **Estado:** o domínio (`PAY-01`) e a persistência (`PAY-02`) estão na `main` desde 2026-12-29. A contratação
-(`PAY-03`, seção 2) funciona **só com o provedor simulado: nenhum dinheiro se move**. A confirmação ativa o PRO
+(`PAY-03`, seção 2) funciona com o provedor simulado, que não move dinheiro, e, só para o Pix, com o adaptador do
+sandbox do PagBank (`PAY-07`, seção 2.7), **que ainda não fez nenhuma chamada ao PagBank**. A confirmação ativa o PRO
 (`PAY-04`, seção 3), e quem a dispara é a reconciliação (`PAY-06`, seção 4). O que ela não resolve sozinha é
 tratado por uma pessoa, com registro e auditoria (seção 4.6). O Proprietário consulta o histórico das contratações
 (`PAY-10`, seção 2.6). As notificações do PagBank são recebidas e provocam a consulta (`PAY-05`, seção 4.8);
@@ -58,7 +62,8 @@ sem uma credencial configurada, todas são recusadas, e nenhuma foi recebida do 
 
 ## 2. Contratar (`PAY-03`)
 
-`POST /app/api/v1/organizations/{tenantId}/payments` com `Idempotency-Key` e `{"plan": "PRO", "method": "PIX"}`;
+`POST /app/api/v1/organizations/{tenantId}/payments` com `Idempotency-Key`, o plano, o meio e o CPF ou CNPJ de quem
+paga (`{"plan": "PRO", "method": "PIX", "payerDocument": "…"}`), que o provedor exige e que não fica guardado (seção 8);
 `GET …/payments/{paymentId}` devolve a situação atual, e `GET …/payments` o histórico (seção 2.6). Só o
 Proprietário, em todas. O preço, a moeda e os dias
 vêm do catálogo: um valor enviado pelo navegador é ignorado, e qualquer outro campo, como o número de um
@@ -109,6 +114,8 @@ notificação de um cartão recusado, e as divergências que já têm registro e
 | A cobrança em aberto foi consultada e, em seguida, o banco não respondeu | `503 payment.purchase_not_decided`: nada foi cobrado, mas aquela cobrança pode ter mudado, e a compra nova pode ter ficado guardada sem cobrança. Repetir com a mesma chave é seguro |
 | PRO em vigor, sem cobrança em aberto | `409 payment.plan_already_in_force`; o provedor não é chamado e nada fica gravado |
 | Ambiente sem provedor | `503 payment.purchases_unavailable`; nada fica gravado |
+| Documento de quem paga que não é um CPF nem um CNPJ | `400 payment.invalid_payer_document`; nada fica gravado, e a resposta não o repete |
+| Meio que o provedor em uso não cobra, sem cobrança em aberto por ele | `422 payment.method_unavailable`; nada fica gravado nem cobrado. Com o PagBank, por enquanto, só o Pix é cobrado |
 | O provedor respondeu e a resposta não pôde ser gravada | `503 payment.result_not_stored`: a cobrança pode existir, e a resposta diz isso em vez de "nada foi alterado". O pagamento continua `CREATED` e bloqueia outra cobrança |
 | O banco não confirmou se a intenção de compra foi gravada | `500 platform.outcome_unknown`: nenhuma cobrança foi pedida ao provedor, mas o pagamento pode existir. Repetir com a mesma chave é seguro |
 
@@ -121,8 +128,8 @@ depois. Um cartão não, porque o tempo não prova que ele não foi cobrado: dep
 
 ### 2.3 A porta e o provedor simulado
 
-`PaymentGateway` tem duas operações, pedir uma cobrança e consultá-la, e fala só a língua do produto: nenhum
-nome, campo ou estado do provedor a atravessa. A resposta é um tipo fechado de cinco casos (à espera do pagador,
+`PaymentGateway` tem duas operações, pedir uma cobrança e consultá-la, diz por quais meios cobra e fala só a língua do
+produto: nenhum nome, campo ou estado do provedor a atravessa. A resposta é um tipo fechado de cinco casos (à espera do pagador,
 em processamento, recusada, **certamente não criada** e **desconhecida**), então o compilador cobra o tratamento
 de cada um. A diferença entre os dois últimos é a que evita cobrar duas vezes: o primeiro libera a organização, o
 segundo a bloqueia.
@@ -166,7 +173,8 @@ responde a tempo ou está fora do ar. O código do Pix dele começa com "PIX SIM
 - **Falha de conexão no instante exato do `COMMIT`** da primeira transação responde `500 platform.outcome_unknown`
   (`R-19`): a aplicação não sabe se o pagamento foi gravado, e diz isso. Nenhuma cobrança foi pedida ao provedor. Repetir
   com a mesma `Idempotency-Key` encontra o pagamento, se ele existir, e nunca cria um segundo.
-- **Nada foi provado no PagBank.** O provedor simulado prova o nosso lado do contrato, não o dele.
+- **Nada foi provado no PagBank.** O provedor simulado e o servidor local dos testes provam o nosso lado do contrato,
+  não o dele (seção 2.7).
 
 ### 2.6 O histórico (`PAY-10`)
 
@@ -201,6 +209,70 @@ página lida.
 
 **Limites:** não há filtro por situação ou período, nem total de pagamentos. A hora de uma devolução é a do registro
 aqui, que pode ser depois da devolução no provedor.
+
+### 2.7 O Pix pelo PagBank (`PAY-07`)
+
+`PagBankPaymentGateway` implementa a mesma porta, com a API de Pedidos. Só entra em uso com
+`NEXUS_PAYMENTS_PROVIDER=pagbank`, e só cobra por Pix: cartão e boleto têm entregas próprias. O contrato vem da
+documentação oficial ([ADR-007](../adr/ADR-007-payment-integration-strategy.md)); a conta, o token e os endereços a
+liberar, do [passo a passo do sandbox](../operations/PAGBANK_SANDBOX.md).
+
+**O que vai no pedido:** o valor em centavos e a moeda do catálogo, a validade do Pix, o documento de quem paga, o nosso
+identificador e, havendo um endereço público, para onde avisar. **O que se lê da resposta:** o número do pedido, o nosso
+identificador, a situação, os valores, o Copia e Cola e o prazo. Nome e documento de quem pagou vêm na mesma resposta, e
+nenhum código os lê.
+
+**Uma recusa precisa ser provada.** Dizer que nada foi cobrado libera a organização para comprar de novo. Por isso, o
+que não se reconhece é uma dúvida, e não uma recusa:
+
+| O que aconteceu na criação | O que se conclui |
+|---|---|
+| Pedido criado, com o código, o prazo e o preço certos | À espera do pagador |
+| Pedido criado, sem código, com outro valor ou com uma situação desconhecida | A cobrança existe: em processamento, com o número do pedido guardado, e a rotina pergunta por ela |
+| Pedido que não prova ser deste pagamento | Ninguém sabe. O número dele só vai para o log, como `ERROR` |
+| A conexão não se abriu, ou a credencial foi recusada (`401`, `403`) | Nada foi cobrado |
+| `400` ou `429` só com erros que o PagBank documenta como anteriores à cobrança, pelo código ou, quando ele não vem, pelo nome do motivo | Nada foi cobrado |
+| `409`, `5xx`, outro erro, corpo ilegível, corpo acima de 256 KB, conexão segura recusada, resposta que não chegou a tempo | Ninguém sabe: a compra fica bloqueada até haver resposta |
+
+**Um pedido também precisa provar de quem é.** O nosso identificador vai no pedido e na cobrança, e basta um dos dois
+devolvê-lo, desde que o outro não diga outra coisa. O número gravado num pagamento é definitivo: guardar o de um pedido
+alheio deixaria a organização presa a uma cobrança que nunca vai decidi-la.
+
+**Na consulta, só o pedido que foi perguntado responde**, e o pagamento é o que ele diz ser, não o que se esperava. O
+dinheiro contado é o pago menos o já devolvido: uma devolução parcial mantém a cobrança como paga no PagBank, e o valor
+menor vira a divergência `AMOUNT_MISMATCH`. De um pagamento já confirmado, isso só aparece se o PagBank avisar, porque a
+rotina não pergunta por ele.
+
+**O pedido não é repetido.** A chave de idempotência vai nele, derivada do nosso identificador, mas a página do endpoint
+não a declara. Repetir só passa a ser seguro depois de provado no sandbox: até lá, a resposta que se perde é uma dúvida, e
+um Pix se encerra sozinho em cerca de 32 minutos.
+
+**Uma segunda cobrança não é esquecida.** Se uma notificação já trouxe o número de uma cobrança e a resposta da criação
+traz outro, o pagamento fica com a primeira, e a segunda é anotada e perguntada como as que o provedor anuncia (seção
+4.8). Enquanto não houver resposta por ela, ninguém contrata de novo. Um `WARN` registra o caso.
+
+**Nenhuma cobrança real pode sair daqui,** por três barreiras:
+
+| Barreira | Efeito |
+|---|---|
+| O único endereço aceito é o do sandbox, ou um de laboratório nesta máquina | Com o endereço da produção, a aplicação **não sobe** |
+| Sem o token, com um caractere invisível nele, ou com um endereço de aviso sem mecanismo que o prove, a aplicação não sobe | O erro aparece na instalação, sem citar o token, e não para quem compra |
+| Redirecionamentos não são seguidos | O token e o documento só chegam ao endereço configurado |
+
+**Cada chamada dura no máximo 10 segundos** ao todo, inclusive com o provedor mandando um byte por vez.
+
+**Limites:**
+
+- **Não é homologação.** Nenhuma chamada chegou ao PagBank: as provas usam um servidor local que responde como a
+  documentação dele. Só o sandbox confirma os campos exigidos, a idempotência e o formato do prazo.
+- **Quem compra não sabe por que o PagBank recusou.** Um documento com dígitos certos que ele não aceite, como um CNPJ com
+  letras, que a documentação dele não menciona, termina como `CANCELED`, igual a um provedor fora do ar. O código do
+  erro fica no log.
+- **Uma conexão que o PagBank fecha no instante do envio é uma dúvida,** mesmo que nada tenha chegado. É seguro, e só
+  inconveniente.
+- **Um pedido nosso com duas cobranças não se resolve sozinho.** Nada indica que o PagBank faça isso; se fizer, um `ERROR`
+  chama quem opera, e a compra fica bloqueada até lá.
+- **O prazo que vale é o que o PagBank devolve.** Se ele diferir em mais de um minuto do pedido, um `WARN` registra os dois.
 
 ## 3. Confirmar e ativar o PRO (`PAY-04`)
 
@@ -286,7 +358,8 @@ desencontros (pago sem período, período sem pagamento) depois de cada restaura
   por conta própria (seção 4.1), então a negativa só chega depois de uma notificação sobre aquela cobrança, e receber
   notificações de verdade depende do `EXT-04`.
 - **Uma devolução parcial não é uma contradição.** No contrato do PagBank ela deixa a cobrança `PAID`, e só a total a leva
-  a `CANCELED` (ADR-007). Ler o valor devolvido fica com o adaptador real (`PAY-07`).
+  a `CANCELED` (ADR-007). O adaptador do PagBank desconta o que foi devolvido, e a diferença aparece como
+  `AMOUNT_MISMATCH` (seção 2.7), mas só quando o provedor anuncia algo sobre a cobrança.
 - **A hora é a do relógio do banco, e nada trata um recuo dele.** Se o relógio do servidor for atrasado logo depois de
   uma ativação, o período recém-criado fica no futuro até a hora alcançá-lo: nesse intervalo a organização é vista
   como FREE, e um segundo pagamento confirmado então ganharia outro período. É improvável, porque exige um ajuste
@@ -443,15 +516,15 @@ a contestação, se houver uma.
   se um período interrompido pode voltar, e se uma contestação deve impedir nova contratação. Hoje a resposta é não,
   para as duas.
 - **As perguntas de uma rodada são feitas em sequência.** Um provedor lento atrasa a fila de todas as organizações.
-  O tempo máximo de cada chamada é do adapter real (`PAY-07`), e precisa ficar abaixo de 30 segundos: vinte chamadas
-  mais longas que isso passariam de dez minutos numa rodada, e o alerta de rotina parada dispararia com ela andando.
+  Cada chamada ao PagBank dura no máximo 10 segundos, e a aplicação não sobe com mais que isso: com o provedor mudo, vinte
+  delas tomam pouco mais de três minutos, longe dos dez em que o alerta de rotina parada dispararia com ela andando.
 - **Dinheiro que apareça mais de 24 horas depois da validade não é procurado.** Só a notificação (seção 4.8) ou a
   conferência com o extrato do provedor o acharia. Quem o achar informa a cobrança (seção 4.6), e ele é registrado.
 - **Uma cobrança conhecida sobre a qual o provedor nunca se decide mantém a organização sem poder contratar.** Nenhum
   operador pode encerrá-la: aqui ninguém sabe se ela será paga. O alerta fica aceso, e a saída é o provedor.
 - **Trocar o provedor de um ambiente exige zero pagamentos em aberto do anterior.** O novo não conhece as cobranças do
-  outro: elas nunca teriam resposta, e a organização não poderia contratar. É condição para ligar o adapter real
-  (`PAY-07`) onde o simulado já foi usado, e só acontece fora de produção, que recusa o simulado. Antes da troca, esta
+  outro: elas nunca teriam resposta, e a organização não poderia contratar. É condição para ligar o PagBank
+  onde o simulado já foi usado, e só acontece fora de produção, que recusa o simulado. Antes da troca, esta
   consulta precisa voltar vazia, com o provedor novo no lugar de `PAGBANK`:
 
   ```sql
@@ -701,8 +774,13 @@ das sete tabelas com uma lista fechada: uma coluna nova falha ali, para alguém 
 escreve nas colunas que existem é responsabilidade dos value objects: `PixCode` e `IdempotencyKey` não aparecem
 em texto (`toString` devolve `[redacted]`).
 
-A contratação aceita só `plan` e `method`. Um campo que o checkout não prevê é recusado
+A contratação aceita só `plan`, `method` e `payerDocument`. Um campo que o checkout não prevê é recusado
 (`payment.unexpected_field`), e a resposta não repete o campo nem o valor.
+
+**O documento de quem paga** é o único dado pessoal pedido, porque o PagBank o exige em todo pedido. Ele é conferido pelos
+dígitos verificadores, passa pela memória até o provedor e termina com a requisição: não vai para tabela, log, trilha,
+métrica, trace nem resposta, e `PayerDocument` não aparece em texto. Também não entra na impressão que reconhece a
+repetição de uma compra: a mesma chave com outro documento devolve o pagamento original, sem nova cobrança.
 
 ### 8.1 O que cada canal mostra de um pagamento
 
@@ -723,6 +801,8 @@ O Copia e Cola que o provedor simulado devolve começa por "PIX SIMULADO - SEM V
 **Como isso é provado.** `FinancialDataPrivacyIntegrationTest` faz uma compra, uma confirmação e uma notificação com
 valores canário no formato verdadeiro (cartão, documento, Copia e Cola, linha digitável, credencial, nome) e os procura
 no log como a imagem o escreve, nos spans exportados, nos rótulos das métricas, nas respostas, na trilha e nas tabelas.
+`PagBankPixIntegrationTest` repete a mesma procura (`PlatformWrites`) com o adaptador do PagBank, que recebe o nome e o
+documento de quem pagou.
 `scripts/observability-demo.sh` repete a procura no Loki, no Tempo e no Prometheus em execução.
 `PublishedContentPrivacyTest` aplica o mesmo detector ao contrato OpenAPI, ao README e ao texto da galeria.
 
@@ -730,8 +810,8 @@ no log como a imagem o escreve, nos spans exportados, nos rótulos das métricas
 
 - **Nome, endereço e telefone soltos num texto não têm forma que se reconheça.** Eles ficam de fora porque ninguém os lê
   da mensagem do provedor, e não porque o mascaramento os encontre.
-- **O adaptador real vai receber mais do que o simulado.** Ele responde com dados de quem pagou, e o teste precisa ser
-  repetido com as respostas dele (`PAY-07`).
+- **As respostas do PagBank foram copiadas da documentação dele,** com o nome e o documento de quem pagou, e nada disso
+  chega a canal nenhum. O que ele responde de verdade só o sandbox mostra (`EXT-03`).
 - **Isto não é uma avaliação de conformidade** com a LGPD ou o PCI DSS, que é de quem for responsável por ela.
 
 ## 9. Desempenho medido
@@ -784,6 +864,11 @@ apontada é apagada ou troca de chave, e memberships e planos não fazem nem uma
 | Trocar de meio em PostgreSQL real: cada resposta do provedor, prazo e margem, referência perdida, valor divergente, papel perdido durante a consulta, segunda cobrança anunciada, banco que para de responder depois da consulta, nada bloqueado enquanto o provedor responde, e corridas contra confirmação, vencimento, cancelamento e outra troca (41) | `PaymentMethodChangeIntegrationTest` |
 | Contratar por HTTP: respostas, valor adulterado, cartão recusado e fora do log, só o Proprietário, organizações isoladas, suspensão, sessão e CSRF, trilha geral sem pagamentos, meio trocado depois de o Pix ter sido pago (14) | `PaymentHttpIntegrationTest` |
 | Provedor simulado, medição e recusa de subir em endereço público | `SimulatedPaymentGatewayTest`, `ObservedPaymentGatewayTest`, `PaymentProviderSelectionTest` |
+| Pix pelo PagBank, contra um servidor HTTP local: o pedido enviado, cada resposta documentada, cada falha de rede, lentidão, tamanho, corpo estranho, redirecionamento, e o que nunca vai para o log | `PagBankPaymentGatewayTest` |
+| Pix pelo PagBank de ponta a ponta, com PostgreSQL real e o servidor local: o pagamento ativa o plano, o fim sem dinheiro libera a organização, cartão recusado sem chamar o provedor | `PagBankPixIntegrationTest` |
+| Segunda cobrança na resposta da criação: anotada, perguntada, e nada muda no pagamento | `DefaultCreatePaymentUseCaseTest`, `PaymentCreationIntegrationTest` |
+| CPF, CNPJ e CNPJ com letras | `PayerDocumentTest` |
+| Só o sandbox, com token e com aviso que se possa provar | `PaymentProviderSelectionTest` |
 | Preço e período lidos sob o lock do plano | `ProPlanPurchaseTest` |
 | Confirmar: cada resposta do provedor, a ordem dos passos, o que é e o que não é perguntado | `DefaultConfirmPaymentUseCaseTest`, `DefaultActivateSubscriptionUseCaseTest` |
 | Confirmar em PostgreSQL real: doze confirmações simultâneas com uma ativação, rollback de tudo, provedor lento com mais confirmações do que conexões, corrida contra a troca de meio e contra uma compra, sexto projeto logo depois, suspensão, dinheiro tardio ou de outro valor, isolamento | `PaymentConfirmationIntegrationTest` |
@@ -809,19 +894,20 @@ apontada é apagada ou troca de chave, e memberships e planos não fazem nem uma
 
 ### 11.1 Estado de cada capacidade
 
-Em 2026-12-31. **Nada foi integrado ao PagBank nem homologado no sandbox:** nenhuma chamada saiu daqui para o provedor.
-"Simulado" quer dizer que o fluxo inteiro roda contra o provedor simulado, que não move dinheiro.
+Em 2026-12-31. **Nada foi homologado no sandbox:** nenhuma chamada saiu daqui para o PagBank. "Simulado" quer dizer que o
+fluxo inteiro roda contra o provedor simulado, que não move dinheiro; "adaptador pronto", que o código que fala com o
+PagBank existe e foi testado contra um servidor local que responde como a documentação dele.
 
 | Capacidade | Estado | Testado localmente | Integrado ao PagBank | Homologado no sandbox | O que falta ou bloqueia |
 |---|---|---|---|---|---|
 | Contrato do provedor (`PAY-00`) | Conferido na documentação oficial | Não se aplica | Não | Não | Provas em sandbox: `EXT-03`, `EXT-04` |
 | Preço e domínio (`PAY-01`) | Implementado | Sim | Não se aplica | Não se aplica | — |
 | Persistência e isolamento (`PAY-02`) | Implementado | Sim, em PostgreSQL real | Não se aplica | Não se aplica | — |
-| Contratação (`PAY-03`) | Implementado, somente simulado | Sim | Não | Não | `PAY-07` a `PAY-09` |
-| Confirmação e ativação (`PAY-04`) | Implementado, somente simulado | Sim | Não | Não | `PAY-07` |
+| Contratação (`PAY-03`) | Implementado | Sim | Adaptador pronto, só Pix | Não | `PAY-08`, `PAY-09`, `EXT-03` |
+| Confirmação e ativação (`PAY-04`) | Implementado | Sim | Adaptador pronto, só Pix | Não | `EXT-03` |
 | Notificações (`PAY-05`) | Implementado | Sim, com chaves próprias | Não | Não | Nenhuma mensagem verdadeira: `EXT-03`, `EXT-04` |
-| Reconciliação e tratamento por operador (`PAY-06`) | Implementado, somente simulado | Sim | Não | Não | `PAY-07` |
-| Pix (`PAY-07`) | Não iniciado | — | Não | Não | Adaptador; homologação: `EXT-03` |
+| Reconciliação e tratamento por operador (`PAY-06`) | Implementado | Sim | Adaptador pronto, só Pix | Não | `EXT-03` |
+| Pix (`PAY-07`) | Implementado, sem tela | Sim, com servidor local | Adaptador pronto | Não | Homologação: `EXT-03`; tela: `WEB-09` |
 | Cartão de crédito (`PAY-08`) | Não iniciado | — | Não | Não | Adaptador e SDK; homologação: `EXT-03` |
 | Cartão de débito com 3DS (`PAY-09`) | Não iniciado | — | Não | Não | Política de conteúdo do desafio (`GOV-22`), que só o sandbox decide |
 | Histórico (`PAY-10`) | Implementado, sem tela | Sim | Não se aplica | Não se aplica | A tela, com `WEB-09` |
@@ -831,14 +917,15 @@ Em 2026-12-31. **Nada foi integrado ao PagBank nem homologado no sandbox:** nenh
 | Resultado desconhecido (`R-19`) | Implementado, somente simulado | Sim | Não | Não | O texto na tela de contratação, com `WEB-09` |
 | Troca de meio (`R-20`) | Implementado, somente simulado | Sim | Não | Não | Boleto, com `PAY-12`; prazo na tela, com `WEB-09` |
 | Observabilidade financeira | Implementado: indicadores, painel próprio e sete alertas, com disparo e recuperação medidos | Sim, com o provedor simulado | Não | Não | Entrega do alerta a alguém fora do Prometheus e do Grafana; os limites, com o volume real |
-| Segurança e privacidade financeira | Implementado: isolamento, só o Proprietário, prova de origem, nenhum dado de cartão aceito, dados de quem paga procurados em todos os canais (seção 8.1) | Sim | Não | Não | Repetir a prova com as respostas do adaptador real (`PAY-07`) |
+| Segurança e privacidade financeira | Implementado: isolamento, só o Proprietário, prova de origem, nenhum dado de cartão aceito, dados de quem paga procurados em todos os canais, também com as respostas do PagBank (seção 8.1) | Sim | Adaptador pronto, só Pix | Não | Repetir com as respostas do sandbox (`EXT-03`) |
 
 ### 11.2 O que falta no código
 
 | Falta | Entra com |
 |---|---|
-| O adapter do PagBank, que cria e consulta cobranças de verdade. A referência que ele grava em cada pagamento tem de ser o identificador do pedido (`ORDE_…`), que é o que a notificação traz no topo | `PAY-07` |
-| O que fazer quando a criação é respondida com uma cobrança diferente da que uma notificação já trouxe. Hoje a requisição falha, e a segunda cobrança só aparece se o provedor avisar dela | `PAY-07` |
+| Cartão de crédito e de débito no adaptador do PagBank | `PAY-08`, `PAY-09` |
+| Dizer à interface por quais meios a instalação cobra, para não oferecer o que será recusado | `WEB-09` |
+| Repetir a criação com a mesma chave de idempotência, se o sandbox provar que é seguro | `EXT-03` |
 | Prova, em sandbox, de qual mecanismo de autenticidade acompanha as notificações, e do reenvio delas | `EXT-03`, `EXT-04` |
 
 **Pendente de decisão:** a retenção definitiva dos registros financeiros, exigida antes de produção (`GOV-39`).

@@ -116,6 +116,13 @@ O comportamento real da idempotência em `POST /orders` (header aceito, resposta
 `409`, janela de retenção) **precisa ser provado em sandbox**: a página de referência do endpoint
 não declara o header. Esta é a principal incerteza técnica remanescente do desenho.
 
+**Como ficou (`PAY-07`, 2026-12-31).** O passo 2 **não foi ligado**: a chave vai no header, mas a requisição não é
+repetida, porque sem a prova uma repetição poderia fazer uma segunda cobrança. O passo 3 também: o `40005` é uma dúvida,
+e não uma recusa. O que vale como "não foi criada" está fechado numa lista: a conexão que não se abriu, a credencial
+recusada e os erros que a documentação descreve como anteriores à cobrança, venham com `400` ou com `429`, pelo código
+ou, no formato em que ele é opcional, pelo nome do motivo. Tudo o mais é desconhecido. Se a resposta traz uma cobrança diferente da que uma notificação já ligou ao pagamento, a segunda é anotada
+e perguntada, e o pagamento fica com a primeira. Desenho em [pagamentos](../architecture/PAYMENTS.md), seção 2.7.
+
 ### 4. Máquina de estados interna
 
 `CREATED → AWAITING_PAYMENT → PROCESSING → CONFIRMED | DECLINED | EXPIRED | CANCELED`
@@ -257,8 +264,8 @@ credencial dele impede a aplicação de subir. Cinco pontos do desenho acima fic
 - **Não há tabela de eventos.** A mensagem oficial não traz identificador de evento. A linha gravada é a da cobrança
   anunciada (`payment_notifications`), e a repetição não tem efeito porque a confirmação é idempotente.
 - **A referência de cada pagamento no provedor é o identificador do pedido** (`ORDE_…`), que está no topo da mensagem e
-  serve à consulta `GET /orders/{order_id}`. O adapter do `PAY-07` tem de gravar esse, e não o da cobrança (`CHAR_…`). Uma mensagem sobre outra
-  coisa é respondida com `204` e não provoca nada.
+  serve à consulta `GET /orders/{order_id}`. É esse que o adapter grava, e não o da cobrança (`CHAR_…`). Uma mensagem sobre
+  outra coisa é respondida com `204` e não provoca nada.
 - **Uma cobrança anunciada segura o vencimento de um Pix que não conhece a sua** (seção 3), porque o dinheiro pode estar
   nela. Por um dia: depois disso ele vence só pelo relógio, como previsto, e o que aparecer é dinheiro atrasado.
 

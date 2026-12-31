@@ -47,7 +47,11 @@ class PaymentController implements PaymentAPI {
     PaymentDetails payment =
         create.execute(
             new CreatePaymentCommand(
-                access, idempotencyKey, request.paidPlan(), request.paymentMethod()));
+                access,
+                idempotencyKey,
+                request.paidPlan(),
+                request.paymentMethod(),
+                request.payer()));
     URI location =
         URI.create(
             PAYMENT_PATH

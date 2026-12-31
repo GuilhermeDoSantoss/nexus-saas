@@ -2,9 +2,11 @@ package com.guilhermedosantoss.nexus.payments.adapter.config;
 
 import com.guilhermedosantoss.nexus.payments.adapter.inbound.notification.PagBankAuthenticity;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
+import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -17,7 +19,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param simulatedScenario o que o provedor simulado faz com toda cobrança; sem efeito com qualquer
  *     outro provedor
  * @param reconciliation a rotina que pergunta ao provedor sobre os pagamentos
- * @param pagbank o que prova que uma notificação vem do PagBank
+ * @param pagbank a conta no PagBank: como chamá-lo e o que prova que uma notificação vem dele
  */
 @ConfigurationProperties("nexus.payments")
 record PaymentSettings(
@@ -26,12 +28,14 @@ record PaymentSettings(
     Reconciliation reconciliation,
     PagBank pagbank) {
 
-  /** Os provedores que podem ser configurados. O PagBank entra com o adaptador ({@code PAY-07}). */
+  /** Os provedores que podem ser configurados. */
   enum Provider {
     /** Contratações são recusadas; todo o resto funciona. */
     NONE,
     /** O provedor determinístico de desenvolvimento e testes, que não movimenta dinheiro. */
-    SIMULATED
+    SIMULATED,
+    /** O PagBank, no ambiente de testes dele ({@link PagBank}). */
+    PAGBANK
   }
 
   /**
@@ -65,26 +69,106 @@ record PaymentSettings(
    * conferir notificações e chamar o provedor. Deduzir o mecanismo da existência do token faria o
    * segundo uso ligar o primeiro sem ninguém pedir.
    *
+   * <p><b>Como ele é chamado</b> só importa quando ele é o provedor escolhido ({@link
+   * #requireAbleToCharge}).
+   *
    * @param notificationProof o único mecanismo que prova a origem de uma notificação
    * @param webhookPublicKeys as chaves que o provedor publica para conferir as notificações
    * @param token o token da conta; um segredo
+   * @param baseUrl onde a API responde
+   * @param notificationUrl o endereço público que vai em cada pedido para o provedor avisar das
+   *     mudanças; em branco, ele não avisa, e só a reconciliação pergunta
+   * @param connectTimeout quanto esperar para a conexão se abrir
+   * @param responseTimeout quanto uma chamada pode durar ao todo
    */
   record PagBank(
       PagBankAuthenticity.Mechanism notificationProof,
       List<String> webhookPublicKeys,
-      String token) {
+      String token,
+      URI baseUrl,
+      String notificationUrl,
+      Duration connectTimeout,
+      Duration responseTimeout) {
+
+    /**
+     * O ambiente de testes do provedor, o único em que ele pode ser chamado. O de produção fica
+     * fora de propósito: nenhuma cobrança real está autorizada, e a conta ainda não passou pela
+     * homologação que o provedor exige.
+     */
+    static final URI SANDBOX = URI.create("https://sandbox.api.pagseguro.com");
+
+    /**
+     * Quem compra espera por esta chamada, e a reconciliação pergunta por até vinte pagamentos, um
+     * depois do outro: com o provedor mudo, cada um faz todos os seguintes esperarem isto.
+     */
+    static final Duration LONGEST_CALL = Duration.ofSeconds(10);
+
+    /** O caminho em que {@code PagBankNotificationController} recebe as notificações. */
+    private static final String NOTIFICATIONS_PATH = "/webhooks/payments/pagbank";
 
     PagBank {
       Objects.requireNonNull(notificationProof, "nexus.payments.pagbank.notification-proof");
       webhookPublicKeys = List.copyOf(webhookPublicKeys);
       Objects.requireNonNull(token, "nexus.payments.pagbank.token");
+      Objects.requireNonNull(baseUrl, "nexus.payments.pagbank.base-url");
+      Objects.requireNonNull(notificationUrl, "nexus.payments.pagbank.notification-url");
+      Objects.requireNonNull(connectTimeout, "nexus.payments.pagbank.connect-timeout");
+      Objects.requireNonNull(responseTimeout, "nexus.payments.pagbank.response-timeout");
+      if (connectTimeout.compareTo(Duration.ZERO) <= 0
+          || responseTimeout.compareTo(connectTimeout) <= 0
+          || responseTimeout.compareTo(LONGEST_CALL) > 0) {
+        // Uma espera total que vencesse antes da de conexão transformaria em dúvida o que se sabe
+        // que não chegou ao provedor.
+        throw new IllegalArgumentException(
+            "nexus.payments.pagbank.connect-timeout must be positive and shorter than"
+                + " response-timeout, which is at most ten seconds");
+      }
+    }
+
+    /**
+     * O que falta ou sobra para cobrar por esta conta. Impede a aplicação de subir: a alternativa é
+     * cada comprador descobrir por si.
+     */
+    void requireAbleToCharge() {
+      if (token.isBlank()) {
+        throw new IllegalStateException(
+            "nexus.payments.provider=pagbank needs the token of the account");
+      }
+      if (!baseUrl.equals(SANDBOX) && !LaboratoryAddress.matches(baseUrl)) {
+        throw new IllegalStateException(
+            "PagBank may only be called at its sandbox: no real charge is authorized");
+      }
+    }
+
+    /**
+     * Para onde o provedor manda as notificações. Só um endereço seguro, no caminho em que esta
+     * aplicação as recebe, e com um mecanismo escolhido: sem ele toda mensagem seria recusada.
+     */
+    Optional<URI> notifications() {
+      if (notificationUrl.isBlank()) {
+        return Optional.empty();
+      }
+      URI address = URI.create(notificationUrl.strip());
+      if (!"https".equals(address.getScheme())
+          || address.getHost() == null
+          || !NOTIFICATIONS_PATH.equals(address.getPath())
+          || address.getQuery() != null) {
+        throw new IllegalStateException(
+            "nexus.payments.pagbank.notification-url must be https://<host>" + NOTIFICATIONS_PATH);
+      }
+      if (notificationProof == PagBankAuthenticity.Mechanism.NONE) {
+        throw new IllegalStateException(
+            "nexus.payments.pagbank.notification-url needs a notification-proof: without one every"
+                + " notification is refused");
+      }
+      return Optional.of(address);
     }
 
     /** Sem o token: a forma padrão de um record o escreveria onde a configuração fosse impressa. */
     @Override
     public String toString() {
-      return "PagBank[notificationProof=%s, webhookPublicKeys=%d, token=***]"
-          .formatted(notificationProof, webhookPublicKeys.size());
+      return "PagBank[notificationProof=%s, webhookPublicKeys=%d, token=***, baseUrl=%s]"
+          .formatted(notificationProof, webhookPublicKeys.size(), baseUrl);
     }
   }
 

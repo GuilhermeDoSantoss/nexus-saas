@@ -20,7 +20,7 @@ flowchart TB
     entries["`**inbound.schedule · notification · security**<br/>rotinas, notificações do provedor<br/>e registro da identidade no login`"]
     config["`**config**<br/>configuração Spring:<br/>instancia os use cases`"]
     persistence["`**outbound.persistence**<br/>implementa uma porta<br/>de saída com JdbcClient`"]
-    provider["`**outbound.provider**<br/>implementa uma porta para um sistema<br/>externo (hoje, provedor simulado)`"]
+    provider["`**outbound.provider**<br/>implementa uma porta para um sistema<br/>externo (PagBank ou simulado)`"]
     ruleAdapter["`**Regra ArchUnit**<br/>inbound não usa application.port<br/>JDBC e driver só em outbound.persistence`"]
     web ~~~ persistence
     entries ~~~ provider

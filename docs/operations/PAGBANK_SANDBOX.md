@@ -62,8 +62,16 @@ Configurar o token **não liga nada sozinho**: o provedor continua simulado, e a
 | `NEXUS_PAGBANK_TOKEN` | Chamar a API e conferir notificações com `x-authenticity-token` | O token do passo 2 |
 | `NEXUS_PAGBANK_NOTIFICATION_PROOF` | Qual cabeçalho prova que a notificação é do PagBank | `x-authenticity-token`, `x-payload-signature` ou `none` (padrão) |
 | `NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS` | Chaves para `x-payload-signature` | Separadas por vírgula. Precisam ser criadas antes, e a documentação dá dois caminhos para lê-las ([ADR-007](../adr/ADR-007-payment-integration-strategy.md)) |
+| `NEXUS_PAYMENTS_PROVIDER` | Passar a cobrar pelo sandbox do PagBank em vez do provedor simulado | `pagbank`. Só o Pix é cobrado por ele (`PAY-07`): cartão responde `422 payment.method_unavailable` |
+| `NEXUS_PAGBANK_NOTIFICATION_URL` | Pedir ao PagBank que avise das mudanças | O endereço da seção 5. Em branco (padrão), ele não avisa, e a reconciliação pergunta sozinha |
 
-O adaptador que cria cobranças no PagBank ainda não existe (`PAY-07`). As variáveis dele entram nesta tabela junto com o código.
+**A aplicação não sobe** com `NEXUS_PAYMENTS_PROVIDER=pagbank` se faltar o token ou ele tiver um caractere invisível, comum ao
+copiar de um documento; se o endereço da API não for o do sandbox nem um de laboratório nesta máquina (o da produção é recusado);
+ou se houver endereço de notificação sem um mecanismo que as prove. Ao subir, o log diz com qual servidor ela fala:
+`Payments go to PagBank at …`.
+
+**Antes de trocar o provedor simulado pelo PagBank**, o ambiente precisa estar sem pagamentos em aberto: cada pagamento guarda quem o
+criou, e o PagBank nada sabe de uma cobrança simulada. Em um laboratório, basta recriar o volume.
 
 ## 4. Endereços a liberar
 

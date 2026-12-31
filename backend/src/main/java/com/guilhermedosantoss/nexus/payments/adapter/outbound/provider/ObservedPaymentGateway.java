@@ -4,7 +4,9 @@ import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
 import com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence.NoOpenTransaction;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -13,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -76,14 +79,19 @@ public final class ObservedPaymentGateway implements PaymentGateway {
   }
 
   @Override
-  public ChargeOutcome requestCharge(Payment payment) {
+  public Set<PaymentMethod> methods() {
+    return provider.methods();
+  }
+
+  @Override
+  public ChargeOutcome requestCharge(Payment payment, PayerDocument payer) {
     NoOpenTransaction.requireFor(CALL);
     ChargeOutcome outcome;
     try {
       outcome =
           measured(
               REQUEST_CHARGE,
-              () -> provider.requestCharge(payment),
+              () -> provider.requestCharge(payment, payer),
               answer ->
                   switch (answer) {
                     case ChargeOutcome.AwaitingPayer waiting -> "awaiting_payer";
@@ -103,7 +111,7 @@ public final class ObservedPaymentGateway implements PaymentGateway {
     if (outcome instanceof ChargeOutcome.Unknown) {
       warnOfDoubt(payment);
     } else if (outcome instanceof ChargeOutcome.NotCreated) {
-      LOG.warn("The provider could not be asked for the charge of payment {}", payment.id());
+      LOG.warn("No charge was made for payment {}", payment.id());
     }
     return outcome;
   }

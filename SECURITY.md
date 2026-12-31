@@ -71,5 +71,6 @@ está planejado e ainda não existe fica em
 | Varredura de segredos, de dependências, de imagem e análise estática no pipeline | `.github/workflows/ci.yml`, `.github/workflows/codeql.yml` |
 | Container da aplicação sem root, com filesystem somente leitura e sem capabilities | `Dockerfile`, `compose.yaml` |
 
-Os meios de pagamento reais ainda não estão implementados: só existe um provedor simulado, e a
-aplicação se recusa a subir com ele quando o endereço público não é o de um laboratório.
+Nenhum pagamento real é possível: existe um provedor simulado, com que a aplicação se recusa a subir quando o
+endereço público não é o de um laboratório, e o adaptador do Pix pelo PagBank, que só aceita o endereço do
+sandbox ou o de um laboratório na mesma máquina, e ainda não foi usado com o sandbox.

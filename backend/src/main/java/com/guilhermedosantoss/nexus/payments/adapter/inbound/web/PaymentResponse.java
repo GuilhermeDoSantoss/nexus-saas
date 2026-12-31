@@ -12,13 +12,13 @@ import java.time.Instant;
  * @param plan o plano que está sendo comprado
  * @param method como é pago
  * @param status onde o pagamento está; {@code CREATED} e {@code PROCESSING} esperam o provedor,
- * {@code AWAITING_PAYMENT} espera quem vai pagar
+ *     {@code AWAITING_PAYMENT} espera quem vai pagar
  * @param amountCents quanto, em centavos inteiros
  * @param currency a moeda do valor, ISO 4217
  * @param periodDays quantos dias ele compra, contados da confirmação
  * @param pixCode o texto para colar no aplicativo do banco, que é também o que o QR code diz;
- * {@code null} para um cartão, e depois de o pagamento ter um desfecho; não paga mais depois de
- * {@code expiresAt}
+ *     {@code null} para um cartão, e depois de o pagamento ter um desfecho; não paga mais depois de
+ *     {@code expiresAt}
  * @param expiresAt até quando o Pix pode ser pago, ISO 8601 em UTC; {@code null} para um cartão
  * @param confirmedAt quando o dinheiro foi confirmado, ISO 8601 em UTC; {@code null} até lá
  * @param createdAt a hora da criação, pelo relógio do banco, ISO 8601 em UTC

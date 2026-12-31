@@ -19,10 +19,12 @@ import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges.AnnouncedCharge;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
@@ -45,12 +47,15 @@ import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -92,6 +97,9 @@ class DefaultCreatePaymentUseCaseTest {
   private Function<Payment, ChargeOutcome> provider =
       payment -> new ChargeOutcome.AwaitingPayer(REFERENCE, CODE, PROVIDER_DEADLINE);
   private Payment asked;
+
+  /** Por quais meios o provedor deste ambiente cobra. */
+  private Set<PaymentMethod> methods = EnumSet.allOf(PaymentMethod.class);
 
   /** Quando o provedor anunciou cada cobrança pela qual ainda não respondeu. */
   private final List<Instant> announced = new ArrayList<>();
@@ -180,6 +188,52 @@ class DefaultCreatePaymentUseCaseTest {
     assertThatThrownBy(() -> withoutProvider.execute(command(KEY, PaymentMethod.PIX)))
         .isInstanceOf(PurchasesUnavailableException.class);
     assertThat(events).isEmpty();
+  }
+
+  /** Um pagamento por um meio que ninguém processa bloquearia a organização para nada (PAY-07). */
+  @Test
+  void aMethodThatTheProviderDoesNotChargeIsRefusedBeforeAnythingIsStored() {
+    methods = EnumSet.of(PaymentMethod.PIX);
+
+    assertThatThrownBy(() -> create.execute(command(KEY, PaymentMethod.CREDIT_CARD)))
+        .isInstanceOf(PaymentMethodUnavailableException.class);
+    assertThat(events)
+        .containsExactly("begin", "lock plan state", "find by key", "find open", "rolled back");
+    assertThat(asked).isNull();
+    assertThat(store.payments).isEmpty();
+
+    create.execute(command(KEY, PaymentMethod.PIX));
+    assertThat(asked.method()).isEqualTo(PaymentMethod.PIX);
+  }
+
+  /** O que já foi comprado por um meio que deixou de ser oferecido continua a ser respondido. */
+  @Test
+  void aPurchaseThatExistsIsAnsweredAfterItsMethodIsGone() {
+    provider = payment -> new ChargeOutcome.InProgress(REFERENCE);
+    PaymentDetails card = create.execute(command(KEY, PaymentMethod.CREDIT_CARD));
+    methods = EnumSet.of(PaymentMethod.PIX);
+    startOver();
+
+    assertThat(create.execute(command(KEY, PaymentMethod.CREDIT_CARD)).id()).isEqualTo(card.id());
+    assertThat(create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD)).id())
+        .isEqualTo(card.id());
+    assertThat(asked).isNull();
+  }
+
+  /** O Pix que espera não é incomodado, nem encerrado, por causa de uma compra que não existirá. */
+  @Test
+  void aMethodThatIsNotOfferedDoesNotDisturbTheOpenCharge() {
+    methods = EnumSet.of(PaymentMethod.PIX);
+    create.execute(command(KEY, PaymentMethod.PIX));
+    startOver();
+    asking =
+        question -> {
+          throw new AssertionError("The open charge is asked about for nothing");
+        };
+
+    assertThatThrownBy(() -> create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD)))
+        .isInstanceOf(PaymentMethodUnavailableException.class);
+    assertThat(store.only().payment().status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
   }
 
   /**
@@ -822,6 +876,41 @@ class DefaultCreatePaymentUseCaseTest {
     assertThat(payment.status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
   }
 
+  static Stream<ChargeOutcome> answersAboutASecondCharge() {
+    ProviderReference second = new ProviderReference("SECOND-CHARGE");
+    return Stream.of(
+        new ChargeOutcome.AwaitingPayer(second, CODE, PROVIDER_DEADLINE),
+        new ChargeOutcome.InProgress(second),
+        new ChargeOutcome.Declined(Optional.of(second)));
+  }
+
+  /**
+   * O provedor anunciou uma cobrança e respondeu com outra. O pagamento continua com a primeira, o
+   * código da segunda não é entregue, e a segunda passa a ser perguntada: pode receber dinheiro.
+   */
+  @ParameterizedTest
+  @MethodSource("answersAboutASecondCharge")
+  void aSecondChargeIsFollowedAndChangesNothingInThePayment(ChargeOutcome answer) {
+    whileTheProviderAnswers(
+        payment -> payment.identifyAs(REFERENCE).orElseThrow().awaitPayer(PROVIDER_DEADLINE));
+    Function<Payment, ChargeOutcome> learning = provider;
+    provider =
+        payment -> {
+          learning.apply(payment);
+          return answer;
+        };
+
+    PaymentDetails payment = create.execute(command(KEY, PaymentMethod.PIX));
+
+    assertThat(payment.status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
+    assertThat(payment.pixCode()).isEmpty();
+    assertThat(store.only().payment().providerReference()).contains(REFERENCE);
+    assertThat(events)
+        .containsSequence(
+            "find", "follow SECOND-CHARGE", "ask again about " + payment.id(), "commit")
+        .noneMatch(event -> event.startsWith("update"));
+  }
+
   static Stream<ChargeOutcome> answersWithoutAFact() {
     return Stream.of(
         new ChargeOutcome.Unknown(),
@@ -924,7 +1013,11 @@ class DefaultCreatePaymentUseCaseTest {
 
   private static CreatePaymentCommand command(TenantRole role, String key, PaymentMethod method) {
     return new CreatePaymentCommand(
-        new TenantAccess(new TenantContext(TENANT, CALLER), role), key, PaidPlan.PRO, method);
+        new TenantAccess(new TenantContext(TENANT, CALLER), role),
+        key,
+        PaidPlan.PRO,
+        method,
+        SyntheticPayer.DOCUMENT);
   }
 
   private CreatePaymentUseCase useCase(Optional<PaymentGateway> gateway) {
@@ -949,6 +1042,7 @@ class DefaultCreatePaymentUseCaseTest {
             },
         store,
         announcedCharges(),
+        questions(),
         gateway,
         (RecordAuditEventUseCase)
             record -> {
@@ -965,6 +1059,21 @@ class DefaultCreatePaymentUseCaseTest {
             });
   }
 
+  /** A compra só reabre a fila de um pagamento, e só quando segue uma segunda cobrança. */
+  private PaymentCheckQueue questions() {
+    return (PaymentCheckQueue)
+        Proxy.newProxyInstance(
+            PaymentCheckQueue.class.getClassLoader(),
+            new Class<?>[] {PaymentCheckQueue.class},
+            (proxy, method, arguments) -> {
+              if (!method.getName().equals("reopen")) {
+                throw new AssertionError("A purchase never calls " + method.getName());
+              }
+              events.add("ask again about " + arguments[1]);
+              return null;
+            });
+  }
+
   /** Responde só o que a compra pergunta, e falha em qualquer outro método. */
   private NotifiedCharges announcedCharges() {
     return (NotifiedCharges)
@@ -972,6 +1081,10 @@ class DefaultCreatePaymentUseCaseTest {
             NotifiedCharges.class.getClassLoader(),
             new Class<?>[] {NotifiedCharges.class},
             (proxy, method, arguments) -> {
+              if (method.getName().equals("announce")) {
+                events.add("follow " + ((ProviderReference) arguments[2]).value());
+                return arguments[3].equals(5);
+              }
               if (!method.getName().equals("unsettled")) {
                 throw new AssertionError("A purchase never calls " + method.getName());
               }
@@ -1004,7 +1117,13 @@ class DefaultCreatePaymentUseCaseTest {
     }
 
     @Override
-    public ChargeOutcome requestCharge(Payment payment) {
+    public Set<PaymentMethod> methods() {
+      return methods;
+    }
+
+    @Override
+    public ChargeOutcome requestCharge(Payment payment, PayerDocument payer) {
+      assertThat(payer).isEqualTo(SyntheticPayer.DOCUMENT);
       assertThat(events).last().as("no transaction is open").isEqualTo("commit");
       events.add("ask provider");
       asked = payment;

@@ -5031,7 +5031,8 @@ paths:
         a em aberto do mesmo método, devolve essa cobrança. Com uma de outro método,\
         \ consulta o provedor sobre ela: só cria a nova se aquela terminou sem dinheiro,\
         \ e responde `409` se ela foi paga ou ainda pode ser. Não ativa o plano: isso\
-        \ depende da confirmação do provedor."
+        \ depende da confirmação do provedor. O documento de quem paga é repassado\
+        \ ao provedor e não é guardado."
       operationId: createPayment
       parameters:
       - description: UUID gerado pelo cliente por intenção de compra; a repetição
@@ -5124,6 +5125,17 @@ paths:
                     status: 400
                     title: Bad request
                     type: /problems/bad-request
+                payment.invalid_payer_document:
+                  summary: payment.invalid_payer_document
+                  value:
+                    code: payment.invalid_payer_document
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
                 payment.invalid_plan:
                   summary: payment.invalid_plan
                   value:
@@ -5207,12 +5219,14 @@ paths:
                     type: /problems/bad-request
               schema:
                 $ref: "#/components/schemas/Problem"
-          description: "Requisição inválida. Códigos: `payment.invalid_method` `payment.invalid_plan`\
-            \ `payment.unexpected_field` `provisioning.invalid_idempotency_key` `request.invalid_parameter`\
-            \ `request.malformed_body` `request.validation_failed` `tenant.invalid_identifier`.\
-            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          description: "Requisição inválida. Códigos: `payment.invalid_method` `payment.invalid_payer_document`\
+            \ `payment.invalid_plan` `payment.unexpected_field` `provisioning.invalid_idempotency_key`\
+            \ `request.invalid_parameter` `request.malformed_body` `request.validation_failed`\
+            \ `tenant.invalid_identifier`. Significado de cada código no [catálogo\
+            \ de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
           x-problem-codes:
           - payment.invalid_method
+          - payment.invalid_payer_document
           - payment.invalid_plan
           - payment.unexpected_field
           - provisioning.invalid_idempotency_key
@@ -5386,6 +5400,27 @@ paths:
             \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
           x-problem-codes:
           - request.body_too_large
+        "422":
+          content:
+            application/problem+json:
+              examples:
+                payment.method_unavailable:
+                  summary: payment.method_unavailable
+                  value:
+                    code: payment.method_unavailable
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 422
+                    title: Business rule violation
+                    type: /problems/business-rule-violation
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Regra de negócio violada. Códigos: `payment.method_unavailable`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - payment.method_unavailable
         "429":
           content:
             application/problem+json:
@@ -10855,6 +10890,13 @@ components:
           example: PIX
           maxLength: 32
           minLength: 0
+        payerDocument:
+          type: string
+          description: "CPF ou CNPJ de quem paga, com ou sem pontuação. Exigido pelo\
+            \ provedor; é repassado a ele e não é guardado"
+          example: 12.ABC.345/01DE-35
+          maxLength: 32
+          minLength: 0
         plan:
           type: string
           enum:
@@ -10864,6 +10906,7 @@ components:
           minLength: 0
       required:
       - method
+      - payerDocument
       - plan
     CreateProjectRequest:
       type: object

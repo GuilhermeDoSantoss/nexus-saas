@@ -271,7 +271,7 @@ nexus:
       # thread.
       interval: 1m
 
-  # Provedor de pagamento (PAY-03, ADR-007): `none` ou `simulated`.
+  # Provedor de pagamento (PAY-03, PAY-07, ADR-007): `none`, `simulated` ou `pagbank`.
   payments:
     # Nenhum por padrão: uma instalação não vende nada até que alguém diga como, e as contratações
     # recebem 503 payment.purchases_unavailable. `simulated` é para desenvolvimento e testes; ele
@@ -290,7 +290,7 @@ nexus:
       # hora. De quanto em quanto tempo cada pagamento é consultado é regra do domínio
       # (PaymentCheck).
       interval: 10s
-    # A conta no PagBank (PAY-05, ADR-007, seção 6).
+    # A conta no PagBank (PAY-05, PAY-07, ADR-007, seção 6).
     pagbank:
       # O único mecanismo que prova a origem de uma notificação, pelo nome do cabeçalho:
       # `x-authenticity-token` (o que a documentação da API de Pedidos indica), `x-payload-signature`
@@ -301,9 +301,20 @@ nexus:
       # Para `x-payload-signature`: as chaves de GET /public-keys?type=webhook, separadas por
       # vírgula. Duas enquanto o provedor troca a dele.
       webhook-public-keys: ${NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS:}
-      # O token da conta, usado por `x-authenticity-token`. É um segredo: só do ambiente, nunca
-      # escrito aqui.
+      # O token da conta, usado para chamar o provedor e por `x-authenticity-token`. É um segredo: só
+      # do ambiente, nunca escrito aqui.
       token: ${NEXUS_PAGBANK_TOKEN:}
+      # Só o sandbox, ou um endereço de laboratório: com qualquer outro, o da produção entre eles, a
+      # aplicação se recusa a subir com `provider: pagbank`.
+      base-url: ${NEXUS_PAGBANK_BASE_URL:https://sandbox.api.pagseguro.com}
+      # O endereço público que vai em cada pedido para o provedor avisar das mudanças:
+      # https://<endereço>/webhooks/payments/pagbank. Em branco, ele não avisa, e a reconciliação
+      # pergunta sozinha.
+      notification-url: ${NEXUS_PAGBANK_NOTIFICATION_URL:}
+      # Uma chamada inteira cabe em `response-timeout`, no máximo dez segundos: o que não respondeu
+      # até lá fica em dúvida e é da reconciliação.
+      connect-timeout: 3s
+      response-timeout: 10s
 
 management:
   endpoints:

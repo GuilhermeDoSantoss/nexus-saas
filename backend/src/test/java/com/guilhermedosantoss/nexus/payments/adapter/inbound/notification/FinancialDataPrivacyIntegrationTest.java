@@ -2,10 +2,6 @@ package com.guilhermedosantoss.nexus.payments.adapter.inbound.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.LoggerContext;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.OutputStreamAppender;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
 import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationRepository;
@@ -21,34 +17,25 @@ import com.guilhermedosantoss.nexus.testsupport.ControlledPaymentGateway;
 import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
+import com.guilhermedosantoss.nexus.testsupport.PlatformWrites;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario;
 import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
-import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
-import io.opentelemetry.sdk.common.CompletableResultCode;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
-import io.opentelemetry.sdk.trace.data.SpanData;
-import io.opentelemetry.sdk.trace.export.SpanExporter;
-import java.io.ByteArrayOutputStream;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Queue;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
@@ -56,10 +43,8 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.logging.logback.StructuredLogEncoder;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -79,18 +64,18 @@ import tools.jackson.databind.json.JsonMapper;
  * que falha quando um campo novo do provedor passa a ser guardado, quando uma exceção nova leva o
  * que ele respondeu, ou quando alguém anota num span o corpo de uma requisição.
  *
- * <p>As linhas de log passam pelo mesmo codificador e pelo mesmo mascaramento da imagem: o profile
- * dos testes escreve texto simples, que provaria outra coisa. O contexto é fechado no fim, porque a
- * rotina que confirma pagamentos fica ligada nele.
+ * <p>O provedor aqui é controlado pelo teste, para falhar e citar o que quiser. Com as respostas do
+ * PagBank, a mesma procura está em {@link PagBankPixIntegrationTest}. O contexto é fechado no fim,
+ * porque a rotina que confirma pagamentos fica ligada nele.
  */
 @IntegrationTest
-@Import(FinancialDataPrivacyIntegrationTest.ProviderAndSpans.class)
+@Import({FinancialDataPrivacyIntegrationTest.Provider.class, PlatformWrites.Spans.class})
 @TestPropertySource(
     properties = {
       "nexus.payments.reconciliation.enabled=true",
       "nexus.payments.reconciliation.interval=1s",
-      "management.tracing.export.enabled=true",
-      "management.tracing.sampling.probability=1.0"
+      PlatformWrites.TRACES_ON,
+      PlatformWrites.EVERY_TRACE
     })
 @DirtiesContext
 class FinancialDataPrivacyIntegrationTest {
@@ -101,8 +86,6 @@ class FinancialDataPrivacyIntegrationTest {
   private static final PagBankSender PROVIDER = new PagBankSender();
 
   private final Canaries canaries = new Canaries();
-  private final ByteArrayOutputStream log = new ByteArrayOutputStream();
-  private final OutputStreamAppender<ILoggingEvent> appender = new OutputStreamAppender<>();
   private final int port;
 
   @Autowired private OrganizationRepository organizations;
@@ -110,9 +93,11 @@ class FinancialDataPrivacyIntegrationTest {
   @Autowired private TenantTransactionRunner transactions;
   @Autowired private StartFreePlanUseCase startFreePlan;
   @Autowired private ControlledPaymentGateway provider;
-  @Autowired private RecordedSpans spans;
+  @Autowired private PlatformWrites.RecordedSpans spans;
   @Autowired private SdkTracerProvider tracing;
   @Autowired private MeterRegistry meters;
+
+  private PlatformWrites written;
 
   FinancialDataPrivacyIntegrationTest(@Value("${local.server.port}") int port) {
     this.port = port;
@@ -125,23 +110,13 @@ class FinancialDataPrivacyIntegrationTest {
   }
 
   @BeforeEach
-  void writeTheLogAsTheImageDoes() {
-    LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
-    StructuredLogEncoder encoder = new StructuredLogEncoder();
-    encoder.setContext(context);
-    encoder.setFormat("ecs");
-    encoder.start();
-    appender.setContext(context);
-    appender.setEncoder(encoder);
-    appender.setOutputStream(log);
-    appender.start();
-    rootLogger().addAppender(appender);
+  void startLooking() {
+    written = new PlatformWrites(spans, tracing, meters);
   }
 
   @AfterEach
-  void stopWriting() {
-    rootLogger().detachAppender(appender);
-    appender.stop();
+  void stopLooking() {
+    written.close();
   }
 
   @Test
@@ -151,7 +126,7 @@ class FinancialDataPrivacyIntegrationTest {
     List<String> answers = new ArrayList<>();
 
     // O código é de quem compra: a resposta da compra é o único lugar em que ele aparece.
-    var pix = JSON.readTree(buy(owner, tenant, "{\"plan\":\"PRO\",\"method\":\"PIX\"}").body());
+    var pix = JSON.readTree(buy(owner, tenant, canaries.purchase("PIX")).body());
     String payment = pix.get("id").asString();
     canaries.add(pix.get("pixCode").asString());
 
@@ -164,7 +139,7 @@ class FinancialDataPrivacyIntegrationTest {
     });
     String proven = canaries.notification(payment);
     answers.add(announce(PROVIDER.digest(proven.getBytes(StandardCharsets.UTF_8)), proven).body());
-    await(() -> logged().contains("Payment " + payment + " could not be reconciled"));
+    await(() -> written.logged().contains("Payment " + payment + " could not be reconciled"));
 
     provider.whenAsked(provider::simulated);
     checkNow(payment);
@@ -175,74 +150,29 @@ class FinancialDataPrivacyIntegrationTest {
     provider.beforeAnsweringACreation(outcome -> {
       throw new IllegalStateException(canaries.quotedByAnException());
     });
-    answers.add(buy(another, second, "{\"plan\":\"PRO\",\"method\":\"CREDIT_CARD\"}").body());
+    answers.add(buy(another, second, canaries.purchase("CREDIT_CARD")).body());
 
     answers.add(owner.get(payments(tenant)).body());
     answers.add(owner.get(payments(tenant) + "/" + payment).body());
     answers.add(owner.get("/app/api/v1/organizations/" + tenant + "/audit").body());
-    tracing.forceFlush().join(10, TimeUnit.SECONDS);
 
     assertThat(answers).allSatisfy(this::isFreeOfThem);
-    isFreeOfThem(logged());
-    isFreeOfThem(spans.text());
-    isFreeOfThem(measured());
-    assertThat(rowsWithAny(canaries.all())).isEmpty();
+    isFreeOfThem(written.logged());
+    isFreeOfThem(written.traced());
+    isFreeOfThem(written.measured());
+    assertThat(PlatformWrites.tablesWithAny(canaries.all())).isEmpty();
 
     // Sem isto, um lugar que não foi lido passaria como um lugar limpo.
-    assertThat(logged()).contains("[REDACTED]", "nothing proves who sent it");
-    assertThat(spans.text()).contains("/payments", "/webhooks/payments/pagbank");
-    assertThat(measured()).contains("nexus.payments.notifications");
+    assertThat(written.logged()).contains("[REDACTED]", "nothing proves who sent it");
+    assertThat(written.traced()).contains("/payments", "/webhooks/payments/pagbank");
+    assertThat(written.measured()).contains("nexus.payments.notifications");
     assertThat(answers).anyMatch(answer -> answer.contains("payment.unexpected_field"));
-    assertThat(rowsWithAny(List.of(payment)))
+    assertThat(PlatformWrites.tablesWithAny(List.of(payment)))
         .contains("payments", "payment_checks", "payment_notifications", "audit_events");
   }
 
   private void isFreeOfThem(String text) {
     assertThat(canaries.all()).allSatisfy(value -> assertThat(text).doesNotContain(value));
-  }
-
-  // ------------------------------------------------------------------------------ onde se procura
-
-  private String logged() {
-    return log.toString(StandardCharsets.UTF_8);
-  }
-
-  private String measured() {
-    return meters.getMeters().stream()
-        .map(Meter::getId)
-        .map(Object::toString)
-        .collect(Collectors.joining("\n"));
-  }
-
-  /** As tabelas com alguma linha que cita um dos valores, em qualquer coluna. */
-  private static List<String> rowsWithAny(Collection<String> values) throws SQLException {
-    List<String> found = new ArrayList<>();
-    try (Connection connection = PostgresTestDatabase.shared().connectAsSuperuser()) {
-      List<String> tables = new ArrayList<>();
-      try (ResultSet rows =
-          connection
-              .createStatement()
-              .executeQuery("select tablename from pg_tables where schemaname = 'public'")) {
-        while (rows.next()) {
-          tables.add(rows.getString(1));
-        }
-      }
-      for (String table : tables) {
-        String sql =
-            "select exists (select 1 from public.%s r, unnest(?::text[]) v".formatted(table)
-                + " where position(v in r::text) > 0)";
-        try (PreparedStatement query = connection.prepareStatement(sql)) {
-          query.setArray(1, connection.createArrayOf("text", values.toArray()));
-          try (ResultSet answer = query.executeQuery()) {
-            answer.next();
-            if (answer.getBoolean(1)) {
-              found.add(table);
-            }
-          }
-        }
-      }
-    }
-    return found;
   }
 
   // ------------------------------------------------------------------------------------ auxiliares
@@ -317,10 +247,6 @@ class FinancialDataPrivacyIntegrationTest {
     }
   }
 
-  private static Logger rootLogger() {
-    return (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-  }
-
   /**
    * Valores novos a cada execução, porque o banco é de toda a suíte: um valor fixo seria achado nas
    * linhas de outro teste. Os dígitos verificadores são os verdadeiros, sem os quais o mascaramento
@@ -366,9 +292,22 @@ class FinancialDataPrivacyIntegrationTest {
 
     String aCardWhereNoneIsExpected() {
       return """
-      {"plan": "PRO", "method": "CREDIT_CARD", "card": {"number": "%s", "encrypted": "%s"}}
+      {
+        "plan": "PRO",
+        "method": "CREDIT_CARD",
+        "payerDocument": "%s",
+        "card": {"number": "%s", "encrypted": "%s"}
+      }
       """
-          .formatted(card, encryptedCard);
+          .formatted(document, card, encryptedCard);
+    }
+
+    /** Uma compra com o documento de quem paga, o único dado pessoal que se pede (PAY-07). */
+    String purchase(String method) {
+      return """
+      {"plan": "PRO", "method": "%s", "payerDocument": "%s"}
+      """
+          .formatted(method, document);
     }
 
     /** Um aviso no formato do provedor, com tudo o que ele poderia trazer de quem pagou. */
@@ -431,7 +370,7 @@ class FinancialDataPrivacyIntegrationTest {
   }
 
   @TestConfiguration(proxyBeanMethods = false)
-  static class ProviderAndSpans {
+  static class Provider {
 
     /**
      * Com o nome do PagBank, porque os avisos dele só dizem respeito a pagamentos feitos com ele.
@@ -446,49 +385,6 @@ class FinancialDataPrivacyIntegrationTest {
     PaymentGateway observedControlledGateway(
         ControlledPaymentGateway provider, MeterRegistry meters) {
       return new ObservedPaymentGateway(provider, meters);
-    }
-
-    @Bean
-    RecordedSpans recordedSpans() {
-      return new RecordedSpans();
-    }
-
-    /** O destino dos spans, que a aplicação cobre com o próprio mascaramento. */
-    @Bean
-    SpanExporter spanExporter(RecordedSpans recorded) {
-      return recorded.exporter();
-    }
-  }
-
-  /** O que chegaria ao coletor. */
-  static final class RecordedSpans {
-
-    private final Queue<SpanData> received = new ConcurrentLinkedQueue<>();
-
-    String text() {
-      return received.stream()
-          .map(span -> span.getName() + span.getAttributes() + span.getStatus() + span.getEvents())
-          .collect(Collectors.joining("\n"));
-    }
-
-    private SpanExporter exporter() {
-      return new SpanExporter() {
-        @Override
-        public CompletableResultCode export(Collection<SpanData> spans) {
-          received.addAll(spans);
-          return CompletableResultCode.ofSuccess();
-        }
-
-        @Override
-        public CompletableResultCode flush() {
-          return CompletableResultCode.ofSuccess();
-        }
-
-        @Override
-        public CompletableResultCode shutdown() {
-          return CompletableResultCode.ofSuccess();
-        }
-      };
     }
   }
 }

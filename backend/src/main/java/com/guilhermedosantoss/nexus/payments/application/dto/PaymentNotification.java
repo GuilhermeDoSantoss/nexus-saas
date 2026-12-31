@@ -15,7 +15,7 @@ import java.util.Optional;
  *
  * @param charge a cobrança, como o provedor a chama
  * @param payment o nosso identificador, como o provedor o devolveu; vazio quando a mensagem não
- * traz nenhum, ou traz algo que esta plataforma não poderia ter enviado
+ *     traz nenhum, ou traz algo que esta plataforma não poderia ter enviado
  */
 public record PaymentNotification(ProviderReference charge, Optional<PaymentId> payment) {
 
