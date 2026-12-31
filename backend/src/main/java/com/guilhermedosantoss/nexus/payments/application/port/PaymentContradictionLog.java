@@ -24,7 +24,8 @@ public interface PaymentContradictionLog {
   /**
    * Registra a contradição, a não ser que ela não acrescente nada: já existe uma do mesmo pagamento
    * esperando por uma pessoa, ou alguém já registrou que o dinheiro dele saiu, e então o provedor
-   * só confirma o que se sabe.
+   * só confirma o que se sabe. O dinheiro de um pagamento em duplicidade sai pelo tratamento da
+   * divergência dele, e não por uma devolução.
    *
    * <p>Quem chama tem o pagamento bloqueado. É esse lock que impede duas respostas simultâneas de
    * registrarem a mesma contradição, e um operador de responder no meio do registro.

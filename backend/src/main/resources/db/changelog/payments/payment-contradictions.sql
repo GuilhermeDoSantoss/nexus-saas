@@ -20,8 +20,12 @@
 -- O que não está aqui: a mensagem do provedor, o valor, a cobrança e qualquer dado de quem pagou.
 --
 -- Uma contradição deixa de esperar por alguém quando uma pessoa registra que o dinheiro saiu
--- (REFUND ou CHARGEBACK, que já existiam) ou que ele continua lá (STILL_PAID, abaixo). Uma nova só
--- é registrada depois disso: enquanto uma espera, a mesma resposta não é novidade.
+-- (REFUND ou CHARGEBACK, que já existiam) ou que ele continua lá (STILL_PAID, abaixo). O dinheiro
+-- de um pagamento em duplicidade é registrado de outro jeito, na divergência dele: tratada, com
+-- qualquer dos dois resultados, ela diz que uma pessoa conferiu e que não há mais dinheiro lá.
+--
+-- Enquanto uma espera, a mesma resposta não é novidade, e nada é registrado. Depois de registrado
+-- que o dinheiro saiu, também não. Depois de STILL_PAID, é: ela volta a chamar alguém.
 --
 -- A chave estrangeira bloqueia as escritas em payments enquanto é criada. Ela espera cinco segundos
 -- no máximo: passado isso, a migration falha sem ter mudado nada e pode ser executada de novo.
@@ -91,7 +95,7 @@ create policy payment_contradictions_lookup_read on public.payment_contradiction
 --
 -- REFUND e CHARGEBACK não nomeiam contradição nenhuma. Eles são do pagamento, existem com ou sem
 -- ela, e encerram a que estiver esperando: se o dinheiro saiu, está explicado por que o provedor
--- deixou de mostrar o pagamento.
+-- deixou de mostrar o pagamento. O tratamento de um DUPLICATE_PAYMENT encerra pelo mesmo motivo.
 set local lock_timeout = '5s';
 
 alter table public.payment_treatments
@@ -125,8 +129,10 @@ grant select (payment_id, kind, contradiction_id) on public.payment_treatments t
 
 -- A condição de "esperando por alguém" é a mesma nos quatro lugares que perguntam por ela: nas duas
 -- funções daqui, em dismiss_payment_contradiction e no registro feito pela aplicação. Mudar uma
--- exige mudar as quatro. São dois "not exists", e não um só com "or", para que cada um use o índice
--- parcial que responde por ele.
+-- exige mudar as quatro. São três "not exists", e não um só com "or", para que cada um use o índice
+-- que responde por ele: alguém disse que o dinheiro continua lá; o dinheiro saiu; ou o pagamento é
+-- uma duplicidade que alguém já tratou. A divergência de uma segunda cobrança (ANOTHER_CHARGE) não
+-- conta: o dinheiro dela não é o que pagou o plano.
 --
 -- payments_to_treat pertence a nexus_lookup, e só o dono substitui uma função. A role de migração é
 -- membro dela sem herdar nada, então assume a role por um comando e volta. O CREATE no schema existe
@@ -160,6 +166,12 @@ as $$
                            from public.payment_treatments t
                           where t.tenant_id = c.tenant_id and t.payment_id = c.payment_id
                             and t.kind in ('REFUND', 'CHARGEBACK'))
+         and not exists (select 1
+                           from public.payment_divergences d
+                           join public.payment_treatments t
+                             on t.tenant_id = d.tenant_id and t.divergence_id = d.id
+                          where d.tenant_id = c.tenant_id and d.payment_id = c.payment_id
+                            and d.reason = 'DUPLICATE_PAYMENT')
       union all
       select p.tenant_id, p.id, null, 'WITHOUT_OUTCOME', p.created_at
         from public.payments p
@@ -173,9 +185,9 @@ $$;
 reset role;
 
 -- Contrato: um número da plataforma inteira, para o alerta que chama uma pessoa. Cada um é um
--- pagamento cujo PRO está em vigor e cujo dinheiro talvez não esteja mais no provedor. Conta as
--- contradições, e não as vezes em que o provedor respondeu: diminui quando, e só quando, alguém
--- registra o que apurou.
+-- pagamento confirmado aqui cujo dinheiro talvez não esteja mais no provedor; o PRO que ele comprou
+-- continua valendo, se ainda não terminou. Conta as contradições, e não as vezes em que o provedor
+-- respondeu: diminui quando, e só quando, alguém registra o que apurou.
 -- STRICT não muda nada sem argumentos; a regra do catálogo o pede em toda função de consulta.
 create function lookup.untreated_contradictions()
   returns bigint
@@ -194,6 +206,12 @@ as $$
                        from public.payment_treatments t
                       where t.tenant_id = c.tenant_id and t.payment_id = c.payment_id
                         and t.kind in ('REFUND', 'CHARGEBACK'))
+     and not exists (select 1
+                       from public.payment_divergences d
+                       join public.payment_treatments t
+                         on t.tenant_id = d.tenant_id and t.divergence_id = d.id
+                      where d.tenant_id = c.tenant_id and d.payment_id = c.payment_id
+                        and d.reason = 'DUPLICATE_PAYMENT')
 $$;
 
 revoke all on function lookup.untreated_contradictions() from public;
@@ -230,7 +248,8 @@ revoke create on schema lookup from nexus_lookup;
 --
 -- Nada muda no pagamento nem no plano: eles nunca deixaram de valer. O que termina é a espera por
 -- uma pessoa. Quando o painel mostra que o dinheiro saiu, o ato é outro, record_payment_reversal,
--- que encerra a contradição e suspende o período.
+-- que encerra a contradição e suspende o período; e, num pagamento em duplicidade, que não comprou
+-- período nenhum, treat_payment_divergence.
 --
 -- Recebe o pagamento, e não a contradição, porque só há uma esperando por vez: a aplicação não
 -- registra outra enquanto ninguém cuidou da primeira. O pagamento é bloqueado contra a confirmação,
@@ -277,6 +296,12 @@ begin
                        from public.payment_treatments t
                       where t.tenant_id = p_tenant and t.payment_id = p_payment
                         and t.kind in ('REFUND', 'CHARGEBACK'))
+     and not exists (select 1
+                       from public.payment_divergences d
+                       join public.payment_treatments t
+                         on t.tenant_id = d.tenant_id and t.divergence_id = d.id
+                      where d.tenant_id = p_tenant and d.payment_id = p_payment
+                        and d.reason = 'DUPLICATE_PAYMENT')
    order by c.detected_at
    limit 1;
   if not found then

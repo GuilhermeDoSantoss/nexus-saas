@@ -22,8 +22,8 @@ import org.springframework.stereotype.Component;
  *       o qual ninguém registrou o que foi feito. Cada um é dinheiro de um cliente que não comprou
  *       nada;
  *   <li>{@code nexus_payments_contradictions_untreated}: pagamentos confirmados que o provedor
- *       passou a negar e que ninguém apurou. Cada um é um PRO em vigor cujo dinheiro talvez não
- *       esteja mais lá;
+ *       passou a negar e que ninguém apurou. Em cada um, o dinheiro talvez não esteja mais lá, e o
+ *       PRO que ele comprou, se ainda corre, continua valendo;
  *   <li>{@code nexus_payments_open}: pagamentos que ainda não têm desfecho, vencidos ou não. É o
  *       único que não pede ação: um Pix recém-criado está aberto, e isso é o esperado.
  * </ul>
@@ -34,7 +34,9 @@ import org.springframework.stereotype.Component;
  * usa o maior, e nunca a soma.
  *
  * <p>O banco é consultado a cada vez que as métricas são exportadas. Quando ele não consegue
- * responder, o valor é "não é um número", e nunca 0: 0 afirmaria que ninguém está esperando.
+ * responder, o valor é "não é um número", e nunca 0: 0 afirmaria que ninguém está esperando. São
+ * quatro perguntas em sequência, cada uma com o limite de tempo de qualquer consulta: com o banco
+ * preso, uma exportação pode demorar mais do que o intervalo entre duas, e a seguinte atrasa.
  */
 @Component
 final class PaymentsAwaitingAttentionGauges implements MeterBinder {

@@ -43,6 +43,13 @@ final class JdbcPaymentContradictionLog implements PaymentContradictionLog {
                   and t.kind in ('REFUND', 'CHARGEBACK'))
          and not exists (
                select 1
+                 from public.payment_divergences d
+                 join public.payment_treatments t
+                   on t.tenant_id = d.tenant_id and t.divergence_id = d.id
+                where d.tenant_id = :tenantId and d.payment_id = :paymentId
+                  and d.reason = 'DUPLICATE_PAYMENT')
+         and not exists (
+               select 1
                  from public.payment_contradictions c
                 where c.tenant_id = :tenantId and c.payment_id = :paymentId
                   and not exists (

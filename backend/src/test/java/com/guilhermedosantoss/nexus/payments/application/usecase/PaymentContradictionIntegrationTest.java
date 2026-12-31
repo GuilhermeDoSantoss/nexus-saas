@@ -9,22 +9,28 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditFilter;
 import com.guilhermedosantoss.nexus.audit.application.dto.ListAuditEventsQuery;
 import com.guilhermedosantoss.nexus.audit.application.usecase.ListAuditEventsUseCase;
+import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
+import com.guilhermedosantoss.nexus.payments.domain.payment.ReceivedMoney;
 import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
+import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.testsupport.AuditTrailFault;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
 import com.guilhermedosantoss.nexus.testsupport.PaymentOperators;
 import com.guilhermedosantoss.nexus.testsupport.PaymentOperators.PaymentOperator;
+import com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -239,6 +245,78 @@ class PaymentContradictionIntegrationTest extends PaymentJourney {
     assertThat(events()).isEqualTo(before);
   }
 
+  // ------------------------------------------------------------------- a compra feita duas vezes
+
+  /**
+   * Um pagamento em duplicidade não comprou período nenhum, e o destino do dinheiro dele é
+   * registrado na própria divergência. Os dois resultados possíveis dizem que o dinheiro não está
+   * mais no provedor: quando ele o confirma, não há nada a apurar.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"MONEY_RETURNED", "NOTHING_TO_RETURN"})
+  void aDuplicateThatWasDealtWithExplainsWhatTheProviderSaysLater(String outcome)
+      throws SQLException {
+    PaymentId second = duplicate();
+    operator.treat(a, divergenceOf(second), outcome, REFERENCE);
+    List<String> before = events();
+
+    assertThat(theProviderDenies(second, "CANCELED"))
+        .containsExactly(ConfirmationOutcome.UNCHANGED);
+
+    assertThat(contradictionsOf(second)).isEmpty();
+    assertThat(events()).isEqualTo(before);
+  }
+
+  /** O provedor pode anunciar antes de a pessoa registrar. Um só registro responde pelos dois. */
+  @ParameterizedTest
+  @ValueSource(strings = {"MONEY_RETURNED", "NOTHING_TO_RETURN"})
+  void dealingWithADuplicateAlsoEndsTheContradictionThatCameFirst(String outcome)
+      throws SQLException {
+    PaymentId second = duplicate();
+    long waiting = untreatedContradictions();
+    assertThat(theProviderDenies(second, "CANCELED"))
+        .containsExactly(ConfirmationOutcome.CONTRADICTED);
+    waitingSince2001(second);
+    assertThat(operator.waiting())
+        .anySatisfy(row -> assertThat(row).contains(second + " null CONTRADICTED"));
+
+    operator.treat(a, divergenceOf(second), outcome, REFERENCE);
+
+    assertThat(untreatedContradictions()).isEqualTo(waiting);
+    assertThat(operator.waiting()).noneSatisfy(row -> assertThat(row).contains(second.toString()));
+    assertRefused(() -> operator.dismissContradiction(a, second, REFERENCE), "NXO03");
+    assertThat(theProviderDenies(second, "DECLINED"))
+        .containsExactly(ConfirmationOutcome.UNCHANGED);
+    assertThat(contradictionsOf(second)).containsExactly("CANCELED");
+  }
+
+  /**
+   * O dinheiro de uma segunda cobrança voltou, e isso não diz nada sobre a cobrança que pagou o
+   * PRO: se o provedor passa a negar esta, alguém precisa olhar.
+   */
+  @Test
+  void theMoneyOfAnotherChargeExplainsNothingAboutThePayment() throws SQLException {
+    PaymentId payment = paid();
+    ProviderReference second = new ProviderReference("SEGUNDA-" + UUID.randomUUID());
+    provider.whenAsked(reference ->
+        new ChargeObservation.Paid(new ReceivedMoney(payment, reference, Money.brl(4990))));
+    theProviderAnnounces(payment, second);
+    isDue(payment);
+    assertThat(reconcile.execute(due(a, payment)))
+        .containsExactly(ConfirmationOutcome.DIVERGENCE_RECORDED);
+    operator.treat(a, divergenceOf(payment), "MONEY_RETURNED", REFERENCE);
+    long waiting = untreatedContradictions();
+
+    assertThat(theProviderDenies(payment, "CANCELED"))
+        .containsExactly(ConfirmationOutcome.CONTRADICTED);
+    waitingSince2001(payment);
+
+    assertThat(untreatedContradictions()).isEqualTo(waiting + 1);
+    assertThat(operator.waiting())
+        .anySatisfy(row -> assertThat(row).contains(payment + " null CONTRADICTED"));
+    assertThat(operator.dismissContradiction(a, payment, REFERENCE)).hasSize(1);
+  }
+
   // --------------------------------------------------------------------------------------- recusas
 
   @Test
@@ -375,6 +453,19 @@ class PaymentContradictionIntegrationTest extends PaymentJourney {
   }
 
   // ------------------------------------------------------------------------------------- o cenário
+
+  /** Um Pix pago quando a organização já tinha um PRO em vigor, comprado por outro pagamento. */
+  private PaymentId duplicate() throws SQLException {
+    provider.follow(SimulatedScenario.APPROVED);
+    PaymentId second = buy(PaymentMethod.PIX);
+    Instant now = Instant.now();
+    ProjectQuotaScenario.paidPeriod(
+        a, "ACTIVE", now.minus(Duration.ofDays(1)), now.plus(Duration.ofDays(29)));
+    passed(second, Duration.ofMinutes(1));
+    assertThat(reconcile.execute(due(a, second)))
+        .containsExactly(ConfirmationOutcome.CONFIRMED_WITHOUT_PERIOD);
+    return second;
+  }
 
   /** O provedor anuncia a cobrança do pagamento, e responde {@code answer} quando perguntado. */
   private List<ConfirmationOutcome> theProviderDenies(PaymentId payment, String answer)
