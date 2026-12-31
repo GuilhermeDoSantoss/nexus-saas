@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.payments.application.usecase;
 
 import static com.guilhermedosantoss.nexus.testsupport.Concurrently.awaitLockWaiter;
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.awaitLockWaiters;
 import static com.guilhermedosantoss.nexus.testsupport.Concurrently.result;
 import static com.guilhermedosantoss.nexus.testsupport.Concurrently.simultaneously;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -231,11 +232,14 @@ class PaymentContradictionIntegrationTest extends PaymentJourney {
     assertRefused(() -> operator.dismissContradiction(a, payment, REFERENCE), "NXO03");
   }
 
-  /** Quem devolveu registrou antes de o provedor anunciar: não há nada a apurar. */
-  @Test
-  void theAnnouncementOfARefundThatIsAlreadyRecordedCallsNobody() throws SQLException {
+  /**
+   * A devolução ou a contestação foi registrada antes de o provedor anunciar: não há nada a apurar.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"REFUND", "CHARGEBACK"})
+  void theAnnouncementOfAReversalThatIsAlreadyRecordedCallsNobody(String kind) throws SQLException {
     PaymentId payment = paid();
-    operator.reverse(a, payment, "REFUND", REFERENCE);
+    operator.reverse(a, payment, kind, REFERENCE);
     List<String> before = events();
 
     assertThat(theProviderDenies(payment, "CANCELED"))
@@ -450,6 +454,43 @@ class PaymentContradictionIntegrationTest extends PaymentJourney {
     }
     assertThat(contradictionsOf(payment)).hasSize(2);
     assertThat(operator.waiting()).anySatisfy(row -> assertThat(row).contains(payment.toString()));
+  }
+
+  /**
+   * Duas pessoas tratam a mesma contradição ao mesmo tempo, e só uma viu a devolução. Quem ia dizer
+   * que o dinheiro continua lá espera a outra terminar e é recusado: os dois registros juntos se
+   * contradiriam.
+   */
+  @Test
+  void aDismissalWaitsForTheRefundThatAnotherPersonIsRecording() throws Exception {
+    PaymentId payment = paid();
+    theProviderDenies(payment, "CANCELED");
+    PaymentOperator another = PaymentOperators.register();
+    ExecutorService thread = Executors.newSingleThreadExecutor();
+    try (Connection session = operator.connect()) {
+      session.setAutoCommit(false);
+      try (PreparedStatement refund =
+          session.prepareStatement(
+              "select * from public.record_payment_reversal(?, ?, 'REFUND', 'PAG-TEST-0001')")) {
+        refund.setObject(1, a.value());
+        refund.setObject(2, payment.value());
+        refund.execute();
+      }
+      Future<List<String>> dismissal =
+          thread.submit(() -> another.dismissContradiction(a, payment, REFERENCE));
+      awaitLockWaiters(1, "%dismiss_payment_contradiction%", List.of(dismissal));
+
+      session.commit();
+
+      assertThatThrownBy(dismissal::get)
+          .cause()
+          .isInstanceOf(SQLException.class)
+          .satisfies(
+              refusal -> assertThat(((SQLException) refusal).getSQLState()).isEqualTo("NXO03"));
+    } finally {
+      thread.shutdownNow();
+    }
+    assertThat(treatmentsOf(payment)).containsExactly("REFUND");
   }
 
   // ------------------------------------------------------------------------------------- o cenário

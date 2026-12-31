@@ -941,7 +941,8 @@ class PaymentStoreIntegrationTest {
             () -> payments.findOpen(a),
             () -> payments.update(stored.payment(), Optional.empty(), 0),
             () -> insert(payment(a, ownerOfA, PaymentMethod.PIX), newKey()),
-            () -> divergences.register(a, late(stored, 4990)));
+            () -> divergences.register(a, late(stored, 4990)),
+            () -> contradictions.register(a, id, Answer.CANCELED));
     for (Runnable use : uses) {
       assertThatThrownBy(use::run).isInstanceOf(TenantTransactionViolationException.class);
       assertThatThrownBy(() ->
